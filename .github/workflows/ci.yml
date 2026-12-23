@@ -39,6 +39,7 @@ jobs:
         part: [1/3, 2/3, 3/3, rest]
     env:
       CGO_ENABLED: "0"
+      GOFLAGS: -buildvcs=false # the files belong to somebody else in here, and git stops at that
       XDG_CACHE_HOME: /cache # what Go compiled, and the films of the demo provider
     steps:
       - run: apt-get update && apt-get install -y --no-install-recommends ffmpeg
