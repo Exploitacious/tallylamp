@@ -1,0 +1,46 @@
+name: ghcr cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List what would be deleted, delete nothing
+        type: boolean
+        default: true
+      older_than_days:
+        description: Delete untagged versions older than this
+        type: number
+        default: 14
+      keep_tagged:
+        description: Keep this many newest tagged versions (0 keeps every tagged one)
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ghcr-cleanup
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Clean up old image versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          PACKAGE: ${{ github.event.repository.name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          OLDER_THAN_DAYS: ${{ inputs.older_than_days }}
+          KEEP_TAGGED: ${{ inputs.keep_tagged }}
+        run: .github/scripts/ghcr-cleanup.sh

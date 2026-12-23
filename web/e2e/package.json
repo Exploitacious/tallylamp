@@ -1,0 +1,14 @@
+{
+  "name": "tallylamp-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.10.1",
+    "typescript": "6.0.3"
+  }
+}

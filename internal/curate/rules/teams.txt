@@ -1,0 +1,309 @@
+# "[league]" then: abbreviation; city; nickname; other spellings
+# A city alone finds its team only when the league has one team there.
+[nhl]
+ANA; Anaheim; Ducks
+BOS; Boston; Bruins
+BUF; Buffalo; Sabres
+CGY; Calgary; Flames
+CAR; Carolina; Hurricanes
+CHI; Chicago; Blackhawks
+COL; Colorado; Avalanche
+CBJ; Columbus; Blue Jackets
+DAL; Dallas; Stars
+DET; Detroit; Red Wings
+EDM; Edmonton; Oilers
+FLA; Florida; Panthers
+LAK; Los Angeles; Kings; la kings
+MIN; Minnesota; Wild
+MTL; Montréal; Canadiens
+NSH; Nashville; Predators
+NJ; New Jersey; Devils; njd
+NYI; New York; Islanders; ny islanders
+NYR; New York; Rangers; ny rangers
+OTT; Ottawa; Senators
+PHI; Philadelphia; Flyers
+PIT; Pittsburgh; Penguins
+STL; St. Louis; Blues
+SJ; San Jose; Sharks; sjs
+SEA; Seattle; Kraken
+TB; Tampa Bay; Lightning; tbl
+TOR; Toronto; Maple Leafs; leafs
+UTA; Utah; Mammoth; utah hockey club
+VAN; Vancouver; Canucks
+VGK; Vegas; Golden Knights; las vegas golden knights
+WSH; Washington; Capitals
+WPG; Winnipeg; Jets
+[nba]
+ATL; Atlanta; Hawks
+BOS; Boston; Celtics
+BKN; Brooklyn; Nets
+CHA; Charlotte; Hornets
+CHI; Chicago; Bulls
+CLE; Cleveland; Cavaliers; cavs
+DAL; Dallas; Mavericks; mavs
+DEN; Denver; Nuggets
+DET; Detroit; Pistons
+GSW; Golden State; Warriors
+HOU; Houston; Rockets
+IND; Indiana; Pacers
+LAC; Los Angeles; Clippers; la clippers
+LAL; Los Angeles; Lakers; la lakers
+MEM; Memphis; Grizzlies
+MIA; Miami; Heat
+MIL; Milwaukee; Bucks
+MIN; Minnesota; Timberwolves; wolves
+NOP; New Orleans; Pelicans
+NYK; New York; Knicks
+OKC; Oklahoma City; Thunder
+ORL; Orlando; Magic
+PHI; Philadelphia; 76ers; sixers
+PHX; Phoenix; Suns
+POR; Portland; Trail Blazers; blazers
+SAC; Sacramento; Kings
+SAS; San Antonio; Spurs
+TOR; Toronto; Raptors
+UTA; Utah; Jazz
+WAS; Washington; Wizards
+[nfl]
+ARI; Arizona; Cardinals
+ATL; Atlanta; Falcons
+BAL; Baltimore; Ravens
+BUF; Buffalo; Bills
+CAR; Carolina; Panthers
+CHI; Chicago; Bears
+CIN; Cincinnati; Bengals
+CLE; Cleveland; Browns
+DAL; Dallas; Cowboys
+DEN; Denver; Broncos
+DET; Detroit; Lions
+GB; Green Bay; Packers
+HOU; Houston; Texans
+IND; Indianapolis; Colts
+JAX; Jacksonville; Jaguars
+KC; Kansas City; Chiefs
+LV; Las Vegas; Raiders
+LAC; Los Angeles; Chargers; la chargers
+LAR; Los Angeles; Rams; la rams
+MIA; Miami; Dolphins
+MIN; Minnesota; Vikings
+NE; New England; Patriots
+NO; New Orleans; Saints
+NYG; New York; Giants; ny giants
+NYJ; New York; Jets; ny jets
+PHI; Philadelphia; Eagles
+PIT; Pittsburgh; Steelers
+SF; San Francisco; 49ers; niners
+SEA; Seattle; Seahawks
+TB; Tampa Bay; Buccaneers; bucs
+TEN; Tennessee; Titans
+WAS; Washington; Commanders
+[mlb]
+ARI; Arizona; Diamondbacks; d backs
+ATL; Atlanta; Braves
+BAL; Baltimore; Orioles
+BOS; Boston; Red Sox
+CHC; Chicago; Cubs
+CWS; Chicago; White Sox
+CIN; Cincinnati; Reds
+CLE; Cleveland; Guardians
+COL; Colorado; Rockies
+DET; Detroit; Tigers
+HOU; Houston; Astros
+KC; Kansas City; Royals
+LAA; Los Angeles; Angels; la angels; anaheim angels
+LAD; Los Angeles; Dodgers; la dodgers
+MIA; Miami; Marlins
+MIL; Milwaukee; Brewers
+MIN; Minnesota; Twins
+NYM; New York; Mets; ny mets
+NYY; New York; Yankees; ny yankees
+ATH; ; Athletics; oakland athletics; sacramento athletics; las vegas athletics
+PHI; Philadelphia; Phillies
+PIT; Pittsburgh; Pirates
+SD; San Diego; Padres
+SF; San Francisco; Giants
+SEA; Seattle; Mariners
+STL; St. Louis; Cardinals
+TB; Tampa Bay; Rays
+TEX; Texas; Rangers
+TOR; Toronto; Blue Jays
+WSH; Washington; Nationals
+[wnba]
+ATL; Atlanta; Dream
+CHI; Chicago; Sky
+CON; Connecticut; Sun
+DAL; Dallas; Wings
+GSV; Golden State; Valkyries
+IND; Indiana; Fever
+LVA; Las Vegas; Aces
+LAS; Los Angeles; Sparks
+MIN; Minnesota; Lynx
+NYL; New York; Liberty
+PHX; Phoenix; Mercury
+POR; Portland; Fire
+SEA; Seattle; Storm
+TOR; Toronto; Tempo
+WAS; Washington; Mystics
+[pwhl]
+BOS; Boston; Fleet
+HAM; Hamilton; Havoc
+MIN; Minnesota; Frost
+MTL; Montréal; Victoire
+NY; New York; Sirens
+OTT; Ottawa; Charge
+SEA; Seattle; Torrent
+TOR; Toronto; Sceptres
+VAN; Vancouver; Goldeneyes
+[ahl]
+; Abbotsford; Canucks
+; Bakersfield; Condors
+; Belleville; Senators
+; Bridgeport; Islanders
+; Calgary; Wranglers
+; Charlotte; Checkers
+; Chicago; Wolves
+; Cleveland; Monsters
+; Coachella Valley; Firebirds
+; Colorado; Eagles
+; Grand Rapids; Griffins
+; Hartford; Wolf Pack
+; Henderson; Silver Knights
+; Hershey; Bears
+; Iowa; Wild
+; Laval; Rocket
+; Lehigh Valley; Phantoms
+; Manitoba; Moose
+; Milwaukee; Admirals
+; Ontario; Reign
+; Providence; Bruins
+; Rochester; Americans
+; Rockford; IceHogs
+; San Diego; Gulls
+; San Jose; Barracuda
+; Springfield; Thunderbirds
+; Syracuse; Crunch
+; Texas; Stars
+; Toronto; Marlies
+; Tucson; Roadrunners
+; Utica; Comets
+; Wilkes-Barre/Scranton; Penguins; wilkes barre penguins; w b scranton penguins
+[mls]
+ATL; Atlanta United;
+ATX; Austin FC;
+CLT; Charlotte FC;
+CHI; Chicago Fire;
+CIN; FC Cincinnati;
+COL; Colorado Rapids;
+CLB; Columbus Crew;
+DAL; FC Dallas;
+DC; D.C. United;
+HOU; Houston Dynamo;
+MIA; Inter Miami;
+LAG; LA Galaxy;
+LAF; LAFC;
+MIN; Minnesota United;
+MTL; CF Montréal;
+NSH; Nashville SC;
+NE; New England Revolution;
+NYC; New York City FC;
+RBNY; New York Red Bulls;
+ORL; Orlando City;
+PHI; Philadelphia Union;
+POR; Portland Timbers;
+RSL; Real Salt Lake;
+SD; San Diego FC;
+SJ; San Jose Earthquakes;
+SEA; Seattle Sounders;
+SKC; Sporting Kansas City;
+STL; St. Louis City SC;
+TOR; Toronto FC;
+VAN; Vancouver Whitecaps;
+[soccer]
+; AFC Bournemouth; ; bournemouth
+; Arsenal;
+; Aston Villa;
+; Brentford;
+; Brighton; ; brighton and hove albion
+; Chelsea;
+; Coventry City; ; coventry
+; Crystal Palace;
+; Everton;
+; Fulham;
+; Hull City; ; hull
+; Ipswich Town; ; ipswich
+; Leeds United; ; leeds
+; Liverpool;
+; Manchester City; ; man city
+; Manchester United; ; manchester utd; man utd; man united
+; Newcastle United; ; newcastle utd; newcastle
+; Nottingham Forest; ; nottm forest
+; Sunderland;
+; Tottenham Hotspur; ; tottenham; spurs
+; Birmingham City; ; birmingham
+; Blackburn Rovers; ; blackburn
+; Bolton Wanderers; ; bolton
+; Bristol City;
+; Burnley;
+; Cardiff City; ; cardiff
+; Charlton Athletic; ; charlton
+; Derby County; ; derby
+; Lincoln City; ; lincoln
+; Middlesbrough;
+; Millwall;
+; Norwich City; ; norwich
+; Portsmouth;
+; Preston North End; ; preston
+; Queens Park Rangers; ; qpr
+; Sheffield United; ; sheffield utd
+; Southampton;
+; Stoke City; ; stoke
+; Swansea City; ; swansea
+; Watford;
+; West Bromwich Albion; ; west brom
+; West Ham United; ; west ham
+; Wolves; ; wolverhampton wanderers; wolverhampton
+; Wrexham;
+; Leicester City; ; leicester
+; Sheffield Wednesday; ; sheffield weds
+; Luton Town; ; luton
+; Oxford United; ; oxford
+; Plymouth Argyle; ; plymouth
+; Peterborough United; ; peterborough
+; Wycombe Wanderers; ; wycombe
+; Huddersfield Town; ; huddersfield
+; Rotherham United; ; rotherham
+; Exeter City; ; exeter
+; Northampton Town; ; northampton
+; Aldershot Town; ; aldershot
+; Carlisle United; ; carlisle
+; Celtic; ; celtic tv; celtic fc
+; Rangers; ; rangers fc; rangers tv
+; Aberdeen; ; aberdeen fc; aberdeen fc reds tv
+; Hearts; ; hearts fc; heart of midlothian
+; Hibernian; ; hibs; hibs fc
+; Dundee United;
+; Dundee;
+; Kilmarnock; ; kilmarnock fc
+; Motherwell; ; motherwell fc
+; St. Johnstone; ; st johnstone fc
+; St. Mirren; ; st mirren fc
+; Livingston; ; livingston fc
+; Inter; ; internazionale; inter milan
+; Milan; ; ac milan
+; Lazio;
+; Roma; ; as roma
+; Juventus;
+; Napoli;
+; Real Madrid;
+; Barcelona; ; fc barcelona; barca
+; Atlético Madrid; ; atletico madrid; atletico de madrid
+; Bayern Munich; ; bayern munchen
+; Borussia Dortmund; ; dortmund; bvb
+; Paris Saint-Germain; ; psg; paris sg
+; Marseille; ; olympique de marseille
+; Sporting CP; ; sporting lisbon; sporting
+; Benfica;
+; FC Porto; ; porto
+; Ajax;
+; PSV; ; psv eindhoven
+; Club Brugge;

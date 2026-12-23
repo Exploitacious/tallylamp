@@ -1,0 +1,173 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { data } from '../lib/api';
+  import { clock } from '../lib/clock.svelte';
+  import { outrun } from '../lib/format/onair';
+  import { look } from '../lib/look.svelte';
+  import { Button, EmptyState, Icon, Skeleton, Tabs } from '../lib/ui';
+  import { router } from '../router';
+  import Continue from './library/Continue.svelte';
+  import Favorites from './library/Favorites.svelte';
+  import History from './library/History.svelte';
+  import Overview from './library/Overview.svelte';
+  import { PLACES } from './library/places';
+  import Posters from './library/Posters.svelte';
+  import Recordings from './library/Recordings.svelte';
+  import Shows from './library/Shows.svelte';
+  import Teams from './library/Teams.svelte';
+
+  /** What a person keeps. Every part is one press from here, on a wide screen in the rail and on a phone behind its door. */
+  const answer = data.library();
+  const l = $derived(answer.data);
+  const tab = $derived(router.match?.name === 'library' ? (router.match.params.tab ?? '') : '');
+  const place = $derived(PLACES.find((p) => p.id === tab));
+  const href = (id?: string) => router.href('library', { tab: id });
+  $effect(() => {
+    router.title = place?.name ?? 'Library';
+  });
+  // A program ended on a channel that is shown here.
+  $effect(() => {
+    if (l && document.visibilityState === 'visible' && outrun(l.favorites, clock.minute)) void answer.refresh();
+  });
+  onMount(() => {
+    if (tab && !place) router.go(href(), { replace: true }); // an address from another time
+  });
+  /** On a phone the parts are above each other's heads: the one that is open is in sight. */
+  const center = (el: Element) => {
+    const row = el.querySelector<HTMLElement>('.tabs');
+    const on = row?.querySelector<HTMLElement>('[aria-current]');
+    if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  };
+</script>
+
+<div class={['library', look.frame]}>
+  {#if look.frame !== 'phone'}
+    <nav class="rail" aria-label="Library" data-nav="list" data-enter="current" data-fixed>
+      <a class="t-label" href={href()} aria-current={place ? undefined : 'page'} data-autofocus={!place || undefined}>
+        <Icon name="library" size={1.25} /><span class="cut">Everything</span>
+      </a>
+      {#each PLACES as p (p.id)}
+        <a
+          class="t-label"
+          href={href(p.id)}
+          aria-current={place?.id === p.id ? 'page' : undefined}
+          data-autofocus={place?.id === p.id || undefined}
+        >
+          <Icon name={p.icon} size={1.25} /><span class="cut">{p.name}</span>
+          {#if p.count && l && p.count(l)}<span class="n t-small num">{p.count(l)}</span>{/if}
+        </a>
+      {/each}
+    </nav>
+  {:else if place}
+    <div class="tabs-box" {@attach center}>
+      <Tabs
+        label="Library"
+        value={place.id}
+        tabs={PLACES.map((p) => ({ value: p.id, label: p.name, href: href(p.id) }))}
+      />
+    </div>
+  {/if}
+
+  <div class="part">
+    {#if place?.id === 'history'}
+      <History />
+    {:else if l}
+      {#if !place}<Overview library={l} />
+      {:else if place.id === 'continue'}<Continue cards={l.continue} />
+      {:else if place.id === 'favorites'}<Favorites library={l} />
+      {:else if place.id === 'shows'}<Shows cards={l.shows} />
+      {:else if place.id === 'recordings'}<Recordings recordings={l.recordings} />
+      {:else if place.id === 'teams'}<Teams teams={l.teams} />
+      {:else if place.id === 'watchlist'}
+        <Posters
+          title="Watchlist"
+          name="watchlist"
+          cards={l.watchlist}
+          listed
+          empty={{
+            title: 'Your watchlist is empty',
+            say: 'Press the plus on a movie or a show to keep it here for an evening.',
+            icon: 'plus',
+          }}
+        />
+      {:else}
+        <Posters
+          title="In the house"
+          name="in-house"
+          cards={l.inHouse}
+          about="These have arrived. They play at once, on as many screens as you like, whatever the line is doing."
+          empty={{
+            title: 'Nothing has come in yet',
+            say: 'A movie you start is kept here for a while, and then plays without the provider.',
+            icon: 'inHouse',
+          }}
+        />
+      {/if}
+    {:else if answer.error}
+      <EmptyState title="Your library didn't load" say={answer.error.message} icon="refresh">
+        <Button kind="primary" busy={answer.busy} onclick={() => void answer.refresh()}>Try again</Button>
+      </EmptyState>
+    {:else}
+      <p class="t-title"><Skeleton w="14rem" /></p>
+      <div class="wait">
+        {#each [0, 1, 2, 3, 4, 5, 6, 7] as i (i)}<Skeleton kind="tube" ratio="16 / 9" />{/each}
+      </div>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .desktop,
+  .tv {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: var(--s32);
+    align-items: start;
+  }
+  .rail {
+    position: sticky;
+    top: calc(var(--bar) + var(--s16));
+    display: grid;
+    gap: 0.125rem;
+    margin-left: calc(-1 * var(--s12));
+  }
+  .rail a {
+    display: flex;
+    align-items: center;
+    gap: var(--s12);
+    min-height: 2.5rem;
+    padding: 0 var(--s12);
+    border-radius: var(--round);
+    color: var(--ink-2);
+  }
+  .rail .cut {
+    flex: 1;
+  }
+  .rail a:hover,
+  .rail a[aria-current] {
+    color: var(--ink-1);
+  }
+  .rail a[aria-current] {
+    background: var(--glass-2);
+  }
+  .n {
+    color: var(--ink-3);
+  }
+  .part {
+    min-width: 0;
+  }
+  /* A shelf runs to the edge of the window on the right only: the rail is on its left. */
+  :is(.desktop, .tv) .part :global(.row[data-nav='row']) {
+    margin-left: calc(-1 * var(--s8));
+    padding-left: var(--s8);
+  }
+  .tabs-box {
+    margin: calc(-1 * var(--s16)) 0 var(--s12);
+  }
+  .wait {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--s16);
+    margin-top: var(--s16);
+  }
+</style>

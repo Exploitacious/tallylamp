@@ -1,0 +1,134 @@
+package api
+
+import (
+	"strings"
+
+	"github.com/Exploitacious/tallylamp/internal/copies"
+	"github.com/Exploitacious/tallylamp/internal/text"
+)
+
+// Wish is what somebody prefers about pictures, sound, languages and subtitles.
+func (p *Prefs) Wish() copies.Wish {
+	w := copies.Wish{Languages: p.Languages, Picture: p.Picture, Stereo: p.Sound == "stereo", Surround: p.Sound == "always"}
+	switch p.Subtitles {
+	case "", "off":
+	case "auto":
+		if len(p.Languages) > 0 {
+			w.Text = p.Languages[0]
+		}
+	default:
+		w.Text, w.Always = p.Subtitles, p.SubtitlesWhen != "foreign"
+	}
+	return w
+}
+
+// CopyOf is a copy as pages and the player show it, in words. The first of an order says why
+// it is the first.
+func CopyOf(c *copies.Choice, w copies.Wish) CopyLine {
+	name := text.LangName
+	f := c.Facts
+	labelled := ""
+	if l := c.Labelled(); l != "" {
+		labelled = "Labelled " + name(l)
+	}
+	out := CopyLine{Source: c.Source, Label: labelOf(c, labelled), Labelled: labelled, InHouse: c.InHouse, Lang: c.Lang, Facts: f, Why: c.Why,
+		Line: copies.Line(f, c.Tags, w, name), Picture: copies.PictureWords(f, c.Tags), Sound: copies.SoundWords(f, c.Tags, name), Words: copies.TextWords(f, c.Tags, w, name),
+		Size: copies.SizeWords(f), Way: "as-is", Slow: c.Slow}
+	if f != nil {
+		out.Spec = copies.PictureName(f)
+	}
+	switch {
+	case c.Way.Mode == "":
+		out.Way = "no"
+	case c.Way.Convert:
+		out.Way = "changed"
+	}
+	if f != nil && f.Video != "" || c.Way.Mode == "" { // before that it would be a guess
+		out.Here = copies.Here(f, c.Way)
+	}
+	return out
+}
+
+// labelOf names a copy by what is spoken in it and by what its name promises besides.
+func labelOf(c *copies.Choice, labelled string) string {
+	parts := []string{"Language not given"}
+	if c.Lang != "" {
+		parts[0] = text.LangName(c.Lang)
+	}
+	if labelled != "" {
+		parts = append(parts, strings.ToLower(labelled[:1])+labelled[1:])
+	}
+	for _, t := range c.Tags {
+		if t == copies.TagCAM {
+			t = "filmed in a cinema"
+		}
+		parts = append(parts, t)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// AskOf is what a screen wants, for a decision about copies.
+func AskOf(c Caps, quality string, away bool, awayKbps int, safe bool) copies.Ask {
+	return copies.Ask{Caps: copies.Screen(c), Quality: quality, Away: away, AwayKbps: awayKbps, Safe: safe}
+}
+
+// ReadCaps reads what a screen can do from the short form in an address, such as
+// "mse.hevc.hevc10.hdr.ch6.h2160.t2160".
+func ReadCaps(s string) Caps {
+	var c Caps
+	for w := range splitWords(s) {
+		n := 0
+		for _, r := range w[1:] {
+			if r >= '0' && r <= '9' && n < 100_000 {
+				n = n*10 + int(r-'0')
+			}
+		}
+		switch w {
+		case "hls":
+			c.NativeHLS = true
+		case "mse":
+			c.MSE = true
+		case "hevc":
+			c.HEVC = true
+		case "hevc10":
+			c.HEVC10 = true
+		case "av1":
+			c.AV1 = true
+		case "ac3":
+			c.AC3 = true
+		case "eac3":
+			c.EAC3 = true
+		case "hdr":
+			c.HDR = true
+		case "maps":
+			c.MapsHDR = true
+		case "dv":
+			c.DV = true
+		default:
+			switch w[0] {
+			case 'c':
+				c.Channels = min(n, 32)
+			case 'h':
+				c.MaxHeight = min(n, 8640)
+			case 't':
+				c.Tallest = min(n, 8640)
+			}
+		}
+	}
+	return c
+}
+
+func splitWords(s string) func(func(string) bool) {
+	return func(yield func(string) bool) {
+		for len(s) > 0 && len(s) < 200 {
+			i := 0
+			for i < len(s) && s[i] != '.' {
+				i++
+			}
+			if i > 0 && !yield(s[:i]) {
+				return
+			}
+			s = s[min(i+1, len(s)):]
+		}
+	}
+}

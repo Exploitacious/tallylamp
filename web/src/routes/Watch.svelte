@@ -1,0 +1,721 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { data, marks, session, type Card } from '../lib/api';
+  import { starting } from '../lib/actions';
+  import { focus, focusFirst, keys } from '../lib/focus';
+  import { look } from '../lib/look.svelte';
+  import { player } from '../lib/player';
+  import { skippable } from '../lib/player/scrub';
+  import { takeLeft } from '../lib/player/memory';
+  import { clock } from '../lib/clock.svelte';
+  import { beforeWords } from '../lib/format/before';
+  import { clockTime, place } from '../lib/format/time';
+  import { Button, IconButton, menu } from '../lib/ui';
+  import { router } from '../router';
+  import Banner from '../watch/Banner.svelte';
+  import Bars from '../watch/Bars.svelte';
+  import Buttons from '../watch/Buttons.svelte';
+  import Company from '../watch/Company.svelte';
+  import End from '../watch/End.svelte';
+  import Facts from '../watch/Facts.svelte';
+  import Flash from '../watch/Flash.svelte';
+  import NextUp from '../watch/NextUp.svelte';
+  import { recordMenu, canRecord, running } from '../watch/record.svelte';
+  import { stage, type Panel } from '../watch/stage.svelte';
+  import { louder, playPause, skip, skipBy } from '../watch/surface';
+  import Timeline from '../watch/Timeline.svelte';
+  import Titles from '../watch/Titles.svelte';
+  import { upNext } from '../watch/upnext.svelte';
+
+  /*
+   * The player. The picture, its last frame, the subtitles and the tuning card are drawn by frame/VideoHost.svelte under this page;
+   * here is what lies over them, or under them on a phone held upright.
+   */
+  const key = $derived(router.match?.params.key ?? '');
+  const deck = stage.deck;
+  const stacked = $derived(stage.stacked);
+  const live = $derived(player.isLive);
+  const channel = $derived(player.card?.kind === 'channel' || player.card?.kind === 'event');
+  const tv = $derived(look.tv);
+  /** The controls lie over the picture and may go away. */
+  const shown = $derived(stacked || (deck.shown && stage.panel !== 'strip'));
+  const up = $derived(!stacked && shown);
+  const noFoot = $derived(!shown || stage.panel === 'keep' || (stage.low && player.tune?.how === 'card'));
+  /** Nothing to press on a card that says why there is no picture, except the way out and other channels. */
+  const usable = $derived(!!player.session && player.status !== 'failed' && !player.tune && !player.zapping);
+  const skipTo = $derived(
+    player.session && !live ? skippable(player.position, player.duration, player.session.chapters) : undefined,
+  );
+  let bottom = $state<HTMLElement>();
+  let pane = $state<HTMLElement>();
+  /** On a TV nothing shows a tooltip: the name of the button in focus stands above it. */
+  let focused = $state({ say: '', x: 0 });
+  /** The channel before this one, offered for a few seconds after a change. */
+  let offer = $state.raw<Card>();
+  const recordings = data.recordings();
+
+  const later = (load: () => Promise<{ default: import('svelte').Component }>) => {
+    let had: Promise<{ default: import('svelte').Component }> | undefined;
+    return () => (had ??= load());
+  };
+  const PANELS: Partial<Record<Panel, () => Promise<{ default: import('svelte').Component }>>> = {
+    keep: later(() => import('../watch/Keep.svelte')),
+    episodes: later(() => import('../watch/Episodes.svelte')),
+    tracks: later(() => import('../watch/Tracks.svelte')),
+    quality: later(() => import('../watch/Quality.svelte')),
+    screens: later(() => import('../watch/Screens.svelte')),
+  };
+  const strip = later(() => import('../watch/Strip.svelte') as never) as () => Promise<
+    typeof import('../watch/Strip.svelte')
+  >;
+  const list = later(() => import('../watch/EpisodeList.svelte') as never) as () => Promise<
+    typeof import('../watch/EpisodeList.svelte')
+  >;
+  /** Sheets that were opened stay for their way out. */
+  let asked = $state<Panel[]>([]);
+  $effect(() => {
+    const p = stage.panel;
+    if (p && PANELS[p] && !asked.includes(p)) asked = [...asked, p];
+  });
+
+  // ---- what plays, and the address ----
+
+  /** Opened by its address: a reload, a bookmark, a link from another screen. Anything pressed in the app has started already. */
+  function begin() {
+    if (!key || player.target?.key === key || starting.key === key) return;
+    const left = takeLeft();
+    if (left && left.target.key === key) return player.restore(left);
+    void player.play({ key });
+    // A name for the card, from what is in memory over there: sooner than the provider.
+    void name(key).then((card) => {
+      if (card && !player.card && player.target?.key === key) player.card = card;
+    });
+  }
+  async function name(k: string): Promise<Card | undefined> {
+    if (k.startsWith('c:')) return (await data.channel(k).warm())?.card;
+    if (!/^[ms]:/.test(k)) return undefined;
+    const page = await data.title(k.split('/')[0]!).warm();
+    const e = page?.seasons?.flatMap((s) => s.episodes).find((x) => x.key === k);
+    return page && (e ? { ...page.card, key: k, kind: 'episode', ...(e.name ? { sub: e.name } : {}) } : page.card);
+  }
+  // Surfing and the next episode change what this page is about.
+  $effect(() => {
+    const on = player.target?.key;
+    if (on && untrack(() => on !== key && router.match?.name === 'watch'))
+      router.go(router.href('watch', { key: on }), { replace: true });
+  });
+  // Another address on the same page: Forward, or a link.
+  let last = '';
+  $effect(() => {
+    const k = key;
+    untrack(() => {
+      if (last && k !== last && player.target?.key !== k) begin();
+      last = k;
+    });
+  });
+  $effect(() => {
+    if (player.card) router.title = player.card.title;
+  });
+  $effect(() => {
+    if (player.changedAt < 0 || !player.previous || player.previous.key === player.card?.key || !player.session) {
+      offer = undefined;
+      return;
+    }
+    const wait = 6000 - (performance.now() - player.changedAt);
+    if (wait <= 0 && !player.tune) return;
+    offer = player.previous;
+    const t = setTimeout(() => (offer = undefined), Math.max(wait, 6000));
+    return () => clearTimeout(t);
+  });
+
+  /** Where they were before their place was moved a long way, offered while the picture settles; after that it is under More. */
+  let earlier = $state(false);
+  $effect(() => {
+    if (!player.session?.before || player.tune) return;
+    earlier = true;
+    const t = setTimeout(() => (earlier = false), 12_000);
+    return () => {
+      clearTimeout(t);
+      earlier = false;
+    };
+  });
+  const was = $derived(
+    player.session?.before &&
+      beforeWords(player.session.before, session.screen?.name, clock.minute, session.prefs.clock24),
+  );
+
+  // ---- when the controls are there ----
+
+  $effect(() => deck.hold('menu', !!menu.now));
+  $effect(() => deck.hold('panel', stage.panel !== ''));
+  $effect(() =>
+    deck.hold('paused', player.status === 'paused' || player.status === 'failed' || player.status === 'idle'),
+  );
+  $effect(() => deck.hold('opening', player.tune?.how === 'card'));
+  $effect(() => {
+    if (up || !bottom?.contains(document.activeElement)) return;
+    // What had the focus is going away: on a TV the picture takes it, elsewhere nothing needs it.
+    if (tv) pane?.focus({ preventScroll: true });
+    else (document.activeElement as HTMLElement).blur();
+  });
+  let atX = -1;
+  let atY = -1;
+  function moved(e: PointerEvent) {
+    // The browser also reports a pointer that rests while the page under it changes.
+    if (e.pointerType !== 'mouse' || (e.clientX === atX && e.clientY === atY)) return;
+    const first = atX < 0;
+    atX = e.clientX;
+    atY = e.clientY;
+    if (!first) deck.poke();
+  }
+  const holds = (why: string) => ({
+    onpointerenter: (e: PointerEvent) => e.pointerType === 'mouse' && deck.hold(why, true),
+    onpointerleave: () => deck.hold(why, false),
+  });
+  function wake() {
+    deck.poke(6000);
+    requestAnimationFrame(() => bottom && focusFirst(bottom));
+  }
+
+  // ---- keys ----
+
+  /** The focus is on something that is there to be pressed: the arrows move it, on a TV. */
+  const inBar = () =>
+    tv &&
+    ((deck.shown && !!bottom?.contains(document.activeElement)) ||
+      !!document.activeElement?.closest('header, .next, .over, .ways, .actions, .facts'));
+  const onLine = () => !!(document.activeElement as HTMLElement | null)?.closest('[role=slider]');
+  /** An arrow sideways: moves the focus while the controls are open on a TV, and the picture otherwise. */
+  function sideways(way: -1 | 1, repeat: boolean): void | false {
+    if (inBar() && !onLine()) {
+      deck.poke(6000);
+      return false;
+    }
+    // Left is the channel list from the first moment, also while the controls still show what was tuned.
+    if (tv && channel && player.atEdge && !onLine() && (way < 0 || !deck.shown)) {
+      if (way < 0) stage.panel = 'strip';
+      else wake();
+      return;
+    }
+    if (!usable) return tv ? false : undefined;
+    skipBy(player.step(way, repeat));
+    if (!stacked) deck.poke();
+  }
+  function upDown(way: -1 | 1): void | false {
+    if (inBar()) {
+      deck.poke(6000);
+      return false;
+    }
+    if (channel) return player.zap(way);
+    if (tv) return wake();
+    louder(way * 0.05);
+  }
+  function open(p: Panel) {
+    if (player.session) stage.toggle(p);
+  }
+  function record() {
+    if (!canRecord() || !bottom) return;
+    deck.poke();
+    const at = bottom.querySelector('[aria-label^="Record"]') ?? bottom;
+    menu.open(recordMenu(running(recordings.data)), { at, title: 'Record or keep' });
+  }
+  function star() {
+    const c = player.card;
+    if (!c || c.kind !== 'channel') return false;
+    const on = !marks.fav(c);
+    marks.setFavorite(c.key, on, c.title);
+    if (on) stage.say({ kind: 'say', say: `${c.title} is a favorite` });
+  }
+  function skipOrList() {
+    if (skipTo) return void player.seek(skipTo.to);
+    const c = player.card;
+    if (!c || (c.kind !== 'film' && c.kind !== 'episode')) return false;
+    const k = c.key.split('/')[0]!;
+    marks.setListed(k, !marks.listed({ key: k, ...(c.listed ? { listed: true } : {}) }), c.title);
+  }
+
+  onMount(() => {
+    begin();
+    deck.poke(tv ? 6000 : undefined);
+    const off = [
+      keys.bind('player', {
+        toggle: playPause,
+        skipBack: () => (skip(-1), deck.poke()),
+        skipAhead: () => (skip(1), deck.poke()),
+        nudgeBack: (p) => sideways(-1, p.repeat),
+        nudgeAhead: (p) => sideways(1, p.repeat),
+        up: () => upDown(1),
+        down: () => upDown(-1),
+        channelUp: () => (channel ? player.zap(1) : upNext.shown ? upNext.now() : player.playNext()),
+        channelDown: () => (channel ? player.zap(-1) : player.playPrev()),
+        channels: () => (channel ? stage.toggle('strip') : player.card?.kind === 'episode' ? open('episodes') : false),
+        last: () => player.last(),
+        mute: () => {
+          player.toggleMute();
+          stage.say({ kind: 'volume', level: player.muted ? 0 : player.volume });
+        },
+        fullscreen: () => void player.toggleFull(),
+        pip: () => void player.togglePip(),
+        captions: () => open('tracks'),
+        audio: () => open('tracks'),
+        quality: () => open('quality'),
+        favorite: star,
+        record,
+        skip: skipOrList,
+        next: () => (upNext.shown ? upNext.now() : player.playNext()),
+        live: () => (live ? player.toLive() : false),
+        info: () => void (stage.nerd = !stage.nerd),
+      }),
+      // Back takes away what lies over the picture before it leaves it.
+      keys.bind('global', {
+        back: () => {
+          if (router.layers > 0) return false;
+          if (upNext.refuse()) return;
+          if (player.status === 'ended') return void player.stop(); // nothing goes on in the corner
+          if (tv && deck.shown && player.status === 'playing') return deck.hide();
+          return false;
+        },
+      }),
+    ];
+    // Fingers belong to the player: no pull to refresh and no rubber band while it is open.
+    const root = document.documentElement;
+    root.style.overscrollBehavior = 'none';
+    return () => {
+      off.forEach((fn) => fn());
+      if (player.status === 'ended') void player.stop(); // an ended picture has no business in the corner
+      deck.stop();
+      stage.panel = '';
+      root.style.overscrollBehavior = '';
+    };
+  });
+  // Stopped, from here or from anywhere else: there is nothing to show.
+  $effect(() => {
+    if (player.status === 'idle' && last && !starting.key)
+      untrack(() => router.match?.name === 'watch' && router.back());
+  });
+  // What had the focus is gone (the next episode was refused, trouble is over): OK has to reach something.
+  $effect(() => {
+    if (!tv || up || upNext.shown || player.failure || stage.panel) return;
+    const t = setTimeout(() => document.activeElement === document.body && pane?.focus({ preventScroll: true }), 60);
+    return () => clearTimeout(t);
+  });
+  $effect(() => {
+    if (tv && !up && pane && !document.activeElement?.closest('[data-layer], .page')) focus(pane);
+  });
+</script>
+
+<svelte:window
+  onpointermove={moved}
+  onkeydown={(e) => {
+    if (e.key === 'Tab' && !stacked) deck.poke(6000);
+  }}
+/>
+
+<div
+  class={['page', { stacked, bare: !shown && !stage.panel, tv }]}
+  data-theme="dark"
+  style:opacity={player.pull ? Math.max(0, 1 - player.pull / 260) : null}
+>
+  {#if tv}<button
+      bind:this={pane}
+      type="button"
+      class="pane"
+      data-autofocus
+      aria-label="{player.card?.title ?? 'The picture'}. Press OK for the controls"
+      onclick={wake}
+    ></button>{/if}
+
+  <header class={['top', { gone: !shown }]} inert={!shown} {...holds('top')}>
+    <IconButton
+      icon={stacked ? 'down' : 'back'}
+      label={stacked ? 'Make it small' : 'Back'}
+      hint="Escape"
+      kind="bare"
+      onclick={() => router.back()}
+    />
+    <div class="what">
+      {#if !stacked}<Titles />{/if}
+    </div>
+    <div class="right" data-nav="row">
+      <Company />
+      {#if player.other.kind}<IconButton
+          icon={player.other.kind === 'airplay' ? 'airplay' : 'cast'}
+          label={player.other.kind === 'airplay' ? 'AirPlay' : 'Cast to a TV'}
+          kind="bare"
+          pressed={player.other.on}
+          onclick={() => void player.pickOther()}
+        />{/if}
+      {#if player.canPip && !tv && usable}<IconButton
+          icon="pip"
+          label="Picture in picture"
+          hint="p"
+          kind="bare"
+          pressed={player.pip}
+          onclick={() => void player.togglePip()}
+        />{/if}
+      {#if !stacked}<IconButton
+          icon="info"
+          label="What the picture really is"
+          hint="i"
+          kind="bare"
+          pressed={stage.nerd}
+          onclick={() => (stage.nerd = !stage.nerd)}
+        />{/if}
+      {#if stacked && player.canFull}<IconButton
+          icon="full"
+          label="Full screen"
+          kind="bare"
+          onclick={() => void player.toggleFull()}
+        />{/if}
+      {#if tv || player.isFull}<span class="t-head num clock">
+          {clockTime(clock.minute, session.prefs.clock24)}
+        </span>{/if}
+    </div>
+  </header>
+
+  {#if stage.nerd}<div class="facts"><Facts /></div>{/if}
+
+  <div class="over">
+    <Flash />
+    {#if !stacked}<Banner raised={up && stage.panel !== 'keep' && player.tune?.how !== 'card'} />
+    {:else if player.zapping || player.tune?.how === 'strip'}
+      <!-- The name is under the picture already; how long it takes is here. -->
+      <span class="fill">
+        <Bars since={player.tune?.since} full={/bytes|picture/.test(player.tune?.stage ?? '')} />
+      </span>
+    {/if}
+    {#if skipTo && !stage.panel}
+      <span class={['skip', { raised: up && !stacked }]}>
+        <Button kind="over" icon="next" onclick={() => player.seek(skipTo.to)}>{skipTo.label}</Button>
+      </span>
+    {/if}
+    {#if player.slip !== undefined && !stage.panel}
+      <span class={['last', { raised: up && !stacked }]}>
+        <Button kind="over" size="s" icon="back" onclick={player.regret}>Back to {place(player.slip)}</Button>
+      </span>
+    {:else if earlier && was && !skipTo && !stage.panel && player.status !== 'ended'}
+      <span class={['last', { raised: up && !stacked }]}>
+        <Button
+          kind="over"
+          size="s"
+          icon="back"
+          note={was.note}
+          onclick={() => ((earlier = false), player.seek(player.session!.before!.pos))}
+        >
+          {was.label}
+        </Button>
+      </span>
+    {/if}
+    {#if offer && !player.zapping && !stage.panel}
+      <span class={['last', { raised: up && !stacked, low: !player.tune }]}>
+        <Button kind="over" size="s" icon="back" onclick={() => player.last()}>Back to {offer.title}</Button>
+      </span>
+    {/if}
+  </div>
+
+  <div class="over"><End /></div>
+  <NextUp raised={up && !stacked} />
+
+  {#if stacked}
+    <div class="under">
+      <div class="lead"><Titles roomy /></div>
+      <div class={{ idle: !usable }} inert={!usable}><Timeline under /></div>
+      <div inert={!player.session}><Buttons part="transport" block /></div>
+      <Buttons part="tools" block />
+      {#if channel}
+        {#await strip() then m}<m.default inline />{/await}
+      {:else if player.card?.kind === 'episode'}
+        <div class="list">{#await list() then m}<m.default />{/await}</div>
+      {/if}
+    </div>
+  {:else}
+    <footer
+      bind:this={bottom}
+      class={['bottom', { gone: noFoot }]}
+      inert={noFoot}
+      {...holds('bottom')}
+      onfocusin={(e) => {
+        const el = (e.target as HTMLElement).closest('button[aria-label]');
+        const r = el?.getBoundingClientRect();
+        focused = { say: el?.getAttribute('aria-label') ?? '', x: r ? r.left + r.width / 2 : 0 };
+      }}
+      onfocusout={() => (focused = { say: '', x: 0 })}
+    >
+      {#if player.tune?.how !== 'card' && !player.failure?.opening}
+        <div class={{ idle: !usable }} inert={!usable}><Timeline /></div>
+      {/if}
+      <div class="rows">
+        <Buttons part="transport" />
+        <Buttons part="tools" />
+        {#if tv && focused.say}<p class="t-label word" aria-hidden="true" style:left="{focused.x}px">
+            {focused.say}
+          </p>{/if}
+      </div>
+    </footer>
+  {/if}
+
+  {#if stage.panel === 'strip' && !stacked}
+    <button type="button" class="aside" tabindex="-1" aria-label="Close the channels" onclick={() => (stage.panel = '')}
+    ></button>
+    {#await strip() then m}<m.default />{/await}
+  {/if}
+  {#each asked as p (p)}
+    {#if p !== 'keep' || stage.panel === 'keep'}{#await PANELS[p]!() then m}<m.default />{/await}{/if}
+  {/each}
+</div>
+
+<style>
+  .page {
+    position: fixed;
+    inset: 0;
+    color: var(--over-ink);
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .bare:not(.tv) {
+    cursor: none;
+  }
+  .pane {
+    position: absolute;
+    inset: 0;
+    outline: none !important;
+    pointer-events: none;
+  }
+
+  .top,
+  .bottom {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 2;
+    pointer-events: auto;
+    transition:
+      opacity var(--calm) linear,
+      transform var(--calm) var(--ease);
+  }
+  .top {
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--s12);
+    padding: calc(var(--s16) + env(safe-area-inset-top, 0px)) calc(var(--s24) + env(safe-area-inset-right, 0px))
+      var(--s48) calc(var(--s16) + env(safe-area-inset-left, 0px));
+    background: linear-gradient(to bottom, var(--over), var(--over-soft) 50%, var(--over-clear));
+  }
+  .bottom {
+    bottom: 0;
+    display: grid;
+    gap: var(--s4);
+    padding: var(--s72) calc(var(--s24) + env(safe-area-inset-right, 0px))
+      calc(var(--s16) + env(safe-area-inset-bottom, 0px)) calc(var(--s24) + env(safe-area-inset-left, 0px));
+    background: linear-gradient(to top, var(--over), var(--over-soft) 55%, var(--over-clear));
+  }
+  /* The shade is not something to press: a click on it is a click on the picture. */
+  .top,
+  .bottom {
+    pointer-events: none;
+  }
+  .top > :global(*),
+  .bottom > :global(*) {
+    pointer-events: auto;
+  }
+  .gone {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--calm) linear,
+      transform var(--calm) var(--ease),
+      visibility 0s var(--calm);
+  }
+  .top.gone {
+    transform: translateY(-0.5rem);
+  }
+  .bottom.gone {
+    transform: translateY(0.5rem);
+  }
+  .what {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    pointer-events: none;
+  }
+  .what > :global(*) {
+    pointer-events: auto;
+  }
+  .right,
+  .rows {
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+  }
+  .right :global(.ib:hover) {
+    background: var(--over-far);
+  }
+  .clock {
+    margin-left: var(--s8);
+  }
+  .rows {
+    justify-content: space-between;
+    gap: var(--s16);
+  }
+  .idle {
+    opacity: 0.35;
+  }
+  .facts {
+    position: absolute;
+    top: calc(4.75rem + env(safe-area-inset-top, 0px));
+    right: calc(var(--s24) + env(safe-area-inset-right, 0px));
+    z-index: 3;
+  }
+  .over {
+    position: absolute;
+    inset: 0;
+  }
+  .over > :global(*) {
+    pointer-events: none;
+  }
+  .skip,
+  .last {
+    position: absolute;
+    z-index: 3;
+    bottom: calc(var(--s24) + env(safe-area-inset-bottom, 0px));
+    transition: transform var(--calm) var(--ease);
+    animation: in var(--calm) var(--ease);
+  }
+  .skip > :global(*),
+  .last > :global(*) {
+    pointer-events: auto;
+  }
+  .skip {
+    right: calc(var(--s24) + env(safe-area-inset-right, 0px));
+  }
+  .last {
+    right: calc(var(--s24) + env(safe-area-inset-right, 0px));
+    max-width: min(18rem, 40vw);
+  }
+  .skip.raised,
+  .last.raised {
+    transform: translateY(-6.5rem);
+  }
+  .aside {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: auto;
+    cursor: default;
+    background: linear-gradient(to right, var(--over) 20rem, var(--over-clear) 60%);
+    animation: fade var(--calm) linear;
+  }
+  @keyframes in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .tv .top {
+    padding: 1.8334rem 2.6667rem var(--s48);
+  }
+  .tv .bottom {
+    padding: var(--s72) 2.6667rem 3.25rem;
+  }
+  .rows {
+    position: relative;
+  }
+  .word {
+    position: fixed;
+    bottom: 1.25rem;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+  .tv .facts {
+    top: 6rem;
+    right: 2.6667rem;
+  }
+  .tv .skip,
+  .tv .last {
+    right: 2.6667rem;
+    bottom: 1.8334rem;
+  }
+  .tv .skip.raised,
+  .tv .last.raised {
+    transform: translateY(-8.5rem);
+  }
+
+  /* A phone held upright: a bar, the picture, and the rest of the room for everything else. */
+  .stacked {
+    display: flex;
+    flex-direction: column;
+    --pic: 56.25vw;
+  }
+  .stacked .top {
+    position: static;
+    flex: none;
+    height: calc(3.25rem + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) var(--s8) 0;
+    background: var(--glass-0);
+    pointer-events: auto;
+  }
+  .stacked .over {
+    top: calc(3.25rem + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    height: var(--pic);
+  }
+  /* Under the picture it is about, over the words it repeats. */
+  .stacked .facts {
+    top: calc(3.25rem + env(safe-area-inset-top, 0px) + var(--pic));
+    inset-inline: 0;
+    display: grid;
+    padding: var(--s8);
+    background: var(--glass-0);
+  }
+  .stacked .facts > :global(aside) {
+    width: 100%;
+    max-width: none;
+    background: var(--glass-1);
+  }
+  .stacked .skip,
+  .stacked .last {
+    right: var(--s8);
+    bottom: var(--s8);
+  }
+  .fill {
+    position: absolute;
+    left: var(--s16);
+    bottom: var(--s16);
+  }
+  .under {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: var(--s12);
+    min-height: 0;
+    margin-top: var(--pic);
+    padding-top: var(--s16);
+    background: var(--glass-0);
+    color: var(--ink-1);
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  .under > :global(:not(.strip)) {
+    flex: none;
+    padding-inline: var(--s16);
+  }
+  .under > .list {
+    --gutter: var(--s16);
+    flex: 1;
+    min-height: 0;
+    padding-top: var(--s4);
+    padding-bottom: calc(var(--s16) + env(safe-area-inset-bottom, 0px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 -1px var(--line-1);
+  }
+  .under > :global(.strip) {
+    box-shadow: 0 -1px var(--line-1);
+    padding-top: var(--s12);
+  }
+</style>

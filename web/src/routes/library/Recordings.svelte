@@ -1,0 +1,391 @@
+<script lang="ts">
+  import { play, playCard } from '../../lib/actions';
+  import { data, marks, session, type Recording, type Series } from '../../lib/api';
+  import { clock } from '../../lib/clock.svelte';
+  import { ago, dayName, left, midway, through, when } from '../../lib/format/time';
+  import { many, size } from '../../lib/format/words';
+  import { shelve, upNext, type Group } from '../../lib/series/shelf';
+  import { Button, contextMenu, EmptyState, Icon, IconButton, menu, Plate, Progress, RowCard, tip } from '../../lib/ui';
+  import { router } from '../../router';
+  import { openSeries } from '../../series/open';
+  import Coming from './Coming.svelte';
+  import Head from './Head.svelte';
+  import OneSeries from './OneSeries.svelte';
+  import { channelOf, isGone, lengthOf, recordingMenu, remove, stopNow } from './recordings';
+
+  let { recordings }: { recordings: Recording[] } = $props();
+
+  const rules = data.series();
+  // Free space is for adults: it comes with the settings of the house.
+  const house = $derived(session.kid ? undefined : data.house());
+  const now = $derived(clock.minute);
+  const h24 = $derived(session.prefs.clock24);
+  const here = $derived(recordings.filter((r) => !isGone(r)));
+  const of = (...states: string[]) => here.filter((r) => states.includes(r.state));
+  const running = $derived(of('recording'));
+  const ahead = $derived([...of('waiting'), ...of('scheduled').sort((a, b) => a.start - b.start)]);
+  /** Enough for the coming days; the rest is one press away. */
+  const FEW = 6;
+  let all = $state(false);
+  const coming = $derived(all ? ahead : ahead.slice(0, FEW));
+  const missed = $derived(of('missed').sort((a, b) => b.start - a.start));
+  const series = $derived((rules.data ?? []).filter((s) => !marks.gone(`series/${s.id}`)));
+  const ruleOf = (r: Recording): Series | undefined => series.find((s) => s.id === r.series);
+
+  const seen = (r: Recording) => marks.seen(r.card);
+  const shelves = $derived(shelve(here, series, seen));
+  const show = $derived(router.match?.query.get('show'));
+  const one = $derived(show ? shelves.groups.find((g) => g.id === show) : undefined);
+
+  const used = $derived(here.reduce((n, r) => n + (r.bytes ?? 0), 0));
+  const free = $derived(house?.data?.disk.freeBytes);
+  const grown = $derived(!session.kid);
+  const items = (r: Recording) => recordingMenu(r, ruleOf(r));
+  const openMenu = (r: Recording) => (e: MouseEvent) =>
+    menu.open(items(r), { at: e.currentTarget as Element, title: r.card.title });
+
+  const about = (r: Recording): string =>
+    [
+      channelOf(r),
+      midway(daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now)),
+      lengthOf(r),
+      r.bytes ? size(r.bytes) : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+  const daysAgo = (t: number) => now - t > 12 * 3600;
+  const howFar = (g: Group): string => {
+    const next = g.series?.next;
+    const has = g.episodes.length
+      ? g.unseen
+        ? `${many(g.unseen, 'episode')} to watch`
+        : `${many(g.episodes.length, 'episode')}, all watched`
+      : '';
+    const then = next
+      ? `next ${midway(when(next.start, now, h24))}`
+      : g.series
+        ? g.series.coming.length
+          ? ''
+          : 'nothing on the schedule yet'
+        : '';
+    const words = [has, then].filter(Boolean).join(', ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+</script>
+
+{#if one}<OneSeries group={one} {seen} />{:else}
+  <Head title="Recordings">
+    {#if grown}<Button icon="record" onclick={() => openSeries()}>Record a show</Button>{/if}
+  </Head>
+
+  {#if used > 0 || free}
+    <div class="room">
+      <p class="t-label num">
+        {used ? `${size(used)} of recordings` : 'Room for recordings'}{#if free}<span class="ink-2">
+            {size(free)} free
+          </span>{/if}
+      </p>
+      {#if free}<Progress value={used / (used + free)} label="Space the recordings take" />{/if}
+    </div>
+  {/if}
+
+  {#if !here.length && !series.length}
+    <EmptyState
+      title="Nothing recorded"
+      say="Press Record on anything in the guide, or name a show to record every time it is on. It doesn't have to be on today."
+      icon="record"
+    >
+      {#if grown}<Button kind="primary" onclick={() => openSeries()}>Record a show</Button>{/if}
+      <Button href={router.href('guide')}>Open the guide</Button>
+    </EmptyState>
+  {/if}
+
+  <div class="stack">
+    {#each running as r (r.id)}
+      <section
+        class="now"
+        data-hue={r.card.hue}
+        aria-label="Recording now"
+        {@attach contextMenu(
+          () => items(r),
+          () => r.card.title,
+        )}
+      >
+        <div class="words">
+          <p class="t-label state">
+            <span class="lamp"></span><span class="cut">
+              {r.since ? 'Recording now on' : 'Waiting for the picture of'}
+              {channelOf(r)}
+            </span>
+          </p>
+          <h2 class="t-title cut-2">{r.card.title}</h2>
+          <div class="rail t-small num">
+            <span>{when(r.since ?? r.start, now, h24)}</span>
+            <Progress value={through(r.start, r.stop, now)} hue label={left(r.stop - now)} />
+            <span>{left(r.stop - now)}</span>
+          </div>
+        </div>
+        <div class="do" data-nav="row">
+          <Button kind="primary" icon="play" onclick={() => playCard(r.card)}>Watch from the start</Button>
+          <Button icon="tv" onclick={() => play({ key: r.channel })}>Watch live</Button>
+          {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>Stop and keep</Button>{/if}
+          <IconButton icon="more" label="More for {r.card.title}" onclick={openMenu(r)} />
+        </div>
+      </section>
+    {/each}
+
+    {#if ahead.length}
+      <section aria-labelledby="r-coming">
+        <h2 id="r-coming" class="t-head">Next recordings</h2>
+        <Coming list={coming} {ruleOf} />
+        {#if ahead.length > coming.length}
+          <Button size="s" kind="quiet" onclick={() => (all = true)}>Show all {ahead.length}</Button>
+        {/if}
+      </section>
+    {/if}
+
+    {#if rules.error && !rules.data}
+      <p class="t-label ink-2">Which series are recorded can't be told right now. {rules.error.message}</p>
+    {/if}
+    {#if shelves.groups.length}
+      <section aria-labelledby="r-series">
+        <h2 id="r-series" class="t-head">Shows</h2>
+        <ul class="shows" data-nav="grid">
+          {#each shelves.groups as g (g.id)}
+            {const next = $derived(upNext(g, seen))}
+            <li>
+              <a
+                class="show"
+                href={router.href('library', { tab: 'recordings' }, { show: g.id })}
+                data-fk="show/{g.id}"
+              >
+                {#if g.series}<Plate
+                    name={g.series.channelName}
+                    logo={g.series.card.logo}
+                    plate={g.series.card.plate}
+                    hue={g.series.card.hue}
+                    width={5}
+                  />{:else}<Plate
+                    name={g.channel}
+                    logo={g.episodes[0]?.card.logo}
+                    plate={g.episodes[0]?.card.plate}
+                    hue={g.episodes[0]?.card.hue}
+                    width={5}
+                  />{/if}
+                <span class="what">
+                  <span class="t-head cut">{g.title}</span>
+                  <span class="t-small ink-2 cut-2 num">{howFar(g)}</span>
+                  {#if g.bytes}<span class="t-small ink-3 num">{size(g.bytes)}</span>{/if}
+                </span>
+              </a>
+              {#if next}<IconButton
+                  icon="play"
+                  label="Play {g.title}, {dayName(next.start, now)}"
+                  onclick={() => playCard(next.card)}
+                />{/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    {#if shelves.single.length}
+      <section aria-labelledby="r-done">
+        <h2 id="r-done" class="t-head">Recorded</h2>
+        <div class="rows" data-nav="list">
+          {#each shelves.single as r (r.id)}
+            <RowCard card={r.card} sub={about(r)} menu={() => items(r)}>
+              {#snippet trailing()}
+                {#if r.note}<span class="ink-2 note" {@attach tip(() => r.note ?? '')}>
+                    <Icon name="warn" size={1.125} /><span class="t-small cut">{r.note}</span>
+                  </span>{/if}
+                <IconButton icon="more" label="More for {r.card.title}" size="s" tabindex={-1} onclick={openMenu(r)} />
+              {/snippet}
+            </RowCard>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
+    {#if missed.length}
+      <section aria-labelledby="r-missed">
+        <h2 id="r-missed" class="t-head">Missed</h2>
+        <ul class="rows" data-nav="list">
+          {#each missed as r (r.id)}
+            <li>
+              <button type="button" class="line" onclick={openMenu(r)}>
+                <span class="what">
+                  <span class="t-label cut">{r.card.title}</span>
+                  <span class="t-small ink-2 cut num">{channelOf(r)}, {midway(when(r.start, now, h24))}</span>
+                </span>
+                <span class="why t-label ink-2">{r.note ?? 'It could not be recorded.'}</span>
+              </button>
+              {#if grown}<IconButton
+                  icon="close"
+                  label="Take {r.card.title} off the list"
+                  size="s"
+                  tabindex={-1}
+                  onclick={() => remove(r)}
+                />{/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .room {
+    display: grid;
+    gap: var(--s8);
+    max-width: 26rem;
+    margin-bottom: var(--s24);
+  }
+  .room p {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s16);
+  }
+  .stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s32);
+    max-width: 60rem;
+  }
+  .now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s16) var(--s24);
+    padding: var(--s24);
+    border-radius: var(--tube);
+    corner-shape: squircle;
+    background: var(--wash);
+  }
+  .now .words {
+    display: grid;
+    flex: 1 1 20rem;
+    gap: var(--s8);
+    min-width: 0;
+  }
+  .now .do > :global(.plain) {
+    background: var(--glass-0);
+  }
+  .state {
+    display: flex;
+    align-items: center;
+    gap: var(--s8);
+    color: var(--ink-2);
+  }
+  .lamp {
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: var(--lamp);
+  }
+  .rail {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: var(--ink-2);
+  }
+  .rail > :global(.progress) {
+    flex: 1;
+  }
+  .do {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s8);
+  }
+  h2.t-head {
+    margin-bottom: var(--s4);
+  }
+  .rows {
+    margin-inline: calc(-1 * var(--s8));
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s8);
+    padding-right: var(--s8);
+    border-radius: var(--round);
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: var(--s16);
+    min-width: 0;
+    min-height: 4rem;
+    padding: 0.5rem var(--s8);
+    border-radius: var(--round);
+    outline-offset: calc(-1 * var(--focus)) !important;
+  }
+  .what {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 0.125rem;
+  }
+  .shows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: var(--s12);
+    margin-top: var(--s8);
+  }
+  .shows li {
+    padding: var(--s12);
+    border-radius: var(--tube);
+    corner-shape: squircle;
+    background: var(--glass-2);
+  }
+  .show {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: var(--s16);
+    min-width: 0;
+    min-height: 4.5rem;
+    border-radius: var(--round);
+  }
+  .why {
+    flex: 0 1 45%;
+  }
+  .note {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    max-width: 40%;
+  }
+  .note > :global(svg) {
+    flex: none;
+    color: var(--warn);
+  }
+  @media (hover: hover) {
+    .rows li:hover {
+      background: var(--glass-2);
+    }
+    .shows li:hover {
+      background: var(--glass-3);
+    }
+  }
+  @media (max-width: 699px) {
+    .line {
+      gap: var(--s12);
+    }
+    .why {
+      display: none;
+    }
+    .note .cut {
+      display: none;
+    }
+    .now {
+      padding: var(--s16);
+    }
+  }
+</style>

@@ -1,0 +1,171 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { notices, type NoticeItem } from '../api/stores.svelte';
+  import Icon from './Icon.svelte';
+  import IconButton from './IconButton.svelte';
+
+  let home = $state<HTMLElement>();
+  let box = $state<HTMLElement>();
+  let last = 0;
+  /** What had focus before somebody moved to a button here. */
+  let from: HTMLElement | null = null;
+
+  /**
+   * An open sheet makes everything outside it dead to a press, whatever lies on top, so Undo has to be inside the sheet. Notices
+   * move into the one that is open and out of it again when it closes.
+   */
+  function place(again: boolean) {
+    if (!box || !home) return;
+    const sheets = document.querySelectorAll<HTMLElement>('dialog[open]');
+    const at = sheets[sheets.length - 1] ?? home;
+    if (box.parentElement !== at) {
+      at.append(box); // this also closes it
+      again = true;
+    }
+    if (!again || !box.showPopover) return;
+    if (box.matches(':popover-open')) box.hidePopover();
+    box.showPopover();
+  }
+  const some = $derived(notices.items.length > 0);
+  $effect(() => {
+    if (!some) return;
+    const watch = new MutationObserver(() => place(false));
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+    return () => watch.disconnect();
+  });
+  $effect(() => {
+    const newest = notices.items[notices.items.length - 1]?.id ?? 0;
+    untrack(() => {
+      if (newest > last) place(true);
+      last = Math.max(last, newest);
+    });
+  });
+
+  /** Gone with the focus in it: back to where the person was. */
+  const leaving = (el: HTMLElement) => () => {
+    if (el.contains(document.activeElement) && from?.isConnected) from.focus({ preventScroll: true });
+  };
+  const act = (n: NoticeItem, el: Element) => {
+    const back = el.closest('.notices')?.contains(document.activeElement) ? from : null;
+    notices.close(n.id);
+    if (back?.isConnected) back.focus({ preventScroll: true });
+    n.action?.run();
+  };
+</script>
+
+<div bind:this={home}>
+  <div
+    bind:this={box}
+    class="notices"
+    popover="manual"
+    role="status"
+    aria-live="polite"
+    data-fixed
+    data-dock
+    onfocusin={(e) => {
+      const was = e.relatedTarget as HTMLElement | null;
+      if (was && !box?.contains(was)) from = was;
+    }}
+  >
+    {#each notices.items as n (n.id)}
+      <div
+        class={['notice', n.kind]}
+        role="group"
+        onpointerenter={() => notices.hold(n.id)}
+        onpointerleave={() => notices.release(n.id)}
+        onfocusin={() => notices.hold(n.id)}
+        onfocusout={() => notices.release(n.id)}
+        {@attach (el) => leaving(el as HTMLElement)}
+      >
+        {#if n.kind !== 'info'}<span class="mark">
+            <Icon name={n.kind === 'good' ? 'check' : 'warn'} size={1.25} />
+          </span>{/if}
+        <p class="t-label">{n.say}</p>
+        {#if n.action}
+          <button type="button" class="act t-label" data-offer onclick={(e) => act(n, e.currentTarget)}>
+            {n.action.label}
+          </button>
+        {/if}
+        <IconButton icon="close" label="Dismiss" size="s" onclick={() => notices.close(n.id)} />
+      </div>
+    {/each}
+  </div>
+</div>
+
+<style>
+  .notices {
+    position: fixed;
+    inset: auto auto calc(var(--s24) + var(--tabs) + var(--dock) + var(--foot) + var(--ask)) var(--gutter);
+    z-index: 80;
+    display: grid;
+    gap: var(--s8);
+    width: max-content;
+    max-width: min(30rem, calc(100vw - 2 * var(--gutter)));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-1);
+    overflow: visible;
+    pointer-events: none;
+  }
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: var(--s12);
+    padding: 0.375rem 0.375rem 0.375rem var(--s16);
+    border-radius: 12px;
+    background: var(--glass-3);
+    box-shadow: var(--shadow);
+    pointer-events: auto;
+    animation: in var(--calm) var(--ease);
+  }
+  p {
+    flex: 1;
+    padding-block: 0.375rem;
+  }
+  .mark {
+    color: var(--ink-2);
+  }
+  .warn .mark {
+    color: var(--warn);
+  }
+  .act {
+    flex: none;
+    min-height: 2rem;
+    padding: 0 0.625rem;
+    border-radius: 6px;
+    font-weight: 640;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+  .act:hover {
+    background: var(--glass-4);
+  }
+  @media (max-width: 999px) {
+    :global(:root:not([data-tv])) .notices {
+      inset-inline: var(--s8);
+      bottom: calc(var(--s8) + var(--tabs) + var(--dock) + var(--foot) + var(--ask));
+      width: auto;
+      max-width: none;
+    }
+  }
+  /* Over the picture the lower left is where the name of the channel being surfed to stands: notices go under the titles. */
+  :global(:root[data-picture]) .notices {
+    inset: calc(5.25rem + env(safe-area-inset-top, 0px)) auto auto var(--gutter);
+    width: max-content;
+    max-width: min(30rem, calc(100vw - 2 * var(--gutter)));
+  }
+  @media (min-width: 1000px) {
+    :global(:root[data-picture][data-strip]) .notices {
+      left: calc(28rem + var(--gutter));
+    }
+  }
+  @keyframes in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+</style>

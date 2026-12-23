@@ -1,0 +1,499 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Beat, Conflict, PlayRequest, Session } from '../api/types';
+import type { EngineEvents } from './engine';
+
+/*
+ * What must not break (AGENTS.md, T2): a place is never lost, whatever ends the playing. The server, the engine and the video
+ * element are stand-ins; the rules under test are the player's own.
+ */
+const h = vi.hoisted(() => ({
+  play: vi.fn(),
+  beat: vi.fn(),
+  stop: vi.fn(),
+  beacons: [] as { id: string; beat: Beat; end: boolean }[],
+  engine: undefined as EngineEvents | undefined,
+  /** How long the engine knows it to be; undefined while its list grows. */
+  long: undefined as number | undefined,
+  destroyed: 0,
+  told: new Map<string, (data: unknown) => void>(),
+}));
+
+vi.mock('../api/client', async (load) => {
+  const real = await load<typeof import('../api/client')>();
+  return {
+    ...real,
+    api: { ...real.api, play: h.play, beat: h.beat, stop: h.stop },
+    beacon: (id: string, beat: Beat, end: boolean) => {
+      h.beacons.push({ id, beat, end });
+      return true;
+    },
+  };
+});
+vi.mock('../api/events.svelte', () => ({
+  events: {
+    on: (name: string, fn: (data: unknown) => void) => {
+      h.told.set(name, fn);
+      return () => h.told.delete(name);
+    },
+  },
+}));
+vi.mock('../api/caps', () => ({ caps: async () => ({ nativeHls: true, mse: true }) }));
+vi.mock('./engine', () => ({
+  nativeEngine: (_v: unknown, _s: unknown, on: EngineEvents) => {
+    h.engine = on;
+    return {
+      wall: (at: number) => 1_800_000_000 + at,
+      media: () => undefined,
+      length: () => h.long,
+      edge: () => undefined,
+      setAudio() {},
+      setText() {},
+      speed: () => undefined,
+      destroy: () => h.destroyed++,
+    };
+  },
+}));
+
+const { player } = await import('./player.svelte');
+const { ApiError, ConflictError } = await import('../api/client');
+
+const film = (id: string, more: Partial<Session> = {}): Session => ({
+  id,
+  key: 'm:dune-2021',
+  kind: 'film',
+  mode: 'file',
+  url: `m/${id}/file`,
+  card: { key: 'm:dune-2021', kind: 'film', title: 'Dune' },
+  start: 0,
+  duration: 6000,
+  quality: { measured: true },
+  path: 'as is',
+  ...more,
+});
+
+const sheet = (options: Conflict['options'], title = 'Mila is watching'): Conflict => ({
+  id: 'q1',
+  title,
+  body: '',
+  holder: { state: 'busy', say: '' },
+  options,
+});
+
+/** Enough of a video element: a clock we can set and a frame we can show. */
+class Screen extends EventTarget {
+  currentTime = 0;
+  duration = 6000;
+  paused = true;
+  ended = false;
+  volume = 1;
+  muted = false;
+  playbackRate = 1;
+  readyState = 4;
+  seeking = false;
+  videoWidth = 640;
+  videoHeight = 360;
+  buffered = { length: 0, start: () => 0, end: () => 0 };
+  seekable = { length: 0, start: () => 0, end: () => 0 };
+  frames: (() => void)[] = [];
+  play = async () => {
+    this.paused = false;
+    this.dispatchEvent(new Event('playing'));
+  };
+  pause = () => {
+    if (this.paused) return;
+    this.paused = true;
+    this.dispatchEvent(new Event('pause'));
+  };
+  requestVideoFrameCallback = (fn: () => void) => this.frames.push(fn);
+  at(seconds: number) {
+    this.currentTime = seconds;
+    this.dispatchEvent(new Event('timeupdate'));
+  }
+  show() {
+    this.dispatchEvent(new Event('loadedmetadata'));
+    this.frames.splice(0).forEach((fn) => fn());
+  }
+}
+let screen: Screen;
+let release: () => void;
+const settle = () => vi.advanceTimersByTimeAsync(20);
+
+async function watching(id = 's1', at = 1200) {
+  h.play.mockResolvedValueOnce(film(id));
+  void player.play({ key: 'm:dune-2021' });
+  await settle();
+  screen.show();
+  await settle();
+  screen.at(at);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  h.play.mockReset();
+  h.beat.mockReset().mockResolvedValue({ ok: true });
+  h.stop.mockReset().mockResolvedValue(undefined);
+  h.beacons.length = 0;
+  h.destroyed = 0;
+  h.long = 6000;
+  screen = new Screen();
+  release = player.adopt(screen as unknown as HTMLVideoElement);
+});
+afterEach(() => {
+  release();
+  vi.useRealTimers();
+});
+
+describe('a place is never lost', () => {
+  it('goes with the last word when it is stopped', async () => {
+    await watching();
+    await player.stop();
+    expect(h.beacons.at(-1)).toMatchObject({ id: 's1', end: true, beat: { pos: 1200 } });
+    expect(player.status).toBe('idle');
+  });
+  it('is said before something else is opened', async () => {
+    await watching();
+    h.play.mockResolvedValueOnce(film('s2'));
+    void player.play({ key: 'c:us:cnn' });
+    await settle();
+    expect(last()).toMatchObject({ replace: 's1', last: { pos: 1200, key: 'm:dune-2021' } });
+    expect(last().again).toBeUndefined();
+  });
+  it('is said when the page goes away', async () => {
+    await watching();
+    dispatchEvent(new Event('pagehide'));
+    expect(h.beacons.at(-1)).toMatchObject({ end: true, beat: { pos: 1200 } });
+  });
+  it('is where a fresh session starts when the engine gives up, once', async () => {
+    await watching();
+    h.play.mockResolvedValueOnce(film('s2'));
+    h.engine!.dead('network');
+    await settle();
+    expect((h.play.mock.calls[1]![0] as PlayRequest).target).toMatchObject({ key: 'm:dune-2021', at: 1200 });
+    screen.show();
+    await settle();
+    screen.at(1210);
+    h.engine!.dead('network');
+    await settle();
+    expect(h.play).toHaveBeenCalledTimes(2);
+    expect(player.failure).toMatchObject({ code: 'lost', opening: false });
+    h.play.mockResolvedValueOnce(film('s3'));
+    player.retry();
+    await settle();
+    expect((h.play.mock.calls[2]![0] as PlayRequest).target.at).toBe(1210);
+  });
+  it('is asked for again when the server let a paused session go', async () => {
+    await watching();
+    player.pause();
+    h.beat.mockRejectedValue(new ApiError(410, 'gone', 'This is no longer playing.'));
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(h.play).toHaveBeenCalledTimes(1);
+    h.play.mockResolvedValueOnce(film('s2'));
+    player.resume();
+    await settle();
+    expect((h.play.mock.calls[1]![0] as PlayRequest).target.at).toBe(1200);
+  });
+});
+
+describe('waiting', () => {
+  const never = (_r: unknown, o: { signal: AbortSignal }) =>
+    new Promise((_ok, no) => o.signal.addEventListener('abort', () => no(new DOMException('', 'AbortError'))));
+
+  it('blames the provider only when the house says so', async () => {
+    h.play.mockImplementationOnce(never);
+    void player.play({ key: 'c:us:cnn' });
+    await vi.advanceTimersByTimeAsync(34_100);
+    expect(player.failure).toMatchObject({ code: 'no_answer', opening: true });
+
+    h.play.mockResolvedValueOnce(film('s0'));
+    h.beat.mockRejectedValueOnce(new Error('offline'));
+    void player.play({ key: 'c:us:abc' });
+    await vi.advanceTimersByTimeAsync(34_100);
+    expect(player.failure).toMatchObject({ code: 'lost' });
+  });
+  it('gives a slow screen more time, and its own words', async () => {
+    h.play.mockResolvedValueOnce(film('s1'));
+    h.beat.mockResolvedValue({ ok: true, fetch: { source: 'movie:1' } }); // the house has the picture
+    void player.play({ key: 'm:film-2020' });
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(player.failure).toBeUndefined();
+    expect(player.tune).toMatchObject({ stage: 'picture' });
+    await vi.advanceTimersByTimeAsync(36_000);
+    expect(player.failure).toMatchObject({ code: 'no_picture' });
+  });
+  it('tunes once after a run of presses', async () => {
+    await watching();
+    const card = (n: number) => ({ key: `c:us:${n}`, kind: 'channel', title: String(n) });
+    player.lineup = [1, 2, 3, 4].map(card);
+    h.play.mockResolvedValue(film('s2'));
+    player.zap(1);
+    player.zap(1);
+    player.zap(1);
+    expect(player.zapping?.key).toBe('c:us:3');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(h.play).toHaveBeenCalledTimes(2);
+    expect((h.play.mock.calls[1]![0] as PlayRequest).target.key).toBe('c:us:3');
+    player.lineup = [];
+  });
+});
+
+describe('someone else has the line', () => {
+  it('asks, and goes on with what was playing when the question is closed', async () => {
+    await watching();
+    h.play.mockRejectedValueOnce(new ConflictError(sheet([{ id: 'join', label: 'Watch it too' }])));
+    void player.play({ key: 'c:us:cnn' });
+    await settle();
+    expect(player.status).toBe('conflict');
+    expect(h.destroyed).toBe(0);
+    player.dismissConflict();
+    await settle();
+    expect(player.status).toBe('playing');
+    expect(player.card?.key).toBe('m:dune-2021');
+  });
+});
+
+const last = () => h.play.mock.calls.at(-1)![0] as PlayRequest;
+
+describe('a picture that will not decode', () => {
+  it('is asked for again converted, at the same place, and only then given up', async () => {
+    await watching();
+    h.play.mockResolvedValueOnce(film('s2'));
+    h.engine!.dead('media');
+    await settle();
+    expect(last()).toMatchObject({ safe: true, target: { key: 'm:dune-2021', at: 1200 } });
+    expect(player.tune).toMatchObject({ how: 'still' });
+    screen.show();
+    await settle();
+    h.engine!.dead('media');
+    await settle();
+    expect(player.failure?.code).toBe('broken');
+    expect(h.play).toHaveBeenCalledTimes(2);
+    // Another copy is a new chance for the picture as it is.
+    h.play.mockResolvedValueOnce(film('s3'));
+    player.useSource('movie:2');
+    await settle();
+    expect(last().safe).toBeUndefined();
+    expect(last().target).toMatchObject({ source: 'movie:2', at: 1200 });
+  });
+});
+
+describe('what the server hears', () => {
+  it('stays stopped when somebody stopped it, also if this screen did not hear of it', async () => {
+    await watching();
+    const asked = h.play.mock.calls.length;
+    h.beat.mockResolvedValue({
+      ok: false,
+      stopped: { session: player.session!.id, title: 'Sam turned it off', saved: true },
+    });
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(player.session).toBeUndefined(); // the small picture goes, and a notice says who it was
+    expect(h.play).toHaveBeenCalledTimes(asked);
+  });
+  it('is numbered, says when somebody is there, and an ended session is opened again', async () => {
+    await watching();
+    await vi.advanceTimersByTimeAsync(5100);
+    dispatchEvent(new Event('pointermove'));
+    await vi.advanceTimersByTimeAsync(5000);
+    const beats = h.beat.mock.calls.map((c) => c[1] as Beat);
+    expect(beats.map((b) => b.seq)).toEqual(beats.map((_, i) => beats[0]!.seq + i));
+    expect(beats.at(-2)!.touch).toBeUndefined();
+    expect(beats.at(-1)!.touch).toBe(true);
+    h.beat.mockResolvedValue({ ok: false });
+    h.play.mockResolvedValueOnce(film('s2'));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(last().target).toMatchObject({ at: 1200 });
+  });
+});
+
+describe('a tune that fails after it was granted', () => {
+  let id = 0;
+  const failed = (trouble: Conflict) =>
+    h.told.get('stage')!({ session: `t${id}`, stage: 'failed', ms: 1, say: trouble.title, trouble });
+  const opening = async () => {
+    h.play.mockResolvedValueOnce(film(`t${++id}`));
+    void player.play({ key: 'c:us:cnn' });
+    await settle();
+  };
+  it('is a sentence when only trying again is left', async () => {
+    await opening();
+    failed(sheet([{ id: 'again', label: 'Try again' }], "The provider isn't answering."));
+    expect(player.failure).toMatchObject({ code: 'provider', say: "The provider isn't answering.", opening: true });
+    expect(player.conflict).toBeUndefined();
+  });
+  it('is the sheet when somebody has the line', async () => {
+    await opening();
+    failed(sheet([{ id: 'join', label: 'Watch ESPN too' }]));
+    expect(player.status).toBe('conflict');
+    expect(player.failure).toBeUndefined();
+  });
+});
+
+describe('asking somebody for the line', () => {
+  it('keeps the sheet while they think, and what was on through all of it', async () => {
+    await watching();
+    h.play.mockRejectedValueOnce(new ConflictError(sheet([{ id: 'ask', label: 'Ask to switch' }])));
+    void player.play({ key: 'c:us:cnn' }, { card: { key: 'c:us:cnn', kind: 'channel', title: 'CNN' } });
+    await settle();
+    let refuse: (err: unknown) => void = () => undefined;
+    h.play.mockImplementationOnce(() => new Promise((_ok, no) => (refuse = no)));
+    player.choose(player.conflict!.options[0]!);
+    await settle();
+    expect(last()).toMatchObject({ choice: 'ask', conflict: 'q1' });
+    expect([player.status, player.conflict?.title, player.asking !== undefined]).toEqual([
+      'conflict',
+      'Mila is watching',
+      true,
+    ]);
+    refuse(new ConflictError(sheet([{ id: 'join', label: 'Watch it too' }], 'Mila is still watching.')));
+    await settle();
+    expect([player.conflict?.title, player.asking]).toEqual(['Mila is still watching.', undefined]);
+    player.dismissConflict();
+    await settle();
+    expect([player.status, player.card?.key, player.session?.id]).toEqual(['playing', 'm:dune-2021', 's1']);
+  });
+});
+
+describe('whose place it is', () => {
+  const heard = () => h.beat.mock.calls.map((c) => c[1] as Beat);
+  it('says what somebody did until it was heard, and how long ago that was', async () => {
+    await watching();
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(heard().at(-1)!.act).toBeUndefined();
+    h.beat.mockRejectedValue(new ApiError(0, 'offline', 'No house.'));
+    player.pause();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(heard().at(-1)).toMatchObject({ act: 'pause', state: 'paused' });
+    expect(heard().at(-1)!.ago).toBeGreaterThan(14);
+    h.beat.mockResolvedValue({ ok: true });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(heard().at(-2)!.act).toBe('pause');
+    expect(heard().at(-1)!.act).toBeUndefined();
+  });
+  it('does not take what the browser does for somebody', async () => {
+    await watching();
+    screen.pause(); // a phone call, a headset that came off
+    await settle();
+    expect(heard().at(-1)).toMatchObject({ state: 'paused' });
+    expect(heard().at(-1)!.act).toBeUndefined();
+    player.resume();
+    await settle();
+    expect(heard().at(-1)).toMatchObject({ act: 'play', state: 'playing' });
+  });
+  it('says when it goes on by itself: a lost session, a reload, the next episode', async () => {
+    await watching();
+    h.play.mockResolvedValueOnce(film('s2'));
+    await vi.advanceTimersByTimeAsync(7000);
+    h.engine!.dead('network');
+    await settle();
+    expect(last().again).toBe(true);
+    expect(last().ago).toBeGreaterThan(6.9);
+    screen.show();
+    await settle();
+    h.play.mockResolvedValue(film('s3', { next: { key: 's:x/1/2', kind: 'episode', title: 'X' } }));
+    player.retry();
+    await settle();
+    expect(last().again).toBeUndefined();
+    screen.show();
+    await settle();
+    player.goOn(true);
+    await settle();
+    expect(last()).toMatchObject({ target: { key: 's:x/1/2' }, last: { act: 'next' } });
+    expect(last().again).toBeUndefined();
+    screen.show();
+    await settle();
+    player.goOn(false);
+    await settle();
+    expect(last().again).toBe(true);
+    expect(last().last!.act).toBeUndefined();
+  });
+});
+
+describe('a film that is still arriving', () => {
+  const arriving = async (upTo: number) => {
+    h.long = undefined;
+    await watching('s1', 4);
+    grows(upTo);
+  };
+  const grows = (upTo: number, whole = false) => {
+    screen.seekable = { length: 1, start: () => 0, end: () => upTo };
+    screen.duration = upTo;
+    if (whole) h.long = upTo;
+    screen.dispatchEvent(new Event('durationchange'));
+    h.engine!.grew();
+  };
+  it('keeps its running time, and where somebody wants to go until it is there', async () => {
+    await arriving(8);
+    expect(player.duration).toBe(6000);
+    player.skip(30);
+    player.skip(30);
+    player.skip(30);
+    expect([player.position, player.reaching, player.status]).toEqual([94, 94, 'waiting']);
+    expect(screen.currentTime).toBe(4);
+    grows(40);
+    expect([player.position, screen.currentTime]).toEqual([94, 4]);
+    grows(6000, true);
+    expect([screen.currentTime, screen.paused]).toEqual([94, false]);
+    screen.dispatchEvent(new Event('seeked'));
+    expect(player.reaching).toBeUndefined();
+  });
+  it('goes back to what is here when somebody has had enough of waiting', async () => {
+    await arriving(20);
+    screen.buffered = { length: 1, start: () => 0, end: () => 18 };
+    screen.dispatchEvent(new Event('progress'));
+    player.skip(300);
+    player.skip(-10); // a correction, right after
+    expect(player.position).toBe(294);
+    await vi.advanceTimersByTimeAsync(1500);
+    player.skip(-10);
+    expect([player.position, screen.currentTime]).toEqual([15, 15]);
+  });
+  it('can be paused on the way', async () => {
+    await arriving(8);
+    player.skip(300);
+    player.pause();
+    expect(player.status).toBe('paused');
+    grows(6000, true);
+    expect([screen.currentTime, screen.paused]).toEqual([304, true]);
+  });
+});
+
+describe('a slip of the finger', () => {
+  it('has a way back for a while, to where they were before all of it', async () => {
+    await watching('s1', 1200);
+    for (let i = 0; i < 6; i++) {
+      player.skip(30);
+      screen.dispatchEvent(new Event('seeked'));
+    }
+    expect(player.slip).toBe(1200);
+    player.regret();
+    expect([player.position, player.slip]).toEqual([1200, undefined]);
+    screen.dispatchEvent(new Event('seeked'));
+    await vi.advanceTimersByTimeAsync(5000);
+    player.skip(30);
+    expect(player.slip).toBeUndefined();
+    player.skip(1000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(player.slip).toBeUndefined();
+  });
+});
+
+describe('moving around', () => {
+  it('adds up presses that come before the picture has arrived', async () => {
+    await watching('s1', 1000);
+    screen.seeking = true; // it is on its way to the first one
+    player.skip(30);
+    player.skip(30);
+    player.skip(30);
+    expect(player.position).toBe(1090);
+    screen.seeking = false;
+    screen.dispatchEvent(new Event('seeked'));
+    expect(screen.currentTime).toBe(1090);
+  });
+  it('comes back to what is on instead of opening it again', async () => {
+    await watching();
+    player.pause();
+    void player.play({ key: 'm:dune-2021' });
+    await settle();
+    expect(h.play).toHaveBeenCalledTimes(1);
+    expect(player.status).toBe('playing');
+  });
+});

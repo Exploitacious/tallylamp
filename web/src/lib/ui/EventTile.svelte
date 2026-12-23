@@ -1,0 +1,242 @@
+<script lang="ts" module>
+  import type { Card, EventCard } from '../api';
+
+  /** An event from the Events page, or the smaller card a shelf carries. */
+  export type EventLike = EventCard | Card;
+  const full = (e: EventLike): e is EventCard => 'feeds' in e;
+
+  export interface EventView {
+    key: string;
+    title: string;
+    league: string;
+    sides: [string, string] | null;
+    begins: number;
+    ends: number;
+    hue: string;
+    feeds: { label: string; source?: string }[];
+    team: string | undefined;
+    follow: boolean;
+  }
+  export function viewEvent(e: EventLike): EventView {
+    if (full(e)) {
+      return {
+        key: e.key,
+        title: e.title,
+        league: e.league ?? e.sport ?? '',
+        sides: e.home && e.away ? [e.away.name, e.home.name] : null,
+        begins: e.begins,
+        ends: e.ends,
+        hue: e.hue,
+        feeds: e.feeds,
+        team: e.home?.key ?? e.away?.key,
+        follow: e.follow ?? false,
+      };
+    }
+    const sides = / (?:at|vs\.?|v) /i.test(e.title) ? e.title.split(/ (?:at|vs\.?|v) /i, 2) : null;
+    return {
+      key: e.key,
+      title: e.title,
+      league: e.sub ?? '',
+      sides: sides && sides[0] && sides[1] ? [sides[0], sides[1]] : null,
+      begins: e.on?.start ?? e.starts ?? 0,
+      ends: e.on?.stop ?? 0,
+      hue: e.hue ?? 'sport',
+      feeds: [],
+      team: undefined,
+      follow: e.fav ?? false,
+    };
+  }
+</script>
+
+<script lang="ts">
+  import { eventHref, eventMenu, eventPress } from '../actions';
+  import { marks, session } from '../api';
+  import { clock } from '../clock.svelte';
+  import { around, clockTime, daysBetween, when } from '../format/time';
+  import Icon from './Icon.svelte';
+  import IconButton from './IconButton.svelte';
+  import { contextMenu, menu as menus, type MenuItems } from './menu.svelte';
+
+  interface Props {
+    event: EventLike;
+    menu?: () => MenuItems;
+    tabindex?: number;
+    /** What happens when it is pressed; by default a live one plays and an upcoming one offers what can be done. */
+    onpress?: (e: MouseEvent) => void;
+    /** Buttons for more than one feed. */
+    onfeed?: (feed: { label: string; source?: string }) => void;
+  }
+  let { event, menu, tabindex, onpress, onfeed }: Props = $props();
+
+  const v = $derived(viewEvent(event));
+  const now = $derived(clock.minute);
+  const live = $derived(v.begins > 0 && v.begins <= now && (v.ends === 0 || v.ends > now));
+  const over = $derived(v.ends > 0 && v.ends <= now);
+  const h24 = $derived(session.prefs.clock24);
+  const says = $derived.by(() => {
+    if (!v.begins) return 'No time given';
+    if (live) return `Started ${clockTime(v.begins, h24)}`;
+    if (over) return 'Over';
+    return v.begins - now < 90 * 60
+      ? around(v.begins, now, h24)
+      : daysBetween(now, v.begins) === 0
+        ? clockTime(v.begins, h24)
+        : when(v.begins, now, h24);
+  });
+  const follow = $derived(v.team ? marks.followed(v.team, v.follow) : v.follow);
+  const items = () => menu?.() ?? eventMenu(v, live);
+  /** Made when a mouse first comes near. */
+  let near = $state(false);
+  const reminded = $derived(marks.reminded(v.key, 'reminder' in event ? event.reminder : false));
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class={['wrap', { over, feeds: v.feeds.length > 1 }]}
+  data-hue={v.hue}
+  onpointerenter={near ? undefined : (e) => (near = e.pointerType === 'mouse')}
+>
+  <a
+    class="tile art"
+    href={eventHref(v)}
+    onclick={(e) => (onpress ? onpress(e) : eventPress(v, live, e, full(event) ? undefined : event))}
+    data-item
+    data-fk={v.key}
+    {tabindex}
+    draggable="false"
+    {@attach contextMenu(items, () => v.title)}
+  >
+    <span class="top t-small">
+      <span class="league cut">{v.league}</span>
+      {#if reminded}<Icon name="bellOn" size={0.9375} />{/if}
+      {#if follow}<Icon name="starOn" size={0.9375} />{/if}
+      <span class="state num">
+        {#if live}<span class="lamp"></span>{/if}{says}
+      </span>
+    </span>
+    {#if v.sides}
+      <span class="sides t-head"><span class="cut">{v.sides[0]}</span><span class="cut">{v.sides[1]}</span></span>
+    {:else}
+      <span class="sides t-head"><span class="cut-2">{v.title}</span></span>
+    {/if}
+  </a>
+  {#if v.feeds.length > 1}
+    <div class="choice">
+      {#each v.feeds.slice(0, 2) as f (f.source ?? f.label)}
+        <button type="button" class="feed t-small cut" tabindex="-1" onclick={() => onfeed?.(f)}>{f.label}</button>
+      {/each}
+      {#if v.feeds.length > 2}<span class="t-small ink-2 num">{v.feeds.length - 2} more</span>{/if}
+    </div>
+  {/if}
+  {#if near}<span class="more">
+      <IconButton
+        icon="more"
+        label="More for {v.title}"
+        kind="bare"
+        size="s"
+        tabindex={-1}
+        onclick={(e) => menus.open(items(), { at: e.currentTarget, title: v.title })}
+      />
+    </span>{/if}
+</div>
+
+<style>
+  .more {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    border-radius: var(--round);
+    opacity: 0;
+  }
+  .more:focus-within {
+    opacity: 1;
+  }
+  .wrap {
+    position: relative;
+    height: 8.25rem;
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.375rem;
+    height: 100%;
+    padding: 0.8125rem 0.875rem;
+    border-radius: var(--tube);
+    corner-shape: squircle;
+    background: var(--wash);
+    color: var(--ink-1);
+    overflow: hidden;
+    transition: transform var(--quick) var(--ease);
+    -webkit-touch-callout: none;
+  }
+  .tile:focus-visible {
+    transform: scale(var(--lift));
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    color: var(--ink-2);
+  }
+  .league {
+    flex: 1;
+    min-width: 0;
+    color: var(--mark);
+    font-weight: 560;
+  }
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    white-space: nowrap;
+  }
+  .lamp {
+    width: 0.5625rem;
+    height: 0.5625rem;
+    border-radius: 50%;
+    background: var(--lamp);
+  }
+  .sides {
+    display: grid;
+    min-width: 0;
+  }
+  /* The names stand on the feeds when there is a choice of them. */
+  .wrap.feeds .tile {
+    padding-bottom: 2.625rem;
+  }
+  .choice {
+    position: absolute;
+    inset: auto 0.75rem 0.6875rem 0.875rem;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+  .feed {
+    min-width: 0;
+    height: 1.5rem;
+    padding: 0 0.5rem;
+    border-radius: 6px;
+    background: var(--lit);
+  }
+  .over .tile {
+    background: var(--glass-1);
+    color: var(--ink-2);
+  }
+  @media (hover: hover) {
+    .tile:hover {
+      background: var(--lit);
+    }
+    :global(:root:not([data-tv])) .wrap:hover .more {
+      opacity: 1;
+    }
+    .wrap:hover .feed {
+      background: var(--wash);
+    }
+    .feed:hover {
+      background: var(--ink-1) !important;
+      color: var(--on-ink);
+    }
+  }
+</style>

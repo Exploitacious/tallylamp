@@ -1,0 +1,55 @@
+# code | name | sport | words that name it (longest wins)
+nhl | NHL | hockey | nhl
+pwhl | PWHL | hockey | pwhl
+ahl | AHL | hockey | ahl
+echl | ECHL | hockey | echl
+ncaahm | College hockey | hockey | ice hockey m; ncaa mens ice hockey; ncaa hockey
+ncaahw | Women's college hockey | hockey | ice hockey w; ncaa womens ice hockey
+spengler | Spengler Cup | hockey | spengler cup
+wjc | World Juniors | hockey | world juniors; world junior
+nba | NBA | basketball | nba
+wnba | WNBA | basketball | wnba
+gleague | NBA G League | basketball | g league; nba g league
+ncaam | Men's college basketball | basketball | ncaa mens basketball; ncaa mens; mens basketball; basketball m; ncaab
+ncaaw | Women's college basketball | basketball | ncaa womens basketball; ncaa womens; womens basketball; basketball w; ncaab w
+bcl | Basketball Champions League | basketball | basketball champions league
+euroleague | EuroLeague | basketball | euroleague
+acb | Liga ACB | basketball | liga acb; acb
+tbsl | Turkish Super League | basketball | tbsl
+nfl | NFL | american football | nfl
+ncaaf | College football | american football | ncaa football; ncaaf; college football
+hsfb | High school football | american football | thsca; high school football
+mlb | MLB | baseball | mlb
+milb | Minor League Baseball | baseball | milb
+ncaabb | College baseball | baseball | college baseball
+mls | MLS | soccer | mls
+epl | Premier League | soccer | premier league; epl
+champ | Championship | soccer | sky bet championship; efl championship
+natleague | National League | soccer | national league; national league south; national league north
+laliga | LaLiga | soccer | laliga; la liga
+seriea | Serie A | soccer | serie a; supercoppa
+bundesliga | Bundesliga | soccer | bundesliga
+ligue1 | Ligue 1 | soccer | ligue 1
+ligaportugal | Liga Portugal | soccer | liga portugal
+belgium | Belgian Pro League | soccer | jupiler pro league
+ucl | Champions League | soccer | uefa champions league; champions league
+uel | Europa League | soccer | uefa europa league; europa league
+uefa | UEFA | soccer | uefa
+spfl | Scottish Premiership | soccer | spfl; scottish prem; scottish premiership
+loi | League of Ireland | soccer | loi; league of ireland
+nifl | Northern Irish League | soccer | nifl
+cymru | Cymru Premier | soccer | cymru football
+faucup | FA Cup | soccer | fa cup
+eflcup | EFL Cup | soccer | efl cup; carabao cup
+worldcup | World Cup | soccer | fifa world cup; world cup
+gaa | GAA | gaelic games | gaatv; ulster gaa; tyrone gaa; clubber
+lovb | LOVB | volleyball | lovb
+ufc | UFC | mma | ufc
+aew | AEW | pro wrestling | aew; all elite wrestling
+wwe | WWE | pro wrestling | wwe
+pdc | PDC Darts | darts | pdc; world darts championship
+f1 | Formula 1 | motorsport | formula 1; f1
+motogp | MotoGP | motorsport | motogp
+fis | FIS World Cup | skiing | fis alpine skiing world cup; fis alpine
+bigten | Big Ten | | btn plus
+adcc | ADCC | mma | adcc

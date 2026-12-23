@@ -1,0 +1,1311 @@
+// Package api is the wire contract with the web app. The TypeScript types in
+// web/src/lib/api/types.ts are generated from this file (make types), so it is
+// the only place a field is named.
+//
+// Conventions: JSON; times are unix seconds, except time.Time fields inside model
+// types, which are RFC 3339 strings;
+// absent means unknown; errors are {"error": {"code", "message"}} where message
+// is a sentence a person can act on.
+package api
+
+import "github.com/Exploitacious/tallylamp/internal/model"
+
+// Error is every non-2xx body except 409 from POST /api/play, which is Conflict.
+type Error struct {
+	Error ErrorBody `json:"error"`
+}
+
+type ErrorBody struct {
+	Code    string `json:"code"` // stable, snake_case
+	Message string `json:"message"`
+}
+
+// ---- boot, sign-in, people ----
+
+// Boot is GET /api/boot: everything the shell needs before the first screen.
+type Boot struct {
+	Name     string    `json:"name"`  // "Tallylamp"
+	Build    string    `json:"build"` // changes when the web app should reload
+	State    string    `json:"state"` // "setup", "signed-out", "pick-profile", "ready"
+	Profile  *Profile  `json:"profile,omitempty"`
+	Profiles []Profile `json:"profiles,omitempty"`
+	Screen   *Screen   `json:"screen,omitempty"`
+	Prefs    *Prefs    `json:"prefs,omitempty"`
+	Features Features  `json:"features"`
+	Catalog  Catalog   `json:"catalog"`
+	Line     *Line     `json:"line,omitempty"`
+	Home     *Home     `json:"home,omitempty"` // with ?with=home, so the first screen is one round trip
+	Away     bool      `json:"away"`           // this browser reaches us from outside the house network
+	Now      int64     `json:"now"`
+	Demo     bool      `json:"demo,omitempty"`
+}
+
+type Features struct {
+	Engine      string `json:"engine,omitempty"` // "dispatcharr" when extras work
+	GPU         bool   `json:"gpu"`
+	Transcode   bool   `json:"transcode"`
+	Recording   bool   `json:"recording"`
+	Catchup     bool   `json:"catchup"`
+	EngineAdmin string `json:"engineAdmin,omitempty"` // link for adults
+	// TVWaits: another app shares the line, and it is kept waiting while somebody here has it,
+	// because the TV's login is not set or does not work (SourceSettings.TVProblem).
+	TVWaits bool `json:"tvWaits,omitempty"`
+}
+
+// Catalog says how fresh the lists are.
+type Catalog struct {
+	State    string `json:"state"` // "empty", "loading", "ready", "stale"
+	Stage    string `json:"stage,omitempty"`
+	Updated  int64  `json:"updated"`
+	Guide    int64  `json:"guide"`
+	Channels int    `json:"channels"`
+	Events   int    `json:"events"`
+	Films    int    `json:"films"`
+	Shows    int    `json:"shows"`
+	RawRows  int    `json:"rawRows"`
+	Problem  string `json:"problem,omitempty"`
+	Work     *Work  `json:"work,omitempty"`
+	// Details is how the job that learns about titles while nobody watches is doing.
+	Details *DetailsWork `json:"details,omitempty"`
+}
+
+// DetailsWork is how many of the titles people are likely to want are known by more than
+// their name: what they are about, who is in them, how long they are.
+type DetailsWork struct {
+	State string `json:"state"` // "off", "working", "waiting" (somebody watches), "resting" (the provider has trouble), "enough" (for today), "done"
+	Known int    `json:"known"`
+	Of    int    `json:"of"`
+	Today int    `json:"today"` // questions asked today
+	Most  int    `json:"most"`  // questions a day at most
+}
+
+// Work is what the curator made of the provider's lists, for the About page.
+type Work struct {
+	LiveRows   int `json:"liveRows"` // what the provider lists
+	FilmRows   int `json:"filmRows"`
+	ShowRows   int `json:"showRows"`
+	Dividers   int `json:"dividers"`   // "##### NEWS #####" rows set aside
+	EmptySlots int `json:"emptySlots"` // event slots with nothing in them
+	Loops      int `json:"loops"`      // 24/7 channels with their own scope
+}
+
+type Profile struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Kind   string `json:"kind"`  // "adult", "kid"
+	Color  string `json:"color"` // a model.Hue name
+	HasPIN bool   `json:"hasPin"`
+	// Sees is a kid's reach: "kids" (kids' channels, family and animated titles) or
+	// "family" (everything that is not for adults only). Empty for adults.
+	Sees string `json:"sees,omitempty"`
+}
+
+// Prefs belong to a profile and follow it to every screen.
+type Prefs struct {
+	Theme     string   `json:"theme"`   // "auto", "dark", "light", "black"
+	Density   string   `json:"density"` // "auto", "compact", "comfortable"
+	Languages []string `json:"languages"`
+	Subtitles string   `json:"subtitles"` // "off", a language, or "auto": the first of Languages, only when the speech is in none of them
+	// SubtitlesWhen goes with a language: "always", or "foreign" for only when the speech is in
+	// a language this person does not understand.
+	SubtitlesWhen string   `json:"subtitlesWhen"`
+	Picture       string   `json:"picture"`      // "best", "1080" (Full HD is enough), "save" (little data)
+	Sound         string   `json:"sound"`        // "surround" when there is and the screen has the loudspeakers, "always" also when it counts only two, "stereo"
+	SubtitleSize  int      `json:"subtitleSize"` // percent of the normal size, 50 to 250
+	SubtitleBack  string   `json:"subtitleBack"` // what is behind the words: "box", "solid", "none"
+	AutoNext      bool     `json:"autoNext"`
+	SkipBack      int      `json:"skipBack"`
+	SkipAhead     int      `json:"skipAhead"`
+	ResumeLive    bool     `json:"resumeLive"` // open on the last channel
+	Spoilers      bool     `json:"spoilers"`   // true: show scores and results in names
+	HomeRows      []string `json:"homeRows,omitempty"`
+	Clock24       bool     `json:"clock24"`
+}
+
+// ProfileRequest is the body of POST and PUT /api/profiles.
+type ProfileRequest struct {
+	Name  string  `json:"name"`
+	Kind  string  `json:"kind"`            // "adult", "kid"
+	Color string  `json:"color,omitempty"` // a model.Hue name; empty keeps or picks one
+	PIN   *string `json:"pin,omitempty"`   // 4 to 8 digits; absent keeps it, "" removes it
+	Sees  string  `json:"sees,omitempty"`  // as on Profile; empty keeps it, or "kids" on a new kid
+}
+
+// Screen is one signed-in browser.
+type Screen struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`            // "Kitchen iPad"
+	Kind     string `json:"kind"`            // "desktop", "phone", "tablet", "tv"
+	Trust    string `json:"trust,omitempty"` // "personal", "shared", "kid"
+	LastSeen int64  `json:"lastSeen,omitempty"`
+	Online   bool   `json:"online,omitempty"`
+	Playing  *Card  `json:"playing,omitempty"`
+	This     bool   `json:"this,omitempty"`
+}
+
+type SetupRequest struct {
+	Token    string         `json:"token"` // printed by the server at first start
+	Password string         `json:"password"`
+	Source   SourceSettings `json:"source"`
+	Profile  string         `json:"profile"`        // first adult's name
+	Zone     string         `json:"zone,omitempty"` // their browser's time zone, which becomes the house's
+}
+
+// SourceSettings is the engine connection. Secrets are write only: a missing one
+// keeps what is saved.
+type SourceSettings struct {
+	URL      string `json:"url"`
+	Username string `json:"username"`
+	Password string `json:"password,omitempty"`
+	AdminURL string `json:"adminUrl,omitempty"`
+	AdminKey string `json:"adminKey,omitempty"`
+	HasAdmin bool   `json:"hasAdmin,omitempty"`
+	// TVUsername and TVPassword are the TV app's own login at the engine. With them the
+	// TV always gets the line when it asks (docs/DISPATCHARR.md). TVProblem says what is
+	// still missing for that; empty means it works.
+	TVUsername string `json:"tvUsername,omitempty"`
+	TVPassword string `json:"tvPassword,omitempty"`
+	HasTV      bool   `json:"hasTv,omitempty"`
+	TVProblem  string `json:"tvProblem,omitempty"`
+	// Files is where the details of the files come from (docs/DISPATCHARR.md, "Copies of a film"):
+	// "provider" (straight from there, and it takes the login), "refused" and "silent" (it refused that login,
+	// or did not answer, the last time it was asked), "unasked" (not yet), "one" (one copy of a movie, through the engine, because the
+	// provider's own login is not set), "key" (the same, because that login needs the engine's key too),
+	// "engine" (all of them, from an engine that isn't Dispatcharr).
+	Files string `json:"files,omitempty"`
+	// Env are the fields above, by their names here, that the server's environment sets. They
+	// are used as they are there, and can't be changed from here.
+	Env []string `json:"env,omitempty"`
+}
+
+type SignInRequest struct {
+	Password string `json:"password"`
+	Screen   string `json:"screen"` // suggested name
+	Kind     string `json:"kind"`
+}
+
+// PairStart and PairState let a TV sign in with a code an adult approves on a phone.
+type PairStart struct {
+	Code    string `json:"code"`
+	Secret  string `json:"secret"`
+	Expires int64  `json:"expires"`
+}
+
+type PairState struct {
+	State string `json:"state"` // "waiting", "approved", "expired"
+}
+
+type SelectProfile struct {
+	ID  string `json:"id"`
+	PIN string `json:"pin,omitempty"`
+}
+
+// PairApprove is POST /api/pair/approve.
+type PairApprove struct {
+	Code string `json:"code"`
+}
+
+// ScreenEdit is PUT /api/screens/{id}; an empty field keeps what is there.
+type ScreenEdit struct {
+	Name  string `json:"name,omitempty"`
+	Trust string `json:"trust,omitempty"` // "personal", "shared", "kid"
+}
+
+// ---- cards: the one shape every shelf, grid and result uses ----
+
+// Card is a tile. Pressing it opens Key; pressing its play button plays Play.
+type Card struct {
+	Key      string    `json:"key"`
+	Kind     string    `json:"kind"` // channel, event, film, show, episode, recording, program
+	Title    string    `json:"title"`
+	Sub      string    `json:"sub,omitempty"` // one short line
+	Year     int       `json:"year,omitempty"`
+	Rating   float32   `json:"rating,omitempty"`
+	Poster   string    `json:"poster,omitempty"` // image id; see /img
+	Wide     string    `json:"wide,omitempty"`   // image id
+	Logo     string    `json:"logo,omitempty"`   // image id
+	Plate    string    `json:"plate,omitempty"`  // glass behind the logo: "light" for a dark logo, "dark" for a light one
+	Tone     string    `json:"tone,omitempty"`   // "#33413d", for the space before the image
+	Hue      model.Hue `json:"hue,omitempty"`
+	Number   int       `json:"number,omitempty"`
+	Badges   []string  `json:"badges,omitempty"` // "4K", "New", "Multi-sub"
+	On       *OnAir    `json:"on,omitempty"`
+	Starts   int64     `json:"starts,omitempty"`
+	Progress *Progress `json:"progress,omitempty"`
+	Fav      bool      `json:"fav,omitempty"`
+	Listed   bool      `json:"listed,omitempty"` // on the watchlist
+	InHouse  bool      `json:"inHouse,omitempty"`
+	Seen     bool      `json:"seen,omitempty"`
+	Play     *Target   `json:"play,omitempty"`
+}
+
+// OnAir is what a channel shows now and next.
+type OnAir struct {
+	Title string `json:"title"`
+	Start int64  `json:"start"`
+	Stop  int64  `json:"stop"`
+	Next  string `json:"next,omitempty"`
+}
+
+// Progress is a person's place in something.
+type Progress struct {
+	Pos     float64 `json:"pos"` // seconds
+	Dur     float64 `json:"dur"`
+	Updated int64   `json:"updated"`
+	Where   string  `json:"where,omitempty"` // screen name
+}
+
+// Target says what to play.
+type Target struct {
+	Key    string         `json:"key"`
+	Source model.SourceID `json:"source,omitempty"` // a chosen variant or copy
+	At     *float64       `json:"at,omitempty"`     // seconds in; nil = resume; 0 = from the start
+	Start  int64          `json:"start,omitempty"`  // channels: play from this moment (reel, else catch-up)
+	Stop   int64          `json:"stop,omitempty"`
+}
+
+// ---- home ----
+
+// Home is GET /api/home.
+type Home struct {
+	Lead *Lead `json:"lead,omitempty"`
+	Rows []Row `json:"rows"`
+}
+
+// Lead is the one prominent thing.
+type Lead struct {
+	Card   Card   `json:"card"`
+	Reason string `json:"reason"` // "On in the living room", "Continue", "Next episode"
+	Action string `json:"action"` // the button: "Resume", "Join", "Play next"
+	Plot   string `json:"plot,omitempty"`
+	Left   string `json:"left,omitempty"` // "41 min left"
+}
+
+// Row is a shelf.
+type Row struct {
+	ID    string `json:"id"` // "continue", "favorites", "tonight", "in-house", "new-films"...
+	Title string `json:"title"`
+	Shape string `json:"shape"` // "poster", "wide", "channel", "event"
+	Cards []Card `json:"cards"`
+	More  string `json:"more,omitempty"` // app path
+}
+
+// ---- live ----
+
+// Scope is a way to slice channels: a list, a kind, a country, a provider group.
+type Scope struct {
+	ID    string    `json:"id"` // "fav", "mine", "local", "news", "list:4", "group:USA | NEWS"
+	Name  string    `json:"name"`
+	Kind  string    `json:"kind"` // "personal", "lineup", "genre", "country", "group"
+	Count int       `json:"count"`
+	Hue   model.Hue `json:"hue,omitempty"`
+	Keys  []string  `json:"keys,omitempty"` // a person's own lists, from /api/lists and /api/library: the channels in order
+}
+
+// GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q. Rows[i]
+// belongs to Channels[i].
+type GuideWindow struct {
+	Scope    string            `json:"scope"`
+	From     int64             `json:"from"`
+	To       int64             `json:"to"`
+	Offset   int               `json:"offset"`
+	Total    int               `json:"total"`
+	Version  int64             `json:"version"`         // snapshot id; a change means refetch
+	First    int64             `json:"first,omitempty"` // what the whole guide holds: its earliest start
+	Last     int64             `json:"last,omitempty"`  // and its latest end
+	Channels []GuideChannel    `json:"channels"`
+	Rows     [][]model.Program `json:"rows"`
+}
+
+type GuideChannel struct {
+	Key      string    `json:"key"`
+	Name     string    `json:"name"`
+	Number   int       `json:"number"`
+	Logo     string    `json:"logo,omitempty"`
+	Plate    string    `json:"plate,omitempty"` // as on Card
+	Hue      model.Hue `json:"hue"`
+	Catchup  int       `json:"catchup,omitempty"`
+	Fav      bool      `json:"fav,omitempty"`
+	Variants int       `json:"variants,omitempty"`
+	Spec     string    `json:"spec,omitempty"` // measured only: "1080p60"
+}
+
+// ProgramDetail is GET /api/channels/{key}/program?start=.
+type ProgramDetail struct {
+	Channel Card          `json:"channel"`
+	Program model.Program `json:"program"`
+	Desc    string        `json:"desc,omitempty"`
+	Year    int           `json:"year,omitempty"`   // it was made in
+	Aired   string        `json:"aired,omitempty"`  // first shown, YYYY-MM-DD
+	Rating  string        `json:"rating,omitempty"` // "TV-PG", "PG-13", "15"
+	Art     string        `json:"art,omitempty"`    // image id
+	Actions []Action      `json:"actions"`          // what can be done with it, best first
+	Also    []Card        `json:"also,omitempty"`   // other airings
+	Title   *Card         `json:"title,omitempty"`  // the same show or film in the library
+}
+
+// Action is something a button can do, decided by the server.
+type Action struct {
+	ID     string  `json:"id"` // "watch", "start-over", "catchup", "record", "record-series", "remind", "cancel-record", "cancel-remind"
+	Label  string  `json:"label"`
+	Note   string  `json:"note,omitempty"`
+	Target *Target `json:"target,omitempty"`
+}
+
+// ChannelDetail is GET /api/channels/{key}.
+type ChannelDetail struct {
+	Card     Card              `json:"card"`
+	Channel  model.Channel     `json:"channel"`
+	Measured map[string]string `json:"measured,omitempty"` // source to "1080p60"
+	First    model.SourceID    `json:"first,omitempty"`    // the variant an adult chose to try first
+	Schedule []model.Program   `json:"schedule"`           // catch-up window to the end of the guide
+	Reel     []model.Stretch   `json:"reel,omitempty"`
+	Guide    *ChannelGuide     `json:"guide,omitempty"` // where its listings come from, when not only from the provider
+}
+
+// ChannelGuide is the extra guide a channel follows.
+type ChannelGuide struct {
+	Guide    string `json:"guide"`           // id of the source
+	ID       string `json:"id"`              // of the channel in it
+	Channel  string `json:"channel"`         // what the guide calls it
+	Why      string `json:"why"`             // "call", "name", "shows", "chosen"
+	Compared int    `json:"compared"`        // programs of the provider's own listings it was held against
+	Agree    int    `json:"agree"`           // the percent of them with the same titles
+	Shift    int64  `json:"shift,omitempty"` // seconds the channel runs behind the guide's
+	Until    int64  `json:"until,omitempty"` // where its listings are over
+}
+
+// GuideOption is something a channel could follow: GET /api/channels/{key}/guide?q= (adults).
+type GuideOption struct {
+	Guide   string `json:"guide"`
+	From    string `json:"from"` // the guide's name
+	ID      string `json:"id"`
+	Channel string `json:"channel"`
+	Likely  bool   `json:"likely,omitempty"` // the name fits
+}
+
+// GuideChoice is PUT /api/channels/{key}/guide (adults): what the channel follows from now
+// on, or nothing when both are empty. DELETE goes back to finding it by itself.
+type GuideChoice struct {
+	Guide string `json:"guide"`
+	ID    string `json:"id"`
+}
+
+// Events is GET /api/events?when=now|today|week|undated&sport=&q=.
+type Events struct {
+	Sports []Facet     `json:"sports"`
+	Counts EventCounts `json:"counts"`
+	Events []EventCard `json:"events"`
+}
+
+type EventCounts struct {
+	Now     int `json:"now"`
+	Today   int `json:"today"`
+	Week    int `json:"week"`
+	Undated int `json:"undated"`
+}
+
+type EventCard struct {
+	model.Event `tstype:",extends"`
+	State       string `json:"state"` // "live", "soon", "later", "over", "undated"
+	Begins      int64  `json:"begins"`
+	Ends        int64  `json:"ends"`
+	Follow      bool   `json:"follow,omitempty"` // a side is followed
+	Reminder    bool   `json:"reminder,omitempty"`
+	Record      bool   `json:"record,omitempty"`
+}
+
+// ---- library ----
+
+// Browse is GET /api/browse/{films|shows}?sort&genre&decade&rating&lang&uhd&hdr&surround&subs&unseen&house&collection&q&offset&limit.
+// Without lang it is what the person understands; "any" is every language. The
+// counts of a filter ignore that filter, so they say what choosing it would give.
+type Browse struct {
+	Total   int     `json:"total"`
+	Offset  int     `json:"offset"`
+	Cards   []Card  `json:"cards"`
+	Genres  []Facet `json:"genres,omitempty"` // only when offset is 0
+	Decades []Facet `json:"decades,omitempty"`
+	Langs   []Facet `json:"langs,omitempty"`
+	Jumps   []Jump  `json:"jumps,omitempty"` // offset 0, sorted by title or year
+	// With uhd, hdr, surround or subs, offset 0: the other filters leave Of titles, and what is
+	// in the file is known for Known of them. More are looked at every day.
+	Of    int `json:"of,omitempty"`
+	Known int `json:"known,omitempty"`
+}
+
+// Jump is where a letter ("#", "A") or a year starts in a sorted list.
+type Jump struct {
+	Name string `json:"name"`
+	At   int    `json:"at"`
+}
+
+type Facet struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// TitlePage is GET /api/titles/{key}. Details that need the engine arrive in a
+// second response when Pending is true (an SSE "title" event says when).
+type TitlePage struct {
+	Card    Card        `json:"card"`
+	Title   model.Title `json:"title"`
+	Trailer string      `json:"trailer,omitempty"`
+	Resume  *Card       `json:"resume,omitempty"` // the film, or the episode to play next
+	Before  *Progress   `json:"before,omitempty"` // where they were in Resume before their place was moved a long way
+	Seasons []Season    `json:"seasons,omitempty"`
+	Copies  []CopyLine  `json:"copies"`
+	More    []Row       `json:"more,omitempty"` // same cast, same collection, similar
+	OnTV    []Card      `json:"onTv,omitempty"` // upcoming airings in the guide
+	Pending bool        `json:"pending,omitempty"`
+	// Looking: the facts of some copies are being asked for; a "title" event says when there are more.
+	Looking bool `json:"looking,omitempty"`
+	// Line is the copy that will play in a few plain words; for a show what most episodes have.
+	Line string `json:"line,omitempty"`
+	// Note is said when a better picture is there that this screen cannot show as it is.
+	Note  *CopyNote         `json:"note,omitempty"`
+	Fetch *model.FilmStatus `json:"fetch,omitempty"`
+}
+
+// CopyNote offers another copy.
+type CopyNote struct {
+	Say    string         `json:"say"`
+	Source model.SourceID `json:"source"`
+}
+
+// CopyChoice is PUT /api/titles/{key}/copy: play this one from now on, for this person.
+type CopyChoice struct {
+	Source model.SourceID `json:"source"`
+}
+
+type Season struct {
+	Number   int           `json:"number"`
+	Line     string        `json:"line,omitempty"` // what its episodes have, when they are alike
+	Name     string        `json:"name"`
+	Episodes []EpisodeLine `json:"episodes"`
+}
+
+type EpisodeLine struct {
+	model.Episode `tstype:",extends"`
+	Progress      *Progress `json:"progress,omitempty"`
+	Seen          bool      `json:"seen"`
+	InHouse       bool      `json:"inHouse,omitempty"`
+	Line          string    `json:"line,omitempty"` // what this one has, when it differs from the rest of the season
+}
+
+// CopyLine is a copy as the picker shows it. All of it but RawName is worded by the server.
+type CopyLine struct {
+	Source  model.SourceID `json:"source"`
+	Label   string         `json:"label"`          // "English, Multi-sub"
+	Spec    string         `json:"spec,omitempty"` // "4K HDR", "1080p60": known, never a label
+	RawName string         `json:"rawName"`
+	Best    bool           `json:"best,omitempty"` // the one that plays
+	InHouse bool           `json:"inHouse,omitempty"`
+
+	// Films and episodes only.
+	Lang     string       `json:"lang,omitempty"`     // what is spoken, as far as anybody knows
+	Labelled string       `json:"labelled,omitempty"` // "Labelled English", when that is not what is spoken
+	Facts    *model.Facts `json:"facts,omitempty"`    // absent: nobody has looked yet
+	Line     string       `json:"line,omitempty"`     // "4K HDR, 5.1, English subtitles"
+	Picture  string       `json:"picture,omitempty"`
+	Sound    string       `json:"sound,omitempty"`
+	Words    string       `json:"words,omitempty"` // subtitles
+	Size     string       `json:"size,omitempty"`
+	Way      string       `json:"way,omitempty"`    // on this screen: "as-is", "changed" (the picture is converted), "no"
+	Here     string       `json:"here,omitempty"`   // the same in words: "This screen gets 1080p without HDR"
+	Why      string       `json:"why,omitempty"`    // why it is the one that plays
+	Slow     bool         `json:"slow,omitempty"`   // the provider has not been fast enough for it lately
+	Picked   bool         `json:"picked,omitempty"` // this person chose it
+}
+
+// ---- search ----
+
+// Results is GET /api/search?q=&all=. Top is the single best answer; Enter plays or opens it.
+type Results struct {
+	Query  string        `json:"query"`
+	Top    *Card         `json:"top,omitempty"`
+	Groups []ResultGroup `json:"groups"`
+	Took   int64         `json:"tookUs"`           // microseconds, for the nerd panel
+	Fixed  string        `json:"fixed,omitempty"`  // "did you mean" applied
+	Hidden int           `json:"hidden,omitempty"` // matches left out by language or lineup
+}
+
+type ResultGroup struct {
+	ID    string `json:"id"` // "channels", "on-now", "upcoming", "events", "films", "shows", "people"
+	Title string `json:"title"`
+	Cards []Card `json:"cards"`
+	Total int    `json:"total"`
+}
+
+// ---- people's things ----
+
+// SeenRequest is PUT /api/seen: many marks in one go, such as every episode up to
+// this one. Keys are those of PUT /api/seen/{key}.
+type SeenRequest struct {
+	Keys []string `json:"keys"`
+	Seen bool     `json:"seen"`
+}
+
+// Library is GET /api/library. A card in Shows is a show somebody is in the middle of: Sub names the episode to watch next
+// ("S2 E5, The Long Night"), Play plays it, and Progress is there when it has been started.
+type Library struct {
+	Continue   []Card      `json:"continue"`
+	Watchlist  []Card      `json:"watchlist"`
+	Favorites  []Card      `json:"favorites"` // channels, in the person's order
+	Shows      []Card      `json:"shows"`     // shows in progress
+	Lists      []Scope     `json:"lists"`     // channel lists
+	Teams      []Team      `json:"teams"`
+	Recordings []Recording `json:"recordings"`
+	InHouse    []Card      `json:"inHouse"`
+}
+
+type Team struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Next *Card  `json:"next,omitempty"`
+}
+
+// History is GET /api/history?before=.
+type History struct {
+	Items []HistoryItem `json:"items"`
+	More  bool          `json:"more"`
+}
+
+type HistoryItem struct {
+	ID    int64   `json:"id"`
+	At    int64   `json:"at"`
+	Secs  float64 `json:"secs"` // time watched
+	Card  Card    `json:"card"`
+	Where string  `json:"where,omitempty"`
+}
+
+// Recording is one kept or scheduled recording.
+type Recording struct {
+	ID      int64  `json:"id"`
+	Card    Card   `json:"card"`
+	Channel string `json:"channel"`               // its key
+	Name    string `json:"channelName,omitempty"` // and what it is called
+	Start   int64  `json:"start"`
+	Stop    int64  `json:"stop"`
+	State   string `json:"state"`          // "scheduled", "recording", "waiting", "done", "partial", "missed"
+	Note    string `json:"note,omitempty"` // why it is partial or missed; what it is waiting for
+	Bytes   int64  `json:"bytes,omitempty"`
+	Clash   string `json:"clash,omitempty"`
+	Must    bool   `json:"must,omitempty"`   // wins over whoever is watching here
+	Series  int64  `json:"series,omitempty"` // the rule that scheduled it
+	Code    string `json:"code,omitempty"`   // "S4 E66", when the guide numbers episodes
+	Aired   string `json:"aired,omitempty"`  // first shown, YYYY-MM-DD, when the guide says so
+	About   string `json:"about,omitempty"`  // what the guide said about it
+	Keep    bool   `json:"keep,omitempty"`   // stays, however long its series keeps episodes
+	Goes    string `json:"goes,omitempty"`   // when its series lets go of it: "Goes on January 9"
+	Plan    string `json:"plan,omitempty"`   // what happens when the line is in use at that hour
+	// Since is from when a running recording has a picture; left out while it is still
+	// waiting for the first one.
+	Since int64 `json:"since,omitempty"`
+	// Secs is how much there is, of one that is partial and in the answer to POST /api/recordings/{id}/stop.
+	Secs int64 `json:"secs,omitempty"`
+}
+
+// KeepRequest is PUT /api/recordings/{id}/keep (adults).
+type KeepRequest struct {
+	Keep bool `json:"keep"`
+}
+
+// SeriesRule says which showings of a show are recorded: POST /api/series and PUT /api/series/{id} (adults), and
+// POST /api/series/try, which tells what it would do. The show does not have to be in the guide.
+type SeriesRule struct {
+	Channel string `json:"channel"`
+	// Title is matched the way people mean it: case, punctuation, a leading "The", a year and "with" somebody do not
+	// matter. "The Daily Show: Ears Edition" is another show.
+	Title string `json:"title"`
+	// Nights are days of the week, 0 for Sunday; none for every night. An evening ends at five in the morning.
+	Nights []int `json:"nights,omitempty"`
+	// At is about when, "23:00" in the household's time: an hour before to an hour and a half after. Empty: at any hour.
+	At    string `json:"at,omitempty"`
+	Every bool   `json:"every,omitempty"` // repeats too, as long as they are not here already
+	// Names are who or what the guide has to name: a host, a team, a word. Any of them will do.
+	Names  []string `json:"names,omitempty"`
+	Either bool     `json:"either,omitempty"` // the right night or the right name is enough; otherwise it takes both
+	// Minutes to begin early and to go on after the end. Left out: what the household set, and at least 10 after the end
+	// from 10 at night on, when programs run over.
+	PadStart *int `json:"padStart,omitempty"`
+	PadStop  *int `json:"padStop,omitempty"`
+	Must     bool `json:"must,omitempty"` // wins over whoever is watching here, never over another app
+	// Keep is "" for all of them, "last" for the newest KeepN, or "watched" for each until KeepN days after everybody
+	// who follows the series has seen it. What somebody is in the middle of and what is marked to keep stays.
+	Keep  string `json:"keep,omitempty"`
+	KeepN int    `json:"keepN,omitempty"`
+}
+
+// SeriesShowing is one showing as a rule sees it.
+type SeriesShowing struct {
+	Start int64  `json:"start"`
+	Stop  int64  `json:"stop"`
+	Title string `json:"title"`
+	Sub   string `json:"sub,omitempty"`
+	Code  string `json:"code,omitempty"`
+	Why   string `json:"why,omitempty"`  // why it is left out: "A repeat from December 7"
+	Note  string `json:"note,omitempty"` // when it is recorded although the guide does not list it
+}
+
+// SeriesTry is what a rule would do.
+type SeriesTry struct {
+	Rule    SeriesRule      `json:"rule"` // with what was left out filled in
+	Say     string          `json:"say"`  // the rule in a sentence
+	Coming  []SeriesShowing `json:"coming"`
+	LeftOut []SeriesShowing `json:"leftOut"`
+	Wait    string          `json:"wait,omitempty"`    // when nothing is coming: "Nothing on the schedule yet. The guide reaches Saturday."
+	Archive bool            `json:"archive,omitempty"` // what the line has no room for can be fetched later
+	Exists  int64           `json:"exists,omitempty"`  // the series that records this show already
+}
+
+// SeriesRecord is POST /api/series/{id}/record (adults): a showing that the series leaves out is recorded all the same.
+type SeriesRecord struct {
+	Start int64 `json:"start"`
+}
+
+// SeriesFind is GET /api/series/find?q=: shows by that name in the guide, and what was typed taken apart.
+type SeriesFind struct {
+	Title string       `json:"title"`
+	Names []string     `json:"names,omitempty"` // "Daily Show with John Stewart" names John Stewart
+	Shows []SeriesShow `json:"shows"`
+}
+
+// SeriesShow is a show on a channel, and when it is usually on there.
+type SeriesShow struct {
+	Title   string `json:"title"`
+	Channel Card   `json:"channel"`
+	At      string `json:"at,omitempty"`
+	Next    int64  `json:"next,omitempty"`
+	Series  int64  `json:"series,omitempty"` // the series that records it already
+}
+
+// Series is a standing wish: the episodes of a show on a channel. GET /api/series lists them; DELETE /api/series/{id}
+// (adults) ends one, keeps what was recorded and drops what was only scheduled.
+type Series struct {
+	ID      int64      `json:"id"`
+	Title   string     `json:"title"`
+	Channel string     `json:"channel"`     // its key
+	Name    string     `json:"channelName"` // and what it is called
+	Card    Card       `json:"card"`        // the channel
+	Must    bool       `json:"must,omitempty"`
+	Kept    int        `json:"kept"`           // recordings made so far
+	Next    *Recording `json:"next,omitempty"` // the next one on the schedule
+
+	Rule    SeriesRule      `json:"rule"`
+	Say     string          `json:"say"`               // the rule in a sentence
+	Coming  []Recording     `json:"coming"`            // running, waiting and on the schedule, soonest first
+	LeftOut []SeriesShowing `json:"leftOut"`           // showings it will not record, and why
+	Wait    string          `json:"wait,omitempty"`    // when nothing is coming
+	Archive bool            `json:"archive,omitempty"` // what the line has no room for is fetched later
+	Bytes   int64           `json:"bytes,omitempty"`   // on the disk
+}
+
+type RecordRequest struct {
+	Channel  string `json:"channel"`
+	Start    int64  `json:"start"` // 0: what the screen shows now, with what is here of its program
+	Stop     int64  `json:"stop"`  // 0, without a start: in two hours, or when somebody stops it
+	Title    string `json:"title"`
+	PadStart int    `json:"padStart,omitempty"` // minutes; left out: what the household set
+	PadStop  int    `json:"padStop,omitempty"`
+	FromReel bool   `json:"fromReel"` // keep what is already on the reel
+	Event    string `json:"event,omitempty"`
+	Must     bool   `json:"must,omitempty"`   // wins over whoever is watching here, never over another app
+	Series   bool   `json:"series,omitempty"` // every new episode of this title on this channel
+}
+
+// KeyOrder is PUT /api/favorites: keys in the order the person wants them.
+type KeyOrder struct {
+	Keys []string `json:"keys"`
+}
+
+// ListRequest is POST /api/lists and PUT /api/lists/{id}.
+type ListRequest struct {
+	Name string   `json:"name"`
+	Keys []string `json:"keys"`
+}
+
+// Reminder is one entry of GET /api/reminders, soonest first. The key of a program is
+// "<channel key>@<start>", the key of a game is the event's.
+type Reminder struct {
+	Key     string `json:"key"`
+	Channel string `json:"channel"`
+	Start   int64  `json:"start"`
+	Title   string `json:"title"`
+	Before  int    `json:"before"` // minutes of warning
+}
+
+// ReminderRequest is PUT /api/reminders/{key}. For a game the channel may be the event itself.
+type ReminderRequest struct {
+	Channel string `json:"channel"` // what to watch when it starts: a channel's key, or an event's
+	Start   int64  `json:"start"`
+	Title   string `json:"title"`
+	Before  int    `json:"before"` // minutes of warning
+}
+
+// ---- playing ----
+
+// Caps is what this screen can decode, probed once per browser build.
+type Caps struct {
+	NativeHLS bool `json:"nativeHls"`
+	MSE       bool `json:"mse"`
+	HEVC      bool `json:"hevc"`
+	HEVC10    bool `json:"hevc10"`
+	AV1       bool `json:"av1"`
+	AC3       bool `json:"ac3"`
+	EAC3      bool `json:"eac3"`
+	HDR       bool `json:"hdr"`                // it shows HDR, right now
+	MaxHeight int  `json:"maxHeight"`          // lines beyond which it shows no more
+	MapsHDR   bool `json:"mapsHdr,omitempty"`  // it has no HDR, but fits HDR pictures to itself
+	DV        bool `json:"dv,omitempty"`       // Dolby Vision
+	Channels  int  `json:"channels,omitempty"` // of sound that come out of it; absent means two
+	Tallest   int  `json:"tallest,omitempty"`  // the most lines it decodes smoothly, when that is more than it shows
+}
+
+type PlayRequest struct {
+	Target   Target `json:"target"`
+	Caps     Caps   `json:"caps"`
+	Quality  string `json:"quality"`            // "auto", "original", "720", "480", "audio"
+	Choice   string `json:"choice,omitempty"`   // a ConflictOption id
+	Conflict string `json:"conflict,omitempty"` // Conflict.ID the choice answers; stale ones are asked again
+	Replace  string `json:"replace,omitempty"`  // this screen's current session
+	Safe     bool   `json:"safe,omitempty"`     // the last attempt could not be decoded here: convert
+	// Again says that nobody pressed anything: the screen lost its session, its page was
+	// loaded again, or the next episode began after the countdown. It goes on by itself, and
+	// counts from when somebody last did something about a place on this screen, Ago seconds
+	// ago (ARCHITECTURE.md, "Whose place it is").
+	Again bool    `json:"again,omitempty"`
+	Ago   float64 `json:"ago,omitempty"`
+	// Last is the last beat of Replace. It is taken in before anything else, so the place
+	// is saved whatever becomes of this request.
+	Last *Beat `json:"last,omitempty"`
+}
+
+// Session is 200 from POST /api/play.
+type Session struct {
+	ID       string         `json:"id"`
+	Key      string         `json:"key"`
+	Kind     string         `json:"kind"` // channel, event, film, episode, recording, catchup
+	Mode     string         `json:"mode"` // "hls", "file"
+	URL      string         `json:"url"`
+	Card     Card           `json:"card"`
+	Start    float64        `json:"start"` // where to begin, seconds; for live, seconds behind the edge
+	Duration float64        `json:"duration,omitempty"`
+	Live     *LiveInfo      `json:"live,omitempty"`
+	Audio    []model.Track  `json:"audio,omitempty"`
+	Text     []TextTrack    `json:"text,omitempty"`
+	Quality  model.Quality  `json:"quality"`
+	Path     string         `json:"path"` // "as is", "repackaged", "converted (GPU)", for the nerd panel
+	Variants []CopyLine     `json:"variants,omitempty"`
+	Prev     *Card          `json:"prev,omitempty"`
+	Next     *Card          `json:"next,omitempty"`
+	With     []model.Viewer `json:"with,omitempty"`
+	Joined   bool           `json:"joined,omitempty"` // already on; the line was not needed
+	// Credits is from when to offer what comes next, in the units of Beat.Pos: the next
+	// episode, or for catch-up the program that followed. By then this one counts as
+	// watched. Left out: offer it when this one has ended.
+	Credits float64 `json:"credits,omitempty"`
+	// NextNote says what is missing between this one and Next: "Episode 2 is not in the
+	// library. Episode 3 is next." The app says it and waits to be told.
+	NextNote string `json:"nextNote,omitempty"`
+	// Before is where this person was in it before their place was moved a long way, or
+	// where their place is when this begins far from it: offer a way back.
+	Before  *Progress     `json:"before,omitempty"`
+	Choice  *TracksChoice `json:"choice,omitempty"` // what this person picked last for this show, film or channel
+	Actions []Action      `json:"actions,omitempty"`
+	// Source is the variant or copy that is really playing; one of Variants.
+	Source model.SourceID `json:"source,omitempty"`
+	// Line is what plays: "4K HDR, 5.1, English subtitles", or for a channel "1080p60, 5.1". Here is
+	// what was changed for this screen, empty when nothing was: "This screen gets 1080p without HDR",
+	// "Stereo, made from 5.1".
+	Line     string          `json:"line,omitempty"`
+	Here     string          `json:"here,omitempty"`
+	Chapters []model.Chapter `json:"chapters,omitempty"`
+}
+
+// TracksChoice is the sound and the subtitles somebody picked: languages as in
+// model.Track.Lang. Text is "off" when they turned subtitles off; empty means no
+// choice was made.
+type TracksChoice struct {
+	Audio string `json:"audio,omitempty"`
+	Text  string `json:"text,omitempty"`
+}
+
+type TextTrack struct {
+	model.Track `tstype:",extends"`
+	URL         string `json:"url,omitempty"` // WebVTT when not carried in the playlist
+}
+
+// LiveInfo anchors the player's clock to the wall clock.
+type LiveInfo struct {
+	WindowStart int64 `json:"windowStart"` // earliest moment that can be played
+	Edge        int64 `json:"edge"`
+	// Ends is set when something from the past is replayed: where it is over. What lies
+	// between Edge and this is still coming in; ask for it with seek, or wait.
+	Ends     int64           `json:"ends,omitempty"`
+	Programs []model.Program `json:"programs"`
+	Catchup  int             `json:"catchup,omitempty"`
+	// Comes replaces the fields of the same names in the Session: what comes in is known once it does,
+	// and a channel changes under way, as from a program in 5.1 to commercials in stereo.
+	Comes *Comes `json:"comes,omitempty"`
+}
+
+// Comes is what a channel sends and what this screen gets of it.
+type Comes struct {
+	Quality model.Quality `json:"quality"`
+	Path    string        `json:"path"`
+	Line    string        `json:"line,omitempty"`
+	Here    string        `json:"here,omitempty"`
+	Text    []TextTrack   `json:"text,omitempty"` // subtitles sent as pictures: listed, never shown
+}
+
+// Beat is POST /api/play/{id}/beat, every 5 s and on pause, seek and end.
+type Beat struct {
+	Seq    int     `json:"seq"`    // rises by one per beat; older ones are ignored
+	Pos    float64 `json:"pos"`    // film seconds, or unix time for live
+	State  string  `json:"state"`  // "playing", "paused", "buffering", "ended"
+	Played float64 `json:"played"` // seconds watched since the last beat
+	Ahead  float64 `json:"ahead"`  // buffered seconds
+	Drops  int     `json:"drops"`
+	Touch  bool    `json:"touch,omitempty"` // a key, tap or pointer since the last beat: somebody is there
+	// Act is the last thing somebody did about the place on purpose that the server has not
+	// answered to yet: "play" (also after a pause), "pause", "seek", or "next" when they took
+	// the offer to go on with what comes next. What the screen does by itself is none. Ago is
+	// how many seconds ago that was, by the screen's own count.
+	Act string  `json:"act,omitempty"`
+	Ago float64 `json:"ago,omitempty"`
+	// Key says what this is about, so that an act still counts when its beat was held up
+	// until the session was over.
+	Key string `json:"key,omitempty"`
+	// Chose is sent once, with the beat after somebody picked a sound or subtitle track.
+	// It is remembered for the show, or for the film or channel.
+	Chose *TracksChoice `json:"chose,omitempty"`
+}
+
+// SeekRequest is POST /api/play/{id}/seek.
+type SeekRequest struct {
+	Start int64 `json:"start"`
+	Last  *Beat `json:"last,omitempty"` // as in PlayRequest
+}
+
+// PromptAnswer is POST /api/prompts/{id}.
+type PromptAnswer struct {
+	Option string `json:"option"`
+}
+
+// LineStop is POST /api/line/stop. Holder is Line.Holder as it was shown; when it has
+// changed since, nothing is stopped and the answer is 409.
+type LineStop struct {
+	Holder string `json:"holder"`
+}
+
+type BeatReply struct {
+	OK    bool              `json:"ok"`
+	Live  *LiveInfo         `json:"live,omitempty"`
+	Fetch *model.FilmStatus `json:"fetch,omitempty"`
+	// Stopped says who or what ended the session, when it did not just time out: the
+	// "stopped" event again, for a screen that did not hear it. Such a session is not to be
+	// opened again without somebody asking for it.
+	Stopped *Stopped `json:"stopped,omitempty"`
+}
+
+// Conflict is 409 from POST /api/play. The words are final: the app shows them as they are.
+type Conflict struct {
+	ID      string           `json:"id"`    // names the exact holder this answer is about
+	Title   string           `json:"title"` // "The living room TV is watching ESPN"
+	Body    string           `json:"body"`
+	Holder  Line             `json:"holder"`
+	Options []ConflictOption `json:"options"`
+	Free    []Card           `json:"free,omitempty"` // playable right now without the line
+}
+
+type ConflictOption struct {
+	// ID is sent back as PlayRequest.Choice: "join", "switch", "ask", "start-now", "after", "notify",
+	// "from-start", "live", "stop-recording", "again", "copy-1" and so on (with a Target: other copies of
+	// the same title; "again" is missing when asking again would bring nothing else). When Target is set it replaces the request's target. "ask" keeps the request open until the answer, 20 s at most. "after" and "notify" answer
+	// with a Conflict without options that says what will happen.
+	ID      string  `json:"id"`
+	Label   string  `json:"label"`
+	Note    string  `json:"note,omitempty"`
+	Primary bool    `json:"primary,omitempty"`
+	Stops   bool    `json:"stops,omitempty"` // it interrupts someone
+	Target  *Target `json:"target,omitempty"`
+	// Confirm is on what would end somebody's picture who cannot be asked, the TV's: the
+	// first press only shows these words, "Stop the living room TV now", and the next one does it.
+	Confirm string `json:"confirm,omitempty"`
+}
+
+// ---- the line ----
+
+// Line is the lamp: GET /api/line and the "line" event.
+type Line struct {
+	Holder  string         `json:"holder,omitempty"` // id of the current holder, for stop and conflicts
+	State   string         `json:"state"`            // "free", "busy", "unknown"
+	Use     model.Use      `json:"use,omitempty"`
+	Card    *Card          `json:"card,omitempty"`
+	Where   string         `json:"where,omitempty"` // "Living room TV"
+	Viewers []model.Viewer `json:"viewers,omitempty"`
+	Since   int64          `json:"since,omitempty"`
+	Until   int64          `json:"until,omitempty"`
+	Join    *Target        `json:"join,omitempty"`
+	Mine    bool           `json:"mine,omitempty"`
+	CanStop bool           `json:"canStop,omitempty"`
+	Say     string         `json:"say"` // one sentence
+	Next    *Recording     `json:"next,omitempty"`
+	Fetch   *FetchLine     `json:"fetch,omitempty"`
+	// Watching names everybody on it in words, "Mila and the living room TV", and Stops is what
+	// stopping it would do, for who may.
+	Watching string `json:"watching,omitempty"`
+	Stops    string `json:"stops,omitempty"`
+	// Taken is set while the line is kept from another app that an adult took it from.
+	Taken *LineTaken `json:"taken,omitempty"`
+	// Unnamed is another app's device nobody has named yet, for the first grown-up who sees it.
+	Unnamed *Unnamed `json:"unnamed,omitempty"`
+}
+
+// LineTaken is the line while it is kept from another app. The words are final.
+type LineTaken struct {
+	Where   string `json:"where"` // "Living room TV"
+	Since   int64  `json:"since"`
+	Waiting bool   `json:"waiting,omitempty"` // it has asked in the last moments and was turned away
+	Say     string `json:"say"`               // "Living room TV is waiting", else "Taken from the living room TV"
+	Note    string `json:"note"`              // what is known about whether it wants the line back
+	Back    bool   `json:"back,omitempty"`    // this person may give it back, with POST /api/line/back
+}
+
+// LineBack answers POST /api/line/back, whose body is a LineStop.
+type LineBack struct {
+	Say string `json:"say"`
+}
+
+// Unnamed is a device to be named: POST /api/house/device.
+type Unnamed struct {
+	Addr string `json:"addr"`
+	Say  string `json:"say"` // what it is called until then, "The TV"
+}
+
+// FetchLine is a film coming into the house.
+type FetchLine struct {
+	Card Card    `json:"card"`
+	Part float64 `json:"part"` // 0 to 1
+	ETA  int64   `json:"eta,omitempty"`
+}
+
+// Prompt asks this screen something. Answer with POST /api/prompts/{id}. The same
+// id again replaces it; a deadline that has passed takes it away.
+type Prompt struct {
+	ID       string         `json:"id"`
+	Title    string         `json:"title"`
+	Body     string         `json:"body,omitempty"`
+	Options  []PromptOption `json:"options"`
+	Deadline int64          `json:"deadline"`
+	Default  string         `json:"default"` // what happens at the deadline
+}
+
+type PromptOption struct {
+	ID    string  `json:"id"`
+	Label string  `json:"label"`
+	Note  string  `json:"note,omitempty"` // what it costs: "Stops the TV"
+	Play  *Target `json:"play,omitempty"` // the app plays this when the option is chosen, or is the default at the deadline
+}
+
+// ---- server-sent events: GET /api/stream ----
+//
+// event: hello    data: Hello       (first on every connection; the web app resyncs after a reconnect)
+// event: ping     data: {}          (every 20 s; silence for 45 s means the connection is dead)
+// event: line     data: Line
+// event: screens  data: []Screen    (someone came, left or plays something else)
+// event: stage    data: Stage       (this screen's session)
+// event: prompt   data: Prompt
+// event: unprompt data: Gone        (answered elsewhere, or no longer needed)
+// event: notice   data: Notice
+// event: stopped  data: Stopped     (this screen's session was ended)
+// event: catalog  data: Catalog
+// event: title    data: {"key"}     (details arrived; refetch)
+// event: changed  data: Changed     (this profile's things changed on another screen)
+// event: command  data: Command     (a phone is driving this screen)
+
+// Hello opens the stream.
+type Hello struct {
+	Build string `json:"build"`
+	Now   int64  `json:"now"`
+}
+
+// Gone withdraws a prompt.
+type Gone struct {
+	ID string `json:"id"`
+}
+
+// Stage is a step of a tune, in order: "line", "opening", "bytes", "picture". "failed" ends it.
+// The first ones may arrive before POST /api/play has answered.
+type Stage struct {
+	Session string `json:"session"`
+	Stage   string `json:"stage"`
+	Ms      int64  `json:"ms"` // since the request
+	Say     string `json:"say"`
+	// Usual is how long the provider usually takes to send the first bytes here, in
+	// milliseconds; left out while nothing is known.
+	Usual int64 `json:"usual,omitempty"`
+	// Trouble is the sheet to show when it failed after the session was handed out.
+	Trouble *Conflict `json:"trouble,omitempty"`
+}
+
+type Notice struct {
+	Say    string  `json:"say"`
+	Kind   string  `json:"kind"` // "info", "good", "warn"
+	Action *Action `json:"action,omitempty"`
+}
+
+type Stopped struct {
+	Session string `json:"session"`
+	Title   string `json:"title"` // "Kitchen iPad switched to CNN"
+	Saved   bool   `json:"saved"` // the place was kept
+	Resume  *Card  `json:"resume,omitempty"`
+	// Options are what can be done about it, when that is more than resuming: another app
+	// took the line. Each has its target; its ID is sent as PlayRequest.Choice.
+	Options []ConflictOption `json:"options,omitempty"`
+}
+
+type Changed struct {
+	// "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
+	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "all" after
+	// events were missed: refetch whatever is on screen.
+	What string `json:"what"`
+	Key  string `json:"key,omitempty"`
+}
+
+// Command drives another screen: POST /api/screens/{id}/command.
+type Command struct {
+	Do     string   `json:"do"` // "play", "pause", "toggle", "seek", "stop", "volume", "key"
+	Target *Target  `json:"target,omitempty"`
+	Value  *float64 `json:"value,omitempty"`
+	Key    string   `json:"key,omitempty"`
+	From   string   `json:"from,omitempty"`
+}
+
+// LineLog is GET /api/line/log (adults): who had the line in the last 30 days, newest
+// first. Kids are "Kids" in it, whoever they are.
+type LineLog struct {
+	Entries []LineEntry `json:"entries"`
+	More    int64       `json:"more,omitempty"` // there are older ones: ask with before set to this
+}
+
+type LineEntry struct {
+	ID    int64  `json:"id"`
+	At    int64  `json:"at"`
+	Until int64  `json:"until,omitempty"`
+	Who   string `json:"who"`
+	Where string `json:"where"`
+	What  string `json:"what"`
+	Why   string `json:"why,omitempty"` // how it ended, when somebody ended it: "Sam switched to CNN", "Living room TV asked for the line"
+}
+
+// PasswordChange is POST /api/house/password. SignOut ends the sign-in of every other screen
+// and takes the keys of other programs back.
+type PasswordChange struct {
+	Old     string `json:"old"`
+	New     string `json:"new"`
+	SignOut bool   `json:"signOut,omitempty"`
+}
+
+type PasswordChanged struct {
+	SignedOut int `json:"signedOut"`
+	Keys      int `json:"keys"` // taken back
+}
+
+// DeviceAnswer is POST /api/house/device: what the device of another app is called. Without
+// a name nobody is asked about it again.
+type DeviceAnswer struct {
+	Addr string `json:"addr"`
+	Name string `json:"name"`
+}
+
+// FirstVariant is PUT /api/channels/{key}/first (adults): the variant that is tried
+// before the others, whatever was measured. DELETE goes back to choosing by picture.
+type FirstVariant struct {
+	Source model.SourceID `json:"source"`
+}
+
+// Regroup is POST /api/titles/regroup and /api/channels/regroup (adults): a
+// correction to the curator, kept as a decision.
+type Regroup struct {
+	Source model.SourceID `json:"source"`
+	Verb   string         `json:"verb"`          // "apart" or "join"
+	Key    string         `json:"key,omitempty"` // for "join"
+}
+
+// ---- settings ----
+
+// House is GET and PUT /api/house (adults).
+type House struct {
+	Languages []string       `json:"languages"` // household default
+	Countries []string       `json:"countries"` // which countries' channels make the lineup
+	Market    string         `json:"market"`    // "Portland OR"
+	Markets   []Facet        `json:"markets,omitempty"`
+	Zone      string         `json:"zone"`
+	ReelHours int            `json:"reelHours"`
+	ReelGB    int            `json:"reelGb"`
+	FilmGB    int            `json:"filmGb"`
+	AwayKbps  int            `json:"awayKbps"` // cap for screens outside the house, 0 for none
+	Names     []DeviceName   `json:"names"`    // names for other apps' devices
+	Source    SourceSettings `json:"source"`
+	Disk      Disk           `json:"disk"`
+	// What the lists turned out to hold, for choosing Languages and Countries.
+	LanguagesFound []Facet `json:"languagesFound,omitempty"`
+	CountriesFound []Facet `json:"countriesFound,omitempty"`
+	// When films nobody is watching yet may be brought in: "free" (whenever the line is
+	// seen to be free and the TV gets it when it asks; otherwise in the hours), "hours"
+	// (only from FetchFrom to FetchTo) or "never".
+	FetchWhen string `json:"fetchWhen"`
+	FetchFrom int    `json:"fetchFrom"` // hour of the day, 0 to 23
+	FetchTo   int    `json:"fetchTo"`   // equal to FetchFrom means all day
+	PadStart  int    `json:"padStart"`  // minutes a recording starts early
+	PadStop   int    `json:"padStop"`   // and runs over
+	// Details lets the house ask the provider about titles while nobody watches, one every
+	// few seconds, so that pages say more and people can be searched for.
+	Details bool `json:"details"`
+	// PasswordSetBy names what sets the house password at every start of the server; then it
+	// can't be changed from here. Never saved.
+	PasswordSetBy string `json:"passwordSetBy,omitempty"`
+}
+
+// Guides is GET /api/guides (adults): program guides beside the provider's own.
+type Guides struct {
+	Sources []GuideSource `json:"sources"`
+	Offers  []GuideOffer  `json:"offers"` // free public ones that are not in use, the household's countries first
+	// Own is where the provider's own listings are over for half of its channels, and OwnChannels
+	// how many of them have any.
+	Own         int64 `json:"own,omitempty"`
+	OwnChannels int   `json:"ownChannels"`
+}
+
+// GuideSource is one of the household's guides. Its address is never sent back: it may
+// hold a password.
+type GuideSource struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Host     string `json:"host"`              // whose server it is on
+	Country  string `json:"country,omitempty"` // whose channels it lists
+	On       bool   `json:"on"`
+	Busy     bool   `json:"busy,omitempty"`    // being fetched or matched
+	Fetched  int64  `json:"fetched,omitempty"` // when its server last answered
+	Next     int64  `json:"next,omitempty"`    // when it is asked again
+	Channels int    `json:"channels"`          // that follow it
+	Until    int64  `json:"until,omitempty"`   // where its listings are over
+	Problem  string `json:"problem,omitempty"` // a sentence
+}
+
+// GuideOffer is a public guide that can be added with one press.
+type GuideOffer struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Note    string `json:"note"`
+	Host    string `json:"host"`
+	Country string `json:"country"`
+	MB      int    `json:"mb"`             // to download, about, once a day
+	Ours    bool   `json:"ours,omitempty"` // for one of the household's countries
+}
+
+// GuideRequest is POST /api/guides, with an offer or an address, and PUT /api/guides/{id},
+// where what is left out stays.
+type GuideRequest struct {
+	Offer   string  `json:"offer,omitempty"`
+	Address string  `json:"address,omitempty"`
+	Name    *string `json:"name,omitempty"`
+	On      *bool   `json:"on,omitempty"`
+}
+
+type DeviceName struct {
+	Addr string `json:"addr"`
+	Name string `json:"name"`
+	Seen int64  `json:"seen,omitempty"`
+}
+
+type Disk struct {
+	ReelBytes int64 `json:"reelBytes"`
+	FilmBytes int64 `json:"filmBytes"`
+	KeepBytes int64 `json:"keepBytes"`
+	FreeBytes int64 `json:"freeBytes"`
+}
+
+// ---- outside the app ----
+
+// PushState is GET /api/push. Key is empty where notifications are not for this screen.
+type PushState struct {
+	Key string `json:"key,omitempty"` // for the browser's subscribe
+	On  bool   `json:"on"`
+}
+
+// PushRequest is what the browser answered to subscribe: PUT /api/push.
+type PushRequest struct {
+	Endpoint string `json:"endpoint"`
+	Key      string `json:"key"`  // p256dh
+	Auth     string `json:"auth"` // auth
+}
+
+// AccessToken is a key another program of the house uses. Secret is there once, in the
+// answer that made it.
+type AccessToken struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Scope    string `json:"scope"` // "read", or "control": also play, stop and record
+	Created  int64  `json:"created"`
+	LastUsed int64  `json:"lastUsed,omitempty"`
+	Secret   string `json:"secret,omitempty"`
+}
+
+// HouseState is GET /api/state, for other programs. It is meant to stay as it is.
+type HouseState struct {
+	Line      string          `json:"line"` // "free", "busy", "unknown"
+	Say       string          `json:"say"`  // the same in words
+	On        *StateCard      `json:"on"`   // what comes in, null when nothing does
+	Where     string          `json:"where,omitempty"`
+	Who       []string        `json:"who,omitempty"`
+	Since     int64           `json:"since,omitempty"`
+	Recording bool            `json:"recording"`
+	Next      *StateRecording `json:"next"` // the next recording, or null
+	Screens   []StateScreen   `json:"screens"`
+}
+
+type StateCard struct {
+	Key     string `json:"key"`
+	Kind    string `json:"kind"`
+	Title   string `json:"title"`
+	Sub     string `json:"sub,omitempty"`
+	Program string `json:"program,omitempty"` // on a channel
+	Stop    int64  `json:"stop,omitempty"`    // when that is over
+}
+
+type StateRecording struct {
+	Title   string `json:"title"`
+	Channel string `json:"channel,omitempty"`
+	Start   int64  `json:"start"`
+	Stop    int64  `json:"stop"`
+}
+
+type StateScreen struct {
+	ID      string     `json:"id"`
+	Name    string     `json:"name"`
+	Online  bool       `json:"online"`
+	Playing *StateCard `json:"playing"`
+}
+
+// Do is POST /api/do, for programs whose key may act.
+type Do struct {
+	Do     string `json:"do"`               // "play", "pause", "stop", "record"
+	Screen string `json:"screen,omitempty"` // its name or id; not for "record"
+	Key    string `json:"key,omitempty"`    // what: a channel, game, film, show or episode
+	Find   string `json:"find,omitempty"`   // or by name, as in the search: "CNN"
+	Start  int64  `json:"start,omitempty"`  // unix time: a moment of a channel to play, or when to record
+	Stop   int64  `json:"stop,omitempty"`
+	Title  string `json:"title,omitempty"`
+}
+
+// ---- health ----
+
+// Health is GET /api/health, for monitors.
+type Health struct {
+	OK      bool   `json:"ok"`
+	Version string `json:"version"`
+}

@@ -1,0 +1,467 @@
+// Package play is what happens between pressing play and a picture, and until the
+// screen is put down again: it finds the source, asks for the line, writes the
+// sheet when somebody else has it, and remembers where everybody was.
+// The rules and the words are docs/LINE.md.
+package play
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/model"
+)
+
+const (
+	tuneLimit   = 25 * time.Second        // press to picture, or a sentence; how it is shared out is in pace.go
+	comesFor    = 18 * time.Second        // more, for something that has begun to come in: it is not hung up on
+	handover    = 4 * time.Second         // the longest the line takes from one holder to the next
+	againAfter  = 2 * time.Second         // before asking everybody once more, when all said no quickly
+	againUntil  = 12 * time.Second        // and only this soon after the press
+	settleFor   = 1500 * time.Millisecond // POST waits this long for a quick refusal
+	claimFor    = 10 * time.Second
+	failedFor   = 10 * time.Minute // how long a source that gave no picture is tried last
+	saveLimit   = 5 * time.Second
+	idleAfter   = 30 * time.Second // without a beat or a request for media
+	awayAfter   = 12 * time.Second // the same, before a film stops coming in for that screen; a screen beats every 5 s
+	lampAge     = 6 * time.Second  // how old the answer to a bare question may be; with a screen open it is looked at every 5 s
+	lampWait    = 2 * time.Second  // and how long the question waits for a new one
+	yieldPaused = 3 * time.Minute  // paused this long, others may have the line, unless the rest would be lost
+	enoughAhead = 300.0            // seconds of film in the house at which its fetch can wait
+	askPaused   = 30 * time.Minute // paused live alone this long
+	stillFor    = time.Minute      // to answer "Still there?"
+	untouched   = 4 * time.Hour
+	touchFor    = 2 * time.Minute // to answer "Still watching?"
+	goneFor     = 3 * time.Second // a channel may be missing this long before its session ends
+)
+
+// Options are the settings that are not dependencies.
+type Options struct {
+	Base     string                // path the app is served under, "/" when empty
+	AwayKbps func() int            // the most a screen outside the house may use; nil: no limit
+	Zone     func() *time.Location // the house's zone, for times in sentences; local when nil
+	Log      *slog.Logger
+	// Unnamed says whether nobody has named the device at an address, or refused to.
+	Unnamed func(addr string) bool
+}
+
+// Player holds every session. There is one per server.
+type Player struct {
+	d    Deps
+	o    Options
+	log  *slog.Logger
+	ctx  context.Context
+	stop context.CancelFunc
+	wg   sync.WaitGroup
+
+	describing sync.Mutex // keeps what the line is told in order
+
+	mu       sync.Mutex
+	sessions map[string]*session // by id
+	tokens   map[string]*session // by media token
+	prompts  map[string]*prompt
+	waits    map[string]*waiter  // by screen
+	shown    map[string][]string // by screen: what its last sheet said it would stop
+	agreed   map[model.SourceID]time.Time
+	nos      map[[2]string]no // by who asked and whose screen
+	failures map[model.SourceID]time.Time
+	began    map[[2]string]begun // by profile and film or show
+	lamps    map[string]api.Line // what each screen's lamp shows
+	bytesSec int64               // how fast films came in last
+	timed    bool                // and that was measured, not assumed
+	views    map[string]View     // what each screen could do the last time it played something
+	paces    map[string]pace     // replaced, never changed in place
+	stopped  []wasStopped        // the sessions somebody or something ended lately, oldest first
+	paceRead sync.Once
+	kept     keeping
+	closed   bool
+}
+
+// New makes a player. Run has to be running for it to notice anything by itself.
+func New(d Deps, o Options) *Player {
+	if o.Log == nil {
+		o.Log = slog.New(slog.DiscardHandler)
+	}
+	if o.AwayKbps == nil {
+		o.AwayKbps = func() int { return 0 }
+	}
+	if o.Zone == nil {
+		o.Zone = func() *time.Location { return time.Local }
+	}
+	o.Base = "/" + strings.Trim(o.Base, "/")
+	if o.Base != "/" {
+		o.Base += "/"
+	}
+	p := &Player{
+		d: d, o: o, log: o.Log,
+		sessions: map[string]*session{}, tokens: map[string]*session{},
+		prompts: map[string]*prompt{}, waits: map[string]*waiter{}, shown: map[string][]string{}, agreed: map[model.SourceID]time.Time{}, nos: map[[2]string]no{},
+		failures: map[model.SourceID]time.Time{}, began: map[[2]string]begun{}, lamps: map[string]api.Line{}, views: map[string]View{}, bytesSec: 3_500_000,
+	}
+	p.ctx, p.stop = context.WithCancel(context.Background())
+	return p
+}
+
+// session is one screen playing one thing.
+type session struct {
+	id, token string
+	who       model.Viewer
+	view      View
+	began     time.Time
+	ctx       context.Context
+	cancel    context.CancelFunc
+	got       chan struct{} // closed once a source is attached: the rest is waiting for media
+	gotOnce   sync.Once
+	opened    chan struct{} // closed when there is a picture, or never will be
+
+	// Guarded by Player.mu.
+	item     *item
+	src      model.SourceID // what it needs from the line, "" when it plays from the disk
+	grant    string         // the last grant it asked for and got; "" when somebody else's brings it in
+	reader   model.LiveReader
+	film     Film
+	path     string
+	quality  model.Quality
+	joined   bool
+	take     bool
+	open     bool
+	replied  bool     // the browser knows about it
+	leaving  *session // what its screen is opening instead
+	ended    bool
+	trouble  *api.Conflict
+	err      error
+	stage    int
+	state    string
+	pausedAt time.Time
+	seenAt   time.Time // last sign of life
+	touchAt  time.Time // last sign of a person
+	beatAt   time.Time
+	goneAt   time.Time // since when its channel is not coming in
+	run      watching
+	kept     float64 // the last place that was saved
+	keptAt   time.Time
+	hadPlace bool // a place to go on from existed, or has been saved
+
+	// Whose place it is: see place.go.
+	acted time.Time // when somebody last did something about the place here on purpose
+	stamp time.Time // what its writes carry: that, or when it was watched to its end
+	acts  int       // how often, since it was opened
+	fresh bool      // the last of them is not saved yet
+	meant bool      // they chose to be where they are, however near the start
+	later bool      // somebody has done something about it elsewhere since
+	alone float64   // seconds watched here when that was noticed
+	here  float64   // seconds watched since the last jump
+	stood *Spot     // the last place they really watched
+
+	away    bool               // nobody has heard of the screen for awayAfter
+	next    bool               // the next episode was sent for
+	asked   bool               // "Still there?" is on its screen
+	starved bool               // it was told that the rest of the film is waiting
+	seq     int                // of the last beat
+	took    string             // the other app the try under way took the line from
+	said    int                // how far the words of this step are
+	lostTo  *model.ExternalUse // the other app that got the line
+}
+
+// playing needs Player.mu. It is the source the session settled on.
+func (s *session) playing() try {
+	for _, x := range s.item.tries {
+		if s.src != "" && x.src == s.src {
+			return x
+		}
+	}
+	return s.item.tries[0]
+}
+
+// ErrSuperseded: the same screen asked for something else in the meantime.
+var ErrSuperseded = errors.New("play: the screen asked for something else")
+
+var errOver = errors.New("play: the session is over")
+
+// Play answers POST /api/play: a session, the sheet for a conflict, or an error,
+// which is a *Problem when it has words for the person. With the choice "ask" it
+// waits for the other person, up to askFor.
+func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.PlayRequest) (*api.Session, *api.Conflict, error) {
+	now := time.Now()
+	p.lastWord(ctx, who, req.Replace, req.Last)
+	view := View{Caps: req.Caps, Quality: req.Quality, Away: away, Safe: req.Safe}
+	it, err := p.resolve(ctx, who, req.Target, view)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := p.opened(ctx, who, it, req, now); err != nil {
+		return nil, nil, err
+	}
+	p.mu.Lock()
+	p.views[who.Screen] = View{Caps: req.Caps}
+	p.mu.Unlock()
+	p.dropWait(who.Screen) // they are doing something else now
+	take := false
+	switch req.Choice {
+	case "notify":
+		return nil, p.notify(who, it, req), nil
+	case "after":
+		c, err := p.after(ctx, who, it, req)
+		return nil, c, err
+	case "ask":
+		if c, err := p.askHolder(ctx, who, it); c != nil || err != nil {
+			return nil, c, err
+		}
+	case "switch", "start-now":
+		take = p.confirmed(who.Screen)
+	case "stop-recording":
+		if !who.Adult {
+			return nil, nil, errNotAllowed
+		}
+		if err := p.d.Recordings.StopRunning(ctx); err != nil {
+			return nil, nil, err
+		}
+	}
+	return p.start(ctx, who, it, view, take)
+}
+
+// Seek answers POST /api/play/{id}/seek: a live moment outside the window.
+func (p *Player) Seek(ctx context.Context, who model.Viewer, id string, start int64, last *api.Beat) (*api.Session, *api.Conflict, error) {
+	p.lastWord(ctx, who, id, last)
+	s := p.of(who, id)
+	if s == nil {
+		return nil, nil, errGone
+	}
+	p.mu.Lock()
+	t, req := api.Target{Key: s.item.key, Start: start}, api.PlayRequest{Caps: s.view.Caps, Quality: s.view.Quality, Safe: s.view.Safe}
+	away := s.view.Away
+	p.mu.Unlock()
+	req.Target = t
+	return p.Play(ctx, who, away, req)
+}
+
+// Stop answers DELETE /api/play/{id}. Stopping what has already ended is fine.
+func (p *Player) Stop(who model.Viewer, id string) {
+	if s := p.of(who, id); s != nil {
+		p.finish(s, "")
+	}
+}
+
+// StopScreen ends whatever a screen is playing: it signed out or was removed. Its
+// media addresses die with the sessions, or a screen that is no longer let in
+// could go on fetching them and hold the line. The place is kept.
+func (p *Player) StopScreen(screen string) {
+	p.dropWait(screen)
+	p.mu.Lock()
+	var its []*session
+	for _, s := range p.sessions {
+		if s.who.Screen == screen {
+			its = append(its, s)
+		}
+	}
+	p.mu.Unlock()
+	for _, s := range its {
+		p.finish(s, "")
+	}
+}
+
+// StopLine answers POST /api/line/stop. The caller checks that who is an adult.
+// holder is who they were shown to have the line; somebody else is not stopped in
+// their place.
+func (p *Player) StopLine(ctx context.Context, who model.Viewer, holder string) error {
+	if !who.Adult {
+		return errNotAllowed
+	}
+	if holder != "" && holder != holderID(p.d.Line.Status()) {
+		return errChanged
+	}
+	if _, on := p.d.Recordings.Running(); on {
+		if err := p.d.Recordings.StopRunning(ctx); err != nil {
+			return err
+		}
+	}
+	// The sessions first: a film asks for the line again as soon as it needs more of itself.
+	st := p.d.Line.Status()
+	why := who.Name + " turned it off. " + sayPlaceHeld
+	p.mu.Lock()
+	on := p.onUse(st.Use)
+	p.mu.Unlock()
+	if st.Grant != "" {
+		for _, s := range on {
+			p.finish(s, why)
+		}
+	}
+	err := p.d.Line.Stop(ctx, who, why)
+	if st.Use.Use == model.UseFetch { // it would be back in a moment; what has arrived stays
+		err = errors.Join(err, p.d.Films.Unfetch(st.Use.Source))
+	}
+	return err
+}
+
+// wasStopped is what the screen of a session was told when it was ended.
+type wasStopped struct {
+	screen string
+	at     time.Time
+	say    api.Stopped
+}
+
+const stoppedFor = 5 * time.Minute // a screen that comes back later than this starts anew
+
+// remember needs p.mu.
+func (p *Player) remember(screen string, say api.Stopped) {
+	now := time.Now()
+	p.stopped = append(slices.DeleteFunc(p.stopped, func(x wasStopped) bool { return now.Sub(x.at) >= stoppedFor }), wasStopped{screen, now, say})
+}
+
+// whyStopped is what became of a session of this screen, nil when it just timed out or
+// when the screen ended it itself.
+func (p *Player) whyStopped(screen, id string) *api.Stopped {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, x := range p.stopped {
+		if x.screen == screen && x.say.Session == id {
+			return &x.say
+		}
+	}
+	return nil
+}
+
+// Playing is what a screen is playing, for the list of screens.
+func (p *Player) Playing(screen string) *api.Card {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, s := range p.sessions {
+		if s.who.Screen == screen && !s.ended && s.replied {
+			c := p.card(s.who.Profile, s.item)
+			return &c
+		}
+	}
+	return nil
+}
+
+// Watching says whether any screen here plays anything, from the line or from the house.
+func (p *Player) Watching() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.sessions) > 0
+}
+
+// of finds a session that belongs to this screen and profile.
+func (p *Player) of(who model.Viewer, id string) *session {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.sessions[id]
+	if s == nil || s.who.Screen != who.Screen || s.who.Profile != who.Profile {
+		return nil
+	}
+	return s
+}
+
+// start opens it and answers as soon as the answer is known: at once for things in
+// the house, after the grant and a moment for a quick refusal otherwise.
+func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view View, take bool) (*api.Session, *api.Conflict, error) {
+	now := time.Now()
+	s := &session{
+		id: random(9), token: random(24), who: who, view: view, began: now, item: it, take: take,
+		got: make(chan struct{}), opened: make(chan struct{}),
+		seenAt: now, touchAt: now, beatAt: now, state: "opening",
+		run: watching{live: it.way == wayLive || it.way == wayReel || it.way == wayCatchup, dur: it.dur, pos: it.at},
+	}
+	s.begins(it)
+	p.starts(who.Profile, it, now)
+	s.ctx, s.cancel = context.WithCancel(p.ctx)
+
+	p.mu.Lock()
+	var last *session // what this screen shows now; it stays until the new one is sure
+	for _, o := range p.sessions {
+		if o.who.Screen != who.Screen {
+			continue
+		}
+		if o.replied {
+			last, o.leaving = o, s
+		} else {
+			o.err = ErrSuperseded
+			o.cancel()
+		}
+	}
+	p.sessions[s.id], p.tokens[s.token] = s, s
+	p.mu.Unlock()
+
+	p.stageTo(s, "line", sayOpening)
+	p.spawn(func() { p.tune(s) })
+
+	select {
+	case <-s.opened:
+	case <-ctx.Done():
+	case <-s.got:
+		t := time.NewTimer(settleFor)
+		defer t.Stop()
+		select {
+		case <-s.opened:
+		case <-t.C:
+		case <-ctx.Done():
+		}
+	}
+
+	p.mu.Lock()
+	trouble, err := s.trouble, s.err
+	if err == nil {
+		err = ctx.Err()
+	}
+	s.replied = trouble == nil && err == nil
+	if !s.replied && last != nil && last.leaving == s { // and not a newer one by now
+		last.leaving = nil
+	}
+	p.mu.Unlock()
+	if !s.replied {
+		p.finish(s, "")
+		return nil, trouble, err
+	}
+	if last != nil {
+		p.finish(last, "")
+	}
+	p.noteJoined(s)
+	return p.about(s, p.answer(s)), nil, nil
+}
+
+// spawn runs fn beside everything else. Once the player has shut down its context
+// is over, so fn cannot take long and runs right here.
+func (p *Player) spawn(fn func()) {
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		fn()
+		return
+	}
+	p.wg.Go(fn)
+	p.mu.Unlock()
+}
+
+func (p *Player) failed(src model.SourceID) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return time.Since(p.failures[src]) < failedFor
+}
+
+func random(n int) string {
+	b := make([]byte, n)
+	rand.Read(b) // never fails; see crypto/rand
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// Explain is the answer to a request that ended in an error from this package or
+// from the recorder. What has no words for people is the server's own trouble: it
+// is logged, and told as that.
+func Explain(err error) (status int, body api.ErrorBody) {
+	if p, ok := errors.AsType[*Problem](err); ok {
+		return p.Status, api.ErrorBody{Code: p.Code, Message: p.Message}
+	}
+	if errors.Is(err, ErrSuperseded) || errors.Is(err, context.Canceled) {
+		// Not 409: from POST /api/play that is a Conflict.
+		return http.StatusGone, api.ErrorBody{Code: "superseded", Message: "This screen asked for something else."}
+	}
+	return http.StatusInternalServerError, api.ErrorBody{Code: "internal", Message: "Something went wrong here. Try again."}
+}

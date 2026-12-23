@@ -1,0 +1,101 @@
+# The short code in front of a provider's names: "US - CNN HD", "EN - Dune - 2021".
+# code | country of a channel | language of a film or show ("-" = not used there)
+US | US | en
+USA | US | en
+UK | UK | en
+GB | UK | en
+EN | | en
+ENG | | en
+IE | IE | en
+IRE | IE | en
+CA | CA | en
+CAN | CA | en
+CAFR | CA | fr
+QC | CA | fr
+AU | AU | en
+NZ | NZ | en
+ZA | ZA | en
+VIP | | -
+PPV | | -
+REPLAY | | -
+XMAS | | -
+RX | | -
+F1 | | en
+4K | | -
+NF | | en
+FR | FR | fr
+VF | FR | fr
+BE | BE | fr
+DE | DE | de
+GER | DE | de
+AT | AT | de
+CH | CH | zh
+GE | DE | de
+IT | IT | it
+ES | ES | es
+SP | ES | es
+LAT | LAT | es
+LT | LAT | es
+LA | LAT | es
+MX | MX | es
+AR | AR | ar
+EAR | AR | ar
+E AR | AR | ar
+E  AR | AR | ar
+AS | AR | ar
+KD | AR | ar
+MA | AR | ar
+TUN | AR | ar
+TN | AR | ar
+TAR | AR | ar
+DZ | AR | ar
+EG | AR | ar
+DOC | AR | ar
+TM | AR | ber
+PT | PT | pt
+BR | BR | pt
+NL | NL | nl
+PL | PL | pl
+TR | TR | tr
+RU | RU | ru
+GR | GR | el
+RO | RO | ro
+BG | BG | bg
+HU | HU | hu
+CZ | CZ | cs
+SK | SK | sk
+ALB | AL | sq
+AL | AL | sq
+EXYU | EXYU | sh
+EX-YU | EXYU | sh
+SW | SE | sv
+SE | SE | sv
+DK | DK | da
+NO | NO | no
+FI | FI | fi
+IN | IN | hi
+BL | IN | hi
+SIN | IN | hi
+PUN | IN | pa
+PK | PK | ur
+IR | IR | fa
+PR | IR | fa
+KU | KU | ku
+ID | ID | id
+MY | MY | ms
+PH | PH | tl
+TH | TH | th
+VN | VN | vi
+JP | JP | ja
+KO | KR | ko
+KR | KR | ko
+CN | CN | zh
+AF | AFR | 
+SOM | AFR | so
+MT | MT | mt
+IL | IL | he
+# clubs listed by league
+EPL | UK | -
+EFL-CHAMP | UK | -
+EFL-L1 | UK | -
+EFL-L2 | UK | -

@@ -1,0 +1,54 @@
+# Words in a category name that give its titles' language when the name has no code, or a vaguer one.
+# words | language | "over" = stronger than the code in front of the title
+telugu | te | over
+tamil | ta | over
+malayalam | ml | over
+kannada | kn | over
+punjabi | pa | over
+bollywood | hi |
+south indian | |
+india en | en |
+indian | hi |
+pakistan | ur |
+arabic | ar |
+ar | ar |
+turkish | tr |
+persian | fa |
+albania | sq |
+alb | sq |
+bulgarian | bg |
+china | zh |
+korea | ko |
+korean | ko |
+japan | ja |
+kurdish | ku |
+latino | es |
+spanish | es |
+malaysia | ms |
+malta | mt |
+netherland | nl |
+philippines | tl |
+polish | pl |
+portugal | pt |
+brazil | pt |
+romania | ro |
+russia | ru |
+sweden | sv |
+denmark | da |
+thailand | th |
+indonesia | id |
+greece | el |
+italy | it |
+it | it |
+deutsch | de |
+de | de |
+en | en |
+fr | fr |
+quebecois | fr |
+ex yu | sh |
+exyu | sh |
+multi lang | en |
+sports | en |
+fifa | en |
+stand up comedy | en |
+imdb top 500 | en |

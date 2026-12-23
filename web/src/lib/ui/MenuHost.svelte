@@ -1,0 +1,224 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { count } from '../format/words';
+  import { look } from '../look.svelte';
+  import Icon from './Icon.svelte';
+  import KeyHint from './KeyHint.svelte';
+  import { menu, type MenuItem } from './menu.svelte';
+
+  let box = $state<HTMLDialogElement>();
+  let place = $state({ x: 0, y: 0, from: 'top left' });
+  const open = $derived(menu.now);
+  const sheet = $derived(look.frame === 'phone');
+  const ticks = $derived(!!open?.items.some((i) => i?.checked !== undefined));
+
+  $effect(() => {
+    if (!open || !box) return;
+    const el = box;
+    if (!el.open) el.showModal();
+    if (!sheet) {
+      const r = open.at;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const gap = open.point ? 2 : 6;
+      const right = r.left + w > innerWidth - 8;
+      const up = r.bottom + gap + h > innerHeight - 8 && r.top - gap - h > 0;
+      place = {
+        x: Math.max(8, right ? r.right - w : r.left),
+        y: up ? r.top - gap - h : Math.max(8, Math.min(r.bottom + gap, innerHeight - h - 8)),
+        from: `${up ? 'bottom' : 'top'} ${right ? 'right' : 'left'}`,
+      };
+    }
+    void tick().then(() => {
+      if (look.touch && !look.tv) return el.querySelector<HTMLElement>('[role=menu]')?.focus();
+      (
+        el.querySelector<HTMLElement>('[aria-checked=true]') ?? el.querySelector<HTMLElement>('[role^=menuitem]')
+      )?.focus();
+    });
+  });
+
+  /** A letter jumps to the item that starts with it. */
+  function typed(e: KeyboardEvent) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      menu.close();
+      return;
+    }
+    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || !box) return;
+    const items = [...box.querySelectorAll<HTMLElement>('[role^=menuitem]')];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const hit = [...items.slice(at + 1), ...items.slice(0, at + 1)].find((i) =>
+      i.textContent?.trim().toLowerCase().startsWith(e.key.toLowerCase()),
+    );
+    if (hit) {
+      e.preventDefault();
+      hit.focus();
+    }
+  }
+  const role = (i: MenuItem) => (i.checked === undefined ? 'menuitem' : 'menuitemradio');
+</script>
+
+{#if open}
+  <dialog
+    bind:this={box}
+    class={['menu', { sheet }]}
+    data-layer
+    aria-label={open.title || 'More'}
+    style:transform-origin={sheet ? null : place.from}
+    style:left={sheet ? null : `${place.x}px`}
+    style:top={sheet ? null : `${place.y}px`}
+    style:min-width={open.match && !sheet ? `${open.at.width}px` : null}
+    oncancel={(e) => {
+      e.preventDefault();
+      menu.close();
+    }}
+    onclick={(e) => e.target === box && menu.close()}
+    onkeydown={typed}
+    oncontextmenu={(e) => e.preventDefault()}
+  >
+    <div class="in" role="menu" tabindex="-1" data-nav="list">
+      {#if open.title && (sheet || look.tv)}<p class="title t-head cut">{open.title}</p>{/if}
+      {#each open.items as item, i (i)}
+        {#if item}
+          <button
+            type="button"
+            class="item t-label"
+            role={role(item)}
+            aria-checked={item.checked}
+            disabled={item.disabled}
+            onclick={() => menu.choose(item)}
+            onpointermove={(e) => e.pointerType === 'mouse' && e.currentTarget.focus({ preventScroll: true })}
+          >
+            {#if ticks}
+              <span class="tick">
+                {#if item.checked}<Icon name="check" size={1.125} />{/if}
+              </span>
+            {:else if item.icon}
+              <Icon name={item.icon} size={1.25} />
+            {/if}
+            <span class="words">
+              <span>{item.label}</span>{#if item.note}<span class="t-small ink-2">{item.note}</span>{/if}
+            </span>
+            {#if item.hint && !sheet && !look.tv}<KeyHint keys={item.hint} />{/if}
+            {#if item.count !== undefined}<span class="t-small num ink-2">{count(item.count)}</span>{/if}
+          </button>
+        {:else}
+          <hr />
+        {/if}
+      {/each}
+    </div>
+  </dialog>
+{/if}
+
+<style>
+  .menu {
+    position: fixed;
+    margin: 0;
+    padding: 0.3125rem;
+    border: 0;
+    min-width: 13rem;
+    max-width: min(24rem, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: 10px;
+    background: var(--glass-1);
+    color: var(--ink-1);
+    box-shadow:
+      var(--shadow),
+      0 0 0 1px var(--line-1);
+    animation: pop var(--quick) var(--ease);
+  }
+  .menu::backdrop {
+    background: none;
+  }
+  .in {
+    display: grid;
+    outline: none;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: var(--s12);
+    min-height: 2.25rem;
+    padding: 0.3125rem 0.625rem;
+    border-radius: 6px;
+    color: var(--ink-1);
+    outline: none;
+  }
+  .item > :global(svg) {
+    color: var(--ink-2);
+  }
+  .item:focus {
+    background: var(--glass-3);
+  }
+  .item:disabled {
+    color: var(--ink-3);
+    cursor: default;
+  }
+  .words {
+    display: grid;
+    flex: 1;
+    gap: 0.125rem;
+  }
+  .tick {
+    width: 1.125rem;
+  }
+  hr {
+    height: 1px;
+    margin: 0.3125rem 0.625rem;
+    border: 0;
+    background: var(--line-1);
+  }
+  .title {
+    padding: 0.5rem 0.625rem 0.625rem;
+  }
+
+  :global([data-density='comfortable']) .item {
+    min-height: 2.75rem;
+  }
+
+  .sheet {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 80vh;
+    padding: var(--s8) var(--s8) calc(var(--s12) + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--sheet) var(--sheet) 0 0;
+    animation-name: rise;
+    animation-duration: var(--calm);
+  }
+  .sheet::backdrop {
+    background: var(--veil);
+    animation: fade var(--calm) linear;
+  }
+  .sheet .item {
+    min-height: 3rem;
+    gap: var(--s16);
+    padding-inline: var(--s12);
+  }
+  .sheet .title {
+    padding-inline: var(--s12);
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .menu {
+      animation-name: fade;
+    }
+  }
+</style>

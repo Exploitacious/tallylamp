@@ -1,0 +1,133 @@
+// Package live brings a live channel into the house once, writes it to disk as it
+// arrives, and plays it from there to any number of screens. What is on disk is
+// the reel: it can be paused, rewound, returned to later and kept.
+//
+// # From the line to the disk
+//
+// An ingest owns one grant and one upstream connection. It reads the transport
+// stream (internal/media/ts), cuts it at key pictures (cutter) and appends each
+// segment to the shelf of its channel, a directory of numbered files with an index.
+// Packets are copied, not rewritten. What no browser plays (interlaced pictures, MPEG-2, MP2 sound)
+// goes through ffmpeg on the way (feed, converter) and is cut by the same code.
+//
+// # From the disk to a screen
+//
+// HEVC, HDR and Dolby sound play on some screens and not on others, so the disk has them as they came,
+// and what a screen needs instead is made for it (ways.go). There is one set of segments, and beside each
+// what somebody has asked for:
+//
+//   - A voice: its sound as AAC with six channels or with two, made once for everybody who needs that many
+//     (sound.go). While a channel is on, one ffmpeg for each voice in use makes it as the sound comes in
+//     (tap.go), so changing the channel does not wait for a program to start. Behind the edge, in
+//     recordings, and wherever that ffmpeg has nothing, a segment's voice is made from the disk. Both lie
+//     on one grid of frames and join without a seam.
+//   - A picture: smaller for a slow connection, or H.264 without HDR for a screen that lacks the one or the
+//     other (small.go). When the machine is too slow for that, the picture gets smaller, then has half as
+//     many frames, and then the screen is told in a sentence.
+//
+// A segment that needs nothing goes out as the file it is. Any other is put together as it is sent
+// (build.go): as a transport stream, or in fragments of MP4 when it holds HEVC, which Apple takes from
+// nothing else, or E-AC-3, which hls.js takes from nothing else. Fragments also name the colors.
+//
+// Which way it goes is decided for the first segment a screen gets. The number of channels may change after
+// that, as at every commercial break of an American station. A voice keeps the number it has: it has six
+// from the moment a channel has once had more than two. AAC that plays as it is cannot, so there the
+// playlist has a break, and the one segment with both is made anew with the channels of its beginning. In
+// Chrome the sound was away for 20 to 30 ms.
+//
+// When an ingest ends, whether revoked, abandoned or given up, the connection is
+// closed first, the grant is released next, and only then are the last files
+// finished. A reader of an ended ingest gets a finished playlist, so its screen
+// plays what is left and stops by itself.
+//
+// # What "now" means
+//
+// A provider has some seconds of a channel ready for whoever connects: about 15 s
+// of it arrive in the first 4 s, then it sends in real time. So the first picture
+// that arrives is not from now, and calling it that would soon put the edge of the
+// channel 11 s into the future. The rule is:
+//
+//   - The first picture after a break was on air 15 s before it arrived, or right
+//     after what the shelf already has, whichever is later.
+//   - From there on only media time counts. A picture has one moment, whatever the
+//     network does, so "back to 7:12" and a recording from 7:00 to 7:30 mean the same
+//     pictures for everyone, now and after a restart.
+//   - If the edge would still be ahead of the clock, following segments are dated up
+//     to a twentieth of their length early until it is not. Time on a channel never
+//     runs backwards by more than that.
+//
+// Broadcasts reach a provider with a delay of their own, usually longer than all of
+// this, so nobody can tell these seconds from the real thing. What people would
+// notice is a program that starts before its time, and that cannot happen.
+//
+// # Where a player starts
+//
+// The playlist says so in EXT-X-START: two target durations from the edge, or at
+// the beginning of this ingest if that is nearer. The second half matters. The
+// window may reach back to a stretch from an hour ago, and a player left to its
+// habit of starting three segments from the end would start in that. A fresh
+// channel therefore starts on its first picture and has the rest of the burst
+// as its buffer, about 11 s, which stays for as long as it plays.
+//
+// The first playlist request waits for the first segment. That is one second of
+// media even when key pictures are ten seconds apart (see cutter), so with a burst
+// the segment is there about a third of a second after the first byte. In Chrome
+// with hls.js the first picture followed the first byte by 450 to 550 ms, and joining a
+// channel that was on took 110 to 230 ms.
+//
+// For hls.js 1.7:
+//
+//   - Leave lowLatencyMode on. It makes the player ask for the next segment before
+//     it exists (_HLS_msn) and the server answer when it does.
+//   - Set backBufferLength to about 60. The default keeps everything played in memory.
+//   - Leave liveMaxLatencyDuration alone. Anything finite pulls a viewer who rewound
+//     back to the edge.
+//   - Give manifestLoadPolicy a maxLoadTimeMs above 30 s, or it gives up on a slow
+//     channel before we do.
+//   - To go back to live, seek to the end of the last playlist minus Behind.
+//
+// # Long windows
+//
+// A two hour window is 1,800 segments and 47 KB of playlist. hls.js reads that once
+// and then asks for changes only (_HLS_skip), which are about 500 bytes. With 2,260
+// segments listed, a seek to any part of the window took 90 to 120 ms in Chrome,
+// 310 to 430 ms with the processor slowed six times, and the page held 57 MB. The
+// player keeps the whole list in memory but only the media around the playhead.
+//
+// Safari plays the same playlist itself. It does not ask for delta updates, reads
+// the full list every target duration (6 s), and shows all of it as seekable;
+// compress playlists on the way out and that is 1 KB/s. EXT-X-START and
+// EXT-X-PROGRAM-DATE-TIME are honored by it, getStartDate gives the wall clock.
+// This paragraph is from Apple's documentation, not from a device: check it on one.
+// Chrome's own player was tried: it plays these playlists, breaks included, but
+// refuses to start on a single segment, which is what Native is for, and offers no
+// seekable range. Prefer hls.js wherever it runs.
+//
+// The target duration is 6 s unless key pictures are further apart than that; then
+// it is the longest segment listed, and it never goes down for one reader. Segment
+// and break numbers are part of the index, so they survive restarts, evictions and
+// a channel being left and come back to.
+//
+// # Streams that cannot be entered
+//
+// H.264 with open groups of pictures often orders the decoder, just after a key
+// picture, to forget pictures from before it. Whoever starts at that key picture
+// does not have those. Chrome's decoder then fails for good: the channel plays, and
+// breaks the moment somebody rewinds or joins. The reader notices such orders
+// (ts.VideoInfo.LooksBack) within the first pictures and has the picture encoded
+// again. Convert does the same for a source that turns out to trouble some screen
+// for another reason.
+//
+// # What never happens
+//
+//   - A second connection, for probing or anything else.
+//   - A request that waits without end: the first playlist 45 s at the very most, the
+//     next one 8 s, a converted segment 9 s. A screen that is stopped while its request waits
+//     gets the end of the list, not an error.
+//   - A file name made from provider text. Channel keys are reduced and hashed;
+//     segment names are parsed as numbers and looked up.
+//   - An ffmpeg that outlives us. See process.
+//
+// Not handled: only the main sound track of a channel is kept, of stereo and Dolby 5.1 in one language the second, and subtitles that come as pictures are named
+// and never shown.
+package live

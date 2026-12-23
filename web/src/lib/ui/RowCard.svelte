@@ -1,0 +1,155 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { cardHref, cardMenu, cardPress } from '../actions';
+  import { marks, session, type Card } from '../api';
+  import { clock } from '../clock.svelte';
+  import { onNow } from '../format/onair';
+  import { around, left, midway, through } from '../format/time';
+  import { episodeCode, facts } from '../format/words';
+  import Icon from './Icon.svelte';
+  import { contextMenu, type MenuItems } from './menu.svelte';
+  import Plate from './Plate.svelte';
+  import Poster from './Poster.svelte';
+  import Progress from './Progress.svelte';
+  import Wide from './Wide.svelte';
+
+  interface Props {
+    /** Any card, drawn as a line in a list: search, history, lists, phones. */
+    card: Card;
+    /** Replaces the second line. */
+    sub?: string | undefined;
+    href?: string;
+    menu?: () => MenuItems;
+    tabindex?: number;
+    /** Highlighted without focus: the top answer while a person types. */
+    active?: boolean;
+    /** The shape of its picture, for a list where everything lines up. */
+    shape?: 'plate' | 'wide' | 'poster' | undefined;
+    /** Mark favorites with a star. Off where everything is one. */
+    star?: boolean;
+    trailing?: Snippet;
+  }
+  let { card, sub, href, menu, tabindex, active = false, shape, star = true, trailing }: Props = $props();
+  const now = $derived(clock.minute);
+  const on = $derived(onNow(card.on, now));
+  const art = $derived(
+    shape ??
+      (card.kind === 'channel' || card.kind === 'program' || card.kind === 'event'
+        ? 'plate'
+        : card.kind === 'episode' || card.kind === 'recording'
+          ? 'wide'
+          : 'poster'),
+  );
+  const line = $derived.by(() => {
+    if (sub !== undefined) return sub;
+    if (card.kind === 'channel') return on ? on.title : 'No listings';
+    if (card.kind === 'program' || card.kind === 'event')
+      return [
+        card.sub,
+        card.starts ? midway(around(card.starts, now, session.prefs.clock24)) : on?.stop ? left(on.stop - now) : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+    const p = card.progress;
+    const rest = p && p.dur > p.pos && card.kind !== 'show' ? left(p.dur - p.pos) : '';
+    if (card.kind === 'episode') return [episodeCode(card.key), rest || card.sub].filter(Boolean).join(', ');
+    return [rest || facts(card), card.sub].filter(Boolean).join(', ');
+  });
+</script>
+
+<div class={['row', { active }]}>
+  <a
+    class="hit"
+    href={href ?? cardHref(card)}
+    onclick={(e) => cardPress(card, e)}
+    data-item
+    data-fk={card.key}
+    {tabindex}
+    draggable="false"
+    {@attach contextMenu(
+      () => menu?.() ?? cardMenu(card),
+      () => card.title,
+    )}
+  >
+    <span class="art-box {art}">
+      {#if art === 'plate'}<Plate
+          name={card.kind === 'channel' ? card.title : (card.sub ?? card.title)}
+          logo={card.logo}
+          plate={card.plate}
+          hue={card.hue}
+          width={4}
+        />
+      {:else if art === 'wide'}<Wide {card} width={96} />
+      {:else}<Poster {card} width={48} />{/if}
+    </span>
+    <span class="words">
+      <span class="t-label cut">{card.title}</span>
+      <span class="t-small ink-2 num cut">{line}</span>
+      {#if on?.stop && card.kind === 'channel'}<span class="time" data-hue={card.hue}>
+          <Progress value={through(on.start, on.stop, now)} hue />
+        </span>{/if}
+    </span>
+    {#if card.inHouse && art === 'poster'}<span class="ink-2" title="In the house">
+        <Icon name="inHouse" size={1.125} /><span class="vh">In the house</span>
+      </span>{/if}
+    {#if star && card.kind === 'channel' && marks.fav(card)}<span class="ink-2">
+        <Icon name="starOn" size={1} />
+      </span>{/if}
+    {#if card.kind === 'channel' && card.number}<span class="nr t-small num ink-3">{card.number}</span>{/if}
+  </a>
+  {@render trailing?.()}
+</div>
+
+<style>
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--s8);
+    padding-right: var(--s8);
+    border-radius: var(--round);
+  }
+  .hit {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: var(--s12);
+    min-width: 0;
+    min-height: 4rem;
+    padding: 0.375rem var(--s8);
+    border-radius: var(--round);
+    outline-offset: calc(-1 * var(--focus)) !important;
+    -webkit-touch-callout: none;
+  }
+  .words {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 0.125rem;
+  }
+  .art-box {
+    flex: none;
+    width: 4rem;
+  }
+  .poster {
+    width: 2.5rem;
+  }
+  .wide {
+    width: 5.5rem;
+  }
+  .time {
+    max-width: 9rem;
+    margin-top: 0.25rem;
+  }
+  .nr {
+    min-width: 1.75rem;
+    text-align: right;
+  }
+  .active {
+    background: var(--glass-2);
+  }
+  @media (hover: hover) {
+    .row:hover {
+      background: var(--glass-2);
+    }
+  }
+</style>

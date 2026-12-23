@@ -1,0 +1,51 @@
+# Provider misspellings, corrected for display and for matching. Folded words, whole words only.
+documantary | documentary
+entertainement | entertainment
+sereis | series
+sortsnet | sportsnet
+fantsy | fantasy
+pickelball | pickleball
+los angles | los angeles
+philedelphia | philadelphia
+indianpolis | indianapolis
+massachusettes | massachusetts
+miami dade count | miami
+kilimarnock | kilmarnock
+musatalist | mentalist
+developmusat | development
+advusature | adventure
+dusaes | dukes
+x musa | x men
+ful house | full house
+le high valley | lehigh valley
+nl dallas stars | dallas stars
+vacouver | vancouver
+carrabean | caribbean
+champion ship | championship
+arrested developmusat | arrested development
+eddy murphy | eddie murphy
+schwarzeneggerhd | schwarzenegger
+crime inv | crime investigation
+crime plus inv | crime investigation
+cartoon net | cartoon network
+womens | women's
+mens | men's
+post fight | post-fight
+scottland | scotland
+northen ireland tow | northern ireland
+northen ireland | northern ireland
+fr tva | tva
+religious 3abn | 3abn
+religious tbn | tbn
+m slalom | men's slalom
+w slalom | women's slalom
+m downhill | men's downhill
+w downhill | women's downhill
+m super g | men's super g
+w super g | women's super g
+m gs | men's giant slalom
+w gs | women's giant slalom
+men's gs | men's giant slalom
+women's gs | women's giant slalom
+mens gs | men's giant slalom
+womens gs | women's giant slalom

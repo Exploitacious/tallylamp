@@ -1,0 +1,351 @@
+package live
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/media/ff"
+	"github.com/Exploitacious/tallylamp/internal/media/mkv"
+	"github.com/Exploitacious/tallylamp/internal/media/mp4"
+	"github.com/Exploitacious/tallylamp/internal/media/ts"
+)
+
+// Dolby sound stays on the disk as it came. A screen that plays it gets it untouched. For the others
+// a voice is made: AAC with six channels or with two, one segment at a time and only when somebody
+// asks, kept beside the segment and shared by every screen that needs the same. The picture is not
+// copied for that; it is put together with the voice as a segment is sent (see parts).
+//
+// Voices are made apart and have to join without a seam. So the frames of all of them lie on one grid,
+// the stream's own time in steps of a frame, and each is made with a little of the sound before it,
+// which is thrown away. An encoder also has to hear what comes next, and at the live edge that has not
+// arrived: a voice therefore ends a little before the sound of its segment does, and the next begins
+// there. Times are not moved, so nobody can tell.
+
+const (
+	aacTicks = ff.Frame * second / ff.Rate // one frame of a voice
+	// voiceLag is how much earlier than its segment's own sound a voice ends.
+	voiceLag = 3 * aacTicks
+	// warmUp is how many frames are made in front of a voice and thrown away, warmDecoder how much
+	// sound in front of those only the decoder gets.
+	warmUp      = 4
+	warmDecoder = 60 * time.Millisecond
+)
+
+// voice is what sound is made into.
+type voice struct{ channels, rate int }
+
+var (
+	surround = voice{6, ff.Rate}
+	stereo   = voice{2, ff.Rate}
+)
+
+func (v voice) name() string { return "aac" + strconv.Itoa(v.channels) }
+
+// frame is how long one frame lasts, in ticks.
+func (v voice) frame() float64 { return ff.Frame * second / float64(v.rate) }
+
+// note is one frame of the sound that came in.
+type note struct {
+	at, dur int64
+	nth     int64 // the number of the packet it begins in, where they have one
+	ts.SoundFrame
+}
+
+// listener takes the frames out of units of sound.
+type listener struct {
+	codec string
+	left  []byte // the beginning of a frame that goes on in the next unit
+	next  int64  // when that is due
+	es    []byte
+
+	nth, was int64 // the numbers of this unit and the one before
+}
+
+func (l *listener) hear(u *ts.Unit, fn func(note)) {
+	before := len(l.left)
+	l.es = ts.Data(append(l.es[:0], l.left...), u.Raw)
+	l.take(l.es, before, u.PTS, false, fn)
+	l.was = l.nth
+}
+
+// end hands out the last frame.
+func (l *listener) end(fn func(note)) { l.take(l.left, len(l.left), ts.NoTime, true, fn) }
+
+// take reads frames. The first that begins behind the first before bytes is due at pts.
+func (l *listener) take(es []byte, before int, pts int64, end bool, fn func(note)) {
+	all, at := len(es), l.next
+	for {
+		f, rest, ok := ts.NextSound(l.codec, es, end)
+		begins := all - len(rest)
+		if ok {
+			begins -= len(f.Data)
+		}
+		if begins >= before && pts != ts.NoTime {
+			at, pts = pts, ts.NoTime
+		}
+		if !ok {
+			l.left, l.next = append(l.left[:0:0], rest...), at
+			return
+		}
+		n := note{at: at, dur: int64(f.Samples) * second / int64(f.Rate), nth: l.nth, SoundFrame: f}
+		if begins < before {
+			n.nth = l.was
+		}
+		n.Data = append([]byte(nil), f.Data...)
+		if at != ts.NoTime {
+			fn(n)
+			at += n.dur
+		}
+		es = rest
+	}
+}
+
+// sameSound says whether one decoder can go on from one frame to the other.
+func (n note) sameSound(o note) bool { return n.AudioInfo == o.AudioInfo }
+
+// matroska is how a decoder learns what it gets.
+func (n note) matroska() (mkv.Sound, error) {
+	s := mkv.Sound{Rate: float64(n.Rate), Channels: n.Channels}
+	switch n.Codec {
+	case ts.AC3:
+		s.CodecID = "A_AC3"
+	case ts.EAC3:
+		s.CodecID = "A_EAC3"
+	case ts.AAC:
+		asc, err := mp4.ASC(n.Rate, n.Channels)
+		if err != nil {
+			return s, err
+		}
+		s.CodecID, s.Private = "A_AAC", asc
+	default:
+		return s, fmt.Errorf("live: sound in %q is not converted here", n.Codec)
+	}
+	return s, nil
+}
+
+// body is the frame as Matroska wants it.
+func (n note) body() []byte {
+	if n.Codec == ts.AAC {
+		if _, b, _, _, err := ff.Next(n.Data); err == nil && b != nil {
+			return b
+		}
+	}
+	return n.Data
+}
+
+// voiceArgs converts what matroska describes, with so many channels. The first sample that comes out is the one due a second
+// into the input. samples ends it there; 0 lets it run.
+func voiceArgs(v voice, from, samples int) []string {
+	filter := ff.Resample(v.rate, from, v.channels, int64(v.rate))
+	if samples > 0 {
+		filter += fmt.Sprintf(",apad,atrim=end_sample=%d", samples)
+	}
+	return append(head(), "-threads", "1", "-copyts", "-probesize", "20000", "-analyzeduration", "0", "-fflags", "+nobuffer",
+		"-f", "matroska", "-i", "pipe:0", "-map", "0:a:0", "-ac", strconv.Itoa(v.channels), "-af", filter,
+		"-c:a", "aac", "-b:a", strconv.Itoa(ff.Kbps(v.channels))+"k", "-flush_packets", "1", "-f", "adts", "pipe:1")
+}
+
+// speak makes n frames of a voice out of notes, the first due at from. What the notes hold before that
+// warms up the decoder and the encoder. Where the number of channels changes, or some sound is missing,
+// each side is made on its own: a decoder cannot be led across, and what cannot be heard anyway is the
+// fiftieth of a second in which one fades into the other.
+func (r *Reel) speak(notes []note, v voice, from float64, n int) ([][]byte, error) {
+	out := make([][]byte, n)
+	due := func(i int) float64 { return from + float64(i)*v.frame() }
+	first := func(at int64) int { // the first frame due at or after a moment
+		return min(max(int(math.Ceil((float64(at)-from)/v.frame()-1e-6)), 0), n)
+	}
+	for len(notes) > 0 {
+		k := 1
+		for k < len(notes) && notes[k].sameSound(notes[0]) && notes[k].at-notes[k-1].at-notes[k-1].dur < second {
+			k++
+		}
+		run := notes[:k]
+		notes = notes[k:]
+		i, end := first(run[0].at), first(run[k-1].at+run[k-1].dur)
+		if len(notes) == 0 {
+			end = n
+		} else {
+			end = min(end, first(notes[0].at))
+		}
+		if i >= end {
+			continue
+		}
+		s, err := run[0].matroska()
+		if err != nil {
+			return nil, err
+		}
+		base := due(i - warmUp)
+		var in []mkv.Packet
+		for _, f := range run {
+			if at := time.Duration((float64(f.at)-base)/second*float64(time.Second)) + time.Second; at >= time.Second-warmDecoder {
+				in = append(in, mkv.Packet{At: at, Data: f.body()})
+			}
+		}
+		b, err := r.runOnce(voiceArgs(v, run[0].Channels, (warmUp+end-i+2)*ff.Frame), mkv.WriteSound(s, in))
+		if err != nil {
+			return nil, err
+		}
+		got, err := ff.Split(b)
+		if err != nil {
+			return nil, fmt.Errorf("live: what the converter sent: %w", err)
+		}
+		// The encoder puts one frame of its own in front.
+		copy(out[i:end], got[min(warmUp+1, len(got)):])
+	}
+	for i := range out {
+		if out[i] == nil {
+			out[i] = ff.Silent(v.channels)
+		}
+		if out[i] == nil {
+			return nil, errors.New("live: there is no silence with so many channels")
+		}
+	}
+	return out, nil
+}
+
+// up is a / b rounded up.
+func up(a, b int64) int64 {
+	if a >= 0 {
+		return (a + b - 1) / b
+	}
+	return a / b
+}
+
+// frames says which frames of the grid make the voice of a segment. before is the segment before it, if
+// that is there. A stretch without any sound is given silence, or a player would wait for it.
+func (s *segment) frames(before *segment) (from, to int64) {
+	begins, ends := s.heard[0], s.heard[1]
+	if ends == 0 {
+		begins, ends = s.start, s.start+s.dur+voiceLag
+	}
+	from = up(begins, aacTicks)
+	if b := before; b != nil && b.n == s.n-1 && b.disc == s.disc && b.heard[1] != 0 && abs(b.heard[1]-begins) < second/10 {
+		from = up(b.heard[1]-voiceLag, aacTicks)
+	}
+	if s.final {
+		return from, max(up(ends, aacTicks), from)
+	}
+	return from, max(up(ends-voiceLag, aacTicks), from)
+}
+
+// lifted is what to add to the times in a file to get the stream's own time, which does not wrap.
+func (s *segment) lifted(at int64) int64 {
+	const wrap = 1 << 33
+	return int64(math.Round(float64(s.start-at)/wrap)) * wrap
+}
+
+// notesOf reads the sound of a segment.
+func notesOf(s *segment, tail int64) ([]note, error) {
+	var l *listener
+	var out []note
+	lift := int64(ts.NoTime)
+	keep := func(n note) {
+		if n.at += lift; tail == 0 || n.at+n.dur > s.heard[1]-tail {
+			out = append(out, n)
+		}
+	}
+	err := units(s.path(), func(p *ts.Program, u *ts.Unit) {
+		if lift == ts.NoTime && u.PTS != ts.NoTime {
+			lift = s.lifted(u.PTS)
+		}
+		if u.Kind != ts.Audio || lift == ts.NoTime {
+			return
+		}
+		if l == nil {
+			l = &listener{codec: p.Audio.Codec, next: ts.NoTime}
+		}
+		l.hear(u, keep)
+	})
+	if l != nil {
+		l.end(keep)
+	}
+	return out, err
+}
+
+// reading passes on what a demuxer finds in a file.
+type reading struct {
+	fn   func(*ts.Program, *ts.Unit)
+	prog *ts.Program
+}
+
+func (r *reading) Program(p *ts.Program) { r.prog = p }
+func (r *reading) Unit(u *ts.Unit)       { r.fn(r.prog, u) }
+
+// units reads one of our files.
+func units(path string, fn func(*ts.Program, *ts.Unit)) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("live: reading a segment: %w", err)
+	}
+	d := ts.NewDemuxer(&reading{fn: fn})
+	d.Write(b) // never fails
+	d.Flush()
+	return nil
+}
+
+// sung is a finished voice of one segment.
+type sung struct {
+	voice
+	from   float64 // when the first frame is due, in the stream's own time
+	frames [][]byte
+}
+
+func (v *sung) due(i int) int64 { return int64(math.Round(v.from + float64(i)*v.frame())) }
+
+var aacRates = map[int]byte{96000: 0, 88200: 1, 64000: 2, 48000: 3, 44100: 4, 32000: 5, 24000: 6, 22050: 7, 16000: 8, 12000: 9, 11025: 10, 8000: 11}
+
+// head is what ADTS puts in front of a frame.
+func (v voice) head(size int) []byte {
+	size += 7
+	ch := byte(v.channels)
+	if ch == 8 {
+		ch = 7
+	}
+	return []byte{0xff, 0xf1, 1<<6 | aacRates[v.rate]<<2 | ch>>2, ch<<6 | byte(size>>11), byte(size >> 3), byte(size<<5) | 0x1f, 0xfc}
+}
+
+// makeVoice is the sound of a segment for screens that cannot play what came.
+func (r *Reel) makeVoice(before, s *segment, v voice, tap *tap) (*sung, error) {
+	from, to := s.frames(before)
+	out := &sung{voice: v, from: float64(from * aacTicks)}
+	follows := before != nil && before.disc == s.disc && before.n == s.n-1
+	if lo, hi := s.spoken[0], s.spoken[1]; tap != nil && lo != 0 {
+		if follows && before.spoken[0] != 0 { // it begins with the end of that one's sound
+			lo = before.spoken[0]
+		}
+		if out.frames = tap.take(from, to, lo, hi); out.frames != nil {
+			return out, nil
+		}
+	}
+	var notes []note
+	var err error
+	if follows {
+		if notes, err = notesOf(before, voiceLag+warmUp*aacTicks+int64(warmDecoder.Seconds()*second)); err != nil {
+			return nil, err
+		}
+	}
+	own, err := notesOf(s, 0)
+	if err != nil {
+		return nil, err
+	}
+	out.frames, err = r.speak(append(notes, own...), v, out.from, int(to-from))
+	return out, err
+}
+
+// mendVoice makes the sound of a segment anew that has other channels further in, all of it with
+// those of its beginning. A browser is told once how many there are, and gives up when it finds others.
+func (r *Reel) mendVoice(s *segment) (*sung, error) {
+	v := voice{s.in.Channels, s.in.Rate}
+	notes, err := notesOf(s, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := &sung{voice: v, from: float64(s.heard[0])}
+	out.frames, err = r.speak(notes, v, out.from, int(math.Round(float64(s.heard[1]-s.heard[0])/v.frame())))
+	return out, err
+}

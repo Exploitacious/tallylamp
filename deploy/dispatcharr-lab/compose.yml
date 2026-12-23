@@ -1,0 +1,19 @@
+# A real Dispatcharr for compatibility checks, against fakepanel on this host.
+# lab.py starts and configures it; it is bound to loopback only.
+services:
+  dispatcharr:
+    image: ghcr.io/dispatcharr/dispatcharr:${DISPATCHARR_VERSION:-0.35.0}
+    ports:
+      - "127.0.0.1:${LAB_PORT:?lab.py picks the port}:9191"
+    environment:
+      - DISPATCHARR_ENV=aio
+      - REDIS_HOST=localhost
+      - CELERY_BROKER_URL=redis://localhost:6379/0
+      - DISPATCHARR_LOG_LEVEL=warning
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

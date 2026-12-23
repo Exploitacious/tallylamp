@@ -1,0 +1,284 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { playCard } from '../../lib/actions';
+  import { api, ApiError, data, invalidate, marks, notices, session, type HistoryItem } from '../../lib/api';
+  import { clock } from '../../lib/clock.svelte';
+  import { clockTime, left, span } from '../../lib/format/time';
+  import { episodeCode } from '../../lib/format/words';
+  import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton } from '../../lib/ui';
+  import { byDay, lastWeek, weekIsShort } from './days';
+  import Head from './Head.svelte';
+
+  const newest = data.history();
+  /** Everything older than the newest page. */
+  let older = $state.raw<HistoryItem[]>([]);
+  let more = $state<boolean>();
+  let busy = $state(false);
+  let problem = $state.raw<ApiError>();
+  let sure = $state(false);
+
+  const all = $derived.by(() => {
+    const first = newest.data?.items ?? [];
+    const end = first[first.length - 1]?.at ?? Infinity;
+    return [...first, ...older.filter((h) => h.at < end)].filter((h) => !marks.gone(`history/${h.id}`));
+  });
+  const goesOn = $derived(more ?? newest.data?.more ?? false);
+  const now = $derived(clock.minute);
+  const days = $derived(byDay(all, now));
+  const week = $derived(lastWeek(all, now));
+  const most = $derived(Math.max(...week.days.map((d) => d.secs), 1));
+  const h24 = $derived(session.prefs.clock24);
+
+  async function read(): Promise<void> {
+    if (busy || !goesOn) return;
+    const end = older[older.length - 1] ?? newest.data?.items[newest.data.items.length - 1];
+    if (!end) return;
+    busy = true;
+    problem = undefined;
+    try {
+      const h = await api.history(end.at);
+      older = [...older, ...h.items];
+      more = h.more;
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      problem = err;
+    } finally {
+      busy = false;
+    }
+  }
+  // The week is only told when all of it is here.
+  $effect(() => {
+    if (weekIsShort(all, goesOn, now) && !busy && !problem) untrack(() => void read());
+  });
+  const whole = $derived(!weekIsShort(all, goesOn, now));
+
+  /** The end of the page asks for the next one. */
+  const near = (el: Element) => {
+    const watch = new IntersectionObserver(([e]) => e?.isIntersecting && void read(), { rootMargin: '600px 0px' });
+    watch.observe(el);
+    return () => watch.disconnect();
+  };
+
+  const say = (h: HistoryItem) =>
+    [
+      h.card.kind === 'episode' ? episodeCode(h.card.key) : '',
+      `${span(h.secs)}${h.where && h.where !== session.screen?.name ? ` on ${h.where}` : ''}`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+  const again = (h: HistoryItem) => {
+    const p = h.card.progress;
+    return p && p.dur > p.pos ? `Resume, ${left(p.dur - p.pos)}` : h.card.kind === 'channel' ? 'Watch' : 'Play again';
+  };
+  function forget(h: HistoryItem) {
+    marks.remove({
+      id: `history/${h.id}`,
+      say: `${h.card.title} is out of your history.`,
+      send: (o) => api.forgetHistory(h.id, o),
+      stale: ['history'],
+    });
+  }
+  async function clear() {
+    sure = false;
+    try {
+      await api.forgetHistory();
+      older = [];
+      more = false;
+      newest.patch(() => ({ items: [], more: false }));
+      invalidate('history', 'home');
+      notices.say('Your history is empty.', { kind: 'good' });
+    } catch (err) {
+      notices.fail(err);
+    }
+  }
+</script>
+
+<Head title="History">
+  {#if all.length}<Button size="s" onclick={() => (sure = true)}>Clear history</Button>{/if}
+</Head>
+
+{#if all.length}
+  <section class="week" aria-label="Watched in the last seven days">
+    <p class="total">
+      <span class="t-title num">{whole ? (week.secs ? span(week.secs) : 'Nothing') : '...'}</span>
+      <span class="t-small ink-2">watched in the last seven days</span>
+    </p>
+    <ol>
+      {#each week.days as d, i (i)}
+        <li title="{d.name}: {d.secs ? span(d.secs) : 'nothing'}">
+          <span class="bar">
+            <span class={{ today: i === 6 }} style:height="{d.secs ? Math.max(4, (d.secs / most) * 100) : 0}%"></span>
+          </span>
+          <span class="t-small ink-2" aria-hidden="true">{d.name.slice(0, 2)}</span>
+          <span class="vh">{d.name}, {d.secs ? span(d.secs) : 'nothing'}</span>
+        </li>
+      {/each}
+    </ol>
+  </section>
+  <div class="days">
+    {#each days as d (d.name)}
+      <section aria-label={d.name}>
+        <h2 class="t-head">{d.name}<span class="t-small ink-2 num">{span(d.secs)}</span></h2>
+        <div class="rows" data-nav="list">
+          {#each d.items as h (h.id)}
+            <div class="line">
+              <span class="time t-small ink-2 num">{clockTime(h.at, h24)}</span>
+              <div class="card">
+                <RowCard card={h.card} shape="wide" sub={say(h)}>
+                  {#snippet trailing()}
+                    <span class="tools">
+                      <Button size="s" kind="quiet" icon="play" tabindex={-1} onclick={() => playCard(h.card)}>
+                        {again(h)}
+                      </Button>
+                      <IconButton
+                        icon="close"
+                        label="Take {h.card.title} out of the history"
+                        size="s"
+                        tabindex={-1}
+                        onclick={() => forget(h)}
+                      />
+                    </span>
+                  {/snippet}
+                </RowCard>
+              </div>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/each}
+  </div>
+  {#if problem}
+    <p class="end t-label">{problem.message} <Button size="s" onclick={() => void read()}>Try again</Button></p>
+  {:else if goesOn}
+    <div class="end" {@attach near}><Button size="s" {busy} onclick={() => void read()}>Show earlier</Button></div>
+  {/if}
+{:else if newest.data}
+  <EmptyState
+    title="Nothing watched yet"
+    say="What you watch, on any screen in the house, is listed here by day."
+    icon="clock"
+  />
+{:else if newest.error}
+  <EmptyState title="Your history didn't load" say={newest.error.message} icon="refresh">
+    <Button kind="primary" onclick={() => void newest.refresh()}>Try again</Button>
+  </EmptyState>
+{:else}
+  <div class="wait">
+    {#each [0, 1, 2, 3, 4] as i (i)}<Skeleton kind="cell" h="3.5rem" />{/each}
+  </div>
+{/if}
+
+<Sheet bind:open={sure} title="Clear your history?" size="s">
+  <p class="t-body ink-2">
+    Everything you watched is forgotten, on every screen. What you are in the middle of stays in Continue watching.
+  </p>
+  {#snippet actions()}
+    <Button onclick={() => (sure = false)}>Keep it</Button>
+    <Button kind="primary" onclick={() => void clear()}>Clear history</Button>
+  {/snippet}
+</Sheet>
+
+<style>
+  .week {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s16) var(--s32);
+    max-width: 60rem;
+    margin-bottom: var(--s32);
+    padding: var(--s16) var(--s24);
+    border-radius: var(--round);
+    background: var(--glass-1);
+  }
+  .total {
+    display: grid;
+    gap: 0.125rem;
+  }
+  ol {
+    display: flex;
+    gap: var(--s12);
+  }
+  ol li {
+    display: grid;
+    justify-items: center;
+    gap: var(--s4);
+    width: 1.75rem;
+  }
+  .bar {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    height: 3.5rem;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .bar > span {
+    width: 100%;
+    border-radius: 2px 2px 0 0;
+    background: var(--ink-3);
+  }
+  .bar > .today {
+    background: var(--ink-1);
+  }
+  .days {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s24);
+    max-width: 60rem;
+  }
+  h2 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s12);
+    margin-bottom: var(--s4);
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+  }
+  .time {
+    flex: none;
+    width: 4.25rem;
+  }
+  .card {
+    flex: 1;
+    min-width: 0;
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+    flex: none;
+    opacity: 0;
+  }
+  .tools:focus-within {
+    opacity: 1;
+  }
+  .end {
+    display: flex;
+    align-items: center;
+    gap: var(--s12);
+    padding-top: var(--s24);
+  }
+  .wait {
+    display: grid;
+    gap: var(--s12);
+    max-width: 60rem;
+  }
+  @media (hover: hover) {
+    .line:hover .tools {
+      opacity: 1;
+    }
+  }
+  @media (hover: none) {
+    .tools {
+      opacity: 1;
+    }
+    .tools > :global(.button) {
+      display: none;
+    }
+  }
+  :global([data-tv]) .tools {
+    display: none;
+  }
+</style>

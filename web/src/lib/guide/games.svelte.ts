@@ -1,0 +1,145 @@
+import { SvelteMap } from 'svelte/reactivity';
+import { play } from '../actions';
+import { api, data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
+import { clock } from '../clock.svelte';
+import { player } from '../player';
+import type { MenuItems } from '../ui';
+import { isLive, leagueOf } from './board';
+
+/** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
+class Games {
+  #over = new SvelteMap<string, boolean>();
+
+  follows = (e: EventCard): boolean => {
+    const sides = [e.home?.key, e.away?.key].filter((k): k is string => !!k);
+    // The server says that one of them is followed, not which: what was changed here since counts more.
+    const said = sides.map((k) => marks.followed(k, false));
+    return said.some(Boolean) || (!!e.follow && !sides.some((k) => this.#dropped.get(k)));
+  };
+  #dropped = new SvelteMap<string, boolean>();
+  follow(team: string, on: boolean, name: string): void {
+    this.#dropped.set(team, !on);
+    marks.setFollow(team, on, name);
+  }
+  /** Which sides are followed, from the person's own list. */
+  followed = (team: string | undefined): boolean =>
+    !!team && marks.followed(team, !!data.library().data?.teams.some((t) => t.key === team));
+
+  records = (e: EventCard): boolean => this.#over.get(e.key) ?? (!!e.record || !!this.recordingOf(e));
+  recordingOf(e: EventCard): Recording | undefined {
+    const feeds = new Set(e.feeds.map((f) => f.channel));
+    return data
+      .recordings()
+      .data?.find(
+        (r) =>
+          (r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting') &&
+          (r.card.title === e.title || feeds.has(r.channel)) &&
+          Math.abs(r.start - e.begins) < 3600,
+      );
+  }
+  async record(e: EventCard, on: boolean): Promise<void> {
+    this.#over.set(e.key, on);
+    try {
+      if (on) {
+        const start = e.begins || clock.now();
+        const r = await api.record({
+          channel: e.feeds[0]?.channel ?? e.key,
+          start,
+          stop: e.ends || start + 3 * 3600,
+          title: e.title,
+          padStart: 2,
+          padStop: 30, // games run over
+          fromReel: start < clock.now(),
+          event: e.key,
+        });
+        data.recordings().patch((all) => [r, ...all]);
+        notices.say(r.clash ? `${e.title} will be recorded. ${r.clash}.` : `${e.title} will be recorded.`, {
+          kind: r.clash ? 'warn' : 'good',
+          action: session.kid ? undefined : { label: 'Undo', run: () => void this.record(e, false) },
+        });
+      } else {
+        const r = this.recordingOf(e);
+        if (r) {
+          await api.removeRecording(r.id);
+          data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
+        }
+      }
+      invalidate('recordings', 'library', 'events');
+    } catch (err) {
+      this.#over.delete(e.key);
+      notices.fail(err);
+    }
+  }
+  reminded = (e: EventCard): boolean =>
+    marks.reminded(e.key, !!e.reminder || !!data.reminders().data?.some((r) => r.key === e.key));
+  remind(e: EventCard, on: boolean): void {
+    marks.setReminder(e.key, on ? { channel: e.key, start: e.begins, title: e.title, before: 5 } : null, e.title);
+  }
+}
+export const games = new Games();
+
+export const cardOfGame = (e: EventCard): Card => ({
+  key: e.key,
+  kind: 'event',
+  title: e.title,
+  sub: leagueOf(e),
+  hue: e.hue,
+  play: { key: e.key },
+  ...(e.begins ? { starts: e.begins } : {}),
+  ...(isLive(e, clock.now()) ? { on: { title: e.title, start: e.begins, stop: e.ends } } : {}),
+});
+
+/** Plays a game, or one of its feeds. Up and down then go through the other games that are on. */
+export function playGame(e: EventCard, among: readonly EventCard[], source?: string): void {
+  const now = clock.now();
+  const on = among.filter((x) => isLive(x, now) || x.key === e.key);
+  player.lineup = on.length > 1 ? on.map(cardOfGame) : [];
+  play({ key: e.key, ...(source ? { source } : {}) }, cardOfGame(e));
+}
+
+export function gameMenu(e: EventCard, among: readonly EventCard[], about: () => void): MenuItems {
+  const now = clock.now();
+  const live = isLive(e, now);
+  const records = games.records(e);
+  const told = games.reminded(e);
+  const sides = [e.away, e.home].filter((s) => !!s?.key);
+  return [
+    live && { label: 'Watch', icon: 'play', run: () => playGame(e, among) },
+    !live &&
+      e.begins > now && {
+        label: told ? "Don't remind me" : 'Remind me',
+        icon: told ? 'bellOn' : 'bell',
+        run: () => games.remind(e, !told),
+      },
+    session.features?.recording !== false &&
+      !(records && session.kid) && {
+        label: records ? "Don't record" : 'Record',
+        icon: 'record',
+        run: () => void games.record(e, !records),
+      },
+    !live && {
+      label: 'Tune anyway',
+      icon: 'tv',
+      note: 'It may be dark until it starts',
+      run: () => playGame(e, among),
+    },
+    { label: 'All about it', icon: 'info', run: about },
+    e.feeds.length > 1 ? null : undefined,
+    ...(e.feeds.length > 1
+      ? e.feeds.map((f) => ({
+          label: `Watch ${f.label}`,
+          icon: 'channels' as const,
+          run: () => playGame(e, among, f.source),
+        }))
+      : []),
+    sides.length ? null : undefined,
+    ...sides.map((s) => {
+      const on = games.followed(s!.key);
+      return {
+        label: on ? `Stop following ${s!.name}` : `Follow ${s!.name}`,
+        icon: on ? ('starOn' as const) : ('star' as const),
+        run: () => games.follow(s!.key!, !on, s!.name),
+      };
+    }),
+  ];
+}

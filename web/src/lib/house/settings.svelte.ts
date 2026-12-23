@@ -1,0 +1,42 @@
+import { api, ApiError, data, notices, type House } from '../api';
+
+/**
+ * The household's settings, changed one thing at a time: shown at once, sent, and taken back with a sentence when the server
+ * refuses. Used by first run and by Settings.
+ */
+class HouseSettings {
+  /** What is on screen before the server has agreed. */
+  #over = $state.raw<Partial<House>>({});
+  #turn = 0;
+  saving = $state(false);
+
+  get answer() {
+    return data.house();
+  }
+  get now(): House | undefined {
+    const had = this.answer.data;
+    return had && { ...had, ...this.#over };
+  }
+
+  async set(change: Partial<House>): Promise<boolean> {
+    const turn = ++this.#turn;
+    this.#over = { ...this.#over, ...change };
+    this.saving = true;
+    try {
+      const saved = await api.saveHouse(change);
+      if (turn === this.#turn) {
+        this.answer.patch(() => saved);
+        this.#over = {};
+      }
+      return true;
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      if (turn === this.#turn) this.#over = {};
+      notices.fail(err);
+      return false;
+    } finally {
+      if (turn === this.#turn) this.saving = false;
+    }
+  }
+}
+export const houseSettings = new HouseSettings();

@@ -1,0 +1,298 @@
+# Tallylamp architecture
+
+> How Tallylamp is put together and why. Authoritative for structure, names and rules.
+> Screens, color, type and motion live in [docs/DESIGN.md](docs/DESIGN.md). The wire contract is
+> [internal/api/types.go](internal/api/types.go); the shared domain types and the seams between packages are
+> [internal/model](internal/model).
+
+## What it is
+
+Tallylamp is a house TV for people whose IPTV subscription allows **one stream at a time**. It is one small Go
+server and one web app. It sits beside an engine that speaks the Xtream Codes API (Dispatcharr is the first one
+supported) and gives every browser in the house live TV, a guide, films, shows, search, recordings and resume.
+
+Two ideas carry the design:
+
+1. **Everything plays from the house.** No browser ever plays from the provider. The server brings a stream in
+   once, writes it to its own disk, and every screen plays from that disk. Live TV is a file that is still being
+   written. A film is a file fetched ahead of the viewer. A recording is a file somebody decided to keep.
+2. **The line is short, visible and polite.** The one provider connection is *the line*. It stops being a lock on
+   watching and becomes a lock on bringing things in. A film that streams at 2 to 6 Mbps arrives at about 30, so it
+   is in the house within minutes and the line is free again while it plays. When two people really do want the line,
+   the app says who has it and what everyone can do about it.
+
+## Words
+
+| Word | Meaning | On screen |
+|---|---|---|
+| the line | the single provider connection | never called "tuner" or "slot"; name the person, screen and program instead |
+| in the house | bytes on our disk; free to play for any number of screens | "In the house" |
+| the reel | the disk recording of whatever live channel is on | "Back to 7:12" |
+| the lamp | the indicator of what the line is doing | a lamp in the header |
+| source | one row the engine lists (a live stream id, a movie id, an episode id) | "original name" in details |
+| channel | one real channel; its sources are variants (quality, region copies) | the clean name |
+| title | one film or show; its sources are copies (language, quality) | the clean title |
+| event | a game or show parsed out of an event slot's name | "Devils at Rangers" |
+
+## Shape
+
+```
+        browsers (PWA, one player: hls.js, or native HLS on Apple)
+            │  JSON, server-sent events, HLS from disk
+┌───────────▼──────────────────────────────────────────────────────────┐
+│ tallylamp                                                            │
+│  api ── auth ── store (SQLite: people, favorites, progress, keeps)  │
+│   │                                                                  │
+│   ├─ catalog snapshot (immutable, in memory, swapped atomically)     │
+│   │    curate · guide · search                                       │
+│   ├─ play (one session per screen) ── line (one state machine)       │
+│   │    live (TS cut at keyframes → reel)                             │
+│   │    film (sparse file, fetch ahead → MP4 as is, MKV → fMP4)       │
+│   │    keep (recordings: a pinned stretch of reel)                   │
+│   └─ img (artwork by id, resized, cached)                            │
+└───────────┬───────────────────────────────┬──────────────────────────┘
+            │ Xtream contract (required)     │ engine extras (optional)
+            ▼                                ▼
+        any Xtream server             Dispatcharr admin API: who is on
+        (Dispatcharr, a panel)        the line, stop a stream
+```
+
+## Rules that hold everywhere
+
+1. **One line, one owner, one gate.** Only `internal/line` decides who may open an upstream media connection, and every open goes
+   through its guarded opener, which knows the one body that is open. Revoking a grant closes that body; the next open waits until
+   it is really closed, never on a timer alone. There is never a second upstream read for probing, subtitles, thumbnails or previews.
+2. **Every wait has a sentence and a deadline.** No spinner without words; no request that can hang.
+3. **The read model is memory.** Every browse, guide and search request is answered from the current
+   `catalog.Snapshot`, never from the engine and never from a table scan. SQLite holds what people decided, and a copy
+   of the last snapshot so a restart is instant.
+4. **Three layers never mix.** *Derived* (the curator's guesses; rebuilt at any time), *decided* (what a person
+   chose; never overwritten), *observed* (what playing a stream really showed; quality badges come only from here).
+5. **The curator groups and never deletes.** The original row is always reachable from the details sheet and from
+   search with "show everything".
+6. **Browsers never play from the engine.** No password, key or token of the engine crosses the API, and no address or
+   name of its account either, except to an adult on the connection settings and as the link to the engine's own admin
+   page. Provider text is rendered as text. Images are asked for by id, never by URL.
+7. **The core talks Xtream, nothing else.** Engine-specific calls live in `internal/engine/<name>` behind an optional
+   interface. With no engine extras the app still works and says "can't see other apps on the line".
+8. **ffmpeg is the exception.** The common paths (live H.264 with AAC, MP4 as is, MKV remux) are plain Go. ffmpeg runs only
+   for codecs a screen cannot play and for small copies for remote viewers.
+
+## Packages
+
+| Package | Owns | Must not |
+|---|---|---|
+| `internal/model` | domain types and the interfaces between packages | import any other internal package |
+| `internal/app` | the assembly: what each package gets from the others, the household's settings, starting and stopping in order | hold logic that belongs to a package |
+| `internal/browse` | the catalog as one person sees it: cards, Home, the guide, walls, title pages, search, the library | ask the engine |
+| `internal/api` | request and response types (the source of the TypeScript types), handlers, routes, server-sent events | hold business rules |
+| `internal/upstream` | the Xtream client: lists, guide, title info, opening live, film ranges and catch-up | log a URL or credential |
+| `internal/engine/dispatcharr` | who is on the line, stopping a stream | be required |
+| `internal/curate` | pure functions from raw rows to channels, events and titles; rules are data with golden tests | do I/O |
+| `internal/copies` | what a copy of a film holds, in words; how it reaches a screen; which of several to play. Pure functions that the title page, the player and the film side share | do I/O |
+| `internal/text` | one comparable form of a name, shared by keys, grouping and search | know about channels or titles |
+| `internal/catalog` | sync, the snapshot, its persistence, details on demand, how far each profile sees | block a reader |
+| `internal/guide` | XMLTV stream parser, per-channel programs, window queries, comparing and merging two sets of listings | |
+| `internal/listings` | program guides beside the provider's: fetching them, finding which of their channels is which of ours | take a name's word where the provider's listings say otherwise |
+| `internal/netguard` | connecting to addresses strangers wrote or a provider redirects to: nothing private but what an adult typed, also after a redirect | follow a name into the house that was public when it was typed |
+| `internal/search` | the in-memory index: prefix, typo and alias matches over everything | touch disk at query time |
+| `internal/line` | the state machine for the one connection: grants, priorities, requests to switch, external users | open media itself |
+| `internal/live` | live ingest, keyframe segments, the reel, live playlists | depend on ffmpeg for H.264 with AAC |
+| `internal/film` | sparse files, fetch ahead, MP4 ranges, MKV to fMP4, subtitles, transcode sessions | fetch without a grant |
+| `internal/play` | sessions: resolve a target, pick a source, conflict answers, progress, next episode | |
+| `internal/keep` | recordings: schedule, record, keep from the reel; series: which showings of a show are recorded, and how long episodes stay | |
+| `internal/store` | SQLite: households, profiles, devices, favorites, lists, progress, history, reminders, follows, keeps, settings | |
+| `internal/push` | notifications to closed screens: the house's key, encryption, the push services it may write to | say more than a title and a line |
+| `internal/img` | artwork: fetch by known id, check the address, decode, resize, cache | accept a URL from a client |
+| `internal/media/*` | formats: `ts`, `mkv`, `mp4`, `hls`, `vtt`; pure, no network, no line | |
+| `cmd/fakepanel` | a synthetic Xtream server with one line, generated streams and a messy catalog: development, tests, demo | contain real names or art |
+| `web` | the app: Svelte 5, TypeScript, Vite | call anything but `/api`, `/m`, `/img` |
+
+## Identity
+
+People's choices attach to keys that survive the provider renaming and renumbering rows.
+
+| Thing | Key | Example |
+|---|---|---|
+| channel | `c:<country>:<slug>` | `c:us:cnn`, `c:us:kxyz` |
+| event | `e:<date>:<slug>` | `e:20261222:devils-rangers` |
+| film | `m:<slug>-<year>` | `m:the-godfather-1972` |
+| show | `s:<slug>-<year>` (year omitted when unknown) | `s:severance-2022` |
+| episode | `<show>/<season>/<episode>` | `s:severance-2022/2/4` |
+| recording | `r:<id>` | `r:12` |
+| source | `live:<id>`, `movie:<id>`, `series:<id>`, `episode:<id>` | `live:4446` |
+
+What a copy was found to hold, which copy somebody picked, an adult's corrections, and the file on the disk are kept by the source id instead, because they belong to that one file. An engine can change it
+(Dispatcharr does, [docs/DISPATCHARR.md](docs/DISPATCHARR.md), "Copies of a film"). Every reading of the film and show lists pairs the rows that are gone with the new ones by listed name, year and file type,
+and `catalog.move` takes everything along (`internal/catalog/numbers.go`, `store.Renumber`, `film.Store.Move`). A row in no list is remembered for 60 days. When the engine says "not found" in the meantime,
+the connection to the engine (`internal/app/playback_source.go`) asks for the number of today and opens that; everybody above it goes on with the number the lists have, until they are read again.
+
+A channel without a country is `c:int:...`; an event whose day the provider did not give is `e:undated:...`.
+Keys are derived from cleaned text, never from engine ids. Every row a person decided on keeps its key **and** the source ids it stood for. When a
+sync makes a key vanish and its sources now sit under one new key, an alias is recorded and every lookup follows it; when they split, the row
+goes to a short "needs a look" list instead of guessing. Two groups that would land on one key with different posters stay apart. An adult can
+overrule the curator from the details sheet ("Not the same", "Same as"); those decisions are applied before the rules.
+
+## Keeping the catalog
+
+The snapshot has two halves and a guide, shared between versions: a refresh of the live rows (every 5 minutes, because slot names carry the
+games) leaves 120,000 titles as they are. The guide is read every 4 hours, films and shows every 6, with jitter, one list at a time. A list that
+breaks off, or comes back with less than half of what it had, changes nothing: the last good one stays, `Status` says so in a sentence, and it is
+tried again soon. After four short readings in a row, or when an adult presses Refresh, it is believed.
+
+**Extra guides.** A provider's guide often reaches half a day ahead and says no more than titles. An adult can add public XMLTV files, or an address of
+their own (`internal/listings`). They are asked for once a day with what the server said last time, kept packed on the disk, and read past every
+station that cannot be ours. A channel finds its guide by call sign (never another signal of the station by accident), by team, or by name with its
+other spellings, country and coast. Then what is on decides: where the provider lists the same hours, equal titles confirm a match, other titles
+reject it, and equal titles a few whole hours apart mean another coast's feed. Two things the providers taught us are built in. Their listings are
+often filed under the wrong channel; listings that turn out to be another channel's say nothing against a guide with the right name. And a call sign
+can be filed under the wrong network; a station is held against what the network's other stations show. With nothing to compare, only a call sign or
+the exact name will do. A person's choice on the channel's page beats all of it and is kept with the channel. A matched guide replaces the
+provider's listings over its whole span; the provider's fill the holes. The provider's own guide is read again when a third of what is left of it
+has gone, so it is there long before the last listing ends.
+
+Sports broadcasts in the guide become games like those in slot names, and one that is in both gets the ordinary channel as its first feed.
+
+A provider lists programs from now on. What has been on is carried from one reading to the next (`guide.Carry`), over restarts too: as long as the archive of its
+channel reaches, seven days at most, and a day where there is none. That is what catch-up is picked from.
+
+A first run shows channels as soon as they are read, then the guide and the categories in the household's languages side by side, then
+everything. Settings and corrections rebuild from the rows kept in the store; the engine is not asked. Saved keys are followed (`store.Reconcile`)
+only after a complete reading.
+
+What only the engine knows about one title (plot, people, episodes) is asked for when somebody opens it: two at a time, the newest question
+first, about two a second after a short burst, kept for 20 hours (shows) or 21 days (films).
+
+While nobody watches or records, the house asks about titles by itself (`internal/catalog/filler.go`): one question every 4 s, what people keep first, then what is new and well known in
+their languages, what is labelled 4K before the rest, 1,500 a day at most, with longer and longer rests when the engine has trouble. It uses no media connection, but an engine may pass the question on to the provider. What was told is laid
+over the lists at their next reading, so the walls and the search know it too; genres stay as the lists have them, because they decide what a child may see.
+
+**How far a profile sees** is one ordered value per channel, game and title: kids, family, everyone. Kids is a list of what is allowed (kids'
+channels, titles filed under family or children, minus the genres and the cartoons that are not for them), so anything unknown stays out, and games
+are never on it. A kids' channel is open to a kid only while what is on is rated TV-PG or PG at most and is no cartoon for grown-ups; "family" stops
+at TV-MA, R and 18. When a program ends and the next one is not for them, their picture stops with a sentence. Programs beyond their limit show their
+hour and "For grown-ups", nothing else. Family is everything not marked adult. Adult channels and titles are left out of Home, games, numbers, walls and search for
+adults too; they are reached by their own group in the guide or `genre=adult`.
+
+## Playing something
+
+1. The web app posts `/api/play` with a target key and what this screen can decode.
+2. `play` resolves the target to a source. For channels: what was measured, then the label. For films and episodes `copies.Order` decides, the same function that
+   orders the copies on the title page, so what the page promises is what plays.
+3. If the bytes are already in the house (the reel of the channel that is on, a fetched film, a recording) it plays at once
+   and the line is not involved.
+4. Otherwise it asks `line` for a grant. Granted: ingest starts. Not granted: the answer is `409` with a `Conflict`, whose
+   words and options the server wrote.
+5. The answer carries a media URL under `/m/<token>/`. The first playlist request waits on the server until the first
+   segment exists, so there is no polling round trip. Stages ("Opening", "First bytes", "Picture") arrive as events for the tuning screen.
+6. The player sends a beat every 5 s with its position. No beat for 30 s ends the session. A paused live session keeps the
+   reel growing; a paused film gives the line back as soon as anyone else wants it.
+
+**Whose place it is.** A person's place in a title belongs to the screen where somebody last did something about it on purpose: pressed play, paused,
+went somewhere, started over, took the next episode, marked it or removed it. The server dates every such act on its own clock; an act that was held up on the way
+says how many seconds ago it was, never at what time. Every session carries the date of its last act, every write carries it too, and the store refuses a write whose
+date is older than that of the place it has. So a screen that wakes up, comes back to the network, reloads, plays on by itself or is closed moves
+nothing that was decided elsewhere since, whatever sessions have ended or servers restarted in between, and two screens at once need no referee. What a screen does by
+itself (coming back, a reload, the episode after a countdown) carries the date of the last act on that screen, so an episode somebody let run is theirs and one in an empty
+room is not. Watching to the end counts as an act. Opening something and closing it within five seconds is a look, not an act. What a refused screen knew, and any place that was moved a minute or more, is kept as a former place (five per title),
+and offered as a way back until ten minutes have been watched at the new one. The code is `internal/play/place.go` and `store.SaveProgress`.
+
+**When something is over.** The server alone decides from where a title counts as watched and from where the next one is offered (`seenFrom` and `guessCredits` in
+`internal/play/progress.go`), for any length, and the first is never after the second. The app shows the offer from `Session.credits` on and works nothing out itself. An episode
+that the library lacks is named in the offer, which then waits to be told.
+
+### Live
+
+Transport stream in, transport stream segments out. The ingest finds PAT, PMT and keyframes, cuts at keyframes (every
+GOP for the first few segments so the picture comes fast, then about 4 s) and writes numbered files plus an index. Each segment starts
+with PAT and PMT and can be decoded alone; only the first GOP after a break is cut finer, so that a long one does not hold up the picture.
+When a source starts over and repeats itself, the repeat is left out and the join does not show; a real timestamp jump becomes a
+discontinuity. The playlist covers up to the last few hours of reel. Streams that are not progressive H.264 with AAC, or that a decoder cannot
+enter at a keyframe, pass through ffmpeg on their way to the segmenter. HEVC, HDR and Dolby sound
+stay as they came. A screen that plays them gets them untouched; for the others the sound of a segment is made into 5.1 or stereo AAC, or its picture
+into H.264 without HDR, one segment at a time, on request, under the same playlist, and shared by every screen that needs the same: two screens with
+different needs are still one connection. A small copy for a remote screen is made the same way. The choice is `copies.Decide`, as for films. What "now" means, where a player starts and how long windows behave is written down in the comment of
+`internal/live`.
+
+### Films
+
+One sparse file per source with a map of the parts that have arrived. The fetcher runs at full speed from the position the player
+needs, then fills the rest. MP4 plays as the file itself over range requests. MKV becomes fMP4 HLS where **every segment is a pure function
+of a byte range**: the cue index gives keyframe times and offsets, so a segment plan (keyframes, audio boundaries, subtitle overlap)
+is known before the first byte of video, any segment can be made on demand, seeking is exact, and embedded text subtitles fall out of the same bytes as WebVTT. No process, no state.
+
+The cue index of most MKV files sits at their far end, one more trip to the provider away. A film that starts from the beginning does not wait
+for it: the first segments are cut from the frames as they arrive, the playlist says it will grow, and it is whole a second or two later. The same
+growing playlist serves files that have no index at all.
+
+Sound a screen cannot play (AC-3, DTS) is converted without touching the picture, one segment at a time: the frames of a segment, with a little
+before and after, pass through a short-lived ffmpeg, and the output frames sit on one grid for the whole film, so segments made apart join without a seam.
+
+Pictures a screen cannot play (HEVC where unsupported, AVI, HDR on a plain screen, small copies for remote viewers) go through a transcode session: ffmpeg reads the house copy over
+loopback and writes fixed-length segments, on the GPU when there is one. So does H.264 with open groups of pictures: Chrome stops with an error
+when it starts decoding at such a keyframe, which every seek does. When a screen fails to decode something nobody foresaw, it asks again with `safe` and gets a conversion.
+
+### Copies
+
+A provider lists a film several times, and the labels lie: of forty copies labelled 4K, three were not. What a copy really holds (`model.Facts`) comes from two places. The provider's
+own look at the file, ffprobe's words about its first picture and first sound, comes with the title's details and costs no line. The file's header, read by whoever plays it here or
+when a film has come in, corrects that and adds subtitles and further sound tracks. Both are kept by source in the store (`facts`), and a header is never overruled by a later word of the
+provider. A label is only shown as one, and only while nothing better is known.
+
+Opening a page asks about its copies, the ones in the household's languages and labelled 4K first; the page is there at once and fills in through the `title` event. A show gets all its
+episodes with one answer. The walls, the marks on cards and the search know the same facts as sets of places (`catalog.Formats`), made anew at most every half minute.
+
+`copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then what this screen shows as it is, then the picture, HDR, sound and subtitles they want, then what is here
+and what the provider is fast enough for. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
+in the first one's language or without a language are tried after it; the others are offered on the sheet (`internal/play/others.go`). When nobody can say in advance what a copy speaks, its header does as it is opened: one that is
+in a language the person doesn't understand is closed before the browser hears of it, which gives the line back, and the next one is opened. That costs the usual film nothing: the header has to be read anyway.
+
+Sound that has to be converted keeps 5.1 where the screen has the loudspeakers and gets a stereo mix with clear voices elsewhere. HDR goes to a screen untouched, with its colors, its mastering
+screen and its light level written into the segments (`colr`, `mdcv`, `clli`) and `VIDEO-RANGE` in the playlist. A browser that fits HDR to an ordinary screen by itself gets it too, and the page
+says that it shows no HDR there; only one that cannot gets a converted picture.
+
+### Who gets the line
+
+A person pressing play outranks a schedule, a schedule outranks background fetching. Background work yields without asking.
+A film being fetched yields to a live request when its viewer already has enough of it, and resumes later. A stream from another
+app (the TV in the living room) is never stopped without an adult confirming a sentence that says so, in two presses, and the confirmation is good only
+for the exact stream it named. While it is kept off the line the house says whether it waits, and gives it back at the end of the program (docs/LINE.md, "Taken from the TV";
+`internal/line/taken.go`, `internal/play/taken.go`).
+
+## Starting and stopping
+
+What the environment says about the engine, and the household password there, win at every start over what was saved, and Settings shows them as set there
+(`app.overlaid`); what is left out stays as it was saved. The log says whether the TV rule is on, and what is missing for it.
+
+A start opens the database, the saved catalog and what is on the disk, and answers from that before the engine has been asked for anything; the lists are read again
+behind it. A stop closes the provider's connection first, saves every place, tells the screens, and then lets the last requests finish. The order is `internal/app`.
+
+## Data
+
+- `/data/tallylamp.db`: SQLite, WAL. People and their choices, observed quality, settings, the last snapshot.
+- `/data/img`: resized artwork, safe to delete.
+- `/data/guides`: extra program guides as they came, safe to delete.
+- `/media/reel`, `/media/film`: the house copies. A byte budget each, least recently watched goes first. Not worth backing up. The reel leaves 1 GB of the
+  disk free and movies 1.5 GB, so that a movie gives way first; one that is larger than what is free comes in as it is watched (`film/pull.go`, `look`).
+- `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so.
+
+## Security
+
+The threat model is a home network: a guest, a child, a compromised device, a hostile provider, and a stranger reading this public
+repo for mistakes. Sign-in is one household password per device, then profiles with optional PINs. Sessions are opaque, server-side, in an
+HttpOnly cookie. Changing requests need the origin of the address they were sent to (or of the public URL), or the browser's
+same-origin mark, and a JSON body; the server answers only to local and listed host names. A screen is personal, shared or a kid's; a shared screen asks for a PIN
+before an adult profile once a kid profile exists, and a kid's screen cannot change profile without one. Media URLs carry a random capability that dies with
+the playback, which ends when its screen signs out. Other programs use keys an adult made: random, kept as hashes, for two routes only, counted, taken back at once, and all of them when a new password signs the other screens out;
+a browser session does not open those routes and a key opens no others. Notifications go only to the push services of the browsers, encrypted for one browser each.
+Artwork fetches refuse private addresses unless the address is the engine's own. ffmpeg gets fixed argument
+templates; live pictures and sound go to it on pipes, and a film it converts or inspects is read from a token-protected loopback address. It is not sandboxed
+beyond the container. Details: [SECURITY.md](SECURITY.md).
+
+## See also
+
+- [docs/DESIGN.md](docs/DESIGN.md): the look, the screens and the words
+- [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md): what is sent when the app is closed, and through whom
+- [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md): Home Assistant and scripts
+- [docs/PERFORMANCE.md](docs/PERFORMANCE.md): the speed budgets and how they are measured
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to run, test and change it

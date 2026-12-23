@@ -1,0 +1,120 @@
+<script lang="ts">
+  import { api, data, invalidate, notices, session, type LineEntry } from '../../lib/api';
+  import { clock } from '../../lib/clock.svelte';
+  import { clockTime, dayName, span } from '../../lib/format/time';
+  import { look } from '../../lib/look.svelte';
+  import { Button, EmptyState, Skeleton } from '../../lib/ui';
+  import { folded } from './log';
+  import Item from './Item.svelte';
+
+  /** Who had the line, by day. It settles arguments between grown-ups, and is no record of what a child does. */
+  const log = data.lineLog();
+  let older = $state.raw<LineEntry[]>([]);
+  let from = $state<number>();
+  let busy = $state(false);
+  const more = $derived(from === undefined ? log.data?.more : from || undefined);
+  const days = $derived.by(() => {
+    const out: { name: string; list: ReturnType<typeof folded> }[] = [];
+    for (const e of folded([...(log.data?.entries ?? []), ...older])) {
+      const name = dayName(e.at, clock.minute);
+      if (out.at(-1)?.name !== name) out.push({ name, list: [] });
+      out.at(-1)!.list.push(e);
+    }
+    return out;
+  });
+  const h24 = $derived(session.prefs.clock24);
+  const who = (e: LineEntry) => (e.who && e.where ? `${e.who}, on ${e.where}` : e.who || e.where || 'The house');
+
+  async function earlier() {
+    busy = true;
+    try {
+      const next = await api.lineLog(more);
+      older = [...older, ...next.entries];
+      from = next.more ?? 0;
+    } catch (err) {
+      notices.fail(err);
+    } finally {
+      busy = false;
+    }
+  }
+  let sure = $state(false);
+  async function clear() {
+    sure = false;
+    try {
+      await api.clearLog();
+      older = [];
+      from = undefined;
+      invalidate('line/log');
+      notices.say('The log is empty.', { kind: 'good' });
+    } catch (err) {
+      notices.fail(err);
+    }
+  }
+</script>
+
+<Item id="log">
+  <p class="t-body ink-2">
+    One thing can come in at a time. This is what it was, who wanted it and how it ended, for the last 30 days. Only
+    grown-ups see it, and kids go by "Kids".
+  </p>
+  {#if days.length}
+    <div class="clear">
+      {#if sure}
+        <Button onclick={() => void clear()}>Yes, clear it</Button>
+        <Button kind="quiet" onclick={() => (sure = false)}>Keep it</Button>
+      {:else}<Button icon="trash" onclick={() => (sure = true)}>Clear the log</Button>{/if}
+    </div>
+  {/if}
+</Item>
+{#each days as d (d.name)}
+  <section>
+    <h2 class="t-head">{d.name}</h2>
+    <ol>
+      {#each d.list as e (e.id)}
+        <li tabindex="-1" data-item={look.tv ? '' : undefined}>
+          <span class="t-label num at">{clockTime(e.at, h24)}</span>
+          <span class="words">
+            <span class="t-label">{e.what}{e.also ? ` and ${e.also} more in passing` : ''}</span>
+            <span class="t-small ink-2 num">
+              {who(e)}{e.until ? `, for ${span(e.until - e.at)}` : ', still on'}{e.why ? `. ${e.why}` : ''}
+            </span>
+          </span>
+        </li>
+      {/each}
+    </ol>
+  </section>
+{:else}
+  {#if log.data}<EmptyState small title="Nothing yet" say="The first time something plays, it is written here." />
+  {:else if log.error}
+    <EmptyState small title="The log didn't load" say={log.error.message}>
+      <Button onclick={() => void log.refresh()}>Try again</Button>
+    </EmptyState>
+  {:else}<Skeleton w="50%" /><Skeleton w="70%" /><Skeleton w="60%" />{/if}
+{/each}
+{#if more}<Button {busy} onclick={() => void earlier()}>Earlier days</Button>{/if}
+
+<style>
+  .clear {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s8);
+    margin-top: var(--s12);
+  }
+  li {
+    display: flex;
+    gap: var(--s16);
+    padding: 0.625rem 0;
+    box-shadow: 0 1px var(--line-1);
+  }
+  .at {
+    flex: none;
+    width: 4.75rem;
+    color: var(--ink-2);
+  }
+  .words {
+    display: grid;
+    flex: 1;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+</style>

@@ -1,0 +1,315 @@
+/*
+ * Every value the app is drawn with. Components use the names, never values.
+ * What each one is for: docs/DESIGN.md. `node scripts/tokens.mjs` checks the contrast of every pair in use
+ * and that no component carries a raw color or a pixel font size.
+ */
+
+@font-face {
+  font-family: Archivo;
+  src: url('../assets/archivo.woff2') format('woff2');
+  font-weight: 400 700;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+/* Arial cut to Archivo's proportions, so text does not move when the font arrives. */
+@font-face {
+  font-family: 'Archivo Fallback';
+  src: local('Arial'), local('Roboto'), local('Liberation Sans');
+  ascent-override: 87.8%;
+  descent-override: 21%;
+  line-gap-override: 0%;
+  size-adjust: 101.5%;
+}
+
+/* Evening. `data-theme="dark"` on any element brings it back there: the player and the tuning card are always evening. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* glass: the room */
+  --glass-0: oklch(0.225 0.014 195);
+  --glass-1: oklch(0.262 0.015 195);
+  --glass-2: oklch(0.305 0.016 195);
+  --glass-3: oklch(0.36 0.017 195);
+  --glass-4: oklch(0.42 0.018 195);
+  --line-1: oklch(0.96 0.01 195 / 0.1);
+  --line-2: oklch(0.96 0.01 195 / 0.22);
+  --glass-0-clear: oklch(0.225 0.014 195 / 0);
+  --glass-0-half: oklch(0.225 0.014 195 / 0.72);
+
+  /* ink: text, primary buttons, the focus ring */
+  --ink-1: oklch(0.965 0.008 195);
+  --ink-2: oklch(0.8 0.012 195);
+  --ink-3: oklch(0.68 0.012 195);
+  --on-ink: oklch(0.225 0.014 195);
+  --ink-hover: oklch(0.89 0.01 195);
+
+  /* the lamp: on the air, recording, the now line. Nothing else. */
+  --lamp: oklch(0.66 0.21 27);
+  --on-lamp: oklch(0.16 0.012 195);
+  --warn: oklch(0.8 0.13 75);
+
+  /* bars: what kind of thing this is */
+  --general-mark: oklch(0.8 0.012 195);
+  --general-wash: oklch(0.305 0.016 195);
+  --general-lit: oklch(0.36 0.017 195);
+  --kids-mark: oklch(0.8 0.12 95);
+  --kids-wash: oklch(0.335 0.045 95);
+  --kids-lit: oklch(0.39 0.052 95);
+  --docs-mark: oklch(0.8 0.12 205);
+  --docs-wash: oklch(0.335 0.045 205);
+  --docs-lit: oklch(0.39 0.052 205);
+  --sport-mark: oklch(0.8 0.12 150);
+  --sport-wash: oklch(0.335 0.045 150);
+  --sport-lit: oklch(0.39 0.052 150);
+  --film-mark: oklch(0.8 0.12 335);
+  --film-wash: oklch(0.335 0.045 335);
+  --film-lit: oklch(0.39 0.052 335);
+  --news-mark: oklch(0.8 0.12 255);
+  --news-wash: oklch(0.335 0.045 255);
+  --news-lit: oklch(0.39 0.052 255);
+  --music-mark: oklch(0.8 0.12 295);
+  --music-wash: oklch(0.335 0.045 295);
+  --music-lit: oklch(0.39 0.052 295);
+
+  /* logo plates: the same glass in every theme, because the logos do not change */
+  --plate-light: oklch(0.93 0.008 195);
+  --plate-dark: oklch(0.265 0.015 195);
+  --plate-light-ink: oklch(0.23 0.02 195);
+  --plate-dark-ink: oklch(0.965 0.008 195);
+
+  /* over pictures: always dark, whatever the theme */
+  --video: oklch(0 0 0);
+  --over: oklch(0.16 0.012 195 / 0.78);
+  --over-solid: oklch(0.2 0.013 195);
+  --over-soft: oklch(0.16 0.012 195 / 0.5);
+  --over-clear: oklch(0.16 0.012 195 / 0);
+  --over-ink: oklch(0.965 0.008 195);
+  --over-ink-2: oklch(0.84 0.01 195);
+  --over-track: oklch(0.96 0.01 195 / 0.3);
+  /* on the bar: what is not here yet, and what plays without waiting */
+  --over-far: oklch(0.96 0.01 195 / 0.24);
+  --over-near: oklch(0.96 0.01 195 / 0.42);
+  --veil: oklch(0.12 0.01 195 / 0.6);
+  --shadow: 0 12px 40px oklch(0.08 0.01 195 / 0.5);
+
+  /* the tuning card */
+  --card-field: oklch(0.262 0.015 195);
+  --card-disc: oklch(0.19 0.013 195);
+  --card-wire: oklch(0.96 0.01 195 / 0.2);
+}
+
+:root {
+  /* space */
+  --s4: 0.25rem;
+  --s8: 0.5rem;
+  --s12: 0.75rem;
+  --s16: 1rem;
+  --s24: 1.5rem;
+  --s32: 2rem;
+  --s48: 3rem;
+  --s72: 4.5rem;
+  --gutter: var(--s32);
+
+  /* shape: if it plays, it has tube corners */
+  --tube: 14px;
+  --tube-s: 10px;
+  --tube-l: 20px;
+  --cell: 3px;
+  --round: 9px;
+  --sheet: 18px;
+
+  /* frame */
+  --bar: 3.75rem;
+  --tabs: 0rem;
+  --dock: 0rem;
+  --ask: 0rem;
+  /* what a page keeps at its lower edge: messages and the small picture stand on it */
+  --foot: 0rem;
+  --control: 2.5rem;
+  --row: 3rem;
+  --focus: 2px;
+  --focus-gap: 2px;
+
+  /* motion */
+  --quick: 120ms;
+  --calm: 200ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lift: 1;
+
+  /* type: size, line, width, weight */
+  --t-display: 2.5rem;
+  --t-display-l: 2.625rem;
+  --t-title: 1.625rem;
+  --t-title-l: 1.875rem;
+  --t-head: 1.125rem;
+  --t-head-l: 1.5rem;
+  --t-body: 0.9375rem;
+  --t-body-l: 1.375rem;
+  --t-label: 0.875rem;
+  --t-label-l: 1.125rem;
+  --t-cell: 0.84375rem;
+  --t-cell-l: 1.0625rem;
+  --t-small: 0.78125rem;
+  --t-small-l: 1rem;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --glass-0: oklch(0.955 0.006 195);
+  --glass-1: oklch(0.985 0.004 195);
+  --glass-2: oklch(0.915 0.008 195);
+  --glass-3: oklch(0.87 0.01 195);
+  --glass-4: oklch(0.81 0.012 195);
+  --line-1: oklch(0.25 0.02 195 / 0.12);
+  --line-2: oklch(0.25 0.02 195 / 0.26);
+  --glass-0-clear: oklch(0.955 0.006 195 / 0);
+  --glass-0-half: oklch(0.955 0.006 195 / 0.76);
+  --ink-1: oklch(0.23 0.02 195);
+  --ink-2: oklch(0.43 0.02 195);
+  --ink-3: oklch(0.505 0.02 195);
+  --on-ink: oklch(0.985 0.004 195);
+  --ink-hover: oklch(0.33 0.02 195);
+  --lamp: oklch(0.57 0.21 27);
+  --on-lamp: oklch(0.985 0.004 195);
+  --warn: oklch(0.54 0.12 65);
+
+  --general-mark: oklch(0.43 0.02 195);
+  --general-wash: oklch(0.915 0.008 195);
+  --general-lit: oklch(0.87 0.01 195);
+  --kids-mark: oklch(0.505 0.125 95);
+  --kids-wash: oklch(0.9 0.04 95);
+  --kids-lit: oklch(0.85 0.055 95);
+  --docs-mark: oklch(0.505 0.125 205);
+  --docs-wash: oklch(0.9 0.04 205);
+  --docs-lit: oklch(0.85 0.055 205);
+  --sport-mark: oklch(0.505 0.125 150);
+  --sport-wash: oklch(0.9 0.04 150);
+  --sport-lit: oklch(0.85 0.055 150);
+  --film-mark: oklch(0.505 0.125 335);
+  --film-wash: oklch(0.9 0.04 335);
+  --film-lit: oklch(0.85 0.055 335);
+  --news-mark: oklch(0.505 0.125 255);
+  --news-wash: oklch(0.9 0.04 255);
+  --news-lit: oklch(0.85 0.055 255);
+  --music-mark: oklch(0.505 0.125 295);
+  --music-wash: oklch(0.9 0.04 295);
+  --music-lit: oklch(0.85 0.055 295);
+
+  --plate-light: oklch(0.985 0.003 195);
+  --veil: oklch(0.25 0.02 195 / 0.42);
+  --shadow: 0 12px 40px oklch(0.25 0.03 195 / 0.22);
+}
+
+[data-theme='black'] {
+  --glass-0: oklch(0 0 0);
+  --glass-1: oklch(0.2 0.013 195);
+  --glass-2: oklch(0.245 0.015 195);
+  --glass-3: oklch(0.3 0.016 195);
+  --glass-4: oklch(0.36 0.017 195);
+  --glass-0-clear: oklch(0 0 0 / 0);
+  --glass-0-half: oklch(0 0 0 / 0.72);
+  --on-ink: oklch(0.16 0.012 195);
+  --general-wash: oklch(0.245 0.015 195);
+  --general-lit: oklch(0.3 0.016 195);
+}
+
+/* Which bar a thing belongs to. Set data-hue; use --mark, --wash and --lit. */
+[data-theme],
+[data-hue] {
+  --mark: var(--general-mark);
+  --wash: var(--general-wash);
+  --lit: var(--general-lit);
+}
+[data-hue='kids'] {
+  --mark: var(--kids-mark);
+  --wash: var(--kids-wash);
+  --lit: var(--kids-lit);
+}
+[data-hue='docs'] {
+  --mark: var(--docs-mark);
+  --wash: var(--docs-wash);
+  --lit: var(--docs-lit);
+}
+[data-hue='sport'] {
+  --mark: var(--sport-mark);
+  --wash: var(--sport-wash);
+  --lit: var(--sport-lit);
+}
+[data-hue='film'] {
+  --mark: var(--film-mark);
+  --wash: var(--film-wash);
+  --lit: var(--film-lit);
+}
+[data-hue='news'] {
+  --mark: var(--news-mark);
+  --wash: var(--news-wash);
+  --lit: var(--news-lit);
+}
+[data-hue='music'] {
+  --mark: var(--music-mark);
+  --wash: var(--music-wash);
+  --lit: var(--music-lit);
+}
+
+@media (max-width: 999px) {
+  :root:not([data-tv]) {
+    --gutter: var(--s16);
+    --bar: 3.25rem;
+    --tabs: calc(3.625rem + env(safe-area-inset-bottom, 0px));
+    --t-display: 1.875rem;
+    --t-display-l: 2.125rem;
+    --t-title: 1.375rem;
+    --t-title-l: 1.625rem;
+  }
+}
+
+/* Room to press: fingers and people who asked for it. */
+[data-density='comfortable'] {
+  --control: 2.75rem;
+  --row: 3.75rem;
+}
+
+/*
+ * Across the room. Everything is sized in rem, so the type scale of 1.5 and the spacing move together, and a TV browser
+ * that reports 1280 wide draws the same picture as one that reports 1920.
+ */
+[data-tv] {
+  font-size: calc(100vw / 80);
+  --gutter: 2.6667rem;
+  --bar: 4.75rem;
+  --control: 2.75rem;
+  --row: 3.75rem;
+  --focus: 0.1875rem;
+  --focus-gap: 0.1875rem;
+  --lift: 1.04;
+  --t-small: 0.8334rem;
+  --t-small-l: 1.0834rem;
+  --t-cell: 0.84375rem;
+  --tube: 1rem;
+  --tube-s: 0.75rem;
+  --tube-l: 1.5rem;
+}
+
+/* A squircle hugs its corner, so it takes a larger radius to look as round as 14 px does. */
+@supports (corner-shape: squircle) {
+  :root {
+    --tube: 20px;
+    --tube-s: 14px;
+    --tube-l: 30px;
+  }
+  [data-tv] {
+    --tube: 1.375rem;
+    --tube-s: 1rem;
+    --tube-l: 2rem;
+  }
+}
+
+/* Weak screens: no shadows, no slides, no image fades, and what is in focus does not grow: the ring shows it, and only the ring is drawn anew. */
+[data-lean] {
+  --lift: 1;
+  --shadow: 0 0 0 1px var(--line-2);
+  --calm: 1ms;
+  --quick: 1ms;
+}

@@ -1,0 +1,11 @@
+packages:
+  - path: github.com/Exploitacious/tallylamp/internal/model
+    output_path: web/src/lib/api/model.ts
+    include_files: [model.go, facts.go]
+    type_mappings: { time.Time: "string", time.Duration: "number" }
+  - path: github.com/Exploitacious/tallylamp/internal/api
+    output_path: web/src/lib/api/types.ts
+    include_files: [types.go]
+    type_mappings: { time.Time: "string", time.Duration: "number" }
+    frontmatter: |
+      import * as model from "./model";

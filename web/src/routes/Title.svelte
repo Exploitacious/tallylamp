@@ -1,0 +1,343 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { play } from '../lib/actions';
+  import { api, data, invalidate, marks, notices, session, type Card } from '../lib/api';
+  import { clock } from '../lib/clock.svelte';
+  import { beforeWords } from '../lib/format/before';
+  import { around, left } from '../lib/format/time';
+  import { look } from '../lib/look.svelte';
+  import { Button, CardShelf, Chips, EmptyState, RowCard, Skeleton } from '../lib/ui';
+  import { router } from '../router';
+  import CopySheet from './titles/CopySheet.svelte';
+  import { onNow, parts, primary, trailerUrl } from './titles/episodes';
+  import Episodes from './titles/Episodes.svelte';
+  import HouseLine from './titles/HouseLine.svelte';
+  import Stage from './titles/Stage.svelte';
+
+  /** A link to an episode opens its show. */
+  const asked = () => (router.match?.params.key ?? '').split('/')[0]!;
+  let key = $state(untrack(asked));
+  $effect.pre(() => {
+    if (router.match?.name === 'title') key = asked(); // not while the next page is on its way in
+  });
+  const page = $derived(data.title(key));
+  const t = $derived(page.data);
+  $effect(() => {
+    if (t && router.match?.name === 'title') router.title = t.card.title;
+  });
+  // The house says when the rest is here. On a slow browser that can be before anybody listens, so it is asked as well.
+  $effect(() => {
+    if (!t?.pending) return;
+    const again = setInterval(() => void page.refresh(), 4000);
+    return () => clearInterval(again);
+  });
+
+  const show = $derived(t?.card.kind === 'show');
+  const seen = $derived(!!t && marks.seen(t.card));
+  /** What is on in the corner. The player is there or on its way; nothing here waits for it. */
+  let player = $state.raw<typeof import('../lib/player').player>();
+  $effect(() => void import('../lib/player').then((m) => (player = m.player)).catch(() => undefined));
+  const main = $derived(t && primary({ ...t, card: { ...t.card, seen } }, (e) => marks.seen(e)));
+  const episodes = $derived(new Map(t?.seasons?.flatMap((s) => s.episodes).map((e) => [e.key, e])));
+  /** The next one to watch; nothing is next once all of it has been watched. */
+  const next = $derived(main?.episode && main.target.at === undefined ? main.episode : undefined);
+
+  /** The copy that will play: the server puts it first. */
+  const copy = $derived(t?.copies[0]);
+  let copies = $state(false);
+
+  function start(over = false) {
+    if (!t || !main) return;
+    const card = show ? (t.resume?.key === main.episode ? t.resume : undefined) : t.card;
+    play({ ...main.target, ...(over ? { at: 0 } : {}) }, card ?? t.card);
+  }
+
+  const brings = $derived(show ? main?.episode : t?.card.key);
+  const here = $derived(
+    show ? !!episodes.get(main?.episode ?? '')?.inHouse : !!t?.card.inHouse || !!t?.fetch?.complete || !!copy?.inHouse,
+  );
+  const code = $derived.by(() => {
+    const p = main?.episode ? parts(main.episode) : undefined;
+    return p ? `S${p.season} E${p.number}` : '';
+  });
+  const trailer = $derived(trailerUrl(t?.trailer));
+  const people = $derived([
+    ...(t?.title.cast ?? []).slice(0, look.frame === 'phone' ? 10 : 16).map((n) => ({
+      value: `cast:${n}`,
+      label: n,
+      href: router.href('search', {}, { q: n }),
+    })),
+  ]);
+  const listed = $derived(!!t && marks.listed(t.card));
+
+  /** Their place was moved a long way, here or on another screen: where it was before. */
+  const was = $derived(t?.before && beforeWords(t.before, session.screen?.name, clock.minute, session.prefs.clock24));
+  function back() {
+    if (t?.before && t.resume) play({ key: t.resume.key, at: t.before.pos }, t.resume);
+  }
+
+  function watched() {
+    if (!t) return;
+    marks.setSeen(t.title.key, !seen, t.card.title);
+  }
+  const copyWords = $derived(t?.line || copy?.label || '');
+  async function other(source: string) {
+    if (!t) return;
+    try {
+      await api.pickCopy(t.title.key, source);
+      invalidate(`title/${t.title.key}`);
+      start();
+    } catch (err) {
+      notices.fail(err);
+    }
+  }
+  const phone = $derived(look.frame === 'phone');
+  const h24 = $derived(session.prefs.clock24);
+  /** "On now, 42 min left", "Tomorrow 8:00 PM". */
+  const airs = (c: Card) =>
+    c.on && c.on.stop > clock.minute
+      ? `On now, ${left(c.on.stop - clock.minute)}`
+      : around(c.starts ?? 0, clock.minute, h24).replace(/^in /, 'In ');
+</script>
+
+{#if t}
+  <Stage page={t}>
+    <div class="do" data-nav={look.tv ? 'row' : undefined}>
+      {#if main}
+        <Button kind="primary" size="l" icon="play" class="main" data-autofocus onclick={() => start()}>
+          {onNow(main, player?.on ? player.target?.key : undefined) ? 'Playing' : main.label}
+        </Button>
+      {:else if t.pending}
+        <Button kind="primary" size="l" icon="play" class="main" busy data-autofocus>Finding the episodes</Button>
+      {/if}
+      <div class="side">
+        {#if main?.resumes}
+          <Button size="l" icon="restart" onclick={() => start(true)}>Start over</Button>
+        {/if}
+        <Button
+          size="l"
+          icon={listed ? 'check' : 'plus'}
+          pressed={listed}
+          onclick={() => marks.setListed(t.title.key, !listed, t.card.title)}
+        >
+          Watchlist
+        </Button>
+        <Button size="l" icon="check" pressed={seen} onclick={watched}>{seen ? 'Watched' : 'Mark watched'}</Button>
+        {#if trailer && !look.tv}
+          <Button size="l" icon="outside" href={trailer} outside>Trailer</Button>
+        {/if}
+      </div>
+    </div>
+    <div class="how" data-nav={look.tv ? 'row' : undefined}>
+      {#if was}
+        <Button kind="quiet" icon="back" note={phone ? was.note : undefined} onclick={back}>
+          {was.label}{phone ? '' : `, ${was.note}`}
+        </Button>
+      {/if}
+      {#if copy}
+        <Button kind="quiet" icon="quality" class="copy" onclick={() => (copies = true)} aria-haspopup="dialog">
+          <span class="line">{copyWords}</span>
+          <span class="ink-2">{t.copies.length > 1 ? `Compare ${t.copies.length} copies` : 'About this copy'}</span>
+        </Button>
+      {/if}
+      {#if copy?.way === 'changed' || copy?.way === 'no'}<p class="told t-small ink-2">{copy.here}.</p>{/if}
+      {#if t.note}<p class="told t-small ink-2">
+          {t.note.say}
+          <button type="button" class="link" onclick={() => void other(t.note!.source)}>Play it anyway</button>
+        </p>{/if}
+      {#if brings}
+        <HouseLine
+          key={brings}
+          title={t.title.key}
+          name={show ? `Bring ${code} into the house` : 'Bring it into the house'}
+          {here}
+          source={show ? undefined : copy?.source}
+          status={show ? undefined : t.fetch}
+        />
+      {/if}
+    </div>
+  </Stage>
+
+  {#if page.error}<p class="old t-label ink-2" role="status">
+      {page.error.message} This is what was known last.
+    </p>{/if}
+
+  <div class="below">
+    {#if show}
+      <Episodes page={t} {next} />
+    {/if}
+
+    {#if people.length || t.onTv?.length || t.title.director}
+      <div class="about">
+        {#if people.length || t.title.director}
+          <section>
+            <h2 class="t-head">Cast{t.title.director ? ' and director' : ''}</h2>
+            <Chips
+              label="Search for a person"
+              wrap
+              value={undefined}
+              chips={[
+                ...people,
+                ...(t.title.director
+                  ? [
+                      {
+                        value: 'director',
+                        label: `${t.title.director}, director`,
+                        href: router.href('search', {}, { q: t.title.director }),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </section>
+        {/if}
+        {#if t.onTv?.length}
+          <section>
+            <h2 class="t-head">On TV</h2>
+            <ul data-nav="list">
+              {#each t.onTv.slice(0, 4) as c (`${c.key}${c.starts}`)}
+                <li><RowCard card={{ ...c, title: c.sub ?? c.title }} sub={airs(c)} /></li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+      </div>
+    {/if}
+
+    {#each t.more ?? [] as row (row.id)}<CardShelf {row} />{/each}
+  </div>
+  <CopySheet bind:open={copies} page={t} onplay={() => start()} />
+{:else if page.error}
+  <EmptyState
+    title={page.error.status === 404 ? "This title isn't here" : "This page didn't load"}
+    say={page.error.status === 404 ? 'The provider may have taken it away, or the link is old.' : page.error.message}
+    icon={page.error.status === 404 ? 'movies' : 'refresh'}
+  >
+    {#if page.error.status !== 404}<Button kind="primary" onclick={() => void page.refresh()}>Try again</Button>{/if}
+    <Button href={router.href('search')}>Search for it</Button>
+  </EmptyState>
+{:else}
+  <div class={['wait', { phone }]} aria-busy="true">
+    <p class="t-display"><Skeleton w="min(24rem, 80%)" /></p>
+    <p class="t-label"><Skeleton w="14rem" /></p>
+    <p class="t-body"><Skeleton w="min(38rem, 100%)" /><Skeleton w="min(34rem, 90%)" /><Skeleton w="22rem" /></p>
+    <Skeleton kind="cell" w="12rem" h="3rem" />
+  </div>
+{/if}
+
+<style>
+  /* The buttons may run past the column of text: one line of them reads better than two. */
+  .do,
+  .how {
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--gutter));
+  }
+  .do,
+  .side,
+  .how {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s8);
+  }
+  .how {
+    gap: var(--s4) var(--s8);
+    min-height: 3.5rem; /* what a movie on its way in needs, so nothing below moves when it starts */
+  }
+  /* The words line up with the text above; the ground of a quiet button hangs out to the left. */
+  .how > :global(.quiet) {
+    margin-left: calc(-1 * var(--s12));
+  }
+  .how > :global(.quiet ~ .quiet) {
+    margin-left: 0;
+  }
+  .how > :global(.copy) {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .line {
+    margin-right: var(--s8);
+  }
+  .told {
+    width: 100%;
+    max-width: 40rem;
+    order: 1;
+    text-wrap: pretty;
+  }
+  .link {
+    min-height: 1.75rem;
+    text-decoration: underline;
+    text-decoration-color: var(--line-2);
+    text-underline-offset: 0.25em;
+  }
+  .below {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s48);
+  }
+  .about {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+    gap: var(--s32) var(--s48);
+  }
+  .about section {
+    display: grid;
+    align-content: start;
+    gap: var(--s12);
+  }
+  .about ul {
+    margin-inline: calc(-1 * var(--s8));
+  }
+  .old {
+    margin-bottom: var(--s16);
+  }
+  .wait {
+    display: grid;
+    align-content: end;
+    gap: var(--s16);
+    min-height: 24rem;
+  }
+  .wait.phone {
+    min-height: 26rem;
+  }
+  @media (max-width: 639px) {
+    :global(:root:not([data-tv])) .do,
+    :global(:root:not([data-tv])) .how {
+      width: 100%;
+    }
+    :global(:root:not([data-tv])) .do > :global(.main) {
+      width: 100%;
+      justify-content: center;
+    }
+    /* Four things to do in one row: a drawing with its word under it. */
+    :global(:root:not([data-tv])) .side {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: 0;
+      width: 100%;
+    }
+    :global(:root:not([data-tv])) .side > :global(.button) {
+      flex-direction: column;
+      gap: 0.375rem;
+      min-height: 4rem;
+      padding: var(--s8) 0;
+      background: none;
+      color: var(--ink-1);
+      font-size: var(--t-small);
+      line-height: var(--t-small-l);
+    }
+    :global(:root:not([data-tv])) .side > :global(.button[aria-pressed='true']) {
+      background: var(--glass-2);
+    }
+    :global(:root:not([data-tv])) .how {
+      flex-direction: column;
+      flex-wrap: nowrap; /* wrapped, the sentence about the line starts a second column off the screen */
+      align-items: flex-start;
+      gap: 0;
+    }
+    :global(:root:not([data-tv])) .how > :global(.quiet ~ .quiet) {
+      margin-left: calc(-1 * var(--s12));
+    }
+  }
+</style>

@@ -1,0 +1,492 @@
+package browse
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/catalog"
+	"github.com/Exploitacious/tallylamp/internal/catalog/catalogtest"
+	"github.com/Exploitacious/tallylamp/internal/copies"
+	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/store"
+)
+
+var ctx = context.Background()
+
+// Wednesday, half past seven in the evening in New York.
+var evening = time.Date(2026, 12, 23, 19, 30, 0, 0, time.FixedZone("EST", -5*3600))
+
+// house is a playing side made of what a test puts in it.
+type house struct {
+	line     *api.Line
+	films    []model.FilmStatus
+	recs     []api.Recording
+	reel     map[string][]model.Stretch
+	measured map[model.SourceID]model.Quality
+}
+
+func (h *house) Line(model.Viewer) *api.Line             { return h.line }
+func (h *house) Limits() (int, int64)                    { return 0, 0 }
+func (h *house) Films() []model.FilmStatus               { return h.films }
+func (h *house) Recordings(model.Viewer) []api.Recording { return h.recs }
+func (h *house) Reel(c string) []model.Stretch           { return h.reel[c] }
+func (h *house) Film(s model.SourceID) (f model.FilmStatus) {
+	for _, x := range h.films {
+		if x.Source == s {
+			f = x
+		}
+	}
+	return f
+}
+func (h *house) Measured(s model.SourceID) (model.Quality, bool) {
+	q, ok := h.measured[s]
+	return q, ok
+}
+
+type world struct {
+	t   *testing.T
+	st  *store.Store
+	e   *catalogtest.Engine
+	h   *house
+	b   *Browse
+	at  time.Time
+	sam model.Viewer
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "lamp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	if err := st.Setup(ctx, "hash", store.Profile{ID: "sam", Name: "Sam", Kind: store.Adult, Color: "news"}, store.Source{}); err != nil {
+		t.Fatal(err)
+	}
+	w := &world{t: t, st: st, e: catalogtest.New(), h: &house{reel: map[string][]model.Stretch{}, measured: map[model.SourceID]model.Quality{}}, at: evening,
+		sam: model.Viewer{Profile: "sam", Name: "Sam", Screen: "here", Adult: true}}
+	e := w.e
+	e.Channel("USA | NEWS", "US - CNN HD", 2)                     // 1
+	e.Channel("USA | SPORTS", "US - ESPN FHD", 0)                 // 2
+	e.Channel("USA | NBC", "US - NBC 8 PORTLAND OR (KGW) FHD", 0) // 3
+	e.Channel("USA | KIDS", "US - DISNEY CHANNEL HD", 0)          // 4
+	e.Channel("USA | ESPN PLUS", "US - ESPN+ 001 : NEW JERSEY DEVILS @ NEW YORK RANGERS DEC 23 – 7:00 PM ET / DEC 24 – 12:00 AM UK", 0)
+	e.Channel("USA | ESPN PLUS", "US - ESPN+ 002 : HOCKEY – BRUINS @ SABRES DEC 23 – 8:30 PM ET / DEC 24 – 1:30 AM UK", 0)
+	e.Channel("USA | ESPN PLUS", "US - ESPN+ 003 : NFL TOTAL ACCESS DEC 23 – 7:00 PM ET / DEC 24 – 12:00 AM UK", 0)
+	e.Channel("USA | ESPN PLUS", "US - ESPN+ 004 : HOCKEY – KINGS @ DUCKS DEC 26 – 9:00 PM ET / DEC 27 – 2:00 AM UK", 0)
+	e.Program(1, "Evening Watch", w.at.Add(-30*time.Minute), w.at.Add(30*time.Minute))
+	e.Program(1, "Late Watch", w.at.Add(30*time.Minute), w.at.Add(90*time.Minute))
+	e.Program(3, "The Lantern", w.at.Add(2*time.Hour), w.at.Add(4*time.Hour))
+	e.Program(4, "Harbor Pups", w.at.Add(-10*time.Minute), w.at.Add(20*time.Minute))
+	e.Movie("VOD | EN - DRAMA", "EN - The Lantern - 1978", 1978, 8, w.at.AddDate(0, 0, -9))
+	e.Movie("VOD | FR - DRAME", "FR - The Lantern - 1978", 1978, 8, w.at.AddDate(0, 0, -9))
+	e.Movie("VOD | EN - KIDS & FAMILY", "EN - Harbor Pups at Sea - 2026", 2026, 7, w.at.AddDate(0, 0, -1))
+	for i := range 40 {
+		e.Movie("VOD | EN - DRAMA", fmt.Sprintf("EN - Bridge of Oslo %d - 2026", i+100), 2026, 7.5, w.at.AddDate(0, 0, -2))
+	}
+	e.Show("SERIES | EN - DRAMA", "EN - Harbor Lights", "Drama", 3, 2)
+	e.Show("SERIES | EN - DRAMA", "EN - Ninth Floor", "Drama", 2)
+
+	zone, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, err := catalog.Open(ctx, catalog.Config{Store: st, Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return evening }, Settings: func(context.Context) (catalog.Settings, error) {
+		return catalog.Settings{Languages: []string{"en"}, Countries: []string{"US"}, Market: "Portland OR", Zone: zone}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat.Connect(e)
+	run, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { cat.Run(run); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	for end := time.Now().Add(20 * time.Second); cat.Status().State != "ready"; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("the catalog never came: %+v", cat.Status())
+		}
+	}
+	for _, show := range []string{"s:harbor-lights-2020", "s:ninth-floor-2020"} {
+		if _, err := cat.Episodes(ctx, show); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w.b, err = New(Config{Catalog: cat, Store: st, Log: slog.New(slog.DiscardHandler), House: w.h, Now: func() time.Time { return w.at }}); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func (w *world) ok(err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// watch leaves a place, ago before now.
+func (w *world) watch(key string, part float64, ago time.Duration) {
+	w.t.Helper()
+	_, err := w.st.SaveProgress(ctx, "sam", store.Progress{Key: key, Pos: part * 2700, Dur: 2700, Finished: part > 0.9, Updated: w.at.Add(-ago), Place: "Kitchen iPad", Snap: store.Snap{Title: key}})
+	w.ok(err)
+}
+
+func (w *world) home() *api.Home {
+	w.t.Helper()
+	h, err := w.b.Home(ctx, w.sam)
+	w.ok(err)
+	return h
+}
+
+func row(h *api.Home, id string) []string {
+	var out []string
+	for _, r := range h.Rows {
+		if r.ID == id {
+			for _, c := range r.Cards {
+				out = append(out, c.Key)
+			}
+		}
+	}
+	return out
+}
+
+func lead(h *api.Home) string {
+	if h.Lead == nil {
+		return "nothing"
+	}
+	return h.Lead.Reason + " | " + h.Lead.Action + " | " + h.Lead.Card.Key
+}
+
+// What Home offers first, as an evening goes on.
+func TestTheLead(t *testing.T) {
+	w := newWorld(t)
+	expect := func(want string) {
+		t.Helper()
+		if got := lead(w.home()); got != want {
+			t.Errorf("lead %q, want %q", got, want)
+		}
+	}
+	if got := lead(w.home()); !strings.HasPrefix(got, "New in English | Play | ") {
+		t.Errorf("somebody new: %q", got)
+	}
+	w.ok(w.st.AddFavorite(ctx, "sam", "c:us:cnn", store.Snap{Title: "CNN"}))
+	expect("On now | Watch CNN | c:us:cnn")
+	w.watch("s:harbor-lights-2020/1/2", 0.5, 20*24*time.Hour)
+	expect("Continue | Resume | s:harbor-lights-2020/1/2")
+	// ESPN every evening at this hour is a habit, stronger than something left weeks ago.
+	for d := range 6 {
+		w.ok(w.st.AddWatched(ctx, "sam", store.Watched{Key: "c:us:espn", At: w.at.AddDate(0, 0, -d-1).Unix(), Secs: 3000, Screen: fmt.Sprint(d), Snap: store.Snap{Kind: "channel"}}))
+	}
+	w.ok(w.st.AddFavorite(ctx, "sam", "c:us:espn", store.Snap{Title: "ESPN"}))
+	expect("Usually on at this hour | Watch ESPN | c:us:espn")
+	w.at = w.at.Add(-8 * time.Hour) // before noon it is no habit
+	w.watch("s:harbor-lights-2020/1/2", 0.5, 20*24*time.Hour)
+	expect("Continue | Resume | s:harbor-lights-2020/1/2")
+	w.at = evening
+	w.watch("m:the-lantern-1978", 0.4, 20*time.Hour)
+	expect("Continue | Resume | m:the-lantern-1978")
+	if l := w.home().Lead; l.Left != "27 min left" {
+		t.Errorf("left: %q", l.Left)
+	}
+	w.watch("s:ninth-floor-2020/1/1", 0.99, time.Hour)
+	expect("Next episode | Play S1 E2 | s:ninth-floor-2020/1/2")
+	w.ok(w.st.Follow(ctx, "sam", "t:nhl:new-york-rangers", store.Snap{}))
+	expect("Your team is on | Watch | e:20261223:devils-rangers")
+	w.h.line = &api.Line{State: "busy", Where: "Living room TV", Card: &api.Card{Key: "c:us:cnn", Kind: "channel", Title: "CNN"}, Join: &api.Target{Key: "c:us:cnn"}}
+	expect("On in the living room | Join | c:us:cnn")
+	w.h.line.Mine = true
+	expect("Your team is on | Watch | e:20261223:devils-rangers")
+}
+
+// Nothing stands on Home twice, whatever somebody has under way.
+func TestHomeShowsNothingTwice(t *testing.T) {
+	w := newWorld(t)
+	w.watch("m:the-lantern-1978", 0.4, time.Hour)
+	w.watch("s:harbor-lights-2020/1/1", 0.99, 2*time.Hour)
+	w.watch("s:ninth-floor-2020/1/1", 0.3, 3*time.Hour)
+	for _, k := range []string{"m:the-lantern-1978", "s:ninth-floor-2020", "m:harbor-pups-at-sea-2026"} {
+		w.ok(w.st.AddWatch(ctx, "sam", k, store.Snap{Title: k}))
+	}
+	w.h.films = []model.FilmStatus{{Source: "movie:4", Complete: true}, {Source: "movie:1", Complete: true}, {Source: "movie:5", Have: 5, Total: 9}}
+	h := w.home()
+	if got := row(h, "continue"); !slices.Equal(got, []string{"s:harbor-lights-2020/1/2", "s:ninth-floor-2020/1/1"}) {
+		t.Errorf("continue: %v", got)
+	}
+	if got := row(h, "in-house"); len(got) != 1 {
+		t.Errorf("in the house: %v", got)
+	}
+	if got := row(h, "watchlist"); !slices.Equal(got, []string{"m:harbor-pups-at-sea-2026"}) {
+		t.Errorf("watchlist: %v", got)
+	}
+	seen := map[string]string{}
+	if h.Lead != nil {
+		seen[h.Lead.Card.Key] = "the lead"
+	}
+	for _, r := range h.Rows {
+		for _, c := range r.Cards {
+			key, _ := catalog.Root(c.Key)
+			if at, ok := seen[key]; ok && r.ID != "favorites" {
+				t.Errorf("%s is in %s and in %s", key, at, r.ID)
+			}
+			seen[key] = r.ID
+		}
+	}
+	// Their own order, and a row they don't want.
+	prefs, err := api.ReadPrefs(ctx, w.st, "sam")
+	w.ok(err)
+	prefs.HomeRows = []string{"new-films", "-tonight"}
+	w.ok(w.st.SetPrefs(ctx, "sam", prefs))
+	if h = w.home(); h.Rows[0].ID != "new-films" || row(h, "tonight") != nil {
+		t.Errorf("rows in the order they chose: %v first", h.Rows[0].ID)
+	}
+}
+
+// Where somebody is in a show, however they got there.
+func TestWhatComesNext(t *testing.T) {
+	const show = "s:harbor-lights-2020"
+	at := func(w *world) string {
+		p, err := w.b.Title(ctx, w.sam, show, copies.Ask{})
+		w.ok(err)
+		s := "nothing"
+		if p.Resume != nil {
+			s = strings.TrimPrefix(p.Resume.Key, show+"/")
+			if p.Resume.Progress != nil {
+				s += fmt.Sprintf(" at %.0f", p.Resume.Progress.Pos)
+			}
+		}
+		lib, err := w.b.Library(ctx, w.sam)
+		w.ok(err)
+		if len(lib.Shows) > 0 {
+			s += ", going on with " + lib.Shows[0].Sub
+		}
+		return s
+	}
+	mark := func(key string, seen bool) func(*world) {
+		return func(w *world) { w.ok(w.st.MarkSeen(ctx, "sam", key, seen, store.Snap{})) }
+	}
+	watched := func(key string, part float64, ago time.Duration) func(*world) {
+		return func(w *world) { w.watch(show+"/"+key, part, ago) }
+	}
+	for name, c := range map[string]struct {
+		do   []func(*world)
+		want string
+	}{
+		"never watched":           {nil, "1/1"},
+		"in the middle":           {[]func(*world){watched("1/2", 0.5, time.Hour)}, "1/2 at 1350, going on with S1 E2, Part 2 of 1"},
+		"finished one":            {[]func(*world){watched("1/2", 0.95, time.Hour)}, "1/3, going on with S1 E3, Part 3 of 1"},
+		"across seasons":          {[]func(*world){watched("1/1", 0.95, 3*time.Hour), watched("1/2", 0.95, 2*time.Hour), watched("1/3", 0.95, time.Hour)}, "2/1, going on with S2 E1, Part 1 of 2"},
+		"the newest place counts": {[]func(*world){watched("2/1", 0.5, 9*time.Hour), watched("1/2", 0.5, time.Hour)}, "1/2 at 1350, going on with S1 E2, Part 2 of 1"},
+		"skips what was seen":     {[]func(*world){watched("1/1", 0.95, time.Hour), mark(show+"/1/2", true)}, "1/3, going on with S1 E3, Part 3 of 1"},
+		"marked up to here":       {[]func(*world){mark(show+"/1/1", true), mark(show+"/1/2", true)}, "1/3, going on with S1 E3, Part 3 of 1"},
+		"all of it seen":          {[]func(*world){mark(show, true)}, "1/1"},
+		"the last one finished":   {[]func(*world){mark(show, true), watched("2/2", 0.95, 0)}, "1/1"},
+		"taken off Continue":      {[]func(*world){watched("1/1", 0.95, time.Hour), func(w *world) { w.ok(w.st.RemoveProgress(ctx, "sam", show+"/1/2")) }}, "1/2"},
+		"back at its very start":  {[]func(*world){watched("1/1", 0.0002, time.Hour)}, "1/1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.at = time.Now() // marks are stamped with the clock
+			for _, do := range c.do {
+				do(w)
+			}
+			if got := at(w); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestGamesByTheHour(t *testing.T) {
+	w := newWorld(t)
+	w.ok(w.st.Follow(ctx, "sam", "t:nhl:buffalo-sabres", store.Snap{}))
+	say := func(when, sport string) string {
+		e, err := w.b.Events(ctx, w.sam, when, sport, "")
+		w.ok(err)
+		s := fmt.Sprintf("%d/%d/%d", e.Counts.Now, e.Counts.Today, e.Counts.Week)
+		for _, x := range e.Events {
+			s += " " + strings.SplitN(x.Key, ":", 3)[2] + "=" + x.State
+		}
+		return s
+	}
+	for _, c := range []struct {
+		at          time.Time
+		when, sport string
+		want        string
+	}{
+		{evening, "now", "", "2/3/4 devils-rangers=live nfl-total-access=live"},
+		{evening, "today", "", "2/3/4 bruins-sabres=soon devils-rangers=live nfl-total-access=live"},
+		{evening, "today", "hockey", "2/3/4 bruins-sabres=soon devils-rangers=live"},
+		{evening, "week", "", "2/3/4 bruins-sabres=soon devils-rangers=live nfl-total-access=live ducks-kings=later"},
+		{evening.Add(-5 * time.Hour), "now", "", "0/3/4"},
+		{evening.Add(2 * time.Hour), "today", "hockey", "2/2/3 bruins-sabres=live devils-rangers=live"},
+		{evening.Add(6 * time.Hour), "today", "", "0/0/1"},
+		{time.Date(2026, 12, 24, 1, 0, 0, 0, evening.Location()), "today", "", "0/0/1"}, // one in the morning is still last night
+	} {
+		w.at = c.at
+		if got := say(c.when, c.sport); got != c.want {
+			t.Errorf("%s %s at %s: %s, want %s", c.when, c.sport, c.at.Format("Mon 15:04"), got, c.want)
+		}
+	}
+	if _, err := w.b.Events(ctx, w.sam, "someday", "", ""); err == nil {
+		t.Error("a tab that does not exist")
+	}
+}
+
+func TestTheGuideWindow(t *testing.T) {
+	w := newWorld(t)
+	rows := func(ask GuideAsk) string {
+		g, err := w.b.Guide(ctx, w.sam, ask)
+		if err != nil {
+			return err.Error()
+		}
+		s := fmt.Sprint(g.Total)
+		for i, c := range g.Channels {
+			s += " " + c.Key[5:]
+			for _, p := range g.Rows[i] {
+				s += "/" + p.Title
+			}
+		}
+		return s
+	}
+	for _, c := range []struct {
+		ask  GuideAsk
+		want string
+	}{
+		{GuideAsk{}, "4 kgw/The Lantern cnn/Evening Watch/Late Watch espn disney-channel/Harbor Pups"},
+		{GuideAsk{Offset: 1, Limit: 1, Hours: 0.5}, "4 cnn/Evening Watch"},
+		{GuideAsk{Offset: 99}, "4"},
+		{GuideAsk{Words: "late watch"}, "1 cnn/Evening Watch/Late Watch"},
+		{GuideAsk{Words: "late", From: evening.Add(3 * time.Hour).Unix()}, "0"},
+		{GuideAsk{Words: "kgw"}, "1 kgw/The Lantern"},
+		{GuideAsk{Scope: "group:USA | ESPN PLUS", Limit: 1}, "4 espn-plus-1/Devils at Rangers"},
+		{GuideAsk{Scope: "nowhere"}, "api: not_found"},
+	} {
+		if got := rows(c.ask); got != c.want {
+			t.Errorf("%+v:\n got %s\nwant %s", c.ask, got, c.want)
+		}
+	}
+	w.ok(w.st.Hide(ctx, "sam", "c:us:espn", store.Snap{}))
+	w.ok(w.st.Hide(ctx, "sam", "group:USA | NEWS", store.Snap{}))
+	if got := rows(GuideAsk{Hours: 0.5}); got != "2 kgw disney-channel/Harbor Pups" {
+		t.Errorf("after hiding: %s", got)
+	}
+	if got := rows(GuideAsk{Scope: "hidden", Hours: 0.5}); got != "2 cnn/Evening Watch espn" {
+		t.Errorf("hidden: %s", got)
+	}
+	// Search still finds a hidden channel when everything is asked for (T5).
+	for all, want := range map[bool]bool{false: false, true: true} {
+		r, err := w.b.Search(ctx, w.sam, "espn", all)
+		w.ok(err)
+		found := slices.ContainsFunc(r.Groups, func(g api.ResultGroup) bool {
+			return slices.ContainsFunc(g.Cards, func(c api.Card) bool { return c.Key == "c:us:espn" })
+		})
+		if found != want {
+			t.Errorf("all=%v: hidden channel found %v", all, found)
+		}
+	}
+}
+
+// What a button offers depends on the hour, the archive, the reel and what is
+// planned already.
+func TestProgramActions(t *testing.T) {
+	w := newWorld(t)
+	acts := func(channel string, start time.Time) string {
+		p, err := w.b.Program(ctx, w.sam, channel, start.Unix())
+		w.ok(err)
+		var s []string
+		for _, a := range p.Actions {
+			s = append(s, a.ID)
+		}
+		return strings.Join(s, " ")
+	}
+	on, next, film := w.at.Add(-30*time.Minute), w.at.Add(30*time.Minute), w.at.Add(2*time.Hour)
+	expect := func(got, want string) {
+		t.Helper()
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	expect(acts("c:us:cnn", on), "watch start-over record record-series")
+	expect(acts("c:us:disney-channel", w.at.Add(-10*time.Minute)), "watch record record-series")
+	w.h.reel["c:us:disney-channel"] = []model.Stretch{{From: w.at.Add(-time.Hour), To: w.at}}
+	expect(acts("c:us:disney-channel", w.at.Add(-10*time.Minute)), "watch start-over record record-series")
+	expect(acts("c:us:cnn", next), "record record-series remind")
+	w.ok(w.st.SetReminder(ctx, store.Reminder{Profile: "sam", Key: fmt.Sprintf("c:us:cnn@%d", next.Unix()), Channel: "c:us:cnn", Title: "Late Watch", Start: next.Unix()}))
+	w.h.recs = []api.Recording{{ID: 4, Card: api.Card{Key: "r:4"}, Channel: "c:us:cnn", Start: next.Unix(), Stop: next.Add(time.Hour).Unix(), State: "scheduled", Series: 2}}
+	expect(acts("c:us:cnn", next), "cancel-record cancel-remind")
+	w.at = w.at.Add(3 * time.Hour)
+	expect(acts("c:us:cnn", next), "catchup")
+	expect(acts("c:us:disney-channel", evening.Add(-10*time.Minute)), "catchup") // the reel still has it
+	clear(w.h.reel)
+	expect(acts("c:us:disney-channel", evening.Add(-10*time.Minute)), "")
+	w.at = evening
+	p, err := w.b.Program(ctx, w.sam, "c:us:kgw", film.Unix())
+	w.ok(err)
+	if p.Title == nil || p.Title.Key != "m:the-lantern-1978" || p.Desc != "About The Lantern." {
+		t.Errorf("in the library: %+v", p.Title)
+	}
+	page, err := w.b.Title(ctx, w.sam, "m:the-lantern-1978", copies.Ask{})
+	w.ok(err)
+	if len(page.OnTV) != 1 || page.OnTV[0].Starts != film.Unix() || page.OnTV[0].Sub != "NBC 8 Portland" {
+		t.Errorf("on TV: %+v", page.OnTV)
+	}
+}
+
+func TestCopiesInPlainWords(t *testing.T) {
+	w := newWorld(t)
+	const lantern = "m:the-lantern-1978"
+	see := func(ask copies.Ask) *api.TitlePage {
+		p, err := w.b.Title(ctx, w.sam, lantern, ask)
+		w.ok(err)
+		return p
+	}
+	p := see(copies.Ask{})
+	if len(p.Copies) != 2 || p.Copies[0].Label != "English" || p.Copies[0].Spec != "" || !p.Copies[0].Best || p.Copies[0].Facts != nil || p.Copies[1].Label != "French" {
+		t.Errorf("before anybody looked: %+v", p.Copies)
+	}
+	w.b.cat.Learn(ctx, "movie:1", model.Facts{From: model.FromProvider, Video: "hevc", Depth: 10, Width: 3840, Height: 1600, Range: model.RangeHDR10, Audio: []model.Sound{{Codec: "ac3", Channels: 6, Lang: "en"}}})
+	w.h.films = []model.FilmStatus{{Source: "movie:2", Complete: true}}
+	p = see(copies.Ask{Caps: copies.Screen{MSE: true}})
+	if p.Line != "4K HDR, 5.1" || p.Copies[0].Way != "changed" || p.Copies[0].Here != "This screen gets 1080p without HDR" || p.Copies[0].Why == "" || !p.Copies[1].InHouse {
+		t.Errorf("on a screen without HEVC: %q %+v", p.Line, p.Copies)
+	}
+	if c := p.Card; !slices.Equal(c.Badges, []string{"4K", "HDR"}) {
+		t.Errorf("marks %v", c.Badges)
+	}
+	page, err := w.b.Wall(ctx, w.sam, WallAsk{Kind: model.Film, HDR: true})
+	w.ok(err)
+	if page.Total != 1 || page.Cards[0].Key != lantern || page.Known != 1 || page.Of < 2 {
+		t.Errorf("films in HDR: %d of %d, known %d", page.Total, page.Of, page.Known)
+	}
+	for q, want := range map[string]int{"lantern hdr": 1, "hdr": 1, "5.1 lantern": 1, "4k hdr": 1, "harbor hdr": 0} {
+		r, err := w.b.Search(ctx, w.sam, q, false)
+		w.ok(err)
+		n := 0
+		for _, g := range r.Groups {
+			n += len(g.Cards)
+		}
+		if n != want {
+			t.Errorf("%q finds %d, want %d", q, n, want)
+		}
+	}
+	// A choice stays, and only for the one who made it.
+	w.ok(w.b.Pick(ctx, w.sam, lantern, "movie:2"))
+	if p = see(copies.Ask{}); p.Copies[0].Source != "movie:2" || !p.Copies[0].Picked {
+		t.Errorf("after choosing: %+v", p.Copies[0])
+	}
+	if err := w.b.Pick(ctx, w.sam, lantern, "movie:99"); err == nil {
+		t.Error("a copy of something else was accepted")
+	}
+	w.ok(w.b.Pick(ctx, w.sam, lantern, ""))
+	if p = see(copies.Ask{}); p.Copies[0].Source != "movie:1" {
+		t.Errorf("after going back: %+v", p.Copies[0])
+	}
+}

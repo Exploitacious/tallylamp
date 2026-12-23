@@ -1,0 +1,422 @@
+<script lang="ts">
+  import { cardHref, cardMenu, cardPress, pageHref, playCard, watchHref } from '../../lib/actions';
+  import { house, session, type Lead } from '../../lib/api';
+  import { clock } from '../../lib/clock.svelte';
+  import { firstDo, secondDo, type Do } from '../../lib/does';
+  import { focus, navHost } from '../../lib/focus';
+  import { onNow } from '../../lib/format/onair';
+  import { around, clockTime, left, midway, through } from '../../lib/format/time';
+  import { episodeCode, teamCode } from '../../lib/format/words';
+  import { look } from '../../lib/look.svelte';
+  import { afterFrame } from '../../lib/quiet';
+  import {
+    Art,
+    Button,
+    contextMenu,
+    Icon,
+    IconButton,
+    menu,
+    Plate,
+    Poster,
+    Progress,
+    rem,
+    viewEvent,
+  } from '../../lib/ui';
+  import { router } from '../../router';
+
+  interface Props {
+    lead: Lead;
+  }
+  let { lead }: Props = $props();
+
+  const card = $derived(lead.card);
+  const now = $derived(clock.minute);
+  const h24 = $derived(session.prefs.clock24);
+  const channel = $derived(card.kind === 'channel');
+  const event = $derived(card.kind === 'event' ? viewEvent(card) : undefined);
+  const on = $derived(onNow(card.on, now));
+  const live = $derived(
+    channel || (event ? event.begins > 0 && event.begins <= now && (!event.ends || event.ends > now) : !!on),
+  );
+  /** This screen is the one that plays it. */
+  const here = $derived(!!house.line.mine && house.line.card?.key === card.key);
+  const part = $derived(card.progress?.dur ? card.progress.pos / card.progress.dur : 0);
+  const rest = $derived(card.progress && part > 0 ? left(card.progress.dur - card.progress.pos) : lead.left);
+
+  const title = $derived(channel ? (on?.title ?? card.title) : card.title);
+  const facts = $derived.by((): string[] => {
+    if (channel) return [on ? card.title : '', on?.stop ? left(on.stop - now) : ''];
+    if (event)
+      return [
+        event.league,
+        event.begins ? (live ? `Started ${clockTime(event.begins, h24)}` : around(event.begins, now, h24)) : '',
+      ];
+    if (card.kind === 'episode') return [episodeCode(card.key), card.sub ?? ''];
+    if (card.kind === 'recording') return [card.sub ?? ''];
+    return [card.year ? String(card.year) : ''];
+  });
+  /** What stands where the picture would be, for the things that come without one. */
+  const scene = $derived(
+    card.wide ? 'art' : channel ? 'plate' : event?.sides ? 'sides' : card.poster ? 'poster' : 'bare',
+  );
+
+  const first = $derived.by((): Do => {
+    if (here)
+      return {
+        label: 'Back to the picture',
+        icon: 'expand',
+        run: () => router.go(watchHref(card.play?.key ?? card.key)),
+      };
+    if (event && !live) return firstDo(card, now);
+    const label = /^resume$/i.test(lead.action) && rest ? `Resume, ${rest}` : lead.action;
+    return { label, icon: 'play', run: () => playCard(card) };
+  });
+  const second = $derived(secondDo(card, now));
+
+  const wide = $derived(look.frame === 'phone' && innerWidth < 700 ? innerWidth : innerWidth * 0.62);
+  const items = () => cardMenu(card);
+  /** Coming in with the arrows from anywhere: to the button that matters. */
+  const toFirst = () => {
+    const el = document.querySelector<HTMLElement>('[data-fk="lead"]');
+    if (el) focus(el);
+    return !!el;
+  };
+  /**
+   * Ready for Enter, unless the person is already somewhere. Once the page is on screen, because taking the focus lays it out. The ring
+   * shows from the first key on: somebody with a mouse did not ask for it. A finger needs neither.
+   */
+  const ready = (el: HTMLElement) => {
+    const take = () => {
+      const at = document.activeElement;
+      if (look.touch || (at && at !== document.body && at.tagName !== 'MAIN')) return;
+      el.toggleAttribute('data-unasked', !look.tv);
+      el.focus({ preventScroll: true });
+    };
+    const asked = () => el.removeAttribute('data-unasked');
+    const drop = afterFrame(take);
+    addEventListener('keydown', asked, { capture: true, once: true });
+    el.addEventListener('blur', asked);
+    return () => {
+      drop();
+      removeEventListener('keydown', asked, { capture: true });
+      el.removeEventListener('blur', asked);
+    };
+  };
+</script>
+
+<section
+  class={['lead', scene]}
+  data-hue={card.hue ?? (event ? 'sport' : 'film')}
+  data-nav="free"
+  data-reveal
+  aria-labelledby="lead-title"
+  {@attach navHost({ enter: toFirst })}
+  {@attach contextMenu(items, () => card.title)}
+>
+  <!-- The picture is a way in for a pointer; the title and the buttons say the same to everybody else. -->
+  <a
+    class="scene"
+    href={cardHref(card)}
+    onclick={(e) => cardPress(card, e)}
+    tabindex="-1"
+    aria-hidden="true"
+    draggable="false"
+  >
+    {#if scene === 'art'}
+      <span class="picture"><Art id={card.wide} width={wide} tone={card.tone} eager /></span>
+    {:else}
+      <span class="ring"></span>
+      {#if scene === 'plate'}
+        <span class="stand">
+          <Plate
+            name={card.title}
+            logo={card.logo}
+            plate={card.plate}
+            hue={card.hue}
+            width={look.frame === 'phone' ? 9 : 15}
+          />
+        </span>
+      {:else if scene === 'sides' && event?.sides}
+        <span class="stand pair">
+          <Plate name={teamCode(event.sides[0])} hue={event.hue as 'sport'} width={look.frame === 'phone' ? 7 : 11} />
+          <Plate name={teamCode(event.sides[1])} hue={event.hue as 'sport'} width={look.frame === 'phone' ? 7 : 11} />
+        </span>
+      {:else if scene === 'poster'}
+        <span class="stand tall"><Poster {card} width={rem() * 14} eager /></span>
+      {/if}
+    {/if}
+  </a>
+
+  <div class="words">
+    <p class="reason t-label">
+      {#if live}<span class="lamp"></span>{/if}<span class="cut">{lead.reason}</span>
+    </p>
+    <h2 class={['t-display', { two: lead.plot }]} id="lead-title">
+      <a href={pageHref(card)} tabindex={look.tv ? -1 : undefined}>
+        {#if event?.sides}<span class="side">{event.sides[0]}</span>
+          <span class="side">{event.sides[1]}</span>{:else}{title}{/if}
+      </a>
+    </h2>
+    <p class="facts t-label num">
+      {#each facts.filter(Boolean) as f, i (i)}<span class="cut" style:flex-shrink={f.length > 16 ? 1 : 0}>
+          {f}
+        </span>{/each}
+      {#if card.rating}<span class="rate"><Icon name="starOn" size={0.8125} />{card.rating.toFixed(1)}</span>{/if}
+      {#if card.badges?.includes('4K')}<span>4K</span>{/if}
+      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />In the house</span>{/if}
+    </p>
+    {#if on?.stop && on.stop > on.start}
+      <div class="rail t-small num" data-hue={card.hue}>
+        <span>{clockTime(on.start, h24)}</span>
+        <Progress value={through(on.start, on.stop, now)} hue label={left(on.stop - now)} />
+        <span>{clockTime(on.stop, h24)}</span>
+      </div>
+    {:else if part > 0}
+      <div class="rail"><Progress value={part} label={rest} /></div>
+    {/if}
+    {#if lead.plot}<p class="plot t-body cut-2">{lead.plot}</p>
+    {:else if on?.next}<p class="plot t-body cut">{midway(`Then ${on.next}`)}</p>{/if}
+    <div class="do" data-nav="row">
+      <Button
+        kind="primary"
+        size="l"
+        icon={first.icon}
+        onclick={first.run}
+        data-autofocus
+        data-fk="lead"
+        {@attach ready}
+      >
+        {first.label}
+      </Button>
+      {#if second}<Button size="l" icon={second.icon} onclick={second.run} data-fk="lead-2">{second.label}</Button>{/if}
+      <IconButton
+        icon="more"
+        label="More for {card.title}"
+        onclick={(e) => menu.open(items(), { at: e.currentTarget, title: card.title })}
+      />
+    </div>
+  </div>
+</section>
+
+<style>
+  .lead {
+    --stage: var(--glass-1);
+    position: relative;
+    display: flex;
+    height: min(26.25rem, 54vh);
+    min-height: 21.5rem;
+    border-radius: var(--tube-l);
+    corner-shape: squircle;
+    background: var(--stage);
+    overflow: hidden;
+  }
+  .lead:not(.art) {
+    --stage: var(--wash);
+  }
+  .scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  /* Solid glass under the words, clear where the picture is. */
+  .picture {
+    position: absolute;
+    inset: 0 0 0 38%;
+    -webkit-mask-image: linear-gradient(to right, transparent 4%, var(--video) 46%);
+    mask-image: linear-gradient(to right, transparent 4%, var(--video) 46%);
+  }
+  .ring {
+    position: absolute;
+    top: 50%;
+    left: 74%;
+    width: 38rem;
+    height: 38rem;
+    margin: -19rem 0 0 -19rem;
+    border-radius: 50%;
+    border: 4.5rem solid var(--lit);
+  }
+  .stand {
+    position: absolute;
+    top: 50%;
+    left: 74%;
+    transform: translate(-50%, -50%);
+  }
+  .pair {
+    display: grid;
+    grid-auto-flow: column;
+    gap: var(--s12);
+  }
+  .pair > :global(.plate) {
+    background: var(--glass-0);
+  }
+  .tall {
+    width: 13.5rem;
+  }
+
+  .words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--s12);
+    width: 47%;
+    max-width: 38rem;
+    padding: var(--s24) var(--s16) var(--s24) 2.5rem;
+    pointer-events: none;
+  }
+  .words :global(:is(a, button)) {
+    pointer-events: auto;
+  }
+  .reason {
+    display: flex;
+    align-items: center;
+    gap: var(--s8);
+    color: var(--ink-2);
+  }
+  .lamp {
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: var(--lamp);
+  }
+  h2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    margin-top: calc(-1 * var(--s4));
+    overflow: hidden;
+    overflow-wrap: break-word;
+  }
+  .two {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .side {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  h2 a {
+    border-radius: var(--cell);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.16em;
+  }
+  h2 a:hover {
+    text-decoration-color: var(--ink-3);
+  }
+  .facts {
+    display: flex;
+    gap: 0.875rem;
+    min-width: 0;
+  }
+  .facts > span {
+    min-width: 0;
+  }
+  .facts .rate {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 0.25rem;
+  }
+  .rail {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    max-width: 24rem;
+    color: var(--ink-2);
+  }
+  .rail > :global(.progress) {
+    flex: 1;
+  }
+  .plot {
+    max-width: 29rem;
+    color: var(--ink-2);
+  }
+  .do {
+    display: flex;
+    align-items: center;
+    gap: var(--s8);
+    margin-top: var(--s8);
+  }
+  .do > :global(.button) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  /* On a colored stage a resting button is a piece of the room. */
+  .lead:not(.art) .do > :global(.plain) {
+    background: var(--glass-0);
+  }
+  :global([data-tv]) .words {
+    padding-left: 2.25rem;
+  }
+
+  /* A phone: the picture first, from edge to edge, the words where it has faded. */
+  @media (max-width: 699px) {
+    :global(:root:not([data-tv])) .lead {
+      display: block;
+      height: auto;
+      min-height: 25.5rem;
+      margin: calc(-1 * var(--s16)) calc(-1 * var(--gutter)) 0;
+      border-radius: 0;
+      background: none;
+    }
+    :global(:root:not([data-tv])) .scene {
+      position: relative;
+      display: block;
+      inset: auto;
+      height: 14.5rem;
+      background: var(--stage);
+      -webkit-mask-image: linear-gradient(var(--video) 50%, transparent 94%);
+      mask-image: linear-gradient(var(--video) 50%, transparent 94%);
+    }
+    :global(:root:not([data-tv])) .picture {
+      inset: 0;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    :global(:root:not([data-tv])) :is(.ring, .stand) {
+      left: 50%;
+    }
+    :global(:root:not([data-tv])) .ring {
+      top: 44%;
+      width: 24rem;
+      height: 24rem;
+      margin: -12rem 0 0 -12rem;
+      border-width: 3rem;
+    }
+    :global(:root:not([data-tv])) .stand {
+      top: 44%;
+    }
+    :global(:root:not([data-tv])) .tall {
+      width: 7.5rem;
+    }
+    :global(:root:not([data-tv])) .words {
+      width: auto;
+      max-width: none;
+      margin-top: -2.25rem;
+      padding: 0 var(--gutter);
+      gap: var(--s8);
+    }
+    :global(:root:not([data-tv])) :is(.rail, .plot) {
+      max-width: none;
+    }
+    /* One wide button for a thumb. What the second one does is in the menu beside it. */
+    :global(:root:not([data-tv])) .do > :global(.primary) {
+      flex: 1 1 auto;
+    }
+    :global(:root:not([data-tv])) .do > :global(.plain.button) {
+      display: none;
+    }
+    :global(:root:not([data-tv])) .do > :global(.ib) {
+      width: calc(var(--control) + 0.5rem);
+      height: calc(var(--control) + 0.5rem);
+      background: var(--glass-2);
+      color: var(--ink-1);
+    }
+  }
+</style>

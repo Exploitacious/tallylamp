@@ -1,0 +1,81 @@
+# Families of event slots, by the words before the number or colon.
+# words | league code or sport ("-" = none) | kind
+#   slot   carries whatever its name says today
+#   video  a numbered on-demand or replay stream with no listings (a themed channel)
+#   team   what follows is a team with its own feed
+#   feed   an extra camera or commentary stream, on air only around the event
+nhl game | nhl | slot
+nba game | nba | slot
+wnba game | wnba | slot
+nfl game | nfl | slot
+mlb game | mlb | slot
+milb | milb | slot
+mls soccer | mls | slot
+ncaaf | ncaaf | slot
+ncaab | ncaam | slot
+ncaab w | ncaaw | slot
+nba league pass | nba | slot
+ufc | mma | slot
+boxing | boxing | slot
+ppv | - | slot
+sling ppv | - | slot
+bbc stream | - | slot
+setanta event | - | slot
+hub premier | soccer | slot
+cymru football | cymru | slot
+nifl | nifl | slot
+loi tv | loi | slot
+gaatv | gaa | slot
+apple f1 | f1 | slot
+epl | epl | slot
+national league | natleague | slot
+league of ireland | loi | slot
+dirtvision | motorsport | slot
+flo | - | slot
+pdc darts | pdc | slot
+uefa | uefa | slot
+scottish cup | soccer | slot
+euroleague tv | euroleague | slot
+asian games | - | slot
+nba replay | nba | video
+nfl replay | nfl | video
+replay | - | video
+vix deportes | - | slot
+tudn extra | - | slot
+hbo max on demand | - | video
+disney plus premiere | - | video
+disney plus series | - | video
+apple tv plus series | - | video
+hulu originals | - | video
+paramount plus on demand | - | video
+peacock series | - | video
+sky store | - | video
+netflix events only | - | slot
+indigo ppv | - | slot
+amazon uk event | - | slot
+espn plus | - | slot
+victory plus | - | slot
+vip event | - | slot
+cm | - | video
+netflix | - | video
+kids | - | video
+war movies | - | video
+marvel channel | - | video
+relax | - | video
+christmas | - | video
+nhl teams | nhl | team
+nba teams | nba | team
+nfl teams | nfl | team
+mlb teams | mlb | team
+ahl teams | ahl | team
+mls teams | mls | team
+wnba teams | wnba | team
+scottish prem | spfl | team
+f1 tv | f1 | feed
+driver | f1 | feed
+ob1 feed | motogp | feed
+ob2 feed | motogp | feed
+ob3 feed | motogp | feed
+commentary feed | motogp | feed
+multi screen | - | feed
+f1 | f1 | feed

@@ -1,0 +1,279 @@
+# Design
+
+> The look, the screens and the words. A builder should be able to lay out any screen from this page.
+> Structure and data: [ARCHITECTURE.md](../ARCHITECTURE.md). Speed budgets: [PERFORMANCE.md](PERFORMANCE.md).
+
+## The idea: a test card, not a poster wall
+
+The subject is a television in a house. Its own visual language is the test card and the lamp above the camera: a grey-green
+sheet of glass, seven bars of color that each mean something, one wide family of type, and a red lamp that is lit only when something
+is on. We use that language and nothing else.
+
+- **Glass, not black.** The room is the color of a tube that is switched off: a cool grey-green, clearly lighter than black. Black is only ever video. (A true-black theme exists for OLED phones.)
+- **Bars carry meaning.** Color says what kind of thing you are looking at (news, sport, film, kids, documentary, music). It never decorates. Artwork brings the rest.
+- **Red is the lamp.** Red means on the air or recording, nowhere else. Not errors, not delete buttons, not brand.
+- **The primary action is light.** Buttons that matter are the ink color with dark text. Focus is a light ring with a gap. There is no accent hue.
+- **One typeface, used wide and narrow.** Archivo's width axis does the work a second family would: wide for names, normal for reading, narrow for the guide where space is tight.
+- **If it plays, it has tube corners.** Video, posters, stills, channel tiles and the mini player have the soft squared corner of a picture tube. Data (guide cells, tables, menus) has nearly square corners. The shape tells you what you can press play on.
+- **One loud moment: the tuning card.** Opening a channel takes two to three seconds. That wait is a proper test card with the channel's name in it, and its parts fill in as real steps finish. Everything else stays quiet.
+
+Avoid: pill-shaped tags on artwork, gradients as filler, glass blur, glow, monospace labels, all-caps labels over headings, trailing arrows, middle-dot chains longer than two items, carousels that move by themselves, autoplaying previews.
+
+## Color
+
+Defined once in `web/src/styles/tokens.css` as OKLCH custom properties. Components use the role names, never values.
+
+| Role | Evening (dark, default) | Daylight (light) | For |
+|---|---|---|---|
+| `--glass-0` | `oklch(0.225 0.014 195)` | `oklch(0.955 0.006 195)` | page |
+| `--glass-1` | `oklch(0.262 0.015 195)` | `oklch(0.985 0.004 195)` | bars, sheets, menus |
+| `--glass-2` | `oklch(0.305 0.016 195)` | `oklch(0.915 0.008 195)` | inputs, guide cells, resting controls |
+| `--glass-3` | `oklch(0.36 0.017 195)` | `oklch(0.87 0.010 195)` | hover, selected |
+| `--line-1` | `oklch(0.96 0.01 195 / 0.10)` | `oklch(0.25 0.02 195 / 0.12)` | hairlines |
+| `--ink-1` | `oklch(0.965 0.008 195)` | `oklch(0.23 0.02 195)` | text, primary buttons, focus ring |
+| `--ink-2` | `oklch(0.80 0.012 195)` | `oklch(0.43 0.02 195)` | secondary text (7:1 on glass-0) |
+| `--ink-3` | `oklch(0.68 0.012 195)` | `oklch(0.505 0.02 195)` | tertiary text (4.5:1 minimum) |
+| `--lamp` | `oklch(0.66 0.21 27)` | `oklch(0.57 0.21 27)` | on the air, recording, the now line |
+| `--warn` | `oklch(0.80 0.13 75)` | `oklch(0.58 0.12 65)` | needs a decision |
+
+The black theme sets `--glass-0` to black and lowers 1 to 3 by about 0.06 L.
+
+**Bars.** Seven families: `general` (neutral), `kids` 95°, `docs` 205°, `sport` 150°, `film` 335°, `news` 255°, `music` 295°. Each has a `mark`
+(`oklch(0.80 0.12 h)`; light theme `oklch(0.505 0.125 h)`), for icons, small blocks and labels, and a `wash` (`oklch(0.335 0.045 h)`; light `oklch(0.90 0.04 h)`), for guide
+cells and tiles without artwork. General's wash is glass-2. Text on a wash is ink-1 and must keep 7:1.
+
+The lamp is never color alone: free is a hollow ring, on is a filled disc, asking is a half disc. The words sit beside it.
+
+## Type
+
+Archivo variable (`wght` 100 to 900, `wdth` 62 to 125), self-hosted, Latin and Latin Extended subset, tabular figures wherever a number can change or align.
+
+| Token | Size / line | wdth | wght | Use |
+|---|---|---|---|---|
+| `display` | 40/42 | 116 | 640 | the lead title, title pages |
+| `title` | 26/30 | 112 | 620 | page and sheet titles |
+| `head` | 18/24 | 106 | 600 | shelf titles, card emphasis |
+| `body` | 15/22 | 100 | 420 | reading; lines under 70 characters |
+| `label` | 14/18 | 100 | 520 | buttons, card titles, tabs |
+| `cell` | 13.5/17 | 84 | 520 | guide cells, dense lists |
+| `small` | 12.5/16 | 92 | 460 | secondary lines; the smallest text we set |
+
+Phones: display 30, title 22. TV mode: multiply by 1.5, no text under 20 px. Tracking: -0.015em on display and title, 0 elsewhere. Sentence case everywhere.
+
+## Space, shape, motion
+
+- Spacing steps 4, 8, 12, 16, 24, 32, 48, 72. Page gutter 32 desktop, 16 phone, 64 by 44 TV (inside the overscan area).
+- `--tube`: `border-radius: 14px` (10 px under 120 px wide, 20 px over 480 px). Where `corner-shape: squircle` is supported the radius is 20, 14 and 30 px, because a squircle hugs its corner and needs more to look as round. `--cell`: 3 px. Controls: 9 px. Sheets: 18 px on the free corners.
+- Separation is by glass step or a hairline, not by shadow. Only things that float over video or content (menus, sheets, mini player) cast one soft shadow.
+- Only `transform` and `opacity` animate. 120 ms for a press or focus, 200 ms for a sheet or overlay, `cubic-bezier(0.2, 0.8, 0.2, 1)`. Nothing loops except the tuning card's sweep. Reduced motion: opacity only.
+- Weak screens (TV browsers, two cores or fewer, or three long frames in a row) get `data-lean`: no shadows, no slides, no image fades.
+
+## Artwork from a messy provider
+
+- **Logos** sit on a plate, `aspect-ratio 16/10`, contained with 12% padding. The server reports each logo's lightness and transparency; the plate is light glass for dark logos and dark glass for light ones, in both themes. A bright logo with its name in black letters counts as dark: the letters are what is read. No logo: the channel's short name set wide on its bar wash.
+- **Posters** are 2:3, tube corners, the title's tone color before the image arrives, and a hairline inside the edge. Nothing is stamped on them except a progress line at the bottom and a small "In the house" mark. Title, year, rating and what is known to be in the file ("4K HDR", never from a label) are text below.
+- **Missing posters** are drawn: the title set wide on its genre's wash. They should look deliberate, like a paper sleeve.
+- **Wide art** (backdrops) sits behind text only with a solid-to-clear shade on the text side.
+
+## The frame
+
+**Desktop** (from 1000 px): one bar, 60 px, glass-0, no border until content scrolls under it. Left: the name *Tallylamp* set wide, with the lamp in place of a dot. Then Home, Guide, Events, Movies, Shows, Library. Right: a search field that looks like a field ("Search channels, games, movies", `/`), the lamp button, the profile's initial on its color.
+
+**Phone**: top bar 52 px (name, lamp, search, profile), bottom tabs 58 px plus the safe area: Home, Guide, Events, Browse, Library. Browse opens on a Movies or Shows switch at the top. The mini player docks above the tabs.
+
+**TV mode** (TV browsers, or chosen): same places in a top bar with large type. Everything works with arrows, OK and Back. Focus is the ring plus a 1.04 scale on tiles. Moving up from content reaches the bar; coming back restores the last focused item.
+
+**The lamp button** says what the line is doing in five words or fewer: nothing when free ("Free" on hover), "Living room: ESPN", "Bringing in Dune, 4 min", "Recording Jeopardy". Pressing it opens the *house sheet*: what is on and where, join or stop, what is coming into the house, the next recording, and other screens (with "Play here" and "Control").
+A half disc means that somebody is asked for the line, or that a TV waits for one that was taken from it: "Living room TV is waiting", with "Give it back" in the house sheet, on Home and among the
+controls of the player. A phone's bar has room for the lamp alone; its words stand over Home, unless the lead says the same. A TV app that has no name yet is asked about once, on
+Home and in the house sheet: "What is this TV?", with three usual answers, one's own, and "Don't ask".
+
+## Home
+
+1. **The lead**, one, never a carousel. Desktop: a 21:9 stage, at most 420 px tall, wide art on the right two thirds, text on glass at the left: reason ("On in the living room"), title in `display`, one line of facts, two lines of plot, a primary button that says what will happen ("Join", "Resume, 41 min left", "Play S2 E5", "Watch KXYZ"), and one secondary. The primary button has focus on open; its ring shows from the first key on (on a TV at once), so a mouse sees none.
+2. **Channels you watch**: tiles 236 by 132. Logo plate, what is on, time left as a thin bar in the channel's bar color. A star on each: always there for a finger, under the pointer for a mouse. This row is first when the lead is not a channel.
+3. **Continue watching** (movies, episodes, recordings, a game left on the reel). Wide stills, progress, "S2 E4, 18 min left", a menu with Remove and Mark watched.
+4. **Tonight**: event tiles for followed teams and big leagues with start times, live ones first.
+5. **In the house**: everything that plays without the line. Hidden when empty.
+6. **New movies**, **New episodes of your shows**, **From your watchlist**, then genre rows in the person's language.
+
+Rows have a title, no "see all" arrow; the title itself is the link. Rows scroll by a page with the mouse, snap on touch, and never rearrange themselves while visible.
+
+**The lead without wide art.** The stage takes the wash of its bar with one large ring in it, and in the ring what the thing has: the
+channel's plate, the poster, or the two sides of a game as scoreboard letters. A game that has not started says "Remind me". On a phone
+the picture runs from edge to edge under the bar and fades into the glass, the words stand where it has faded, and there is one wide
+button; what the second one does is in the menu beside it.
+
+**Opening again.** Home is drawn from what was here last time before anybody has been asked, and refreshed behind that. Who has the line is never shown
+from an old answer for longer than a second, and not at all when it is older than a minute. The top of the page is drawn first, on a weak screen the lead alone; the rows below follow in the next frame.
+
+**Keeping still.** The page opens on the last answer. The first new one may change it; from the moment somebody touches the page only words,
+progress and removals change, and anything new waits at the end of its row. The lead gives way only when it is no longer true, such as a
+channel to join that has stopped.
+
+## Search
+
+Over whatever page is open: `/`, Ctrl or Cmd K, the field in the bar, the icon on a phone, the search key of a remote. `/search?q=` is the same
+thing as a page; opening a title from a search leaves its answers behind it, so Back returns to them and to the same line.
+
+- **The best answer** has the whole width, its bar's wash and its buttons. Enter does what its first button says: plays, or opens a show
+  nobody has started, or reminds of what is still to come. Shift and Enter opens the page. Enter waits for the answer to what was typed.
+- **The rest** in columns that keep their kind while a person types: on TV (channels, on now, events, coming up), movies, shows and people.
+  One column on a phone, best group first. A row plays or opens; its star, plus, bell and record buttons show under a pointer, and the menu has
+  everything.
+- **One kind of it**: chips above the answers (channels, movies, shows and whatever else was found, each with its count). The choice stays while a person goes on typing.
+- **Still while typing.** One height for the sheet, the last answers until newer ones are here, no spinner under 0.4 s, then "Still looking".
+- **Down** leaves the field for the best answer, then the columns; typing from anywhere goes on in the field.
+- **Digits** are a channel number: that channel leads. **A wrong letter** is corrected and said ("This is what there is for *severance*").
+  **What was held back** (other languages, other countries, empty event channels) is counted at the bottom with "Show everything".
+- **Before a word is typed**: channels you watch, what was looked for lately, four things to try taken from this house, and what is half watched.
+- **Commands** start with `>`: stop, sleep 45, guide 8pm, black, stats, refresh the lists, another person. Enter runs the first.
+- **TV**: letters in alphabetical order on the left, answers on the right. The first letter from a real keyboard puts them away for good.
+
+## Library
+
+What a person keeps. A rail on a wide screen and on a TV, doors on a phone; every part is one press from Library.
+
+- **Everything**: a shelf of each part.
+- **Continue watching**: with where and when it was stopped.
+- **Favorites**: channels in the person's order, which is also the order of zapping, and their own lists beside them. Dragged by the
+  handle; or Enter on the handle, arrows, Enter; or Alt and an arrow; or "Move to the top" in the menu. "Choose several" puts a bar with what
+  can be done in reach of any scroll position. Channels that are hidden or gone for now keep their places.
+- **Shows in progress**: the next episode and one button that plays it.
+- **Recordings**: space used and free, recording now (watch from the start, watch live, stop and keep), the next recordings with what stands in
+  their way, a card for each show, single recordings, and missed ones with the reason. A show has a page: its rule in one sentence, what comes next, what is left out
+  and why ("Record it anyway"), and its episodes, the newest unwatched first.
+- **Record a show** is a form that needs no guide: the name, the channel (where the guide has it, or searched), nights, about when. It opens from here, from "Record every
+  episode" and from a search that finds nothing on. What the rule would do stands under it in one sentence while somebody is still choosing, with the next dates or why
+  there are none. A host, longer endings and the rest are one press further.
+- **Teams**: each with its next game. **History**: by day, with the hours of the last seven days.
+
+Nothing is deleted at once: it leaves the screen, says so with Undo for six seconds, and only then goes. Clearing the whole history asks first.
+On a TV the first Down after such a notice goes to Undo.
+
+## Guide
+
+The everyday lineup is a few hundred channels, not nine thousand: events live on Events, loops ("24/7") in their own scope, other cities' affiliates behind Local, dividers nowhere. Everything is one search away.
+
+**Desktop.** A left rail (208 px) of scopes: Favorites, My channels, Local, then the bars (News, Sports, Movies, Kids, Documentaries, Music, Entertainment), 24/7, countries, my lists, "All provider groups". A strip above the grid: the day ("Tue Dec 23"), Now, Tonight, a filter field, density.
+
+The grid: a sticky channel column (232 px: number, plate, name, a star on hover) and a sticky time ruler. 48 px rows (compact) or 60. 6 px per minute at the default zoom, 15-minute snapping when paging. Resting cells are quiet: glass-2, 2 px gaps, near-square corners, and a 6 px square of the bar's mark before the title when the kind is known. Only the program on now is filled with its bar wash, with the elapsed part slightly brighter, so the column of now is the one band of color in the grid and the now line is felt before it is seen; the line itself is 2 px of lamp with the time on the ruler. The focused cell takes the wash too. Past programs fade unless the channel has catch-up. Titles stick to the left edge of the visible part of a long cell. A channel without a guide shows one flat cell with its name and "No listings", never invented programs.
+
+Hover or focus fills the *reader* at the bottom (72 px): title, time, minutes left, one line of description, and the actions. No modal to read a description. Click a program on now to watch it, a past one with catch-up to replay it, a future one to open its sheet (Record, Record every episode, Remind me, other airings, "In your library"). Click the channel to watch it. Right click or hold for the menu.
+
+Playing while browsing keeps the picture in the mini player, or in the reader's right end when the window is tall enough. There it has the mini player's buttons, and a press on it brings it back to full size.
+
+Typing filters: just the first letters of a name, or F first. `/` is Search here as everywhere. B, R, N, T and I do what they say when pressed alone. On its way down to the
+reader's buttons the mouse does not change what the reader shows. A tablet held upright has the same grid with the scopes as chips.
+
+A better guide brings its colors: the wash and the square follow the program, not the channel, so a film on a news channel is magenta. The second line
+of a wide cell says "New" or "Live" and the episode; the reader and the sheet add "S4 E66". The sheet also has the rating, the year or the day it was first
+shown, and the program's picture when there is one.
+
+**Phone.** A list, not a squeezed grid. Scope chips across the top, then rows of 72 px: plate, channel name, what is on in `label`, minutes left as a bar, what is next in `small`. Tap plays. The button at the end of a row opens the day's schedule of that channel (past with catch-up above now, future below). A swipe moves the list half an hour, holding a row opens its menu. A time control at the top moves the whole list ("Now", "8 PM", "Tomorrow").
+
+**TV.** The picture keeps playing top right, details of the focused program top left, seven large rows below. Left from the first column opens scopes. OK watches, hold OK for the menu, channel keys page.
+
+## Events
+
+Games and shows found in the provider's slot names. Tabs: On now, Today, This week, No time given. Sport chips with counts. An event tile (row on phone): league, both sides stacked, state ("On now, started 7:00", "7:30 PM", "in 42 min"), and its feeds as small buttons when there is more than one. Followed teams come first. As in the guide, only what is on carries its wash, with the lamp; what is to come is quiet.
+
+The page is a board, read from left to right: *On now*, then a column for every hour ("9 PM, in 42 min"), and in each the games league by
+league, the big leagues first. *On now* has a column for every sport, *This week* one for every day. All columns are in sight; what does not
+fit shares the last one. On a phone they stand below each other. A tournament with a slot for every mat is one tile that opens to its mats.
+Leftovers of earlier days are folded away under *No time given*. The star follows a team, not a slot. Pressing an upcoming event offers Remind me, Record, and Tune anyway. No scores, ever, unless spoilers are on and the name has one.
+
+## Movies and Shows
+
+Landing: a row of ways in (Everything with its count, Not watched, In the house, 4K, the genres), then shelves (New in English, a little larger, then Top rated, 4K, by genre, by
+collection). "Everything" is the wall, with a filter bar that stays in reach: genre, decade, rating, language, 4K, HDR, 5.1 sound, subtitles, not watched, in the house, and sort (New, Rating, Year, A to Z; default New).
+Never open on A to Z. The heading is the count and the filters in one sentence, and it is honest: "42 crime movies from the 1970s in English, rated 8 and up". Filters live in the address. What is in the files is learned over days, so with 4K, HDR, 5.1 or subtitles a line says for how many it is known.
+A phone has one Filters button with a sheet, and the ones that are on as chips to take off. Sorted by year or by letter, a scale stands beside the wall like the dial of a radio: press it, drag along
+it, or walk it with the arrows. Movies and Shows share a tab on a phone, so there the two names at the top are the switch.
+
+Poster grid: 7 across at 1440, 3 on a phone, virtualized, stable scroll position on return. Hover lifts nothing; it shows a play button and a watchlist button inside the poster's bottom edge.
+
+**Title page.** Wide art across the top (max 480 px) fading into glass; on a phone the poster stands in its lower edge. Many titles have no wide art, so there are two more ways to draw the top, and neither may look like
+something is missing: with a poster only, it stands on a field in its own color with the ring of a test card behind it; with nothing at all, the name is the art, on its bar's wash with a strip of tape.
+Title in `display`, facts (year, runtime, rating, genres), the primary button ("Play", "Resume, 1:14:22", "Play S1 E1", "Watch again from S1 E1"), Watchlist, Mark watched, and one plain line about the copy
+that will play ("4K HDR, 5.1, English subtitles") that opens *Copies*. An adult corrects the curator there ("Not the same movie", "Same as another movie"). Beside it, where the bytes
+are: "Bring it into the house", how far it has come, or "In the house. It plays without the line." When somebody else has the line, a sentence says that a question will come first.
+*Copies* compares them all, grouped by language in the order they would play: picture, sound, subtitles and size in words, and at the right edge what this screen makes of each ("Plays as it is here",
+"This screen gets 1080p without HDR"). The one that plays is filled and says why. Pressing another plays it and keeps it for this title; "Choose for me again" goes back. What nobody has looked at says so, and a
+label that is wrong is named: "Labelled 4K, really 1080p". When this screen cannot show a better copy as it is, a sentence under the buttons offers it. A show says it once for a season whose episodes are alike;
+an episode that differs says so itself.
+Plot, cast (each name searches), "On TV" when the guide will air it, more like it. Shows: season tabs with the specials last, episode rows with still, number and name, runtime, plot, progress, and a watched toggle. The page opens on the season
+of the next episode, which is marked, and three or more watched episodes before it fold into one line, so the next one is at the top without the page moving. Marks work on an episode, a season, a show and everything up to here, and always offer Undo.
+Details that arrive late find their room kept: nothing jumps.
+
+## Player
+
+The video is alone until the pointer moves, a key is pressed or the screen is tapped. Controls fade after 3 s, never while the pointer is on them or a menu is open.
+
+- **Top left**: Back, then the plate, channel name and program (or title and episode). **Top right**: who else is watching, cast or AirPlay, picture in picture, the nerd panel.
+- **Bottom**: the scrubber, full width, 6 px track in a 32 px target. Movies: elapsed and remaining, what is in the house drawn as a lighter track and what is loaded on this screen lighter still, the preview time on hover. Live: the track is the reel, from the earliest moment to now, with program boundaries as gaps and names on hover; "Back to 7:12" stands over its beginning, the right end is Live. When behind, a button reads "Live, 4:18 ahead". A skip that runs into an end says so ("This goes back to 7:12").
+- **On the way**: somewhere that has not arrived yet is kept until it can be reached. The knob stands there at once, the picture holds under "Getting to 1:12:30", and the lighter track grows toward it. More presses add up from there; a press back after a moment goes to the nearest place that is here.
+- **Below it**: play or pause, back 10, ahead 30 (from preferences), previous and next (channel or episode), volume; right: Channels, Subtitles and audio (live captions included), Quality and copy (what plays, and what was changed for this screen, comes first there), Record or Keep, Full screen.
+- **Channel strip** (key G or Left on a remote): slides over the left third while video continues. Scope switcher, filter, rows with what is on and time left. Up and down only move the highlight; OK tunes. This is the way to surf without using the line.
+- **Zapping**: up and down (or PageUp and PageDown) change channel within the current scope. The name and program show at once; the tune starts 350 ms after the last press. While zapping there is no tuning card: the last picture stays, dimmed, with the seven bars filling in a small strip beside the channel name, and the card appears only when a tune takes longer than 3 s.
+- **Numbers**: typing digits shows them large at the top right with the matching channel; Enter or 1.4 s tunes.
+- **Last channel**: Backspace or Z. A small "Back to CNN" stays for 6 s after a change.
+- **Next episode**: from the credits (or 40 s before the end, an eighth of it for something short) a small card at the bottom right: still, name, Play now, a 10 s fill. Keys N and Esc. Off when the person turned it off. When numbers are missing in between it says so ("Episode 2 is not in the library. Episode 3 is next.") and does not count. The chosen audio and subtitle languages are remembered per show and carried to the next episode.
+- **The end**: the last picture dims, and Replay, Episodes (More like this for a movie) and Back stay in the middle of it without anybody moving, the first one in focus. Back closes; an ended picture does not go to the corner.
+- **A way back**: after going far away in a movie, "Back to 1:21:04" for nine seconds. When the place was moved a long way before, here or elsewhere, "Back to 1:21:04, where Living room was at 9:40 PM" while the picture settles, then under More, and on the title page as a quiet button.
+- **Tuning card**: see below. **Trouble**: the last picture stays, dimmed, with one sentence and at most two buttons. A player in trouble has already saved the place and given the line back.
+- **Mini player**: leaving the player keeps playing. Desktop: 360 by 203 bottom right, draggable to corners. Phone: docked bar with a small picture, title, play and close. Closing stops, saves the place, and gives the line back.
+- **Nerd panel** (key I): real resolution, frame rate, codecs, bitrate, buffer, dropped frames, how it is delivered, time from press to picture, what the provider claimed. Hidden until asked for.
+
+Touch: tap for controls, double tap left or right third to skip (every further tap skips again), double tap the middle to pause, drag down to the mini player,
+pinch to fill. Hold for 2x speed on movies. Pulling a finger away from the bar while dragging makes the same movement count for less, down to seconds.
+
+**A phone or tablet held upright** does not lay controls over the picture at all: the picture sits at the top, and under it the name, the bar, large controls with
+words, and the channel list or the episodes, so the phone is a remote with a screen in it. They never fade. On its side the picture has the whole screen and sheets
+come in from the right. Where a browser has no full screen (iPhone) there is no button for it; the player fills the window either way.
+
+**On a TV** the picture is first: OK brings the controls with the focus on Pause, Left the channel list, Up and Down change the channel, and Back takes away
+what lies over the picture before it leaves it. The name of the button in focus stands under it, because nothing there has a tooltip.
+
+**Subtitles from a file**: a film that came without words, or with pictures of them, takes an `.srt` or `.vtt` file from this screen. It is read here, sent nowhere, and
+drawn like all others until something else plays.
+
+**Keep** (from the record button): two edges on the reel with the programs named between them; the picture shows the moment of the edge being moved.
+
+Keys: Space or K play, J and L skip, Left and Right 5 s, Up and Down channel or volume (movies), M mute, F full screen, P picture in picture, C subtitles, A audio, Q quality, G channels, B favorite, R record, S skip or watchlist, N next, Z last, I nerd panel, ? help, Esc back.
+
+### The tuning card
+
+A 4:3 test card centered on black: the grid, the circle, corner marks, the seven bars. The channel's name is set wide in the circle, the program under it. Four parts fill as the server reports real stages: *Opening* (the grid draws), *Waiting for the provider* (the bars fill one by one, all seven when it takes half as long again as it usually does here, 4 s at least), *First bytes* (the circle closes), *Picture* (the card opens like an iris to the video). A channel with no bytes after twice the usual time moves to its next variant on the same card ("Trying the backup feed"). When the bars are full it says what is slow. Past 25 s it fails with a sentence and choices; how the time is shared out is in [LINE.md](LINE.md). It is for opening something from a page. Zapping uses the strip, joining something already in the house uses neither. Lean screens skip the iris. Movies use the same card with the title.
+
+## When the line is in use
+
+A sheet, not an error. It shows what is on (art, who, since when), a sentence, and choices written by the server. Joining is always first when possible. Anything that stops someone else says so under the button. What would end the picture of an app, whose
+person cannot be asked, takes a second press ("Stop the living room TV now"); the buttons keep their places in between, with "Leave it on" under the finger. Below it: "Plays right now", from the house. The full set of cases and their words is in [LINE.md](LINE.md).
+
+## First run
+
+Four steps on one page, each with a check that runs live: connect to the engine (the setup token, address, login; the test shows what it found, then a name and a house password), choose languages and countries, choose your city (we list the markets found in the channel names), pick up to ten favorites from a wall of channel plates. A TV app that shares the provider can be named in step one, with one sentence about why. While they choose, the catalog loads, and the page says how far it is. A closed step says what was chosen and can be changed; a reload carries on where it was. It ends on Home with the lead filled.
+
+**Coming in.** A new screen asks for the house password. A television shows a code and a QR code instead, and somebody who is already in lets it through from a phone. Then "Who's watching?": faces, and a pad for a PIN only when the server says one is needed.
+
+## Settings
+
+Places on the left, one of them open; on a phone the list alone, then a page. One field finds any single setting by the words people use and lands on it. Three groups: the person (look, languages, subtitles, playing) and this screen; the house, for adults (people, screens, channels and languages, connection, storage and recording, the log); and data and about. Changes
+apply at once and are taken back with a sentence when the server refuses; only the connection is tested first and then saved. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
+
+**Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), the free ones for
+the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Files a volunteer collects and gives
+away. Nobody here runs it: it may be wrong, or gone tomorrow." First run offers them with one switch that is off. A channel's page says under its
+versions where its listings come from and why, with "Not right?" for adults.
+
+## Words
+
+US English. Sentence case. Say what happened and what to do: "The provider isn't answering. Trying again in 5 s." Buttons say what they do. Name people and rooms: "Kitchen iPad", not "client 2". Inside a sentence a device of another app takes its article ("the living room TV", "the Samsung TV",
+"Mila's phone"), our screens go by their name, and the reader is "you"; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up"). No exclamation marks.
+
+Empty states teach one action: "Press the star on a channel to keep it here."
+
+## Accessibility
+
+WCAG 2.2 AA. Everything reachable by keyboard with the focus ring visible. The guide is a real grid to a screen reader ("CNN, The Source, 9 to 10 PM, on now"). Targets 44 px on touch. Subtitles follow the person's size and background. Decisions never time out against the person without saying what will happen.

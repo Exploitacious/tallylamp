@@ -1,0 +1,63 @@
+# Try Tallylamp without a subscription. A synthetic provider with one connection
+# serves invented channels, games, films and shows; nothing leaves this machine.
+#   docker compose -f deploy/compose.demo.yml up -d --build
+# Then open http://localhost:9292 and sign in with the password demo-house.
+#   docker compose -f deploy/compose.demo.yml down -v      # remove it all
+name: tallylamp-demo
+
+services:
+  provider:
+    build:
+      context: ..
+      target: demo-panel
+    command:
+      - -listen=0.0.0.0:9900
+      - -cache=/tmp/demo
+      - -fast
+      - -first-byte=1s
+      - -prewarm
+      - -admin-key=demo-admin-key
+      - -share-live
+      - -limit-outside
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  tallylamp:
+    build: ..
+    ports:
+      - "${TALLYLAMP_PORT:-9292}:9292"
+    environment:
+      TALLYLAMP_DEMO: "1"
+      TALLYLAMP_PASSWORD: demo-house
+      TALLYLAMP_PROFILE: Sam
+      TALLYLAMP_SOURCE_URL: http://provider:9900
+      TALLYLAMP_SOURCE_USERNAME: demo
+      TALLYLAMP_SOURCE_PASSWORD: demo
+      TALLYLAMP_ENGINE_ADMIN_URL: http://provider:9900
+      TALLYLAMP_ENGINE_ADMIN_KEY: demo-admin-key
+      TALLYLAMP_PROVIDER_URL: http://provider:9900
+      TALLYLAMP_PROVIDER_USERNAME: provider
+      TALLYLAMP_PROVIDER_PASSWORD: provider
+      TALLYLAMP_TV_USERNAME: tv
+      TALLYLAMP_TV_PASSWORD: tv
+    volumes:
+      - data:/data
+      - media:/media
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      - provider
+
+volumes:
+  data:
+  media:

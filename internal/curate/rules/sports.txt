@@ -1,0 +1,35 @@
+# sport | minutes a broadcast runs | teams or people | how sides are joined | words that name it
+hockey | 165 | teams | at | hockey; ice hockey
+basketball | 150 | teams | at | basketball
+american football | 210 | teams | at | football
+baseball | 200 | teams | at | baseball; softball
+soccer | 120 | teams | vs | soccer; futbol; futsal
+rugby | 120 | teams | vs | rugby
+lacrosse | 150 | teams | at | lacrosse
+volleyball | 135 | teams | at | volleyball
+cricket | 480 | teams | vs | cricket; t20; odi; test day
+gaelic games | 105 | teams | vs | gaa; hurling; camogie; gaelic football
+handball | 105 | teams | vs | handball
+water polo | 90 | teams | vs | water polo
+field hockey | 105 | teams | at | field hockey
+australian rules | 165 | teams | vs | afl
+mma | 300 | people | vs | mma; ufc; bjj; grappling; jiu jitsu; muay thai; kickboxing
+boxing | 240 | people | vs | boxing; weigh in; most valuable promotions; matchroom; top rank; golden boy
+wrestling | 240 | people | vs | wrestling; grappling duals; freestyle duals
+pro wrestling | 150 | people | vs | wwe; aew; smackdown
+tennis | 180 | people | vs | tennis; atp; wta
+darts | 270 | people | vs | darts
+snooker | 240 | people | vs | snooker
+golf | 300 | people | vs | golf; pga; lpga
+motorsport | 150 | people | vs | racing; grand prix; nascar; indycar; race day live; sprint cars; motogp; rally; supercross; motocross
+horse racing | 240 | people | vs | horse racing; ptt hyogo; ptt; jcsa
+skiing | 120 | people | vs | skiing; slalom; giant slalom; alpine; downhill; super g; snowboard; biathlon; ski jumping
+cycling | 240 | people | vs | cycling; tour de france; criterium; superprestige; badkamers trofee; cyclocross
+athletics | 180 | people | vs | athletics; track and field; cross country; marathon
+gymnastics | 150 | people | vs | gymnastics
+swimming | 150 | people | vs | swimming; diving
+cheerleading | 480 | people | vs | cheerleading; cheer; dance team
+marching arts | 240 | people | vs | marching; drum corps; winter guard; percussion
+bowling | 150 | people | vs | bowling; pba
+esports | 240 | teams | vs | esports
+rodeo | 180 | people | vs | rodeo; pbr; bull riding

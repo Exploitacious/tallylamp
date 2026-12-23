@@ -1,0 +1,8 @@
+# Add the host's GPU for video conversion (Intel or AMD through VA-API).
+# RENDER_GID is the group that owns /dev/dri/renderD128: getent group render
+services:
+  tallylamp:
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:?set RENDER_GID in deploy/.env to the host's render group id}"

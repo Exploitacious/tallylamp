@@ -1,0 +1,290 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// exported is what people decided, parents before children. The household
+// password, sessions, keys, engine credentials and derived caches stay out.
+var exported = []string{
+	"profiles", "prefs", "favorites", "watchlist", "progress", "seen", "history",
+	"lists", "list_items", "hidden", "follows", "reminders", "series_rules", "recordings",
+	"aliases", "regroups", "device_names", "settings", "tracks", "places", "picked", "guides", "guide_choices",
+}
+
+// PushKeySetting is the setting with the key that signs this house's push messages.
+const PushKeySetting = "push-key"
+
+// secretSettings are the settings that hold a secret: the engine's login and the push key.
+var secretSettings = []string{sourceSetting, PushKeySetting}
+
+// kept names the rows of a table that an export leaves out and an import leaves alone:
+// secrets, and guides at an address somebody typed, which may hold a password.
+var kept = map[string]string{
+	"settings": "name IN ('" + strings.Join(secretSettings, "', '") + "')",
+	"guides":   "preset = ''",
+}
+
+func whereExported(table string) string {
+	if k := kept[table]; k != "" {
+		return " WHERE NOT (" + k + ")"
+	}
+	return ""
+}
+
+const (
+	exportFormat = 1
+	exportsKept  = 14
+)
+
+// ErrNotExport is returned by Import for a file it can't use. Nothing was changed.
+var ErrNotExport = errors.New("store: not a usable export")
+
+type export struct {
+	Format int                         `json:"format"`
+	At     int64                       `json:"at"`
+	Tables map[string][]map[string]any `json:"tables"`
+}
+
+// Export writes what people decided as JSON.
+func (s *Store) Export(ctx context.Context, w io.Writer) error {
+	out := export{Format: exportFormat, At: s.now().Unix(), Tables: map[string][]map[string]any{}}
+	tx, err := s.r.BeginTx(ctx, &sql.TxOptions{ReadOnly: true}) // one consistent view
+	if err != nil {
+		return fmt.Errorf("store: export: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // nothing was written
+	for _, table := range exported {
+		rows, err := tx.QueryContext(ctx, "SELECT * FROM "+table+whereExported(table))
+		if err != nil {
+			return fmt.Errorf("store: export %s: %w", table, err)
+		}
+		list, err := scanMaps(rows)
+		if err != nil {
+			return fmt.Errorf("store: export %s: %w", table, err)
+		}
+		out.Tables[table] = list
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(out); err != nil {
+		return fmt.Errorf("store: export: %w", err)
+	}
+	return nil
+}
+
+func scanMaps(rows *sql.Rows) ([]map[string]any, error) {
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		return nil, err
+	}
+	out := []map[string]any{}
+	for rows.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return nil, err
+		}
+		m := make(map[string]any, len(cols))
+		for i, c := range cols {
+			m[c] = vals[i]
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// Import replaces people and their choices with an export. It is all or
+// nothing, and refuses a file without an adult in it.
+func (s *Store) Import(ctx context.Context, r io.Reader) error {
+	var in export
+	dec := json.NewDecoder(r)
+	dec.UseNumber()
+	if err := dec.Decode(&in); err != nil {
+		return fmt.Errorf("%w: %w", ErrNotExport, err)
+	}
+	if in.Format != exportFormat {
+		return fmt.Errorf("%w: format %d is not one this build reads", ErrNotExport, in.Format)
+	}
+	if !slices.ContainsFunc(in.Tables["profiles"], func(p map[string]any) bool { return p["kind"] == Adult }) {
+		return fmt.Errorf("%w: it has no adult profile, so nothing was changed", ErrNotExport)
+	}
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		// Children first; profiles take what hangs off them.
+		for _, table := range slices.Backward(exported) {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+whereExported(table)); err != nil {
+				return fmt.Errorf("store: import %s: %w", table, err)
+			}
+		}
+		for _, table := range exported {
+			if err := importTable(ctx, tx, table, in.Tables[table]); err != nil {
+				return fmt.Errorf("store: import %s: %w", table, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.touchAll()
+	return s.loadAliases(ctx)
+}
+
+func importTable(ctx context.Context, tx *sql.Tx, table string, list []map[string]any) error {
+	// Column names from the file go into SQL only if the table really has them.
+	rows, err := tx.QueryContext(ctx, "SELECT * FROM "+table+" LIMIT 0")
+	if err != nil {
+		return err
+	}
+	cols, err := rows.Columns()
+	if cerr := rows.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	for _, row := range list {
+		name, _ := row["name"].(string)
+		if table == "settings" && slices.Contains(secretSettings, name) || table == "guides" && (row["preset"] == nil || row["preset"] == "") {
+			continue
+		}
+		var names []string
+		var args []any
+		for _, c := range cols {
+			v, ok := row[c]
+			if !ok {
+				continue
+			}
+			if n, isNum := v.(json.Number); isNum {
+				if i, err := n.Int64(); err == nil {
+					v = i
+				} else if f, err := n.Float64(); err == nil {
+					v = f
+				}
+			}
+			names = append(names, c)
+			args = append(args, v)
+		}
+		if len(names) == 0 {
+			return errors.New("a row with no known columns")
+		}
+		q := "INSERT INTO " + table + " (" + strings.Join(names, ", ") + ") VALUES (?" + strings.Repeat(", ?", len(names)-1) + ")"
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ExportDay writes today's export into dir unless it is there already, keeps
+// the newest two weeks, and returns the path.
+func (s *Store) ExportDay(ctx context.Context, dir string) (string, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("store: export directory: %w", err)
+	}
+	path := filepath.Join(dir, "tallylamp-"+s.now().Format("2006-01-02")+".json")
+	if _, err := os.Stat(path); err == nil {
+		return path, nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("store: export: %w", err)
+	}
+	tmp, err := os.CreateTemp(dir, "export-*.tmp") // 0600
+	if err != nil {
+		return "", fmt.Errorf("store: export: %w", err)
+	}
+	defer os.Remove(tmp.Name()) // gone already after the rename
+	err = s.Export(ctx, tmp)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		return "", fmt.Errorf("store: export: %w", err)
+	}
+	old, err := filepath.Glob(filepath.Join(dir, "tallylamp-????-??-??.json"))
+	if err != nil {
+		return path, fmt.Errorf("store: old exports: %w", err)
+	}
+	slices.Sort(old)
+	for _, p := range old[:max(0, len(old)-exportsKept)] {
+		if err := os.Remove(p); err != nil {
+			return path, fmt.Errorf("store: old exports: %w", err)
+		}
+	}
+	return path, nil
+}
+
+// Maintain runs until ctx ends: a daily export into dir and the trimming of
+// what has aged out.
+func (s *Store) Maintain(ctx context.Context, dir string, log *slog.Logger) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		// A household that isn't set up has nothing to keep, and an empty export
+		// must not push real ones out.
+		if _, ok, err := s.PasswordHash(ctx); err != nil {
+			log.Error("maintenance: read household", "err", err)
+		} else if ok {
+			if _, err := s.ExportDay(ctx, dir); err != nil {
+				log.Error("nightly export failed", "err", err)
+			}
+		}
+		if err := s.Trim(ctx); err != nil {
+			log.Error("maintenance: trim", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+// Trim drops history older than a year, title details and former places older than
+// 30 days, reminders a day past, and sessions unused for a year.
+func (s *Store) Trim(ctx context.Context) error {
+	now := s.now()
+	for _, t := range []struct {
+		q      string
+		before time.Time
+	}{
+		{"DELETE FROM history WHERE at < ?", now.AddDate(-1, 0, 0)},
+		{"DELETE FROM titles WHERE fetched < ?", now.AddDate(0, 0, -180)}, // what a film is about does not change
+		{"DELETE FROM reminders WHERE start < ?", now.AddDate(0, 0, -1)},
+		{"DELETE FROM devices WHERE last_seen < ?", now.AddDate(-1, 0, 0)},
+	} {
+		if _, err := s.exec(ctx, t.q, t.before.Unix()); err != nil {
+			return err
+		}
+	}
+	month := now.AddDate(0, 0, -30).UnixMilli()
+	for _, q := range []string{
+		"DELETE FROM places WHERE moved < ?",
+		"DELETE FROM progress WHERE pos = 0 AND finished = 0 AND updated < ?", // places that were taken away
+	} {
+		if _, err := s.exec(ctx, q, month); err != nil {
+			return err
+		}
+	}
+	return nil
+}

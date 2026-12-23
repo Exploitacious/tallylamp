@@ -1,0 +1,4 @@
+Streaming Video Technology Alliance Common Media Library Copyright (c) 2023
+Streaming Video Technology Alliance
+
+Licensed under the Apache License, Version 2.0, the text of which is under url-toolkit.

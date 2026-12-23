@@ -1,0 +1,101 @@
+# Words that shape an event's name. section, then folded words or phrases.
+[empty]
+no event
+no event streaming
+no event scheduled
+multi screen
+no match
+no game
+no events
+no live event
+no stream
+off air
+offline
+coming soon
+tba
+tbd
+empty
+none
+[qualifier]
+press conference
+post fight press conference
+post fight
+weigh in
+weigh ins
+prelims
+preliminares
+early prelims
+fight pass prelims
+fight pass preliminares
+countdown
+countdown to
+pregame
+postgame
+pregame show
+postgame show
+postgame press conference
+rebroadcast
+replay
+highlights
+preview
+practice
+qualifying practice
+run 1
+run 2
+[feed]
+augmented reality
+accnx
+sec network plus
+secn plus
+full coverage
+broadcast
+in arena
+feed
+commentary
+performance view
+cam
+language broadcast
+[area]
+mat
+court
+ring
+field
+table
+rink
+lane
+lanes
+pitch
+hall
+stage
+pool
+diamond
+arena
+gym
+[language]
+espanol = Spanish
+spanish = Spanish
+en espanol = Spanish
+portuguese = Portuguese
+portugues = Portuguese
+em portugues = Portuguese
+french = French
+francais = French
+french language broadcast = French
+italian = Italian
+german = German
+deutsch = German
+english = English
+arabic = Arabic
+hindi = Hindi
+[noise]
+live
+cbc sports
+espn unlimited
+nba on tsn
+nfl on tsn
+pwhl on cbc
+nfl game pass
+nba
+nhl
+nfl
+mlb

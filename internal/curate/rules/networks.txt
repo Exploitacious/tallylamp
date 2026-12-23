@@ -1,0 +1,28 @@
+# Networks with local stations. network | country | words | popularity of a station in the household's market
+ABC | US | abc | 97
+CBS | US | cbs | 97
+NBC | US | nbc | 97
+Fox | US | fox | 97
+PBS | US | pbs | 85
+CW | US | cw | 78
+MyTV | US | mytv; mynetworktv; my | 70
+Telemundo | US | telemundo | 72
+Univision | US | univision | 72
+UniMás | US | unimas | 60
+MeTV | US | metv; me tv | 50
+Ion | US | ion | 50
+CTV | CA | ctv | 95
+CTV2 | CA | ctv2; ctv 2 | 78
+CBC | CA | cbc | 95
+Global | CA | global; global news | 93
+Citytv | CA | city; citytv; city tv | 85
+TVA | CA | tva | 92
+Noovo | CA | noovo | 86
+ICI Télé | CA | ici tele; ici radio canada tele | 92
+BBC One | UK | bbc one; bbc 1 | 90
+BBC Two | UK | bbc two; bbc 2 | 80
+ITV | UK | itv | 85
+# news services with one feed per city; shown as local, popularity below the stations
+CBS News | US | cbsn; cbs news | 60
+Spectrum News 1 | US | spectrum news 1; spectrum new 1; spectrum news; spectrum news mo; spectrum noticias | 58
+News 12 | US | news 12 | 60

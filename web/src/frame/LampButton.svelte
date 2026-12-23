@@ -1,0 +1,53 @@
+<script lang="ts">
+  import { house } from '../lib/api';
+  import { clock } from '../lib/clock.svelte';
+  import { Lamp, tip } from '../lib/ui';
+  import { lampOf, lineWords } from './words';
+
+  interface Props {
+    onpress: () => void;
+    /** Only the lamp: the phone's bar has no room for words. */
+    small?: boolean;
+  }
+  let { onpress, small = false }: Props = $props();
+  const lamp = $derived(lampOf(house.line, house.prompts));
+  const words = $derived(lineWords(house.line, clock.minute));
+  const spoken = $derived(house.line.say || (lamp === 'free' ? 'The line is free' : words) || 'The line');
+</script>
+
+<button
+  type="button"
+  class={['lamp t-label', { small }]}
+  aria-label="{spoken}. What the house is watching"
+  onclick={onpress}
+  {@attach tip(() => (words ? spoken : 'Free'), 'h')}
+>
+  <Lamp state={lamp} size={small ? 0.875 : 0.75} />
+  {#if words && !small}<span class="cut num">{words}</span>{/if}
+</button>
+
+<style>
+  .lamp {
+    display: flex;
+    align-items: center;
+    gap: 0.5625rem;
+    min-width: var(--control);
+    max-width: 19rem;
+    height: var(--control);
+    padding: 0 0.8125rem;
+    border-radius: var(--round);
+    justify-content: center;
+    transition: transform var(--quick) var(--ease);
+  }
+  .lamp:active {
+    transform: scale(0.97);
+  }
+  .small {
+    padding: 0;
+  }
+  @media (hover: hover) {
+    .lamp:hover {
+      background: var(--glass-2);
+    }
+  }
+</style>

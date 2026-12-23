@@ -1,0 +1,211 @@
+<script lang="ts">
+  import { api, session, type DetailsWork } from '../../lib/api';
+  import { KEYMAP, type ActionId, type Binding } from '../../lib/focus';
+  import { KEYWORDS } from '../../lib/focus/keywords';
+  import { count } from '../../lib/format/words';
+  import CatalogLine from '../../lib/house/CatalogLine.svelte';
+  import { look } from '../../lib/look.svelte';
+  import { KeyHint, Progress, Wordmark } from '../../lib/ui';
+  import Item from './Item.svelte';
+
+  let version = $state<string>();
+  $effect(() => {
+    // Only a name on a page: without it the build still says which one this is.
+    api.health().then(
+      (h) => (version = h.version),
+      () => (version = undefined),
+    );
+  });
+  const c = $derived(session.boot?.catalog);
+  const w = $derived(c?.work);
+  /** What went in and what came out: the reason the lists are short. */
+  const tidy = $derived(
+    c && w
+      ? [
+          {
+            from: w.liveRows,
+            what: 'rows of live TV',
+            to: `${count(c.channels)} channels and ${count(c.events)} games and shows`,
+          },
+          { from: w.filmRows, what: 'rows of movies', to: `${count(c.films)} movies` },
+          { from: w.showRows, what: 'rows of shows', to: `${count(c.shows)} shows` },
+        ]
+      : [],
+  );
+  // The job that learns about titles moves on while the page is open.
+  let learned = $state.raw<DetailsWork>();
+  $effect(() => {
+    let on = true;
+    const look = () =>
+      void api.boot().then(
+        (b) => on && (learned = b.catalog?.details),
+        () => undefined, // the last numbers will do
+      );
+    look();
+    const t = setInterval(look, 15_000);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  });
+  const LEARNING: Record<string, string> = {
+    off: 'This is turned off in Storage and recording.',
+    working: 'At it right now.',
+    waiting: 'Waiting until nobody is watching.',
+    resting: "The provider isn't answering these questions right now. Asking again later.",
+    enough: 'That is enough for today. More tomorrow.',
+    done: 'That is all of them for now.',
+  };
+  const groups = $derived.by(() => {
+    const by = new Map<string, Binding[]>();
+    for (const b of KEYMAP as readonly Binding[]) {
+      const { group } = KEYWORDS[b.id as ActionId];
+      if (!b.quiet) by.set(group, [...(by.get(group) ?? []), b]);
+    }
+    return [...by];
+  });
+  const shown = (b: Binding) =>
+    b.id === 'digit'
+      ? ['0', '9']
+      : b.keys
+          .filter((k) => !/^(?:Media|Channel|Color|Back$|Guide$|Info$|Last$|Subtitle$|Search$|Audio)/.test(k))
+          .slice(0, 2);
+  const LICENSES = [
+    { name: 'Archivo', by: 'The Archivo Project Authors', license: 'SIL Open Font License 1.1' },
+    { name: 'hls.js', by: 'Dailymotion and contributors', license: 'Apache License 2.0' },
+    { name: 'Svelte', by: 'Rich Harris and contributors', license: 'MIT License' },
+    { name: 'SQLite', by: 'D. Richard Hipp and others, in Go by modernc.org', license: 'Public domain, BSD 3-Clause' },
+    { name: 'golang.org/x', by: 'The Go Authors', license: 'BSD 3-Clause License' },
+  ];
+</script>
+
+<section>
+  <Item id="version" read>
+    <div class="mark"><Wordmark size={1.5} /></div>
+    <p class="t-body num">
+      {version ? `Version ${version}` : 'Version unknown'}<span class="ink-2">
+        , build {session.boot?.build ?? 'unknown'}
+      </span>
+    </p>
+  </Item>
+  <Item id="curator" read title="What was tidied up">
+    <CatalogLine />
+    {#if tidy.length && w}
+      <ul class="tidy num">
+        {#each tidy as t (t.what)}
+          <li>
+            <span class="t-head">{count(t.from)}</span><span class="t-body">{t.what} became {t.to}.</span>
+          </li>
+        {/each}
+      </ul>
+      <p class="t-body ink-2 num">
+        {count(w.dividers)} rows were only headings, {count(w.emptySlots)} event channels had nothing in them, and {count(
+          w.loops,
+        )} play one show around the clock and have a place of their own in the guide. Nothing was thrown away: every original
+        name is in the copies of what it belongs to, and search finds it.
+      </p>
+    {/if}
+  </Item>
+  {#if learned && learned.of > 0}
+    <Item id="learned" read title="Learning about movies and shows">
+      <p class="t-body num">
+        {count(learned.known)} of the {count(learned.of)} you are most likely to want are known by more than their name.
+      </p>
+      <div class="learned"><Progress value={learned.known / learned.of} label="How many are known" /></div>
+      <p class="t-body ink-2 num">
+        {LEARNING[learned.state] ?? ''}
+        {learned.today ? `${count(learned.today)} asked about today, ${count(learned.most)} at most.` : ''}
+      </p>
+    </Item>
+  {/if}
+</section>
+
+{#if !look.touch || look.tv}
+  <section>
+    <h2 class="t-head">Keyboard</h2>
+    <Item id="keys" read>
+      <div class="keys">
+        {#each groups as [name, list] (name)}
+          <div class="set">
+            <h3 class="t-label ink-2">{name}</h3>
+            <dl>
+              {#each list as b (`${b.scope}${b.id}`)}
+                <div>
+                  <dt class="t-label">{KEYWORDS[b.id as ActionId].label}</dt>
+                  <dd>
+                    {#each shown(b) as k (k)}<KeyHint keys={k} />{/each}
+                  </dd>
+                </div>
+              {/each}
+            </dl>
+          </div>
+        {/each}
+      </div>
+    </Item>
+  </section>
+{/if}
+
+<section>
+  <h2 class="t-head">Built with</h2>
+  <Item id="licenses" read>
+    <ul class="licenses">
+      {#each LICENSES as l (l.name)}
+        <li><span class="t-label">{l.name}</span><span class="t-small ink-2">{l.by}. {l.license}.</span></li>
+      {/each}
+    </ul>
+    <p class="t-body ink-2">Tallylamp comes with no channels, movies or guide. Those are your provider's.</p>
+  </Item>
+</section>
+
+<style>
+  .mark {
+    margin-bottom: var(--s12);
+  }
+  .tidy {
+    display: grid;
+    gap: var(--s8);
+  }
+  .tidy li {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--s12);
+  }
+  .tidy .t-head {
+    text-align: right;
+  }
+  .learned {
+    max-width: 24rem;
+    margin-block: var(--s8);
+  }
+  .keys {
+    columns: 17rem;
+    column-gap: var(--s32);
+  }
+  .set {
+    break-inside: avoid;
+    margin-bottom: var(--s24);
+  }
+  dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s12);
+    min-height: 2rem;
+    box-shadow: 0 1px var(--line-1);
+  }
+  dd {
+    display: flex;
+    flex: none;
+    gap: 0.375rem;
+  }
+  .licenses {
+    display: grid;
+    gap: var(--s12);
+    margin-bottom: var(--s16);
+  }
+  .licenses li {
+    display: grid;
+    gap: 0.125rem;
+  }
+</style>

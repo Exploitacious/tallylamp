@@ -1,0 +1,335 @@
+<script lang="ts">
+  import { onMount, tick } from 'svelte';
+  import { pageHref } from '../../lib/actions';
+  import { session, type Card } from '../../lib/api';
+  import { clock } from '../../lib/clock.svelte';
+  import { firstDo } from '../../lib/does';
+  import { focus, focusFirst, navHost, type Dir } from '../../lib/focus';
+  import { count, many } from '../../lib/format/words';
+  import { finder } from '../../lib/search/finder.svelte';
+  import { Button, Chips, EmptyState, menu, RowCard, Skeleton } from '../../lib/ui';
+  import { rem } from '../../lib/ui';
+  import { router } from '../../router';
+  import { arrange, firstOf, nameOf, type Section } from './arrange';
+  import Commands from './Commands.svelte';
+  import RowTools from './RowTools.svelte';
+  import Start from './Start.svelte';
+  import TopAnswer from './TopAnswer.svelte';
+
+  let width = $state(0);
+  const columns = $derived(Math.max(1, Math.min(3, Math.floor(width / (rem() * 21)))));
+  /** A show that is away for a while can be recorded from the day it is back. */
+  const wishable = $derived(
+    !session.kid &&
+      !!session.features?.recording &&
+      (finder.answers?.q.length ?? 0) > 3 &&
+      /\p{L}/u.test(finder.answers?.q ?? '') &&
+      (!finder.found?.top || finder.found.top.kind === 'show') &&
+      !finder.found?.groups.some((g) => /^(?:on-now|upcoming)$/.test(g.id) && g.cards.length > 0),
+  );
+  function wish() {
+    const title = finder.answers?.q.trim();
+    finder.hide();
+    void import('../../series/open').then((m) => m.openSeries({ title }));
+  }
+  const all = $derived(
+    finder.found && finder.answers ? arrange(finder.found, finder.numbers, finder.answers.q, columns) : undefined,
+  );
+  /** One kind of thing out of all that was found. It stays while a person goes on typing, and steps aside when there is none of it. */
+  let kind = $state('');
+  const KINDS: Record<string, string> = {
+    channel: 'channels',
+    film: 'films',
+    show: 'shows',
+    event: 'events',
+    person: 'people',
+  };
+  const kinds = $derived(all?.columns.flat() ?? []);
+  const only = $derived(kinds.find((s) => s.id === kind));
+  const laid = $derived(
+    all && only
+      ? { ...all, top: all.top && KINDS[all.top.kind] === only.id ? all.top : undefined, columns: [[only]] }
+      : all,
+  );
+  /** Groups somebody asked to see all of. A new question starts over. */
+  let whole = $state<string[]>([]);
+  $effect(() => {
+    void finder.answers?.q;
+    whole = [];
+  });
+  const shown = (s: Section, i: number) =>
+    only || whole.includes(s.id) ? s.cards.length : firstOf(s, columns, i === 0);
+  const hidden = $derived(finder.found?.hidden ?? 0);
+  const searchHref = () => router.href('search', {}, { q: finder.words, all: finder.all });
+
+  /** Opens a page about an answer, with the answers left behind it for Back. */
+  function open(c: Card) {
+    finder.used();
+    const href = pageHref(c);
+    if (finder.open) router.go(href, { behind: { href: searchHref(), focus: `=${c.key}` } });
+    else router.go(href);
+  }
+  function done() {
+    finder.used();
+    finder.hide();
+  }
+  /** Presses on answers end here: what played is done with, what leads somewhere leaves the answers behind it. */
+  function pressed(e: MouseEvent) {
+    const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]');
+    if (!a || menu.now) return;
+    if (e.defaultPrevented) return done();
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    finder.used();
+    if (!finder.open) return;
+    e.preventDefault();
+    const focus = a.dataset.fk;
+    router.go(a.href, { behind: { href: searchHref(), focus: focus && `=${focus}` } });
+  }
+  onMount(() =>
+    finder.onenter((page) => {
+      // With only one kind showing, the best of that kind is what is meant.
+      const top = laid?.top ?? only?.cards[0];
+      if (!top) return;
+      if (page) return open(top);
+      const first = firstDo(top, clock.now());
+      if (first.opens) return open(top);
+      first.run();
+      if (first.plays) done();
+    }),
+  );
+
+  let panel = $state<HTMLElement>();
+  // A late answer rebuilds the lists under somebody who is already moving through them: they stay on what they
+  // were on, or on what stands in its place now.
+  $effect.pre(() => {
+    void laid;
+    const at = document.activeElement as HTMLElement | null;
+    if (!panel?.contains(at) || !at) return;
+    const key = at.dataset.fk;
+    const rows = (col: Element | undefined) => [...(col?.querySelectorAll<HTMLElement>('[data-item]') ?? [])];
+    const cols = () => [...(panel?.querySelectorAll('.col') ?? [])];
+    const col = cols().findIndex((c) => c.contains(at));
+    const row = rows(cols()[col]).indexOf(at);
+    void tick().then(() => {
+      if (at.isConnected && document.activeElement === at) return;
+      if (
+        document.activeElement &&
+        document.activeElement !== document.body &&
+        !panel?.contains(document.activeElement)
+      )
+        if (document.activeElement.tagName !== 'DIALOG') return; // they went elsewhere themselves
+      const same = key && panel?.querySelector<HTMLElement>(`[data-fk="${CSS.escape(key)}"]`);
+      const there = rows(cols()[col] ?? cols()[0]);
+      const el = same || (row >= 0 && there[Math.min(row, there.length - 1)]);
+      if (el) el.focus({ preventScroll: true });
+      else if (panel) focusFirst(panel);
+    });
+  });
+  /** Down from the best answer is the first of the rest, and up from the head of a column is the best answer: a list, as it reads. */
+  const fromTop = {
+    move(dir: Dir) {
+      const next = dir === 'down' && panel?.querySelector<HTMLElement>('.cols [data-item]');
+      if (next) focus(next);
+      return !!next;
+    },
+  };
+  const fromRest = {
+    move(dir: Dir, from: HTMLElement) {
+      const col = from.closest('.col');
+      if (dir === 'right') return !col?.nextElementSibling; // nothing further out: stay
+      if (dir !== 'up' || col?.querySelector('[data-item]') !== from) return false;
+      const top = panel?.querySelector<HTMLElement>('.best [data-autofocus]');
+      if (top) focus(top);
+      return !!top;
+    },
+  };
+
+  const say = $derived.by(() => {
+    if (!finder.words || finder.command || !finder.current || !laid) return '';
+    const n = (laid.top ? 1 : 0) + laid.columns.flat().reduce((sum, s) => sum + s.total, 0);
+    return laid.top ? `${many(n, 'result')}. ${laid.top.title} is first.` : 'Nothing found.';
+  });
+</script>
+
+<!-- The presses are those of the links inside. -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+<div
+  class="panel"
+  id="results"
+  data-results
+  data-nav="free"
+  bind:this={panel}
+  bind:clientWidth={width}
+  onclick={pressed}
+>
+  <p class="vh" role="status">{say}</p>
+  {#if finder.command}
+    <Commands />
+  {:else if !finder.words}
+    <Start ondone={done} />
+  {:else if laid}
+    {#if finder.error}
+      <div class="said t-label">
+        <p>{finder.error.message} These are the answers for “{finder.answers?.q}”.</p>
+        <Button size="s" onclick={() => finder.retry()}>Try again</Button>
+      </div>
+    {:else if finder.found?.fixed}
+      <p class="said t-label">
+        <span>
+          Nothing is called “{finder.answers?.q}”. This is what there is for <b>{finder.found.fixed}</b>.
+        </span>
+      </p>
+    {/if}
+    {#if kinds.length > 1}
+      <Chips
+        label="What to show"
+        chips={[
+          { value: '', label: 'Everything' },
+          ...kinds.map((s) => ({ value: s.id, label: s.title, count: s.total })),
+        ]}
+        value={only ? kind : ''}
+        onchange={(v) => (kind = v)}
+      />
+    {/if}
+    {#if laid.top}<div class="best" {@attach navHost(fromTop)}>
+        <TopAnswer card={laid.top} onopen={open} ondone={done} />
+      </div>{/if}
+    {#if laid.columns.length}
+      <div class="cols" style:--n={laid.columns.length === 1 ? 1 : columns} {@attach navHost(fromRest)}>
+        {#each laid.columns as col, c (c)}
+          <div class="col">
+            {#each col as s, i (s.id)}
+              <section aria-labelledby="g-{s.id}">
+                <h2 id="g-{s.id}" class="t-label">
+                  {s.title}<span class="t-small ink-2 num">{count(s.total)}</span>
+                </h2>
+                <div class="rows" data-nav="grid">
+                  {#each s.cards.slice(0, shown(s, i)) as card (nameOf(card))}
+                    <RowCard {card}>{#snippet trailing()}<RowTools {card} />{/snippet}</RowCard>
+                  {/each}
+                </div>
+                {#if s.cards.length > shown(s, i)}
+                  <Button kind="quiet" size="s" onclick={() => (whole = [...whole, s.id])}>
+                    {s.cards.length - shown(s, i)} more
+                  </Button>
+                {:else if s.total > s.cards.length && (s.id === 'films' || s.id === 'shows')}
+                  <Button
+                    kind="quiet"
+                    size="s"
+                    href={router.href(s.id === 'films' ? 'moviesAll' : 'showsAll', {}, { q: finder.words })}
+                  >
+                    All {many(s.total, s.id === 'films' ? 'movie' : 'show')}
+                  </Button>
+                {/if}
+              </section>
+            {/each}
+          </div>
+        {/each}
+      </div>
+    {:else if !laid.top}
+      <div class="none">
+        <EmptyState
+          title="Nothing called “{finder.answers?.q}”"
+          say="Fewer letters find more. Half a word is enough, and so is an actor's name."
+          icon="search"
+        >
+          {#if hidden}<Button kind="primary" onclick={() => finder.everything(true)}>
+              Show {many(hidden, 'match', 'matches')} from other languages and countries
+            </Button>
+          {:else if !finder.all}<Button onclick={() => finder.everything(true)}>Look in every language</Button>{/if}
+          {#if wishable}<Button icon="record" onclick={wish}>Record it when it is on</Button>{/if}
+        </EmptyState>
+      </div>
+    {/if}
+    {#if (laid.top || laid.columns.length) && wishable}
+      <div class="more">
+        <span class="t-small ink-2">Nothing by that name is on in the coming days.</span>
+        <Button kind="quiet" size="s" icon="record" onclick={wish}>Record it when it is</Button>
+      </div>
+    {/if}
+    {#if (laid.top || laid.columns.length) && (hidden > 0 || finder.all)}
+      <div class="more">
+        {#if finder.all}
+          <span class="t-small ink-2">Every language, every country, and empty event channels.</span>
+          <Button kind="quiet" size="s" onclick={() => finder.everything(false)}>Only the usual</Button>
+        {:else}
+          <span class="t-small ink-2">
+            {many(hidden, 'more match', 'more matches')} in other languages and countries.
+          </span>
+          <Button kind="quiet" size="s" onclick={() => finder.everything(true)}>Show everything</Button>
+        {/if}
+      </div>
+    {/if}
+  {:else if finder.error}
+    <div class="none">
+      <EmptyState title="Search didn't answer" say={finder.error.message} icon="refresh">
+        <Button kind="primary" onclick={() => finder.retry()}>Try again</Button>
+      </EmptyState>
+    </div>
+  {:else}
+    <Skeleton kind="tube" h="11rem" />
+    <div class="cols" style:--n={columns}>
+      {#each { length: columns } as _, c (c)}
+        <div class="wait">
+          {#each [0, 1, 2, 3, 4] as i (i)}<Skeleton kind="cell" h="3rem" />{/each}
+        </div>
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s16);
+  }
+  .said {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s16);
+    padding: 0 var(--s8);
+  }
+  .said b {
+    font-weight: 680;
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: var(--s24);
+    align-items: start;
+  }
+  .col {
+    display: grid;
+    gap: var(--s24);
+    min-width: 0;
+  }
+  h2 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s8);
+    padding: 0 var(--s8) var(--s4);
+    font-weight: 640;
+  }
+  .rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    column-gap: var(--s16);
+  }
+  .none {
+    padding: 0 var(--s8);
+  }
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s8);
+    padding: var(--s8) var(--s8) 0;
+    box-shadow: 0 -1px var(--line-1);
+  }
+  .wait {
+    display: grid;
+    gap: var(--s12);
+  }
+</style>

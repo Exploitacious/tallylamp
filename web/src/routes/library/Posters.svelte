@@ -1,0 +1,92 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { marks, type Card } from '../../lib/api';
+  import { many } from '../../lib/format/words';
+  import { Button, Chips, EmptyState, PosterCard, Select, VirtualGrid } from '../../lib/ui';
+  import { router } from '../../router';
+  import Head from './Head.svelte';
+
+  /** The watchlist, and what is in the house: a wall that can be put in another order. */
+  interface Props {
+    title: string;
+    name: string;
+    cards: Card[];
+    /** Cards leave the wall when they are taken off the watchlist. */
+    listed?: boolean;
+    /** One line that says what this place is good for. */
+    about?: string;
+    empty: { title: string; say: string; icon: 'plus' | 'inHouse' };
+  }
+  let { title, name, cards, listed = false, about, empty }: Props = $props();
+
+  type Kind = 'all' | 'film' | 'show' | 'unseen';
+  type Sort = 'added' | 'title' | 'year' | 'rating';
+  const kept = untrack(() => router.remember(`wall:${name}`, (): { kind: Kind; sort: Sort } => ({ kind, sort })));
+  let kind = $state<Kind>(kept?.kind ?? 'all');
+  let sort = $state<Sort>(kept?.sort ?? 'added');
+
+  const here = $derived(cards.filter((c) => !listed || marks.listed({ key: c.key, listed: true })));
+  const plain = (t: string) => t.replace(/^(?:the|an?)\s+/i, '');
+  const shown = $derived.by(() => {
+    const some = here.filter((c) => kind === 'all' || (kind === 'unseen' ? !marks.seen(c) : c.kind === kind));
+    if (sort === 'title') some.sort((a, b) => plain(a.title).localeCompare(plain(b.title)));
+    else if (sort === 'year') some.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+    else if (sort === 'rating') some.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    return some;
+  });
+  const n = (k: Kind) => here.filter((c) => (k === 'unseen' ? !marks.seen(c) : c.kind === k)).length;
+  const chips = $derived(
+    (
+      [
+        { value: 'all', label: 'Everything', count: here.length },
+        { value: 'film', label: 'Movies', count: n('film') },
+        { value: 'show', label: 'Shows', count: n('show') },
+        { value: 'unseen', label: 'Not watched', count: n('unseen') },
+      ] as { value: Kind; label: string; count: number }[]
+    ).filter((c) => c.value === kind || (c.count > 0 && (c.value === 'all' || c.count < here.length))),
+  );
+</script>
+
+<Head {title} note={here.length ? many(here.length, 'title') : undefined}>
+  {#if here.length > 3}
+    <Select
+      inline
+      label="Sort"
+      bind:value={sort}
+      options={[
+        { value: 'added', label: 'Newest here' },
+        { value: 'title', label: 'A to Z' },
+        { value: 'year', label: 'Year' },
+        { value: 'rating', label: 'Rating' },
+      ]}
+    />
+  {/if}
+</Head>
+{#if about && here.length}<p class="about t-body ink-2">{about}</p>{/if}
+{#if chips.length > 1}<div class="chips">
+    <Chips label="Show" {chips} value={kind} onchange={(k) => (kind = k)} />
+  </div>{/if}
+{#if shown.length}
+  {#key `${kind} ${sort}`}
+    <VirtualGrid label={title} {name} total={shown.length} get={(i) => shown[i]}>
+      {#snippet item(card, x)}
+        {#if card}<PosterCard {card} width={x.width} tabindex={x.tabindex} />{/if}
+      {/snippet}
+    </VirtualGrid>
+  {/key}
+{:else if !here.length}
+  <EmptyState title={empty.title} say={empty.say} icon={empty.icon}>
+    <Button kind="primary" href={router.href('movies')}>Look at movies</Button>
+    <Button href={router.href('shows')}>Look at shows</Button>
+  </EmptyState>
+{/if}
+
+<style>
+  .about {
+    max-width: 40rem;
+    margin: -0.5rem 0 var(--s16);
+  }
+  .chips {
+    margin-bottom: var(--s16);
+  }
+</style>

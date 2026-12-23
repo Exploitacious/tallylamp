@@ -1,0 +1,253 @@
+<script lang="ts">
+  import { api, house, notices, session, type Screen } from '../lib/api';
+  import { joinLine, play, watchHref } from '../lib/actions';
+  import { router } from '../router';
+  import { clock } from '../lib/clock.svelte';
+  import { ago, around, left, midway, span } from '../lib/format/time';
+  import { player } from '../lib/player';
+  import { Button, Icon, IconButton, Lamp, menu, Plate, Poster, Progress, Sheet, type IconName } from '../lib/ui';
+  import NameDevice from './NameDevice.svelte';
+  import Taken from './Taken.svelte';
+  import { lampOf } from './words';
+
+  interface Props {
+    open: boolean;
+  }
+  let { open = $bindable() }: Props = $props();
+
+  const line = $derived(house.line);
+  const now = $derived(clock.minute);
+  const card = $derived(line.state === 'busy' ? line.card : undefined);
+  const live = $derived(card?.kind === 'channel' || card?.kind === 'event');
+  const others = $derived(house.screens.filter((s) => !s.this));
+  const adult = $derived(session.profile?.kind !== 'kid');
+  let sure = $state(false);
+  $effect(() => {
+    if (!open) sure = false;
+  });
+
+  const KIND: Record<string, IconName> = { tv: 'tv', phone: 'phone', tablet: 'tablet', desktop: 'desktop' };
+  function control(s: Screen, at: Element) {
+    const send = (c: Parameters<typeof api.command>[1]) => () =>
+      void api.command(s.id, c).catch((e: unknown) => notices.fail(e));
+    menu.open(
+      [
+        s.playing && { label: 'Play or pause', icon: 'pause', run: send({ do: 'toggle' }) },
+        s.playing && { label: 'Stop', icon: 'stop', run: send({ do: 'stop' }) },
+        player.target && {
+          label: `Move ${player.card?.title ?? 'this'} there`,
+          icon: 'cast',
+          run: send({ do: 'play', target: player.target }),
+        },
+      ],
+      { at, title: s.name },
+    );
+  }
+  function here(s: Screen) {
+    if (!s.playing) return;
+    open = false;
+    play(s.playing.play ?? { key: s.playing.key }, s.playing);
+  }
+</script>
+
+<Sheet bind:open title="In the house">
+  <div class="stack">
+    <section class="line" data-hue={card?.hue}>
+      {#if card}
+        <span class={['art', { tall: !live }]}>
+          {#if live}<Plate
+              name={card.title}
+              logo={card.logo}
+              plate={card.plate}
+              hue={card.hue}
+              width={5.5}
+            />{:else}<Poster {card} width={64} />{/if}
+        </span>
+        <div class="what">
+          <p class="t-head cut-2">{card.on?.title ?? card.title}</p>
+          {#if card.kind === 'episode' && card.sub}<p class="t-body ink-2 cut num">{card.sub}</p>{/if}
+          <p class="t-label ink-2 state">
+            <Lamp state={lampOf(line, house.prompts)} /><span class="cut-2">{line.say}</span>
+          </p>
+          {#if line.since || card.on}
+            <p class="t-small ink-2 num">
+              {[
+                line.watching && !line.say.includes(line.watching) ? line.watching : '',
+                line.since ? `On for ${span(now - line.since)}` : '',
+                card.on ? left(card.on.stop - now) : '',
+              ]
+                .filter(Boolean)
+                .slice(0, 2)
+                .join(', ')}
+            </p>
+          {/if}
+        </div>
+      {:else}
+        <div class="what">
+          <p class="t-label state">
+            <Lamp state={lampOf(line, house.prompts)} />{line.say ||
+              (line.state === 'free' ? 'Nothing is on. The line is free.' : "Can't see the line right now.")}
+          </p>
+        </div>
+      {/if}
+      {#if card && (line.join || (line.canStop && adult))}
+        <div class="do">
+          {#if line.join && !line.mine}<Button kind="primary" icon="play" onclick={() => ((open = false), joinLine())}>
+              {live ? 'Watch it too' : 'Watch from here'}
+            </Button>{/if}
+          {#if line.mine && player.on && !player.atPlayer}<Button
+              kind="primary"
+              icon="expand"
+              onclick={() => ((open = false), player.target && router.go(watchHref(player.target.key)))}
+            >
+              Back to the picture
+            </Button>{/if}
+          {#if line.canStop && adult}
+            {#if sure}
+              <Button icon="stop" note={line.stops} onclick={() => ((sure = false), void house.stopLine())}>
+                Yes, stop it
+              </Button>
+              <Button kind="quiet" onclick={() => (sure = false)}>Leave it on</Button>
+            {:else}<Button icon="stop" onclick={() => (sure = true)}>Stop it</Button>{/if}
+          {/if}
+        </div>
+      {/if}
+    </section>
+
+    {#if line.taken}<Taken taken={line.taken} />{/if}
+    {#if line.unnamed}<NameDevice device={line.unnamed} />{/if}
+
+    {#if line.fetch && line.fetch.card.key !== card?.key}
+      <section class="row">
+        <Icon name="fetch" size={1.375} />
+        <div class="what">
+          <p class="t-label cut">{line.fetch.card.title} is coming in</p>
+          <Progress value={line.fetch.part} label="How much has arrived" />
+          <p class="t-small ink-2 num">
+            {Math.round(line.fetch.part * 100)}%{line.fetch.eta && line.fetch.eta > now
+              ? `, about ${span(line.fetch.eta - now)} more`
+              : ''}
+          </p>
+        </div>
+      </section>
+    {/if}
+
+    {#if adult && session.features?.tvWaits}
+      <p class="t-small ink-2">
+        A TV app has to wait while somebody here has the line.
+        <a href={router.href('settings', { section: 'connection' })}>See what is missing</a>
+      </p>
+    {/if}
+
+    {#if line.next}
+      <section class="row">
+        <Icon name="record" size={1.375} />
+        <div class="what">
+          <p class="t-label cut">{line.next.card.title}</p>
+          <p class="t-small ink-2 num">
+            Records {midway(around(line.next.start, now, session.prefs.clock24))} on {line.next.channelName ??
+              line.next.card.sub}{line.next.clash ? `. ${line.next.clash}` : ''}
+          </p>
+        </div>
+      </section>
+    {/if}
+
+    {#if others.length}
+      <section>
+        <h3 class="t-label ink-2">Other screens</h3>
+        <ul>
+          {#each others as s (s.id)}
+            <li class="row">
+              <span class={{ off: !s.online }}><Icon name={KIND[s.kind] ?? 'desktop'} size={1.375} /></span>
+              <div class="what">
+                <p class="t-label cut">{s.name}</p>
+                <p class="t-small ink-2 cut num">
+                  {s.playing
+                    ? s.playing.on?.title
+                      ? `${s.playing.title}, ${s.playing.on.title}`
+                      : s.playing.title
+                    : s.online
+                      ? 'Nothing on'
+                      : s.lastSeen
+                        ? `Last seen ${midway(ago(s.lastSeen, now))}`
+                        : 'Off'}
+                </p>
+              </div>
+              {#if s.playing}<Button size="s" onclick={() => here(s)}>Play here</Button>{/if}
+              {#if s.online && (s.playing || player.target)}<IconButton
+                  icon="more"
+                  label="Control {s.name}"
+                  size="s"
+                  onclick={(e) => control(s, e.currentTarget)}
+                />{/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+    {#if adult}
+      <Button
+        kind="quiet"
+        icon="clock"
+        onclick={() => ((open = false), router.go(router.href('settings', { section: 'log' })))}
+      >
+        Who watched what, and when
+      </Button>
+    {/if}
+  </div>
+</Sheet>
+
+<style>
+  .stack {
+    display: grid;
+    gap: var(--s24);
+  }
+  .line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s16);
+    align-items: center;
+  }
+  .art {
+    width: 5.5rem;
+  }
+  .art.tall {
+    width: 4rem;
+  }
+  .what {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 0.25rem;
+  }
+  .state {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+  .state > :global(svg) {
+    transform: translateY(0.0625rem);
+  }
+  .do {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s8);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--s12);
+    min-height: 3.25rem;
+  }
+  .row > :global(svg),
+  .row > span {
+    color: var(--ink-2);
+  }
+  .off {
+    opacity: 0.5;
+  }
+  h3 {
+    margin-bottom: var(--s4);
+  }
+</style>

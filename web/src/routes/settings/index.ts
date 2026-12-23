@@ -1,0 +1,246 @@
+import type { Component } from 'svelte';
+import type { IconName } from '../../lib/ui';
+
+/** Every place in Settings and every single setting, so that one field can find them. What is not here cannot be found. */
+export interface Section {
+  id: string;
+  name: string;
+  /** What is in it, for the list on a phone. */
+  about: string;
+  icon: IconName;
+  group: 'you' | 'house' | 'more';
+  adult?: boolean;
+  load: () => Promise<{ default: Component }>;
+}
+export const SECTIONS: Section[] = [
+  {
+    id: 'you',
+    name: 'Look and playing',
+    about: 'Theme, languages, subtitles, skipping',
+    icon: 'person',
+    group: 'you',
+    load: () => import('./You.svelte'),
+  },
+  {
+    id: 'screen',
+    name: 'This screen',
+    about: 'Its name, TV mode, how much it draws',
+    icon: 'desktop',
+    group: 'you',
+    load: () => import('./ThisScreen.svelte'),
+  },
+  {
+    id: 'people',
+    name: 'People',
+    about: 'Who watches here, PINs, what kids may see',
+    icon: 'people',
+    group: 'house',
+    adult: true,
+    load: () => import('./People.svelte'),
+  },
+  {
+    id: 'screens',
+    name: 'Screens',
+    about: 'Every screen that is signed in, the house password, and the TV apps',
+    icon: 'tv',
+    group: 'house',
+    adult: true,
+    load: () => import('./Screens.svelte'),
+  },
+  {
+    id: 'lineup',
+    name: 'Channels and languages',
+    about: 'Languages, countries, your city',
+    icon: 'globe',
+    group: 'house',
+    adult: true,
+    load: () => import('./Lineup.svelte'),
+  },
+  {
+    id: 'guides',
+    name: 'Program guides',
+    about: 'Listings for days ahead, free ones and your own',
+    icon: 'guide',
+    group: 'house',
+    adult: true,
+    load: () => import('./Guides.svelte'),
+  },
+  {
+    id: 'connection',
+    name: 'Connection',
+    about: 'The server your channels come from',
+    icon: 'channels',
+    group: 'house',
+    adult: true,
+    load: () => import('./Connection.svelte'),
+  },
+  {
+    id: 'storage',
+    name: 'Storage and recording',
+    about: 'Room for live, movies and recordings',
+    icon: 'inHouse',
+    group: 'house',
+    adult: true,
+    load: () => import('./Storage.svelte'),
+  },
+  {
+    id: 'programs',
+    name: 'Other programs',
+    about: 'Keys for Home Assistant and scripts',
+    icon: 'outside',
+    group: 'house',
+    adult: true,
+    load: () => import('./Programs.svelte'),
+  },
+  {
+    id: 'log',
+    name: 'House log',
+    about: 'Who watched what, and when',
+    icon: 'clock',
+    group: 'house',
+    adult: true,
+    load: () => import('./Log.svelte'),
+  },
+  {
+    id: 'data',
+    name: 'Your data',
+    about: 'Export, import, clear your history',
+    icon: 'fetch',
+    group: 'more',
+    load: () => import('./Data.svelte'),
+  },
+  {
+    id: 'about',
+    name: 'About',
+    about: 'Version, counts, shortcuts, licenses',
+    icon: 'info',
+    group: 'more',
+    load: () => import('./About.svelte'),
+  },
+];
+
+/** One setting: where it is, what it is called there, and the other words people use for it. */
+export interface Entry {
+  id: string;
+  section: string;
+  name: string;
+  words?: string;
+}
+export const ENTRIES: Entry[] = [
+  { id: 'theme', section: 'you', name: 'Theme', words: 'dark light black oled evening daylight look color' },
+  { id: 'density', section: 'you', name: 'Spacing', words: 'density compact comfortable size rows' },
+  { id: 'clock', section: 'you', name: '24-hour clock', words: 'time format military am pm' },
+  { id: 'resume', section: 'you', name: 'Open on the last channel', words: 'start home launch' },
+  { id: 'languages', section: 'you', name: 'Languages you watch in', words: 'audio english spanish french dub' },
+  { id: 'subtitles', section: 'you', name: 'Subtitles', words: 'captions cc closed text' },
+  { id: 'subtitles-when', section: 'you', name: 'When subtitles are on', words: 'captions always foreign language' },
+  { id: 'picture', section: 'you', name: 'Picture', words: '4k hdr uhd full hd 1080p quality data save resolution' },
+  { id: 'sound', section: 'you', name: 'Sound', words: 'surround 5.1 7.1 stereo dolby audio speakers' },
+  { id: 'subtitle-size', section: 'you', name: 'Subtitle size', words: 'captions bigger larger text' },
+  { id: 'next', section: 'you', name: 'Play the next episode', words: 'autoplay auto next binge' },
+  { id: 'skip', section: 'you', name: 'Skip buttons', words: 'back ahead forward rewind seconds jump' },
+  { id: 'spoilers', section: 'you', name: 'Show scores', words: 'spoilers results sports games' },
+  { id: 'name', section: 'screen', name: "This screen's name", words: 'rename device browser' },
+  { id: 'trust', section: 'screen', name: 'Whose screen this is', words: 'personal shared kid trust pin' },
+  { id: 'tv', section: 'screen', name: 'TV mode', words: 'remote ten foot large arrows' },
+  { id: 'lean', section: 'screen', name: 'Draw less', words: 'performance slow lag animations shadows weak lean' },
+  { id: 'people', section: 'people', name: 'Add or change a person', words: 'profile user pin kid child adult color' },
+  { id: 'reach', section: 'people', name: 'What a kid may see', words: 'parental control child lock restrict' },
+  { id: 'screens', section: 'screens', name: 'Screens that are signed in', words: 'devices sign out revoke remove' },
+  { id: 'password', section: 'screens', name: 'House password', words: 'change sign in login secret forgot' },
+  { id: 'pair', section: 'screens', name: 'Let a new screen in', words: 'pair code qr tv add device' },
+  { id: 'apps', section: 'screens', name: 'Names for TV apps', words: 'tivimate device living room shield address ip' },
+  { id: 'house-languages', section: 'lineup', name: "The house's languages", words: 'default english' },
+  { id: 'countries', section: 'lineup', name: 'Countries', words: 'channels lineup usa uk canada' },
+  {
+    id: 'guides-list',
+    section: 'guides',
+    name: 'Program guides',
+    words: 'epg xmltv listings schedule no listings guide data',
+  },
+  { id: 'guides-free', section: 'guides', name: 'Free guides', words: 'epg xmltv public community country add' },
+  { id: 'guides-own', section: 'guides', name: 'A guide of your own', words: 'epg xmltv address url file add' },
+  { id: 'city', section: 'lineup', name: 'Your city', words: 'local stations market affiliate zip' },
+  {
+    id: 'source',
+    section: 'connection',
+    name: 'Server address and login',
+    words: 'dispatcharr xtream password url source',
+  },
+  { id: 'tv-login', section: 'connection', name: "The TV app's login", words: 'step aside tivimate stream limit' },
+  { id: 'key', section: 'connection', name: 'Dispatcharr API key', words: 'admin token extras who is watching' },
+  {
+    id: 'files',
+    section: 'connection',
+    name: 'What is in the files',
+    words: 'copies details picture sound 4k provider login probe',
+  },
+  {
+    id: 'refresh',
+    section: 'connection',
+    name: 'Read the lists again',
+    words: 'refresh sync update reload guide catalog',
+  },
+  { id: 'disk', section: 'storage', name: 'What is using the disk', words: 'space free full' },
+  { id: 'reel', section: 'storage', name: 'Room for live TV', words: 'rewind pause reel hours buffer budget' },
+  { id: 'films', section: 'storage', name: 'Room for movies', words: 'films house cache budget' },
+  { id: 'ahead', section: 'storage', name: 'Bringing things in ahead', words: 'background hours night download fetch' },
+  {
+    id: 'details',
+    section: 'storage',
+    name: 'Learn more about movies and shows',
+    words: 'details description plot cast actors people background metadata provider',
+  },
+  {
+    id: 'closed',
+    section: 'screen',
+    name: 'Notifications when Tallylamp is closed',
+    words: 'push notify reminder alert background phone',
+  },
+  {
+    id: 'keys-programs',
+    section: 'programs',
+    name: 'Keys for other programs',
+    words: 'home assistant api token script automation integration',
+  },
+  {
+    id: 'learned',
+    section: 'about',
+    name: 'Learning about movies and shows',
+    words: 'details progress cast plot background',
+  },
+  { id: 'padding', section: 'storage', name: 'Recordings start early and run over', words: 'padding dvr minutes late' },
+  { id: 'away', section: 'storage', name: 'Quality away from home', words: 'remote bandwidth upload mobile kbps' },
+  { id: 'log', section: 'log', name: 'Who had the line', words: 'history activity fight' },
+  { id: 'export', section: 'data', name: 'Export', words: 'backup save download json' },
+  { id: 'import', section: 'data', name: 'Import', words: 'restore backup upload' },
+  { id: 'clear', section: 'data', name: 'Clear your history', words: 'delete forget watched privacy' },
+  { id: 'kept', section: 'data', name: 'Forget what this screen keeps', words: 'cache offline storage reset' },
+  { id: 'version', section: 'about', name: 'Version', words: 'build update' },
+  { id: 'curator', section: 'about', name: 'What was tidied up', words: 'curator counts channels duplicates' },
+  { id: 'keys', section: 'about', name: 'Keyboard shortcuts', words: 'keys hotkeys help' },
+  { id: 'licenses', section: 'about', name: 'Licenses', words: 'open source font credits' },
+];
+
+/** Every word typed must start a word of the setting. */
+export function find(q: string, adult: boolean): Entry[] {
+  const asked = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!asked.length) return [];
+  const may = new Set(SECTIONS.filter((s) => adult || !s.adult).map((s) => s.id));
+  return ENTRIES.filter((e) => may.has(e.section))
+    .map((e) => {
+      const name = e.name.toLowerCase().split(/[^a-z0-9]+/);
+      const all = [
+        ...name,
+        ...(e.words ?? '').split(' '),
+        ...(SECTIONS.find((s) => s.id === e.section)
+          ?.name.toLowerCase()
+          .split(' ') ?? []),
+      ];
+      const hit = asked.every((w) => all.some((x) => x.startsWith(w)));
+      return { e, hit, inName: asked.filter((w) => name.some((x) => x.startsWith(w))).length };
+    })
+    .filter((x) => x.hit)
+    .sort((a, b) => b.inName - a.inName)
+    .map((x) => x.e);
+}

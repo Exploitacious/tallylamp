@@ -1,0 +1,28 @@
+# Words in a category name, and the shelf its titles belong to. A shelf marked "ranked" keeps the
+# provider's order numbers ("02 - The Godfather").
+imdb top 500 | IMDb Top 500 | ranked
+imdb top 250 | IMDb Top 250 | ranked
+netflix | Netflix
+نتفليكس | Netflix
+apple tv plus | Apple TV+
+disney plus | Disney+
+disney shorts | Disney shorts
+amazon prime | Prime Video
+hbo | HBO
+paramount plus | Paramount+
+canal plus | Canal+
+marvel | Marvel
+مارفيل | Marvel
+dc | DC
+superhelden | Superheroes
+supereroi | Superheroes
+christmas | Christmas
+noel | Christmas
+natale | Christmas
+fifa world cup 2026 | World Cup 2026
+formula 1 | Formula 1
+stand up comedy | Stand-up
+biblical | Biblical
+concert | Concerts
+theatre and spectacle | On stage
+ramadan | Ramadan

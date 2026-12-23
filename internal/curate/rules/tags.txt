@@ -1,0 +1,72 @@
+# Marks in brackets on films and shows. pattern (letters only) | tag shown | effect
+# pattern: "=x" whole mark, "^x" starts with, "~x" contains
+# effect: subs, audio, dub, uhd, cam, low, lang:<code>, drop
+=4k | 4K | uhd
+=uhd | 4K | uhd
+=2160p | 4K | uhd
+=hdts | CAM | cam
+=htds | CAM | cam
+=ts | CAM | cam
+=hdtc | CAM | cam
+=tc | CAM | cam
+~cam | CAM | cam
+=lowquality | Low quality | low
+=highquality | | drop
+=hd | | drop
+=fhd | | drop
+=sd | Low quality | low
+=3d | 3D |
+=rec | |  drop
+=nf | | drop
+=duplicated | | drop
+=blackwhite | |
+=vostfr | French subs | subs
+=v0stfr | French subs | subs
+=vosfr | French subs | subs
+=voster | French subs | subs
+=vost | Subtitled | subs
+=vosteng | English subs | subs
+=engsub | English subs | subs
+=ensub | English subs | subs
+=ensubtitle | English subs | subs
+=nlsub | Dutch subs | subs
+=sub | Subtitled | subs
+=subs | Subtitled | subs
+=malaysublt | Malay subs | subs
+=hindiensub | English subs | subs lang:hi
+=engdub | Dubbed | dub
+=dub | Dubbed | dub
+=dubbed | Dubbed | dub
+=vf | | drop
+=dual | Two languages | audio
+~dualaudio | Two languages | audio
+=dualenes | Two languages | audio
+=enaudio | English audio | lang:en
+=fraudio | French audio | lang:fr
+=audio | Multi-audio | audio
+=telugu | | lang:te
+=teugu | | lang:te
+=telugudub | Dubbed | dub lang:te
+=tamil | | lang:ta
+=tamildub | Dubbed | dub lang:ta
+=malayalam | | lang:ml
+=malayam | | lang:ml
+=malayamdub | Dubbed | dub lang:ml
+=kannada | | lang:kn
+=kanada | | lang:kn
+=gujarti | | lang:gu
+=gujarati | | lang:gu
+=marathi | | lang:mr
+=bengali | | lang:bn
+=punjabi | | lang:pa
+=hindi | | lang:hi
+=hindiaudio | | lang:hi
+=urdu | | lang:ur
+=arabic | | lang:ar
+=croatian | | lang:sh
+=nigerian | |
+=telugutamil | Multi-audio | audio
+=telugutamilmal | Multi-audio | audio
+~مدبلج | Dubbed | dub
+~مترجم | Arabic subs | subs
+=سينما | CAM | cam

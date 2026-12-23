@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Mock house</title>
+  <style>
+    body {
+      font: 15px/1.5 system-ui;
+      max-width: 40rem;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      color-scheme: dark;
+      background: #121b1b;
+      color: #e9f1f1;
+    }
+    fieldset {
+      border: 1px solid #344040;
+      border-radius: 9px;
+      margin: 0 0 1rem;
+      padding: 0.75rem 1rem;
+    }
+    button {
+      font: inherit;
+      padding: 0.35rem 0.7rem;
+      margin: 0.15rem;
+      border: 0;
+      border-radius: 6px;
+      background: #2c3939;
+      color: inherit;
+      cursor: pointer;
+    }
+    button.on {
+      background: #e9f1f1;
+      color: #121b1b;
+    }
+  </style>
+  <h1>Mock house</h1>
+  <p>Changes apply at once to every tab in this room.</p>
+  <div id="sets"></div>
+  <fieldset>
+    <legend>Happens now</legend>
+    <button data-do="prompt">Someone asks for the line</button>
+    <button data-do="prompt&kind=still">Still there?</button>
+    <button data-do="prompt&kind=due">A recording is due</button>
+    <button data-do="prompt&kind=app">A recording is due, the TV has the line</button>
+    <button data-do="prompt&kind=rest">The rest of a film is waiting</button>
+    <button data-do="prompt&kind=next">What was waited for starts</button>
+    <button data-do="stopped&kind=tv">The TV takes over what plays</button>
+    <button data-do="command">Another screen presses pause</button>
+    <button data-do="notice">A notice with a button</button>
+    <button data-do="stopped">Another screen takes over what plays</button>
+    <button data-do="drop">The event connection drops</button>
+    <button data-do="reset">Start over</button>
+  </fieldset>
+  <script>
+    const now = '__SETTINGS__';
+    const settings = typeof now === 'string' ? {} : now;
+    const choices = {
+      line: ['free', 'tv', 'cartoon', 'kitchen', 'film', 'recording', 'unknown'],
+      media: ['ok', 'slow', 'fail', 'broken', 'unplayable', 'cut'],
+      film: ['ok', 'line', 'provider'],
+      asked: ['no', 'yes'],
+      tune: [400, 2200, 5000, 9000],
+      lag: [0, 300, 2000],
+      boot: ['ready', 'pick-profile', 'signed-out', 'setup'],
+      away: [false, true],
+      fresh: [false, true],
+      big: [false, true],
+      details: [0, 1500, 6000],
+      fetch: [8000, 60000],
+      moved: [false, true],
+      gap: [false, true],
+      pair: [0, 5000],
+      load: [1500, 9000, 60000],
+    };
+    const post = (q) => fetch('/__mock?' + q, { method: 'POST' });
+    for (const [k, list] of Object.entries(choices)) {
+      const f = document.createElement('fieldset');
+      f.innerHTML = '<legend>' + k + '</legend>';
+      for (const v of list) {
+        const b = document.createElement('button');
+        b.textContent = String(v);
+        b.className = String(settings[k]) === String(v) ? 'on' : '';
+        b.onclick = async () => {
+          await post('set=' + k + ':' + (typeof v === 'boolean' ? Number(v) : v));
+          f.querySelectorAll('button').forEach((x) => (x.className = x === b ? 'on' : ''));
+        };
+        f.append(b);
+      }
+      document.getElementById('sets').append(f);
+    }
+    document
+      .querySelectorAll('[data-do]')
+      .forEach(
+        (b) => (b.onclick = () => post('do=' + b.dataset.do).then(() => b.dataset.do === 'reset' && location.reload())),
+      );
+  </script>
+</html>

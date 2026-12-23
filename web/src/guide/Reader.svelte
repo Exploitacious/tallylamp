@@ -1,0 +1,163 @@
+<script lang="ts">
+  import { data } from '../lib/api';
+  import { clock } from '../lib/clock.svelte';
+  import { left } from '../lib/format/time';
+  import { actsOf, flagOf, phaseOf, watch, whenOf } from '../lib/guide/programs.svelte';
+  import { session } from '../lib/api';
+  import { player } from '../lib/player';
+  import { Button, IconButton, menu, type MenuItems } from '../lib/ui';
+  import PictureTools from '../frame/PictureTools.svelte';
+  import type { Pointed } from './Grid.svelte';
+
+  interface Props {
+    p: Pointed | undefined;
+    items: (p: Pointed) => MenuItems;
+    onopen: (p: Pointed) => void;
+    /** Room for the picture beside it. */
+    picture?: boolean;
+    /** A narrow screen: what it is above, what can be done below. */
+    tight?: boolean;
+  }
+  let { p, items, onopen, picture = false, tight = false }: Props = $props();
+
+  const now = $derived(clock.minute);
+  const program = $derived(p?.cell?.p);
+
+  // The description is asked for when people stop moving, not for every box they pass.
+  let settled = $state.raw<Pointed>();
+  $effect(() => {
+    const next = p;
+    const wait = setTimeout(() => (settled = next), 130);
+    return () => clearTimeout(wait);
+  });
+  const detail = $derived(settled?.cell?.p ? data.program(settled.channel.key, settled.cell.p.s) : undefined);
+  const about = $derived(
+    detail?.data && detail.data.program.s === program?.s && detail.data.channel.key === p?.channel.key
+      ? detail.data
+      : undefined,
+  );
+  const acts = $derived(p && program ? actsOf(p.channel, program, now, about?.actions) : []);
+  const shown = $derived(acts.filter((a) => a.id !== 'record-series').slice(0, 3));
+  const facts = $derived.by(() => {
+    if (!p) return '';
+    if (!program) return p.cell && !p.cell.bare && !p.head ? whenOf(p.cell, now, session.prefs.clock24) : '';
+    const words = [p.channel.name, whenOf(program, now, session.prefs.clock24)];
+    if (phaseOf(program, now) === 'on') words.push(left(program.e - now));
+    return words.join(', ');
+  });
+</script>
+
+<section class={['reader', { picture, tight }]} aria-label="About the program">
+  {#if p}
+    <div class="what">
+      <p class="t-head cut">
+        {#if program}{program.t}{#if program.sub || program.n}<span class="sub t-label ink-2">
+              {[program.n, program.sub].filter(Boolean).join(', ')}
+            </span>{/if}{:else}{p.channel.name}{/if}
+      </p>
+      <p class="t-small ink-2 num cut">
+        {facts}{#if program && flagOf(program)}<span class="flag">{flagOf(program)}</span>{/if}
+      </p>
+    </div>
+    <p class="desc t-small ink-2">
+      {#if program}{about?.desc ?? ''}{:else if p.cell?.bare}The guide has no listings for this channel. It can still be
+        watched.{:else}The guide says nothing about these hours.{/if}
+    </p>
+    <div class="do">
+      {#if program}
+        {#each shown as a (a.id)}
+          <Button
+            size="s"
+            kind={a.first && a.id !== 'record' ? 'primary' : 'plain'}
+            icon={a.icon}
+            pressed={a.on}
+            onclick={a.run}
+          >
+            {a.label}
+          </Button>
+        {/each}
+        <IconButton icon="info" label="All about it" hint="i" size="s" onclick={() => onopen(p)} />
+      {:else}
+        <Button size="s" kind="primary" icon="play" onclick={() => watch(p.channel)}>Watch</Button>
+      {/if}
+      <IconButton
+        icon="more"
+        label="More"
+        hint="."
+        size="s"
+        onclick={(e) => menu.open(items(p), { at: e.currentTarget, title: program?.t ?? p.channel.name })}
+      />
+    </div>
+  {/if}
+  {#if picture}<div class="set" data-mini {@attach player.asDock}>
+      {#if !player.failure}<PictureTools />{/if}
+    </div>{/if}
+</section>
+
+<style>
+  .reader {
+    display: grid;
+    grid-template-columns: minmax(15rem, 0.9fr) minmax(8rem, 1fr) 24rem;
+    align-items: center;
+    gap: var(--s24);
+    height: 4.5rem;
+    padding: 0 calc(var(--gutter) - var(--s8)) 0 var(--gutter);
+    background: var(--glass-1);
+    border-top: 1px solid var(--line-1);
+  }
+  .what {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .sub {
+    margin-left: 0.625rem;
+  }
+  .flag {
+    margin-left: 0.625rem;
+    color: var(--ink-1);
+    font-weight: 600;
+  }
+  .desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    max-width: 34rem;
+    overflow: hidden;
+  }
+  /* As wide as it gets, so that the words beside it stay where they are. */
+  .do {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.375rem;
+  }
+  .picture {
+    grid-template-columns: minmax(14rem, 0.9fr) minmax(8rem, 1fr) 24rem 14.6667rem;
+    height: 9.25rem;
+    padding-right: var(--s8);
+  }
+  .picture .desc {
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+  }
+  .tight {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: var(--s4) var(--s16);
+    height: 6.75rem;
+  }
+  .tight .desc {
+    grid-area: 2 / 1 / 3 / 3;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    min-height: 2rem;
+    max-width: none;
+  }
+  .set {
+    position: relative;
+    align-self: center;
+    aspect-ratio: 16 / 9;
+  }
+</style>

@@ -1,0 +1,106 @@
+<script lang="ts">
+  import { clock } from '../lib/clock.svelte';
+  import { clockTime, dayName, span } from '../lib/format/time';
+  import { daysOn, floorHalf, HALF, midnight, timeOn } from '../lib/guide/axis';
+  import { programs, type On } from '../lib/guide/programs.svelte';
+  import { session } from '../lib/api';
+  import { Button, Field, Select, Sheet } from '../lib/ui';
+
+  /** For when the guide says nothing, or says it wrong: a day and two times. */
+  interface Props {
+    open: boolean;
+    on: On;
+  }
+  let { open = $bindable(), on }: Props = $props();
+
+  let day = $state('0');
+  let from = $state('');
+  let to = $state('');
+  let title = $state('');
+  let busy = $state(false);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const field = (t: number) => {
+    const d = new Date(t * 1000);
+    return `${two(d.getHours())}:${two(d.getMinutes())}`;
+  };
+  $effect(() => {
+    if (!open) return;
+    const next = floorHalf(clock.now()) + HALF;
+    day = midnight(next) === midnight(clock.now()) ? '0' : '1';
+    from = field(next);
+    to = field(next + 2 * HALF);
+    title = '';
+  });
+
+  const now = $derived(clock.minute);
+  const days = $derived(
+    Array.from({ length: 8 }, (_, i) => ({ value: String(i), label: dayName(daysOn(now, i), now) })),
+  );
+  const at = (time: string, on: number) => {
+    const m = /^(\d\d):(\d\d)/.exec(time);
+    return m ? timeOn(daysOn(midnight(now), on), Number(m[1]), Number(m[2])) : NaN;
+  };
+  const start = $derived(at(from, Number(day)));
+  // An end before the start is the next morning.
+  const stop = $derived.by(() => {
+    const t = at(to, Number(day));
+    return t <= start ? daysOn(t, 1) : t;
+  });
+  const wrong = $derived(
+    Number.isNaN(start) || Number.isNaN(stop)
+      ? 'Say when it starts and when it ends.'
+      : stop <= now
+        ? 'That is over already.'
+        : stop - start > 12 * 3600
+          ? 'Twelve hours is the most for one recording.'
+          : '',
+  );
+
+  async function save(e: SubmitEvent) {
+    e.preventDefault();
+    if (wrong || busy) return;
+    busy = true;
+    const name = title.trim() || `${on.name}, ${clockTime(start, session.prefs.clock24)}`;
+    await programs().record(on, { s: start, e: stop, t: name });
+    busy = false;
+    open = false;
+  }
+</script>
+
+<Sheet bind:open title="Record by time" size="s">
+  <form id="by-time" onsubmit={save}>
+    <Select label="Day" bind:value={day} options={days} />
+    <div class="times">
+      <Field label="From" type="time" bind:value={from} required />
+      <Field label="To" type="time" bind:value={to} required />
+    </div>
+    <Field label="Name" bind:value={title} placeholder={on.name} maxlength={120} />
+    <p class={['t-small', wrong ? 'wrong' : 'ink-2']} role="status">
+      {wrong || `${span(stop - start)}${midnight(stop) !== midnight(start) ? ', into the next day' : ''}.`}
+    </p>
+  </form>
+  {#snippet actions()}
+    <Button onclick={() => (open = false)}>Cancel</Button>
+    <Button kind="primary" icon="record" type="submit" form="by-time" disabled={!!wrong} {busy}>Record</Button>
+  {/snippet}
+</Sheet>
+
+<style>
+  form {
+    display: grid;
+    gap: var(--s16);
+  }
+  .times {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s12);
+  }
+  .wrong::before {
+    content: '';
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-right: 0.5em;
+    background: var(--warn);
+  }
+</style>

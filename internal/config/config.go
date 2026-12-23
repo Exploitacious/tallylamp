@@ -1,0 +1,289 @@
+// Package config reads the server's settings from flags and TALLYLAMP_*
+// environment variables. Secrets are read from the environment (or a file it
+// names) only: a flag would show in the process list.
+package config
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/netip"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// MinPassword is the shortest household password accepted anywhere.
+const MinPassword = 8
+
+// Config is everything the server is told at start.
+type Config struct {
+	Listen         string         // host:port
+	DataDir        string         // database, artwork cache, exports
+	MediaDir       string         // reel, films, recordings
+	BasePath       string         // "/" or "/tv/": always slashed at both ends
+	PublicURL      *url.URL       // nil when unset
+	Hosts          []string       // extra names the server answers to
+	TrustedProxies []netip.Prefix // whose X-Forwarded-* headers count
+	HouseNets      []netip.Prefix // empty: private ranges are the house
+	LogLevel       slog.Level
+	Demo           bool
+	GPU            string // render node for converting video; empty: the processor does it
+	Password       string // the household's; empty: whatever was chosen on the setup screen
+	Profile        string // the first adult's name, for a house that is not set up yet
+	Engine         Engine
+	Provider       Provider
+}
+
+// Engine is what the environment says about the connection to the engine. What is set
+// here wins at every start over what was saved in Settings, and can't be changed there.
+type Engine struct {
+	URL        string
+	Username   string
+	Password   string
+	AdminURL   string
+	AdminKey   string
+	TVUsername string
+	TVPassword string
+}
+
+// Provider is the provider's own address and login, for one thing: asking what is in its files. An
+// engine like Dispatcharr joins the copies of a film it is asked about. No stream is ever
+// opened with them, and they are never shown or saved.
+type Provider struct{ URL, Username, Password string }
+
+// Var is one of the engine's settings in the environment.
+type Var struct {
+	Name  string // TALLYLAMP_...
+	Field string // what the API calls it
+	Value string
+}
+
+// Vars are all of them, set or not.
+func (e Engine) Vars() []Var {
+	return []Var{
+		{"TALLYLAMP_SOURCE_URL", "url", e.URL},
+		{"TALLYLAMP_SOURCE_USERNAME", "username", e.Username},
+		{"TALLYLAMP_SOURCE_PASSWORD", "password", e.Password},
+		{"TALLYLAMP_ENGINE_ADMIN_URL", "adminUrl", e.AdminURL},
+		{"TALLYLAMP_ENGINE_ADMIN_KEY", "adminKey", e.AdminKey},
+		{"TALLYLAMP_TV_USERNAME", "tvUsername", e.TVUsername},
+		{"TALLYLAMP_TV_PASSWORD", "tvPassword", e.TVPassword},
+	}
+}
+
+// CanSetUp says whether the environment is meant to set the house up, on its first start,
+// and whether it says enough for that.
+func (c Config) CanSetUp() (bool, error) {
+	need := []string{c.Password, c.Engine.URL, c.Engine.Username, c.Engine.Password}
+	if c.Password == "" && c.Engine.URL == "" {
+		return false, nil
+	}
+	if slices.Contains(need, "") {
+		return false, errors.New("Unattended setup needs TALLYLAMP_PASSWORD, TALLYLAMP_SOURCE_URL, TALLYLAMP_SOURCE_USERNAME and TALLYLAMP_SOURCE_PASSWORD. Set all four, or none to use the setup screen.")
+	}
+	return true, nil
+}
+
+// Load reads args (without the program name) over the environment. Flags win.
+// usage receives the help text when args ask for it.
+func Load(args []string, getenv func(string) string, usage io.Writer) (Config, []string, error) {
+	env := func(name, def string) string {
+		if v := strings.TrimSpace(getenv("TALLYLAMP_" + name)); v != "" {
+			return v
+		}
+		return def
+	}
+	fs := flag.NewFlagSet("tallylamp", flag.ContinueOnError)
+	fs.SetOutput(usage)
+	var (
+		listen  = fs.String("listen", env("LISTEN", ":9292"), "address to listen on (TALLYLAMP_LISTEN)")
+		data    = fs.String("data", env("DATA", "./data"), "database and cache directory (TALLYLAMP_DATA)")
+		media   = fs.String("media", env("MEDIA", "./media"), "reel, film and recording directory (TALLYLAMP_MEDIA)")
+		base    = fs.String("base-path", env("BASE_PATH", ""), "path the app is served under (TALLYLAMP_BASE_PATH)")
+		public  = fs.String("public-url", env("PUBLIC_URL", ""), "address people type, such as https://tv.example.net (TALLYLAMP_PUBLIC_URL)")
+		hosts   = fs.String("hosts", env("HOSTS", ""), "extra host names to answer to, comma separated (TALLYLAMP_HOSTS)")
+		proxies = fs.String("trusted-proxies", env("TRUSTED_PROXIES", ""), "proxy addresses or CIDRs whose forwarded headers count (TALLYLAMP_TRUSTED_PROXIES)")
+		nets    = fs.String("house-nets", env("HOUSE_NETS", ""), "CIDRs that count as inside the house; default is private ranges (TALLYLAMP_HOUSE_NETS)")
+		level   = fs.String("log-level", env("LOG_LEVEL", "info"), "debug, info, warn or error (TALLYLAMP_LOG_LEVEL)")
+		gpu     = fs.String("gpu", env("GPU", ""), "render node for converting video, such as /dev/dri/renderD128; found by itself when empty, \"none\" to do without (TALLYLAMP_GPU)")
+		demo    = fs.Bool("demo", truthy(env("DEMO", "")), "mark this install as a demo (TALLYLAMP_DEMO)")
+	)
+	if err := fs.Parse(args); err != nil {
+		return Config{}, nil, err
+	}
+
+	c := Config{Listen: *listen, DataDir: *data, MediaDir: *media, Demo: *demo, GPU: renderNode(*gpu)}
+	var errs []error
+	fail := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+
+	if _, port, err := net.SplitHostPort(c.Listen); err != nil || port == "" {
+		fail("The listen address %q needs a port, such as :9292 or 127.0.0.1:9292.", c.Listen)
+	}
+	if c.DataDir == "" || c.MediaDir == "" {
+		fail("The data and media directories can't be empty.")
+	}
+	if err := c.LogLevel.UnmarshalText([]byte(*level)); err != nil {
+		fail("The log level %q isn't one of debug, info, warn or error.", *level)
+	}
+	for _, h := range list(*hosts) {
+		h = strings.ToLower(strings.TrimSuffix(h, "."))
+		if strings.ContainsAny(h, "/ :") {
+			fail("The host name %q should be a name only, without a scheme, port or path.", h)
+			continue
+		}
+		c.Hosts = append(c.Hosts, h)
+	}
+	var err error
+	if c.TrustedProxies, err = prefixes(*proxies); err != nil {
+		fail("Trusted proxies: %w", err)
+	}
+	if c.HouseNets, err = prefixes(*nets); err != nil {
+		fail("House networks: %w", err)
+	}
+
+	if *public != "" {
+		u, err := HTTPURL(*public)
+		if err != nil {
+			fail("The public URL %w", err)
+		} else {
+			c.PublicURL = u
+		}
+	}
+	basePath := *base
+	if c.PublicURL != nil && c.PublicURL.Path != "" && c.PublicURL.Path != "/" {
+		fromURL, err := cleanBase(c.PublicURL.Path)
+		if basePath == "" {
+			basePath = c.PublicURL.Path
+		} else if mine, mineErr := cleanBase(basePath); err == nil && mineErr == nil && mine != fromURL {
+			fail("The base path %q and the public URL's path %q disagree.", basePath, c.PublicURL.Path)
+		}
+	}
+	if c.BasePath, err = cleanBase(basePath); err != nil {
+		fail("The base path %w", err)
+	}
+
+	if err := c.household(env, getenv); err != nil {
+		errs = append(errs, err)
+	}
+	return c, fs.Args(), errors.Join(errs...)
+}
+
+// household reads the password, the first person's name and the engine's connection.
+func (c *Config) household(env func(string, string) string, getenv func(string) string) error {
+	var errs []error
+	secret := func(name string) string {
+		path := strings.TrimSpace(getenv("TALLYLAMP_" + name + "_FILE"))
+		if path == "" {
+			return getenv("TALLYLAMP_" + name)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("Can't read TALLYLAMP_%s_FILE: %w", name, err))
+		}
+		return strings.TrimRight(string(b), "\r\n")
+	}
+	c.Password, c.Profile = secret("PASSWORD"), env("PROFILE", "")
+	c.Engine = Engine{
+		URL:        strings.TrimRight(env("SOURCE_URL", ""), "/"),
+		Username:   env("SOURCE_USERNAME", ""),
+		Password:   secret("SOURCE_PASSWORD"),
+		AdminURL:   strings.TrimRight(env("ENGINE_ADMIN_URL", ""), "/"),
+		AdminKey:   strings.TrimSpace(secret("ENGINE_ADMIN_KEY")),
+		TVUsername: env("TV_USERNAME", ""),
+		TVPassword: secret("TV_PASSWORD"),
+	}
+	c.Provider = Provider{strings.TrimRight(env("PROVIDER_URL", ""), "/"), env("PROVIDER_USERNAME", ""), secret("PROVIDER_PASSWORD")}
+	if c.Password != "" && len(c.Password) < MinPassword {
+		errs = append(errs, fmt.Errorf("TALLYLAMP_PASSWORD needs at least %d characters.", MinPassword))
+	}
+	for name, at := range map[string]string{"SOURCE_URL": c.Engine.URL, "ENGINE_ADMIN_URL": c.Engine.AdminURL, "PROVIDER_URL": c.Provider.URL} {
+		if at == "" {
+			continue
+		}
+		if _, err := HTTPURL(at); err != nil {
+			errs = append(errs, fmt.Errorf("TALLYLAMP_%s %w", name, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// HTTPURL parses an address a person typed: http or https, with a host and
+// without credentials, query or fragment. The error never repeats the input,
+// which may carry a password; it completes a sentence such as "The URL ...".
+func HTTPURL(s string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(s))
+	switch {
+	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "":
+		return nil, errors.New("needs to start with http:// or https:// and name a host.")
+	case u.User != nil:
+		return nil, errors.New("can't carry a username or password; they have their own fields.")
+	case u.RawQuery != "" || u.Fragment != "":
+		return nil, errors.New("can't carry a query or a # part.")
+	}
+	return u, nil
+}
+
+var segment = regexp.MustCompile(`^[A-Za-z0-9_~-][A-Za-z0-9._~-]*$`)
+
+func cleanBase(p string) (string, error) {
+	p = strings.Trim(p, "/")
+	if p == "" {
+		return "/", nil
+	}
+	for _, s := range strings.Split(p, "/") {
+		if !segment.MatchString(s) {
+			return "/", fmt.Errorf("%q can only hold letters, digits, dots, dashes and slashes.", p)
+		}
+	}
+	return "/" + p + "/", nil
+}
+
+func list(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' })
+}
+
+func prefixes(s string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, item := range list(s) {
+		p, err := netip.ParsePrefix(item)
+		if err != nil {
+			addr, addrErr := netip.ParseAddr(item)
+			if addrErr != nil {
+				return nil, fmt.Errorf("%q isn't an address or a CIDR such as 192.168.1.0/24.", item)
+			}
+			p = netip.PrefixFrom(addr, addr.BitLen())
+		}
+		out = append(out, p.Masked())
+	}
+	return out, nil
+}
+
+func truthy(s string) bool {
+	switch strings.ToLower(s) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+// renderNode is the graphics card to use: the one named, or the first there is.
+func renderNode(name string) string {
+	switch name {
+	case "none":
+		return ""
+	case "":
+		nodes, _ := filepath.Glob("/dev/dri/renderD*") // the pattern is good
+		if len(nodes) > 0 {
+			return nodes[0]
+		}
+		return ""
+	}
+	return name
+}

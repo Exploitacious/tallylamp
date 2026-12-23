@@ -1,0 +1,59 @@
+{
+  "live": {
+    "channels": [
+      {
+        "channel_id": "11111111-2222-3333-4444-555555555555",
+        "state": "active",
+        "url": "http://provider.invalid/live/SENTINELUSER/SENTINELPASS/1.ts",
+        "stream_profile": "1",
+        "client_count": 2,
+        "uptime": 62.5,
+        "started_at": 1700000000.5,
+        "channel_name": "XX - HARBOR ONE HD",
+        "stream_id": 9,
+        "avg_bitrate": "4.20 Mbps",
+        "clients": [
+          {"client_id": "client_1700000001_1111", "user_agent": "SofaPlayer/5.0", "output_format": "mpegts", "ip_address": "192.0.2.10", "connected_at": 1700000001.25, "user_id": "3", "output_profile_id": null},
+          {"client_id": "client_1700000002_2222", "user_agent": "Tallylamp", "output_format": "mpegts", "ip_address": "192.0.2.20", "connected_at": 1700000002.0, "user_id": "4", "output_profile_id": null}
+        ]
+      }
+    ],
+    "count": 1
+  },
+  "vod": {
+    "vod_connections": [
+      {
+        "content_type": "movie",
+        "content_name": "Kite Season",
+        "content_uuid": "aaaaaaaa-2222-3333-4444-555555555555",
+        "content_metadata": {"year": 1999, "logo_url": null},
+        "connection_count": 1,
+        "connections": [
+          {"content_type": "movie", "client_id": "vod_1700000003000_4242", "client_ip": "192.0.2.30", "user_id": "4", "user_agent": "Lavf/61", "connected_at": "1700000003.5", "duration": 40, "bytes_sent": 10, "m3u_profile": {}}
+        ]
+      }
+    ],
+    "total_connections": 1,
+    "timestamp": 1700000100.0
+  },
+  "catchup": {
+    "timeshift_sessions": [
+      {
+        "session_id": "ts_abc123",
+        "stats_channel_id": "77_ts_abc123",
+        "channel_id": 77,
+        "channel_uuid": "bbbbbbbb-2222-3333-4444-555555555555",
+        "channel_name": "XX - TIDE TV",
+        "programme_start": "2026-01-01:19-00",
+        "paused": false,
+        "connection_count": 1,
+        "connections": [
+          {"client_id": "ts_abc123", "session_id": "ts_abc123", "ip_address": "192.0.2.10", "user_agent": "SofaPlayer/5.0", "user_id": "3", "username": "sofa", "connected_at": 1700000004.0, "duration": 30}
+        ]
+      }
+    ],
+    "total_connections": 1,
+    "timestamp": 1700000100.0
+  },
+  "timestamp": 1700000100.0
+}

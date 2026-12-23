@@ -1,0 +1,331 @@
+// Package browse is the catalog as one person sees it: cards with their marks,
+// Home, the guide, games, the walls and pages of films and shows, search and what
+// they keep. Everything is answered from the current catalog snapshot and the
+// store, never from the engine.
+package browse
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/catalog"
+	"github.com/Exploitacious/tallylamp/internal/copies"
+	"github.com/Exploitacious/tallylamp/internal/img"
+	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/store"
+)
+
+// House is what the playing side of the server knows and a page shows. All of it
+// is answered from memory.
+type House interface {
+	// Line is the lamp as this person may see it.
+	Line(who model.Viewer) *api.Line
+	// Films lists every film and episode with bytes on the disk, last watched first.
+	Films() []model.FilmStatus
+	// Film is one of them; zero when nothing of it is here.
+	Film(src model.SourceID) model.FilmStatus
+	// Recordings lists those this person may see, running and coming ones first.
+	Recordings(who model.Viewer) []api.Recording
+	// Reel is what the disk holds of a channel, newest stretch first.
+	Reel(channel string) []model.Stretch
+	// Measured is what playing a source really showed.
+	Measured(src model.SourceID) (model.Quality, bool)
+	// Limits are what a screen outside the house may use, in kbit/s (0: no limit), and what the
+	// provider has sent lately, in bytes per second (0: not known).
+	Limits() (awayKbps int, speed int64)
+}
+
+// Config is what New needs.
+type Config struct {
+	Catalog *catalog.Catalog
+	Store   *store.Store
+	Log     *slog.Logger
+	Images  func() *img.Service // nil: no artwork
+	House   House               // nil: nothing plays, nothing is in the house
+	Now     func() time.Time    // nil: the clock
+}
+
+// Browse answers. All methods are safe for concurrent use.
+type Browse struct {
+	cat    *catalog.Catalog
+	st     *store.Store
+	log    *slog.Logger
+	images func() *img.Service
+	house  House
+	now    func() time.Time
+
+	mu     sync.Mutex
+	people map[string]*person
+	picks  map[pickKey]*picks
+
+	games   []trait // of the events of gamesOf
+	gamesOf *catalog.Live
+}
+
+// New returns a Browse over a catalog.
+func New(c Config) (*Browse, error) {
+	if c.Catalog == nil || c.Store == nil || c.Log == nil {
+		return nil, errors.New("browse: a catalog, a store and a log are required")
+	}
+	b := &Browse{cat: c.Catalog, st: c.Store, log: c.Log, images: c.Images, house: c.House, now: c.Now,
+		people: map[string]*person{}, picks: map[pickKey]*picks{}}
+	if b.images == nil {
+		b.images = func() *img.Service { return nil }
+	}
+	if b.house == nil {
+		b.house = nobody{}
+	}
+	if b.now == nil {
+		b.now = time.Now
+	}
+	return b, nil
+}
+
+// Meet sets the playing side when it is made after this one. Call it before the
+// first request.
+func (b *Browse) Meet(h House) { b.house = h }
+
+// nobody is a house without a playing side.
+type nobody struct{}
+
+func (nobody) Line(model.Viewer) *api.Line                   { return nil }
+func (nobody) Films() []model.FilmStatus                     { return nil }
+func (nobody) Film(model.SourceID) model.FilmStatus          { return model.FilmStatus{} }
+func (nobody) Recordings(model.Viewer) []api.Recording       { return nil }
+func (nobody) Reel(string) []model.Stretch                   { return nil }
+func (nobody) Limits() (int, int64)                          { return 0, 0 }
+func (nobody) Measured(model.SourceID) (model.Quality, bool) { return model.Quality{}, false }
+
+// ---- people ----
+
+// person is what somebody decided, held in memory until they decide something
+// else. It never changes once it is built, except for the parts behind once.
+type person struct {
+	id        string
+	rev       uint64
+	reach     catalog.Reach
+	prefs     api.Prefs
+	wish      copies.Wish // the same, as copies are chosen by
+	favorites []store.Item
+	fav       map[string]bool
+	watchlist []store.Item
+	listed    map[string]bool
+	hidden    map[string]bool  // channels
+	groups    map[string]bool  // hidden provider groups
+	aside     map[string]int64 // shows not to offer, since when
+	follows   []store.Item
+	followed  map[string]bool
+	reminders []store.Reminder
+	lists     []store.List
+	marks     store.Marks
+	watched   []store.Watched // the last few months, newest first
+	watchedAt time.Time
+
+	mu   sync.Mutex
+	seen map[*catalog.Wall]catalog.Bits
+}
+
+// Reach is how far a profile sees into the catalog.
+func Reach(kind, sees string) catalog.Reach {
+	switch {
+	case kind == store.Adult:
+		return catalog.Everyone
+	case sees == store.SeesFamily:
+		return catalog.Family
+	}
+	return catalog.Kids
+}
+
+// historyAge is how long the copy of somebody's history may lag behind: it only
+// tells what they usually watch, and playing adds to it every few seconds.
+const historyAge = 10 * time.Minute
+
+// person reads what a profile decided, from memory when nothing changed.
+func (b *Browse) person(ctx context.Context, id string) (*person, error) {
+	rev := b.st.Rev(id) // before reading: a change while we read is then seen next time
+	b.mu.Lock()
+	p := b.people[id]
+	b.mu.Unlock()
+	if p != nil && p.rev == rev && b.now().Sub(p.watchedAt) < historyAge {
+		return p, nil
+	}
+	pr, err := b.st.Profile(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	old := p
+	p = &person{id: id, rev: rev, reach: Reach(pr.Kind, pr.Sees), fav: map[string]bool{}, listed: map[string]bool{}, hidden: map[string]bool{},
+		groups: map[string]bool{}, aside: map[string]int64{}, followed: map[string]bool{}, seen: map[*catalog.Wall]catalog.Bits{}, watchedAt: b.now()}
+	var hidden []store.Item
+	for _, read := range []func() error{
+		func() (err error) { p.prefs, err = api.ReadPrefs(ctx, b.st, id); p.wish = p.prefs.Wish(); return },
+		func() (err error) { p.favorites, err = b.st.Favorites(ctx, id); return },
+		func() (err error) { p.watchlist, err = b.st.Watchlist(ctx, id); return },
+		func() (err error) { hidden, err = b.st.Hidden(ctx, id); return },
+		func() (err error) { p.follows, err = b.st.Follows(ctx, id); return },
+		func() (err error) { p.reminders, err = b.st.Reminders(ctx, id); return },
+		func() (err error) { p.lists, err = b.st.Lists(ctx, id); return },
+		func() (err error) { p.marks, err = b.st.SeenMarks(ctx, id); return },
+		func() (err error) {
+			if old != nil && old.rev == rev {
+				p.watched = nil
+			}
+			p.watched, _, err = b.st.History(ctx, id, 0, 400)
+			return
+		},
+	} {
+		if err := read(); err != nil {
+			return nil, fmt.Errorf("browse: reading what a person saved: %w", err)
+		}
+	}
+	for _, it := range p.favorites {
+		p.fav[it.Key] = true
+	}
+	for _, it := range p.watchlist {
+		p.listed[it.Key] = true
+	}
+	for _, it := range p.follows {
+		p.followed[it.Key] = true
+	}
+	for _, it := range hidden {
+		switch kind, rest, _ := strings.Cut(it.Key, ":"); kind + ":" {
+		case "group:":
+			p.groups[rest] = true
+		case store.SetAside:
+			p.aside[rest] = it.Added
+		default:
+			p.hidden[it.Key] = true
+		}
+	}
+	b.mu.Lock()
+	b.people[id] = p
+	b.mu.Unlock()
+	return p, nil
+}
+
+// hides reports whether a person does not want to see a channel in lists. One in
+// several provider groups goes only when they hid all of them.
+func (p *person) hides(c *model.Channel) bool {
+	if p.hidden[c.Key] {
+		return true
+	}
+	if len(p.groups) == 0 || len(c.Groups) == 0 {
+		return false
+	}
+	for _, g := range c.Groups {
+		if !p.groups[g] {
+			return false
+		}
+	}
+	return true
+}
+
+// seenOn lists what they have watched of a wall, for the "unseen" filter.
+func (p *person) seenOn(w *catalog.Wall, s *catalog.Snapshot) catalog.Bits {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if b, ok := p.seen[w]; ok {
+		return b
+	}
+	b := catalog.NewBits(len(w.Titles))
+	for key, m := range p.marks {
+		if i, ok := s.TitleAt(key); ok && m.Seen && i >= w.First && i < w.First+len(w.Titles) {
+			b.Set(i - w.First)
+		}
+	}
+	if len(p.seen) > 2 { // walls of older snapshots
+		clear(p.seen)
+	}
+	p.seen[w] = b
+	return b
+}
+
+// ---- one request ----
+
+// view is one answer being made: a snapshot, a person and a moment, so that
+// everything on a page agrees.
+type view struct {
+	b   *Browse
+	s   *catalog.Snapshot
+	p   *person
+	who model.Viewer
+	im  *img.Service
+	at  time.Time
+	now int64
+
+	known map[*catalog.Wall]*catalog.Formats
+	here  map[string]bool // keys of what is whole on the disk; built when first asked
+}
+
+func (b *Browse) view(ctx context.Context, who model.Viewer) (*view, error) {
+	p, err := b.person(ctx, who.Profile)
+	if err != nil {
+		return nil, err
+	}
+	at := b.now()
+	return &view{b: b, s: b.cat.Current(), p: p, who: who, im: b.images(), at: at, now: at.Unix()}, nil
+}
+
+// may reports whether this person may see and play a key.
+func (v *view) may(key string) bool { return v.s.Allows(v.p.reach, key) }
+
+// forAdults reports whether something is for adults only. Home, games and numbers
+// leave it out for everybody: it is there when it is asked for by its own name.
+func (v *view) forAdults(key string) bool {
+	return !v.s.Allows(catalog.Family, key) && v.s.Has(rootOf(key))
+}
+
+func rootOf(key string) string {
+	root, _ := catalog.Root(key)
+	return root
+}
+
+// zone is the household's.
+func (v *view) zone() *time.Location { return v.s.Settings.Zone }
+
+// speaks reports whether a title has a copy in a language of theirs.
+func (v *view) speaks(t *model.Title) bool {
+	return len(t.Langs) == 0 || slices.ContainsFunc(t.Langs, func(l string) bool { return slices.Contains(v.p.prefs.Languages, l) })
+}
+
+// inHouse reports whether something plays without the line.
+func (v *view) inHouse(key string) bool {
+	if v.here == nil {
+		v.here = map[string]bool{}
+		for _, f := range v.b.house.Films() {
+			if f.Complete {
+				if key, ok := v.keyOf(f.Source); ok {
+					v.here[key] = true
+				}
+			}
+		}
+	}
+	return v.here[key]
+}
+
+// keyOf names what a source on the disk is: a film, or an episode of a show whose
+// details have been read.
+func (v *view) keyOf(src model.SourceID) (string, bool) {
+	if key, ok := v.b.cat.EpisodeKey(src); ok {
+		return key, true
+	}
+	return v.s.KeyOf(src)
+}
+
+// ---- answers that are refusals ----
+
+func gone(what string) error {
+	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " isn't here anymore."}
+}
+
+func bad(message string) error {
+	return &api.Fail{Status: http.StatusBadRequest, Code: "bad_request", Message: message}
+}

@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { distance, recover, watchFocus } from './engine';
+import { KEYMAP } from './keymap';
+import { nameOf } from './keys';
+
+const box = (x: number, y: number, w = 100, h = 50) => new DOMRect(x, y, w, h);
+const press = (key: string, more: Partial<KeyboardEvent> = {}) =>
+  nameOf({ key, keyCode: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...more });
+
+describe('distance', () => {
+  it('is infinite the wrong way', () => {
+    expect(distance(box(200, 0), box(0, 0), 'right')).toBe(Infinity);
+    expect(distance(box(0, 100), box(0, 0), 'down')).toBe(Infinity);
+  });
+  it('prefers the same row to something closer on another', () => {
+    const from = box(0, 0);
+    expect(distance(from, box(400, 0), 'right')).toBeLessThan(distance(from, box(110, 80), 'right'));
+  });
+  it('goes straight down before it goes sideways', () => {
+    const from = box(300, 0);
+    expect(distance(from, box(300, 200), 'down')).toBeLessThan(distance(from, box(0, 120), 'down'));
+  });
+  it('reaches a wide row from anywhere above it', () => {
+    expect(distance(box(900, 0), box(0, 100, 1200, 60), 'down')).toBeLessThan(Infinity);
+  });
+});
+
+describe('keys', () => {
+  it('knows remotes by name and by code', () => {
+    expect(press('GoBack')).toBe('Back');
+    expect(press('Unidentified', { keyCode: 461 })).toBe('Back');
+    expect(press('Unidentified', { keyCode: 10009 })).toBe('Back');
+    expect(press('MediaPlayPause')).toBe('MediaPlayPause');
+  });
+  it('writes modifiers one way', () => {
+    expect(press('K', { ctrlKey: true, shiftKey: true })).toBe('Mod+k');
+    expect(press('?', { shiftKey: true })).toBe('?');
+    expect(press('F10', { shiftKey: true })).toBe('Shift+F10');
+    expect(press(' ')).toBe('Space');
+    expect(press('M', { shiftKey: true })).toBe('m');
+  });
+  it('gives every key one meaning in a scope', () => {
+    for (const scope of ['global', 'guide', 'player'] as const) {
+      const all = KEYMAP.filter((b) => b.scope === scope).flatMap((b) => [...b.keys] as string[]);
+      expect(all.filter((k, i) => all.indexOf(k) !== i)).toEqual([]);
+    }
+  });
+});
+
+describe('something in focus that is taken away', () => {
+  it('hands the focus to the nearest thing in the same row', () => {
+    document.body.innerHTML = '<main></main>';
+    const main = document.querySelector('main')!;
+    const put = (name: string, x: number, y: number) => {
+      const b = document.createElement('button');
+      b.id = name;
+      const r = box(x, y);
+      b.getBoundingClientRect = () => r;
+      b.getClientRects = () => [r] as unknown as DOMRectList;
+      main.append(b);
+      return b;
+    };
+    put('top', 200, 0);
+    const gone = put('gone', 200, 100);
+    put('next', 310, 100);
+    put('below', 200, 200);
+    const stop = watchFocus();
+    gone.focus();
+    expect(recover()).toBe(false); // nothing is lost yet
+    gone.remove();
+    expect(recover()).toBe(true);
+    expect(document.activeElement?.id).toBe('next');
+    stop();
+  });
+});

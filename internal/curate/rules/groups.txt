@@ -1,0 +1,67 @@
+# Words in a provider's group name, and what they say about its channels.
+# words | hue or "-" | kind: loop = one-show and themed channels, event = slots, empty = ordinary
+news | news |
+weather | news |
+sport | sport |
+sports | sport |
+deportes | sport |
+football | sport |
+soccer | sport |
+tennis | sport |
+rugby | sport |
+cricket | sport |
+darts | sport |
+golf | sport |
+racing | sport |
+formula 1 | sport |
+f1 | sport |
+nfl | sport |
+nba | sport |
+wnba | sport |
+nhl | sport |
+ahl | sport |
+mlb | sport |
+milb | sport |
+mls | sport |
+ncaaf | sport |
+ncaab | sport |
+ufc | sport |
+ufc and mma | sport |
+espn plus | sport |
+btn plus | sport |
+flo sports | sport |
+league one | sport |
+league two | sport |
+league | sport |
+championship | sport |
+ligue 1 | sport |
+la liga | sport |
+serie a | sport |
+bundesliga | sport |
+liga portugal | sport |
+euroleague | sport |
+spfl | sport |
+setanta | sport |
+dazn | sport |
+viaplay | sport |
+dirtvision | sport |
+ppv | sport |
+movies | film |
+movie | film |
+cinema | film |
+films | film |
+premium | film |
+hollywood | film | loop
+shows | - | loop
+24 7 | - | loop
+relax | docs | loop
+kids | kids |
+children | kids |
+enfants | kids |
+documentary | docs |
+documentaries | docs |
+documentaire | docs |
+music | music |
+musique | music |
+concerts | music |
+christmas | film | loop

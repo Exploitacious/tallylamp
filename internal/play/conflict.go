@@ -1,0 +1,521 @@
+package play
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/model"
+)
+
+// troubleFor turns why nothing plays into the sheet for it.
+func (p *Player) troubleFor(ctx context.Context, who model.Viewer, it *item, err error) *api.Conflict {
+	if err == nil && it.odd > 0 {
+		return p.unexpected(who, it)
+	}
+	if said, ok := errors.AsType[*Problem](err); ok {
+		if ch, known := p.d.Catalog.Channel(it.key); known && said.Code == CannotShow && it.explicit && len(ch.Variants) > 1 {
+			// They picked this one. What the others have is worth a try, and it is theirs to say.
+			return p.sheet(who, said.Message, "", api.ConflictOption{ID: "other", Label: sayOtherFeed, Target: &api.Target{Key: it.key}}, again)
+		}
+		return p.without(who, it, said.Message) // it knows better than we do why
+	}
+	b, busy := errors.AsType[*model.Busy](err)
+	if busy && !b.Unknown {
+		return p.busyWith(who, it, b)
+	}
+	if busy || errors.Is(err, model.ErrLineBusy) {
+		// The provider refused although nobody was seen. Look once more: whoever took
+		// it a moment ago may show up now.
+		look, cancel := context.WithTimeout(ctx, 3*time.Second)
+		p.d.Line.Look(look)
+		cancel()
+		if st := p.d.Line.Status(); len(st.Others) > 0 && st.Grant == "" {
+			return p.busyWith(who, it, &model.Busy{Holder: st.Use, CanTake: who.Adult})
+		}
+		return p.sheet(who, sayUnseen, "", again)
+	}
+	if errors.Is(err, errSlow) && it.odd == 0 {
+		return p.without(who, it, sayDown)
+	}
+	if errors.Is(err, model.ErrUnavailable) && it.odd == 0 { // else it has just sent another copy
+		return p.sheet(who, sayDown, "", again) // for every copy alike
+	}
+	// It said no, or what it sent has no picture in it: the provider is there, this isn't.
+	return p.without(who, it, it.notComing())
+}
+
+var again = api.ConflictOption{ID: "again", Label: sayAgain}
+
+// sheet adds what every sheet has: who has the line, and what plays right now.
+func (p *Player) sheet(who model.Viewer, title, body string, options ...api.ConflictOption) *api.Conflict {
+	c := &api.Conflict{Title: title, Body: body, Holder: p.LineFor(who), Options: options}
+	c.ID = c.Holder.Holder
+	if c.Options == nil {
+		c.Options = []api.ConflictOption{}
+	}
+	// The big button never stops anybody.
+	if i := slices.IndexFunc(options, func(o api.ConflictOption) bool { return !o.Stops }); i >= 0 {
+		options[i].Primary = true
+	}
+	c.Free = p.playsNow(who)
+	return c
+}
+
+// playsNow is docs/LINE.md rule 5: the channel that is on, then what is on the disk.
+func (p *Player) playsNow(who model.Viewer) []api.Card {
+	var out []api.Card
+	if _, ch, on := p.d.Live.OnAir(); on && p.d.Catalog.Allowed(who.Profile, ch) {
+		if c, ok := p.d.Catalog.Card(who.Profile, ch); ok {
+			out = append(out, c)
+		}
+	}
+	return append(out, p.d.Catalog.InHouse(who.Profile, 8)...)
+}
+
+// holding is the holder as one person may hear about it.
+type holding struct {
+	use     model.LineUse
+	channel string // "ESPN"
+	what    string // "Bake Off", or the channel when the guide doesn't know
+	known   bool   // this person may hear what it is, and join it
+	ask     bool   // there is a person here to ask
+	no      string // unless they have just said no: the sentence for that
+}
+
+// heard is a title inside a sentence that has named something already: "Noor switched to
+// something else", for somebody who is not to know what.
+func (h holding) heard() string {
+	if h.channel == something {
+		return somethingElse
+	}
+	return h.channel
+}
+
+func (p *Player) hear(who model.Viewer, use model.LineUse) holding {
+	h := holding{use: use, channel: use.Title, what: use.Title}
+	key := use.Key
+	if key == "" {
+		key = use.Channel
+	}
+	h.known = use.Title != "" && (who.Adult || (key != "" && p.d.Catalog.Allowed(who.Profile, key)))
+	if !h.known {
+		h.channel, h.what = something, something
+	} else if use.Channel != "" && (use.Use == model.UseLive || use.Use == model.UseExternal) { // else it is no program of this moment
+		now := time.Now()
+		if pr := p.d.Catalog.Programs(use.Channel, now, now.Add(time.Second)); len(pr) > 0 && pr[0].Title != "" {
+			h.what = pr[0].Title
+		}
+	}
+	for _, v := range use.Viewers {
+		h.ask = h.ask || (!v.External && v.Profile != who.Profile)
+	}
+	h.no = p.toldNo(who, use.Viewers)
+	h.ask = h.ask && h.no == "" && use.External == nil && use.Use != model.UseRecording
+	return h
+}
+
+// named is what a sheet says it would stop: people's screens, and other apps with
+// what they are showing. An app that has moved on to something else is not what was
+// confirmed.
+func named(use model.LineUse, others []model.ExternalUse) []string {
+	var out []string
+	for _, v := range use.Viewers {
+		if !v.External {
+			out = append(out, "screen "+v.Screen)
+		}
+	}
+	if use.External != nil {
+		others = append(others[:len(others):len(others)], *use.External)
+	}
+	for _, u := range others {
+		what := string(u.Source)
+		if what == "" {
+			what = u.Title
+		}
+		out = append(out, "app "+u.Client+" "+what)
+	}
+	return out
+}
+
+// holderID names whoever has the line, for as long as they have it: our own grant, or
+// the other app and what it shows.
+func holderID(st model.LineStatus) string {
+	name := "g" + st.Grant
+	if st.Grant == "" {
+		if name = strings.Join(named(st.Use, nil), "\n"); name == "" {
+			return ""
+		}
+	}
+	sum := sha256.Sum256([]byte(name))
+	return hex.EncodeToString(sum[:6])
+}
+
+// confirmed reports whether the last sheet this screen saw named everything that
+// taking the line would stop now. Somebody who came on since then was not in the
+// sentence that was confirmed, so there has to be a new one.
+func (p *Player) confirmed(screen string) bool {
+	st := p.d.Line.Status()
+	now := named(st.Use, st.Others)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	shown, ok := p.shown[screen]
+	delete(p.shown, screen) // good once
+	return ok && !slices.ContainsFunc(now, func(n string) bool { return n != "screen "+screen && !slices.Contains(shown, n) })
+}
+
+func (p *Player) show(screen string, use model.LineUse) {
+	names := named(use, nil)
+	if st := p.d.Line.Status(); st.Grant != "" { // apps that share the channel would lose it too
+		names = named(use, st.Others)
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.shown[screen] = names
+}
+
+// heardTitle is what another app shows, as far as this person may hear it.
+func (p *Player) heardTitle(who model.Viewer, u *model.ExternalUse) string {
+	key := cmp.Or(u.Channel, u.Key)
+	if u.Title == "" || !who.Adult && (key == "" || !p.d.Catalog.Allowed(who.Profile, key)) {
+		return something
+	}
+	return u.Title
+}
+
+// titleFor is a title in a sentence for somebody it may not be for.
+func (p *Player) titleFor(who model.Viewer, key, title string) string {
+	if title == "" || !who.Adult && !p.d.Catalog.Allowed(who.Profile, key) {
+		return somethingElse
+	}
+	return title
+}
+
+// whyLost is the sentence for a screen whose stream was given to somebody. A child reads
+// who it was and never what a grown-up put on, and nobody reads their own name.
+func (p *Player) whyLost(who model.Viewer, title string, e model.LineEnd) string {
+	c := e.For
+	switch {
+	case e.To != nil:
+		return saySwitched(e.To.Client, p.titleFor(who, cmp.Or(e.To.Channel, e.To.Key), e.To.Title))
+	case c.Priority == model.PriRecording && !who.Adult && !p.d.Catalog.Allowed(who.Profile, cmp.Or(c.Channel, c.Key)):
+		return sayRecordingNeedsIt
+	case c.Priority == model.PriPerson && c.Title != "":
+		what := p.titleFor(who, cmp.Or(c.Key, c.Channel), c.Title)
+		if own(who, e.By) {
+			return sayYouSwitched(what, e.By.Where)
+		}
+		return saySwitched(e.By.Name, what)
+	case e.Reason == "":
+		return title + " stopped. " + sayPlaceHeld
+	}
+	if rest, is := strings.CutPrefix(e.Reason, e.By.Name+" "); is && own(who, e.By) {
+		return "You " + rest
+	}
+	return e.Reason
+}
+
+// afterTheTV is what somebody can do whose stream the TV has just ended.
+func (p *Player) afterTheTV(who model.Viewer, u *model.ExternalUse, back *api.Target) []api.ConflictOption {
+	use := model.LineUse{
+		Use: model.UseExternal, Source: u.Source, Channel: u.Channel, Key: cmp.Or(u.Channel, u.Key), Title: u.Title, External: u,
+		Viewers: []model.Viewer{{Name: u.Client, Where: u.Client, External: true}},
+	}
+	p.show(who.Screen, use)
+	var out []api.ConflictOption
+	if what := p.heardTitle(who, u); what != something && u.Channel != "" && u.Sharable {
+		out = append(out, api.ConflictOption{ID: "join", Label: sayWatchToo(what), Target: joinTarget(use), Primary: true})
+	}
+	if who.Adult {
+		out = append(out, api.ConflictOption{ID: "switch", Label: sayTakeBack, Note: sayStops(who, use), Confirm: confirmOf(who, use), Stops: true, Target: back})
+	}
+	return out
+}
+
+// confirmOf is what a second press says before an app outside is stopped: whoever sits in
+// front of it cannot be asked, and would lose the picture to one tap. Empty when nobody
+// but screens here is stopped, who can be asked and keep their place.
+func confirmOf(who model.Viewer, use model.LineUse) string {
+	if _, apps := company(who, use.Viewers); len(apps) > 0 {
+		return sayStopNow(apps)
+	}
+	return ""
+}
+
+// busyWith is the table in docs/LINE.md.
+func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Conflict {
+	p.show(who.Screen, b.Holder)
+	h := p.hear(who, b.Holder)
+	use := h.use
+	join := func(label string) []api.ConflictOption {
+		if !h.known || use.Channel == "" || (use.Use != model.UseLive && use.Use != model.UseRecording && (use.External == nil || !use.External.Sharable)) {
+			return nil
+		}
+		return []api.ConflictOption{{ID: "join", Label: label, Target: joinTarget(use)}}
+	}
+	when := func(ok bool, o api.ConflictOption) []api.ConflictOption {
+		if !ok {
+			return nil
+		}
+		return []api.ConflictOption{o}
+	}
+
+	switch {
+	case use.Use == model.UseRecording:
+		zone := p.o.Zone()
+		opts := []api.ConflictOption{}
+		if rec, on := p.d.Recordings.Running(); on && h.known {
+			start := 0.0
+			opts = append(opts, api.ConflictOption{ID: "from-start", Label: sayFromStart, Target: &api.Target{Key: recordingKey(rec), At: &start}})
+			opts = append(opts, api.ConflictOption{ID: "live", Label: sayLive, Target: joinTarget(use)})
+		}
+		opts = append(opts, when(who.Adult, api.ConflictOption{ID: "stop-recording", Label: sayStopRec, Stops: true})...)
+		opts = append(opts, api.ConflictOption{ID: "notify", Label: sayTellDone})
+		title := SayRecording(h.what)
+		if !use.Until.IsZero() {
+			title = sayRecordingUntil(h.what, Clock(use.Until.In(zone), p.clock24(who)))
+		}
+		return p.sheet(who, title, "", opts...)
+
+	case use.Use == model.UseExternal:
+		where := appOf(use.Viewers)
+		title, body, note := sayAppHas(where, h.channel), sayOnlyOne, sayStops(who, use)
+		if h.known && use.External != nil && !use.External.Sharable { // a film: nobody "watches CNN" there
+			title = sayIsOn(h.what, where)
+		}
+		if b.CanTake && p.forKids(use.Key) {
+			body, note = sayLittleOne+" "+body, sayStopsKids(where)
+		}
+		opts := slices.Concat(
+			join(sayWatchToo(h.channel)),
+			when(b.CanTake, api.ConflictOption{ID: "switch", Label: saySwitchTo(it.title), Note: note, Confirm: confirmOf(who, use), Stops: true}),
+			when(true, api.ConflictOption{ID: "notify", Label: sayTellFree}),
+		)
+		return p.sheet(who, title, body, opts...)
+
+	case use.Use == model.UseFilm:
+		opts := slices.Concat(
+			when(true, api.ConflictOption{ID: "after", Label: sayWhenIn}),
+			when(b.CanTake, api.ConflictOption{ID: "start-now", Label: sayStartNow, Note: sayMayPause(who, use, nounOf(use.Key)), Stops: true}),
+			when(!b.CanTake && h.ask, api.ConflictOption{ID: "ask", Label: sayAsk}),
+		)
+		return p.sheet(who, sayComingIn(h.what, who, use, p.leftOf(use.Source)), h.no, opts...)
+
+	case it.way == wayFilm:
+		opts := slices.Concat(
+			when(true, api.ConflictOption{ID: "after", Label: sayBringLater}),
+			when(b.CanTake, api.ConflictOption{ID: "start-now", Label: sayStartNow, Note: sayPauses(h.channel, who, use), Confirm: confirmOf(who, use), Stops: true}),
+			when(!b.CanTake && h.ask, api.ConflictOption{ID: "ask", Label: sayAsk}),
+		)
+		return p.sheet(who, sayNeeds(it.title, p.takes(it)), h.no, opts...)
+	}
+
+	opts := slices.Concat(
+		join(sayWatchIt),
+		when(h.ask, api.ConflictOption{ID: "ask", Label: sayAsk}),
+		when(b.CanTake, api.ConflictOption{ID: "switch", Label: saySwitchNow, Note: sayStops(who, use), Confirm: confirmOf(who, use), Stops: true}),
+		when(h.no != "", api.ConflictOption{ID: "notify", Label: sayTellFree}),
+	)
+	return p.sheet(who, sayWatching(who, use, h.what), h.no, opts...)
+}
+
+func (p *Player) forKids(key string) bool {
+	n, ok := p.d.Catalog.(Nursery)
+	return ok && n.ForKids(key)
+}
+
+// saidNo is the sheet after somebody was asked and kept watching.
+func (p *Player) saidNo(who model.Viewer, use model.LineUse, by model.Viewer) *api.Conflict {
+	p.show(who.Screen, use)
+	h := p.hear(who, use)
+	var opts []api.ConflictOption
+	if h.known && use.Channel != "" {
+		opts = append(opts, api.ConflictOption{ID: "join", Label: sayWatchIt, Target: joinTarget(use)})
+	}
+	if who.Adult {
+		opts = append(opts, api.ConflictOption{ID: "switch", Label: saySwitchNow, Note: sayStops(who, use), Confirm: confirmOf(who, use), Stops: true})
+	}
+	// There is always something to press: a child who may neither join nor take over is not
+	// left with a sentence and an empty player.
+	opts = append(opts, api.ConflictOption{ID: "notify", Label: sayTellFree})
+	return p.sheet(who, sayStillWatching(by.Name), "", opts...)
+}
+
+// joinTarget is what plays what is on: the game when it is one, so that it is
+// remembered as the game and not as the channel it happened to be on.
+func joinTarget(use model.LineUse) *api.Target {
+	if strings.HasPrefix(use.Key, "e:") {
+		return &api.Target{Key: use.Key}
+	}
+	return &api.Target{Key: use.Channel}
+}
+
+func nounOf(key string) string {
+	if strings.HasPrefix(key, "s:") {
+		return "show"
+	}
+	return "movie"
+}
+
+// leftOf is how long a film that is coming in still needs.
+func (p *Player) leftOf(src model.SourceID) time.Duration {
+	st := p.d.Films.Status(src)
+	if left := time.Until(st.ETA); !st.ETA.IsZero() && left > 0 {
+		return left
+	}
+	return p.transfer(st.Total - st.Have)
+}
+
+// takes is how long a film needs to come in, from its size or a fair guess at it.
+func (p *Player) takes(it *item) time.Duration {
+	src := it.tries[0].src
+	if st := p.d.Films.Status(src); st.Total > 0 {
+		return p.transfer(st.Total - st.Have)
+	}
+	kbps := 3000.0
+	if q, ok := p.d.Store.Measured(src); ok && q.Kbps > 0 {
+		kbps = float64(q.Kbps)
+	}
+	return p.transfer(int64(it.dur * kbps * 1000 / 8))
+}
+
+func (p *Player) transfer(bytes int64) time.Duration {
+	p.mu.Lock()
+	rate := p.bytesSec
+	p.mu.Unlock()
+	if bytes <= 0 || rate <= 0 {
+		return 0
+	}
+	return time.Duration(float64(bytes) / float64(rate) * float64(time.Second))
+}
+
+func (p *Player) clock24(who model.Viewer) bool {
+	ctx, cancel := context.WithTimeout(p.ctx, time.Second)
+	defer cancel()
+	prefs, err := p.d.Store.Prefs(ctx, who.Profile)
+	return err == nil && prefs.Clock24 // unreadable: the way most people here read a clock
+}
+
+// ---- the lamp ----
+
+// filmOn finishes the card of what another app plays: which episode it is, and for a film
+// that is in no list at least its name.
+func filmOn(c *api.Card, use model.LineUse) *api.Card {
+	if c == nil {
+		if use.External.Sharable {
+			return nil
+		}
+		return &api.Card{Kind: "film", Title: use.Title, Hue: model.HueFilm}
+	}
+	if part := strings.Split(c.Key, "/"); c.Kind == "episode" && len(part) == 3 {
+		on := *c
+		on.Sub = strings.TrimSuffix("S"+part[1]+" E"+part[2]+", "+c.Sub, ", ")
+		return &on
+	}
+	return c
+}
+
+// LineNow is LineFor for whoever just asks, without a screen that listens: home automation
+// does. While nobody listens nobody looks who is on, so this does, unless somebody has in the
+// last few seconds. Everybody who asks at that moment waits for the same answer, and not long.
+func (p *Player) LineNow(ctx context.Context, who model.Viewer) api.Line {
+	if st := p.d.Line.Status(); st.Sees && time.Since(st.Checked) > lampAge {
+		look, cancel := context.WithTimeout(ctx, lampWait)
+		p.d.Line.Look(look)
+		cancel()
+	}
+	return p.LineFor(who)
+}
+
+// LineFor is the line as one person may see it: GET /api/line and the "line" event.
+func (p *Player) LineFor(who model.Viewer) api.Line {
+	st := p.d.Line.Status()
+	l := api.Line{State: string(st.State), Say: sayFree, Holder: holderID(st)}
+	if r, ok := p.d.Recordings.Upcoming(); ok && p.d.Catalog.Allowed(who.Profile, r.Channel) {
+		l.Next = &r
+	}
+	use := st.Use
+	if use.Use == "" {
+		if st.State == model.LineUnknown {
+			l.Say = sayBlind
+		}
+		return l
+	}
+	if st.Grant != "" && len(use.Viewers) == 0 && use.Use != model.UseRecording && use.Use != model.UseFetch {
+		// Our own stream with nobody left on it: it is being let go, and gives way to anybody.
+		l.State, l.Holder = string(model.LineFree), ""
+		return l
+	}
+	h := p.hear(who, use)
+	l.Use, l.Since, l.CanStop = use.Use, use.Since.Unix(), who.Adult
+	l.Viewers = use.Viewers
+	if !use.Until.IsZero() {
+		l.Until = use.Until.Unix()
+	}
+	l.Mine = slices.ContainsFunc(use.Viewers, func(v model.Viewer) bool { return v.Screen != "" && v.Screen == who.Screen })
+	l.Taken = p.takenFor(who, st, l.Mine)
+	here, apps := company(model.Viewer{}, use.Viewers)
+	if len(here) > 0 || len(apps) > 1 { // the lamp names a single app already
+		l.Watching = capital(list(slices.Concat(here, apps)))
+	}
+	if who.Adult {
+		l.Stops = sayStops(model.Viewer{Profile: who.Profile}, use)
+	}
+	where := anotherApp
+	if len(use.Viewers) > 0 {
+		if w := use.Viewers[0].Where; w != "" {
+			where = w
+		}
+		l.Where = where
+	}
+	key := use.Channel
+	if key == "" || use.Use == model.UseFilm || use.Use == model.UseFetch {
+		key = use.Key
+	}
+	if h.known && key != "" {
+		if c, ok := p.d.Catalog.Card(who.Profile, key); ok {
+			l.Card = &c
+		}
+		live := use.Use == model.UseLive || use.Use == model.UseRecording || (use.External != nil && use.External.Sharable)
+		if live && use.Channel != "" && !l.Mine {
+			l.Join = joinTarget(use)
+		}
+	}
+	if use.External != nil && h.known {
+		l.Card = filmOn(l.Card, use)
+	}
+	if u := use.External; u != nil && who.Adult && p.o.Unnamed != nil && p.o.Unnamed(u.Addr) {
+		l.Unnamed = &api.Unnamed{Addr: u.Addr, Say: u.Client}
+	}
+	switch use.Use {
+	case model.UseRecording:
+		l.Say = SayRecording(h.what)
+	case model.UseFetch:
+		l.Say = sayBringing(h.what, p.leftOf(use.Source))
+	default:
+		l.Say = sayLamp(where, h.channel)
+	}
+	if use.Use == model.UseFilm || use.Use == model.UseFetch {
+		fs := p.d.Films.Status(use.Source)
+		f := &api.FetchLine{}
+		if l.Card != nil {
+			f.Card = *l.Card
+		} else {
+			f.Card = api.Card{Kind: "film", Title: h.what}
+		}
+		if fs.Total > 0 {
+			f.Part = float64(fs.Have) / float64(fs.Total)
+		}
+		if !fs.ETA.IsZero() {
+			f.ETA = fs.ETA.Unix()
+		}
+		l.Fetch = f
+	}
+	return l
+}

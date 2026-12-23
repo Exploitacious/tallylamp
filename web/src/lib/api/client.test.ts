@@ -1,0 +1,97 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiError, ConflictError, imageFor } from './client';
+
+const answer = (status: number, body: unknown) =>
+  new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+const serve = (fn: (url: string, init: RequestInit) => Response | Promise<Response>) => {
+  const spy = vi.fn((url: string, init: RequestInit) => Promise.resolve(fn(url, init)));
+  vi.stubGlobal('fetch', spy);
+  return spy;
+};
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('the client', () => {
+  it('uses the sentence the server wrote', async () => {
+    serve(() => answer(403, { error: { code: 'wrong_pin', message: "That isn't the PIN." } }));
+    await expect(api.chooseProfile({ id: 'p1' })).rejects.toMatchObject({
+      status: 403,
+      code: 'wrong_pin',
+      message: "That isn't the PIN.",
+    });
+  });
+  it('turns a 409 from play into a question', async () => {
+    serve(() => answer(409, { title: 'Mila is watching', body: '', holder: {}, options: [] }));
+    await expect(api.play({ target: { key: 'c:us:x' }, caps: {} as never, quality: 'auto' })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+  });
+  it('does not mistake the page of something in between for an answer', async () => {
+    serve(() => answer(200, '<html>Sign in to the hotel</html>'));
+    await expect(api.boot()).rejects.toMatchObject({ code: 'not_json' });
+  });
+  it('asks a second time when a connection blinks, but not for what must happen once', async () => {
+    let n = 0;
+    const get = serve(() => {
+      if (n++ === 0) throw new TypeError('network changed');
+      return answer(200, { rows: [] });
+    });
+    await expect(api.home()).resolves.toEqual({ rows: [] });
+    expect(get).toHaveBeenCalledTimes(2);
+    const post = serve(() => {
+      throw new TypeError('down');
+    });
+    await expect(api.addList('Mine', [])).rejects.toMatchObject({ status: 0, code: 'unreachable' });
+    expect(post).toHaveBeenCalledTimes(1);
+    // Saying twice that something is a favorite, or what this one screen plays, is saying it once.
+    await expect(api.setFavorite('c:us:x', true)).rejects.toMatchObject({ code: 'unreachable' });
+    expect(post).toHaveBeenCalledTimes(3);
+    await expect(api.play({ target: { key: 'c:us:x' }, caps: {} as never, quality: 'auto' })).rejects.toMatchObject({
+      code: 'unreachable',
+    });
+    expect(post).toHaveBeenCalledTimes(5);
+  });
+  it('gives up at the deadline and says so', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      (_: string, init: RequestInit) =>
+        new Promise((_ok, no) =>
+          init.signal!.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError'))),
+        ),
+    );
+    const asked = api.home({ deadline: 1000 });
+    const seen = expect(asked).rejects.toMatchObject({ code: 'deadline' });
+    await vi.advanceTimersByTimeAsync(1500);
+    await seen;
+  });
+  it('passes on an abort as an abort', async () => {
+    vi.stubGlobal(
+      'fetch',
+      (_: string, init: RequestInit) =>
+        new Promise((_ok, no) =>
+          init.signal!.addEventListener('abort', () => no(new DOMException('aborted', 'AbortError'))),
+        ),
+    );
+    const stop = new AbortController();
+    const asked = api.search('x', false, { signal: stop.signal });
+    stop.abort();
+    await expect(asked).rejects.not.toBeInstanceOf(ApiError);
+  });
+  it('keeps keys whole and unsafe characters harmless', async () => {
+    const spy = serve(() => new Response(null, { status: 204 }));
+    await api.setSeen('s:show-2022/2/4', true);
+    expect(spy.mock.calls[0]![0]).toMatch(/api\/seen\/s%3Ashow-2022\/2\/4$/);
+    await api.setHidden('group:US | USA?', false);
+    expect(spy.mock.calls[1]![0]).toMatch(/hidden\/group%3AUS%20%7C%20USA%3F$/);
+    expect(spy.mock.calls[1]![1].method).toBe('DELETE');
+  });
+  it('asks for a picture no smaller than it is shown', () => {
+    vi.stubGlobal('devicePixelRatio', 2);
+    expect(imageFor('p1', 168)).toMatch(/\/img\/p1\/360$/);
+    vi.stubGlobal('devicePixelRatio', 1);
+    expect(imageFor('p1', 1400)).toMatch(/\/1280$/);
+  });
+});

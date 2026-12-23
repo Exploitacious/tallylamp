@@ -1,0 +1,272 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { session } from '../lib/api';
+  import type { Program } from '../lib/api/model';
+  import { clock } from '../lib/clock.svelte';
+  import { clockTime, dayName, left, span, through } from '../lib/format/time';
+  import { midnight } from '../lib/guide/axis';
+  import { canReplay, flagOf, menuOf, phaseOf, programs, replay, watch, type On } from '../lib/guide/programs.svelte';
+  import { look } from '../lib/look.svelte';
+  import { contextMenu, Icon, IconButton, Progress } from '../lib/ui';
+
+  /**
+   * One channel, day after day: what can still be watched above now, what comes below. Days are drawn when they come near, so a week
+   * of quarter hours costs no more than an evening.
+   */
+  interface Props {
+    on: On;
+    list: readonly Program[];
+    /** Opens what there is to say about one. */
+    onabout: (p: Program) => void;
+    /** A program somebody came for: it is brought into sight and marked. */
+    at?: number | undefined;
+    /** Past programs of a channel that can be played back: shown at once, or behind a button. */
+    past?: boolean;
+    /** Before something starts playing: where it was started from. */
+    onplay?: () => void;
+    /** Inside a sheet: it stands at now, and what is over is a pull away. */
+    inside?: boolean;
+  }
+  let { on, list, onabout, at, past = $bindable(true), onplay, inside = false }: Props = $props();
+
+  const now = $derived(clock.minute);
+  const h24 = $derived(session.prefs.clock24);
+  const shown = $derived(
+    list.filter((p) => p.e > now || (past && canReplay(on, p, now)) || (at !== undefined && p.s === at)),
+  );
+  const days = $derived.by(() => {
+    const out: { day: number; programs: Program[] }[] = [];
+    for (const p of shown) {
+      const day = midnight(p.s);
+      const last = out[out.length - 1];
+      if (last?.day === day) last.programs.push(p);
+      else out.push({ day, programs: [p] });
+    }
+    return out;
+  });
+  let box = $state<HTMLElement>();
+
+  /** Brings a moment to the top: now, a day, or the program somebody came for. */
+  export function show(t: number | 'now', behavior: ScrollBehavior = 'instant'): void {
+    const want =
+      t === 'now'
+        ? '[data-now]'
+        : box?.querySelector(`[data-s="${t}"]`)
+          ? `[data-s="${t}"]`
+          : `[data-day="${midnight(t)}"]`;
+    const el = box?.querySelector<HTMLElement>(want) ?? box?.querySelector<HTMLElement>('[data-s]');
+    el?.scrollIntoView({ block: 'start', behavior: look.lean ? 'instant' : behavior });
+  }
+  // At first it stands at what is on, or at what somebody came for.
+  let stood = false;
+  $effect(() => {
+    if (stood || !box || !shown.length) return;
+    stood = true;
+    void tick().then(() => {
+      if (at !== undefined || inside) show(at ?? 'now');
+    });
+  });
+
+  function press(p: Program) {
+    const phase = phaseOf(p, now);
+    if (phase === 'ahead' || (phase === 'past' && !canReplay(on, p, now))) return onabout(p);
+    onplay?.();
+    if (phase === 'on') watch(on, p);
+    else replay(on, p);
+  }
+  function record(p: Program) {
+    const mine = programs();
+    if (mine.records(on.key, p.s, p.e)) void mine.unrecord(on, p);
+    else void mine.record(on, p);
+  }
+</script>
+
+<div bind:this={box} class={['days', { inside }]} data-nav="list">
+  {#each days as d (d.day)}
+    <section data-day={d.day} style:--n={d.programs.length}>
+      <h3 class="t-label">{dayName(d.day, now)}</h3>
+      <ul>
+        {#each d.programs as p (p.s)}
+          {@render line(p)}
+        {/each}
+      </ul>
+    </section>
+  {/each}
+</div>
+
+{#snippet line(p: Program)}
+  {const phase = $derived(phaseOf(p, now))}
+  {const records = $derived(programs().records(on.key, p.s, p.e))}
+  {const told = $derived(programs().reminded(on.key, p.s))}
+  <li
+    class={['line', phase, { came: p.s === at }]}
+    data-s={p.s}
+    data-now={phase === 'on' ? '' : undefined}
+    data-hue={p.h ?? on.hue}
+  >
+    <button
+      type="button"
+      class="hit"
+      data-fk="p:{p.s}"
+      data-item
+      onclick={() => press(p)}
+      {@attach contextMenu(
+        () => [...menuOf(on, p, now), { label: 'All about it', icon: 'info', run: () => onabout(p) }],
+        () => p.t,
+      )}
+    >
+      <span class="time t-label num">{clockTime(p.s, h24)}</span>
+      <span class="words">
+        <span class="t-label name">
+          {#if records}<span class="lamp"></span>{/if}
+          {#if told}<Icon name="bellOn" size={0.9375} />{/if}
+          <span class="cut">{p.t}</span>
+        </span>
+        {#if p.sub || flagOf(p) || phase === 'on'}
+          <span class="t-small ink-2 cut num">
+            {[phase === 'on' ? left(p.e - now) : '', flagOf(p), p.sub].filter(Boolean).join(', ')}
+          </span>
+        {/if}
+        {#if phase === 'on'}<span class="bar"><Progress value={through(p.s, p.e, now)} hue /></span>{/if}
+      </span>
+      {#if phase === 'past'}<span class="go"><Icon name="play" size={1.125} /></span>{/if}
+      <span class="long t-small ink-3 num">{span(p.e - p.s)}</span>
+    </button>
+    {#if phase !== 'past' && session.features?.recording !== false}
+      <span class={['tools', { kept: records }]}>
+        <IconButton
+          icon="record"
+          label={records ? "Don't record" : 'Record'}
+          pressed={records}
+          size="s"
+          disabled={records && session.kid}
+          onclick={() => record(p)}
+        />
+        {#if phase === 'ahead' && !look.touch}<IconButton
+            icon={told ? 'bellOn' : 'bell'}
+            label={told ? "Don't remind me" : 'Remind me'}
+            pressed={told}
+            size="s"
+            onclick={() => programs().remind(on, p, !told)}
+          />{/if}
+      </span>
+    {/if}
+  </li>
+{/snippet}
+
+<style>
+  section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--n) * 3.5rem + 2.75rem);
+    scroll-margin-top: calc(var(--bar) + var(--stand, 0rem));
+    /* Room for the rounded ends of the lines: what reaches out of a section is cut. */
+    margin: 0 calc(-1 * var(--s8));
+    padding: 0 var(--s8);
+  }
+  h3 {
+    position: sticky;
+    top: calc(var(--bar) + var(--stand, 0rem));
+    z-index: 1;
+    padding: var(--s12) 0 var(--s8);
+    background: var(--glass-0);
+    color: var(--ink-2);
+  }
+  .inside section {
+    scroll-margin-top: 0;
+  }
+  .inside h3 {
+    top: 0;
+    background: var(--glass-1);
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+    min-height: 3.5rem;
+    margin: 0 calc(-1 * var(--s8));
+    padding-right: var(--s8);
+    border-radius: var(--round);
+    scroll-margin-top: calc(var(--bar) + var(--stand, 0rem) + 2.75rem);
+  }
+  .inside .line {
+    scroll-margin-top: 2.75rem;
+  }
+  .hit {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: var(--s16);
+    min-width: 0;
+    min-height: 3.5rem;
+    padding: 0.375rem var(--s8);
+    border-radius: var(--round);
+    outline-offset: calc(-1 * var(--focus)) !important;
+    -webkit-touch-callout: none;
+  }
+  .time {
+    flex: none;
+    width: 4.5rem;
+    color: var(--ink-2);
+  }
+  .words {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 0.0625rem;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+  .lamp {
+    flex: none;
+    width: 0.5625rem;
+    height: 0.5625rem;
+    border-radius: 50%;
+    background: var(--lamp);
+  }
+  .bar {
+    max-width: 14rem;
+    margin-top: 0.25rem;
+  }
+  .long {
+    flex: none;
+  }
+  .on {
+    background: var(--wash);
+  }
+  .came:not(.on) {
+    background: var(--glass-2);
+  }
+  .on .time {
+    color: var(--ink-1);
+  }
+  .go {
+    flex: none;
+    color: var(--ink-2);
+  }
+  .tools {
+    display: flex;
+    flex: none;
+  }
+  .long {
+    margin-left: auto;
+  }
+  @media (hover: hover) {
+    .line:not(.past) .tools {
+      min-width: calc(2 * (var(--control) - 0.5rem)); /* one button or two: the lengths stand in line */
+    }
+    :global(:root:not([data-tv])) .tools:not(.kept) {
+      opacity: 0;
+    }
+    .line:hover .tools,
+    .tools:focus-within {
+      opacity: 1 !important;
+    }
+    .line:not(.on):hover {
+      background: var(--glass-2);
+    }
+  }
+</style>

@@ -1,0 +1,339 @@
+<script lang="ts">
+  import { starHint } from '../../lib/look.svelte';
+  import { onMount } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { api, data, invalidate, marks, notices, resource, type Card, type Library, type Scope } from '../../lib/api';
+  import { clock } from '../../lib/clock.svelte';
+  import { keys } from '../../lib/focus';
+  import { many } from '../../lib/format/words';
+  import { lists } from '../../lib/lists.svelte';
+  import { finder } from '../../lib/search/finder.svelte';
+  import { Button, EmptyState, Icon, IconButton, menu, Skeleton, type MenuItems } from '../../lib/ui';
+  import { router } from '../../router';
+  import Head from './Head.svelte';
+  import { around, moveTo, toTop } from './order';
+  import Order from './Order.svelte';
+
+  let { library }: { library: Library } = $props();
+
+  const own = $derived(library.lists.filter((l) => !marks.gone(`list/${l.id}`)));
+  const asked = $derived(router.match?.query.get('list') ?? '');
+  /** Favorites when there is no list, or one that is gone. */
+  const list = $derived(own.find((l) => l.id === asked));
+
+  // ---- the channels of a list: the guide knows what is on them ----
+
+  const PAGE = 100;
+  async function channels(scope: string, signal?: AbortSignal): Promise<Card[]> {
+    const out: Card[] = [];
+    for (let total = 1; out.length < total;) {
+      const w = await api.guide({ scope, offset: out.length, limit: PAGE, from: clock.now(), hours: 3 }, { signal });
+      total = w.total;
+      if (!w.channels.length) break;
+      out.push(...w.channels.map((c, i) => cardOf(c, w.rows[i] ?? [])));
+    }
+    return out;
+  }
+  function cardOf(c: import('../../lib/api').GuideChannel, row: import('../../lib/api').model.Program[]): Card {
+    const now = clock.now();
+    const at = row.findIndex((p) => p.s <= now && p.e > now);
+    const p = row[at];
+    return {
+      key: c.key,
+      kind: 'channel',
+      title: c.name,
+      number: c.number,
+      hue: c.hue,
+      play: { key: c.key },
+      ...(c.logo ? { logo: c.logo } : {}),
+      ...(c.plate ? { plate: c.plate } : {}),
+      ...(c.fav ? { fav: true } : {}),
+      ...(p ? { on: { title: p.t, start: p.s, stop: p.e, ...(row[at + 1] ? { next: row[at + 1]!.t } : {}) } } : {}),
+    };
+  }
+  const answer = $derived(
+    list && resource(`guide/cards/${list.id}`, (o) => channels(list.id, o.signal), { keep: 'later', fresh: 60_000 }),
+  );
+  const cards = $derived.by((): Card[] | undefined => {
+    if (!list) return library.favorites.filter((c) => marks.fav({ key: c.key, fav: true }) && !marks.hidden(c.key));
+    const by = new Map(answer?.data?.map((c) => [c.key, c]));
+    if (!answer?.data) return undefined;
+    // The list says who is on it and in what order, at once; the guide only knows them a moment later.
+    return (list.keys ?? [...by.keys()]).flatMap((k) => by.get(k) ?? []);
+  });
+
+  // ---- changes ----
+
+  async function order(seen: string[]) {
+    if (list) {
+      await lists.save(list, around(list.keys ?? seen, seen));
+      return;
+    }
+    const all = around(
+      library.favorites.map((c) => c.key),
+      seen,
+    );
+    const at = new Map(all.map((k, i) => [k, i]));
+    data.library().patch((l) => ({
+      ...l,
+      favorites: [...l.favorites].sort((a, b) => (at.get(a.key) ?? 0) - (at.get(b.key) ?? 0)),
+    }));
+    try {
+      await api.orderFavorites(all);
+      invalidate('library', 'home', 'guide');
+    } catch (err) {
+      notices.fail(err);
+      invalidate('library');
+    }
+  }
+  async function takeOff(gone: string[], what: string) {
+    if (list) {
+      const before = list.keys ?? [];
+      const from: Scope = list;
+      const ok = await lists.save(
+        from,
+        before.filter((k) => !gone.includes(k)),
+      );
+      if (ok)
+        notices.say(`${what} ${gone.length > 1 ? 'are' : 'is'} off ${from.name}.`, {
+          action: { label: 'Undo', run: () => void lists.save(from, before) },
+        });
+      return;
+    }
+    const before = library.favorites.map((c) => c.key);
+    for (const k of gone) marks.setFavorite(k, false);
+    notices.say(
+      `${what} ${gone.length > 1 ? 'are' : 'is'} no longer ${gone.length > 1 ? 'favorites' : 'a favorite'}.`,
+      {
+        action: {
+          label: 'Undo',
+          run: () => {
+            // Back where they were, not at the end.
+            void Promise.all(gone.map((k) => api.setFavorite(k, true)))
+              .then(() => api.orderFavorites(before))
+              .catch((err: unknown) => notices.fail(err))
+              .finally(() => {
+                for (const k of gone) marks.forget('favorites', k);
+                invalidate('library', 'home', 'guide', 'scopes');
+              });
+          },
+        },
+      },
+    );
+  }
+
+  // ---- several at once ----
+
+  let choosing = $state(false);
+  const chosen = new SvelteSet<string>();
+  const count = $derived(chosen.size);
+  const what = $derived(count === 1 ? (cards?.find((c) => chosen.has(c.key))?.title ?? '') : many(count, 'channel'));
+  function stop() {
+    choosing = false;
+    chosen.clear();
+  }
+  $effect(() => {
+    void asked;
+    return stop;
+  });
+  onMount(() => keys.bind('global', { back: () => (choosing && router.layers === 0 ? stop() : false) }));
+
+  const seen = $derived((cards ?? []).map((c) => c.key));
+  function menuFor(c: Card): MenuItems {
+    const i = seen.indexOf(c.key);
+    return [
+      i > 0 && { label: 'Move to the top', icon: 'toTop', run: () => void order(moveTo(seen, i, 0)) },
+      i > 0 && { label: 'Move up', icon: 'up', run: () => void order(moveTo(seen, i, i - 1)) },
+      i < seen.length - 1 && { label: 'Move down', icon: 'down', run: () => void order(moveTo(seen, i, i + 1)) },
+      list && { label: `Take off ${list.name}`, icon: 'close', run: () => void takeOff([c.key], c.title) },
+      {
+        label: 'Choose several',
+        icon: 'check',
+        run: () => {
+          choosing = true;
+          chosen.add(c.key);
+        },
+      },
+    ];
+  }
+  const href = (id?: string) => router.href('library', { tab: 'favorites' }, { list: id });
+</script>
+
+<Head title="Favorites">
+  {#if list}
+    <IconButton
+      icon="more"
+      label="More for the list {list.name}"
+      onclick={(e) =>
+        menu.open(
+          [
+            { label: 'Rename', icon: 'edit', run: () => (lists.naming = list) },
+            {
+              label: 'Delete this list',
+              icon: 'trash',
+              run: () => (lists.remove(list), router.go(href(), { replace: true })),
+            },
+          ],
+          { at: e.currentTarget, title: list.name },
+        )}
+    />
+  {/if}
+  {#if cards && cards.length > 1 && !choosing}
+    <Button size="s" icon="check" onclick={() => (choosing = true)}>Choose several</Button>
+  {/if}
+</Head>
+
+{#if choosing}
+  <!-- In reach wherever the list is scrolled to. -->
+  <div class="bar" role="toolbar" aria-label="With the chosen channels" data-nav="row">
+    <span class="t-label num cut">{count ? `${many(count, 'channel')} chosen` : 'Press the channels you mean'}</span>
+    <span class="acts">
+      <Button size="s" disabled={!count} icon="toTop" onclick={() => (void order(toTop(seen, chosen)), stop())}>
+        To the top
+      </Button>
+      <Button size="s" disabled={!count} icon="channels" onclick={() => lists.add([...chosen], what)}>To a list</Button>
+      <Button size="s" disabled={!count} icon="close" onclick={() => (void takeOff([...chosen], what), stop())}>
+        Remove
+      </Button>
+    </span>
+    <span class="end">
+      {#if count < seen.length}
+        <Button size="s" kind="quiet" onclick={() => seen.forEach((k) => chosen.add(k))}>All</Button>
+      {/if}
+      <Button size="s" kind="primary" onclick={stop}>Done</Button>
+    </span>
+  </div>
+{/if}
+
+<nav class="which" aria-label="Lists" data-nav="row" data-enter="current">
+  <a class="t-label" href={href()} aria-current={list ? undefined : 'page'}>
+    <Icon name="starOn" size={1} />Favorites<span class="n t-small num">{library.favorites.length}</span>
+  </a>
+  {#each own as l (l.id)}
+    <a class="t-label" href={href(l.id)} aria-current={list?.id === l.id ? 'page' : undefined}>
+      <span class="cut">{l.name}</span><span class="n t-small num">{l.count}</span>
+    </a>
+  {/each}
+  <button type="button" class="t-label" onclick={() => (lists.adding = { keys: [], what: '' })}>
+    <Icon name="plus" size={1} />New list
+  </button>
+</nav>
+
+{#if !cards}
+  {#if answer?.error}
+    <EmptyState title="This list didn't load" say={answer.error.message} icon="refresh">
+      <Button kind="primary" onclick={() => void answer.refresh()}>Try again</Button>
+    </EmptyState>
+  {:else}
+    <div class="wait">
+      {#each [0, 1, 2, 3] as i (i)}<Skeleton kind="cell" h="3.5rem" />{/each}
+    </div>
+  {/if}
+{:else if cards.length}
+  <Order {cards} label={list?.name ?? 'Favorites'} onorder={(k) => void order(k)} {menuFor} bind:choosing {chosen} />
+{:else if list}
+  <EmptyState title="{list.name} is empty" say="Press Put on a list in the menu of any channel." icon="channels">
+    <Button kind="primary" icon="search" onclick={() => finder.show()}>Find a channel</Button>
+    <Button href={router.href('guide')}>Open the guide</Button>
+  </EmptyState>
+{:else}
+  <EmptyState title="No favorites yet" say="{starHint()}. They come first in the guide and on Home." icon="star">
+    <Button kind="primary" icon="search" onclick={() => finder.show()}>Find a channel</Button>
+    <Button href={router.href('guide')}>Open the guide</Button>
+  </EmptyState>
+{/if}
+
+<style>
+  .bar {
+    position: sticky;
+    top: calc(var(--bar) + var(--s8));
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s8) var(--s12);
+    max-width: 52rem;
+    margin: 0 0 var(--s12) calc(-1 * var(--s8));
+    padding: var(--s8) var(--s8) var(--s8) var(--s16);
+    border-radius: var(--round);
+    background: var(--glass-1);
+    box-shadow:
+      var(--shadow),
+      0 0 0 1px var(--line-1);
+  }
+  .acts,
+  .end {
+    display: flex;
+    gap: var(--s8);
+  }
+  .end {
+    margin-left: auto;
+  }
+  .which {
+    display: flex;
+    gap: 0.375rem;
+    margin: 0 calc(-1 * var(--gutter)) var(--s12) 0;
+    padding: var(--s4) 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .which > :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 0.4375rem;
+    max-width: 16rem;
+    min-height: calc(var(--control) - 0.375rem);
+    padding: 0 0.75rem;
+    border-radius: var(--round);
+    background: var(--glass-2);
+  }
+  .which > button {
+    background: none;
+    color: var(--ink-2);
+  }
+  .which > :is(a, button):hover {
+    background: var(--glass-3);
+  }
+  .which > a[aria-current] {
+    background: var(--ink-1);
+    color: var(--on-ink);
+  }
+  .n {
+    color: var(--ink-2);
+  }
+  [aria-current] .n {
+    color: inherit;
+    opacity: 0.7;
+  }
+  .wait {
+    display: grid;
+    gap: var(--s12);
+    max-width: 52rem;
+  }
+  @media (max-width: 999px) {
+    :global(:root:not([data-tv])) .bar {
+      position: fixed;
+      inset: auto 0 calc(var(--tabs) + var(--dock));
+      z-index: 28;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      max-width: none;
+      margin: 0;
+      padding: var(--s12) var(--gutter);
+      border-radius: 0;
+      box-shadow: 0 -1px var(--line-1);
+    }
+    :global(:root:not([data-tv])) .acts {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    :global(:root:not([data-tv])) .acts > :global(*) {
+      flex: 1;
+    }
+    :global(:root:not([data-tv])) .which {
+      margin-left: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+    }
+  }
+</style>

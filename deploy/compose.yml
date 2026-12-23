@@ -1,0 +1,32 @@
+# Copy ../.env.example to deploy/.env, edit it, then:
+#   docker compose -f deploy/compose.yml up -d
+# With a GPU for converting video:
+#   docker compose -f deploy/compose.yml -f deploy/compose.gpu.yml up -d
+name: tallylamp
+
+services:
+  tallylamp:
+    image: ghcr.io/exploitacious/tallylamp:latest
+    build: ..
+    restart: unless-stopped
+    ports:
+      - "${TALLYLAMP_PORT:-9292}:9292"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data
+      - media:/media
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 512
+    stop_grace_period: 15s
+
+volumes:
+  data: # people, favorites, places: back this up
+  media: # the reel, fetched films and recordings

@@ -1,0 +1,132 @@
+<script lang="ts">
+  import { api, house, notices, type Screen } from '../lib/api';
+  import { player } from '../lib/player';
+  import { Button, EmptyState, Icon, Sheet, type IconName } from '../lib/ui';
+  import { stage } from './stage.svelte';
+
+  /*
+   * Moving what plays between screens: there and on from here, or theirs to this one. The screen that gives it up stops first, so the
+   * other one finds the line free and the place saved.
+   */
+  const open = $derived(stage.panel === 'screens');
+  const close = () => stage.panel === 'screens' && (stage.panel = '');
+  const others = $derived(house.screens.filter((s) => !s.this));
+  const ready = $derived(others.filter((s) => s.online));
+  const away = $derived(others.filter((s) => !s.online).map((s) => s.name));
+  let busy = $state('');
+  const KIND: Record<string, IconName> = { tv: 'tv', phone: 'phone', tablet: 'tablet', desktop: 'desktop' };
+
+  async function send(s: Screen) {
+    const target = player.here();
+    const card = player.card;
+    if (!target || !card) return;
+    busy = s.id;
+    try {
+      player.pause();
+      await api.command(s.id, { do: 'play', target });
+      close();
+      await player.stop();
+      notices.say(`${card.title} goes on at ${s.name}.`, {
+        kind: 'good',
+        stay: 12_000,
+        action: { label: 'Bring it back', run: () => void fetchBack(s, card.key) },
+      });
+    } catch (err) {
+      player.resume();
+      notices.fail(err);
+    } finally {
+      busy = '';
+    }
+  }
+  async function fetchBack(s: Pick<Screen, 'id' | 'playing'>, key: string) {
+    try {
+      await api.command(s.id, { do: 'stop' });
+    } catch (err) {
+      notices.fail(err);
+      return;
+    }
+    // Its last word is on the way: a moment, and the place is the newest one.
+    setTimeout(() => void player.play({ key }, { ...(s.playing ? { card: s.playing } : {}) }), 500);
+  }
+  function bring(s: Screen) {
+    if (!s.playing) return;
+    close();
+    void fetchBack(s, s.playing.play?.key ?? s.playing.key);
+  }
+  const control = (s: Screen, what: 'toggle' | 'stop') =>
+    void api.command(s.id, { do: what }).catch((err: unknown) => notices.fail(err));
+</script>
+
+<Sheet bind:open={() => open, (v) => !v && close()} title="Other screens" over>
+  {#if ready.length === 0}
+    <EmptyState
+      small
+      title="No other screen is on"
+      say="Open Tallylamp on the TV or another phone, and it shows up here."
+      icon="tv"
+    />
+  {:else}
+    <ul data-nav="list">
+      {#each ready as s (s.id)}
+        <li>
+          <Icon name={KIND[s.kind] ?? 'desktop'} size={1.5} />
+          <div class="words">
+            <p class="t-label cut">{s.name}</p>
+            <p class="t-small ink-2 cut">{s.playing ? (s.playing.on?.title ?? s.playing.title) : 'Nothing on'}</p>
+          </div>
+          <div class="do" data-nav="row">
+            {#if s.playing}
+              <Button size="s" onclick={() => bring(s)}>Bring it here</Button>
+              <Button size="s" kind="quiet" onclick={() => control(s, 'toggle')}>Pause</Button>
+            {/if}
+            {#if player.session}<Button
+                size="s"
+                kind={s.playing ? 'quiet' : 'primary'}
+                busy={busy === s.id}
+                onclick={() => void send(s)}
+              >
+                Play there
+              </Button>{/if}
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#if away.length}<p class="t-small ink-2">Off or out of reach: {away.join(', ')}.</p>{/if}
+  {#if player.other.kind}
+    <div class="cast">
+      <Button icon={player.other.kind === 'airplay' ? 'airplay' : 'cast'} wide onclick={() => void player.pickOther()}>
+        {player.other.kind === 'airplay' ? 'AirPlay to a TV or speaker' : 'Cast to a TV'}
+      </Button>
+    </div>
+  {/if}
+</Sheet>
+
+<style>
+  ul {
+    display: grid;
+    gap: var(--s16);
+  }
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s8) var(--s12);
+  }
+  li > :global(svg) {
+    color: var(--ink-2);
+  }
+  .do {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s4);
+  }
+  p.ink-2:last-child,
+  ul + p {
+    margin-top: var(--s16);
+  }
+  .cast {
+    margin-top: var(--s16);
+  }
+</style>

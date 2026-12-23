@@ -1,0 +1,280 @@
+import { SvelteMap } from 'svelte/reactivity';
+import { play } from '../actions';
+import {
+  api,
+  data,
+  invalidate,
+  marks,
+  notices,
+  offerClosed,
+  session,
+  type Action,
+  type Card,
+  type Recording,
+  type Reminder,
+} from '../api';
+import type { Program } from '../api/model';
+import type { GuideChannel } from '../api/types';
+import { clock } from '../clock.svelte';
+import { clockTime, dayName } from '../format/time';
+import { player } from '../player';
+import type { IconName, MenuItems } from '../ui';
+import { router } from '../../router';
+
+/**
+ * What can be done with a program: watch it, start it over, record it, be reminded of it. The same for a box in the grid, a line in a
+ * schedule, the reader and the sheet.
+ */
+/** The little a program needs to know about its channel. */
+export type On = Pick<GuideChannel, 'key' | 'name'> & Partial<Omit<GuideChannel, 'key' | 'name'>>;
+
+export const reminderKey = (channel: string, start: number) => `${channel}@${start}`;
+
+class Programs {
+  /** What was asked for or taken back here, until the server's list says the same. */
+  #over = new SvelteMap<string, boolean>();
+  /*
+   * Worked out when an answer changes, by hand and not with $derived: a derived that belongs to no component does not wake the
+   * answers it reads.
+   */
+  #lists: { recordings?: Recording[] | undefined; reminders?: Reminder[] | undefined } = {};
+  #kept = new Map<string, Recording[]>();
+  #said = new Set<string>();
+  #byChannel(): Map<string, Recording[]> {
+    const all = data.recordings().data;
+    if (all === this.#lists.recordings) return this.#kept;
+    this.#lists.recordings = all;
+    this.#kept = new Map();
+    for (const r of all ?? []) {
+      if (r.state !== 'scheduled' && r.state !== 'recording' && r.state !== 'waiting') continue;
+      const list = this.#kept.get(r.channel);
+      if (list) list.push(r);
+      else this.#kept.set(r.channel, [r]);
+    }
+    return this.#kept;
+  }
+  #told(): Set<string> {
+    const all = data.reminders().data;
+    if (all !== this.#lists.reminders) {
+      this.#lists.reminders = all;
+      this.#said = new Set(all?.map((r) => r.key));
+    }
+    return this.#said;
+  }
+
+  /** The recording that keeps this program: most of it lies in the stretch, or most of the stretch in it. */
+  recordingOf(channel: string, s: number, e: number): Recording | undefined {
+    return this.#byChannel()
+      .get(channel)
+      ?.find((r) => {
+        const both = Math.min(e, r.stop) - Math.max(s, r.start);
+        return both > 0.6 * Math.min(e - s, r.stop - r.start);
+      });
+  }
+  records(channel: string, s: number, e: number): boolean {
+    return this.#over.get(reminderKey(channel, s)) ?? this.recordingOf(channel, s, e) !== undefined;
+  }
+  reminded(channel: string, s: number): boolean {
+    const key = reminderKey(channel, s);
+    return marks.reminded(key, this.#told().has(key));
+  }
+  /** Every mark there is, in a word: read it to be drawn again when that changes, and not when an answer brought the same ones. */
+  get marks(): string {
+    const kept = [...this.#byChannel().values()].flat().map((r) => `${r.channel}@${r.start}-${r.stop}`);
+    return [...kept, '', ...this.#told(), '', ...this.#over.entries()].join();
+  }
+
+  /** Every episode: the form opens with what the guide says, for the nights and the rest. */
+  series(on: On, p: Program): void {
+    void import('../../series/open').then((m) =>
+      m.openSeries({ title: p.t, start: p.s, channel: { ...on, title: on.name } }),
+    );
+  }
+  async record(on: On, p: Program): Promise<void> {
+    const key = reminderKey(on.key, p.s);
+    this.#over.set(key, true);
+    try {
+      const r = await api.record({
+        channel: on.key,
+        start: p.s,
+        stop: p.e,
+        title: p.t,
+        fromReel: p.s < clock.now(),
+      });
+      data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
+      this.#over.delete(key);
+      invalidate('recordings', 'library', 'program');
+      const say = p.s < clock.now() ? `${p.t} is being recorded.` : `${p.t} will be recorded.`;
+      notices.say(r.clash ? `${say} ${r.clash}.` : say, {
+        kind: r.clash ? 'warn' : 'good',
+        // Only an adult may delete a recording, so only an adult is offered a way back.
+        action: session.kid ? undefined : { label: 'Undo', run: () => void this.unrecord(on, p, r) },
+      });
+      // A channel without an archive: when the TV has the line at that hour, somebody has to say what goes first.
+      if (!session.kid && /asked first/.test(r.plan ?? ''))
+        offerClosed('If another app has the line then, you are asked here while Tallylamp is open.');
+    } catch (err) {
+      this.#over.delete(key);
+      notices.fail(err);
+    }
+  }
+
+  async unrecord(on: On, p: Program, given?: Recording): Promise<void> {
+    const r = given ?? this.recordingOf(on.key, p.s, p.e);
+    if (!r) return;
+    const key = reminderKey(on.key, p.s);
+    this.#over.set(key, false);
+    try {
+      await api.removeRecording(r.id);
+      data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
+      this.#over.delete(key);
+      invalidate('recordings', 'series', 'library', 'program');
+      if (!given) notices.say(`${p.t} won't be recorded.`);
+    } catch (err) {
+      this.#over.delete(key);
+      notices.fail(err);
+    }
+  }
+  remind(on: On, p: Program, yes: boolean): void {
+    marks.setReminder(
+      reminderKey(on.key, p.s),
+      yes ? { channel: on.key, start: p.s, title: p.t, before: 5 } : null,
+      p.t,
+    );
+  }
+}
+// Made here and not where it is first used: what a page makes stops following when that page is gone.
+const all = new Programs();
+export const programs = (): Programs => all;
+
+// ---- playing ----
+
+export function cardOf(on: On, p?: Program, next?: Program): Card {
+  return {
+    key: on.key,
+    kind: 'channel',
+    title: on.name,
+    play: { key: on.key },
+    ...(on.logo ? { logo: on.logo, plate: on.plate } : {}),
+    ...(on.hue ? { hue: on.hue } : {}),
+    ...(on.number ? { number: on.number } : {}),
+    ...(on.fav ? { fav: true } : {}),
+    ...(p ? { on: { title: p.t, start: p.s, stop: p.e, ...(next ? { next: next.t } : {}) } } : {}),
+  };
+}
+export function watch(on: On, p?: Program): void {
+  // It is on already, small or beside the guide: bring it up instead of starting it again.
+  if (player.target?.key === on.key && player.on && player.isLive && !player.failure) {
+    router.go(router.href('watch', { key: on.key }));
+    return;
+  }
+  play({ key: on.key }, cardOf(on, p));
+}
+export function replay(on: On, p: Program): void {
+  play({ key: on.key, start: p.s, stop: p.e }, cardOf(on, p));
+}
+
+// ---- what can be done ----
+
+export type Phase = 'past' | 'on' | 'ahead';
+export const phaseOf = (p: { s: number; e: number }, now: number): Phase =>
+  p.e <= now ? 'past' : p.s <= now ? 'on' : 'ahead';
+/** The provider still has it. */
+export const canReplay = (on: On, p: { s: number }, now: number): boolean =>
+  !!on.catchup && p.s > now - on.catchup * 86_400;
+
+export interface Act {
+  id: string;
+  label: string;
+  icon: IconName;
+  note?: string | undefined;
+  /** What Enter does. */
+  first?: boolean;
+  /** Something that is on: drawn as pressed. */
+  on?: boolean;
+  hint?: string;
+  run: () => void;
+}
+const ICON: Record<string, IconName> = {
+  watch: 'play',
+  'start-over': 'restart',
+  catchup: 'play',
+  record: 'record',
+  'record-series': 'loop',
+  remind: 'bell',
+};
+
+/**
+ * What can be done with a program, best first. `given` is the server's list when it is here; until then the same is worked out from
+ * what we know, so the buttons do not jump when it arrives.
+ */
+export function actsOf(on: On, p: Program, now: number, given?: readonly Action[]): Act[] {
+  const mine = programs();
+  const phase = phaseOf(p, now);
+  const records = mine.records(on.key, p.s, p.e);
+  const told = mine.reminded(on.key, p.s);
+  const can = session.features;
+  const words = new Map(given?.map((a) => [a.id, a]));
+  const out: Act[] = [];
+  const add = (id: string, label: string, run: () => void, more: Partial<Act> = {}) =>
+    out.push({ id, label, icon: ICON[id] ?? 'info', note: words.get(id)?.note, run, ...more });
+
+  if (phase === 'on') add('watch', 'Watch', () => watch(on, p), { first: true });
+  if (phase !== 'ahead' && can?.catchup !== false && canReplay(on, p, now)) {
+    const back = () => replay(on, p);
+    if (phase === 'on') add('start-over', 'Start over', back);
+    else add('catchup', 'Watch', back, { first: true });
+  }
+  if (phase !== 'past' && can?.recording !== false) {
+    if (!records)
+      add('record', 'Record', () => void mine.record(on, p), {
+        hint: 'r',
+        ...(phase === 'ahead' ? { first: true } : {}),
+      });
+    else if (!session.kid)
+      add('record', phase === 'on' ? 'Recording' : 'Will record', () => void mine.unrecord(on, p), {
+        on: true,
+        hint: 'r',
+      });
+    if (!records) add('record-series', 'Record every episode', () => mine.series(on, p));
+  }
+  if (phase === 'ahead')
+    add('remind', told ? 'Reminder set' : 'Remind me', () => mine.remind(on, p, !told), {
+      on: told,
+      ...(told ? { icon: 'bellOn' } : {}),
+    });
+  // Something the server offers that this version has no words for.
+  for (const a of given ?? [])
+    if (a.target && !out.some((x) => x.id === a.id) && !/^cancel-/.test(a.id))
+      add(a.id, a.label, () => play(a.target!, cardOf(on, p)));
+  return out;
+}
+
+export function menuOf(on: On, p: Program | undefined, now: number, more: MenuItems = []): MenuItems {
+  const undo: Record<string, string> = { record: "Don't record", remind: "Don't remind me" };
+  return [
+    ...(p
+      ? actsOf(on, p, now).map((a) => ({
+          label: a.on ? (undo[a.id] ?? a.label) : a.id === 'watch' ? `Watch ${on.name}` : a.label,
+          icon: a.icon,
+          run: a.run,
+          ...(a.hint ? { hint: a.hint } : {}),
+        }))
+      : [{ label: `Watch ${on.name}`, icon: 'play' as const, run: () => watch(on) }]),
+    ...more,
+  ];
+}
+
+/** "8:00 to 9:00 PM", with the day in front when it is not today. */
+export function whenOf(p: { s: number; e: number }, now: number, h24: boolean): string {
+  const day = dayName(p.s, now);
+  const a = clockTime(p.s, h24);
+  const b = clockTime(p.e, h24);
+  const range = !h24 && a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} to ${b}` : `${a} to ${b}`;
+  return day === 'Today' ? range : `${day}, ${range}`;
+}
+/** The words beside a title: "New", "Live". */
+export function flagOf(p: Program): string {
+  const f = p.f ?? 0;
+  return f & 2 ? 'Live' : f & 16 ? 'Premiere' : f & 1 ? 'New' : f & 4 ? 'Repeat' : '';
+}

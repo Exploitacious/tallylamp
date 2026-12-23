@@ -1,0 +1,22 @@
+# zone as written | where its clock runs
+ET | America/New_York
+EST | America/New_York
+EDT | America/New_York
+CT | America/Chicago
+CST | America/Chicago
+CDT | America/Chicago
+MT | America/Denver
+MST | America/Denver
+MDT | America/Denver
+PT | America/Los_Angeles
+PST | America/Los_Angeles
+PDT | America/Los_Angeles
+UK | Europe/London
+GMT | Etc/UTC
+UTC | Etc/UTC
+BST | Europe/London
+IST | Europe/Dublin
+CET | Europe/Paris
+CEST | Europe/Paris
+AEST | Australia/Sydney
+AEDT | Australia/Sydney

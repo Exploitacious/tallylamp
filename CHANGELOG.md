@@ -1,0 +1,266 @@
+# Changelog
+
+All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## [0.1.0] - not yet released
+
+- Channels keep surround sound: Dolby goes untouched to a screen that plays it, as 5.1 to one with the loudspeakers or somebody who always wants it (a new choice in Settings), and as a stereo mix with
+  clear voices elsewhere. Commercials in stereo between programs in 5.1 no longer stop the player.
+- Of a channel that sends stereo and Dolby 5.1 side by side the second is kept.
+- HDR and HEVC channels go untouched to a screen that shows them; for others the picture is fitted to an ordinary screen, smaller when the server is slow, or another feed is tried and the reason said.
+- The Quality sheet and the facts panel say what a channel really sends and what this screen gets of it.
+- A source that starts over in the middle of a packet of sound no longer leaves a click: the whole packet takes its place when it is sent again.
+- "Save data" holds for channels too: 720p at about 3 Mbps. A server that is too slow to make a 4K channel smaller sends it whole to a screen that shows it.
+- A feed with surround sound or HDR comes first among equals where the screen has use for it. Subtitles that a channel sends as pictures are named.
+- A screen that is stopped or changes the channel while its playlist request waits gets the end of the list instead of an error.
+- The stereo mix of films and channels keeps voices as loud as the sides also with ffmpeg 8, which follows the sender's quieter proposal.
+- A small file can no longer claim gigabytes of memory: the index of an MP4, the header and packed blocks of an MKV and every piece cut from a movie have limits, and of a dozen languages only
+  the one that plays is unfolded. A movie of four hours with eight languages needs a quarter of the memory it did.
+- A movie never fills the disk: it stops 1.5 GB before, says so on the screen, and goes on when there is room. One that is larger than what is free comes in as it is watched, and no other movie is
+  deleted for one that would not fit even then.
+- A provider can no longer send the server to a device in the house: redirects are followed to public servers and from the engine to itself only, and an address that was public
+  when it was typed is not followed into the house later. A proxy set in the environment is not used any more.
+- A provider's list without an end, with one endless value in it, or larger than the server has memory for, is refused with a sentence, and the lists that were there stay. The provider's guide has the same limits as added ones.
+- A program guide has one limit for the memory of everything in it, not only for its descriptions, and programs that have passed no longer keep the whole guide in memory that they were read with.
+- A line that was taken from the TV: the house says when the TV waits for it, read from Dispatcharr's own log, gives it back with one press, and asks whoever holds it when their program is over. Stopping
+  the TV takes two presses.
+- The house password can be changed in Settings, with the other screens signed out or not, and a forgotten one is replaced with `tallylamp password` on the server.
+- Signing the other screens out with a new password also takes back the keys of other programs, and says so.
+- House log for grown-ups: 30 days of who watched what and how it ended, with channels that were only passed folded together, and a button to clear it. Kids are "Kids" in it.
+- Sentences name people, screens and TVs as somebody would say them, for one, two or three viewers, and never tell a child what a grown-up put on.
+- Wrong PINs lock a profile only on the screen where they were typed.
+- When another person takes a screen, what was playing there ends, with its place kept.
+- New screens don't bring new tries at a PIN: all the screens where it was never right share ten, over sign-outs and restarts. The screens where it was right go on working.
+- Somebody who said no is not asked again for five minutes. A kid books three recordings at most, and can't sign a screen out or turn its messages off.
+- A child who is refused gets a sheet with something to press and lands where they came from. A screen that was stopped does not start over when its page is loaded again.
+- One guest can't hold every pairing code: the address with most of them makes room for a new one.
+- A new TV app is asked about once and named; a phone says over Home what the line is doing; channel tiles lost their numbers; a title's button says "Playing" while it plays.
+- A recording that needs the line from another app also asks grown-ups on closed screens.
+- What a shared screen missed while a grown-up used it is not told to the child who takes it next.
+- A kid's screen gets no picture of a title that is not for them, and the log names a proxy that is missing from the trusted ones.
+- A movie or an episode that the server behind it has under another number by now is found again by its name and plays, the very copy that was asked for. The movie lists are read again
+  for it when nobody watches, and what is kept about a copy (what is in it, that it was chosen, what is on the disk) goes along to its new number.
+- A show that is gone is not taken for another one of the same name: the year has to agree, and it can't be one that is in the lists already.
+- When a copy gives no picture, only copies in a language the person understands play in its place. When there is none left the sheet says so and offers the others by their language, one press away.
+  A copy that failed a moment ago no longer makes room for one in another language, and "Try again" stays in the language somebody started in, also when none of the copies is in theirs.
+- A copy whose label promises a language that its own header doesn't have is put down before anybody hears it, and the next one is tried. When there is none, a sheet says what it is in and plays it all the same if they like.
+- Copies: one that is labelled English and speaks French says "Labelled English" under French, and comes after every copy whose language fits or isn't given.
+  Why the first one is the first is true of that copy: one in another language, or without one, is not said to be in a language the person understands, and what is only labelled or likely says so.
+- The lamp never says "Bringing in" with nothing after it: an episode that comes in for later is called by its show, and what cannot be named is "a movie" or "an episode".
+- Settings, Connection says where the details of the files come from: straight from the provider, or one copy per movie, and which variables change that. With the provider's own login it goes by what the
+  provider answers: "The provider refused this login" says what to correct. A login that was refused is not tried again for every copy.
+- The synthetic provider can give the copies of a movie or a show other numbers, and answers Dispatcharr's search by name.
+- Series: a show is recorded by its nights, about its hour, new episodes only, or whenever the guide names somebody, also one that is not on today. Repeats are told
+  apart by number, date, name and description, and whatever is left out says why. Episodes stay for good, the last few, or until some days after everybody has seen them.
+- Recordings of a show stand together with a page of their own, begin where the program does, and lead from one episode to the next.
+- What a recording misses, because the TV took the line, the provider broke off or the server was down, is fetched from the channel's archive.
+- The synthetic provider has a nightly talk show with changing hosts and unmarked repeats, and a control that changes its guide.
+- Program guides beside the provider's: free public ones by country with one press, or any XMLTV address. Channels find theirs by call sign, name or
+  team, checked against what the provider lists for the same hours, and a person can correct it on the channel's page. Tomorrow night is filled in.
+- The guide says more: episode numbers, new and live, ratings, the year or first showing, pictures, and each program's own color.
+- Games on ordinary channels are on the Events page, joined with the slots that show the same game.
+- The provider's guide is read again well before its last listing ends, however short it is.
+- Kids: a kids' channel closes for a kid while what is on is rated above their limit or is a cartoon for grown-ups, also in the middle of watching,
+  and such programs show only their hour.
+- Signing out clears everything in the browser that names a title, pictures too, and a screen that was removed does it by itself and asks for the password. When somebody else
+  takes a screen, the pages kept for the one before go.
+- Opening the app again shows the whole of Home from what was here last time, in one drawing and with one question to the server; who has the line is never shown from an old answer.
+  It takes half the time on a desktop and a phone, a third or less on a television.
+- The guide opens with one drawing instead of three, and scrolls along the hours without writing to the page; an answer that arrives draws only the rows it is for.
+- The player library loads while the server finds the picture, not after.
+- Subtitles from an `.srt` or `.vtt` file on this screen, for films that came without words.
+- A copy that somebody picked in another language is never swapped for one in their own without asking. A recording that misses something says how much of it there is, and one that is cut right after it began says so at once.
+- What is going to be recorded next is on the first page of the Library. Escape in the channel list over the picture empties the filter, then closes the list; Enter in search plays the best of the one kind that is chosen.
+- A star on every channel tile, chips for one kind of answer in search, and the mini player's buttons on the picture beside the guide.
+- `web/scripts/speed.mjs` measures reopening, the guide and the shelves, one build against another.
+- Architecture, design, line rules, speed budgets and the API contract.
+- Curation: provider rows become channels with variants, local stations by market, events with every slot that carries them, and
+  films and shows with their copies. The rules are data in `internal/curate/rules`; keys and channel numbers survive renames.
+- Search: one index over channels, the guide, events, films, shows and people, with prefixes in any order, other-language names,
+  initials and typo correction.
+- Xtream client: streamed lists that survive type mess, media opens with deadlines and checked ranges, errors that name no server or account.
+- Dispatcharr extras: who is on the line and stopping a stream, with every doubt read as unknown.
+- Guide: a streaming XMLTV parser that drops filler, repairs times and answers windows from memory.
+- Artwork by id: fetched once from public addresses or the engine, resized, cached on disk under a budget.
+- Live channels: one connection for every screen, cut into HLS segments without re-encoding, with hours of rewind, reconnects that do not
+  show, recordings that are hard links, and conversion by ffmpeg only where a browser needs it.
+- Films: a house copy that fills while it plays, MP4 as it is, MKV repackaged with seeking, every sound and subtitle track, and conversion for what a screen cannot play.
+- The line: one state machine that decides who may use the provider connection, and a gate nothing can open around.
+- Playing: finding the source, joining, sheets when somebody else has the line, questions to other screens, places, history and the next episode fetched ahead.
+- Playing for real: the routes under `/api/play`, `/api/line`, `/api/recordings`, `/api/house`, `/api/prompts` and `/m/`, over the live, film and recorder
+  packages, with a house log and names for other apps' devices.
+- The living room TV is never left hanging: with the TV app's own login, Dispatcharr ends our stream when the TV wants something, and the browser is told
+  what the TV switched to, with "Watch it too" and "Take it back" (docs/DISPATCHARR.md).
+- Catch-up: programs from the provider's archive start at the moment that was asked for, come in once, free the line early and go on to the program that followed.
+- A grant owns its network connections, so the line is passed on when they are known to be closed, not when time has passed.
+- The sound and subtitle language somebody picked is remembered for a show, a film or a channel.
+- Films are fetched for later only when that cannot leave the TV waiting, else in hours the household sets.
+- Recording: on time, from the reel after the fact, from catch-up later, whole series, and through restarts.
+- Server settings from flags and `TALLYLAMP_*`, with unattended first run.
+- Settings in the environment win at every start, not only the first, and are shown as set there. The log and the Connection page say whether the TV gets the line when it asks,
+  and what is missing when it doesn't.
+- Programs that have been on stay in the guide for as long as the channel's archive reaches, or a day, so there is something to pick for catch-up.
+- `deploy/dispatcharr-lab/handover.py` measures how long an engine turns the next stream away after the last one; the synthetic panel can let go late (`-release`).
+- SQLite store for people and what they save, with key aliases, watch progress that never loses a place, daily JSON export and import.
+- Household sign-in, profiles with PINs, screen trust, pairing a TV by code and away detection.
+- HTTP server: one route policy table, security headers and request guards, event stream with resume, and the routes that need only the store.
+- Catalog: the engine's lists on a schedule, useful seconds into a first run, back at once after a restart, and never replaced by half a list. Settings
+  and corrections ("not the same", "same as") rebuild it without asking the engine.
+- Browsing: Home with one lead picked from what the house is doing and the person's habits, the guide with a filter for programs, games by the hour, walls and
+  shelves of films and shows, title pages with what to play next, search and the library. A kid's profile reaches only what is made for kids.
+- Household settings with what the lists turned out to hold, and a refresh on request.
+- `cmd/fakepanel`, a synthetic Xtream provider with one connection: a demo and a full-size invented catalog, XMLTV guide,
+  generated live streams and film files that carry a readable position beacon, procedural artwork, Dispatcharr-shaped
+  admin endpoints and controls to make it misbehave.
+- Developer tooling: Makefile targets that work on a partial tree, a multi-stage container image (non-root, read-only
+  friendly, health check), compose files with an optional GPU, `.env.example`, CI with an image on tags and a manual
+  registry cleanup that defaults to a dry run.
+- Browser tests in Google Chrome against fakepanel that read the position off the picture: 44 of them, with real playback, two screens, a TV that takes
+  the line, a provider that fails and a child. `E2E_IMAGE` runs the same suite against a container image.
+- A lab that runs real Dispatcharr (0.34.1 and 0.35.0 pass) against fakepanel and plays a channel through it.
+- The player: controls that leave the picture alone, one bar for films and the reel (what is in the house lighter, chapters and programs as gaps, slower when
+  pulled away from), surfing with the last picture kept, channel numbers, the channel list, copies and quality in plain words, subtitles and live captions with
+  size, background and timing, picture shape, speed, sleep timer, night sound, next episode, record and keep from the reel, other screens, the mini player, and
+  every way it can go wrong with its sentence. A reload comes back to the same place.
+- The web foundation: design tokens in three themes, the component kit, arrow-key navigation, the typed data layer with an offline shell, the
+  player core with the tuning card, the app frame, and a mock house to build and test against without a server.
+- Home: one thing that leads, for a channel, a film, an episode or a game, with or without artwork, and rows that keep still while somebody
+  looks at them.
+- Search over any page: the best answer ready for Enter, columns that do not jump while typing, corrections that say so, recent searches,
+  commands after `>`, and letters to press on a TV without a keyboard.
+- The Library (it was called Mine): continue watching, favorites with an order and lists, watchlist, shows in progress, recordings with series and
+  space, teams, and history with the hours of the week. Removing anything can be undone.
+- The API says which channels are on a list, what the channel of a recording is called and which series are recorded, and takes a reminder
+  for a game.
+- Guide: a grid of every channel by day that scrolls at the speed of the screen, with a reader, keyboard, dragging, days, lists of your own and the
+  picture beside it; a now and next list on phones; seven large rows with the picture on top across the room. Record, remind and start over from anywhere.
+- Channel page: what is on, the days that can still be watched, every version with what it says and what it is, corrections, recording by time.
+- Events: a board of games hour by hour, followed teams first, tournaments as one tile.
+- API: `GET /api/reminders`, `PUT` and `DELETE /api/channels/{key}/first`, the channels in `GET /api/lists`, how far the guide reaches.
+- Movies and Shows: shelves with ways in, and the wall of everything with filters that live in the address, an honest count, and a scale to jump by
+  letter or year.
+- Title pages with or without artwork, the copies in plain words with corrections for the curator, seasons that open on the next episode, marks up to here with Undo,
+  and bringing a movie into the house with its progress.
+- First run in four steps that check themselves, signing a television in with a QR code (drawn here, no library), "Who's watching?" with a PIN pad, and letting a
+  new screen in from a phone.
+- Settings for the person, the screen and the house with one search over all of them, people with what a kid may see, the disk as it is, and the house log.
+- The export leaves out the key that signs push messages, and an import leaves the house's own alone.
+- Export and import over HTTP, many watched marks in one request, a kid's reach on profiles, and stopping a movie that is coming in.
+- A way back to where somebody was before their place was moved a long way, by a slip or from another screen, in the player and on the title page.
+- The next episode is not skipped in silence when the library lacks one: the offer names what is missing and waits.
+- The end of a title leaves Replay, Episodes or More like this, and Back on the dimmed picture. The bar shows how far back live goes and what is loaded.
+
+- Details in the background: while nobody watches, the house asks the provider what movies and shows are about and who is in them, one every few seconds, what
+  people keep and what is new first, 1,500 a day at most. Pages say more and people can be found in the search. A switch in Storage and recording, progress in About.
+
+- Catch-up begins at the moment that was asked for. What the archive sends before it, up to 59 s, is wound past while the card says where it is going.
+
+- Notifications when Tallylamp is closed: reminders, and "tell me when it's free", on screens that ask for them, through the browser's own push service and readable only by that
+  browser. Never on a kid's screen ([docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md)).
+- Other programs of the house: `GET /api/state` says what is on, where, and what records next, and `POST /api/do` plays, pauses, stops and records, with keys an adult makes and takes back
+  in Settings. With a Home Assistant example ([docs/INTEGRATIONS.md](docs/INTEGRATIONS.md)).
+The first release: a house TV for an IPTV subscription that allows one stream.
+
+### Watching
+
+- A place belongs to the screen where somebody last did something on purpose. A screen that wakes up, reconnects, reloads or is closed no longer undoes a
+  rewind made elsewhere, also when its report was held up or the server was started again.
+- Going ahead in a movie that is still arriving keeps the running time and the place that was wanted, says so, and gets there by itself.
+- Stopping a recording works at any moment, by the server's clock, and says how much is kept or that nothing had come in. A recording of what is on begins with
+  what the screen shows.
+- One rule, on the server, for "watched" and for offering the next episode, for titles of any length: what led to the next one counts as watched.
+- A rewind into the first half minute and starting over are kept.
+- Rewinding live over a break in the channel stays on the reel instead of asking the provider's archive.
+- The last place before something else is opened travels with that request, so it cannot arrive too late.
+- A show's page no longer stays at "Finding the episodes" when they arrived sooner than the page that asked for them.
+- Going from one thing to the next no longer meets the tail of our own last stream: the engine is told that it is over, a refusal in the seconds after it is waited out
+  without a word, and the lamp never calls our own stream another app's.
+- What an adult stops stays stopped. A movie used to ask for the line again at once.
+- A movie stops coming in 12 s after the last sign of its screen, unless somebody asked to have it in the house.
+- `GET /api/line` looks afresh when no screen is open, for home automation.
+- The tuning card asks the house before it says that the provider isn't answering, and gives a slow screen more time and its own words.
+- An MP4 with its index at the far end needs two requests until its first picture, not three.
+- One person without a PIN is signed in as that person, instead of being asked who they are.
+- "Not watched" on a show or a season starts it over, with the places in it.
+- A picture that cannot be had is asked for twice, not on every page again, and is no error in the browser's console; nor are the empty subtitle files of the player library.
+- The picture beside the guide can be pressed, paused, muted and stopped; it no longer goes missing when one place for it closes as another opens.
+- The question about the line draws channels as channels, and does not list again what it already offers to join.
+- While a channel is being tuned, its name no longer stands over the last channel's program.
+- Who is playing on the other screens is asked for when it is shown and again when it changes; before, a page kept what it knew when it was opened.
+- Notices stand beside the channel list over the picture, not on its filter. `/` is Search in the guide too; F filters.
+- A category that numbers its films ("64 - Name") is recognized by its rows, so the numbers leave the names.
+- A bright logo with black letters stands on light glass. Long words on paper sleeves are no longer cut. A picture that was kept does not fade in.
+- The page says once where it lives when it is served under a path.
+- Filters chosen from a menu were lost from the address when the menu closed.
+- An answer first asked for inside the effect that reads it never arrived there, and a page left waiting when the person changed stayed empty.
+- In TV mode Down skipped a short row under the end of a long one, and Right at the end of a row jumped to the row above.
+- The server put together: it answers from the saved catalog at once, reads the lists behind that, and on a stop lets go of the provider first.
+- First run takes the household's time zone from the browser. A house with one person and no PIN never asks who is watching.
+- A replayed program can be skipped through to its end, offers what came next, and shows the whole program on the bar.
+- When a TV app takes the line, the screen offers to watch along or, for adults, to take it back. Sound and subtitle choices follow a person to other screens.
+- Settings say whether the TV gets the line when it asks, and when movies are brought in because of that.
+- `TALLYLAMP_GPU` names the graphics card; without it the first one is used.
+- Live TV brought in once and played by every screen from the server's disk, with hours of rewind and reconnects that
+  do not show. H.264 with AAC passes through without re-encoding.
+- Movies and shows fetched ahead of the viewer, MP4 as it is and MKV repackaged, with exact seeking, every sound and
+  subtitle track, resume, and the next episode fetched ahead.
+- Conversion with ffmpeg, on an AMD or Intel graphics chip when there is one, for what a screen cannot play and for
+  smaller copies away from home.
+- A tuning card that shows which step a new channel is on, channel surfing with the picture kept, a mini player,
+  picture in picture, subtitles and live captions, night sound and a sleep timer.
+- Replay from the provider's archive, and recordings on time, from what is already in the house, from the archive later,
+  or for a whole series.
+
+### One line, several people
+
+- A logo nobody has looked at yet gets the right glass behind it on its first showing, and the logos of the lineup are fetched ahead.
+- A TV that came on a moment before somebody pressed play is named, instead of blaming the provider.
+- A source that never showed a picture gives the line back at once.
+- "Live" stays "Live" after a tune that began some seconds behind.
+- A page opened right after closing the player offers to resume; it could still say Play when it was quicker than the last save.
+- On a weak or busy screen the question of who gets the line could close by itself.
+- Back right after closing a sheet goes back; it used to do nothing.
+- A place counts from half a minute in, so skipping ahead and leaving is remembered.
+- "My channels" holds every channel of a country the curator does not know.
+- Requests that are safe to repeat are repeated once when the network changes under them, and artwork that failed is asked for again.
+- Undo after "Record every episode" takes back the whole wish.
+- What every copy of a film or an episode really holds: picture, HDR, sound, subtitles, size. It comes from the provider's own look at the file, is corrected by the file's header, and
+  overrules the label ("Labelled 4K, really 1080p"). *Copies* compares them by language, says what this screen makes of each and why one of them plays, and remembers another choice.
+- One order for all copies: a language you understand, what this screen shows as it is, then picture, HDR, surround sound and the subtitles you want. Preferences for picture, sound and when subtitles are on.
+- Walls can be narrowed to 4K, HDR, 5.1 sound and subtitles, and say for how many titles that is known. Search understands "4k", "hdr" and "5.1" with a name. Cards mark what is known to be 4K or HDR.
+- Converted sound keeps 5.1 on a screen with the loudspeakers for it, and no longer clips in stereo. HDR and Dolby Vision are signalled in the segments and playlists.
+- Subtitles are on by default when nobody speaks a language you watch in.
+- On a slow server nothing ever played: every feed was given up after 5 s and the next one started from nothing. The house now learns how long its server
+  usually takes, gives the first feed at least twice that, leaves one that says no at once, and never hangs up on one that has begun to send. The words
+  on the test card go by what is usual here.
+- A film or a show that a TV app plays has its real title, season, episode and poster in the lamp and the sheets, with a word before a kids' show is ended.
+- A title page could go on "Finding the episodes" for good when the answer came before the browser was listening.
+- What a TV app has finished, or left paused for long, no longer counts as somebody watching.
+- Messages over the picture no longer cover the name of the channel being surfed to.
+- One state machine decides who may use the provider connection; nothing opens media around it.
+- When somebody else has it, a sheet says who and what, and offers to watch along, ask, switch or wait.
+- With Dispatcharr and the TV app's own login, the TV gets the line whenever it asks, and the browser is told what it
+  switched to.
+
+### Finding things
+
+- Home with one thing that leads, the guide as a grid and as a list on phones, games by the hour with followed teams,
+  movie and show walls with filters, title pages with every copy, and search over everything with typos forgiven.
+- Curation of messy provider lists: channels with their versions, local stations by market, events with every slot that
+  carries them, films and shows with their copies, and corrections that survive renames. Nothing is deleted from view.
+- Favorites, lists, watchlist, continue watching, history, reminders, hiding, and undo.
+
+### The house
+
+- A household password, profiles with PINs, a kid's profile and kid's screens, pairing a TV by code, and one screen
+  controlling another.
+- Keyboard, remote, gamepad and touch; a TV mode; evening, daylight and black themes; an installable app over HTTPS.
+- Setup in four steps or from the environment, settings for everything, export and import, and a daily export.
+
+### Running it
+
+- One small Go server with the web app inside and an SQLite database. A container image that runs with a read-only
+  root file system and no privileges, compose files with an optional graphics card, and a demo stack with an invented
+  provider (`deploy/compose.demo.yml`).

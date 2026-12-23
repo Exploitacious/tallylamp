@@ -1,0 +1,206 @@
+/* Page basics and the seven type classes. Everything else is scoped to its component. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--glass-0);
+  color: var(--ink-1);
+  font-family: Archivo, 'Archivo Fallback', system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-color: var(--glass-4) transparent;
+  overflow-anchor: none;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  font-stretch: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+img,
+video,
+svg {
+  display: block;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* Focus is a light ring with a gap. The gap is the page showing through. */
+:focus-visible {
+  outline: var(--focus) solid var(--ink-1);
+  outline-offset: var(--focus-gap);
+}
+[tabindex='-1']:focus-visible:not([data-item]) {
+  outline: none;
+}
+/* Given the focus by a page that opened, before anybody pressed a key. */
+[data-unasked]:focus-visible {
+  outline: none;
+}
+[data-tv] *:focus {
+  outline: var(--focus) solid var(--ink-1);
+  outline-offset: var(--focus-gap);
+}
+[data-tv] main:focus {
+  outline: none;
+}
+
+.t-display,
+.t-title,
+.t-head,
+.t-body,
+.t-label,
+.t-cell,
+.t-small {
+  letter-spacing: 0;
+}
+.t-display {
+  font-size: var(--t-display);
+  line-height: var(--t-display-l);
+  font-stretch: 116%;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.t-title {
+  font-size: var(--t-title);
+  line-height: var(--t-title-l);
+  font-stretch: 112%;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.t-head {
+  font-size: var(--t-head);
+  line-height: var(--t-head-l);
+  font-stretch: 106%;
+  font-weight: 600;
+}
+.t-body {
+  font-size: var(--t-body);
+  line-height: var(--t-body-l);
+  font-stretch: 100%;
+  font-weight: 420;
+}
+.t-label {
+  font-size: var(--t-label);
+  line-height: var(--t-label-l);
+  font-stretch: 100%;
+  font-weight: 520;
+}
+.t-cell {
+  font-size: var(--t-cell);
+  line-height: var(--t-cell-l);
+  font-stretch: 84%;
+  font-weight: 520;
+}
+.t-small {
+  font-size: var(--t-small);
+  line-height: var(--t-small-l);
+  font-stretch: 92%;
+  font-weight: 460;
+}
+
+.ink-2 {
+  color: var(--ink-2);
+}
+.ink-3 {
+  color: var(--ink-3);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cut-2,
+.cut-3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.cut-3 {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The soft squared corner of a picture tube. */
+.tube {
+  border-radius: var(--tube);
+  corner-shape: squircle;
+}
+.tube-s {
+  border-radius: var(--tube-s);
+  corner-shape: squircle;
+}
+.tube-l {
+  border-radius: var(--tube-l);
+  corner-shape: squircle;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-property: opacity !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

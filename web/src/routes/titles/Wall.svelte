@@ -1,0 +1,126 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { data, session, type ShelfKind } from '../../lib/api';
+  import { look } from '../../lib/look.svelte';
+  import { Button, EmptyState } from '../../lib/ui';
+  import { router } from '../../router';
+  import BrowseSwitch from './BrowseSwitch.svelte';
+  import { active, filterWord, knownWords, readFilters, wallWords, type Filters } from './filters';
+  import WallFilters from './WallFilters.svelte';
+  import WallGrid from './WallGrid.svelte';
+
+  interface Props {
+    shelf: ShelfKind;
+  }
+  let { shelf }: Props = $props();
+  const route = untrack(() => (shelf === 'films' ? 'moviesAll' : 'showsAll'));
+  const PAGE = 60;
+
+  /** What the address asks for. It is read only while the address is this page's: the next page shares the router. */
+  let filters = $state.raw<Filters>(untrack(() => readFilters(router.match?.query ?? new URLSearchParams())));
+  $effect.pre(() => {
+    const m = router.match;
+    if (m?.name === route) filters = readFilters(m.query);
+  });
+  const same = (a: Filters, b: Filters) => JSON.stringify(a) === JSON.stringify(b);
+
+  /** What is on the wall: the last posters stay until the first of the next ones are here, unless that takes long. */
+  let shown = $state.raw<Filters>(untrack(() => filters));
+  let head = $state<HTMLElement>();
+  $effect(() => {
+    const next = filters;
+    if (untrack(() => same(next, shown))) return;
+    const page = data.browse(shelf, { ...next, limit: PAGE });
+    const swap = () => {
+      shown = next;
+      const top = (head?.offsetTop ?? 0) - 16;
+      if (scrollY > top) scrollTo(0, top);
+    };
+    if (page.data || page.error) return void untrack(swap);
+    const late = setTimeout(swap, 300);
+    return () => clearTimeout(late);
+  });
+
+  const page = $derived(data.browse(shelf, { ...filters, limit: PAGE }));
+  const first = $derived(data.browse(shelf, { ...shown, limit: PAGE }));
+  const names = $derived({ genre: first.data?.genres?.find((g) => g.id === shown.genre)?.name });
+  const title = $derived(wallWords(shelf, first.data?.total, shown, names, session.prefs.languages));
+  $effect(() => {
+    if (router.match?.name === route) router.title = shelf === 'films' ? 'All movies' : 'All shows';
+  });
+
+  function change(c: Partial<Record<keyof Filters, unknown>>) {
+    router.query(c as Record<string, string | undefined>);
+  }
+  let bar = $state<HTMLElement>();
+  /** The filter bar stays in sight, except across the room, where the posters need the height. */
+  const under = $derived(look.tv ? 0 : look.frame === 'phone' ? 3.25 : 3.5);
+  const on = $derived(active(shown));
+  const known = $derived(knownWords(shelf, first.data, shown));
+</script>
+
+{#if look.frame === 'phone'}<BrowseSwitch {shelf} all />{/if}
+<svelte:element
+  this={look.frame === 'phone' ? 'p' : 'h1'}
+  bind:this={head}
+  class={['sentence', look.frame === 'phone' ? 't-label ink-2' : 't-title', 'num']}
+  role={look.frame === 'phone' ? 'status' : undefined}
+>
+  {title}
+</svelte:element>
+
+{#if known}<p class="known t-small ink-2 num">{known}</p>{/if}
+<div class={['filters', look.frame]} bind:this={bar}>
+  <WallFilters {shelf} {filters} page={page.data} onchange={change} />
+</div>
+
+{#if first.data?.total === 0}
+  <EmptyState
+    title={on.length ? 'Nothing fits all of that' : 'Nothing to show yet'}
+    say={on.length
+      ? 'Take one of these off to see more.'
+      : 'The lists are still coming in, or none are in your languages.'}
+    icon={shelf === 'films' ? 'movies' : 'shows'}
+  >
+    {#each on as k (k)}
+      <Button icon="close" onclick={() => change({ [k]: undefined })}>{filterWord(k, shown, names)}</Button>
+    {/each}
+    {#if !shown.lang}<Button onclick={() => change({ lang: 'any' })}>Look in every language</Button>{/if}
+  </EmptyState>
+{:else if first.error && !first.data}
+  <EmptyState title="{shelf === 'films' ? 'Movies' : 'Shows'} didn't load" say={first.error.message} icon="refresh">
+    <Button kind="primary" onclick={() => void first.refresh()}>Try again</Button>
+  </EmptyState>
+{:else}
+  {#key JSON.stringify(shown)}
+    <WallGrid {shelf} filters={shown} {under} {bar} />
+  {/key}
+{/if}
+
+<style>
+  .sentence {
+    max-width: 60rem;
+    margin-bottom: var(--s8);
+    text-wrap: pretty;
+  }
+  .known {
+    max-width: 46rem;
+    margin-bottom: var(--s8);
+  }
+  .filters {
+    position: sticky;
+    top: var(--bar);
+    z-index: 6;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: var(--s8) var(--gutter);
+    margin-bottom: var(--s16);
+    background: var(--glass-0);
+  }
+  .filters.tv {
+    position: static;
+  }
+  .phone {
+    top: calc(var(--bar) + env(safe-area-inset-top, 0px));
+    margin-bottom: var(--s8);
+  }
+</style>

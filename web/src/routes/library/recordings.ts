@@ -1,0 +1,156 @@
+import { play, playCard, startOver } from '../../lib/actions';
+import {
+  api,
+  invalidate,
+  marks,
+  notices,
+  session,
+  type Card,
+  type Recording,
+  type RecordRequest,
+  type Series,
+} from '../../lib/api';
+import { span } from '../../lib/format/time';
+import { ask } from '../../lib/series/ask';
+import type { MenuItems } from '../../lib/ui';
+import { batches, idOf } from './batches.svelte';
+
+export { idOf, isGone } from './batches.svelte';
+
+/** What can be done with a recording, in the words of the state it is in. */
+const STALE = ['recordings', 'series', 'library', 'home', 'program'];
+/** "1 h", and of one that misses something what is here: "18 sec of 1 h". */
+export function lengthOf(r: Recording): string {
+  const all = span(r.stop - r.start);
+  if (r.state !== 'partial' || r.secs === undefined) return all;
+  return `${r.secs < 60 ? `${r.secs} sec` : span(r.secs)} of ${all}`;
+}
+export const channelOf = (r: Recording) => r.channelName ?? r.card.sub ?? '';
+
+/** Deletes with a way back: what is on the disk goes when the chance to undo has passed. */
+export function remove(r: Recording): void {
+  const what = r.card.title;
+  marks.remove({
+    id: idOf(r),
+    say:
+      r.state === 'scheduled' || r.state === 'waiting'
+        ? `${what} will not be recorded.`
+        : r.state === 'missed'
+          ? `${what} is off the list.`
+          : `The recording of ${what} is deleted.`,
+    send: (o) => api.removeRecording(r.id, o),
+    stale: STALE,
+  });
+}
+/** The same for several at once, such as every episode that was watched. */
+export function removeAll(list: Recording[], what: string): void {
+  const id = list.map(idOf).join(' ');
+  batches.add(id);
+  marks.remove({
+    id,
+    say: `${list.length === 1 ? 'One episode' : `${list.length} episodes`} of ${what} ${list.length === 1 ? 'is' : 'are'} deleted.`,
+    send: async (o) => {
+      for (const r of list) await api.removeRecording(r.id, o);
+    },
+    stale: STALE,
+  });
+}
+async function hold(r: Recording, yes: boolean): Promise<void> {
+  try {
+    await ask.keep(r.id, yes);
+    invalidate(...STALE);
+    notices.say(yes ? 'It stays until somebody deletes it.' : 'It goes when its time comes.', { kind: 'good' });
+  } catch (err) {
+    notices.fail(err);
+  }
+}
+export function endSeries(s: Series): void {
+  marks.remove({
+    id: `series/${s.id}`,
+    say: `New episodes of ${s.title} are not recorded anymore. What is here stays.`,
+    send: (o) => api.endSeries(s.id, o),
+    stale: STALE,
+  });
+}
+
+async function change(r: Recording, what: Partial<RecordRequest>, say: string): Promise<void> {
+  try {
+    await api.saveRecording(r.id, {
+      channel: r.channel,
+      start: r.start,
+      stop: r.stop,
+      title: r.card.title,
+      padStart: 0,
+      padStop: 0,
+      fromReel: false,
+      must: r.must ?? false,
+      ...what,
+    });
+    invalidate(...STALE);
+    notices.say(say, { kind: 'good' });
+  } catch (err) {
+    notices.fail(err);
+  }
+}
+/** Ends it now, by the clock of the house. What there is so far is kept. */
+export function stopNow(r: Recording): void {
+  api.stopRecording(r.id).then(
+    ({ secs }) => {
+      invalidate(...STALE);
+      if (secs) notices.say(`Kept ${span(secs)} of ${r.card.title}.`, { kind: 'good' });
+      else notices.say(`Nothing had come in yet, so nothing of ${r.card.title} is kept.`);
+    },
+    (err: unknown) => notices.fail(err),
+  );
+}
+
+export function recordingMenu(r: Recording, series?: Series): MenuItems {
+  const c: Card = r.card;
+  const grown = !session.kid;
+  const own = r.state === 'done' || r.state === 'partial';
+  const part = c.progress;
+  return [
+    r.state === 'recording' && { label: 'Watch it live', icon: 'tv', run: () => play({ key: r.channel }) },
+    r.state === 'recording' && { label: 'Watch from the start', icon: 'play', run: () => startOver(c) },
+    own && { label: part ? 'Resume' : 'Play', icon: 'play', run: () => playCard(c) },
+    own && part && { label: 'Start over', icon: 'restart', run: () => startOver(c) },
+    own && {
+      label: marks.seen(c) ? 'Mark as not watched' : 'Mark as watched',
+      icon: 'check',
+      run: () => marks.setSeen(c.key, !marks.seen(c), c.title),
+    },
+    grown &&
+      own &&
+      !!(r.goes || r.keep) && {
+        label: r.keep ? 'Let it go in its turn' : 'Keep this one',
+        icon: 'lock',
+        run: () => void hold(r, !r.keep),
+      },
+    grown && null,
+    grown &&
+      r.state === 'scheduled' && {
+        label: r.must ? 'Give way to whoever is watching' : 'Record it whoever is watching',
+        icon: r.must ? 'people' : 'lock',
+        run: () =>
+          void change(
+            r,
+            { must: !r.must },
+            r.must ? 'If somebody is watching then, they win.' : 'It takes the line when it starts. Places are kept.',
+          ),
+      },
+    grown && r.state === 'recording' && { label: 'Stop and keep', icon: 'stop', run: () => stopNow(r) },
+    grown && series && { label: 'Stop recording this series', icon: 'loop', run: () => endSeries(series) },
+    grown && {
+      label:
+        r.state === 'scheduled' || r.state === 'waiting'
+          ? 'Cancel this recording'
+          : r.state === 'missed'
+            ? 'Take off the list'
+            : r.state === 'recording'
+              ? 'Stop and delete'
+              : 'Delete',
+      icon: r.state === 'scheduled' || r.state === 'missed' ? 'close' : 'trash',
+      run: () => remove(r),
+    },
+  ];
+}

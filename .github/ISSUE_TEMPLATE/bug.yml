@@ -1,0 +1,67 @@
+name: Something is broken
+description: A bug, with what is needed to find it
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste anything about your provider:** no name, web address, user name, password, M3U or EPG link, and no
+        screenshots that show real channel logos or posters. Read logs before you paste them. For a security problem, do
+        not open an issue: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you pressed, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Can you make it happen again?
+      description: Steps, ideally with the demo (`docker compose -f deploy/compose.demo.yml up -d --build`).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings, About.
+    validations:
+      required: true
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Where you saw it
+      multiple: true
+      options:
+        - Computer
+        - Phone
+        - Tablet
+        - TV browser
+        - Server log
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Device and browser
+      placeholder: Android phone, Chrome 140
+  - type: dropdown
+    id: engine
+    attributes:
+      label: What Tallylamp connects to
+      options:
+        - Dispatcharr
+        - Another Xtream server
+        - The demo provider
+    validations:
+      required: true
+  - type: textarea
+    id: playing
+    attributes:
+      label: If it is about playing
+      description: Live, movie, show or recording; the facts from the panel you get with the I key.
+  - type: textarea
+    id: log
+    attributes:
+      label: Server log, with anything private removed
+      render: text

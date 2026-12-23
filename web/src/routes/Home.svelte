@@ -1,0 +1,171 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { data, house, marks, session, type Home, type Row } from '../lib/api';
+  import { look, starHint } from '../lib/look.svelte';
+  import { clock } from '../lib/clock.svelte';
+  import { outrun } from '../lib/format/onair';
+  import { ago, midway } from '../lib/format/time';
+  import { afterFrame } from '../lib/quiet';
+  import { Button, CardShelf, EmptyState, Skeleton } from '../lib/ui';
+  import Lead from './home/Lead.svelte';
+  import { leadOf, steady } from './home/settle';
+  import { router } from '../router';
+
+  const answer = data.home();
+  let shown = $state.raw<Home | undefined>(answer.peek());
+  /** Somebody has started using the page: from now on nothing on it moves. */
+  let touched = false;
+  let page = $state<HTMLElement>();
+  let from = answer.peek();
+
+  const gone = (key: string) => marks.removed(key) || marks.hidden(key);
+  /** Something to join that is not on anymore. */
+  const over = (h: Home) => h.lead?.action === 'Join' && house.line.card?.key !== h.lead.card.key;
+
+  $effect(() => {
+    const fresh = answer.data;
+    if (!fresh || fresh === from) return;
+    from = fresh;
+    untrack(() => (shown = touched && shown ? steady(shown, fresh, over(shown)) : fresh));
+  });
+  // Who has the line decides what leads.
+  let line: string | undefined;
+  $effect(() => {
+    const is = `${house.line.state} ${house.line.card?.key ?? ''}`;
+    if (line !== undefined && line !== is) void answer.refresh();
+    line = is;
+  });
+  // A program ended: what is on now is a question for the server.
+  $effect(() => {
+    const now = clock.minute;
+    if (
+      document.visibilityState === 'visible' &&
+      outrun(
+        untrack(() => shown?.rows ?? []).flatMap((r) => r.cards),
+        now,
+      )
+    )
+      void answer.refresh();
+  });
+  onMount(() => {
+    // On the page itself: a press on the small player or a key for search says nothing about the rows.
+    const touch = (e: Event) => {
+      if (page?.contains(e.target as Node)) touched = true;
+    };
+    let left = 0;
+    const seen = () => {
+      if (document.visibilityState !== 'visible') left = Date.now();
+      else if (Date.now() - left > 5 * 60_000) {
+        touched = false; // back after a while: a new look at the page
+        void answer.warm();
+      }
+    };
+    for (const e of ['keydown', 'pointerdown', 'wheel'] as const) addEventListener(e, touch, { passive: true });
+    document.addEventListener('visibilitychange', seen);
+    return () => {
+      for (const e of ['keydown', 'pointerdown', 'wheel'] as const) removeEventListener(e, touch);
+      document.removeEventListener('visibilitychange', seen);
+    };
+  });
+
+  /** What the house is doing is worth words here. Loaded when it is. */
+  const wordy = $derived.by(() => {
+    const l = house.line;
+    return !!(l.taken || l.unnamed || (look.frame === 'phone' && l.state === 'busy'));
+  });
+  let HouseLine = $state.raw<typeof import('./home/HouseLine.svelte').default>();
+  $effect(() => {
+    if (wordy) void import('./home/HouseLine.svelte').then((m) => (HouseLine = m.default)).catch(() => undefined);
+  });
+  const lead = $derived(shown && leadOf(shown, gone));
+  /** What leads is not said twice in the row right under it. */
+  const rows = $derived(
+    (shown?.rows ?? []).flatMap((r): Row[] => {
+      const cards = r.cards.filter((c) => !gone(c.key) && !(r.id === 'continue' && c.key === lead?.card.key));
+      return cards.length ? [{ ...r, cards }] : [];
+    }),
+  );
+  /**
+   * The top of the page first, the rows below it once that is on screen; on a weak screen the top is what leads. Somebody who comes back
+   * to a place further down gets all of it at once, or there would be no such place to come back to.
+   */
+  const deep = router.remember('deep', () => scrollY > 0);
+  let most = $state(deep ? Infinity : look.lean && answer.peek()?.lead ? 0 : 1);
+  onMount(() => (deep ? undefined : afterFrame(() => (most = Infinity))));
+  const lists = $derived(session.boot?.catalog);
+  /** Lists older than a day are worth a sentence; a refresh that failed once is not. */
+  const old = $derived(lists?.state === 'stale' && clock.minute - lists.updated > 86_400 ? lists : undefined);
+  const teach = (r: Row) => (r.id === 'favorites' && !r.cards.some((c) => marks.fav(c)) ? starHint() : undefined);
+</script>
+
+<h1 class="vh">Home</h1>
+<div class={['home', { more: rows.length > most }]} bind:this={page}>
+  {#if shown && (lead || rows.length)}
+    {#if wordy && HouseLine}<HouseLine lead={lead?.card.key} />{/if}
+    {#if lead}<Lead {lead} />{/if}
+    {#if old}
+      <p class="t-small ink-2">
+        The provider last sent its lists {midway(ago(old.updated, clock.minute))}. New channels and movies may be
+        missing.
+      </p>
+    {/if}
+    {#each rows.slice(0, most) as row, i (row.id)}
+      <CardShelf {row} first={i === 0} eager={i < 2} note={teach(row)} />
+    {/each}
+  {:else if answer.error}
+    <EmptyState title="Home didn't load" say={answer.error.message} icon="refresh">
+      <Button kind="primary" busy={answer.busy} onclick={() => void answer.refresh()}>Try again</Button>
+    </EmptyState>
+  {:else if shown}
+    <EmptyState
+      title={lists?.state === 'loading' ? 'The channels are coming in' : 'Nothing to show yet'}
+      say={lists?.problem ?? 'This page fills itself as channels and movies arrive from the provider.'}
+    />
+  {:else}
+    <div class="stage"><Skeleton kind="tube" h="100%" /></div>
+    {#each [0, 1] as i (i)}
+      <div>
+        <p class="t-head head"><Skeleton w="12rem" /></p>
+        <div class="wait">
+          {#each [0, 1, 2, 3, 4, 5, 6] as n (n)}<Skeleton kind="tube" w="14.75rem" h="8.25rem" />{/each}
+        </div>
+      </div>
+    {/each}
+  {/if}
+</div>
+
+<style>
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s32);
+  }
+  /* Longer than the window from the start: a scroll bar that comes later would push everything aside. */
+  .more {
+    min-height: 100vh;
+  }
+  .stage {
+    height: min(26.25rem, 54vh);
+    min-height: 21.5rem;
+  }
+  .head {
+    min-height: 2rem;
+  }
+  .wait {
+    display: flex;
+    gap: var(--s12);
+    margin-top: 0.875rem;
+    overflow: hidden;
+  }
+  .wait > :global(*) {
+    flex: none;
+  }
+  @media (max-width: 699px) {
+    .home {
+      gap: var(--s24);
+    }
+    :global(:root:not([data-tv])) .stage {
+      height: 25.5rem;
+    }
+  }
+</style>

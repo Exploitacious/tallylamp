@@ -1,0 +1,116 @@
+package api
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/auth"
+	"github.com/Exploitacious/tallylamp/internal/store"
+)
+
+// A household survives going out as a file and coming back; a file that is not
+// one changes nothing (T2).
+func TestExportComesBackAndJunkChangesNothing(t *testing.T) {
+	w := newWorld(t, false)
+	tok, _ := w.screen(w.sam.ID)
+	for _, key := range []string{"c:us:toons", "c:us:latest"} {
+		if rec := w.do("PUT", "/api/favorites/"+key, tok, nil); rec.Code != 204 {
+			t.Fatalf("favorite: %d %s", rec.Code, rec.Body)
+		}
+	}
+	rec := w.do("GET", "/api/export", tok, nil)
+	file := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("export: %d %v", rec.Code, rec.Header())
+	}
+	w.noSecrets() // no engine login and no house password in it
+
+	for _, junk := range []string{`{"format":1,"tables":{}}`, `{"format":99,"tables":{}}`, `[]`} {
+		want(t, w.do("POST", "/api/import", tok, junk), 422, "not_an_export")
+	}
+	favorites := func() []store.Item {
+		t.Helper()
+		list, err := w.st.Favorites(ctx, w.sam.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	if n := len(favorites()); n != 2 {
+		t.Fatalf("after junk: %d favorites", n)
+	}
+	want(t, w.do("DELETE", "/api/favorites/c:us:toons", tok, nil), 204, "")
+	want(t, w.do("POST", "/api/import", tok, file), 204, "")
+	if n := len(favorites()); n != 2 {
+		t.Fatalf("after import: %d favorites", n)
+	}
+	// The same browser is still signed in and asks who is watching.
+	if b := decode[Boot](t, w.do("GET", "/api/boot", tok, nil)); b.State != "pick-profile" || len(b.Profiles) != 2 {
+		t.Fatalf("boot after import: %+v", b)
+	}
+}
+
+// The app gives an import two minutes to arrive, so nothing may stop it before: a big file over slow Wi-Fi.
+func TestAnImportHasTimeToArrive(t *testing.T) {
+	for path, least := range map[string]time.Duration{"/api/import": importWait + 10*time.Second, "/api/play": playLimit, "/api/home": requestLimit} {
+		if got, limited := limitOf(path); !limited || got < least {
+			t.Errorf("%s: %v, want at least %v", path, got, least)
+		}
+	}
+	if _, limited := limitOf("/api/stream"); limited {
+		t.Error("the stream of news has an end")
+	}
+}
+
+// A new kid gets the narrow reach, an edit keeps it, and only a named one widens it (T4).
+func TestAKidsReach(t *testing.T) {
+	w := newWorld(t, false)
+	if w.mila.Sees != store.SeesKids {
+		t.Fatalf("a new kid sees %q", w.mila.Sees)
+	}
+	save := func(e auth.ProfileEdit) (store.Profile, error) { return w.au.SaveProfile(ctx, w.mila.ID, e) }
+	if _, err := save(auth.ProfileEdit{Name: "Mila", Kind: store.Kid, Sees: "everything"}); err == nil {
+		t.Fatal("an unknown reach was saved")
+	}
+	for _, step := range []struct{ kind, set, want string }{
+		{store.Kid, store.SeesFamily, store.SeesFamily},
+		{store.Kid, "", store.SeesFamily},
+		{store.Kid, store.SeesKids, store.SeesKids},
+	} {
+		if p, err := save(auth.ProfileEdit{Name: "Mila", Kind: step.kind, Sees: step.set}); err != nil || p.Sees != step.want {
+			t.Fatalf("%+v: %q %v", step, p.Sees, err)
+		}
+	}
+}
+
+// It takes the house password to bring a screen back, so a child can't send it away, nor turn
+// off what grown-ups are told there (T4).
+func TestAKidDoesNotSignTheHouseOut(t *testing.T) {
+	w := newWorld(t, false)
+	kid, _ := w.screen(w.mila.ID)
+	want(t, w.do("POST", "/api/signout", kid, nil), 403, "adult_needed")
+	want(t, w.do("DELETE", "/api/push", kid, nil), 403, "adult_needed")
+	if b := decode[Boot](t, w.do("GET", "/api/boot", kid, nil)); b.State != "ready" {
+		t.Fatalf("the screen is %q", b.State)
+	}
+	sam, _ := w.screen(w.sam.ID)
+	want(t, w.do("POST", "/api/signout", sam, nil), 204, "")
+}
+
+// A grown-up's film does not play on for the child who takes the screen after them (T4).
+func TestAnotherPersonEndsWhatWasPlaying(t *testing.T) {
+	var ended []string
+	w := newWorld(t, false, func(c *Config, _ *auth.Options) {
+		c.Parts.ScreenGone = func(screen string) { ended = append(ended, screen) }
+	})
+	tok, d := w.screen(w.sam.ID)
+	want(t, w.do("POST", "/api/profile", tok, SelectProfile{ID: w.sam.ID}), 200, "")
+	if len(ended) != 0 {
+		t.Error("picking the same person stopped what they watch")
+	}
+	want(t, w.do("POST", "/api/profile", tok, SelectProfile{ID: w.mila.ID}), 200, "")
+	if len(ended) != 1 || ended[0] != d.ID {
+		t.Errorf("ended on %q", ended)
+	}
+}

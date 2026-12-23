@@ -1,0 +1,103 @@
+<script lang="ts">
+  import { api, notices, session } from '../../lib/api';
+  import { COMMON_COUNTRIES, COMMON_LANGS, countryName, langName } from '../../lib/format/langs';
+  import { houseSettings as house } from '../../lib/house/settings.svelte';
+  import { Button, Picks, Skeleton, Switch } from '../../lib/ui';
+
+  /** Step 2: what the household understands and whose channels it wants. Everything else stays one search away. */
+  interface Props {
+    ondone: (sum: string) => void;
+  }
+  let { ondone }: Props = $props();
+  const [lang, region] = navigator.language.split('-');
+  let langs = $state<string[]>();
+  let countries = $state<string[]>();
+  let busy = $state(false);
+
+  // A first guess from the browser, on top of what the server suggests.
+  $effect.pre(() => {
+    const h = house.now;
+    if (!h || langs) return;
+    langs = [...new Set([lang ?? 'en', ...h.languages])];
+    const here = region === 'GB' ? 'UK' : region;
+    countries = h.countries.length ? h.countries : [here && COMMON_COUNTRIES.includes(here) ? here : 'US'];
+  });
+  /** The common ones until the lists have arrived, then what is really there, most first. */
+  const merge = (
+    found: { id: string; name: string; count: number }[] | undefined,
+    common: string[],
+    name: (id: string) => string,
+  ) => {
+    const have = new Set(found?.map((f) => f.id));
+    return [
+      ...(found ?? []).map((f) => ({ ...f, name: f.name || name(f.id) })),
+      ...common.filter((id) => !have.has(id)).map((id) => ({ id, name: name(id) })),
+    ];
+  };
+  const langOptions = $derived(merge(house.now?.languagesFound, COMMON_LANGS, langName));
+  const countryOptions = $derived(merge(house.now?.countriesFound, COMMON_COUNTRIES, countryName));
+
+  /** Days of listings from somebody else's server: only when somebody says so. */
+  let guides = $state(false);
+  async function addGuides() {
+    try {
+      const { offers } = await api.guides();
+      for (const o of offers) if (o.ours) await api.addGuide({ offer: o.id });
+    } catch (err) {
+      notices.fail(err);
+    }
+  }
+  async function next() {
+    if (!langs || !countries) return;
+    busy = true;
+    const ok = await house.set({ languages: langs, countries });
+    busy = false;
+    if (!ok) return;
+    if (guides) void addGuides();
+    session.setPrefs({ languages: langs });
+    ondone(`${langs.map(langName).join(', ')}. Channels from ${countries.map(countryName).join(', ')}.`);
+  }
+</script>
+
+{#if langs && countries}
+  <div class="groups">
+    <section>
+      <h3 class="t-label">Languages you watch in</h3>
+      <Picks label="Languages" options={langOptions} value={langs} least={1} few={12} onchange={(v) => (langs = v)} />
+    </section>
+    <section>
+      <h3 class="t-label">Channels from</h3>
+      <Picks
+        label="Countries"
+        options={countryOptions}
+        value={countries}
+        least={1}
+        few={12}
+        onchange={(v) => (countries = v)}
+      />
+    </section>
+    <Switch
+      bind:checked={guides}
+      label="Fill the guide for days ahead"
+      note="Most providers list only the next few hours. This adds free guides for your countries, public files run by somebody else, fetched once a day. Change it in Settings whenever you like."
+    />
+    <p class="t-body ink-2">This decides what the guide and the shelves show. Search still finds everything.</p>
+    <div><Button kind="primary" size="l" {busy} data-autofocus onclick={() => void next()}>Next</Button></div>
+  </div>
+{:else if house.answer.error}
+  <p class="t-body">{house.answer.error.message}</p>
+  <Button onclick={() => void house.answer.refresh()}>Try again</Button>
+{:else}
+  <Skeleton w="70%" /><Skeleton w="50%" />
+{/if}
+
+<style>
+  .groups {
+    display: grid;
+    gap: var(--s24);
+  }
+  section {
+    display: grid;
+    gap: var(--s8);
+  }
+</style>

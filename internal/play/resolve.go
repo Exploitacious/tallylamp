@@ -1,0 +1,538 @@
+package play
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/copies"
+	"github.com/Exploitacious/tallylamp/internal/model"
+)
+
+// Problem is a request that cannot be done, in words for the person.
+type Problem struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+func (p *Problem) Error() string { return "play: " + p.Code }
+
+var (
+	errGone       = &Problem{http.StatusNotFound, "gone", "That isn't in the list any more."}
+	errNotAllowed = &Problem{http.StatusForbidden, "not_allowed", "Ask a grown-up to put this on."}
+	errNotHere    = &Problem{http.StatusNotFound, "part_gone", "That part isn't here any more."}
+	errEmpty      = &Problem{http.StatusNotFound, "no_episodes", "There is nothing to play here yet."}
+	errSource     = &Problem{http.StatusBadRequest, "not_a_source", "That copy doesn't belong to this title."}
+	errNoFilm     = &Problem{http.StatusBadRequest, "not_a_film", "Only movies and episodes can be brought in for later."}
+	errChanged    = &Problem{http.StatusConflict, "changed", "Something else is on by now. Look again before stopping it."}
+	errNotYet     = &Problem{http.StatusUnprocessableEntity, "not_yet", "This recording hasn't started."}
+)
+
+// way is how an item reaches the screen.
+type way int
+
+const (
+	wayLive    way = iota // what the channel shows now, or a moment still on the running reel
+	wayReel               // a stretch on the disk
+	wayCatchup            // the provider's archive
+	wayFilm               // a film or an episode
+	wayKept               // a recording
+)
+
+// item is a target resolved to something that can be opened.
+type item struct {
+	key      string // what progress attaches to: an episode when a show was asked for
+	kind     string // as in api.Session
+	way      way
+	title    string // for sentences
+	noun     string // movie, show, game, channel
+	tries    []try  // best first
+	others   []try  // copies nobody plays without asking: in a language this person may not understand, or not the one they picked
+	odd      int    // so many of them, the first, were tried and turned out to be in such a language
+	sound    string // films: the language they chose to hear it in, "" when they never did
+	explicit bool   // the person picked the source: no other is tried
+	from, to time.Time
+	at       float64
+	dur      float64
+	prev     string
+	next     string
+	gap      string // what is missing between it and next, in words
+	rec      api.Recording
+	lead     float64     // of a recording: seconds in front of its program
+	whole    float64     // and the length of all of it
+	wish     copies.Wish // what the person prefers
+	caps     api.Caps    // of the screen it is for
+	here     *item       // the part of it that is on the disk, for when the rest cannot be had
+
+	was   Place     // where this person was in it
+	had   bool      // and that is somewhere to go on from
+	acted time.Time // when somebody did something about the place, for the session (place.go)
+	meant bool      // and chose where to begin
+}
+
+// tracksKey is what a choice of sound and subtitles is remembered for.
+func (it *item) tracksKey() string {
+	show, _, _ := strings.Cut(it.key, "/")
+	return show
+}
+
+// CannotShow is the Code of a Problem with a source that comes in and that this screen cannot be given.
+const CannotShow = "cannot_show"
+
+// try is one source to attempt.
+type try struct {
+	src     model.SourceID
+	row     model.SourceID // films: what stays the same from one episode of a show to the next, else src
+	ext     string
+	channel string
+	label   string
+	rawName string
+	days    int            // of catch-up
+	choice  *copies.Choice // films: all that is known about the copy
+}
+
+func (it *item) channel() string {
+	if len(it.tries) == 0 {
+		return ""
+	}
+	return it.tries[0].channel
+}
+
+func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v View) (*item, error) {
+	allowed := func(key string) bool { return p.d.Catalog.Allowed(who.Profile, key) }
+	kind, rest, _ := strings.Cut(t.Key, ":")
+	if kind == "c" || kind == "e" || kind == "r" { // films ask for more than this
+		prefs, err := p.d.Store.Prefs(ctx, who.Profile)
+		if err != nil {
+			return nil, fmt.Errorf("play: reading preferences: %w", err)
+		}
+		v.Wish = prefs.Wish()
+	}
+	switch {
+	case kind == "c":
+		ch, ok := p.d.Catalog.Channel(t.Key)
+		if !ok {
+			return nil, errGone
+		}
+		if !allowed(ch.Key) {
+			return nil, errNotAllowed
+		}
+		if err := p.guard(who, ch.Key, ch.Name, time.Unix(t.Start, 0)); err != nil {
+			return nil, err
+		}
+		it := &item{key: ch.Key, kind: "channel", title: ch.Name, noun: "channel", wish: v.Wish, caps: v.Caps}
+		for _, x := range rankVariants(ch.Variants, p.factsFor(ch.Key), v) {
+			it.tries = append(it.tries, try{src: x.Source, channel: ch.Key, label: x.Label, rawName: x.RawName, days: x.Catchup})
+		}
+		return p.liveItem(it, t)
+	case kind == "e":
+		ev, ok := p.d.Catalog.Event(t.Key)
+		if !ok || len(ev.Feeds) == 0 {
+			return nil, errGone
+		}
+		if !allowed(ev.Key) {
+			return nil, errNotAllowed
+		}
+		it := &item{key: ev.Key, kind: "event", title: ev.Title, noun: "game", wish: v.Wish, caps: v.Caps}
+		for _, f := range ev.Feeds {
+			it.tries = append(it.tries, try{src: f.Source, channel: f.Channel, label: f.Label, rawName: f.Label})
+		}
+		slices.SortStableFunc(it.tries, func(a, b try) int { return flag(p.failed(a.src)) - flag(p.failed(b.src)) })
+		return p.liveItem(it, t)
+	case kind == "m":
+		film, ok := p.d.Catalog.Title(t.Key)
+		if !ok || len(film.Copies) == 0 {
+			return nil, errGone
+		}
+		if !allowed(film.Key) {
+			return nil, errNotAllowed
+		}
+		it := &item{key: film.Key, kind: "film", way: wayFilm, title: film.Name, noun: "movie", dur: float64(film.RuntimeMin) * 60}
+		return p.filmItem(ctx, who, it, film.Copies, t, v)
+	case kind == "s":
+		show, _, one := strings.Cut(t.Key, "/")
+		if !allowed(show) {
+			return nil, errNotAllowed
+		}
+		if one {
+			return p.episodeItem(ctx, who, show, t, v)
+		}
+		key, err := p.nextUp(ctx, who.Profile, show)
+		if err != nil {
+			return nil, err
+		}
+		t.Key = key
+		return p.episodeItem(ctx, who, show, t, v)
+	case kind == "r":
+		id, err := strconv.ParseInt(rest, 10, 64)
+		if err != nil {
+			return nil, errGone
+		}
+		rec, err := p.d.Recordings.Recording(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			return nil, errGone
+		}
+		if err != nil {
+			return nil, fmt.Errorf("play: reading recording %d: %w", id, err)
+		}
+		if !allowed(t.Key) || !allowed(rec.Channel) {
+			return nil, errNotAllowed
+		}
+		if g, ok := p.d.Catalog.(Guardian); ok && !g.Suits(who.Profile, model.Program{Title: rec.Card.Title, Sub: rec.Card.Sub}) {
+			return nil, errNotAllowed
+		}
+		if rec.State == "scheduled" || rec.State == "missed" {
+			return nil, errNotYet
+		}
+		it := &item{key: t.Key, kind: "recording", way: wayKept, title: rec.Card.Title, noun: "recording", rec: rec, wish: v.Wish, caps: v.Caps,
+			tries: []try{{channel: rec.Channel}}, dur: float64(rec.Stop - rec.Start)}
+		if err := p.beside(ctx, who.Profile, it); err != nil {
+			return nil, err
+		}
+		return it, p.whereFrom(ctx, who.Profile, it, t.At)
+	}
+	return nil, errGone
+}
+
+// guard refuses what a channel shows at a moment to somebody who is too young for it. The
+// beginning of time is now.
+func (p *Player) guard(who model.Viewer, channel, name string, at time.Time) error {
+	g, ok := p.d.Catalog.(Guardian)
+	if !ok || who.Adult {
+		return nil
+	}
+	now := at.Unix() <= 0 || time.Since(at) < nearEdge
+	if now {
+		at = time.Now()
+	}
+	open, until := g.OpenAt(who.Profile, channel, at)
+	if open {
+		return nil
+	}
+	if !now {
+		return &Problem{http.StatusForbidden, "not_allowed", "That program is for grown-ups."}
+	}
+	say := "What's on " + name + " now is for grown-ups."
+	if left := time.Until(until); !until.IsZero() && left < 14*time.Hour {
+		say += " There is something for you at " + until.In(p.o.Zone()).Format("3:04 PM") + "."
+	}
+	return &Problem{http.StatusForbidden, "not_allowed", say}
+}
+
+func (p *Player) facts() facts {
+	return facts{
+		measured: p.d.Store.Measured,
+		inHouse:  func(s model.SourceID) bool { return p.d.Films.Status(s).Complete },
+		failed:   p.failed,
+	}
+}
+
+// factsFor adds what an adult decided about one channel.
+func (p *Player) factsFor(channel string) facts {
+	f := p.facts()
+	if c, ok := p.d.Catalog.(Chooser); ok {
+		f.first = c.FirstVariant(channel)
+	}
+	return f
+}
+
+// Sources lists what to try for a channel, best first, for the recorder.
+func (p *Player) Sources(channel string) []model.SourceID {
+	ch, ok := p.d.Catalog.Channel(channel)
+	if !ok {
+		return nil
+	}
+	var out []model.SourceID
+	for _, v := range rankVariants(ch.Variants, p.factsFor(ch.Key), View{}) {
+		out = append(out, v.Source)
+	}
+	return out
+}
+
+// choose narrows tries to the source a person picked. Trying another one behind
+// their back would be a different thing than they asked for.
+func (it *item) choose(src model.SourceID) error {
+	if src == "" {
+		return nil
+	}
+	i := slices.IndexFunc(it.tries, func(x try) bool { return x.src == src })
+	if i < 0 {
+		return errSource
+	}
+	it.tries, it.explicit = it.tries[i:i+1:i+1], true
+	return nil
+}
+
+// ---- live, and moments of live that have passed ----
+
+const (
+	nearEdge   = 30 * time.Second // a moment this close to now is now
+	spanSlack  = 10 * time.Second // a stretch that begins this much later still covers it
+	catchupMax = 6 * time.Hour
+)
+
+func (p *Player) liveItem(it *item, t api.Target) (*item, error) {
+	if err := it.choose(t.Source); err != nil {
+		return nil, err
+	}
+	p.preferOnAir(it)
+	now := time.Now()
+	if t.Start == 0 || time.Unix(t.Start, 0).After(now.Add(-nearEdge)) {
+		return it, nil
+	}
+	it.from = time.Unix(t.Start, 0)
+	if t.Stop > t.Start {
+		it.to = time.Unix(t.Stop, 0)
+	}
+	src, onChannel, on := p.d.Live.OnAir()
+	var here *item
+	for i := 0; i < len(it.tries) && here == nil; i++ {
+		x := it.tries[i]
+		for _, s := range p.d.Live.Span(x.channel) {
+			if it.from.Before(s.From.Add(-spanSlack)) || !it.from.Before(s.To) {
+				continue
+			}
+			part := *it
+			part.tries = []try{x}
+			if on && onChannel == x.channel && now.Sub(s.To) < nearEdge {
+				part.tries[0].src = src
+				return &part, nil // on the reel that is still running: one player, from there to live
+			}
+			part.way = wayReel
+			if part.to.IsZero() || part.to.After(s.To) {
+				part.to = s.To
+			}
+			part.dur = part.to.Sub(part.from).Seconds()
+			here = &part
+			break
+		}
+	}
+	it.tries = slices.DeleteFunc(it.tries, func(x try) bool {
+		return x.days == 0 || now.Sub(it.from) > time.Duration(x.days)*24*time.Hour
+	})
+	if len(it.tries) == 0 {
+		if here != nil {
+			return here, nil
+		}
+		return nil, errNotHere
+	}
+	it.way, it.kind = wayCatchup, "catchup"
+	if it.to.IsZero() {
+		it.to = it.from.Add(time.Hour)
+		for _, pr := range p.d.Catalog.Programs(it.channel(), it.from, it.from.Add(time.Second)) {
+			it.to = time.Unix(pr.Stop, 0)
+		}
+	}
+	if last := it.from.Add(catchupMax); it.to.After(last) {
+		it.to = last
+	}
+	if here != nil && !here.to.Before(it.to.Add(-spanSlack)) {
+		return here, nil // all of it is here
+	}
+	it.dur, it.here = it.to.Sub(it.from).Seconds(), here
+	return it, nil
+}
+
+// preferOnAir moves the variant that is already coming in to the front: ours, or
+// the one another app has open, which the engine shares. It costs nothing.
+func (p *Player) preferOnAir(it *item) {
+	if it.explicit {
+		return
+	}
+	first := func(match func(try) bool, src model.SourceID) bool {
+		i := slices.IndexFunc(it.tries, match)
+		if i < 0 {
+			return false
+		}
+		x := it.tries[i]
+		if src != "" && x.src != src {
+			x.src, x.label, x.rawName = src, "", ""
+		}
+		it.tries = slices.Insert(slices.Delete(it.tries, i, i+1), 0, x)
+		return true
+	}
+	if src, ch, ok := p.d.Live.OnAir(); ok {
+		if first(func(x try) bool { return x.src == src }, "") || first(func(x try) bool { return x.channel == ch }, src) {
+			return
+		}
+	}
+	for _, u := range p.d.Line.Status().Others {
+		if u.Sharable && u.Source != "" &&
+			(first(func(x try) bool { return x.src == u.Source }, "") || first(func(x try) bool { return x.channel == u.Channel }, u.Source)) {
+			return
+		}
+	}
+}
+
+// ---- films and episodes ----
+
+func (p *Player) filmItem(ctx context.Context, who model.Viewer, it *item, list []model.Copy, t api.Target, v View) (*item, error) {
+	prefs, err := p.d.Store.Prefs(ctx, who.Profile)
+	if err != nil {
+		return nil, fmt.Errorf("play: reading preferences: %w", err)
+	}
+	picked, err := p.d.Store.Picked(ctx, who.Profile, it.tracksKey())
+	if err != nil {
+		return nil, fmt.Errorf("play: reading the chosen copy: %w", err)
+	}
+	tracks, err := p.d.Store.Tracks(ctx, who.Profile, it.tracksKey())
+	if err != nil {
+		p.log.Error("play: reading the chosen sound", "error", err) // their languages are known without it
+	}
+	it.wish, it.sound = prefs.Wish(), tracks.Audio
+	for _, c := range p.order(list, it.wish, picked, v) {
+		x := list[slices.IndexFunc(list, func(x model.Copy) bool { return x.Source == c.Source })]
+		it.tries = append(it.tries, try{src: c.Source, row: cmp.Or(x.Of, x.Source), ext: c.Ext, rawName: x.RawName, choice: &c})
+	}
+	if t.Source != "" {
+		if r, ok := p.d.Catalog.(Registry); ok {
+			t.Source = r.Kept(t.Source)
+		}
+		all := it.tries
+		if err := it.choose(t.Source); err != nil {
+			return nil, err
+		}
+		it.others = slices.DeleteFunc(slices.Clone(all), func(x try) bool { return x.src == t.Source })
+	} else {
+		it.staysWith(p.startedWith(who.Profile, it))
+	}
+	return it, p.whereFrom(ctx, who.Profile, it, t.At)
+}
+
+// staysWith keeps to the copies this person can follow: in a language they understand, in the
+// sound they chose for this title, without a word about it, or, when there is nothing they
+// understand, in the language of the copy that comes first. That is the one they started with the last
+// time, if they did: it may have failed since and stand behind one in yet another language. When none
+// of those gives a picture they are asked, not surprised with another language.
+func (it *item) staysWith(began model.SourceID) {
+	if len(it.tries) == 0 {
+		return
+	}
+	first := it.tries[0].choice
+	if i := slices.IndexFunc(it.tries, func(x try) bool { return x.row == began }); i >= 0 && first.Foreign && !first.Picked {
+		first = it.tries[i].choice
+	}
+	// One they picked in another language is meant like that: then their own would be the surprise.
+	meant := false
+	if i := slices.IndexFunc(it.tries, func(x try) bool { return x.choice.Picked }); i >= 0 && it.tries[i].choice.Foreign {
+		first, meant = it.tries[i].choice, true
+	}
+	follows := func(x try) bool {
+		c := x.choice
+		if meant {
+			return c.Picked || strings.EqualFold(c.Lang, first.Lang)
+		}
+		return !c.Foreign || it.sound != "" && strings.EqualFold(c.Lang, it.sound) || strings.EqualFold(c.Lang, first.Lang)
+	}
+	it.others = slices.DeleteFunc(slices.Clone(it.tries), follows)
+	it.tries = slices.DeleteFunc(it.tries, func(x try) bool { return !follows(x) })
+}
+
+// Speed is what the provider sent of the last film, in bytes per second; 0 when there was none.
+func (p *Player) Speed() int64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.timed {
+		return 0
+	}
+	return p.bytesSec
+}
+
+// order puts the copies of a film or an episode in the order they are tried.
+func (p *Player) order(list []model.Copy, w copies.Wish, picked model.SourceID, v View) []copies.Choice {
+	in := make([]copies.Copy, len(list))
+	chosen := model.SourceID("")
+	for i := range list {
+		x := &list[i]
+		in[i] = copies.Copy{Source: x.Source, Lang: x.Lang, Tags: x.Tags, Ext: x.Ext, Rank: x.Rank, Facts: p.d.Catalog.Facts(x),
+			InHouse: p.d.Films.Status(x.Source).Complete, Failed: p.failed(x.Source)}
+		if picked != "" && (x.Source == picked || x.Of == picked) {
+			chosen = x.Source
+		}
+	}
+	return copies.Order(in, w, p.asks(v), chosen, p.Speed())
+}
+
+// asks is what a screen wants, for a decision about copies.
+func (p *Player) asks(v View) copies.Ask {
+	return api.AskOf(v.Caps, v.Quality, v.Away, p.o.AwayKbps(), v.Safe)
+}
+
+func (p *Player) episodeItem(ctx context.Context, who model.Viewer, show string, t api.Target, v View) (*item, error) {
+	eps, err := p.episodes(ctx, show)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(eps, func(e model.Episode) bool { return e.Key == t.Key })
+	if i < 0 {
+		return nil, errGone
+	}
+	ep := eps[i]
+	it := &item{key: ep.Key, kind: "episode", way: wayFilm, title: ep.Name, noun: "show", dur: float64(ep.RuntimeMin) * 60}
+	if s, ok := p.d.Catalog.Title(show); ok {
+		it.title = s.Name
+		if it.dur == 0 {
+			it.dur = float64(s.RuntimeMin) * 60
+		}
+	}
+	before, after := beside(eps, i)
+	if before >= 0 {
+		it.prev = eps[before].Key
+	}
+	if after >= 0 {
+		it.next, it.gap = eps[after].Key, gap(eps, i, after)
+	}
+	return p.filmItem(ctx, who, it, ep.Copies, t, v)
+}
+
+func (p *Player) episodes(ctx context.Context, show string) ([]model.Episode, error) {
+	eps, err := p.d.Catalog.Episodes(ctx, show)
+	if errors.Is(err, ErrNotFound) {
+		return nil, errGone
+	}
+	if err != nil {
+		return nil, fmt.Errorf("play: reading the episodes: %w", err)
+	}
+	return slices.DeleteFunc(slices.Clone(eps), func(e model.Episode) bool { return len(e.Copies) == 0 }), nil
+}
+
+// beside finds the episodes around one, crossing seasons; -1 for none. Specials
+// (season 0) are skipped unless a special is what is playing.
+func beside(eps []model.Episode, i int) (prev, next int) {
+	regular := eps[i].Season != 0
+	prev, next = i-1, i+1
+	for prev >= 0 && (eps[prev].Season != 0) != regular {
+		prev--
+	}
+	for next < len(eps) && (eps[next].Season != 0) != regular {
+		next++
+	}
+	if next == len(eps) {
+		next = -1
+	}
+	return prev, next
+}
+
+// nextUp is what playing a show means: the episode its page puts on the button.
+func (p *Player) nextUp(ctx context.Context, profile, show string) (string, error) {
+	eps, err := p.episodes(ctx, show)
+	if err != nil {
+		return "", err
+	}
+	if len(eps) == 0 {
+		return "", errEmpty
+	}
+	key, err := p.d.Catalog.NextUp(ctx, profile, show, eps)
+	if err != nil {
+		return "", fmt.Errorf("play: finding the next episode: %w", err)
+	}
+	return key, nil
+}

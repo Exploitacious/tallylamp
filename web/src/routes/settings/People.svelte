@@ -1,0 +1,74 @@
+<script lang="ts">
+  import Avatar from '../../frame/Avatar.svelte';
+  import { session, type Profile } from '../../lib/api';
+  import { Button, Icon } from '../../lib/ui';
+  import Item from './Item.svelte';
+  import PersonEditor from './PersonEditor.svelte';
+
+  const people = $derived(session.boot?.profiles ?? []);
+  let open = $state(false);
+  let person = $state.raw<Profile>();
+  const edit = (p: Profile | undefined) => {
+    person = p;
+    open = true;
+  };
+  const about = (p: Profile) =>
+    [
+      p.kind === 'kid'
+        ? p.sees === 'family'
+          ? 'A kid, sees everything for the family'
+          : "A kid, sees kids' things"
+        : 'A grown-up',
+      p.hasPin ? 'has a PIN' : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+</script>
+
+<section>
+  <Item id="people">
+    <ul data-nav="list">
+      {#each people as p (p.id)}
+        <li>
+          <button type="button" onclick={() => edit(p)}>
+            <Avatar profile={{ name: p.name, color: p.color }} size={2.75} />
+            <span class="words">
+              <span class="t-label cut">{p.name}{p.id === session.profile?.id ? ', you' : ''}</span>
+              <span class="t-small ink-2">{about(p)}</span>
+            </span>
+            <span class="ink-2"><Icon name="right" size={1.25} /></span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  </Item>
+  <Item id="reach"><Button icon="plus" onclick={() => edit(undefined)}>Add someone</Button></Item>
+</section>
+<PersonEditor bind:open {person} />
+
+<style>
+  ul {
+    display: grid;
+    gap: 2px;
+  }
+  button {
+    display: flex;
+    align-items: center;
+    gap: var(--s16);
+    width: calc(100% + 2 * var(--s12));
+    margin-inline: calc(-1 * var(--s12));
+    padding: var(--s8) var(--s12);
+    border-radius: var(--round);
+  }
+  .words {
+    display: grid;
+    flex: 1;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  @media (hover: hover) {
+    li button:hover {
+      background: var(--glass-1);
+    }
+  }
+</style>

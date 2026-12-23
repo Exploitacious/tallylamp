@@ -1,0 +1,18 @@
+name: An idea
+description: Something that would make it better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: moment
+    attributes:
+      label: When would you use it?
+      description: The moment in your house where something is missing or awkward.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+  - type: markdown
+    attributes:
+      value: Please leave your provider's name, addresses and logins out.

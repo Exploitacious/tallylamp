@@ -1,0 +1,13 @@
+.git
+.github
+**/node_modules
+web/dist
+web/e2e
+web/test-results
+web/playwright-report
+bin
+data
+media
+*.log
+.env
+**/.env

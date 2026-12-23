@@ -1,0 +1,8 @@
+dist
+node_modules
+package-lock.json
+public
+src/lib/api/types.ts
+src/lib/api/model.ts
+src/lib/ui/wordmark.ts
+mock/glyphs.json

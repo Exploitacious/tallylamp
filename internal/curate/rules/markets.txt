@@ -1,0 +1,59 @@
+# US television markets. state | full name | markets. "Market = nearby city; other spelling" folds a neighbor into its market.
+# "*" marks the city people mean when a name gives no state. Calls at the end settle what the name cannot.
+AL | Alabama | *Birmingham; Dothan; *Huntsville; *Mobile; *Montgomery
+AK | Alaska | *Anchorage; *Fairbanks; *Juneau
+AZ | Arizona | *Phoenix; *Tucson; *Yuma
+AR | Arkansas | *Fort Smith = fayetteville, st rogers, rogers; *Jonesboro; *Little Rock; *El Dorado
+CA | California | *Bakersfield; *Chico-Redding = chico, redding; *El Centro; *Eureka; *Fresno = visalia, fresno visalia, merced; *Los Angeles; *Palm Springs; *Sacramento = stockton; *Salinas = monterey, salina, monterey salinas; *San Diego; *San Francisco = san jose, oakland, bay area, san francisco bay area; *Santa Barbara = santa maria, san luis obispo
+CO | Colorado | *Colorado Springs = pueblo; *Denver; *Grand Junction
+CT | Connecticut | *Hartford = new haven, new britain, waterbury, connecticut
+DC | District of Columbia | *Washington = washington dc
+FL | Florida | *Fort Myers = cape coral, naples; *Gainesville; *Jacksonville; *Miami = fort lauderdale; *Orlando = daytona beach, melbourne; *Panama City; *Pensacola; *Tallahassee; *Tampa = st petersburg, sarasota, tampa bay, bay; *West Palm Beach
+GA | Georgia | Albany; *Atlanta; *Augusta; Columbus; *Macon; *Savannah; *Valdosta
+HI | Hawaii | *Honolulu
+ID | Idaho | *Boise; *Idaho Falls = pocatello; *Twin Falls
+IL | Illinois | *Bloomington = peoria; *Champaign = urbana champaign, urbana, decatur; *Chicago; *Harrisburg = carbondale; *Quincy; *Rock Island = moline, davenport, quad cities; *Rockford; Springfield
+IN | Indiana | *Evansville; *Fort Wayne; *Indianapolis; *Lafayette; *South Bend; *Terre Haute = vincennes
+IA | Iowa | *Cedar Rapids = waterloo; Davenport; *Des Moines = west des moines; *Mason City; *Sioux City = sioux
+KS | Kansas | *Pittsburg = joplin; *Topeka; *Wichita
+KY | Kentucky | *Bowling Green; *Hazard; *Lexington; *Louisville; *Paducah
+LA | Louisiana | *Alexandria; *Baton Rouge; Lafayette; *Lake Charles; *Monroe = west monroe; *New Orleans; *Shreveport
+ME | Maine | *Bangor = presque isle, bangor presque isle; Portland
+MD | Maryland | *Baltimore; *Salisbury
+MA | Massachusetts | *Boston; Springfield
+MI | Michigan | *Battle Creek; *Detroit; *Flint = saginaw; *Grand Rapids = kalamazoo; *Lansing = onondaga; *Marquette; *Mount Pleasant; *Traverse City = cadillac, cadillac michigan
+MN | Minnesota | *Brainerd; *Duluth; *Minneapolis = saint paul, st paul, minneapolis st paul, minnesota; Rochester
+MS | Mississippi | *Biloxi = gulfport; Columbus = tupelo; *Greenwood; *Hattiesburg; *Jackson; *Meridian
+MO | Missouri | *Cape Girardeau; *Columbia = jefferson city; *Kansas City = warrensburg; *Kirksville; *Springfield = missouri; *St. Joseph; *St. Louis = nine st louis; Joplin
+MT | Montana | *Billings; *Butte; *Great Falls; *Helena; *Missoula = montana
+NE | Nebraska | *Lincoln = hastings; *North Platte; *Omaha
+NV | Nevada | *Las Vegas = north las vegas; *Reno
+NH | New Hampshire | *Manchester = merrimack
+NJ | New Jersey | *New Jersey = trenton, newark
+NM | New Mexico | *Albuquerque = santa fe, albuquerque santa fe; *Las Cruces
+NY | New York | *Albany = troy, albany capital region, pittsfield; *Binghamton; *Buffalo; *Elmira; *New York = riverhead, new york city, long island, brooklyn, the bronx, westchester, hudson valley, ny1; *Plattsburgh; *Rochester; *Syracuse; *Utica; *Watertown
+NC | North Carolina | *Asheville = carolinas mountain; *Charlotte = belmont; *Greensboro = winston salem, high point, greensboro high point winston salem, winston; *Greenville = new bern, washington; *Raleigh = durham, chapel hill; *Wilmington
+ND | North Dakota | *Bismarck; *Fargo; *Minot
+OH | Ohio | *Cincinnati = newport, covington; *Cleveland = akron, cleveland akron; *Columbus; *Dayton; *Lima; *Steubenville; *Toledo; *Youngstown; *Zanesville
+OK | Oklahoma | *Ada; *Lawton; *Oklahoma City = oklahoma; *Tulsa
+OR | Oregon | *Bend; *Eugene = springfield; *Medford; *Portland = oregon; *Pendleton
+PA | Pennsylvania | *Erie; Harrisburg = lancaster, york; *Johnstown = altoona; *Philadelphia; *Pittsburgh = jeannette; *Scranton = wilkes barre
+RI | Rhode Island | *Providence = rhode island
+SC | South Carolina | *Charleston; Columbia; *Florence = myrtle beach; *Greenville = spartanburg; *Hardeeville
+SD | South Dakota | *Rapid City; *Sioux Falls
+TN | Tennessee | *Chattanooga; *Johnson City = tri cities, greeneville; Jackson; *Knoxville; *Memphis; *Nashville
+TX | Texas | *Abilene; *Amarillo; *Austin; *Beaumont = port arthur, beaumont port arthur; *Brownsville = weslaco, rio grande valley, rio grande city; *Corpus Christi; *Dallas = fort worth, dallas ft worth, irving, the colony; *El Paso; *Houston = galveston; *Laredo; *Lubbock; *Odessa = midland, odessa midland; *San Angelo; *San Antonio; *Sherman = denison; *Tyler = longview, jacksonville; *Victoria; *Waco = temple, bryan; *Wichita Falls
+UT | Utah | *Salt Lake City
+VT | Vermont | *Burlington
+VA | Virginia | *Charlottesville; *Harrisonburg; *Norfolk = portsmouth, virginia beach, newport news, norfolk portsmouth newport news; *Richmond; *Roanoke = lynchburg; Bristol
+WA | Washington | *Kennewick; *Seattle = tacoma; *Spokane; *Yakima
+WV | West Virginia | *Bluefield; Charleston; *Clarksburg; *Huntington; *Parkersburg; *Wheeling
+WI | Wisconsin | *Eau Claire; *Green Bay = wisconsin green bay; *La Crosse = la cross; *Madison; *Milwaukee; *Wausau = rhinelander
+WY | Wyoming | *Casper = riverton, casper riverton; *Cheyenne
+PR | Puerto Rico | *San Juan = puerto rico
+[calls]
+WTVA Columbus MS; WBBJ Jackson TN; WNBJ Jackson TN; WABG Greenwood MS; WETA Washington DC; WHUT Washington DC; WTTG Washington DC; WUSA Washington DC; WJLA Washington DC; WEIU Champaign IL; WITV Charleston SC; WCIV Charleston SC; WRLK Columbia SC; WOSU Columbus OH; KRWG Las Cruces NM; WQED Pittsburgh PA; KTWU Topeka KS; WATE Knoxville TN; KSPR Springfield MO; WGTV Atlanta GA; WITF Harrisburg PA; WNTV Greenville SC; WQAD Rock Island IL; WQPT Rock Island IL; WENH Manchester NH; KJRH Tulsa OK
+[canada]
+Toronto ON; Montréal QC = montreal quebec; Ottawa ON; Vancouver BC; Calgary AB; Edmonton AB; Winnipeg MB; Halifax NS; Regina SK; Saskatoon SK; Windsor ON; London ON; Kitchener ON; Barrie ON; Sudbury ON; North Bay ON; Kingston ON; Peterborough ON; Victoria BC; Lethbridge AB; Moncton NB; Prince Albert SK; Sault Ste. Marie ON; Timmins ON; Sydney NS; Yorkton SK; Durham ON; Okanagan BC; Yellowknife NT; St. John's NL; Charlottetown PE; Fredericton NB; Québec City QC = quebec; Sherbrooke QC; Trois-Rivières QC = trois revieres; Rivière-du-Loup QC; Hull QC; Saguenay QC; Moncton NB; Maritimes NS; Atlantic NS; Alberta AB; Manitoba MB; Saskatchewan SK; Ontario ON; Ottawa-Gatineau ON; British Columbia BC = bc; Rimouski QC; Gatineau QC; Mauricie QC; Estrie QC; Acadie NB; Est-Québec QC; Abitibi-Témiscamingue QC; CB-Yukon BC
+[uk]
+East; East Midlands; West Midlands; West; South West; South; South East; North East & Cumbria = north east; North West; Yorkshire = york; Yorkshire & Lincolnshire; Yorkshire West; Yorkshire East; London; Wales; Scotland; Northern Ireland; England; Channel Islands; Anglia East; Anglia West; Granada; Meridian; Meridian East; Meridian North = meridian tv north; Meridian South = meridian tv south; Tyne Tees; Border; Central; Central East; Central West; Westcountry; Westcountry West; Westcountry East; Oxford; Cambridge = cambridgeshire

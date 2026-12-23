@@ -1,0 +1,268 @@
+package live
+
+import (
+	"cmp"
+	"errors"
+	"runtime"
+	"slices"
+	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/copies"
+	"github.com/Exploitacious/tallylamp/internal/media/ts"
+	"github.com/Exploitacious/tallylamp/internal/model"
+)
+
+// CannotShow is a channel that comes in, and that this screen cannot be given. Say is a sentence for it.
+type CannotShow struct{ Say string }
+
+func (e *CannotShow) Error() string { return "live: " + e.Say }
+
+// way is how one screen gets what one kind of file holds.
+type way struct {
+	rung  *rung  // the picture is made anew
+	voice *voice // the sound is
+	mp4   bool   // it travels in fragments of MP4: some players take HEVC and E-AC-3 from nothing else
+}
+
+// plain says that the file itself is sent.
+func (w way) plain() bool { return w == way{} }
+
+// decide picks the lightest way that works, by the same rules as for films (package copies). Whether it
+// comes in fragments is decided for the first segment a screen gets, and holds for all that follow.
+func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool) (way, error) {
+	var w way
+	switch {
+	case a.Quality == "720" || a.Quality == "480" || a.Quality == "audio":
+		w.rung = rungs[a.Quality]
+	case a.Quality != "original" && a.Away && a.AwayKbps > 0 && (kbps == 0 || kbps > a.AwayKbps):
+		w.rung = rungs["720"]
+		if a.AwayKbps < 3000 {
+			w.rung = rungs["480"]
+		}
+	case a.Quality != "original" && a.Save && (kbps == 0 || kbps > copies.SaveKbps):
+		w.rung = rungs["720"]
+	}
+	can := r.cfg.FFmpeg != ""
+	if w.rung != nil && w.rung.height > 0 && !can {
+		w.rung = nil // what comes is better than nothing
+	}
+	if in == nil {
+		return w, nil
+	}
+	shows := func(a copies.Ask) bool { // the picture as it is
+		if in.Video != ts.HEVC { // everything else on the disk plays everywhere
+			return true
+		}
+		f := copies.File{Container: "ts", Video: in.Video, Depth: cmp.Or(in.Depth, 8), Chroma: 1, HDR: in.hdr(), Height: in.Height, Kbps: kbps, Packable: true, CanConvert: true}
+		return !copies.Decide(f, a).Convert && (first || fragments || !a.Caps.NativeHLS)
+	}
+	if w.rung == nil && !shows(a) {
+		w.rung = full
+		if !can {
+			return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This channel comes in " + describe(in) + ", which this screen can't show, and this server has no ffmpeg to convert it."})
+		}
+	}
+	if w.rung != nil && w.rung.height > 0 {
+		if _, ok := r.steps(w.rung, in); !ok {
+			whole := a
+			whole.Quality, whole.Away, whole.Save = "auto", false, false
+			switch {
+			case !shows(whole):
+				return w, tooSlow(in)
+			case a.Away && a.AwayKbps > 0 && kbps > a.AwayKbps:
+				return w, &CannotShow{Say: "This channel comes in " + describe(in) + ", which is too much for a screen away from home, and this server is not fast enough to make it smaller."}
+			}
+			w.rung = nil // they asked for less than there is; all of it is better than nothing
+		}
+	}
+	if in.dolby() {
+		// hls.js reads E-AC-3 from fragments only, and those need a picture.
+		fits := in.Sound == ts.AC3 || a.Caps.NativeHLS || w.rung == nil && in.Video != "" && (first || fragments)
+		if a.Safe || !a.Caps.Hears(in.Sound) || !fits {
+			w.voice = &stereo
+			if in.Roomy && a.Loud() {
+				w.voice = &surround
+			}
+			if !can {
+				return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This screen can't play this channel's Dolby sound, and this server has no ffmpeg to convert it."})
+			}
+		}
+	}
+	switch {
+	case !first:
+		w.mp4 = fragments
+	case w.rung == nil:
+		w.mp4 = in.Video == ts.HEVC || in.Sound == ts.EAC3 && w.voice == nil && !a.Caps.NativeHLS
+	}
+	if w.mp4 {
+		w.rung = nil // only when the channel turned into something else under way
+	}
+	return w, nil
+}
+
+// describe is what a picture is, in words.
+func describe(in *inside) string {
+	return copies.PictureName(&model.Facts{Width: in.Width, Height: in.Height, Range: rangeOf(in.Transfer)}) + " " + copies.VideoName(in.Video)
+}
+
+func rangeOf(transfer int) string {
+	switch transfer {
+	case 16:
+		return model.RangeHDR10
+	case 18:
+		return model.RangeHLG
+	}
+	return model.RangeSDR
+}
+
+// ---- how much this machine can do ----
+
+// step is a size a picture is made in. When the machine is too slow for one, the next is taken: a
+// smaller picture that runs beats a large one that stops.
+type step struct {
+	height int
+	halve  bool // 50 and 60 pictures a second become 25 and 30
+}
+
+var ladder = []step{{1080, false}, {720, false}, {720, true}}
+
+// strain is how a kind of picture has been going.
+type strain struct {
+	at    int       // the step in use
+	best  int       // the first one that has not been too slow
+	slow  int       // conversions in a row that took longer than they play
+	quick int       // and in a row that took less than a quarter of it
+	over  time.Time // it was too slow even at the last step; tried again after this
+}
+
+type load struct{ tall, hdr, fast, gpu bool }
+
+// kindOf is what a conversion costs by.
+func (r *Reel) kindOf(in *inside) load {
+	return load{tall: in.Height > 1200, hdr: in.hdr(), fast: in.FPS == 0 || in.FPS > 31, gpu: r.gpu() != ""}
+}
+
+// firstStep is a careful guess from the number of cores, because whoever has just changed the channel waits
+// for it; how fast it goes says soon whether more is possible (took). Fitting HDR to an ordinary screen is
+// the dear part, a twentieth of a second of work for each picture in Full HD, and it is done by the
+// processor even when there is a graphics card. At the end of the ladder: not at all.
+func firstStep(k load, cores int) int {
+	at := func(limits ...int) int {
+		i := slices.IndexFunc(limits, func(n int) bool { return n > 0 && cores >= n })
+		if i < 0 {
+			return len(ladder)
+		}
+		return i
+	}
+	switch {
+	case k.gpu && k.hdr && k.fast: // measured on 8 cores: 2160p60 takes longer than it plays at 1080, and half of that at 720
+		return at(16, 6, 2)
+	case k.gpu && k.hdr:
+		return at(4, 2, 1)
+	case k.gpu:
+		return 0
+	case k.hdr && k.tall:
+		return at(0, 32, 6)
+	case k.hdr && k.fast:
+		return at(0, 12, 3)
+	case k.hdr:
+		return at(12, 4, 2)
+	case k.tall:
+		return at(12, 6, 4)
+	}
+	return at(4, 2, 1)
+}
+
+// steps is the size to make a picture of this kind in. ok is false when the machine is too slow for it.
+func (r *Reel) steps(g *rung, in *inside) (s step, ok bool) {
+	s = step{g.height, g.halve}
+	if in == nil || in.Video != ts.HEVC {
+		return s, true
+	}
+	r.strained.Lock()
+	defer r.strained.Unlock()
+	k := r.kindOf(in)
+	st := r.strains[k]
+	if st == nil {
+		st = &strain{at: firstStep(k, runtime.GOMAXPROCS(0))}
+		r.strains[k] = st
+	}
+	if !st.over.IsZero() && r.cfg.now().After(st.over) {
+		*st = strain{at: len(ladder) - 1, best: len(ladder) - 1}
+	}
+	if st.at >= len(ladder) {
+		return s, false
+	}
+	l := ladder[st.at]
+	return step{min(g.height, l.height), g.halve || l.halve}, true
+}
+
+// took learns from a conversion how fast this machine is.
+func (r *Reel) took(in *inside, media, spent time.Duration, beside int) {
+	if in == nil || in.Video != ts.HEVC || media < 2*time.Second {
+		return // the first pieces are short, and starting takes most of their time
+	}
+	r.strained.Lock()
+	defer r.strained.Unlock()
+	st := r.strains[r.kindOf(in)]
+	if st == nil || st.at >= len(ladder) {
+		return
+	}
+	spent /= time.Duration(max(beside, 1)) // two at a time bring twice as much
+	switch {
+	case spent > media:
+		st.slow, st.quick = st.slow+1, 0
+	case spent < media/4:
+		st.slow, st.quick = 0, st.quick+1
+	default:
+		st.slow, st.quick = 0, 0
+	}
+	switch {
+	case st.slow == 2:
+		st.at++
+		st.best, st.slow = st.at, 0
+		r.log.Warn("converting is slower than the stream; the picture is made smaller", "step", st.at, "of", len(ladder)-1)
+		if st.at >= len(ladder) {
+			st.over = r.cfg.now().Add(tooSlowFor)
+		}
+	case st.quick == 3 && st.at > st.best:
+		st.at--
+		st.quick = 0
+	}
+}
+
+// tooSlowFor is how long a kind of picture is left alone that this machine could not keep up with.
+const tooSlowFor = 10 * time.Minute
+
+// giveUp notes that somebody waited in vain for the first moments of such a picture.
+func (r *Reel) giveUp(in *inside) {
+	r.strained.Lock()
+	defer r.strained.Unlock()
+	if st := r.strains[r.kindOf(in)]; st != nil {
+		st.at, st.over = len(ladder), r.cfg.now().Add(tooSlowFor)
+	}
+}
+
+func tooSlow(in *inside) error {
+	return &CannotShow{Say: "This channel comes in " + describe(in) + ", which this screen can't show, and this server is not fast enough to convert it."}
+}
+
+// ---- what a screen is told ----
+
+// Gets is what one screen is sent of a channel.
+type Gets = copies.Gets
+
+// gets says what comes out of a way.
+func (w way) gets(s step, in *inside) Gets {
+	var g Gets
+	if w.rung != nil {
+		g.Silent = w.rung.height == 0
+		if g.Convert = !g.Silent; g.Convert && in != nil {
+			g.Height, g.SDR = min(s.height, in.Height), in.hdr()
+		}
+	}
+	if w.voice != nil {
+		g.Channels = w.voice.channels
+	}
+	return g
+}

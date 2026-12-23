@@ -1,0 +1,93 @@
+import { api, notices } from './api';
+
+/**
+ * Being told things while Tallylamp is closed on this screen: reminders, and "tell me when it's free". Nothing is asked of the
+ * browser before the person presses a button that says so. Loaded only when it is needed.
+ *
+ * no: this browser can't, or the page came over plain http. home: an iPhone or iPad where it has to be on the Home Screen first.
+ * blocked: the browser was told to refuse. kid: not on this screen.
+ */
+export type Told = 'no' | 'home' | 'blocked' | 'kid' | 'off' | 'on';
+
+const OFFERED = 'tl.push-offered';
+const TIMES = 3;
+
+class Push {
+  state = $state<Told>();
+  #key = '';
+
+  /** Where things stand. Asks nobody for anything. */
+  async look(): Promise<Told> {
+    this.state = await this.#find();
+    return this.state;
+  }
+  async #find(): Promise<Told> {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      const apple =
+        /iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+      return apple && isSecureContext && !matchMedia('(display-mode: standalone)').matches ? 'home' : 'no';
+    }
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return 'no';
+    const s = await api.push();
+    if (!s.key) return 'kid';
+    this.#key = s.key;
+    if (Notification.permission === 'denied') return 'blocked';
+    const sub = await reg.pushManager.getSubscription();
+    return s.on && sub && Notification.permission === 'granted' ? 'on' : 'off';
+  }
+
+  /** Only from a press: the browser asks the person, and wants to see one. */
+  turnOn = async (): Promise<boolean> => {
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') {
+        await this.look();
+        notices.say(
+          'The browser was told not to show notifications. That can be changed in its settings for this page.',
+          {
+            kind: 'warn',
+            stay: 9000,
+          },
+        );
+        return false;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const had = await reg.pushManager.getSubscription();
+      const sub = had ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.#key }));
+      const { endpoint, keys } = sub.toJSON();
+      await api.savePush({ endpoint: endpoint ?? '', key: keys?.p256dh ?? '', auth: keys?.auth ?? '' });
+      this.state = 'on';
+      notices.say('This screen is told, also when Tallylamp is closed.', { kind: 'good' });
+      return true;
+    } catch (err) {
+      if (err instanceof DOMException)
+        notices.say("The browser couldn't set up notifications. Try again in a moment.", { kind: 'warn' });
+      else notices.fail(err);
+      return false;
+    }
+  };
+
+  turnOff = async (): Promise<void> => {
+    try {
+      await api.dropPush();
+      const reg = await navigator.serviceWorker.getRegistration();
+      await (await reg?.pushManager.getSubscription())?.unsubscribe();
+      this.state = 'off';
+    } catch (err) {
+      notices.fail(err);
+    }
+  };
+
+  /** Right after somebody asked to be told something. Three times, then Settings is the place. */
+  async offer(say = 'That works while Tallylamp is open on this screen.'): Promise<void> {
+    const times = Number(localStorage.getItem(OFFERED) ?? 0);
+    if (times >= TIMES || (await this.look().catch(() => 'no')) !== 'off') return;
+    localStorage.setItem(OFFERED, String(times + 1));
+    notices.say(say, {
+      stay: 12_000,
+      action: { label: 'Also when it is closed', run: () => void this.turnOn() },
+    });
+  }
+}
+
+export const push = new Push();

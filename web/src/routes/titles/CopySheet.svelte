@@ -1,0 +1,304 @@
+<script lang="ts">
+  import { api, data, invalidate, notices, session, type Card, type CopyLine, type TitlePage } from '../../lib/api';
+  import { langName } from '../../lib/format/langs';
+  import { facts } from '../../lib/format/words';
+  import { Button, EmptyState, Field, Icon, IconButton, menu, Poster, Sheet } from '../../lib/ui';
+  import { router } from '../../router';
+
+  /**
+   * Every copy the provider has of one title, side by side: what is in it, and whether this screen plays it as it is. The words are the
+   * server's. Pressing one plays it and keeps it for this title. This is also where an adult puts right what the curator put together.
+   */
+  interface Props {
+    open: boolean;
+    page: TitlePage;
+    /** Plays the title, now that the copy has been chosen. */
+    onplay: () => void;
+  }
+  let { open = $bindable(), page, onplay }: Props = $props();
+  const key = $derived(page.title.key);
+  const show = $derived(page.card.kind === 'show');
+  const noun = $derived(show ? 'show' : 'movie');
+  const adult = $derived(!session.kid);
+  const picked = $derived(page.copies.find((c) => c.picked));
+  /** By language, in the order they would be played in. */
+  const groups = $derived.by(() => {
+    const by = new Map<string, CopyLine[]>();
+    for (const c of page.copies) by.set(c.lang ?? '', [...(by.get(c.lang ?? '') ?? []), c]);
+    return [...by].map(([lang, list]) => ({ name: lang ? langName(lang) : 'Language not given', list }));
+  });
+  const marks = (c: CopyLine) =>
+    [
+      c.inHouse ? 'In the house' : '',
+      c.slow ? 'The provider may be too slow for it' : '',
+      /filmed in a cinema/.test(c.label) ? 'Filmed in a cinema' : '',
+    ].filter(Boolean);
+
+  let joining = $state(false);
+  let q = $state('');
+  const found = $derived(joining && q.trim().length > 1 ? data.search(q.trim(), true) : undefined);
+  const others = $derived(
+    (found?.data?.groups ?? [])
+      .filter((g) => g.id === (show ? 'shows' : 'films'))
+      .flatMap((g) => g.cards)
+      .filter((c) => c.key !== key)
+      .slice(0, 8),
+  );
+  $effect(() => {
+    if (open) return;
+    joining = false;
+    q = '';
+  });
+
+  let busy = $state(false);
+  async function choose(source: string | undefined, then?: () => void) {
+    busy = true;
+    try {
+      await api.pickCopy(key, source);
+      invalidate(`title/${key}`);
+      then?.();
+    } catch (err) {
+      notices.fail(err);
+    } finally {
+      busy = false;
+    }
+  }
+  const take = (c: CopyLine) =>
+    void choose(c.source, () => {
+      open = false;
+      onplay();
+    });
+  async function correct(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>) {
+    const old = () => invalidate('title', 'browse', 'shelves', 'search', 'home');
+    busy = true;
+    try {
+      await run();
+      old();
+      notices.say(say, {
+        kind: 'good',
+        action: { label: 'Undo', run: () => void back().then(old, (e: unknown) => notices.fail(e)) },
+      });
+    } catch (err) {
+      notices.fail(err);
+    } finally {
+      busy = false;
+    }
+  }
+  const regroup = (c: CopyLine, verb: string, to?: string) =>
+    api.regroup('titles', { source: c.source, verb, ...(to ? { key: to } : {}) });
+  async function join(to: Card) {
+    await correct(
+      () => Promise.all(page.copies.map((c) => regroup(c, 'join', to.key))),
+      `They are one ${noun} now: ${to.title}.`,
+      () => Promise.all(page.copies.map((c) => regroup(c, 'join', key))),
+    );
+    open = false;
+    router.go(router.href('title', { key: to.key }), { replace: true });
+  }
+  function more(c: CopyLine, at: Element) {
+    menu.open(
+      [
+        {
+          label: `Not the same ${noun}`,
+          icon: 'close',
+          note: 'Takes this copy out and gives it a page of its own',
+          run: () =>
+            void correct(
+              () => regroup(c, 'apart'),
+              `"${c.rawName}" is a ${noun} of its own now.`,
+              () => regroup(c, 'join', key),
+            ),
+        },
+      ],
+      { at, title: c.label },
+    );
+  }
+</script>
+
+<Sheet bind:open title={joining ? `The same ${noun} as` : 'Copies'} size={joining ? 'm' : 'l'}>
+  {#if joining}
+    <div class="join">
+      <p class="t-body ink-2">
+        Find the {noun} this one belongs with. Its copies move there, for everybody, and come back with Undo.
+      </p>
+      <Field bind:value={q} label="Name" quiet icon="search" clear placeholder="Name of the other {noun}" autofocus />
+      <ul data-nav="list">
+        {#each others as c (c.key)}
+          <li>
+            <button type="button" class="other" disabled={busy} onclick={() => void join(c)}>
+              <span class="small"><Poster card={c} width={40} /></span>
+              <span class="what">
+                <span class="t-label cut">{c.title}</span><span class="t-small ink-2 num">{facts(c)}</span>
+              </span>
+            </button>
+          </li>
+        {:else}
+          {#if found?.data}<EmptyState
+              small
+              title="Nothing called that"
+              say="Try fewer letters, or its name in another language."
+            />{/if}
+        {/each}
+      </ul>
+    </div>
+  {:else}
+    <p class="lead t-body ink-2">
+      {show ? 'What most episodes of each have.' : 'What is in each file.'} Pressing one plays it and keeps it for this {noun}.
+      {#if page.looking}<span role="status">Still looking at some of them.</span>{/if}
+    </p>
+    {#each groups as g (g.name)}
+      <section aria-label={g.name}>
+        {#if groups.length > 1}<h3 class="t-label ink-2">{g.name}</h3>{/if}
+        <ul data-nav="list">
+          {#each g.list as c (c.source)}
+            <li data-nav="row" class={{ on: c.best }}>
+              <button
+                type="button"
+                class="copy"
+                aria-pressed={!!c.best}
+                data-autofocus={c.best ? '' : undefined}
+                disabled={busy}
+                onclick={() => take(c)}
+              >
+                <span class="head">
+                  <span class="t-label num">
+                    {#if c.best}<Icon name="check" size={1.125} />{/if}{c.line || 'Nothing is known about it yet'}
+                  </span>
+                  {#if c.here}<span class={['t-label', 'here', c.way]}>{c.here}</span>{/if}
+                </span>
+                {#if c.best}<span class="t-small ink-2">{c.way === 'no' ? '' : 'Plays now. '}{c.why}</span>{/if}
+                {#if c.labelled}<span class="t-small">{c.labelled}, but the sound that is known is {g.name}.</span>{/if}
+                <span class="grid t-small num">
+                  <span><span class="ink-3">Picture</span>{c.picture}</span>
+                  <span><span class="ink-3">Sound</span>{c.sound}</span>
+                  <span><span class="ink-3">Subtitles</span>{c.words}</span>
+                  {#if c.size}<span><span class="ink-3">Size</span>{c.size}</span>{/if}
+                </span>
+                <span class="t-small ink-3 raw">
+                  {#each marks(c) as m (m)}<span class="ink-2 mark">{m}.</span>{/each}{c.rawName}
+                </span>
+              </button>
+              {#if adult && page.copies.length > 1}
+                <IconButton icon="more" label="More for {c.label}" onclick={(e) => more(c, e.currentTarget)} />
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
+  {/if}
+  {#snippet actions()}
+    {#if joining}<Button onclick={() => (joining = false)}>Back to the copies</Button>
+    {:else}
+      {#if picked}<Button {busy} onclick={() => void choose(undefined)}>Choose for me again</Button>{/if}
+      {#if adult}<Button kind="quiet" onclick={() => (joining = true)}>Same as another {noun}</Button>{/if}
+    {/if}
+  {/snippet}
+</Sheet>
+
+<style>
+  .lead {
+    margin-bottom: var(--s16);
+  }
+  section + section {
+    margin-top: var(--s24);
+  }
+  h3 {
+    margin-bottom: var(--s4);
+  }
+  section ul {
+    display: grid;
+    gap: var(--s4);
+    margin-inline: calc(-1 * var(--s12));
+  }
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s4);
+    border-radius: var(--round);
+  }
+  li > :global(.ib) {
+    margin-top: var(--s4);
+  }
+  .on {
+    background: var(--glass-2);
+  }
+  .copy {
+    display: grid;
+    flex: 1;
+    gap: var(--s8);
+    min-width: 0;
+    padding: var(--s12);
+    border-radius: var(--round);
+    text-align: left;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s4) var(--s16);
+  }
+  .head > :first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s8);
+  }
+  .here {
+    color: var(--ink-2);
+  }
+  .here.as-is {
+    color: var(--ink-1);
+  }
+  .here.no {
+    color: var(--warn);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+    gap: var(--s4) var(--s16);
+  }
+  .grid > span {
+    display: grid;
+  }
+  .raw {
+    overflow-wrap: anywhere;
+  }
+  .mark {
+    margin-right: var(--s4);
+  }
+  .other {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--s12);
+    min-width: 0;
+    padding: var(--s8) var(--s12);
+    border-radius: var(--round);
+  }
+  .what {
+    display: grid;
+    flex: 1;
+    gap: 0.1875rem;
+    min-width: 0;
+  }
+  .small {
+    flex: none;
+    width: 2.25rem;
+  }
+  .join {
+    display: grid;
+    gap: var(--s16);
+    min-height: 22rem;
+    align-content: start;
+  }
+  .join ul {
+    margin-inline: calc(-1 * var(--s12));
+  }
+  @media (hover: hover) {
+    .copy:hover,
+    .other:hover {
+      background: var(--glass-3);
+    }
+  }
+</style>

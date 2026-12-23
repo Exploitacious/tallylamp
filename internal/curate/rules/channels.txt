@@ -1,0 +1,645 @@
+# Well-known channels: how they are spelled, what they show, and how many people watch them.
+# "[US]" starts a country. hue popular Name = other spellings; another spelling
+# Spacing and punctuation never matter: "TRU TV" and "TRUTV" are already one name.
+[US]
+news 98 CNN
+news 97 Fox News = fox news channel; fox news network
+news 88 MS NOW = msnbc
+news 84 CNBC
+news 74 Fox Business = fox business network
+news 70 Newsmax = newsmax tv
+news 72 NewsNation = news nation
+news 66 HLN
+news 62 BBC News = bbc world news; bbc world; bbc news channel
+news 68 The Weather Channel = weather channel
+news 60 Bloomberg = bloomberg tv; bloomberg television; bloomberg us
+news 58 C-SPAN
+news 42 C-SPAN 2
+news 38 C-SPAN 3
+news 58 NBC News Now
+news 58 ABC News = abc news live
+news 56 CBS News = cbsn; cbs news 24 7
+news 52 Fox News Live Now = livenow from fox; live now from fox; fox live now
+news 48 Fox Weather
+news 42 AccuWeather = accu weather
+news 44 CNN International = cnni
+news 34 CNBC World
+news 40 Al Jazeera = al jazeera english
+news 38 Scripps News
+news 30 Cheddar = cheddar news; cheddar business
+news 40 One America News = one america news network; oan; oann
+news 34 Real America's Voice
+news 30 The First = the first tv
+news 34 BlazeTV = blaze tv; the blaze; theblaze
+news 24 WeatherNation = weather nation
+news 26 i24NEWS = i24 news
+news 40 Court TV
+news 32 Law & Crime = law and crime network
+news 24 RT America = rt news america
+news 22 NewsNet
+news 36 NECN = ne cable news; new england cable news
+news 34 Dateline 24/7 = nbc dateline; dateline 24 7
+general 95 ABC
+general 95 CBS
+general 95 NBC
+general 95 Fox
+general 80 PBS
+general 72 The CW = cw
+general 84 TNT
+general 84 TBS
+general 86 USA Network = usa
+general 86 AMC
+general 85 FX
+general 72 FXX
+film 66 FXM = fx movie channel
+general 82 Bravo
+general 82 A&E = a and e
+general 86 HGTV = home and garden television
+general 86 Food Network
+general 60 Cooking Channel
+general 82 TLC
+general 80 Comedy Central
+general 72 E! = e; e entertainment
+general 80 Lifetime
+film 66 LMN = lifetime movie network; lifetime movies
+general 84 Hallmark Channel = hallmark
+film 74 Hallmark Mystery = hallmark movies and mysteries; hallmark movies mysteries
+general 66 Hallmark Family = hallmark drama
+general 74 Syfy = sci fi channel
+general 66 Freeform
+general 74 Paramount Network
+general 60 Pop = pop tv
+general 60 WE tv
+general 66 OWN = oprah winfrey network
+general 60 Oxygen = oxygen true crime
+general 66 truTV
+general 66 TV Land
+general 56 TV One
+general 70 BET
+general 52 BET Her
+music 36 BET Jams
+music 34 BET Soul
+music 34 BET Gospel
+general 60 VH1
+music 66 MTV
+music 48 MTV2
+music 40 MTV Live
+music 40 MTV Classic
+music 30 mtvU
+music 58 CMT
+general 60 BBC America
+general 62 Travel Channel
+general 64 Magnolia Network = magnolia
+general 58 GSN = game show network
+general 58 INSP
+general 56 MeTV = me tv
+general 36 MeTV+ = me tv plus
+kids 42 MeTV Toons
+general 54 Grit = grit tv
+general 52 Laff = laff tv
+general 52 Bounce = bounce tv
+general 50 Cozi TV = cozi
+general 50 Antenna TV
+general 50 Start TV
+general 48 Heroes & Icons = heroes and icons; h and i
+general 48 Ion = ion tv; ion television
+general 40 Ion Mystery
+general 36 Ion Plus
+general 44 Comet = comet tv
+general 40 Charge!
+general 40 Buzzr
+general 34 Catchy Comedy
+general 34 Dabl
+general 38 Story Television = story
+general 54 AXS TV
+general 50 Reelz = reelz channel
+general 48 IFC
+general 52 SundanceTV = sundance; sundance channel
+general 44 Ovation
+general 40 Logo
+general 48 Fuse
+general 40 Fuse Music = fm
+general 48 UPtv = up tv
+general 52 Great American Family = gac family
+general 38 Great American Faith & Living = gac living
+general 40 Great American Country
+general 48 FETV = family entertainment television
+general 48 RFD-TV
+general 48 Cowboy Channel
+general 46 Vice = vice tv; viceland
+general 40 REVOLT
+general 38 TheGrio = the grio
+general 36 Aspire = aspire tv
+general 36 The Nest
+general 34 Cleo TV
+general 40 AWE = a wealth of entertainment
+general 38 FYI
+general 34 Tastemade
+general 30 QVC
+general 24 QVC2 = qvc 2
+general 20 QVC3 = qvc 3
+general 28 HSN
+general 20 Jewelry TV = jtv
+general 20 Shop LC
+general 40 America's Test Kitchen
+general 40 TMZ
+general 44 Universo = nbc universo
+general 60 Univision
+general 60 Telemundo
+general 50 UniMás = unimas
+general 46 Galavisión = galavision; galavision cable network
+general 40 EWTN
+general 38 TBN = trinity broadcasting network
+general 34 Daystar = daystar television network; daystar tv
+general 30 The Word Network
+general 30 Impact Network
+general 40 BYUtv = byu tv
+kids 74 Cartoon Network
+kids 70 Adult Swim
+kids 76 Nickelodeon = nick
+kids 70 Nick Jr. = nick junior; nick jr
+kids 58 Nicktoons = nick toons
+kids 54 TeenNick = teen nick
+music 36 Nick Music
+kids 80 Disney Channel
+kids 72 Disney Jr. = disney junior; disney jr
+kids 66 Disney XD
+kids 52 Boomerang
+kids 44 BabyFirst = baby first tv; babyfirst tv
+kids 40 BabyTV = baby tv
+kids 56 PBS Kids
+docs 84 Discovery Channel = discovery
+docs 84 History = history channel; the history channel
+docs 82 National Geographic = nat geo; national geographic channel
+docs 66 Nat Geo Wild = national geographic wild
+docs 80 Investigation Discovery = id; discovery investigation
+docs 74 Animal Planet
+docs 66 Science Channel = discovery science; science
+docs 60 Smithsonian Channel = smithsonian
+docs 60 American Heroes Channel = ahc; american heroes
+docs 54 Destination America
+docs 50 Discovery Life
+docs 52 Discovery Family
+docs 60 MotorTrend = discovery turbo; velocity; discovery velocity; motor trend
+docs 58 Crime & Investigation = crime and investigation; crime investigation; ci
+docs 50 Military History
+docs 46 BBC Earth
+docs 42 Love Nature
+docs 40 Curiosity Channel = curiosity stream
+docs 36 MagellanTV
+docs 34 PBS Nature
+docs 44 Outdoor Channel
+film 90 HBO
+film 72 HBO Hits = hbo 2
+film 66 HBO Signature = hbo drama
+film 66 HBO Comedy
+film 62 HBO Zone = hbo movies
+film 54 HBO Latino
+film 62 HBO Family
+film 82 Showtime = paramount plus with showtime; sho
+film 62 Showtime 2 = sho 2
+film 60 Showtime Showcase = sho showcase
+film 58 Showtime Extreme = sho extreme
+film 56 Showtime Next = sho next
+film 56 Showtime Women = sho women
+film 54 Showtime Family Zone = sho family zone
+film 54 SHO×BET = sho x bet
+film 80 Starz
+film 62 Starz Edge
+film 60 Starz Cinema
+film 60 Starz Comedy
+film 58 Starz Kids & Family = starz kids
+film 58 Starz InBlack = starz in black
+film 68 Starz Encore = encore
+film 58 Starz Encore Action
+film 58 Starz Encore Classic
+film 56 Starz Encore Westerns
+film 56 Starz Encore Suspense
+film 54 Starz Encore Black
+film 54 Starz Encore Family
+film 48 Starz Encore Español = starz encore espanyol; starz encore espanol
+film 78 Cinemax
+film 60 ActionMax = cinemax action max; action max
+film 60 MoreMax = cinemax more max; more max
+film 56 5StarMax = cinemax 5 starmax; 5 star max
+film 46 Cinemax Latino = cinemaxx
+film 70 MGM+ = epix
+film 58 MGM+ Hits = epix hits; epix 2
+film 54 MGM+ Marquee
+film 52 MGM+ Drive-In = epix drive in
+film 78 TCM = turner classic movies
+film 54 ScreenPix
+film 48 ScreenPix Action
+film 48 ScreenPix Westerns
+film 48 ScreenPix Voices
+film 52 MoviePlex = movie plex
+film 50 IndiePlex = indie plex
+film 50 RetroPlex = retro plex
+film 48 Sony Movies = sony movie channel
+film 48 HDNet Movies
+film 44 Movies! = movies
+film 42 FMC = family movie classics fmc; family movie classics
+sport 96 ESPN = espn 1
+sport 90 ESPN2
+sport 80 ESPNU
+sport 80 ESPNEWS = espn news
+sport 62 ESPN Deportes
+sport 50 ESPN8 The Ocho = espn 8 the ocho
+sport 88 FS1 = fox sports 1
+sport 80 FS2 = fox sports 2
+sport 82 NFL Network
+sport 90 NFL RedZone = redzone; nfl red zone
+sport 80 NBA TV
+sport 80 MLB Network
+sport 80 NHL Network
+sport 78 Golf Channel = nbc golf
+sport 76 CBS Sports Network = cbssn
+sport 54 CBS Sports Golazo = cbs sports golazo network
+sport 78 Big Ten Network = btn
+sport 78 SEC Network = espn sec network
+sport 76 ACC Network = espn acc network
+sport 72 Tennis Channel
+sport 46 Tennis Channel 2 = tennis channel plus
+sport 68 beIN Sports = bein sports us; bein sport
+sport 50 beIN Sports XTRA
+sport 50 beIN Sports en Español = bein sports en espanol
+sport 74 YES Network = yes
+sport 74 MSG
+sport 60 MSG 2
+sport 66 MSG Sportsnet = msg plus
+sport 72 NESN = new england sports network
+sport 58 NESN+ = nesn plus; new england sports network plus
+sport 68 MASN
+sport 70 SNY = sportsnet new york
+sport 70 Marquee Sports Network = marquee
+sport 60 Chicago Sports Network = chsn
+sport 66 NBC Sports Boston
+sport 66 NBC Sports Philadelphia
+sport 64 NBC Sports Bay Area
+sport 62 NBC Sports California
+sport 60 NBC Sports Chicago
+sport 60 Monumental Sports Network = nbc sports washington
+sport 66 Spectrum SportsNet = spectrum sportsnet lakers
+sport 64 Spectrum SportsNet LA = spectrum sportsnet la dodgers
+sport 56 Altitude Sports = altitude
+sport 60 SportsNet Pittsburgh = at and t sportsnet pittsburgh
+sport 54 Space City Home Network = at and t sportsnet southwest
+sport 56 Fox Deportes
+sport 54 TUDN = univision deportes
+sport 54 Willow = willow cricket; willow sports
+sport 44 Willow Xtra = willow cricket extra; willow 2 xtra
+sport 48 Fight Network
+sport 46 UFC TV
+sport 48 FanDuel TV = tvg; tvg network
+sport 36 FanDuel TV Extra
+sport 40 DraftKings Network
+sport 44 VSiN = vegas sports and information network
+sport 40 Outside TV = outside tv plus; outside television
+sport 44 World Fishing Network = wfn
+sport 44 Sportsman Channel
+sport 40 MAVTV = mav tv
+sport 38 Stadium
+sport 44 GolTV = gol tv en
+sport 36 GolTV Español = gol tv es
+sport 40 TyC Sports = tyc sports internacional
+sport 34 World Poker Tour
+sport 40 Fox Soccer Plus
+sport 34 Pickleball TV
+sport 34 fubo Sports Network
+sport 34 SportsGrid = sports grid
+sport 40 MLB Strike Zone = mlb strikezone; mlb network strike zone
+sport 36 MLB Big Inning
+music 30 Vevo Pop
+music 30 AFRO
+
+[CA]
+general 92 CTV
+general 92 CBC
+general 90 Global = global tv
+general 82 Citytv = city tv; city
+general 66 CTV 2 = ctv2
+general 78 CTV Drama Channel = ctv drama
+general 76 CTV Comedy Channel = ctv comedy
+general 74 CTV Sci-Fi Channel = ctv sci fi; space
+general 70 CTV Life Channel = ctv life
+news 80 CTV News Channel = ctv news network; ctv news
+news 88 CBC News Network = cbc news
+news 80 CP24
+news 60 BNN Bloomberg = bnn
+news 70 The Weather Network = weather network
+news 50 CPAC
+news 74 CNN
+news 60 CNN International
+news 64 Fox News
+news 56 CNBC
+news 50 HLN
+news 54 BBC News = bbc world news
+sport 95 TSN 1 = tsn
+sport 84 TSN 2
+sport 82 TSN 3
+sport 82 TSN 4
+sport 82 TSN 5
+sport 92 Sportsnet One = sportsnet 1; rogers tv sportsnet one
+sport 92 Sportsnet Ontario
+sport 84 Sportsnet East
+sport 84 Sportsnet West
+sport 84 Sportsnet Pacific
+sport 80 Sportsnet 360
+sport 74 Sportsnet World
+sport 90 RDS
+sport 78 RDS 2 = rds2
+sport 76 TVA Sports
+sport 60 TVA Sports 2
+sport 60 NHL Network
+sport 58 NFL Network
+sport 58 NBA TV
+sport 54 MLB Network
+sport 54 Golf Channel = golf
+sport 48 OneSoccer = one soccer
+sport 48 beIN Sports
+sport 44 Fight Network
+general 74 W Network
+general 74 Showcase
+general 70 Slice
+general 72 HGTV
+general 72 Food Network
+general 66 A&E = a and e
+general 66 TLC
+general 60 Bravo
+general 58 E! = e; e canada
+general 58 FX
+general 60 AMC
+general 60 Lifetime
+general 54 OWN
+general 56 CHCH
+general 54 CHEK = chek tv
+general 50 Omni 1
+general 48 Omni 2
+general 50 APTN
+general 52 TVO
+general 48 Yes TV
+general 50 DTOUR
+general 50 DejaView
+general 46 Cottage Life
+general 44 Makeful
+general 48 GSN = game show network
+general 44 GameTV
+general 40 Peachtree TV = peachtree
+general 48 USA Network = usa network canada
+general 44 OUTtv
+general 40 TLN = tln telelatino
+general 40 AMI-tv = ami tv
+film 80 Crave 1 = tmn 1; tmn1e crave tv 1; crave tv 1; crave
+film 70 Crave 2 = tmn 2; tmn2e crave tv 2; crave tv 2
+film 68 Crave 3 = tmn 3; tmn3e crave tv 3; crave tv 3
+film 66 Crave 4 = tmn 4; tmn4e crave tv 4; crave tv 4
+film 78 HBO 1 = hbo; hbo canada
+film 66 HBO 2 = hbo canada 2
+film 60 Starz 1 = starz
+film 54 Starz 2
+film 52 TCM
+film 50 IFC
+film 50 MovieTime = movie time
+film 46 Silver Screen Classics
+film 46 Super Channel Fuse
+film 44 Super Channel Heart & Home
+film 42 Super Channel Vault
+docs 72 Discovery Channel = discovery; discovery canada
+docs 72 History = history channel
+docs 58 History2 = history 2; history 2 canada
+docs 66 National Geographic = nat geo
+docs 56 Nat Geo Wild
+docs 62 Investigation Discovery = id; id canada; discovery id
+docs 56 Animal Planet
+docs 54 Discovery Science = discovery science canada
+docs 56 Documentary Channel = documentary
+docs 48 Love Nature
+docs 46 BBC Earth
+docs 46 American Heroes Channel = ahc
+docs 44 Knowledge Network
+docs 46 Crime + Investigation = crime investigation; crime and investigation
+kids 72 YTV
+kids 72 Treehouse
+kids 66 Teletoon = tele toon
+kids 66 Cartoon Network
+kids 60 Disney Jr. = disney junior; disney jr
+kids 62 Disney Channel = disney canada
+kids 54 Family CHRGD
+music 52 Much = much music; muchmusic
+music 48 MTV
+music 36 MTV2
+music 46 CMT = cmt canada; cmt music
+general 88 ICI Télé = ici tele; ici radio canada tele; radio canada
+general 86 TVA
+general 80 Noovo = canal v
+general 72 Télé-Québec = tele quebec
+news 78 LCN
+news 80 ICI RDI = rdi
+general 50 ICI ARTV
+docs 48 ICI Explora
+general 50 BET
+general 60 NBC
+general 60 ABC
+general 60 CBS
+general 60 Fox
+general 52 PBS
+general 60 Canal Vie = vie
+general 58 Canal D
+general 54 Canal Z = z tele; ztele
+general 58 Série+ = series plus; serie plus
+general 58 Prise 2
+general 56 AddikTV = addik tv
+general 50 Casa
+general 50 Zeste
+general 52 Évasion = evasion
+general 46 Savoir média = savoir media
+general 46 Unis TV
+general 48 TV5 Québec = tv5 quebec; tv5; tv 5 quebec canada
+film 68 Super Écran 1 = super ecran 1; super ecran
+film 58 Super Écran 2 = super ecran 2
+film 56 Super Écran 3 = super ecran 3
+film 56 Super Écran 4 = super ecran 4
+film 54 Cinépop = cinepop
+
+[UK]
+general 98 BBC One = bbc 1
+general 92 BBC Two = bbc 2
+general 76 BBC Three = bbc 3
+general 74 BBC Four = bbc 4
+general 96 ITV1 = itv 1; itv
+general 82 ITV2 = itv 2
+general 76 ITV3 = itv 3
+general 74 ITV4 = itv 4
+general 54 ITV Quiz = itvbe; itv be
+general 93 Channel 4
+general 88 Channel 5 = 5
+general 76 E4
+general 56 E4 Extra
+general 72 More4 = more 4
+film 74 Film4 = film 4
+general 60 4seven = 4 seven
+general 60 5USA = 5 usa
+general 54 5 Select = 5select
+general 50 5 Drama
+general 50 My5
+general 66 Dave = u and dave
+general 60 W = u and w
+general 62 Gold = u and gold
+general 60 Alibi = u and alibi
+general 58 Yesterday = u and yesterday
+general 56 Drama = u and drama
+general 58 Eden = u and eden
+general 52 Really
+general 54 Quest
+general 44 Quest Red
+general 50 DMAX
+general 54 TLC
+general 54 Food Network
+general 54 Challenge
+general 46 Blaze
+general 40 Sky Mix = pick
+general 40 CBS Reality = cbs reality 1
+general 78 Sky One = sky 1; sky max
+general 78 Sky Atlantic
+general 68 Sky Witness
+general 68 Sky Comedy
+general 60 Sky Arts
+general 48 Sky Two
+docs 66 Sky Documentaries
+docs 66 Sky Crime
+docs 62 Sky Nature
+docs 68 Sky History = history
+docs 50 Sky History 2 = history 2
+general 74 Comedy Central
+general 50 S4C
+general 48 STV
+general 50 BBC Scotland
+general 46 BBC Alba
+news 40 BBC Parliament
+news 84 Sky News
+news 84 BBC News
+news 50 BBC World News
+news 66 GB News
+news 48 TalkTV = talk tv
+news 56 CNN
+news 52 CNBC
+news 52 Bloomberg
+news 44 France 24
+news 40 TRT World
+news 44 RTÉ News = rte news
+sport 94 Sky Sports Main Event
+sport 95 Sky Sports Premier League
+sport 88 Sky Sports Football
+sport 86 Sky Sports F1 = sky sport f1
+sport 80 Sky Sports News
+sport 78 Sky Sports Cricket
+sport 74 Sky Sports Golf
+sport 74 Sky Sports Action
+sport 72 Sky Sports Arena
+sport 72 Sky Sports Mix
+sport 74 Sky Sports Tennis
+sport 64 Sky Sports Racing
+sport 80 Sky Sports+ = sky sport plus
+sport 88 TNT Sports 1 = tnt sport 1; bt sport 1
+sport 84 TNT Sports 2 = tnt sport 2; bt sport 2
+sport 82 TNT Sports 3 = tnt sport 3; bt sport 3
+sport 80 TNT Sports 4 = tnt sport 4; bt sport 4
+sport 66 TNT Sports 5 = tnt sport 5
+sport 66 Premier Sports 1
+sport 60 Premier Sports 2
+sport 56 Eurosport 1
+sport 50 Eurosport 2
+sport 50 LFC TV
+sport 50 MUTV
+sport 46 Racing TV = racing uk
+sport 54 Viaplay 1
+sport 48 Viaplay 2
+film 82 Sky Cinema Premiere = sky cinema premier
+film 74 Sky Cinema Select
+film 74 Sky Cinema Hits
+film 74 Sky Cinema Greats
+film 74 Sky Cinema Action
+film 72 Sky Cinema Comedy
+film 72 Sky Cinema Thriller
+film 72 Sky Cinema Family
+film 70 Sky Cinema Drama = sky cinema drama and romance
+film 70 Sky Cinema Sci-Fi & Horror = sky cinema sci fi; sky cinema sci fi and horror; sky sci fi and hor
+film 60 Sky Sci-Fi
+film 62 Sky Cinema Disney+ = sky disney plus cinema
+film 48 TCM = tcm movies
+film 46 Sony Movies
+film 40 Sony Max
+kids 68 CBeebies
+kids 66 CBBC = bbc cbbc
+kids 66 Nickelodeon
+kids 62 Nick Jr. = nick junior; nick jr
+kids 46 Nick Jr. Peppa = nick jr peppa
+kids 50 Nicktoons = nick toons
+kids 66 Cartoon Network
+kids 60 Disney Channel
+kids 58 Disney Jr. = disney junior; disney jr
+kids 50 Disney XD
+kids 56 Boomerang
+kids 54 Cartoonito = cartoonito not 24
+kids 56 Sky Kids
+kids 48 POP
+kids 44 POP Max
+kids 40 BabyTV = baby tv
+docs 72 Discovery Channel = discovery
+docs 72 National Geographic = nat geo
+docs 60 Nat Geo Wild
+docs 58 Animal Planet
+docs 56 Investigation Discovery = investigation discovery id; id
+docs 54 Discovery History
+docs 54 Discovery Science
+docs 54 Discovery Turbo
+docs 56 Crime + Investigation = crime and investigation; crime investigation
+docs 50 BBC Earth
+docs 50 PBS America
+music 58 MTV
+music 48 MTV Hits
+music 46 MTV Music = mtv music uk
+music 44 MTV Base
+music 44 MTV Classic
+music 44 MTV Live
+music 40 Kiss TV
+music 38 Clubland
+music 40 NOW 80s
+music 38 NOW 70s
+music 38 NOW Rock
+music 36 That's 60s
+
+[IE]
+general 98 RTÉ One = rte one; rte 1
+general 92 RTÉ2 = rte two; rte 2
+general 90 Virgin Media One
+general 80 Virgin Media Two
+general 70 Virgin Media Three
+general 60 Virgin Media Four
+general 76 TG4
+news 74 RTÉ News = rte news
+kids 64 RTÉjr = rte junior; rte jr
+general 60 Channel 4 = channel 4 northern ireland
+sport 78 Premier Sports 1
+sport 72 Premier Sports 2
+
+[LAT]
+sport 60 ESPN
+sport 56 ESPN 2
+sport 54 ESPN 3
+sport 52 ESPN 4
+sport 50 ESPN Premium
+sport 54 Fox Sports = fox sport; fox sports 1
+sport 50 Fox Sports 2 = fox sport 2
+sport 48 Fox Sports 3 = fox sport 3
+sport 54 TUDN
+sport 50 TyC Sports
+sport 48 DSports = directv sports; direct tv sports; dtv sports; directv sports 1; dtv sports 1
+sport 46 DSports 2 = directv sports 2; direct tv sports 2; dtv sports 2
+sport 44 DSports+ = directv sports plus; direct tv sports plus; dtv sports plus
+sport 46 Win Sports = winsports
+sport 44 Win Sports+ = winsports plus
+sport 44 Claro Sports = claro sport
+sport 40 Claro Sports 2 = claro sport 2
+sport 46 TNT Sports = tnt sport
+sport 40 ViX Deportes
