@@ -123,6 +123,12 @@ func (m *memory) stuck(at []time.Time) bool {
 
 func abs(n int) int { return max(n, -n) }
 
+// tells says whether the guide says which episode this is.
+func (m *memory) tells(s Showing) bool {
+	return s.Code != "" && !m.vague(m.codes[s.Code]) || s.Aired != "" && !m.stuck(m.dates[s.Aired]) ||
+		s.Sub != "" && !m.vague(m.subs[s.Sub]) || s.About != 0 && !m.stuck(m.abouts[s.About])
+}
+
 // alike says whether two showings are of one episode, or surely of two. Neither means that the guide
 // does not tell.
 func (m *memory) alike(a, b Showing) (same, different bool) {

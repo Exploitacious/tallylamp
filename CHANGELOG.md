@@ -12,6 +12,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - HDR and HEVC channels go untouched to a screen that shows them; for others the picture is fitted to an ordinary screen, smaller when the server is slow, or another feed is tried and the reason said.
 - The Quality sheet and the facts panel say what a channel really sends and what this screen gets of it.
 - A source that starts over in the middle of a packet of sound no longer leaves a click: the whole packet takes its place when it is sent again.
+- The time that is proposed for recording a show is that of its new episodes at any hour. Late at night it could be that of the repeat.
 - "Save data" holds for channels too: 720p at about 3 Mbps. A server that is too slow to make a 4K channel smaller sends it whole to a screen that shows it.
 - A feed with surround sound or HDR comes first among equals where the screen has use for it. Subtitles that a channel sends as pictures are named.
 - A screen that is stopped or changes the channel while its playlist request waits gets the end of the list instead of an error.

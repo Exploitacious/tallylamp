@@ -39,9 +39,14 @@ func TestChangingOver(t *testing.T) {
 			sam := h.signIn("Desk", h.sam)
 			sam.do(http.MethodPut, "/api/house", map[string]any{"fetchWhen": "hours", "fetchFrom": 0, "fetchTo": 0}, nil, http.StatusOK) // all day
 			for _, w := range h.ways(sam) {
-				first, then, _ := w.over(sam)
-				t.Logf("%-28s picture after %.1f s", w.name, then.Seconds())
-				if limit := c.release + first + 8*time.Second; then > limit { // 8 s are a very busy machine
+				first, then, asked := w.over(sam)
+				t.Logf("%-28s asked after %.1f s, picture after %.1f s", w.name, asked.Seconds(), then.Seconds())
+				// What is ours is to ask as soon as the engine has let go. The picture also waits for the
+				// panel, which makes it at that moment: 20 s are a small and very busy machine.
+				if limit := c.release + 4*time.Second; asked > limit {
+					t.Errorf("%s: the engine was asked after %v\n%s", w.name, asked, h.story())
+				}
+				if limit := c.release + first + 20*time.Second; then > limit {
 					t.Errorf("%s: the picture came after %v\n%s", w.name, then, h.story())
 				}
 				h.blamesNobody(sam)

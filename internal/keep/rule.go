@@ -233,8 +233,12 @@ func dated(day, now time.Time) string {
 // Habit is about when a show has its new episodes, going by a few days of listings: when the guide marks
 // them, else at the hour where episodes are on for the first time, else in the evening. In minutes after
 // midnight, for a person to look at.
+//
+// A guide that does not tell one episode from another says nothing about which is the first, and at the
+// beginning of the listings it is often not there any more: late at night only the repeats are left. So
+// what is on a day into them counts before that.
 func Habit(ps []model.Program, z *time.Location) (at int, ok bool) {
-	type hour struct{ at, marked, first, evening, times int }
+	type hour struct{ at, marked, sure, first, evening, times int }
 	m := (&Rule{}).remember(nil, ps, z)
 	var hours []hour
 	for i, p := range ps {
@@ -249,8 +253,11 @@ func Habit(ps []model.Program, z *time.Location) (at int, ok bool) {
 		if p.Flags&marksNew != 0 {
 			h.marked++
 		}
-		if !slices.ContainsFunc(ps[:i], func(o model.Program) bool { same, _ := m.alike(showingOf(o), showingOf(p)); return same }) {
+		if m.tells(showingOf(p)) && !slices.ContainsFunc(ps[:i], func(o model.Program) bool { same, _ := m.alike(showingOf(o), showingOf(p)); return same }) {
 			h.first++
+			if p.Start-ps[0].Start >= 23*60*60 {
+				h.sure++
+			}
 		}
 		if min >= 19*60 && min < fullDay {
 			h.evening = 1
@@ -260,7 +267,7 @@ func Habit(ps []model.Program, z *time.Location) (at int, ok bool) {
 		return 0, false
 	}
 	best := slices.MaxFunc(hours, func(a, b hour) int {
-		return cmp.Or(a.marked-b.marked, a.first-b.first, a.evening-b.evening, a.times-b.times, b.at-a.at)
+		return cmp.Or(a.marked-b.marked, a.sure-b.sure, a.first-b.first, a.evening-b.evening, a.times-b.times, b.at-a.at)
 	})
 	return best.at % fullDay, true
 }

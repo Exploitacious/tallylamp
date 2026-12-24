@@ -352,7 +352,7 @@ func (g *Guide) Find(name string, after int64, fn func(id string, p model.Progra
 		}
 		for _, r := range refs {
 			if p := &r.c.progs[r.i]; p.stop > after {
-				fn(r.c.id, p.model())
+				fn(r.c.id, p.whole())
 			}
 		}
 	}

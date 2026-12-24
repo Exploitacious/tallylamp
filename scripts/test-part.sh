@@ -6,7 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 app=./internal/app
 if [ "$1" = rest ]; then
-	go list ./... | grep -v '/internal/app$' | xargs go test -timeout 20m
+	rest=$(go list ./... | grep -v '/internal/app$') # stops here when there is no list
+	# shellcheck disable=SC2086 # one argument for each package
+	go test -timeout 20m $rest
 	exit
 fi
 part=${1%/*} of=${1#*/}
