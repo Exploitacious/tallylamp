@@ -1,6 +1,8 @@
 package keep
 
 import (
+	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -281,5 +283,58 @@ func TestHabit(t *testing.T) {
 	}
 	if _, ok := Habit(nil, z); ok {
 		t.Error("a habit of nothing")
+	}
+}
+
+// Whenever somebody asks, the answer is when new episodes are on: not when the repeat is of the one that
+// was on an hour ago, which is all that is left of it.
+func TestHabitAtAnyHour(t *testing.T) {
+	const general = "The night's news, taken apart by people who stayed up for it."
+	z := zone(t, "America/New_York")
+	monday := time.Date(2027, 1, 4, 0, 0, 0, 0, z)
+	about := map[string]func(day int, p *model.Program){
+		"every episode named": func(day int, p *model.Program) { p.Sub = fmt.Sprint("Guest ", day) },
+		"told by the text":    func(day int, p *model.Program) { p.Desc = fmt.Sprint("Tonight: guest ", day) },
+		"now and then": func(day int, p *model.Program) {
+			switch p.Desc = general; day % 3 {
+			case 0:
+				p.Desc = fmt.Sprint("Tonight: guest ", day)
+			case 1:
+				p.Sub = fmt.Sprint("Guest ", day)
+			}
+		},
+		"never": func(_ int, p *model.Program) { p.Desc = general },
+	}
+	for name, tell := range about {
+		var all []model.Program
+		for day := -7; day < 21; day++ {
+			first := day // from Friday to Sunday those of Monday to Wednesday again
+			if d := (day + 7) % 7; d > 3 {
+				first -= 4
+			}
+			for _, on := range [][3]int{{0, 23, 0}, {1, 0, 45}, {1, 10, 0}, {1, 17, 0}} {
+				start := monday.AddDate(0, 0, day+on[0]).Add(time.Duration(on[1])*time.Hour + time.Duration(on[2])*time.Minute)
+				p := model.Program{Title: "The Daily Show", Start: start.Unix(), Stop: start.Add(45 * time.Minute).Unix()}
+				tell(first, &p)
+				all = append(all, p)
+			}
+		}
+		slices.SortFunc(all, func(a, b model.Program) int { return cmp.Compare(a.Start, b.Start) })
+		for _, back := range []time.Duration{0, 12 * time.Hour, 26 * time.Hour} { // how much of the past the guide still has
+			for _, ahead := range []time.Duration{48 * time.Hour, 7 * 24 * time.Hour} {
+				for h := range 7 * 24 {
+					now := monday.Add(time.Duration(h)*time.Hour + 57*time.Minute)
+					var ps []model.Program
+					for _, p := range all {
+						if p.Stop > now.Add(-back).Unix() && p.Start < now.Add(ahead).Unix() {
+							ps = append(ps, p)
+						}
+					}
+					if at, ok := Habit(ps, z); !ok || at != 23*60 {
+						t.Errorf("%s, asked on %s with %v before and %v ahead: %02d:%02d", name, now.Format("Mon 15:04"), back, ahead, at/60, at%60)
+					}
+				}
+			}
+		}
 	}
 }
