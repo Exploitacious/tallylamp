@@ -189,12 +189,13 @@ func TestAShortListIsBelievedInTheEnd(t *testing.T) {
 // After a restart the same answers come from the store, without the engine.
 func TestRestartAnswersFromTheStore(t *testing.T) {
 	w := newWorld(t)
+	w.e.Movie("VOD | EN - DRAMA", "EN - Parasite - 2019", 2019, 8, w.at) // the table of languages knows it
 	w.all()
 	a, numbers := w.c.Current(), w.c.last.Next.Numbers
 	w.at = w.at.Add(time.Second)
 	w.open()
 	b := w.c.Current()
-	if len(b.Live.Channels) != 60 || len(b.Titles.All) != 62 {
+	if len(b.Live.Channels) != 60 || len(b.Titles.All) != 63 {
 		t.Fatalf("%d channels, %d titles", len(b.Live.Channels), len(b.Titles.All))
 	}
 	for name, pair := range map[string][2]any{
@@ -215,9 +216,25 @@ func TestRestartAnswersFromTheStore(t *testing.T) {
 			t.Fatalf("%+v\nbecame %+v", x, y)
 		}
 	}
+	if x, ok := b.Title("m:parasite-2019"); !ok || x.Orig != "ko" {
+		t.Errorf("a Korean film came back as %+v", x)
+	}
 	w.status("ready", "")
 	if b.Version <= a.Version {
 		t.Error("a restart must not reuse a version")
+	}
+	// Channels saved by a build that did not know their languages are made again from their rows.
+	if w.c.rebuild {
+		t.Error("nothing changed, and all of it is made again")
+	}
+	for i := range w.c.last.Channels {
+		w.c.last.Channels[i].Lang = ""
+	}
+	if err := w.c.save(ctx, partLive, w.at); err != nil {
+		t.Fatal(err)
+	}
+	if w.open(); !w.c.rebuild {
+		t.Error("channels without a language stay so")
 	}
 	// Damaged parts are read again, never an error.
 	for _, p := range []part{partTitles, partGuide, partLive} {

@@ -28,7 +28,7 @@ const (
 	partLive   part = "live/1"
 	partGuide  part = "guide/2" // the provider's
 	partExtra  part = "extra/1" // the extra guides, and which channel follows what in them
-	partTitles part = "titles/3"
+	partTitles part = "titles/4"
 	partRows   part = "rows/1" // the film and show rows themselves, for building again
 )
 
@@ -228,6 +228,11 @@ func (c *Catalog) restore(ctx context.Context, set Settings) {
 	go c.Reregister()
 	// The household may have changed its mind while the server was away.
 	if head.Languages != nil && !slices.Equal(head.Languages, set.Languages) || live.Zone != set.Zone.String() {
+		c.rebuild = true
+	}
+	// Saved by a build that did not know what is spoken on a channel. The part keeps its name all
+	// the same: the numbers of the channels are in it.
+	if len(out.Channels) > 0 && !slices.ContainsFunc(out.Channels, func(x model.Channel) bool { return x.Lang != "" }) {
 		c.rebuild = true
 	}
 	c.log.Info("catalog: the saved lists are back", "channels", len(out.Channels), "titles", len(titles), "took", time.Since(began).Round(time.Millisecond))
