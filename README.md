@@ -62,6 +62,8 @@ in the house. Shows open on your next episode.
 Also in the box:
 
 - Search over everything as you type: channels, programs, games, movies, shows and people, with typos forgiven.
+- Shelves for each person: picks by what they watch and save, "More like this", "Not for me", and nothing they could
+  not follow, in sound or subtitles. It is worked out in the house and nothing is sent anywhere.
 - Favorites in your own order, lists, a watchlist, continue watching, next episode, and history.
 - Rewind live TV, replay from the provider's archive where it has one, and record programs or whole series.
 - Household profiles with PINs, a kid's profile that only reaches what is made for kids, and per-person languages.
@@ -236,5 +238,4 @@ the server in Go with SQLite, and conversion is done by ffmpeg. Every license is
 To change Tallylamp, start with [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see
 [SECURITY.md](SECURITY.md).
 
-Tallylamp itself has no license yet. Until it does, you can read the code here and try it, but not copy it into other work
-or pass it on.
+Tallylamp itself is under the [MIT License](LICENSE).
