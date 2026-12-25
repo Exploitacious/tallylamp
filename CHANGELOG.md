@@ -4,24 +4,19 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
-- Movies and shows that are neither spoken in your languages nor have subtitles in them leave the walls, the shelves and the search. A provider files them as English all the same; the house now knows from Wikidata
-  in which language a title was made, and from the files what is spoken and written in them. What nobody knows about stays, what you saved or watched stays, and everything is there when you ask for any language.
-- A card says "Korean" when that is what is spoken in it, and a title's page whether it is dubbed, has subtitles, or neither.
-- Channels in other languages (Telemundo, ICI Télé and the like) leave the lineup, the genres and the countries for a list of their own, "Other languages" in the guide. Favorites, your lists and the provider's groups keep them.
-- A language by its name on the wall also has what was made in it, not only copies labelled with it.
-- The search counted what it holds back twice when it had to try a word again.
-- Movies and shows that you could not follow are left out of lists, and a wall says how many, with "Show them". Settings has "What lists show": everything, what is spoken or subtitled in your languages (usual), or only what is spoken in them. A poster and a title's page say what is spoken when it is not yours.
-- "More like this" and "Not for me" in the menu of a film or show and on its page. "Not for me" takes it off your shelves, with Undo. Home has rows of picks that say why, and with little to go by asks "What do you like?". Settings has "What you like": genres to leave out, what you said, and Start over.
-- The guide has "Other languages" for channels that are not spoken in yours.
-- A title page no longer breaks when its cast names somebody twice.
-
 ## [0.1.0] - not yet released
 
-- Home has a shelf of picks for each person, made from what they watched, saved and said, each with the title it is like. A second shelf goes by something they saved, another one every day.
-- "More like this" and "Not for me" on every film and show. The second takes it off the shelves, and some of what is like it. Settings shows what the picks go by, takes things back, and leaves out whole genres.
+- Home has a shelf of picks for each person, made from what they watched, saved and said, each with the title it is like. A second shelf goes by something they saved, another one every day. With little to
+  go by it asks "What do you like?".
+- "More like this" and "Not for me" in the menu of a movie or show and on its page. The second takes it off the shelves, and some of what is like it, with Undo. "What you like" in Settings shows what the picks go by, takes things
+  back, and leaves out whole genres.
 - New, 4K and genre shelves lean toward what a person likes, and are no longer half full of titles made in languages they do not speak: a tenth, or as much as they watch of them.
-- At night, from one to seven, when nobody watches, the house looks into films and shows that were made in another language and do not say what they have: a few seconds each, 400 a night, the least important use of the line. After that
-  it knows which have English sound or subtitles.
+- A provider calls much "English" that was made elsewhere. The house now knows from Wikidata in which language a title was made, and from the files what is spoken and written in them. What has neither sound nor subtitles
+  in your languages leaves the lists and the search; what may have none leaves the shelves only. What you saved or watched stays, a wall says how many it leaves out, with "Show them", and "What lists show" in Settings changes it.
+- At night, from one to seven, when nobody watches, the house looks into foreign movies and shows that do not say what they have: a few seconds each, 400 a night, the least important use of the line.
+- A card says "Korean" when that is what is spoken in it, and a title's page whether it is dubbed or has subtitles. A language by its name on the wall also has what was made in it.
+- Channels in other languages (Telemundo, ICI Télé and the like) leave the lineup, the genres and the countries for a list of their own, "Other languages" in the guide. Favorites, your lists and the provider's groups keep them.
+- The search counted what it holds back twice when it had to try a word again. A title page no longer breaks when its cast names somebody twice.
 - The first page after a restart no longer fails when nothing had been saved since.
 - Channels keep surround sound: Dolby goes untouched to a screen that plays it, as 5.1 to one with the loudspeakers or somebody who always wants it (a new choice in Settings), and as a stereo mix with
   clear voices elsewhere. Commercials in stereo between programs in 5.1 no longer stop the player.
