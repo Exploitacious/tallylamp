@@ -1,0 +1,112 @@
+<script lang="ts">
+  import { marks, type Card } from '../api';
+  import { Button, EmptyState, Icon, Poster, Sheet, Skeleton } from '../ui';
+  import { setTaste, tasteData } from './say';
+
+  /** "What do you like?": well-known titles of many kinds. A tap says "more" at once, a second tap takes it back. */
+  interface Props {
+    open: boolean;
+    onclose?: () => void;
+  }
+  let { open = $bindable(), onclose }: Props = $props();
+  const taste = tasteData();
+  /** What is offered when it opens. Newer answers do not move the posters under a finger. */
+  let offer = $state.raw<Card[]>();
+  $effect.pre(() => {
+    if (open && !offer?.length) offer = taste.data?.offer;
+  });
+  const liked = $derived(new Set(taste.data?.more.map((c) => c.key)));
+  const on = (c: Card) => marks.taste({ key: c.key, taste: liked.has(c.key) ? 'more' : '' }) === 'more';
+  const chosen = $derived(offer?.filter(on).length ?? 0);
+</script>
+
+<Sheet bind:open title="What do you like?" size="l" {onclose}>
+  <p class="t-body ink-2">Tap the ones you like. Home picks by them, and by what you watch.</p>
+  {#if offer?.length}
+    <ul data-nav="grid">
+      {#each offer as c, i (c.key)}
+        <li>
+          <button
+            type="button"
+            aria-pressed={on(c)}
+            data-autofocus={i === 0 ? '' : undefined}
+            onclick={() => setTaste(c, on(c) ? '' : 'more', true)}
+          >
+            <span class="shot">
+              <Poster card={c} width={160} />
+              {#if on(c)}<span class="tick"><Icon name="check" size={1.25} /></span>{/if}
+            </span>
+            <span class="t-label cut">{c.title}</span>
+            <span class="t-small ink-2 num cut">{[c.year, c.speech].filter(Boolean).join(', ')}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {:else if offer}
+    <EmptyState small title="Nothing to offer yet" say="The lists are still coming in." />
+  {:else if taste.error}
+    <EmptyState small title="The titles didn't load" say={taste.error.message}>
+      <Button kind="primary" onclick={() => void taste.refresh()}>Try again</Button>
+    </EmptyState>
+  {:else}
+    <ul aria-busy="true">
+      {#each { length: 12 } as _, i (i)}<li><Skeleton kind="tube" ratio="2 / 3" /></li>{/each}
+    </ul>
+  {/if}
+  {#snippet actions()}
+    <span class="count t-small ink-2 num" role="status">{chosen ? `${chosen} chosen` : ''}</span>
+    <Button kind="primary" onclick={() => (open = false)}>Done</Button>
+  {/snippet}
+</Sheet>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+    gap: var(--s16) var(--s12);
+    margin-top: var(--s16);
+  }
+  li {
+    min-width: 0;
+  }
+  button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    text-align: left;
+    outline: none;
+  }
+  .shot {
+    position: relative;
+    display: block;
+    margin-bottom: var(--s8);
+    border-radius: var(--tube-s);
+    corner-shape: squircle;
+  }
+  /* Chosen: a tick, which says it without color. No frame: that is what the focus looks like. */
+  .tick {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--ink-1);
+    color: var(--on-ink);
+    box-shadow: 0 0 0 2px var(--glass-0);
+  }
+  :global([data-tv]) button:focus {
+    outline: none;
+  }
+  button:focus-visible .shot,
+  :global([data-tv]) button:focus .shot {
+    outline: var(--focus) solid var(--ink-1);
+    outline-offset: var(--focus-gap);
+  }
+  .count {
+    align-self: center;
+    margin-right: auto;
+  }
+</style>

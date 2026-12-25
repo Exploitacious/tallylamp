@@ -4,6 +4,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Movies and shows that you could not follow are left out of lists, and a wall says how many, with "Show them". Settings has "What lists show": everything, what is spoken or subtitled in your languages (usual), or only what is spoken in them. A poster and a title's page say what is spoken when it is not yours.
+- "More like this" and "Not for me" in the menu of a film or show and on its page. "Not for me" takes it off your shelves, with Undo. Home has rows of picks that say why, and with little to go by asks "What do you like?". Settings has "What you like": genres to leave out, what you said, and Start over.
+- The guide has "Other languages" for channels that are not spoken in yours.
+- A title page no longer breaks when its cast names somebody twice.
+
 ## [0.1.0] - not yet released
 
 - Channels keep surround sound: Dolby goes untouched to a screen that plays it, as 5.1 to one with the loudspeakers or somebody who always wants it (a new choice in Settings), and as a stereo mix with

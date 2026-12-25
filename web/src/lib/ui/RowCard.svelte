@@ -53,7 +53,7 @@
     const p = card.progress;
     const rest = p && p.dur > p.pos && card.kind !== 'show' ? left(p.dur - p.pos) : '';
     if (card.kind === 'episode') return [episodeCode(card.key), rest || card.sub].filter(Boolean).join(', ');
-    return [rest || facts(card), card.sub].filter(Boolean).join(', ');
+    return [rest || facts(card), card.speech, card.sub].filter(Boolean).join(', ');
   });
 </script>
 

@@ -94,7 +94,8 @@
       {#each (t.genres ?? []).slice(0, 3) as g (g)}
         <a href={router.href(wall, {}, { genre: slug(g) })} tabindex={look.tv ? -1 : undefined}>{g}</a>
       {/each}
-      {#if foreign}<span>{foreign}</span>{/if}
+      <!-- The line under the buttons says it better when it is there. -->
+      {#if foreign && !page.speech}<span>{foreign}</span>{/if}
     </p>
   </div>
 

@@ -5,7 +5,7 @@
   import { Button, EmptyState } from '../../lib/ui';
   import { router } from '../../router';
   import BrowseSwitch from './BrowseSwitch.svelte';
-  import { active, filterWord, knownWords, readFilters, wallWords, type Filters } from './filters';
+  import { active, filterWord, heldWords, knownWords, readFilters, wallWords, type Filters } from './filters';
   import WallFilters from './WallFilters.svelte';
   import WallGrid from './WallGrid.svelte';
 
@@ -44,7 +44,10 @@
   const page = $derived(data.browse(shelf, { ...filters, limit: PAGE }));
   const first = $derived(data.browse(shelf, { ...shown, limit: PAGE }));
   const names = $derived({ genre: first.data?.genres?.find((g) => g.id === shown.genre)?.name });
-  const title = $derived(wallWords(shelf, first.data?.total, shown, names, session.prefs.languages));
+  const follow = $derived(session.prefs.follow);
+  /** The wall by itself keeps to their languages only when nothing but speech counts. */
+  const spoken = $derived(follow === 'spoken' ? session.prefs.languages : []);
+  const title = $derived(wallWords(shelf, first.data?.total, shown, names, spoken));
   $effect(() => {
     if (router.match?.name === route) router.title = shelf === 'films' ? 'All movies' : 'All shows';
   });
@@ -57,6 +60,17 @@
   const under = $derived(look.tv ? 0 : look.frame === 'phone' ? 3.25 : 3.5);
   const on = $derived(active(shown));
   const known = $derived(knownWords(shelf, first.data, shown));
+  /** What their way of following leaves out, and the way back once it is shown. */
+  const held = $derived.by(() => {
+    if (shown.lang === 'any' && follow !== 'all')
+      return {
+        say: 'Nothing is left out here.',
+        act: follow === 'spoken' ? 'Only what is spoken in my languages' : 'Only what I can follow',
+        lang: undefined,
+      };
+    const n = first.data?.held;
+    return n ? { say: heldWords(n, follow, session.prefs.languages), act: 'Show them', lang: 'any' } : undefined;
+  });
 </script>
 
 {#if look.frame === 'phone'}<BrowseSwitch {shelf} all />{/if}
@@ -70,6 +84,10 @@
 </svelte:element>
 
 {#if known}<p class="known t-small ink-2 num">{known}</p>{/if}
+{#if held}<p class="held t-small ink-2 num">
+    <span>{held.say}</span>
+    <Button size="s" kind="quiet" onclick={() => change({ lang: held!.lang })}>{held.act}</Button>
+  </p>{/if}
 <div class={['filters', look.frame]} bind:this={bar}>
   <WallFilters {shelf} {filters} page={page.data} onchange={change} />
 </div>
@@ -106,6 +124,19 @@
   .known {
     max-width: 46rem;
     margin-bottom: var(--s8);
+  }
+  .held {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--s8);
+  }
+  .held :global(.button) {
+    text-decoration: underline;
+    text-decoration-color: var(--line-2);
+    text-underline-offset: 0.25em;
+    color: var(--ink-1);
+    padding-inline: var(--s8);
   }
   .filters {
     position: sticky;
