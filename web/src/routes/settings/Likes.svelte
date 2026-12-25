@@ -57,7 +57,7 @@
         </Button>
       </div>
     </Item>
-    <Item id="watched-genres" title="What you watch most" read>
+    <Item id="watched-genres" title="What the picks go by" read>
       <p class="t-body ink-2">
         {t.genres.length ? `${listWords(t.genres.map((g) => g.name))}.` : 'Nothing to go by yet.'}
       </p>

@@ -160,7 +160,7 @@ export const ENTRIES: Entry[] = [
     name: 'What do you like?',
     words: 'picks recommendations suggestions taste movies shows',
   },
-  { id: 'watched-genres', section: 'likes', name: 'What you watch most', words: 'genres history taste picks' },
+  { id: 'watched-genres', section: 'likes', name: 'What the picks go by', words: 'genres history taste picks' },
   { id: 'without', section: 'likes', name: 'Genres to leave out', words: 'hide genre horror skip block picks' },
   {
     id: 'said',

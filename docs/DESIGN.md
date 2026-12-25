@@ -97,7 +97,7 @@ Home and in the house sheet: "What is this TV?", with three usual answers, one's
 5. **In the house**: everything that plays without the line. Hidden when empty.
 6. **New movies**, **New episodes of your shows**, **From your watchlist**, then genre rows in the person's language.
 
-**Picks.** The server adds "Picked for Alex" (films and shows together, each saying why) and rows "because" of something watched. With little to go by, a slim card under Continue watching asks "What do you like?": its sheet has well-known posters to tap, several at once, each kept at once, and a second tap takes it back. It is never shown to a child, never above what they were watching, and "Not now" is remembered for that person on that screen. It does not come into a page somebody is already using.
+**Picks.** The server adds "Picked for Sam" (films and shows together, each saying why) and rows "because" of something watched. With little to go by, a slim card under Continue watching asks "What do you like?": its sheet has well-known posters to tap, several at once, each kept at once, and a second tap takes it back. It is never shown to a child, never above what they were watching, and "Not now" is remembered for that person on that screen. It does not come into a page somebody is already using.
 
 **More like this, Not for me.** In the menu of every film and show, and of an episode for its show; on a title page two small buttons beside Watchlist, pressed when said. Choosing what was said takes it back. "Not for me" takes the card off its shelf at once, the ring goes to the one that moves up, and Undo waits six seconds before the server is told.
 
