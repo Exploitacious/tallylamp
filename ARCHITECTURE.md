@@ -90,6 +90,7 @@ Two ideas carry the design:
 | `internal/engine/dispatcharr` | who is on the line, stopping a stream | be required |
 | `internal/curate` | pure functions from raw rows to channels, events and titles; rules are data with golden tests | do I/O |
 | `internal/copies` | what a copy of a film holds, in words; how it reaches a screen; which of several to play. Pure functions that the title page, the player and the film side share | do I/O |
+| `internal/origin` | in which language a film or show was made: a table from Wikidata, made by `cmd/origins`, by hashes of names | ask the network |
 | `internal/text` | one comparable form of a name, shared by keys, grouping and search | know about channels or titles |
 | `internal/catalog` | sync, the snapshot, its persistence, details on demand, how far each profile sees | block a reader |
 | `internal/guide` | XMLTV stream parser, per-channel programs, window queries, comparing and merging two sets of listings | |
@@ -250,6 +251,18 @@ in a language the person doesn't understand is closed before the browser hears o
 Sound that has to be converted keeps 5.1 where the screen has the loudspeakers and gets a stereo mix with clear voices elsewhere. HDR goes to a screen untouched, with its colors, its mastering
 screen and its light level written into the segments (`colr`, `mdcv`, `clli`) and `VIDEO-RANGE` in the playlist. A browser that fits HDR to an ordinary screen by itself gets it too, and the page
 says that it shows no HDR there; only one that cannot gets a converted picture.
+
+### Languages
+
+"EN" in front of a name says that somebody who reads English may like it, not that English is spoken in it: a third of the shows worth a shelf were made in another language. Copies marked with several subtitles
+do carry them; one without any mark has a single sound track, the original one. So the language a title was made in decides (`model.Title.Orig`), and it comes from a table in the binary (`internal/origin`): name, year and
+kind to a language, from Wikidata, renewed with `make origins`. Works that share a name and a year and disagree have none.
+
+`copies.Follow` puts together the label, that language and the facts, and says of a title whether somebody hears it in a language of theirs, can read it, is lost, or whether nobody knows. The header of a file beats
+every label, the best copy counts, and what was made in their language is never lost. `catalog.Formats` keeps the answers for a wall as sets of places, and `Prefs.Follow` says which set the lists leave out. What is
+left out is counted and one press away, and nothing that a person saved, watched or marked is ever left out.
+
+What is spoken on a channel (`model.Channel.Lang`) is data too: `internal/curate/rules/spoken.txt`, by name, code, group and country. Music and channels that change their language have none.
 
 ### Who gets the line
 

@@ -142,6 +142,14 @@ Browsing, in detail:
 - `/api/events`: a day ends at five in the morning. Followed teams come first, then what is on, then by the half hour. Studio shows are the sport `shows`.
 - `/api/browse/*`: `genre=adult` is the only way to titles for adults, and only for adults. `new` weighs arrival, release and renown; an import does not make
   everything new.
+- `Prefs.follow` decides what the walls, the shelves, the picks and the search leave out: `read` (the default) what is neither spoken in the person's languages nor has subtitles in them, `spoken` also what
+  only has subtitles, `all` nothing. It works on what has a copy labelled with one of their languages; the other copies are held back by their label, as ever. What nobody knows about stays, and so does what the person saved,
+  watched or marked. The page of a title is always there. `held` in `/api/browse/*` counts what the wall left out; `lang=any` has it, and so has a language by its name, which means copies labelled with it and what
+  was made in it. The search counts it in `hidden`, and `all=1` has it.
+- `Card.speech` is the language that is spoken in a film or show when it is not one of theirs ("Korean"); dubbed ones have none. `TitlePage.speech` is a sentence: "Korean with English subtitles", "Japanese, dubbed
+  in English", "Turkish. No English sound or subtitles that we know of".
+- Channels in a language that is not theirs are in none of the scopes of the lineup, genres and countries, unless `follow` is `all`. Favorites, their own lists and the provider's groups keep them, and the scope
+  `other-languages` lists them; `/api/scopes` names it when there is something in it. `Channel.lang` is empty when nobody can say, and such a channel stays where it is.
 - `on` in `/api/titles/{key}` is what the screen can do, words joined by dots: `mse`, `hls`, `hevc`, `hevc10`, `av1`, `ac3`, `eac3`, `hdr`, `maps` (no HDR, but it fits HDR to itself), `dv`, `c6` (channels of sound),
   `h2160` (lines it shows), `t2160` (lines it decodes). Without it the answer is for a screen that plays H.264 and AAC in stereo. `copies` come in the order they would play, all of it in words the page shows as they
   are; `facts` are the numbers behind them. While `looking` is set, more of it is being asked for.
