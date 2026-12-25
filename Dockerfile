@@ -50,7 +50,7 @@ FROM base
 LABEL org.opencontainers.image.source="https://github.com/Exploitacious/tallylamp" \
       org.opencontainers.image.description="A house TV for a one-stream IPTV line"
 COPY --from=build /out/tallylamp /usr/local/bin/tallylamp
-COPY THIRD_PARTY_NOTICES.md /usr/share/doc/tallylamp/
+COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/tallylamp/
 # Only /data, /media and /tmp are written, so the root filesystem can be read only.
 ENV TALLYLAMP_LISTEN=":9292" TALLYLAMP_DATA="/data" TALLYLAMP_MEDIA="/media" HOME="/tmp" XDG_CACHE_HOME="/tmp"
 VOLUME ["/data", "/media"]
