@@ -1,0 +1,187 @@
+# What is spoken on a channel, two letters. "-" = nobody can say: several languages, or music.
+# The first of these that knows decides: the channel itself, the last word of its name, the words
+# in its name, the code in front of it ("CAFR", prefixes.txt), its group, its country.
+# A slot has only its name to go by.
+[last]
+# the last word of a name, numbers aside: "3ABN French", but not "The French Chef"
+english | en
+french | fr
+francais | fr
+spanish | es
+espanol | es
+german | de
+deutsch | de
+italian | it
+italiano | it
+portuguese | pt
+russian | ru
+polish | pl
+polska | pl
+poland | pl
+arabic | ar
+turkish | tr
+hindi | hi
+urdu | ur
+punjabi | pa
+punjab | pa
+tamil | ta
+telugu | te
+bangla | bn
+mandarin | zh
+cantonese | zh
+korean | ko
+filipino | tl
+en | en
+fr | fr
+es | es
+[words]
+# anywhere in a name; the longest wins. "CA:" in front = in that country only
+en espanol | es
+espanol | es
+deportes | es
+latino | es
+latina | es
+telemundo | es
+univision | es
+unimas | es
+universo | es
+galavision | es
+estrella | es
+las estrellas | es
+azteca | es
+telefe | es
+caracol | es
+televisa | es
+pasiones | es
+tr3s | es
+hola | es
+wapa | es
+tudn | es
+tyc sports | es
+tarima | es
+vix | es
+cine sony | es
+latin kanal d | es
+peliculas | es
+crimenes | es
+concursos | es
+historias | es
+musica | es
+movistar | es
+zee | hi
+utsav | hi
+star plus | hi
+trt world | en
+rai italia | it
+mediaset italia | it
+now hk | zh
+fairchild | zh
+canal plus | fr
+france 2 | fr
+la chaine | fr
+sky primafila | it
+sky bundesliga | de
+ligue 1 plus | fr
+CA:ici | fr
+CA:tva | fr
+CA:noovo | fr
+CA:rds | fr
+CA:tele quebec | fr
+CA:tv5 | fr
+CA:meteo media | fr
+CA:palmaresadisq | fr
+CA:yoopa | fr
+CA:teleninos | es
+CA:sportsnet | en
+CA:weather network | en
+CA:dominicana | es
+CA:telemagino | fr
+# music has no language to speak of
+stingray | -
+mezzo | -
+trace | -
+trace latina | es
+[group]
+quebec | fr
+francais | fr
+telemundo | es
+univision | es
+unimas | es
+deportes | es
+latino | es
+spanish | es
+french | fr
+[country]
+US | en
+UK | en
+IE | en
+CA | en
+AU | en
+NZ | en
+ZA | en
+LAT | es
+ES | es
+MX | es
+FR | fr
+DE | de
+AT | de
+IT | it
+PT | pt
+BR | pt
+NL | nl
+PL | pl
+TR | tr
+RU | ru
+GR | el
+RO | ro
+BG | bg
+HU | hu
+CZ | cs
+SK | sk
+AL | sq
+SE | sv
+DK | da
+NO | no
+FI | fi
+AR | ar
+IR | fa
+ID | id
+TH | th
+VN | vi
+JP | ja
+KR | ko
+CN | zh
+IL | he
+[US]
+beIN Sports XTRA | en
+Super Tennis | it
+Ziggo Tennis | nl
+[UK]
+Colors | hi
+Sony TV | hi
+Sony Max | hi
+Kanshi TV | pa
+# they carry English subtitles, and English films and sport
+BBC Alba | -
+S4C | -
+[IE]
+TG4 | -
+[CA]
+# listed among the French ones as well
+Teletoon | en
+Disney Channel | en
+BET | en
+AMI-tv | en
+AMI Audio | en
+Legislative Assembly of Ontario | en
+Évasion | fr
+LCN | fr
+# these change language by the hour
+Omni 1 | -
+Omni 2 | -
+Omni BC | -
+TLN | en
+APTN | en
+[LAT]
+TVJ Sports | en
+TVJ Sports Network | en

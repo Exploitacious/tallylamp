@@ -146,12 +146,20 @@ func (w *Wall) build(titles []model.Title, first int, reach []Reach, now time.Ti
 			w.folded[i] = own + "\n" + text.Fold(strings.Join(a, "\n"))
 		}
 	})
+	for i := range titles { // the labels first: there is room for 64
+		for _, l := range titles[i].Langs {
+			w.langs.of(l)
+		}
+	}
 	news := make([]float64, n)
 	for i := range titles {
 		t := &titles[i]
 		f := &w.facts[i]
 		for _, l := range t.Langs {
 			f.langs |= w.langs.of(l)
+		}
+		if t.Orig != "" { // who looks for Korean means also what is only labelled English
+			f.langs |= w.langs.of(t.Orig)
 		}
 		for _, g := range t.Genres {
 			f.genres |= w.genres.of(g)
@@ -310,6 +318,8 @@ type Filter struct {
 	Reach      Reach
 	Seen       Bits // titles to leave out, by place in the wall; nil leaves none out
 	Only       Bits // nil is no limit
+	Hold       Bits // titles to leave out and to count: Page.Held
+	Keep       Bits // but not these
 	Offset     int
 	Limit      int
 }
@@ -336,6 +346,7 @@ type Page struct {
 	Langs   []Count
 	Jumps   []Jump
 	Of      int // titles the other filters leave when one of 4K, HDR, surround sound and subtitles is set
+	Held    int // titles that only Filter.Hold leaves out
 	Known   int // and how many of them have a copy that something is known about
 }
 
@@ -366,6 +377,8 @@ type found struct {
 	page    Page     // the counts
 	seen    Bits     // kept, so that its address stays its name
 	formats *Formats // the same
+	keep    Bits     // the same
+	hold    Bits     // the same
 }
 
 const foundKept = 24
@@ -374,18 +387,20 @@ const foundKept = 24
 func (w *Wall) Ask(f Filter) Page {
 	key := ""
 	if f.Only == nil {
-		seen := uintptr(0)
-		if len(f.Seen) > 0 {
-			seen = uintptr(unsafe.Pointer(&f.Seen[0])) // a set never changes, so it is known by where it is
+		at := func(b Bits) uintptr { // a set never changes, so it is known by where it is
+			if len(b) == 0 {
+				return 0
+			}
+			return uintptr(unsafe.Pointer(&b[0]))
 		}
-		key = fmt.Sprint(seen, "|", f.Genre, "|", f.Collection, "|", f.Decade, "|", f.Rating, "|", f.Langs == nil, f.Langs, "|", f.UHD, "|", f.Words, "|", f.Sort, "|", f.Reach, "|", f.HDR, f.Surround, f.Subs, uintptr(unsafe.Pointer(f.Formats)))
+		key = fmt.Sprint(at(f.Seen), "|", at(f.Hold), "|", at(f.Keep), "|", f.Genre, "|", f.Collection, "|", f.Decade, "|", f.Rating, "|", f.Langs == nil, f.Langs, "|", f.UHD, "|", f.Words, "|", f.Sort, "|", f.Reach, "|", f.HDR, f.Surround, f.Subs, uintptr(unsafe.Pointer(f.Formats)))
 	}
 	w.mu.Lock()
 	got := w.asked[key]
 	w.mu.Unlock()
 	if got == nil || key == "" {
 		got = w.find(f)
-		got.seen, got.formats = f.Seen, f.Formats
+		got.seen, got.formats, got.keep, got.hold = f.Seen, f.Formats, f.Keep, f.Hold
 		if key != "" {
 			w.mu.Lock()
 			if len(w.asked) >= foundKept || w.asked == nil {
@@ -400,7 +415,7 @@ func (w *Wall) Ask(f Filter) Page {
 	p.Items = got.items[from:min(from+max(f.Limit, 0), len(got.items))]
 	if f.Offset == 0 {
 		p.Genres, p.Decades, p.Langs, p.Jumps = got.page.Genres, got.page.Decades, got.page.Langs, got.page.Jumps
-		p.Of, p.Known = got.page.Of, got.page.Known
+		p.Of, p.Known, p.Held = got.page.Of, got.page.Known, got.page.Held
 	}
 	return p
 }
@@ -461,8 +476,9 @@ func (w *Wall) find(f Filter) *found {
 		if f.Langs != nil && x.langs&langs == 0 {
 			bad |= failLang
 		}
+		held := f.Hold.Has(int(i)) && !f.Keep.Has(int(i))
 		if special {
-			if bad == 0 {
+			if bad == 0 && !held {
 				out.page.Of++
 				if f.Formats.Known.Has(int(i)) {
 					out.page.Known++
@@ -471,6 +487,15 @@ func (w *Wall) find(f Filter) *found {
 			if k := int(i); f.UHD && !f.Formats.UHD.Has(k) || f.HDR && !f.Formats.HDR.Has(k) || f.Surround && !f.Formats.Surround.Has(k) || f.Subs && !f.Formats.Subs.Has(k) {
 				continue
 			}
+		}
+		if bad&^failLang == 0 { // also what is held: a language by its name has it
+			tally(&spoken, x.langs)
+		}
+		if held {
+			if bad == 0 {
+				out.page.Held++
+			}
+			continue
 		}
 		if bad == 0 {
 			if jumps {
@@ -496,9 +521,6 @@ func (w *Wall) find(f Filter) *found {
 		}
 		if bad&^failDecade == 0 {
 			decades[x.decade/10]++
-		}
-		if bad&^failLang == 0 {
-			tally(&spoken, x.langs)
 		}
 	}
 	out.items = slices.Clip(out.items)

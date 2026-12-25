@@ -19,6 +19,12 @@ var groupNames = map[string]string{"channels": "Channels", "on-now": "On now", "
 
 // Search answers what somebody types.
 func (b *Browse) Search(ctx context.Context, who model.Viewer, q string, all bool) (*api.Results, error) {
+	return b.search(ctx, who, q, all, false)
+}
+
+// search answers a question. named: somebody asks for one thing by its name, and what they could
+// not follow is not held back.
+func (b *Browse) search(ctx context.Context, who model.Viewer, q string, all, named bool) (*api.Results, error) {
 	v, err := b.view(ctx, who)
 	if err != nil {
 		return nil, err
@@ -31,7 +37,11 @@ func (b *Browse) Search(ctx context.Context, who model.Viewer, q string, all boo
 	if len(q) > 200 {
 		return nil, bad("That is a lot to search for. Try a few words.")
 	}
-	r := v.s.Index().Query(q, search.Options{Now: v.at, Limit: searchShown + 4, All: all && v.p.reach == catalog.Everyone, Languages: v.p.prefs.Languages, Only: v.s.Mask(v.p.reach), Has: v.has})
+	holds := v.holds()
+	if named {
+		holds = func(search.Kind, int32) bool { return false }
+	}
+	r := v.s.Index().Query(q, search.Options{Now: v.at, Limit: searchShown + 4, All: all && v.p.reach == catalog.Everyone, Languages: v.p.prefs.Languages, Only: v.s.Mask(v.p.reach), Has: v.has, Holds: holds})
 	out.Fixed, out.Hidden = r.Fixed, r.Hidden
 	if v.p.reach != catalog.Everyone {
 		out.Hidden = 0 // nothing a kid could do about it, and not theirs to know
@@ -42,7 +52,7 @@ func (b *Browse) Search(ctx context.Context, who model.Viewer, q string, all boo
 		var cards []api.Card
 		title, total := groupNames[grp.ID], grp.Total
 		if grp.ID == "people" {
-			title, cards, total = v.people(grp.Hits)
+			title, cards, total = v.people(grp.Hits, holds, all)
 		} else {
 			grp.Hits = v.settle(grp.Hits, all)
 			if len(grp.Hits) > searchShown {
@@ -92,6 +102,25 @@ func (v *view) has(title int32) (uhd, hdr, surround bool) {
 	return f.UHD.Has(i), f.HDR.Has(i), f.Surround.Has(i)
 }
 
+// holds says what the search holds back for its language, as the lists do: never what is theirs
+// already.
+func (v *view) holds() func(kind search.Kind, at int32) bool {
+	type set struct{ hold, keep catalog.Bits }
+	of := func(w *catalog.Wall) set { return set{v.leaves(w), v.p.keptOn(w, v.s)} }
+	films, shows := of(&v.s.Titles.Films), of(&v.s.Titles.Shows)
+	return func(kind search.Kind, at int32) bool {
+		if kind == search.Channel {
+			c := &v.s.Live.Channels[at]
+			return v.strange(c) && !v.p.own[c.Key]
+		}
+		x, i := films, int(at)
+		if i >= v.s.Titles.Shows.First {
+			x, i = shows, i-v.s.Titles.Shows.First
+		}
+		return x.hold.Has(i) && !x.keep.Has(i)
+	}
+}
+
 // mineEdge is what a favorite, or something on the watchlist, gains on an equal.
 const mineEdge = 60
 
@@ -138,11 +167,11 @@ func (v *view) hit(ctx context.Context, h *search.Hit, group string) (api.Card, 
 
 // people answers a name with what they are in: that is what somebody typing it is
 // after. The best match counts; others of that name are a search away.
-func (v *view) people(hits []search.Hit) (string, []api.Card, int) {
+func (v *view) people(hits []search.Hit, holds func(search.Kind, int32) bool, all bool) (string, []api.Card, int) {
 	for _, h := range hits {
 		var cards []api.Card
 		for _, key := range h.Titles {
-			if i, ok := v.s.TitleAt(key); ok && v.may(key) {
+			if i, ok := v.s.TitleAt(key); ok && v.may(key) && (all || !holds(search.Film, int32(i))) {
 				cards = append(cards, v.title(i))
 			}
 		}
@@ -155,7 +184,7 @@ func (v *view) people(hits []search.Hit) (string, []api.Card, int) {
 
 // Called is what somebody most likely means by a name: the best answer of the search.
 func (b *Browse) Called(ctx context.Context, who model.Viewer, name string) (key string, ok bool) {
-	got, err := b.Search(ctx, who, name, false)
+	got, err := b.search(ctx, who, name, false, true)
 	if err != nil || got.Top == nil {
 		return "", false
 	}

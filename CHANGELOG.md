@@ -4,6 +4,13 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Movies and shows that are neither spoken in your languages nor have subtitles in them leave the walls, the shelves and the search. A provider files them as English all the same; the house now knows from Wikidata
+  in which language a title was made, and from the files what is spoken and written in them. What nobody knows about stays, what you saved or watched stays, and everything is there when you ask for any language.
+- A card says "Korean" when that is what is spoken in it, and a title's page whether it is dubbed, has subtitles, or neither.
+- Channels in other languages (Telemundo, ICI Télé and the like) leave the lineup, the genres and the countries for a list of their own, "Other languages" in the guide. Favorites, your lists and the provider's groups keep them.
+- A language by its name on the wall also has what was made in it, not only copies labelled with it.
+- The search counted what it holds back twice when it had to try a word again.
+
 ## [0.1.0] - not yet released
 
 - Home has a shelf of picks for each person, made from what they watched, saved and said, each with the title it is like. A second shelf goes by something they saved, another one every day.

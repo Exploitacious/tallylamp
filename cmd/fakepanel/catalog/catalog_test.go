@@ -66,7 +66,7 @@ func TestDemoHasTheMess(t *testing.T) {
 	for what := range want {
 		t.Errorf("no %s among %d live rows", what, len(c.Channels))
 	}
-	if n := len(c.Channels); n < 380 || n > 480 || len(c.Films) != 601 || len(c.Shows) != 150 {
+	if n := len(c.Channels); n < 380 || n > 480 || len(c.Films) != 604 || len(c.Shows) != 150 {
 		t.Errorf("demo size: %d live, %d films, %d shows", n, len(c.Films), len(c.Shows))
 	}
 	// Copies of a film in different languages share one poster hash.

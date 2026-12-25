@@ -257,7 +257,7 @@ func (r *ruleset) finish(b *building, home *house) {
 	if p.known != nil {
 		c.Aliases = p.known.aliases
 	}
-	c.Hue = r.hue(p)
+	c.Hue, c.Lang = r.hue(p), r.spokenOn(p, c.Name)
 	c.Popular = home.popular(p, c)
 }
 

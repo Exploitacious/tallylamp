@@ -44,6 +44,14 @@ func (v *view) scope(id string) ([]int32, bool) {
 			}
 		}
 		return out, true
+	case id == otherLanguages:
+		var out []int32
+		for i := range v.s.Live.Channels {
+			if c := &v.s.Live.Channels[i]; v.strange(c) && !v.p.hides(c) && v.s.Live.ChannelReach(i) <= v.p.reach && c.Type != model.SlotChan && !c.Adult {
+				out = append(out, int32(i))
+			}
+		}
+		return out, len(out) > 0 || v.p.reach == catalog.Everyone
 	case strings.HasPrefix(id, "list:"):
 		for _, l := range v.p.lists {
 			if "list:"+strconv.FormatInt(l.ID, 10) == id {
@@ -60,18 +68,22 @@ func (v *view) scope(id string) ([]int32, bool) {
 	if !ok || v.p.reach == catalog.Kids && strings.HasPrefix(id, "group:") {
 		return nil, false
 	}
-	list := v.visible(all)
+	list := v.visible(all, strings.HasPrefix(id, "group:"))
 	return list, len(list) > 0 || v.p.reach == catalog.Everyone // an empty list with a name would tell a kid what it is of
 }
 
-// visible leaves out what a person hid or may not see.
-func (v *view) visible(all []int32) []int32 {
-	if v.p.reach == catalog.Everyone && len(v.p.hidden) == 0 && len(v.p.groups) == 0 {
+// otherLanguages is the scope of the channels that a person's languages keep out of the others.
+const otherLanguages = "other-languages"
+
+// visible leaves out what a person hid or may not see and, unless every language is wanted, what
+// they would not understand.
+func (v *view) visible(all []int32, every bool) []int32 {
+	if every = every || v.p.prefs.Follow == followAll; every && v.p.reach == catalog.Everyone && len(v.p.hidden) == 0 && len(v.p.groups) == 0 {
 		return all
 	}
 	out := make([]int32, 0, len(all))
 	for _, i := range all {
-		if v.s.Live.ChannelReach(int(i)) <= v.p.reach && !v.p.hides(&v.s.Live.Channels[i]) {
+		if v.s.Live.ChannelReach(int(i)) <= v.p.reach && !v.p.hides(&v.s.Live.Channels[i]) && (every || !v.strange(&v.s.Live.Channels[i])) {
 			out = append(out, i)
 		}
 	}
@@ -109,6 +121,9 @@ func (b *Browse) Scopes(ctx context.Context, who model.Viewer) ([]api.Scope, err
 	for _, l := range v.p.lists {
 		id := "list:" + strconv.FormatInt(l.ID, 10)
 		out = append(out, api.Scope{ID: id, Name: l.Name, Kind: "personal", Count: count(id)})
+	}
+	if n := count(otherLanguages); n > 0 {
+		rest = append(rest, api.Scope{ID: otherLanguages, Name: "Other languages", Kind: "personal", Count: n})
 	}
 	if len(v.p.hidden)+len(v.p.groups) > 0 {
 		if n := count("hidden"); n > 0 {
@@ -419,7 +434,11 @@ func (v *view) airings(title string, limit int, want func(channel int, p model.P
 			if c.Type == model.Local && !v.p.fav[c.Key] && text.Fold(c.Market) != text.Fold(v.s.Settings.Market) {
 				continue
 			}
-			hits = append(hits, hit{int(i), a.Program, v.near(c)})
+			rank := v.near(c)
+			if v.strange(c) && !v.p.own[c.Key] {
+				rank += 3 // behind all that they understand
+			}
+			hits = append(hits, hit{int(i), a.Program, rank})
 		}
 	}
 	slices.SortStableFunc(hits, func(a, b hit) int { return cmp.Or(a.rank-b.rank, cmp.Compare(a.p.Start, b.p.Start)) })

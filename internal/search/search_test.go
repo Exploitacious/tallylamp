@@ -161,6 +161,35 @@ func TestHeldBack(t *testing.T) {
 	}
 }
 
+// What one person's languages hold back beyond the house's is counted once, however often the
+// question is tried again, and a program on such a channel goes with it.
+func TestHeldBackForOnePerson(t *testing.T) {
+	x := small()
+	espn := func(kind search.Kind, at int32) bool {
+		return kind == search.Channel && at == 1 || kind == search.Show && at == 10
+	}
+	for q, hidden := range map[string]int{"severance": 1, "espn": 1, "harbor tonight": 0} {
+		for _, all := range []bool{false, true} {
+			r := x.Query(q, search.Options{Now: now, Holds: espn, All: all})
+			shown := false
+			for _, g := range r.Groups {
+				for _, h := range g.Hits {
+					shown = shown || h.Key == "c:us:espn" || h.Key == "s:severance-2022"
+				}
+			}
+			if shown != all {
+				t.Errorf("%q, everything %v: shown %v", q, all, shown)
+			}
+			if !all && r.Hidden != hidden || all && r.Hidden != 0 {
+				t.Errorf("%q, everything %v: %d held back", q, all, r.Hidden)
+			}
+		}
+	}
+	if h := x.Query("20", search.Options{Now: now, Holds: espn}).Top; h == nil || h.Key != "c:us:espn" {
+		t.Errorf("by its number: %+v", h)
+	}
+}
+
 func TestReasonsAndCorrections(t *testing.T) {
 	x := small()
 	if h := x.Query("diuna", search.Options{Now: now}).Top; h.Why != search.ByOther || h.Match != "Diuna" {

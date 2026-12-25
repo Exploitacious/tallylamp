@@ -107,7 +107,7 @@ type Prefs struct {
 	Languages []string `json:"languages"`
 	// Follow is what lists leave out because this person could not follow it: "read" what has
 	// neither their languages nor subtitles in them, "spoken" everything that is not spoken in them
-	// (dubbed is spoken), "all" nothing. What nobody knows about stays.
+	// (dubbed is spoken), "all" nothing. What nobody knows about stays in lists, but not on shelves.
 	Follow string `json:"follow"`
 	// Without are genres, by slug, that shelves and picks leave out. Search and the genre's own page
 	// have them.
@@ -476,7 +476,7 @@ type TitlePage struct {
 	// Line is the copy that will play in a few plain words; for a show what most episodes have.
 	Line string `json:"line,omitempty"`
 	// Speech is said when it was not made in a language of theirs: "Korean with English subtitles",
-	// "Japanese, dubbed in English", "Turkish. No English sound or subtitles that we know of".
+	// "Japanese, dubbed in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".
 	Speech string `json:"speech,omitempty"`
 	// Note is said when a better picture is there that this screen cannot show as it is.
 	Note  *CopyNote         `json:"note,omitempty"`

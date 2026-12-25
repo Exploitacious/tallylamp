@@ -232,6 +232,9 @@ func (v *view) titleCard(t *model.Title) api.Card {
 			card.Taste = "less"
 		}
 	}
+	if s := v.speech(t, nil); s.Foreign() {
+		card.Speech = catalog.LanguageName(s.Lang)
+	}
 	if t.Kind == model.Film {
 		card.Play = &api.Target{Key: t.Key}
 		card.InHouse = v.inHouse(t.Key)
