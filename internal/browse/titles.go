@@ -85,7 +85,10 @@ func (b *Browse) Wall(ctx context.Context, who model.Viewer, q WallAsk) (*api.Br
 	}
 	switch q.Lang {
 	case "":
-		f.Langs = v.p.prefs.Languages
+		if v.p.prefs.Follow == followAll {
+			break
+		}
+		f.Langs, f.Others = v.p.prefs.Languages, true
 		if !q.House { // somebody here brought that in
 			f.Hold, f.Keep = v.leaves(w), v.p.keptOn(w, v.s)
 		}

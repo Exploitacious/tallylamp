@@ -136,6 +136,7 @@
     text-decoration-color: var(--line-2);
     text-underline-offset: 0.25em;
     color: var(--ink-1);
+    min-height: var(--control);
     padding-inline: var(--s8);
   }
   .filters {

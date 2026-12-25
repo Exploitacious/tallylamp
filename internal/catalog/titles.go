@@ -316,6 +316,7 @@ type Filter struct {
 	Reach      Reach
 	Seen       Bits // titles to leave out, by place in the wall; nil leaves none out
 	Only       Bits // nil is no limit
+	Others     bool // count in Page.Held what is in none of Langs
 	Hold       Bits // titles to leave out and to count: Page.Held
 	Keep       Bits // but not these
 	Offset     int
@@ -344,7 +345,7 @@ type Page struct {
 	Langs   []Count
 	Jumps   []Jump
 	Of      int // titles the other filters leave when one of 4K, HDR, surround sound and subtitles is set
-	Held    int // titles that only Filter.Hold leaves out
+	Held    int // titles that only Filter.Hold leaves out, and with Filter.Others only their language
 	Known   int // and how many of them have a copy that something is known about
 }
 
@@ -391,7 +392,7 @@ func (w *Wall) Ask(f Filter) Page {
 			}
 			return uintptr(unsafe.Pointer(&b[0]))
 		}
-		key = fmt.Sprint(at(f.Seen), "|", at(f.Hold), "|", at(f.Keep), "|", f.Genre, "|", f.Collection, "|", f.Decade, "|", f.Rating, "|", f.Langs == nil, f.Langs, "|", f.UHD, "|", f.Words, "|", f.Sort, "|", f.Reach, "|", f.HDR, f.Surround, f.Subs, uintptr(unsafe.Pointer(f.Formats)))
+		key = fmt.Sprint(at(f.Seen), "|", at(f.Hold), "|", at(f.Keep), "|", f.Genre, "|", f.Collection, "|", f.Decade, "|", f.Rating, "|", f.Langs == nil, f.Langs, f.Others, "|", f.UHD, "|", f.Words, "|", f.Sort, "|", f.Reach, "|", f.HDR, f.Surround, f.Subs, uintptr(unsafe.Pointer(f.Formats)))
 	}
 	w.mu.Lock()
 	got := w.asked[key]
@@ -489,10 +490,10 @@ func (w *Wall) find(f Filter) *found {
 		if bad&^failLang == 0 { // also what is held: a language by its name has it
 			tally(&spoken, x.langs)
 		}
+		if bad == 0 && held || bad == failLang && f.Others {
+			out.page.Held++
+		}
 		if held {
-			if bad == 0 {
-				out.page.Held++
-			}
 			continue
 		}
 		if bad == 0 {

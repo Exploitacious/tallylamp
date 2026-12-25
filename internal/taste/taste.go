@@ -229,6 +229,7 @@ func (x *Index) Profile(seeds []Seed, ours func(lang string) bool) *Profile {
 		all[i].weight += s.Weight
 		all[i].quiet = all[i].quiet && s.Quiet
 	}
+	p.from = len(all)
 	liked, abroad := 0.0, 0.0
 	for i := range all {
 		s := &all[i]
@@ -242,18 +243,13 @@ func (x *Index) Profile(seeds []Seed, ours func(lang string) bool) *Profile {
 		} else if s.weight < 0 {
 			p.less = append(p.less, *s)
 		}
-		n := 0
 		for k, g := range s.t.Genres {
 			if b, ok := x.genres.of(g); ok {
 				p.genre[b] += s.weight / (1 + 0.5*float64(k))
 				if s.weight > 0 {
 					p.backed[b]++
 				}
-				n++
 			}
-		}
-		if n > 0 {
-			p.from++
 		}
 	}
 	if liked > 0 {

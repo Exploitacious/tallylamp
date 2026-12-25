@@ -146,7 +146,7 @@ Browsing, in detail:
 - `/api/browse/*`: `genre=adult` is the only way to titles for adults, and only for adults. `new` weighs arrival, release and renown; an import does not make
   everything new.
 - `Prefs.follow` decides what the walls, the shelves, the picks and the search leave out: `read` (the default) what is neither spoken in the person's languages nor has subtitles in them, `spoken` also what
-  only has subtitles, `all` nothing. It works on what has a copy labelled with one of their languages; the other copies are held back by their label, as ever. What nobody knows about stays, and so does what the person saved,
+  only has subtitles, `all` nothing: walls then have every language, and only the shelves keep to copies labelled with theirs. What has no copy labelled with one of their languages is held back by its label. What nobody knows about stays, and so does what the person saved,
   watched or marked. A film that was made in another language and whose label promises nothing stays too, because every third of them has English after all, but it is on no shelf until its file was read. The page of a title is always there. `held` in `/api/browse/*` counts what the wall left out; `lang=any` has it, and so has a language by its name, which means copies labelled with it and what
   was made in it. The search counts it in `hidden`, and `all=1` has it.
 - `Card.speech` is the language that is spoken in a film or show when it is not one of theirs ("Korean"); dubbed ones have none. `TitlePage.speech` is a sentence: "Korean with English subtitles", "Japanese, dubbed

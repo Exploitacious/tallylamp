@@ -271,12 +271,13 @@ class Session {
   }
 
   async choose(id: string, pin?: string): Promise<void> {
-    marks.flush(); // what still waits for Undo is this person's
+    await marks.flush(); // what still waits for Undo is this person's: the server has it before the next one is there
     const boot = await api.chooseProfile(pin === undefined ? { id } : { id, pin });
     this.apply(boot);
   }
 
   async signOut(): Promise<void> {
+    await marks.flush();
     try {
       await api.signOut();
     } catch (err) {
@@ -514,9 +515,9 @@ class Marks {
       notices.fail(err);
     }
   }
-  /** The page is going away: nothing may be left unsaid. */
-  flush(): void {
-    for (const id of [...this.#unsent.keys()]) void this.#sendRemoval(id, true);
+  /** The page or the person is going away: nothing may be left unsaid. Settles when the server has heard it all. */
+  async flush(): Promise<void> {
+    await Promise.all([...this.#unsent.keys()].map((id) => this.#sendRemoval(id, true)));
   }
 
   #undo(say: string, back: () => void): void {

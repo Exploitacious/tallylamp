@@ -85,14 +85,21 @@ func TestAFrenchLabelIsNoEnglishFilm(t *testing.T) {
 	if p, err := w.b.Title(ctx, w.sam, film, copies.Ask{}); err != nil || p.Title.Orig != "en" {
 		t.Fatalf("the test shows nothing: %+v %v", p, err)
 	}
+	held := 0
 	wall := func() int {
 		p, err := w.b.Wall(ctx, w.sam, WallAsk{Kind: model.Film, Words: "titanic"})
 		w.ok(err)
+		held = p.Held
 		return p.Total
 	}
-	if n := wall(); n != 0 {
-		t.Errorf("the wall of somebody who speaks English has it: %d", n)
+	if n := wall(); n != 0 || held != 1 {
+		t.Errorf("the wall of somebody who speaks English has %d, and says that it leaves out %d", n, held)
 	}
+	w.prefer(w.sam, func(p *api.Prefs) { p.Follow = "all" })
+	if n := wall(); n != 1 || held != 0 {
+		t.Errorf("who wants everything gets %d and is told of %d", n, held)
+	}
+	w.prefer(w.sam, func(p *api.Prefs) { p.Follow = "read" })
 	// For the French it is nothing from abroad.
 	w.prefer(w.sam, func(p *api.Prefs) { p.Languages = []string{"fr"} })
 	v, err := w.b.view(ctx, w.sam)
