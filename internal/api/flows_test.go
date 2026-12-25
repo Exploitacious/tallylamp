@@ -303,6 +303,19 @@ func TestAPersonsThings(t *testing.T) {
 	want(t, w.do("PUT", "/api/favorites/m:dune-2021", tok, nil), 400, "bad_request")
 	want(t, w.do("PUT", "/api/watchlist/s:show-2020", tok, nil), 204, "")
 	want(t, w.do("PUT", "/api/favorites/c:%00", tok, nil), 400, "bad_request")
+	ok("PUT", "/api/taste/m:dune-2021", TasteChoice{Verdict: "more"})
+	ok("PUT", "/api/taste/m:dune-2021", TasteChoice{Verdict: "less"}) // the last one counts
+	said, err := w.st.Verdicts(ctx, w.sam.ID)
+	if err != nil || len(said) != 1 || !said[0].Less {
+		t.Fatalf("verdicts: %+v %v", said, err)
+	}
+	want(t, w.do("PUT", "/api/taste/m:dune-2021", tok, TasteChoice{Verdict: "maybe"}), 400, "bad_request")
+	want(t, w.do("PUT", "/api/taste/s:show-2020/1/2", tok, TasteChoice{Verdict: "less"}), 400, "bad_request")
+	want(t, w.do("PUT", "/api/taste/c:us:toons", tok, TasteChoice{Verdict: "less"}), 400, "bad_request")
+	ok("DELETE", "/api/taste", nil)
+	if said, err = w.st.Verdicts(ctx, w.sam.ID); err != nil || len(said) != 0 {
+		t.Fatalf("verdicts after forgetting them: %+v %v", said, err)
+	}
 
 	list := decode[Scope](t, w.do("POST", "/api/lists", tok, ListRequest{Name: " News ", Keys: []string{"c:us:latest", "c:us:latest"}}))
 	if list.Name != "News" || list.Count != 1 || list.Kind != "personal" {
