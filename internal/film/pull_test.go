@@ -410,6 +410,44 @@ func TestQueue(t *testing.T) {
 	}
 }
 
+func TestGlance(t *testing.T) {
+	p := &provider{path: film(t, "heavy.mkv")}
+	s := newStore(t, Options{Upstream: p})
+	l := &line{}
+	info, err := s.Glance(t.Context(), src, "mkv", l.claim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(info.Tracks) != 2 {
+		t.Errorf("it is made of %+v", info.Tracks)
+	}
+	until(t, "the line is given back", func() bool { return l.live.Load() == 0 })
+	if s.Status(src).Have != 0 || s.Bytes() != 0 {
+		t.Error("a glance left the film in the house")
+	}
+	// Somebody watches it: a glance then leaves theirs alone.
+	r, err := s.Open(t.Context(), src, "mkv", l.claim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if _, err := s.Glance(t.Context(), src, "mkv", l.claim); err != nil {
+		t.Fatal(err)
+	}
+	if s.Status(src).Have == 0 {
+		t.Error("a glance threw out what somebody watches")
+	}
+	// The line is somebody else's: nothing is opened and nothing stays.
+	l.take(&model.Busy{})
+	opened, _ := p.seen()
+	if _, err := s.Glance(t.Context(), "movie:8", "mkv", l.claim); err == nil {
+		t.Error("it looked without the line")
+	}
+	if now, _ := p.seen(); len(now) != len(opened) || s.Status("movie:8").Have != 0 {
+		t.Error("it opened a film without the line")
+	}
+}
+
 // What is here of a film stays here when the provider lists it under another number, whoever
 // has it open.
 func TestAFilmWithAnotherNumber(t *testing.T) {

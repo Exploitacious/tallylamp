@@ -274,6 +274,35 @@ func (s *Store) lookInside(src model.SourceID, ext string) {
 	r.Close()
 }
 
+// Glance reads the header of a film and nothing more: what is spoken in it and which subtitles it has.
+// What came in for that goes again, unless some of the film was here before or somebody has begun to
+// watch it meanwhile. line is as for OpenAt.
+func (s *Store) Glance(ctx context.Context, src model.SourceID, ext string, line func(model.Priority) (model.Grant, error)) (info model.FilmInfo, err error) {
+	s.mu.Lock()
+	had := s.at(src) != nil
+	s.mu.Unlock()
+	r, err := s.OpenAt(ctx, src, ext, 0, line)
+	if err == nil {
+		info = r.Info()
+		r.Close()
+	}
+	if had {
+		return info, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f := s.at(src)
+	if f == nil {
+		return info, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.readers) > 0 || !f.queued.IsZero() {
+		return info, err
+	}
+	return info, errors.Join(err, s.drop(f))
+}
+
 // Unfetch takes a film off the queue. What has arrived stays.
 func (s *Store) Unfetch(src model.SourceID) error {
 	s.mu.Lock()

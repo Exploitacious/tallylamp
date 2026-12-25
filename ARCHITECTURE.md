@@ -90,6 +90,7 @@ Two ideas carry the design:
 | `internal/engine/dispatcharr` | who is on the line, stopping a stream | be required |
 | `internal/curate` | pure functions from raw rows to channels, events and titles; rules are data with golden tests | do I/O |
 | `internal/copies` | what a copy of a film holds, in words; how it reaches a screen; which of several to play. Pure functions that the title page, the player and the film side share | do I/O |
+| `internal/taste` | what somebody likes, from what they watched, saved and said, and how well a title fits that. Arithmetic over the lists | send anything anywhere, or learn about one person from another |
 | `internal/text` | one comparable form of a name, shared by keys, grouping and search | know about channels or titles |
 | `internal/catalog` | sync, the snapshot, its persistence, details on demand, how far each profile sees | block a reader |
 | `internal/guide` | XMLTV stream parser, per-channel programs, window queries, comparing and merging two sets of listings | |
@@ -166,6 +167,12 @@ first, about two a second after a short burst, kept for 20 hours (shows) or 21 d
 While nobody watches or records, the house asks about titles by itself (`internal/catalog/filler.go`): one question every 4 s, what people keep first, then what is new and well known in
 their languages, what is labelled 4K before the rest, 1,500 a day at most, with longer and longer rests when the engine has trouble. It uses no media connection, but an engine may pass the question on to the provider. What was told is laid
 over the lists at their next reading, so the walls and the search know it too; genres stay as the lists have them, because they decide what a child may see.
+
+**What somebody likes** (`internal/taste`). Every film and show they watched, saved, marked or judged is one seed with a weight: a film to its end 1, one saved 0.8, "more like this" 1.5, "not for me" -2.
+A show counts 1.2 at most however long they sit in front of it, so a binge does not take over, and what was watched fades to a half every 90 days, down to a quarter. From the seeds come the genres they like and
+the titles others are held against; a title's place is made of both, its quality and its renown. "Picked for" on Home deals from that by rules: four cards for one seed at most, films and shows both, every
+fifth card something good of a kind they have not tried. The shelves that are about something else (new, a genre) keep their own order for the most part. Of titles made in a language they do not speak a shelf has a tenth,
+behind the first cards, and up to six tenths for somebody who watches them. Nothing leaves the house, and with fewer than three seeds nothing is picked.
 
 **How far a profile sees** is one ordered value per channel, game and title: kids, family, everyone. Kids is a list of what is allowed (kids'
 channels, titles filed under family or children, minus the genres and the cartoons that are not for them), so anything unknown stays out, and games

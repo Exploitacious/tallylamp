@@ -41,6 +41,9 @@
 | PUT, DELETE `/api/favorites/{key}` P | | 204 |
 | PUT `/api/favorites` P | {keys} (order) | 204 |
 | PUT, DELETE `/api/watchlist/{key}` P | | 204 |
+| GET `/api/taste` P | | Taste: what the picks go by |
+| PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it |
+| DELETE `/api/taste` P | | 204; forgets everything they said |
 | PUT, DELETE `/api/seen/{key}` P | film, episode, season (`<show>/<n>`) or show | 204. DELETE on a season or a show starts it over: the places in it go too |
 | PUT `/api/seen` P | {keys, seen} | 204 (many at once, such as every episode up to this one) |
 | DELETE `/api/progress/{key}` P | | 204 (remove from Continue watching) |
@@ -155,7 +158,7 @@ Browsing, in detail:
 - A `Card.progress` is there only when there is a place to go on from; the app does not judge it again.
 - `DELETE /api/progress/{key}` on an episode also stops offering the show's next one until more of it is watched.
 - `Prefs.homeRows` orders the rows of Home by id; `-tonight` takes one away; rows not named follow in the usual order. Row ids: `favorites`, `continue`, `tonight`,
-  `in-house`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `genre-<slug>`.
+  `in-house`, `picked`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `because-2`, `genre-<slug>`.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.
 
