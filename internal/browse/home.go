@@ -243,7 +243,7 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 		if k > 0 {
 			id = "because-2"
 		}
-		add(id, b.say+b.of.Name, "poster", v.deal(ctx, on, w, v.alike(b.of), homeTitles, true), "", 5)
+		add(id, b.say+b.of.Name, "poster", v.deal(ctx, on, w, v.alike(v.told(ctx, b.of)), homeTitles, true), "", 5)
 	}
 	genres := v.genres(ctx, p.genre[model.Film])
 	for k, slug := range genres[:min(len(genres), homeGenres)] {

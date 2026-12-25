@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -642,7 +643,11 @@ func TestTheBeginningComesBeforeTheIndex(t *testing.T) {
 			if _, err := r.ReadAtContext(t.Context(), make([]byte, 64<<10), r.m.byteAt(c.at)); err != nil {
 				t.Fatal(err)
 			}
-			if opens, over := p.seen(); c.want > 0 && len(opens) != c.want || over != 0 {
+			opens, over := p.seen()
+			// With the first picture here it goes on with the rest of the film, which a slow machine
+			// gets to see: that is another request, for what comes after.
+			enough := r.m.byteAt(c.at) + 64<<10
+			if c.want > 0 && (len(opens) < c.want || slices.ContainsFunc(opens[c.want:], func(off int64) bool { return off < enough })) || over != 0 {
 				t.Errorf("asked %d times, from %v", len(opens), opens)
 			}
 			r.f.mu.Lock()

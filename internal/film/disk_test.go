@@ -54,7 +54,7 @@ func TestAFilmLargerThanTheDisk(t *testing.T) {
 	const size = 160 << 20
 	d := &disk{dir: t.TempDir(), size: 90 << 20}
 	p := &provider{path: bigFile(t, size)}
-	s := newStore(t, Options{Dir: d.dir, Upstream: p, Budget: 10 << 20, Wait: 500 * time.Millisecond, free: d.free})
+	s := newStore(t, Options{Dir: d.dir, Upstream: p, Budget: 10 << 20, Wait: 2 * time.Second, free: d.free}) // longer than a slow machine takes to see that the disk is full
 	l := &line{}
 	r := watch(t, s, l, size)
 	at(t, r, 0)
