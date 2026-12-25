@@ -29,13 +29,15 @@ type formatKey struct {
 }
 
 // Formats says which titles of a wall have what, in a copy that people of certain languages
-// understand. For 4K and for subtitles the label counts until something better is known.
+// understand, and which of them those people cannot follow. For 4K and for subtitles the label counts until something better is known.
 type Formats struct {
 	Known    Bits // something is known about a copy
 	UHD      Bits
 	HDR      Bits
 	Surround Bits
 	Subs     Bits // subtitles in the language that was asked for, or several, as labelled
+	Lost     Bits // they have neither sound nor subtitles in it that they understand: copies.Lost
+	Foreign  Bits // another language is spoken in it, with subtitles or without
 
 	rev uint64
 	at  time.Time
@@ -129,10 +131,17 @@ func (c *Catalog) Formats(w *Wall, langs []string, text string) *Formats {
 func (c *Catalog) look(key formatKey, langs []string) *Formats {
 	f, w := &c.formats, key.wall
 	n := len(w.Titles)
-	out := &Formats{Known: NewBits(n), UHD: NewBits(n), HDR: NewBits(n), Surround: NewBits(n), Subs: NewBits(n), at: c.now()}
+	out := &Formats{Known: NewBits(n), UHD: NewBits(n), HDR: NewBits(n), Surround: NewBits(n), Subs: NewBits(n), Lost: NewBits(n), Foreign: NewBits(n), at: c.now()}
+	known := func(x *model.Copy) *model.Facts { return told(f.of[x.Source]) }
 	f.mu.RLock()
 	out.rev = f.rev
 	for i := range w.Titles {
+		if s := copies.Follow(&w.Titles[i], known, langs); s.Foreign() {
+			out.Foreign.Set(i)
+			if s.Grasp == copies.Lost {
+				out.Lost.Set(i)
+			}
+		}
 		for k := range w.Titles[i].Copies {
 			x := &w.Titles[i].Copies[k]
 			facts := told(f.of[x.Source])

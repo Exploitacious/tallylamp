@@ -60,7 +60,8 @@ type world struct {
 	sam model.Viewer
 }
 
-func newWorld(t *testing.T) *world {
+// newWorld is a small house; more adds to what its provider lists.
+func newWorld(t *testing.T, more ...func(e *catalogtest.Engine)) *world {
 	t.Helper()
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "lamp.db"))
 	if err != nil {
@@ -93,6 +94,9 @@ func newWorld(t *testing.T) *world {
 	}
 	e.Show("SERIES | EN - DRAMA", "EN - Harbor Lights", "Drama", 3, 2)
 	e.Show("SERIES | EN - DRAMA", "EN - Ninth Floor", "Drama", 2)
+	for _, add := range more {
+		add(e)
+	}
 
 	zone, err := time.LoadLocation("America/New_York")
 	if err != nil {

@@ -116,6 +116,7 @@ type person struct {
 	wish      copies.Wish // the same, as copies are chosen by
 	favorites []store.Item
 	fav       map[string]bool
+	own       map[string]bool // channels in their favorites and lists
 	watchlist []store.Item
 	listed    map[string]bool
 	hidden    map[string]bool  // channels
@@ -131,6 +132,7 @@ type person struct {
 
 	mu   sync.Mutex
 	seen map[*catalog.Wall]catalog.Bits
+	kept map[*catalog.Wall]catalog.Bits
 }
 
 // Reach is how far a profile sees into the catalog.
@@ -162,8 +164,8 @@ func (b *Browse) person(ctx context.Context, id string) (*person, error) {
 		return nil, err
 	}
 	old := p
-	p = &person{id: id, rev: rev, reach: Reach(pr.Kind, pr.Sees), fav: map[string]bool{}, listed: map[string]bool{}, hidden: map[string]bool{},
-		groups: map[string]bool{}, aside: map[string]int64{}, followed: map[string]bool{}, seen: map[*catalog.Wall]catalog.Bits{}, watchedAt: b.now()}
+	p = &person{id: id, rev: rev, reach: Reach(pr.Kind, pr.Sees), fav: map[string]bool{}, own: map[string]bool{}, listed: map[string]bool{}, hidden: map[string]bool{},
+		groups: map[string]bool{}, aside: map[string]int64{}, followed: map[string]bool{}, seen: map[*catalog.Wall]catalog.Bits{}, kept: map[*catalog.Wall]catalog.Bits{}, watchedAt: b.now()}
 	var hidden []store.Item
 	for _, read := range []func() error{
 		func() (err error) { p.prefs, err = api.ReadPrefs(ctx, b.st, id); p.wish = p.prefs.Wish(); return },
@@ -187,7 +189,12 @@ func (b *Browse) person(ctx context.Context, id string) (*person, error) {
 		}
 	}
 	for _, it := range p.favorites {
-		p.fav[it.Key] = true
+		p.fav[it.Key], p.own[it.Key] = true, true
+	}
+	for i := range p.lists {
+		for _, it := range p.lists[i].Items {
+			p.own[it.Key] = true
+		}
 	}
 	for _, it := range p.watchlist {
 		p.listed[it.Key] = true
@@ -226,6 +233,37 @@ func (p *person) hides(c *model.Channel) bool {
 		}
 	}
 	return true
+}
+
+// keptOn lists what of a wall is theirs already: saved, watched or marked. Its language hides
+// none of it.
+func (p *person) keptOn(w *catalog.Wall, s *catalog.Snapshot) catalog.Bits {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if b, ok := p.kept[w]; ok {
+		return b
+	}
+	b := catalog.NewBits(len(w.Titles))
+	keep := func(key string) {
+		root, _ := catalog.Root(s.Resolve(key))
+		if i, ok := s.TitleAt(root); ok && i >= w.First && i < w.First+len(w.Titles) {
+			b.Set(i - w.First)
+		}
+	}
+	for _, it := range p.watchlist {
+		keep(it.Key)
+	}
+	for key := range p.marks {
+		keep(key)
+	}
+	for i := range p.watched {
+		keep(p.watched[i].Key)
+	}
+	if len(p.kept) > 2 { // walls of older snapshots
+		clear(p.kept)
+	}
+	p.kept[w] = b
+	return b
 }
 
 // seenOn lists what they have watched of a wall, for the "unseen" filter.
@@ -291,9 +329,57 @@ func rootOf(key string) string {
 // zone is the household's.
 func (v *view) zone() *time.Location { return v.s.Settings.Zone }
 
-// speaks reports whether a title has a copy in a language of theirs.
+// speaks reports whether a title belongs in this person's lists by its language: it has a copy
+// in one of theirs, and it is not left out by what they want to follow.
 func (v *view) speaks(t *model.Title) bool {
-	return len(t.Langs) == 0 || slices.ContainsFunc(t.Langs, func(l string) bool { return slices.Contains(v.p.prefs.Languages, l) })
+	langs := v.p.prefs.Languages
+	if len(t.Langs) > 0 && !copies.Understood(t.Orig, langs) && !slices.ContainsFunc(t.Langs, func(l string) bool { return copies.Understood(l, langs) }) {
+		return false
+	}
+	w, _ := v.wall(t.Kind)
+	i, ok := v.s.TitleAt(t.Key)
+	return !ok || !v.leaves(w).Has(i-w.First)
+}
+
+// Prefs.Follow: what lists leave out.
+const (
+	followSpoken = "spoken" // what is not spoken in a language of theirs, dubbed or not
+	followAll    = "all"    // nothing
+)
+
+// leaves are the titles of a wall that this person's lists leave out because they could not
+// follow them. What nobody knows about is never one of them.
+func (v *view) leaves(w *catalog.Wall) catalog.Bits {
+	switch v.p.prefs.Follow {
+	case followAll:
+		return nil
+	case followSpoken:
+		return v.formats(w).Foreign
+	}
+	return v.formats(w).Lost
+}
+
+// strange reports whether a channel is in a language this person does not follow. Subtitles are
+// no help: channels hardly have them.
+func (v *view) strange(c *model.Channel) bool {
+	return c.Lang != "" && v.p.prefs.Follow != followAll && !copies.Understood(c.Lang, v.p.prefs.Languages)
+}
+
+// speech is what somebody gets of a title. eps are its episodes, when they are known: what the
+// file of one says holds for the row it came with.
+func (v *view) speech(t *model.Title, eps []model.Episode) copies.Speech {
+	return copies.Follow(t, func(c *model.Copy) *model.Facts {
+		for i := range eps {
+			for k := range eps[i].Copies {
+				if x := &eps[i].Copies[k]; x.Of == c.Source {
+					if f := v.b.cat.EpisodeFacts(x); f.Whole() {
+						return f
+					}
+				}
+			}
+		}
+		return v.b.cat.Facts(c.Source)
+	}, v.p.prefs.Languages)
 }
 
 // inHouse reports whether something plays without the line.

@@ -226,6 +226,9 @@ func (v *view) title(i int) api.Card { return v.titleCard(&v.s.Titles.All[i]) }
 func (v *view) titleCard(t *model.Title) api.Card {
 	card := api.Card{Key: t.Key, Kind: string(t.Kind), Title: t.Name, Year: t.Year, Rating: rating(t), Poster: t.PosterID, Wide: t.BackdropID,
 		Tone: v.tone(t.PosterID, t.BackdropID), Hue: titleHue(t.Genres), Badges: v.badges(t), Listed: v.p.listed[t.Key], Seen: v.p.marks[t.Key].Seen}
+	if s := v.speech(t, nil); s.Foreign() {
+		card.Speech = catalog.LanguageName(s.Lang)
+	}
 	if t.Kind == model.Film {
 		card.Play = &api.Target{Key: t.Key}
 		card.InHouse = v.inHouse(t.Key)

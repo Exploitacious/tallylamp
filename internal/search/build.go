@@ -228,6 +228,9 @@ func Build(c Catalog) *Index {
 	var place, count [2]int    // films and shows are ranked apart
 	for i := range c.Titles {
 		count[btoi(c.Titles[i].Kind == model.Show)]++
+		for _, l := range c.Titles[i].Langs { // before what they were made in: there is room for 64
+			x.langBit(l)
+		}
 	}
 	for i := range c.Titles {
 		t := &c.Titles[i]
@@ -238,6 +241,7 @@ func Build(c Catalog) *Index {
 		for _, l := range t.Langs {
 			d.langs |= x.langBit(l)
 		}
+		d.langs |= x.langBit(t.Orig)
 		if x.home != 0 && d.langs&x.home == 0 {
 			d.held |= otherLanguage
 		}

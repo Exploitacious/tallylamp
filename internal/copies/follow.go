@@ -1,0 +1,199 @@
+package copies
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/text"
+)
+
+// Grasp is how well somebody can follow a film or show, by the best copy it has for them.
+type Grasp uint8
+
+// The worst first, except that a guess is better than a no.
+const (
+	Lost     Grasp = iota // spoken in a language that is not theirs, and nothing says dubbed or subtitled
+	Unsure                // nobody knows
+	Readable              // subtitles they can read
+	Heard                 // spoken in a language of theirs, as made or dubbed
+)
+
+// Speech is what somebody gets of a film or show.
+type Speech struct {
+	Grasp
+	Lang string // what is spoken in it: what it was made in, or for one that was dubbed what it is dubbed in; "" when nobody knows
+	Made string // what it was made in, as far as anybody knows
+	Text string // the language of theirs that the subtitles are in
+}
+
+// Foreign says that something else is spoken in it than what this person understands.
+func (s Speech) Foreign() bool { return s.Grasp != Heard && s.Lang != "" }
+
+// Follow says how well somebody can follow a title, over the copies in their languages and those
+// without one; facts is what is known of a copy, nil for nothing. What the header of a file says
+// beats its label. A label "EN" by itself only says that English speakers may like it: such a copy
+// has one sound track, in the language the title was made in. One in any other language is mostly
+// dubbed in it, but nobody says so.
+func Follow(t *model.Title, facts func(*model.Copy) *model.Facts, langs []string) Speech {
+	best := Speech{Grasp: Lost, Made: t.Orig, Lang: t.Orig}
+	home := Understood(t.Orig, langs)
+	mine := false
+	for i := range t.Copies {
+		c := &t.Copies[i]
+		f := facts(c)
+		theirs := Understood(c.Lang, langs)
+		if c.Lang != "" && !theirs && !(home && c.Lang == "en") && !hears(f, langs) && subtitled(c.Tags, langs) == "" && !reads(f, langs) {
+			continue
+		}
+		if s := follow(c, f, t.Orig, langs, theirs); !mine || s.Grasp > best.Grasp {
+			best = s
+		}
+		if mine = true; best.Grasp == Heard {
+			break
+		}
+	}
+	switch {
+	case len(langs) == 0:
+		best.Grasp = Unsure // nothing is foreign to somebody whose languages nobody knows
+	case !mine && t.Orig == "" && len(t.Copies) > 0: // only in languages that are not theirs
+		best.Lang = t.Copies[0].Lang
+	}
+	if home && best.Grasp == Lost {
+		best.Grasp, best.Lang = Unsure, ""
+	}
+	return best
+}
+
+func follow(c *model.Copy, f *model.Facts, made string, langs []string, theirs bool) Speech {
+	s := Speech{Made: made, Lang: made}
+	heard, unnamed := "", false
+	if f != nil {
+		for _, a := range f.Audio {
+			switch {
+			case a.Lang == "":
+				unnamed = true
+			case Understood(a.Lang, langs):
+				s.Grasp, s.Lang = Heard, a.Lang
+				return s
+			case heard == "":
+				heard = a.Lang
+			}
+		}
+	}
+	whole := f.Whole()
+	if whole && heard != "" && !unnamed {
+		s.Lang = heard
+		s.Grasp, s.Text = words(f, langs)
+		return s
+	}
+	switch {
+	case theirs && slices.ContainsFunc(c.Tags, func(t string) bool {
+		return t == "Dubbed" || t == TagDubs || t == "Two languages" || t == text.LangName(c.Lang)+" audio"
+	}):
+		s.Grasp, s.Lang = Heard, c.Lang
+		return s
+	case Understood(made, langs) && (c.Lang == "" || theirs || c.Lang == "en"):
+		s.Grasp = Heard
+		return s
+	}
+	if heard != "" {
+		s.Lang = heard
+	}
+	if whole {
+		if s.Grasp, s.Text = words(f, langs); s.Grasp == Readable {
+			return s
+		}
+	} else if s.Text = subtitled(c.Tags, langs); s.Text != "" {
+		s.Grasp = Readable
+		return s
+	}
+	switch {
+	case s.Lang == "":
+		s.Grasp = Unsure
+	case heard == "" && theirs && c.Lang != "en":
+		s.Grasp, s.Lang = Unsure, "" // most likely dubbed
+	}
+	return s
+}
+
+// words says whether the subtitles in a file are for them. Those stored as pictures cannot be
+// shown; of one without a language nobody knows.
+func words(f *model.Facts, langs []string) (Grasp, string) {
+	out := Lost
+	for _, t := range f.Text {
+		switch {
+		case t.Pictures || t.Forced:
+		case Understood(t.Lang, langs):
+			return Readable, t.Lang
+		case t.Lang == "":
+			out = Unsure
+		}
+	}
+	return out, ""
+}
+
+// subtitled is the language of theirs in which a label promises subtitles. One that names a
+// language means that one; "several" has the first of theirs in it.
+func subtitled(tags, langs []string) string {
+	named := false
+	for _, t := range tags {
+		name, ok := strings.CutSuffix(t, " subs")
+		if !ok {
+			continue
+		}
+		named = true
+		for _, l := range langs {
+			if text.LangName(l) == name {
+				return l
+			}
+		}
+	}
+	if !named && len(langs) > 0 && slices.Contains(tags, TagSubs) {
+		return langs[0]
+	}
+	return ""
+}
+
+func hears(f *model.Facts, langs []string) bool {
+	return f != nil && slices.ContainsFunc(f.Audio, func(a model.Sound) bool { return Understood(a.Lang, langs) })
+}
+
+func reads(f *model.Facts, langs []string) bool {
+	if !f.Whole() {
+		return false
+	}
+	g, _ := words(f, langs)
+	return g == Readable
+}
+
+// Understood reports whether a language is one of these. Who understands Croatian understands
+// Serbian, and the lists call both Serbo-Croatian.
+func Understood(lang string, langs []string) bool {
+	return lang != "" && slices.ContainsFunc(langs, func(l string) bool { return l == lang || slav(l) && slav(lang) })
+}
+
+func slav(l string) bool { return l == "sh" || l == "sr" || l == "hr" || l == "bs" }
+
+// Say puts it in a sentence for the title's page; "" for what was made in a language of theirs, and
+// for what nobody knows.
+func (s Speech) Say(langs []string, name Namer) string {
+	if len(langs) == 0 || Understood(s.Made, langs) {
+		return ""
+	}
+	if s.Grasp == Heard {
+		if s.Made == "" {
+			return ""
+		}
+		return name(s.Made) + ", dubbed in " + name(s.Lang)
+	}
+	switch {
+	case s.Lang == "":
+		return ""
+	case s.Grasp == Readable:
+		return name(s.Lang) + " with " + name(s.Text) + " subtitles"
+	case s.Grasp == Lost:
+		return name(s.Lang) + ". No " + name(langs[0]) + " sound or subtitles that we know of"
+	}
+	return name(s.Lang)
+}

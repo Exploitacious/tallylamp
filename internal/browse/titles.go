@@ -85,6 +85,9 @@ func (b *Browse) Wall(ctx context.Context, who model.Viewer, q WallAsk) (*api.Br
 	switch q.Lang {
 	case "":
 		f.Langs = v.p.prefs.Languages
+		if !q.House { // somebody here brought that in
+			f.Hold, f.Keep = v.leaves(w), v.p.keptOn(w, v.s)
+		}
 	case "any":
 	default:
 		f.Langs = []string{q.Lang}
@@ -109,7 +112,7 @@ func (b *Browse) Wall(ctx context.Context, who model.Viewer, q WallAsk) (*api.Br
 	}
 	out.Genres, out.Decades = facets(p.Genres, nil), facets(p.Decades, nil)
 	out.Langs = facets(p.Langs, catalog.LanguageName)
-	out.Of, out.Known = p.Of, p.Known
+	out.Of, out.Known, out.Held = p.Of, p.Known, p.Held
 	for _, j := range p.Jumps {
 		out.Jumps = append(out.Jumps, api.Jump{Name: j.Name, At: j.At})
 	}
@@ -141,7 +144,7 @@ func (v *view) cards(w *catalog.Wall, items []int32) []api.Card {
 
 type pickKey struct {
 	of    *catalog.Titles // the titles they were made from
-	langs string
+	langs string          // and what they want to follow
 	reach catalog.Reach
 }
 
@@ -219,7 +222,7 @@ func (b *Browse) Prepare(ctx context.Context, s *catalog.Snapshot) error {
 }
 
 func (v *view) picked() *picks {
-	key := pickKey{v.s.Titles, strings.Join(v.p.prefs.Languages, ","), min(v.p.reach, catalog.Family)}
+	key := pickKey{v.s.Titles, strings.Join(v.p.prefs.Languages, ",") + "|" + v.p.prefs.Follow, min(v.p.reach, catalog.Family)}
 	b := v.b
 	b.mu.Lock()
 	defer b.mu.Unlock() // one maker; the others would only do the same work
@@ -450,9 +453,10 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	}
 	t := v.s.Titles.All[i]
 	d, have := b.cat.Detail(ctx, root)
+	var eps []model.Episode
 	coming := b.cat.Ask(ctx, root)
 	if have {
-		t = d.Over(t)
+		t, eps = d.Over(t), d.Episodes
 	}
 	picked, err := b.st.Picked(ctx, v.p.id, root)
 	if err != nil {
@@ -460,6 +464,7 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	}
 	order := v.rank(t.Copies, picked, ask)
 	out := &api.TitlePage{Title: t, Pending: coming && !have, Copies: v.copyLines(t.Copies, order, picked), Looking: b.cat.Looking(root), Note: note(order)}
+	out.Speech = v.speech(&t, eps).Say(v.p.prefs.Languages, catalog.LanguageName)
 	if len(out.Copies) > 0 {
 		out.Line = out.Copies[0].Line
 	}
