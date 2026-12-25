@@ -7,6 +7,7 @@ Tallylamp includes the work of others. This file is made by `scripts/notices.mjs
 | The server | The Go standard library and runtime, github.com/dustin/go-humanize, github.com/google/uuid, github.com/remyoudompheng/bigfft, golang.org/x/crypto, golang.org/x/image, golang.org/x/sys, modernc.org/libc, modernc.org/mathutil, modernc.org/memory, modernc.org/sqlite |
 | The web app | hls.js, svelte |
 | Its typeface | Archivo, SIL Open Font License 1.1 |
+| The languages films and shows were made in (`internal/origin`) | Wikidata, public domain (CC0 1.0), https://www.wikidata.org |
 | The demo provider only | Nine display faces for its drawn posters and logos, SIL Open Font License 1.1 |
 
 The container image also carries Debian packages, among them ffmpeg (built with GPL parts), the VA-API drivers, curl,

@@ -153,8 +153,10 @@ func TestSegmentsHoldEveryFrame(t *testing.T) {
 func TestStillPicture(t *testing.T) {
 	src := tstest.Make(t, tstest.Clip{Seconds: 40, FPS: "1/2", GOP: 2})
 	cuts := slice(src)
-	if n := breaks(cuts); n != 2 { // the first step looks like a hole
-		t.Errorf("%d breaks, want 2", n)
+	// The first step looks like a hole. ffmpeg mixes sound and picture as they get ready, so one command
+	// writes many different clips (11 in 36 runs), and once in a while one came without that hole.
+	if n := breaks(cuts); n != 1 && n != 2 {
+		t.Errorf("%d breaks, want 1 or 2", n)
 	}
 	total := 0.0
 	for _, k := range cuts {

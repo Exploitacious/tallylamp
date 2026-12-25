@@ -41,7 +41,7 @@ func (w *writer) title(t *model.Title) {
 		}
 	}
 	w.num(flags)
-	for _, s := range []string{t.Key, t.Name, t.PosterRef, t.BackdropRef, t.PosterID, t.BackdropID, t.Plot, t.Director} {
+	for _, s := range []string{t.Key, t.Name, t.PosterRef, t.BackdropRef, t.PosterID, t.BackdropID, t.Plot, t.Director, t.Orig} {
 		w.text(s)
 	}
 	w.num(int64(t.Year))
@@ -137,7 +137,7 @@ func (r *reader) title(t *model.Title) {
 		t.Kind = model.Show
 	}
 	t.Adult, t.UHD = flags&2 != 0, flags&4 != 0
-	for _, s := range []*string{&t.Key, &t.Name, &t.PosterRef, &t.BackdropRef, &t.PosterID, &t.BackdropID, &t.Plot, &t.Director} {
+	for _, s := range []*string{&t.Key, &t.Name, &t.PosterRef, &t.BackdropRef, &t.PosterID, &t.BackdropID, &t.Plot, &t.Director, &t.Orig} {
 		*s = r.text()
 	}
 	t.Year = int(r.num())

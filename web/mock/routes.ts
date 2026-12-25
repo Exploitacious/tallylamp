@@ -35,6 +35,8 @@ import { hash, slug } from './rand.ts';
 import { PEOPLE } from './people.ts';
 import { DEFAULTS, formerPlace, id, room, type Playing, type Room, type Settings } from './state.ts';
 import { factsOf, guideOf, GUIDES } from './guides';
+import { follows } from './languages.ts';
+import { TASTE, tasteOf } from './taste.ts';
 import { choose, find as findShows, tryRule } from './series.ts';
 import { TITLES } from './titles.ts';
 
@@ -469,7 +471,7 @@ function find(c: Call, q: string, all: boolean): Pick<Results, 'groups' | 'top' 
   );
   later.sort((a, b) => (a.starts ?? 0) - (b.starts ?? 0));
   add('upcoming', 'Coming up', best - 20, later.slice(0, 8), later.length);
-  const foreign = (b: (typeof allFilms)[number]) => !b.title.langs?.includes('en');
+  const foreign = (b: (typeof allFilms)[number]) => !follows(b, c.room.prefs.follow, c.room.prefs.languages);
   const f = rank(allFilms, (b) => b.title.name, foreign);
   add(
     'films',
@@ -502,7 +504,8 @@ function find(c: Call, q: string, all: boolean): Pick<Results, 'groups' | 'top' 
 function guide(c: Call): GuideWindow {
   const scope = c.q.get('scope') ?? 'mine';
   const words = (c.q.get('q') ?? '').toLowerCase();
-  const list = inScope(scope, c.room.favorites, new Map([...c.room.lists].map(([k, v]) => [k, v.keys]))).filter(
+  const lists = new Map([...c.room.lists].map(([k, v]) => [k, v.keys]));
+  const list = inScope(scope, c.room.favorites, lists, c.room.prefs.languages).filter(
     (x) => !c.room.hidden.has(x.model.key) && (!words || x.model.name.toLowerCase().includes(words)),
   );
   const from = num(c.q.get('from'), Math.floor(now() / 1800) * 1800);
@@ -668,10 +671,19 @@ const ROUTES: Route[] = [
   ...PEOPLE,
   ...TITLES,
   ...GUIDES,
+  ...TASTE,
   ['GET', /^prefs$/, (c) => c.room.prefs],
   ['PUT', /^prefs$/, (c) => (c.room.prefs = { ...c.room.prefs, ...c.body })],
   ['GET', /^stream$/, stream],
-  ['GET', /^home$/, (c) => ({ ...(c.room.lead() ? { lead: c.room.lead() } : {}), rows: c.room.homeRows() })],
+  [
+    'GET',
+    /^home$/,
+    (c) => ({
+      ...(c.room.lead() ? { lead: c.room.lead() } : {}),
+      rows: c.room.homeRows(),
+      ask: tasteOf(c.room).from < 5,
+    }),
+  ],
   ['GET', /^scopes$/, (c) => c.room.scopes()],
   ['GET', /^guide$/, guide],
   ['GET', /^channels\/([^/]+)\/program$/, program],
@@ -1106,7 +1118,7 @@ export function apply(r: Room, text: string): void {
     const was = DEFAULTS[k];
     (r.settings as unknown as Record<string, unknown>)[k] =
       typeof was === 'number' ? Number(v) : typeof was === 'boolean' ? v !== '0' && v !== 'false' : v;
-    if (k === 'fresh') r.reset();
+    if (k === 'fresh' || k === 'little') r.reset();
     if (k === 'line') {
       r.applyLine();
       r.tellLine();

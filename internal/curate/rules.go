@@ -126,6 +126,7 @@ type ruleset struct {
 	sides       map[string]bool // names seen as sides in this run; see withSides
 	genres      map[string]string
 	genreMax    int
+	speech      spokenRules
 	problems    []string // malformed lines; a test keeps this empty
 }
 
@@ -145,6 +146,7 @@ func loadRules() *ruleset {
 	r.loadPlaces()
 	r.loadSport()
 	r.loadTitles()
+	r.loadSpoken()
 	return r
 }
 

@@ -189,12 +189,13 @@ func TestAShortListIsBelievedInTheEnd(t *testing.T) {
 // After a restart the same answers come from the store, without the engine.
 func TestRestartAnswersFromTheStore(t *testing.T) {
 	w := newWorld(t)
+	w.e.Movie("VOD | EN - DRAMA", "EN - Parasite - 2019", 2019, 8, w.at) // the table of languages knows it
 	w.all()
 	a, numbers := w.c.Current(), w.c.last.Next.Numbers
 	w.at = w.at.Add(time.Second)
 	w.open()
 	b := w.c.Current()
-	if len(b.Live.Channels) != 60 || len(b.Titles.All) != 62 {
+	if len(b.Live.Channels) != 60 || len(b.Titles.All) != 63 {
 		t.Fatalf("%d channels, %d titles", len(b.Live.Channels), len(b.Titles.All))
 	}
 	for name, pair := range map[string][2]any{
@@ -215,9 +216,25 @@ func TestRestartAnswersFromTheStore(t *testing.T) {
 			t.Fatalf("%+v\nbecame %+v", x, y)
 		}
 	}
+	if x, ok := b.Title("m:parasite-2019"); !ok || x.Orig != "ko" {
+		t.Errorf("a Korean film came back as %+v", x)
+	}
 	w.status("ready", "")
 	if b.Version <= a.Version {
 		t.Error("a restart must not reuse a version")
+	}
+	// Channels saved by a build that did not know their languages are made again from their rows.
+	if w.c.rebuild {
+		t.Error("nothing changed, and all of it is made again")
+	}
+	for i := range w.c.last.Channels {
+		w.c.last.Channels[i].Lang = ""
+	}
+	if err := w.c.save(ctx, partLive, w.at); err != nil {
+		t.Fatal(err)
+	}
+	if w.open(); !w.c.rebuild {
+		t.Error("channels without a language stay so")
 	}
 	// Damaged parts are read again, never an error.
 	for _, p := range []part{partTitles, partGuide, partLive} {
@@ -227,6 +244,35 @@ func TestRestartAnswersFromTheStore(t *testing.T) {
 		w.open()
 	}
 	w.status("empty", "")
+}
+
+// A new build may keep the films in another form and has to read them again. The numbers people
+// type on a remote are kept with the channels.
+func TestNumbersOutliveTitlesThatAreReadAgain(t *testing.T) {
+	w := newWorld(t)
+	w.all()
+	w.e.Channel("USA | NEWS", "US - CNN HD", 0) // comes later, so it stands behind the others
+	w.at = w.at.Add(time.Hour)
+	w.read(liveList)
+	numbers := func() map[string]int {
+		out := map[string]int{}
+		for _, c := range w.c.Current().Live.Channels {
+			out[c.Key] = c.Number
+		}
+		return out
+	}
+	before := numbers()
+	if before["c:us:cnn"] < 60 {
+		t.Fatalf("the test shows nothing: CNN has %d", before["c:us:cnn"])
+	}
+	if err := w.st.SavePart(ctx, string(partTitles), []byte("of another build")); err != nil {
+		t.Fatal(err)
+	}
+	w.open()
+	w.all()
+	if after := numbers(); !reflect.DeepEqual(before, after) {
+		t.Errorf("CNN was %d and is %d", before["c:us:cnn"], after["c:us:cnn"])
+	}
 }
 
 // The provider lists programs from now on. What has been on stays, over readings and restarts:

@@ -227,7 +227,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.srv.ServeHTT
 func (a *App) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	for _, run := range []func(context.Context){
-		a.srv.Run, a.Playback.Run, a.Catalog.Run, a.guides.Run,
+		a.srv.Run, a.Playback.Run, a.Catalog.Run, a.guides.Run, a.lookIntoFilms,
 		func(ctx context.Context) {
 			a.cfg.Store.Maintain(ctx, filepath.Join(a.cfg.DataDir, "export"), a.cfg.Log)
 		},

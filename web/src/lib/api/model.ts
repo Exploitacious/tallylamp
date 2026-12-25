@@ -141,6 +141,7 @@ export interface Channel {
   number: number /* int */; // our number, stable, dense per lineup
   type: ChannelType;
   country?: string; // "US", "UK", "CA", "IE"
+  lang?: string; // what is spoken on it, two letters; empty when nobody knows
   network?: string; // "NBC" for affiliates
   call?: string; // "KXYZ"
   market?: string; // "Portland OR"
@@ -224,6 +225,11 @@ export interface Title {
   copies: Copy[];
   adult?: boolean;
   uhd?: boolean; // a copy is labelled 4K
+  /**
+   * Orig is the language it was made in, two letters: "ko" for a Korean show whose copies are
+   * labelled English. Empty when nobody knows.
+   */
+  orig?: string;
 }
 /**
  * Episode of a show, merged across copies.

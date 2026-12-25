@@ -105,6 +105,13 @@ type Prefs struct {
 	Theme     string   `json:"theme"`   // "auto", "dark", "light", "black"
 	Density   string   `json:"density"` // "auto", "compact", "comfortable"
 	Languages []string `json:"languages"`
+	// Follow is what lists leave out because this person could not follow it: "read" what has
+	// neither their languages nor subtitles in them, "spoken" everything that is not spoken in them
+	// (dubbed is spoken), "all" nothing. What nobody knows about stays in lists, but not on shelves.
+	Follow string `json:"follow"`
+	// Without are genres, by slug, that shelves and picks leave out. Search and the genre's own page
+	// have them.
+	Without   []string `json:"without,omitempty"`
 	Subtitles string   `json:"subtitles"` // "off", a language, or "auto": the first of Languages, only when the speech is in none of them
 	// SubtitlesWhen goes with a language: "always", or "foreign" for only when the speech is in
 	// a language this person does not understand.
@@ -237,6 +244,9 @@ type Card struct {
 	InHouse  bool      `json:"inHouse,omitempty"`
 	Seen     bool      `json:"seen,omitempty"`
 	Play     *Target   `json:"play,omitempty"`
+	Speech   string    `json:"speech,omitempty"` // films and shows: "Korean" when that is what is spoken and not theirs
+	Taste    string    `json:"taste,omitempty"`  // what they said about it: "more", "less"
+	Why      string    `json:"why,omitempty"`    // on a shelf of picks: "Like The Godfather"
 }
 
 // OnAir is what a channel shows now and next.
@@ -270,6 +280,8 @@ type Target struct {
 type Home struct {
 	Lead *Lead `json:"lead,omitempty"`
 	Rows []Row `json:"rows"`
+	// Ask is set for a grown-up of whose taste little is known (Taste.From): worth asking what they like.
+	Ask bool `json:"ask,omitempty"`
 }
 
 // Lead is the one prominent thing.
@@ -432,6 +444,8 @@ type Browse struct {
 	// in the file is known for Known of them. More are looked at every day.
 	Of    int `json:"of,omitempty"`
 	Known int `json:"known,omitempty"`
+	// Held is how many the person's Follow leaves out of this answer; offset 0. lang=any has them.
+	Held int `json:"held,omitempty"`
 }
 
 // Jump is where a letter ("#", "A") or a year starts in a sorted list.
@@ -463,9 +477,32 @@ type TitlePage struct {
 	Looking bool `json:"looking,omitempty"`
 	// Line is the copy that will play in a few plain words; for a show what most episodes have.
 	Line string `json:"line,omitempty"`
+	// Speech is said when it was not made in a language of theirs: "Korean with English subtitles",
+	// "Japanese, dubbed in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".
+	Speech string `json:"speech,omitempty"`
 	// Note is said when a better picture is there that this screen cannot show as it is.
 	Note  *CopyNote         `json:"note,omitempty"`
 	Fetch *model.FilmStatus `json:"fetch,omitempty"`
+}
+
+// TasteChoice is PUT /api/taste/{key}: what somebody says about a film or a show. "more" of it, or
+// "less": it leaves their shelves, and so does some of what is like it.
+type TasteChoice struct {
+	Verdict string `json:"verdict"`
+}
+
+// Taste is GET /api/taste: what the picks on Home go by.
+type Taste struct {
+	More []Card `json:"more"` // what they said "more" about, newest first
+	Less []Card `json:"less"`
+	// Genres they watch most, best first, at most eight.
+	Genres []Facet `json:"genres"`
+	// From is how much there is to go by: films and shows watched, saved or judged.
+	From int `json:"from"`
+	// Offer are well-known titles of many kinds, to say "more" about when there is little to go by.
+	Offer []Card `json:"offer"`
+	// AllGenres are the ones that can be left out: Prefs.Without.
+	AllGenres []Facet `json:"allGenres"`
 }
 
 // CopyNote offers another copy.

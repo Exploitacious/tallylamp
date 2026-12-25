@@ -41,6 +41,9 @@
 | PUT, DELETE `/api/favorites/{key}` P | | 204 |
 | PUT `/api/favorites` P | {keys} (order) | 204 |
 | PUT, DELETE `/api/watchlist/{key}` P | | 204 |
+| GET `/api/taste` P | | Taste: what the picks go by |
+| PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it |
+| DELETE `/api/taste` P | | 204; forgets everything they said |
 | PUT, DELETE `/api/seen/{key}` P | film, episode, season (`<show>/<n>`) or show | 204. DELETE on a season or a show starts it over: the places in it go too |
 | PUT `/api/seen` P | {keys, seen} | 204 (many at once, such as every episode up to this one) |
 | DELETE `/api/progress/{key}` P | | 204 (remove from Continue watching) |
@@ -142,6 +145,14 @@ Browsing, in detail:
 - `/api/events`: a day ends at five in the morning. Followed teams come first, then what is on, then by the half hour. Studio shows are the sport `shows`.
 - `/api/browse/*`: `genre=adult` is the only way to titles for adults, and only for adults. `new` weighs arrival, release and renown; an import does not make
   everything new.
+- `Prefs.follow` decides what the walls, the shelves, the picks and the search leave out: `read` (the default) what is neither spoken in the person's languages nor has subtitles in them, `spoken` also what
+  only has subtitles, `all` nothing: walls then have every language, and only the shelves keep to copies labelled with theirs. What has no copy labelled with one of their languages is held back by its label. What nobody knows about stays, and so does what the person saved,
+  watched or marked. A film that was made in another language and whose label promises nothing stays too, because every third of them has English after all, but it is on no shelf until its file was read. The page of a title is always there. `held` in `/api/browse/*` counts what the wall left out; `lang=any` has it, and so has a language by its name, which means copies labelled with it and what
+  was made in it. The search counts it in `hidden`, and `all=1` has it.
+- `Card.speech` is the language that is spoken in a film or show when it is not one of theirs ("Korean"); dubbed ones have none. `TitlePage.speech` is a sentence: "Korean with English subtitles", "Japanese, dubbed
+  in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".
+- Channels in a language that is not theirs are in none of the scopes of the lineup, genres and countries, unless `follow` is `all`. Favorites, their own lists and the provider's groups keep them, and the scope
+  `other-languages` lists them; `/api/scopes` names it when there is something in it. `Channel.lang` is empty when nobody can say, and such a channel stays where it is.
 - `on` in `/api/titles/{key}` is what the screen can do, words joined by dots: `mse`, `hls`, `hevc`, `hevc10`, `av1`, `ac3`, `eac3`, `hdr`, `maps` (no HDR, but it fits HDR to itself), `dv`, `c6` (channels of sound),
   `h2160` (lines it shows), `t2160` (lines it decodes). Without it the answer is for a screen that plays H.264 and AAC in stereo. `copies` come in the order they would play, all of it in words the page shows as they
   are; `facts` are the numbers behind them. While `looking` is set, more of it is being asked for.
@@ -155,7 +166,7 @@ Browsing, in detail:
 - A `Card.progress` is there only when there is a place to go on from; the app does not judge it again.
 - `DELETE /api/progress/{key}` on an episode also stops offering the show's next one until more of it is watched.
 - `Prefs.homeRows` orders the rows of Home by id; `-tonight` takes one away; rows not named follow in the usual order. Row ids: `favorites`, `continue`, `tonight`,
-  `in-house`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `genre-<slug>`.
+  `in-house`, `picked`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `because-2`, `genre-<slug>`.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.
 

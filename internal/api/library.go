@@ -24,6 +24,9 @@ func (s *Server) libraryRoutes() {
 	s.Handle("DELETE /api/watchlist/{key...}", s.unsave("watchlist", s.st.RemoveWatch))
 	s.Handle("PUT /api/hidden/{key...}", s.save("hidden", s.st.Hide, "c:", "group:"))
 	s.Handle("DELETE /api/hidden/{key...}", s.unsave("hidden", s.st.Unhide))
+	s.Handle("PUT /api/taste/{key...}", s.judge)
+	s.Handle("DELETE /api/taste/{key...}", s.unsave("taste", s.st.Unjudge))
+	s.Handle("DELETE /api/taste", s.forgetVerdicts)
 	s.Handle("PUT /api/follows/{key...}", s.follow)
 	s.Handle("DELETE /api/follows/{key...}", s.unsave("follows", s.st.Unfollow))
 	s.Handle("PUT /api/seen", s.markMany)
@@ -144,6 +147,39 @@ func (s *Server) unsave(what string, remove unsaver) Handler {
 		}
 		return s.done(w, who, what, key)
 	}
+}
+
+// judge takes in what somebody says about a film or a show.
+func (s *Server) judge(w http.ResponseWriter, r *http.Request, who Who) error {
+	key := r.PathValue("key")
+	if err := checkKey(key, "m:", "s:"); err != nil {
+		return err
+	}
+	if strings.Contains(key, "/") {
+		return badRequest("Say it about the show, not about an episode.")
+	}
+	var in TasteChoice
+	if err := ReadJSON(w, r, &in); err != nil {
+		return err
+	}
+	if in.Verdict != "more" && in.Verdict != "less" {
+		return badRequest("The verdict is more or less.")
+	}
+	snap, err := s.snapshot(who, key)
+	if err != nil {
+		return err
+	}
+	if err := s.st.Judge(r.Context(), who.Profile.ID, key, in.Verdict == "less", snap); err != nil {
+		return err
+	}
+	return s.done(w, who, "taste", key)
+}
+
+func (s *Server) forgetVerdicts(w http.ResponseWriter, r *http.Request, who Who) error {
+	if err := s.st.ForgetVerdicts(r.Context(), who.Profile.ID); err != nil {
+		return err
+	}
+	return s.done(w, who, "taste", "")
 }
 
 func (s *Server) orderFavorites(w http.ResponseWriter, r *http.Request, who Who) error {

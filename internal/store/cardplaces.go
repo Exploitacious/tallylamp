@@ -41,7 +41,7 @@ func (s *Store) CardPlaces(ctx context.Context, profile string, keys []string) (
 	writes := s.writes.Load() // before reading: a write in between makes the answer old at once
 	kept := &s.places
 	kept.mu.Lock()
-	if kept.at != writes || len(kept.by) >= placesMost {
+	if kept.by == nil || kept.at != writes || len(kept.by) >= placesMost {
 		kept.at, kept.by = writes, map[string]map[string]Progress{}
 	}
 	out, ok := kept.by[page]

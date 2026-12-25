@@ -298,6 +298,7 @@ func (c *Catalog) buildFilms(used map[string]bool) {
 	}
 	if c.Scale == Demo {
 		c.showCopies(cats, used)
+		c.foreign(cats, used)
 	}
 }
 
@@ -318,6 +319,24 @@ func (c *Catalog) showCopies(cats map[string]*Category, used map[string]bool) {
 	} {
 		c.Movies = append(c.Movies, &Movie{ID: firstMovieID + len(c.Movies), Film: f, Lang: x.lang, Year: f.Year, Ext: x.ext, Reel: x.reel, Rating: "8.1", Added: c.Now.Unix() - 86400, Cat: cats[x.cat],
 			UHD: x.reel == "hdr", Subs: x.tag == " [MULTI-SUB]", Name: fmt.Sprintf("%s - %s - %d%s", x.lang, f.Title, f.Year, x.tag)})
+	}
+}
+
+// Providers file films from everywhere as English. The label of these says nothing: one has no
+// subtitles, one has them, and one is dubbed. The provider's own look at the files tells what is
+// spoken in each.
+func (c *Catalog) foreign(cats map[string]*Category, used map[string]bool) {
+	for _, x := range []struct{ title, tag, reel, plot string }{
+		{"The Snow Orchard", " [Dubbed]", "full", "A village keeps its apple trees under glass, and a stranger who knows why."},
+		{"The Paper Ferry", "", "korean", "A ferryman folds a paper boat for every passenger. On the last crossing of the year one of them asks for it back."},
+		{"Lanterns over Kordon", " [MULTI-SUB]", "turkish", "Two sisters run the last lantern shop on the quay, and have not agreed on anything for thirty years."},
+	} {
+		f := &Film{Title: x.title, Year: c.Now.Year() - 1, Genre: Drama, Second: Romance, Rating: 7.9, Director: "Ines Okafor", Cast: []string{"Mara Lind", "Tobias Renn"}, Plot: x.plot, adj: -1, noun: -1}
+		used[strings.ToLower(f.Title)] = true
+		f.Art = ArtHash("film", f.Title, fmt.Sprint(f.Year))
+		c.Films, c.artFilm[f.Art] = append(c.Films, f), f
+		c.Movies = append(c.Movies, &Movie{ID: firstMovieID + len(c.Movies), Film: f, Lang: "EN", Year: f.Year, Ext: "mkv", Reel: x.reel, Rating: "7.9", Added: c.Now.Unix() - 2*86400,
+			Cat: cats["VOD | EN - LATEST MOVIES"], Subs: x.reel == "turkish", Name: fmt.Sprintf("EN - %s - %d%s", x.title, f.Year, x.tag)})
 	}
 }
 

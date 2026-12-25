@@ -28,10 +28,12 @@ now, a household with history, and video that really plays. The names and pictur
   `line`, `provider`. `asked`: what Mila answers, `no` or `yes`. `lead`: `channel`, `film`, `poster`, `plain`, `episode`, `event`, `soon`, `none`.
   `tune` and `lag`: milliseconds. `boot`: `ready`, `pick-profile`, `signed-out`, `setup`. `long:1` makes every name far too long. `moved:1`: places were moved a
   long way and can be gone back to. `gap:1`: the next episode is not in the library. `away:1`, `fresh:1`, `prompt:500`.
-  `big:1`: 100,000 movies. `details`, `fetch`, `load`, `pair`: milliseconds until a title's details arrive, a movie is in the house, the lists are read after setup, a
+  `little:1`: little to go by for picks, so Home asks what they like. `big:1`: 100,000 movies. `details`, `fetch`, `load`, `pair`: milliseconds until a title's details arrive, a movie is in the house, the lists are read after setup, a
   pairing code is let in (0: never). The setup token is `LAMP-LAMP-LAMP`; an address with `nowhere` in it does not answer.
 - `busy:1` in `?mock=` is a Saturday with a hundred games; `/guide/group:*` has nine thousand channels.
 - `?room=name` gives the browser a house of its own, so tests running side by side do not share favorites.
+- Some titles are from elsewhere (subtitled, dubbed or neither), and a few channels speak French or Spanish; `mock/languages.ts` says what a
+  person can follow, `mock/taste.ts` what they like.
 - `/__mock` is the same as buttons, plus every question of docs/LINE.md, a notice, another screen or the TV taking over, a press from another
   screen, and a dropped connection.
 - Channels that keep the past have `catchup`; one of the three pictures (Terra, for one) carries real captions (`mock/media/captions.mjs`).
@@ -53,6 +55,7 @@ now, a household with history, and video that really plays. The names and pictur
 | `src/lib/actions.ts`                        | what pressing a card does, and its menu                                                        |
 | `src/lib/does.ts`                           | the first and second button of something prominent                                             |
 | `src/lib/search/`                           | `finder` (what is looked for), recent searches, commands                                       |
+| `src/lib/taste/`                            | "More like this" and "Not for me", their routes, and the sheet of "What do you like?"          |
 | `src/routes/*/`                             | the parts of a page, and its logic with tests beside it                                        |
 | `src/lib/house/`                            | the household's settings (`houseSettings`), how the lists are doing, the city picker           |
 | `src/lib/format/`                           | times and numbers in words                                                                     |

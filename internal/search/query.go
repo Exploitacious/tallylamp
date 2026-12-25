@@ -22,6 +22,9 @@ type Options struct {
 	// Has says what the film or show at a place in Catalog.Titles really has, for a question with
 	// "4k", "hdr" or "5.1" in it; nil: only what its label says is known.
 	Has func(title int32) (uhd, hdr, surround bool)
+	// Holds says that a channel, film or show, by its place in the catalog, is in a language this
+	// person would not follow, whatever its label says: it is held back like other languages.
+	Holds func(kind Kind, at int32) bool
 }
 
 // Why tells the reader what matched when it is not plain from the title.
@@ -173,11 +176,13 @@ type scratch struct {
 	entry []uint32 // round in which an entry was scored
 	doc   []uint32 // round in which a document was counted
 	round uint32
+	held  []uint32 // question in which a document was counted as held back, once for all its rounds
+	asked uint32
 	best  [kinds + 1]top // programs keep two: on now, later
 }
 
 func newScratch(entries, docs int) *scratch {
-	return &scratch{entry: make([]uint32, entries), doc: make([]uint32, docs)}
+	return &scratch{entry: make([]uint32, entries), doc: make([]uint32, docs), held: make([]uint32, docs)}
 }
 
 func (s *scratch) next() {
@@ -267,6 +272,10 @@ func (x *Index) Query(q string, o Options) Results {
 	}
 	s := x.scratch.Get().(*scratch)
 	defer x.scratch.Put(s)
+	if s.asked++; s.asked == 0 { // wrapped
+		clear(s.held)
+		s.asked = 1
+	}
 	for i := range s.best {
 		s.best[i].hits, s.best[i].total = s.best[i].hits[:0], 0
 	}
@@ -623,14 +632,17 @@ func (r *run) take(i, pts int32, why Why) {
 	if (d.kind == Film || d.kind == Show || d.kind == Person) && r.langs != 0 && d.langs&r.langs == 0 {
 		held |= otherLanguage
 	}
+	if r.o.Holds != nil && (d.kind == Channel || d.kind == Film || d.kind == Show) && r.o.Holds(d.kind, d.ref) {
+		held |= otherLanguage
+	}
 	if held&slotChannel != 0 && pts >= 950 {
 		held &^= slotChannel // "ESPN+ 136" in full means that very slot
 	}
 	first := s.doc[e.doc] != s.round
 	if held != 0 {
 		if !r.o.All {
-			if first && held&(slotChannel|leftover) == 0 && d.kind != Person && d.kind != Program {
-				s.doc[e.doc] = s.round
+			if s.held[e.doc] != s.asked && held&(slotChannel|leftover) == 0 && d.kind != Person && d.kind != Program {
+				s.held[e.doc] = s.asked
 				r.hidden++
 			}
 			return
@@ -646,7 +658,11 @@ func (r *run) take(i, pts int32, why Why) {
 	case Event:
 		pts += r.eventEdge(d.ref)
 	case Program:
-		on, next := r.airs(d.ref)
+		on, next, foreign := r.airs(d.ref)
+		if foreign && !on && !next && s.held[e.doc] != s.asked { // only on channels in another language: there is a way to it
+			s.held[e.doc] = s.asked
+			r.hidden++
+		}
 		if on {
 			f := found{score: pts + onNowEdge, doc: e.doc, entry: i, why: why}
 			s.best[Program].offer(f, r.limit)
@@ -695,22 +711,33 @@ func (r *run) eventEdge(i int32) int32 {
 // longest is the longest a program is expected to run.
 const longest = 8 * 3600
 
-// airs reports whether a program is on now and whether it comes later.
-func (r *run) airs(i int32) (on, next bool) {
+// airs reports whether a program is on now and whether it comes later, and whether it does so on a
+// channel that is held back for its language.
+func (r *run) airs(i int32) (on, next, foreign bool) {
+	open := func(channel int32) bool {
+		ok := r.follows(channel)
+		foreign = foreign || !ok && r.open(channel)
+		return ok
+	}
 	list := r.x.programs[i].on
 	k, _ := slices.BinarySearchFunc(list, r.now+1, func(a airing, t int64) int { return cmp.Compare(a.start, t) })
 	for j := k - 1; j >= 0 && list[j].start > r.now-longest; j-- {
-		if list[j].stop > r.now && r.open(list[j].channel) {
+		if list[j].stop > r.now && open(list[j].channel) {
 			on = true
 			break
 		}
 	}
 	for j := k; j < len(list); j++ {
-		if r.open(list[j].channel) {
-			return on, true
+		if open(list[j].channel) {
+			return on, true, foreign
 		}
 	}
-	return on, false
+	return on, false, foreign
+}
+
+// follows reports whether a channel they may tune to is also in a language they follow.
+func (r *run) follows(channel int32) bool {
+	return r.open(channel) && (r.o.All || r.o.Holds == nil || !r.o.Holds(Channel, channel))
 }
 
 // open reports whether the person may tune to a channel.

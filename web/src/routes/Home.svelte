@@ -18,7 +18,7 @@
   let page = $state<HTMLElement>();
   let from = answer.peek();
 
-  const gone = (key: string) => marks.removed(key) || marks.hidden(key);
+  const gone = (key: string) => marks.removed(key) || marks.hidden(key) || marks.taste({ key }) === 'less';
   /** Something to join that is not on anymore. */
   const over = (h: Home) => h.lead?.action === 'Join' && house.line.card?.key !== h.lead.card.key;
 
@@ -92,6 +92,21 @@
   const deep = router.remember('deep', () => scrollY > 0);
   let most = $state(deep ? Infinity : look.lean && answer.peek()?.lead ? 0 : 1);
   onMount(() => (deep ? undefined : afterFrame(() => (most = Infinity))));
+  /** With little to go by, Home asks what they like. It comes when it is ready, and not into a page somebody is using. */
+  let Ask = $state.raw<typeof import('./home/Ask.svelte').default>();
+  let looked = false;
+  $effect(() => {
+    if (!shown?.ask || looked) return;
+    looked = true;
+    afterFrame(
+      () =>
+        void import('./home/Ask.svelte')
+          .then(async (m) => ((await m.wanted()) && !touched ? (Ask = m.default) : undefined))
+          .catch(() => undefined), // it is only an offer
+    );
+  });
+  /** Under what they were watching, never above it. */
+  const spot = $derived(rows.some((r) => r.id === 'continue') ? 'continue' : rows[0]?.id);
   const lists = $derived(session.boot?.catalog);
   /** Lists older than a day are worth a sentence; a refresh that failed once is not. */
   const old = $derived(lists?.state === 'stale' && clock.minute - lists.updated > 86_400 ? lists : undefined);
@@ -111,6 +126,7 @@
     {/if}
     {#each rows.slice(0, most) as row, i (row.id)}
       <CardShelf {row} first={i === 0} eager={i < 2} note={teach(row)} />
+      {#if Ask && row.id === spot}<Ask />{/if}
     {/each}
   {:else if answer.error}
     <EmptyState title="Home didn't load" say={answer.error.message} icon="refresh">

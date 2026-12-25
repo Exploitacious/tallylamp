@@ -39,6 +39,7 @@ type parsedLive struct {
 	src     model.SourceID
 	group   *group
 	country string
+	tongue  string // the language its code stands for
 	body    string // the name without code and marks, misspellings mended
 	marks   marks
 	typ     model.ChannelType
@@ -334,6 +335,7 @@ func (r *ruleset) readRow(p *parsedLive, raw *model.RawLive, groups map[string]*
 	}
 	p.country = cmp.Or(pre.country, p.group.country)
 	p.family = strings.ToLower(code)
+	p.tongue = dash(pre.title)
 	p.body = rest
 	p.empty = r.isEmpty(rest)
 }

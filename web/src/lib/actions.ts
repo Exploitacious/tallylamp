@@ -168,7 +168,20 @@ export function cardMenu(c: Card): MenuItems {
       // A show in progress stands for the episode it would play.
       run: () => marks.removeProgress(c.kind === 'show' ? (c.play?.key ?? c.key) : c.key, c.title),
     },
+    ...(c.kind === 'recording' ? [] : tasteItems(c)),
   ];
+}
+const saying = () => import('./taste/say');
+/** What is said about a film, or about the show of an episode. Choosing what was said already takes it back. */
+function tasteItems(c: Card): MenuItems {
+  const is = marks.taste(c);
+  void saying().catch(() => undefined); // here by the time something is chosen
+  const item = (verdict: string, label: string, icon: 'thumb' | 'thumbDown') => ({
+    label: is === verdict ? `Take back “${label}”` : label,
+    icon: is === verdict ? ('check' as const) : icon,
+    run: () => void saying().then((m) => m.setTaste(c, is === verdict ? '' : verdict), notices.fail.bind(notices)),
+  });
+  return [null, item('more', 'More like this', 'thumb'), item('less', 'Not for me', 'thumbDown')];
 }
 export const startOver = (c: Card): void => play({ ...(c.play ?? { key: c.key }), at: 0 }, c);
 

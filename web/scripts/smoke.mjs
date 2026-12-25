@@ -1,8 +1,8 @@
 // Drives the built app in Chrome against the mock, with real playback: what unit tests cannot see. It starts and stops its own
 // server. `npm run build` first.
 //   npm run smoke            all of it
-//   npm run smoke -- nav     one part: play, nav, layers, search, library, wall, title, enter, settings, offline, or one of the player's:
-//                            live, film, trouble, around, touch, remote, quiet
+//   npm run smoke -- nav     one part: play, nav, layers, search, library, wall, title, enter, settings, taste, offline, or one
+//                            of the player's: live, film, trouble, around, touch, remote, quiet
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -557,6 +557,78 @@ const parts = {
     await page.locator('.notices .act').click();
     await until('and back', async () => (await kept()) === before);
     await close();
+  },
+
+  /** "Not for me" and its way back without losing the ring, the question of what they like, and what a wall leaves out. */
+  async taste() {
+    const { page, go, focus, press, close } = await open('tv', 'smoke-taste');
+    const server = () => page.evaluate(async () => await (await fetch('api/taste')).json());
+    await go('/', 'line:free');
+    const row = page.locator('section', { has: page.getByRole('heading', { name: /^Picked for/ }) });
+    await row.locator('a[data-item]').nth(1).focus();
+    const [gone, neighbor] = await row.locator('a[data-item]').evaluateAll((a) => [a[1].dataset.fk, a[2].dataset.fk]);
+    const there = (key) => row.locator(`a[data-fk="${key}"]`).count();
+    await press('ContextMenu');
+    await page.getByRole('menuitem', { name: 'Not for me' }).click();
+    await until('the card is gone', async () => (await there(gone)) === 0);
+    await until('and the ring is on the one that moved up', async () => (await focus()) === neighbor);
+    ok('the server has not been told yet', !(await server()).less.some((c) => c.key === gone));
+    // On a TV the first Down after the notice goes to Undo.
+    await press('ArrowDown', 'Enter');
+    await until('it is back where it was', async () => (await there(gone)) === 1);
+    ok('in its old place', (await row.locator('a[data-item]').nth(1).getAttribute('data-fk')) === gone);
+    await row.locator(`a[data-fk="${gone}"]`).focus();
+    await press('ContextMenu');
+    await page.getByRole('menuitem', { name: 'Not for me' }).click();
+    await until('told once Undo has passed', async () => (await server()).less.some((c) => c.key === gone), 12_000);
+    await wait(500); // for the answers that follow
+    ok('and it stayed away', (await there(gone)) === 0);
+    await close();
+
+    const little = await open('phone', 'smoke-ask');
+    await little.go('/', 'line:free,little:1');
+    const offer = () => little.page.getByRole('button', { name: /^What do you like/ });
+    await offer().click();
+    const offers = little.page.locator('dialog button[aria-pressed]');
+    await until('titles to choose from', () => offers.count());
+    const liked = () => little.page.evaluate(async () => (await (await fetch('api/taste')).json()).more.length);
+    await offers.nth(0).click();
+    await offers.nth(1).click();
+    await until('both are kept at once', async () => (await liked()) === 2);
+    await offers.nth(1).click();
+    await until('and one taken back', async () => (await liked()) === 1);
+    await until(
+      'and the ticks say the same',
+      async () => (await little.page.locator('dialog button[aria-pressed=true]').count()) === 1,
+    );
+    await little.page.getByRole('button', { name: 'Done' }).click();
+    await little.page.getByRole('button', { name: 'Not now' }).click();
+    await little.go('/', 'line:free,little:1');
+    await wait(600);
+    ok('not asked again here', (await offer().count()) === 0);
+    await little.go('/movies/all');
+    const held = little.page.locator('.held');
+    await until('what is left out', async () => /left out: no English sound or subtitles/.test(await held.innerText()));
+    await little.page.getByRole('button', { name: 'Show them' }).click();
+    await until('all of it', () => little.page.url().includes('lang=any'));
+    await little.page.getByRole('button', { name: 'Only what I can follow' }).click();
+    await until('and back', () => !little.page.url().includes('lang=any'));
+    await little.close();
+
+    const you = await open('desktop', 'smoke-likes');
+    await you.go('/settings/likes');
+    const kept = () => you.page.locator('[data-setting=said-more] li').count();
+    await until('what was said', kept);
+    const before = await kept();
+    await you.page.locator('[data-setting=said-more] li button[aria-label^="Take back"]').first().click();
+    await until('one fewer', async () => (await kept()) === before - 1);
+    await you.page.getByRole('button', { name: 'Undo' }).click();
+    await until('and back', async () => (await kept()) === before);
+    await you.page.getByRole('button', { name: 'Horror', exact: true }).click();
+    await until('the genre is left out', () =>
+      you.page.evaluate(async () => (await (await fetch('api/prefs')).json()).without?.[0] === 'horror'),
+    );
+    await you.close();
   },
 
   async offline() {

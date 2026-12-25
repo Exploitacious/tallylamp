@@ -206,6 +206,7 @@ type Claim struct {
 	Key       string // what it is (channel, event, title or episode key), for cards and for what a kid may hear
 	Title     string // for sentences
 	Priority  Priority
+	Glance    bool // only the header of a file is read: nothing to tell anybody about
 	Who       Viewer
 	Take      bool           // the person confirmed taking it from someone else
 	Recording *LineRecording // a recording says what it records and until when; Title is then the channel
@@ -244,6 +245,7 @@ type LineUse struct {
 	Since    time.Time
 	Until    time.Time // expected release: film fetch or recording end; zero = open-ended
 	External *ExternalUse
+	Glance   bool // as in Claim
 }
 
 // Line is the coordinator.

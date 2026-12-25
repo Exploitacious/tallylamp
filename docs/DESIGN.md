@@ -71,7 +71,7 @@ Phones: display 30, title 22. TV mode: multiply by 1.5, no text under 20 px. Tra
 ## Artwork from a messy provider
 
 - **Logos** sit on a plate, `aspect-ratio 16/10`, contained with 12% padding. The server reports each logo's lightness and transparency; the plate is light glass for dark logos and dark glass for light ones, in both themes. A bright logo with its name in black letters counts as dark: the letters are what is read. No logo: the channel's short name set wide on its bar wash.
-- **Posters** are 2:3, tube corners, the title's tone color before the image arrives, and a hairline inside the edge. Nothing is stamped on them except a progress line at the bottom and a small "In the house" mark. Title, year, rating and what is known to be in the file ("4K HDR", never from a label) are text below.
+- **Posters** are 2:3, tube corners, the title's tone color before the image arrives, and a hairline inside the edge. Nothing is stamped on them except a progress line at the bottom and a small "In the house" mark. Title, year, rating and what is known to be in the file ("4K HDR", never from a label) are text below. When what is spoken is not one of the person's languages, its name ("Korean") stands after the year, in place of what is in the file. A pick on Home has one line instead: why it is there ("Like Survivor"). The line is one line: what does not fit whole is left out.
 - **Missing posters** are drawn: the title set wide on its genre's wash. They should look deliberate, like a paper sleeve.
 - **Wide art** (backdrops) sits behind text only with a solid-to-clear shade on the text side.
 
@@ -96,6 +96,10 @@ Home and in the house sheet: "What is this TV?", with three usual answers, one's
 4. **Tonight**: event tiles for followed teams and big leagues with start times, live ones first.
 5. **In the house**: everything that plays without the line. Hidden when empty.
 6. **New movies**, **New episodes of your shows**, **From your watchlist**, then genre rows in the person's language.
+
+**Picks.** The server adds "Picked for Sam" (films and shows together, each saying why) and rows "because" of something watched. With little to go by, a slim card under Continue watching asks "What do you like?": its sheet has well-known posters to tap, several at once, each kept at once, and a second tap takes it back. It is never shown to a child, never above what they were watching, and "Not now" is remembered for that person on that screen. It does not come into a page somebody is already using.
+
+**More like this, Not for me.** In the menu of every film and show, and of an episode for its show; on a title page two small buttons beside Watchlist, pressed when said. Choosing what was said takes it back. "Not for me" takes the card off its shelf at once, the ring goes to the one that moves up, and Undo waits six seconds before the server is told.
 
 Rows have a title, no "see all" arrow; the title itself is the link. Rows scroll by a page with the mouse, snap on touch, and never rearrange themselves while visible.
 
@@ -155,7 +159,7 @@ On a TV the first Down after such a notice goes to Undo.
 
 The everyday lineup is a few hundred channels, not nine thousand: events live on Events, loops ("24/7") in their own scope, other cities' affiliates behind Local, dividers nowhere. Everything is one search away.
 
-**Desktop.** A left rail (208 px) of scopes: Favorites, My channels, Local, then the bars (News, Sports, Movies, Kids, Documentaries, Music, Entertainment), 24/7, countries, my lists, "All provider groups". A strip above the grid: the day ("Tue Dec 23"), Now, Tonight, a filter field, density.
+**Desktop.** A left rail (208 px) of scopes: Favorites, My channels, Local, Other languages (what is not spoken in theirs, when there is any), then the bars (News, Sports, Movies, Kids, Documentaries, Music, Entertainment), 24/7, countries, my lists, "All provider groups". A strip above the grid: the day ("Tue Dec 23"), Now, Tonight, a filter field, density.
 
 The grid: a sticky channel column (232 px: number, plate, name, a star on hover) and a sticky time ruler. 48 px rows (compact) or 60. 6 px per minute at the default zoom, 15-minute snapping when paging. Resting cells are quiet: glass-2, 2 px gaps, near-square corners, and a 6 px square of the bar's mark before the title when the kind is known. Only the program on now is filled with its bar wash, with the elapsed part slightly brighter, so the column of now is the one band of color in the grid and the now line is felt before it is seen; the line itself is 2 px of lamp with the time on the ruler. The focused cell takes the wash too. Past programs fade unless the channel has catch-up. Titles stick to the left edge of the visible part of a long cell. A channel without a guide shows one flat cell with its name and "No listings", never invented programs.
 
@@ -187,7 +191,7 @@ Leftovers of earlier days are folded away under *No time given*. The star follow
 
 Landing: a row of ways in (Everything with its count, Not watched, In the house, 4K, the genres), then shelves (New in English, a little larger, then Top rated, 4K, by genre, by
 collection). "Everything" is the wall, with a filter bar that stays in reach: genre, decade, rating, language, 4K, HDR, 5.1 sound, subtitles, not watched, in the house, and sort (New, Rating, Year, A to Z; default New).
-Never open on A to Z. The heading is the count and the filters in one sentence, and it is honest: "42 crime movies from the 1970s in English, rated 8 and up". Filters live in the address. What is in the files is learned over days, so with 4K, HDR, 5.1 or subtitles a line says for how many it is known.
+Never open on A to Z. The heading is the count and the filters in one sentence, and it is honest: "42 crime movies from the 1970s in English, rated 8 and up". The wall names a language only when it keeps to it; under the heading one quiet line says what the person's way of following leaves out ("214 left out: no English sound or subtitles", "Show them"), and after that the way back. Filters live in the address. What is in the files is learned over days, so with 4K, HDR, 5.1 or subtitles a line says for how many it is known.
 A phone has one Filters button with a sheet, and the ones that are on as chips to take off. Sorted by year or by letter, a scale stands beside the wall like the dial of a radio: press it, drag along
 it, or walk it with the arrows. Movies and Shows share a tab on a phone, so there the two names at the top are the switch.
 
@@ -195,7 +199,7 @@ Poster grid: 7 across at 1440, 3 on a phone, virtualized, stable scroll position
 
 **Title page.** Wide art across the top (max 480 px) fading into glass; on a phone the poster stands in its lower edge. Many titles have no wide art, so there are two more ways to draw the top, and neither may look like
 something is missing: with a poster only, it stands on a field in its own color with the ring of a test card behind it; with nothing at all, the name is the art, on its bar's wash with a strip of tape.
-Title in `display`, facts (year, runtime, rating, genres), the primary button ("Play", "Resume, 1:14:22", "Play S1 E1", "Watch again from S1 E1"), Watchlist, Mark watched, and one plain line about the copy
+Title in `display`, facts (year, runtime, rating, genres), the primary button ("Play", "Resume, 1:14:22", "Play S1 E1", "Watch again from S1 E1"), Watchlist, More like this and Not for me (drawings; with words on a phone), Mark watched, a quiet line about the language when it was not made in one of theirs ("Korean with English subtitles"), and one plain line about the copy
 that will play ("4K HDR, 5.1, English subtitles") that opens *Copies*. An adult corrects the curator there ("Not the same movie", "Same as another movie"). Beside it, where the bytes
 are: "Bring it into the house", how far it has come, or "In the house. It plays without the line." When somebody else has the line, a sentence says that a question will come first.
 *Copies* compares them all, grouped by language in the order they would play: picture, sound, subtitles and size in words, and at the right edge what this screen makes of each ("Plays as it is here",
@@ -259,7 +263,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 ## Settings
 
-Places on the left, one of them open; on a phone the list alone, then a page. One field finds any single setting by the words people use and lands on it. Three groups: the person (look, languages, subtitles, playing) and this screen; the house, for adults (people, screens, channels and languages, connection, storage and recording, the log); and data and about. Changes
+Places on the left, one of them open; on a phone the list alone, then a page. One field finds any single setting by the words people use and lands on it. Three groups: the person (look, languages and what lists show in them, subtitles, playing; what you like: the genres watched most, genres to leave out, what was said "more" and "less" about, and Start over) and this screen; the house, for adults (people, screens, channels and languages, connection, storage and recording, the log); and data and about. Changes
 apply at once and are taken back with a sentence when the server refuses; only the connection is tested first and then saved. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
 
 **Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), the free ones for

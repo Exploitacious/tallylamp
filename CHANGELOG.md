@@ -6,6 +6,18 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [0.1.0] - not yet released
 
+- Home has a shelf of picks for each person, made from what they watched, saved and said, each with the title it is like. A second shelf goes by something they saved, another one every day. With little to
+  go by it asks "What do you like?".
+- "More like this" and "Not for me" in the menu of a movie or show and on its page. The second takes it off the shelves, and some of what is like it, with Undo. "What you like" in Settings shows what the picks go by, takes things
+  back, and leaves out whole genres.
+- New, 4K and genre shelves lean toward what a person likes, and are no longer half full of titles made in languages they do not speak: a tenth, or as much as they watch of them.
+- A provider calls much "English" that was made elsewhere. The house now knows from Wikidata in which language a title was made, and from the files what is spoken and written in them. What has neither sound nor subtitles
+  in your languages leaves the lists and the search; what may have none leaves the shelves only. What you saved or watched stays, a wall says how many it leaves out, with "Show them", and "What lists show" in Settings changes it.
+- At night, from one to seven, when nobody watches, the house looks into foreign movies and shows that do not say what they have: a few seconds each, 400 a night, the least important use of the line.
+- A card says "Korean" when that is what is spoken in it, and a title's page whether it is dubbed or has subtitles. A language by its name on the wall also has what was made in it.
+- Channels in other languages (Telemundo, ICI Télé and the like) leave the lineup, the genres and the countries for a list of their own, "Other languages" in the guide. Favorites, your lists and the provider's groups keep them.
+- The search counted what it holds back twice when it had to try a word again. A title page no longer breaks when its cast names somebody twice.
+- The first page after a restart no longer fails when nothing had been saved since.
 - Channels keep surround sound: Dolby goes untouched to a screen that plays it, as 5.1 to one with the loudspeakers or somebody who always wants it (a new choice in Settings), and as a stereo mix with
   clear voices elsewhere. Commercials in stereo between programs in 5.1 no longer stop the player.
 - Of a channel that sends stereo and Dolby 5.1 side by side the second is kept.

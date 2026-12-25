@@ -117,6 +117,17 @@ export interface Prefs {
   theme: string; // "auto", "dark", "light", "black"
   density: string; // "auto", "compact", "comfortable"
   languages: string[];
+  /**
+   * Follow is what lists leave out because this person could not follow it: "read" what has
+   * neither their languages nor subtitles in them, "spoken" everything that is not spoken in them
+   * (dubbed is spoken), "all" nothing. What nobody knows about stays in lists, but not on shelves.
+   */
+  follow: string;
+  /**
+   * Without are genres, by slug, that shelves and picks leave out. Search and the genre's own page
+   * have them.
+   */
+  without?: string[];
   subtitles: string; // "off", a language, or "auto": the first of Languages, only when the speech is in none of them
   /**
    * SubtitlesWhen goes with a language: "always", or "foreign" for only when the speech is in
@@ -258,6 +269,9 @@ export interface Card {
   inHouse?: boolean;
   seen?: boolean;
   play?: Target;
+  speech?: string; // films and shows: "Korean" when that is what is spoken and not theirs
+  taste?: string; // what they said about it: "more", "less"
+  why?: string; // on a shelf of picks: "Like The Godfather"
 }
 /**
  * OnAir is what a channel shows now and next.
@@ -293,6 +307,10 @@ export interface Target {
 export interface Home {
   lead?: Lead;
   rows: Row[];
+  /**
+   * Ask is set for a grown-up of whose taste little is known (Taste.From): worth asking what they like.
+   */
+  ask?: boolean;
 }
 /**
  * Lead is the one prominent thing.
@@ -461,6 +479,10 @@ export interface Browse {
    */
   of?: number /* int */;
   known?: number /* int */;
+  /**
+   * Held is how many the person's Follow leaves out of this answer; offset 0. lang=any has them.
+   */
+  held?: number /* int */;
 }
 /**
  * Jump is where a letter ("#", "A") or a year starts in a sorted list.
@@ -498,10 +520,45 @@ export interface TitlePage {
    */
   line?: string;
   /**
+   * Speech is said when it was not made in a language of theirs: "Korean with English subtitles",
+   * "Japanese, dubbed in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".
+   */
+  speech?: string;
+  /**
    * Note is said when a better picture is there that this screen cannot show as it is.
    */
   note?: CopyNote;
   fetch?: model.FilmStatus;
+}
+/**
+ * TasteChoice is PUT /api/taste/{key}: what somebody says about a film or a show. "more" of it, or
+ * "less": it leaves their shelves, and so does some of what is like it.
+ */
+export interface TasteChoice {
+  verdict: string;
+}
+/**
+ * Taste is GET /api/taste: what the picks on Home go by.
+ */
+export interface Taste {
+  more: Card[]; // what they said "more" about, newest first
+  less: Card[];
+  /**
+   * Genres they watch most, best first, at most eight.
+   */
+  genres: Facet[];
+  /**
+   * From is how much there is to go by: films and shows watched, saved or judged.
+   */
+  from: number /* int */;
+  /**
+   * Offer are well-known titles of many kinds, to say "more" about when there is little to go by.
+   */
+  offer: Card[];
+  /**
+   * AllGenres are the ones that can be left out: Prefs.Without.
+   */
+  allGenres: Facet[];
 }
 /**
  * CopyNote offers another copy.

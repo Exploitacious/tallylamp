@@ -595,7 +595,14 @@ func (p *puller) look(total int64, ahead time.Duration) error {
 	f.mu.Lock()
 	missing := total - f.have.sum()
 	watched := len(f.readers) > 0
+	brief := watched && f.queued.IsZero() && !slices.ContainsFunc(f.readers, func(r *Reader) bool { return !r.brief })
 	f.mu.Unlock()
+	if brief {
+		if !f.s.roomForLittle() {
+			return ErrNoRoom
+		}
+		return nil
+	}
 	budget, disk := f.s.room(f, missing, missing)
 	all := disk && (budget || watched)
 	if !all {

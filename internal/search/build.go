@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/text"
 )
@@ -228,6 +229,9 @@ func Build(c Catalog) *Index {
 	var place, count [2]int    // films and shows are ranked apart
 	for i := range c.Titles {
 		count[btoi(c.Titles[i].Kind == model.Show)]++
+		for _, l := range c.Titles[i].Langs { // before what they were made in: there is room for 64
+			x.langBit(l)
+		}
 	}
 	for i := range c.Titles {
 		t := &c.Titles[i]
@@ -235,7 +239,7 @@ func Build(c Catalog) *Index {
 		place[k]++
 		known := 1 - math.Log(float64(place[k]))/math.Log(float64(count[k]+2))
 		d := doc{ref: int32(i), kind: Film + Kind(k), year: int16(t.Year), uhd: t.UHD, static: int16(110 * known)}
-		for _, l := range t.Langs {
+		for _, l := range copies.Tongues(t) {
 			d.langs |= x.langBit(l)
 		}
 		if x.home != 0 && d.langs&x.home == 0 {

@@ -59,6 +59,8 @@ export const ICONS = {
   starOn: { p: STAR, f: STAR },
   plus: { p: 'M12 4.8v14.4M4.8 12h14.4' },
   check: { p: 'M4.4 12.6l5 5L19.6 7' },
+  thumb: { p: 'M3.8 10.4h3.6v9.2H3.8zM7.4 10.4 11 3.8c2 0 2.8 1.8 2 5h7l-2 10.8H7.4' },
+  thumbDown: { p: 'M3.8 13.6h3.6V4.4H3.8zM7.4 13.6 11 20.2c2 0 2.8-1.8 2-5h7L18 4.4H7.4' },
   bell: { p: `${BELL}M9.8 21.2h4.4` },
   bellOn: { p: `${BELL}M9.8 21.2h4.4`, f: BELL },
   inHouse: { p: `${HOUSE}M8.8 13.8l2.4 2.4 4.2-4.6` },

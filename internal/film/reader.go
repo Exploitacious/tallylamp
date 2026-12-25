@@ -24,6 +24,7 @@ type Reader struct {
 	once   sync.Once
 
 	place time.Duration // up to where the player has asked for film; guarded by the file's lock
+	brief bool          // a glance: it reads the header and leaves
 	away  bool          // nobody has heard of the viewer for a while; guarded by the file's lock
 
 	mu    sync.Mutex
@@ -49,13 +50,17 @@ func (s *Store) Open(ctx context.Context, src model.SourceID, ext string, line f
 // line back: with PriPerson while the viewer is short of film, with PriFetch
 // while they have plenty.
 func (s *Store) OpenAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error)) (*Reader, error) {
+	return s.openAt(ctx, src, ext, at, line, false)
+}
+
+func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), brief bool) (*Reader, error) {
 	s.mu.Lock()
 	f, err := s.get(src, ext)
 	if err != nil {
 		s.mu.Unlock()
 		return nil, err
 	}
-	r := &Reader{f: f, line: line, place: at}
+	r := &Reader{f: f, line: line, place: at, brief: brief}
 	r.ctx, r.cancel = context.WithCancel(s.ctx)
 	f.mu.Lock()
 	s.mu.Unlock()

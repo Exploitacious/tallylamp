@@ -46,7 +46,9 @@
   </div>
   <p class="end">
     <Button href={router.href(what.all)}>
-      {total ? `See all ${wallWords(shelf, total, { sort: 'new' }, {}, session.prefs.languages)}` : 'See everything'}
+      {total
+        ? `See all ${wallWords(shelf, total, { sort: 'new' }, {}, session.prefs.follow === 'spoken' ? session.prefs.languages : [])}`
+        : 'See everything'}
     </Button>
   </p>
 {:else if shelves.data}

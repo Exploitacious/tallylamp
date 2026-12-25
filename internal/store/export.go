@@ -18,7 +18,7 @@ import (
 // exported is what people decided, parents before children. The household
 // password, sessions, keys, engine credentials and derived caches stay out.
 var exported = []string{
-	"profiles", "prefs", "favorites", "watchlist", "progress", "seen", "history",
+	"profiles", "prefs", "favorites", "watchlist", "taste", "progress", "seen", "history",
 	"lists", "list_items", "hidden", "follows", "reminders", "series_rules", "recordings",
 	"aliases", "regroups", "device_names", "settings", "tracks", "places", "picked", "guides", "guide_choices",
 }

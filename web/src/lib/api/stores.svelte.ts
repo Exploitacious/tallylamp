@@ -120,6 +120,7 @@ export const DEFAULT_PREFS: T.Prefs = {
   theme: 'dark',
   density: 'auto',
   languages: ['en'],
+  follow: 'read',
   subtitles: 'auto',
   subtitlesWhen: 'always',
   picture: 'best',
@@ -252,8 +253,8 @@ class Session {
         this.prefs = await api.savePrefs(this.prefs);
         if (this.boot) this.boot = { ...this.boot, prefs: this.prefs };
         // Only how things look does not change what is on the pages.
-        if (/lang|home|spoil|pict|sound|subtitles\b|When/.test(Object.keys(change).join()))
-          invalidate('home', 'browse', 'shelves', 'events', 'search', 'title');
+        if (/lang|follow|without|home|spoil|pict|sound|subtitles\b|When/.test(Object.keys(change).join()))
+          invalidate('home', 'browse', 'shelves', 'events', 'search', 'title', 'scopes');
       } catch (err) {
         this.prefs = before;
         look.follow(before);
@@ -270,11 +271,13 @@ class Session {
   }
 
   async choose(id: string, pin?: string): Promise<void> {
+    await marks.flush(); // what still waits for Undo is this person's: the server has it before the next one is there
     const boot = await api.chooseProfile(pin === undefined ? { id } : { id, pin });
     this.apply(boot);
   }
 
   async signOut(): Promise<void> {
+    await marks.flush();
     try {
       await api.signOut();
     } catch (err) {
@@ -299,7 +302,7 @@ export const session = new Session();
 export const offerClosed = (say?: string) =>
   void import('../push.svelte').then((m) => m.push.offer(say)).catch(() => undefined); // it is only an offer
 
-type Mark = 'fav' | 'listed' | 'seen' | 'followed' | 'reminded' | 'hidden';
+type Mark = 'fav' | 'listed' | 'seen' | 'followed' | 'reminded' | 'hidden' | 'taste';
 
 /** Something taken away: gone from the screen now, from the server when the chance to undo has passed. */
 export interface Removal {
@@ -313,12 +316,12 @@ export interface Removal {
 }
 
 /** What was said here, before the server agreed. `favs` rises with every star, for what draws many at once and cannot follow each. */
-class Said extends SvelteMap<string, boolean> {
+class Said extends SvelteMap<string, boolean | string> {
   favs = $state(0);
   #count(key: string): void {
     if (key.startsWith('fav/')) this.favs++;
   }
-  override set(key: string, on: boolean): this {
+  override set(key: string, on: boolean | string): this {
     if (super.get(key) !== on) this.#count(key);
     return super.set(key, on);
   }
@@ -339,7 +342,7 @@ class Marks {
   #gone = new SvelteMap<string, true>();
 
   #is(mark: Mark, key: string, given: boolean | undefined): boolean {
-    return this.#over.get(`${mark}/${key}`) ?? given ?? false;
+    return (this.#over.get(`${mark}/${key}`) as boolean | undefined) ?? given ?? false;
   }
   fav = (c: { key: string; fav?: boolean }) => this.#is('fav', c.key, c.fav);
   /** Changes with every star that is given or taken here. */
@@ -350,7 +353,7 @@ class Marks {
   /** The narrowest thing said here wins: an episode, else its season, else its show, else what the server said. */
   seen = (c: { key: string; seen?: boolean }): boolean => {
     for (let k = c.key; ; k = k.slice(0, k.lastIndexOf('/'))) {
-      const said = this.#over.get(`seen/${k}`);
+      const said = this.#over.get(`seen/${k}`) as boolean | undefined;
       if (said !== undefined) return said;
       if (!k.includes('/')) return c.seen ?? false;
     }
@@ -358,11 +361,22 @@ class Marks {
   followed = (team: string, given = false) => this.#is('followed', team, given);
   reminded = (key: string, given = false) => this.#is('reminded', key, given);
   hidden = (key: string) => this.#is('hidden', key, false);
+  /** "more", "less" or nothing, about a film or a show. An episode speaks for its show. */
+  taste = (c: { key: string; taste?: string }): string => {
+    const k = `taste/${c.key.split('/')[0]}`;
+    return this.gone(k) ? 'less' : ((this.#over.get(k) as string | undefined) ?? c.taste ?? '');
+  };
   gone = (id: string) => this.#gone.has(id);
   removed = (key: string) => this.gone(`progress/${key}`);
 
   /** Shows a change at once, sends it, and takes it back with a sentence if it did not stick. */
-  async #set(mark: Mark, key: string, on: boolean, send: () => Promise<void>, stale: string[]): Promise<boolean> {
+  async set(
+    mark: Mark,
+    key: string,
+    on: boolean | string,
+    send: () => Promise<void>,
+    stale: string[],
+  ): Promise<boolean> {
     const k = `${mark}/${key}`;
     const before = this.#over.get(k);
     const turn = (this.#pending.get(k) ?? 0) + 1;
@@ -383,7 +397,7 @@ class Marks {
   }
 
   setFavorite(key: string, on: boolean, name?: string): void {
-    void this.#set('fav', key, on, () => api.setFavorite(key, on), ['library', 'home', 'scopes', 'guide']);
+    void this.set('fav', key, on, () => api.setFavorite(key, on), ['library', 'home', 'scopes', 'guide']);
     if (!name) return;
     if (on)
       notices.say(`${name} is a favorite.`, {
@@ -394,11 +408,11 @@ class Marks {
   }
   /** Out of every list. Search still finds it. */
   setHidden(key: string, on: boolean, name?: string): void {
-    void this.#set('hidden', key, on, () => api.setHidden(key, on), ['guide', 'home', 'scopes', 'library']);
+    void this.set('hidden', key, on, () => api.setHidden(key, on), ['guide', 'home', 'scopes', 'library']);
     if (on && name) this.#undo(`${name} is hidden. Search still finds it.`, () => this.setHidden(key, false));
   }
   setListed(key: string, on: boolean, name?: string): void {
-    void this.#set('listed', key, on, () => api.setWatchlist(key, on), ['library', 'home', 'title']);
+    void this.set('listed', key, on, () => api.setWatchlist(key, on), ['library', 'home', 'title']);
     if (name) {
       if (on)
         notices.say(`${name} is on your watchlist.`, {
@@ -411,7 +425,7 @@ class Marks {
   /** A film, an episode, or a whole show: that replaces what was said about its episodes. */
   setSeen(key: string, on: boolean, name?: string): void {
     for (const k of [...this.#over.keys()]) if (k.startsWith(`seen/${key}/`)) this.#over.delete(k);
-    void this.#set('seen', key, on, () => api.setSeen(key, on), ['library', 'home', 'title', 'history']);
+    void this.set('seen', key, on, () => api.setSeen(key, on), ['library', 'home', 'title', 'history']);
     if (name)
       this.#undo(on ? `${name} is marked as watched.` : `${name} is marked as not watched.`, () =>
         this.setSeen(key, !on),
@@ -420,7 +434,7 @@ class Marks {
   /** Many episodes at once. Hand it only the ones that change, so Undo puts back exactly what was there. */
   async setSeenAll(keys: string[], on: boolean, say?: string): Promise<void> {
     if (!keys.length) return;
-    const before = keys.map((k) => this.#over.get(`seen/${k}`));
+    const before = keys.map((k) => this.#over.get(`seen/${k}`) as boolean | undefined);
     for (const k of keys) this.#over.set(`seen/${k}`, on);
     if (say) this.#undo(say, () => void this.setSeenAll(keys, !on));
     try {
@@ -435,12 +449,12 @@ class Marks {
     }
   }
   setFollow(team: string, on: boolean, name?: string): void {
-    void this.#set('followed', team, on, () => api.setFollow(team, on), ['library', 'home', 'events']);
+    void this.set('followed', team, on, () => api.setFollow(team, on), ['library', 'home', 'events']);
     if (name && on) notices.say(`You'll see ${name} first in Events.`, { kind: 'good' });
     if (name && !on) this.#undo(`You're not following ${name} anymore.`, () => this.setFollow(team, true));
   }
   setReminder(key: string, r: Parameters<typeof api.remind>[1] | null, name?: string): void {
-    void this.#set('reminded', key, r !== null, () => (r ? api.remind(key, r) : api.forgetReminder(key)), [
+    void this.set('reminded', key, r !== null, () => (r ? api.remind(key, r) : api.forgetReminder(key)), [
       'library',
       'events',
       'program',
@@ -463,17 +477,13 @@ class Marks {
     clearTimeout(this.#unsent.get(id)?.timer);
     this.#gone.set(id, true);
     this.#unsent.set(id, { removal, timer: setTimeout(() => void this.#sendRemoval(id, false), 6200) });
-    notices.say(removal.say, {
-      stay: 6000,
-      action: {
-        label: 'Undo',
-        run: () => {
-          clearTimeout(this.#unsent.get(id)?.timer);
-          this.#unsent.delete(id);
-          this.#gone.delete(id);
-        },
-      },
-    });
+    notices.say(removal.say, { stay: 6000, action: { label: 'Undo', run: () => this.keep(id) } });
+  }
+  /** It stays after all: what was waiting to be taken away is not sent. */
+  keep(id: string): void {
+    clearTimeout(this.#unsent.get(id)?.timer);
+    this.#unsent.delete(id);
+    this.#gone.delete(id);
   }
   /** Takes something out of Continue watching. */
   removeProgress(key: string, name: string): void {
@@ -489,9 +499,7 @@ class Marks {
     const id = `progress/${key}`;
     for (const k of [...this.#gone.keys()]) {
       if (k !== id && !k.startsWith(`${id}/`)) continue; // a show stands for its episodes
-      clearTimeout(this.#unsent.get(k)?.timer);
-      this.#unsent.delete(k);
-      this.#gone.delete(k);
+      this.keep(k);
     }
   }
   async #sendRemoval(id: string, leaving: boolean): Promise<void> {
@@ -507,9 +515,9 @@ class Marks {
       notices.fail(err);
     }
   }
-  /** The page is going away: nothing may be left unsaid. */
-  flush(): void {
-    for (const id of [...this.#unsent.keys()]) void this.#sendRemoval(id, true);
+  /** The page or the person is going away: nothing may be left unsaid. Settles when the server has heard it all. */
+  async flush(): Promise<void> {
+    await Promise.all([...this.#unsent.keys()].map((id) => this.#sendRemoval(id, true)));
   }
 
   #undo(say: string, back: () => void): void {
@@ -527,10 +535,11 @@ class Marks {
         follows: 'followed',
         reminders: 'reminded',
         hidden: 'hidden',
+        taste: 'taste',
       } as const
     )[what as 'seen'] as Mark | undefined;
-    const progress = `progress/${key}`;
-    if (what === 'progress' && key && !this.#unsent.has(progress)) this.#gone.delete(progress);
+    const gone = `${what}/${key}`;
+    if ((what === 'progress' || what === 'taste') && key && !this.#unsent.has(gone)) this.#gone.delete(gone);
     if (!mark) return;
     if (key) this.#over.delete(`${mark}/${key}`);
     else for (const k of [...this.#over.keys()]) if (k.startsWith(`${mark}/`)) this.#over.delete(k);
@@ -545,7 +554,7 @@ export const marks = new Marks();
 
 // ---- wiring: events from the server into the stores ----
 
-const STALE: Record<string, string[]> = {
+export const STALE: Record<string, string[]> = {
   favorites: ['library', 'home', 'scopes', 'guide'],
   progress: ['library', 'home', 'title', 'history'],
   seen: ['library', 'home', 'title', 'history'],
@@ -556,6 +565,7 @@ const STALE: Record<string, string[]> = {
   recordings: ['recordings', 'series', 'library', 'home', 'program'],
   lists: ['lists', 'scopes', 'library'],
   history: ['history', 'library', 'home'],
+  taste: ['taste', 'home', 'shelves', 'title', 'browse'],
   prefs: [],
   screens: ['screens'],
 };

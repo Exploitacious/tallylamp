@@ -87,7 +87,10 @@ func Reels(fast bool) []Reel {
 	return append(out,
 		Reel{ID: len(out) + 1, For: "hdr", Ext: "mkv", Layout: "mkv", W: 3840, H: 1600, FPS: 8, Video: "hevc", HDR: true, Audio: "ac3", Channels: 6, Tones: true, Dubs: []string{"eng"}, Subs: []string{"eng", "ger", "spa"}, Kbps: 6000, Duration: 64 * time.Second},
 		Reel{ID: len(out) + 2, For: "full", Ext: "mkv", Layout: "mkv", W: 1920, H: 1080, FPS: 12, Video: "h264", Audio: "aac", Channels: 6, Tones: true, Dubs: []string{"eng"}, Subs: []string{"ger", "eng", "fre"}, Kbps: 2500, Duration: 64 * time.Second},
-		Reel{ID: len(out) + 3, For: "german", Ext: "mkv", Layout: "mkv", W: 1920, H: 1080, FPS: 12, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"ger"}, Subs: []string{"ger"}, Kbps: 2500, Duration: 64 * time.Second})
+		Reel{ID: len(out) + 3, For: "german", Ext: "mkv", Layout: "mkv", W: 1920, H: 1080, FPS: 12, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"ger"}, Subs: []string{"ger"}, Kbps: 2500, Duration: 64 * time.Second},
+		// And for what is labelled English and is not (catalog.foreign).
+		Reel{ID: len(out) + 4, For: "korean", Ext: "mkv", Layout: "mkv", W: 1280, H: 720, FPS: 12, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"kor"}, Kbps: 1500, Duration: 64 * time.Second},
+		Reel{ID: len(out) + 5, For: "turkish", Ext: "mkv", Layout: "mkv", W: 1280, H: 720, FPS: 12, Video: "h264", Audio: "aac", Channels: 2, Dubs: []string{"tur"}, Subs: []string{"eng", "spa"}, Kbps: 1500, Duration: 64 * time.Second})
 }
 
 // Path is where a reel is cached, generating it first if need be. Generation is

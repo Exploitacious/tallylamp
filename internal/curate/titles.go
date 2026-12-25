@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/origin"
 	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
@@ -662,6 +663,7 @@ func (r *ruleset) buildTitle(rows []titleRow, at []int32, kind model.TitleKind, 
 		t.PosterRef = rows[sorted[i]].poster
 	}
 	t.Genres = r.titleGenres(rows, sorted, odd)
+	t.Orig = origin.Of(kind, t.Year, append([]string{t.Name}, t.Aliases...)...)
 	return t, c.fold
 }
 

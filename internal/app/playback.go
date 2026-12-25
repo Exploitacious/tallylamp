@@ -349,7 +349,19 @@ func (p *Playback) mayFetch(now time.Time, c model.Claim) bool {
 
 // fetchGrant asks for the line for a film nobody is watching yet.
 func (p *Playback) fetchGrant(ctx context.Context, src model.SourceID) (model.Grant, error) {
-	c := model.Claim{Use: model.UseFetch, Source: src, Title: "a movie", Priority: model.PriFetch}
+	return p.claimFor(ctx, src, false)
+}
+
+// Glance reads the header of a film, when nobody else wants the line.
+func (p *Playback) Glance(ctx context.Context, src model.SourceID, ext string) (model.FilmInfo, error) {
+	return p.film.Glance(ctx, src, ext, func(model.Priority) (model.Grant, error) { return p.claimFor(ctx, src, true) })
+}
+
+// MayGlance says whether the household lets the house open films by itself.
+func (p *Playback) MayGlance() bool { return p.house.Load().FetchWhen != "never" }
+
+func (p *Playback) claimFor(ctx context.Context, src model.SourceID, glance bool) (model.Grant, error) {
+	c := model.Claim{Use: model.UseFetch, Source: src, Title: "a movie", Priority: model.PriFetch, Glance: glance}
 	if strings.HasPrefix(string(src), "episode:") {
 		c.Title = "an episode"
 	}

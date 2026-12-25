@@ -18,6 +18,7 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/search"
 	"github.com/Exploitacious/tallylamp/internal/store"
+	"github.com/Exploitacious/tallylamp/internal/taste"
 	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
@@ -84,7 +85,13 @@ func (b *Browse) Wall(ctx context.Context, who model.Viewer, q WallAsk) (*api.Br
 	}
 	switch q.Lang {
 	case "":
-		f.Langs = v.p.prefs.Languages
+		if v.p.prefs.Follow == followAll {
+			break
+		}
+		f.Langs, f.Others = v.p.prefs.Languages, true
+		if !q.House { // somebody here brought that in
+			f.Hold, f.Keep = v.leaves(w), v.p.keptOn(w, v.s)
+		}
 	case "any":
 	default:
 		f.Langs = []string{q.Lang}
@@ -109,7 +116,7 @@ func (b *Browse) Wall(ctx context.Context, who model.Viewer, q WallAsk) (*api.Br
 	}
 	out.Genres, out.Decades = facets(p.Genres, nil), facets(p.Decades, nil)
 	out.Langs = facets(p.Langs, catalog.LanguageName)
-	out.Of, out.Known = p.Of, p.Known
+	out.Of, out.Known, out.Held = p.Of, p.Known, p.Held
 	for _, j := range p.Jumps {
 		out.Jumps = append(out.Jumps, api.Jump{Name: j.Name, At: j.At})
 	}
@@ -141,7 +148,7 @@ func (v *view) cards(w *catalog.Wall, items []int32) []api.Card {
 
 type pickKey struct {
 	of    *catalog.Titles // the titles they were made from
-	langs string
+	langs string          // and what they want to follow
 	reach catalog.Reach
 }
 
@@ -155,6 +162,9 @@ type picks struct {
 	shelf map[model.TitleKind]map[string][]int32 // by collection slug; ranked ones in their order
 	names map[string]string                      // slug to name
 	order map[model.TitleKind][]string           // collections with enough on them, largest first
+
+	index *taste.Index // everything that may be recommended
+	at    []int32      // and where each is, in Titles.All
 
 	mu   sync.Mutex
 	like map[string][]int32 // by title key
@@ -173,7 +183,7 @@ func (v *view) alike(t *model.Title) []int32 {
 	w, _ := v.wall(t.Kind)
 	got = w.Like(t, func(i int32) bool {
 		x := &w.Titles[i]
-		return x.Key != t.Key && v.may(x.Key) && v.speaks(x) && fit(x, w.Fame[i], w.Good[i])
+		return x.Key != t.Key && v.may(x.Key) && v.speaks(x) && !v.doubts(x) && fit(x, w.Fame[i], w.Good[i])
 	}, 40)
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -219,7 +229,7 @@ func (b *Browse) Prepare(ctx context.Context, s *catalog.Snapshot) error {
 }
 
 func (v *view) picked() *picks {
-	key := pickKey{v.s.Titles, strings.Join(v.p.prefs.Languages, ","), min(v.p.reach, catalog.Family)}
+	key := pickKey{v.s.Titles, strings.Join(v.p.prefs.Languages, ",") + "|" + v.p.prefs.Follow, min(v.p.reach, catalog.Family)}
 	b := v.b
 	b.mu.Lock()
 	defer b.mu.Unlock() // one maker; the others would only do the same work
@@ -232,7 +242,7 @@ func (v *view) picked() *picks {
 		w, _ := v.wall(kind)
 		ok := func(i int32) bool {
 			t := &w.Titles[i]
-			return v.may(t.Key) && v.speaks(t) && len(t.Langs) > 0 && fit(t, w.Fame[i], w.Good[i])
+			return v.may(t.Key) && v.speaks(t) && !v.doubts(t) && len(t.Langs) > 0 && fit(t, w.Fame[i], w.Good[i])
 		}
 		take := func(order []int32, n int, more func(i int32) bool) []int32 {
 			var out []int32
@@ -263,6 +273,7 @@ func (v *view) picked() *picks {
 			if !ok(i) {
 				continue
 			}
+			p.at = append(p.at, int32(w.First)+i)
 			for k, g := range w.Titles[i].Genres {
 				if k > 1 || k > 0 && kind == model.Film {
 					break // films get theirs from shelves such as "Action & War": only the first one holds
@@ -296,6 +307,12 @@ func (v *view) picked() *picks {
 			}
 		}
 	}
+	p.index = taste.New(len(p.at), func(i int) (*model.Title, float32, float32) {
+		t := &v.s.Titles.All[p.at[i]]
+		w, _ := v.wall(t.Kind)
+		k := int(p.at[i]) - w.First
+		return t, w.Good[k], w.Fame[k]
+	})
 	for k := range b.picks { // those of older titles go, except while the change is being made
 		if k.of != v.s.Titles && k.of != b.cat.Current().Titles || len(b.picks) > 24 {
 			delete(b.picks, k)
@@ -334,13 +351,13 @@ func (v *view) today(name string, pool []int32) []int32 {
 // shown remembers what a page has shown, so that nothing is on it twice.
 type shown map[string]bool
 
-// fill takes titles for a row until it is full, leaving out what is on the page
-// already and, when unseen is set, what they have watched.
-func (v *view) fill(on shown, w *catalog.Wall, pool []int32, n int, unseen bool) []api.Card {
+// fill takes titles for a row until it is full, leaving out what is on the page already and what
+// they said is not for them.
+func (v *view) fill(on shown, w *catalog.Wall, pool []int32, n int) []api.Card {
 	out := make([]api.Card, 0, n)
 	for _, i := range pool {
 		t := &w.Titles[i]
-		if on[t.Key] || unseen && v.p.marks[t.Key].Seen {
+		if on[t.Key] || v.p.verdicts[t.Key] {
 			continue
 		}
 		on[t.Key] = true
@@ -349,6 +366,43 @@ func (v *view) fill(on shown, w *catalog.Wall, pool []int32, n int, unseen bool)
 		}
 	}
 	return out
+}
+
+// calm is how many cards at the front of a shelf are in a language they speak.
+const calm = 4
+
+// deal is fill for the shelves that are there to be browsed: it also leaves out the genres they do
+// not want and, when unseen is set, what they have watched, and lets a few titles from abroad in
+// (mostAbroad), behind the first cards.
+func (v *view) deal(ctx context.Context, on shown, w *catalog.Wall, pool []int32, n int, unseen bool) []api.Card {
+	most := v.mostAbroad(ctx, w, pool, n)
+	var take, late []int32
+	abroad := 0
+	for _, i := range pool {
+		t := &w.Titles[i]
+		if on[t.Key] || v.unwanted(t) || unseen && v.p.marks[t.Key].Seen {
+			continue
+		}
+		if v.abroad(t) && most < n {
+			if abroad == most {
+				continue
+			}
+			abroad++
+			if len(take) < calm {
+				late = append(late, i)
+				continue
+			}
+		}
+		take = append(take, i)
+		if len(take) == calm {
+			take, late = append(take, late...), nil
+		}
+		if len(take)+len(late) >= n {
+			break
+		}
+	}
+	take = append(take, late...)
+	return v.fill(on, w, take[:min(len(take), n)], n)
 }
 
 // genreNames is how shelves are called.
@@ -369,12 +423,12 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 			rows = append(rows, api.Row{ID: id, Title: title, Shape: "poster", Cards: cards, More: path + more})
 		}
 	}
-	add("new", "New in "+catalog.LanguageName(v.p.prefs.Languages[0]), v.fill(on, w, p.fresh[kind], shelfCards, false), "sort=new")
-	add("top", "Top rated", v.fill(on, w, p.best[kind], shelfCards, false), "sort=rating")
-	add("uhd", "4K", v.fill(on, w, v.today("uhd", p.uhd[kind]), shelfCards, false), "uhd=1")
-	genres := v.genres(p.genre[kind])
+	add("new", "New in "+catalog.LanguageName(v.p.prefs.Languages[0]), v.deal(ctx, on, w, v.suit(ctx, w, p.fresh[kind]), shelfCards, false), "sort=new")
+	add("top", "Top rated", v.deal(ctx, on, w, p.best[kind], shelfCards, false), "sort=rating")
+	add("uhd", "4K", v.deal(ctx, on, w, v.suit(ctx, w, v.today("uhd", p.uhd[kind])), shelfCards, false), "uhd=1")
+	genres := v.genres(ctx, p.genre[kind])
 	genre := func(slug string) {
-		add(slug, first(genreNames[slug], p.names[slug]), v.fill(on, w, v.today(slug, p.genre[kind][slug]), shelfCards, false), "genre="+slug)
+		add(slug, first(genreNames[slug], p.names[slug]), v.deal(ctx, on, w, v.suit(ctx, w, v.today(slug, p.genre[kind][slug])), shelfCards, false), "genre="+slug)
 	}
 	lead := min(3, len(genres))
 	for _, slug := range genres[:lead] {
@@ -382,7 +436,7 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 	}
 	for _, slug := range p.order[kind][:min(len(p.order[kind]), shelfLists)] {
 		// A collection is shown whole and in its own order, also what stands above.
-		add("c-"+slug, p.names[slug], v.fill(shown{}, w, p.shelf[kind][slug], shelfCards, false), "collection="+slug)
+		add("c-"+slug, p.names[slug], v.deal(ctx, shown{}, w, p.shelf[kind][slug], shelfCards, false), "collection="+slug)
 	}
 	for _, slug := range genres[lead:min(len(genres), shelfGenres)] {
 		genre(slug)
@@ -398,40 +452,29 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 var usualGenres = []string{"comedy", "action", "crime", "sci-fi", "drama", "thriller", "family", "documentary", "adventure", "mystery", "animation", "horror",
 	"romance", "fantasy", "history", "war", "western", "music", "kids", "anime", "reality", "superhero", "sport", "cooking", "biography"}
 
-// genres orders the genres that have enough on them: what this person watches
-// first, then the usual.
-func (v *view) genres(pools map[string][]int32) []string {
-	taste := map[string]float64{}
-	for k, w := range v.p.watched {
-		root, _ := catalog.Root(v.s.Resolve(w.Key))
-		if t, ok := v.s.Title(root); ok {
-			for n, g := range t.Genres {
-				taste[text.Slug(text.Fold(g))] += math.Min(w.Secs, 7200) / 3600 / float64(1+n) / (1 + float64(k)/40)
-			}
-		}
+// genres orders the genres that have enough on them: what this person likes first, then the
+// usual. What they left out is not among them.
+func (v *view) genres(ctx context.Context, pools map[string][]int32) []string {
+	var theirs []string
+	if p := v.taste(ctx); p.Knows() { // one film does not make a taste
+		theirs = p.Genres()
 	}
 	var out []string
 	for slug, pool := range pools {
-		if len(pool) >= 12 && slug != "classic" {
+		if len(pool) >= 12 && slug != "classic" && !slices.Contains(v.p.prefs.Without, slug) {
 			out = append(out, slug)
 		}
 	}
 	place := func(s string) int {
+		if i := slices.Index(theirs, s); i >= 0 {
+			return i - len(theirs)
+		}
 		if i := slices.Index(usualGenres, s); i >= 0 {
 			return i
 		}
 		return len(usualGenres)
 	}
-	slices.SortFunc(out, func(a, b string) int {
-		ta, tb := taste[a], taste[b]
-		if ta < 0.8 { // one film does not make a taste
-			ta = 0
-		}
-		if tb < 0.8 {
-			tb = 0
-		}
-		return cmp.Or(cmp.Compare(tb, ta), cmp.Compare(place(a), place(b)), strings.Compare(a, b))
-	})
+	slices.SortFunc(out, func(a, b string) int { return cmp.Or(cmp.Compare(place(a), place(b)), strings.Compare(a, b)) })
 	return out
 }
 
@@ -450,9 +493,10 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	}
 	t := v.s.Titles.All[i]
 	d, have := b.cat.Detail(ctx, root)
+	var eps []model.Episode
 	coming := b.cat.Ask(ctx, root)
 	if have {
-		t = d.Over(t)
+		t, eps = d.Over(t), d.Episodes
 	}
 	picked, err := b.st.Picked(ctx, v.p.id, root)
 	if err != nil {
@@ -460,6 +504,7 @@ func (b *Browse) Title(ctx context.Context, who model.Viewer, key string, ask co
 	}
 	order := v.rank(t.Copies, picked, ask)
 	out := &api.TitlePage{Title: t, Pending: coming && !have, Copies: v.copyLines(t.Copies, order, picked), Looking: b.cat.Looking(root), Note: note(order)}
+	out.Speech = v.speech(&t, eps).Say(v.p.prefs.Languages, catalog.LanguageName)
 	if len(out.Copies) > 0 {
 		out.Line = out.Copies[0].Line
 	}
@@ -686,12 +731,12 @@ func (v *view) more(t *model.Title, key string) []api.Row {
 	}
 	// The other parts of the same story stand together before anything else.
 	if family := v.family(t, w); len(family) > 0 {
-		cards := v.fill(on, w, family, moreCards, false)
+		cards := v.fill(on, w, family, moreCards)
 		if len(cards) > 0 {
 			out = append(out, api.Row{ID: "series", Title: "More of " + stem(t.Name), Shape: "poster", Cards: cards})
 		}
 	}
-	add("similar", "More like this", v.fill(on, w, v.alike(t), moreCards, false), "")
+	add("similar", "More like this", v.fill(on, w, v.alike(t), moreCards), "")
 	for _, name := range t.Cast[:min(len(t.Cast), 3)] {
 		if cards := v.with(name, on, 12); len(cards) >= 3 {
 			add("cast", "With "+name, cards, "/search?q="+strings.ReplaceAll(name, " ", "+"))
@@ -703,7 +748,7 @@ func (v *view) more(t *model.Title, key string) []api.Row {
 		slug := text.Slug(text.Fold(c))
 		pool := p.shelf[t.Kind][slug]
 		if len(pool) > 0 {
-			add("collection", c, v.fill(on, w, v.today(slug, pool), moreCards, false), path+"collection="+slug)
+			add("collection", c, v.fill(on, w, v.today(slug, pool), moreCards), path+"collection="+slug)
 			break
 		}
 	}
@@ -773,7 +818,7 @@ func (v *view) with(name string, on shown, n int) []api.Card {
 			}
 			var out []api.Card
 			for _, key := range h.Titles {
-				if i, ok := v.s.TitleAt(key); ok && !on[key] && len(out) < n && v.may(key) {
+				if i, ok := v.s.TitleAt(key); ok && !on[key] && len(out) < n && v.may(key) && v.speaks(&v.s.Titles.All[i]) {
 					on[key] = true
 					out = append(out, v.title(i))
 				}

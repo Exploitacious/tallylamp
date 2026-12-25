@@ -1,6 +1,6 @@
 import type { BrowseQuery, ShelfKind } from '../../lib/api';
 import { langName, listWords } from '../../lib/format/langs';
-import { many } from '../../lib/format/words';
+import { count, many } from '../../lib/format/words';
 
 /** What the wall is narrowed to. It lives in the address, so a link, Back and a bookmark all mean the same wall. */
 export type Sort = NonNullable<BrowseQuery['sort']>;
@@ -82,7 +82,25 @@ export function filterWord(k: Narrowing, f: Filters, names: Names = {}): string 
   }
 }
 
-/** What stands above the wall, as a sentence with an honest number: "42 crime movies from the 1970s in English". */
+/**
+ * How many the person's way of following leaves out of a wall, in words: "214 left out: no English sound or subtitles".
+ * `follow` is Prefs.follow, `mine` their languages.
+ */
+export function heldWords(held: number, follow: string, mine: readonly string[]): string {
+  const which = mine.length && mine.length <= 3 ? listWords(mine.map(langName), 'or') : '';
+  const why =
+    follow === 'spoken'
+      ? `not spoken in ${which || 'your languages'}`
+      : which
+        ? `no ${which} sound or subtitles`
+        : 'no sound or subtitles in your languages';
+  return `${count(held)} left out: ${why}`;
+}
+
+/**
+ * What stands above the wall, as a sentence with an honest number: "42 crime movies from the 1970s in English". `mine` are
+ * the languages the wall keeps to by itself: empty when it also has what is only subtitled in them, or everything.
+ */
 export function wallWords(
   shelf: ShelfKind,
   total: number | undefined,
@@ -101,7 +119,9 @@ export function wallWords(
       ? 'in any language'
       : langs.length > 3
         ? 'in your languages'
-        : `in ${listWords(langs.map(langName), 'or')}`,
+        : langs.length
+          ? `in ${listWords(langs.map(langName), 'or')}`
+          : '',
   ];
   const tail = [
     f.q ? `called "${f.q}"` : '',
