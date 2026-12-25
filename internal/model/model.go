@@ -72,6 +72,7 @@ type Channel struct {
 	Number    int         `json:"number"` // our number, stable, dense per lineup
 	Type      ChannelType `json:"type"`
 	Country   string      `json:"country,omitempty"` // "US", "UK", "CA", "IE"
+	Lang      string      `json:"lang,omitempty"`    // what is spoken on it, two letters; empty when nobody knows
 	Network   string      `json:"network,omitempty"` // "NBC" for affiliates
 	Call      string      `json:"call,omitempty"`    // "KXYZ"
 	Market    string      `json:"market,omitempty"`  // "Portland OR"
@@ -170,6 +171,9 @@ type Title struct {
 	Adult       bool      `json:"adult,omitempty"`
 	UHD         bool      `json:"uhd,omitempty"` // a copy is labelled 4K
 	Aliases     []string  `json:"-"`             // other-language names, for search
+	// Orig is the language it was made in, two letters: "ko" for a Korean show whose copies are
+	// labelled English. Empty when nobody knows.
+	Orig string `json:"orig,omitempty"`
 }
 
 // Episode of a show, merged across copies.

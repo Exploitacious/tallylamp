@@ -426,7 +426,7 @@ func ReadPrefs(ctx context.Context, st *store.Store, profile string) (Prefs, err
 		return Prefs{}, err
 	}
 	p := Prefs{Theme: "dark", Density: "auto", Languages: house.Languages, Subtitles: "auto", SubtitlesWhen: "always", Picture: "best", Sound: "surround", SubtitleSize: 100, SubtitleBack: "box",
-		AutoNext: true, SkipBack: 10, SkipAhead: 30}
+		AutoNext: true, SkipBack: 10, SkipAhead: 30, Follow: "read"}
 	if len(p.Languages) == 0 {
 		p.Languages = []string{"en"}
 	}
@@ -454,6 +454,10 @@ func checkPrefs(p Prefs) error {
 		return badRequest("Subtitles are off, auto or a language.")
 	case p.SubtitlesWhen != "always" && p.SubtitlesWhen != "foreign":
 		return badRequest("Subtitles are on always, or only for foreign speech.")
+	case !slices.Contains([]string{"read", "spoken", "all"}, p.Follow):
+		return badRequest("Lists leave out what you can't read, what isn't spoken, or nothing.")
+	case len(p.Without) > 40 || slices.ContainsFunc(p.Without, func(g string) bool { return g == "" || len(g) > 60 }):
+		return badRequest("That is too many genres to leave out.")
 	case p.Picture != "best" && p.Picture != "1080" && p.Picture != "save":
 		return badRequest("The picture is best, 1080 or save.")
 	case p.Sound != "surround" && p.Sound != "always" && p.Sound != "stereo":

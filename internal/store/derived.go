@@ -58,6 +58,7 @@ func (s *Store) Resolve(key string) string {
 var keyed = []struct{ table, owner, newest string }{
 	{"favorites", "profile", ""},
 	{"watchlist", "profile", ""},
+	{"taste", "profile", ""},
 	{"progress", "profile", "updated"},
 	{"seen", "profile", "at"},
 	{"hidden", "profile", ""},
