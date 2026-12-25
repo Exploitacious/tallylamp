@@ -556,7 +556,8 @@ func TestPlaceSurvivesKill(t *testing.T) {
 		t.Fatal(err)
 	}
 	var key string
-	for end := time.Now().Add(60 * time.Second); key == ""; time.Sleep(50 * time.Millisecond) {
+	// The first time its provider makes every film, which takes a small machine more than a minute.
+	for end := time.Now().Add(4 * time.Minute); key == ""; time.Sleep(50 * time.Millisecond) {
 		if b, err := os.ReadFile(filepath.Join(dir, "ready")); err == nil {
 			key = string(b)
 		} else if time.Now().After(end) {
