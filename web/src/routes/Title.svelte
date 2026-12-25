@@ -6,7 +6,8 @@
   import { beforeWords } from '../lib/format/before';
   import { around, left } from '../lib/format/time';
   import { look } from '../lib/look.svelte';
-  import { Button, CardShelf, Chips, EmptyState, RowCard, Skeleton } from '../lib/ui';
+  import { setTaste } from '../lib/taste/say';
+  import { Button, CardShelf, Chips, EmptyState, RowCard, Skeleton, tip } from '../lib/ui';
   import { router } from '../router';
   import CopySheet from './titles/CopySheet.svelte';
   import { onNow, parts, primary, trailerUrl } from './titles/episodes';
@@ -62,13 +63,19 @@
   });
   const trailer = $derived(trailerUrl(t?.trailer));
   const people = $derived([
-    ...(t?.title.cast ?? []).slice(0, look.frame === 'phone' ? 10 : 16).map((n) => ({
+    // A list that names somebody twice must not break the page.
+    ...[...new Set(t?.title.cast)].slice(0, look.frame === 'phone' ? 10 : 16).map((n) => ({
       value: `cast:${n}`,
       label: n,
       href: router.href('search', {}, { q: n }),
     })),
   ]);
   const listed = $derived(!!t && marks.listed(t.card));
+  const taste = $derived(t ? marks.taste(t.card) : '');
+  const SAY = [
+    { is: 'more', label: 'More like this', icon: 'thumb' },
+    { is: 'less', label: 'Not for me', icon: 'thumbDown' },
+  ] as const;
 
   /** Their place was moved a long way, here or on another screen: where it was before. */
   const was = $derived(t?.before && beforeWords(t.before, session.screen?.name, clock.minute, session.prefs.clock24));
@@ -122,6 +129,18 @@
         >
           Watchlist
         </Button>
+        {#each SAY as s (s.is)}
+          <Button
+            size="l"
+            icon={s.icon}
+            class="say"
+            pressed={taste === s.is}
+            onclick={() => setTaste(t.card, taste === s.is ? '' : s.is)}
+            {@attach !look.tv && !phone && tip(() => s.label)}
+          >
+            {s.label}
+          </Button>
+        {/each}
         <Button size="l" icon="check" pressed={seen} onclick={watched}>{seen ? 'Watched' : 'Mark watched'}</Button>
         {#if trailer && !look.tv}
           <Button size="l" icon="outside" href={trailer} outside>Trailer</Button>
@@ -140,6 +159,7 @@
           <span class="ink-2">{t.copies.length > 1 ? `Compare ${t.copies.length} copies` : 'About this copy'}</span>
         </Button>
       {/if}
+      {#if t.speech}<p class="told spoken t-small ink-2">{t.speech}.</p>{/if}
       {#if copy?.way === 'changed' || copy?.way === 'no'}<p class="told t-small ink-2">{copy.here}.</p>{/if}
       {#if t.note}<p class="told t-small ink-2">
           {t.note.say}
@@ -264,6 +284,26 @@
     order: 1;
     text-wrap: pretty;
   }
+  /* What it speaks stands over the copy that will play, a line of its own. */
+  .how > .spoken {
+    order: -1;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  /* Beside the watchlist a drawing is enough; the words are there for a screen reader, and on a phone under the drawing. */
+  .side > :global(.say) {
+    width: calc(var(--control) + 0.5rem);
+    padding: 0;
+    gap: 0;
+  }
+  .side > :global(.say) :global(.words) {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    white-space: nowrap;
+  }
   .link {
     min-height: 1.75rem;
     text-decoration: underline;
@@ -309,13 +349,22 @@
       width: 100%;
       justify-content: center;
     }
-    /* Four things to do in one row: a drawing with its word under it. */
+    /* What can be done with it, four to a row: a drawing with its word under it. */
     :global(:root:not([data-tv])) .side {
       display: grid;
-      grid-auto-columns: minmax(0, 1fr);
-      grid-auto-flow: column;
+      grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
       gap: 0;
       width: 100%;
+    }
+    :global(:root:not([data-tv])) .side > :global(.say) {
+      width: auto;
+    }
+    :global(:root:not([data-tv])) .side > :global(.say) :global(.words) {
+      position: static;
+      overflow: visible;
+      clip-path: none;
+      width: auto;
+      height: auto;
     }
     :global(:root:not([data-tv])) .side > :global(.button) {
       flex-direction: column;

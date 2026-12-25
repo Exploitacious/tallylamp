@@ -56,7 +56,12 @@
         begins ? (on && begins <= now ? `Started ${clockTime(begins, h24)}` : around(begins, now, h24)) : '',
       ];
     }
-    return [KIND[card.kind] ?? '', card.year ? String(card.year) : '', card.kind === 'show' ? '' : (card.sub ?? '')];
+    return [
+      KIND[card.kind] ?? '',
+      card.year ? String(card.year) : '',
+      card.speech ?? '',
+      card.kind === 'show' ? '' : (card.sub ?? ''),
+    ];
   });
   const art = $derived(
     card.kind === 'channel' || card.kind === 'program' || event

@@ -39,12 +39,18 @@
     <Poster {card} {width} {eager} />
     <span class="title t-label cut">{card.title}</span>
     <span class="facts t-small num">
-      {#if card.year}<span>{card.year}</span>{/if}
-      {#if card.rating}<span class="rate"><Icon name="starOn" size={0.6875} />{card.rating.toFixed(1)}</span>{/if}
-      {#if card.badges}<span class="spec">{card.badges.filter((b) => /4K|HDR/.test(b)).join(' ')}</span>{/if}
-      {#if seen}<span class="rate">
-          <Icon name="check" size={0.8125} /><span class={width < 150 ? 'vh' : ''}>Watched</span>
-        </span>{/if}
+      <!-- A pick says why it is here. Else: the year, what is spoken when it is not theirs, and whatever fits after. -->
+      {#if card.why}<span class="cut">{card.why}</span>{:else}
+        {#if card.year}<span>{card.year}</span>{/if}
+        {#if card.speech}<span class="said">{card.speech}</span>{/if}
+        {#if card.rating}<span class="rate stars">
+            <Icon name="starOn" size={0.6875} />{card.rating.toFixed(1)}
+          </span>{/if}
+        {#if card.badges}<span class="spec">{card.badges.filter((b) => /4K|HDR/.test(b)).join(' ')}</span>{/if}
+        {#if seen}<span class="rate">
+            <Icon name="check" size={0.8125} /><span class={width < 150 ? 'vh' : ''}>Watched</span>
+          </span>{/if}
+      {/if}
     </span>
   </a>
   {#if near}
@@ -99,14 +105,26 @@
   .title {
     margin-top: 0.625rem;
   }
+  /* One line: what does not fit whole goes to a second one, which is not shown. */
   .facts {
     display: flex;
-    gap: 0.625rem;
-    min-height: var(--t-small-l);
+    flex-wrap: wrap;
+    gap: 1rem 0.625rem;
+    height: var(--t-small-l);
     margin-top: 0.125rem;
     color: var(--ink-2);
     white-space: nowrap;
     overflow: hidden;
+  }
+  /* What is spoken in it, when that is not theirs, comes before the stars, and in place of what is in the file. */
+  .said {
+    color: var(--ink-1);
+  }
+  .said ~ .stars {
+    order: 1;
+  }
+  .said ~ .spec {
+    display: none;
   }
   /* What is known to be in the file: a word, never a stamp on the picture. */
   .spec {

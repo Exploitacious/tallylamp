@@ -10,6 +10,7 @@ import type {
 } from '../src/lib/api/types';
 import type { Channel, Event, Program, Title } from '../src/lib/api/model';
 import { midnight, now } from './clock.ts';
+import { LANG } from './languages.ts';
 import { tone, type Logo } from './art.ts';
 import { hash, Rand, slug } from './rand.ts';
 import {
@@ -121,6 +122,15 @@ for (const c of COUNTRIES)
 for (const s of SHOWS_BY_HAND.slice(0, 22)) channel(`24/7 ${s.split('|')[0]}`, { hue: 'general' }, { type: 'loop' });
 for (let i = 1; i <= 30; i++)
   channel(`Fieldhouse+ ${i}`, { hue: 'sport' }, { type: 'slot', slotLabel: `Fieldhouse+ ${i}` });
+// Channels in other languages, for the guide's "Other languages".
+for (const [name, lang, country] of [
+  ['Canal Sol', 'es', 'MX'],
+  ['Noticias Norte', 'es', 'MX'],
+  ['Cine Azul', 'es', 'MX'],
+  ['Télé Rivage', 'fr', 'FR'],
+  ['Vingt Heures', 'fr', 'FR'],
+] as const)
+  channel(name, { hue: lang === 'fr' ? 'general' : 'film' }, { lang }, country);
 // The provider's numbering is chaos; ours is dense, the everyday lineup first.
 [...channels]
   .sort((a, b) => Number(mineKeys.has(b.model.key)) - Number(mineKeys.has(a.model.key)))
@@ -216,6 +226,10 @@ export const plot = (r: Rand) => r.pick(PLOTS)(r);
 export interface Built {
   title: Title;
   episodes: number[]; // per season
+  /** Made in another language and subtitled in English. */
+  subs?: boolean;
+  /** Written by hand for a purpose, at the end of every list. */
+  planted?: boolean;
 }
 const films: Built[] = [];
 const shows: Built[] = [];
@@ -300,6 +314,7 @@ const SHAPES: ((r: Rand) => string)[] = [
 /** Titles that are hard to draw, for looking at a page at its worst. They sit at the end of every list. */
 function plant(kind: 'film' | 'show', name: string, genre: string, change: Partial<Title>, episodes?: number[]) {
   const b = build(kind, name, genre, 9999, new Rand(`plant:${name}`))!;
+  b.planted = true;
   Object.assign(b.title, change);
   for (const k of Object.keys(change) as (keyof Title)[]) if (change[k] === undefined) delete b.title[k];
   if (episodes) b.episodes = episodes;
@@ -324,6 +339,26 @@ plant(
   [22, 22, 24, 22, 18, 22, 22, 22, 24, 22, 13, 10],
 );
 plant('show', 'Three Quiet Rooms', 'Documentary', { posterId: undefined, backdropId: undefined, langs: ['en'] }, [4]);
+// Some of what is not in English was made elsewhere and has English subtitles; the rest has none.
+for (const b of [...films, ...shows]) {
+  const lang = b.title.langs?.[0];
+  if (!lang || lang === 'en') continue;
+  b.title.orig = lang;
+  b.subs = hash(b.title.key) % 3 === 0;
+}
+/** From elsewhere, with names that belong to nobody: subtitled, dubbed, and one with neither. */
+function abroad(kind: 'film' | 'show', name: string, genre: string, orig: string, spoken: string, subs: boolean) {
+  const b = plant(kind, name, genre, { orig, langs: [spoken], year: 2021 }, kind === 'show' ? [8, 8] : undefined);
+  b.title.posterId = `p-${b.title.key}`;
+  for (const c of b.title.copies) Object.assign(c, { lang: spoken, rawName: `${spoken.toUpperCase()} - ${name}` });
+  b.subs = subs;
+}
+abroad('film', 'The Salt Orchard', 'Drama', 'ko', 'ko', true);
+abroad('show', 'Paper Lantern District', 'Crime', 'ko', 'ko', true);
+abroad('film', 'Ferry Street Nine', 'Thriller', 'ko', 'en', false);
+abroad('film', 'The Lighthouse Clerk', 'Mystery', 'ja', 'ja', true);
+abroad('show', 'The Glass Harbor', 'Drama', 'fr', 'fr', true);
+abroad('film', 'Winter in the Valley', 'Drama', 'tr', 'tr', false);
 export const allFilms: readonly Built[] = films;
 export const allShows: readonly Built[] = shows;
 
@@ -405,10 +440,7 @@ export function titlePage(b: Built): TitlePage {
   const t = b.title;
   const copies: CopyLine[] = t.copies.map((c, i) => ({
     source: c.source,
-    label: [
-      ({ en: 'English', fr: 'French', es: 'Spanish' } as Record<string, string>)[c.lang ?? 'en'],
-      ...(c.tags ?? []).filter((x) => x !== '4K'),
-    ].join(', '),
+    label: [LANG[c.lang ?? 'en'], ...(c.tags ?? []).filter((x) => x !== '4K')].join(', '),
     spec: c.tags?.includes('4K') ? '2160p' : i === 1 ? '720p' : '1080p',
     rawName: c.rawName,
     best: i === 0,
@@ -521,13 +553,17 @@ export function channelCard(c: Chan, at = now()): Card {
   };
 }
 
-export function scopes(favorites: number, lists: Scope[]): Scope[] {
+const foreign = (c: Chan, mine: readonly string[]) => !!c.model.lang && !mine.includes(c.model.lang);
+
+export function scopes(favorites: number, lists: Scope[], mine: readonly string[] = ['en']): Scope[] {
   const n = (f: (c: Chan) => boolean) => channels.filter(f).length;
+  const others = n((c) => foreign(c, mine));
   const linear = (c: Chan) => c.model.type === 'linear' && c.model.country === 'US';
   return [
     { id: 'fav', name: 'Favorites', kind: 'personal', count: favorites },
     { id: 'mine', name: 'My channels', kind: 'lineup', count: mineKeys.size },
     { id: 'local', name: 'Local', kind: 'lineup', count: n((c) => c.model.type === 'local') },
+    ...(others ? [{ id: 'other-languages', name: 'Other languages', kind: 'personal', count: others }] : []),
     ...lists,
     ...(
       [
@@ -557,7 +593,9 @@ export function inScope(
   scope: string,
   favorites: readonly string[],
   lists: ReadonlyMap<string, readonly string[]>,
+  mine: readonly string[] = ['en'],
 ): Chan[] {
+  if (scope === 'other-languages') return channels.filter((c) => foreign(c, mine));
   const pick = (keys: readonly string[]) => keys.map((k) => byKey.get(k)).filter((c): c is Chan => !!c);
   if (scope === 'fav') return pick(favorites);
   if (scope === 'mine')

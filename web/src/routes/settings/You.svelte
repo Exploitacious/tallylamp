@@ -87,6 +87,26 @@
       onchange={(languages) => set({ languages })}
     />
   </Item>
+  <Item id="follow">
+    <Select
+      label="What lists show"
+      value={p.follow}
+      options={[
+        { value: 'all', label: 'Everything', note: 'Whatever language it is in' },
+        {
+          value: 'read',
+          label: 'Spoken or subtitled in my languages',
+          note: 'The usual. Leaves out what you could not follow',
+        },
+        {
+          value: 'spoken',
+          label: 'Only what is spoken in my languages',
+          note: 'Dubbed counts, subtitles alone do not',
+        },
+      ]}
+      onchange={(follow) => set({ follow })}
+    />
+  </Item>
   {#if p.subtitles !== 'off' && p.subtitles !== 'auto'}
     <Item id="subtitles-when">
       <Select

@@ -140,7 +140,7 @@ async function call<R>(
 export const get = <R>(path: string, query?: Values, o: CallOptions = {}) => call<R>('GET', path, query, undefined, o);
 export const post = <R>(path: string, body?: unknown, o: CallOptions = {}) => call<R>('POST', path, undefined, body, o);
 export const put = <R>(path: string, body?: unknown, o: CallOptions = {}) => call<R>('PUT', path, undefined, body, o);
-const del = <R>(path: string, o: CallOptions = {}) => call<R>('DELETE', path, undefined, undefined, o);
+export const del = <R>(path: string, o: CallOptions = {}) => call<R>('DELETE', path, undefined, undefined, o);
 
 export interface GuideQuery {
   scope: string;

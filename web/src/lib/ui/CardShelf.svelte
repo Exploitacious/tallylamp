@@ -26,7 +26,10 @@
   const height = $derived(
     row.shape === 'poster' ? width * 1.5 + 2.875 : row.shape === 'wide' ? width * 0.5625 + 2.875 : 8.25,
   );
-  const cards = $derived(row.id === 'continue' ? row.cards.filter((c) => !marks.removed(c.key)) : row.cards);
+  /** What was just put away is gone from the row at once, before the server has answered. */
+  const cards = $derived(
+    row.cards.filter((c) => marks.taste(c) !== 'less' && !(row.id === 'continue' && marks.removed(c.key))),
+  );
 </script>
 
 <Shelf

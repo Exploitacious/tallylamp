@@ -10,6 +10,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Channels in other languages (Telemundo, ICI Télé and the like) leave the lineup, the genres and the countries for a list of their own, "Other languages" in the guide. Favorites, your lists and the provider's groups keep them.
 - A language by its name on the wall also has what was made in it, not only copies labelled with it.
 - The search counted what it holds back twice when it had to try a word again.
+- Movies and shows that you could not follow are left out of lists, and a wall says how many, with "Show them". Settings has "What lists show": everything, what is spoken or subtitled in your languages (usual), or only what is spoken in them. A poster and a title's page say what is spoken when it is not yours.
+- "More like this" and "Not for me" in the menu of a film or show and on its page. "Not for me" takes it off your shelves, with Undo. Home has rows of picks that say why, and with little to go by asks "What do you like?". Settings has "What you like": genres to leave out, what you said, and Start over.
+- The guide has "Other languages" for channels that are not spoken in yours.
+- A title page no longer breaks when its cast names somebody twice.
 
 ## [0.1.0] - not yet released
 
