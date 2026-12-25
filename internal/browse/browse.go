@@ -21,6 +21,7 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/img"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/store"
+	"github.com/Exploitacious/tallylamp/internal/taste"
 )
 
 // House is what the playing side of the server knows and a page shows. All of it
@@ -128,9 +129,15 @@ type person struct {
 	marks     store.Marks
 	watched   []store.Watched // the last few months, newest first
 	watchedAt time.Time
+	judged    []store.Verdict // what they said about films and shows, newest first
+	verdicts  map[string]bool // the same by key; true: not for them
+	sat       map[string]bool // films and shows they gave a quarter of an hour
 
 	mu   sync.Mutex
 	seen map[*catalog.Wall]catalog.Bits
+
+	taste   *taste.Profile
+	tasteOf *taste.Index
 }
 
 // Reach is how far a profile sees into the catalog.
@@ -172,6 +179,7 @@ func (b *Browse) person(ctx context.Context, id string) (*person, error) {
 		func() (err error) { hidden, err = b.st.Hidden(ctx, id); return },
 		func() (err error) { p.follows, err = b.st.Follows(ctx, id); return },
 		func() (err error) { p.reminders, err = b.st.Reminders(ctx, id); return },
+		func() (err error) { p.judged, err = b.st.Verdicts(ctx, id); return },
 		func() (err error) { p.lists, err = b.st.Lists(ctx, id); return },
 		func() (err error) { p.marks, err = b.st.SeenMarks(ctx, id); return },
 		func() (err error) {
@@ -184,6 +192,17 @@ func (b *Browse) person(ctx context.Context, id string) (*person, error) {
 	} {
 		if err := read(); err != nil {
 			return nil, fmt.Errorf("browse: reading what a person saved: %w", err)
+		}
+	}
+	p.verdicts, p.sat = map[string]bool{}, map[string]bool{}
+	for _, it := range p.judged {
+		p.verdicts[it.Key] = it.Less
+	}
+	gave := map[string]float64{}
+	for _, w := range p.watched {
+		root, _ := catalog.Root(b.st.Resolve(w.Key))
+		if gave[root] += w.Secs; gave[root] >= 15*60 {
+			p.sat[root] = true
 		}
 	}
 	for _, it := range p.favorites {

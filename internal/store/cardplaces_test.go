@@ -1,6 +1,7 @@
 package store
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -43,5 +44,25 @@ func TestCardPlacesFollowEveryWrite(t *testing.T) {
 	save(keys[0], 5390, true) // the end: watched, and no place any more
 	if got := look(keys[0]); got != 0 {
 		t.Fatalf("a finished film has a place: %v", got)
+	}
+}
+
+// A house that starts again and is only looked at has written nothing yet.
+func TestCardPlacesBeforeAnyWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lamp.db")
+	first, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := s.CardPlaces(ctx, "sam", []string{"m:a"}); err != nil {
+		t.Fatal(err)
 	}
 }

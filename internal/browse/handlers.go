@@ -41,6 +41,9 @@ func (b *Browse) Routes(s *api.Server) {
 		}
 		return answer(w, r)(b.Program(r.Context(), who.Viewer(), r.PathValue("key"), int64(start)))
 	})
+	s.Handle("GET /api/taste", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
+		return answer(w, r)(b.Taste(r.Context(), who.Viewer()))
+	})
 	s.Handle("GET /api/tune", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return answer(w, r)(b.Tune(r.Context(), who.Viewer(), r.URL.Query().Get("n")))
 	})

@@ -225,12 +225,22 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 			wanted = append(wanted, c)
 		}
 	}
-	add("new-films", "New movies", "poster", v.fill(on, films, p.fresh[model.Film], homeTitles, true), "/movies/all?sort=new", 4)
+	name = "Picked for you"
+	if v.who.Name != "" {
+		name = "Picked for " + v.who.Name
+	}
+	add("picked", name, "poster", v.picks(on, homeTitles), "", 6)
+	add("new-films", "New movies", "poster", v.deal(on, films, v.suit(films, p.fresh[model.Film]), homeTitles, true), "/movies/all?sort=new", 4)
 	add("new-episodes", "New episodes of your shows", "wide", newEpisodes, "/library/continue", 1)
 	add("watchlist", "From your watchlist", "poster", wanted, "/library/watchlist", 1)
-	add("new-shows", "New shows", "poster", v.fill(on, shows, p.fresh[model.Show], homeTitles, true), "/shows/all?sort=new", 4)
-	if id, title, cards := v.because(on); len(cards) > 0 {
-		add(id, title, "poster", cards, "", 5)
+	add("new-shows", "New shows", "poster", v.deal(on, shows, v.suit(shows, p.fresh[model.Show]), homeTitles, true), "/shows/all?sort=new", 4)
+	for k, b := range v.because() {
+		w, _ := v.wall(b.of.Kind)
+		id := "because"
+		if k > 0 {
+			id = "because-2"
+		}
+		add(id, b.say+b.of.Name, "poster", v.deal(on, w, v.alike(b.of), homeTitles, true), "", 5)
 	}
 	genres := v.genres(p.genre[model.Film])
 	for k, slug := range genres[:min(len(genres), homeGenres)] {
@@ -239,7 +249,7 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 			w, kind, tail, path = shows, model.Show, " shows", "/shows/all?genre="
 		}
 		name := first(genreNames[slug], p.names[slug])
-		add("genre-"+slug, name+tail, "poster", v.fill(on, w, v.today(slug, p.genre[kind][slug]), homeTitles, true), path+slug, 5)
+		add("genre-"+slug, name+tail, "poster", v.deal(on, w, v.suit(w, v.today(slug, p.genre[kind][slug])), homeTitles, true), path+slug, 5)
 	}
 	return rows
 }
@@ -367,19 +377,46 @@ func (v *view) tonight() []int32 {
 	return out
 }
 
-// because is a shelf like the last thing they finished.
-func (v *view) because(on shown) (id, title string, cards []api.Card) {
+// cause is a title that a shelf is made for.
+type cause struct {
+	of  *model.Title
+	say string
+}
+
+// because finds what to make shelves like: the last thing they gave some time, and something they
+// saved or said they like, another one every day.
+func (v *view) because() []cause {
+	var out []cause
 	for _, h := range v.p.watched[:min(len(v.p.watched), 60)] {
 		root, _ := catalog.Root(v.s.Resolve(h.Key))
 		i, ok := v.s.TitleAt(root)
-		if !ok || h.Secs < 1200 || !v.may(root) || v.at.Unix()-h.At > 30*24*3600 {
+		if !ok || h.Secs < 1200 || !v.may(root) || v.p.verdicts[root] || v.at.Unix()-h.At > 30*24*3600 {
 			continue
 		}
-		t := &v.s.Titles.All[i]
-		w, _ := v.wall(t.Kind)
-		return "because", "Because you watched " + t.Name, v.fill(on, w, v.alike(t), homeTitles, true)
+		out = append(out, cause{&v.s.Titles.All[i], "Because you watched "})
+		break
 	}
-	return "", "", nil
+	var said []cause
+	for _, it := range v.p.judged {
+		if t, ok := v.s.Title(v.s.Resolve(it.Key)); ok && !it.Less && v.may(t.Key) {
+			said = append(said, cause{t, "Because you like "})
+		}
+	}
+	for _, it := range v.p.watchlist {
+		if t, ok := v.s.Title(v.s.Resolve(it.Key)); ok && !v.p.verdicts[t.Key] && v.may(t.Key) {
+			said = append(said, cause{t, "Because you saved "})
+		}
+	}
+	if len(said) < 4 { // with fewer it would be the same one again and again
+		return out
+	}
+	slices.SortStableFunc(said, func(a, b cause) int { return cmp.Compare(v.luck("because", a.of.Key), v.luck("because", b.of.Key)) })
+	for _, c := range said {
+		if len(out) == 0 || c.of.Key != out[0].of.Key {
+			return append(out, c)
+		}
+	}
+	return out
 }
 
 // ---- the lead ----
@@ -448,13 +485,14 @@ func (v *view) newest(ctx context.Context) *api.Lead {
 	var spare *api.Lead
 	const looked = 6
 	films, _ := v.wall(model.Film)
-	for k, i := range p.fresh[model.Film] {
-		if k == looked {
-			break
-		}
+	looks := 0
+	for _, i := range v.suit(films, p.fresh[model.Film]) {
 		t := films.Titles[i]
-		if v.p.marks[t.Key].Seen {
+		if v.p.marks[t.Key].Seen || v.unwanted(&t) || v.abroad(&t) {
 			continue
+		}
+		if looks++; looks > looked {
+			break
 		}
 		if d, ok := v.b.cat.Detail(ctx, t.Key); ok {
 			t = d.Over(t)
@@ -471,7 +509,7 @@ func (v *view) newest(ctx context.Context) *api.Lead {
 	}
 	shows, _ := v.wall(model.Show)
 	for _, i := range p.fresh[model.Show] {
-		if t := &shows.Titles[i]; t.BackdropID != "" && t.Plot != "" && !v.p.marks[t.Key].Seen {
+		if t := &shows.Titles[i]; t.BackdropID != "" && t.Plot != "" && !v.p.marks[t.Key].Seen && !v.unwanted(t) && !v.abroad(t) {
 			c := v.titleCard(t)
 			c.Play = &api.Target{Key: t.Key}
 			return &api.Lead{Card: c, Reason: name, Action: "Play", Plot: t.Plot}

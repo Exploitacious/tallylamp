@@ -490,3 +490,60 @@ func TestCopiesInPlainWords(t *testing.T) {
 		t.Errorf("after going back: %+v", p.Copies[0])
 	}
 }
+
+// shelf finds a row by its id.
+func shelf(h *api.Home, id string) *api.Row {
+	for i := range h.Rows {
+		if h.Rows[i].ID == id {
+			return &h.Rows[i]
+		}
+	}
+	return nil
+}
+
+func TestVerdictsAndGenresLeftOut(t *testing.T) {
+	w := newWorld(t)
+	home := func() *api.Home {
+		h, err := w.b.Home(ctx, w.sam)
+		w.ok(err)
+		return h
+	}
+	on := func(h *api.Home, key string) bool {
+		return slices.ContainsFunc(h.Rows, func(r api.Row) bool {
+			return slices.ContainsFunc(r.Cards, func(c api.Card) bool { return c.Key == key })
+		})
+	}
+	if shelf(home(), "picked") != nil {
+		t.Error("picks for somebody nobody knows anything about")
+	}
+	key := shelf(home(), "new-films").Cards[0].Key
+	w.ok(w.st.Judge(ctx, "sam", key, true, store.Snap{Title: "x"}))
+	if on(home(), key) {
+		t.Errorf("%s is not for them and still on Home", key)
+	}
+	taste, err := w.b.Taste(ctx, w.sam)
+	w.ok(err)
+	if len(taste.Less) != 1 || taste.Less[0].Key != key || taste.Less[0].Taste != "less" {
+		t.Errorf("their verdicts: %+v", taste.Less)
+	}
+	page, err := w.b.Title(ctx, w.sam, key, copies.Ask{})
+	w.ok(err)
+	if page.Card.Taste != "less" {
+		t.Error("the page of a title does not say what they said about it")
+	}
+	w.ok(w.st.Unjudge(ctx, "sam", key))
+	if !on(home(), key) {
+		t.Error("taken back, and it did not come back")
+	}
+	for i := range 5 {
+		w.ok(w.st.Judge(ctx, "sam", fmt.Sprintf("m:bridge-of-oslo-%d-2026", 100+i), false, store.Snap{}))
+	}
+	picked := shelf(home(), "picked")
+	if picked == nil || picked.Title != "Picked for Sam" {
+		t.Fatalf("five verdicts and no picks: %+v", picked)
+	}
+	w.ok(w.st.SetPrefs(ctx, "sam", map[string]any{"without": []string{"drama"}}))
+	if h := home(); shelf(h, "picked") != nil || shelf(h, "genre-drama") != nil {
+		t.Error("dramas are left out and there is a shelf of them")
+	}
+}

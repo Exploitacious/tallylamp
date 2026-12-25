@@ -1,12 +1,14 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -177,6 +179,59 @@ func (s *Store) Hide(ctx context.Context, profile, key string, snap Snap) error 
 // Unhide brings it back.
 func (s *Store) Unhide(ctx context.Context, profile, key string) error {
 	return s.remove(ctx, "hidden", profile, key)
+}
+
+// Verdict is what somebody said about a film or a show: "more" like it, or "less".
+type Verdict struct {
+	Item
+	Less bool
+}
+
+// Verdicts lists what somebody said about films and shows, newest first.
+func (s *Store) Verdicts(ctx context.Context, profile string) ([]Verdict, error) {
+	var out []Verdict
+	for _, less := range []bool{false, true} {
+		items, err := s.items(ctx, "SELECT key, snap, added FROM taste WHERE profile = ? AND verdict = ? ORDER BY added DESC, rowid DESC", profile, verdict(less))
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range items {
+			out = append(out, Verdict{Item: it, Less: less})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Verdict) int { return cmp.Compare(b.Added, a.Added) })
+	return out, nil
+}
+
+func verdict(less bool) string {
+	if less {
+		return "less"
+	}
+	return "more"
+}
+
+// Judge keeps a verdict. The last one counts.
+func (s *Store) Judge(ctx context.Context, profile, key string, less bool, snap Snap) error {
+	body, err := encodeSnap(snap)
+	if err != nil {
+		return err
+	}
+	_, err = s.exec(ctx, `INSERT INTO taste (profile, key, verdict, snap, added) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (profile, key) DO UPDATE SET verdict = excluded.verdict, added = excluded.added,
+			snap = CASE WHEN excluded.snap = '{}' THEN snap ELSE excluded.snap END`,
+		profile, s.Resolve(key), verdict(less), body, s.now().Unix())
+	return s.touched(profile, err)
+}
+
+// Unjudge takes a verdict back.
+func (s *Store) Unjudge(ctx context.Context, profile, key string) error {
+	return s.remove(ctx, "taste", profile, key)
+}
+
+// ForgetVerdicts takes all of them back.
+func (s *Store) ForgetVerdicts(ctx context.Context, profile string) error {
+	_, err := s.exec(ctx, "DELETE FROM taste WHERE profile = ?", profile)
+	return s.touched(profile, err)
 }
 
 // Follows lists followed teams.
