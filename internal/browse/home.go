@@ -229,27 +229,27 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 	if v.who.Name != "" {
 		name = "Picked for " + v.who.Name
 	}
-	add("picked", name, "poster", v.picks(on, homeTitles), "", 6)
-	add("new-films", "New movies", "poster", v.deal(on, films, v.suit(films, p.fresh[model.Film]), homeTitles, true), "/movies/all?sort=new", 4)
+	add("picked", name, "poster", v.picks(ctx, on, homeTitles), "", 6)
+	add("new-films", "New movies", "poster", v.deal(ctx, on, films, v.suit(ctx, films, p.fresh[model.Film]), homeTitles, true), "/movies/all?sort=new", 4)
 	add("new-episodes", "New episodes of your shows", "wide", newEpisodes, "/library/continue", 1)
 	add("watchlist", "From your watchlist", "poster", wanted, "/library/watchlist", 1)
-	add("new-shows", "New shows", "poster", v.deal(on, shows, v.suit(shows, p.fresh[model.Show]), homeTitles, true), "/shows/all?sort=new", 4)
+	add("new-shows", "New shows", "poster", v.deal(ctx, on, shows, v.suit(ctx, shows, p.fresh[model.Show]), homeTitles, true), "/shows/all?sort=new", 4)
 	for k, b := range v.because() {
 		w, _ := v.wall(b.of.Kind)
 		id := "because"
 		if k > 0 {
 			id = "because-2"
 		}
-		add(id, b.say+b.of.Name, "poster", v.deal(on, w, v.alike(b.of), homeTitles, true), "", 5)
+		add(id, b.say+b.of.Name, "poster", v.deal(ctx, on, w, v.alike(b.of), homeTitles, true), "", 5)
 	}
-	genres := v.genres(p.genre[model.Film])
+	genres := v.genres(ctx, p.genre[model.Film])
 	for k, slug := range genres[:min(len(genres), homeGenres)] {
 		w, kind, tail, path := films, model.Film, "", "/movies/all?genre="
 		if k%2 == 1 && len(p.genre[model.Show][slug]) >= 12 { // half of what people watch is shows
 			w, kind, tail, path = shows, model.Show, " shows", "/shows/all?genre="
 		}
 		name := first(genreNames[slug], p.names[slug])
-		add("genre-"+slug, name+tail, "poster", v.deal(on, w, v.suit(w, v.today(slug, p.genre[kind][slug])), homeTitles, true), path+slug, 5)
+		add("genre-"+slug, name+tail, "poster", v.deal(ctx, on, w, v.suit(ctx, w, v.today(slug, p.genre[kind][slug])), homeTitles, true), path+slug, 5)
 	}
 	return rows
 }
@@ -486,7 +486,7 @@ func (v *view) newest(ctx context.Context) *api.Lead {
 	const looked = 6
 	films, _ := v.wall(model.Film)
 	looks := 0
-	for _, i := range v.suit(films, p.fresh[model.Film]) {
+	for _, i := range v.suit(ctx, films, p.fresh[model.Film]) {
 		t := films.Titles[i]
 		if v.p.marks[t.Key].Seen || v.unwanted(&t) || v.abroad(&t) {
 			continue

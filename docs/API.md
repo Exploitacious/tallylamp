@@ -147,10 +147,10 @@ Browsing, in detail:
   everything new.
 - `Prefs.follow` decides what the walls, the shelves, the picks and the search leave out: `read` (the default) what is neither spoken in the person's languages nor has subtitles in them, `spoken` also what
   only has subtitles, `all` nothing. It works on what has a copy labelled with one of their languages; the other copies are held back by their label, as ever. What nobody knows about stays, and so does what the person saved,
-  watched or marked. The page of a title is always there. `held` in `/api/browse/*` counts what the wall left out; `lang=any` has it, and so has a language by its name, which means copies labelled with it and what
+  watched or marked. A film that was made in another language and whose label promises nothing stays too, because every third of them has English after all, but it is on no shelf until its file was read. The page of a title is always there. `held` in `/api/browse/*` counts what the wall left out; `lang=any` has it, and so has a language by its name, which means copies labelled with it and what
   was made in it. The search counts it in `hidden`, and `all=1` has it.
 - `Card.speech` is the language that is spoken in a film or show when it is not one of theirs ("Korean"); dubbed ones have none. `TitlePage.speech` is a sentence: "Korean with English subtitles", "Japanese, dubbed
-  in English", "Turkish. No English sound or subtitles that we know of".
+  in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".
 - Channels in a language that is not theirs are in none of the scopes of the lineup, genres and countries, unless `follow` is `all`. Favorites, their own lists and the provider's groups keep them, and the scope
   `other-languages` lists them; `/api/scopes` names it when there is something in it. `Channel.lang` is empty when nobody can say, and such a channel stays where it is.
 - `on` in `/api/titles/{key}` is what the screen can do, words joined by dots: `mse`, `hls`, `hevc`, `hevc10`, `av1`, `ac3`, `eac3`, `hdr`, `maps` (no HDR, but it fits HDR to itself), `dv`, `c6` (channels of sound),

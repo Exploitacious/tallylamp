@@ -120,7 +120,7 @@ export interface Prefs {
   /**
    * Follow is what lists leave out because this person could not follow it: "read" what has
    * neither their languages nor subtitles in them, "spoken" everything that is not spoken in them
-   * (dubbed is spoken), "all" nothing. What nobody knows about stays.
+   * (dubbed is spoken), "all" nothing. What nobody knows about stays in lists, but not on shelves.
    */
   follow: string;
   /**
@@ -517,7 +517,7 @@ export interface TitlePage {
   line?: string;
   /**
    * Speech is said when it was not made in a language of theirs: "Korean with English subtitles",
-   * "Japanese, dubbed in English", "Turkish. No English sound or subtitles that we know of".
+   * "Japanese, dubbed in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".
    */
   speech?: string;
   /**

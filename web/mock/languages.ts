@@ -33,5 +33,5 @@ export function speechLine(b: Built, mine: readonly string[]): string {
   const theirs = name(mine[0] ?? 'en');
   if (spoken(b, mine)) return `${name(orig)}, dubbed in ${theirs}`;
   if (b.subs && mine.includes('en')) return `${name(orig)} with English subtitles`;
-  return `${name(orig)}. No ${theirs} sound or subtitles that we know of`;
+  return `${name(orig)}. No ${theirs} sound or subtitles in it`;
 }

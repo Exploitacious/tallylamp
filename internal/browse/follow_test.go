@@ -113,7 +113,7 @@ func TestWhatSomebodyCannotFollowLeavesTheLists(t *testing.T) {
 		}
 	}
 	w.prefer(w.sam, func(p *api.Prefs) { p.Follow = "read" })
-	for key, want := range map[string]string{ferry: "Korean. No English sound or subtitles that we know of", quay: "Turkish with English subtitles", orchard: ""} {
+	for key, want := range map[string]string{ferry: "Korean. No English sound or subtitles in it", quay: "Turkish with English subtitles", orchard: ""} {
 		p, err := w.b.Title(ctx, w.sam, key, copies.Ask{})
 		w.ok(err)
 		if p.Speech != want {
@@ -121,8 +121,14 @@ func TestWhatSomebodyCannotFollowLeavesTheLists(t *testing.T) {
 		}
 	}
 
-	// Nobody has looked at this one: that it was made in Korean is enough, and Korean by its name has it.
-	for lang, want := range map[string]string{"": "0 +1", "ko": "1 +0", "fr": "0 +0"} {
+	// Nobody has looked at this one. Many like it have English subtitles that no label mentions, so it
+	// stays in the lists, but no shelf promises it.
+	if h, err := w.b.Shelves(ctx, w.sam, model.Film); err != nil || slices.ContainsFunc(h, func(r api.Row) bool {
+		return slices.ContainsFunc(r.Cards, func(c api.Card) bool { return c.Key == "m:parasite-2019" })
+	}) {
+		t.Errorf("a shelf has a film of which nobody knows whether they can follow it (%v)", err)
+	}
+	for lang, want := range map[string]string{"": "1 +0", "ko": "1 +0", "fr": "0 +0"} {
 		p, err := w.b.Wall(ctx, w.sam, WallAsk{Kind: model.Film, Words: "parasite", Lang: lang})
 		w.ok(err)
 		if got := fmt.Sprint(p.Total, " +", p.Held); got != want {

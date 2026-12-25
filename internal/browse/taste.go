@@ -9,6 +9,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/catalog"
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/taste"
 	"github.com/Exploitacious/tallylamp/internal/text"
@@ -21,13 +22,26 @@ import (
 const usualFilm = 110 * 60
 
 // seeds is what somebody showed of their taste.
-func (v *view) seeds() []taste.Seed {
+func (v *view) seeds(ctx context.Context) []taste.Seed {
 	var out []taste.Seed
+	full := map[string]*model.Title{}
 	add := func(key string, w float64, quiet bool) {
 		root, _ := catalog.Root(v.s.Resolve(key))
-		if t, ok := v.s.Title(root); ok && !t.Adult {
-			out = append(out, taste.Seed{Title: t, Weight: w, Quiet: quiet})
+		t, ok := v.s.Title(root)
+		if !ok || t.Adult {
+			return
 		}
+		if full[root] == nil {
+			full[root] = t
+			// The lists have the genres of the provider's shelf, and one called "Drama & Romance" makes
+			// a love story of The Godfather. What was told about the title itself is better.
+			if d, ok := v.b.cat.Detail(ctx, root); ok && len(d.Genres) > 0 {
+				x := *t
+				x.Genres = d.Genres
+				full[root] = &x
+			}
+		}
+		out = append(out, taste.Seed{Title: full[root], Weight: w, Quiet: quiet})
 	}
 	type sitting struct {
 		secs float64
@@ -88,19 +102,25 @@ func (v *view) seeds() []taste.Seed {
 }
 
 // taste is what they like, over the titles that may stand on their shelves.
-func (v *view) taste() *taste.Profile {
+func (v *view) taste(ctx context.Context) *taste.Profile {
 	x := v.picked().index
 	v.p.mu.Lock()
 	defer v.p.mu.Unlock()
 	if v.p.taste == nil || v.p.tasteOf != x {
-		v.p.taste, v.p.tasteOf = x.Profile(v.seeds(), func(l string) bool { return slices.Contains(v.p.prefs.Languages, l) }), x
+		v.p.taste, v.p.tasteOf = x.Profile(v.seeds(ctx), func(l string) bool { return copies.Understood(l, v.p.prefs.Languages) }), x
 	}
 	return v.p.taste
 }
 
-// abroad reports whether a title was made in a language that is not theirs.
+// abroad reports whether a title was made in a language that is not theirs, or, when nobody knows
+// that, whether another one is spoken in it.
 func (v *view) abroad(t *model.Title) bool {
-	return t.Orig != "" && !slices.Contains(v.p.prefs.Languages, t.Orig)
+	if t.Orig != "" {
+		return !copies.Understood(t.Orig, v.p.prefs.Languages)
+	}
+	w, _ := v.wall(t.Kind)
+	i, ok := v.s.TitleAt(t.Key)
+	return ok && v.formats(w).Foreign.Has(i-w.First)
 }
 
 // unwanted reports whether somebody said they do not want to see a title, or its kind, on shelves.
@@ -131,8 +151,8 @@ func (v *view) knows(t *model.Title) bool {
 
 // suit puts a pool in the order of the person: mostly as it is, which is what makes the shelf what
 // it says it is, and partly by how well each title fits them.
-func (v *view) suit(w *catalog.Wall, pool []int32) []int32 {
-	p := v.taste()
+func (v *view) suit(ctx context.Context, w *catalog.Wall, pool []int32) []int32 {
+	p := v.taste(ctx)
 	if !p.Knows() || len(pool) < 3 {
 		return pool
 	}
@@ -174,9 +194,9 @@ func (v *view) luck(name, key string) float64 {
 }
 
 // picks is the shelf made for one person. It has nothing on it that they know already.
-func (v *view) picks(on shown, n int) []api.Card {
+func (v *view) picks(ctx context.Context, on shown, n int) []api.Card {
 	x := v.picked()
-	found := v.taste().Picks(taste.Ask{N: n,
+	found := v.taste(ctx).Picks(taste.Ask{N: n,
 		Want: func(i int) bool {
 			t := &v.s.Titles.All[x.at[i]]
 			return !on[t.Key] && !v.knows(t) && !v.unwanted(t) && !v.p.sat[t.Key]
@@ -210,7 +230,7 @@ func (b *Browse) Taste(ctx context.Context, who model.Viewer) (*api.Taste, error
 	if err != nil {
 		return nil, err
 	}
-	p, x := v.taste(), v.picked()
+	p, x := v.taste(ctx), v.picked()
 	out := &api.Taste{More: []api.Card{}, Less: []api.Card{}, Genres: []api.Facet{}, Offer: []api.Card{}, AllGenres: []api.Facet{}, From: p.From()}
 	for _, it := range v.p.judged {
 		root, _ := catalog.Root(v.s.Resolve(it.Key))
@@ -283,7 +303,7 @@ func (v *view) offer() []api.Card {
 
 // mostAbroad is how many of n cards may be from abroad on a shelf dealt from a pool. A shelf
 // that is about such titles, as Anime is, has all it wants.
-func (v *view) mostAbroad(w *catalog.Wall, pool []int32, n int) int {
+func (v *view) mostAbroad(ctx context.Context, w *catalog.Wall, pool []int32, n int) int {
 	if v.p.prefs.Follow == "all" {
 		return n
 	}
@@ -294,5 +314,5 @@ func (v *view) mostAbroad(w *catalog.Wall, pool []int32, n int) int {
 	if from*10 > len(pool)*6 {
 		return n
 	}
-	return int(math.Ceil(v.taste().Abroad() * float64(n)))
+	return int(math.Ceil(v.taste(ctx).Abroad() * float64(n)))
 }

@@ -169,6 +169,10 @@ While nobody watches or records, the house asks about titles by itself (`interna
 their languages, what is labelled 4K before the rest, 1,500 a day at most, with longer and longer rests when the engine has trouble. It uses no media connection, but an engine may pass the question on to the provider. What was told is laid
 over the lists at their next reading, so the walls and the search know it too; genres stay as the lists have them, because they decide what a child may see.
 
+**What only the file knows** (`internal/app/glances.go`). Of the foreign films and shows that a list calls English and says no more about, a third have English sound or subtitles and some have neither. From one to seven at night, after ten calm
+minutes, the house opens them one by one, the best known first, reads the header (`film.Store.Glance`) and lets go. It claims the line with the lowest priority, so whoever wants to watch takes it at once. 25 s lie between two, 400 is the most for a night, and five
+failures in a row end it for that night. `House.details` turns it off together with the job above.
+
 **What somebody likes** (`internal/taste`). Every film and show they watched, saved, marked or judged is one seed with a weight: a film to its end 1, one saved 0.8, "more like this" 1.5, "not for me" -2.
 A show counts 1.2 at most however long they sit in front of it, so a binge does not take over, and what was watched fades to a half every 90 days, down to a quarter. From the seeds come the genres they like and
 the titles others are held against; a title's place is made of both, its quality and its renown. "Picked for" on Home deals from that by rules: four cards for one seed at most, films and shows both, every

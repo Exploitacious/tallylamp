@@ -20,6 +20,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Home has a shelf of picks for each person, made from what they watched, saved and said, each with the title it is like. A second shelf goes by something they saved, another one every day.
 - "More like this" and "Not for me" on every film and show. The second takes it off the shelves, and some of what is like it. Settings shows what the picks go by, takes things back, and leaves out whole genres.
 - New, 4K and genre shelves lean toward what a person likes, and are no longer half full of titles made in languages they do not speak: a tenth, or as much as they watch of them.
+- At night, from one to seven, when nobody watches, the house looks into films and shows that were made in another language and do not say what they have: a few seconds each, 400 a night, the least important use of the line. After that
+  it knows which have English sound or subtitles.
 - The first page after a restart no longer fails when nothing had been saved since.
 - Channels keep surround sound: Dolby goes untouched to a screen that plays it, as 5.1 to one with the loudspeakers or somebody who always wants it (a new choice in Settings), and as a stereo mix with
   clear voices elsewhere. Commercials in stereo between programs in 5.1 no longer stop the player.

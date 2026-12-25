@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/bits"
 	"slices"
+	"sync"
 
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/text"
@@ -180,10 +181,17 @@ func (x *Index) like(a, b *thing) float64 {
 type Profile struct {
 	x      *Index
 	genre  [64]float64 // -1 to 1
+	backed [64]int     // by how many titles they like
 	likes  []seed      // heaviest first
 	less   []seed
 	from   int
-	abroad float64 // the share of what they like that was made in other languages
+	scores func() []score // of every title of the index, worked out once
+	abroad float64        // the share of what they like that was made in other languages
+}
+
+type score struct {
+	fits float64
+	near int32
 }
 
 type seed struct {
@@ -198,6 +206,14 @@ const seedsUsed = 40
 // ours tells the languages they understand.
 func (x *Index) Profile(seeds []Seed, ours func(lang string) bool) *Profile {
 	p := &Profile{x: x}
+	p.scores = sync.OnceValue(func() []score {
+		out := make([]score, len(x.things))
+		for i := range x.things {
+			s, near := p.score(&x.things[i])
+			out[i] = score{s, int32(near)}
+		}
+		return out
+	})
 	at := map[string]int{}
 	var all []seed
 	for _, s := range seeds {
@@ -230,6 +246,9 @@ func (x *Index) Profile(seeds []Seed, ours func(lang string) bool) *Profile {
 		for k, g := range s.t.Genres {
 			if b, ok := x.genres.of(g); ok {
 				p.genre[b] += s.weight / (1 + 0.5*float64(k))
+				if s.weight > 0 {
+					p.backed[b]++
+				}
 				n++
 			}
 		}
@@ -277,7 +296,7 @@ func (p *Profile) Abroad() float64 {
 }
 
 // Genres are the slugs of what they like, best first. Half of everything is a drama, so a rarer
-// kind says more.
+// kind says more. One title does not make a kind they like.
 func (p *Profile) Genres() []string {
 	type liked struct {
 		slug string
@@ -285,7 +304,7 @@ func (p *Profile) Genres() []string {
 	}
 	var all []liked
 	for b, w := range p.genre {
-		if w > 0.05 && b < len(p.x.genres.slug) && p.x.genres.slug[b] != "classic" { // a classic is no kind of story
+		if w > 0.05 && p.backed[b] > 1 && b < len(p.x.genres.slug) && p.x.genres.slug[b] != "classic" { // a classic is no kind of story
 			all = append(all, liked{p.x.genres.slug[b], w * math.Sqrt(p.x.rare[0][b])})
 		}
 	}
@@ -297,13 +316,6 @@ func (p *Profile) Genres() []string {
 	return out
 }
 
-// Score is how well a title of the index fits, about -1 to 1, and the title they liked that it
-// is most like: -1 when nothing is near enough to say so.
-func (p *Profile) Score(i int) (score float64, near int) {
-	h := &p.x.things[i]
-	return p.score(h)
-}
-
 // apart are kinds that are another thing to watch, whatever the story: who likes science fiction
 // may not want it drawn. They count against a title until somebody shows that they watch them.
 var apart = []string{"animation", "anime", "kids", "family", "documentary", "reality", "talk", "music"}
@@ -312,7 +324,9 @@ const strange = 0.15
 
 const nameable = 0.55 // as like as this, and people see it themselves
 
-func (p *Profile) score(h *thing) (score float64, near int) {
+// score is how well a title fits, about -1 to 1, and the title they liked that it is most like:
+// -1 when nothing is near enough to say so.
+func (p *Profile) score(h *thing) (fits float64, near int) {
 	near = -1
 	match, all := 0.0, 0.0
 	for set := h.genres; set != 0; set &= set - 1 {
@@ -390,9 +404,8 @@ func (p *Profile) Picks(a Ask) []Pick {
 	for k := range p.likes {
 		kinds[kindOf(p.likes[k].t)] += p.likes[k].weight
 	}
-	for i := range p.x.things {
-		h := &p.x.things[i]
-		s, near := p.score(h)
+	for i, is := range p.scores() {
+		h, s, near := &p.x.things[i], is.fits, int(is.near)
 		untried := h.first < 64 && math.Abs(p.genre[h.first]) < 0.05
 		if s < 0.25 && !(untried && h.good >= 7) || !a.Want(i) {
 			continue
@@ -407,7 +420,7 @@ func (p *Profile) Picks(a Ask) []Pick {
 	}
 	var out []Pick
 	used := make([]bool, len(deck))
-	seeds, genres, abroad, shows := map[int]int{}, map[uint8]int{}, 0, 0
+	seeds, genres, tried, abroad, shows := map[int]int{}, map[uint8]int{}, map[uint8]bool{}, 0, 0
 	scale := func(n int) int { return max(n*a.N/20, 1) }
 	for len(out) < a.N {
 		took := false
@@ -420,7 +433,7 @@ func (p *Profile) Picks(a Ask) []Pick {
 				if used[k] || a.Abroad(h.t) && (len(out) < calm || float64(abroad+1) > p.Abroad()*float64(a.N)) {
 					continue
 				}
-				if loose < 2 && (odd != c.new || c.near >= 0 && seeds[c.near] >= scale(perSeed) || genres[h.first] >= scale(perGenre)) {
+				if loose < 2 && (odd != c.new || c.new && tried[h.first] || c.near >= 0 && seeds[c.near] >= scale(perSeed) || genres[h.first] >= scale(perGenre)) {
 					continue
 				}
 				if loose == 0 && !odd && (h.t.Kind == model.Show) != wantShow {
@@ -433,6 +446,7 @@ func (p *Profile) Picks(a Ask) []Pick {
 					seeds[c.near]++
 				}
 				genres[h.first]++
+				tried[h.first] = tried[h.first] || c.new
 				if a.Abroad(h.t) {
 					abroad++
 				}

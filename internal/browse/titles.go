@@ -371,8 +371,8 @@ const calm = 4
 // deal is fill for the shelves that are there to be browsed: it also leaves out the genres they do
 // not want and, when unseen is set, what they have watched, and lets a few titles from abroad in
 // (mostAbroad), behind the first cards.
-func (v *view) deal(on shown, w *catalog.Wall, pool []int32, n int, unseen bool) []api.Card {
-	most := v.mostAbroad(w, pool, n)
+func (v *view) deal(ctx context.Context, on shown, w *catalog.Wall, pool []int32, n int, unseen bool) []api.Card {
+	most := v.mostAbroad(ctx, w, pool, n)
 	var take, late []int32
 	abroad := 0
 	for _, i := range pool {
@@ -420,12 +420,12 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 			rows = append(rows, api.Row{ID: id, Title: title, Shape: "poster", Cards: cards, More: path + more})
 		}
 	}
-	add("new", "New in "+catalog.LanguageName(v.p.prefs.Languages[0]), v.deal(on, w, v.suit(w, p.fresh[kind]), shelfCards, false), "sort=new")
-	add("top", "Top rated", v.deal(on, w, p.best[kind], shelfCards, false), "sort=rating")
-	add("uhd", "4K", v.deal(on, w, v.suit(w, v.today("uhd", p.uhd[kind])), shelfCards, false), "uhd=1")
-	genres := v.genres(p.genre[kind])
+	add("new", "New in "+catalog.LanguageName(v.p.prefs.Languages[0]), v.deal(ctx, on, w, v.suit(ctx, w, p.fresh[kind]), shelfCards, false), "sort=new")
+	add("top", "Top rated", v.deal(ctx, on, w, p.best[kind], shelfCards, false), "sort=rating")
+	add("uhd", "4K", v.deal(ctx, on, w, v.suit(ctx, w, v.today("uhd", p.uhd[kind])), shelfCards, false), "uhd=1")
+	genres := v.genres(ctx, p.genre[kind])
 	genre := func(slug string) {
-		add(slug, first(genreNames[slug], p.names[slug]), v.deal(on, w, v.suit(w, v.today(slug, p.genre[kind][slug])), shelfCards, false), "genre="+slug)
+		add(slug, first(genreNames[slug], p.names[slug]), v.deal(ctx, on, w, v.suit(ctx, w, v.today(slug, p.genre[kind][slug])), shelfCards, false), "genre="+slug)
 	}
 	lead := min(3, len(genres))
 	for _, slug := range genres[:lead] {
@@ -433,7 +433,7 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 	}
 	for _, slug := range p.order[kind][:min(len(p.order[kind]), shelfLists)] {
 		// A collection is shown whole and in its own order, also what stands above.
-		add("c-"+slug, p.names[slug], v.deal(shown{}, w, p.shelf[kind][slug], shelfCards, false), "collection="+slug)
+		add("c-"+slug, p.names[slug], v.deal(ctx, shown{}, w, p.shelf[kind][slug], shelfCards, false), "collection="+slug)
 	}
 	for _, slug := range genres[lead:min(len(genres), shelfGenres)] {
 		genre(slug)
@@ -451,9 +451,9 @@ var usualGenres = []string{"comedy", "action", "crime", "sci-fi", "drama", "thri
 
 // genres orders the genres that have enough on them: what this person likes first, then the
 // usual. What they left out is not among them.
-func (v *view) genres(pools map[string][]int32) []string {
+func (v *view) genres(ctx context.Context, pools map[string][]int32) []string {
 	var theirs []string
-	if p := v.taste(); p.Knows() { // one film does not make a taste
+	if p := v.taste(ctx); p.Knows() { // one film does not make a taste
 		theirs = p.Genres()
 	}
 	var out []string

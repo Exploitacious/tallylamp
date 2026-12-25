@@ -59,6 +59,9 @@ func TestPicks(t *testing.T) {
 			if abroad > 2 || shows < 5 || shows > 15 {
 				return "abroad or shows out of measure"
 			}
+			if got["Comedy"] > 1 || got["Reality"] > 1 || got["Romance"] > 1 || got["Western"] > 1 {
+				return "the same surprise twice"
+			}
 			for _, p := range picks[:calm] {
 				if all[p.At].Orig != "en" {
 					return "the first cards are from abroad"
