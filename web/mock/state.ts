@@ -41,6 +41,8 @@ import {
   type Chan,
 } from './catalog.ts';
 import { now, nowMs } from './clock.ts';
+import { speech } from './languages.ts';
+import { onShelves, pickRows } from './taste.ts';
 import { Rand } from './rand.ts';
 import { view } from './series.ts';
 
@@ -70,6 +72,8 @@ export interface Settings {
   away: boolean;
   /** An empty household: no favorites, history or recordings. */
   fresh: boolean;
+  /** Little to go by for picks, as with somebody new: Home asks what they like. */
+  little: boolean;
   /** 100,000 movies instead of 2,000. */
   big: boolean;
   /** Milliseconds until a title's details arrive in their own second answer; 0 has them at once. */
@@ -101,6 +105,7 @@ export const DEFAULTS: Settings = {
   lag: 0,
   away: false,
   fresh: false,
+  little: false,
   big: false,
   details: 0,
   fetch: 60_000,
@@ -131,6 +136,7 @@ const PREFS: Prefs = {
   theme: 'auto',
   density: 'auto',
   languages: ['en'],
+  follow: 'read',
   subtitles: 'auto',
   subtitlesWhen: 'always',
   picture: 'best',
@@ -173,6 +179,8 @@ export class Room {
   seen = new Set<string>();
   hidden = new Set<string>();
   follows = new Set<string>();
+  /** What this person said about films and shows, oldest first. */
+  taste = new Map<string, 'more' | 'less'>();
   reminders = new Map<string, Reminder>();
   /** Channel to the variant an adult chose to try first. */
   first = new Map<string, string>();
@@ -227,6 +235,7 @@ export class Room {
     this.seen.clear();
     this.hidden.clear();
     this.follows.clear();
+    this.taste.clear();
     this.reminders.clear();
     this.progress.clear();
     this.lists.clear();
@@ -261,6 +270,11 @@ export class Room {
     for (const f of r.some(allFilms.slice(0, 200), 14)) this.watchlist.add(f.title.key);
     for (const f of r.some(allFilms, 160)) this.seen.add(f.title.key);
     this.follows.add('t:nihl:ravens').add('t:abl:pilots');
+    if (!this.settings.little) {
+      const film = (name: string) => allFilms.find((x) => x.title.name === name)!.title.key;
+      const show = (name: string) => allShows.find((x) => x.title.name === name)!.title.key;
+      this.taste.set(show('Signal Hill'), 'more').set(film('The Salt Orchard'), 'more').set(film('Copper'), 'less');
+    }
 
     const half: [string, number, number][] = [];
     const show = (name: string, s: number, e: number, part: number) => {
@@ -442,7 +456,17 @@ export class Room {
       ...(this.seen.has(c.key) ? { seen: true } : {}),
       ...(p ? { progress: p } : {}),
       ...(this.inHouse.has(c.key) ? { inHouse: true } : {}),
+      ...this.#tasteOf(c),
     };
+  }
+  /** What they said about a film or a show, and what is spoken in it when that is not theirs. */
+  #tasteOf(c: Card): Pick<Card, 'taste' | 'speech'> {
+    if (c.kind !== 'film' && c.kind !== 'show' && c.kind !== 'episode') return {};
+    const key = c.key.split('/')[0]!;
+    const b = findTitle(key);
+    const said = this.taste.get(key);
+    const spoken = b && c.kind !== 'episode' ? speech(b, this.prefs.languages) : '';
+    return { ...(said ? { taste: said } : {}), ...(spoken ? { speech: spoken } : {}) };
   }
   /** Films whose bytes are here. */
   inHouse = new Set(new Rand('house').some(allFilms.slice(0, 120), 9).map((b) => b.title.key));
@@ -492,9 +516,10 @@ export class Room {
     });
     const films = (f: (b: (typeof allFilms)[number]) => boolean, n = 24) =>
       allFilms
-        .filter((b) => b.title.langs?.includes('en') && f(b))
+        .filter((b) => f(b) && onShelves(this, b))
         .slice(0, n)
         .map((b) => this.mark(titleCard(b)));
+    const picks = this.settings.fresh || this.settings.little ? [] : pickRows(this);
     const tonight = this.events().filter(
       (e) => e.state === 'live' || (e.begins && e.begins < now() + 10 * 3600 && e.ends > now()),
     );
@@ -512,7 +537,14 @@ export class Room {
         this.favorites.length ? this.channelCards('fav', 14) : this.channelCards('mine', 10),
         '/guide/fav',
       ),
-      row('continue', 'Continue watching', 'wide', this.continuing(), '/library/continue'),
+      row(
+        'continue',
+        'Continue watching',
+        'wide',
+        this.continuing().filter((c) => this.taste.get(c.key.split('/')[0]!) !== 'less'),
+        '/library/continue',
+      ),
+      ...picks.slice(0, 1),
       row('tonight', 'Tonight', 'event', tonight.map(eventCard), '/events/today'),
       row(
         'in-house',
@@ -556,6 +588,7 @@ export class Room {
         films((b) => b.title.genres?.[0] === 'Comedy'),
         '/movies/all?genre=comedy',
       ),
+      ...picks.slice(1),
     ].filter((r) => r.cards.length);
   }
 
@@ -679,7 +712,7 @@ export class Room {
       keys: [...v.keys],
     }));
   seriesRules = (): Series[] => this.series.map((s) => view(s, this.recordings));
-  scopes = () => scopes(this.favorites.length, this.listScopes());
+  scopes = () => scopes(this.favorites.length, this.listScopes(), this.prefs.languages);
 
   // ---- the line ----
 

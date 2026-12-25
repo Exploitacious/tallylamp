@@ -25,6 +25,8 @@ import {
   type Built,
 } from './catalog.ts';
 import { now } from './clock.ts';
+import { follows, LANG, speechLine } from './languages.ts';
+import { onShelves } from './taste.ts';
 import { hash, slug } from './rand.ts';
 import { NO_CONTENT, notHere, type Call, type Route } from './routes.ts';
 import { formerPlace, type Room } from './state.ts';
@@ -33,7 +35,6 @@ import { formerPlace, type Room } from './state.ts';
 
 // ---- the wall ----
 
-const LANG: Record<string, string> = { en: 'English', fr: 'French', es: 'Spanish' };
 const sortName = (s: string) => s.replace(/^(?:The|An?) /i, '');
 const letter = (s: string) => {
   const c = sortName(s).slice(0, 1).toUpperCase();
@@ -50,8 +51,10 @@ function tests(c: Call): Map<string, Test> {
   if (g('genre')) out.set('genre', (b) => !!b.title.genres?.some((x) => slug(x) === slug(g('genre'))));
   if (g('decade')) out.set('decade', (b) => Math.floor((b.title.year ?? 0) / 10) * 10 === Number(g('decade')));
   if (g('rating')) out.set('rating', (b) => (b.title.rating ?? 0) >= Number(g('rating')));
-  const langs = g('lang') === 'any' ? undefined : g('lang') ? [g('lang')] : c.room.prefs.languages;
-  if (langs) out.set('lang', (b) => !!b.title.langs?.some((l) => langs.includes(l)));
+  const { follow, languages } = c.room.prefs;
+  // A chosen language is that language; without one it is what this person can follow.
+  if (!g('lang')) out.set('lang', (b) => follows(b, follow, languages));
+  else if (g('lang') !== 'any') out.set('lang', (b) => !!b.title.langs?.includes(g('lang')));
   if (g('uhd')) out.set('uhd', (b) => !!b.title.uhd);
   if (g('unseen')) out.set('unseen', (b) => !c.room.seen.has(b.title.key));
   if (g('house')) out.set('house', (b) => c.room.inHouse.has(b.title.key));
@@ -102,9 +105,11 @@ function browse(c: Call, kind: string): Browse {
       const name = sort === 'title' ? letter(b.title.name) : String(b.title.year ?? 'No year');
       if (jumps[jumps.length - 1]?.name !== name) jumps.push({ name, at });
     });
+  const held = offset === 0 && !c.q.get('lang') ? all.filter((b) => pass(b, 'lang')).length - list.length : 0;
   return {
     total: list.length,
     offset,
+    ...(held ? { held } : {}),
     cards: list.slice(offset, offset + limit).map((b) => c.room.mark(titleCard(b))),
     ...(offset === 0
       ? {
@@ -130,9 +135,7 @@ function browse(c: Call, kind: string): Browse {
 }
 
 function shelves(c: Call, kind: string): Row[] {
-  const all = (kind === 'films' ? allFilms : allShows).filter((b) =>
-    b.title.langs?.some((l) => c.room.prefs.languages.includes(l)),
-  );
+  const all = (kind === 'films' ? allFilms : allShows).filter((b) => onShelves(c.room, b));
   const path = kind === 'films' ? '/movies/all' : '/shows/all';
   const row = (id: string, title: string, list: readonly Built[], more: string): Row => ({
     id,
@@ -328,6 +331,12 @@ function page(c: Call, key: string): TitlePage {
   const x = extra(r);
   const built = titlePage(b);
   const t = b.title;
+  const said = speechLine(b, r.prefs.languages);
+  const spoken = said ? { speech: said } : {};
+  const shelf = (row: Row): Row => ({
+    ...row,
+    cards: row.cards.filter((y) => r.taste.get(y.key) !== 'less').map((y) => r.mark(y)),
+  });
   const wait = r.settings.details;
   if (wait && !x.known.has(t.key)) {
     if (!x.asked.has(t.key)) {
@@ -343,7 +352,8 @@ function page(c: Call, key: string): TitlePage {
       title: thin,
       copies: described(built.copies, choices(r).get(t.key), true),
       looking: true,
-      more: built.more?.slice(0, 1).map((m) => ({ ...m, cards: m.cards.map((y) => r.mark(y)) })),
+      ...spoken,
+      more: built.more?.slice(0, 1).map(shelf),
       pending: true,
     };
   }
@@ -379,7 +389,8 @@ function page(c: Call, key: string): TitlePage {
       ),
     ),
     ...(hash(t.key) % 3 ? { trailer: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' } : {}),
-    more: built.more?.map((m) => ({ ...m, cards: m.cards.map((y) => r.mark(y)) })),
+    ...spoken,
+    more: built.more?.map(shelf),
     ...(lines.length ? { seasons: lines } : {}),
     resume: mine ? r.mark(episodeCard(b, mine.season, mine.number)) : r.mark(built.card),
     ...(r.settings.moved ? { before: formerPlace((t.runtimeMin ?? 60) * 60) } : {}),
