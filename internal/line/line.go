@@ -677,7 +677,7 @@ func (l *Line) shutdown() {
 func (l *Line) useOf(g *grant, now time.Time) model.LineUse {
 	u := model.LineUse{
 		Use: g.claim.Use, Source: g.claim.Source, Channel: g.claim.Channel, Key: g.claim.Key, Title: g.claim.Title,
-		Viewers: slices.Clone(g.viewers), Since: g.at,
+		Viewers: slices.Clone(g.viewers), Since: g.at, Glance: g.claim.Glance,
 	}
 	for _, s := range l.sharers(g, now) {
 		u.Viewers = append(u.Viewers, viewerOf(s))

@@ -246,6 +246,35 @@ func TestRestartAnswersFromTheStore(t *testing.T) {
 	w.status("empty", "")
 }
 
+// A new build may keep the films in another form and has to read them again. The numbers people
+// type on a remote are kept with the channels.
+func TestNumbersOutliveTitlesThatAreReadAgain(t *testing.T) {
+	w := newWorld(t)
+	w.all()
+	w.e.Channel("USA | NEWS", "US - CNN HD", 0) // comes later, so it stands behind the others
+	w.at = w.at.Add(time.Hour)
+	w.read(liveList)
+	numbers := func() map[string]int {
+		out := map[string]int{}
+		for _, c := range w.c.Current().Live.Channels {
+			out[c.Key] = c.Number
+		}
+		return out
+	}
+	before := numbers()
+	if before["c:us:cnn"] < 60 {
+		t.Fatalf("the test shows nothing: CNN has %d", before["c:us:cnn"])
+	}
+	if err := w.st.SavePart(ctx, string(partTitles), []byte("of another build")); err != nil {
+		t.Fatal(err)
+	}
+	w.open()
+	w.all()
+	if after := numbers(); !reflect.DeepEqual(before, after) {
+		t.Errorf("CNN was %d and is %d", before["c:us:cnn"], after["c:us:cnn"])
+	}
+}
+
 // The provider lists programs from now on. What has been on stays, over readings and restarts:
 // as long as the archive of the channel reaches, or a day.
 func TestWhatHasBeenOnStays(t *testing.T) {

@@ -205,6 +205,7 @@ func (c *Catalog) restore(ctx context.Context, set Settings) {
 	}
 	out.Next = curate.Previous{Aliases: out.Aliases, Rows: out.Rows, Events: events, Numbers: live.Numbers, Health: out.Health}
 	c.live, c.last, c.fixes, c.built = live.Rows, &out, head.Fixes, live.Read
+	c.decided = &out.Next // also when the films were not saved in a form this build reads: the channels keep their numbers
 	c.mu.Lock()
 	note := func(l feed, read time.Time) {
 		if !read.IsZero() {

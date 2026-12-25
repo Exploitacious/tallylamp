@@ -185,6 +185,11 @@ func TestHeldBackForOnePerson(t *testing.T) {
 			}
 		}
 	}
+	// On no other channel at all: then there must be a word of it, and "Show everything" has it.
+	both := func(kind search.Kind, at int32) bool { return kind == search.Channel && at <= 1 }
+	if r := x.Query("harbor tonight", search.Options{Now: now, Holds: both}); r.Hidden != 1 || len(group(r, "on-now"))+len(group(r, "upcoming")) != 0 {
+		t.Errorf("a program that is only on such channels: %d held back, %+v", r.Hidden, r.Groups)
+	}
 	if h := x.Query("20", search.Options{Now: now, Holds: espn}).Top; h == nil || h.Key != "c:us:espn" {
 		t.Errorf("by its number: %+v", h)
 	}

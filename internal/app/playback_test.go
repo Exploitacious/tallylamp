@@ -26,6 +26,24 @@ func choose(option string) func(*api.PlayRequest) {
 	return func(r *api.PlayRequest) { r.Choice = option }
 }
 
+// The house looks into films by the hundred at night. Nobody is told of each.
+func TestAGlanceIsNoEntryInTheLog(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	film := h.cat.films(t, 1, "mkv")[0]
+	info, err := h.p.Glance(t.Context(), film.Copies[0].Source, film.Copies[0].Ext)
+	if err != nil || len(info.Tracks) < 2 {
+		t.Fatalf("%+v %v", info, err)
+	}
+	h.until(10*time.Second, "the line is free", h.p.Calm)
+	var log api.LineLog
+	sam.do(http.MethodGet, "/api/line/log", nil, &log, http.StatusOK)
+	if len(log.Entries) != 0 {
+		t.Errorf("the log has %+v", log.Entries)
+	}
+}
+
 // An evening on two screens: everything a person can press, over real connections and
 // with real pictures.
 func TestAnEvening(t *testing.T) {
@@ -52,9 +70,8 @@ func TestAnEvening(t *testing.T) {
 	if _, _, err := sam.get(context.Background(), one.Session.URL, ""); err != errGone {
 		t.Errorf("the session before still answers: %v", err)
 	}
-	if q, ok := h.p.Measured(ch[2].Variants[0].Source); !ok || q.Height == 0 {
-		t.Errorf("nothing was measured: %+v", q)
-	}
+	// What it is comes a moment after its first piece, longer on a slow machine.
+	h.until(5*time.Second, "the channel is measured", func() bool { q, ok := h.p.Measured(ch[2].Variants[0].Source); return ok && q.Height > 0 })
 
 	// A movie, left in the middle and taken up again on the other screen.
 	for _, ext := range []string{"mkv", "mp4"} {

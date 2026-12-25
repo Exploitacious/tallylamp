@@ -28,7 +28,7 @@ func (v *view) seeds(ctx context.Context) []taste.Seed {
 	add := func(key string, w float64, quiet bool) {
 		root, _ := catalog.Root(v.s.Resolve(key))
 		t, ok := v.s.Title(root)
-		if !ok || t.Adult {
+		if !ok || t.Adult || !v.may(root) { // what was theirs before a grown-up narrowed the profile is not named again
 			return
 		}
 		if full[root] == nil {
@@ -116,7 +116,10 @@ func (v *view) taste(ctx context.Context) *taste.Profile {
 // that, whether another one is spoken in it.
 func (v *view) abroad(t *model.Title) bool {
 	if t.Orig != "" {
-		return !copies.Understood(t.Orig, v.p.prefs.Languages)
+		// A label other than English says that it was dubbed: a film from Hollywood is not from abroad
+		// for a Spanish household that has it in Spanish.
+		langs := v.p.prefs.Languages
+		return !copies.Understood(t.Orig, langs) && !slices.ContainsFunc(t.Langs, func(l string) bool { return l != "en" && copies.Understood(l, langs) })
 	}
 	w, _ := v.wall(t.Kind)
 	i, ok := v.s.TitleAt(t.Key)
@@ -199,7 +202,8 @@ func (v *view) picks(ctx context.Context, on shown, n int) []api.Card {
 	found := v.taste(ctx).Picks(taste.Ask{N: n,
 		Want: func(i int) bool {
 			t := &v.s.Titles.All[x.at[i]]
-			return !on[t.Key] && !v.knows(t) && !v.unwanted(t) && !v.p.sat[t.Key]
+			_, said := v.p.verdicts[t.Key] // what they said "more" about they know
+			return !said && !on[t.Key] && !v.knows(t) && !v.unwanted(t) && !v.p.sat[t.Key]
 		},
 		Abroad: v.abroad,
 		Jitter: func(i int) float64 { return v.luck("picked", v.s.Titles.All[x.at[i]].Key) },

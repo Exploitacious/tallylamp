@@ -276,12 +276,12 @@ func (s *Store) lookInside(src model.SourceID, ext string) {
 
 // Glance reads the header of a film and nothing more: what is spoken in it and which subtitles it has.
 // What came in for that goes again, unless some of the film was here before or somebody has begun to
-// watch it meanwhile. line is as for OpenAt.
+// watch it meanwhile. No other film makes room for it. line is as for OpenAt.
 func (s *Store) Glance(ctx context.Context, src model.SourceID, ext string, line func(model.Priority) (model.Grant, error)) (info model.FilmInfo, err error) {
 	s.mu.Lock()
 	had := s.at(src) != nil
 	s.mu.Unlock()
-	r, err := s.OpenAt(ctx, src, ext, 0, line)
+	r, err := s.openAt(ctx, src, ext, 0, line, true)
 	if err == nil {
 		info = r.Info()
 		r.Close()
@@ -526,6 +526,16 @@ func (s *Store) room(f *file, extra, spare int64) (budget, disk bool) {
 		i.f.mu.Unlock()
 	}
 	return !over(), short <= 0
+}
+
+// roomForLittle says whether the disk takes a few megabytes. It deletes nothing for them.
+func (s *Store) roomForLittle() bool {
+	free, err := s.opt.free(s.opt.Dir)
+	if err != nil {
+		s.log.Warn("film: free disk space is unknown", "err", err)
+		return true
+	}
+	return free >= diskReserve+lookEvery
 }
 
 // Close stops everything: the puller, conversions and open readers.

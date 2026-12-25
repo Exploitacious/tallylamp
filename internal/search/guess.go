@@ -424,7 +424,7 @@ func (r *run) hit(list []Hit, f found, upcoming bool) []Hit {
 func (r *run) airings(list []Hit, h Hit, p *program, upcoming bool) []Hit {
 	var pick []airing
 	for _, a := range p.on {
-		if on := a.start <= r.now && a.stop > r.now; on == upcoming || a.stop <= r.now || !r.open(a.channel) {
+		if on := a.start <= r.now && a.stop > r.now; on == upcoming || a.stop <= r.now || !r.follows(a.channel) {
 			continue
 		}
 		if slices.ContainsFunc(pick, func(b airing) bool { return b.channel == a.channel }) {

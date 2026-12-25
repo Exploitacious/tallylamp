@@ -448,6 +448,27 @@ func TestGlance(t *testing.T) {
 	}
 }
 
+// A header is no reason to throw out what somebody brought in for later.
+func TestGlanceMakesNoRoom(t *testing.T) {
+	path := film(t, "heavy.mkv")
+	is, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, l := &provider{path: path}, &line{}
+	s := newStore(t, Options{Upstream: p, Budget: is.Size() * 3 / 2, Background: func(context.Context, model.SourceID) (model.Grant, error) { return l.claim(model.PriFetch) }})
+	if err := s.Fetch(t.Context(), "movie:1", "mkv"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, "it is in the house", func() bool { return s.Status("movie:1").Complete })
+	if _, err := s.Glance(t.Context(), "movie:2", "mkv", l.claim); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Status("movie:1").Complete {
+		t.Error("a look into another film threw it out")
+	}
+}
+
 // What is here of a film stays here when the provider lists it under another number, whoever
 // has it open.
 func TestAFilmWithAnotherNumber(t *testing.T) {

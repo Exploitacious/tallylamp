@@ -355,7 +355,7 @@ func (v *view) zone() *time.Location { return v.s.Settings.Zone }
 // in one of theirs, and it is not left out by what they want to follow.
 func (v *view) speaks(t *model.Title) bool {
 	langs := v.p.prefs.Languages
-	if len(t.Langs) > 0 && !copies.Understood(t.Orig, langs) && !slices.ContainsFunc(t.Langs, func(l string) bool { return copies.Understood(l, langs) }) {
+	if len(t.Langs) > 0 && !slices.ContainsFunc(copies.Tongues(t), func(l string) bool { return copies.Understood(l, langs) }) {
 		return false
 	}
 	w, _ := v.wall(t.Kind)

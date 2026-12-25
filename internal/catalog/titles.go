@@ -12,6 +12,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/curate"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/text"
@@ -155,11 +156,8 @@ func (w *Wall) build(titles []model.Title, first int, reach []Reach, now time.Ti
 	for i := range titles {
 		t := &titles[i]
 		f := &w.facts[i]
-		for _, l := range t.Langs {
+		for _, l := range copies.Tongues(t) { // who looks for Korean means also what is only labelled English
 			f.langs |= w.langs.of(l)
-		}
-		if t.Orig != "" { // who looks for Korean means also what is only labelled English
-			f.langs |= w.langs.of(t.Orig)
 		}
 		for _, g := range t.Genres {
 			f.genres |= w.genres.of(g)

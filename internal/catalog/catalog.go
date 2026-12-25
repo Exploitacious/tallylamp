@@ -103,12 +103,13 @@ type Catalog struct {
 	pending  *listings.Set // extra guides Run has not put to use yet
 
 	// Only Run touches these.
-	live  liveRows
-	own   *guide.Guide    // the provider's
-	extra *listings.Set   // what the extra guides have
-	last  *curate.Output  // the last run, for its titles and names
-	fixes []store.Regroup // the corrections its titles were made with
-	built time.Time
+	live    liveRows
+	own     *guide.Guide     // the provider's
+	extra   *listings.Set    // what the extra guides have
+	last    *curate.Output   // the last run, for its titles and names
+	decided *curate.Previous // what the last whole one gave names and numbers to; also what was saved of one
+	fixes   []store.Regroup  // the corrections its titles were made with
+	built   time.Time
 }
 
 // feed is one of the engine's lists.
@@ -314,8 +315,8 @@ func (c *Catalog) build(ctx context.Context, titles *titleRows, partial bool, ch
 	for _, f := range fixes {
 		in.Regroups = append(in.Regroups, curate.Regroup{Source: f.Source, Key: f.Key})
 	}
-	if c.last != nil && !old.Titles.Partial {
-		in.Previous = &c.last.Next
+	if c.decided != nil {
+		in.Previous = c.decided
 		if len(moves) > 0 { // the last snapshot has the same map, so it is not changed
 			next := *in.Previous
 			next.Rows = maps.Clone(next.Rows)
@@ -353,6 +354,9 @@ func (c *Catalog) build(ctx context.Context, titles *titleRows, partial bool, ch
 	}
 	c.registerChannels(out.Channels)
 	c.last = &out
+	if !keep.Partial {
+		c.decided = &out.Next
+	}
 	c.built = c.now()
 	c.publish(&out, keep, set, ch)
 	c.mu.Lock()

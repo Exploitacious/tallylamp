@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/text"
 )
@@ -238,10 +239,9 @@ func Build(c Catalog) *Index {
 		place[k]++
 		known := 1 - math.Log(float64(place[k]))/math.Log(float64(count[k]+2))
 		d := doc{ref: int32(i), kind: Film + Kind(k), year: int16(t.Year), uhd: t.UHD, static: int16(110 * known)}
-		for _, l := range t.Langs {
+		for _, l := range copies.Tongues(t) {
 			d.langs |= x.langBit(l)
 		}
-		d.langs |= x.langBit(t.Orig)
 		if x.home != 0 && d.langs&x.home == 0 {
 			d.held |= otherLanguage
 		}

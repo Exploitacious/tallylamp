@@ -130,6 +130,9 @@ func (p *Playback) logLine(ctx context.Context) {
 		st := p.line.Status()
 		p.seeDevices(ctx, st, seen, save)
 		now := holding(st)
+		if st.Use.Glance { // hundreds of them a night, a few seconds each: nobody asks who had the line then
+			now = ""
+		}
 		switch {
 		case now != last:
 			end(whyEnded(st))

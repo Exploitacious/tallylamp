@@ -171,6 +171,16 @@ func reads(f *model.Facts, langs []string) bool {
 	return g == Readable
 }
 
+// Tongues are the languages a title is listed under: those of its labels, and the one it was made in
+// when a copy is called English or nothing at all. A label "FR" on a film from Hollywood means that
+// it was dubbed, so that one is not listed as English.
+func Tongues(t *model.Title) []string {
+	if t.Orig == "" || slices.Contains(t.Langs, t.Orig) || len(t.Langs) > 0 && !slices.Contains(t.Langs, "en") {
+		return t.Langs
+	}
+	return append(slices.Clip(t.Langs), t.Orig)
+}
+
 // Understood reports whether a language is one of these. Who understands Croatian understands
 // Serbian, and the lists call both Serbo-Croatian.
 func Understood(lang string, langs []string) bool {

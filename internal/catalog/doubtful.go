@@ -20,8 +20,9 @@ const doubtWorth = 5
 
 // Doubtful is the next title of which nobody knows whether this household can follow it: it was made
 // in another language, the lists promise neither sound nor subtitles in theirs, and no file of it was
-// read yet. The best known come first, films and shows by turns. tried are rows to leave out.
-func (c *Catalog) Doubtful(tried map[model.SourceID]bool) (Doubt, bool) {
+// read yet. The best known come first, films and shows by turns. leave says which rows not to
+// bother with now.
+func (c *Catalog) Doubtful(leave func(model.SourceID) bool) (Doubt, bool) {
 	s := c.Current()
 	langs := s.Settings.Languages
 	next := func(w *Wall) (Doubt, float32, bool) {
@@ -35,7 +36,7 @@ func (c *Catalog) Doubtful(tried map[model.SourceID]bool) (Doubt, bool) {
 			}
 			for k := range t.Copies {
 				x := &t.Copies[k]
-				if x.Lang != "" && !slices.Contains(langs, x.Lang) || tried[x.Source] || c.Facts(x.Source).Whole() {
+				if x.Lang != "" && !slices.Contains(langs, x.Lang) || leave(x.Source) || c.Facts(x.Source).Whole() {
 					continue
 				}
 				return Doubt{Key: t.Key, Show: t.Kind == model.Show, Row: x.Source, Ext: x.Ext}, w.Fame[i], true

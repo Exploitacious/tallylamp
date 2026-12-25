@@ -658,7 +658,11 @@ func (r *run) take(i, pts int32, why Why) {
 	case Event:
 		pts += r.eventEdge(d.ref)
 	case Program:
-		on, next := r.airs(d.ref)
+		on, next, foreign := r.airs(d.ref)
+		if foreign && !on && !next && s.held[e.doc] != s.asked { // only on channels in another language: there is a way to it
+			s.held[e.doc] = s.asked
+			r.hidden++
+		}
 		if on {
 			f := found{score: pts + onNowEdge, doc: e.doc, entry: i, why: why}
 			s.best[Program].offer(f, r.limit)
@@ -707,27 +711,38 @@ func (r *run) eventEdge(i int32) int32 {
 // longest is the longest a program is expected to run.
 const longest = 8 * 3600
 
-// airs reports whether a program is on now and whether it comes later.
-func (r *run) airs(i int32) (on, next bool) {
+// airs reports whether a program is on now and whether it comes later, and whether it does so on a
+// channel that is held back for its language.
+func (r *run) airs(i int32) (on, next, foreign bool) {
+	open := func(channel int32) bool {
+		ok := r.follows(channel)
+		foreign = foreign || !ok && r.open(channel)
+		return ok
+	}
 	list := r.x.programs[i].on
 	k, _ := slices.BinarySearchFunc(list, r.now+1, func(a airing, t int64) int { return cmp.Compare(a.start, t) })
 	for j := k - 1; j >= 0 && list[j].start > r.now-longest; j-- {
-		if list[j].stop > r.now && r.open(list[j].channel) {
+		if list[j].stop > r.now && open(list[j].channel) {
 			on = true
 			break
 		}
 	}
 	for j := k; j < len(list); j++ {
-		if r.open(list[j].channel) {
-			return on, true
+		if open(list[j].channel) {
+			return on, true, foreign
 		}
 	}
-	return on, false
+	return on, false, foreign
+}
+
+// follows reports whether a channel they may tune to is also in a language they follow.
+func (r *run) follows(channel int32) bool {
+	return r.open(channel) && (r.o.All || r.o.Holds == nil || !r.o.Holds(Channel, channel))
 }
 
 // open reports whether the person may tune to a channel.
 func (r *run) open(channel int32) bool {
-	return r.o.Only.has(channel) && (r.o.All || r.x.docs[channel].held == 0 && (r.o.Holds == nil || !r.o.Holds(Channel, channel)))
+	return r.o.Only.has(channel) && (r.o.All || r.x.docs[channel].held == 0)
 }
 
 // same reports whether an entry is the folded form of a name.

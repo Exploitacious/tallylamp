@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/catalog"
@@ -27,6 +28,11 @@ const (
 	glanceLimit = 40 * time.Second // for one
 	glanceTired = 5                // failures in a row, and the provider is left alone until tomorrow
 	glancesName = "glances"
+
+	// How long one that could not be read is left alone. Without that the same few would stand first
+	// in line every night, and the job would never get past them.
+	glanceSoon = 4 * 24 * time.Hour  // the provider had trouble, which may have been its own
+	glanceLate = 45 * 24 * time.Hour // the file is gone, or is no film
 )
 
 // glances is the job. Everything it needs from the house is a function, so that a night can be
@@ -36,16 +42,21 @@ type glances struct {
 	zone   func() *time.Location
 	on     func() bool // the household lets it learn (House.Details)
 	calm   func() bool
-	next   func(tried map[model.SourceID]bool) (catalog.Doubt, bool)
+	next   func(leave func(model.SourceID) bool) (catalog.Doubt, bool)
 	glance func(context.Context, catalog.Doubt) error
-	saved  func(night string, n int) // n this night so far
+	saved  func(glanced)
 	log    *slog.Logger
 
-	night string
-	done  int
+	at    glanced
 	fails int
-	since time.Time               // calm since then; zero: it is not
-	tried map[model.SourceID]bool // this night
+	since time.Time // calm since then; zero: it is not
+}
+
+// glanced is what the job remembers over a restart.
+type glanced struct {
+	Night string
+	Done  int                      // that night
+	Leave map[model.SourceID]int64 // rows that could not be read: not before then
 }
 
 // step looks at one film, or finds out why not now, and says when to come back.
@@ -55,14 +66,12 @@ func (g *glances) step(ctx context.Context) time.Duration {
 		g.since = time.Time{}
 		return glanceLook
 	}
-	if night := now.Format(time.DateOnly); night != g.night {
-		g.night, g.done, g.fails, g.tried = night, 0, 0, nil
-	}
-	if g.tried == nil {
-		g.tried, g.fails = map[model.SourceID]bool{}, 0
+	if night := now.Format(time.DateOnly); night != g.at.Night {
+		g.at.Night, g.at.Done, g.fails = night, 0, 0
+		maps.DeleteFunc(g.at.Leave, func(_ model.SourceID, until int64) bool { return until <= now.Unix() })
 	}
 	switch {
-	case g.done >= glanceMost || g.fails >= glanceTired:
+	case g.at.Done >= glanceMost || g.fails >= glanceTired:
 		return glanceLook
 	case !g.calm():
 		g.since = time.Time{}
@@ -73,29 +82,38 @@ func (g *glances) step(ctx context.Context) time.Duration {
 	case now.Sub(g.since) < glanceCalm:
 		return glanceLook
 	}
-	d, ok := g.next(g.tried)
+	d, ok := g.next(func(row model.SourceID) bool { return g.at.Leave[row] > now.Unix() })
 	if !ok {
 		return glanceLook
 	}
-	g.tried[d.Row] = true
 	ctx, cancel := context.WithTimeout(ctx, glanceLimit)
 	defer cancel()
 	err := g.glance(ctx, d)
-	g.done++
-	g.saved(g.night, g.done)
-	busy, taken := errors.AsType[*model.Busy](err)
+	if ctx.Err() == context.Canceled {
+		return 0 // the server stops
+	}
+	if _, taken := errors.AsType[*model.Busy](err); taken {
+		g.since = time.Time{}
+		return glanceLook
+	}
+	g.at.Done++
+	if g.at.Leave == nil {
+		g.at.Leave = map[model.SourceID]int64{}
+	}
 	switch {
 	case err == nil:
 		g.fails = 0
-	case taken:
-		g.log.Debug("app: somebody else has the line, the look into a film waits", "known", !busy.Unknown)
-		delete(g.tried, d.Row)
-		g.since = time.Time{}
-	case errors.Is(err, model.ErrGone), errors.Is(err, catalog.ErrUnknown):
-	default:
+		// It is known now. Should what was learned say no more than before, it is not asked again soon.
+		g.at.Leave[d.Row] = now.Add(glanceLate).Unix()
+	case errors.Is(err, model.ErrUnavailable), errors.Is(err, model.ErrDenied), errors.Is(err, context.DeadlineExceeded):
 		g.fails++
+		g.at.Leave[d.Row] = now.Add(glanceSoon).Unix()
 		g.log.Info("app: a film could not be looked into", "source", d.Row, "err", err)
+	default: // it is about this one file
+		g.at.Leave[d.Row] = now.Add(glanceLate).Unix()
+		g.log.Debug("app: there is nothing to see in a film", "source", d.Row, "err", err)
 	}
+	g.saved(g.at)
 	return glancePace
 }
 
@@ -112,23 +130,18 @@ func (g *glances) run(ctx context.Context) {
 
 // lookIntoFilms runs the job for this house until ctx ends.
 func (a *App) lookIntoFilms(ctx context.Context) {
-	var kept struct {
-		Night string
-		Done  int
-	}
-	if _, err := a.cfg.Store.Setting(ctx, glancesName, &kept); err != nil {
-		a.cfg.Log.Warn("app: how many films were looked into tonight was not read", "err", err)
-	}
 	g := &glances{
 		now: time.Now, zone: func() *time.Location { return a.Catalog.Current().Settings.Zone },
-		on:   func() bool { return a.Catalog.Current().Settings.Details },
-		calm: a.Playback.Calm, next: a.Catalog.Doubtful, glance: a.glance, log: a.cfg.Log, night: kept.Night, done: kept.Done,
-		saved: func(night string, n int) {
-			kept.Night, kept.Done = night, n
-			if err := a.cfg.Store.SetSetting(ctx, glancesName, kept); err != nil && ctx.Err() == nil {
-				a.cfg.Log.Warn("app: how many films were looked into tonight was not saved", "err", err)
+		on:   func() bool { return a.Catalog.Current().Settings.Details && a.Playback.MayGlance() },
+		calm: a.Playback.Calm, next: a.Catalog.Doubtful, glance: a.glance, log: a.cfg.Log,
+		saved: func(at glanced) {
+			if err := a.cfg.Store.SetSetting(ctx, glancesName, at); err != nil && ctx.Err() == nil {
+				a.cfg.Log.Warn("app: which films were looked into was not saved", "err", err)
 			}
 		},
+	}
+	if _, err := a.cfg.Store.Setting(ctx, glancesName, &g.at); err != nil {
+		a.cfg.Log.Warn("app: which films were looked into was not read", "err", err)
 	}
 	g.run(ctx)
 }
@@ -154,7 +167,7 @@ func (a *App) glance(ctx context.Context, d catalog.Doubt) error {
 			return model.ErrGone
 		}
 	}
-	info, err := a.Playback.film.Glance(ctx, src, ext, func(model.Priority) (model.Grant, error) { return a.Playback.fetchGrant(ctx, src) })
+	info, err := a.Playback.Glance(ctx, src, ext)
 	if err != nil {
 		return err
 	}
