@@ -21,6 +21,18 @@ import (
 // usualFilm is how long a film is taken to be when nobody says, in seconds.
 const usualFilm = 110 * 60
 
+// told is a title with the genres that were told about it. The lists have those of the provider's
+// shelf, and one called "Drama & Romance" makes a love story of The Godfather.
+func (v *view) told(ctx context.Context, t *model.Title) *model.Title {
+	d, ok := v.b.cat.Detail(ctx, t.Key)
+	if !ok || len(d.Genres) == 0 {
+		return t
+	}
+	x := *t
+	x.Genres = d.Genres
+	return &x
+}
+
 // seeds is what somebody showed of their taste.
 func (v *view) seeds(ctx context.Context) []taste.Seed {
 	var out []taste.Seed
@@ -32,14 +44,7 @@ func (v *view) seeds(ctx context.Context) []taste.Seed {
 			return
 		}
 		if full[root] == nil {
-			full[root] = t
-			// The lists have the genres of the provider's shelf, and one called "Drama & Romance" makes
-			// a love story of The Godfather. What was told about the title itself is better.
-			if d, ok := v.b.cat.Detail(ctx, root); ok && len(d.Genres) > 0 {
-				x := *t
-				x.Genres = d.Genres
-				full[root] = &x
-			}
+			full[root] = v.told(ctx, t)
 		}
 		out = append(out, taste.Seed{Title: full[root], Weight: w, Quiet: quiet})
 	}

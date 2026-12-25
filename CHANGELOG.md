@@ -10,6 +10,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   go by it asks "What do you like?".
 - "More like this" and "Not for me" in the menu of a movie or show and on its page. The second takes it off the shelves, and some of what is like it, with Undo. "What you like" in Settings shows what the picks go by, takes things
   back, and leaves out whole genres.
+- "Because you saved" goes by what a title is about, not by the shelf the provider put it on.
 - New, 4K and genre shelves lean toward what a person likes, and are no longer half full of titles made in languages they do not speak: a tenth, or as much as they watch of them.
 - A provider calls much "English" that was made elsewhere. The house now knows from Wikidata in which language a title was made, and from the files what is spoken and written in them. What has neither sound nor subtitles
   in your languages leaves the lists and the search; what may have none leaves the shelves only. What you saved or watched stays, a wall says how many it leaves out, with "Show them", and "What lists show" in Settings changes it.
