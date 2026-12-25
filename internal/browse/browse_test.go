@@ -517,6 +517,9 @@ func TestVerdictsAndGenresLeftOut(t *testing.T) {
 			return slices.ContainsFunc(r.Cards, func(c api.Card) bool { return c.Key == key })
 		})
 	}
+	if !home().Ask {
+		t.Error("nothing is known, and Home does not ask")
+	}
 	if shelf(home(), "picked") != nil {
 		t.Error("picks for somebody nobody knows anything about")
 	}
@@ -543,6 +546,9 @@ func TestVerdictsAndGenresLeftOut(t *testing.T) {
 		w.ok(w.st.Judge(ctx, "sam", fmt.Sprintf("m:bridge-of-oslo-%d-2026", 100+i), false, store.Snap{}))
 	}
 	picked := shelf(home(), "picked")
+	if home().Ask {
+		t.Error("five verdicts, and Home still asks what they like")
+	}
 	if picked == nil || picked.Title != "Picked for Sam" {
 		t.Fatalf("five verdicts and no picks: %+v", picked)
 	}

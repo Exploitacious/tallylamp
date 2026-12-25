@@ -11,6 +11,9 @@ const lead = (page: Page) => page.locator('main .lead [data-fk=lead]');
 
 test('opening again asks once and loads nothing it does not need', async ({ app }) => {
   const { page } = app;
+  // Somebody the house knows a little: a newcomer is asked what they like, which loads more.
+  const films = await app.api<{ cards: { key: string }[] }>('GET', 'browse/films?limit=6');
+  for (const c of films.cards) await app.api('PUT', `taste/${c.key}`, { verdict: 'more' });
   await page.goto(app.url);
   await expect(lead(page)).toBeVisible();
   for (const lean of [false, true]) {

@@ -36,7 +36,7 @@ import { PEOPLE } from './people.ts';
 import { DEFAULTS, formerPlace, id, room, type Playing, type Room, type Settings } from './state.ts';
 import { factsOf, guideOf, GUIDES } from './guides';
 import { follows } from './languages.ts';
-import { TASTE } from './taste.ts';
+import { TASTE, tasteOf } from './taste.ts';
 import { choose, find as findShows, tryRule } from './series.ts';
 import { TITLES } from './titles.ts';
 
@@ -675,7 +675,15 @@ const ROUTES: Route[] = [
   ['GET', /^prefs$/, (c) => c.room.prefs],
   ['PUT', /^prefs$/, (c) => (c.room.prefs = { ...c.room.prefs, ...c.body })],
   ['GET', /^stream$/, stream],
-  ['GET', /^home$/, (c) => ({ ...(c.room.lead() ? { lead: c.room.lead() } : {}), rows: c.room.homeRows() })],
+  [
+    'GET',
+    /^home$/,
+    (c) => ({
+      ...(c.room.lead() ? { lead: c.room.lead() } : {}),
+      rows: c.room.homeRows(),
+      ask: tasteOf(c.room).from < 5,
+    }),
+  ],
   ['GET', /^scopes$/, (c) => c.room.scopes()],
   ['GET', /^guide$/, guide],
   ['GET', /^channels\/([^/]+)\/program$/, program],

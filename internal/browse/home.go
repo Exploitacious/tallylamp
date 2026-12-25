@@ -100,6 +100,9 @@ func usual(all []habit) (habit, bool) {
 
 // ---- the page ----
 
+// littleKnown is how many titles somebody has watched, saved or judged before Home stops asking.
+const littleKnown = 5
+
 const (
 	homeChannels = 14
 	homeGames    = 14
@@ -135,7 +138,7 @@ func (b *Browse) Home(ctx context.Context, who model.Viewer) (*api.Home, error) 
 	if err := v.places(ctx, lists...); err != nil {
 		return nil, err
 	}
-	return &api.Home{Lead: lead, Rows: arrange(rows, v.p.prefs.HomeRows)}, nil
+	return &api.Home{Lead: lead, Rows: arrange(rows, v.p.prefs.HomeRows), Ask: v.p.reach == catalog.Everyone && v.taste(ctx).From() < littleKnown}, nil
 }
 
 // arrange puts rows in the order a person chose. Rows they did not name follow in

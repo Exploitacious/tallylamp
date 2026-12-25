@@ -94,14 +94,17 @@
   onMount(() => (deep ? undefined : afterFrame(() => (most = Infinity))));
   /** With little to go by, Home asks what they like. It comes when it is ready, and not into a page somebody is using. */
   let Ask = $state.raw<typeof import('./home/Ask.svelte').default>();
-  onMount(() =>
+  let looked = false;
+  $effect(() => {
+    if (!shown?.ask || looked) return;
+    looked = true;
     afterFrame(
       () =>
         void import('./home/Ask.svelte')
           .then(async (m) => ((await m.wanted()) && !touched ? (Ask = m.default) : undefined))
           .catch(() => undefined), // it is only an offer
-    ),
-  );
+    );
+  });
   /** Under what they were watching, never above it. */
   const spot = $derived(rows.some((r) => r.id === 'continue') ? 'continue' : rows[0]?.id);
   const lists = $derived(session.boot?.catalog);

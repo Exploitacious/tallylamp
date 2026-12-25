@@ -307,6 +307,10 @@ export interface Target {
 export interface Home {
   lead?: Lead;
   rows: Row[];
+  /**
+   * Ask is set for a grown-up of whose taste little is known (Taste.From): worth asking what they like.
+   */
+  ask?: boolean;
 }
 /**
  * Lead is the one prominent thing.

@@ -280,6 +280,8 @@ type Target struct {
 type Home struct {
 	Lead *Lead `json:"lead,omitempty"`
 	Rows []Row `json:"rows"`
+	// Ask is set for a grown-up of whose taste little is known (Taste.From): worth asking what they like.
+	Ask bool `json:"ask,omitempty"`
 }
 
 // Lead is the one prominent thing.
