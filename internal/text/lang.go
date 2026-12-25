@@ -46,6 +46,10 @@ var languageNames = map[string]string{
 	"kn": "Kannada", "bn": "Bengali", "mr": "Marathi", "th": "Thai", "id": "Indonesian", "ms": "Malay", "tl": "Filipino", "vi": "Vietnamese",
 	"so": "Somali", "sw": "Swahili", "am": "Amharic", "mt": "Maltese", "is": "Icelandic", "et": "Estonian", "lv": "Latvian", "lt": "Lithuanian",
 	"ber": "Amazigh", "ca": "Catalan", "az": "Azerbaijani", "hy": "Armenian", "ka": "Georgian", "la": "Latin",
+	"or": "Odia", "gu": "Gujarati", "as": "Assamese", "ne": "Nepali", "si": "Sinhala", "bho": "Bhojpuri", "mni": "Manipuri", "ps": "Pashto", "yo": "Yoruba", "ig": "Igbo", "ha": "Hausa",
+	"af": "Afrikaans", "zu": "Zulu", "wo": "Wolof", "bm": "Bambara", "cy": "Welsh", "ga": "Irish", "gd": "Scottish Gaelic", "eu": "Basque", "gl": "Galician", "be": "Belarusian", "bs": "Bosnian",
+	"lb": "Luxembourgish", "yi": "Yiddish", "se": "Sami", "kk": "Kazakh", "ky": "Kyrgyz", "uz": "Uzbek", "tg": "Tajik", "mn": "Mongolian", "bo": "Tibetan", "km": "Khmer", "my": "Burmese", "lo": "Lao",
+	"iu": "Inuktitut", "mi": "Maori", "qu": "Quechua", "ht": "Haitian Creole",
 }
 
 // LangName is a language as people call it.

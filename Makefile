@@ -110,6 +110,10 @@ screenshots: build ## remake the README pictures from the demo, in Chrome
 notices: $(WEB_DEPS) ## regenerate THIRD_PARTY_NOTICES.md from the dependency trees
 	node scripts/notices.mjs
 
+.PHONY: origins
+origins: ## ask Wikidata again in which languages films and shows were made (about half an hour)
+	go run ./cmd/origins
+
 .PHONY: lab
 lab: ## run a real Dispatcharr against fakepanel and check it (needs Docker)
 	python3 -I deploy/dispatcharr-lab/lab.py check
