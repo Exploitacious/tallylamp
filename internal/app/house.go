@@ -100,7 +100,10 @@ func (a *App) readHouse(ctx context.Context) (api.House, error) {
 	if err != nil {
 		return h, err
 	}
-	h.PasswordSetBy = ""
+	h.PasswordSetBy, h.Ear = "", ""
+	if why := a.ear.Load(); why != nil {
+		h.Ear = *why
+	}
 	if a.cfg.PasswordSet {
 		h.PasswordSetBy = "TALLYLAMP_PASSWORD"
 	}
@@ -190,7 +193,7 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, _ api.Who) error 
 		}
 	}
 	keep := in
-	keep.Source, keep.Disk, keep.PasswordSetBy = api.SourceSettings{}, api.Disk{}, ""
+	keep.Source, keep.Disk, keep.PasswordSetBy, keep.Ear = api.SourceSettings{}, api.Disk{}, "", ""
 	keep.Names, keep.Markets, keep.LanguagesFound, keep.CountriesFound = nil, nil, nil, nil
 	if err := st.SetSetting(ctx, api.HouseSetting, keep); err != nil {
 		return err

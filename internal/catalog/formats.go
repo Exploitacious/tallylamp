@@ -88,6 +88,26 @@ func (c *Catalog) Learn(ctx context.Context, src model.SourceID, now model.Facts
 	}
 }
 
+// Hear takes in what listening to a copy and looking at it found. It is kept beside what the
+// file's header says, so there is nothing to hang it on before that was read.
+func (c *Catalog) Hear(ctx context.Context, src model.SourceID, heard model.Ear) {
+	src = c.Kept(src)
+	c.formats.mu.Lock()
+	old := c.formats.of[src]
+	if !old.Whole() {
+		c.formats.mu.Unlock()
+		return
+	}
+	next := *old
+	next.Ear = &heard
+	c.formats.of[src] = &next
+	c.formats.rev++
+	c.formats.mu.Unlock()
+	if err := c.cfg.Store.SaveFacts(ctx, src, &next); err != nil && ctx.Err() == nil {
+		c.log.Error("catalog: what was heard in a copy was not saved", "err", err)
+	}
+}
+
 func (c *Catalog) recallFacts(ctx context.Context) {
 	c.formats.of, c.formats.sets = map[model.SourceID]*model.Facts{}, map[formatKey]*Formats{}
 	of, err := c.cfg.Store.Facts(ctx)

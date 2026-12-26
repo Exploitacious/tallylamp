@@ -39,7 +39,12 @@ type Config struct {
 	Profile        string // the first adult's name, for a house that is not set up yet
 	Engine         Engine
 	Provider       Provider
+	Ear            Ear
 }
+
+// Ear are the programs films are listened to with: hear (hear/), its model and tesseract. The
+// container image sets them; with one of them empty no film is listened to.
+type Ear struct{ Hear, Model, Tesseract string }
 
 // Engine is what the environment says about the connection to the engine. What is set
 // here wins at every start over what was saved in Settings, and can't be changed there.
@@ -119,7 +124,8 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 		return Config{}, nil, err
 	}
 
-	c := Config{Listen: *listen, DataDir: *data, MediaDir: *media, Demo: *demo, GPU: renderNode(*gpu)}
+	c := Config{Listen: *listen, DataDir: *data, MediaDir: *media, Demo: *demo, GPU: renderNode(*gpu),
+		Ear: Ear{Hear: env("HEAR", ""), Model: env("HEAR_MODEL", ""), Tesseract: env("TESSERACT", "")}}
 	var errs []error
 	fail := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 

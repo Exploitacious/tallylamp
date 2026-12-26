@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
@@ -26,6 +27,7 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/listings"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/push"
+	"github.com/Exploitacious/tallylamp/internal/recognize"
 	"github.com/Exploitacious/tallylamp/internal/store"
 	"github.com/Exploitacious/tallylamp/internal/upstream"
 )
@@ -51,6 +53,7 @@ type Config struct {
 	Provider    config.Provider // for questions about files only
 
 	FFmpeg     string          // "ffmpeg" when empty
+	Ear        recognize.Tools // what films are listened to with; without them they are not
 	GPU        string          // render node; empty: none
 	Dial       upstream.Config // deadlines, for tests; the address and login are the household's
 	ArchiveLag time.Duration   // for tests: how long after its end the provider's archive has a program
@@ -69,6 +72,7 @@ type App struct {
 	guides *listings.Service // program guides beside the provider's
 	homes  *typed            // the addresses adults typed
 	saving sync.Mutex        // the household's settings
+	ear    atomic.Pointer[string]
 }
 
 // New opens everything that is on the disk. When it returns, the server answers from

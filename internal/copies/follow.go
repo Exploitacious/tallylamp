@@ -146,6 +146,11 @@ func follow(c *model.Copy, f *model.Facts, made string, langs []string, theirs b
 	return s
 }
 
+// Nameless says that a file's header was read and names no language for any of its sound.
+func Nameless(f *model.Facts) bool {
+	return f.Whole() && len(f.Audio) > 0 && !slices.ContainsFunc(f.Audio, func(a model.Sound) bool { return a.Lang != "" })
+}
+
 // words says whether the subtitles in a file are for them. Those stored as pictures cannot be
 // shown; of one without a language nobody knows.
 func words(f *model.Facts, langs []string) (Grasp, string) {

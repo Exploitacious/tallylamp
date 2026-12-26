@@ -357,6 +357,11 @@ func (p *Playback) Glance(ctx context.Context, src model.SourceID, ext string) (
 	return p.film.Glance(ctx, src, ext, func(model.Priority) (model.Grant, error) { return p.claimFor(ctx, src, true) })
 }
 
+// Listen takes the sound and pictures of places of a film, when nobody else wants the line.
+func (p *Playback) Listen(ctx context.Context, src model.SourceID, ext string, places []float64) (model.FilmInfo, []model.Sample, error) {
+	return p.film.Listen(ctx, src, ext, places, func(model.Priority) (model.Grant, error) { return p.claimFor(ctx, src, true) })
+}
+
 // MayGlance says whether the household lets the house open films by itself.
 func (p *Playback) MayGlance() bool { return p.house.Load().FetchWhen != "never" }
 

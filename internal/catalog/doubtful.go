@@ -7,12 +7,14 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
-// Doubt is a copy that only a look into the file can say something about.
+// Doubt is a copy that only a look into the file, or a listen to it, can say something about.
 type Doubt struct {
 	Key  string
 	Show bool
 	Row  model.SourceID // the film, or the show's row in the lists
 	Ext  string         // of a film
+	Made string         // the language it was made in
+	Fame float32        // as the wall orders: the better known, the higher
 }
 
 // doubtWorth is how good a title has to be before anybody opens a file for it.
@@ -23,30 +25,41 @@ const doubtWorth = 5
 // read yet. The best known come first, films and shows by turns. leave says which rows not to
 // bother with now.
 func (c *Catalog) Doubtful(leave func(model.SourceID) bool) (Doubt, bool) {
+	return c.doubt(func(x *model.Copy) bool { return !leave(x.Source) && !c.Facts(x.Source).Whole() })
+}
+
+// Nameless is the next title of which only listening can tell: its file was read and names no
+// language for its sound, and it was never listened to, or nothing could be made out then.
+func (c *Catalog) Nameless(leave func(model.SourceID) bool) (Doubt, bool) {
+	return c.doubt(func(x *model.Copy) bool {
+		f := c.Facts(x.Source)
+		return copies.Nameless(f) && (f.Ear == nil || f.Ear.Unknown()) && !leave(x.Source)
+	})
+}
+
+// doubt is the best known title that nobody can say this household could follow, with a copy that
+// could be asked about. Films and shows go by turns, as the fame of the two walls has it.
+func (c *Catalog) doubt(ask func(*model.Copy) bool) (Doubt, bool) {
 	s := c.Current()
 	langs := s.Settings.Languages
-	next := func(w *Wall) (Doubt, float32, bool) {
+	next := func(w *Wall) (Doubt, bool) {
 		for i := range w.Titles {
 			t := &w.Titles[i]
 			if t.Adult || t.PosterRef == "" || t.Rating < doubtWorth || t.Orig == "" || copies.Understood(t.Orig, langs) {
 				continue
 			}
-			if g := copies.Follow(t, func(x *model.Copy) *model.Facts { return c.Facts(x.Source) }, langs); g.Grasp != copies.Doubtful {
+			k := slices.IndexFunc(t.Copies, func(x model.Copy) bool { return (x.Lang == "" || slices.Contains(langs, x.Lang)) && ask(&x) })
+			if k < 0 || copies.Follow(t, func(x *model.Copy) *model.Facts { return c.Facts(x.Source) }, langs).Grasp != copies.Doubtful {
 				continue
 			}
-			for k := range t.Copies {
-				x := &t.Copies[k]
-				if x.Lang != "" && !slices.Contains(langs, x.Lang) || leave(x.Source) || c.Facts(x.Source).Whole() {
-					continue
-				}
-				return Doubt{Key: t.Key, Show: t.Kind == model.Show, Row: x.Source, Ext: x.Ext}, w.Fame[i], true
-			}
+			x := &t.Copies[k]
+			return Doubt{Key: t.Key, Show: t.Kind == model.Show, Row: x.Source, Ext: x.Ext, Made: t.Orig, Fame: w.Fame[i]}, true
 		}
-		return Doubt{}, 0, false
+		return Doubt{}, false
 	}
-	film, known, some := next(&s.Titles.Films)
-	show, famous, more := next(&s.Titles.Shows)
-	if more && (!some || famous > known) {
+	film, some := next(&s.Titles.Films)
+	show, more := next(&s.Titles.Shows)
+	if more && (!some || show.Fame > film.Fame) {
 		return show, true
 	}
 	return film, some

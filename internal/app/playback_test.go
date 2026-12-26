@@ -44,6 +44,41 @@ func TestAGlanceIsNoEntryInTheLog(t *testing.T) {
 	}
 }
 
+// Listening takes the line as a glance does: nobody is told, and it is given back at once. A
+// server with nothing to listen with says so in Settings, and nothing of that is saved.
+func TestAListenIsNoEntryInTheLog(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	film := h.cat.films(t, 1, "mkv")[0]
+	info, samples, err := h.p.Listen(t.Context(), film.Copies[0].Source, film.Copies[0].Ext, []float64{0.2, 0.5})
+	if err != nil || len(samples) != 2 || len(samples[0].Sound) == 0 || len(samples[0].Pictures) == 0 || info.Duration < time.Minute {
+		t.Fatalf("%+v: %d samples, %v", info, len(samples), err)
+	}
+	h.until(10*time.Second, "the line is free", h.p.Calm)
+	if st := h.p.FilmStatus(film.Copies[0].Source); st.Have != 0 {
+		t.Errorf("it stayed: %+v", st)
+	}
+	var log api.LineLog
+	sam.do(http.MethodGet, "/api/line/log", nil, &log, http.StatusOK)
+	if len(log.Entries) != 0 {
+		t.Errorf("the log has %+v", log.Entries)
+	}
+
+	var set api.House
+	h.until(10*time.Second, "a word about listening", func() bool {
+		sam.do(http.MethodGet, "/api/house", nil, &set, http.StatusOK)
+		return set.Ear != ""
+	})
+	if set.Ear != earMissing {
+		t.Errorf("it says %q", set.Ear)
+	}
+	sam.do(http.MethodPut, "/api/house", set, &set, http.StatusOK)
+	if saved, err := ReadHouse(t.Context(), h.st); err != nil || saved.Ear != "" {
+		t.Errorf("saved %q, %v", saved.Ear, err)
+	}
+}
+
 // An evening on two screens: everything a person can press, over real connections and
 // with real pictures.
 func TestAnEvening(t *testing.T) {
