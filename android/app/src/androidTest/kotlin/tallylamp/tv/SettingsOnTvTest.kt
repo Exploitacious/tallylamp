@@ -229,7 +229,7 @@ class SettingsOnTvTest {
         h.ok()
         Hands.focusOn("Pressed")
         h.ok()
-        h.goTo("Nothing of ours", KEYCODE_DPAD_UP)
+        h.goTo("Nothing of ours", KEYCODE_DPAD_UP, most = 100)
         h.ok()
         Hands.sees("Then no key would lead back")
         h.shot("s-35-not-this-one")

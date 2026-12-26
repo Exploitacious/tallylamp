@@ -95,7 +95,7 @@ class RecordingsOnTvTest {
         h.goTo("Delete")
         h.ok()
         val gone = tv.keeping.kept()!!.isEmpty
-        Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN) // to Undo, without looking: there are six seconds for it, and a busy machine needs some of them to look
+        Hands.press(KEYCODE_DPAD_DOWN) // the first Down is Undo, as on every page, without looking: there are six seconds for it, and a busy machine needs some of them to look
         h.ok()
         assertTrue("gone at once", gone)
         Hands.until("back again") { tv.keeping.kept()?.single?.size == 1 }
@@ -282,7 +282,7 @@ class RecordingsOnTvTest {
         h.shot("r-42-remind")
         h.goTo("Remind me")
         h.ok()
-        Hands.sees("You are reminded")
+        Hands.sees("You'll be reminded")
         for (i in 0 until 50) if (house { h.phone.reminders() }.isEmpty()) Thread.sleep(100)
         assertEquals(b.key, house { h.phone.reminders() }.single().channel)
         house { h.phone.forgetReminder(h.phone.reminders().let { (it as Good).value.single().key }) }

@@ -155,13 +155,13 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         ).filter { it.isNotEmpty() }.joinToString(". ")
     }
 
+    /** What is over already is fetched from the archive of its channel. */
+    private fun ahead(desk: GuideDesk) = if (desk.grid.here.stop <= desk.now()) "Will be kept" else "Will be recorded"
+
     private companion object {
         const val REMINDER = "Reminder set"
     }
 }
 
 /** A channel of the list with what is on, for the lists over the picture too. */
-internal fun saysOf(c: ChannelRow, p: Program?): String = if (p == null) c.name else "${c.name}, ${p.title
-    /** What is over already is fetched from the archive of its channel. */
-    private fun ahead(desk: GuideDesk) = if (desk.grid.here.stop <= desk.now()) "Will be kept" else "Will be recorded"
-}
+internal fun saysOf(c: ChannelRow, p: Program?): String = if (p == null) c.name else "${c.name}, ${p.title}"
