@@ -275,7 +275,16 @@ type Viewer struct {
 	Where    string `json:"where"`   // "Kitchen iPad"
 	Adult    bool   `json:"adult"`
 	External bool   `json:"external,omitempty"`
+	// First: their screen always comes first (docs/LINE.md, "A screen that comes first").
+	First bool `json:"first,omitempty"`
+	// Addr is the address of the screen, or of an app's device. It never leaves the server, and is
+	// empty when it would not tell one device from another.
+	Addr string `json:"-"`
 }
+
+// SameBox says that an app outside runs on the very box of a screen that comes first. Whoever sits in
+// front of that box sees one of the two at a time, so nobody else loses a picture with it.
+func (v Viewer) SameBox(u ExternalUse) bool { return v.First && v.Addr != "" && v.Addr == u.Addr }
 
 // Stretch is a continuous stretch of reel.
 type Stretch struct {

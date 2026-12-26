@@ -385,7 +385,7 @@ func TestExportImportCarriesDecisionsAndNoSecrets(t *testing.T) {
 	ok(t, s.AddAliases(ctx, map[string]string{"c:us:z": "c:us:a"}))
 	ok(t, s.SetSetting(ctx, "house", map[string]int{"reelHours": 6}))
 	ok(t, s.SetSource(ctx, Source{URL: "http://engine", Password: "enginesecret"}))
-	ok(t, s.CreateDevice(ctx, Device{ID: "d", Name: "n", Kind: "tv", Trust: TrustShared}, []byte("tokenhash")))
+	ok(t, s.CreateDevice(ctx, Device{ID: "d", Name: "n", Kind: "tv", Trust: TrustShared, First: true}, []byte("tokenhash")))
 
 	ok(t, s.SaveGuide(ctx, Guide{ID: "us", Preset: "us", Name: "US", On: true}))
 	ok(t, s.SaveGuide(ctx, Guide{ID: "mine", Name: "Mine", URL: "http://nas/guide?password=guidesecret", On: true}))
@@ -412,6 +412,14 @@ func TestExportImportCarriesDecisionsAndNoSecrets(t *testing.T) {
 	src, _, err := to.Source(ctx)
 	ok(t, err)
 	must(t, src.URL == "http://mine", "import touched the engine connection: %+v", src)
+
+	// Which screen comes first belongs to that screen's sign-in: it is in no export, and stays where it is.
+	must(t, len(got(to.Devices(ctx))(t)) == 0, "an import signed a screen in")
+	ok(t, s.Import(ctx, bytes.NewReader(file.Bytes())))
+	must(t, got(s.Device(ctx, "d"))(t).First, "an import took a screen's place away")
+	ok(t, s.EditDevice(ctx, "d", "n", TrustShared, false))
+	must(t, !got(s.Device(ctx, "d"))(t).First, "still first")
+	must(t, s.EditDevice(ctx, "d", "n", TrustKid, true) != nil, "a kid's screen that comes first was stored")
 
 	// A file from before the key was left out does not bring its own.
 	ok(t, to.SetSetting(ctx, "push-key", "ours"))

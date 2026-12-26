@@ -72,6 +72,9 @@ type item struct {
 	caps     api.Caps    // of the screen it is for
 	here     *item       // the part of it that is on the disk, for when the rest cannot be had
 
+	target  api.Target // what was asked for
+	pressed time.Time  // and when somebody pressed for it; zero when nobody did
+
 	was   Place     // where this person was in it
 	had   bool      // and that is somewhere to go on from
 	acted time.Time // when somebody did something about the place, for the session (place.go)
@@ -347,29 +350,31 @@ func (p *Player) preferOnAir(it *item) {
 	if it.explicit {
 		return
 	}
-	first := func(match func(try) bool, src model.SourceID) bool {
-		i := slices.IndexFunc(it.tries, match)
-		if i < 0 {
-			return false
-		}
-		x := it.tries[i]
-		if src != "" && x.src != src {
-			x.src, x.label, x.rawName = src, "", ""
-		}
-		it.tries = slices.Insert(slices.Delete(it.tries, i, i+1), 0, x)
-		return true
-	}
-	if src, ch, ok := p.d.Live.OnAir(); ok {
-		if first(func(x try) bool { return x.src == src }, "") || first(func(x try) bool { return x.channel == ch }, src) {
-			return
-		}
+	if src, ch, ok := p.d.Live.OnAir(); ok && it.prefer(src, ch) {
+		return
 	}
 	for _, u := range p.d.Line.Status().Others {
-		if u.Sharable && u.Source != "" &&
-			(first(func(x try) bool { return x.src == u.Source }, "") || first(func(x try) bool { return x.channel == u.Channel }, u.Source)) {
+		if u.Sharable && u.Source != "" && it.prefer(u.Source, u.Channel) {
 			return
 		}
 	}
+}
+
+// prefer moves a feed of the channel to the front, whether or not it was among those to try.
+func (it *item) prefer(src model.SourceID, channel string) bool {
+	i := slices.IndexFunc(it.tries, func(x try) bool { return x.src == src })
+	if i < 0 {
+		i = slices.IndexFunc(it.tries, func(x try) bool { return x.channel == channel })
+	}
+	if i < 0 {
+		return false
+	}
+	x := it.tries[i]
+	if x.src != src {
+		x.src, x.label, x.rawName = src, "", ""
+	}
+	it.tries = slices.Insert(slices.Delete(it.tries, i, i+1), 0, x)
+	return true
 }
 
 // ---- films and episodes ----

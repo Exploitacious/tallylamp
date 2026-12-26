@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -25,7 +26,8 @@ var (
 // fake clock: screens, a recorder and a fetcher that claim, open, seek, stall,
 // misbehave and leave at random; a TV that grabs the line whenever it is free; an
 // engine that lags, fails and mislabels; and restarts. The fake house fails the
-// test the moment a second upstream connection exists, whoever caused it.
+// test the moment a second upstream connection exists, whoever caused it. In most houses one or
+// two of the screens come first, one of them on the box of that TV.
 func TestNeverTwoConnections(t *testing.T) {
 	if *seed != 0 {
 		t.Run("one", func(t *testing.T) { household(t, *seed, new(tally)) })
@@ -43,13 +45,15 @@ func TestNeverTwoConnections(t *testing.T) {
 			})
 		}
 	})
-	t.Logf("%d runs: %d grants, %d refusals, %d openings, %d cut off, %d TV stops, %d restarts, %d given up to the TV, %d turned away by our own tail",
-		*runs, sum.grants.Load(), sum.refusals.Load(), sum.opens.Load(), sum.forced.Load(), sum.stops.Load(), sum.restarts.Load(), sum.cuts.Load(), sum.turned.Load())
+	t.Logf("%d runs: %d grants, %d refusals, %d openings, %d cut off, %d TV stops, %d restarts, %d given up to the TV, %d turned away by our own tail, %d taken by a first screen, %d kept from one",
+		*runs, sum.grants.Load(), sum.refusals.Load(), sum.opens.Load(), sum.forced.Load(), sum.stops.Load(), sum.restarts.Load(), sum.cuts.Load(), sum.turned.Load(),
+		sum.firsts.Load(), sum.kept.Load())
 	// A model that never reaches the interesting states proves nothing.
 	for name, n := range map[string]int64{
 		"grants": sum.grants.Load(), "refusals": sum.refusals.Load(), "openings": sum.opens.Load(),
 		"cut off": sum.forced.Load(), "TV stops": sum.stops.Load(), "restarts": sum.restarts.Load(),
 		"given up to the TV": sum.cuts.Load(), "turned away by our own tail": sum.turned.Load(),
+		"taken by a first screen": sum.firsts.Load(), "kept from a first screen": sum.kept.Load(),
 	} {
 		if n < int64(*runs)/20 {
 			t.Errorf("only %d %s in %d runs", n, name, *runs)
@@ -57,7 +61,9 @@ func TestNeverTwoConnections(t *testing.T) {
 	}
 }
 
-type tally struct{ grants, refusals, opens, forced, stops, restarts, cuts, turned atomic.Int64 }
+type tally struct {
+	grants, refusals, opens, forced, stops, restarts, cuts, turned, firsts, kept atomic.Int64
+}
 
 func household(t *testing.T, seed uint64, sum *tally) {
 	synctest.Test(t, func(t *testing.T) {
@@ -69,6 +75,7 @@ func household(t *testing.T, seed uint64, sum *tally) {
 		rng := rand.New(rand.NewPCG(seed, 7))
 		h := newHouse(t)
 		h.mayStop = true // every claim that takes is a confirmed one; the order is still checked
+		h.counted = true
 		h.flags = rng.IntN(4) > 0
 		h.linger = pick(rng, 0, time.Second, 4*time.Second)
 		h.latency = pick(rng, 0, 50*time.Millisecond, 2*time.Second)
@@ -83,19 +90,41 @@ func household(t *testing.T, seed uint64, sum *tally) {
 
 		var now atomic.Pointer[Line]
 		now.Store(New(h, nil))
-		ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+		evening := 40 * time.Second
+		if rng.IntN(10) == 0 { // long enough for what is only kept for a while
+			evening = firmFor + time.Minute
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), evening)
 		defer cancel()
 
+		people := []model.Viewer{sam, mila, {Profile: "p3", Screen: "s3", Name: "Ada", Adult: true}, {Profile: "p1", Screen: "s4", Name: "Sam"}}
+		if rng.IntN(3) > 0 {
+			people[2] = living
+		}
+		if rng.IntN(3) == 0 {
+			people[3] = bedroom
+		}
 		var wg sync.WaitGroup
-		for i := range 4 {
+		for i, who := range people {
 			r := rand.New(rand.NewPCG(seed, uint64(100+i)))
 			wg.Go(func() {
 				for ctx.Err() == nil {
-					act(ctx, t, r, i, h, now.Load(), sum)
+					act(ctx, t, r, who, h, now.Load(), sum)
 					nap(ctx, r, 3*time.Second)
 				}
 			})
 		}
+		wg.Go(func() { // a program is over, or somebody has mercy
+			r := rand.New(rand.NewPCG(seed, 500))
+			for ctx.Err() == nil {
+				nap(ctx, r, 20*time.Second)
+				if s := now.Load().Status(); r.IntN(2) == 0 {
+					now.Load().LetIn(s.Use.Source)
+				} else {
+					now.Load().GiveBack(s.Grant, sam, "Sam gave the line back.")
+				}
+			}
+		})
 		wg.Go(func() { // the living room
 			r := rand.New(rand.NewPCG(seed, 200))
 			for ctx.Err() == nil {
@@ -122,6 +151,8 @@ func household(t *testing.T, seed uint64, sum *tally) {
 				l := now.Load()
 				if s := l.Status(); s.State == model.LineFree && (s.Grant != "" || len(s.Others) > 0 || s.Checked.IsZero()) {
 					t.Errorf("free, but %+v", s)
+				} else if s.Taken != nil && (s.Grant == "" || s.Taken.Keeps(owner(l, s.Grant))) {
+					t.Errorf("kept from whoever has it: %+v", s)
 				}
 				select {
 				case <-l.Changed():
@@ -165,17 +196,38 @@ func household(t *testing.T, seed uint64, sum *tally) {
 	})
 }
 
+// owner is whose claim a grant answered, while it is the one that counts.
+func owner(l *Line, id string) model.Viewer {
+	if g := l.current.Load(); g != nil && g.id == id {
+		return g.claim.Who
+	}
+	return model.Viewer{}
+}
+
+const mustSee = "Must see"
+
 // act is one thing somebody does with the line, well behaved or not.
-func act(ctx context.Context, t *testing.T, r *rand.Rand, who int, h *house, l *Line, sum *tally) {
+func act(ctx context.Context, t *testing.T, r *rand.Rand, who model.Viewer, h *house, l *Line, sum *tally) {
 	src := source(r)
-	c := person([]model.Viewer{sam, mila, {Profile: "p3", Screen: "s3", Name: "Ada", Adult: true}, {Profile: "p1", Screen: "s4", Name: "Sam"}}[who], src)
+	c := person(who, src)
+	if who.First && r.IntN(5) > 0 { // else it woke up by itself
+		if c.First = true; r.IntN(4) > 0 { // else a film needs its rest
+			c.Pressed = time.Now()
+		}
+	}
 	switch r.IntN(6) {
 	case 0:
 		c = at(c, model.PriFetch)
 	case 1:
-		c = at(c, model.PriRecording)
+		if c = at(c, model.PriRecording); r.IntN(4) == 0 {
+			c.Recording = &model.LineRecording{Title: mustSee, Must: true}
+		}
 	}
 	c.Take = r.IntN(3) == 0
+	if c.Take && c.Who.Adult || c.First && c.Who.SameBox(model.ExternalUse{Addr: "192.0.2.9"}) {
+		h.with(func() { h.mayTake++ })
+		defer h.with(func() { h.mayTake, h.mightAt = h.mayTake-1, time.Now() })
+	}
 
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -191,8 +243,16 @@ func act(ctx context.Context, t *testing.T, r *rand.Rand, who int, h *house, l *
 		var b *model.Busy
 		if errors.As(err, &b) {
 			sum.refusals.Add(1)
-			if b.CanTake && !b.Unknown && !c.Who.Adult && b.Holder.External != nil {
+			if u := b.Holder.External; b.CanTake && !b.Unknown && !c.Who.Adult && u != nil && !c.Who.SameBox(*u) {
 				t.Error("a kid may not take another app's stream")
+			}
+			if b.Kept {
+				sum.kept.Add(1)
+			}
+			if u := b.Holder; c.First && c.Priority == model.PriPerson && !b.Kept && !b.Unknown && time.Since(began) < claimLimit &&
+				(u.External == nil || c.Who.SameBox(*u.External)) && u.Title != mustSee &&
+				!slices.ContainsFunc(u.Viewers, func(v model.Viewer) bool { return v.First && v.Screen != c.Who.Screen }) {
+				t.Errorf("a screen that comes first was refused for %+v", u)
 			}
 		} else if g != nil {
 			t.Error("a grant and an error")
@@ -200,6 +260,9 @@ func act(ctx context.Context, t *testing.T, r *rand.Rand, who int, h *house, l *
 		return
 	}
 	sum.grants.Add(1)
+	if e := l.Status().Ended; c.First && len(e) > 0 && e[len(e)-1].For.First {
+		sum.firsts.Add(1)
+	}
 
 	up := l.Gate(h)
 	var bodies []io.Closer
@@ -220,7 +283,7 @@ func act(ctx context.Context, t *testing.T, r *rand.Rand, who int, h *house, l *
 	case 0:
 		l.Yield(src, true)
 	case 1:
-		l.Recording(src, &model.LineRecording{Title: "Jeopardy"})
+		l.Recording(src, pick(r, &model.LineRecording{Title: "Jeopardy"}, &model.LineRecording{Title: mustSee, Must: true}))
 	case 2:
 		l.Watching(src, nil)
 	}

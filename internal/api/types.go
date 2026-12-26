@@ -179,6 +179,7 @@ type Screen struct {
 	Name     string `json:"name"`            // "Kitchen iPad"
 	Kind     string `json:"kind"`            // "desktop", "phone", "tablet", "tv"
 	Trust    string `json:"trust,omitempty"` // "personal", "shared", "kid"
+	First    bool   `json:"first,omitempty"` // it always comes first: it gets the line without a question (docs/LINE.md)
 	LastSeen int64  `json:"lastSeen,omitempty"`
 	Online   bool   `json:"online,omitempty"`
 	Playing  *Card  `json:"playing,omitempty"`
@@ -275,13 +276,15 @@ type SelectProfile struct {
 
 // PairApprove is POST /api/pair/approve.
 type PairApprove struct {
-	Code string `json:"code"`
+	Code  string `json:"code"`
+	First bool   `json:"first,omitempty"` // as in Screen
 }
 
 // ScreenEdit is PUT /api/screens/{id}; an empty field keeps what is there.
 type ScreenEdit struct {
 	Name  string `json:"name,omitempty"`
-	Trust string `json:"trust,omitempty"` // "personal", "shared", "kid"
+	Trust string `json:"trust,omitempty"` // "personal", "shared", "kid"; a kid's screen stops coming first
+	First *bool  `json:"first,omitempty"` // as in Screen, from the next thing it plays; 409 "kids_screen" on a kid's
 }
 
 // ---- cards: the one shape every shelf, grid and result uses ----
@@ -922,9 +925,11 @@ type PlayRequest struct {
 	Replace  string `json:"replace,omitempty"`  // this screen's current session
 	Safe     bool   `json:"safe,omitempty"`     // the last attempt could not be decoded here: convert
 	// Again says that nobody pressed anything: the screen lost its session, its page was
-	// loaded again, or the next episode began after the countdown. It goes on by itself, and
-	// counts from when somebody last did something about a place on this screen, Ago seconds
-	// ago (ARCHITECTURE.md, "Whose place it is").
+	// loaded again, the next episode began after the countdown, or it was started or woke up and goes on
+	// with what was on before. It counts from when somebody last did something about a place on this
+	// screen, Ago seconds ago (ARCHITECTURE.md, "Whose place it is"). A screen that always comes first takes
+	// the line from nobody like that: while somebody has it the answer is the Conflict, to be shown.
+	// Choosing one of its options, or playing anything else, is a press again and goes without this.
 	Again bool    `json:"again,omitempty"`
 	Ago   float64 `json:"ago,omitempty"`
 	// Last is the last beat of Replace. It is taken in before anything else, so the place
@@ -1084,8 +1089,8 @@ type ConflictOption struct {
 	Primary bool    `json:"primary,omitempty"`
 	Stops   bool    `json:"stops,omitempty"` // it interrupts someone
 	Target  *Target `json:"target,omitempty"`
-	// Confirm is on what would end somebody's picture who cannot be asked, the TV's: the
-	// first press only shows these words, "Stop the living room TV now", and the next one does it.
+	// Confirm is on what would end the TV's picture, that of an app that cannot be asked or of a screen that
+	// always comes first: the first press only shows these words, "Stop the living room TV now", and the next one does it.
 	Confirm string `json:"confirm,omitempty"`
 }
 
@@ -1111,13 +1116,14 @@ type Line struct {
 	// stopping it would do, for who may.
 	Watching string `json:"watching,omitempty"`
 	Stops    string `json:"stops,omitempty"`
-	// Taken is set while the line is kept from another app that an adult took it from.
+	// Taken is set while the line is kept from the TV that an adult took it from: another app, or a
+	// screen here that always comes first.
 	Taken *LineTaken `json:"taken,omitempty"`
 	// Unnamed is another app's device nobody has named yet, for the first grown-up who sees it.
 	Unnamed *Unnamed `json:"unnamed,omitempty"`
 }
 
-// LineTaken is the line while it is kept from another app. The words are final.
+// LineTaken is the line while it is kept from the TV it was taken from. The words are final.
 type LineTaken struct {
 	Where   string `json:"where"` // "Living room TV"
 	Since   int64  `json:"since"`
@@ -1215,8 +1221,8 @@ type Stopped struct {
 	Title   string `json:"title"` // "Kitchen iPad switched to CNN"
 	Saved   bool   `json:"saved"` // the place was kept
 	Resume  *Card  `json:"resume,omitempty"`
-	// Options are what can be done about it, when that is more than resuming: another app
-	// took the line. Each has its target; its ID is sent as PlayRequest.Choice.
+	// Options are what can be done about it, when that is more than resuming: another app, or a screen
+	// that always comes first, took the line. Each has its target; its ID is sent as PlayRequest.Choice.
 	Options []ConflictOption `json:"options,omitempty"`
 }
 

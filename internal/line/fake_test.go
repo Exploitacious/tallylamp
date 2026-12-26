@@ -25,7 +25,10 @@ type house struct {
 	serial  int
 	listed  []model.ExternalUse // our streams as the engine lists them
 	tv      *model.ExternalUse
-	asked   bool          // we asked for the line while this TV stream had it
+	asked   bool      // we asked for the line while this TV stream had it
+	mayTake int       // claims under way that may stop the TV, when they are counted
+	mightAt time.Time // when the last of them was over
+	counted bool
 	free    chan struct{} // closed when the TV stops
 	running string        // our stream that is really open; others listed are lingering
 	ofTV    *stream       // our stream when it is open in the TV app's name
@@ -375,6 +378,9 @@ func (h *house) Stop(_ context.Context, id string) error {
 	}
 	if !h.asked {
 		h.t.Errorf("stopped the TV before our own request was out")
+	}
+	if h.counted && h.mayTake == 0 && time.Since(h.mightAt) > stopLimit+retryAfter {
+		h.t.Errorf("stopped the TV for a claim that nobody confirmed")
 	}
 	h.tv = nil
 	close(h.free)

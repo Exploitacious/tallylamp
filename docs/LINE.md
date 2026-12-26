@@ -8,7 +8,8 @@
 1. A person outranks a schedule. A schedule outranks background fetching. Background work yields at once and is never mentioned.
 2. Anything already in the house plays without asking the line.
 3. Adults can take the line after confirming a sentence that names who it stops. Kids can join or ask.
-4. A stream from another app is stopped only by that confirmation, and only the exact stream it named; if the holder changed, ask again.
+4. A stream from another app is stopped only by that confirmation, and only the exact stream it named; if the holder changed, ask again. The one app that is stopped without it runs on the
+   very box somebody has just pressed play on (see "Two apps on one TV").
 5. **The living room TV is never left hanging.** A TV app cannot be asked and cannot see us, so when it wants the line it gets it. Our streams are opened so the engine ends them when the TV app asks (with Dispatcharr: the TV's own user, stream limit 1; which settings, and how long the TV waits, is [DISPATCHARR.md](DISPATCHARR.md)). The browser keeps its place and is told. The one exception is a stream an adult has just taken from the TV on purpose, until its program is over, and what this house opens in the two minutes after (see "Taken from the TV").
 6. Background fetching runs only when the engine says nobody else is on the line, and only where rule 5 is known to work; otherwise only in the hours the household sets.
 7. Every refusal lists what plays right now.
@@ -19,6 +20,8 @@
 12. A stream that stands still is not somebody watching. TV apps fetch a whole episode in minutes, show it from their own memory, and often keep the connection when
     nobody is left in front of them. What the engine only still lists has ended and is not shown. What has not moved for 20 minutes longer than the part that was sent
     can last was left on: the lamp says free, nobody is asked, and it ends when something else comes in. Background fetching still waits for it.
+13. **A TV with our own app on it comes first too, when a grown-up has said so.** That is a flag on the screen, whatever it is, and not on whoever's profile it was left on. What somebody in front of it wants
+    it gets, without a sheet; whoever had the line keeps their place and is told (see "A screen that comes first"). A kid's screen never has the flag.
 
 ## Cases
 
@@ -70,20 +73,60 @@ Names in *italics* are filled in.
 | Paused live for 30 minutes with nobody else watching | Asks, then lets go | "Still there? *ESPN* stops in 1 minute." **Keep it** |
 | Playing with no touch for the chosen time (4 hours unless somebody chose another or never) | Asks, then stops | "Still watching?" **Yes** |
 
+## A screen that comes first
+
+The TV in the living room, with our app on it. Nobody there wants to negotiate with a phone upstairs, and until now nobody had to: a TV app gets the line when it asks (rule 5). A grown-up sets it in
+Settings under Screens, or as the TV is let in. Several screens may have it.
+
+| Case | What happens | Words |
+|---|---|---|
+| It wants something, somebody here has the line | It gets it at once, without a question on either side. The other one's place is kept | There: none. Them, as with a TV app: "*Living room TV* switched to *CNN*. Your place is saved." **Watch CNN too** · **Take it back** (adults, "Stops *Living room TV*; their place is kept"; the next press says **Stop the living room TV now**) |
+| The same channel is on already, in whatever feed | Joins | "Joined *Kitchen iPad* on *ESPN*" |
+| Somebody's movie is coming in | It gets the line. The movie is not stopped: it plays on from what is here, and holds when that is over | Them: nothing until then, and then "The rest of *Dune* is waiting for *ESPN* to finish." **Ask to switch** · **Remind me** |
+| Its own movie needs its rest, and somebody has started something in the meantime | It takes the line back, from everybody but another such screen, and keeps it until all of it is here. Not when they had let that person have it, or nobody has pressed anything there since it went on by itself: then it holds, and is asked | "The rest of *Dune* is waiting for *ESPN* to finish." **Switch now** ("Stops *Desk*; their place is kept") · **Remind me** |
+| An ordinary recording is running | It gives way, goes on when the screen is done, and what is missing is fetched from the archive where there is one | On the recording, as with a TV app: "*Living room TV* has the line. What is missing is fetched from the archive afterwards." |
+| A must-have recording is running | The one thing the screen is asked about: the sheet for a recording | "Recording *Jeopardy* until 7:32" and its buttons |
+| An ordinary recording is due while it watches | The screen is not asked. The other grown-ups' screens are, as when a TV app has the line. **Record it** holds like what a grown-up takes for themselves | "*Jeopardy* records at 7:00 but *the living room TV* has the line." |
+| A must-have one is due | The screen is asked, also when the channel has an archive: there, skipping it means fetching it later | "*Jeopardy* records at 7:00 on *ABC*. You're watching *ESPN*." |
+| Another such screen has the line | The newest press wins, and the other one is told | "*Bedroom TV* switched to *CNN*. Your place is saved." **Watch CNN too** · **Take it back**, with one press |
+| An app on another box has it | The sheet, for grown-ups and children as anywhere, but one press on **Switch to CNN** does it (see below) | "*Guest room TV* is watching *ESPN*" |
+| Nobody pressed anything: it woke up, was started, lost its session, or the next episode began after the countdown | It is like any other screen. A line in use is never taken; it is shown who has it, and a press there is a wish like any other | "*Mila* is watching *ESPN* on *Kitchen iPad*" **Watch it too** · **Switch now**. Over an ordinary recording: **Switch to CNN** ("The recording goes on when you're done") |
+| Somebody else wants the line while it watches | Join, ask, or a grown-up's two presses. Asking shows on that screen for 20 s, keeps by default, and is not repeated for five minutes. A child cannot stop it, also where their own profile is on it | "*Mila* is watching *Bake Off* on *Living room TV*", or, when it goes by the reader's own profile, "*Living room TV* is watching *ESPN*". **Watch it too** · **Ask to switch** · **Switch now** (adults; the next press says **Stop the living room TV now**) |
+| They let them | The line changes hands. It is no taking: the next press there has it back | "*Sam* switched to *CNN*. Your place is saved." |
+| A grown-up took it with two presses | It is kept from that screen like from a TV app: see "Taken from the TV". A press there brings the sheet, with why | "The line was taken from this screen until *News at Nine* is over." **Watch it too** · **Ask to switch** · **Switch now** (adults) |
+
+**Why an app on another box is still asked about, once.** Whoever sits there cannot be asked, reads nothing of ours, has no place that is kept, and cannot get the picture back. So somebody has to have read who it is. The second press
+is for a phone, where a thumb may only be passing; on a TV nobody gets to that button by accident.
+
+### Two apps on one TV
+
+Our app does not replace the other one on the day it is installed, so both will be on the same box, and rule 5 holds for the other one as before: when it asks, the engine ends our stream for it, also that of a screen that
+comes first. Between them the newest wish wins as well.
+
+- **From the other app to ours.** An app often keeps its connection after somebody has left it. A box shows one app at a time, so an app at the address the press came from is one that nobody looks at any more:
+  it is stopped without a question, and nothing is said to have been taken from anybody. It may try to come back by itself, so what this screen opens is out of its reach for two minutes.
+- **From ours to the other.** Our app lets go of the line when it is left. When it could not, the line is let go for the other one 12 s after our app was last heard, and at once when only somebody else still watches what
+  the TV had on.
+- **Around a grown-up.** What was taken from the TV is kept from both of its apps, whichever it was taken from. Where nobody can say on which box the other app runs, it counts as this one.
+- **An address that says nothing.** Behind a container's network or a proxy nobody named, a whole house can have one address. When two of our screens have come from one within a day, or a proxy says that it passed the request on, it
+  tells no box from another, and the app gets the sheet like one elsewhere.
+
 ## Taken from the TV
 
 Somebody in front of a TV whose channel was taken cannot be asked and cannot take it back: its app is turned away for as long as the browser watches. So this is the one case the
-house looks after by itself.
+house looks after by itself. A TV with our own app on it, a screen that comes first, is kept out in the same way and for the same time. It can ask, and it is seen directly when somebody there wants the line.
 
 - **It takes two presses.** The first shows what it costs, the second says **Stop the living room TV now**, and **Leave it on** stands where the finger has just been.
 - **The house says who waits.** While something is kept from the TV, the lamp and every page of the house read "*Living room TV* is waiting" when its app has asked in the last 45 s and was
   turned away, with "It keeps asking for *Tumble* and is turned away." Otherwise it is "Taken from *the living room TV*", with what is known: "It last asked for the line at 7:42.",
-  "It hasn't asked for the line since." or "Whether it wants the line back can't be seen from here." How that is known: [DISPATCHARR.md](DISPATCHARR.md).
-- **Give it back** is one press away, for every grown-up and for whoever is watching. They are told once in the picture too, when it has been waiting for 45 s. What played stops with its place kept:
-  "*Sam* gave the line back to *the living room TV*." A movie plays on from what is here.
+  "It hasn't asked for the line since." or "Whether it wants the line back can't be seen from here." How that is known: [DISPATCHARR.md](DISPATCHARR.md). On a screen of ours it is a press, so it says "Somebody there wants to watch *Tumble*." It is
+  waiting for 45 s after that, and for as long as **Tell me when it's free** was chosen there and the screen is on.
+- **Give it back** is one press away, for every grown-up and for whoever is watching. They are told once in the picture too, when it has been waiting for 45 s, or at once when it was a press. What played stops with its place kept:
+  "*Sam* gave the line back to *the living room TV*." A movie plays on from what is here. A screen of ours that had asked is told, also when the line comes free by itself: "*Sam* gave the line back. *ESPN* can start now."
 - **It is not kept for ever.** When the program is over that it was taken for (the next one when that is within ten minutes; an hour without listings, four at most), whoever is watching is asked:
   "*News at Nine* is over. *Living room TV* is waiting for the line." **Give it back** · **Keep watching**, one minute. *Keep watching* is good until the next program is over. Without an answer
-  the TV gets the line when it asks: our stream is opened again in its user's name. When it is known that nobody waits, nobody is asked, and the same happens.
+  the TV gets the line when it asks: our stream is opened again in its user's name. When it is known that nobody waits, nobody is asked, and the same happens. A screen of ours on which somebody waits has nothing that asks again by itself, so
+  without an answer it is given the line.
 
 ## Recordings and the archive
 
@@ -150,8 +193,9 @@ line), and by a bare `GET /api/line` when nobody has looked for 6 s, which is ho
 
 Two claims in the same instant; a claim during release; a grant revoked twice; a holder that never releases (forced after 3 s); the engine
 reporting an error; the engine reporting our own stream as someone else's; another app grabbing the line between our release and our open;
-a recording starting while a person is being asked; restart with a stale grant. Each has a test, and `TestNeverTwoConnections` drives thousands
-of random households through all of them: `go test ./internal/line -runs 20000`, or `-seed N` to repeat one.
+a recording starting while a person is being asked; restart with a stale grant; two screens that come first, each trying one source after another (whoever pressed later has it); two movies on
+them, each short of its rest (neither takes it from the other). Each has a test, and `TestNeverTwoConnections` drives thousands
+of random households, most of them with such screens, through all of them: `go test ./internal/line -runs 20000`, or `-seed N` to repeat one.
 
 ## The house log
 

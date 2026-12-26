@@ -15,7 +15,9 @@ import (
 // TV"). Whoever sits in front of that TV cannot be asked and cannot get the line back by
 // themselves, so for as long as it is kept from them the house says so, with a way to give it
 // back; and it is not kept for longer than the program it was taken for, unless somebody
-// who is watching says that they still are.
+// who is watching says that they still are. A TV that runs our app, a screen that always comes first, has no
+// right to it in that time either, but it can ask, and what it wants is seen here and not
+// through the engine.
 
 const (
 	mostTaken  = 4 * time.Hour    // a program that long is not one
@@ -61,7 +63,8 @@ func (p *Player) tendTaken(st model.LineStatus, now time.Time) {
 		p.mu.Unlock()
 		return
 	}
-	tell := !k.told && t.Waiting(now) && now.Sub(t.Since) >= tellTaken
+	waits, sure := p.stillWaits(t, now)
+	tell := !k.told && waits && (sure || now.Sub(t.Since) >= tellTaken)
 	k.told = k.told || tell
 	over, what := !now.Before(k.until), k.what
 	screens := p.holders(st.Use)
@@ -73,7 +76,7 @@ func (p *Player) tendTaken(st model.LineStatus, now time.Time) {
 			p.send(s, "notice", api.Notice{Say: sayWaitsForLine(t.From.Client), Kind: "info", Action: &api.Action{ID: "give-back", Label: sayGiveBack}})
 		}
 	case !over:
-	case t.Told && !t.Waiting(now) && now.Sub(later(t.Asked, t.At)) >= noneTaken:
+	case t.Told && !waits && now.Sub(later(t.Asked, t.At)) >= noneTaken:
 		// Nobody is there to give it to. The TV gets it when it asks, as always.
 		if t.Yields {
 			p.d.Line.LetIn(st.Use.Source)
@@ -82,6 +85,35 @@ func (p *Player) tendTaken(st model.LineStatus, now time.Time) {
 	default:
 		p.askTaken(st, what, screens)
 	}
+}
+
+// stillWaits needs p.mu. It says whether whoever the line was taken from waits for it now: they have just
+// asked, or have said on a screen of ours that is still there that they want to hear when it is free. sure means
+// that somebody did that with a press; an app may only be trying by itself.
+func (p *Player) stillWaits(t *model.Taken, now time.Time) (waits, sure bool) {
+	for screen, w := range p.waits {
+		if _, here := p.lamps[screen]; here && !w.unasked && (w.kind == waitNotify || w.kind == waitAfter) && t.Keeps(w.who) {
+			return true, true
+		}
+	}
+	return t.Waiting(now), t.Waiting(now) && t.Sure
+}
+
+func (p *Player) waiting(t *model.Taken, now time.Time) (waits, sure bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.stillWaits(t, now)
+}
+
+// whyKept tells the TV why it gets a sheet although it always comes first.
+func (p *Player) whyKept(who model.Viewer) string {
+	p.mu.Lock()
+	until := p.kept.what
+	p.mu.Unlock()
+	if ch := p.d.Line.Status().Use.Channel; until != "" && !who.Adult && !p.d.Catalog.Allowed(who.Profile, ch) {
+		until = ""
+	}
+	return sayTakenHere(until)
 }
 
 func later(a, b time.Time) time.Time {
@@ -143,18 +175,23 @@ func (p *Player) askTaken(st model.LineStatus, what string, screens []string) {
 	p.mu.Unlock()
 	p.spawn(func() {
 		defer drop()
+		waits, _ := p.waiting(t, time.Now())
 		a := p.ask(ctx, screens, api.Prompt{
-			Title: sayTimeIsUp(what, t.From.Client, t.Waiting(time.Now())),
+			Title: sayTimeIsUp(what, t.From.Client, waits),
 			Options: []api.PromptOption{
 				{ID: "back", Label: sayGiveBack, Note: "Your place is kept"}, {ID: "keep", Label: sayKeep},
 			},
 			Default: "back",
 		}, askTaken)
+		now := p.d.Line.Status().Taken
+		_, sure := p.waiting(now, time.Now())
 		switch {
 		case ctx.Err() != nil: // it is over
 		case a.option == "keep":
 			p.keepOn(st, time.Now())
-		case a.option == "" && t.Yields:
+		case a.option == "" && t.Yields && (!sure || st.Use.Use == model.UseRecording):
+			// Whoever asks gets it. An app does that by itself; somebody who has pressed on a screen of
+			// ours and waits there is given it below.
 			p.d.Line.LetIn(st.Use.Source)
 		default:
 			var by model.Viewer
@@ -189,12 +226,13 @@ func (p *Player) GiveBack(who model.Viewer, holder string) (api.LineBack, error)
 // giveBack ends what holds the line, or, when that is a film with some of it here, only the
 // bringing in: it plays on while the TV has the line. by is zero when nobody answered.
 func (p *Player) giveBack(by model.Viewer, st model.LineStatus) (say string) {
-	where := st.Taken.From.Client
+	where, name := st.Taken.From.Client, cmp.Or(by.Name, "Tallylamp")
+	defer p.offer(st.Taken, name)
 	if st.Use.Use == model.UseFilm && st.Taken.Yields {
 		p.d.Line.LetIn(st.Use.Source)
 		return sayGetsItLater(where, st.Use.Title)
 	}
-	why := sayGaveBack(cmp.Or(by.Name, "Tallylamp"), where)
+	why := sayGaveBack(name, where)
 	p.mu.Lock()
 	on := p.onUse(st.Use)
 	p.mu.Unlock()
@@ -209,16 +247,36 @@ func (p *Player) giveBack(by model.Viewer, st model.LineStatus) (say string) {
 	return sayGetsItNow(where)
 }
 
+// offer tells whoever waits on a screen of ours that what they wanted is theirs now. An app outside
+// finds out by itself.
+func (p *Player) offer(t *model.Taken, name string) {
+	p.mu.Lock()
+	var to []*waiter
+	for screen, w := range p.waits {
+		if t.Keeps(w.who) && (w.kind == waitNotify || w.kind == waitAfter) {
+			to = append(to, w)
+			delete(p.waits, screen)
+		}
+	}
+	p.mu.Unlock()
+	for _, w := range to {
+		w.done()
+		p.tell(w, sayYours(name, w.title))
+	}
+}
+
 // takenFor is the line's Taken as one person may hear of it.
 func (p *Player) takenFor(who model.Viewer, st model.LineStatus, mine bool) *api.LineTaken {
 	t := st.Taken
 	if t == nil {
 		return nil
 	}
-	now := time.Now()
-	out := &api.LineTaken{Where: t.From.Client, Since: t.At.Unix(), Waiting: t.Waiting(now), Back: who.Adult || mine, Say: sayTakenFrom(t.From.Client)}
+	waits, sure := p.waiting(t, time.Now())
+	out := &api.LineTaken{Where: t.From.Client, Since: t.At.Unix(), Waiting: waits, Back: who.Adult || mine, Say: sayTakenFrom(t.From.Client)}
 	switch {
-	case out.Waiting:
+	case waits && sure:
+		out.Say, out.Note = sayWaits(t.From.Client), sayWantsThere(p.wanted(who, t.Wants))
+	case waits:
 		out.Say, out.Note = sayWaits(t.From.Client), sayAsksFor(p.wanted(who, t.Wants))
 	case !t.Told:
 		out.Note = sayCantTell

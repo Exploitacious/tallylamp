@@ -38,6 +38,7 @@ var (
 	errNeedPINs  = refuse(http.StatusConflict, "adults_need_pins",
 		"While there is a child's profile or screen, every adult profile needs a PIN, so a child can't switch to one.")
 	errLastAdult = refuse(http.StatusConflict, "last_adult", "Keep at least one adult profile.")
+	errKidFirst  = refuse(http.StatusConflict, "kids_screen", "A kid's screen can't be the one that always comes first.")
 )
 
 // ProfileEdit is a create or change. A nil PIN keeps the current one; an empty
@@ -196,9 +197,10 @@ func (s *Service) DeleteProfile(ctx context.Context, id string) error {
 	return s.st.DeleteProfile(ctx, id)
 }
 
-// EditScreen renames a screen and sets its trust; empty values keep what it has.
-// A screen that becomes a child's drops an adult profile it was on.
-func (s *Service) EditScreen(ctx context.Context, id, name, trust string) (store.Device, error) {
+// EditScreen renames a screen, sets its trust and whether it always comes first on the line;
+// empty values and nil keep what it has. A screen that becomes a child's drops an adult profile it was on,
+// and does not come first any more.
+func (s *Service) EditScreen(ctx context.Context, id, name, trust string, first *bool) (store.Device, error) {
 	s.people.Lock()
 	defer s.people.Unlock()
 	d, err := s.st.Device(ctx, id)
@@ -230,7 +232,13 @@ func (s *Service) EditScreen(ctx context.Context, id, name, trust string) (store
 	default:
 		return d, refuse(http.StatusBadRequest, "bad_trust", "A screen is personal, shared or a kid's.")
 	}
-	return d, s.st.EditDevice(ctx, id, d.Name, d.Trust)
+	if first != nil {
+		if d.First = *first; d.First && d.Trust == store.TrustKid {
+			return d, errKidFirst
+		}
+	}
+	d.First = d.First && d.Trust != store.TrustKid
+	return d, s.st.EditDevice(ctx, id, d.Name, d.Trust, d.First)
 }
 
 // needsPIN says whether switching a screen to target asks for a PIN.

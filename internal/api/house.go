@@ -39,7 +39,7 @@ func (s *Server) screens(ctx context.Context, who Who) ([]Screen, error) {
 	}
 	out := []Screen{}
 	for _, d := range devices {
-		v := Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, LastSeen: d.LastSeen,
+		v := Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, LastSeen: d.LastSeen,
 			Online: s.hub.Online(d.ID), This: d.ID == who.Screen.ID}
 		if s.parts.Playing != nil {
 			v.Playing = s.parts.Playing.Playing(d.ID)
@@ -77,7 +77,7 @@ func (s *Server) editScreen(w http.ResponseWriter, r *http.Request, who Who) err
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
 	}
-	d, err := s.auth.EditScreen(r.Context(), r.PathValue("id"), in.Name, in.Trust)
+	d, err := s.auth.EditScreen(r.Context(), r.PathValue("id"), in.Name, in.Trust, in.First)
 	if err != nil {
 		return err
 	}

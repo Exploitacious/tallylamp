@@ -309,6 +309,11 @@ app (the TV in the living room) is never stopped without an adult confirming a s
 for the exact stream it named. While it is kept off the line the house says whether it waits, and gives it back at the end of the program (docs/LINE.md, "Taken from the TV";
 `internal/line/taken.go`, `internal/play/taken.go`).
 
+A screen of our own can have the TV's place: a grown-up says that it always comes first (`devices.comes_first`, `model.Viewer.First`). It gets the line for a press and asks nobody (`internal/line/first.go`). A claim says so itself
+(`model.Claim.First`) and when somebody pressed (`Claim.Pressed`), because the flag alone is not enough: a screen that woke up by itself has no more right than any other, of two such screens the newer press wins, and a film that
+only asks for the rest of itself never takes the line from another of them, or two would trade it every two seconds. The app outside keeps its own way through the engine, and both can run on one box: an app at the address
+the press came from is stopped without a question. `internal/api/boxes.go` decides when an address tells one box from another.
+
 ## Starting and stopping
 
 What the environment says about the engine, and the household password there, win at every start over what was saved, and Settings shows them as set there

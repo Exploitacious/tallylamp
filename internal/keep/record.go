@@ -26,8 +26,11 @@ const (
 func (k *Keeper) askAbout(ctx context.Context, r Rec, s slot) {
 	st := k.d.Line.Status()
 	use := st.Use
-	if use.Use == "" || use.Use == model.UseFetch || use.Use == model.UseRecording || use.Channel == r.Channel || k.archived(r, r.Stop) {
-		return // nobody is in the way, or nobody has to be asked
+	if use.Use == "" || use.Use == model.UseFetch || use.Use == model.UseRecording || use.Channel == r.Channel {
+		return // nobody is in the way
+	}
+	if k.archived(r, r.Stop) && (!r.Must || use.First() == nil) {
+		return // it is fetched later. Only a screen that comes first is not stopped for a must-have one without having been asked
 	}
 	if use.Use == model.UseFilm {
 		return // it is in the house within minutes and gives way by itself
@@ -37,7 +40,8 @@ func (k *Keeper) askAbout(ctx context.Context, r Rec, s slot) {
 		k.mu.Unlock()
 		return
 	}
-	q := &question{src: use.Source, app: use.Use == model.UseExternal}
+	first := use.First() != nil && !r.Must
+	q := &question{src: use.Source, tv: use.Use == model.UseExternal || first, once: first}
 	k.asked[r.ID] = q
 	k.mu.Unlock()
 	k.wg.Go(func() {
@@ -47,7 +51,10 @@ func (k *Keeper) askAbout(ctx context.Context, r Rec, s slot) {
 		k.mu.Lock()
 		q.verdict, q.by = v, by
 		k.mu.Unlock()
-		if v == play.Skip {
+		switch {
+		case v == play.Skip && k.archived(r, r.Stop):
+			k.mark(ctx, r.ID, func(r *Rec) { r.State, r.Archive, r.Note = Waiting, true, play.NoteCatchup })
+		case v == play.Skip:
 			k.mark(ctx, r.ID, func(r *Rec) { r.State, r.Note = Missed, noteSkipped })
 		}
 		k.nudge()
@@ -187,15 +194,15 @@ func (k *Keeper) capture(ctx context.Context, r Rec, s slot, j *job, failures in
 			return err
 		}
 	}
-	take, app, movers := k.consent(r)
+	take, agreed, movers := k.consent(r)
 	grant := func() (model.Grant, error) {
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		name := k.channelName(r)
 		return k.d.Line.Claim(cctx, model.Claim{
 			Use: model.UseRecording, Source: src, Channel: channel, Key: channel, Title: name, Priority: model.PriRecording,
-			Take: take, Who: model.Viewer{Adult: app}, // a grown-up agreed to stop the other app
-			Recording: &model.LineRecording{Title: r.Title, Until: s.to},
+			Take: take, Who: model.Viewer{Adult: agreed}, // a grown-up agreed to stop the TV
+			Recording: &model.LineRecording{Title: r.Title, Until: s.to, Must: r.Must},
 			Reason:    play.SayRecordingTookOver(r.Title, name),
 		})
 	}
@@ -204,12 +211,13 @@ func (k *Keeper) capture(ctx context.Context, r Rec, s slot, j *job, failures in
 		return err
 	}
 	defer reader.Close()
+	k.spent(r.ID)
 	for _, screen := range movers {
 		k.d.People.Move(screen, channel)
 	}
 
 	k.setSource(j, src)
-	k.d.Line.Recording(src, &model.LineRecording{Title: r.Title, Until: s.to})
+	k.d.Line.Recording(src, k.onLine(r, src, s.to))
 	k.mark(ctx, r.ID, func(r *Rec) { r.State, r.Note = Recording, "" })
 	defer func() {
 		k.setSource(j, "")
@@ -238,7 +246,7 @@ func (k *Keeper) capture(ctx context.Context, r Rec, s slot, j *job, failures in
 			over.Stop()
 		}
 		now := time.Now()
-		k.d.Line.Recording(src, &model.LineRecording{Title: r.Title, Until: s.to})
+		k.d.Line.Recording(src, k.onLine(r, src, s.to))
 		if _, e := reader.Window(); e.After(edge) {
 			edge, grew = e, now
 		}
@@ -318,19 +326,30 @@ func (k *Keeper) source(r Rec, failures int) (model.SourceID, string, error) {
 
 // consent is what people said, as long as the ones who said it still have the
 // line. A must-have recording needs none from people here, and always one before
-// another app is stopped.
-func (k *Keeper) consent(r Rec) (take, app bool, movers []string) {
+// another app is stopped. agreed: a grown-up who sits elsewhere said it about the TV, another app or a
+// screen that comes first, and does not switch anywhere themselves.
+func (k *Keeper) consent(r Rec) (take, agreed bool, movers []string) {
 	use := k.d.Line.Status().Use
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	q := k.asked[r.ID]
 	if q != nil && q.verdict == play.Record && q.src == use.Source {
-		if q.app {
+		if q.tv {
 			return true, true, nil
 		}
 		return true, false, q.by
 	}
 	return r.Must, false, nil
+}
+
+// spent: the line was had with what a grown-up said about a screen that comes first. When somebody gives it
+// back to that screen, the recording waits like any other instead of taking it again.
+func (k *Keeper) spent(id int64) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if q := k.asked[id]; q != nil && q.once {
+		q.verdict = play.NoAnswer
+	}
 }
 
 // whenOpen waits until asking for the line makes sense again.
@@ -344,8 +363,8 @@ func (k *Keeper) whenOpen(ctx context.Context, r Rec, s slot) {
 		if _, ch, ok := k.d.Reel.OnAir(); ok && ch == r.Channel {
 			on = true
 		}
-		take, app, _ := k.consent(r)
-		if take && !app { // a must-have one stops people here, nothing else
+		take, agreed, _ := k.consent(r)
+		if take && !agreed { // a must-have one stops people here, nothing else
 			take = st.Use.Use != model.UseExternal && st.Use.Use != model.UseRecording && st.Use.External == nil
 		}
 		if on || take || st.State == model.LineFree || (st.State == model.LineUnknown && st.Use.Use == "") || st.Use.Use == model.UseFetch {
@@ -379,13 +398,25 @@ func (k *Keeper) setSource(j *job, src model.SourceID) {
 	k.mu.Unlock()
 }
 
+// onLine is a running recording as the line knows it. Two can share a channel, and one of them being a must
+// is enough.
+func (k *Keeper) onLine(r Rec, src model.SourceID, until time.Time) *model.LineRecording {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	must := r.Must
+	for id, j := range k.jobs {
+		must = must || j.src == src && k.recs[id].Must
+	}
+	return &model.LineRecording{Title: r.Title, Until: until, Must: must}
+}
+
 // stillOn describes another running recording on the same source, if there is one.
 func (k *Keeper) stillOn(src model.SourceID) *model.LineRecording {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	for id, j := range k.jobs {
 		if j.src == src {
-			return &model.LineRecording{Title: k.recs[id].Title, Until: k.recs[id].Stop}
+			return &model.LineRecording{Title: k.recs[id].Title, Until: k.recs[id].Stop, Must: k.recs[id].Must}
 		}
 	}
 	return nil
@@ -416,6 +447,9 @@ func holderName(b *model.Busy) string {
 }
 
 func nameOf(v model.Viewer) string {
+	if v.First && v.Where != "" { // it stands for the room, on whoever's profile it was left
+		return v.Where
+	}
 	if v.Name != "" {
 		return v.Name
 	}

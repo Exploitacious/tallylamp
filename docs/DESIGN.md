@@ -277,7 +277,7 @@ versions where its listings come from and why, with "Not right?" for adults.
 ## Words
 
 US English. Sentence case. Where the house knows something only from its own listening or looking, it says how: "by the sound of it", "in the picture". Say what happened and what to do: "The provider isn't answering. Trying again in 5 s." Buttons say what they do. Name people and rooms: "Kitchen iPad", not "client 2". Inside a sentence a device of another app takes its article ("the living room TV", "the Samsung TV",
-"Mila's phone"), our screens go by their name, and the reader is "you"; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up"). No exclamation marks.
+"Mila's phone"), our screens go by their name, and the reader is "you", except on a screen that always comes first: nobody knows who sits there, so it is called by its name too; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up"). No exclamation marks.
 
 Empty states teach one action: "Press the star on a channel to keep it here."
 

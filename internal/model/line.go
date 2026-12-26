@@ -42,7 +42,7 @@ type LineStatus struct {
 	Back    time.Time     // when it last answered after it had not: it may have just been started
 	Problem string        // for the log and the nerd panel, never a sentence for people
 	Ended   []LineEnd     // the last few grants that were taken away, newest last
-	Taken   *Taken        // set while what we have on the line was taken from another app, which is kept out
+	Taken   *Taken        // set while what we have on the line was taken from another app, or a screen that comes first, which is kept out
 }
 
 // LineEnd is a grant that was taken away.
@@ -63,6 +63,7 @@ type LineEnd struct {
 type LineRecording struct {
 	Title string
 	Until time.Time
+	Must  bool // it gives way to nobody, also not to a screen that comes first
 }
 
 // LineDesk is the whole coordinator. Watching, Recording and Yield describe the
@@ -86,10 +87,11 @@ type LineDesk interface {
 	// Stop ends whatever has the line, other apps included. The caller has
 	// already checked that this person may.
 	Stop(ctx context.Context, by Viewer, reason string) error
-	// LetIn stops keeping the app out that the holder's stream was taken from: the engine
-	// ends the stream when that app wants something. Until then it goes on.
+	// LetIn stops keeping out whoever the holder's stream was taken from. A screen that comes
+	// first gets the line when it asks, and for an app the engine ends the stream when it wants
+	// something. Until then it goes on.
 	LetIn(src SourceID)
-	// GiveBack ends the holder's stream for the app it was taken from. Nothing of ours is
-	// kept from that app any more.
+	// GiveBack ends the holder's stream for whoever it was taken from. Nothing of ours is
+	// kept from them any more.
 	GiveBack(grant string, by Viewer, reason string)
 }

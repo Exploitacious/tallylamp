@@ -240,23 +240,24 @@ type Device struct {
 	Name     string
 	Kind     string // desktop, phone, tablet, tv
 	Trust    string
+	First    bool   // it always comes first on the line; never a kid's
 	Profile  string // empty until somebody is picked
 	Created  int64
 	LastSeen int64
 	Renewed  int64 // when the cookie was last re-issued
 }
 
-const deviceCols = "SELECT id, name, kind, trust, COALESCE(profile, ''), created, last_seen, renewed FROM devices"
+const deviceCols = "SELECT id, name, kind, trust, comes_first, COALESCE(profile, ''), created, last_seen, renewed FROM devices"
 
 func (d *Device) fields() []any {
-	return []any{&d.ID, &d.Name, &d.Kind, &d.Trust, &d.Profile, &d.Created, &d.LastSeen, &d.Renewed}
+	return []any{&d.ID, &d.Name, &d.Kind, &d.Trust, &d.First, &d.Profile, &d.Created, &d.LastSeen, &d.Renewed}
 }
 
 // CreateDevice stores a new session. tokenHash is all that is kept of the token.
 func (s *Store) CreateDevice(ctx context.Context, d Device, tokenHash []byte) error {
-	_, err := s.exec(ctx, `INSERT INTO devices (id, token, name, kind, trust, profile, created, last_seen, renewed)
-		VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)`,
-		d.ID, tokenHash, d.Name, d.Kind, d.Trust, d.Profile, d.Created, d.LastSeen, d.Renewed)
+	_, err := s.exec(ctx, `INSERT INTO devices (id, token, name, kind, trust, comes_first, profile, created, last_seen, renewed)
+		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)`,
+		d.ID, tokenHash, d.Name, d.Kind, d.Trust, d.First, d.Profile, d.Created, d.LastSeen, d.Renewed)
 	return err
 }
 
@@ -294,9 +295,9 @@ func (s *Store) TouchDevice(ctx context.Context, id string, lastSeen, renewed in
 	return err
 }
 
-// EditDevice renames a screen and sets its trust.
-func (s *Store) EditDevice(ctx context.Context, id, name, trust string) error {
-	return s.execOne(ctx, "UPDATE devices SET name = ?, trust = ? WHERE id = ?", name, trust, id)
+// EditDevice renames a screen, and sets its trust and whether it comes first.
+func (s *Store) EditDevice(ctx context.Context, id, name, trust string, first bool) error {
+	return s.execOne(ctx, "UPDATE devices SET name = ?, trust = ?, comes_first = ? WHERE id = ?", name, trust, first, id)
 }
 
 // SetDeviceProfile picks who is using a screen.
