@@ -151,6 +151,10 @@ class WatchBarTest {
         assertEquals("for this channel alone", PictureShape.ZOOM to PictureShape.FIT, tv.settings.now[All.Picture.shape, a.key] to tv.settings.now[All.Picture.shape])
         Hands.sees("How much larger")
         Hands.shot("b10-picture")
+        while (!Hands.focused.contains("Use it for everything")) Hands.press(KEYCODE_DPAD_DOWN)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        assertEquals("and for all, by one press more", PictureShape.ZOOM, tv.settings.now[All.Picture.shape])
+        Hands.onMain { tv.settings.choose(All.Picture.shape, PictureShape.FIT) }
         Evening.shut()
         Hands.focusOn("Picture: A little larger") // back in the bar, on the button it came from
         Evening.shut()
@@ -159,6 +163,8 @@ class WatchBarTest {
         Hands.shot("b11-sound")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT)
         assertEquals("a number moves under Left and Right", 50, tv.settings.now[All.Picture.soundDelay, a.key])
+        Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
+        assertEquals("quieter, for this channel alone", -2 to 0, tv.settings.now[All.Picture.gain, a.key] to tv.settings.now[All.Picture.gain])
         Evening.shut()
 
         opens("subtitles", "How they look")
@@ -196,6 +202,13 @@ class WatchBarTest {
         Hands.focusOn("Start over")
         Hands.shot("b17-about")
         assertEquals("the channel is the same", a.key, state.card?.key)
+        val program = state.program!!
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("from its beginning", 60_000) { state.phase == Phase.PLAYING && state.place.at < program.s + 60 && state.card?.key == a.key }
+        Evening.begin(a)
+        Evening.alone()
+        Hands.hold(KEYCODE_DPAD_RIGHT)
+        Hands.until("its page again") { tv.sheets.any }
         Hands.press(KEYCODE_BACK)
         assertEquals(Shows.NOTHING to false, desk.over.shows to tv.sheets.any)
     }

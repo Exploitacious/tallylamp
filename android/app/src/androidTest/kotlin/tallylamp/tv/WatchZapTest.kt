@@ -224,6 +224,7 @@ class WatchZapTest {
 
     @Test
     fun i_largeWordsAndWideMargins() {
+        Hands.onMain { tv.settings.choose(All.Banner.recentNames, false) }
         val bare = generateSequence(a) { Evening.hub.lineup.value!!.beside(it.key, 1) }.take(200).firstOrNull { it.on == null && it.kind == "channel" }
         Hands.onMain {
             tv.settings.choose(All.Look.text, tallylamp.core.settings.Size.LARGE)
@@ -239,6 +240,38 @@ class WatchZapTest {
         Hands.shot("z21-large-time")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         Hands.shot("z22-large-buttons")
+        Evening.alone()
+
+        // All the buttons there are, more than fit beside each other.
+        Hands.onMain { tv.settings.choose(All.Banner.buttonsOff, emptyList()) }
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        val many = Hands.onMain { desk.buttons(state) }
+        repeat(many.size - 1) { Hands.press(KEYCODE_DPAD_RIGHT) }
+        Hands.focusOn("Leave the app")
+        Hands.shot("z24-all-buttons")
+        Hands.press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
+        Hands.focusOn("Shows")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("from the picture to the shows, with the picture small") { tv.pages.top == Page.Shows && state.phase == Phase.PLAYING }
+        Hands.press(KEYCODE_BACK)
+
+        Hands.onMain {
+            tv.settings.choose(All.Banner.corner, true)
+            tv.settings.choose(All.Banner.cornerAt, tallylamp.core.settings.Corner.BOTTOM_LEFT)
+            tv.settings.choose(All.Banner.cornerSize, tallylamp.core.settings.Size.LARGE)
+            tv.settings.choose(All.Banner.cornerGlass, tallylamp.core.settings.SeeThrough.MOST)
+        }
+        Evening.alone()
+        Hands.shot("z25-clock-elsewhere")
+        Hands.press(KEYCODE_CHANNEL_UP)
+        assertEquals("the channel keys do what the arrows do", b.key, Hands.onMain { (state.passing ?: state.card)?.key })
+        Hands.onMain { tv.settings.choose(All.Banner.plot, tallylamp.core.settings.When.CHANGE) }
+        Evening.plays("the next one", b.key)
+        Evening.alone()
+        Hands.press(KEYCODE_INFO)
+        Thread.sleep(600)
+        val plot = desk.plot(b.key, state.program!!.s).orEmpty()
+        assertTrue("what it is about is for a channel change alone", plot.isNotEmpty() && plot.take(20) !in Hands.words)
         Evening.alone()
         if (bare != null) {
             Hands.onMain { tv.watch(bare) }

@@ -94,11 +94,21 @@ class WatchFilmTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("How they look")
         Hands.shot("f06-subtitles")
+        Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        Hands.until("subtitles, with one press") { tallylamp.tv.watch.wordsOf(tv.player.state.value).any { it.chosen } }
+        val size = Evening.hub.prefs!!.subtitleSize
+        while (!Hands.focused.contains("Size of subtitles")) Hands.press(KEYCODE_DPAD_DOWN)
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        Hands.until("larger, for this person everywhere") { (runBlocking { Evening.hub.client.prefs() } as Good).value.subtitleSize == size + 25 }
+        Hands.shot("f15-larger-subtitles")
         Hands.press(KEYCODE_BACK)
         to("SOUND")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("Louder or quieter")
         Hands.shot("f07-sound")
+        val heard = tv.player.voices().first { it.chosen }.id
+        Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        Hands.until("the other language") { tv.player.voices().first { it.chosen }.id != heard }
         Hands.press(KEYCODE_BACK)
         to("ABOUT")
         Hands.press(KEYCODE_DPAD_CENTER)
@@ -130,6 +140,7 @@ class WatchFilmTest {
         assertTrue("the house says where the credits begin: $credits of ${state.place.duration}", credits > 0)
         Hands.onMain { Evening.hub.tuner.seek(credits - 1) }
         Hands.until("the card") { desk.after is After.Offer }
+        Hands.sees("Play now")
         Hands.shot("f10-next-up")
         Hands.press(KEYCODE_BACK)
         Hands.until("Back closes the card, and the episode plays on") { desk.after == After.Nothing && state.session!!.key == first }
@@ -200,6 +211,12 @@ class WatchFilmTest {
         Hands.shot("f14-its-line")
         Hands.press(KEYCODE_BACK)
         assertEquals("the bar first", Shows.NOTHING, desk.over.shows)
+        Hands.onMain { tv.settings.choose(All.Remote.upDown, true) }
+        val from = state.place.at
+        Hands.press(KEYCODE_DPAD_UP)
+        Hands.until("Up skips too, for who wants that") { state.place.at > from + 20 }
+        assertEquals(card.key, state.card?.key)
+        Evening.alone()
 
         // Over the border into the program before: the banner says so, for who wants that.
         Hands.onMain { tv.settings.choose(All.Banner.onProgram, true) }

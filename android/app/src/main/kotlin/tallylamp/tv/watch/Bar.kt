@@ -20,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +36,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.focused
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.settings.All
@@ -316,11 +320,18 @@ private fun Buttons(s: TunerState) {
     val space = look.space
     val hint = remember { tv.hints("buttons") }
     Column(Modifier.padding(top = 6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
+        // Whoever wants all of them has more than fit beside each other: the row goes along with the focus.
+        val step = with(LocalDensity.current) { (ROUND + GAP).roundToPx() }
+        var shift by remember { mutableIntStateOf(0) }
+        Row(Modifier.fillMaxWidth().layout { it, room ->
+            val made = it.measure(room.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+            shift = (step * (at + 2) - room.maxWidth).coerceIn(0, maxOf(0, made.width - room.maxWidth))
+            layout(room.maxWidth, made.height) { made.place(-shift, 0) }
+        }, Arrangement.spacedBy(GAP)) {
             buttons.forEachIndexed { i, b -> Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts], carried = desk.over.carries == b.id) }
         }
         val name = buttons.getOrNull(at)?.let { sayOf(it, s) }.orEmpty()
-        Under(if (desk.over.carries != null) "Left and Right move it, OK puts it down" else name, (ROUND + GAP) * at + ROUND / 2)
+        Under(if (desk.over.carries != null) "Left and Right move it, OK puts it down" else name, (ROUND + GAP) * at + ROUND / 2 - with(LocalDensity.current) { shift.toDp() })
         if (hint) Words("Hold OK on a button to move it or leave it out.", Modifier.padding(top = space.s12), look.type.small, look.tones.overInk2)
     }
 }
@@ -339,6 +350,9 @@ private fun iconOf(b: MenuButton, s: TunerState, desk: WatchDesk) = when (b) {
     MenuButton.CORNER -> Icon.PIP
     MenuButton.SCREENS -> Icon.CAST
     MenuButton.FACTS -> Icon.INFO
+    MenuButton.RECORDINGS -> Icon.REEL
+    MenuButton.MOVIES -> Icon.MOVIES
+    MenuButton.SHOWS -> Icon.SHOWS
     MenuButton.SETTINGS -> Icon.SETTINGS
     MenuButton.LEAVE -> Icon.SIGN_OUT
 }

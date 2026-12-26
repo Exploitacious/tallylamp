@@ -120,7 +120,7 @@ object All {
         val historyButton = add("bar.history", "History button in the bar", true, Switch)
         val historyDays = add("history.days", "Days of history", 7, Number(listOf(1, 3, 7, 14, 30)) { if (it == 1) "1 day" else "$it days" })
         val buttons = add("menu.order", "Buttons, in this order", emptyList(), Kind.Keys, "Empty: as they are out of the box.")
-        val buttonsOff = add("menu.off", "Buttons left out", listOf(MenuButton.LEAVE.id), Kind.Keys)
+        val buttonsOff = add("menu.off", "Buttons left out", listOf(MenuButton.RECORDINGS, MenuButton.MOVIES, MenuButton.SHOWS, MenuButton.LEAVE).map { it.id }, Kind.Keys)
 
         val listForm = add("list.form", "The channel list opens", ListForm.OVER, One(ListForm.entries))
         val listStays = add("list.stays", "It stays open after a choice", false, Switch)

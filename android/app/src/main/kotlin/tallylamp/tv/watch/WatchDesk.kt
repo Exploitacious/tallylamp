@@ -593,6 +593,7 @@ class WatchDesk(private val tv: Tv) {
                 MenuButton.MULTIVIEW -> false
                 MenuButton.CHANNELS, MenuButton.FAVORITE, MenuButton.RECORD -> !title
                 MenuButton.VERSIONS -> versions(s).size > 1
+                MenuButton.MOVIES, MenuButton.SHOWS -> settings[All.Titles.shown]
                 MenuButton.CORNER -> tv.player.glass?.canCorner == true
                 else -> true
             }
@@ -675,6 +676,9 @@ class WatchDesk(private val tv: Tv) {
             MenuButton.CORNER -> corner()
             MenuButton.SCREENS -> sheet(WatchSheet.SCREENS)
             MenuButton.FACTS -> tv.settings.choose(All.About.facts, !settings[All.About.facts])
+            MenuButton.RECORDINGS -> tv.open(Page.Recordings)
+            MenuButton.MOVIES -> tv.open(Page.Movies)
+            MenuButton.SHOWS -> tv.open(Page.Shows)
             MenuButton.SETTINGS -> tv.open(Page.Settings())
             MenuButton.LEAVE -> tv.leave()
         }
