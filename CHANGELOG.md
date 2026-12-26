@@ -23,7 +23,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Our app and another one on the same TV: going from one to the other asks nothing, and the other app still gets the line whenever it wants it.
 - A confirmation to stop somebody is no longer good for a screen that is getting the line in that very moment.
 - A TV app that opens video files by itself now gets a movie or episode as the file it is, MKV, MP4, AVI or MPEG-TS, with every sound and subtitle track in it (DTS, Dolby TrueHD and picture subtitles
-  included), when it can play the picture and a sound in your language. It says what it can do with the new words `mkv`, `dts`, `truehd`, `pictures` and `codecs`; browsers play as before. Dolby Vision
+  included), when it can play the picture and a sound in your language. It says what it can do with the new words `mkv`, `dts`, `truehd`, `pictures`, `mp2`, `interlaced`, `avc10` and `codecs`, which hold for channels as well; browsers play as before. Dolby Vision
   profile 7 is repackaged without its Dolby Vision marks for a screen that has none. A file that the app's own reader would open without a picture or without
   the sound, or refuse to open (compressed subtitle tracks, old codec names, some AVI and disc streams), is repackaged or converted as before instead.
 - Dolby Atmos carried in Dolby Digital Plus is now labelled as such when a channel or a movie is repackaged, so that a player that hands it to a receiver can name it.
@@ -33,6 +33,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - For a screen that takes the stream as it comes the first piece of a channel is half as long, so its picture is there 0.15 s earlier; one in 1080i, a second earlier. A picture that has to be made for a browser is there a fifth to a third sooner
   than before, and does not stand still while the next one is made.
 - A recording or a rewind that begins in the first moments after a channel came on, between two key pictures, no longer stays dark in a browser.
+- Of several feeds of a channel a TV is no longer given a smaller one first because the better one is in MPEG-2 or in 10 bits: what the TV decodes counts as played.
+- "Yes" to "Still watching?" counts as a press on a screen that always comes first and had gone on by itself: from then on it comes first again.
 - When a screen could not show a channel, the channel was converted for everybody from then on. Now it is converted for that screen.
 - `Session.audio` and `comes.audio` name all sound tracks of a channel with their language, channels and whom they are for, `comes.text` the subtitles, teletext and caption services, and `rate` how many pictures a second
   really reach the screen: 59.94 for 1080i, not 29.97.

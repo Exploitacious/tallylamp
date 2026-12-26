@@ -497,6 +497,7 @@ func (p *Player) askStill(s *session, title, yes string, wait time.Duration) {
 		p.mu.Lock()
 		s.asked = false
 		// Coming back to life counts as an answer.
+		s.there = s.there || a.option == "keep" // a press like any other: a screen that went on by itself has somebody in front of it now
 		alive := a.option == "keep" || s.touchAt.After(since)
 		if alive {
 			s.touchAt = time.Now()

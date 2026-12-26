@@ -177,6 +177,18 @@ func TestNothingOutOfReachIsNamed(t *testing.T) {
 	if err := h.st.AddWatch(ctx, h.ids["mila"], "m:the-forbidden-lantern-2026", store.Snap{Title: "Forbidden"}); err != nil {
 		t.Fatal(err)
 	}
+	// And on every screen, which is what it opens on: they watched these there.
+	screens, err := h.st.Devices(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range screens {
+		for _, key := range []string{"c:us:harbor-toons", "c:us:forbidden-news"} {
+			if err := h.st.SaveScreenChannel(ctx, d.ID, key, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	named := map[string]int{}
 	for _, path := range every() {
 		for who, words := range map[string][]string{"mila": {"forbidden", "unspeakable", "for adults", "rick and morty"}, "theo": {"unspeakable", "for adults"}, "sam": {"unspeakable"}} {
