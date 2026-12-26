@@ -587,7 +587,12 @@ class BrowseTest {
         on("Stop and keep")
         ok()
         // What ran before anybody pressed may still be fetched from the archive of the channel.
-        Hands.eventually("and does not any more") { house.ask { recordings() }.none { it.channel == first.key && it.state in setOf("recording", "scheduled") } }
+        fun open() = house.ask { recordings() }.filter { it.channel == first.key && it.state in setOf("recording", "scheduled") }
+        try {
+            Hands.eventually("and does not any more") { open().isEmpty() }
+        } catch (it: AssertionError) {
+            throw AssertionError("${it.message}: ${open()}, the notice ${tv.notices.now?.say}, sheets ${tv.sheets.all.map { s -> s.id }}", it)
+        }
         on(first.title)
         hold()
         on("Watch")

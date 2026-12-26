@@ -170,6 +170,8 @@ app/evening.sh -s emulator-5554 -c full tallylamp.tv.LongWallTest      # a wall 
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.RecordingsOnTvTest,tallylamp.tv.SettingsOnTvTest,tallylamp.tv.RemindersOnTvTest,tallylamp.tv.LifeTest
 app/evening.sh -r tallylamp.tv.BeforeARestartTest                      # the box is really started anew, and the app has to be in front
 app/evening.sh -u newer.apk tallylamp.tv.UpdateTest                    # an update through the box's own Install, with one built with -PversionCode=2
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.LongEveningTest   # what a household does on one evening, across all pages; the first thing to run after a merge
+app/evening.sh -s emulator-5554 -b probe -m 60 tallylamp.tv.HourTest         # an hour of going around, with the memory of the app in the log (tag Hour)
 adb shell am instrument -w -e class tallylamp.tv.KitOnTvTest io.github.exploitacious.tallylamp.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
