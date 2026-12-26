@@ -82,8 +82,8 @@ func newWhereabouts(out *curate.Output) *whereabouts {
 	return w
 }
 
-// find is where a channel is: by its key, by the one it was renamed to, or by the rows it was made of. Those are in several places
-// when the lists have made more than one of it, and nowhere while it is away.
+// find is where a channel is: by its key, by the one it was renamed to, or by the rows it was made of. Those are in
+// several places when the lists have made more than one of it, and nowhere while it is away.
 func (w *whereabouts) find(key string, sources []model.SourceID) []int32 {
 	for _, k := range []string{key, w.out.Aliases[key]} {
 		if i, ok := w.at[k]; ok {
@@ -99,9 +99,9 @@ func (w *whereabouts) find(key string, sources []model.SourceID) []int32 {
 	return out
 }
 
-// changes are the edits of the channels there are, by their place. The store follows a channel that the lists have renamed,
-// split or joined with another (store.Reconcile), but only when everything was read: until then it is done here, or a lock would be off
-// for that long. parts are what became of locked channels that are several now.
+// changes are the edits of the channels there are, by their place. The store follows a channel that the lists have
+// renamed, split or joined with another (store.Reconcile), but only when everything was read: until then it is done
+// here, or a lock would be off for that long. parts are what became of locked channels that are several now.
 func (e *Edits) changes(w *whereabouts) (found map[int]*store.ChannelEdit, parts []int32) {
 	if len(e.Channels) == 0 {
 		return nil, nil
@@ -316,11 +316,12 @@ type following struct {
 	members  []store.Member
 }
 
-// follow finds the scope that each change of a group is about, by its id. The provider's groups are known by their names, and one
-// that goes by another tomorrow is found by its channels: nearly all that are left of it are in one list that is new, and that is mostly made
-// of them. Anything less is not the same group: the lock of a small one that was put into a large one would be on strangers, of one that was
-// split half would be open, and one that is only away for a day would come back without. Then its channels stay locked one by one, and it is among Lost. A category's number would tell
-// less: another provider, and Dispatcharr after a rename, give numbers of their own.
+// follow finds the scope that each change of a group is about, by its id. The provider's groups are known by their
+// names, and one that goes by another tomorrow is found by its channels: nearly all that are left of it are in one
+// list that is new, and that is mostly made of them. Anything less is not the same group: the lock of a small one that
+// was put into a large one would be on strangers, of one that was split half would be open, and one that is only away
+// for a day would come back without. Then its channels stay locked one by one, and it is among Lost. The number of a
+// category would tell less: another provider, and Dispatcharr after a rename, give numbers of their own.
 func (l *Live) follow(e *Edits, had map[string]bool, w *whereabouts) map[string]*store.GroupEdit {
 	if len(e.Groups) == 0 {
 		return nil
