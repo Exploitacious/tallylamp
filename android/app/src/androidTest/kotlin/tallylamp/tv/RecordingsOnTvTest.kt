@@ -94,8 +94,8 @@ class RecordingsOnTvTest {
         Hands.hold(KEYCODE_DPAD_CENTER)
         h.goTo("Delete")
         h.ok()
-        h.goTo("Undo") // there are six seconds for it
         val gone = tv.keeping.kept()!!.isEmpty
+        Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN) // to Undo, without looking: there are six seconds for it, and a busy machine needs some of them to look
         h.ok()
         assertTrue("gone at once", gone)
         Hands.until("back again") { tv.keeping.kept()?.single?.size == 1 }
@@ -238,5 +238,53 @@ class RecordingsOnTvTest {
         assertEquals(0, house { h.phone.series() }.size)
         Hands.onMain { tv.settings.choose(All.Recordings.ask, true) }
         assertTrue(h.state.phase != Phase.FAILED)
+    }
+
+    @Test
+    fun severalAreDeletedOrderedAndLookedForAgain() {
+        val (a, b) = h.channels
+        val soon = now / 3600 * 3600 + 5 * 3600
+        for ((i, name) in listOf("Zebra Hour", "Apple Hour", "Mango Hour").withIndex()) house { h.phone.record(RecordRequest(a.key, soon + i * 7200, soon + i * 7200 + 1800, name, fromReel = false)) }
+        open()
+        h.goTo("Zebra Hour")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Choose several")
+        h.ok()
+        h.goTo("Apple Hour")
+        h.ok()
+        Hands.sees("2 chosen")
+        h.goTo("Delete ", KEYCODE_DPAD_RIGHT, 3)
+        h.ok()
+        Hands.sees("2 recordings deleted")
+        Hands.focusOn("Mango Hour")
+        h.shot("r-40-two-gone")
+        Hands.until("the house has one", 20_000) { tv.keeping.all?.size == 1 }
+        assertEquals("Mango Hour", all.single().card.title)
+
+        // A program the guide has more than once: what was missed or is partial can be had again.
+        val p = house { h.phone.guide(scope = "mine", limit = 20, hours = 12.0) }.let { g -> g.rows.withIndex().firstNotNullOf { (i, row) -> row.filter { it.s > now }.groupBy { it.t }.values.firstOrNull { it.size > 1 }?.first()?.let { g.channels[i] to it } } }
+        val card = tallylamp.core.wire.Card("r:99", "recording", p.second.t)
+        val missed = Recording(99, card, p.first.key, p.first.name, p.second.s, p.second.e, "missed", note = "The box was off.")
+        Hands.onMain { tv.keeping.run(tallylamp.core.keep.Does.AGAIN, missed) }
+        Hands.sees("OK records it")
+        h.shot("r-41-again")
+        h.ok()
+        Hands.until("one more to come") { tv.keeping.all?.size == 2 }
+
+        // Being told at a time, which begins with the channel that was on last.
+        Hands.onMain { tv.sheets.clear(); tv.keeping.remindAt(b) }
+        Hands.sees("Remind me at a time")
+        h.goTo("Day")
+        h.ok()
+        Hands.focusOn("Today")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        h.ok()
+        h.shot("r-42-remind")
+        h.goTo("Remind me")
+        h.ok()
+        Hands.sees("You are reminded")
+        for (i in 0 until 50) if (house { h.phone.reminders() }.isEmpty()) Thread.sleep(100)
+        assertEquals(b.key, house { h.phone.reminders() }.single().channel)
+        house { h.phone.forgetReminder(h.phone.reminders().let { (it as Good).value.single().key }) }
     }
 }

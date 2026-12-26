@@ -288,12 +288,15 @@ private fun hintOf(r: Recording) = when {
 @Composable
 private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
     val tv = LocalTv.current
+    val memory = LocalFocusMemory.current
     val all = k?.let { it.coming + it.shows.flatMap { s -> s.episodes } + it.single + it.missed }.orEmpty().filter { it.id in ids }
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
         Words("${all.size} chosen", style = look.type.head)
         Words(all.sumOf { it.bytes }.let { if (it > 0) Says.size(it) else "OK takes one in or out." }, style = look.type.small, color = look.tones.ink2)
         Button(
             "Delete ${all.size}", {
+                // This button goes with them, and focus back to the list, to the first one that stays.
+                k?.let { (it.running + it.coming + it.single + it.missed).firstOrNull { r -> r.id !in ids } }?.let { memory?.instead("r/${it.id}") }
                 done()
                 if (all.isNotEmpty()) tv.keeping.remove(all)
             },

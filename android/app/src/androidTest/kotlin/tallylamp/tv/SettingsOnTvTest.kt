@@ -328,4 +328,27 @@ class SettingsOnTvTest {
         Hands.onMain { tv.settings.change { Settings() } }
         kotlinx.coroutines.runBlocking { h.phone.savePerson(h.hub.boot.value!!.profile!!.id, tallylamp.core.wire.ProfileRequest("Sam", "adult", pin = "")) }
     }
+
+    @Test
+    fun whatIsAskedOfTheHouseIsDone() {
+        open(Group.HOUSE)
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        h.goTo("Channels and movies")
+        h.ok()
+        Hands.sees("Reading the lists again")
+        open(Group.RECORDINGS)
+        into("Run over")
+        h.ok()
+        h.goTo("15 minutes")
+        h.ok()
+        Hands.until("the whole house runs over") { kotlinx.coroutines.runBlocking { (h.phone.houseSettings() as tallylamp.core.house.Good).value.padStop == 15 } }
+        kotlinx.coroutines.runBlocking { (h.phone.houseSettings() as tallylamp.core.house.Good).value.let { h.phone.saveHouse(it.copy(padStop = 5)) } }
+        open(Group.TITLES)
+        into("Movies and shows in the menu")
+        h.ok()
+        Hands.until("gone from the menu") { !s[All.Titles.shown] }
+        Thread.sleep(400)
+        h.shot("s-60-no-movies")
+        assertTrue("Movies |" !in Hands.words.replace("Movies and shows", ""))
+    }
 }
