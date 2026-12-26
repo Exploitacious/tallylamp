@@ -155,8 +155,8 @@ func TestPolicyMatchesTheDocumentedRoutes(t *testing.T) {
 		"GET /api/recordings": NeedProfile, "POST /api/recordings": NeedProfile,
 		// The P closing that row covers both halves.
 		"GET /api/lists": NeedProfile, "POST /api/lists": NeedProfile,
-		// Renaming, trusting and revoking screens is an adult's job.
-		"PUT /api/screens/{}": NeedAdult, "DELETE /api/screens/{}": NeedAdult,
+		// Renaming, trusting and revoking screens is an adult's job, and one of the settings.
+		"PUT /api/screens/{}": NeedSettings, "DELETE /api/screens/{}": NeedSettings,
 	}
 	documented := map[string]Level{"POST /api/play/{}": NeedProfile} // in the DELETE row's text
 	// Only the table of routes: the page has others.

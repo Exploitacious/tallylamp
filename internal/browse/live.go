@@ -152,7 +152,7 @@ func (v *view) ordered(ctx context.Context, scope string, list []int32, by strin
 	case by == sortWatched:
 		return v.byWatched(ctx, list)
 	case by == store.ByHand:
-		return v.byHand(list, v.p.hand[scope]), nil
+		return v.byHand(scope, list), nil
 	}
 	in := make([]bool, len(v.s.Live.Channels))
 	for _, i := range list {
@@ -169,24 +169,44 @@ func (v *view) ordered(ctx context.Context, scope string, list []int32, by strin
 
 // byHand puts the channels somebody put in order first, in that order; the rest stay as they were,
 // newcomers among them.
-func (v *view) byHand(list []int32, keys []string) []int32 {
-	at := make(map[int32]int, len(keys))
-	for n, k := range keys {
-		if i, ok := v.s.ChannelAt(v.s.Resolve(k)); ok {
-			if _, twice := at[int32(i)]; !twice {
-				at[int32(i)] = n
+func (v *view) byHand(scope string, list []int32) []int32 {
+	left := make([]bool, len(v.s.Live.Channels))
+	for _, i := range list {
+		left[i] = true
+	}
+	out := make([]int32, 0, len(list))
+	for _, i := range v.handMade(scope) {
+		if left[i] {
+			left[i] = false
+			out = append(out, i)
+		}
+	}
+	for _, i := range list {
+		if left[i] {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// handMade is where the channels are that somebody put in order, found once for a snapshot: there
+// may be thousands.
+func (v *view) handMade(scope string) []int32 {
+	v.p.mu.Lock()
+	defer v.p.mu.Unlock()
+	if v.p.handOf != v.s {
+		v.p.handAt, v.p.handOf = map[string][]int32{}, v.s
+	}
+	at, ok := v.p.handAt[scope]
+	if !ok {
+		for _, k := range v.p.hand[scope] {
+			if i, ok := v.s.ChannelAt(v.s.Resolve(k)); ok {
+				at = append(at, int32(i))
 			}
 		}
+		v.p.handAt[scope] = at
 	}
-	place := func(i int32) int {
-		if n, ok := at[i]; ok {
-			return n
-		}
-		return len(keys)
-	}
-	out := slices.Clone(list)
-	slices.SortStableFunc(out, func(a, b int32) int { return cmp.Compare(place(a), place(b)) })
-	return out
+	return at
 }
 
 // favsFirst puts favorites in front of a list, or leaves only them.

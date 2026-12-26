@@ -144,6 +144,8 @@ type person struct {
 
 	shown   map[string][]int32 // the lists of channels as they see them (view.scope)
 	shownOf *catalog.Snapshot
+	handAt  map[string][]int32 // where the channels are that they put in order (view.handMade)
+	handOf  *catalog.Snapshot
 
 	taste   *taste.Profile
 	tasteOf *taste.Index
