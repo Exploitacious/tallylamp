@@ -120,6 +120,15 @@ class KeyEngineTest {
     )
 
     @Test
+    fun `a key that is held goes on where it does the same`() = play(
+        0L.step("down rewind", "play.back"),
+        10L.step("panel", ""), // the time bar has come up
+        500L.step("repeat rewind 1", "play.back x1"),
+        550L.step("guide", ""), // where it turns pages
+        550L.step("repeat rewind 2", "-"),
+    )
+
+    @Test
     fun `an event told twice is heard once`() = play(
         0L.step("down up", "channel.up"),
         5L.step("down up", "-"),

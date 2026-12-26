@@ -90,7 +90,9 @@ class KeyEngine(
             return if (!press.fired && at - press.at >= holdMillis) fireHold(press, key) else KeyOutcome.Swallow
         }
         val action = press.short ?: return KeyOutcome.Pass
-        return if (action.repeats && place == press.place) run(action, key, Press.SHORT, repeat) else KeyOutcome.Swallow
+        // Rewind brings up the time bar and goes on in it: what is done to the picture is the same wherever it is done. An arrow that opened a list does not run through it.
+        val goesOn = place == press.place || action in ON_THE_PICTURE && keymap.action(place, key, Press.SHORT) == action
+        return if (action.repeats && goesOn) run(action, key, Press.SHORT, repeat) else KeyOutcome.Swallow
     }
 
     fun up(key: Key, at: Long, canceled: Boolean = false): KeyOutcome {
@@ -139,5 +141,9 @@ class KeyEngine(
         if (action == Action.NUMBER) return if (key.digit >= 0) KeyOutcome.Digit(key.digit) else KeyOutcome.Swallow
         if (pad.shown) pad.drop() // they went on to something else
         return KeyOutcome.Run(action, key, press, repeat)
+    }
+
+    private companion object {
+        val ON_THE_PICTURE = setOf(Action.SEEK_BACK, Action.SEEK_AHEAD, Action.CHANNEL_UP, Action.CHANNEL_DOWN)
     }
 }

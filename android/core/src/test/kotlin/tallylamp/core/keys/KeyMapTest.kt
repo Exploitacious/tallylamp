@@ -20,7 +20,7 @@ class KeyMapTest {
             Case(Place.WATCHING, Key.OK, "show.recent / show.menu"),
             Case(Place.WATCHING, Key.BACK, "guide.beside / open.home"),
             Case(Place.WATCHING, Key.UP, "channel.up / -"),
-            Case(Place.WATCHING, Key.DOWN, "channel.down / open.search"),
+            Case(Place.WATCHING, Key.DOWN, "channel.down / -"),
             Case(Place.WATCHING, Key.LEFT, "channels.over / channels.beside"),
             Case(Place.WATCHING, Key.RIGHT, "channel.last / show.details"),
             Case(Place.WATCHING, Key.PLAY_PAUSE, "play.toggle / -"),
@@ -99,13 +99,13 @@ class KeyMapTest {
     fun `changes are reset per key and whole`() {
         val changed = map.with(Place.WATCHING, Key.UP, Press.SHORT, Action.CHANNEL_DOWN)!!
             .with(Place.WATCHING, Key.DOWN, Press.SHORT, Action.CHANNEL_UP)!!
-            .with(Place.WATCHING, Key.DOWN, Press.HOLD, null)!!
+            .with(Place.WATCHING, Key.DOWN, Press.HOLD, Action.SEARCH)!!
         assertEquals("channel.down / -", changed.ids(Place.WATCHING, Key.UP))
-        assertEquals("channel.up / -", changed.ids(Place.WATCHING, Key.DOWN))
+        assertEquals("channel.up / open.search", changed.ids(Place.WATCHING, Key.DOWN))
         assertTrue(changed.isChanged(Place.WATCHING, Key.DOWN))
         assertFalse(changed.isChanged(Place.GUIDE, Key.DOWN))
         val one = changed.reset(Place.WATCHING, Key.DOWN)!!
-        assertEquals("channel.down / open.search", one.ids(Place.WATCHING, Key.DOWN))
+        assertEquals("channel.down / -", one.ids(Place.WATCHING, Key.DOWN))
         assertEquals("channel.down / -", one.ids(Place.WATCHING, Key.UP))
         assertEquals(KeyMap.DEFAULT, changed.reset())
         // Setting a press to what it is by default leaves no change behind.
