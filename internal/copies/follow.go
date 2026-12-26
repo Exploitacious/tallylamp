@@ -102,9 +102,7 @@ func follow(c *model.Copy, f *model.Facts, made string, langs []string, theirs b
 	}
 	// Another language that was heard clearly beats what a label promises and what is assumed.
 	switch {
-	case theirs && !e.Sure && slices.ContainsFunc(c.Tags, func(t string) bool {
-		return t == "Dubbed" || t == TagDubs || t == "Two languages" || t == text.LangName(c.Lang)+" audio"
-	}):
+	case theirs && !e.Sure && promised(c.Lang, c.Tags):
 		s.Grasp, s.Lang = Heard, c.Lang
 		return s
 	case !e.Sure && Understood(made, langs) && (c.Lang == "" || theirs || c.Lang == "en"):
@@ -144,6 +142,13 @@ func follow(c *model.Copy, f *model.Facts, made string, langs []string, theirs b
 		s.Grasp = Doubtful // the provider knows the first sound of a file and never its subtitles
 	}
 	return s
+}
+
+// promised says that the name of a copy promises sound in the language it is labelled with.
+func promised(lang string, tags []string) bool {
+	return slices.ContainsFunc(tags, func(t string) bool {
+		return t == "Dubbed" || t == TagDubs || t == "Two languages" || t == text.LangName(lang)+" audio"
+	})
 }
 
 // Nameless says that a file's header was read and names no language for any of its sound.

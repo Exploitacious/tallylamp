@@ -66,12 +66,27 @@ func (c *Catalog) asked(src model.SourceID) bool {
 	return c.formats.of[src] != nil
 }
 
-// EpisodeFacts is the same for a copy of an episode, which came with its show.
+// EpisodeFacts is the same for a copy of an episode, which came with its show. What the house
+// heard and saw in the first episode of its row holds for the others too, where their own files
+// name no language.
 func (c *Catalog) EpisodeFacts(x *model.Copy) *model.Facts {
-	if f := c.Facts(x.Source); f != nil {
+	f := c.Facts(x.Source)
+	if f == nil {
+		f = x.Facts
+	}
+	if x.Of == "" || f != nil && (f.Ear != nil || slices.ContainsFunc(f.Audio, func(a model.Sound) bool { return a.Lang != "" })) {
 		return f
 	}
-	return x.Facts
+	row := c.Facts(x.Of)
+	if row == nil || row.Ear == nil {
+		return f
+	}
+	var out model.Facts // of nothing but the ear, when nothing else is known of the episode
+	if f != nil {
+		out = *f
+	}
+	out.Ear = row.Ear
+	return &out
 }
 
 // Learn takes in what somebody found out about a copy. The file's own header beats the

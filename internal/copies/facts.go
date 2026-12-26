@@ -178,10 +178,10 @@ func SoundName(channels int) string {
 // has says whether the facts, or without them the label, promise subtitles in a
 // language: 0 yes, 1 as labelled, 2 not known, 3 only as pictures, 4 no.
 func has(f *model.Facts, tags []string, lang string) int {
+	if burned(f, []string{lang}) != "" {
+		return 0
+	}
 	if f.Whole() {
-		if burned(f, []string{lang}) != "" {
-			return 0
-		}
 		out := 4
 		for _, t := range f.Text {
 			switch {
@@ -250,7 +250,7 @@ func PictureWords(f *model.Facts, tags []string) string {
 	c := Picture(f)
 	if c == Unknown {
 		say := "ot looked at yet"
-		if f != nil {
+		if f != nil && f.From != "" {
 			say = "ot known: the provider doesn't say"
 		}
 		if uhd {

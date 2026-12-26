@@ -1,6 +1,7 @@
 package copies
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -129,5 +130,45 @@ func TestWordsOfSubtitlesInThePicture(t *testing.T) {
 	f.Text = []model.Words{{Lang: "en"}}
 	if got := Line(f, nil, w, text.LangName); strings.Contains(got, "in the picture") {
 		t.Error("it has a track of its own:", got)
+	}
+}
+
+// The copy that plays is the one the page speaks of: where a header names no language, what was
+// heard and seen in the file orders the copies too.
+func TestOrderByEar(t *testing.T) {
+	en := Wish{Languages: []string{"en"}}
+	subs := Wish{Languages: []string{"en"}, Text: "en"}
+	for name, c := range map[string]struct {
+		wish   Wish
+		copies []string
+		first  string // the source, what is spoken in it and whether that is foreign
+	}{
+		"a Russian dub and an English one":   {en, []string{"en; file ?/ru!", "en; file ?/en!"}, "b en false"},
+		"the English one without a label":    {en, []string{"en; file ?/ru!", "; file ?/en!"}, "b en false"},
+		"one raw, one with subtitles burned": {subs, []string{"en; file ?/ko!", "en; file ?/ko! shown"}, "b ko true"},
+		"burned, though none were asked for": {en, []string{"en; file ?/ko!", "en; file ?/ko! shown"}, "b ko true"},
+		"burned, in another language read":   {Wish{Languages: []string{"de", "en"}, Text: "de"}, []string{"; file ?/ko!", "; file ?/ko! shown"}, "b ko true"},
+		"a track of theirs beats no track":   {subs, []string{"en; file ?/ko!", "en; file ? +en/ko!"}, "b ko true"},
+		"heard once, and one not listened":   {en, []string{"en; file ?/ko", "en"}, "b en false"},
+		"heard once, against a dub label":    {en, []string{"en Dubbed; file ?/ko", "en"}, "a en false"},
+		"heard once, over heard twice":       {en, []string{"en; file ?/ko!", "en; file ?/ko"}, "b ko true"},
+		"nothing made out":                   {en, []string{"en; file ?/-", "en"}, "a en false"},
+		"the header beats the ear":           {en, []string{"en; file ja/en!", "en; file ?/en!"}, "b en false"},
+		"episodes never opened, by the row":  {en, []string{"en; look/ru!", "en; look/en!"}, "b en false"},
+		"and what was seen in the row":       {subs, []string{"en; look/ko!", "en; look/ko! shown"}, "b ko true"},
+	} {
+		title, facts := listened(c.copies...)
+		var in []Copy
+		for i := range title.Copies {
+			x := &title.Copies[i]
+			in = append(in, Copy{Source: x.Source, Lang: x.Lang, Tags: x.Tags, Rank: i, Facts: facts(x)})
+		}
+		got := Order(in, c.wish, Ask{}, "", 0)[0]
+		if s := fmt.Sprint(got.Source, " ", got.Lang, " ", got.Foreign); s != c.first {
+			t.Errorf("%s: %q, want %q (%s)", name, s, c.first, got.Why)
+		}
+		if got.Why == "" {
+			t.Errorf("%s: no word on why", name)
+		}
 	}
 }

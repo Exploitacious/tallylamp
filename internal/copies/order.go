@@ -98,6 +98,15 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		if w.Text != "" && (w.Always || r.Choice.Lang == "" || !understood(r.Choice.Lang, w.Languages)) {
 			words = has(f, c.Tags, w.Text)
 		}
+		// Subtitles in the picture are there whether or not any were asked for: where the speech
+		// is foreign, a copy that has theirs there can be followed, and one without cannot.
+		switch {
+		case !r.Foreign:
+		case burned(f, w.Languages) != "":
+			words = min(words, 3)
+		case w.Text == "":
+			words = 1
+		}
 		r.key = [...]int{
 			flag(!r.Picked), flag(r.Foreign), flag(c.Failed), lang, flag(slices.Contains(c.Tags, TagCAM)), way, picture(c, r.Way, w, ask.Caps), bright(f, r.Way, ask.Caps),
 			flag(!w.Stereo && f.Channels() < 6), words, flag(!c.InHouse), flag(r.Slow), flag(r.Way.Path == "sound converted"), c.Rank,
@@ -157,7 +166,8 @@ func (c Choice) Opened(header model.Facts, w Wish, ask Ask) Choice {
 // spoken is the language of a copy and its place among those a person understands: twice the
 // place in their list, then a copy without a language, then the others. A label that the sound
 // contradicts still counts among the others: the file may have a second track that nobody has
-// seen yet.
+// seen yet. Where the header names no language, what the house heard in the file counts, as it
+// does for what the page says (Follow).
 func spoken(c Copy, langs []string) (string, int) {
 	place := func(l string) int {
 		i := slices.IndexFunc(langs, func(x string) bool { return strings.EqualFold(x, l) })
@@ -170,7 +180,7 @@ func spoken(c Copy, langs []string) (string, int) {
 		return 2*len(langs) + 2
 	}
 	lang, best := c.Lang, place(c.Lang)
-	if c.Facts == nil || len(c.Facts.Audio) == 0 {
+	if c.Facts == nil {
 		return lang, best
 	}
 	heard, at, unnamed := "", 1<<20, false
@@ -180,6 +190,18 @@ func spoken(c Copy, langs []string) (string, int) {
 		} else if n < at {
 			heard, at = a.Lang, n
 		}
+	}
+	if e := c.Facts.Ear; heard == "" && e != nil && e.Heard != "" {
+		i := slices.IndexFunc(langs, func(l string) bool { return Understood(e.Heard, []string{l}) })
+		switch {
+		case i >= 0:
+			return e.Heard, 2 * i
+		case e.Sure:
+			return e.Heard, 2*len(langs) + 2
+		case best < 2*len(langs) && promised(c.Lang, c.Tags): // heard once is not enough against that
+			return lang, best
+		}
+		return e.Heard, 2*len(langs) + 1
 	}
 	switch {
 	case heard == "", unnamed && best < at: // the file does not say, or not of every track
