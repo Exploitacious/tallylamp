@@ -149,6 +149,9 @@ func (r *Reel) prepare(sh *shelf, s *segment, w way, waits bool) (picture, sound
 	return picture, sound
 }
 
+// errDropped is why something is not there that was being made and that nobody needed any more.
+var errDropped = errors.New("live: nobody waits for it any more")
+
 // make returns what has been made from s under a name, starting the work if nobody has. The caller
 // holds mu.
 func (r *Reel) make(s *segment, name string, needs []*segment, do func(context.Context, *rendition) (int64, error)) *rendition {
@@ -181,19 +184,24 @@ func (r *Reel) make(s *segment, name string, needs []*segment, do func(context.C
 		for _, b := range needs {
 			b.refs--
 		}
-		wanted := s.small[name] == q
+		wanted := s.small[name] == q // another one may have taken its place, when this one was stopped
+		if !wanted {
+			err = errDropped // also when it was done just then: its file goes
+		}
 		if q.err = err; err != nil {
-			delete(s.small, name) // the next request tries again
+			if wanted {
+				delete(s.small, name) // the next request tries again
+			}
 			if !gone {
 				r.log.Warn("converting a segment failed", "copy", name, "why", kind(err))
 			}
-		} else if wanted {
+		} else {
 			q.bytes = n
 			r.bytes += n
 		}
 		close(q.ready)
 		r.mu.Unlock()
-		if err == nil && !wanted && q.path != "" { // everybody has left meanwhile
+		if !wanted && q.path != "" {
 			if err := os.Remove(q.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				r.log.Warn("cannot delete a small segment", "why", kind(err))
 			}
@@ -217,16 +225,43 @@ func (rd *Reader) prepareAfter(s *segment) {
 	}
 }
 
+// jumped stops what was got ready for where a screen was before it went somewhere else, so that what it waits for
+// now has the machine for itself. When somebody else may need it, it goes on. The caller holds mu.
+func (rd *Reader) jumped(was, now *segment) {
+	if now.n >= was.n-3 && now.n <= was.n+1 || rd.in == nil && rd.sh.readers > 1 {
+		return
+	}
+	if rd.in != nil {
+		for _, other := range rd.in.on {
+			if w, err := other.way(was); other != rd && err == nil && !w.plain() {
+				return
+			}
+		}
+	}
+	left := int64(ahead)
+	for s := rd.sh.find(was.n + 1); s != nil && left > 0; s = rd.sh.find(s.n + 1) {
+		if s != now {
+			s.halt()
+		}
+		left -= s.dur
+	}
+}
+
+// halt stops what is being made of a segment. Whoever asks for it later has it made anew. The caller holds mu.
+func (s *segment) halt() {
+	for name, q := range s.small {
+		if !q.finished() {
+			q.stop()
+			delete(s.small, name)
+		}
+	}
+}
+
 // drop stops what is being made of a shelf, as when nobody watches it any more: whoever has changed the channel
 // needs the machine for the next one. The caller holds mu.
 func (sh *shelf) drop() {
 	for _, s := range slices.Concat(sh.segs, sh.retired) {
-		for name, q := range s.small {
-			if !q.finished() {
-				q.stop()
-				delete(s.small, name) // whoever comes back begins anew
-			}
-		}
+		s.halt()
 	}
 }
 

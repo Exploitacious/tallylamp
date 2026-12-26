@@ -560,6 +560,39 @@ func TestJoiningWhatATelevisionWatches(t *testing.T) {
 	if n := len(shown(t, out)); math.Abs(float64(n)-50*(l.durs[at]+l.durs[at+1])) > 1 {
 		t.Errorf("%d pictures in %.2f s", n, l.durs[at]+l.durs[at+1])
 	}
+	// It goes back, and what was got ready for where it was stops when nobody else is there.
+	r.mu.Lock()
+	unfinished := func(from, to int) (n int) {
+		for _, s := range rd.sh.segs[from:to] {
+			for _, q := range s.small {
+				if !q.finished() {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	was := rd.asks
+	for s := rd.sh.find(was.n + 1); s != nil; s = rd.sh.find(s.n + 1) {
+		delete(s.small, full.name)
+	}
+	rd.prepareAfter(was)
+	busy := unfinished(0, len(rd.sh.segs))
+	r.mu.Unlock()
+	other := openFor(t, r, p, laptop)
+	r.mu.Lock()
+	rd.jumped(was, rd.sh.segs[0])
+	still := unfinished(0, len(rd.sh.segs))
+	r.mu.Unlock()
+	other.Close()
+	r.mu.Lock()
+	rd.jumped(was, rd.sh.segs[0])
+	none := unfinished(0, len(rd.sh.segs))
+	r.mu.Unlock()
+	if busy == 0 || still == 0 || none != 0 {
+		t.Errorf("%d being made, %d with another browser there, %d with the TV alone", busy, still, none)
+	}
+
 	// It leaves, and what was being made for it stops.
 	rd.Close()
 	tv.Close()
@@ -904,5 +937,40 @@ func TestTooSlowForTheFirstPicture(t *testing.T) {
 	v := tstest.Probe(t, listing{names: l.names[:1]}.read(t, rd), "v")
 	if took := time.Since(at); v["height"] != 720.0 || rd.Rate() != 25 || rd.Gets().Height != 720 || took < smallWait || took > smallWait+15*time.Second {
 		t.Errorf("after %v it gets %v lines, %v pictures a second, %+v", took, v["height"], rd.Rate(), rd.Gets())
+	}
+}
+
+// What was stopped may take a moment to end. By then it may have been asked for again, and must leave that alone.
+func TestStoppedAndAskedForAgain(t *testing.T) {
+	r := newReel(t, &provider{}, nil)
+	defer r.Close()
+	s := &segment{}
+	path := filepath.Join(t.TempDir(), "second")
+	end, finish := make(chan struct{}), make(chan struct{})
+	r.mu.Lock()
+	one := r.make(s, "full", nil, func(ctx context.Context, q *rendition) (int64, error) {
+		<-ctx.Done()
+		<-end
+		return 5, nil // it was done just then
+	})
+	s.halt()
+	two := r.make(s, "full", nil, func(_ context.Context, q *rendition) (int64, error) {
+		q.path = path
+		<-finish
+		return 5, os.WriteFile(path, []byte("fine"), 0o644)
+	})
+	r.mu.Unlock()
+	close(end)
+	if err := one.await(t.Context(), nil); err == nil {
+		t.Error("what was stopped passes for finished")
+	}
+	close(finish)
+	if err := two.await(t.Context(), nil); err != nil {
+		t.Error(err)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, err := os.Stat(path); err != nil || s.small["full"] != two {
+		t.Errorf("the second one is gone: %v", err)
 	}
 }

@@ -212,6 +212,9 @@ func (rd *Reader) first(ctx context.Context, s *segment, q *rendition) error {
 	}
 	rd.r.mu.Lock()
 	defer rd.r.mu.Unlock()
+	if errors.Is(err, errDropped) { // somebody else gave up on it; it is made anew
+		return nil
+	}
 	if errors.Is(err, context.DeadlineExceeded) && s.in != nil {
 		if rd.r.giveUp(s.in) {
 			rd.sh.drop() // all of it is made anew, smaller
@@ -390,6 +393,9 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 	s.refs++
 	rd.sh.used = r.cfg.now()
 	if kind != opens {
+		if rd.asks != nil {
+			rd.jumped(rd.asks, s)
+		}
 		rd.at, rd.asks = max(rd.at, s.wall), s
 	}
 	var picture, sound *rendition
