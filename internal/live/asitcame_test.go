@@ -64,7 +64,7 @@ func crowded(t testing.TB, sec float64, video ...string) []byte {
 	t.Helper()
 	tstest.Need(t)
 	if video == nil {
-		video = []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-keyint_min", "25", "-bf", "2", "-sc_threshold", "0"}
+		video = []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "13", "-keyint_min", "13", "-bf", "2", "-sc_threshold", "0"} // one in the first piece and in every other
 	}
 	dur := fmt.Sprint(sec)
 	args := []string{"-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=720x576:r=25:d=" + dur}

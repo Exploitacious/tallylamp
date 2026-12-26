@@ -387,7 +387,7 @@ func TestRecordingFromBoth(t *testing.T) {
 		if l.total() < 598 || l.total() > 620 || len(l.breaks) != 1 {
 			t.Errorf("%.0f s, breaks %v", l.total(), l.breaks)
 		}
-		l.names = l.names[l.breaks[0]:][:3] // where the archive takes over
+		l.names = l.names[l.breaks[0]:][:2] // where the archive takes over; the clip begins anew soon after, and its sound does not fit there
 		tstest.Decodes(t, l.read(t, kept), "a recording from both")
 	})
 }
