@@ -85,13 +85,17 @@ func Of(i model.FilmInfo) model.Facts {
 }
 
 // Merge corrects what is known by what was found now. The file's own header beats the
-// provider's word, and only a later header beats an earlier one.
+// provider's word, and only a later header beats an earlier one. What was heard in the file
+// stays with it, until a header shows that the file is another one.
 func Merge(old *model.Facts, now model.Facts) model.Facts {
 	if old == nil {
 		return now
 	}
 	if old.From == model.FromFile && now.From != model.FromFile || now.Video == "" && len(now.Audio) == 0 {
 		return *old
+	}
+	if e := old.Ear; now.Ear == nil && e != nil && (now.Bytes == 0 || e.Bytes == 0 || now.Bytes == e.Bytes) {
+		now.Ear = e
 	}
 	now.Bytes, now.Kbps = cmp.Or(now.Bytes, old.Bytes), cmp.Or(now.Kbps, old.Kbps)
 	now.Seconds, now.FPS = cmp.Or(now.Seconds, old.Seconds), cmp.Or(now.FPS, old.FPS)
@@ -175,6 +179,9 @@ func SoundName(channels int) string {
 // language: 0 yes, 1 as labelled, 2 not known, 3 only as pictures, 4 no.
 func has(f *model.Facts, tags []string, lang string) int {
 	if f.Whole() {
+		if burned(f, []string{lang}) != "" {
+			return 0
+		}
 		out := 4
 		for _, t := range f.Text {
 			switch {
@@ -219,6 +226,9 @@ func subtitles(f *model.Facts, tags []string, w Wish, name Namer) string {
 	}
 	switch has(f, tags, want) {
 	case 0:
+		if !slices.ContainsFunc(f.Text, func(t model.Words) bool { return t.Lang == want && !t.Forced && !t.Pictures }) {
+			return name(want) + " subtitles in the picture"
+		}
 		return name(want) + " subtitles"
 	case 1:
 		return "several subtitles, as labelled"
@@ -344,6 +354,9 @@ func TextWords(f *model.Facts, tags []string, w Wish, name Namer) string {
 			list = append(list[:3:3], fmt.Sprintf("%d more", n-3))
 		}
 		return list
+	}
+	if e := f.Ear; e != nil && e.Shown != "" {
+		words = add(words, name(e.Shown)+" in the picture")
 	}
 	switch {
 	case len(words) == 0 && len(pictures) == 0:

@@ -32,7 +32,22 @@ type Facts struct {
 	Kbps    int     `json:"kbps,omitempty"`
 	Bytes   int64   `json:"bytes,omitempty"`
 	Seconds int     `json:"seconds,omitempty"`
+	// Ear is what the house found out by listening to the file and looking at its pictures, kept
+	// apart from what the file says; nil until it did (internal/ear).
+	Ear *Ear `json:"ear,omitempty"`
 }
+
+// Ear is what listening and looking found. All empty: it could not tell.
+type Ear struct {
+	Heard string `json:"heard,omitempty"` // the language that is spoken
+	Sure  bool   `json:"sure,omitempty"`  // heard clearly at two places or more, whose pictures were seen too
+	Shown string `json:"shown,omitempty"` // the language of subtitles burned into the picture
+	Text  bool   `json:"text,omitempty"`  // something else is written there, which may be subtitles
+	Bytes int64  `json:"bytes,omitempty"` // of the file that was listened to: another file, other findings
+}
+
+// Unknown says that it could tell neither what is spoken nor what is written.
+func (e *Ear) Unknown() bool { return e.Heard == "" && e.Shown == "" }
 
 // Sound is one sound track. Lang is a two-letter code where there is one.
 type Sound struct {

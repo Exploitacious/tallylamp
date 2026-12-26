@@ -1,0 +1,128 @@
+package ear
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/Exploitacious/tallylamp/internal/model"
+)
+
+// Windows are written "ko .95 en .03; words|words": what was heard, and of each picture what was
+// read. A window is looked at in full unless its pictures are written "-".
+func windows(t *testing.T, list ...string) []Window {
+	t.Helper()
+	var out []Window
+	for _, s := range list {
+		heard, seen, _ := strings.Cut(s, ";")
+		w := Window{Langs: map[string]float64{}}
+		words := strings.Fields(heard)
+		for i := 0; i+1 < len(words); i += 2 {
+			p, err := strconv.ParseFloat(words[i+1], 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.Langs[words[i]] = p
+		}
+		if seen = strings.TrimSpace(seen); seen != "-" {
+			for _, p := range strings.Split(seen, "|") {
+				w.Words = append(w.Words, strings.Fields(p))
+			}
+			for len(w.Words) < 15 {
+				w.Words = append(w.Words, nil)
+			}
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+func words(e model.Ear) string {
+	out := e.Heard
+	if e.Sure {
+		out += " sure"
+	}
+	if e.Shown != "" {
+		out += " shown " + e.Shown
+	}
+	if e.Text {
+		out += " text"
+	}
+	return strings.TrimSpace(out)
+}
+
+func TestJudge(t *testing.T) {
+	en := []string{"en"}
+	subs := "What are you doing here?|I don't know."
+	for name, c := range map[string]struct {
+		made   string
+		theirs []string
+		ws     []string
+		want   string
+		done   bool
+	}{
+		"two windows agree":                        {"ko", en, []string{"ko .97", "ko .91"}, "ko sure", true},
+		"one says it, the other hears music":       {"ko", en, []string{"ko .97", "nn .4 la .3 en .1"}, "ko", false},
+		"four windows, one says it":                {"ko", en, []string{"ko .97", "nn .9", "jw .9", "haw .9"}, "ko", true},
+		"music never decides":                      {"ko", en, []string{"nn .99", "la .95"}, "", false},
+		"nor after four":                           {"ko", en, []string{"nn .99", "la .95", "jw .9", "haw .9"}, "", true},
+		"below the line":                           {"ko", en, []string{"ko .79", "ko .75"}, "", false},
+		"their language":                           {"ko", en, []string{"en .9", "nn .5"}, "en", true},
+		"their language once, the other disagrees": {"ko", en, []string{"en .9", "ko .6 en .2"}, "", false},
+		"a little of the other side":               {"ko", en, []string{"en .9", "ko .45 en .2"}, "en", true},
+		"the sides are split over two windows":     {"ko", en, []string{"ko .9", "en .9", "ko .9", "en .9"}, "", true},
+		"many small ones make the other side":      {"ko", en, []string{"en .9", "ko .2 ja .2 zh .2"}, "", false},
+		"two foreign languages are one side":       {"ko", en, []string{"ko .9", "ja .9"}, "ko", false},
+		"the made one wins among foreign ones":     {"ja", en, []string{"ko .9", "ja .9", "ko .9"}, "ja", false},
+		"Spanish with its neighbors":               {"es", en, []string{"es .5 gl .2 ca .15", "gl .9"}, "es sure", true},
+		"Catalan when it was made in it":           {"ca", en, []string{"es .5 ca .35", "ca .9"}, "ca sure", true},
+		"Galician heard in a French film":          {"fr", en, []string{"gl .85", "gl .9"}, "es sure", true},
+		"Serbo-Croatian":                           {"hr", en, []string{"sr .5 bs .4", "hr .5 sr .4"}, "hr sure", true},
+		"Danish with Norwegian":                    {"da", en, []string{"no .5 da .4", "da .9"}, "da sure", true},
+		"Nynorsk says nothing":                     {"no", en, []string{"nn .9", "nn .9"}, "", false},
+		"Cantonese is Chinese":                     {"zh", en, []string{"yue .9", "zh .9"}, "zh sure", true},
+		"theirs includes the family":               {"ko", []string{"sh"}, []string{"sr .9", "nn .9"}, "sr", true},
+		"not looked at":                            {"ko", en, []string{"ko .9; -", "ko .9"}, "ko", false},
+		"English subtitles":                        {"ko", en, []string{"ko .9; " + subs, "nn .9"}, "ko shown en", true},
+		"English subtitles and no language":        {"ko", en, []string{"nn .9; " + subs, "la .9"}, "shown en", true},
+		"words in one picture only":                {"ko", en, []string{"ko .9; What are you doing here", "ko .9"}, "ko sure text", true},
+		"four words, one of them in two pictures":  {"ko", en, []string{"ko .9; you you you|you", "ko .9"}, "ko sure", true},
+		"other words":                              {"ko", en, []string{"ko .9; Wo bist du gewesen?", "ko .9"}, "ko sure text", true},
+		"a title card":                             {"ko", en, []string{"ko .9; EPISODE TEARS", "ko .9"}, "ko sure text", true},
+		"specks of noise":                          {"ko", en, []string{"ko .9; 8680 K ||= 4|rp", "ko .9; E' — BAS"}, "ko sure", true},
+		"one window, something written":            {"ko", en, []string{"ko .9; tavern closed", "nn .5"}, "ko text", true},
+		"a household without English":              {"ko", []string{"de"}, []string{"ko .9", "nn .5"}, "ko", true},
+	} {
+		ws := windows(t, c.ws...)
+		e := Judge(ws, c.made, c.theirs)
+		if got := words(e); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+		if done := Enough(len(ws), e, c.theirs); done != c.done {
+			t.Errorf("%s: enough %v after %d", name, done, len(ws))
+		}
+	}
+}
+
+func TestPlaces(t *testing.T) {
+	if First != 2 || len(Places) != 4 {
+		t.Fatalf("%d of %v", First, Places)
+	}
+	if Enough(1, model.Ear{Heard: "en"}, []string{"en"}) {
+		t.Error("one place is not enough")
+	}
+}
+
+// German words that look like English ones are not English subtitles.
+func TestOtherLanguagesAreNotReadAsEnglish(t *testing.T) {
+	for _, lines := range []string{
+		"Was ist in der Stadt so los?|Man hat mir an alles gedacht",
+		"Ik weet niet wat we doen|Het is van mij, dat is zo",
+		"Jeg vil gerne have det her|Hvad er det for en mand, at du tror det?",
+		"No me digas que no|Come se fosse una cosa",
+	} {
+		if e := Judge(windows(t, "de .9; "+lines, "de .9; "+lines), "de", []string{"en"}); e.Shown != "" || !e.Text {
+			t.Errorf("%q: %q", lines, words(e))
+		}
+	}
+}

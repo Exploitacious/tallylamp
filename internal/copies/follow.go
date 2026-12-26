@@ -26,6 +26,9 @@ type Speech struct {
 	Lang string // what is spoken in it: what it was made in, or for one that was dubbed what it is dubbed in; "" when nobody knows
 	Made string // what it was made in, as far as anybody knows
 	Text string // the language of theirs that the subtitles are in
+	// ByEar says that nothing names the language: the house listened to the file. Burned, that the
+	// subtitles are part of the picture.
+	ByEar, Burned bool
 }
 
 // Foreign says that something else is spoken in it than what this person understands.
@@ -35,7 +38,8 @@ func (s Speech) Foreign() bool { return s.Grasp != Heard && s.Lang != "" }
 // without one; facts is what is known of a copy, nil for nothing. What the header of a file says
 // beats its label. A label "EN" by itself only says that English speakers may like it: such a copy
 // has one sound track, in the language the title was made in. One in any other language is mostly
-// dubbed in it, but nobody says so.
+// dubbed in it, but nobody says so. Where the header names no language, what the house heard in the
+// file and saw in its picture counts too (model.Ear).
 func Follow(t *model.Title, facts func(*model.Copy) *model.Facts, langs []string) Speech {
 	best := Speech{Grasp: Lost, Made: t.Orig, Lang: t.Orig}
 	home := Understood(t.Orig, langs)
@@ -61,7 +65,7 @@ func Follow(t *model.Title, facts func(*model.Copy) *model.Facts, langs []string
 		best.Lang = t.Copies[0].Lang
 	}
 	if home && best.Grasp <= Doubtful {
-		best.Grasp, best.Lang = Unsure, ""
+		best.Grasp, best.Lang, best.ByEar = Unsure, "", false
 	}
 	return best
 }
@@ -88,21 +92,42 @@ func follow(c *model.Copy, f *model.Facts, made string, langs []string, theirs b
 		s.Grasp, s.Text = words(f, langs)
 		return s
 	}
+	var e model.Ear // nothing, unless the file was listened to
+	if whole && f.Ear != nil {
+		e = *f.Ear
+	}
+	if Understood(e.Heard, langs) {
+		s.Grasp, s.Lang, s.ByEar = Heard, e.Heard, true
+		return s
+	}
+	// Another language that was heard clearly beats what a label promises and what is assumed.
 	switch {
-	case theirs && slices.ContainsFunc(c.Tags, func(t string) bool {
+	case theirs && !e.Sure && slices.ContainsFunc(c.Tags, func(t string) bool {
 		return t == "Dubbed" || t == TagDubs || t == "Two languages" || t == text.LangName(c.Lang)+" audio"
 	}):
 		s.Grasp, s.Lang = Heard, c.Lang
 		return s
-	case Understood(made, langs) && (c.Lang == "" || theirs || c.Lang == "en"):
+	case !e.Sure && Understood(made, langs) && (c.Lang == "" || theirs || c.Lang == "en"):
 		s.Grasp = Heard
 		return s
 	}
-	if heard != "" {
+	switch {
+	case heard != "":
 		s.Lang = heard
+	case e.Heard != "":
+		s.Lang, s.ByEar = e.Heard, true
 	}
 	if whole {
 		if s.Grasp, s.Text = words(f, langs); s.Grasp == Readable {
+			return s
+		}
+		if got := burned(f, langs); got != "" {
+			s.Grasp, s.Text, s.Burned = Readable, got, true
+			return s
+		}
+		// The ear says no only when there is one sound track, no subtitle that could be theirs and
+		// nothing written in the picture. It reads English only, so it says no only to those who do.
+		if s.Grasp == Lost && e.Sure && !e.Text && e.Shown == "" && len(f.Audio) == 1 && Understood("en", langs) {
 			return s
 		}
 		s.Grasp = max(s.Grasp, Doubtful) // its sound has no name: it may well be dubbed
@@ -113,7 +138,7 @@ func follow(c *model.Copy, f *model.Facts, made string, langs []string, theirs b
 	switch {
 	case s.Lang == "":
 		s.Grasp = Unsure
-	case heard == "" && theirs && c.Lang != "en":
+	case heard == "" && e.Heard == "" && theirs && c.Lang != "en":
 		s.Grasp, s.Lang = Unsure, "" // most likely dubbed
 	case s.Grasp == Lost:
 		s.Grasp = Doubtful // the provider knows the first sound of a file and never its subtitles
@@ -160,7 +185,8 @@ func subtitled(tags, langs []string) string {
 }
 
 func hears(f *model.Facts, langs []string) bool {
-	return f != nil && slices.ContainsFunc(f.Audio, func(a model.Sound) bool { return Understood(a.Lang, langs) })
+	return f != nil && (slices.ContainsFunc(f.Audio, func(a model.Sound) bool { return Understood(a.Lang, langs) }) ||
+		f.Ear != nil && Understood(f.Ear.Heard, langs))
 }
 
 func reads(f *model.Facts, langs []string) bool {
@@ -168,7 +194,15 @@ func reads(f *model.Facts, langs []string) bool {
 		return false
 	}
 	g, _ := words(f, langs)
-	return g == Readable
+	return g == Readable || burned(f, langs) != ""
+}
+
+// burned is the language of theirs that was seen in subtitles burned into the picture.
+func burned(f *model.Facts, langs []string) string {
+	if f == nil || f.Ear == nil || !Understood(f.Ear.Shown, langs) {
+		return ""
+	}
+	return f.Ear.Shown
 }
 
 // Tongues are the languages a title is listed under: those of its labels, and the one it was made in
@@ -195,21 +229,39 @@ func (s Speech) Say(langs []string, name Namer) string {
 	if len(langs) == 0 || Understood(s.Made, langs) {
 		return ""
 	}
+	by := ""
+	if s.ByEar {
+		by = ", by the sound of it"
+	}
 	if s.Grasp == Heard {
-		if s.Made == "" {
-			return ""
+		if s.Made == "" || s.Lang == s.Made {
+			return "" // nothing was dubbed
 		}
-		return name(s.Made) + ", dubbed in " + name(s.Lang)
+		return name(s.Made) + ", dubbed in " + name(s.Lang) + by
+	}
+	theirs := ""
+	if s.Grasp == Readable {
+		theirs = name(s.Text) + " subtitles"
+		if s.Burned {
+			theirs += " in the picture"
+		}
 	}
 	switch {
 	case s.Lang == "":
+		if s.Burned {
+			return theirs
+		}
 		return ""
+	case s.Grasp == Readable && s.ByEar:
+		return name(s.Lang) + by + ", with " + theirs
 	case s.Grasp == Readable:
-		return name(s.Lang) + " with " + name(s.Text) + " subtitles"
+		return name(s.Lang) + " with " + theirs
+	case s.Grasp == Lost && s.ByEar:
+		return name(s.Lang) + by + ". No " + name(langs[0]) + " sound, and no subtitles seen in the picture"
 	case s.Grasp == Lost:
 		return name(s.Lang) + ". No " + name(langs[0]) + " sound or subtitles in it"
 	case s.Grasp == Doubtful:
-		return name(s.Lang) + ". Nobody says whether it has " + name(langs[0]) + " sound or subtitles"
+		return name(s.Lang) + by + ". Nobody says whether it has " + name(langs[0]) + " sound or subtitles"
 	}
-	return name(s.Lang)
+	return name(s.Lang) + by
 }
