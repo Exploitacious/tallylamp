@@ -5,7 +5,7 @@
 // Conventions: JSON; times are unix seconds, except time.Time fields inside model
 // types, which are RFC 3339 strings;
 // absent means unknown; errors are {"error": {"code", "message"}} where message
-// is a sentence a person can act on.
+// is a sentence a person can act on, with "key" beside them for what is locked.
 package api
 
 import (
@@ -584,7 +584,7 @@ type LockRules struct {
 type Unlock struct {
 	PIN  string `json:"pin"`
 	What string `json:"what,omitempty"` // "channels" (when left out), "settings" or "app"
-	Key  string `json:"key,omitempty"`  // the channel, game or recording somebody pressed; needed where Minutes is 0
+	Key  string `json:"key,omitempty"`  // the channel, game or recording somebody pressed, as the refusal has it (ErrorBody.Key); needed where Minutes is 0
 }
 
 // ---- bringing favorites along from another app ----

@@ -11,7 +11,7 @@ the only place a field is named.
 Conventions: JSON; times are unix seconds, except time.Time fields inside model
 types, which are RFC 3339 strings;
 absent means unknown; errors are {"error": {"code", "message"}} where message
-is a sentence a person can act on.
+is a sentence a person can act on, with "key" beside them for what is locked.
 */
 
 /**
@@ -656,7 +656,7 @@ export interface LockRules {
 export interface Unlock {
   pin: string;
   what?: string; // "channels" (when left out), "settings" or "app"
-  key?: string; // the channel, game or recording somebody pressed; needed where Minutes is 0
+  key?: string; // the channel, game or recording somebody pressed, as the refusal has it (ErrorBody.Key); needed where Minutes is 0
 }
 /**
  * BringRequest is POST /api/bring/match (adults): what another app had, as text. One name or provider's number of a
