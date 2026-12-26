@@ -114,7 +114,12 @@ func (p *Player) heardOf(s *session) {
 func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 	p.mu.Lock()
 	w, it, over := s.run, s.item, s.ended
-	pl, place := s.placeNow(now, time.Now())
+	// Its last place is from when it was last heard, which may be a while ago: what the screen
+	// saw after that it can still tell (lateBeat), and that is later.
+	if !over || s.placeAt.IsZero() {
+		s.placeAt = time.Now()
+	}
+	pl, place := s.placeNow(now, s.placeAt)
 	sitting := w.inHistory() && (now || time.Since(s.keptAt) >= idleAfter)
 	if sitting {
 		s.keptAt = time.Now()

@@ -1,0 +1,85 @@
+{
+  "body": "Only one thing can come in at a time.",
+  "free": [
+    {
+      "hue": "film",
+      "inHouse": true,
+      "key": "m:the-snow-orchard-2030",
+      "kind": "film",
+      "play": {
+        "key": "m:the-snow-orchard-2030"
+      },
+      "poster": "0123456789abcdef01234567",
+      "rating": 7.9,
+      "title": "The Snow Orchard",
+      "year": 2030
+    }
+  ],
+  "holder": {
+    "canStop": true,
+    "card": {
+      "hue": "general",
+      "key": "c:us:lumen",
+      "kind": "channel",
+      "logo": "0123456789abcdef01234567",
+      "number": 1,
+      "on": {
+        "next": "The Next Program",
+        "start": 1931130000,
+        "stop": 1931130000,
+        "title": "A Program"
+      },
+      "play": {
+        "key": "c:us:lumen"
+      },
+      "title": "Lumen"
+    },
+    "holder": "some-holder",
+    "join": {
+      "key": "c:us:lumen"
+    },
+    "say": "The TV: Lumen",
+    "since": 1931130000,
+    "state": "busy",
+    "stops": "Stops the TV",
+    "unnamed": {
+      "addr": "127.0.0.1",
+      "say": "The TV"
+    },
+    "use": "external",
+    "viewers": [
+      {
+        "adult": false,
+        "external": true,
+        "name": "The TV",
+        "profile": "",
+        "screen": "",
+        "where": "The TV"
+      }
+    ],
+    "where": "The TV"
+  },
+  "id": "some-id",
+  "options": [
+    {
+      "id": "join",
+      "label": "Watch Lumen too",
+      "primary": true,
+      "target": {
+        "key": "c:us:lumen"
+      }
+    },
+    {
+      "confirm": "Stop the TV now",
+      "id": "switch",
+      "label": "Switch to Marigold",
+      "note": "Stops the TV",
+      "stops": true
+    },
+    {
+      "id": "notify",
+      "label": "Tell me when it's free"
+    }
+  ],
+  "title": "The TV is watching Lumen"
+}

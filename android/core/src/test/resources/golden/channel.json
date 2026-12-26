@@ -1,0 +1,86 @@
+{
+  "card": {
+    "fav": true,
+    "hue": "news",
+    "key": "c:us:harbor-news",
+    "kind": "channel",
+    "number": 1,
+    "on": {
+      "next": "Late Watch",
+      "start": 1931122800,
+      "stop": 1931126400,
+      "title": "Evening Watch"
+    },
+    "play": {
+      "key": "c:us:harbor-news"
+    },
+    "title": "Harbor News"
+  },
+  "channel": {
+    "catchup": 2,
+    "country": "US",
+    "groups": [
+      "USA | NEWS"
+    ],
+    "hue": "news",
+    "key": "c:us:harbor-news",
+    "lang": "en",
+    "name": "Harbor News",
+    "number": 1,
+    "type": "linear",
+    "variants": [
+      {
+        "catchup": 2,
+        "claimed": {
+          "height": 1080,
+          "measured": false,
+          "width": 1920
+        },
+        "epgId": "g2",
+        "label": "FHD",
+        "rank": 0,
+        "rawName": "US - HARBOR NEWS FHD",
+        "source": "live:2"
+      },
+      {
+        "catchup": 2,
+        "claimed": {
+          "height": 720,
+          "measured": false,
+          "width": 1280
+        },
+        "epgId": "g1",
+        "label": "HD",
+        "rank": 1,
+        "rawName": "US - HARBOR NEWS HD",
+        "source": "live:1"
+      }
+    ]
+  },
+  "schedule": [
+    {
+      "e": 1931122800,
+      "s": 1931113800,
+      "t": "Afternoon Desk"
+    },
+    {
+      "e": 1931126400,
+      "f": 1,
+      "h": "news",
+      "n": "S4 E66",
+      "s": 1931122800,
+      "sub": "The harbor bridge",
+      "t": "Evening Watch"
+    },
+    {
+      "e": 1931130000,
+      "s": 1931126400,
+      "t": "Late Watch"
+    },
+    {
+      "e": 1931144400,
+      "s": 1931130000,
+      "t": "Night Desk"
+    }
+  ]
+}

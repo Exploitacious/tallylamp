@@ -4,9 +4,9 @@ import * as model from "./model";
 //////////
 // source: types.go
 /*
-Package api is the wire contract with the web app. The TypeScript types in
-web/src/lib/api/types.ts are generated from this file (make types), so it is
-the only place a field is named.
+Package api is the wire contract with the web app and the TV app. The TypeScript
+types in web/src/lib/api/types.ts and the Kotlin ones in android/core are generated
+from this file (make types), so it is the only place a field is named.
 
 Conventions: JSON; times are unix seconds, except time.Time fields inside model
 types, which are RFC 3339 strings;
@@ -1191,6 +1191,14 @@ export interface Beat {
    */
   act?: string;
   ago?: number /* float64 */;
+  /**
+   * Late is on the last beat of a session, when the screen knows or fears that the ones before
+   * it were not heard: how many seconds ago it was taken, more than 0. It counts also when the
+   * session is over by now and nobody did anything: a film plays on from a screen's memory
+   * while the house is away. Ago then says when somebody last did something about the place on
+   * that screen, whether the server has answered to that or not.
+   */
+  late?: number /* float64 */;
   /**
    * Key says what this is about, so that an act still counts when its beat was held up
    * until the session was over.

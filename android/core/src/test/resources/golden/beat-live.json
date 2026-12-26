@@ -1,0 +1,41 @@
+{
+  "live": {
+    "catchup": 2,
+    "comes": {
+      "audio": [
+        {
+          "channels": 2,
+          "codec": "aac",
+          "default": true,
+          "id": 257,
+          "kind": "audio"
+        }
+      ],
+      "line": "720p50, stereo",
+      "path": "as is",
+      "quality": {
+        "audio": "aac",
+        "channels": 2,
+        "depth": 8,
+        "fps": 50,
+        "height": 720,
+        "kbps": 2100,
+        "measured": true,
+        "video": "h264",
+        "width": 1280
+      },
+      "rate": 50
+    },
+    "edge": 1931130000,
+    "programs": [
+      {
+        "e": 1931130000,
+        "s": 1931130000,
+        "t": "A Program"
+      }
+    ],
+    "windowStart": 1931130000
+  },
+  "ok": true,
+  "sound": 257
+}

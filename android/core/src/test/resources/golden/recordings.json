@@ -1,0 +1,20 @@
+[
+  {
+    "card": {
+      "hue": "general",
+      "key": "r:1",
+      "kind": "recording",
+      "logo": "0123456789abcdef01234567",
+      "starts": 1931130000,
+      "sub": "Lumen",
+      "title": "The Lamp"
+    },
+    "channel": "c:us:lumen",
+    "channelName": "Lumen",
+    "id": 1,
+    "plan": "If somebody has the line then, it is fetched from the archive afterwards.",
+    "start": 1931130000,
+    "state": "scheduled",
+    "stop": 1931130000
+  }
+]

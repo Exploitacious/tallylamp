@@ -87,7 +87,7 @@ Two ideas carry the design:
 | `internal/app` | the assembly: what each package gets from the others, the household's settings, starting and stopping in order | hold logic that belongs to a package |
 | `internal/browse` | the catalog as one person sees it: cards, Home, the guide, walls, title pages, search, the library | ask the engine |
 | `internal/apk` | the TV app the house gives: one file in a folder, the version in its manifest, its hash | install or run anything |
-| `internal/api` | request and response types (the source of the TypeScript types), handlers, routes, server-sent events | hold business rules |
+| `internal/api` | request and response types (the source of the TypeScript and Kotlin types), handlers, routes, server-sent events | hold business rules |
 | `internal/upstream` | the Xtream client: lists, guide, title info, opening live, film ranges and catch-up | log a URL or credential |
 | `internal/engine/dispatcharr` | who is on the line, stopping a stream | be required |
 | `internal/curate` | pure functions from raw rows to channels, events and titles; rules are data with golden tests | do I/O |
@@ -113,7 +113,11 @@ Two ideas carry the design:
 | `internal/img` | artwork: fetch by known id, check the address, decode, resize, cache | accept a URL from a client |
 | `internal/media/*` | formats: `ts`, `mkv`, `mp4`, `hls`, `vtt`; pure, no network, no line | |
 | `cmd/fakepanel` | a synthetic Xtream server with one line, generated streams and a messy catalog: development, tests, demo | contain real names or art |
+| `cmd/genwire` | the Kotlin types of the contract, from the same Go files as the TypeScript ones | need anything outside the standard library |
 | `web` | the app: Svelte 5, TypeScript, Vite | call anything but `/api`, `/m`, `/img` |
+| `android/core` | what the TV app knows without Android: the contract, the client, tuning ([android/README.md](android/README.md)) | import `android.*`, or draw |
+| `android/player` | the TV app's one player and its surface, over Media3 ([android/player/README.md](android/player/README.md)) | know a channel, a session or the line; let Media3 show through |
+| `android/app` | the TV app itself: the frame every screen stands on, the screens, the keys, what is kept on the box ([android/app/README.md](android/app/README.md)) | speak HTTP by itself, or decide what plays: the first is `core`'s client, the second its tuner |
 
 ## Identity
 
@@ -229,7 +233,8 @@ says how many seconds ago it was, never at what time. Every session carries the 
 date is older than that of the place it has. So a screen that wakes up, comes back to the network, reloads, plays on by itself or is closed moves
 nothing that was decided elsewhere since, whatever sessions have ended or servers restarted in between, and two screens at once need no referee. What a screen does by
 itself (coming back, a reload, the episode after a countdown) carries the date of the last act on that screen, so an episode somebody let run is theirs and one in an empty
-room is not. Watching to the end counts as an act. Opening something and closing it within five seconds is a look, not an act. What a refused screen knew, and any place that was moved a minute or more, is kept as a former place (five per title),
+room is not. A screen that played on while the server was away says later where it was and how long ago (`Beat.late`), and that is sorted in by the same two dates: when somebody
+last did something there, and when it was at that place. Watching to the end counts as an act. Opening something and closing it within five seconds is a look, not an act. What a refused screen knew, and any place that was moved a minute or more, is kept as a former place (five per title),
 and offered as a way back until ten minutes have been watched at the new one. The code is `internal/play/place.go` and `store.SaveProgress`.
 
 **When something is over.** The server alone decides from where a title counts as watched and from where the next one is offered (`seenFrom` and `guessCredits` in

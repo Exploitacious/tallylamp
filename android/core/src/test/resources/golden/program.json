@@ -1,0 +1,65 @@
+{
+  "actions": [
+    {
+      "id": "watch",
+      "label": "Watch Harbor News",
+      "target": {
+        "key": "c:us:harbor-news"
+      }
+    },
+    {
+      "id": "start-over",
+      "label": "Start over",
+      "target": {
+        "key": "c:us:harbor-news",
+        "start": 1931122800,
+        "stop": 1931126400
+      }
+    },
+    {
+      "id": "record",
+      "label": "Record",
+      "target": {
+        "key": "c:us:harbor-news",
+        "start": 1931122800,
+        "stop": 1931126400
+      }
+    },
+    {
+      "id": "record-series",
+      "label": "Record every episode",
+      "target": {
+        "key": "c:us:harbor-news",
+        "start": 1931122800,
+        "stop": 1931126400
+      }
+    }
+  ],
+  "channel": {
+    "fav": true,
+    "hue": "news",
+    "key": "c:us:harbor-news",
+    "kind": "channel",
+    "number": 1,
+    "on": {
+      "next": "Late Watch",
+      "start": 1931122800,
+      "stop": 1931126400,
+      "title": "Evening Watch"
+    },
+    "play": {
+      "key": "c:us:harbor-news"
+    },
+    "title": "Harbor News"
+  },
+  "desc": "About Evening Watch.",
+  "program": {
+    "e": 1931126400,
+    "f": 1,
+    "h": "news",
+    "n": "S4 E66",
+    "s": 1931122800,
+    "sub": "The harbor bridge",
+    "t": "Evening Watch"
+  }
+}

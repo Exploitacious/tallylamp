@@ -1,0 +1,21 @@
+{
+  "autoNext": true,
+  "clock24": false,
+  "density": "auto",
+  "follow": "read",
+  "languages": [
+    "en"
+  ],
+  "picture": "best",
+  "resumeLive": false,
+  "skipAhead": 30,
+  "skipBack": 10,
+  "sound": "surround",
+  "spoilers": false,
+  "stillHours": 4,
+  "subtitleBack": "box",
+  "subtitleSize": 100,
+  "subtitles": "auto",
+  "subtitlesWhen": "always",
+  "theme": "dark"
+}

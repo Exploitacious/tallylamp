@@ -53,11 +53,12 @@ type Config struct {
 	Engine      config.Engine   // what the environment says about the engine; it wins over what is saved
 	Provider    config.Provider // for questions about files only
 
-	FFmpeg     string          // "ffmpeg" when empty
-	Ear        recognize.Tools // what films are listened to with; without them they are not
-	GPU        string          // render node; empty: none
-	Dial       upstream.Config // deadlines, for tests; the address and login are the household's
-	ArchiveLag time.Duration   // for tests: how long after its end the provider's archive has a program
+	FFmpeg     string           // "ffmpeg" when empty
+	Ear        recognize.Tools  // what films are listened to with; without them they are not
+	GPU        string           // render node; empty: none
+	Dial       upstream.Config  // deadlines, for tests; the address and login are the household's
+	ArchiveLag time.Duration    // for tests: how long after its end the provider's archive has a program
+	Now        func() time.Time // for tests: the clock the lists and pages go by; nil: the clock
 }
 
 // App is the server. Make it with New, serve it, call Run, and Close it when Run has
@@ -103,6 +104,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 		Calm:  func() bool { return a.Playback.Calm() }, // neither
 		Joins: func() bool { return a.Playback.Joins() },
 		Moved: func(moves map[model.SourceID]model.SourceID) { a.Playback.Moved(moves) },
+		Now:   cfg.Now,
 	})
 	if err != nil {
 		return a, err

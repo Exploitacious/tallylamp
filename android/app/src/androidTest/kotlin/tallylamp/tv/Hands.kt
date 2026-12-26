@@ -1,0 +1,107 @@
+package tallylamp.tv
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import org.junit.Assert.assertTrue
+
+/** The hands and eyes of a test: keys as a remote sends them, and pictures of all that is on the screen, the video included. */
+object Hands {
+    private val runner = InstrumentationRegistry.getInstrumentation()
+    @Suppress("DEPRECATION") // the one place a test may write that adb may read, on every Android there is
+    private val shots by lazy { File(runner.targetContext.externalMediaDirs.first(), "shots").apply { mkdirs() } }
+
+    fun press(vararg codes: Int) = codes.forEach { code ->
+        runner.sendKeyDownUpSync(code)
+        runner.waitForIdleSync()
+    }
+
+    /** As a finger that stays on the button: the system repeats it, first after 400 ms and then every 50. */
+    fun hold(code: Int, ms: Long = 800, after: Long = Long.MAX_VALUE, does: () -> Unit = {}) {
+        val at = SystemClock.uptimeMillis()
+        fun send(action: Int, repeat: Int = 0) = runner.sendKeySync(KeyEvent(at, SystemClock.uptimeMillis(), action, code, repeat))
+        send(KeyEvent.ACTION_DOWN)
+        SystemClock.sleep(400)
+        var n = 0
+        var done = false
+        while (SystemClock.uptimeMillis() - at < ms) {
+            if (!done && SystemClock.uptimeMillis() - at >= after) { // something happens under the finger
+                done = true
+                onMain(does)
+            }
+            send(KeyEvent.ACTION_DOWN, ++n)
+            SystemClock.sleep(50)
+        }
+        send(KeyEvent.ACTION_UP)
+        runner.waitForIdleSync()
+    }
+
+    /** What is on the screen, as somebody hears it who cannot see it: the text of all there is, in our window. */
+    private fun nodes(): List<AccessibilityNodeInfo> = buildList {
+        fun walk(n: AccessibilityNodeInfo?) {
+            if (n == null || !n.refresh()) return // what Android has kept of it may be a second old
+            add(n)
+            for (i in 0 until n.childCount) walk(n.getChild(i))
+        }
+        walk(runner.uiAutomation.rootInActiveWindow)
+    }
+
+    private fun AccessibilityNodeInfo.says(): String = listOfNotNull(contentDescription, text).joinToString(" ") + (0 until childCount).joinToString("") { i -> getChild(i)?.says()?.let { " $it" }.orEmpty() }
+
+    val words: String get() = nodes().mapNotNull { it.text ?: it.contentDescription }.joinToString(" | ")
+
+    /** What has focus says this, with everything in it. */
+    val focused: String get() = nodes().lastOrNull { it.isFocused }?.says().orEmpty()
+
+    fun sees(what: String, ms: Long = 20_000) = wait({ "\"$what\" on the screen, where there is: $words" }, ms) { what in words }
+    fun find(what: Regex): String? = what.find(words)?.value
+    fun focusOn(what: String, ms: Long = 5000) = wait({ "$what has focus, and not \"$focused\"" }, ms) { Regex("(^| )${Regex.escape(what)}( |$)").containsMatchIn(focused) }
+
+    private fun wait(what: () -> String, ms: Long, ok: () -> Boolean) {
+        val end = SystemClock.elapsedRealtime() + ms
+        while (!ok()) {
+            if (SystemClock.elapsedRealtime() > end) throw AssertionError("${what()}: not within ${ms / 1000} s")
+            SystemClock.sleep(50)
+        }
+        runner.waitForIdleSync()
+    }
+
+    fun shell(command: String) = runner.uiAutomation.executeShellCommand(command).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
+
+    fun <T> onMain(what: () -> T): T {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return what()
+        var out: Result<T>? = null
+        runner.runOnMainSync { out = runCatching(what) }
+        return out!!.getOrThrow()
+    }
+
+    fun until(what: String, ms: Long = 30_000, ok: () -> Boolean) {
+        val end = SystemClock.elapsedRealtime() + ms
+        while (!onMain(ok)) {
+            assertTrue("$what: not within ${ms / 1000} s", SystemClock.elapsedRealtime() < end)
+            SystemClock.sleep(50)
+        }
+        runner.waitForIdleSync()
+    }
+
+    fun shot(name: String): Bitmap {
+        SystemClock.sleep(250) // what moves has come to rest
+        val it = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no picture of the screen" }
+        File(shots, "$name.png").outputStream().use { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        return it
+    }
+
+    /** How many different colors a part of the screen has, in shares of it from 0 to 1: one for a flat page, many for a video. */
+    fun colors(b: Bitmap, left: Double, top: Double, right: Double, bottom: Double): Int {
+        val soft = b.copy(Bitmap.Config.ARGB_8888, false)
+        val seen = HashSet<Int>()
+        for (y in 0 until 40) for (x in 0 until 40) {
+            val p = soft.getPixel(((left + (right - left) * x / 40) * b.width).toInt(), ((top + (bottom - top) * y / 40) * b.height).toInt())
+            seen += p and 0xF0F0F0
+        }
+        return seen.size
+    }
+}

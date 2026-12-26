@@ -1,0 +1,174 @@
+{
+  "actions": [
+    {
+      "id": "record",
+      "label": "Record it",
+      "note": "A Program",
+      "target": {
+        "key": "c:int:lantern-square",
+        "start": 1931130000,
+        "stop": 1931130000
+      }
+    }
+  ],
+  "audio": [
+    {
+      "channels": 6,
+      "codec": "ac3",
+      "default": true,
+      "id": 257,
+      "kind": "audio",
+      "lang": "eng"
+    },
+    {
+      "channels": 2,
+      "codec": "aac",
+      "id": 258,
+      "kind": "audio",
+      "lang": "spa"
+    },
+    {
+      "channels": 2,
+      "codec": "aac",
+      "id": 259,
+      "kind": "audio",
+      "lang": "fra"
+    }
+  ],
+  "card": {
+    "hue": "general",
+    "key": "c:int:lantern-square",
+    "kind": "channel",
+    "logo": "0123456789abcdef01234567",
+    "number": 122,
+    "on": {
+      "next": "The Next Program",
+      "start": 1931130000,
+      "stop": 1931130000,
+      "title": "A Program"
+    },
+    "play": {
+      "key": "c:int:lantern-square"
+    },
+    "sub": "Studio",
+    "title": "Lantern Square"
+  },
+  "id": "some-id",
+  "joined": true,
+  "key": "c:int:lantern-square",
+  "kind": "channel",
+  "line": "1080i",
+  "live": {
+    "comes": {
+      "audio": [
+        {
+          "channels": 6,
+          "codec": "ac3",
+          "default": true,
+          "id": 257,
+          "kind": "audio",
+          "lang": "eng"
+        },
+        {
+          "channels": 2,
+          "codec": "aac",
+          "id": 258,
+          "kind": "audio",
+          "lang": "spa"
+        },
+        {
+          "channels": 2,
+          "codec": "aac",
+          "id": 259,
+          "kind": "audio",
+          "lang": "fra"
+        }
+      ],
+      "line": "1080i",
+      "path": "as is",
+      "quality": {
+        "audio": "ac3",
+        "depth": 8,
+        "fps": 30,
+        "height": 720,
+        "interlace": true,
+        "kbps": 2100,
+        "measured": true,
+        "video": "h264",
+        "width": 1280
+      },
+      "rate": 60
+    },
+    "edge": 1931130000,
+    "programs": [
+      {
+        "e": 1931130000,
+        "s": 1931130000,
+        "t": "A Program"
+      }
+    ],
+    "windowStart": 1931130000
+  },
+  "mode": "hls",
+  "next": {
+    "hue": "general",
+    "key": "c:int:tidewater-hall",
+    "kind": "channel",
+    "logo": "0123456789abcdef01234567",
+    "number": 127,
+    "on": {
+      "next": "The Next Program",
+      "start": 1931130000,
+      "stop": 1931130000,
+      "title": "A Program"
+    },
+    "play": {
+      "key": "c:int:tidewater-hall"
+    },
+    "sub": "Studio",
+    "title": "Tidewater Hall"
+  },
+  "path": "as is",
+  "prev": {
+    "hue": "general",
+    "key": "c:int:harvest-stage",
+    "kind": "channel",
+    "logo": "0123456789abcdef01234567",
+    "number": 121,
+    "on": {
+      "next": "The Next Program",
+      "start": 1931130000,
+      "stop": 1931130000,
+      "title": "A Program"
+    },
+    "play": {
+      "key": "c:int:harvest-stage"
+    },
+    "sub": "Studio",
+    "title": "Harvest Stage"
+  },
+  "quality": {
+    "audio": "ac3",
+    "depth": 8,
+    "fps": 30,
+    "height": 720,
+    "interlace": true,
+    "kbps": 2100,
+    "measured": true,
+    "video": "h264",
+    "width": 1280
+  },
+  "rate": 60,
+  "source": "live:1449",
+  "start": 0,
+  "url": "/m/token/index.m3u8",
+  "variants": [
+    {
+      "best": true,
+      "label": "Standard",
+      "rawName": "VIP - LANTERN SQUARE",
+      "source": "live:1449",
+      "spec": "1080i"
+    }
+  ]
+}

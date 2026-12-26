@@ -1,0 +1,10 @@
+{
+  "data": {
+    "ms": 340,
+    "say": "Picture",
+    "session": "some-session",
+    "stage": "picture",
+    "usual": 2300
+  },
+  "event": "stage"
+}

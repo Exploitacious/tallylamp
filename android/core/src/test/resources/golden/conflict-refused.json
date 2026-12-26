@@ -1,0 +1,84 @@
+{
+  "body": "",
+  "free": [
+    {
+      "hue": "general",
+      "key": "c:us:marigold",
+      "kind": "channel",
+      "logo": "0123456789abcdef01234567",
+      "number": 2,
+      "on": {
+        "next": "The Next Program",
+        "start": 1931130000,
+        "stop": 1931130000,
+        "title": "A Program"
+      },
+      "play": {
+        "key": "c:us:marigold"
+      },
+      "title": "Marigold"
+    }
+  ],
+  "holder": {
+    "canStop": true,
+    "card": {
+      "hue": "general",
+      "key": "c:us:marigold",
+      "kind": "channel",
+      "logo": "0123456789abcdef01234567",
+      "number": 2,
+      "on": {
+        "next": "The Next Program",
+        "start": 1931130000,
+        "stop": 1931130000,
+        "title": "A Program"
+      },
+      "play": {
+        "key": "c:us:marigold"
+      },
+      "title": "Marigold"
+    },
+    "holder": "some-holder",
+    "join": {
+      "key": "c:us:marigold"
+    },
+    "say": "Tablet: Marigold",
+    "since": 1931130000,
+    "state": "busy",
+    "stops": "Stops Tablet; their place is kept",
+    "use": "live",
+    "viewers": [
+      {
+        "adult": true,
+        "name": "Ada",
+        "profile": "ada",
+        "screen": "tablet",
+        "where": "Tablet"
+      }
+    ],
+    "watching": "Ada",
+    "where": "Tablet"
+  },
+  "id": "some-id",
+  "options": [
+    {
+      "id": "join",
+      "label": "Watch it too",
+      "primary": true,
+      "target": {
+        "key": "c:us:marigold"
+      }
+    },
+    {
+      "id": "switch",
+      "label": "Switch now",
+      "note": "Stops Tablet; their place is kept",
+      "stops": true
+    },
+    {
+      "id": "notify",
+      "label": "Tell me when it's free"
+    }
+  ],
+  "title": "Ada is still watching."
+}

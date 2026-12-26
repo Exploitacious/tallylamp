@@ -1,0 +1,146 @@
+package tallylamp.tv.frame
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
+import tallylamp.core.pages.Page
+import tallylamp.core.pages.Running
+import tallylamp.core.settings.All
+import tallylamp.core.tune.TunerState
+import tallylamp.player.PictureFrame
+import tallylamp.tv.box.Hub
+import tallylamp.tv.box.Standing
+import tallylamp.tv.box.Tv
+import tallylamp.tv.guide.GuidePage
+import tallylamp.tv.home.HomePage
+import tallylamp.tv.kit.FocusArea
+import tallylamp.tv.kit.LocalGallery
+import tallylamp.tv.kit.NoticeHost
+import tallylamp.tv.kit.SheetHost
+import tallylamp.tv.library.MyListPage
+import tallylamp.tv.look.WithLook
+import tallylamp.tv.look.look
+import tallylamp.tv.people.PairingPage
+import tallylamp.tv.people.PeoplePage
+import tallylamp.tv.recordings.RecordingsPage
+import tallylamp.tv.search.SearchPage
+import tallylamp.tv.settings.SettingsPage
+import tallylamp.tv.titles.EventsPage
+import tallylamp.tv.titles.MoviesPage
+import tallylamp.tv.titles.ShowsPage
+import tallylamp.tv.titles.TitlePage
+import tallylamp.tv.watch.WatchPage
+
+val LocalTv = staticCompositionLocalOf<Tv> { error("there is no Tv around this") }
+
+/** The house, on every page but those that let somebody in. */
+val LocalHub = staticCompositionLocalOf<Hub> { error("this screen belongs to no house yet") }
+
+/** The time in unix seconds, which moves on every ten: for bars that say how much is over. */
+val LocalNow = staticCompositionLocalOf { 0L }
+
+/**
+ * Everything on the screen, from the back to the front: the picture, the glass of the page, the page, what lies over it, and what is said in passing. A page draws no background of its own: the
+ * picture may be in its corner.
+ */
+@Composable
+fun Shell(tv: Tv, frame: PictureFrame, corner: Boolean = false) {
+    val settings by tv.settings.state.collectAsState()
+    val hub by tv.hub.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(10_000 - System.currentTimeMillis() % 10_000)
+            now = System.currentTimeMillis() / 1000
+        }
+    }
+    val room = remember { PictureRoom() }
+    WithLook(settings) {
+        CompositionLocalProvider(LocalTv provides tv, LocalPictureRoom provides room, LocalNow provides now, LocalGallery provides hub?.gallery) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+                val full = tv.pages.top == Page.Watching || corner
+                val runs = hub?.tuner?.state?.collectAsState()?.value?.let { shows(it) } == true
+                PictureGlass(frame, room, covered = !full && (!runs || room.rect == null))
+                if (!full) Box(Modifier.fillMaxSize().zIndex(1f).background(look.tones.glass0))
+                if (!corner) Box(Modifier.fillMaxSize().zIndex(3f)) {
+                    Everything(tv, hub)
+                }
+            }
+        }
+    }
+}
+
+/** Something is on the glass, or was a moment ago: a page has room for it as long as this is so. */
+private fun shows(s: TunerState) = s.card != null && s.phase != tallylamp.core.tune.Phase.IDLE
+
+@Composable
+private fun Everything(tv: Tv, hub: Hub?) {
+    val top = tv.pages.top
+    val kept = rememberSaveableStateHolder()
+    val updates by tv.updates.state.collectAsState()
+    val standing = hub?.standing?.collectAsState()?.value
+    val tooOld = standing == Standing.TooOld
+    val covered = tv.sheets.any || tooOld
+    BackHandler { tv.back() }
+
+    // Every page keeps its place in its lists and what had focus, also while others lie over it; a page that is not on the way back any more keeps nothing.
+    val alive = tv.pages.all.map { it.id }.toSet()
+    val were = remember { HashSet<String>() }
+    LaunchedEffect(alive) {
+        (were - alive).forEach(kept::removeState)
+        were.clear()
+        were += alive
+    }
+    key(top.id) {
+        kept.SaveableStateProvider(top.id) {
+            FocusArea(Modifier.fillMaxSize(), active = !covered) { PageOf(top, hub) }
+        }
+    }
+    SheetHost(tv.sheets, focused = !tooOld)
+    if (tv.sheets.any) TakesKeys(null, Layer.SHEET) { false }
+    if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
+    NoticeHost(tv.notices)
+    if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
+    LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }
+}
+
+@Composable
+private fun PageOf(page: Page, hub: Hub?) {
+    if (page == Page.Pairing || hub == null) return PairingPage()
+    CompositionLocalProvider(LocalHub provides hub) {
+        when (page) {
+            Page.Watching -> WatchPage()
+            Page.Guide -> GuidePage()
+            Page.Home -> HomePage()
+            Page.Movies -> MoviesPage()
+            Page.Shows -> ShowsPage()
+            Page.Events -> EventsPage()
+            is Page.Title -> TitlePage(page.key)
+            is Page.Search -> SearchPage(page.words)
+            Page.MyList -> MyListPage()
+            Page.Recordings -> RecordingsPage()
+            is Page.Settings -> SettingsPage(page.group)
+            Page.People -> PeoplePage()
+            Page.Pairing -> Unit
+        }
+    }
+}

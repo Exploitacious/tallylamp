@@ -1,0 +1,47 @@
+{
+  "cards": [
+    {
+      "hue": "film",
+      "key": "s:harbor-lights-2020",
+      "kind": "show",
+      "poster": "3d5ef4c1642c49f2f1706914",
+      "rating": 8,
+      "title": "Harbor Lights",
+      "wide": "d69f6d38b01436dabd2c957d",
+      "year": 2020
+    },
+    {
+      "hue": "film",
+      "key": "s:ninth-floor-2020",
+      "kind": "show",
+      "poster": "534c3860e0a9622a73ec7ec1",
+      "rating": 8,
+      "title": "Ninth Floor",
+      "wide": "7c3b6e7908648e79a0d89fa2",
+      "year": 2020
+    }
+  ],
+  "decades": [
+    {
+      "count": 2,
+      "id": "2020",
+      "name": "2020s"
+    }
+  ],
+  "genres": [
+    {
+      "count": 2,
+      "id": "drama",
+      "name": "Drama"
+    }
+  ],
+  "langs": [
+    {
+      "count": 2,
+      "id": "en",
+      "name": "English"
+    }
+  ],
+  "offset": 0,
+  "total": 2
+}

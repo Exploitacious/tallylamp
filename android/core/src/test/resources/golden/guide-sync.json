@@ -1,0 +1,60 @@
+{
+  "channels": [
+    {
+      "catchup": 2,
+      "fav": true,
+      "hue": "news",
+      "key": "c:us:harbor-news",
+      "name": "Harbor News",
+      "number": 1,
+      "variants": 2
+    },
+    {
+      "fav": true,
+      "hue": "kids",
+      "key": "c:us:otter-kids",
+      "name": "Otter Kids",
+      "number": 4,
+      "variants": 1
+    }
+  ],
+  "from": 1931124600,
+  "rows": [
+    [
+      {
+        "e": 1931126400,
+        "f": 1,
+        "h": "news",
+        "n": "S4 E66",
+        "s": 1931122800,
+        "sub": "The harbor bridge",
+        "t": "Evening Watch"
+      },
+      {
+        "e": 1931130000,
+        "s": 1931126400,
+        "t": "Late Watch"
+      },
+      {
+        "e": 1931144400,
+        "s": 1931130000,
+        "t": "Night Desk"
+      }
+    ],
+    [
+      {
+        "e": 1931125800,
+        "s": 1931124000,
+        "t": "Harbor Pups"
+      },
+      {
+        "e": 1931127600,
+        "s": 1931125800,
+        "t": "Otter Lane"
+      }
+    ]
+  ],
+  "scope": "fav",
+  "tag": "215ff491252ce053a07f6bd5",
+  "to": 1931135400
+}

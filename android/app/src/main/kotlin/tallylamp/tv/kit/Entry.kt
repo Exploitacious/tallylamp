@@ -1,0 +1,157 @@
+package tallylamp.tv.kit
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.drop
+import tallylamp.tv.look.look
+
+/**
+ * A line to type into with the box's own keyboard, which also listens when somebody speaks to it. It is a button until it is pressed: whoever only passes it on the way down is not shown a keyboard.
+ */
+@Composable
+fun Entry(
+    text: String,
+    onChange: (String) -> Unit,
+    onDone: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String = "",
+    icon: Icon? = null,
+    /** An address: no capital letters, no guessing at words. */
+    address: Boolean = false,
+) {
+    val tones = look.tones
+    val space = look.space
+    var typing by remember { mutableStateOf(false) }
+    val box = remember { FocusRequester() }
+    val button = remember { FocusRequester() }
+    val value = remember(typing) { TextFieldState(text) } // begins behind what is there
+    val shape = RoundedCornerShape(space.control)
+    val frame = Modifier.fillMaxWidth().height(40.dp)
+
+    @Composable
+    fun Inside(content: @Composable () -> Unit) = Row(Modifier.padding(horizontal = space.s12), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
+        if (icon != null) Drawing(icon, size = 18.dp, color = tones.ink2)
+        content()
+    }
+    Box(modifier) {
+        if (!typing) {
+            Pressable({ typing = true }, frame.focusRequester(button).background(tones.glass2, shape), says = hint, align = Alignment.CenterStart) {
+                Inside { Words(text.ifEmpty { hint }, color = if (text.isEmpty()) tones.ink3 else tones.ink1) }
+            }
+        } else {
+            fun end(done: Boolean) {
+                typing = false
+                if (done) onDone(value.text.toString())
+            }
+            Box(frame.background(tones.glass3, shape).ring(true, space.control), Alignment.CenterStart) {
+                Inside {
+                    BasicTextField(
+                        value, Modifier.fillMaxWidth().focusRequester(box).semantics { contentDescription = hint }.onPreviewKeyEvent {
+                            // Back has put the keyboard away already when it comes here: then they are done with typing, not with the page.
+                            if (it.key == Key.Back) { if (it.type == KeyEventType.KeyUp) end(false); true } else false
+                        },
+                        lineLimits = TextFieldLineLimits.SingleLine, textStyle = look.type.body.copy(color = tones.ink1), cursorBrush = SolidColor(tones.focus),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = !address, keyboardType = if (address) KeyboardType.Uri else KeyboardType.Text, imeAction = ImeAction.Done),
+                        onKeyboardAction = { end(true) },
+                    )
+                }
+            }
+            LaunchedEffect(Unit) {
+                box.requestFocus()
+                snapshotFlow { value.text.toString() }.drop(1).collect(onChange)
+            }
+        }
+    }
+    var was by remember { mutableStateOf(false) }
+    LaunchedEffect(typing) {
+        if (was && !typing) button.requestFocus()
+        was = typing
+    }
+}
+
+/**
+ * Four to eight digits, by a pad for the arrows or by the digits of a remote that has them. What was typed is not shown, only how much. [wrong] says that the last one was not it.
+ */
+@Composable
+fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boolean = false) {
+    var pin by remember(wrong, title) { mutableStateOf("") }
+    val space = look.space
+    fun digit(d: Char) {
+        if (busy || pin.length >= 8) return
+        pin += d
+    }
+    Column(
+        Modifier.onPreviewKeyEvent { e ->
+            val code = e.nativeKeyEvent.keyCode
+            val d = when (code) {
+                in 7..16 -> '0' + (code - 7) // KEYCODE_0 to KEYCODE_9
+                in 144..153 -> '0' + (code - 144) // and those of a number pad
+                else -> return@onPreviewKeyEvent false
+            }
+            if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) digit(d)
+            true
+        },
+        Arrangement.spacedBy(space.s16), Alignment.CenterHorizontally,
+    ) {
+        Words(title, style = look.type.head)
+        Row(Modifier.height(16.dp).semantics { contentDescription = "${pin.length} digits" }, Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
+            for (i in 0 until maxOf(4, pin.length)) Box(Modifier.size(12.dp).background(if (i < pin.length) look.tones.focus else look.tones.glass3, CircleShape))
+        }
+        Words(wrong, style = look.type.small, color = look.tones.warn, lines = 2)
+        Column(verticalArrangement = Arrangement.spacedBy(space.s8)) {
+            for (line in listOf("123", "456", "789", "<0>")) Row(horizontalArrangement = Arrangement.spacedBy(space.s8)) {
+                for (c in line) {
+                    val name = when (c) { '<' -> "Take one back"; '>' -> "Done"; else -> "$c" }
+                    Pressable(
+                        { when (c) { '<' -> pin = pin.dropLast(1); '>' -> if (pin.length >= 4 && !busy) onPin(pin); else -> digit(c) } },
+                        Modifier.size(64.dp, 40.dp).focusName("pin/$c", begins = c == '1'), says = name, align = Alignment.Center,
+                    ) { focused ->
+                        Box(Modifier.size(64.dp, 40.dp).background(if (focused) look.tones.glass3 else look.tones.glass2, RoundedCornerShape(space.control)), Alignment.Center) {
+                            when (c) {
+                                '<' -> Drawing(Icon.BACK, size = 18.dp)
+                                '>' -> Drawing(Icon.CHECK, size = 18.dp, color = if (pin.length >= 4) look.tones.ink1 else look.tones.ink3)
+                                else -> Words("$c", style = look.type.head)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

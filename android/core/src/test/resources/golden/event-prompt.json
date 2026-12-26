@@ -1,0 +1,19 @@
+{
+  "data": {
+    "deadline": 1931130000,
+    "default": "keep",
+    "id": "some-id",
+    "options": [
+      {
+        "id": "let",
+        "label": "Let them"
+      },
+      {
+        "id": "keep",
+        "label": "Keep watching"
+      }
+    ],
+    "title": "Sam wants to watch Meridian News"
+  },
+  "event": "prompt"
+}

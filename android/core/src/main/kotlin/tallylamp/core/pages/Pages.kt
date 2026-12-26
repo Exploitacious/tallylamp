@@ -1,0 +1,96 @@
+package tallylamp.core.pages
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Where somebody can be. [id] names it: two with the same one are the same place, whatever else is in them. */
+@Serializable
+sealed interface Page {
+    val id: String
+
+    /** The picture and nothing else. What lies over it (banner, bar, lists) is no page. */
+    @Serializable @SerialName("watching") data object Watching : Page { override val id get() = "watching" }
+    @Serializable @SerialName("guide") data object Guide : Page { override val id get() = "guide" }
+    @Serializable @SerialName("home") data object Home : Page { override val id get() = "home" }
+    @Serializable @SerialName("movies") data object Movies : Page { override val id get() = "movies" }
+    @Serializable @SerialName("shows") data object Shows : Page { override val id get() = "shows" }
+    @Serializable @SerialName("events") data object Events : Page { override val id get() = "events" }
+
+    /** One film or show. */
+    @Serializable @SerialName("title") data class Title(val key: String) : Page { override val id get() = "title:$key" }
+
+    /** [words]: what it begins with, such as a name that was pressed. */
+    @Serializable @SerialName("search") data class Search(val words: String = "") : Page { override val id get() = "search" }
+    @Serializable @SerialName("my-list") data object MyList : Page { override val id get() = "my-list" }
+    @Serializable @SerialName("recordings") data object Recordings : Page { override val id get() = "recordings" }
+
+    /** [group]: the name of a tallylamp.core.settings.Group to open at. */
+    @Serializable @SerialName("settings") data class Settings(val group: String = "") : Page { override val id get() = "settings" }
+
+    /** Who is watching. */
+    @Serializable @SerialName("people") data object People : Page { override val id get() = "people" }
+
+    /** The house does not know this screen yet, or this screen not the house. */
+    @Serializable @SerialName("pairing") data object Pairing : Page { override val id get() = "pairing" }
+
+    /** Nothing leads past it: who has to answer here cannot go back to where they were. */
+    val gate: Boolean get() = this == People || this == Pairing
+}
+
+/** What the one player has, as far as Back cares. */
+enum class Running { NOTHING, CHANNEL, TITLE }
+
+/** What a press of Back came to. */
+sealed interface Back {
+    data class To(val pages: Pages) : Back
+
+    /** There is nowhere to go back to. The app is left, after a second press. */
+    data object Out : Back
+}
+
+/**
+ * Where somebody has come from, the place they are at last. The rules of Back, which hold everywhere:
+ *
+ * 1. What lies over a page goes first (menus, sheets, lists). That is not decided here.
+ * 2. From a page it goes to where they came from.
+ * 3. From the full screen it goes to the guide when a channel is on, and to the page a film was started from. The picture goes on, small.
+ * 4. Where nothing is left to go back to, it goes to the picture that is on. So no press leaves the app while something plays.
+ * 5. When nothing plays either, it leaves the app, after a second press.
+ *
+ * A page is in the list once. Opened again it comes to the top, so nobody goes back through the same page twice.
+ */
+@Serializable
+data class Pages(val all: List<Page>) {
+    init {
+        require(all.isNotEmpty()) { "somebody is always somewhere" }
+    }
+
+    constructor(vararg pages: Page) : this(pages.toList())
+
+    val top: Page get() = all.last()
+
+    fun open(page: Page): Pages = when {
+        page == top -> this
+        page.gate && !top.gate && page == Page.Pairing -> Pages(page) // nobody is let in any more, so there is nothing to go back to
+        else -> Pages((all.filter { it.id != page.id && !it.gate } + page).let { if (it.size > DEEP) it.take(1) + it.takeLast(DEEP - 1) else it })
+    }
+
+    /** They answered at the gate, and begin at [page] or go on where they were. */
+    fun through(page: Page): Pages = all.filter { !it.gate }.let { if (it.isEmpty()) Pages(page) else Pages(it) }
+
+    fun back(on: Running): Back {
+        val below = all.dropLast(1)
+        return when {
+            top == Page.Watching && (on == Running.CHANNEL || below.isEmpty()) -> Back.To(Pages(below.filter { it != Page.Guide } + Page.Guide))
+            top == Page.Guide && on != Running.NOTHING -> Back.To(Pages(below.filter { it != Page.Watching } + Page.Watching))
+            below.isNotEmpty() -> Back.To(Pages(below))
+            on != Running.NOTHING && !top.gate -> Back.To(Pages(all + Page.Watching))
+            else -> Back.Out
+        }
+    }
+
+    companion object {
+        /** One title leads to the next for as long as somebody likes. Nobody remembers more steps than this. */
+        private const val DEEP = 24
+    }
+}

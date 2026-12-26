@@ -1,0 +1,102 @@
+[
+  {
+    "count": 2,
+    "id": "fav",
+    "kind": "personal",
+    "name": "Favorites"
+  },
+  {
+    "count": 4,
+    "id": "mine",
+    "kind": "lineup",
+    "name": "My channels"
+  },
+  {
+    "count": 5,
+    "id": "all",
+    "kind": "lineup",
+    "name": "All channels"
+  },
+  {
+    "count": 2,
+    "id": "list:1",
+    "kind": "personal",
+    "name": "Evenings"
+  },
+  {
+    "count": 1,
+    "hue": "news",
+    "id": "news",
+    "kind": "genre",
+    "name": "News"
+  },
+  {
+    "count": 1,
+    "hue": "sport",
+    "id": "sport",
+    "kind": "genre",
+    "name": "Sports"
+  },
+  {
+    "count": 1,
+    "hue": "film",
+    "id": "film",
+    "kind": "genre",
+    "name": "Movies"
+  },
+  {
+    "count": 1,
+    "hue": "kids",
+    "id": "kids",
+    "kind": "genre",
+    "name": "Kids"
+  },
+  {
+    "count": 1,
+    "id": "loop",
+    "kind": "genre",
+    "name": "24/7"
+  },
+  {
+    "count": 4,
+    "id": "country:us",
+    "kind": "country",
+    "name": "United States"
+  },
+  {
+    "count": 1,
+    "id": "group:USA | 24/7",
+    "kind": "group",
+    "name": "USA | 24/7"
+  },
+  {
+    "count": 2,
+    "id": "group:USA | EVENT PLUS",
+    "kind": "group",
+    "name": "USA | EVENT PLUS"
+  },
+  {
+    "count": 1,
+    "id": "group:USA | KIDS",
+    "kind": "group",
+    "name": "USA | KIDS"
+  },
+  {
+    "count": 1,
+    "id": "group:USA | MOVIES",
+    "kind": "group",
+    "name": "USA | MOVIES"
+  },
+  {
+    "count": 1,
+    "id": "group:USA | NEWS",
+    "kind": "group",
+    "name": "USA | NEWS"
+  },
+  {
+    "count": 1,
+    "id": "group:USA | SPORTS",
+    "kind": "group",
+    "name": "USA | SPORTS"
+  }
+]

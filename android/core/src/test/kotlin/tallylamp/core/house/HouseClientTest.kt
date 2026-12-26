@@ -1,0 +1,318 @@
+package tallylamp.core.house
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import tallylamp.core.guide.PageRequest
+import tallylamp.core.wire.Beat
+import tallylamp.core.wire.Caps
+import tallylamp.core.wire.PlayRequest
+import tallylamp.core.wire.ScreenConfigWrite
+import tallylamp.core.wire.Target
+
+/** The wire rules (docs/API.md), over real connections to a server that writes down what it is asked. */
+class HouseClientTest {
+    private class Seen(val method: String, val path: String, val headers: Map<String, String>, val body: String)
+    private class Reply(val status: Int, val body: String, val headers: Map<String, String> = emptyMap(), val before: () -> Unit = {})
+
+    private val seen = CopyOnWriteArrayList<Seen>()
+    private var reply: (Seen) -> Reply = { Reply(200, "{}") }
+    private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+        executor = Executors.newCachedThreadPool()
+        createContext("/") { x: HttpExchange ->
+            val s = Seen(x.requestMethod, x.requestURI.toString(), x.requestHeaders.entries.associate { it.key.lowercase() to it.value.first() }, x.requestBody.readBytes().decodeToString())
+            seen += s
+            val r = reply(s)
+            r.before()
+            for ((k, v) in r.headers) x.responseHeaders.add(k, v)
+            val b = r.body.encodeToByteArray()
+            try {
+                x.sendResponseHeaders(r.status, if (r.status == 304 || b.isEmpty()) -1 else b.size.toLong())
+                if (r.status != 304 && b.isNotEmpty()) x.responseBody.write(b)
+            } catch (_: java.io.IOException) {
+                // the client hung up, which some of these tests are about
+            }
+            x.close()
+        }
+        start()
+    }
+    private val address = "http://127.0.0.1:${server.address.port}/"
+    private val cookies = CookiesInMemory()
+    private val house = HouseClient(address.toHttpUrl(), cookies)
+    private val caps = Caps(nativeHls = false, mse = false, hevc = true, hevc10 = true, av1 = false, ac3 = true, eac3 = true, hdr = false, maxHeight = 2160, channels = 8)
+    private val request = PlayRequest(target = Target("c:us:harbor-news"), caps = caps, quality = "original")
+    private fun golden(name: String) = checkNotNull(javaClass.getResource("/golden/$name.json")).readText()
+    private fun test(body: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) = runBlocking { body() }
+
+    @After
+    fun stop() = server.stop(0)
+
+    @Test
+    fun `every change says where it comes from and is JSON, also when it says nothing`() = test {
+        reply = { Reply(204, "") }
+        house.favorite("c:us:harbor-news", true)
+        house.favorite("c:us:harbor-news", false)
+        house.signOut()
+        for (s in seen) {
+            assertEquals(address.removeSuffix("/"), s.headers["origin"])
+            assertEquals("application/json", s.headers["content-type"])
+            assertEquals("{}", s.body)
+        }
+        assertEquals(listOf("PUT", "DELETE", "POST"), seen.map { it.method })
+    }
+
+    @Test
+    fun `reading says nothing of that`() = test {
+        reply = { Reply(200, golden("home")) }
+        assertTrue(house.home() is Good)
+        assertEquals(null, seen.single().headers["origin"])
+    }
+
+    @Test
+    fun `the slashes of an episode are not the path's, and neither are the words of a group`() = test {
+        reply = { Reply(204, "") }
+        house.seen("s:harbor-lights-2020/1/2", true)
+        house.hidden("group:USA | NEWS", true)
+        assertEquals("/api/seen/s:harbor-lights-2020%2F1%2F2", seen[0].path)
+        assertEquals("/api/hidden/group:USA%20%7C%20NEWS", seen[1].path)
+        house.title("m:the-lantern-1978", caps)
+        assertEquals("/api/titles/m:the-lantern-1978?on=hevc.hevc10.ac3.eac3.c8.h2160", seen[2].path)
+        house.guide("mine", from = 1931124600, hours = 4.0)
+        assertEquals("what was not said is left out", "/api/guide?scope=mine&from=1931124600&hours=4.0", seen[3].path)
+    }
+
+    @Test
+    fun `what a TV can do is said in an address in the words the server reads`() = test {
+        reply = { Reply(200, golden("title-film")) }
+        house.title("m:a", caps.copy(mkv = true, ts = true, dts = true, truehd = true, mp2 = true, pictures = true, interlaced = true, avc10 = true, codecs = listOf("mpeg2", "vc1"), tallest = 2160))
+        val said = seen.single().path.substringAfter("?on=")
+        assertEquals("hevc.hevc10.ac3.eac3.mkv.ts.dts.truehd.mp2.pictures.interlaced.avc10.mpeg2.vc1.c8.h2160.t2160", said)
+        assertTrue("the server reads no more than that (internal/api/copies.go)", said.length < 200)
+    }
+
+    @Test
+    fun `a list, a place in it, and a copy of it`() = test {
+        reply = { Reply(200, golden("guide-all")) }
+        assertEquals("all", (house.guide("all", limit = 100, sort = "name", all = true) as Good).value.scope)
+        assertEquals("/api/guide?scope=all&limit=100&sort=name&all=1", seen.last().path)
+
+        val guide = HouseGuide(house, sort = "watched")
+        reply = { Reply(200, golden("guide-place")) }
+        assertEquals(4, guide.indexOf("all", 5))
+        assertEquals("/api/guide/place?scope=all&number=5&sort=watched", seen.last().path)
+        guide.indexOf("all", "c:us:otter-lane")
+        assertEquals("/api/guide/place?scope=all&channel=c%3Aus%3Aotter-lane&sort=watched", seen.last().path)
+        reply = { Reply(404, golden("error-not-found")) }
+        assertEquals("on none of its rows", null, guide.indexOf("all", 77))
+        reply = { Reply(503, """{"error":{"code":"restarting","message":"Back in a moment."}}""") }
+        assertEquals("which nobody could say is something else", "restarting", assertThrows(NoGuide::class.java) { runBlocking { guide.indexOf("all", 77) } }.why.code)
+
+        reply = { Reply(200, golden("guide-sync")) }
+        val copy = (house.guideSync("fav", hours = 24) as Good).value!!
+        assertEquals("/api/guide/sync?scope=fav&hours=24", seen.last().path)
+        val page = pageOf(copy)
+        assertEquals(listOf("Harbor News", 2, "Evening Watch", "S4 E66"), listOf(page.channels[0].name, page.channels[0].catchupDays, page.rows[0][0].title, page.rows[0][0].code))
+        reply = { Reply(304, "") }
+        assertEquals("the one there is still true", Good(null, same = true), house.guideSync("fav", hours = 24, since = copy.tag))
+        assertEquals("/api/guide/sync?scope=fav&hours=24&since=${copy.tag}", seen.last().path)
+        reply = { Reply(422, golden("error-too-large")) }
+        assertEquals("too_large", (house.guideSync("all", hours = 48) as Failed.Refused).code)
+    }
+
+    @Test
+    fun `a page of the guide is asked for as the store wants it`() = test {
+        reply = { Reply(200, golden("guide")) }
+        val page = HouseGuide(house).page(PageRequest("mine", offset = 30, limit = 30, from = 1931115600, to = 1931115600 + 4 * 3600))
+        assertEquals("/api/guide?scope=mine&offset=30&limit=30&from=1931115600&hours=4.0", seen.single().path)
+        val wire = WireJson.decodeFromString(tallylamp.core.wire.GuideWindow.serializer(), golden("guide"))
+        assertEquals(listOf(wire.total, wire.version, wire.first, wire.last), listOf(page.total, page.version, page.first, page.last))
+        assertEquals(wire.channels.map { it.key }, page.channels.map { it.key })
+        assertEquals(wire.rows.map { it.size }, page.rows.map { it.size })
+        reply = { Reply(403, golden("error-profile-needed")) }
+        assertThrows(NoGuide::class.java) { runBlocking { HouseGuide(house).page(PageRequest("mine", 0, 30, 0, 3600)) } }
+    }
+
+    @Test
+    fun `what the app keeps for its screen, and somebody else who wrote meanwhile`() = test {
+        reply = { Reply(200, golden("config-none")) }
+        assertEquals("nothing yet", 0L, (house.config("tv") as Good).value.rev)
+        val mine = Json.parseToJsonElement("""{"banner.seconds":8}""")
+        reply = { Reply(200, golden("config")) }
+        assertTrue((house.saveConfig("tv", ScreenConfigWrite(rev = 0, config = mine)) as Good).value.rev > 0)
+        assertEquals(listOf("PUT", "/api/screens/tv/config", """{"rev":0,"config":{"banner.seconds":8}}"""), seen.last().run { listOf(method, path, body) })
+        reply = { Reply(409, golden("error-config-changed")) }
+        assertEquals(HouseClient.CHANGED, (house.saveConfig("tv", ScreenConfigWrite(rev = 0, config = mine)) as Failed.Refused).code)
+        house.saveConfig("tv", ScreenConfigWrite(rev = 0, from = "bedroom"))
+        assertEquals("copied, and nothing of its own", """{"rev":0,"from":"bedroom"}""", seen.last().body)
+    }
+
+    @Test
+    fun `it says what time it is there`() = test {
+        reply = { Reply(200, golden("boot-ready")) }
+        assertEquals((house.boot() as Good).value.now, (house.now() as Good).value)
+        reply = { Reply(503, """{"error":{"code":"restarting","message":"Back in a moment."}}""") }
+        assertTrue(house.now() is Failed.Refused)
+    }
+
+    @Test
+    fun `a refusal is an answer with the server's words`() = test {
+        reply = { Reply(403, golden("error-pin-needed")) }
+        val no = house.choose("sam") as Failed.Refused
+        assertEquals(listOf(403, "pin_needed"), listOf(no.status, no.code))
+        assertTrue(no.say.isNotEmpty())
+        reply = { Reply(503, """{"error":{"code":"restarting","message":"Back in a moment."}}""", mapOf("Retry-After" to "7")) }
+        assertEquals(7.seconds, (house.home() as Failed.Refused).retryAfter)
+    }
+
+    @Test
+    fun `that somebody has the line is a question and no error`() = test {
+        reply = { Reply(409, golden("conflict-app")) }
+        val c = (house.play(request, 5.seconds) as PlayAnswer.Asked).conflict
+        assertEquals("Stop the TV now", c.options.first { it.stops }.confirm)
+        reply = { Reply(200, golden("play-live")) }
+        val s = (house.play(request, 5.seconds) as PlayAnswer.Playing).session
+        assertEquals("${address}m/token/index.m3u8", house.media(s.url).toString())
+        reply = { Reply(410, """{"error":{"code":"superseded","message":"This screen asked for something else."}}""") }
+        assertEquals("superseded", ((house.play(request, 5.seconds) as PlayAnswer.Not).why).code)
+    }
+
+    @Test
+    fun `something else at that address is not taken for the house`() = test {
+        reply = { Reply(200, "<html>Sign in to the hotel's network</html>") }
+        assertEquals("not_json", (house.home() as Failed.Garbled).code)
+        reply = { Reply(502, "<html>Bad gateway</html>") }
+        assertEquals("not_json", (house.home() as Failed.Garbled).code)
+        reply = { Reply(200, """{"rows":"a string by now"}""") }
+        assertEquals("not_understood", (house.home() as Failed.Garbled).code)
+    }
+
+    @Test
+    fun `what has not changed is not sent again`() = test {
+        reply = { s -> if (s.headers["if-none-match"] == "\"abc\"") Reply(304, "", mapOf("ETag" to "\"abc\"")) else Reply(200, golden("home"), mapOf("ETag" to "\"abc\"")) }
+        val first = house.home() as Good
+        assertFalse(first.same)
+        val second = house.home() as Good
+        assertTrue(second.same)
+        assertEquals(first.value, second.value)
+        // Another address is another answer.
+        reply = { s -> assertEquals(null, s.headers["if-none-match"]); Reply(200, golden("guide"), mapOf("ETag" to "\"abc\"")) }
+        house.guide("mine")
+        // Nobody's answers are shown to who comes next.
+        house.forget()
+        reply = { s -> assertEquals(null, s.headers["if-none-match"]); Reply(200, golden("home")) }
+        assertFalse((house.home() as Good).same)
+    }
+
+    @Test
+    fun `the sign-in outlives the app, and ends with it`() = test {
+        reply = { Reply(200, golden("pair-approved"), mapOf("Set-Cookie" to "tallylamp=secret-token; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")) }
+        house.paired("secret")
+        assertTrue(cookies.text, "\ntallylamp=secret-token" in cookies.text)
+        reply = { Reply(200, golden("home")) }
+        HouseClient(address.toHttpUrl(), CookiesInMemory(cookies.text)).home()
+        assertEquals("tallylamp=secret-token", seen.last().headers["cookie"])
+        HouseClient(address.replace("127.0.0.1", "localhost").toHttpUrl(), CookiesInMemory(cookies.text)).home()
+        assertEquals("not to another address", null, seen.last().headers["cookie"])
+        reply = { Reply(204, "", mapOf("Set-Cookie" to "tallylamp=; Path=/; Max-Age=0")) }
+        house.signOut()
+        assertEquals("", cookies.text)
+    }
+
+    @Test
+    fun `nobody there is told apart from nobody in time, and asked twice where that does no harm`() = test {
+        reply = { Reply(200, golden("home"), before = { Thread.sleep(1500) }) }
+        val late = house.play(request, 300.milliseconds) as PlayAnswer.Not
+        assertTrue((late.why as Failed.Unreachable).late)
+        assertEquals("it had its time", 1, seen.size)
+        server.stop(0)
+        val gone = house.home() as Failed.Unreachable
+        assertFalse(gone.late)
+        assertEquals(Failed.GONE, gone.code)
+    }
+
+    @Test
+    fun `a press that is taken back hangs up`() = test {
+        val asked = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        reply = { s -> if (s.path == "/api/play") Reply(200, golden("play-live"), before = { asked.countDown(); answer.await(5, TimeUnit.SECONDS) }) else Reply(204, "") }
+        val press = launch { house.play(request, 10.seconds) }
+        while (asked.count > 0) delay(5)
+        val began = System.nanoTime()
+        press.cancelAndJoin()
+        assertTrue("it does not wait for an answer", System.nanoTime() - began < 2_000_000_000)
+        answer.countDown()
+        delay(200)
+        assertEquals(listOf("/api/play"), seen.map { it.path })
+    }
+
+    @Test
+    fun `a session that crossed with the press that took it back is ended`() = test {
+        reply = { s -> if (s.path == "/api/play") Reply(200, golden("play-live")) else Reply(204, "") }
+        // A thread that has not come round to the answer when the next press comes.
+        val busy = object : CoroutineDispatcher() {
+            val work = LinkedBlockingQueue<Runnable>()
+            override fun dispatch(context: CoroutineContext, block: Runnable) = work.put(block)
+        }
+        val press = launch(busy) { error("nobody hears of it: ${house.play(request, 5.seconds)}") }
+        busy.work.take().run() // it asks
+        val answered = busy.work.take()
+        press.cancel()
+        answered.run()
+        while (busy.work.isNotEmpty()) busy.work.take().run()
+        for (i in 0..200) if (seen.size < 2) delay(10)
+        val id = WireJson.decodeFromString(tallylamp.core.wire.Session.serializer(), golden("play-live")).id
+        assertEquals(listOf("/api/play", "/api/play/$id?end=1"), seen.map { it.path })
+    }
+
+    @Test
+    fun `the last word goes with the end`() = test {
+        reply = { Reply(204, "") }
+        house.end("abc", Beat(seq = 4, pos = 1260.0, state = "paused", played = 1.0, ahead = 0.0, drops = 0, key = "m:the-lantern-1978", act = "pause", ago = 0.5))
+        val s = seen.single()
+        assertEquals("POST /api/play/abc?end=1", "${s.method} ${s.path}")
+        assertEquals("""{"seq":4,"pos":1260.0,"state":"paused","played":1.0,"ahead":0.0,"drops":0,"act":"pause","ago":0.5,"key":"m:the-lantern-1978"}""", s.body)
+    }
+
+    @Test
+    fun `a house under a path of its own`() = test {
+        val under = HouseClient("https://lamp.example.org/tv".toHttpUrl(), CookiesInMemory())
+        assertEquals("https://lamp.example.org/tv/img/abc/360", under.image("abc", 300).toString())
+        assertEquals("https://lamp.example.org/tv/pair?code=KFRMPT", under.approveAt("KFRMPT").toString())
+        assertEquals("https://lamp.example.org/tv/m/token/file", under.media("/tv/m/token/file").toString())
+    }
+
+    @Test
+    fun `an address as people type it`() {
+        fun tries(typed: String) = HouseClient.addresses(typed).map { it.toString() }
+        assertEquals(listOf("http://192.168.1.5:9292/", "http://192.168.1.5/", "https://192.168.1.5/"), tries(" 192.168.1.5 "))
+        assertEquals(listOf("http://tallylamp.local:8080/", "https://tallylamp.local:8080/"), tries("tallylamp.local:8080"))
+        assertEquals(listOf("https://lamp.example.org/tv/"), tries("https://lamp.example.org/tv/"))
+        assertEquals(listOf("http://[::1]:9292/", "http://[::1]/", "https://[::1]/"), tries("[::1]"))
+        assertEquals(emptyList<String>(), tries(""))
+        assertEquals(emptyList<String>(), tries("not an address"))
+        assertNotNull(tries("tallylamp").firstOrNull())
+    }
+}

@@ -465,6 +465,228 @@ func (c *screen) startAt(at float64, d time.Duration) {
 	c.waits(d)
 }
 
+// word is the last thing a screen says about a film it plays without the house.
+type word struct {
+	id        string
+	b         api.Beat
+	at, acted time.Time
+}
+
+func (c *screen) word() word { return word{c.s.ID, c.report(), time.Now(), c.last} }
+
+// told is that word as it is said when the house can be reached again.
+func (w word) told() api.Beat {
+	w.b.Late, w.b.Ago = time.Since(w.at).Seconds()+0.01, time.Since(w.acted).Seconds()
+	return w.b
+}
+
+// T2, for a box that played on from its memory while the house was away. What it saw then it
+// says later, when its session is long over: where the film goes on afterwards.
+func TestALateWord(t *testing.T) {
+	const s = time.Second
+	tell := func(h *home, c *screen, w word) {
+		h.t.Helper()
+		if _, err := h.p.Beat(h.t.Context(), c.who, w.id, w.told()); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	// alone lets a screen play on without the house and says what it would have said last.
+	alone := func(c *screen, d time.Duration) word {
+		c.off = true
+		c.waits(d)
+		w := c.word()
+		time.Sleep(time.Minute) // its session is over by then
+		return w
+	}
+	for name, c := range map[string]struct {
+		does func(h *home, a, b *screen)
+		want float64
+	}{
+		"nobody did anything": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			tell(h, a, alone(a, 3*time.Minute))
+		}, 1240},
+		"for less time than the house waited for it": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			tell(h, a, alone(a, 20*s))
+		}, 1080},
+		"and the server was started again": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			h.crash()
+			tell(h, a, alone(a, 3*time.Minute))
+		}, 1240},
+		"twice": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			w := alone(a, 3*time.Minute)
+			tell(h, a, w)
+			tell(h, a, w)
+		}, 1240},
+		"with the request for the same film": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			w := alone(a, 3*time.Minute)
+			last := w.told()
+			got, _, err := h.p.Play(h.t.Context(), a.who, false, api.PlayRequest{Target: api.Target{Key: a.key}, Replace: w.id, Last: &last, Again: true, Ago: last.Ago})
+			if err != nil || got.Start != 1240 {
+				h.t.Errorf("it begins at %+v; %v", got, err)
+			}
+		}, 1240},
+		"an act travels twice, and the one that went first arrives last": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			h.crash()
+			a.act, a.acted, a.last = "play", time.Now(), time.Now()
+			first, id := a.report(), a.s.ID
+			first.Ago = 0.01
+			time.Sleep(20 * time.Millisecond)
+			last := a.report()
+			last.Late = 0.01
+			got, _, err := h.p.Play(h.t.Context(), a.who, false, api.PlayRequest{Target: api.Target{Key: a.key, At: &a.pos}, Replace: id, Last: &last, Again: true, Ago: last.Ago})
+			if err != nil {
+				h.t.Fatal(err)
+			}
+			a.s, a.seq, a.act = got, 0, ""
+			time.Sleep(60 * time.Millisecond)
+			if _, err := h.p.Beat(h.t.Context(), a.who, id, first); err != nil {
+				h.t.Fatal(err)
+			}
+			a.waits(60 * s)
+			a.close()
+		}, 1120},
+		"somebody went on elsewhere since": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			w := alone(a, 3*time.Minute)
+			b.play()
+			b.does("seek", 400)
+			b.close()
+			tell(h, a, w)
+		}, 400},
+		"somebody had gone on elsewhere before": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			b.play()
+			b.does("seek", 400)
+			b.close()
+			tell(h, a, alone(a, 3*time.Minute))
+		}, 400},
+		"it is overtaken by what they did next on that screen": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			w := alone(a, 3*time.Minute)
+			a.off, a.s = false, nil
+			a.play()
+			a.does("seek", 400)
+			a.close()
+			tell(h, a, w)
+		}, 400},
+		"the house had only just heard of it": {func(h *home, a, b *screen) {
+			a.startAt(0, 0)
+			tell(h, a, alone(a, 3*time.Minute))
+		}, 180},
+		"the same, with a place from elsewhere": {func(h *home, a, b *screen) {
+			b.startAt(1000, 60*s)
+			b.close()
+			time.Sleep(time.Hour)
+			a.play()
+			tell(h, a, alone(a, 3*time.Minute))
+		}, 1240},
+		"far in on purpose, after a few seconds that were heard": {func(h *home, a, b *screen) {
+			a.startAt(0, 10*s)
+			a.off = true
+			a.does("seek", 900)
+			a.waits(3 * s)
+			a.pos, a.played = 902, 2
+			tell(h, a, alone(a, 0))
+		}, 902},
+		"a look is no place": {func(h *home, a, b *screen) {
+			a.startAt(0, 0)
+			tell(h, a, alone(a, 5*s))
+		}, 0},
+		"a pause while another screen plays on": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			b.play()
+			b.waits(5 * s)
+			a.off = true
+			a.does("pause", 1070)
+			w := a.word()
+			b.waits(60 * s)
+			tell(h, a, w)
+			b.waits(30 * s)
+			b.close()
+		}, 1070},
+		"a pause that was heard, only the answer to it was not": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			time.Sleep(s)
+			a.does("pause", 1070)
+			a.act, a.acted, a.off = "play", a.acted.Add(-3*s), true // by its own count it was a little earlier
+			a.last = a.acted
+			a.state = "playing"
+			tell(h, a, alone(a, 3*time.Minute))
+		}, 1250},
+		"a pause from before the weekend": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			a.off = true
+			a.does("pause", 1070)
+			w := a.word()
+			time.Sleep(60 * time.Hour)
+			tell(h, a, w)
+		}, 1070},
+		"a pause from before the weekend, and they watched on elsewhere on Saturday": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			a.off = true
+			a.does("pause", 1070)
+			w := a.word()
+			time.Sleep(24 * time.Hour)
+			b.play()
+			b.waits(60 * s)
+			b.close()
+			time.Sleep(30 * time.Hour)
+			tell(h, a, w)
+		}, 1120},
+		"taken off Continue watching since": {func(h *home, a, b *screen) {
+			a.startAt(1000, 60*s)
+			w := alone(a, 3*time.Minute)
+			if err := h.p.d.Store.(realPlaces).st.RemoveProgress(h.t.Context(), mila.Profile, a.key); err != nil {
+				h.t.Fatal(err)
+			}
+			tell(h, a, w)
+		}, 0},
+		"when somebody last did something is not known": {func(h *home, a, b *screen) {
+			b.startAt(1000, 60*s)
+			b.close()
+			a.play()
+			w := alone(a, 3*time.Minute)
+			w.acted = time.Now().Add(time.Hour) // comes out as 0
+			tell(h, a, w)
+		}, 1060},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inHome(t, func(h *home) {
+				h.films.set("movie:2", func(f *model.FilmStatus) { f.Complete = true })
+				r := h.withPlaces()
+				sofa := mila
+				sofa.Screen, sofa.Where = "sofa", "Sofa"
+				a, b := &screen{h: h, who: mila, key: dune}, &screen{h: h, who: sofa, key: dune}
+				c.does(h, a, b)
+				time.Sleep(time.Minute)
+				got, _, err := r.Place(h.t.Context(), mila.Profile, dune)
+				if err != nil || math.Abs(got.Pos-c.want) > 0.5 {
+					t.Errorf("it goes on at %v (%s), want %v; %v", got.Pos, got.Where, c.want, err)
+				}
+			})
+		})
+	}
+	t.Run("about nothing we have", func(t *testing.T) {
+		inHome(t, func(h *home) {
+			r := h.withPlaces()
+			for _, key := range []string{"m:nothing-1901", "s:nothing-1901/1/1", "c:us:espn", "x"} {
+				if _, err := h.p.Beat(h.t.Context(), mila, "gone", api.Beat{Seq: 9, Pos: 900, State: "playing", Played: 600, Key: key, Late: 60, Ago: 700}); err != nil {
+					t.Error(err)
+				}
+				if got, had, err := r.Place(h.t.Context(), mila.Profile, key); had || err != nil {
+					t.Errorf("%s has a place: %+v, %v", key, got, err)
+				}
+			}
+		})
+	})
+}
+
 // The countdown starts the next episode by itself. Somebody who lets it is watching it; a
 // screen in an empty room is not.
 func TestTheNextEpisodeByItself(t *testing.T) {

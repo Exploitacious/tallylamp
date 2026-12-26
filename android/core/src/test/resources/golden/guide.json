@@ -1,0 +1,107 @@
+{
+  "channels": [
+    {
+      "catchup": 2,
+      "fav": true,
+      "hue": "news",
+      "key": "c:us:harbor-news",
+      "name": "Harbor News",
+      "number": 1,
+      "variants": 2
+    },
+    {
+      "hue": "sport",
+      "key": "c:us:tumble-sports",
+      "name": "Tumble Sports",
+      "number": 2,
+      "variants": 1
+    },
+    {
+      "catchup": 3,
+      "hue": "film",
+      "key": "c:us:lantern-movies",
+      "name": "Lantern Movies",
+      "number": 3,
+      "variants": 1
+    },
+    {
+      "fav": true,
+      "hue": "kids",
+      "key": "c:us:otter-kids",
+      "name": "Otter Kids",
+      "number": 4,
+      "variants": 1
+    }
+  ],
+  "first": 1931113800,
+  "from": 1931113800,
+  "last": 1931144400,
+  "offset": 0,
+  "rows": [
+    [
+      {
+        "e": 1931122800,
+        "s": 1931113800,
+        "t": "Afternoon Desk"
+      },
+      {
+        "e": 1931126400,
+        "f": 1,
+        "h": "news",
+        "n": "S4 E66",
+        "s": 1931122800,
+        "sub": "The harbor bridge",
+        "t": "Evening Watch"
+      },
+      {
+        "e": 1931130000,
+        "s": 1931126400,
+        "t": "Late Watch"
+      },
+      {
+        "e": 1931144400,
+        "s": 1931130000,
+        "t": "Night Desk"
+      }
+    ],
+    [
+      {
+        "e": 1931133600,
+        "f": 34,
+        "h": "sport",
+        "s": 1931122800,
+        "t": "Gulls at Otters"
+      }
+    ],
+    [
+      {
+        "e": 1931128200,
+        "f": 8,
+        "h": "film",
+        "s": 1931121000,
+        "t": "The Lantern"
+      },
+      {
+        "e": 1931135400,
+        "s": 1931128200,
+        "t": "The Glass Harbor"
+      }
+    ],
+    [
+      {
+        "e": 1931125800,
+        "s": 1931124000,
+        "t": "Harbor Pups"
+      },
+      {
+        "e": 1931127600,
+        "s": 1931125800,
+        "t": "Otter Lane"
+      }
+    ]
+  ],
+  "scope": "mine",
+  "to": 1931149800,
+  "total": 4,
+  "version": 7
+}

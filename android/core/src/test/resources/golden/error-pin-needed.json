@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "pin_needed",
+    "message": "Enter the PIN."
+  }
+}

@@ -1,0 +1,101 @@
+package tallylamp.tv.frame
+
+import android.view.ViewGroup
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
+import tallylamp.player.PictureFrame
+import tallylamp.tv.look.look
+
+/**
+ * Where the one picture is. There is a single surface for as long as the activity lives; it is moved and made larger or smaller and never made anew, because a new one is black. A page says
+ * where it wants it with [PictureSlot]; without one the picture has the whole screen, under whatever the page draws.
+ */
+@Stable
+class PictureRoom {
+    private val slots = androidx.compose.runtime.mutableStateListOf<Slot>()
+
+    internal class Slot {
+        var rect by mutableStateOf<IntRect?>(null)
+    }
+
+    internal fun comes(s: Slot) {
+        slots += s
+    }
+
+    internal fun goes(s: Slot) {
+        slots -= s
+    }
+
+    /** Null: the whole screen. */
+    internal val rect: IntRect? get() = slots.lastOrNull { it.rect != null }?.rect
+}
+
+val LocalPictureRoom = staticCompositionLocalOf { PictureRoom() }
+
+/** Room for the picture in a page, with the corners of a tube. [content] lies over it, such as the name of a channel that is on its way. */
+@Composable
+fun PictureSlot(modifier: Modifier = Modifier, radius: Dp = look.space.tubeLarge, content: @Composable BoxScope.() -> Unit = {}) {
+    val room = LocalPictureRoom.current
+    val slot = remember { PictureRoom.Slot() }
+    DisposableEffect(room) {
+        room.comes(slot)
+        onDispose { room.goes(slot) }
+    }
+    val back = look.tones.glass0
+    Box(
+        modifier.onGloballyPositioned { at -> slot.rect = at.positionInRoot().round().let { IntRect(it, at.size) } }
+            // A surface has square corners, so what is around it is drawn over them.
+            .drawBehind {
+                val corners = Path().apply {
+                    fillType = PathFillType.EvenOdd
+                    addRect(androidx.compose.ui.geometry.Rect(-1f, -1f, size.width + 1, size.height + 1))
+                    addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius.toPx())))
+                }
+                drawPath(corners, back)
+            }
+            .border(1.dp, look.tones.line, RoundedCornerShape(radius)),
+        content = content,
+    )
+}
+
+/** Draws the surface. [covered]: nothing is on, or the page has no room for it, and it lies under the page's glass. */
+@Composable
+internal fun PictureGlass(frame: PictureFrame, room: PictureRoom, covered: Boolean) {
+    AndroidView(
+        { frame.also { (it.parent as? ViewGroup)?.removeView(it) } },
+        Modifier.zIndex(if (covered) 0f else 2f).layout { measurable, all ->
+            val at = room.rect ?: IntRect(IntOffset.Zero, IntSize(all.maxWidth, all.maxHeight))
+            val it = measurable.measure(Constraints.fixed(at.width.coerceAtLeast(1), at.height.coerceAtLeast(1)))
+            layout(all.maxWidth, all.maxHeight) { it.place(at.topLeft) }
+        }.then(Modifier.fillMaxSize()),
+    )
+}

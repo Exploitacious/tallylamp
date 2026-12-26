@@ -1,0 +1,25 @@
+{
+  "data": {
+    "resume": {
+      "hue": "general",
+      "key": "c:us:marigold",
+      "kind": "channel",
+      "logo": "0123456789abcdef01234567",
+      "number": 2,
+      "on": {
+        "next": "The Next Program",
+        "start": 1931130000,
+        "stop": 1931130000,
+        "title": "A Program"
+      },
+      "play": {
+        "key": "c:us:marigold"
+      },
+      "title": "Marigold"
+    },
+    "saved": true,
+    "session": "some-session",
+    "title": "Sam switched to Meridian News"
+  },
+  "event": "stopped"
+}
