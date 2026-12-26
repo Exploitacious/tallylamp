@@ -34,18 +34,6 @@ const (
 	farther = 64 << 20
 )
 
-// Picture is the lower part of a picture in gray, a byte for each point, row by row.
-type Picture struct {
-	W, H int
-	Pix  []byte
-}
-
-// Sample is what one place of a film gave.
-type Sample struct {
-	Sound    []byte // 16 kHz, one channel, signed 16-bit little endian; nil when the film has none
-	Pictures []Picture
-}
-
 // Why a film is not listened to.
 var (
 	ErrInUse  = errors.New("film: somebody watches it, or it is coming in")
@@ -58,7 +46,7 @@ var (
 // that is coming in, ends at once when somebody else needs the line or the film, makes no other
 // film give way, and leaves nothing behind unless the film was here before or somebody has begun to
 // watch it meanwhile. line is as for OpenAt. It has given the line back when it returns.
-func (s *Store) Listen(ctx context.Context, src model.SourceID, ext string, places []float64, line func(model.Priority) (model.Grant, error)) (info model.FilmInfo, out []Sample, err error) {
+func (s *Store) Listen(ctx context.Context, src model.SourceID, ext string, places []float64, line func(model.Priority) (model.Grant, error)) (info model.FilmInfo, out []model.Sample, err error) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	claim := func(p model.Priority) (model.Grant, error) {
@@ -126,7 +114,7 @@ func (s *Store) letGo(r *Reader) {
 	}
 }
 
-func (r *Reader) samples(ctx context.Context, cancel context.CancelCauseFunc, places []float64) ([]Sample, error) {
+func (r *Reader) samples(ctx context.Context, cancel context.CancelCauseFunc, places []float64) ([]model.Sample, error) {
 	m, f := r.m, r.f
 	long := m.info.Duration
 	if long < 2*Stretch {
@@ -174,10 +162,10 @@ func (r *Reader) samples(ctx context.Context, cancel context.CancelCauseFunc, pl
 		}
 	}()
 
-	out := make([]Sample, 0, len(places))
+	out := make([]model.Sample, 0, len(places))
 	for _, place := range places {
 		at := min(max(time.Duration(place*float64(long)), 0), long-Stretch)
-		var x Sample
+		var x model.Sample
 		if sound >= 0 {
 			b, err := r.take(ctx, at, soundRate*2*int(Stretch.Seconds()), nil,
 				"-map", "0:a:"+strconv.Itoa(sound), "-vn", "-sn", "-dn", "-ac", "1", "-ar", strconv.Itoa(soundRate), "-c:a", "pcm_s16le", "-f", "s16le")
@@ -195,7 +183,7 @@ func (r *Reader) samples(ctx context.Context, cancel context.CancelCauseFunc, pl
 				return out, err
 			}
 			for size := wide * high; len(b) >= size; b = b[size:] {
-				x.Pictures = append(x.Pictures, Picture{W: wide, H: high, Pix: b[:size:size]})
+				x.Pictures = append(x.Pictures, model.Picture{W: wide, H: high, Pix: b[:size:size]})
 			}
 		}
 		out = append(out, x)

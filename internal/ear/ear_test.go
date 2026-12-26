@@ -26,7 +26,11 @@ func windows(t *testing.T, list ...string) []Window {
 		}
 		if seen = strings.TrimSpace(seen); seen != "-" {
 			for _, p := range strings.Split(seen, "|") {
-				w.Words = append(w.Words, strings.Fields(p))
+				var read []Word
+				for _, x := range strings.Fields(p) {
+					read = append(read, Word{Text: x, Sure: 90})
+				}
+				w.Words = append(w.Words, read)
 			}
 			for len(w.Words) < 15 {
 				w.Words = append(w.Words, nil)
@@ -110,6 +114,24 @@ func TestPlaces(t *testing.T) {
 	}
 	if Enough(1, model.Ear{Heard: "en"}, []string{"en"}) {
 		t.Error("one place is not enough")
+	}
+}
+
+// What the reader is not sure of does not count, and pictures of HDR do not count for looking.
+func TestUnsureWordsAndDimPictures(t *testing.T) {
+	ws := windows(t, "ko .9; What are you doing here|I don't know", "ko .9")
+	for i := range ws[0].Words {
+		for k := range ws[0].Words[i] {
+			ws[0].Words[i][k].Sure = Confidence
+		}
+	}
+	if got := words(Judge(ws, "ko", []string{"en"})); got != "ko sure" {
+		t.Errorf("unsure words: %q", got)
+	}
+	ws = windows(t, "ko .9", "ko .9")
+	ws[1].Dim = true
+	if got := words(Judge(ws, "ko", []string{"en"})); got != "ko" {
+		t.Errorf("dim pictures: %q", got)
 	}
 }
 

@@ -162,6 +162,20 @@ func HoldFrom(ctx context.Context) Hold {
 	return h
 }
 
+// ---- the ear ----
+
+// Picture is the lower part of a picture of a film in gray, a byte for each point, row by row.
+type Picture struct {
+	W, H int
+	Pix  []byte
+}
+
+// Sample is what one place of a film gave to listen to and to look at.
+type Sample struct {
+	Sound    []byte // 16 kHz, one channel, signed 16-bit little endian; nil when the film has none
+	Pictures []Picture
+}
+
 // Upstream errors that change behaviour. Everything else is a plain failure.
 var (
 	ErrLineBusy    = errors.New("upstream: every connection is in use") // 503 or 429 from the engine

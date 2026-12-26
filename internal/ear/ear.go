@@ -24,6 +24,8 @@ const (
 	CommonFrames = 2   // over this many pictures, are English subtitles
 	OtherWords   = 2   // different words of three letters or more say that something is written there
 	First        = 2   // places taken at first
+	Bright       = 200 // of 255: only what is brighter than this in a picture is read, as subtitles are
+	Confidence   = 70  // of 100: a word that the reader is less sure of does not count
 )
 
 // Places are where a film is listened to, as shares of its running time: First of them at first,
@@ -60,10 +62,17 @@ func set(s string) map[string]bool {
 	return m
 }
 
+// Word is one that was read in a picture, and how sure the reader is of it, of 100.
+type Word struct {
+	Text string
+	Sure float64
+}
+
 // Window is what one place gave.
 type Window struct {
 	Langs map[string]float64 // how likely each language is, by the recognizer's codes; none: nothing to hear
-	Words [][]string         // of each picture that was looked at, the words that were read in it
+	Words [][]Word           // of each picture that was looked at, the words that were read in it
+	Dim   bool               // pictures whose bright parts may not be bright (HDR): finding nothing in them says nothing
 }
 
 // Judge says what the windows show. made is the language the film was made in ("" when nobody
@@ -170,7 +179,7 @@ func heard(ws []Window, made string, theirs []string) (string, bool) {
 			}
 			x.times++
 			x.sum += p
-			if len(ws[i].Words) >= Looked {
+			if !ws[i].Dim && len(ws[i].Words) >= Looked {
 				x.twice++
 			}
 		}
@@ -207,8 +216,11 @@ func read(ws []Window) (shown string, other bool) {
 	for _, w := range ws {
 		for _, picture := range w.Words {
 			some := false
-			for _, raw := range picture {
-				word := plain(raw)
+			for _, seen := range picture {
+				if seen.Sure <= Confidence {
+					continue
+				}
+				word := plain(seen.Text)
 				if common[word] {
 					english[word], some = true, true
 				}
