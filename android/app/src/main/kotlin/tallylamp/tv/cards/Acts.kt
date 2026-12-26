@@ -59,6 +59,12 @@ val LocalMarked = staticCompositionLocalOf { Marked() }
 
 /** Times in words, as the person reads them. */
 val LocalSay = staticCompositionLocalOf { Say() }
+
+/** What this screen has chosen for tiles, read once for all of them: a wall draws six new ones with every press. */
+@androidx.compose.runtime.Immutable
+data class TileLook(val ratings: Boolean = true, val marks: Boolean = true, val stills: Boolean = true)
+
+val LocalTileLook = staticCompositionLocalOf { TileLook() }
 val LocalActs = staticCompositionLocalOf<Acts> { error("there is no Browsing around this") }
 
 /** Around every page in which cards are pressed: what was said about them, and what pressing does. */
@@ -88,7 +94,9 @@ class Acts(val tv: Tv, val hub: Hub) {
         val said by marks.all.collectAsState()
         val boot by hub.boot.collectAsState()
         val h24 = boot?.prefs?.clock24 == true
-        CompositionLocalProvider(LocalActs provides this, LocalMarked provides said, LocalSay provides remember(h24) { Say(h24) }, LocalHub provides hub, content = content)
+        val s by tv.settings.state.collectAsState()
+        val look = TileLook(s[All.Titles.ratings], s[All.Titles.marks], s[All.Titles.stills])
+        CompositionLocalProvider(LocalActs provides this, LocalTileLook provides remember(look) { look }, LocalMarked provides said, LocalSay provides remember(h24) { Say(h24) }, LocalHub provides hub, content = content)
     }
 
     // ---- pressing ----
@@ -98,7 +106,7 @@ class Acts(val tv: Tv, val hub: Hub) {
         when (c.kind) {
             "film", "show" -> tv.open(Page.Title(c.titleKey))
             "person" -> tv.open(Page.Search(c.title))
-            "event", "program" -> if (Menus.isOn(c, now)) play(c) else menu(c)
+            "event", "program" -> if (Menus.plays(c, now)) play(c) else menu(c)
             else -> play(c)
         }
     }

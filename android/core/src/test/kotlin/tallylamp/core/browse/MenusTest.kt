@@ -11,6 +11,7 @@ import tallylamp.core.wire.HistoryItem
 import tallylamp.core.wire.OnAir
 import tallylamp.core.wire.Progress
 import tallylamp.core.wire.Side
+import tallylamp.core.wire.Target
 
 class MenusTest {
     private val now = 1000L
@@ -41,6 +42,16 @@ class MenusTest {
         assertEquals("it has begun since", Do.PLAY, does(later.copy(starts = 900)).first())
         assertEquals("Don't remind me", Menus.of(later, Marked().with(Of.REMINDED, "c:a@2000", Marked.YES), now, May()).first().label)
         assertFalse("its channel shows something else now", Menus.isOn(later.copy(starts = 100, ends = 900), now))
+    }
+
+    @Test
+    fun whatIsOverPlaysAsLongAsItsChannelHasIt() {
+        val was = Card("c:a", "program", "Quiz", sub = "Harbor News", starts = 100, ends = 200, play = Target("c:a", start = 100, stop = 200))
+        assertFalse(Menus.isOn(was, now))
+        assertTrue(Menus.plays(was, now))
+        assertEquals(listOf(Do.PLAY, Do.RECORD_ALL, Do.LATER), does(was))
+        assertEquals("Play", Menus.first(was, Marked(), now).label)
+        assertFalse("nobody keeps it", Menus.plays(was.copy(play = null), now))
     }
 
     @Test

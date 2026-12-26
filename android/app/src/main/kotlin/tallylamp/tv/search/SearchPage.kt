@@ -334,7 +334,7 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
     val press = { c: Card ->
         used()
         // "Stay on the page after a channel is chosen": it plays in the corner, and the next one can be tried.
-        if (stays && Menus.isOn(c, System.currentTimeMillis() / 1000) && c.kind in LIVE) acts.hub.tuner.play(c) else acts.press(c)
+        if (stays && Menus.plays(c, System.currentTimeMillis() / 1000) && c.kind in LIVE) acts.hub.tuner.play(c) else acts.press(c)
     }
     val hold = { c: Card -> acts.menu(c) }
     Column(Modifier.fillMaxSize()) {

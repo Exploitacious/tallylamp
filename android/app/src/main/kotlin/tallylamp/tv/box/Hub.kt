@@ -1,6 +1,7 @@
 package tallylamp.tv.box
 
 import coil3.ImageLoader
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -98,7 +99,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private var awake = false
 
     val gallery = Gallery(
-        ImageLoader.Builder(tv.app).components { add(OkHttpNetworkFetcherFactory(callFactory = { client.http })) }.build(),
+        // A wall shows eighteen posters, and these are eight walls. A box has little memory, and the disk has the rest.
+        ImageLoader.Builder(tv.app).components { add(OkHttpNetworkFetcherFactory(callFactory = { client.http })) }.memoryCache { MemoryCache.Builder().maxSizeBytes(48L shl 20).build() }.build(),
     ) { id, pixels -> client.image(id, pixels).toString() }
 
     private val lists = MutableStateFlow<Lineup?>(null)

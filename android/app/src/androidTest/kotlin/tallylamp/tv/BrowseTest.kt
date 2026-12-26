@@ -396,6 +396,24 @@ class BrowseTest {
         }
     }
 
+    @Test
+    fun whatIsOverIsFoundAndPlaysFromItsStart() {
+        val now = System.currentTimeMillis() / 1000
+        val keeps = house.ask { guide("mine", limit = 100) }.channels.filter { it.catchup > 0 }
+        val (title, card) = keeps.asSequence().flatMap { c -> house.ask { channel(c.key) }.schedule.filter { it.e < now - 3600 && it.t.length > 8 }.take(6) }.map { it.t }.distinct()
+            .map { t -> t to house.ask { search(t) }.groups.firstOrNull { it.id == "past" }?.cards?.firstOrNull { c -> c.title == t } }.first { it.second != null }
+        assertEquals("from the start of that showing", card!!.starts, card.play!!.start)
+        page(Page.Search(title), "Everything")
+        for (i in 0 until 14) if (!onPast(title)) press(KEYCODE_DPAD_DOWN).also { Thread.sleep(350) } else break
+        Hands.shot("search-8-archive")
+        ok()
+        Hands.until("it plays, and it is that showing", 60_000) { house.state.phase == Phase.PLAYING && house.state.place.live?.let { it.ends > 0 } == true && house.state.place.at < card.ends }
+        Hands.shot("search-9-from-the-archive")
+    }
+
+    /** On a tile of something that is over: it says when that was. */
+    private fun onPast(title: String) = Hands.focused.let { title in it && ("Yesterday" in it || Regex("\\d (AM|PM)").containsMatchIn(it)) && "On now" !in it && "Tomorrow" !in it }
+
     /** What somebody says, as the speech service tells it. */
     private class Somebody : Ear {
         var on = false

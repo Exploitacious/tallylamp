@@ -23,6 +23,12 @@ object Menus {
         else -> c.kind == "channel" || c.play != null
     }
 
+    /** It is over, and its channel can still play it from its start. */
+    fun isPast(c: Card, now: Long): Boolean = c.kind == "program" && c.ends in 1..now && (c.play?.start ?: 0) > 0
+
+    /** Whether OK plays it. */
+    fun plays(c: Card, now: Long) = isOn(c, now) || isPast(c, now)
+
     /** The reminder of a program goes by its channel and its start, that of a game by the game. */
     fun reminder(c: Card): String = c.id
 
@@ -49,11 +55,12 @@ object Menus {
     /** What is to come begins with Remind: that is what somebody wants who finds it hours before. */
     private fun coming(c: Card, m: Marked, now: Long, may: May, reminded: Boolean): List<Entry> {
         val on = isOn(c, now)
+        val past = isPast(c, now)
         val told = m.has(Of.REMINDED, reminder(c), reminded)
         return listOfNotNull(
-            if (on) Entry(Do.PLAY, "Watch") else null,
+            if (past) Entry(Do.PLAY, "Play", "From the archive of its channel") else if (on) Entry(Do.PLAY, "Watch") else null,
             if (!on && c.starts > now) Entry(Do.REMIND, if (told) "Don't remind me" else "Remind me", on = told) else null,
-            if (may.record) Entry(Do.RECORD, "Record") else null,
+            if (may.record && !past) Entry(Do.RECORD, "Record") else null,
             if (may.record && c.kind == "program") Entry(Do.RECORD_ALL, "Record every episode") else null,
             if (!on && c.kind == "event") Entry(Do.ANYWAY, "Tune anyway", "It may be dark until it starts") else null,
             if (c.kind == "program") Entry(Do.LATER, if (c.sub.isNotEmpty()) "What's on ${c.sub}" else "What's on that channel") else null,
@@ -105,6 +112,7 @@ object Menus {
         val episode = if (c.kind == "show" || c.kind == "episode") Say.episode(c.play?.key ?: c.key) else ""
         return when {
             c.kind == "person" -> Entry(Do.SEARCH, "See what they are in")
+            isPast(c, now) -> Entry(Do.PLAY, "Play")
             (c.kind == "event" || c.kind == "program") && !isOn(c, now) -> m.has(Of.REMINDED, reminder(c), reminded).let { Entry(Do.REMIND, if (it) "You'll get a reminder" else "Remind me", on = it) }
             c.kind == "show" && c.play == null -> Entry(Do.OPEN, "Open")
             c.kind in LIVE -> Entry(Do.PLAY, "Watch")

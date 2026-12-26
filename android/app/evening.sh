@@ -3,11 +3,12 @@
 #   app/evening.sh [-s emulator-5554] [-o shots] [test ...]     from android/, after ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 #   app/evening.sh -b probe tallylamp.tv.SmokeTest              the app as it is given out, after ./gradlew -Ptests=probe :app:assembleProbe :app:assembleProbeAndroidTest
 #   app/evening.sh -u newer.apk tallylamp.tv.UpdateTest         the house has a newer app to give: one built with -PversionCode=2
+#   app/evening.sh -c full tallylamp.tv.LongWallTest            a provider with 157,000 movie rows, for what has to hold with the lists of a real one
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug
-while getopts s:o:p:u:b: o; do case $o in b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug lists=demo
+while getopts s:o:p:u:b:c: o; do case $o in c) lists=$OPTARG ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -19,7 +20,7 @@ pids=()
 trap 'for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; rm -rf "$work"' EXIT
 
 (cd .. && go build -o "$work/fakepanel" ./cmd/fakepanel && go build -o "$work/tallylamp" ./cmd/tallylamp)
-"$work/fakepanel" -listen 127.0.0.1:$((port + 1)) -fast -admin-key test-admin-key -share-live -limit-outside -release 0s >"$work/panel.log" 2>&1 &
+"$work/fakepanel" -listen 127.0.0.1:$((port + 1)) -scale "$lists" -fast -admin-key test-admin-key -share-live -limit-outside -release 0s >"$work/panel.log" 2>&1 &
 pids+=($!)
 panel=http://127.0.0.1:$((port + 1))
 # The emulator reaches this machine's own address as 10.0.2.2, so nothing has to listen to the network.

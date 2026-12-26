@@ -30,7 +30,6 @@ import tallylamp.core.browse.Menus
 import tallylamp.core.browse.Of
 import tallylamp.core.browse.Say
 import tallylamp.core.browse.Settle
-import tallylamp.core.settings.All
 import tallylamp.core.settings.Setting
 import tallylamp.core.wire.Card
 import tallylamp.tv.frame.LocalNow
@@ -90,7 +89,7 @@ fun CardTile(card: Card, form: Form, onPress: () -> Unit, onHold: () -> Unit, mo
 @Composable
 fun PosterTile(card: Card, width: Dp, onPress: () -> Unit, onHold: () -> Unit, modifier: Modifier = Modifier) {
     val m = LocalMarked.current
-    val ratings = chosen(All.Titles.ratings)
+    val ratings = LocalTileLook.current.ratings
     val small = width < 100.dp
     Column(modifier.width(width)) {
         Pressable(onPress, onHold = onHold, radius = look.space.tube, lift = true, says = card.title) {
@@ -108,7 +107,7 @@ private fun quiet(c: Card, ratings: Boolean): String = c.why.ifEmpty {
 
 /** What somebody did with it, in the corner of its picture, on a dark disc: it is read over a bright poster too. */
 @Composable
-fun BoxScope.Badges(card: Card, m: Marked, marks: Boolean = chosen(All.Titles.marks)) {
+fun BoxScope.Badges(card: Card, m: Marked, marks: Boolean = LocalTileLook.current.marks) {
     val all = listOfNotNull(Icon.IN_HOUSE.takeIf { card.inHouse }, Icon.LIBRARY.takeIf { marks && m.listed(card) }, Icon.CHECK.takeIf { m.seen(card) })
     if (all.isEmpty()) return
     Row(Modifier.align(Alignment.TopEnd).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {

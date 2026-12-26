@@ -35,7 +35,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.Episodes
 import tallylamp.core.browse.Say
-import tallylamp.core.settings.All
 import tallylamp.core.wire.EpisodeLine
 import tallylamp.core.wire.Season
 import tallylamp.core.wire.TitlePage
@@ -45,8 +44,8 @@ import tallylamp.tv.cards.Form
 import tallylamp.tv.cards.Head
 import tallylamp.tv.cards.LocalActs
 import tallylamp.tv.cards.LocalMarked
+import tallylamp.tv.cards.LocalTileLook
 import tallylamp.tv.cards.SoftArt
-import tallylamp.tv.cards.chosen
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Art
 import tallylamp.tv.kit.Icon
@@ -118,7 +117,7 @@ private fun EpisodeTile(page: TitlePage, e: EpisodeLine, next: Boolean, onPress:
                 val number = @Composable { Box(Modifier.fillMaxSize(), Alignment.Center) { Words("${e.number}", style = look.type.digits, color = tones.ink2) } }
                 if (e.stillId.isEmpty()) number()
                 // A picture can give something away. Until the episode was watched there are only its colors.
-                else if (seen || chosen(All.Titles.stills)) Art(e.stillId, width, Modifier.fillMaxSize(), instead = number)
+                else if (seen || LocalTileLook.current.stills) Art(e.stillId, width, Modifier.fillMaxSize(), instead = number)
                 else SoftArt(e.stillId, Modifier.fillMaxSize())
                 val p = e.progress
                 if (p != null && p.dur > 0 && !seen) Passed((p.pos / p.dur).toFloat(), tones.ink1, Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(look.space.s8))
