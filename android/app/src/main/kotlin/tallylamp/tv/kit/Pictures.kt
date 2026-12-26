@@ -118,8 +118,7 @@ internal fun toneOf(hex: String): Color? = hex.takeIf { it.length == 7 && it[0] 
 
 /** How much of something is over: a thin bar. */
 @Composable
-fun Passed(part: Float, color: Color, modifier: Modifier = Modifier, thick: Dp = 3.dp) {
-    val track = look.tones.track
+fun Passed(part: Float, color: Color, modifier: Modifier = Modifier, thick: Dp = 3.dp, /** What is still to come; on a row with focus it has to be seen on light. */ track: Color = look.tones.track) {
     Canvas(modifier.height(thick)) {
         val r = CornerRadius(size.height / 2)
         drawRoundRect(track, cornerRadius = r)

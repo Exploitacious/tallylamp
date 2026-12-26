@@ -299,6 +299,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             }
             is HouseEvent.LineIs -> lineIs.value = e.line
             is HouseEvent.Says -> {
+                if (tv.reminders.tells(e.notice)) return // it has a card of its own here, which can do more
                 val to = e.notice.action?.target
                 tv.notices.show(e.notice.say, kindOf(e.notice.kind), if (to != null) e.notice.action?.label else null, { if (to != null) tv.watch(to) })
             }
@@ -336,6 +337,26 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         "warn" -> Notices.Kind.WARN
         "good" -> Notices.Kind.GOOD
         else -> Notices.Kind.INFO
+    }
+
+    /** What goes with the person to every screen. It holds here at once, and is put back when the house does not take it. */
+    fun prefer(how: (Prefs) -> Prefs) {
+        val was = booted.value ?: return
+        val now = how(was.prefs ?: return)
+        if (now == was.prefs) return
+        booted.value = was.copy(prefs = now)
+        tv.player.adjust()
+        scope.launch {
+            val no = client.savePrefs(now) as? Failed ?: return@launch
+            if (booted.value?.prefs == now) booted.value = booted.value?.copy(prefs = was.prefs)
+            tv.player.adjust()
+            tv.notices.say(no.say, Notices.Kind.WARN)
+        }
+    }
+
+    /** Something was done here that other pages show too. */
+    fun changes(what: String) {
+        news.tryEmit(what)
     }
 
     /** The star of a channel, from wherever it is pressed. */

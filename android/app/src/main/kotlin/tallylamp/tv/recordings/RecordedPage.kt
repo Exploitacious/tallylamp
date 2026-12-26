@@ -1,0 +1,107 @@
+package tallylamp.tv.recordings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import tallylamp.core.keep.OwnTime
+import tallylamp.core.keep.Says
+import tallylamp.core.pages.Page
+import tallylamp.tv.frame.LocalHub
+import tallylamp.tv.frame.LocalNow
+import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.MainRail
+import tallylamp.tv.frame.SmallPicture
+import tallylamp.tv.kit.Button
+import tallylamp.tv.kit.Empty
+import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.Weight
+import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.focusName
+import tallylamp.tv.look.look
+
+/** One show that was recorded: its rule in a sentence, the next episodes, what is left out and why, and what is here, the newest unwatched first. */
+@Composable
+fun RecordedPage(id: String) {
+    val tv = LocalTv.current
+    val hub = LocalHub.current
+    val keeping = tv.keeping
+    val now = LocalNow.current
+    val says = keeping.says
+    LaunchedEffect(hub) { keeping.follow(hub) }
+    val show = keeping.kept()?.show(id)
+    var looked by remember { mutableStateOf<Looked?>(null) }
+    // The buttons say by themselves where the page begins, when they are there with its first picture.
+    if (remember { show == null }) BeginsAt(show?.let { if (it.next != null) "do/play" else if (it.series != null && keeping.grown) "do/rule" else "do/more" })
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX - look.space.s32 + look.space.s12, end = look.space.gutterX), Arrangement.spacedBy(look.space.s24)) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                if (show == null) {
+                    if (keeping.all == null) Waiting() else {
+                        Empty("That show is gone", "It is not recorded any more, and nothing of it is here.", icon = Icon.LOOP)
+                        LaunchedEffect(Unit) { looked = null }
+                    }
+                    return@Column
+                }
+                Head(show.title, listOfNotNull(if (show.episodes.isEmpty()) null else Says.many(show.episodes.size, "episode"), if (show.bytes > 0) Says.size(show.bytes) else null).joinToString(", ")) {}
+                Words(ruleOf(show), Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
+                Row(Modifier.padding(start = look.space.s8, top = look.space.s12, bottom = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
+                    val next = show.next
+                    if (next != null) Button(playing(show, next, says, now), { keeping.play(next) }, Modifier.focusName("do/play", begins = true), Weight.PRIMARY, Icon.PLAY)
+                    val s = show.series
+                    if (s != null && keeping.grown) {
+                        Button("Change", { if (s.rule.minutes > 0) keeping.ownTime(OwnTime.of(s, now, says)) else keeping.show(s) }, Modifier.focusName("do/rule", begins = next == null), icon = Icon.EDIT)
+                    }
+                    if (keeping.grown) Button("More", { tv.sheets.show("show") { ShowMenu(show) } }, Modifier.focusName("do/more", begins = next == null && s == null), icon = Icon.MORE)
+                }
+                val rows = RowsOf({ looked = it }, own = true)
+                val coming = show.series?.coming.orEmpty().filter { r -> keeping.kept()?.let { k -> (k.coming + k.running).any { it.id == r.id } } == true }
+                KeepsPlace((coming + show.episodes).map { "r/${it.id}" })
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = look.space.gutterY)) {
+                    val s = show.series
+                    if (s != null) {
+                        item("h/next") { Heading("Next") }
+                        items(coming, { "c/${it.id}" }) { if (it.state == "recording") RunningRow(it, rows) else RecordingRow(it, rows) }
+                        if (coming.isEmpty()) item("wait") { Words(s.wait.ifEmpty { "Nothing on the schedule yet." }, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 2) }
+                        if (s.leftOut.isNotEmpty()) {
+                            item("h/out") { Heading("Left out") }
+                            items(s.leftOut, { "o/${it.start}" }) { x ->
+                                ListRow(
+                                    x.why.ifEmpty { "Left out" }, { if (keeping.grown) keeping.anyway(s.id, x.start, x.title) }, Modifier.focusName("o/${x.start}"),
+                                    listOf(says.whenIs(x.start, now), x.sub, x.code).filter { it.isNotEmpty() }.joinToString(", "), end = if (keeping.grown) "OK records it" else "",
+                                )
+                            }
+                        }
+                    }
+                    item("h/here") { Heading("Episodes") }
+                    recordings(show.episodes, rows)
+                    if (show.episodes.isEmpty()) item("none") { Words("None is here yet.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2) }
+                }
+            }
+            Column(Modifier.width(SIDE).fillMaxHeight().padding(top = look.space.gutterY), Arrangement.spacedBy(look.space.s16)) {
+                SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
+                looked?.let { Told(it) }
+            }
+        }
+        MainRail(Page.Recordings)
+    }
+}

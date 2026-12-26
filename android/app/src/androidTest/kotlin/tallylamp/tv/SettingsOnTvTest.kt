@@ -1,0 +1,354 @@
+package tallylamp.tv
+
+import android.view.KeyEvent.*
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import tallylamp.core.keys.Action
+import tallylamp.core.keys.Key
+import tallylamp.core.keys.KeyMap
+import tallylamp.core.keys.Place
+import tallylamp.core.keys.Press
+import tallylamp.core.pages.Page
+import tallylamp.core.settings.All
+import tallylamp.core.settings.Group
+import tallylamp.core.settings.PictureShape
+import tallylamp.core.settings.Settings
+import tallylamp.core.settings.Theme
+
+/** Settings with the keys of a remote, against the real house (app/evening.sh tallylamp.tv.SettingsOnTvTest). */
+class SettingsOnTvTest {
+    private val h = HouseHands.it
+
+    @get:Rule
+    val sees = Hands.WhenItFails()
+    private val tv get() = h.tv
+    private val s get() = tv.settings.now
+
+    @Before
+    fun begin() {
+        h.begin()
+        Hands.onMain { tv.settings.change { Settings() } }
+    }
+
+    @After
+    fun end() = Hands.onMain { tv.settings.change { Settings() }; tv.sheets.clear() }
+
+    private fun open(g: Group) {
+        fresh()
+        Hands.onMain { tv.open(Page.Settings(g.name)) }
+        Hands.focusOn(g.label)
+    }
+
+    /** Home, and no way back to where the last test was. */
+    private fun fresh() {
+        Hands.onMain { tv.only(Page.Home) }
+        Thread.sleep(400) // the page is really gone, and does not only seem so between two frames
+    }
+
+    private fun into(what: String) {
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        h.goTo(what)
+    }
+
+    @Test
+    fun everyPartIsThereAndLeftAndBackLeadOut() {
+        Hands.onMain { tv.watch(h.channels[0]) }
+        h.plays("a channel")
+        open(Group.THIS_TV)
+        for (i in 0 until 20) { // a part in which nothing can be chosen yet is not there
+            val at = Hands.focused
+            Thread.sleep(700) // what the house says about it is here
+            h.shot("s-%02d-${at.trim().lowercase().replace(' ', '-')}".format(i))
+            Hands.press(KEYCODE_DPAD_DOWN)
+            if (Hands.focused == at) break
+        }
+        Hands.focusOn("About")
+        for (i in 1..4) Hands.press(KEYCODE_DPAD_UP)
+        val here = Hands.focused
+        Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_DOWN)
+        val line = Hands.focused
+        assertTrue("into the choices: $line", line != here)
+        Hands.press(KEYCODE_DPAD_LEFT)
+        Hands.focusOn(here.trim())
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        assertEquals("and back to the line they were at", line, Hands.focused)
+        h.back()
+        Hands.focusOn(here.trim())
+        assertEquals(Page.Settings(), tv.pages.top.let { if (it is Page.Settings) Page.Settings() else it })
+        assertEquals("nothing was changed by going around", Settings(), s)
+        h.back()
+        Hands.until("Back leaves the page") { tv.pages.top == Page.Home }
+    }
+
+    @Test
+    fun aChoiceIsSeenAtOnceAndHeldItIsAsItWas() {
+        Hands.onMain { tv.watch(h.channels[0]) }
+        h.plays("a channel")
+        open(Group.PICTURE)
+        into("Shape")
+        h.ok()
+        Hands.focusOn("Whole picture")
+        Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
+        assertEquals("moving is not choosing", PictureShape.FIT, s[All.Picture.shape])
+        h.ok()
+        Hands.until("chosen") { s[All.Picture.shape] == PictureShape.ZOOM }
+        h.shot("s-20-shape")
+        Hands.focusOn("A little larger") // it stays, for trying the next one
+        h.back()
+        Hands.focusOn("Shape")
+        Hands.sees("How much larger") // which means something only now
+        h.goTo("How much larger")
+        h.ok()
+        for (i in 0 until 60) if (Hands.focused.trim() != "115 %") Thread.sleep(50) // the dial, and not the line it was opened from
+        Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
+        assertEquals(125, s[All.Picture.zoom])
+        h.shot("s-21-dial")
+        Hands.hold(KEYCODE_DPAD_RIGHT, 1500)
+        assertEquals("held to the end, and no further", 150, s[All.Picture.zoom])
+        h.ok()
+        Hands.focusOn("How much larger")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.focusOn("As it was")
+        h.shot("s-22-hold")
+        h.ok()
+        Hands.until("as it was") { s[All.Picture.zoom] == 115 }
+        Hands.focusOn("How much larger")
+        h.goTo("Follow the rate of movies")
+        h.ok()
+        assertFalse("a switch turns with OK", s[All.Picture.matchFilms])
+    }
+
+    @Test
+    fun whatGoesWithThePersonGoesToTheHouse() {
+        open(Group.PICTURE)
+        into("Subtitles When")
+        h.ok()
+        Hands.focusOn("When I don't follow what is spoken")
+        h.goTo("French")
+        h.ok()
+        Hands.until("at once") { h.hub.prefs?.subtitles == "fr" }
+        h.back()
+        h.goTo("My languages", KEYCODE_DPAD_UP)
+        h.ok()
+        h.goTo("Spanish")
+        h.ok()
+        Hands.until("a second language") { h.hub.prefs?.languages == listOf("en", "es") }
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        Hands.sees("Up and Down move it")
+        h.shot("s-23-languages")
+        Hands.press(KEYCODE_DPAD_UP)
+        Hands.until("carried to the front") { h.hub.prefs?.languages == listOf("es", "en") }
+        Hands.focusOn("Spanish")
+        h.ok()
+        h.ok()
+        Hands.until("taken out again") { h.hub.prefs?.languages == listOf("en") }
+        kotlinx.coroutines.runBlocking {
+            for (i in 0 until 50) if ((h.phone.prefs() as tallylamp.core.house.Good).value.let { it.subtitles == "fr" && it.languages == listOf("en") }) return@runBlocking else kotlinx.coroutines.delay(100)
+            throw AssertionError("a phone does not see it")
+        }
+        Hands.onMain { h.hub.prefer { it.copy(subtitles = "auto") } }
+    }
+
+    @Test
+    fun theLookChangesUnderTheirEyesAndTheMarginsHaveCorners() {
+        open(Group.LOOK)
+        into("Theme")
+        h.ok()
+        Hands.focusOn("Evening")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        h.ok()
+        Hands.until("black") { s[All.Look.theme] == Theme.BLACK }
+        h.back()
+        h.goTo("Color of what has focus")
+        h.ok()
+        h.goTo("Amber")
+        h.ok()
+        h.shot("s-24-black-and-amber")
+        open(Group.THIS_TV)
+        into("Margins")
+        h.ok()
+        Hands.focusOn("Margins 0 and 0")
+        Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_UP)
+        assertEquals(3 to 1, s[All.ThisTv.sides] to s[All.ThisTv.ends])
+        h.shot("s-25-margins")
+        h.ok()
+        Hands.focusOn("Margins")
+        h.shot("s-26-with-margins")
+    }
+
+    @Test
+    fun aKeyIsPressedAndGivenSomethingElse() {
+        open(Group.REMOTE)
+        into("What each key does")
+        h.ok()
+        Hands.focusOn("Press a key")
+        h.shot("s-30-keys")
+        h.ok()
+        Hands.sees("Press the key you mean")
+        h.shot("s-31-press")
+        Hands.press(KEYCODE_MEDIA_REWIND)
+        Hands.sees("Rewind")
+        Hands.focusOn("Pressed")
+        h.shot("s-32-rewind")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        Hands.focusOn("Held")
+        h.ok()
+        Hands.focusOn("The same as pressed")
+        h.goTo("Last watched channel")
+        h.shot("s-33-actions")
+        h.ok()
+        Hands.until("held it is the last channel") { s.keys.action(Place.WATCHING, Key.REWIND, Press.HOLD) == Action.CHANNEL_LAST }
+        Hands.focusOn("Held")
+        h.back()
+        Hands.focusOn("Rewind")
+        h.shot("s-34-changed")
+
+        // ---- nobody locks themselves out ----
+        Hands.press(KEYCODE_DPAD_RIGHT) // nothing is there, and nothing happens
+        h.goTo("Press a key", KEYCODE_DPAD_UP)
+        h.ok()
+        Hands.sees("Press the key you mean")
+        Hands.press(KEYCODE_BACK) // also Back is a key somebody can mean
+        Hands.focusOn("Pressed")
+        assertTrue("still here", tv.pages.top is Page.Settings)
+        Hands.onMain { // the guide is left by Back and by Guide alone
+            val held = s.keys.with(Place.GUIDE, Key.BACK, Press.HOLD, null) ?: error("that alone is allowed")
+            tv.settings.change { it.with(held) }
+        }
+        h.back()
+        h.goTo("Watching", KEYCODE_DPAD_UP) // the places
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        Hands.until("the keys of the guide") { "Earlier" in Hands.words }
+        h.goTo("Back")
+        h.ok()
+        Hands.focusOn("Pressed")
+        h.ok()
+        h.goTo("Nothing of ours", KEYCODE_DPAD_UP)
+        h.ok()
+        Hands.sees("Then no key would lead back")
+        h.shot("s-35-not-this-one")
+        assertNotNull(s.keys.action(Place.GUIDE, Key.BACK, Press.SHORT))
+        h.back()
+        h.back()
+        h.goTo("Put all keys back")
+        h.ok()
+        Hands.focusOn("Leave them")
+        h.goTo("Put them back", KEYCODE_DPAD_RIGHT)
+        h.ok()
+        Hands.until("all as it was") { s.keys == KeyMap.DEFAULT }
+        h.back()
+        Hands.focusOn("What each key does")
+    }
+
+    @Test
+    fun aKeyNobodyKnowsCanBeAdded() {
+        fresh()
+        Hands.onMain { tv.open(Page.Settings(tallylamp.tv.settings.KEYS)) }
+        Hands.focusOn("Press a key")
+        h.ok()
+        Hands.sees("Press the key you mean")
+        Hands.press(KEYCODE_BUTTON_12)
+        Hands.sees("Key 199")
+        h.ok()
+        h.goTo("Search")
+        h.ok()
+        Hands.until("it does something now") { s.keys.action(Place.WATCHING, Key("code:199"), Press.SHORT) == Action.SEARCH }
+        h.back()
+        Hands.focusOn("Key 199")
+        h.shot("s-36-added")
+        Hands.onMain { tv.watch(h.channels[0]) }
+        h.plays("a channel")
+        Thread.sleep(500)
+        Hands.press(KEYCODE_BUTTON_12)
+        Hands.until("and does it: ${Hands.onMain { tv.keys.heard.takeLast(3).toList() }}", 8000) { tv.pages.top is Page.Search }
+    }
+
+    @Test
+    fun theHouseIsForGrownUps() {
+        open(Group.HOUSE)
+        Hands.sees("free")
+        h.shot("s-40-house")
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        h.goTo("Copied every night")
+        h.shot("s-44-backup")
+        h.goTo("Sam's phone", KEYCODE_DPAD_UP)
+        h.shot("s-41-screens")
+        h.ok()
+        Hands.focusOn("Always comes first")
+        h.ok()
+        Thread.sleep(600)
+        h.shot("s-42-screen")
+        assertTrue("the house has it", kotlinx.coroutines.runBlocking { (h.phone.screens() as tallylamp.core.house.Good).value }.first { it.name == "Sam's phone" }.first)
+        h.ok()
+        h.back()
+        open(Group.HOUSE)
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        h.ok()
+        Hands.sees("Who had the line")
+        h.shot("s-43-log")
+        h.back()
+        // The same page for a child: nothing in it that the house would refuse.
+        kotlinx.coroutines.runBlocking { (h.phone.addPerson(tallylamp.core.wire.ProfileRequest("Mila", "kid")) as? tallylamp.core.house.Failed)?.let { no -> if (no.code != "adults_need_pins") error(no.say) } }
+    }
+
+    @Test
+    fun aLockAsksForThePinAndAWrongOneIsWrong() {
+        open(Group.PEOPLE)
+        h.shot("s-50-people")
+        into("Settings ask for a PIN")
+        h.ok()
+        Hands.sees("You need a PIN first")
+        h.shot("s-51-needs-a-pin")
+        h.ok()
+        Hands.sees("A new PIN for Sam")
+        Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8)
+        h.shot("s-52-new-pin")
+        Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
+        Hands.sees("The same once more")
+        Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8, KEYCODE_DPAD_CENTER)
+        Hands.until("the lock is on") { s[All.Locks.settings] && h.hub.boot.value!!.profile!!.hasPin }
+        fresh()
+        Hands.onMain { tv.open(Page.Settings()) }
+        Hands.sees("Settings ask for the PIN of Sam")
+        h.shot("s-53-door")
+        Hands.press(KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
+        Hands.sees("That PIN isn't right")
+        Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8, KEYCODE_DPAD_CENTER)
+        Hands.focusOn("This TV")
+        fresh()
+        Hands.onMain { tv.settings.choose(All.Locks.open, 30) }
+        Hands.onMain { tv.open(Page.Settings()) }
+        Hands.focusOn("This TV") // for half an hour it counts
+        Hands.onMain { tv.settings.change { Settings() } }
+        kotlinx.coroutines.runBlocking { h.phone.savePerson(h.hub.boot.value!!.profile!!.id, tallylamp.core.wire.ProfileRequest("Sam", "adult", pin = "")) }
+    }
+
+    @Test
+    fun whatIsAskedOfTheHouseIsDone() {
+        open(Group.HOUSE)
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        h.goTo("Channels and movies")
+        h.ok()
+        Hands.sees("Reading the lists again")
+        open(Group.RECORDINGS)
+        into("Run over")
+        h.ok()
+        h.goTo("15 minutes")
+        h.ok()
+        Hands.until("the whole house runs over") { kotlinx.coroutines.runBlocking { (h.phone.houseSettings() as tallylamp.core.house.Good).value.padStop == 15 } }
+        kotlinx.coroutines.runBlocking { (h.phone.houseSettings() as tallylamp.core.house.Good).value.let { h.phone.saveHouse(it.copy(padStop = 5)) } }
+        open(Group.TITLES)
+        into("Movies and shows in the menu")
+        h.ok()
+        Hands.until("gone from the menu") { !s[All.Titles.shown] }
+        Thread.sleep(400)
+        h.shot("s-60-no-movies")
+        assertTrue("Movies |" !in Hands.words.replace("Movies and shows", ""))
+    }
+}

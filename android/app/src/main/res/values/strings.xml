@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tallylamp</string>
+    <string name="waits_for_the_box">Opens Tallylamp when the box wakes up</string>
 </resources>

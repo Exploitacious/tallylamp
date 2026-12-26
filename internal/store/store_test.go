@@ -291,7 +291,7 @@ func TestAliasRewritesEverythingAndKeepsTheNewestPlace(t *testing.T) {
 	place(s, t, "s:new-2001/1/3", "tv", 100, c.now())
 	c.advance(time.Minute)
 	place(s, t, "s:old-2001/1/3", "tv", 700, c.now())
-	got(s.SaveSeriesRule(ctx, SeriesRule{Channel: "c:us:old", Title: "News"}))(t)
+	got(s.SaveSeriesRule(ctx, SeriesRule{Channel: "c:us:old", Title: "News", Span: 2700}))(t)
 	ok(t, s.ChooseGuide(ctx, "c:us:old", GuideChoice{"us", "old.example"}, Snap{Title: "Old"}))
 
 	ok(t, s.AddAliases(ctx, map[string]string{"c:us:old": "c:us:new", "s:old-2001": "s:new-2001"}))
@@ -305,6 +305,7 @@ func TestAliasRewritesEverythingAndKeepsTheNewestPlace(t *testing.T) {
 	must(t, pos(t, s, "s:new-2001/1/3") == 700, "the newer place under the old name was lost: %v", pos(t, s, "s:new-2001/1/3"))
 	must(t, len(got(s.Continue(ctx, "sam", 10))(t)) == 3, "a duplicate place survived")
 	must(t, got(s.SeriesRules(ctx))(t)[0].Channel == "c:us:new", "series rule not moved")
+	must(t, got(s.SeriesRules(ctx))(t)[0].Span == 2700, "a rule by the clock forgot for how long")
 	must(t, got(s.SeenMarks(ctx, "sam"))(t).Seen("s:new-2001/2/1", time.Time{}), "season mark not moved")
 	h, _, err := s.History(ctx, "sam", 0, 10)
 	ok(t, err)

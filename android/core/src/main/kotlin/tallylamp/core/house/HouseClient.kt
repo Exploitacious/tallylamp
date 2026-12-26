@@ -28,6 +28,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import tallylamp.core.keep.RecordWrite
 import tallylamp.core.settings.SettingsHouse
 import tallylamp.core.tune.TuneHouse
 import tallylamp.core.wire.*
@@ -91,6 +92,10 @@ class HouseClient(
     /** Codes that ask for more: `pin_needed`, `wrong_pin`, `pin_locked`. */
     suspend fun choose(profile: String, pin: String = ""): Answer<Boot> =
         send(Boot.serializer(), "POST", body(SelectProfile.serializer(), SelectProfile(profile, pin)), "profile")
+
+    /** Grown-ups: a new person, or something about one. */
+    suspend fun addPerson(who: ProfileRequest): Answer<Profile> = send(Profile.serializer(), "POST", body(ProfileRequest.serializer(), who), "profiles")
+    suspend fun savePerson(id: String, who: ProfileRequest): Answer<Profile> = send(Profile.serializer(), "PUT", body(ProfileRequest.serializer(), who), "profiles", id)
 
     suspend fun prefs(): Answer<Prefs> = get(Prefs.serializer(), "prefs")
     suspend fun savePrefs(prefs: Prefs): Answer<Prefs> = send(Prefs.serializer(), "PUT", body(Prefs.serializer(), prefs), "prefs")
@@ -206,6 +211,9 @@ class HouseClient(
 
     suspend fun recordings(): Answer<List<Recording>> = get(ListSerializer(Recording.serializer()), "recordings")
     suspend fun record(request: RecordRequest): Answer<Recording> = send(Recording.serializer(), "POST", body(RecordRequest.serializer(), request), "recordings")
+    /** The same with times of one's own, or a change of one that is planned (grown-ups). What is not said stays as it is, or is as the house has it. */
+    suspend fun record(write: RecordWrite): Answer<Recording> = send(Recording.serializer(), "POST", body(RecordWrite.serializer(), write), "recordings")
+    suspend fun saveRecording(id: Long, write: RecordWrite): Answer<Recording> = send(Recording.serializer(), "PUT", body(RecordWrite.serializer(), write), "recordings", id.toString())
     suspend fun stopRecording(id: Long): Answer<Recording> = send(Recording.serializer(), "POST", null, "recordings", id.toString(), "stop")
     suspend fun keepRecording(id: Long, keep: Boolean): Answer<Recording> = send(Recording.serializer(), "PUT", body(KeepRequest.serializer(), KeepRequest(keep)), "recordings", id.toString(), "keep")
     suspend fun removeRecording(id: Long): Answer<Unit> = tell("DELETE", null, "recordings", id.toString())

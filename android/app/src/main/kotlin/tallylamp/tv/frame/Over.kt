@@ -83,7 +83,7 @@ private fun UpdateQuestion(s: Updates.State, updates: Updates, later: (() -> Uni
             "Turn Tallylamp on in the list of apps that may install others. The TV may close the app when you do: open it again after that.",
             answers(Answer("Open that list", primary = true) { updates.allow() }, Answer("I did", onPress = updates::start)),
         )
-        is Updates.State.Installing -> QuestionSheet("Ready to install", "This TV asks whether to put it in. The app starts anew after that.", answers())
+        is Updates.State.Installing -> QuestionSheet("Ready to install", "This TV asks whether to put it in: go to Install there and press OK. Tallylamp starts anew after that. If it doesn't by itself, open it again.", answers())
         is Updates.State.Failed -> QuestionSheet("The update did not work", s.say, answers(Answer("Try again", primary = true, onPress = updates::start)))
     }
 }

@@ -45,7 +45,9 @@ import tallylamp.tv.look.WithLook
 import tallylamp.tv.look.look
 import tallylamp.tv.people.PairingPage
 import tallylamp.tv.people.PeoplePage
+import tallylamp.tv.recordings.RecordedPage
 import tallylamp.tv.recordings.RecordingsPage
+import tallylamp.tv.remind.ReminderHost
 import tallylamp.tv.search.SearchPage
 import tallylamp.tv.settings.SettingsPage
 import tallylamp.tv.titles.EventsPage
@@ -105,7 +107,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
     val updates by tv.updates.state.collectAsState()
     val standing = hub?.standing?.collectAsState()?.value
     val tooOld = standing == Standing.TooOld
-    val covered = tv.sheets.any || tooOld || tv.notices.held
+    val covered = tv.sheets.any || tooOld || tv.notices.held || tv.reminders.entered
     BackHandler { tv.back() }
 
     // Every page keeps its place in its lists and what had focus, also while others lie over it; a page that is not on the way back any more keeps nothing.
@@ -123,11 +125,12 @@ private fun Everything(tv: Tv, hub: Hub?) {
     }
     // A sheet is opened by a page and has what a page has.
     CompositionLocalProvider(LocalSolid provides (top != Page.Watching)) {
-        if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld) } else SheetHost(tv.sheets, focused = !tooOld)
+        if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.reminders.entered) } else SheetHost(tv.sheets, focused = !tooOld && !tv.reminders.entered)
     }
     if (tv.sheets.any) TakesKeys(null, Layer.SHEET) { false }
     if (hub != null && !tooOld) Box(Modifier.fillMaxSize()) { HouseAsks(hub.tuner.state.collectAsState().value.prompt) }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
+    if (hub != null) ReminderHost(tv, hub)
     NoticeHost(tv.notices, top = top == Page.Watching) // over the full picture the bottom is the banner's
     if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
     LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }
@@ -151,6 +154,7 @@ private fun PageOf(page: Page, hub: Hub?) {
             Page.MyList -> MyListPage()
             is Page.History -> HistoryPage(page)
             Page.Recordings -> RecordingsPage()
+            is Page.Recorded -> RecordedPage(page.show)
             is Page.Settings -> SettingsPage(page.group)
             Page.People -> PeoplePage()
             Page.Pairing -> Unit

@@ -222,6 +222,9 @@ type pick struct {
 // choose goes through the listings of the rule's channel, which are in order, and says what to record
 // of what starts after from, and what is left out of what somebody might expect.
 func (r *Rule) choose(ps []model.Program, recs []Rec, from, now time.Time, z *time.Location) []pick {
+	if r.Span > 0 {
+		return r.daily(recs, from, z)
+	}
 	title := showOf(r.Title)
 	var all, mine []model.Program // of this show, and of those the ones about the right hour
 	for _, p := range ps {
@@ -264,6 +267,19 @@ func (r *Rule) choose(ps []model.Program, recs []Rec, from, now time.Time, z *ti
 		out = append(out, r.ruled(x, recs, m))
 	}
 	return r.makeUp(out, all, recs, m, from, now)
+}
+
+// daily is the coming week of a rule by the clock. What somebody took off the schedule stays off.
+func (r *Rule) daily(recs []Rec, from time.Time, z *time.Location) []pick {
+	m := r.remember(recs, nil, z)
+	var out []pick
+	for i := range 8 {
+		night := evening(from, z).AddDate(0, 0, i)
+		if start := moment(night, r.At, z); r.night(night) && start.After(from) {
+			out = append(out, r.ruled(pick{p: model.Program{Start: start.Unix(), Stop: start.Add(r.Span).Unix(), Title: r.Title}}, recs, m))
+		}
+	}
+	return out
 }
 
 // tonight sorts the showings of one evening.

@@ -32,6 +32,9 @@ sealed interface Page {
     @Serializable @SerialName("history") data class History(val kind: String = "") : Page { override val id get() = "history" }
     @Serializable @SerialName("recordings") data object Recordings : Page { override val id get() = "recordings" }
 
+    /** What was recorded of one show, with its rule: tallylamp.core.keep.Show.id. */
+    @Serializable @SerialName("recorded") data class Recorded(val show: String) : Page { override val id get() = "recorded:$show" }
+
     /** [group]: the name of a tallylamp.core.settings.Group to open at. */
     @Serializable @SerialName("settings") data class Settings(val group: String = "") : Page { override val id get() = "settings" }
 

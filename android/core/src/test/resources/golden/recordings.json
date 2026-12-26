@@ -12,6 +12,8 @@
     "channel": "c:us:lumen",
     "channelName": "Lumen",
     "id": 1,
+    "padStart": 1,
+    "padStop": 5,
     "plan": "If somebody has the line then, it is fetched from the archive afterwards.",
     "start": 1931130000,
     "state": "scheduled",

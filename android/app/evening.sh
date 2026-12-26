@@ -2,13 +2,14 @@
 # An evening with the real thing: the server and the synthetic provider of this repo on this machine, and the app on an emulator (or a box) that reaches it.
 #   app/evening.sh [-s emulator-5554] [-o shots] [test ...]     from android/, after ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 #   app/evening.sh -b probe tallylamp.tv.SmokeTest              the app as it is given out, after ./gradlew -Ptests=probe :app:assembleProbe :app:assembleProbeAndroidTest
-#   app/evening.sh -u newer.apk tallylamp.tv.UpdateTest         the house has a newer app to give: one built with -PversionCode=2
+#   app/evening.sh -u newer.apk tallylamp.tv.UpdateTest         the house has a newer app to give: one built with -PversionCode=2. The box's own Install is pressed, and what comes up after it looked at
+#   app/evening.sh -r tallylamp.tv.BeforeARestartTest           the box is started anew after that, and the app has to be in front by itself
 #   app/evening.sh -c full tallylamp.tv.LongWallTest            a provider with 157,000 movie rows, for what has to hold with the lists of a real one
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug lists=demo
-while getopts s:o:p:u:b:c: o; do case $o in c) lists=$OPTARG ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug lists=demo restart=""
+while getopts s:o:p:u:b:c:r o; do case $o in c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -43,8 +44,8 @@ for i in $(seq 600); do
 done
 ask -o /dev/null -d '{"name":"Ada","kind":"adult","color":"docs","pin":"1357"}' "$house/api/profiles"
 
-"${adb[@]}" install -r -t "app/build/outputs/apk/$build/app-$build.apk" >/dev/null
-"${adb[@]}" install -r -t "app/build/outputs/apk/androidTest/$build/app-$build-androidTest.apk" >/dev/null
+"${adb[@]}" install -r -t -d "app/build/outputs/apk/$build/app-$build.apk" >/dev/null
+"${adb[@]}" install -r -t -d "app/build/outputs/apk/androidTest/$build/app-$build-androidTest.apk" >/dev/null
 "${adb[@]}" shell pm clear $app >/dev/null
 "${adb[@]}" shell appops set $app REQUEST_INSTALL_PACKAGES default
 tests=$*
@@ -60,7 +61,37 @@ fi
 if [ -n "$newer" ]; then # and again once it may put in others, for which Android 11 ends the app
 	grep -q '^OK (' "$work/said"
 	"${adb[@]}" shell appops set $app REQUEST_INSTALL_PACKAGES allow
+	"${adb[@]}" shell appops set $app SYSTEM_ALERT_WINDOW allow # with this it comes to the front again by itself
 	run
+	grep -q '^OK (' "$work/said"
+	# The question is the box's, and a test of the app is gone with the app: so it is answered from here, with the remote's own keys.
+	version() { "${adb[@]}" shell dumpsys package $app | grep -o 'versionCode=[0-9]*' | head -1; }
+	front() { "${adb[@]}" shell dumpsys activity activities | grep -m1 'mResumedActivity'; }
+	echo "before: $(version)"
+	for key in DPAD_RIGHT DPAD_CENTER; do # Cancel has the focus, and Install is beside it
+		[ "$(version)" = versionCode=2 ] && break
+		"${adb[@]}" shell input keyevent KEYCODE_$key
+		sleep 1
+	done
+	for i in $(seq 60); do [ "$(version)" = versionCode=2 ] && break; sleep 1; done
+	echo "after: $(version)"
+	for i in $(seq 20); do front | grep -q "$app" && break; sleep 1; done
+	echo "in front: $(front)"
+	[ -z "$out" ] || { mkdir -p "$out"; "${adb[@]}" exec-out screencap -p >"$out/23-after-install.png"; }
+	[ "$(version)" = versionCode=2 ] && front | grep -q "$app"
+	tests=tallylamp.tv.AfterAnUpdateTest
+	run
+fi
+if [ -n "$restart" ]; then
+	grep -q '^OK (' "$work/said"
+	"${adb[@]}" shell cmd appops write-settings # what a box is allowed is written down after a while, and adb does not wait for that
+	"${adb[@]}" reboot
+	"${adb[@]}" wait-for-device
+	until [ "$("${adb[@]}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+	there=""
+	for i in $(seq 60); do "${adb[@]}" shell dumpsys activity activities | grep 'mResumedActivity' | grep -q "$app" && { there=1; break; }; sleep 2; done
+	[ -z "$out" ] || { mkdir -p "$out"; "${adb[@]}" exec-out screencap -p >"$out/25-after-a-restart.png"; }
+	[ -n "$there" ] && echo "in front after the start of the box" || { echo "the app did not come by itself" >&2; exit 1; }
 fi
 if [ -n "$out" ]; then
 	mkdir -p "$out"

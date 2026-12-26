@@ -116,4 +116,13 @@ class PagesTest {
         val all = Pages(Watching, Guide, Home, Movies, Shows, Events, Title("m:a"), Search("x"), MyList, Recordings, Settings("GUIDE"), People, Pairing)
         assertEquals(all, Json.decodeFromString(Pages.serializer(), Json.encodeToString(Pages.serializer(), all)))
     }
+
+    @Test
+    fun `a movie that was left goes before what the app opens with, unless nobody wants that`() {
+        fun up(s: Settings, title: Boolean) = Start.of(s, known = true, person = true, last = true, left = LeftAt(Pages(Home), 0), now = 9 * 3600_000L, boot = 0, title = title)
+        val home = Settings().with(All.ThisTv.opens, Opens.HOME)
+        assertEquals(Start(Pages(Watching), Start.Plays.AsItWas), up(home, true))
+        assertEquals(Pages(Home), up(home, false).pages)
+        assertEquals(Pages(Home), up(home.with(All.ThisTv.resume, false), true).pages)
+    }
 }

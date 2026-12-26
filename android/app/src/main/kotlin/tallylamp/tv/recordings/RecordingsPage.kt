@@ -1,21 +1,307 @@
 package tallylamp.tv.recordings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.dp
+import tallylamp.core.keep.Kept
+import tallylamp.core.keep.Says
+import tallylamp.core.keep.Show
+import tallylamp.core.keep.isAhead
 import tallylamp.core.pages.Page
+import tallylamp.core.settings.All
+import tallylamp.core.wire.Recording
+import tallylamp.tv.frame.LocalHub
+import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
-import tallylamp.tv.frame.PageFrame
+import tallylamp.tv.frame.MainRail
+import tallylamp.tv.frame.SmallPicture
 import tallylamp.tv.kit.Answer
+import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Empty
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.LocalFocusMemory
+import tallylamp.tv.kit.Passed
+import tallylamp.tv.kit.Tabs
+import tallylamp.tv.kit.Trouble
+import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.Weight
+import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
-/** Recordings: on the air, to come, by show, single, and missed ones with the reason. */
+private enum class Part(val label: String) { ALL("Everything"), COMING("To come"), SHOWS("Shows"), SINGLE("Single"), MISSED("Missed") }
+
+/** How many of what is to come stand on the first part; the rest is one step to the side. */
+private const val FEW = 4
+
+/** Something in the list that has focus, for the words at the right. */
+internal sealed interface Looked {
+    data class At(val r: Recording) : Looked
+    data class Of(val s: Show) : Looked
+}
+
+/**
+ * Recordings: what runs, what is to come and what stands in its way, shows with their rule, single ones, and what was missed with the reason. At the right the running picture, and under it all there is
+ * to say about the one in focus.
+ */
 @Composable
 fun RecordingsPage() {
     val tv = LocalTv.current
-    PageFrame(Page.Recordings, "Recordings") {
-        Empty("Recordings come here", "What is recorded, and what is to come.", Modifier.padding(start = look.space.s4), Icon.RECORD, Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) })
+    val hub = LocalHub.current
+    val keeping = tv.keeping
+    LaunchedEffect(hub) { keeping.follow(hub) }
+    val kept = keeping.kept()
+    var part by rememberSaveable { mutableIntStateOf(0) }
+    var looked by remember { mutableStateOf<Looked?>(null) }
+    var ticked by remember { mutableStateOf<Set<Long>?>(null) }
+    val parts = Part.entries.filter { it == Part.ALL || kept != null && it.has(kept) }
+    val at = parts.getOrElse(part) { Part.ALL }
+
+    val first = kept?.let { k -> if (k.isEmpty) "empty" else (k.running + k.coming).firstOrNull()?.let { "r/${it.id}" } ?: k.shows.firstOrNull()?.let { "s/${it.id}" } ?: "r/${(k.single + k.missed).first().id}" }
+    val begins = remember { first } // null while the house has not said anything yet
+    if (begins == null) BeginsAt(first)
+    BackHandler(ticked != null && !tv.sheets.any) { ticked = null }
+    val rows = RowsOf(
+        onLook = { looked = it },
+        ticked = ticked,
+        onTick = { r -> ticked = ticked.orEmpty().let { if (r.id in it) it - r.id else it + r.id } },
+        onSeveral = { r -> ticked = setOf(r.id) },
+        begins = begins,
+    )
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX - look.space.s32 + look.space.s12, end = look.space.gutterX), Arrangement.spacedBy(look.space.s24)) {
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Head("Recordings", room(kept, keeping)) {
+                    if (keeping.grown) Button("Record a show", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
+                    Button("A time of my own", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
+                }
+                when {
+                    kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.changes("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Asking what is recorded")
+                    kept.isEmpty -> Empty(
+                        "Nothing recorded yet", "Press Record on anything in the guide, or name a show that is recorded every time it is on. It doesn't have to be on today.", icon = Icon.RECORD,
+                        answer = Answer("Open the guide", icon = Icon.GUIDE) { tv.open(Page.Guide) },
+                    )
+                    else -> {
+                        if (parts.size > 2) Tabs(parts.map { it.label }, parts.indexOf(at), { part = it }, Modifier.padding(bottom = look.space.s4))
+                        Listed(at, kept, rows, Modifier.weight(1f)) { part = parts.indexOf(Part.COMING) }
+                    }
+                }
+            }
+            Column(Modifier.width(SIDE).fillMaxHeight().padding(top = look.space.gutterY), Arrangement.spacedBy(look.space.s16)) {
+                SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
+                val several = ticked
+                if (several != null) Several(several, kept) { ticked = null } else looked?.takeIf { it.isIn(kept) }?.let { Told(it) }
+            }
+        }
+        MainRail(Page.Recordings)
+    }
+}
+
+internal val SIDE = 248.dp
+
+private fun Part.has(k: Kept) = when (this) {
+    Part.ALL -> true
+    Part.COMING -> k.coming.isNotEmpty()
+    Part.SHOWS -> k.shows.isNotEmpty()
+    Part.SINGLE -> k.single.isNotEmpty()
+    Part.MISSED -> k.missed.isNotEmpty()
+}
+
+private fun room(k: Kept?, keeping: Keeping): String = listOfNotNull(
+    k?.bytes?.takeIf { it > 0 }?.let { "${Says.size(it)} of recordings" }, keeping.free?.let { "${Says.size(it)} free" },
+).joinToString(", ")
+
+/** What was taken away a moment ago has nothing more to say. */
+private fun Looked.isIn(k: Kept?): Boolean = k != null && when (this) {
+    is Looked.At -> (k.running + k.coming + k.single + k.missed).any { it.id == r.id } || k.shows.any { s -> s.episodes.any { it.id == r.id } }
+    is Looked.Of -> k.show(s.id) != null
+}
+
+/** The name of a page and what can be done on it, in one line. */
+@Composable
+internal fun Head(title: String, sub: String, buttons: @Composable () -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(top = look.space.gutterY, bottom = look.space.s8), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).padding(start = look.space.s12)) {
+        Words(title, style = look.type.title)
+        if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = look.tones.ink2)
+    }
+    buttons()
+}
+
+/** What the rows of a list tell the page. */
+internal class RowsOf(val onLook: (Looked) -> Unit, val ticked: Set<Long>? = null, val onTick: (Recording) -> Unit = {}, val onSeveral: ((Recording) -> Unit)? = null, /** On the page of a show its name says nothing new. */ val own: Boolean = false, /** The page begins there. */ val begins: String? = null)
+
+@Composable
+private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll: () -> Unit) {
+    val state = rememberLazyListState()
+    val keys = (k.running + k.coming).map { "r/${it.id}" } + k.shows.map { "s/${it.id}" } + (k.single + k.missed).map { "r/${it.id}" }
+    KeepsPlace(keys)
+    LazyColumn(modifier.fillMaxWidth(), state, contentPadding = PaddingValues(bottom = look.space.gutterY)) {
+        fun head(name: String) = item("h/$name") { Heading(name) }
+        when (part) {
+            Part.ALL -> {
+                if (k.running.isNotEmpty()) {
+                    head("On the air")
+                    items(k.running, { "r/${it.id}" }) { RunningRow(it, rows) }
+                }
+                if (k.coming.isNotEmpty()) {
+                    head("To come")
+                    recordings(k.coming.take(FEW), rows)
+                    if (k.coming.size > FEW) item("more") { Button("All ${k.coming.size}", onAll, Modifier.padding(start = look.space.s12, top = look.space.s4).focusName("more"), Weight.QUIET, Icon.RIGHT) }
+                }
+                if (k.shows.isNotEmpty()) {
+                    head("By show")
+                    items(k.shows, { "s/${it.id}" }) { ShowRow(it, rows) }
+                }
+                if (k.single.isNotEmpty()) {
+                    head("Single")
+                    recordings(k.single, rows)
+                }
+                if (k.missed.isNotEmpty()) {
+                    head("Missed")
+                    recordings(k.missed, rows)
+                }
+            }
+            Part.COMING -> recordings(k.coming, rows)
+            Part.SHOWS -> items(k.shows, { "s/${it.id}" }) { ShowRow(it, rows) }
+            Part.SINGLE -> recordings(k.single, rows)
+            Part.MISSED -> recordings(k.missed, rows)
+        }
+    }
+}
+
+internal fun LazyListScope.recordings(list: List<Recording>, rows: RowsOf) = items(list, { "r/${it.id}" }) { RecordingRow(it, rows) }
+
+@Composable
+internal fun Heading(name: String) = Words(name, Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.head, look.tones.ink2)
+
+/** Where a page begins that has to ask the house first: there as soon as it is known, once, and not when somebody comes back to the page. Whoever has gone somewhere meanwhile stays there. */
+@Composable
+internal fun BeginsAt(name: String?) {
+    val memory = LocalFocusMemory.current ?: return
+    var begun by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(name != null) {
+        if (name == null || begun) return@LaunchedEffect
+        begun = true
+        for (n in 0 until 40) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (memory.last?.startsWith("do/") == false && !memory.last.orEmpty().startsWith("rail/")) return@LaunchedEffect
+            if (memory.go(name)) return@LaunchedEffect
+        }
+    }
+}
+
+/** When what had focus is gone, the one that moved into its place has it, and not whatever stands first on the page. [keys] in the order of the list. */
+@Composable
+internal fun KeepsPlace(keys: List<String>) {
+    val memory = LocalFocusMemory.current ?: return
+    val were = remember { mutableListOf<String>() }
+    val since = remember { System.currentTimeMillis() }
+    // Seen while the list is drawn anew, before Compose gives the focus to whatever comes first.
+    val lost = remember(keys) {
+        val last = memory.last
+        val i = were.indexOf(last)
+        // The page has just been opened with what was there last time, and before anything had focus the house knew better: nobody has gone anywhere yet.
+        val fresh = System.currentTimeMillis() - since < 2500 && (last == null || last.startsWith("rail/"))
+        if (last in keys || keys.isEmpty() || i < 0 && !(fresh && were.isNotEmpty())) null
+        else if (i < 0) keys.first()
+        else were.drop(i + 1).firstOrNull { it in keys } ?: were.take(i).lastOrNull { it in keys } ?: keys.first()
+    }
+    LaunchedEffect(keys) {
+        were.clear()
+        were += keys
+        if (lost == null) return@LaunchedEffect
+        // Twice: what had the focus may only now be taken off, and then Android gives it to whatever stands first.
+        for (n in 0 until 24) {
+            if (n % 8 == 0 && n > 0 && memory.last == lost) break
+            memory.go(lost)
+            androidx.compose.runtime.withFrameNanos { }
+        }
+    }
+}
+
+/** What is known about the one in focus, whole: its row has room for a line. */
+@Composable
+internal fun Told(at: Looked) {
+    val tv = LocalTv.current
+    val says = tv.keeping.says
+    val now = LocalNow.current
+    when (at) {
+        is Looked.At -> {
+            val r = at.r
+            Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
+                Words(r.card.title, style = look.type.head, lines = 3)
+                Words(listOf(r.channelName, "${says.day(r.start, now)} ${says.range(r.start, r.stop)}").filter { it.isNotEmpty() }.joinToString(", "), style = look.type.small, color = look.tones.ink2, lines = 2)
+                val episode = listOf(tallylamp.core.keep.episodeOf(r), r.code).filter { it.isNotEmpty() }.joinToString(", ")
+                if (episode.isNotEmpty()) Words(episode, style = look.type.label, lines = 2)
+                for (say in listOf(r.clash.ifEmpty { "" }.let { if (it.isEmpty()) "" else "$it." }, r.note, r.plan, r.goes).filter { it.isNotBlank() }.distinct()) Words(say, style = look.type.small, color = look.tones.ink2, lines = 5)
+                if (r.about.isNotEmpty()) Words(r.about, style = look.type.small, lines = 6)
+                Words(hintOf(r), Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3, lines = 2)
+            }
+        }
+        is Looked.Of -> Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
+            Words(at.s.title, style = look.type.head, lines = 3)
+            Words(ruleOf(at.s), style = look.type.small, color = look.tones.ink2, lines = 6)
+            Words("OK opens it. Hold OK for the rule.", Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3, lines = 2)
+        }
+    }
+}
+
+/** The rule without the name, which stands above it. */
+internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.title}, ")?.replaceFirstChar { it.uppercase() } ?: "On ${s.channel}. New episodes are not recorded."
+
+private fun hintOf(r: Recording) = when {
+    r.state == "recording" && r.since > 0 -> "OK plays it from the start. Hold OK to stop it."
+    r.state == "recording" -> "OK shows the channel. Hold OK to stop it."
+    r.isAhead -> "OK to change it or call it off."
+    r.state == "missed" -> "OK for other showings."
+    else -> "OK plays it. Hold OK for more."
+}
+
+/** Several at once, instead of the words about one. */
+@Composable
+private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
+    val tv = LocalTv.current
+    val memory = LocalFocusMemory.current
+    val all = k?.let { it.coming + it.shows.flatMap { s -> s.episodes } + it.single + it.missed }.orEmpty().filter { it.id in ids }
+    Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
+        Words("${all.size} chosen", style = look.type.head)
+        Words(all.sumOf { it.bytes }.let { if (it > 0) Says.size(it) else "OK takes one in or out." }, style = look.type.small, color = look.tones.ink2)
+        Button(
+            "Delete ${all.size}", {
+                // This button goes with them, and focus back to the list, to the first one that stays.
+                k?.let { (it.running + it.coming + it.single + it.missed).firstOrNull { r -> r.id !in ids } }?.let { memory?.instead("r/${it.id}") }
+                done()
+                if (all.isNotEmpty()) tv.keeping.remove(all)
+            },
+            Modifier.focusName("several/delete"), Weight.PLAIN, Icon.TRASH, wide = true,
+        )
+        Button("Never mind", done, Modifier.focusName("several/done"), Weight.QUIET, wide = true)
     }
 }

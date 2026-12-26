@@ -776,6 +776,9 @@ func (k *Keeper) wire(r Rec, s slot) api.Recording {
 	if r.Sub != "" {
 		out.Card.Sub = r.Sub
 	}
+	if r.open() {
+		out.PadStart, out.PadStop = int(r.PadStart/time.Minute), int(r.PadStop/time.Minute)
+	}
 	if s.clash != nil {
 		over := noteClash(s.clash.Title, s.clash.Start.In(k.o.Zone()))
 		if s.later {

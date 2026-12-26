@@ -36,6 +36,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        intent?.getStringExtra(OPEN_ON)?.let { box.opensOn = tallylamp.core.wire.Card(it, "channel", intent.getStringExtra(OPEN_NAME).orEmpty()) }
+        intent?.removeExtra(OPEN_ON)
         // By itself: it was started by the box and not by somebody, so a line that is in use stays whose it is.
         if (intent?.getBooleanExtra(BY_ITSELF, false) == true) box.shown(attended = false) else box.shown()
         intent?.removeExtra(BY_ITSELF)
@@ -44,6 +46,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // It was in front already, and an answer to a card over it brought it here again.
+        intent?.getStringExtra(OPEN_ON)?.let { box.watch(tallylamp.core.wire.Card(it, "channel", intent.getStringExtra(OPEN_NAME).orEmpty())) }
+        intent?.removeExtra(OPEN_ON)
     }
 
     override fun onStop() {
@@ -87,5 +96,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** An extra of whatever starts the app without anybody pressing something. */
         const val BY_ITSELF = "tallylamp.tv.BY_ITSELF"
+
+        /** The key of a channel to begin with, and what it is called. */
+        const val OPEN_ON = "tallylamp.tv.OPEN_ON"
+        const val OPEN_NAME = "tallylamp.tv.OPEN_NAME"
     }
 }

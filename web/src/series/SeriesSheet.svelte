@@ -133,6 +133,8 @@
           names: namesOf(names),
           either: either && nights.length > 0,
           must,
+          // One by the clock (made on a TV) stays one: its name is no show to look for.
+          ...(at && seed.series?.rule.minutes ? { minutes: seed.series.rule.minutes } : {}),
           ...(before === undefined ? {} : { padStart: before }),
           ...(after === undefined ? {} : { padStop: after }),
           ...keepOf(keep),

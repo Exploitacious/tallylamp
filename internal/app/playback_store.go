@@ -268,7 +268,7 @@ func (r recordings) Rules(ctx context.Context) ([]keep.Rule, error) {
 		x := keep.Rule{
 			ID: v.ID, Channel: v.Channel, Title: v.Title, Nights: uint8(v.Nights), At: v.Hour, New: v.NewOnly, Names: v.Names, Either: v.Either,
 			PadStart: minutes(v.PadStart), PadStop: minutes(v.PadStop), Must: v.Must, Profile: v.Profile, Created: time.Unix(v.Created, 0),
-			Length: time.Duration(v.Length) * time.Second,
+			Span: time.Duration(v.Span) * time.Second, Length: time.Duration(v.Length) * time.Second,
 		}
 		switch {
 		case v.Keep > 0:
@@ -292,7 +292,7 @@ func (r recordings) SaveRule(ctx context.Context, v keep.Rule) (int64, error) {
 	row := store.SeriesRule{
 		ID: v.ID, Profile: v.Profile, Channel: v.Channel, Title: v.Title, Nights: int(v.Nights), Hour: v.At, NewOnly: v.New, Names: v.Names, Either: v.Either,
 		PadStart: int(v.PadStart / time.Minute), PadStop: int(v.PadStop / time.Minute), KeepDays: -1, Must: v.Must,
-		Length: int64(v.Length / time.Second), Showings: seen, Snap: store.Snap{Kind: "show", Title: v.Title},
+		Span: int64(v.Span / time.Second), Length: int64(v.Length / time.Second), Showings: seen, Snap: store.Snap{Kind: "show", Title: v.Title},
 	}
 	switch v.Keep {
 	case keep.KeepLast:

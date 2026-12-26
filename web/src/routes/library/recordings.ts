@@ -80,8 +80,6 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
       start: r.start,
       stop: r.stop,
       title: r.card.title,
-      padStart: 0,
-      padStop: 0,
       fromReel: false,
       must: r.must ?? false,
       ...what,

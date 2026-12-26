@@ -235,6 +235,9 @@ func TestWhichSwitchAsksForAPIN(t *testing.T) {
 		{"kid screen to another kid, adult PIN", store.TrustKid, mila.ID, theo.ID, "1234", ""},
 		{"kid screen to adult", store.TrustKid, "", sam.ID, "", "pin_needed"},
 		{"same profile", store.TrustKid, mila.ID, mila.ID, "", ""},
+		{"a PIN that is sent is checked, also for who is here", store.TrustShared, sam.ID, sam.ID, "9999", "wrong_pin"},
+		{"and the right one is right", store.TrustShared, sam.ID, sam.ID, "1234", ""},
+		{"also where none is needed", store.TrustPersonal, "", sam.ID, "9999", "wrong_pin"},
 		{"nobody", store.TrustShared, "", "nope", "", "no_such_profile"},
 	} {
 		d := screen(t, s, c.trust, c.from)

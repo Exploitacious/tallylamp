@@ -287,10 +287,12 @@ func (s *Service) SelectProfile(ctx context.Context, d store.Device, id, pin str
 	if target == nil {
 		return errNoProfile
 	}
-	if current == target {
+	// A PIN that is sent is held against theirs, also where none is needed: an app asks for it by itself, at its start or before its settings.
+	asked := pin != "" && target.PINHash != ""
+	if current == target && !asked {
 		return nil
 	}
-	if needsPIN(d.Trust, current, *target) {
+	if asked || needsPIN(d.Trust, current, *target) {
 		if err := s.tryPIN(ctx, d.ID, *target, pin, profiles); err != nil {
 			return err
 		}

@@ -41,6 +41,11 @@ class KeyDesk(private val tv: Tv) {
     private val deeds = Deeds(tv)
     private var engine = engine()
 
+    /**
+     * Who sees every key before anything else does, and says true to what is theirs: a key that is being learned, a card that one press leads to. Whoever takes a press takes its release too.
+     */
+    val first = ArrayList<(KeyEvent) -> Boolean>()
+
     /** The last keys, for the panel. */
     val heard = mutableStateListOf<Heard>()
 
@@ -86,6 +91,10 @@ class KeyDesk(private val tv: Tv) {
         if (down) tv.touched()
         engine.pad = pad
         val key = Key.ofAndroid(e.keyCode)
+        if (first.toList().any { it(e) }) {
+            began.remove(e.keyCode)
+            return true.also { note(e, key, "taken") }
+        }
         val top = takers.lastOrNull()
         if (down && e.repeatCount == 0) began[e.keyCode] = top
         else {
@@ -97,7 +106,7 @@ class KeyDesk(private val tv: Tv) {
         }
         val place = top?.place?.invoke()
         if (place == null) {
-            val taken = pass(e)
+            val taken = pass(e) || down && key in OUTWARD && tv.reminders.leads()
             // Media keys work on every page. Volume, power and the like stay the system's.
             val then = if (!taken && down && e.repeatCount == 0) EVERYWHERE[key] else null
             note(e, key, if (then != null) then.label else if (taken) "moved focus" else "the system's")
@@ -159,6 +168,9 @@ class KeyDesk(private val tv: Tv) {
     }
 
     private companion object {
+        /** Arrows that lead to a card in the corner when nothing of the page is there any more. */
+        val OUTWARD = setOf(Key.RIGHT, Key.DOWN)
+
         /** What does the same on every page. */
         val EVERYWHERE = mapOf(
             Key.PLAY_PAUSE to Action.PLAY_PAUSE, Key.STOP to Action.STOP, Key.REWIND to Action.SEEK_BACK, Key.FORWARD to Action.SEEK_AHEAD, Key.GUIDE to Action.GUIDE_BESIDE,
@@ -207,6 +219,7 @@ class Deeds(private val tv: Tv) {
             Action.VOLUME_DOWN -> volume(AudioManager.ADJUST_LOWER)
             Action.MUTE -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
             Action.CORNER -> tv.player.glass?.corner()
+            Action.RECORD -> tv.keeping.press()
             Action.EXIT -> tv.leave()
             Action.NOTHING -> Unit
             else -> return false // a list, a bar or a sheet over the picture: those are the pages' own

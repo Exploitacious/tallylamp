@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -49,9 +50,15 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
     val wide by animateDpAsState((if (open) space.railWide else space.rail) + inside, look.move.calm(), label = "rail")
     Column(
         modifier.fillMaxHeight().width(wide).clipToBounds().background(if (open) tones.glass1 else tones.glass0).onFocusChanged { open = it.hasFocus }
-            // Coming in from the page leads to the page's own entry, and not to what happens to stand at that height. When what had focus has gone from the page Android would give it to
-            // the first thing there is, which is this menu: it is not for that, and the page has something that is (FocusArea).
-            .focusProperties { onEnter = { if (memory != null && !memory.alive && !memory.goes) cancelFocusChange() else if (places.any { it.id == at } || at == "people") here.requestFocus() } }.focusGroup()
+            // Coming in from the page leads to the page's own entry, and not to what happens to stand at that height. Only Left leads here, or whoever names something in it (FocusMemory.go): when
+            // what had focus on the page is gone, Android gives it to whatever stands first, and nobody wants the menu to open for that. The page has something that is for it (FocusArea).
+            .focusProperties {
+                onEnter = {
+                    val meant = requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Enter
+                    if (!meant || memory != null && !memory.alive && !memory.goes) cancelFocusChange()
+                    else if (places.any { it.id == at } || at == "people") here.requestFocus()
+                }
+            }.focusGroup()
             .padding(start = inside + 6.dp, end = 6.dp, top = space.gutterY, bottom = space.gutterY),
         Arrangement.spacedBy(space.s4),
     ) {

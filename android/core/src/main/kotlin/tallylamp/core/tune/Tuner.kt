@@ -359,9 +359,9 @@ class Tuner(
         if (on == null && opening == null && lost == null && failure == null) left?.let { comeBack(it, attended) }
     }
 
-    /** At the start of the app: what a crash or an update interrupted a moment ago, otherwise the last channel. */
-    fun openLast(attended: Boolean = true) {
-        if (left?.let { it.live || lately(it) } != true) seat.lastChannel()?.let { left = it }
+    /** At the start of the app: what a crash or an update interrupted a moment ago, otherwise the last channel. Without [titles] it is the channel, whatever was on after it. */
+    fun openLast(attended: Boolean = true, titles: Boolean = true) {
+        if (left?.let { it.live || titles && lately(it) } != true) seat.lastChannel()?.let { left = it }
         appShown(attended)
     }
 
