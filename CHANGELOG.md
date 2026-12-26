@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app has everything over the full picture: a banner that names the next channel with the press, OK for the recent channels, a line of time with programs as its parts, live and "4:18 behind", round buttons in an order one can choose, and
+  sheets for subtitles, sound, shape, versions, speed, the sleep timer, recording and other screens. A held key runs through the channels, or along the line, and tunes or goes there once, when it is let go. The question of another
+  person, the sleep timer and the next episode lie in a corner and take no key that was meant for something else. Held Down is no search any more, because Down had to wait for the finger to know which it was.
 - The TV app can be put on a box and watched with: it finds the house on the network, is let in by a phone, asks who is watching, and comes up on the last channel, full screen. Up and Down zap, Back shows the guide's page with the picture small,
   and leaving, sleep and a lost network do what the tuner promises. Its look, its keys, the pieces its pages are made of and a hundred settings are there; the settings of a TV are kept by the house, and what two people change at once is put
   together. Most pages are still empty ([android/app/README.md](android/app/README.md)).

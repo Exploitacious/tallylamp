@@ -86,11 +86,11 @@ fun IconButton(icon: Icon, name: String, onPress: () -> Unit, modifier: Modifier
 
 /** On or off, as it stands beside words. It has no focus of its own: the row it is in has. */
 @Composable
-fun SwitchMark(on: Boolean, modifier: Modifier = Modifier) {
+fun SwitchMark(on: Boolean, modifier: Modifier = Modifier, /** The row has focus: it is as light as the mark would be, so the mark is dark. */ focused: Boolean = false) {
     val tones = look.tones
-    Box(modifier.size(36.dp, 20.dp).background(if (on) tones.focus else tones.glass4, CircleShape).padding(3.dp)) {
+    Box(modifier.size(36.dp, 20.dp).background(if (!on) tones.glass4 else if (focused) tones.onFocus else tones.focus, CircleShape).padding(3.dp)) {
         Box(Modifier.fillMaxSize(), if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-            Box(Modifier.size(14.dp).background(if (on) tones.onFocus else tones.ink2, CircleShape))
+            Box(Modifier.size(14.dp).background(if (!on) tones.ink2 else if (focused) tones.focus else tones.onFocus, CircleShape))
         }
     }
 }

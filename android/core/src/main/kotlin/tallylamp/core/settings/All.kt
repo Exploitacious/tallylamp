@@ -59,10 +59,10 @@ object All {
         val soundDelay = add("sound.delay", "Sound later or earlier", 0, Number((-2000..2000 step 50).toList()) { signed(it, "ms") }, apart = Apart.PLAYING)
         val gain = add("sound.gain", "Louder or quieter", 0, Number((-12..12).toList()) { signed(it, "dB") }, "For a channel that is louder than the others.", Apart.PLAYING)
         val described = add("sound.described", "Sound that says what is seen", false, Switch, "Where a channel or a movie has it.")
-        val captions = add("words.captions", "Captions whenever there are any", false, Switch)
+        val captions = add("words.captions", "Always show captions", false, Switch)
         val wordsDelay = add("words.delay", "Subtitles later or earlier", 0, Number((-10_000..10_000 step 250).toList()) { signed(it, "ms") }, apart = Apart.PLAYING)
         val memory = add("picture.memory", "How much is kept ready", Memory.NORMAL, One(Memory.entries))
-        val software = add("picture.software", "Unpack the picture without the chip", false, Switch, "For the one channel the chip stumbles over.", Apart.CHANNEL)
+        val software = add("picture.software", "Picture without the chip", false, Switch, "For the one channel the chip stumbles over.", Apart.CHANNEL)
         val elsewhere = add("play.elsewhere", "Play in another app", Elsewhere.NEVER, One(Elsewhere.entries), apart = Apart.GROUP)
     }
 
@@ -120,7 +120,7 @@ object All {
         val historyButton = add("bar.history", "History button in the bar", true, Switch)
         val historyDays = add("history.days", "Days of history", 7, Number(listOf(1, 3, 7, 14, 30)) { if (it == 1) "1 day" else "$it days" })
         val buttons = add("menu.order", "Buttons, in this order", emptyList(), Kind.Keys, "Empty: as they are out of the box.")
-        val buttonsOff = add("menu.off", "Buttons left out", listOf(MenuButton.LEAVE.id), Kind.Keys)
+        val buttonsOff = add("menu.off", "Buttons left out", listOf(MenuButton.RECORDINGS, MenuButton.MOVIES, MenuButton.SHOWS, MenuButton.LEAVE).map { it.id }, Kind.Keys)
 
         val listForm = add("list.form", "The channel list opens", ListForm.OVER, One(ListForm.entries))
         val listStays = add("list.stays", "It stays open after a choice", false, Switch)

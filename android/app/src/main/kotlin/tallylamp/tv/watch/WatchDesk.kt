@@ -1,0 +1,901 @@
+package tallylamp.tv.watch
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import tallylamp.core.house.Failed
+import tallylamp.core.house.Good
+import tallylamp.core.house.HouseEvent
+import tallylamp.core.keys.Action
+import tallylamp.core.keys.Key
+import tallylamp.core.keys.KeyOutcome
+import tallylamp.core.keys.Place
+import tallylamp.core.keys.Press
+import tallylamp.core.keys.bent
+import tallylamp.core.pages.Page
+import tallylamp.core.pages.Running
+import tallylamp.core.settings.All
+import tallylamp.core.settings.MenuButton
+import tallylamp.core.tune.Phase
+import tallylamp.core.tune.TunerState
+import tallylamp.core.watch.After
+import tallylamp.core.watch.BarRow
+import tallylamp.core.watch.COUNTS
+import tallylamp.core.watch.Over
+import tallylamp.core.watch.Run
+import tallylamp.core.watch.STRAY
+import tallylamp.core.watch.Shows
+import tallylamp.core.watch.SleepAt
+import tallylamp.core.watch.Sleeping
+import tallylamp.core.watch.Things
+import tallylamp.core.watch.TimeLine
+import tallylamp.core.watch.Times
+import tallylamp.core.watch.Way
+import tallylamp.core.watch.afterOf
+import tallylamp.core.watch.buttonsOf
+import tallylamp.core.watch.carried
+import tallylamp.core.watch.isStill
+import tallylamp.core.watch.recentsOf
+import tallylamp.core.watch.sleeping
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.Command
+import tallylamp.core.wire.CopyLine
+import tallylamp.core.wire.Prefs
+import tallylamp.core.wire.Recording
+import tallylamp.tv.box.BoxClock
+import tallylamp.tv.box.Hub
+import tallylamp.tv.box.Tv
+import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.Notices
+
+/** What can be pressed beside Play. For a channel, and then for a film. */
+enum class PlayKey(val icon: Icon) {
+    LIVE(Icon.TV), PLAY(Icon.PLAY), BACK(Icon.BACK_10), AHEAD(Icon.AHEAD_30), RESTART(Icon.RESTART), RECORD(Icon.RECORD),
+    EPISODES(Icon.SHOWS), NEXT(Icon.NEXT), SUBTITLES(Icon.CAPTIONS), SOUND(Icon.AUDIO), SPEED(Icon.SPEED), PICTURE(Icon.SHAPE), VERSION(Icon.QUALITY), ABOUT(Icon.INFO), TV(Icon.TV),
+}
+
+/** One tile of the row of recent channels. */
+sealed interface RecentTile {
+    data object Guide : RecentTile
+    data object History : RecentTile
+    data class Of(val card: Card) : RecentTile
+}
+
+/**
+ * Everything somebody does over the full picture: what lies over it, what each key means there, and what goes on by itself (the sleep timer, the next episode). There is one for as long as the
+ * process lives, because a timer runs on while somebody is in the guide. Main thread.
+ *
+ * The page draws what stands here and has no state of its own.
+ */
+@Stable
+class WatchDesk(private val tv: Tv) {
+    /** What lies over the picture. */
+    var over by mutableStateOf(Over())
+        private set
+
+    /** A channel somebody looks at in the banner while the present one plays on. */
+    var looks by mutableStateOf<Card?>(null)
+        private set
+
+    /** Where a key that is held has taken the place, while the picture still is where it was. */
+    var runs by mutableStateOf<Double?>(null)
+        private set
+
+    /** Why it goes no further in that direction, in a sentence. */
+    var limit by mutableStateOf("")
+        private set
+
+    /** The channel list over the picture, and at what it is open. */
+    var list by mutableStateOf<ListAt?>(null)
+        private set
+
+    /** Somebody went to the question in the corner, and the keys are its own. */
+    var entered by mutableStateOf(false)
+        private set
+
+    /** What comes after what is on. */
+    var after by mutableStateOf<After>(After.Nothing)
+        private set
+
+    /** From 0 to 1, how much of the time is over after which the next episode begins. */
+    var counted by mutableFloatStateOf(0f)
+        private set
+
+    var sleep by mutableStateOf<SleepAt>(SleepAt.Never)
+        private set
+
+    /** What the timer is about to do, in its last minute. */
+    var dozes by mutableStateOf<Sleeping?>(null)
+        private set
+
+    /** What the timer has stopped, for as long as nothing else is on. */
+    var slept by mutableStateOf<Card?>(null)
+        private set
+
+    /** Recordings that run or are to come. */
+    var recordings by mutableStateOf<List<Recording>>(emptyList())
+        private set
+
+    /** What programs are about, by channel and beginning; empty where nobody has written anything. */
+    private val plots = mutableStateMapOf<String, String>()
+
+    /** What is on now on channels that are not in the list the arrows go through. */
+    private val fresh = mutableStateMapOf<String, Card>()
+
+    private val feeds = mutableStateMapOf<String, List<CopyLine>>()
+
+    private val scope get() = tv.scope
+    private val settings get() = tv.settings.now
+    private val hub: Hub? get() = tv.hub.value
+    private val tuner get() = hub?.tuner
+    private val state: TunerState get() = tuner?.state?.value ?: TunerState()
+
+    /** The house's own clock is what its deadlines go by. In seconds, ahead of the box's. */
+    private var ahead = 0L
+    val houseNow: Double get() = System.currentTimeMillis() / 1000.0 + ahead
+
+    private var leaving: Job? = null
+    private var committing: Job? = null
+    private var counting: Job? = null
+    private var dozing: Job? = null
+    private var held: Run? = null
+
+    /** Left and Right skip as the keys that opened the line do, and by the steps of the line when somebody went up to it. */
+    private var byLine = false
+    private var refused: String? = null
+
+    private var shownKey: String? = null
+    private var shownProgram = 0L
+    private var promptId: String? = null
+    private var aheadOf = ""
+
+    /** Since when something is on the screen that OK would answer. */
+    private var askedAt = 0L
+    private var offeredAt = 0L
+    private var dozesAt = 0L
+
+    init {
+        scope.launch {
+            tv.hub.collectLatest { hub ->
+                over = Over()
+                recordings = emptyList()
+                plots.clear()
+                fresh.clear()
+                feeds.clear()
+                if (hub == null) return@collectLatest
+                launch { hub.tuner.state.collect(::sees) }
+                launch {
+                    hub.link.events.collect {
+                        if (it is HouseEvent.Greeting) ahead = it.hello.now - System.currentTimeMillis() / 1000
+                        if (it is HouseEvent.Told) told(it.command)
+                    }
+                }
+                launch { hub.boot.first { it?.profile != null }?.let { ahead = it.now - System.currentTimeMillis() / 1000 } }
+                launch { hub.boot.first { it?.profile != null }.also { askRecordings(hub) } }
+                launch { hub.changed.collect { if (it == "recordings" || it == "all") askRecordings(hub) } }
+            }
+        }
+    }
+
+    /** The copies or feeds there are of what is on. A session for one that somebody has picked names that one alone, so what was known before is kept. */
+    fun versions(s: TunerState): List<CopyLine> {
+        val now = s.session?.variants.orEmpty()
+        return if (now.size > 1) now else feeds[s.session?.key]?.takeIf { it.size > 1 } ?: now
+    }
+
+    /** The app may have come back on a feed that was picked yesterday, with nothing known of the others. */
+    private fun askFeeds(s: TunerState) {
+        val it = s.session ?: return
+        if (it.variants.size > 1) feeds[it.key] = it.variants
+        else if (it.key !in feeds && it.kind == "channel" && !s.target?.source.isNullOrEmpty()) {
+            feeds[it.key] = it.variants
+            scope.launch {
+                val d = (hub?.client?.channel(it.key) as? Good)?.value ?: return@launch
+                feeds[it.key] = d.channel.variants.map { v -> CopyLine(v.source, v.label, d.measured[v.source].orEmpty(), v.rawName) }
+            }
+        }
+    }
+
+    private suspend fun askRecordings(hub: Hub) {
+        // Who may not see them is told nothing about them: no recording is drawn, and that is all it means here.
+        (hub.client.recordings() as? Good)?.let { recordings = it.value }
+    }
+
+    /** What is being recorded on this channel now. */
+    fun records(channel: String?): Recording? = recordings.firstOrNull { it.channel == channel && it.state in setOf("recording", "waiting") }
+
+    // ---- what is on has changed ----
+
+    private fun sees(s: TunerState) {
+        val card = s.passing ?: s.card
+        if (card?.key != shownKey) {
+            shownKey = card?.key
+            looks = null
+            shownProgram = 0
+            limit = ""
+            stopRun()
+            if (card == null) over = Over()
+            else {
+                slept = null
+                if (settings[All.Banner.onChange]) banner()
+            }
+        }
+        val program = s.program?.takeIf { s.passing == null }?.s ?: 0
+        if (program != 0L && program != shownProgram) {
+            // The first one belongs to the channel that has just come on.
+            if (shownProgram != 0L && settings[All.Banner.onProgram]) banner()
+            shownProgram = program
+        }
+        askFeeds(s)
+        // Once the picture is there the line is free for what the next presses will want to know.
+        if (s.phase == Phase.PLAYING && s.passing == null && program != 0L && "${card?.key}@$program" != aheadOf) {
+            aheadOf = "${card?.key}@$program"
+            neighbours(s)
+        }
+        val stands = s.question != null || s.trouble != null
+        if (stands && over.shows != Shows.NOTHING) over = Over()
+        if (s.prompt?.id != promptId) {
+            promptId = s.prompt?.id
+            entered = false
+            askedAt = BoxClock.now
+        }
+        comes(afterOf(s, hub?.prefs?.autoNext == true && sleep !is SleepAt.End, refused))
+        if (over.shows == Shows.BAR) over = over.settled(rows(s))
+    }
+
+    /** What the banner says about a program that is only a line in the list is fetched ahead for the channels one press away. */
+    private fun neighbours(s: TunerState) {
+        val key = s.card?.key ?: return
+        s.program?.let { askPlot(key, it.s) }
+        for (by in listOf(1, -1)) hub?.lineup?.value?.beside(key, by)?.let { c -> c.on?.let { askPlot(c.key, it.start) } }
+    }
+
+    /** Null: nobody has asked yet, or the answer is on its way. */
+    fun plot(channel: String, start: Long): String? = plots["$channel@$start"]
+
+    fun askPlot(channel: String, start: Long) {
+        val name = "$channel@$start"
+        val hub = hub ?: return
+        if (start == 0L || name in plots) return
+        scope.launch {
+            when (val it = hub.client.program(channel, start)) {
+                is Good -> plots[name] = it.value.desc
+                is Failed.Refused -> plots[name] = "" // there is none; asking again would bring nothing else
+                is Failed -> Unit // it is asked for again with the next banner
+            }
+        }
+    }
+
+    /** A channel as it is now, with what is on it. What an old tile says about that may be hours old, so it is left out until the house has said it anew. */
+    fun now(card: Card, now: Long): Card {
+        hub?.lineup?.value?.get(card.key)?.let { return it }
+        fresh[card.key]?.let { if ((it.on?.stop ?: Long.MAX_VALUE) > now) return it }
+        return if ((card.on?.stop ?: 0) > now) card else card.copy(on = null)
+    }
+
+    private fun refresh() {
+        val hub = hub ?: return
+        val now = System.currentTimeMillis() / 1000
+        for (c in recentsOf(state).take(settings[All.Banner.recents])) {
+            if (now(c, now).on != null) continue
+            scope.launch { (hub.client.channel(c.key) as? Good)?.let { fresh[c.key] = it.value.card } }
+        }
+    }
+
+    // ---- what lies over the picture comes and goes ----
+
+    private fun banner(asked: Boolean = false) {
+        over = over.banner(asked)
+        stays()
+    }
+
+    fun bar(row: BarRow, at: Int? = null) {
+        val rows = rows(state)
+        if (row == BarRow.RECENTS || over.shows != Shows.BAR) refresh()
+        over = over.bar(row, at ?: rows[row]?.first ?: 0).settled(rows)
+        stays()
+    }
+
+    fun gone() {
+        leaving?.cancel()
+        over = Over()
+        looks = null
+        limit = ""
+        byLine = false
+    }
+
+    /** Whoever leaves the page finds the picture alone when they come back. */
+    internal fun leaves() {
+        gone()
+        list = null
+        entered = false
+    }
+
+    /** From the last key on it stays for as long as was chosen. The banner of a channel that is on its way waits for it. */
+    private fun stays(seconds: Int? = null) {
+        leaving?.cancel()
+        if (over.shows == Shows.NOTHING) return
+        leaving = scope.launch {
+            val tuner = tuner ?: return@launch
+            val bar = over.shows == Shows.BAR
+            if (!bar) tuner.state.first { it.tuning == null && it.passing == null }
+            val s = seconds ?: settings[if (bar) All.Banner.panel else All.Banner.seconds]
+            if (s == 0) return@launch
+            delay(s * 1000L)
+            // A sheet that was opened from the bar leads back to it.
+            while (tv.sheets.any || entered || over.carries != null) delay(500)
+            gone()
+        }
+    }
+
+    /** A sheet of ours over the picture. The bar is not drawn meanwhile, and is there again, where it was, when the sheet is closed. */
+    internal fun sheet(of: WatchSheet) = tv.sheets.show("watch/${of.name}", closed = { stays() }) { WatchSheetOf(of) }
+
+    fun closeList() {
+        list = null
+    }
+
+    // ---- keys ----
+
+    /** Where the keys are. A film, a recording and a program from the past are led by the keys of the bar also while it is not there: their arrows skip, and are held to run. */
+    fun place(s: TunerState): Place = if (over.shows == Shows.BAR || skips(s)) Place.PANEL else Place.WATCHING
+
+    private fun past(s: TunerState) = s.place.live?.let { it.ends > 0 } == true
+    private fun skips(s: TunerState) = tv.running == Running.TITLE || past(s)
+    private fun stray(since: Long) = BoxClock.now - since < STRAY
+
+    /** What a key means here. False: nothing of its own, so it does what it does everywhere. */
+    fun takes(key: KeyOutcome.Run): Boolean {
+        val s = state
+        // The bar may have left in the moment between a press and what is made of it. Then the key means what it means over the picture alone.
+        val run = if (place(s) == Place.PANEL) key else key.copy(action = settings.keys.action(Place.WATCHING, key.key, key.press) ?: key.action)
+        val press = run.press == Press.SHORT && run.repeat == 0
+        val alone = over.shows != Shows.BAR
+        if (press && alone && s.prompt.let { it != null && !isStill(it) } && !stray(askedAt) && run.key in setOf(Key.OK, Key.DOWN)) {
+            entered = true
+            return true
+        }
+        if (press && alone && run.key == Key.OK) {
+            if (dozes != null && !stray(dozesAt)) return true.also { sleepsIn(30) }
+            if (after is After.Offer && !stray(offeredAt)) return true.also { tuner?.next(taken = true) }
+        }
+        return if (place(s) == Place.PANEL) panel(run, s) else watching(bent(run.action, run.key, run.press, tv.running, past(s), settings), run, s)
+    }
+
+    private fun panel(run: KeyOutcome.Run, s: TunerState): Boolean {
+        val hidden = over.shows != Shows.BAR
+        val title = tv.running == Running.TITLE
+        when (run.action) {
+            Action.MOVE_LEFT, Action.MOVE_RIGHT -> {
+                val by = if (run.action == Action.MOVE_RIGHT) 1 else -1
+                when {
+                    hidden && settings[All.Remote.sides] || !hidden && over.row == BarRow.TIME -> seek(by, run.repeat, s)
+                    hidden -> if (by < 0) list = ListAt() else tuner?.previousChannel()
+                    over.carries != null -> carry(by)
+                    else -> move(if (by > 0) Way.RIGHT else Way.LEFT, s)
+                }
+            }
+            Action.MOVE_UP, Action.MOVE_DOWN -> {
+                val up = run.action == Action.MOVE_UP
+                when {
+                    !hidden -> if (!up && over.row == BarRow.entries.last { it in rows(s) } && run.repeat == 0 && s.prompt != null) entered = true else move(if (up) Way.UP else Way.DOWN, s)
+                    settings[All.Remote.upDown] -> seek(if (up) 1 else -1, run.repeat, s)
+                    title -> bar(BarRow.PLAY)
+                    else -> return watching(if (up) Action.CHANNEL_UP else Action.CHANNEL_DOWN, run, s)
+                }
+            }
+            Action.SELECT -> if (hidden) bar(BarRow.PLAY) else press(s)
+            Action.OPTIONS -> if (hidden) bar(BarRow.BUTTONS) else hold(s)
+            Action.BACK -> when {
+                over.carries != null -> over = over.copy(carries = null)
+                !hidden -> gone()
+                else -> back(s)
+            }
+            Action.MENU -> if (!hidden && over.row == BarRow.BUTTONS) gone() else bar(BarRow.BUTTONS)
+            Action.CHANNEL_UP, Action.CHANNEL_DOWN -> if (title) bar(BarRow.PLAY) else {
+                over = Over()
+                return watching(run.action, run, s)
+            }
+            else -> return watching(run.action, run, s)
+        }
+        return true
+    }
+
+    /** What an action does over the picture where it does something else than on every page. */
+    private fun watching(does: Action, run: KeyOutcome.Run, s: TunerState): Boolean {
+        val up = if (settings[All.Remote.upIsNext]) 1 else -1
+        when (does) {
+            Action.CHANNEL_UP, Action.CHANNEL_DOWN -> {
+                if (over.asked) look(if (does == Action.CHANNEL_UP) up else -up) else {
+                    if (settings[All.Banner.onChange]) banner()
+                    tuner?.zap(if (does == Action.CHANNEL_UP) up else -up, run.repeat > 0)
+                }
+            }
+            Action.LOOK_UP -> look(up)
+            Action.LOOK_DOWN -> look(-up)
+            Action.TUNE -> looks?.let(::tune)
+            Action.CHANNEL_LAST -> {
+                looks = null
+                tuner?.previousChannel()
+            }
+            Action.RECENT, Action.SELECT -> looks?.takeIf { it.key != s.card?.key }?.let(::tune) ?: bar(if (tv.running == Running.TITLE) BarRow.PLAY else BarRow.RECENTS)
+            Action.BANNER -> if (over.asked) gone() else banner(asked = tv.running != Running.TITLE)
+            Action.CONTROLS, Action.BANNER_CONTROLS -> bar(BarRow.PLAY)
+            Action.MENU -> bar(BarRow.BUTTONS)
+            Action.DETAILS, Action.REMIND -> sheet(WatchSheet.ABOUT)
+            Action.CHANNELS_OVER, Action.CHANNELS_BESIDE, Action.GROUPS_OVER, Action.GROUPS_BESIDE, Action.SCHEDULE_OVER, Action.SCHEDULE_BESIDE -> {
+                gone()
+                list = ListAt.of(does)
+            }
+            Action.SEEK_BACK -> seek(-1, run.repeat, s)
+            Action.SEEK_AHEAD -> seek(1, run.repeat, s)
+            Action.PLAY_PAUSE -> toggle()
+            Action.RESTART -> {
+                tuner?.startOver()
+                bar(BarRow.TIME)
+            }
+            Action.LIVE -> {
+                tuner?.toLive()
+                banner()
+            }
+            Action.FAVORITE -> {
+                star()
+                banner()
+            }
+            Action.RECORD -> record()
+            Action.CAPTIONS -> captions()
+            Action.AUDIO, Action.AUDIO_DELAY -> sheet(WatchSheet.SOUND)
+            Action.PICTURE -> sheet(WatchSheet.PICTURE)
+            Action.VERSIONS -> sheet(WatchSheet.VERSIONS)
+            Action.SPEED -> sheet(WatchSheet.SPEED)
+            Action.SLEEP -> sheet(WatchSheet.SLEEP)
+            Action.CORNER -> corner()
+            // Back is Back, whatever the table opens with it.
+            Action.GUIDE_BESIDE, Action.BACK -> if (run.key == Key.BACK) back(s) else return false
+            else -> return false
+        }
+        return true
+    }
+
+    /** What is on top goes first; from the past it goes to now; and then to where they came from. */
+    private fun back(s: TunerState) {
+        when {
+            after is After.Offer -> refuse()
+            over.asked || looks != null -> gone()
+            past(s) -> tuner?.toLive()
+            else -> tv.back()
+        }
+    }
+
+    private fun move(way: Way, s: TunerState) {
+        val was = over.row
+        over = over.moved(way, rows(s))
+        if (over.row != was) {
+            limit = ""
+            byLine = over.row == BarRow.TIME
+        }
+        stays()
+    }
+
+    private fun toggle() {
+        val stood = state.paused
+        tuner?.toggle()
+        if (over.shows != Shows.BAR) bar(BarRow.PLAY)
+        stays(if (stood) 2 else null) // it goes on: nobody has to look at the bar any more
+    }
+
+    // ---- other channels in the banner ----
+
+    private fun look(by: Int) {
+        val from = looks ?: state.let { it.passing ?: it.card } ?: return
+        val next = hub?.lineup?.value?.beside(from.key, by) ?: return
+        looks = next
+        next.on?.let { askPlot(next.key, it.start) }
+        over = Over().banner(asked = true)
+        stays()
+    }
+
+    private fun tune(card: Card) {
+        gone()
+        tuner?.play(card)
+    }
+
+    // ---- the line of time ----
+
+    fun line(s: TunerState): TimeLine? {
+        val live = s.place.live
+        return if (live != null) TimeLine.of(live, s.place.edge, runs ?: s.place.at) else s.place.duration.takeIf { it > 0 }?.let { TimeLine.of(it, s.session?.chapters.orEmpty()) }
+    }
+
+    private fun seek(by: Int, repeat: Int, s: TunerState) {
+        if (over.shows != Shows.BAR || over.row != BarRow.TIME) {
+            byLine = false
+            over = over.bar(BarRow.TIME)
+        }
+        stays()
+        val prefs = hub?.prefs
+        val step = by * when {
+            byLine -> settings[if (by > 0) All.Remote.barAhead else All.Remote.barBack]
+            by > 0 -> prefs?.skipAhead ?: 30
+            else -> prefs?.skipBack ?: 10
+        }.toDouble()
+        val line = line(s) ?: return
+        if (repeat == 0) {
+            stopRun()
+            held = Run(s.place.at, step, BoxClock.now)
+            limit = if (by > 0 && s.place.newest) "This is live" else limitOf(line, s.place.at + step)
+            if (by < 0 || !s.place.newest) tuner?.skip(step)
+            return
+        }
+        if (by > 0 && s.place.newest) return
+        val to = held?.at(BoxClock.now) ?: return
+        limit = limitOf(line, to)
+        runs = to.coerceIn(line.reach.takeIf { it.isFinite() }, line.until)
+        // Nobody tells when a key is let go: when it has not come for a moment, it was.
+        committing?.cancel()
+        committing = scope.launch {
+            delay(LET_GO)
+            runs?.let { tuner?.seek(it) }
+            stopRun()
+        }
+    }
+
+    private fun Double.coerceIn(from: Double?, to: Double) = minOf(to, if (from == null) this else maxOf(this, from))
+
+    private fun limitOf(line: TimeLine, to: Double): String = when {
+        to < line.reach && state.isLive -> "This goes back to ${times.clock(line.reach.toLong())}"
+        to >= line.until && state.isLive && !past(state) -> "This is live"
+        else -> ""
+    }
+
+    private fun stopRun() {
+        committing?.cancel()
+        held = null
+        runs = null
+    }
+
+    val times: Times get() = Times(hub?.prefs?.clock24 == true)
+
+    // ---- what is in the bar ----
+
+    fun playKeys(s: TunerState): List<Pair<PlayKey, Boolean>> {
+        if (tv.running != Running.TITLE) return listOf(
+            PlayKey.LIVE to !s.place.newest, PlayKey.PLAY to true, PlayKey.BACK to true, PlayKey.AHEAD to !s.place.newest, PlayKey.RESTART to (s.program != null), PlayKey.RECORD to true,
+        )
+        val session = s.session
+        return listOfNotNull(
+            PlayKey.RESTART to true, PlayKey.PLAY to true,
+            (PlayKey.EPISODES to true).takeIf { session?.kind == "episode" },
+            (PlayKey.NEXT to true).takeIf { session?.next != null },
+            PlayKey.SUBTITLES to true, PlayKey.SOUND to true, PlayKey.SPEED to true, PlayKey.PICTURE to true,
+            (PlayKey.VERSION to true).takeIf { versions(s).size > 1 },
+            PlayKey.ABOUT to true, PlayKey.TV to true,
+        )
+    }
+
+    fun recents(s: TunerState): List<RecentTile> = listOfNotNull(RecentTile.Guide.takeIf { settings[All.Banner.guideButton] }) +
+        recentsOf(s).take(settings[All.Banner.recents]).map { RecentTile.Of(it) } + listOfNotNull(RecentTile.History.takeIf { settings[All.Banner.historyButton] })
+
+    fun buttons(s: TunerState): List<MenuButton> {
+        val title = tv.running == Running.TITLE
+        return buttonsOf(settings[All.Banner.buttons], settings[All.Banner.buttonsOff]) {
+            when (it) {
+                // ponytail: nothing shows several pictures yet; when a page does, its button comes back by taking out this line.
+                MenuButton.MULTIVIEW -> false
+                MenuButton.CHANNELS, MenuButton.FAVORITE, MenuButton.RECORD -> !title
+                MenuButton.VERSIONS -> versions(s).size > 1
+                MenuButton.MOVIES, MenuButton.SHOWS -> settings[All.Titles.shown]
+                MenuButton.CORNER -> tv.player.glass?.canCorner == true
+                else -> true
+            }
+        }
+    }
+
+    private fun rows(s: TunerState): Map<BarRow, Things> = buildMap {
+        put(BarRow.TIME, Things(emptyList()))
+        put(BarRow.PLAY, Things(playKeys(s).map { it.second }, first = 1))
+        if (tv.running != Running.TITLE) put(BarRow.RECENTS, recents(s).let { all -> Things(all.map { true }, first = all.indexOfFirst { it is RecentTile.Of }.coerceAtLeast(0)) })
+        put(BarRow.BUTTONS, Things(buttons(s).map { true }))
+    }
+
+    /** OK on what has the focus. */
+    private fun press(s: TunerState) {
+        stays()
+        when (over.row) {
+            BarRow.TIME -> toggle()
+            BarRow.PLAY -> playKeys(s).getOrNull(over.at())?.first?.let { does(it) }
+            BarRow.RECENTS -> when (val tile = recents(s).getOrNull(over.at())) {
+                RecentTile.Guide -> tv.open(Page.Guide)
+                RecentTile.History -> tv.open(Page.MyList)
+                is RecentTile.Of -> tune(now(tile.card, System.currentTimeMillis() / 1000))
+                null -> Unit
+            }
+            BarRow.BUTTONS -> if (over.carries != null) over = over.copy(carries = null) else buttons(s).getOrNull(over.at())?.let(::does)
+        }
+    }
+
+    /** OK held: a recent channel leaves the row, and a button says what can be done with it. */
+    private fun hold(s: TunerState) {
+        when (over.row) {
+            BarRow.TIME -> sheet(WatchSheet.ABOUT)
+            BarRow.PLAY -> if (playKeys(s).getOrNull(over.at())?.first == PlayKey.RECORD) sheet(WatchSheet.RECORD) else sheet(WatchSheet.ABOUT)
+            BarRow.RECENTS -> (recents(s).getOrNull(over.at()) as? RecentTile.Of)?.let {
+                tuner?.forgetRecent(it.card.key)
+                tv.notices.say("${it.card.title} is out of the row")
+                over = over.settled(rows(state))
+            }
+            BarRow.BUTTONS -> buttons(s).getOrNull(over.at())?.let { sheet(WatchSheet.BUTTON) }
+        }
+        stays()
+    }
+
+    private fun does(key: PlayKey) {
+        when (key) {
+            PlayKey.LIVE -> tuner?.toLive()
+            PlayKey.PLAY -> toggle()
+            PlayKey.BACK -> tuner?.skip(-(hub?.prefs?.skipBack ?: 10).toDouble())
+            PlayKey.AHEAD -> tuner?.skip((hub?.prefs?.skipAhead ?: 30).toDouble())
+            PlayKey.RESTART -> tuner?.startOver()
+            PlayKey.RECORD -> record()
+            PlayKey.EPISODES -> sheet(WatchSheet.EPISODES)
+            PlayKey.NEXT -> tuner?.next(taken = true)
+            PlayKey.SUBTITLES -> sheet(WatchSheet.SUBTITLES)
+            PlayKey.SOUND -> sheet(WatchSheet.SOUND)
+            PlayKey.SPEED -> sheet(WatchSheet.SPEED)
+            PlayKey.PICTURE -> sheet(WatchSheet.PICTURE)
+            PlayKey.VERSION -> sheet(WatchSheet.VERSIONS)
+            PlayKey.ABOUT -> sheet(WatchSheet.ABOUT)
+            PlayKey.TV -> toTv()
+        }
+    }
+
+    private fun does(button: MenuButton) {
+        when (button) {
+            MenuButton.SEARCH -> tv.open(Page.Search())
+            MenuButton.CHANNELS -> {
+                gone()
+                list = ListAt()
+            }
+            MenuButton.FAVORITE -> star()
+            MenuButton.RECORD -> record()
+            MenuButton.SUBTITLES -> sheet(WatchSheet.SUBTITLES)
+            MenuButton.SOUND -> sheet(WatchSheet.SOUND)
+            MenuButton.PICTURE -> sheet(WatchSheet.PICTURE)
+            MenuButton.VERSIONS -> sheet(WatchSheet.VERSIONS)
+            MenuButton.SLEEP -> sheet(WatchSheet.SLEEP)
+            MenuButton.MULTIVIEW -> Unit
+            MenuButton.CORNER -> corner()
+            MenuButton.SCREENS -> sheet(WatchSheet.SCREENS)
+            MenuButton.FACTS -> tv.settings.choose(All.About.facts, !settings[All.About.facts])
+            MenuButton.RECORDINGS -> tv.open(Page.Recordings)
+            MenuButton.MOVIES -> tv.open(Page.Movies)
+            MenuButton.SHOWS -> tv.open(Page.Shows)
+            MenuButton.SETTINGS -> tv.open(Page.Settings())
+            MenuButton.LEAVE -> tv.leave()
+        }
+    }
+
+    // ---- what the buttons do ----
+
+    /** From a film to the channel that was on before it. */
+    fun toTv() {
+        val channel = state.recents.firstOrNull() ?: state.previous ?: hub?.boot?.value?.recent?.firstOrNull() ?: hub?.lineup?.value?.first()
+        if (channel != null) tune(channel) else tv.open(Page.Guide)
+    }
+
+    fun star() {
+        val card = looks ?: state.card ?: return
+        hub?.star(card.copy(fav = isFavorite(card)))
+    }
+
+    fun isFavorite(card: Card): Boolean = hub?.lineup?.value?.get(card.key)?.fav ?: fresh[card.key]?.fav ?: card.fav
+
+    private fun corner() {
+        if (tv.player.glass?.corner() != true) tv.notices.say("This box has no picture in a corner")
+    }
+
+    /** Stops what is being recorded here, or begins: with a question about how much of it, unless somebody does not want to be asked. */
+    fun record() {
+        val s = state
+        val on = records(s.card?.key)
+        when {
+            on != null -> sheet(WatchSheet.RECORD)
+            settings[All.Recordings.ask] || s.program == null -> sheet(WatchSheet.RECORD)
+            else -> recordsNow(s)
+        }
+    }
+
+    private fun recordsNow(s: TunerState) {
+        val p = s.program ?: return
+        records(s.card?.key ?: return, p.s, p.e, p.t)
+    }
+
+    /** [start] 0: from now, for two hours or until somebody stops it. */
+    fun records(channel: String, start: Long, stop: Long, title: String, series: Boolean = false) {
+        val hub = hub ?: return
+        scope.launch {
+            val it = hub.client.record(tallylamp.core.wire.RecordRequest(channel, start, stop, title, fromReel = true, series = series))
+            tv.notices.say(if (it is Good) (if (series) "Every new episode of $title is recorded" else "Recording $title") else (it as Failed).say, if (it is Good) Notices.Kind.GOOD else Notices.Kind.WARN)
+            askRecordings(hub)
+        }
+    }
+
+    fun endRecording(r: Recording) {
+        val hub = hub ?: return
+        scope.launch {
+            val it = hub.client.stopRecording(r.id)
+            tv.notices.say(if (it is Good) "Stopped. What is there is kept." else (it as Failed).say, if (it is Good) Notices.Kind.GOOD else Notices.Kind.WARN)
+            askRecordings(hub)
+        }
+    }
+
+    /** Off when there are any, and the first that can be read when there are none. */
+    private fun captions() {
+        val all = wordsOf(tv.player.state.value)
+        val on = all.firstOrNull { it.chosen }
+        val next = if (on != null) null else all.firstOrNull { !it.silent && it.playable } ?: all.firstOrNull { it.playable }
+        when {
+            on != null -> tv.notices.say("Subtitles are off")
+            next == null -> return tv.notices.say("There are no subtitles here")
+            else -> tv.notices.say("Subtitles: ${wordsName(next, all.indexOf(next) + 1)}")
+        }
+        read(next)
+    }
+
+    internal fun read(track: tallylamp.player.Track?) {
+        tv.player.read(track)
+        tuner?.chose(text = if (track == null) "off" else track.lang)
+    }
+
+    /** Something that goes with the person to every screen. */
+    fun prefer(change: (Prefs) -> Prefs) {
+        val hub = hub ?: return
+        val boot = hub.boot.value ?: return
+        val had = boot.prefs ?: return
+        hub.came(boot.copy(prefs = change(had))) // seen at once, and taken back when the house says no
+        scope.launch {
+            when (val it = hub.client.savePrefs(change(had))) {
+                is Good -> hub.boot.value?.let { b -> hub.came(b.copy(prefs = it.value)) }
+                is Failed -> {
+                    hub.boot.value?.let { b -> hub.came(b.copy(prefs = had)) }
+                    tv.notices.say(it.say, Notices.Kind.WARN)
+                }
+            }
+        }
+    }
+
+    // ---- the order of the buttons ----
+
+    fun carries(id: String) {
+        val all = buttons(state)
+        over = over.bar(BarRow.BUTTONS, all.indexOfFirst { it.id == id }.coerceAtLeast(0)).copy(carries = id)
+    }
+
+    private fun carry(by: Int) {
+        val id = over.carries ?: return
+        val next = carried(settings[All.Banner.buttons], buttons(state), id, by)
+        tv.settings.choose(All.Banner.buttons, next)
+        over = over.bar(BarRow.BUTTONS, buttons(state).indexOfFirst { it.id == id }.coerceAtLeast(0)).copy(carries = id)
+    }
+
+    // ---- what comes next ----
+
+    private fun comes(next: After) {
+        val had = after
+        if (next == had) return
+        after = next
+        if (next is After.Offer && had !is After.Offer) offeredAt = BoxClock.now
+        // Whoever wanted to sleep when this is over does not want the one after it. The next one would be on before the timer had looked again.
+        if (next is After.RollsOn && sleep is SleepAt.End) return over()
+        if (next is After.RollsOn) return if (next.next != null) tuner?.next(taken = false) ?: Unit else tuner?.toLive() ?: Unit
+        val counts = next is After.Offer && next.counts || next is After.Over && next.counts
+        val goesOn = counts && counting?.isActive == true && next is After.Over // the credits ran out under the card
+        if (goesOn) return
+        counting?.cancel()
+        counted = 0f
+        if (counts) counting = scope.launch {
+            while (counted < 1f) {
+                delay(COUNT_TICK)
+                // Nothing begins while somebody has stopped the picture or is doing something else over it.
+                if (!state.paused && over.shows != Shows.BAR && !tv.sheets.any && state.prompt == null) counted += COUNT_TICK / (COUNTS * 1000f)
+            }
+            tuner?.next(taken = false)
+        }
+    }
+
+    /** The card is closed: it goes on to the end, and nothing begins by itself after it. */
+    private fun refuse() {
+        refused = state.session?.key
+        counting?.cancel()
+        after = After.Nothing
+        counted = 0f
+    }
+
+    // ---- the sleep timer ----
+
+    fun sleepsIn(minutes: Int) = sleeps(SleepAt.Time(BoxClock.now + minutes * 60_000L, minutes))
+
+    /** With what is on: a film as a whole, on a channel the program. */
+    fun sleepsWithThis() {
+        val s = state
+        val program = s.program
+        sleeps(
+            when {
+                s.place.live != null && !past(s) -> program?.let { p -> ((p.e - s.place.at) / 60).roundToInt().coerceAtLeast(1).let { SleepAt.Time(BoxClock.now + ((p.e - s.place.at) * 1000).toLong(), it) } } ?: return
+                else -> SleepAt.End(s.session?.key ?: return)
+            },
+        )
+    }
+
+    fun sleeps(at: SleepAt) {
+        dozing?.cancel()
+        sleep = at
+        dozes = null
+        tv.player.hush(1f)
+        if (at == SleepAt.Never) return
+        dozing = scope.launch {
+            while (true) {
+                val s = state
+                val end = if (s.phase == Phase.ENDED) 0.0 else (s.place.live?.ends?.toDouble() ?: s.place.duration).takeIf { it > 0 }?.let { it - s.place.at }
+                val now = sleeping(at, BoxClock.now, s.session?.key, end)
+                if (now == null && at is SleepAt.End && s.session != null && s.session!!.key != at.key) return@launch sleeps(SleepAt.Never)
+                if (now?.over == true) return@launch over()
+                if (now?.warns == true && dozes == null) dozesAt = BoxClock.now
+                dozes = now?.takeIf { it.warns }
+                now?.let { tv.player.hush(it.loud) }
+                delay(if (now?.warns == true) 200L else 1000L)
+            }
+        }
+    }
+
+    private fun over() {
+        val card = state.card
+        sleep = SleepAt.Never
+        dozes = null
+        gone()
+        tuner?.stop()
+        tv.player.hush(1f)
+        slept = card
+    }
+
+    // ---- questions ----
+
+    fun answers(option: String) {
+        entered = false
+        state.prompt?.let { tuner?.answer(it.id, option) }
+    }
+
+    fun leavesQuestion() {
+        entered = false
+    }
+
+    // ---- a phone that is used as a remote ----
+
+    /** The tuner has done it already. Here it is said on the screen, because whoever sits in front of it has pressed nothing. */
+    private fun told(c: Command) {
+        val by = c.from.ifEmpty { "A phone" }
+        when (c.`do`) {
+            "pause", "toggle", "seek" -> {
+                if (tv.pages.top == Page.Watching && state.card != null && over.shows != Shows.BAR) bar(if (c.`do` == "seek") BarRow.TIME else BarRow.PLAY)
+                if (c.`do` != "seek") tv.notices.say(if (state.paused) "$by paused it" else "$by let it go on")
+            }
+            "stop" -> tv.notices.say("$by stopped it")
+            "volume" -> c.value?.let { tv.notices.say("$by set the volume to ${(it.coerceIn(0.0, 1.0) * 100).roundToInt()} %") }
+        }
+    }
+
+    private companion object {
+        /** A held key comes every 50 ms. */
+        const val LET_GO = 250L
+        const val COUNT_TICK = 100L
+    }
+}

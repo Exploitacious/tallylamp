@@ -52,16 +52,35 @@ What holds on every page:
 There is one surface. `PictureSlot` says where it is and how large; without a slot the picture lies under the page's glass, and on `Page.Watching` it is all of the screen. It is never made anew, and never covered by a second
 one. A slot goes with its page.
 
+## Over the full picture
+
+`watch/WatchDesk` holds everything that lies over the picture and says what each key does there; there is one for as long as the process lives (`tv.watch`), and the page only draws it. Its rules without Android are
+in `core/watch`. The bar has a focus of its own and not Compose's: a press is a new value of `Over`, so it is answered before anything is drawn, and can be tried on the JVM.
+
+What other pages can use from there:
+
+| | |
+|---|---|
+| `ProgramSheet(channel, start)` | the page of one program at the right: what it is, what can be done with it, other airings. In a sheet: `tv.sheets.show("program") { ProgramSheet(card, start) }` |
+| `ChannelsOver(at, close)` | the hook for the channel list over the picture. What stands there is a plain list; the guide's own takes its place, and has the keys by `TakesKeys(Place.CHANNELS, Layer.OVER)` |
+| `Digits(s)` | a channel's number as it is typed, with what it can become |
+| `tv.watch.records(…)`, `endRecording`, `recordings` | begins and ends a recording, says so, and knows what runs |
+| `tv.watch.prefer { … }` | changes what a person takes to every screen (Prefs): seen at once, and taken back when the house says no |
+| `HouseAsks` | is on every page already (`Shell`): another person wants the line, a recording is due, "Still watching?" |
+
+Whatever comes up by itself never takes a key that was meant for something else: for the first 0.8 s it hears none, and what stands first in it leaves everything as it is.
+
 ## Try it
 
 ```sh
 ./gradlew :app:testDebugUnitTest                                       # the rules that need no device
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest             # then, with an emulator or a box:
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.WatchZapTest   # one page alone: WatchZapTest, WatchBarTest, WatchCardsTest, WatchFilmTest
 app/evening.sh -s emulator-5554 -o /tmp/shots                          # a first evening against the real server and cmd/fakepanel, with pictures
 adb shell am instrument -w -e class tallylamp.tv.KitOnTvTest io.github.exploitacious.tallylamp.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-"Tallylamp gallery" in debug builds shows everything in the kit. The device tests press keys as a remote does and read the screen as somebody does who cannot see it (`Hands`); they use no test clock, because holds, zaps and
+"Tallylamp gallery" in debug builds shows everything in the kit. The device tests press keys as a remote does and read the screen as somebody does who cannot see it (`Hands`); `Evening` lets the app into the house and makes the provider slow; they use no test clock, because holds, zaps and
 timeouts are about real time.
 
 The typeface is Archivo (SIL Open Font License, `assets/licenses`); `font.sh` makes the TTF from the web app's file.

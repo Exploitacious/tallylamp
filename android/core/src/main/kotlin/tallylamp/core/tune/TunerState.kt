@@ -99,6 +99,8 @@ data class Place(
     val edge: Double = 0.0,
     /** They watch what comes in, not something from before. */
     val atEdge: Boolean = false,
+    /** There is nothing newer to go to. Somebody who has gone back by ten seconds is still at the edge as far as coming back is concerned, and not here. */
+    val newest: Boolean = false,
     /** Seconds ready to play. */
     val ahead: Double = 0.0,
     /** Where they are going, when that is still on its way. */

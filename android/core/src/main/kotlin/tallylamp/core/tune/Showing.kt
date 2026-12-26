@@ -6,6 +6,9 @@ import tallylamp.core.wire.Prompt
 /** Standing still for less than this is not worth a word. */
 internal val A_BREATH = 700.milliseconds
 
+/** Seconds that the place and the edge may be apart only because one of them was looked at a moment later. */
+private const val NEWEST = 3.0
+
 private const val LOST_WORDS = "Can't reach the house. Trying again."
 
 /** All that a screen draws, from what this one is at. [unheard]: beats in a row that nobody answered. */
@@ -69,6 +72,7 @@ private fun Seat.place(o: On) = Place(
     live = o.live,
     edge = edge(o),
     atEdge = atEdge(o),
+    newest = o.growing && (o.following && !o.paused || edge(o) - (o.aim ?: o.seen.at) < o.lag + NEWEST),
     ahead = o.seen.ahead,
     going = o.aim?.takeIf { o.held || o.trip },
 )

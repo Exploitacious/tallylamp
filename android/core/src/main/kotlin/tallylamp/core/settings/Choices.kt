@@ -143,6 +143,9 @@ enum class MenuButton(override val id: String, override val label: String) : Nam
     CORNER("corner", "Corner picture"),
     SCREENS("screens", "Screens"),
     FACTS("facts", "Facts"),
+    RECORDINGS("recordings", "Recordings"),
+    MOVIES("movies", "Movies"),
+    SHOWS("shows", "Shows"),
     SETTINGS("settings", "Settings"),
     LEAVE("leave", "Leave the app"),
 }

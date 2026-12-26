@@ -48,8 +48,9 @@ internal val DEFAULTS: Map<Place, Map<Key, Bound>> = mapOf(
     Place.WATCHING to buildMap {
         on(Key.OK, RECENT, MENU)
         on(Key.BACK, GUIDE_BESIDE, HOME)
+        // Neither has a second meaning when it is held: then the first one would have to wait for the finger, and a held key could not run through the channels.
         on(Key.UP, CHANNEL_UP)
-        on(Key.DOWN, CHANNEL_DOWN, SEARCH)
+        on(Key.DOWN, CHANNEL_DOWN)
         on(Key.LEFT, CHANNELS_OVER, CHANNELS_BESIDE)
         on(Key.RIGHT, CHANNEL_LAST, DETAILS)
         on(Key.MENU, MENU, SETTINGS)

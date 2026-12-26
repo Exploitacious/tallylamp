@@ -19,6 +19,7 @@
 | `tallylamp.core.house` | the server at one address: `HouseClient` (routes, answers, sign-in), `EventLink` (what the house tells without being asked), `pairing` (letting a screen in with a code) |
 | `tallylamp.core.settings` | everything that can be chosen on a screen, once, with its words (`All`), and how that is kept in step with the house (`SettingsKeeper`) |
 | `tallylamp.core.pages` | where somebody can be, the rules of Back (`Pages`), and how the app comes up (`Start`) |
+| `tallylamp.core.watch` | what lies over the full picture, without its drawing: the rows of the bar and which of their things has the focus, the line of time, a key that is held on it, facts and times in words, the sleep timer, what comes after a film |
 | `tallylamp.core.guide`, `keys`, `display` | the guide without its drawing, what a key means, which mode a television should be in |
 | `tallylamp.core.tune` | `Tuner`: from a key on the remote to the last word to the server. Beside it: `Seat` (what the screen is at), `Telling` (beats), `LastWords` (what nobody has heard yet), `Been` (channels to go back to), `Numbers`, `Prompts` |
 

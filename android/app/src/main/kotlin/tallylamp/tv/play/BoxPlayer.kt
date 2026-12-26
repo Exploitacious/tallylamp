@@ -117,7 +117,16 @@ class BoxPlayer(
 
     /** Somebody chose something about picture or sound, or something else is on now, which may have choices of its own. */
     fun adjust() {
-        glass?.settings = playerSettings(settings(), prefs(), media?.session?.key.orEmpty())
+        glass?.settings = playerSettings(settings(), prefs(), media?.session?.key.orEmpty()).let { if (loud < 1f) it.copy(gainDb = it.gainDb + quieter(loud)) else it }
+    }
+
+    private var loud = 1f
+
+    /** The sleep timer lets the sound go down, from 1 to 0. Sound that the receiver unpacks stays as it is: nobody here can change it. */
+    fun hush(to: Float) {
+        if (to == loud) return
+        loud = to
+        adjust()
     }
 
     override fun play() = glass?.resume() ?: Unit
@@ -227,6 +236,9 @@ class BoxPlayer(
         if (p.speed != 1f && s.speed != p.speed) g.speed(p.speed)
     }
 }
+
+/** In decibels, for a share of the loudness: half of it is heard as half. */
+internal fun quieter(loud: Float): Float = if (loud >= 1f) 0f else maxOf(-40f, 33f * kotlin.math.log10(loud.coerceAtLeast(0.001f)))
 
 /**
  * Tells the tuner in its words what became of the player from one state to the next. States of what was on before are passed over: the server ends the old session when it opens the

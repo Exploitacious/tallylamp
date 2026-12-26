@@ -62,7 +62,7 @@ class Notices {
 }
 
 @Composable
-fun NoticeHost(notices: Notices, modifier: Modifier = Modifier) {
+fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = false) {
     val n = notices.now
     var last by remember { mutableStateOf(n) }
     if (n != null) last = n
@@ -72,7 +72,7 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier) {
         notices.leave(n.id)
     }
     val space = look.space
-    Box(modifier.fillMaxSize().padding(horizontal = space.gutterX, vertical = space.gutterY), Alignment.BottomCenter) {
+    Box(modifier.fillMaxSize().padding(horizontal = space.gutterX, vertical = space.gutterY), if (top) Alignment.TopCenter else Alignment.BottomCenter) {
         AnimatedVisibility(n != null, enter = fadeIn(tween(if (look.move.still) 0 else 120)), exit = fadeOut(tween(if (look.move.still) 0 else 200))) {
             val it = last ?: return@AnimatedVisibility
             Row(
