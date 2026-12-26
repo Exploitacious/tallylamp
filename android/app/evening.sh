@@ -2,12 +2,13 @@
 # An evening with the real thing: the server and the synthetic provider of this repo on this machine, and the app on an emulator (or a box) that reaches it.
 #   app/evening.sh [-s emulator-5554] [-o shots] [test ...]     from android/, after ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 #   app/evening.sh -b probe tallylamp.tv.SmokeTest              the app as it is given out, after ./gradlew -Ptests=probe :app:assembleProbe :app:assembleProbeAndroidTest
-#   app/evening.sh -u newer.apk tallylamp.tv.UpdateTest         the house has a newer app to give: one built with -PversionCode=2
+#   app/evening.sh -u newer.apk tallylamp.tv.UpdateTest         the house has a newer app to give: one built with -PversionCode=2. The box's own Install is pressed, and what comes up after it looked at
+#   app/evening.sh -r tallylamp.tv.BeforeARestartTest           the box is started anew after that, and the app has to be in front by itself
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug
-while getopts s:o:p:u:b: o; do case $o in b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug restart=""
+while getopts s:o:p:u:b:r o; do case $o in r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -59,7 +60,35 @@ fi
 if [ -n "$newer" ]; then # and again once it may put in others, for which Android 11 ends the app
 	grep -q '^OK (' "$work/said"
 	"${adb[@]}" shell appops set $app REQUEST_INSTALL_PACKAGES allow
+	"${adb[@]}" shell appops set $app SYSTEM_ALERT_WINDOW allow # with this it comes to the front again by itself
 	run
+	grep -q '^OK (' "$work/said"
+	# The question is the box's, and a test of the app is gone with the app: so it is answered from here, with the remote's own keys.
+	version() { "${adb[@]}" shell dumpsys package $app | grep -o 'versionCode=[0-9]*' | head -1; }
+	front() { "${adb[@]}" shell dumpsys activity activities | grep -m1 'mResumedActivity'; }
+	echo "before: $(version)"
+	for key in DPAD_CENTER DPAD_RIGHT DPAD_CENTER DPAD_DOWN DPAD_CENTER; do
+		[ "$(version)" = versionCode=2 ] && break
+		"${adb[@]}" shell input keyevent KEYCODE_$key
+		sleep 4
+	done
+	echo "after: $(version)"
+	for i in $(seq 20); do front | grep -q "$app" && break; sleep 1; done
+	echo "in front: $(front)"
+	[ -z "$out" ] || { mkdir -p "$out"; "${adb[@]}" exec-out screencap -p >"$out/23-after-install.png"; }
+	[ "$(version)" = versionCode=2 ] && front | grep -q "$app"
+	tests=tallylamp.tv.AfterAnUpdateTest
+	run
+fi
+if [ -n "$restart" ]; then
+	grep -q '^OK (' "$work/said"
+	"${adb[@]}" reboot
+	"${adb[@]}" wait-for-device
+	until [ "$("${adb[@]}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+	there=""
+	for i in $(seq 60); do "${adb[@]}" shell dumpsys activity activities | grep 'mResumedActivity' | grep -q "$app" && { there=1; break; }; sleep 2; done
+	[ -z "$out" ] || { mkdir -p "$out"; "${adb[@]}" exec-out screencap -p >"$out/25-after-a-restart.png"; }
+	[ -n "$there" ] && echo "in front after the start of the box" || { echo "the app did not come by itself" >&2; exit 1; }
 fi
 if [ -n "$out" ]; then
 	mkdir -p "$out"

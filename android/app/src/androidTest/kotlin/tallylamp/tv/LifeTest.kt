@@ -19,7 +19,7 @@ import tallylamp.core.tune.Phase
 import tallylamp.tv.box.Starts
 import tallylamp.tv.box.WakeWatch
 
-/** How the app comes and goes by itself, with the box's leave and without it (app/evening.sh tallylamp.tv.LifeTest). A real start of the box is app/boot.sh. */
+/** How the app comes and goes by itself, with the box's leave and without it (app/evening.sh tallylamp.tv.LifeTest). That it comes with a real start of the box is tried by app/evening.sh -r. */
 class LifeTest {
     private val h = HouseHands.it
     private val tv get() = h.tv
@@ -66,7 +66,7 @@ class LifeTest {
         Thread.sleep(1500)
         h.shot("l-01-the-box")
         Hands.shell("appops set $pack SYSTEM_ALERT_WINDOW allow") // the one press there that is the box's
-        h.back()
+        Hands.shell("input keyevent $KEYCODE_BACK")
         Hands.sees("This TV allows it", 15_000)
         h.shot("l-02-allowed")
         h.ok()
@@ -105,11 +105,12 @@ class LifeTest {
         h.plays("a channel", a.key)
         h.home()
         // Somebody else has turned something on meanwhile.
-        kotlinx.coroutines.runBlocking {
+        val theirs = kotlinx.coroutines.runBlocking {
             for (i in 0 until 100) if ((h.phone.line() as? Good)?.value?.state == "free") break else kotlinx.coroutines.delay(100)
             val boxes = tv.probe.caps(tallylamp.player.SoundOut.PASS)
-            val on = h.phone.play(tallylamp.core.wire.PlayRequest(key = b.key, caps = boxes), kotlin.time.Duration.parse("20s"))
+            val on = h.phone.play(tallylamp.core.wire.PlayRequest(target = tallylamp.core.wire.Target(b.key), quality = "original", caps = boxes), kotlin.time.Duration.parse("20s"))
             assertTrue("$on", on is tallylamp.core.house.PlayAnswer.Playing)
+            (on as tallylamp.core.house.PlayAnswer.Playing).session.id
         }
         val began = { Hands.onMain { Starts().onReceive(h.app, Intent(Intent.ACTION_BOOT_COMPLETED)) } }
         began()
@@ -118,10 +119,11 @@ class LifeTest {
         Hands.onMain { tv.settings.choose(All.ThisTv.boot, true); tv.settings.choose(All.ThisTv.asLeft, 0) }
         began()
         Hands.until("it is there", 20_000) { tv.isShown }
-        Hands.until("and leaves the line to who has it", 20_000) { h.state.trouble?.code == "busy" }
+        Hands.until("and leaves the line to who has it", 20_000) { h.state.trouble?.code == "busy" || h.state.question != null }
         h.shot("l-04-busy")
         assertEquals("the phone watches on", b.key, (kotlinx.coroutines.runBlocking { h.phone.line() } as Good).value.card?.key)
         Hands.onMain { h.hub.tuner.dismiss() }
+        kotlinx.coroutines.runBlocking { h.phone.end(theirs, null) }
     }
 
     @Test

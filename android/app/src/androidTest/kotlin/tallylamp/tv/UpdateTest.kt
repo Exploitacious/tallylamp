@@ -6,6 +6,7 @@ import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import tallylamp.core.settings.All
 import tallylamp.tv.box.Updates
 import tallylamp.tv.box.tv
 
@@ -17,7 +18,11 @@ class UpdateTest {
     @Test
     fun anUpdateGoesAsFarAsTheSystemsQuestion() {
         val tv = Hands.onMain { app.tv }
-        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        HouseHands.it.begin() // it comes to somebody who lives here, and nothing of theirs may be lost by it
+        Hands.onMain {
+            tv.settings.choose(All.Banner.seconds, 8)
+            tv.open(tallylamp.core.pages.Page.Home)
+        }
         Hands.sees("There is a new version of Tallylamp", 40_000)
         Hands.shot("20-update")
         Hands.focusOn("Update")
