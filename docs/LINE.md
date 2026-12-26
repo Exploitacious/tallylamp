@@ -68,7 +68,7 @@ Names in *italics* are filled in.
 | An adult presses *Stop it* | What had the line ends and stays ended until somebody presses play: a movie does not ask for the line again, and one that came in for later leaves the list | Them: "*Sam* turned it off. Your place is saved." **Resume** |
 | The house has the picture and the screen is slow to fetch it | It gets twice the time, and nobody is blamed before the house was asked | Card: "This screen is slow to fetch the picture"; at the end: "The picture is here, but it did not reach this screen in time." |
 | Paused live for 30 minutes with nobody else watching | Asks, then lets go | "Still there? *ESPN* stops in 1 minute." **Keep it** |
-| Playing 4 hours with no touch | Asks, then stops | "Still watching?" **Yes** |
+| Playing with no touch for the chosen time (4 hours unless somebody chose another or never) | Asks, then stops | "Still watching?" **Yes** |
 
 ## Taken from the TV
 

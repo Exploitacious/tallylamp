@@ -153,6 +153,7 @@ export const ENTRIES: Entry[] = [
   { id: 'subtitle-size', section: 'you', name: 'Subtitle size', words: 'captions bigger larger text' },
   { id: 'next', section: 'you', name: 'Play the next episode', words: 'autoplay auto next binge' },
   { id: 'skip', section: 'you', name: 'Skip buttons', words: 'back ahead forward rewind seconds jump' },
+  { id: 'still', section: 'you', name: 'Still watching?', words: 'sleep idle ask timeout stop autoplay binge' },
   { id: 'spoilers', section: 'you', name: 'Show scores', words: 'spoilers results sports games' },
   {
     id: 'picker',
@@ -172,6 +173,7 @@ export const ENTRIES: Entry[] = [
   { id: 'name', section: 'screen', name: "This screen's name", words: 'rename device browser' },
   { id: 'trust', section: 'screen', name: 'Whose screen this is', words: 'personal shared kid trust pin' },
   { id: 'tv', section: 'screen', name: 'TV mode', words: 'remote ten foot large arrows' },
+  { id: 'still-screen', section: 'screen', name: 'Still watching? on this screen', words: 'sleep idle ask timeout' },
   { id: 'lean', section: 'screen', name: 'Draw less', words: 'performance slow lag animations shadows weak lean' },
   { id: 'people', section: 'people', name: 'Add or change a person', words: 'profile user pin kid child adult color' },
   { id: 'reach', section: 'people', name: 'What a kid may see', words: 'parental control child lock restrict' },

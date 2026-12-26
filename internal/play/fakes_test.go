@@ -27,6 +27,9 @@ var (
 )
 
 // home is a whole house around a Player: a real line, and fakes for the rest.
+// untouched is when a house that chose nothing asks "Still watching?".
+const untouched = api.DefaultStillHours * time.Hour
+
 type home struct {
 	t     *testing.T
 	p     *Player
@@ -355,6 +358,7 @@ type fakeStore struct {
 	tracks   map[string]api.TracksChoice
 	settings map[string]string
 	picked   model.SourceID // for everything
+	screens  []string       // "screen channel", as they were kept
 }
 
 func (s *fakeStore) Setting(_ context.Context, name string, v any) (bool, error) {
@@ -377,7 +381,7 @@ func (s *fakeStore) SetSetting(_ context.Context, name string, v any) error {
 
 func newStore() *fakeStore {
 	return &fakeStore{
-		prefs: api.Prefs{Languages: []string{"en"}}, places: map[string]Place{}, sittings: map[string]Sitting{},
+		prefs: api.Prefs{Languages: []string{"en"}, StillHours: api.DefaultStillHours}, places: map[string]Place{}, sittings: map[string]Sitting{},
 		measured: map[model.SourceID]model.Quality{}, tracks: map[string]api.TracksChoice{}, settings: map[string]string{},
 	}
 }
@@ -399,6 +403,12 @@ func (s *fakeStore) SaveTracks(_ context.Context, profile, key string, c api.Tra
 	return nil
 }
 
+func (s *fakeStore) SaveScreenChannel(_ context.Context, screen, channel string, _ time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.screens = append(s.screens, screen+" "+channel)
+	return nil
+}
 func (s *fakeStore) Prefs(context.Context, string) (api.Prefs, error) { return s.prefs, nil }
 func (s *fakeStore) Place(_ context.Context, profile, key string) (Place, bool, error) {
 	s.mu.Lock()

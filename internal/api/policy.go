@@ -32,6 +32,7 @@ type Rule struct {
 var Routes = []Rule{
 	{"GET /api/boot", NeedNone},
 	{"GET /api/health", NeedNone},
+	{"GET /api/app/tallylamp.apk", NeedNone}, // a screen installs or updates the app before it signs in
 	{"POST /api/setup/test", NeedSetupOrAdult},
 	{"POST /api/setup", NeedSetup},
 
@@ -53,6 +54,8 @@ var Routes = []Rule{
 
 	{"GET /api/scopes", NeedProfile},
 	{"GET /api/guide", NeedProfile},
+	{"GET /api/guide/place", NeedProfile},
+	{"GET /api/guide/sync", NeedProfile},
 	{"GET /api/channels/{key}", NeedProfile},
 	{"GET /api/channels/{key}/program", NeedProfile},
 	{"POST /api/channels/regroup", NeedAdult},
@@ -109,6 +112,7 @@ var Routes = []Rule{
 	{"POST /api/lists", NeedProfile},
 	{"PUT /api/lists/{id}", NeedProfile},
 	{"DELETE /api/lists/{id}", NeedProfile},
+	{"GET /api/hidden", NeedProfile},
 	{"PUT /api/hidden/{key...}", NeedProfile},
 	{"DELETE /api/hidden/{key...}", NeedProfile},
 
@@ -142,6 +146,10 @@ var Routes = []Rule{
 	{"PUT /api/screens/{id}", NeedAdult},
 	{"DELETE /api/screens/{id}", NeedAdult},
 	{"POST /api/screens/{id}/command", NeedProfile},
+	{"GET /api/screens/configs", NeedAdult},
+	{"GET /api/screens/{id}/config", NeedScreen}, // its own; a grown-up any (screens.go)
+	{"PUT /api/screens/{id}/config", NeedScreen},
+	{"DELETE /api/screens/{id}/config", NeedScreen},
 
 	{"GET /api/house", NeedAdult},
 	{"PUT /api/house", NeedAdult},

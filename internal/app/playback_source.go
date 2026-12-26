@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os/exec"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -61,6 +62,10 @@ type connection struct {
 	plain    atomic.Bool      // not Dispatcharr
 	login    login            // what the provider makes of its own login
 
+	payer   *upstream.Client // the provider's own login, whatever the engine: asked when the subscription ends
+	ends    atomic.Int64     // when the subscription ends, unix; 0 while nobody said
+	endsDue time.Time        // when to ask again; only askEnds touches it
+
 	tvWorks   atomic.Bool
 	tvProblem atomic.Pointer[string]
 }
@@ -92,15 +97,25 @@ func (r *engineRoom) connect(src store.Source, name func(model.SourceID) (string
 			return nil, err
 		}
 	}
-	// Behind Dispatcharr the provider's numbers are known only with its key.
+	// The provider's own login is an extra, for what is in the files and for when the
+	// subscription ends. One that is set only in part is said so and left unused: it never
+	// keeps the TV off.
 	at := r.info
-	c.keyless = at.URL != "" && at.Username != "" && c.engine == nil
-	if at.URL != "" && at.Username != "" && c.engine != nil {
+	switch missing := unset(at); len(missing) {
+	case 0:
 		cfg := r.dial
 		cfg.URL, cfg.Home, cfg.Username, cfg.Password, cfg.UserAgent = at.URL, r.homes.at(at.URL), at.Username, at.Password, upstream.DefaultUserAgent
-		if c.provider, err = upstream.New(cfg); err != nil {
-			return nil, err
+		if c.payer, err = upstream.New(cfg); err != nil {
+			r.log.Warn("the provider's own login is not used", "err", err)
 		}
+	case 3: // not set up at all
+	default:
+		r.log.Warn("the provider's own login is set only in part, and is not used", "missing", strings.Join(missing, ", "))
+	}
+	// Behind Dispatcharr the provider's numbers are known only with its key.
+	c.keyless = c.payer != nil && c.engine == nil
+	if c.engine != nil {
+		c.provider = c.payer
 	}
 	if src.TVUsername != "" && src.TVPassword != "" {
 		if c.tv, err = client(src.TVUsername, src.TVPassword); err != nil {
@@ -114,6 +129,18 @@ func (r *engineRoom) connect(src store.Source, name func(model.SourceID) (string
 		close(last.changed)
 	}
 	return c, nil
+}
+
+// unset names what of the provider's own login is not set.
+func unset(p config.Provider) (names []string) {
+	for _, v := range []struct{ name, value string }{
+		{"TALLYLAMP_PROVIDER_URL", p.URL}, {"TALLYLAMP_PROVIDER_USERNAME", p.Username}, {"TALLYLAMP_PROVIDER_PASSWORD", p.Password},
+	} {
+		if v.value == "" {
+			names = append(names, v.name)
+		}
+	}
+	return names
 }
 
 func (c *connection) say(problem string) { c.tvProblem.Store(&problem) }

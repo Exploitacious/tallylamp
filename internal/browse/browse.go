@@ -137,6 +137,10 @@ type person struct {
 
 	mu   sync.Mutex
 	seen map[*catalog.Wall]catalog.Bits
+	secs map[string]float64 // watched per channel key; nil until the guide is sorted by it
+
+	shown   map[string][]int32 // the lists of channels as they see them (view.scope)
+	shownOf *catalog.Snapshot
 
 	taste   *taste.Profile
 	tasteOf *taste.Index
@@ -452,6 +456,10 @@ func (v *view) keyOf(src model.SourceID) (string, bool) {
 
 func gone(what string) error {
 	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " isn't here anymore."}
+}
+
+func tooMuch(message string) error {
+	return &api.Fail{Status: http.StatusUnprocessableEntity, Code: "too_large", Message: message}
 }
 
 func bad(message string) error {

@@ -1,12 +1,13 @@
 # API routes
 
 > Every route, in one table. Types are in [internal/api/types.go](../internal/api/types.go). All under the base path (default `/`).
-> JSON unless noted. Everything except boot, setup, sign-in and pairing needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; T needs the key of another
+> JSON unless noted. Everything except boot, setup, sign-in, pairing and the app's own download needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; T needs the key of another
 > program as `Authorization: Bearer lamp_...` and takes nothing else ([INTEGRATIONS.md](INTEGRATIONS.md)).
 
 | Method and path | Body or query | Answer |
 |---|---|---|
 | GET `/api/boot` | with=home | Boot |
+| GET `/api/app/tallylamp.apk` | Range | the TV app, no sign-in; 404 `no_app` when there is none |
 | POST `/api/setup/test` | SourceSettings (token in header `X-Setup-Token` until setup is done, then A) | Catalog counts or Error |
 | POST `/api/setup` | SetupRequest | Boot |
 | POST `/api/signin` | SignInRequest | Boot: `ready` when one person lives here and has no PIN, else `pick-profile`, and until then every route marked P is refused |
@@ -20,7 +21,9 @@
 | GET `/api/stream` | | server-sent events |
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
-| GET `/api/guide` P | scope, offset, limit, from, hours, q | GuideWindow |
+| GET `/api/guide` P | scope, offset, limit, from, hours, q, sort, all | GuideWindow |
+| GET `/api/guide/place` P | channel or number; scope, from, hours, q, sort, all | GuidePlace: the row a channel is on in that list, for a jump; 404 when it is not in it |
+| GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | | ChannelDetail |
 | GET `/api/channels/{key}/program` P | start | ProgramDetail |
 | PUT, DELETE `/api/channels/{key}/first` A | FirstVariant | 204; the variant that is tried first |
@@ -56,6 +59,7 @@
 | GET `/api/reminders` P | | []Reminder |
 | PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before} | 204 |
 | GET, POST `/api/lists`; PUT, DELETE `/api/lists/{id}` P | {name, keys} | Scope |
+| GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
 | PUT, DELETE `/api/hidden/{key}` P | channel or `group:<name>` | 204 |
 | GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
@@ -79,6 +83,10 @@
 | POST `/api/prompts/{id}` P | {option} | 204 |
 | GET `/api/screens` P; PUT, DELETE `/api/screens/{id}` | {name} | []Screen |
 | POST `/api/screens/{id}/command` P | Command | 204 |
+| GET `/api/screens/configs` A | | []ScreenSetup: the screens whose settings can be copied, also ones that are signed out |
+| GET `/api/screens/{id}/config` | | ScreenConfig: what the app on that screen keeps for it. A screen its own, a grown-up any (403 `other_screen`) |
+| PUT `/api/screens/{id}/config` | ScreenConfigWrite | ScreenConfig; 409 `changed` when somebody else wrote since that `rev`, 413 `too_big` over 64 KB |
+| DELETE `/api/screens/{id}/config` | | 204; forgets them, as for a screen that is gone for good |
 | GET, PUT `/api/house` A | House; a field left out stays as it is | House |
 | POST `/api/house/refresh` A | | 202 |
 | POST `/api/house/password` A | PasswordChange | PasswordChanged; `signOut` ends every other screen's sign-in and takes all keys back; 401 `bad_password`, and a wait after five wrong ones |
@@ -99,6 +107,9 @@ Playing, in detail:
 - POST `/api/play` answers once the line is granted, or 1.5 s later at most, with a session whose media URL waits for the first picture. When it fails after
   that, a `stage` event `failed` carries the sheet in `trouble`. With the choice `ask` the request stays open until the answer, 20 s at most. A film answers once its
   header is known, which can take a few seconds.
+- A channel that was watched for more than 10 s is kept as the screen's last one (not event slots, not channels for adults). `Boot.recent` names the last 20 of this
+  screen, last first, as the person on it may see them; the first is what `Prefs.resumeLive` ("open on the last channel") opens as the app starts, when
+  the line is free or is showing it. They go when the screen signs out.
 - A screen has one session. Playing something else ends the last one when the new one is sure, and an earlier request that is still opening ends with `superseded`.
 - `POST /api/play/{id}/seek` answers like `POST /api/play`: a new session, or 409 with the sheet when the past needs the line and somebody has it.
 - `Session.source` names the variant or copy that is really playing, which after a failure is not the best one. `FilmStatus.parts` says which stretches
@@ -118,11 +129,32 @@ Playing, in detail:
 - `LiveInfo.ends` is set while something from the past is replayed: where it is over. A moment between `edge` and `ends` is still coming in; wait for it, or POST `seek`.
 - `Beat.chose` says once which sound or subtitle language somebody picked. It comes back as `Session.choice` for every episode of that show, or for that
   film or channel.
+- "Still watching?" is asked when nobody has touched the player for `Prefs.stillHours` (1 to 8, 0 never; 4 unless somebody chose), or for
+  `PlayRequest.still` when the screen has a choice of its own, which the app keeps in its settings and sends with every play. What starts by itself
+  (`PlayRequest.again`: the next episode, a reconnect) carries the count on from the session it replaces; a press starts it anew.
 - `Beat.seq` begins at 1 with each session. A beat that was overtaken by a later one changes nothing.
 - When another app took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back). Send the option's `id` as `choice` with
   its `target`. `title` never repeats that the place is saved; `saved` says it.
 - `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.
+
+A screen's own settings:
+
+- `config` is a JSON object of 64 KB at most that only the app reads; the server keeps it as it came, apart from spaces.
+- `rev` changes with every write and is never used twice. A write names the `rev` it was made from, 0 when there were none; when that is not the one there
+  is, nothing is written (409 `changed`) and the app reads them again. A screen that is open hears of another's write by `changed` with `what: "config"`.
+- They belong to the screen, not to a person: they stay when somebody else is picked there, and when the screen is signed out or removed. A box that is
+  paired again is a new screen with an empty set; `PUT` with `{"rev": 0, "from": "<screen id>"}` makes it like another, also like the one it was before.
+  Export and import carry them.
+
+The TV app:
+
+- Every `Boot`, also before signing in, says `api` (the level of this contract), `oldestApp` (the version code of the oldest app build that is served) and,
+  when there is one to give, `app`: its `versionCode`, `versionName`, `size` and `sha256`. A build older than `oldestApp` has to update before it goes on.
+  Adding fields, routes, events and words does not raise the level (`internal/api/types.go` says when it is raised); an app leaves alone what it does not know.
+- To offer a build, copy it to `tallylamp.apk` in the app folder (`TALLYLAMP_APP_DIR`, `app` in the data directory by default); deleting it takes the offer
+  back. There is no upload route. Copy it beside under another name and rename it, so that nobody is given half a file. The version is read from the file's
+  own manifest, and the file is read again when it changes.
 
 Getting to a picture, in detail:
 
@@ -135,6 +167,20 @@ Browsing, in detail:
 - `/api/guide`: `scope` defaults to `mine`; `from` to the last half hour, `hours` to 4 (48 at most), `limit` to 30 (100 at most). `q` keeps channels whose name,
   call sign, network, city or number matches, then those showing a matching program inside the window. The scope `hidden` lists what this person hid, so it can be
   brought back; `/api/scopes` names it when there is something in it. An event slot's row is made from its name.
+- The scope `all` is every channel of the house in number order, but for event slots and channels for adults. Like every list of the house's own (the lineup,
+  genres, countries, the provider's groups), it leaves out what the person hid and, but for the groups, channels in languages they do not follow; `all=1`
+  has them too, and `held` says how many are left out without it. Favorites, their lists, `hidden` and `other-languages` are as they are.
+- `/api/guide/place` answers where a channel is in such a list: give it the same `scope`, `sort`, `all`, `q`, `from` and `hours`, and either `channel` (a
+  key) or `number` (the first row with that number), not both. `index` is the row, to be used as an `offset` of `/api/guide`.
+- `version` names the list those offsets point into. It changes when the lists are read anew from the provider, and when the channels of this list change or
+  move for this person: something hidden or saved, or `watched` in a new order. Pages with the same version fit together; on another one, read what is on
+  screen again. With `q` it is that of the list before the words, so it does not change with the hours.
+- `/api/guide/sync` is the same lists and listings without pages, for a copy on a box: `scope` defaults to `mine`, `from` to the last half hour, `hours`
+  to 24. It holds 48 hours at most, 1,000 channels, and 500 of them for two days (channels times hours at most 24,000); more is 422 `too_large`. The answer's
+  `tag` names what it says: `since=<tag>` (or `If-None-Match`) gets 304 with no body while nothing in it changed. Descriptions are not in it.
+- `sort` is `number` (the default: the order the list has as it is, which for `all` is by number and for the lineup its own), `name`, `provider` (as the
+  provider lists them), `added` (newest first, by when the provider added them) or `watched` (this person's watching in the last year, most first, the rest
+  in the list's own order; up to ten minutes old). Favorites and their lists keep the order they were put in whatever `sort` says. Another word is 400.
 - A channel's `guide` says which extra guide it follows and why: `call`, `name`, `shows` (found by what is on) or `chosen`. `compared` programs of the
   provider's own listings were held against it, `agree` percent had the same titles.
 - `/api/guides` never sends an address back, only its host: an address can hold a password. An address inside the house is fetched only when an adult typed
@@ -172,6 +218,9 @@ Browsing, in detail:
   `ends` is when the card is over (events and programs): a screen keeps a card a newer answer leaves out until then. `about` on a program is the key of the film or show that is on, where the server knows it: what was said of
   that title is said of the card.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
+- `House.expires` (read only) is when the subscription ends, by the provider's own account: with `TALLYLAMP_PROVIDER_USERNAME` behind Dispatcharr,
+  whose own logins say "90 days from now", or a panel's own login otherwise. Left out while nothing is said. Grown-ups get a `notice` two weeks and again
+  three days before it, once on each of their screens, and once on closed ones that are told things (`/api/push`).
 - `House.ear` (read only) says in a sentence why the server cannot listen at night to films whose files name no language; empty when it can. What it found is in a copy's `facts.ear`: `heard` (a language), `sure`
   (often enough to count: twice for a language of the household, at three of four places for another), `shown` (subtitles burned into the picture), `text` (other words there).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.

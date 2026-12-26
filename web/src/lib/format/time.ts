@@ -18,6 +18,12 @@ export function shortDate(t: number): string {
   return `${DAYS[d.getDay()]!.slice(0, 3)} ${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
+/** "Jan 9, 2027": the day a moment falls on here. */
+export function fullDate(t: number): string {
+  const d = date(t);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
 /** A calendar day as the guide writes it, "2019-12-04": "Dec 4, 2019". It is a day, not a moment, so no time zone moves it. */
 export function dateOf(day: string): string {
   const [, y, m, d] = /^(\d{4})-(\d\d)-(\d\d)/.exec(day) ?? [];

@@ -81,6 +81,9 @@ func (s *Server) editScreen(w http.ResponseWriter, r *http.Request, who Who) err
 	if err != nil {
 		return err
 	}
+	if err := s.st.RenameScreenConfig(r.Context(), d.ID, d.Name); err != nil {
+		return err
+	}
 	if d.Profile == "" {
 		s.hub.SetProfile(d.ID, "", false)
 	}
@@ -225,6 +228,9 @@ func (s *Server) Run(ctx context.Context) {
 	for {
 		if err := s.remind(ctx); err != nil && ctx.Err() == nil {
 			s.log.Error("reminders", "err", err)
+		}
+		if err := s.warnExpiry(ctx); err != nil && ctx.Err() == nil {
+			s.log.Error("the subscription's end", "err", err)
 		}
 		select {
 		case <-ctx.Done():

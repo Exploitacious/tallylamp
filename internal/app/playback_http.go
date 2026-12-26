@@ -16,7 +16,7 @@ import (
 // Parts are what this half plugs into the API server. The catalog half adds its own.
 func (p *Playback) Parts() api.Parts {
 	return api.Parts{
-		Line: lamp{p.play}, Playing: p.play, Source: p, Features: p.features, ScreenGone: p.play.StopScreen,
+		Line: lamp{p.play}, Playing: p.play, Source: p, Features: p.features, ScreenGone: p.play.StopScreen, Expires: p.SubscriptionEnds,
 		OnStream: func(who api.Who) []api.Message {
 			var out []api.Message
 			for _, q := range p.play.PromptsFor(who.Viewer()) {
@@ -115,6 +115,9 @@ func (p *Playback) postPlay(w http.ResponseWriter, r *http.Request, who api.Who)
 	var in api.PlayRequest
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
+	}
+	if in.Still != nil && (*in.Still < 0 || *in.Still > api.MaxStillHours) {
+		return bad("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
 	}
 	s, c, err := p.play.Play(r.Context(), who.Viewer(), who.Away, in)
 	return played(w, r, s, c, err)

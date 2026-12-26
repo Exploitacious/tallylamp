@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError, notices, session, type SourceSettings } from '../../lib/api';
+  import { fullDate } from '../../lib/format/time';
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
@@ -102,6 +103,9 @@
         Read them again
       </Button>
     </div>
+    {#if house.now?.expires}
+      <p class="t-label">The TV subscription ends {fullDate(house.now.expires)}.</p>
+    {/if}
   </Item>
 </section>
 

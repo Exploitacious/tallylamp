@@ -25,6 +25,20 @@ export interface ErrorBody {
   message: string;
 }
 /**
+ * APILevel is the version of this contract, in Boot.API. Raise it only when a change would
+ * break an app that is already installed: a route or a field removed, renamed or meaning
+ * something else, a field or a header the app now has to send, or a behavior it depends on
+ * that changes. Adding a route, a field, an event or a word to a list does not raise it: apps
+ * leave alone what they do not know.
+ */
+export const APILevel = 1;
+/**
+ * OldestApp is the oldest build of the TV app, by its version code, that this server still
+ * serves, in Boot.OldestApp. Raise it when an older build can no longer be served, which
+ * comes with a new APILevel.
+ */
+export const OldestApp = 1;
+/**
  * Boot is GET /api/boot: everything the shell needs before the first screen.
  */
 export interface Boot {
@@ -39,9 +53,30 @@ export interface Boot {
   catalog: Catalog;
   line?: Line;
   home?: Home; // with ?with=home, so the first screen is one round trip
+  /**
+   * Recent are the channels watched on this screen for more than a moment, last first, as
+   * this person may see them. The first is what "open on the last channel" opens.
+   */
+  recent?: Card[];
   away: boolean; // this browser reaches us from outside the house network
   now: number /* int64 */;
   demo?: boolean;
+  /**
+   * The TV app's side of the contract, told to everybody, also before signing in: a build that
+   * is too old has to update before it can.
+   */
+  api: number /* int */; // APILevel
+  oldestApp: number /* int */; // version code of the oldest build that is served
+  app?: AppOffer; // the app this server has to give
+}
+/**
+ * AppOffer is the TV app at GET /api/app/tallylamp.apk.
+ */
+export interface AppOffer {
+  versionCode: number /* int64 */;
+  versionName: string;
+  size: number /* int64 */;
+  sha256: string; // of the file, in hex: what was fetched is checked against it
 }
 export interface Features {
   engine?: string; // "dispatcharr" when extras work
@@ -145,6 +180,11 @@ export interface Prefs {
   spoilers: boolean; // true: show scores and results in names
   homeRows?: string[];
   clock24: boolean;
+  /**
+   * StillHours is after how long without anybody touching the player it asks "Still
+   * watching?": 1 to 8 hours, 0 never. A screen may choose its own (PlayRequest.Still).
+   */
+  stillHours: number /* int */;
 }
 /**
  * ProfileRequest is the body of POST and PUT /api/profiles.
@@ -167,6 +207,44 @@ export interface Screen {
   lastSeen?: number /* int64 */;
   online?: boolean;
   playing?: Card;
+  this?: boolean;
+}
+/**
+ * ScreenConfig is GET and PUT /api/screens/{id}/config: what the app on a screen keeps for
+ * that screen (keys, player settings). The screen itself may read and write it, a grown-up
+ * any screen's. It stays when somebody else is picked there, and when the screen is signed
+ * out or removed.
+ */
+export interface ScreenConfig {
+  /**
+   * Rev changes with every write, and a write names the one it was made from. 0: none saved.
+   */
+  rev: number /* int64 */;
+  /**
+   * Config is the app's own: a JSON object of 64 KB at most. The server does not read it.
+   */
+  config: { [key: string]: unknown };
+  updated?: number /* int64 */;
+}
+/**
+ * ScreenConfigWrite is the body of PUT /api/screens/{id}/config: the settings, or the screen
+ * to copy them from.
+ */
+export interface ScreenConfigWrite {
+  rev: number /* int64 */; // as read
+  config?: { [key: string]: unknown };
+  from?: string; // "make it like the bedroom TV": a screen id
+}
+/**
+ * ScreenSetup is one entry of GET /api/screens/configs (adults): a screen whose settings can
+ * be copied.
+ */
+export interface ScreenSetup {
+  id: string;
+  name: string;
+  kind: string;
+  updated: number /* int64 */;
+  gone?: boolean; // it is not signed in anymore
   this?: boolean;
 }
 export interface SetupRequest {
@@ -346,7 +424,37 @@ export interface Scope {
   keys?: string[]; // a person's own lists, from /api/lists and /api/library: the channels in order
 }
 /**
- * GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q. Rows[i]
+ * GuideSync is GET /api/guide/sync?scope&from&hours&since: a whole list with its listings in
+ * one answer, for a screen to keep a copy of. Rows[i] belongs to Channels[i].
+ */
+export interface GuideSync {
+  /**
+   * Tag names what this answer says. Sent back as since=, an unchanged one is a 304.
+   */
+  tag: string;
+  scope: string;
+  from: number /* int64 */;
+  to: number /* int64 */;
+  channels: GuideChannel[];
+  rows: model.Program[][];
+}
+/**
+ * Hidden is GET /api/hidden: what this person hid. DELETE /api/hidden/{key} brings one back.
+ */
+export interface Hidden {
+  channels: Card[]; // by number; one the lists have lost has only its key and name
+  groups: HiddenGroup[]; // by name
+}
+/**
+ * HiddenGroup is one of the provider's groups that somebody hid.
+ */
+export interface HiddenGroup {
+  key: string; // "group:USA | NEWS"
+  name: string;
+  count: number /* int */; // channels the lists have in it now
+}
+/**
+ * GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q&sort&all. Rows[i]
  * belongs to Channels[i].
  */
 export interface GuideWindow {
@@ -355,11 +463,25 @@ export interface GuideWindow {
   to: number /* int64 */;
   offset: number /* int */;
   total: number /* int */;
-  version: number /* int64 */; // snapshot id; a change means refetch
+  held?: number /* int */; // left out by their languages and what they hid; all=1 has them
+  version: number /* int64 */; // names the list its places point into; a change means refetch
   first?: number /* int64 */; // what the whole guide holds: its earliest start
   last?: number /* int64 */; // and its latest end
   channels: GuideChannel[];
   rows: model.Program[][];
+}
+/**
+ * GuidePlace is GET /api/guide/place: the row a channel is on in a list of the guide, so
+ * that a screen can jump there. The list is the one GET /api/guide pages through when it is
+ * asked with the same scope, sort, all, q, from and hours.
+ */
+export interface GuidePlace {
+  scope: string;
+  index: number /* int */; // from 0: an offset of GET /api/guide
+  total: number /* int */;
+  key: string;
+  number?: number /* int */;
+  version: number /* int64 */; // as GuideWindow has it: another one than the pages' means they are old
 }
 export interface GuideChannel {
   key: string;
@@ -881,6 +1003,16 @@ export interface Caps {
   channels?: number /* int */; // of sound that come out of it; absent means two
   tallest?: number /* int */; // the most lines it decodes smoothly, when that is more than it shows
 }
+/**
+ * DefaultStillHours is when "Still watching?" is asked unless somebody chose otherwise, and
+ * MaxStillHours the longest that can be chosen.
+ */
+export const DefaultStillHours = 4;
+/**
+ * DefaultStillHours is when "Still watching?" is asked unless somebody chose otherwise, and
+ * MaxStillHours the longest that can be chosen.
+ */
+export const MaxStillHours = 8;
 export interface PlayRequest {
   target: Target;
   caps: Caps;
@@ -902,6 +1034,11 @@ export interface PlayRequest {
    * is saved whatever becomes of this request.
    */
   last?: Beat;
+  /**
+   * Still is this screen's own choice of when to ask "Still watching?", in hours, 0 never; it
+   * is sent with every play. Absent: the person's (Prefs.StillHours).
+   */
+  still?: number /* int */;
 }
 /**
  * Session is 200 from POST /api/play.
@@ -1222,8 +1359,9 @@ export interface Stopped {
 export interface Changed {
   /**
    * "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "all" after
-   * events were missed: refetch whatever is on screen.
+   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "config":
+   * somebody else wrote this screen's settings; "all" after events were missed: refetch
+   * whatever is on screen.
    */
   what: string;
   key?: string;
@@ -1329,6 +1467,11 @@ export interface House {
    * into foreign ones at night.
    */
   details: boolean;
+  /**
+   * Expires is when the subscription ends, unix seconds, by the provider's own account; left
+   * out when it has not said (behind Dispatcharr only the provider's own login does). Read only.
+   */
+  expires?: number /* int64 */;
   /**
    * Ear is why the house cannot listen to films whose files name no language, in a sentence;
    * empty when it can. Never saved.

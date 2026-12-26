@@ -4,6 +4,18 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A screen can ask where a channel is in a list of the guide (`GET /api/guide/place`, by key or by number), to jump there in a list of thousands without reading up to it.
+- The guide no longer shows a channel twice and leaves another out when the list changes while it is scrolled, as when it is sorted by most watched and something is saved on a phone: the answer's `version` now changes with the list, and the screen reads it again.
+- A provider login that is set only in part (`TALLYLAMP_PROVIDER_*`) no longer keeps the server from connecting. The log says which setting is missing.
+- "Still watching?" is now also asked in a row of episodes that play by themselves: the next one no longer starts the count again.
+- "Still watching?" can be asked after 1 to 8 hours or never, chosen by each person ("Still watching?" in Settings) or for one screen (Settings, This screen). It stays at 4 hours until somebody chooses.
+- Grown-ups see when the subscription ends and hear of it two weeks and three days before. The date is the provider's own: behind Dispatcharr that needs the provider's login, since Dispatcharr itself always says 90 days from now.
+- The house can give its TV app: a `tallylamp.apk` copied into the app folder is offered to every screen with its version and hash, at `/api/app/tallylamp.apk`. The start answer says the level of the API and the oldest app build it serves.
+- The server keeps the channels each screen watched, and "Open on the last channel" now does what it says: the app opens on it when the line is free or already showing it.
+- A screen can take a whole list with its listings in one answer (`/api/guide/sync`), up to 48 hours, to keep a copy of the guide on the box. It costs nothing while the copy is current.
+- The guide has "All channels", every channel of the house in number order, with a person's languages and hidden channels respected and a way to see everything (`all=1`). Lists can be put in order by name, by the provider's order, by when a channel was added, or by what a person watches (`sort=`). Paging stays fast with 10,000 channels, and each person's lists are worked out once per reading of the lists.
+- What a person hid can be listed (`GET /api/hidden`), channels and groups with their names, so that any app can bring a hidden group back.
+- A screen keeps its own settings on the server (`/api/screens/{id}/config`): an app's keys and player settings survive another person, a sign-out and a new box, can be copied from one screen to another, and go into the export.
 - Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
   80 titles at most a night) and looks for subtitles burned into the picture. The title page says how it is known: "Korean, by the sound of it, with English subtitles in the picture". What is spoken in a
   language of yours plays as heard, what has no sound or subtitles you can follow leaves the lists, and what it cannot tell stays as before. Only English words can be read in the picture.

@@ -768,6 +768,22 @@ func (s *Store) History(ctx context.Context, profile string, before int64, limit
 	return all[:n], n < len(all), nil
 }
 
+// ChannelSeconds is how long somebody watched each channel, by its key, in the year history is
+// kept.
+func (s *Store) ChannelSeconds(ctx context.Context, profile string) (map[string]float64, error) {
+	out := map[string]float64{}
+	err := s.query(ctx, func(r *sql.Rows) error {
+		var key string
+		var secs float64
+		if err := r.Scan(&key, &secs); err != nil {
+			return err
+		}
+		out[key] += secs
+		return nil
+	}, "SELECT key, SUM(secs) FROM history WHERE profile = ? AND key >= 'c:' AND key < 'c;' GROUP BY key", profile)
+	return out, err
+}
+
 // LastWatched is the newest entry of a kind, such as "channel".
 func (s *Store) LastWatched(ctx context.Context, profile, kind string) (Watched, error) {
 	got, err := s.watched(ctx, "WHERE profile = ? AND json_extract(snap, '$.kind') = ? ORDER BY at DESC, id DESC LIMIT 1", profile, kind)

@@ -212,7 +212,10 @@ func (houseStore) Tracks(context.Context, string, string) (api.TracksChoice, err
 	return api.TracksChoice{}, nil
 }
 func (houseStore) SaveTracks(context.Context, string, string, api.TracksChoice) error { return nil }
-func (houseStore) Prefs(context.Context, string) (api.Prefs, error)                   { return api.Prefs{}, nil }
+func (houseStore) Prefs(context.Context, string) (api.Prefs, error) {
+	return api.Prefs{StillHours: api.DefaultStillHours}, nil // as a house that chose nothing
+}
+func (houseStore) SaveScreenChannel(context.Context, string, string, time.Time) error { return nil }
 func (houseStore) Place(context.Context, string, string) (play.Place, bool, error) {
 	return play.Place{}, false, nil
 }

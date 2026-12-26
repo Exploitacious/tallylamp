@@ -23,6 +23,7 @@ const HouseSetting = "house"
 func (s *Server) accountRoutes() {
 	s.Handle("GET /api/boot", s.getBoot)
 	s.Handle("GET /api/health", s.health)
+	s.Handle("GET /api/app/tallylamp.apk", s.getApp)
 	s.Handle("POST /api/setup/test", s.setupTest)
 	s.Handle("POST /api/setup", s.setup)
 	s.Handle("POST /api/signin", s.signIn)
@@ -47,7 +48,7 @@ func apiProfile(p store.Profile) Profile {
 
 func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error) {
 	b := Boot{Name: "Tallylamp", Build: s.web.build, State: "signed-out", Away: who.Away, Now: s.now().Unix(), Demo: s.demo,
-		Catalog: Catalog{State: "empty"}}
+		Catalog: Catalog{State: "empty"}, API: APILevel, OldestApp: OldestApp, App: s.appOffer()}
 	done, err := s.auth.SetUp(ctx)
 	if err != nil {
 		return b, err
@@ -89,6 +90,9 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		return b, err
 	}
 	b.Prefs = &prefs
+	if b.Recent, err = s.recent(ctx, who); err != nil {
+		return b, err
+	}
 	if s.parts.Line != nil {
 		b.Line = s.parts.Line.Line(who.Viewer())
 	}
@@ -102,6 +106,25 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		b.Home = home
 	}
 	return b, nil
+}
+
+// recent is what this screen watched lately, last first. What the catalog no longer knows, or
+// this person may not see, is left out.
+func (s *Server) recent(ctx context.Context, who Who) ([]Card, error) {
+	if s.parts.Catalog == nil {
+		return nil, nil
+	}
+	keys, err := s.st.ScreenChannels(ctx, who.Screen.ID)
+	if err != nil {
+		return nil, err
+	}
+	var out []Card
+	for _, key := range keys {
+		if item, ok := s.parts.Catalog.Item(s.st.Resolve(key), who.Sees()); ok {
+			out = append(out, item.Card)
+		}
+	}
+	return out, nil
 }
 
 func (s *Server) writeBoot(w http.ResponseWriter, r *http.Request, who Who, withHome bool) error {
@@ -122,6 +145,32 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request, _ Who) error {
 		return WriteJSON(w, r, http.StatusServiceUnavailable, Health{Version: s.version})
 	}
 	return WriteJSON(w, r, http.StatusOK, Health{OK: true, Version: s.version})
+}
+
+// ---- the TV app ----
+
+func (s *Server) appOffer() *AppOffer {
+	info, ok := s.apps.Offer()
+	if !ok {
+		return nil
+	}
+	return &AppOffer{VersionCode: info.VersionCode, VersionName: info.VersionName, Size: info.Size, SHA256: info.SHA256}
+}
+
+// getApp gives the TV app: the file somebody copied into the app folder.
+func (s *Server) getApp(w http.ResponseWriter, r *http.Request, _ Who) error {
+	f, info, ok := s.apps.Open()
+	if !ok {
+		return fail(http.StatusNotFound, "no_app", "This Tallylamp has no app to give.")
+	}
+	defer f.Close()
+	h := w.Header()
+	h.Set("Content-Type", "application/vnd.android.package-archive")
+	h.Set("Content-Disposition", `attachment; filename="tallylamp.apk"`)
+	h.Set("ETag", `"`+info.SHA256+`"`)
+	h.Set("Cache-Control", "private, no-cache")
+	http.ServeContent(w, r, "", info.Modified, f) // ranges, so that a broken download goes on
+	return nil
 }
 
 // ---- first run ----
@@ -426,7 +475,7 @@ func ReadPrefs(ctx context.Context, st *store.Store, profile string) (Prefs, err
 		return Prefs{}, err
 	}
 	p := Prefs{Theme: "dark", Density: "auto", Languages: house.Languages, Subtitles: "auto", SubtitlesWhen: "always", Picture: "best", Sound: "surround", SubtitleSize: 100, SubtitleBack: "box",
-		AutoNext: true, SkipBack: 10, SkipAhead: 30, Follow: "read"}
+		AutoNext: true, SkipBack: 10, SkipAhead: 30, Follow: "read", StillHours: DefaultStillHours}
 	if len(p.Languages) == 0 {
 		p.Languages = []string{"en"}
 	}
@@ -468,6 +517,8 @@ func checkPrefs(p Prefs) error {
 		return badRequest("That subtitle background doesn't exist.")
 	case p.SkipBack < 5 || p.SkipBack > 120 || p.SkipAhead < 5 || p.SkipAhead > 600:
 		return badRequest("Skip back takes 5 to 120 seconds and skip ahead 5 to 600.")
+	case p.StillHours < 0 || p.StillHours > MaxStillHours:
+		return badRequest("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
 	case len(p.HomeRows) > 40 || slices.ContainsFunc(p.HomeRows, func(r string) bool { return len(r) > 80 }):
 		return badRequest("That is too many home rows.")
 	}

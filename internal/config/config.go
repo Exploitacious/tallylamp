@@ -27,6 +27,7 @@ type Config struct {
 	Listen         string         // host:port
 	DataDir        string         // database, artwork cache, exports
 	MediaDir       string         // reel, films, recordings
+	AppDir         string         // the TV app to give (tallylamp.apk); "app" in DataDir by default
 	BasePath       string         // "/" or "/tv/": always slashed at both ends
 	PublicURL      *url.URL       // nil when unset
 	Hosts          []string       // extra names the server answers to
@@ -111,6 +112,7 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 		listen  = fs.String("listen", env("LISTEN", ":9292"), "address to listen on (TALLYLAMP_LISTEN)")
 		data    = fs.String("data", env("DATA", "./data"), "database and cache directory (TALLYLAMP_DATA)")
 		media   = fs.String("media", env("MEDIA", "./media"), "reel, film and recording directory (TALLYLAMP_MEDIA)")
+		appDir  = fs.String("app-dir", env("APP_DIR", ""), "folder with tallylamp.apk, the TV app to give; \"app\" in the data directory when empty (TALLYLAMP_APP_DIR)")
 		base    = fs.String("base-path", env("BASE_PATH", ""), "path the app is served under (TALLYLAMP_BASE_PATH)")
 		public  = fs.String("public-url", env("PUBLIC_URL", ""), "address people type, such as https://tv.example.net (TALLYLAMP_PUBLIC_URL)")
 		hosts   = fs.String("hosts", env("HOSTS", ""), "extra host names to answer to, comma separated (TALLYLAMP_HOSTS)")
@@ -126,6 +128,10 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 
 	c := Config{Listen: *listen, DataDir: *data, MediaDir: *media, Demo: *demo, GPU: renderNode(*gpu),
 		Ear: Ear{Hear: env("HEAR", ""), Model: env("HEAR_MODEL", ""), Tesseract: env("TESSERACT", "")}}
+	c.AppDir = *appDir
+	if c.AppDir == "" {
+		c.AppDir = filepath.Join(c.DataDir, "app")
+	}
 	var errs []error
 	fail := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 
