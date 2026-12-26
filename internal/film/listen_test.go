@@ -108,14 +108,12 @@ func TestListen(t *testing.T) {
 			if l.live.Load() != 0 {
 				t.Error("the line was not given back")
 			}
+			if len(l.asked) != 1 {
+				t.Errorf("the line was asked for %d times", len(l.asked))
+			}
 			// Two places of 30 s of 600 s, the index and a little beyond each.
 			if n := p.served.Load(); n > is.Size()*2/5 {
 				t.Errorf("%d of %d bytes were fetched for two places", n, is.Size())
-			}
-			for _, a := range l.asked {
-				if a != model.PriPerson && a != model.PriFetch {
-					t.Error("an odd priority", a)
-				}
 			}
 			if _, over := p.seen(); over > 0 {
 				t.Error("two connections at once")

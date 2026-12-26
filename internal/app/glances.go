@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -245,9 +246,14 @@ func (a *App) lookIntoFilms(ctx context.Context) {
 	if _, err := a.cfg.Store.Setting(ctx, glancesName, &g.at); err != nil {
 		a.cfg.Log.Warn("app: which films were looked into was not read", "err", err)
 	}
-	if err := a.cfg.Ear.Check(ctx); err == nil {
+	err := a.cfg.Ear.Check(ctx)
+	if err == nil && !works(cmp.Or(a.cfg.FFmpeg, "ffmpeg")) { // without it nothing is taken out of a film
+		err = recognize.ErrMissing
+	}
+	switch {
+	case err == nil:
 		g.nameless, g.listen = a.Catalog.Nameless, a.newListener(a.cfg.Ear).listen
-	} else if ctx.Err() == nil {
+	case ctx.Err() == nil:
 		a.deaf(err)
 	}
 	g.run(ctx)
