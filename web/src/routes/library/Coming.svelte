@@ -66,7 +66,7 @@
           label="Cancel {r.card.title}, {dayName(r.start, now)}"
           size="s"
           tabindex={-1}
-          onclick={() => remove(r)}
+          onclick={() => void remove(r)}
         />{/if}
     </li>
   {/each}

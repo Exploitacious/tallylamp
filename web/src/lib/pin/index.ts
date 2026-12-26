@@ -15,10 +15,13 @@ export function question(code: string, method: string): string | undefined {
   return undefined;
 }
 
-/** What was pressed: a play request has a target, a recording a channel. */
-export function keyOf(body: unknown): string | undefined {
+/**
+ * What a PIN is typed for, which a screen that asks every time has to say: the server names it, also for what goes by a number alone
+ * (a recording, a jump in what plays) and has no body. Else it is what was pressed: a play request has a target, a recording a channel.
+ */
+export function keyOf(body: unknown, said?: ErrorBody): string | undefined {
   const b = body as { target?: { key?: string }; channel?: string } | undefined;
-  return b?.target?.key ?? b?.channel;
+  return said?.key ?? b?.target?.key ?? b?.channel;
 }
 
 /** Asks for the PIN. True when it was right, and what was refused can be asked for again. */
@@ -29,7 +32,7 @@ export async function asked(err: ErrorBody, method: string, body: unknown): Prom
   }
   const label = question(err.code, method);
   if (!label) return false;
-  return askPin(label, err.code === 'locked' ? 'channels' : 'settings', keyOf(body));
+  return askPin(label, err.code === 'locked' ? 'channels' : 'settings', keyOf(body, err));
 }
 
 /** One pad at a time: whoever else needs the PIN meanwhile gets the same answer. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiError, invalidate, session } from '../api';
+  import { ApiError, resync, session } from '../api';
   import { later } from '../api/later';
   import { closesIn } from '../channels/words';
   import { clock } from '../clock.svelte';
@@ -31,8 +31,7 @@
   /** What is open has changed: by the PIN, or because its time is over. */
   function look() {
     void session.refresh();
-    if (what === 'channels')
-      invalidate('guide', 'home', 'scopes', 'channel', 'recordings', 'library', 'events', 'search');
+    if (what === 'channels') resync();
   }
 </script>
 

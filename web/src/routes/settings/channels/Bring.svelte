@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invalidate, notices, session, type BringMatch, type BroughtRow } from '../../../lib/api';
   import { later } from '../../../lib/api/later';
-  import { amount, open, result, rowId, type Chosen } from '../../../lib/channels/bring';
+  import { about, amount, open, result, rowId, which, type Chosen } from '../../../lib/channels/bring';
   import { many } from '../../../lib/format/words';
   import { Button, Select } from '../../../lib/ui';
   import Item from '../Item.svelte';
@@ -53,7 +53,7 @@
     {#each list as r, k (k)}
       <li>
         <span class="t-label cut">{r.said}</span>
-        {#if r.how === 'sure'}<span class="t-small ink-2 cut">{r.cards?.[0]?.title}</span>
+        {#if r.how === 'sure'}<span class="t-small ink-2 cut">{r.cards?.map(which).join('')}</span>
         {:else if r.how === 'none'}<span class="t-small ink-3">Not here</span>
         {:else}
           <Select
@@ -64,7 +64,7 @@
               ...(r.cards ?? []).map((c) => ({
                 value: c.key,
                 label: c.title,
-                note: [c.number, c.sub].filter(Boolean).join(', '),
+                note: about(c),
               })),
               { value: '', label: 'None of these' },
             ]}
@@ -82,7 +82,7 @@
   <Item
     id="bring"
     title="Favorites from another app"
-    note="Names or numbers, one a line. An M3U playlist or a JSON file works too. It is read once and not kept."
+    note="Names, or channel numbers, one a line. An M3U playlist or a JSON file works too. It is read once and not kept."
   >
     <textarea class="t-body" rows="8" aria-label="Favorites" placeholder="US - CNN HD" bind:value={text}></textarea>
     <div class="do">

@@ -555,6 +555,10 @@ export const marks = new Marks();
 
 // ---- wiring: events from the server into the stores ----
 
+/**
+ * What is old after a change of each kind. An empty one is about this screen or person, which the start answer tells; a word that is
+ * not here is about nearly everything: channels, locks, people.
+ */
 export const STALE: Record<string, string[]> = {
   favorites: ['library', 'home', 'scopes', 'guide'],
   progress: ['library', 'home', 'title', 'history'],
@@ -569,7 +573,8 @@ export const STALE: Record<string, string[]> = {
   taste: ['taste', 'home', 'shelves', 'title', 'browse'],
   prefs: [],
   screens: ['screens'],
-  channels: ['library', 'home', 'guide', 'scopes', 'channel'],
+  guides: ['guides'],
+  config: [],
 };
 
 export function wire(): () => void {
@@ -596,15 +601,15 @@ export function wire(): () => void {
     events.on('catalog', (c) => {
       const was = session.boot?.catalog.updated;
       if (session.boot) session.boot = { ...session.boot, catalog: c };
-      if (c.state === 'ready' && c.updated !== was)
-        invalidate('home', 'guide', 'scopes', 'events', 'browse', 'shelves', 'title', 'search', 'house');
+      if (c.state === 'ready' && c.updated !== was) resync(); // a new reading of the lists
     }),
     events.on('title', (t) => invalidate(`title/${t.key}`)),
     events.on('changed', (c) => {
       marks.forget(c.what, c.key);
-      if (c.what === 'prefs' || c.what === 'profiles' || c.what === 'locks' || c.what === 'all') void session.refresh();
-      if (c.what === 'all') resync();
-      else invalidate(...(STALE[c.what] ?? []));
+      const old = STALE[c.what];
+      if (!old?.length) void session.refresh();
+      if (old) invalidate(...old);
+      else resync();
     }),
   ];
   const leaving = () => marks.flush();

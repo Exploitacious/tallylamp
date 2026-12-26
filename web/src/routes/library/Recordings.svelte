@@ -226,7 +226,7 @@
                   label="Take {r.card.title} off the list"
                   size="s"
                   tabindex={-1}
-                  onclick={() => remove(r)}
+                  onclick={() => void remove(r)}
                 />{/if}
             </li>
           {/each}

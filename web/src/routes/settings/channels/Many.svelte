@@ -28,7 +28,8 @@
   const load = $derived.by(() => {
     const [s, w, b] = [scope, q, bare];
     return new Pages<GuideChannel>(async (offset, limit, o) => {
-      const g = await api.guide({ scope: s, q: w, bare: b, offset, limit, hours: 1 }, o);
+      // By names, as the change of all of them goes: what is on would be other channels a minute later.
+      const g = await api.guide({ scope: s, q: w, names: true, bare: b, offset, limit, hours: 1 }, o);
       return { total: g.total, items: g.channels };
     });
   });

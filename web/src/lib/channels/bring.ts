@@ -1,4 +1,4 @@
-import type { BringMatch, Brought, BroughtRow } from '../api/types';
+import type { BringMatch, Brought, BroughtRow, Card } from '../api/types';
 
 /** What somebody chose for the rows that could be several things: the key of a channel, or '' for none of them. */
 export type Chosen = Record<string, string>;
@@ -6,6 +6,10 @@ export const rowId = (list: number, row: number): string => `${list}/${row}`;
 
 const keyOf = (r: BroughtRow, chosen: string | undefined): string | undefined =>
   r.how === 'sure' ? r.key : chosen || undefined;
+
+/** Its number here and its city or country: several channels have one name, also where only one of them was taken for it. */
+export const about = (c: Card): string => [c.number, c.sub].filter(Boolean).join(', ');
+export const which = (c: Card): string => [c.title, about(c)].filter(Boolean).join(', ');
 
 /** How many rows still wait for a choice. */
 export function open(m: BringMatch, chosen: Chosen): number {

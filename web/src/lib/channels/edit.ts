@@ -1,10 +1,19 @@
-import { invalidate, notices } from '../api';
+import { notices, resync } from '../api';
 import { later } from '../api/later';
-import type { ChannelChange, ChannelsChange, ChannelsChanged } from '../api/types';
+import type { ChannelChange, ChannelsChange, ChannelsChanged, Group, GroupChange } from '../api/types';
 
-/** Everything that shows a channel. */
-export const channelsChanged = () =>
-  invalidate('guide', 'scopes', 'channel', 'home', 'library', 'search', 'lists', 'recordings');
+/**
+ * A channel has another name, or is locked, or open: nearly every answer shows channels or what is on them, so all of them are old, here
+ * as on the other screens (`wire`) and after a PIN. A list of those it concerns would miss the next one.
+ */
+export const channelsChanged = resync;
+
+/** A group of the house that was deleted, for making it again: as it was, its lock too. */
+export const again = (g: Group): GroupChange => ({
+  name: g.name,
+  keys: g.keys ?? [],
+  ...(g.locked ? { locked: true } : {}),
+});
 
 /** Does something to channels and says what else came of it, such as to the one that had the number. True when it was done. */
 export async function doing(work: () => Promise<ChannelsChanged>, say?: string): Promise<boolean> {

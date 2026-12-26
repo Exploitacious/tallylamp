@@ -155,6 +155,8 @@ export interface GuideQuery {
   from?: number;
   hours?: number;
   q?: string;
+  /** `q` is for names, numbers and cities, and not for what is on. */
+  names?: boolean;
 }
 export interface BrowseQuery {
   /** What is in the file, in a copy the person understands. */

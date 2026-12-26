@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ApiError, notices, type Group, type GroupName, type GroupRules } from '../../../lib/api';
   import { later, laterData } from '../../../lib/api/later';
-  import { channelsChanged } from '../../../lib/channels/edit';
+  import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
   import { Button, Field, Icon, menu, Select, Switch } from '../../../lib/ui';
   import Item from '../Item.svelte';
@@ -11,7 +11,15 @@
   const groups = $derived(page.data?.groups ?? []);
   const rules = $derived(page.data?.rules);
   const own = $derived(groups.filter((g) => g.kind === 'house'));
-  const others = $derived(groups.filter((g) => g.kind !== 'house' && g.kind !== 'lineup'));
+  const others = $derived(groups.filter((g) => g.kind !== 'house' && g.kind !== 'lineup' && !g.gone));
+  /** The provider has no such group any more. Its lock may hold for channels that are elsewhere now, or for nothing. */
+  const lost = $derived(groups.filter((g) => g.gone));
+  const holds = (g: Group): string =>
+    !g.locked
+      ? 'Its new name has nothing to stand on'
+      : g.count
+        ? `Its lock is on ${many(g.count, 'channel')} in other groups now`
+        : 'Its lock is on no channel that is here, only on what was recorded and watched';
   let all = $state(false);
 
   async function run(work: () => Promise<unknown>, say?: string) {
@@ -81,7 +89,7 @@
                 notices.say(`${g.name} is gone.`, {
                   action: {
                     label: 'Undo',
-                    run: () => void run(() => later.addGroup({ name: g.name, keys: g.keys ?? [] })),
+                    run: () => void run(() => later.addGroup(again(g))),
                   },
                 }),
             ),
@@ -154,6 +162,30 @@
     <Button type="submit" icon="plus" disabled={!made.trim()}>Make it</Button>
   </form>
 </Item>
+{#if lost.length}
+  <Item
+    id="groups-lost"
+    title="Groups the provider no longer has"
+    note="What you changed about them is kept, in case they come back."
+  >
+    <ul data-nav="list">
+      {#each lost as g (g.id)}
+        <li>
+          <span class="words">
+            <span class="t-label cut">
+              {g.name}
+              {#if g.locked}<Icon name="lock" size={0.875} />{/if}
+            </span>
+            <span class="t-small ink-2">{holds(g)}</span>
+          </span>
+          <Button size="s" onclick={() => void run(() => later.dropGroup(g.id), `${g.name} is off the list.`)}>
+            {g.locked ? 'Take the lock off' : 'Forget it'}
+          </Button>
+        </li>
+      {/each}
+    </ul>
+  </Item>
+{/if}
 <Item id="groups-order">
   <Select
     label="Order of the groups"

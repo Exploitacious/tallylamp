@@ -23,6 +23,11 @@ export interface Error {
 export interface ErrorBody {
   code: string; // stable, snake_case
   message: string;
+  /**
+   * Key comes with "locked": what a grown-up's PIN is to be typed for (Unlock.Key). With that the same request
+   * is let through.
+   */
+  key?: string;
 }
 /**
  * APILevel is the version of this contract, in Boot.API. Raise it only when a change would
@@ -578,6 +583,11 @@ export interface Group {
   adult?: boolean;
   locked?: boolean;
   hidden?: boolean; // for whoever asks
+  /**
+   * Gone: the provider lists no such group any more, and none that has its channels. What the house changed about it is still kept, and
+   * its lock holds for the Count channels of it that are elsewhere now, and for what was recorded of the others. DELETE takes it off.
+   */
+  gone?: boolean;
   keys?: string[]; // of a group of the house: its channels in order, those that are away too
 }
 /**
