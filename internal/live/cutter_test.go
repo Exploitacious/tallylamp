@@ -433,7 +433,7 @@ func TestShorterForAScreenThatTakesIt(t *testing.T) {
 
 // holds is how many bytes of a stream a cutter has in its hands.
 func holds(c *cutter) (n int) {
-	for _, list := range [][]held{c.queue, c.stray, c.more} {
+	for _, list := range waits(c) {
 		for _, h := range list {
 			n += len(h.raw)
 		}
@@ -506,6 +506,80 @@ func TestNoFloodFillsTheMemory(t *testing.T) {
 			}
 			if s.c.spilled.units > 0 != tc.drops || s.c.spilled.bytes < int64(s.c.spilled.units) {
 				t.Errorf("%+v is said to be left out", s.c.spilled)
+			}
+		})
+	}
+}
+
+// waits are the lists of a cutter in which units wait for their picture.
+func waits(c *cutter) map[string][]held {
+	return map[string][]held{"sound": c.queue.units, "sound of another time": c.stray.units, "other tracks": c.more.units}
+}
+
+// Whichever way a unit gets into one of the lists that wait for a picture, it counts there. A source that starts over again and
+// again takes all of them: what came in the meantime joins the rest, and what a piece had goes back.
+func TestEveryWayInCounts(t *testing.T) {
+	const from, step = 100 * second, second / 25
+	video, audio := &ts.Stream{PID: 0x100, Type: 0x1b, Codec: ts.H264}, &ts.Stream{PID: 0x101, Type: 0x81, Codec: ts.AC3}
+	other := &ts.Stream{PID: 0x102, Type: 0x81, Codec: ts.AC3}
+	raw := ts.AppendPES(nil, audio.PID, 0, make([]byte, 60<<10))
+	picture := func(at int64, key ts.Key) *ts.Unit {
+		return &ts.Unit{Kind: ts.Video, Raw: raw[:ts.PacketSize], PTS: at, DTS: at, PCR: ts.NoTime, Key: key, Params: key == ts.ClosedKey, Fields: 2}
+	}
+	nth := int64(0)
+	sounds := func(n int64, at int64) (out []*ts.Unit) { // of both tracks, each a little later than the last
+		for range n {
+			nth++
+			out = append(out, &ts.Unit{Kind: ts.Audio, Raw: raw, PTS: at + nth, DTS: at + nth, PCR: ts.NoTime},
+				&ts.Unit{Kind: ts.Extra, Track: other, Raw: raw, PTS: at + nth, DTS: at + nth, PCR: ts.NoTime})
+		}
+		return out
+	}
+	nine := func(from int64) (out []*ts.Unit) {
+		for i := range int64(9) {
+			out = append(out, picture(from+i*step, map[bool]ts.Key{true: ts.ClosedKey, false: ts.NotKey}[i == 0]))
+		}
+		return out
+	}
+	back := picture(from-step, ts.NotKey) // the source starts over, a little before what it had sent
+	for name, tc := range map[string]struct {
+		send func(i int64) []*ts.Unit
+		n    int64
+	}{
+		"as it comes, ahead of its picture": {func(int64) []*ts.Unit { return sounds(1, from+5*second) }, 600},
+		"as it comes, from another time":    {func(int64) []*ts.Unit { return sounds(1, 5000*second) }, 600},
+		"while the source starts over": {func(int64) []*ts.Unit {
+			return append(append([]*ts.Unit{back}, sounds(2, from+5*second)...), nine(from)...)
+		}, 240},
+		"where the time breaks": {func(int64) []*ts.Unit { // what belongs to the new time may be in either list
+			return slices.Concat(sounds(200, from+5*second), sounds(200, from+12*second), nine(from+4*second))
+		}, 1},
+		"back from a piece that begins again": {func(int64) []*ts.Unit {
+			return slices.Concat(sounds(500, from+step), []*ts.Unit{back}, nine(from)[:1])
+		}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSlicer()
+			s.c.Program(&ts.Program{Number: 1, PMT: 0x1000, PCR: 0x100, Video: video, Audio: audio, More: []*ts.Stream{other}})
+			for _, u := range nine(from) {
+				s.c.Unit(u)
+			}
+			for i := range tc.n {
+				for _, u := range tc.send(i) {
+					s.c.Unit(u)
+					for list, units := range waits(s.c) {
+						size := 0
+						for _, h := range units {
+							size += len(h.raw)
+						}
+						if size > maxWaiting || len(units) > maxWaitingUnits {
+							t.Fatalf("round %d: %d MB of %s wait", i, size>>20, list)
+						}
+					}
+				}
+			}
+			if s.c.spilled.units == 0 {
+				t.Error("nothing was left out")
 			}
 		})
 	}
