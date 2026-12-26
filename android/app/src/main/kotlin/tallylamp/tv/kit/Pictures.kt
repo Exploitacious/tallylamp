@@ -105,7 +105,7 @@ private fun Still(card: Card, picture: String, width: Dp, height: Dp, modifier: 
     Box(modifier.size(width, height).clip(shape).background(toneOf(card.tone) ?: tones.bar(card.hue).wash).border(0.5.dp, tones.line, shape)) {
         Art(picture, width, Modifier.fillMaxSize()) {
             if (picture.isEmpty()) Box(Modifier.fillMaxSize().padding(look.space.s12), Alignment.BottomStart) {
-                Words(card.title, style = look.type.head, lines = if (height > width) 5 else 3)
+                Words(card.title, style = if (width < 116.dp) look.type.cell else look.type.head, lines = if (height > width) 5 else 3)
             }
         }
         val p = card.progress

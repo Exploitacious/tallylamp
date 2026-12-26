@@ -37,6 +37,7 @@ import tallylamp.core.wire.Line
 import tallylamp.core.wire.Prefs
 import tallylamp.tv.kit.Gallery
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.cards.Catalogue
 import tallylamp.tv.play.soundOut
 
 /** How this screen stands with its house. */
@@ -104,6 +105,9 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     /** The channels Up and Down go through, with what is on them. Null until the house has given it; then the tuner goes by the neighbours the server names. */
     val lineup: StateFlow<Lineup?> = lists.asStateFlow()
+
+    /** What the pages about films, games and what somebody keeps have asked, and what was said on them. */
+    val catalogue by lazy { Catalogue(tv, this, scope) }
 
     init {
         tune()
@@ -308,6 +312,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             is HouseEvent.Told -> tv.commanded(e.command)
             else -> Unit // the tuner's, or from a newer house
         }
+    }
+
+    /** Somebody changed that here, which the house does not tell this screen again: every page that shows it asks anew ([changed]). */
+    fun did(what: String) {
+        if (what in setOf("favorites", "lists", "hidden")) scope.launch { list(tv.known.list, anew = false) }
+        news.tryEmit(what)
     }
 
     private fun say(words: String, kind: String) = tv.notices.say(words, kindOf(kind))

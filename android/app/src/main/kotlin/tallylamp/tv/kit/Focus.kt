@@ -34,8 +34,8 @@ class FocusMemory(private val saved: MutableState<String?>) {
 
     private val here = LinkedHashMap<String, Thing>()
 
-    /** What a page begins with: what says so, or else what came first. */
-    private val first: String? get() = (here.entries.firstOrNull { it.value.begins } ?: here.entries.firstOrNull())?.key
+    /** What a page begins with: what says so, or else what came first. The menu at the side is on every page, and none begins with it while anything else may still come. */
+    private val first: String? get() = (here.entries.firstOrNull { it.value.begins } ?: here.entries.firstOrNull { !it.key.startsWith(MENU) } ?: here.entries.firstOrNull())?.key
 
     /** What had focus before a sheet lay over it, or before the page was away: whatever gets focus by itself in between does not count. */
     private var parked: String? = saved.value
@@ -67,8 +67,27 @@ class FocusMemory(private val saved: MutableState<String?>) {
         saved.value = name
     }
 
+    /** Focus is on its way to something by its name. Whatever else it gets into then was not what somebody wanted ([Rail]). */
+    internal var goes = false
+        private set
+
     /** False when nothing of that name is on the screen. */
-    fun go(name: String): Boolean = here[name]?.requester?.requestFocus() ?: false
+    fun go(name: String): Boolean {
+        goes = true
+        return try {
+            val to = here[name]?.requester
+            // A row that has a place of its own to begin at (Modifier.focusRestorer) sends whoever comes in there. Asked a second time they are in it already, and it lets them go where they want.
+            if (to?.requestFocus() != true) false else last == name || to.requestFocus()
+        } finally {
+            goes = false
+        }
+    }
+
+    /** What had focus is gone for good, and this stands in its place: focus goes there, now or when the sheet over this page is closed. */
+    fun instead(name: String) {
+        saved.value = name
+        if (open) go(name) else parked = name
+    }
 
     internal fun park() {
         parked = last
@@ -83,12 +102,16 @@ class FocusMemory(private val saved: MutableState<String?>) {
             if (to != null && go(to)) return
             if (to != null && n < GONE_AFTER) continue
             if (to != null && alive) return
+            if (n < PATIENCE - 1 && first?.startsWith(MENU) != false && last?.startsWith(MENU) != false) continue
             if (first?.let(::go) == true || alive) return
         }
     }
 
     private companion object {
         const val PATIENCE = 60
+
+        /** The names of what is in the menu ([Rail]). */
+        const val MENU = "rail/"
 
         /** Frames after which what had focus is taken to be gone for good. */
         const val GONE_AFTER = 8

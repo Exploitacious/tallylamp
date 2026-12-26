@@ -1,28 +1,420 @@
 package tallylamp.tv.search
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import tallylamp.core.browse.Answers
+import tallylamp.core.browse.Board
+import tallylamp.core.browse.Do
+import tallylamp.core.browse.Finder
+import tallylamp.core.browse.FinderHouse
+import tallylamp.core.browse.Letters
+import tallylamp.core.browse.Looked
+import tallylamp.core.browse.Menus
+import tallylamp.core.browse.Say
 import tallylamp.core.pages.Page
-import tallylamp.tv.frame.PageFrame
+import tallylamp.core.settings.All
+import tallylamp.core.tune.Phase
+import tallylamp.core.browse.id
+import tallylamp.core.wire.Card
+import tallylamp.tv.cards.Browsing
+import tallylamp.tv.cards.CardTile
+import tallylamp.tv.cards.Facts
+import tallylamp.tv.cards.Form
+import tallylamp.tv.cards.LocalActs
+import tallylamp.tv.cards.LocalMarked
+import tallylamp.tv.cards.PosterTile
+import tallylamp.tv.cards.chosen
+import tallylamp.tv.cards.iconOf
+import tallylamp.tv.cards.nameOf
+import tallylamp.tv.frame.LocalHub
+import tallylamp.tv.frame.LocalNow
+import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.MainRail
+import tallylamp.tv.frame.SmallPicture
+import tallylamp.tv.kit.Answer
+import tallylamp.tv.kit.Button
+import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Empty
 import tallylamp.tv.kit.Entry
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.LocalFocusMemory
+import tallylamp.tv.kit.Plate
+import tallylamp.tv.kit.Poster
+import tallylamp.tv.kit.Pressable
+import tallylamp.tv.kit.Shelf
+import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.Trouble
+import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.Weight
+import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
-/** Search: the field, by letters or by voice, and the answers beside it. */
+/**
+ * Search. At the left what to look for, by voice or letter by letter; at the right the answers, which grow with every letter and stay in their order: the best one, what is on, what is to
+ * come, channels, movies, shows, people. Right leads to them from the last letter of a line, Down from the last line. Before there is a word, what was looked for lately stands there.
+ */
 @Composable
-fun SearchPage(words: String) {
-    var text by rememberSaveable { mutableStateOf(words) }
-    PageFrame(Page.Search(words), "Search") {
-        Entry(text, { text = it }, { text = it }, Modifier.padding(start = look.space.s24, top = look.space.s16).widthIn(max = 420.dp).focusName("field", begins = true), "Channels, games, movies", Icon.SEARCH)
-        Empty("Answers come here", "Press OK on the field and type, or speak.", Modifier.padding(start = look.space.s4))
+fun SearchPage(page: Page.Search) = Browsing { TheSearch(page) }
+
+private val KEY = 37.dp
+private val PAD = KEY * Letters.WIDE + 4.dp * (Letters.WIDE - 1)
+
+@Composable
+private fun TheSearch(page: Page.Search) {
+    val acts = LocalActs.current
+    val hub = LocalHub.current
+    val space = look.space
+    val memory = LocalFocusMemory.current
+    val scope = rememberCoroutineScope()
+    val client = hub.client
+    val finder = remember {
+        Finder(scope, object : FinderHouse {
+            override suspend fun search(words: String, all: Boolean) = client.search(words, all)
+            override suspend fun numbers(digits: String) = client.numbers(digits)
+        }, page.titles)
+    }
+    var words by rememberSaveable(page.words) { mutableStateOf(page.words) }
+    LaunchedEffect(words) { finder.type(words) }
+    val found by finder.state.collectAsState()
+    var only by rememberSaveable { mutableStateOf(Answers.Only.ALL) }
+    val remembers = chosen(All.Searching.history)
+    val voiceFirst = chosen(All.Searching.voice)
+    val s by hub.tuner.state.collectAsState()
+
+    fun set(to: String) {
+        words = to
+        if (to.isEmpty()) only = Answers.Only.ALL
+    }
+
+    /** Somebody has spoken, and what they want next is an answer: the ring goes to the best one as soon as it is here. */
+    var awaited by remember { mutableStateOf(false) }
+    val listening = rememberListening { heard, last ->
+        set(heard)
+        if (last) awaited = true
+    }
+    LaunchedEffect(awaited, found.settled) {
+        if (!awaited || !found.settled) return@LaunchedEffect
+        for (n in 0 until 30) { // the answers are drawn in one of the next frames
+            withFrameNanos { }
+            if (memory?.go("top") == true) break
+        }
+        awaited = false
+    }
+    // "Begin with the microphone", or the page was opened with the key that is one. Not when somebody comes back to what they had found.
+    var begun by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(page) {
+        if (!begun && page.words.isNotEmpty()) awaited = true // a name was pressed, and what they want is what it leads to
+        if (listening.can && (page.speaks || !begun && voiceFirst && words.isEmpty())) listening.start()
+        begun = true
+    }
+
+    /** What led somewhere is worth offering again. */
+    fun used() {
+        if (remembers) acts.catalogue.looksFor(words)
+    }
+
+    var backHeld by remember { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+            val down = e.type == KeyEventType.KeyDown
+            val typed = e.nativeKeyEvent.unicodeChar.takeIf { it >= 32 }?.toChar()
+            when {
+                // Held, Back takes away the words and not the page: a new search.
+                e.key == Key.Back && down && e.nativeKeyEvent.repeatCount > 0 && words.isNotEmpty() -> {
+                    set("")
+                    memory?.go("key/a")
+                    backHeld = true
+                    true
+                }
+                e.key == Key.Back && backHeld -> true.also { if (!down) backHeld = false }
+                // Pressed here, the key for search listens, and stops listening.
+                e.key == Key.Search -> true.also { if (down && e.nativeKeyEvent.repeatCount == 0) listening.toggle() }
+                e.key == Key.Backspace -> true.also { if (down) set(words.dropLast(1)) }
+                // A real keyboard, or a remote with digits: typing goes on in the field from anywhere. Enter and OK stay what they are.
+                typed != null && !e.nativeKeyEvent.isCtrlPressed && e.key.nativeKeyCode !in OKS -> true.also { if (down) set(words + typed) }
+                else -> false
+            }
+        },
+    ) {
+        Column(Modifier.fillMaxSize().padding(start = space.rail + space.gutterX - space.s32)) {
+            Row(Modifier.fillMaxWidth().padding(start = space.gutterX, end = space.gutterX, top = space.gutterY), Arrangement.spacedBy(space.s12)) {
+                if (listening.can) Mic(listening, begins = voiceFirst)
+                Column(Modifier.weight(1f)) {
+                    Field(words, { set(it) }, listening)
+                    Words(
+                        when {
+                            listening.on -> if (listening.ready) "Speak now" else "One moment"
+                            listening.no.isNotEmpty() -> listening.no
+                            found.slow -> "Still looking"
+                            found.no != null && found.answers != null -> found.no!!.say
+                            found.fixed.isNotEmpty() && found.settled -> "This is what there is for “${found.fixed}”"
+                            else -> ""
+                        },
+                        Modifier.padding(top = space.s4).height(18.dp), look.type.small, look.tones.ink2,
+                    )
+                }
+                if (s.card != null && s.phase != Phase.IDLE) SmallPicture(Modifier.size(160.dp, 90.dp)) else Box(Modifier.width(160.dp))
+            }
+            Row(Modifier.fillMaxSize().padding(top = if (s.card != null && s.phase != Phase.IDLE) 0.dp else space.s4)) {
+                LetterPad(Modifier.padding(start = space.gutterX), begins = !voiceFirst || !listening.can, onKey = { set(words + it) }, onErase = { set(words.dropLast(1)) }, onClear = { set("") }) {
+                    // Down from the last line, and Right from the end of one.
+                    val a = found.answers
+                    if (words.isEmpty() || a == null) memory?.go("first") == true
+                    else memory?.go("top") == true || a.of(only).firstOrNull()?.let { r -> memory?.go("${r.id}/${r.cards[0].id}") } == true || memory?.go("only/${only.name}") == true
+                }
+                Box(Modifier.weight(1f).fillMaxHeight().padding(start = space.s8)) {
+                    val a = found.answers
+                    when {
+                        words.isBlank() -> Before(remembers) { set(it) }
+                        a == null && found.no != null -> Trouble(found.no!!.say, listOf(Answer("Try again", icon = Icon.REFRESH) { finder.again() }), Modifier.padding(space.s24), "The search didn't work")
+                        a == null -> Waiting()
+                        found.empty -> None(found.hidden) { finder.everything() }
+                        else -> Found(a, found, only, { only = it }, ::used) { finder.everything() }
+                    }
+                }
+            }
+        }
+        MainRail(page)
+    }
+}
+
+/** Center, enter and the enter of a number pad: they press, and a keyboard's space is a letter. */
+private val OKS = setOf(23, 66, 160)
+
+@Composable
+private fun Mic(l: Listening, begins: Boolean) {
+    val tones = look.tones
+    Pressable({ l.toggle() }, Modifier.focusName("mic", begins), radius = 20.dp, says = "Speak", align = Alignment.Center) { focused ->
+        Box(
+            Modifier.size(40.dp).drawBehind { if (l.on) drawCircle(tones.lamp.copy(alpha = 0.35f), size.width / 2 * (1f + 0.5f * l.level)) }.background(if (l.on) tones.lamp else if (focused) tones.glass3 else tones.glass2, CircleShape),
+            Alignment.Center,
+        ) { Drawing(Icon.MICROPHONE, size = 20.dp, color = if (l.on) tones.onLamp else tones.ink1) }
+    }
+}
+
+/** What is looked for, large. OK on it brings the box's own keyboard, for whoever likes that better. */
+@Composable
+private fun Field(words: String, onChange: (String) -> Unit, l: Listening) =
+    Entry(words, onChange, onChange, Modifier.focusName("field"), if (l.on) "Listening" else if (l.can) "Say it, or spell it" else "Channels, games, movies", Icon.SEARCH)
+
+/**
+ * Six by six, in the order of the alphabet: nobody has to know a typewriter to find a letter with four arrows. The letters are typed from the list and not from a keyboard of the box, because
+ * that one covers the answers.
+ */
+@Composable
+private fun LetterPad(modifier: Modifier, begins: Boolean, onKey: (Char) -> Unit, onErase: () -> Unit, onClear: () -> Unit, onLeave: () -> Boolean) {
+    fun Modifier.leads(right: Boolean = false, down: Boolean = false) = onPreviewKeyEvent { e -> (right && e.key == Key.DirectionRight || down && e.key == Key.DirectionDown) && e.type == KeyEventType.KeyDown && onLeave() }
+    Column(modifier.width(PAD).focusGroup(), Arrangement.spacedBy(4.dp)) {
+        Letters.KEYS.chunked(Letters.WIDE).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                line.forEachIndexed { i, c -> PadKey("key/$c", "$c", KEY, { onKey(c) }, if (i == line.lastIndex) Modifier.leads(right = true) else Modifier, begins && c == 'a') }
+            }
+        }
+        val third = (PAD - 8.dp) / 3
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            PadKey("key/space", "Space", third, { onKey(' ') }, Modifier.leads(down = true), small = true)
+            PadKey("key/erase", "Erase", third, onErase, Modifier.leads(down = true), small = true)
+            PadKey("key/clear", "Clear", third, onClear, Modifier.leads(right = true, down = true), small = true)
+        }
+    }
+}
+
+@Composable
+private fun PadKey(name: String, label: String, width: Dp, onPress: () -> Unit, modifier: Modifier = Modifier, begins: Boolean = false, small: Boolean = false) {
+    val tones = look.tones
+    Pressable(onPress, modifier.focusName(name, begins), ring = false, says = label, align = Alignment.Center) { focused ->
+        Box(Modifier.size(width, KEY).background(if (focused) tones.focus else tones.glass1, RoundedCornerShape(look.space.control)), Alignment.Center) {
+            Words(if (small) label else label.uppercase(), style = if (small) look.type.label else look.type.head, color = if (focused) tones.onFocus else tones.ink1)
+        }
+    }
+}
+
+/** Before there is a word: what was looked for lately, and some of what can be found, taken from this house. */
+@Composable
+private fun Before(remembers: Boolean, ask: (String) -> Unit) {
+    val acts = LocalActs.current
+    val looked by acts.catalogue.looked.collectAsState()
+    val home = acts.catalogue.home.now()
+    val space = look.space
+    val list = if (remembers) looked.words else emptyList()
+    fun row(id: String) = home?.rows?.firstOrNull { it.id == id }?.cards.orEmpty()
+    val channels = row("favorites").take(8)
+    val tries = remember(home) {
+        val game = (row("on-for-you") + row("tonight")).firstOrNull { it.kind == "event" }?.let { Board.sides(it.title)?.first }
+        val word = row("new-films").firstOrNull { it.title.split(' ').size > 2 }?.title?.split(Regex("\\W+"))?.lastOrNull { it.length > 3 }?.lowercase()
+        val number = channels.firstOrNull { it.number > 0 }
+        listOfNotNull(game?.let { it to "A team finds its games, tonight and later" }, word?.let { it to "Any part of a title will do" }, number?.let { "${it.number}" to "A number is a channel: this one is ${it.title}" })
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(end = space.gutterX, bottom = space.s32, top = 4.dp)) {
+        if (list.isNotEmpty()) item("lately") {
+            Row(Modifier.fillMaxWidth().padding(start = space.s12, bottom = space.s4), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Words("Looked for lately", style = look.type.head)
+            }
+        }
+        items(list.take(6), key = { "was/$it" }) { w ->
+            ListRow(w, { ask(w) }, Modifier.focusName(if (w == list[0]) "first" else "was/$w"), icon = Icon.CLOCK, onHold = { acts.tv.sheets.show("was") { Forget(w) { acts.tv.sheets.close("was") } } })
+        }
+        if (tries.isNotEmpty()) item("tries") { Words(if (list.isEmpty()) "Try one of these" else "Also works", Modifier.padding(start = space.s12, top = if (list.isEmpty()) 0.dp else space.s16, bottom = space.s4), look.type.head) }
+        items(tries, key = { "try/${it.first}" }) { (w, why) -> ListRow(w, { ask(w) }, Modifier.focusName(if (list.isEmpty() && w == tries[0].first) "first" else "try/$w"), why, icon = Icon.SEARCH) }
+        if (channels.isNotEmpty()) item("channels") {
+            Column(Modifier.padding(top = space.s16), Arrangement.spacedBy(space.s8)) {
+                Words("Channels you watch", Modifier.padding(start = space.s12), look.type.head)
+                Shelf("s-channels", "", channels, {}, side = space.s12) { c, m -> CardTile(c, Form.CHANNEL, { acts.play(c) }, { acts.menu(c) }, m) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Forget(word: String, close: () -> Unit) {
+    val hub = LocalTv.current.hub.collectAsState().value ?: return
+    SideSheet("“$word”") {
+        ListRow("Forget this one", { close(); hub.catalogue.forgets(word) }, Modifier.focusName("forget/one", begins = true), icon = Icon.CLOSE)
+        ListRow("Forget all of them", { close(); hub.catalogue.forgetsAll() }, Modifier.focusName("forget/all"), icon = Icon.TRASH)
+    }
+}
+
+@Composable
+private fun None(hidden: Int, everything: () -> Unit) = Empty(
+    "Nothing by that name", if (hidden > 0) "${Say.count(hidden)} were held back: other languages, other countries, or hidden here." else "A wrong letter is forgiven, two are not. Any part of a name will do.",
+    Modifier.padding(start = 0.dp), Icon.SEARCH, if (hidden > 0) Answer("Show everything", onPress = everything) else null,
+)
+
+@Composable
+private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answers.Only) -> Unit, used: () -> Unit, everything: () -> Unit) {
+    val acts = LocalActs.current
+    val space = look.space
+    val rows = a.of(only)
+    val stays = chosen(All.Searching.stays)
+    val press = { c: Card ->
+        used()
+        // "Stay on the page after a channel is chosen": it plays in the corner, and the next one can be tried.
+        if (stays && Menus.isOn(c, System.currentTimeMillis() / 1000) && c.kind in LIVE) acts.hub.tuner.play(c) else acts.press(c)
+    }
+    val hold = { c: Card -> acts.menu(c) }
+    Column(Modifier.fillMaxSize()) {
+        val kinds = a.kinds(only)
+        if (kinds.size > 2 || only != Answers.Only.ALL) LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = space.s12, end = space.gutterX, top = 5.dp, bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(kinds, key = { it.first.name }) { (k, n) -> Kind(k.label + if (k == Answers.Only.ALL) "" else "  ${Say.count(n)}", k == only, Modifier.focusName("only/${k.name}")) { choose(k) } }
+        }
+        LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), PaddingValues(top = 4.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s16)) {
+            val top = a.top
+            if (top != null && only == Answers.Only.ALL) item("top") { Best(top, press, used) }
+            if (only != Answers.Only.ALL && only != Answers.Only.CHANNELS && rows.size == 1) {
+                // One kind alone has the room for all of it.
+                val poster = rows[0].cards[0].kind in setOf("film", "show")
+                val across = if (poster) 5 else 2
+                items(rows[0].cards.chunked(across), key = { "line/${it[0].id}" }) { line ->
+                    Row(Modifier.padding(start = space.s12, top = 5.dp), Arrangement.spacedBy(space.s12)) {
+                        for (c in line) Form.of(if (poster) "poster" else "event").let { form -> if (poster) PosterTile(c, POSTER, { press(c) }, { hold(c) }, Modifier.focusName("${rows[0].id}/${c.id}")) else CardTile(c, form, { press(c) }, { hold(c) }, Modifier.focusName("${rows[0].id}/${c.id}")) }
+                    }
+                }
+            } else for (r in rows) item(r.id) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.padding(start = space.s12), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
+                        Words(r.title, style = look.type.head)
+                        Words(Say.count(r.total), style = look.type.small, color = look.tones.ink3)
+                    }
+                    Shelf(r.id, "", r.cards, {}, side = space.s12) { c, m ->
+                        when (c.kind) {
+                            "film", "show" -> PosterTile(c, POSTER, { press(c) }, { hold(c) }, m)
+                            "channel" -> CardTile(c, Form.CHANNEL, { press(c) }, { hold(c) }, m)
+                            "event", "program" -> CardTile(c, Form.EVENT, { press(c) }, { hold(c) }, m)
+                            else -> CardTile(c, Form.WIDE, { press(c) }, { hold(c) }, m)
+                        }
+                    }
+                }
+            }
+            if (f.hidden > 0 && !f.all) item("hidden") {
+                Row(Modifier.padding(start = space.s12, top = space.s8), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
+                    Words("${Say.count(f.hidden)} held back: other languages, other countries, or hidden here", Modifier.weight(1f, fill = false), look.type.small, look.tones.ink2)
+                    Button("Show everything", everything, Modifier.focusName("everything"))
+                }
+            }
+        }
+    }
+}
+
+private val POSTER = 98.dp
+private val LIVE = setOf("channel", "program", "event")
+
+@Composable
+private fun Kind(label: String, on: Boolean, modifier: Modifier, onPress: () -> Unit) {
+    val tones = look.tones
+    Pressable(onPress, modifier, says = label, align = Alignment.Center) { focused ->
+        Box(Modifier.background(if (on) tones.ink2 else if (focused) tones.glass3 else tones.glass2, RoundedCornerShape(look.space.control)).height(28.dp).padding(horizontal = 10.dp), Alignment.Center) { Words(label, style = look.type.small, color = if (on) tones.onFocus else tones.ink1) }
+    }
+}
+
+/** The best answer, on the wash of its bar, with what OK does in words. */
+@Composable
+private fun Best(c: Card, press: (Card) -> Unit, used: () -> Unit) {
+    val acts = LocalActs.current
+    val marked = LocalMarked.current
+    val now = LocalNow.current
+    val space = look.space
+    val told = acts.catalogue.reminders.now().orEmpty().any { it.key == Menus.reminder(c) }
+    val first = Menus.first(c, marked, now, told)
+    val second = Menus.of(c, marked, now, acts.may, told).firstOrNull { it.does in setOf(Do.OPEN, Do.EPISODES, Do.LATER, Do.RECORD) && it.does != first.does }
+    Row(
+        Modifier.padding(start = space.s12, end = space.gutterX).fillMaxWidth().background(look.tones.bar(c.hue).wash, RoundedCornerShape(space.tubeLarge)).padding(space.s12),
+        Arrangement.spacedBy(space.s16), Alignment.CenterVertically,
+    ) {
+        val sides = if (c.kind == "event") Board.sides(c.title) else null
+        if (sides != null) Column(verticalArrangement = Arrangement.spacedBy(space.s4)) { for (t in listOf(sides.first, sides.second)) Plate(Say.team(t), "", "", "general", 62.dp) }
+        else if (c.kind in LIVE) Plate(if (c.kind == "program") c.sub.ifEmpty { c.title } else c.title, c.logo, c.plate, c.hue, 104.dp) else Poster(c.copy(progress = null), 74.dp)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+            Words(nameOf(c), style = look.type.head, lines = 2)
+            Facts(c)
+            Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s8)) {
+                Button(first.label, { if (first.does == Do.PLAY && c.kind in LIVE) press(c) else { used(); acts.does(first, c) } }, Modifier.focusName("top"), Weight.PRIMARY, iconOf(first), onHold = { acts.menu(c) })
+                if (second != null) Button(second.label, { used(); acts.does(second, c) }, Modifier.focusName("top/2"), icon = iconOf(second), onHold = { acts.menu(c) })
+            }
+        }
     }
 }

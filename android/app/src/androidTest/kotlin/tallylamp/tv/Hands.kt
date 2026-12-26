@@ -49,7 +49,7 @@ object Hands {
         walk(runner.uiAutomation.rootInActiveWindow)
     }
 
-    private fun AccessibilityNodeInfo.says(): String = listOfNotNull(contentDescription, text).joinToString(" ") + (0 until childCount).joinToString("") { i -> getChild(i)?.says()?.let { " $it" }.orEmpty() }
+    private fun AccessibilityNodeInfo.says(): String = listOfNotNull(contentDescription, text).joinToString(" ") + (0 until childCount).joinToString("") { i -> getChild(i)?.also { it.refresh() }?.says()?.let { " $it" }.orEmpty() }
 
     val words: String get() = nodes().mapNotNull { it.text ?: it.contentDescription }.joinToString(" | ")
 
@@ -69,6 +69,19 @@ object Hands {
         runner.waitForIdleSync()
     }
 
+    /** Presses until what has focus begins with [what], as somebody does who looks at the ring after each press. */
+    fun walk(code: Int, what: String, most: Int = 12) {
+        for (i in 0..most) {
+            if (focused.trim().startsWith(what)) return
+            if (i == most) break
+            val was = focused
+            press(code)
+            val end = SystemClock.elapsedRealtime() + 1000
+            while (focused.let { it == was || it.isBlank() } && SystemClock.elapsedRealtime() < end) SystemClock.sleep(30)
+        }
+        throw AssertionError("$what is not reached: the ring is on \"$focused\"")
+    }
+
     fun shell(command: String) = runner.uiAutomation.executeShellCommand(command).use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes().decodeToString() }
 
     fun <T> onMain(what: () -> T): T {
@@ -85,6 +98,15 @@ object Hands {
             SystemClock.sleep(50)
         }
         runner.waitForIdleSync()
+    }
+
+    /** Something the house or its phone says, which is asked for here and not on the thread the app draws on. */
+    fun eventually(what: String, ms: Long = 30_000, ok: () -> Boolean) {
+        val end = SystemClock.elapsedRealtime() + ms
+        while (!ok()) {
+            assertTrue("$what: not within ${ms / 1000} s", SystemClock.elapsedRealtime() < end)
+            SystemClock.sleep(150)
+        }
     }
 
     fun shot(name: String): Bitmap {

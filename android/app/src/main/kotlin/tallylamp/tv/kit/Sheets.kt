@@ -22,6 +22,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,6 +64,9 @@ fun SheetHost(sheets: Sheets, focused: Boolean = true) {
     }
 }
 
+/** What is under the sheets is a page and not the picture: nobody has to see it through them, and words of a page would show between those of a menu. */
+val LocalSolid = staticCompositionLocalOf { false }
+
 /** A panel at the right, over the picture or the page: a menu, choices, facts. */
 @Composable
 fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnScope.() -> Unit) {
@@ -76,7 +80,7 @@ fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnS
                 alpha = in_.value
                 translationX = (1 - in_.value) * 24.dp.toPx()
             }.fillMaxHeight().width(space.sheetWidth + space.gutterX - space.s24)
-                .background(look.tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
+                .background(if (LocalSolid.current) look.tones.glass1 else look.tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
             Arrangement.spacedBy(space.s12),
         ) {
