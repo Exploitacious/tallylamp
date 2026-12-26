@@ -371,6 +371,9 @@ func (c *Catalog) build(ctx context.Context, titles *titleRows, partial bool, ch
 	}
 	c.built = c.now()
 	c.publish(&out, keep, set, ch)
+	c.pub.Lock()
+	c.remember(ctx, c.current.Load())
+	c.pub.Unlock()
 	c.mu.Lock()
 	whole := !keep.Partial && (titles != nil || !c.reads[titleList].good.IsZero())
 	c.mu.Unlock()

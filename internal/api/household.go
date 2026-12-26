@@ -5,6 +5,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 func (s *Server) householdRoutes() {
@@ -57,8 +58,11 @@ func (s *Server) lineLog(w http.ResponseWriter, r *http.Request, who Who) error 
 	}
 	out := LineLog{Entries: []LineEntry{}}
 	for _, e := range rows {
-		if s.shut(who, e.Key) {
+		if s.shut(who, e.Key) || s.shut(who, e.Channel) {
 			e.What, e.Why = SayLocked, ""
+		} else if e.Why != "" && s.shut(who, e.After) {
+			by, _, _ := strings.Cut(e.Why, " switched to ") // app.whyEnded
+			e.Why = by + " switched to something else"
 		}
 		out.Entries = append(out.Entries, LineEntry{ID: e.ID, At: e.At, Until: e.Until, Who: e.Who, Where: e.Where, What: e.What, Why: e.Why})
 	}

@@ -4,10 +4,13 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
 // ---- channels, for the whole house ----
@@ -36,6 +39,21 @@ func (e ChannelEdit) Empty() bool {
 	return e.Name == "" && e.Number == 0 && e.Logo == "" && e.Shift == 0 && !e.Locked
 }
 
+// Over is what is left of the changes of two channels when the lists make one of them: this one's, and the
+// other's where this one says nothing. A lock of either holds, or a reading of the lists would open it.
+func (e ChannelEdit) Over(o ChannelEdit) ChannelEdit {
+	e.Name, e.Number, e.Logo, e.Shift = cmp.Or(e.Name, o.Name), cmp.Or(e.Number, o.Number), cmp.Or(e.Logo, o.Logo), cmp.Or(e.Shift, o.Shift)
+	e.Locked, e.At = e.Locked || o.Locked, max(e.At, o.At)
+	e.Snap.Title = cmp.Or(e.Snap.Title, o.Snap.Title)
+	e.Snap.Sources = slices.Clone(e.Snap.Sources)
+	for _, src := range o.Snap.Sources {
+		if !slices.Contains(e.Snap.Sources, src) {
+			e.Snap.Sources = append(e.Snap.Sources, src)
+		}
+	}
+	return e
+}
+
 // ChannelChange changes some of it. What is nil stays; a zero is the lists' own again.
 type ChannelChange struct {
 	Key    string
@@ -48,6 +66,9 @@ type ChannelChange struct {
 }
 
 const channelEditCols = "SELECT key, name, number, logo, shift, locked, snap, at FROM channel_edits"
+
+// whoseNumber finds another channel that has an own number.
+const whoseNumber = channelEditCols + " WHERE number = ? AND number > 0 AND key <> ?" // the second is what the index is kept for
 
 func (e *ChannelEdit) scan(row interface{ Scan(...any) error }) error {
 	var snap string
@@ -81,12 +102,126 @@ func (s *Store) ChangeChannels(ctx context.Context, list []ChannelChange) (lost 
 	return lost, err
 }
 
+// channelEdit reads what is different about one channel, a row of nothing when that is nothing.
+func channelEdit(ctx context.Context, tx *sql.Tx, key string) (ChannelEdit, error) {
+	e := ChannelEdit{Key: key}
+	if err := e.scan(tx.QueryRowContext(ctx, channelEditCols+" WHERE key = ?", key)); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return e, fmt.Errorf("store: a channel's changes: %w", err)
+	}
+	return e, nil
+}
+
+func putChannelEdit(ctx context.Context, tx *sql.Tx, e ChannelEdit) error {
+	snap, err := encodeSnap(e.Snap)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO channel_edits (key, name, number, logo, shift, locked, snap, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		e.Key, e.Name, e.Number, e.Logo, e.Shift, e.Locked, snap, e.At); err != nil {
+		return fmt.Errorf("store: a channel's changes: %w", err)
+	}
+	return nil
+}
+
+// joinEdits makes one row of what was changed about two channels that are one now, under the new key.
+func joinEdits(ctx context.Context, tx *sql.Tx, old, nw string) error {
+	was, err := channelEdit(ctx, tx, old)
+	if err != nil || was.Empty() {
+		return err
+	}
+	now, err := channelEdit(ctx, tx, nw)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM channel_edits WHERE key = ?", old); err != nil {
+		return fmt.Errorf("store: a channel's changes: %w", err)
+	}
+	return putChannelEdit(ctx, tx, now.Over(was))
+}
+
+// shareEdits is for a channel that the lists have made several of. Which of them its name was meant for nobody
+// can say, but a lock goes to every one, and so does its place in a group of the house. Its own rows stay,
+// for what was recorded under its key, and forget what the channel was made of: this is done once, and a lock that somebody
+// takes off one of the parts later stays off. more says that something was changed.
+func (s *Store) shareEdits(ctx context.Context, tx *sql.Tx, key string, parts map[string][]model.SourceID) (more bool, err error) {
+	e, err := channelEdit(ctx, tx, key)
+	if err != nil {
+		return false, err
+	}
+	if e.Locked && len(e.Snap.Sources) > 0 {
+		for part, sources := range parts {
+			p, err := channelEdit(ctx, tx, part)
+			if err != nil {
+				return false, err
+			}
+			p = p.Over(ChannelEdit{Locked: true, At: s.now().Unix(), Snap: Snap{Title: e.Snap.Title, Sources: sources}})
+			if err := putChannelEdit(ctx, tx, p); err != nil {
+				return false, err
+			}
+		}
+		e.Snap.Sources, more = nil, true
+		if err := putChannelEdit(ctx, tx, e); err != nil {
+			return false, err
+		}
+	}
+	type place struct {
+		group int64
+		pos   int
+		snap  Snap
+	}
+	var in []place
+	rows, err := tx.QueryContext(ctx, "SELECT grp, pos, snap FROM house_group_items WHERE key = ?", key)
+	if err != nil {
+		return false, fmt.Errorf("store: a group's channels: %w", err)
+	}
+	for rows.Next() {
+		var p place
+		var snap string
+		if err = rows.Scan(&p.group, &p.pos, &snap); err == nil {
+			p.snap, err = decodeSnap(snap)
+		}
+		if err != nil {
+			break
+		}
+		if len(p.snap.Sources) > 0 {
+			in = append(in, p)
+		}
+	}
+	if err := errors.Join(err, rows.Err(), rows.Close()); err != nil {
+		return false, fmt.Errorf("store: a group's channels: %w", err)
+	}
+	for _, p := range in {
+		put := func(key string, sources []model.SourceID) error {
+			p.snap.Sources = sources
+			snap, err := encodeSnap(p.snap)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, "INSERT INTO house_group_items (grp, key, pos, snap) VALUES (?, ?, ?, ?) ON CONFLICT (grp, key) DO UPDATE SET snap = excluded.snap",
+				p.group, key, p.pos, snap); err != nil {
+				return fmt.Errorf("store: a group's channels: %w", err)
+			}
+			return nil
+		}
+		for part, sources := range parts {
+			if err := put(part, sources); err != nil {
+				return false, err
+			}
+		}
+		if err := put(key, nil); err != nil {
+			return false, err
+		}
+		more = true
+	}
+	return more, nil
+}
+
 func (s *Store) changeChannels(ctx context.Context, tx *sql.Tx, list []ChannelChange) (lost []ChannelEdit, err error) {
 	for _, c := range list {
 		key := s.Resolve(c.Key)
-		had := ChannelEdit{Key: key}
-		if err := had.scan(tx.QueryRowContext(ctx, channelEditCols+" WHERE key = ?", key)); err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("store: a channel's changes: %w", err)
+		had, err := channelEdit(ctx, tx, key)
+		if err != nil {
+			return nil, err
 		}
 		e := had
 		set(&e.Name, c.Name)
@@ -96,7 +231,7 @@ func (s *Store) changeChannels(ctx context.Context, tx *sql.Tx, list []ChannelCh
 		set(&e.Locked, c.Locked)
 		if e.Number != 0 && e.Number != had.Number {
 			var other ChannelEdit
-			switch err := other.scan(tx.QueryRowContext(ctx, channelEditCols+" WHERE number = ? AND key <> ?", e.Number, key)); {
+			switch err := other.scan(tx.QueryRowContext(ctx, whoseNumber, e.Number, key)); {
 			case errors.Is(err, sql.ErrNoRows):
 			case err != nil:
 				return nil, fmt.Errorf("store: whose number it was: %w", err)
@@ -110,13 +245,9 @@ func (s *Store) changeChannels(ctx context.Context, tx *sql.Tx, list []ChannelCh
 		if c.Snap.Title != "" {
 			e.Snap = c.Snap
 		}
-		snap, err := encodeSnap(e.Snap)
-		if err != nil {
+		e.At = s.now().Unix()
+		if err := putChannelEdit(ctx, tx, e); err != nil {
 			return nil, err
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO channel_edits (key, name, number, logo, shift, locked, snap, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-			key, e.Name, e.Number, e.Logo, e.Shift, e.Locked, snap, s.now().Unix()); err != nil {
-			return nil, fmt.Errorf("store: a channel's changes: %w", err)
 		}
 	}
 	// What is as the lists have it again, a channel that lost nothing but its number among them.
@@ -165,9 +296,27 @@ func (s *Store) Picture(ctx context.Context, id string) ([]byte, error) {
 // GroupEdit is what the house decided about one of the lists of channels that are there by
 // themselves: a provider's group, a kind of channel, a country.
 type GroupEdit struct {
-	Key    string // its scope: "group:USA | NEWS", "news"
-	Name   string // "": its own
-	Locked bool
+	Key     string // its scope: "group:USA | NEWS", "news"
+	Name    string // "": its own
+	Locked  bool
+	Members []Member // its channels at the last reading, and those that are away since
+}
+
+// Member is a channel of a list, by its key and by the rows it was made of.
+type Member struct {
+	Key     string           `json:"k"`
+	Sources []model.SourceID `json:"s,omitempty"`
+}
+
+const groupEditCols = "SELECT key, name, locked, members FROM group_edits"
+
+func (e *GroupEdit) scan(row interface{ Scan(...any) error }) error {
+	var members string
+	err := row.Scan(&e.Key, &e.Name, &e.Locked, &members)
+	if err == nil {
+		err = json.Unmarshal([]byte(members), &e.Members)
+	}
+	return err
 }
 
 // GroupEdits lists them.
@@ -175,32 +324,74 @@ func (s *Store) GroupEdits(ctx context.Context) ([]GroupEdit, error) {
 	var out []GroupEdit
 	err := s.query(ctx, func(r *sql.Rows) error {
 		var e GroupEdit
-		err := r.Scan(&e.Key, &e.Name, &e.Locked)
+		err := e.scan(r)
 		out = append(out, e)
 		return err
-	}, "SELECT key, name, locked FROM group_edits ORDER BY key")
+	}, groupEditCols+" ORDER BY key")
 	return out, err
+}
+
+func groupEdit(ctx context.Context, tx *sql.Tx, key string) (GroupEdit, error) {
+	e := GroupEdit{Key: key}
+	if err := e.scan(tx.QueryRowContext(ctx, groupEditCols+" WHERE key = ?", key)); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return e, fmt.Errorf("store: a group's changes: %w", err)
+	}
+	return e, nil
+}
+
+// putGroupEdit writes one, or takes its row away when nothing is different.
+func (s *Store) putGroupEdit(ctx context.Context, tx *sql.Tx, e GroupEdit) error {
+	q, args := "DELETE FROM group_edits WHERE key = ?", []any{e.Key}
+	if e.Name != "" || e.Locked {
+		if e.Members == nil {
+			e.Members = []Member{}
+		}
+		members, err := json.Marshal(e.Members)
+		if err != nil {
+			return fmt.Errorf("store: a group's channels: %w", err)
+		}
+		q, args = "INSERT OR REPLACE INTO group_edits (key, name, locked, members, at) VALUES (?, ?, ?, ?, ?)",
+			[]any{e.Key, e.Name, e.Locked, string(members), s.now().Unix()}
+	}
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return fmt.Errorf("store: a group's changes: %w", err)
+	}
+	return nil
 }
 
 // EditGroup changes one of them. What is nil stays; an empty name is its own again.
 func (s *Store) EditGroup(ctx context.Context, key string, name *string, locked *bool) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		var e GroupEdit
-		err := tx.QueryRowContext(ctx, "SELECT name, locked FROM group_edits WHERE key = ?", key).Scan(&e.Name, &e.Locked)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("store: a group's changes: %w", err)
+		e, err := groupEdit(ctx, tx, key)
+		if err != nil {
+			return err
 		}
 		set(&e.Name, name)
 		set(&e.Locked, locked)
-		if e.Name == "" && !e.Locked {
-			_, err = tx.ExecContext(ctx, "DELETE FROM group_edits WHERE key = ?", key)
-		} else {
-			_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO group_edits (key, name, locked, at) VALUES (?, ?, ?, ?)", key, e.Name, e.Locked, s.now().Unix())
+		return s.putGroupEdit(ctx, tx, e)
+	})
+}
+
+// FollowGroup keeps which channels are in a list that the house changed, and under which key it is now: the
+// provider may have given it another name. Where that one was changed as well, one is made of the two.
+func (s *Store) FollowGroup(ctx context.Context, was, now string, members []Member) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		e, err := groupEdit(ctx, tx, was)
+		if err != nil || e.Name == "" && !e.Locked { // somebody took it back a moment ago
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("store: a group's changes: %w", err)
+		if now != was {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM group_edits WHERE key = ?", was); err != nil {
+				return fmt.Errorf("store: a group's changes: %w", err)
+			}
+			at, err := groupEdit(ctx, tx, now)
+			if err != nil {
+				return err
+			}
+			e = GroupEdit{Key: now, Name: cmp.Or(at.Name, e.Name), Locked: at.Locked || e.Locked}
 		}
-		return nil
+		e.Members = members
+		return s.putGroupEdit(ctx, tx, e)
 	})
 }
 

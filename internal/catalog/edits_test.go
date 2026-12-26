@@ -2,10 +2,13 @@ package catalog
 
 import (
 	"context"
+	"fmt"
+	"math/rand/v2"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/Exploitacious/tallylamp/internal/curate"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/search"
 	"github.com/Exploitacious/tallylamp/internal/store"
@@ -108,11 +111,93 @@ func TestNumbered(t *testing.T) {
 		"the new holder had none":       {[]int{1, 2, 0}, []int{0, 0, 2}, []int{1, 3, 2}},
 		"a provider's twice":            {[]int{5, 5, 6}, []int{0, 0, 5}, []int{6, 6, 5}},
 		"its own is what it had anyway": {[]int{1, 2}, []int{1, 0}, []int{1, 2}},
+		// A provider may have one number twice. Then what was given up can lead back to where it began.
+		"twice, and one has it as its own":     {[]int{5, 5}, []int{5, 0}, []int{5, 6}},
+		"three times, and one has it":          {[]int{5, 5, 5, 6}, []int{0, 5, 0, 0}, []int{7, 5, 8, 6}},
+		"a third has one of two that trade":    {[]int{5, 7, 5}, []int{7, 5, 0}, []int{7, 5, 8}},
+		"the next free one is nobody's own":    {[]int{5, 5, 0}, []int{5, 0, 6}, []int{5, 7, 6}},
+		"nor behind the highest anybody typed": {[]int{5, 5, 6}, []int{5, 0, 99_999}, []int{5, 7, 99_999}},
 	} {
-		if got := numbered(c.auto, c.own); !slices.Equal(got, c.want) {
+		var got []int
+		within(t, name, func() { got = numbered(c.auto, c.own) })
+		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
 		}
 	}
+}
+
+// Whatever the provider lists and whatever somebody types: an own number is there and is nobody else's, and
+// who has nothing to do with any of it stays.
+func TestNumberedWhateverTheListsSay(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	within(t, "random lists", func() {
+		for range 20_000 {
+			n := 1 + r.IntN(7)
+			auto, own := make([]int, n), make([]int, n)
+			for i := range auto {
+				auto[i] = r.IntN(6)
+			}
+			for i, k := range r.Perm(8)[:n] {
+				if r.IntN(2) == 0 {
+					own[i] = k
+				}
+			}
+			got := numbered(auto, own)
+			for i := range got {
+				if own[i] > 0 && got[i] != own[i] || own[i] == 0 && got[i] > 0 && slices.Contains(own, got[i]) ||
+					own[i] == 0 && !slices.Contains(own, auto[i]) && got[i] != auto[i] || auto[i] > 0 && got[i] == 0 {
+					t.Errorf("auto %v, own %v: %v", auto, own, got)
+					return
+				}
+			}
+		}
+	})
+}
+
+// within ends a test that would hang.
+func within(t *testing.T, what string, fn func()) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() { defer close(done); fn() }()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatalf("%s: it never ends", what)
+	}
+}
+
+// The provider has a number twice, and one of the two is given that very number: the house goes on, and
+// so it does when it starts again.
+func TestAProvidersNumberThatIsThereTwice(t *testing.T) {
+	w := newWorld(t)
+	w.e.Edit(func() {
+		for i := range w.e.Live {
+			w.e.Live[i].Num = 900 + i
+		}
+		w.e.Live[1].Num = 900
+	})
+	w.set.Numbers = NumbersProvider
+	w.all()
+	if a, b := w.channel(first).Number, w.channel(second).Number; a != 900 || b != 900 {
+		t.Fatalf("the test needs one number twice: %d and %d", a, b)
+	}
+	if _, err := w.st.ChangeChannels(ctx, []store.ChannelChange{{Key: first, Number: ptr(900)}}); err != nil {
+		t.Fatal(err)
+	}
+	look := func(when string) {
+		t.Helper()
+		if a, b := w.channel(first).Number, w.channel(second).Number; a != 900 || b != 960 {
+			t.Errorf("%s: %d and %d", when, a, b)
+		}
+	}
+	var err error
+	within(t, "taking it in", func() { err = w.c.Edited(ctx) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	look("changed")
+	within(t, "the next start", w.open)
+	look("started again")
 }
 
 func TestProvidersNumbers(t *testing.T) {
@@ -288,5 +373,219 @@ func TestAChangeDuringAReadingCounts(t *testing.T) {
 	w.read(liveList)
 	if n := w.channel(first).Name; !once || n != "In between" {
 		t.Errorf("it is called %q", n)
+	}
+}
+
+// shuts is which of these is closed on a screen that asks for the PIN.
+func (w *world) shuts(keys ...string) (out []string) {
+	for _, k := range keys {
+		if w.c.Current().Shut(k, "") {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// The provider drops a row for a day. Its recordings and its history are still there, and they are as locked as
+// the channel was, however it was locked; so is the way to take the lock off.
+func TestALockOutlivesItsChannel(t *testing.T) {
+	for name, lock := range map[string]func(w *world){
+		"by itself": func(w *world) { w.change(store.ChannelChange{Key: first, Locked: ptr(true)}) },
+		"with a group of the house": func(w *world) {
+			_, err := w.st.SaveHouseGroup(ctx, 0, store.HouseGroupChange{Name: ptr("Mine"), Set: []store.Item{{Key: first}}})
+			w.ok(err)
+			w.ok(w.st.EditGroup(ctx, "house:1", nil, ptr(true)))
+		},
+		"with a group of the provider": func(w *world) { w.ok(w.st.EditGroup(ctx, "group:USA | NIGHT", nil, ptr(true))) },
+		"with a kind of channel":       func(w *world) { w.ok(w.st.EditGroup(ctx, "country:us", nil, ptr(true))) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.e.Channel("USA | NIGHT", "x", 0)
+			night := w.e.Live[len(w.e.Live)-1].CategoryIDs
+			w.e.Live = w.e.Live[:len(w.e.Live)-1]
+			w.e.Live[0].CategoryIDs = night
+			w.all()
+			lock(w)
+			w.edited()
+			if n := w.shuts(first); len(n) != 1 || !w.c.Current().Live.Locks() {
+				t.Fatal("the lock does nothing")
+			}
+			row := w.e.Live[0]
+			w.e.Edit(func() { w.e.Live = slices.Clone(w.e.Live[1:]) })
+			for _, again := range []bool{false, true} { // and after the next start
+				if again {
+					w.open()
+					w.c.Connect(w.e)
+				}
+				w.read(liveList)
+				if _, ok := w.c.Current().Channel(first); ok {
+					t.Fatal("the test took nothing away")
+				}
+				if n := w.shuts(first); len(n) != 1 || !w.c.Current().Live.Locks() {
+					t.Errorf("while it is away (started again: %v) it is open", again)
+				}
+				if w.c.Current().Shut(first, first) {
+					t.Error("the PIN for it does not open it")
+				}
+			}
+			w.e.Edit(func() { w.e.Live = append(slices.Clone(w.e.Live), row) })
+			w.read(liveList)
+			if n := w.shuts(first); len(n) != 1 {
+				t.Error("it is back, and open")
+			}
+		})
+	}
+}
+
+func (w *world) ok(err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *world) scope(id string) Scope {
+	w.t.Helper()
+	if x := w.c.Current().ScopeOf(id); x != nil {
+		return *x
+	}
+	w.t.Fatalf("no scope %s", id)
+	return Scope{}
+}
+
+// A provider's group goes by another name one day. What the house calls it and its lock go along; where nobody can say
+// which one it is now, everything that was locked with it stays locked, and the house is told of a group that is away.
+func TestALockFollowsAProvidersGroup(t *testing.T) {
+	const old, now = "group:USA | NIGHT", "group:US | NIGHT"
+	locked := []string{"c:us:pier-1", "c:us:pier-2", "c:us:pier-3", "c:us:pier-4", "c:us:pier-5"}
+	start := func(t *testing.T) *world {
+		w := newWorld(t)
+		for i := range 5 {
+			w.e.Channel("USA | NIGHT", fmt.Sprintf("US - PIER %d HD", i+1), 0)
+		}
+		w.all()
+		w.ok(w.st.EditGroup(ctx, old, ptr("Late"), ptr(true)))
+		w.edited()
+		if n := w.shuts(append(locked, first)...); !slices.Equal(n, locked) {
+			t.Fatalf("locked: %v", n)
+		}
+		return w
+	}
+	category := func(w *world, name string) string {
+		all := slices.Clone(w.e.Categories["live"])
+		id := fmt.Sprint("new-", len(all))
+		w.e.Categories["live"] = append(all, model.RawCategory{ID: id, Name: name})
+		return id
+	}
+	move := func(w *world, id string, rows ...int) {
+		w.e.Live = slices.Clone(w.e.Live)
+		for _, k := range rows {
+			w.e.Live[60+k].CategoryIDs = []string{id}
+		}
+	}
+	for name, rename := range map[string]func(w *world){
+		"the same list by another name": func(w *world) {
+			all := slices.Clone(w.e.Categories["live"])
+			i := slices.IndexFunc(all, func(c model.RawCategory) bool { return c.Name == "USA | NIGHT" })
+			all[i].Name = "US | NIGHT"
+			w.e.Categories["live"] = all
+		},
+		"a new list, and a row in it that is new": func(w *world) {
+			move(w, category(w, "US | NIGHT"), 0, 1, 2, 3, 4)
+			w.e.Channel("US | NIGHT", "US - PIER 6 HD", 0)
+		},
+		"a new list, and one row gone": func(w *world) {
+			move(w, category(w, "US | NIGHT"), 0, 1, 2, 3, 4)
+			w.e.Live = w.e.Live[:64]
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := start(t)
+			w.e.Edit(func() { rename(w) })
+			w.read(liveList)
+			look := func(when string) {
+				t.Helper()
+				if g := w.scope(now); !g.Locked || g.Name != "Late" || !g.Named {
+					t.Errorf("%s: %+v", when, g)
+				}
+				if n := w.shuts(append(locked, first)...); !slices.Equal(n, locked) {
+					t.Errorf("%s, locked: %v", when, n)
+				}
+				if len(w.c.Current().Live.Lost()) != 0 {
+					t.Errorf("%s: a group is away", when)
+				}
+			}
+			look("renamed")
+			all, err := w.st.GroupEdits(ctx)
+			w.ok(err)
+			if len(all) != 1 || all[0].Key != now || all[0].Name != "Late" || !all[0].Locked {
+				t.Errorf("kept: %+v", all)
+			}
+			w.open()
+			look("started again")
+			// The lock can be taken off where it is now, and stays off.
+			w.ok(w.st.EditGroup(ctx, now, nil, ptr(false)))
+			w.edited()
+			w.c.Connect(w.e)
+			w.read(liveList)
+			if n := w.shuts(locked[:4]...); len(n) != 0 || w.scope(now).Locked {
+				t.Errorf("it is locked again: %v", n)
+			}
+		})
+	}
+	for name, harm := range map[string]func(w *world){
+		"it is split":                     func(w *world) { move(w, category(w, "US | EAST"), 0, 1, 2); move(w, category(w, "US | WEST"), 3, 4) },
+		"it is put into a larger one":     func(w *world) { move(w, w.e.Live[0].CategoryIDs[0], 0, 1, 2, 3, 4) },
+		"it is gone with all that it had": func(w *world) { w.e.Live = slices.Clone(w.e.Live[:60]) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := start(t)
+			w.e.Edit(func() { harm(w) })
+			w.read(liveList)
+			w.open()
+			if n := w.shuts(append(locked, first, second)...); !slices.Equal(n, locked) {
+				t.Errorf("locked: %v", n)
+			}
+			lost := w.c.Current().Live.Lost()
+			if len(lost) != 1 || lost[0].Key != old || lost[0].Name != "Late" || !lost[0].Locked {
+				t.Fatalf("what is away: %+v", lost)
+			}
+			if i, ok := w.c.Current().ChannelAt(locked[0]); ok && !slices.Equal(w.c.Current().Live.LockedBy(i), []string{"Late"}) {
+				t.Errorf("why it is locked: %v", w.c.Current().Live.LockedBy(i))
+			}
+			w.ok(w.st.EditGroup(ctx, old, ptr(""), ptr(false)))
+			w.edited()
+			if n := w.shuts(locked...); len(n) != 0 || w.c.Current().Live.Locks() {
+				t.Errorf("taken off, and still locked: %v", n)
+			}
+		})
+	}
+}
+
+// Between a reading of the lists and the moment the store has followed it, nothing is open that was locked: two
+// channels that are one now, and one that is two.
+func TestALockHoldsWhileTheListsChange(t *testing.T) {
+	out := &curate.Output{Channels: []model.Channel{{Key: "c:one"}, {Key: "c:east"}, {Key: "c:west"}, {Key: "c:other"}},
+		Aliases: map[string]string{"c:late": "c:one"}, Rows: map[model.SourceID]string{"live:1": "c:one", "live:2": "c:east", "live:3": "c:west", "live:4": "c:other"}}
+	from := func(ids ...model.SourceID) store.Snap { return store.Snap{Sources: ids} }
+	w := &Catalog{now: time.Now}
+	s := w.make(1, &source{out: out}, newTitles(out, time.Now()), Settings{Zone: time.UTC}, nil, nil, nil, &Edits{
+		Channels: []store.ChannelEdit{{Key: "c:late", Locked: true, Number: 7}, {Key: "c:one", Name: "Night"}, {Key: "c:split", Locked: true, Name: "Split", Snap: from("live:2", "live:3")}},
+		House:    []store.List{{ID: 1, Name: "Mine", Items: []store.Item{{Key: "c:halved", Snap: from("live:3", "live:4")}}}},
+	})
+	if c := s.Live.Channels[0]; c.Name != "Night" || c.Number != 7 {
+		t.Errorf("one of two: %+v", c)
+	}
+	for key, want := range map[string]bool{"c:one": true, "c:east": true, "c:west": true, "c:other": false, "c:split": true, "c:late": true} {
+		if s.Shut(key, "") != want {
+			t.Errorf("%s is shut: %v", key, !want)
+		}
+	}
+	if s.Live.Channels[1].Name == "Split" {
+		t.Error("a part has the name of the whole")
+	}
+	if g := s.ScopeOf("house:1"); g == nil || len(g.Channels) != 2 {
+		t.Errorf("a group of the house: %+v", g)
 	}
 }

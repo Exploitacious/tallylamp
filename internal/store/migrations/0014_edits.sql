@@ -13,13 +13,18 @@ CREATE TABLE channel_edits (
   snap   TEXT NOT NULL,
   at     INTEGER NOT NULL
 ) STRICT;
+-- Whose number it is, asked for each of thousands when many get one at once.
+CREATE INDEX channel_edits_number ON channel_edits (number) WHERE number > 0;
 
--- A list of the lists' own by its scope: 'group:USA | NEWS', 'news', 'country:us', 'house:4'.
+-- A list of the lists' own by its scope: 'group:USA | NEWS', 'news', 'country:us', 'house:4'. The provider may
+-- call a group something else tomorrow, and drop a channel for a day: the channels that were in it when it was last
+-- read say which one it is now, and what of it stays locked.
 CREATE TABLE group_edits (
-  key    TEXT PRIMARY KEY,
-  name   TEXT NOT NULL DEFAULT '',
-  locked INTEGER NOT NULL DEFAULT 0,
-  at     INTEGER NOT NULL
+  key     TEXT PRIMARY KEY,
+  name    TEXT NOT NULL DEFAULT '',
+  locked  INTEGER NOT NULL DEFAULT 0,
+  members TEXT NOT NULL DEFAULT '[]',          -- JSON: the key and the rows of each
+  at      INTEGER NOT NULL
 ) STRICT;
 
 -- Groups the house made itself, for everybody.
@@ -72,3 +77,8 @@ ALTER TABLE devices ADD COLUMN open_key TEXT NOT NULL DEFAULT '';          -- or
 ALTER TABLE devices ADD COLUMN open_key_until INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE devices ADD COLUMN door_until INTEGER NOT NULL DEFAULT 0;      -- the settings
 ALTER TABLE devices ADD COLUMN closed INTEGER NOT NULL DEFAULT 0;          -- the app has started and waits
+
+-- A game is in no list the day after, and its name is still in the house log: the channel it was on tells whether
+-- that is locked. after is the channel, or what else, that came on when an entry ended, which its reason names.
+ALTER TABLE line_log ADD COLUMN channel TEXT NOT NULL DEFAULT '';
+ALTER TABLE line_log ADD COLUMN after TEXT NOT NULL DEFAULT '';

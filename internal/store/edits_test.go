@@ -2,8 +2,13 @@ package store
 
 import (
 	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,6 +68,84 @@ func TestEditsFollowAChannelToItsNewName(t *testing.T) {
 	_, hand, err := s.Sorts(ctx, "sam")
 	ok(t, err)
 	must(t, slices.Equal(hand["news"], []string{"c:us:cable-news", "c:us:fox"}), "by hand: %v", hand)
+}
+
+// The lists make one channel of two that the house had both changed. What either was stays, a lock above all.
+func TestTwoChangedChannelsThatBecomeOne(t *testing.T) {
+	late := ChannelChange{Key: "c:us:late", Name: ptr("Late"), Number: ptr(7), Shift: ptr(int64(1800)), Locked: ptr(true), Snap: Snap{Title: "Late", Sources: []model.SourceID{"live:1"}}}
+	night := ChannelChange{Key: "c:us:night", Name: ptr("Night"), Snap: Snap{Title: "Night TV", Sources: []model.SourceID{"live:2"}}}
+	for name, to := range map[string]string{"one of the two": "c:us:night", "a third": "c:us:nights"} {
+		s, _ := open(t)
+		got(s.ChangeChannels(ctx, []ChannelChange{late, night}))(t)
+		got(s.Reconcile(ctx, index{has: map[string]bool{to: true}, keyOf: map[model.SourceID]string{"live:1": to, "live:2": to}}))(t)
+		all := edits(t, s)
+		e := all[to]
+		must(t, len(all) == 1 && e.Locked && e.Number == 7 && e.Shift == 1800, "%s: %+v", name, all)
+		if to == night.Key {
+			must(t, e.Name == "Night", "its own name went: %+v", e)
+		}
+		must(t, len(e.Snap.Sources) == 2, "%s: the next reading follows it by %v", name, e.Snap.Sources)
+	}
+}
+
+// The lists make two of a channel that is locked: both are, and what was recorded of the one there was stays
+// locked too. A lock that is taken off one of them then is not given again at every reading.
+func TestALockIsOnEveryPartOfASplitChannel(t *testing.T) {
+	s, _ := open(t)
+	got(s.ChangeChannels(ctx, []ChannelChange{{Key: "c:us:late", Name: ptr("Late One"), Locked: ptr(true), Snap: Snap{Title: "Late", Sources: []model.SourceID{"live:1", "live:2"}}},
+		{Key: "c:us:west", Name: ptr("West"), Snap: Snap{Title: "Late West"}}, {Key: "c:us:open", Name: ptr("Open"), Snap: Snap{Title: "Open", Sources: []model.SourceID{"live:3", "live:4"}}}}))(t)
+	id := got(s.SaveHouseGroup(ctx, 0, HouseGroupChange{Name: ptr("Nights"), Set: []Item{{Key: "c:us:late", Snap: Snap{Title: "Late", Sources: []model.SourceID{"live:1", "live:2"}}}, {Key: "c:us:x"}}}))(t)
+	idx := index{has: map[string]bool{"c:us:east": true, "c:us:west": true, "c:us:a": true, "c:us:b": true, "c:us:x": true},
+		keyOf: map[model.SourceID]string{"live:1": "c:us:east", "live:2": "c:us:west", "live:3": "c:us:a", "live:4": "c:us:b"}}
+	n := got(s.Reconcile(ctx, idx))(t)
+	all := edits(t, s)
+	must(t, all["c:us:east"].Locked && all["c:us:west"].Locked && all["c:us:west"].Name == "West" && all["c:us:late"].Locked, "%+v", all)
+	must(t, n > 0, "nobody is told to read the changes again")
+	must(t, !all["c:us:a"].Locked && all["c:us:open"].Name == "Open", "one that was not locked: %+v", all)
+	groups := got(s.HouseGroups(ctx))(t)
+	must(t, groups[0].ID == id && slices.Equal(keys(groups[0].Items), []string{"c:us:east", "c:us:late", "c:us:west", "c:us:x"}), "a group of the house has %v", keys(groups[0].Items))
+
+	got(s.ChangeChannels(ctx, []ChannelChange{{Key: "c:us:east", Locked: ptr(false)}}))(t)
+	got(s.SaveHouseGroup(ctx, id, HouseGroupChange{Drop: []string{"c:us:east"}}))(t)
+	must(t, got(s.Reconcile(ctx, idx))(t) == 0, "it is split anew")
+	must(t, !edits(t, s)["c:us:east"].Locked && len(got(s.HouseGroups(ctx))(t)[0].Items) == 3, "what somebody took off is back")
+}
+
+// Several writes that belong together are there together, or not at all.
+func TestWritesThatAreOneStep(t *testing.T) {
+	s, _ := open(t)
+	no := errors.New("no")
+	step := func(fail error) error {
+		return s.Together(ctx, func(ctx context.Context) error {
+			got(s.ChangeChannels(ctx, []ChannelChange{{Key: "c:us:cnn", Name: ptr("News One")}}))(t)
+			ok(t, s.ChooseGuide(ctx, "c:us:cnn", GuideChoice{Guide: "g", Channel: "x"}, Snap{}))
+			ok(t, s.HideMany(ctx, "sam", []Item{{Key: "c:us:cnn"}}, true))
+			ok(t, s.RemoveFavorite(ctx, "sam", "c:us:fox"))
+			got(s.SaveHouseGroup(ctx, 0, HouseGroupChange{Name: ptr("Kitchen")}))(t)
+			return fail
+		})
+	}
+	ok(t, s.AddFavorite(ctx, "sam", "c:us:fox", Snap{}))
+	there := func() []int {
+		return []int{len(edits(t, s)), len(got(s.GuideChoices(ctx))(t)), len(got(s.Hidden(ctx, "sam"))(t)), len(got(s.HouseGroups(ctx))(t)), 1 - len(got(s.Favorites(ctx, "sam"))(t))}
+	}
+	must(t, errors.Is(step(no), no) && slices.Equal(there(), []int{0, 0, 0, 0, 0}), "half of it: %v", there())
+	ok(t, step(nil))
+	must(t, slices.Equal(there(), []int{1, 1, 1, 1, 1}), "all of it: %v", there())
+}
+
+// Ten thousand channels get numbers in one step, and whoever has each of them is asked every time.
+func TestWhoseNumberItIsIsAskedOfAnIndex(t *testing.T) {
+	s, _ := open(t)
+	var plan string
+	ok(t, s.query(ctx, func(r *sql.Rows) error {
+		var a, b, c int
+		var step string
+		err := r.Scan(&a, &b, &c, &step)
+		plan += step
+		return err
+	}, "EXPLAIN QUERY PLAN "+whoseNumber, 5, "c:us:cnn"))
+	must(t, strings.Contains(plan, "channel_edits_number"), "%s", plan)
 }
 
 func TestAPictureLivesAsLongAsAChannelHasIt(t *testing.T) {
@@ -127,6 +210,52 @@ func TestExportCarriesWhatTheHouseChanged(t *testing.T) {
 	text := bytes.ReplaceAll(old.Bytes(), []byte(`"channel_edits"`), []byte(`"unheard_of"`))
 	ok(t, other.Import(ctx, bytes.NewReader(text)))
 	must(t, edits(t, other)["c:us:cnn"].Name == "News One", "an old export took the names away")
+}
+
+// The same for each table that came after the first exports, also those that go with a person: an import makes
+// everybody anew. Who is not in the file is gone, and what was theirs with them.
+func TestAnOldExportTakesNothingAwayThatItDoesNotKnow(t *testing.T) {
+	s, _ := open(t)
+	ok(t, s.CreateProfile(ctx, Profile{ID: "ada", Name: "Ada", Kind: Adult, Color: "news"}))
+	var file bytes.Buffer
+	ok(t, s.Export(ctx, &file))
+	var old map[string]any
+	ok(t, json.Unmarshal(file.Bytes(), &old))
+	tables := old["tables"].(map[string]any)
+	for table := range late {
+		delete(tables, table)
+	}
+	tables["profiles"] = slices.DeleteFunc(tables["profiles"].([]any), func(p any) bool { return p.(map[string]any)["id"] == "ada" })
+	before := got(json.Marshal(old))(t)
+
+	got(s.KeepPicture(ctx, "abc", []byte{0x89, 0, 0xff}, []ChannelChange{{Key: "c:us:cnn", Name: ptr("News One")}}))(t)
+	got(s.SaveHouseGroup(ctx, 0, HouseGroupChange{Name: ptr("Kitchen"), Set: []Item{{Key: "c:us:cnn"}}}))(t)
+	ok(t, s.EditGroup(ctx, "news", ptr("Headlines"), ptr(true)))
+	ok(t, s.SetLocks(ctx, "tv", Locks{Minutes: 30}))
+	got(s.SaveScreenConfig(ctx, ScreenConfig{Screen: "tv", Name: "TV", Body: `{"a":1}`}, 0))(t)
+	for _, who := range []string{"sam", "ada"} {
+		ok(t, s.SetSort(ctx, who, "news", ByHand, []string{"c:us:cnn", "c:us:espn"}))
+	}
+	rows := func() map[string]int {
+		out := map[string]int{}
+		for table := range late {
+			var n int
+			ok(t, s.row(ctx, "SELECT COUNT(*) FROM "+table, nil, &n))
+			out[table] = n
+		}
+		return out
+	}
+	had := rows()
+	for table, n := range had {
+		must(t, n > 0, "the test has nothing in %s", table)
+	}
+	ok(t, s.Import(ctx, bytes.NewReader(before)))
+	had["scope_sorts"], had["scope_items"] = had["scope_sorts"]/2, had["scope_items"]/2 // Ada's went with her
+	must(t, maps.Equal(rows(), had), "%v, before %v", rows(), had)
+	by, hand, err := s.Sorts(ctx, "sam")
+	ok(t, err)
+	must(t, by["news"] == ByHand && slices.Equal(hand["news"], []string{"c:us:cnn", "c:us:espn"}), "sorts: %v %v", by, hand)
+	must(t, slices.Equal(got(s.Picture(ctx, "abc"))(t), []byte{0x89, 0, 0xff}), "the picture changed")
 }
 
 func TestWatchTimeStartsOver(t *testing.T) {

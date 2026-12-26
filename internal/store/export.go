@@ -133,6 +133,10 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 		return fmt.Errorf("%w: it has no adult profile, so nothing was changed", ErrNotExport)
 	}
 	err := s.tx(ctx, func(tx *sql.Tx) error {
+		theirs, err := leftTo(ctx, tx, in)
+		if err != nil {
+			return err
+		}
 		// Children first; profiles take what hangs off them.
 		for _, table := range slices.Backward(exported) {
 			if _, said := in.Tables[table]; !said && late[table] {
@@ -143,7 +147,7 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 			}
 		}
 		for _, table := range exported {
-			if err := importTable(ctx, tx, table, in.Tables[table]); err != nil {
+			if err := importTable(ctx, tx, table, append(in.Tables[table], theirs[table]...)); err != nil {
 				return fmt.Errorf("store: import %s: %w", table, err)
 			}
 		}
@@ -154,6 +158,31 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	}
 	s.touchAll()
 	return s.loadAliases(ctx)
+}
+
+// leftTo is what a file that says nothing about a late table leaves to the people in it. The rows go with
+// their person, who is made anew, so they have to be put back.
+func leftTo(ctx context.Context, tx *sql.Tx, in export) (map[string][]map[string]any, error) {
+	out := map[string][]map[string]any{}
+	for table := range late {
+		if _, said := in.Tables[table]; said {
+			continue
+		}
+		rows, err := tx.QueryContext(ctx, "SELECT * FROM "+table)
+		if err != nil {
+			return nil, fmt.Errorf("store: import %s: %w", table, err)
+		}
+		list, err := scanMaps(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: import %s: %w", table, err)
+		}
+		for _, row := range list {
+			if who, ok := row["profile"]; ok && slices.ContainsFunc(in.Tables["profiles"], func(p map[string]any) bool { return p["id"] == who }) {
+				out[table] = append(out[table], row)
+			}
+		}
+	}
+	return out, nil
 }
 
 func importTable(ctx context.Context, tx *sql.Tx, table string, list []map[string]any) error {

@@ -476,7 +476,7 @@ func TestRemindersRecordingsAndLog(t *testing.T) {
 
 	got(s.LogLine(ctx, LineEntry{At: c.now().Add(-31 * 24 * time.Hour).Unix(), Who: "old"}))(t)
 	entry := got(s.LogLine(ctx, LineEntry{Who: "Sam", What: "CNN", Why: "Sam switched"}))(t)
-	ok(t, s.EndLine(ctx, entry, c.now().Unix()+60, ""))
+	ok(t, s.EndLine(ctx, entry, c.now().Unix()+60, "", ""))
 	log := got(s.LineLog(ctx, 0, 10))(t)
 	must(t, len(log) == 1 && log[0].Why == "Sam switched" && log[0].Until > 0, "log: %+v", log)
 

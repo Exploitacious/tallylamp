@@ -78,7 +78,12 @@ type Live struct {
 	listed   []int              // per channel: where the provider lists its first row
 	added    []int64            // per channel: when the provider added its oldest row, 0 unknown
 	edits    map[int]*store.ChannelEdit
-	locked   []bool // per channel; nil when nothing is locked
+	locked   []bool // per channel; nil when none of these is locked
+
+	locks   bool            // the house locked something
+	away    map[string]bool // keys of locked channels that are in no list just now
+	lost    []LostGroup
+	follows []following // what the store is to know about the groups the house changed
 }
 
 // newLive is the live half of chans, which are the channels of out with what the house changed.
@@ -378,6 +383,18 @@ func (s *Snapshot) Channel(key string) (*model.Channel, bool) {
 func (s *Snapshot) Numbered(n int) (int, bool) {
 	i, ok := s.Live.number[n]
 	return int(i), ok
+}
+
+// ListNumbers are the places of the channels by the numbers their rows have in the provider's list, which may be there twice.
+func (s *Snapshot) ListNumbers() map[int][]int {
+	out := map[int][]int{}
+	for i := range s.from.live.Rows {
+		r := &s.from.live.Rows[i]
+		if at, ok := s.Live.byKey[s.rows[model.SourceID("live:"+strconv.Itoa(r.ID))]]; ok && r.Num > 0 && !slices.Contains(out[r.Num], int(at)) {
+			out[r.Num] = append(out[r.Num], int(at))
+		}
+	}
+	return out
 }
 
 // Matches reports whether a channel's name, call sign, network or city holds all
