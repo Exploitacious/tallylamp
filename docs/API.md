@@ -105,6 +105,9 @@ Playing, in detail:
 - POST `/api/play` answers once the line is granted, or 1.5 s later at most, with a session whose media URL waits for the first picture. When it fails after
   that, a `stage` event `failed` carries the sheet in `trouble`. With the choice `ask` the request stays open until the answer, 20 s at most. A film answers once its
   header is known, which can take a few seconds.
+- A channel that was watched for more than 10 s is kept as the screen's last one (not event slots, not channels for adults). `Boot.recent` names the last 20 of this
+  screen, last first, as the person on it may see them; the first is what `Prefs.resumeLive` ("open on the last channel") opens as the app starts, when
+  the line is free or is showing it. They go when the screen signs out.
 - A screen has one session. Playing something else ends the last one when the new one is sure, and an earlier request that is still opening ends with `superseded`.
 - `POST /api/play/{id}/seek` answers like `POST /api/play`: a new session, or 409 with the sheet when the past needs the line and somebody has it.
 - `Session.source` names the variant or copy that is really playing, which after a failure is not the best one. `FilmStatus.parts` says which stretches

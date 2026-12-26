@@ -132,6 +132,8 @@ type Store interface {
 	// Before is where they were before their place was last moved a long way.
 	Before(ctx context.Context, profile, key string) (Spot, bool, error)
 	SaveSitting(ctx context.Context, profile string, s Sitting) error
+	// SaveScreenChannel keeps a channel as the last one a screen watched.
+	SaveScreenChannel(ctx context.Context, screen, channel string, at time.Time) error
 	// Measured is what playing a source really showed. From memory: it is asked
 	// for every candidate at every press.
 	Measured(src model.SourceID) (model.Quality, bool)

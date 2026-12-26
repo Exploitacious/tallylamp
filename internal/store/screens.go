@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // ErrStale means that somebody else wrote since what the writer holds was read.
@@ -78,4 +79,37 @@ func (s *Store) RenameScreenConfig(ctx context.Context, screen, name string) err
 func (s *Store) DeleteScreenConfig(ctx context.Context, screen string) error {
 	_, err := s.exec(ctx, "DELETE FROM screen_config WHERE screen = ?", screen)
 	return err
+}
+
+// screenKeeps is how many of its recent channels a screen keeps.
+const screenKeeps = 20
+
+// SaveScreenChannel notes that a screen watched a channel; it becomes its last one. A screen
+// that has signed out keeps nothing.
+func (s *Store) SaveScreenChannel(ctx context.Context, screen, key string, at time.Time) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO screen_channels (screen, key, at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM devices WHERE id = ?1)
+			ON CONFLICT (screen, key) DO UPDATE SET at = excluded.at`, screen, s.Resolve(key), at.UnixMilli()); err != nil {
+			return fmt.Errorf("store: a screen's channel: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM screen_channels WHERE screen = ?1 AND key NOT IN
+			(SELECT key FROM screen_channels WHERE screen = ?1 ORDER BY at DESC, key LIMIT ?2)`, screen, screenKeeps); err != nil {
+			return fmt.Errorf("store: a screen's older channels: %w", err)
+		}
+		return nil
+	})
+}
+
+// ScreenChannels are the keys of the channels a screen watched, last first.
+func (s *Store) ScreenChannels(ctx context.Context, screen string) ([]string, error) {
+	var out []string
+	err := s.query(ctx, func(r *sql.Rows) error {
+		var key string
+		if err := r.Scan(&key); err != nil {
+			return err
+		}
+		out = append(out, key)
+		return nil
+	}, "SELECT key FROM screen_channels WHERE screen = ? ORDER BY at DESC, key", screen)
+	return out, err
 }

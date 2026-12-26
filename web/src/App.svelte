@@ -1,16 +1,25 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { session } from './lib/api';
   import { look } from './lib/look.svelte';
+  import { openLast } from './lib/resume';
   import { Button, Wordmark } from './lib/ui';
   import Frame from './frame/Frame.svelte';
   import { router } from './router';
 
   // What was here last time is on screen before anybody has been asked; who we are now follows.
   session.open();
+  /** Opened at home, the app may go straight on to the channel that was last watched here (lib/resume.ts). */
+  async function come() {
+    const home = router.at('home');
+    await session.refresh(home);
+    if (!home || session.problem) return;
+    await tick(); // the router has started
+    openLast(session.boot, (key) => router.go(router.href('watch', { key })));
+  }
   onMount(() => {
     const stop = look.start();
-    void session.refresh(router.at('home'));
+    void come();
     return stop;
   });
   const gates: Record<string, () => Promise<{ default: import('svelte').Component }>> = {

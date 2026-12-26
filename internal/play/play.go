@@ -39,8 +39,9 @@ const (
 	askPaused   = 30 * time.Minute // paused live alone this long
 	stillFor    = time.Minute      // to answer "Still there?"
 	untouched   = 4 * time.Hour
-	touchFor    = 2 * time.Minute // to answer "Still watching?"
-	goneFor     = 3 * time.Second // a channel may be missing this long before its session ends
+	touchFor    = 2 * time.Minute  // to answer "Still watching?"
+	goneFor     = 3 * time.Second  // a channel may be missing this long before its session ends
+	lastAfter   = 10 * time.Second // watched this long, a channel is its screen's last one: more than zapped through
 )
 
 // Options are the settings that are not dependencies.
@@ -166,6 +167,7 @@ type session struct {
 	asked   bool               // "Still there?" is on its screen
 	starved bool               // it was told that the rest of the film is waiting
 	seq     int                // of the last beat
+	noted   bool               // its channel is kept as the screen's last one
 	took    string             // the other app the try under way took the line from
 	said    int                // how far the words of this step are
 	lostTo  *model.ExternalUse // the other app that got the line

@@ -89,6 +89,9 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		return b, err
 	}
 	b.Prefs = &prefs
+	if b.Recent, err = s.recent(ctx, who); err != nil {
+		return b, err
+	}
 	if s.parts.Line != nil {
 		b.Line = s.parts.Line.Line(who.Viewer())
 	}
@@ -102,6 +105,25 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		b.Home = home
 	}
 	return b, nil
+}
+
+// recent is what this screen watched lately, last first. What the catalog no longer knows, or
+// this person may not see, is left out.
+func (s *Server) recent(ctx context.Context, who Who) ([]Card, error) {
+	if s.parts.Catalog == nil {
+		return nil, nil
+	}
+	keys, err := s.st.ScreenChannels(ctx, who.Screen.ID)
+	if err != nil {
+		return nil, err
+	}
+	var out []Card
+	for _, key := range keys {
+		if item, ok := s.parts.Catalog.Item(s.st.Resolve(key), who.Sees()); ok {
+			out = append(out, item.Card)
+		}
+	}
+	return out, nil
 }
 
 func (s *Server) writeBoot(w http.ResponseWriter, r *http.Request, who Who, withHome bool) error {

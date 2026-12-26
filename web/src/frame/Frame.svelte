@@ -10,6 +10,7 @@
   import { bindMenus, menu } from '../lib/ui/menu.svelte';
   import NoticeHost from '../lib/ui/NoticeHost.svelte';
   import TipHost from '../lib/ui/TipHost.svelte';
+  import { wasPlaying } from '../lib/resume';
   import { loadLatest } from '../lib/update';
   import { afterFrame, whenQuiet } from '../lib/quiet';
   import { router } from '../router';
@@ -47,15 +48,6 @@
     was?.commands.forEach(told);
     for (const d of was?.digits ?? '') keys.press(d);
   }
-  /** Something was playing when this page was reloaded (player/memory.ts). */
-  function wasPlaying() {
-    try {
-      return !!sessionStorage.getItem('tl-left');
-    } catch {
-      return false; // storage is blocked here: nothing was kept in it
-    }
-  }
-
   const Page = $derived(router.page);
   const bare = $derived(router.match?.def.bare ?? false);
 

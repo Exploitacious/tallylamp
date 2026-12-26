@@ -3,6 +3,8 @@ package store
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -49,4 +51,26 @@ func TestScreenSettingsTravelWithTheExport(t *testing.T) {
 	old = old[:at] + `"nothing": []` + old[end:]
 	ok(t, to.Import(ctx, strings.NewReader(old)))
 	must(t, got(to.ScreenConfig(ctx, "tv"))(t).Body == kept.Body, "an old file took the settings away")
+}
+
+func TestAScreenKeepsItsRecentChannels(t *testing.T) {
+	s, c := open(t)
+	ok(t, s.CreateDevice(ctx, Device{ID: "tv", Name: "TV", Kind: "tv", Trust: TrustShared}, []byte("t")))
+	for i := range screenKeeps + 5 {
+		ok(t, s.SaveScreenChannel(ctx, "tv", fmt.Sprintf("c:us:%02d", i), c.advance(time.Minute)))
+	}
+	ok(t, s.SaveScreenChannel(ctx, "tv", "c:us:10", c.advance(time.Minute)))
+	got := got(s.ScreenChannels(ctx, "tv"))(t)
+	must(t, len(got) == screenKeeps && got[0] == "c:us:10" && got[1] == "c:us:24" && !slices.Contains(got, "c:us:04"), "recent: %v", got)
+
+	// A renamed channel stays itself, and one signed out keeps none.
+	ok(t, s.AddAliases(ctx, map[string]string{"c:us:10": "c:us:ten"}))
+	list, err := s.ScreenChannels(ctx, "tv")
+	ok(t, err)
+	must(t, list[0] == "c:us:ten", "after a rename: %v", list)
+	ok(t, s.DeleteDevice(ctx, "tv"))
+	ok(t, s.SaveScreenChannel(ctx, "tv", "c:us:10", c.now()))
+	list, err = s.ScreenChannels(ctx, "tv")
+	ok(t, err)
+	must(t, len(list) == 0, "a screen that is gone: %v", list)
 }

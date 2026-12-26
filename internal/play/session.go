@@ -106,6 +106,10 @@ func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 	if sitting {
 		s.keptAt = time.Now()
 	}
+	channel := ""
+	if !s.noted && it.way == wayLive && w.watched >= lastAfter.Seconds() {
+		channel = s.playing().channel
+	}
 	p.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveLimit)
@@ -127,6 +131,19 @@ func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 		p.mu.Unlock()
 		if leaves {
 			errs = append(errs, p.d.Store.Leave(ctx, s.who.Profile, it.key, at))
+		}
+	}
+	if channel != "" {
+		// Not an event slot, which shows another game tomorrow, and nothing for adults: that is
+		// reached by asking for it, never by opening the app.
+		if c, ok := p.d.Catalog.Channel(channel); ok && c.Type != model.SlotChan && !c.Adult {
+			err := p.d.Store.SaveScreenChannel(ctx, s.who.Screen, channel, time.Now())
+			if err == nil {
+				p.mu.Lock()
+				s.noted = true
+				p.mu.Unlock()
+			}
+			errs = append(errs, err)
 		}
 	}
 	if sitting {

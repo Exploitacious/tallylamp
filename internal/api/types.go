@@ -39,9 +39,12 @@ type Boot struct {
 	Catalog  Catalog   `json:"catalog"`
 	Line     *Line     `json:"line,omitempty"`
 	Home     *Home     `json:"home,omitempty"` // with ?with=home, so the first screen is one round trip
-	Away     bool      `json:"away"`           // this browser reaches us from outside the house network
-	Now      int64     `json:"now"`
-	Demo     bool      `json:"demo,omitempty"`
+	// Recent are the channels watched on this screen for more than a moment, last first, as
+	// this person may see them. The first is what "open on the last channel" opens.
+	Recent []Card `json:"recent,omitempty"`
+	Away   bool   `json:"away"` // this browser reaches us from outside the house network
+	Now    int64  `json:"now"`
+	Demo   bool   `json:"demo,omitempty"`
 }
 
 type Features struct {

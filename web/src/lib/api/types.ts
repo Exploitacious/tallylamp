@@ -39,6 +39,11 @@ export interface Boot {
   catalog: Catalog;
   line?: Line;
   home?: Home; // with ?with=home, so the first screen is one round trip
+  /**
+   * Recent are the channels watched on this screen for more than a moment, last first, as
+   * this person may see them. The first is what "open on the last channel" opens.
+   */
+  recent?: Card[];
   away: boolean; // this browser reaches us from outside the house network
   now: number /* int64 */;
   demo?: boolean;

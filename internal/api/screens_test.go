@@ -1,8 +1,10 @@
 package api
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func settings(w *world, method, screen, token string, body any) (int, string, ScreenConfig) {
@@ -118,5 +120,36 @@ func TestOneScreenIsMadeLikeAnother(t *testing.T) {
 	want(t, w.do("DELETE", "/api/screens/"+old.ID+"/config", samTok, nil), 204, "")
 	if list := setups(); len(list) != 1 || list[0].ID != sam.ID || !list[0].This {
 		t.Errorf("after the gone one was forgotten: %+v", list)
+	}
+}
+
+// Boot names what this screen watched, as this person may see it: the first of them is what
+// "open on the last channel" opens.
+func TestBootNamesTheScreensLastChannels(t *testing.T) {
+	w := newWorld(t, false)
+	tok, d := w.screen(w.sam.ID)
+	other, _ := w.screen(w.sam.ID)
+	at := time.Now().Add(-time.Hour)
+	for i, key := range []string{"c:us:toons", "c:us:gone", "c:us:latest"} {
+		if err := w.st.SaveScreenChannel(ctx, d.ID, key, at.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	recent := func(token string) []string {
+		var out []string
+		for _, c := range decode[Boot](t, w.do("GET", "/api/boot", token, nil)).Recent {
+			out = append(out, c.Key)
+		}
+		return out
+	}
+	if got := recent(tok); !slices.Equal(got, []string{"c:us:latest", "c:us:toons"}) {
+		t.Errorf("an adult's: %v", got)
+	}
+	if got := recent(other); len(got) != 0 {
+		t.Errorf("another screen's: %v", got)
+	}
+	want(t, w.do("POST", "/api/profile", tok, SelectProfile{ID: w.mila.ID}), 200, "")
+	if got := recent(tok); !slices.Equal(got, []string{"c:us:toons"}) {
+		t.Errorf("a child's: %v", got)
 	}
 }
