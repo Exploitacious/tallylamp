@@ -251,3 +251,56 @@ func FuzzRead(f *testing.F) {
 		}
 	})
 }
+
+// Strict readers take a track as it is or with the first bytes of its frames left off, and refuse
+// the whole file for anything else, also in a track that is switched off.
+func TestPacked(t *testing.T) {
+	encoding := func(more ...func([]byte) []byte) func([]byte) []byte {
+		return func(b []byte) []byte {
+			return put(b, 0x6D80, func(b []byte) []byte {
+				return put(b, 0x6240, func(b []byte) []byte {
+					for _, m := range more {
+						b = m(b)
+					}
+					return b
+				})
+			})
+		}
+	}
+	number := func(id uint32, v uint64) func([]byte) []byte {
+		return func(b []byte) []byte { return putUint(b, id, v) }
+	}
+	off := func(b []byte) []byte { return putUint(b, 0xB9, 0) }
+	stripping := func(b []byte) []byte {
+		return put(b, 0x5034, func(b []byte) []byte { return putUint(b, 0x4254, 3) })
+	}
+	for name, c := range map[string]struct {
+		more   []func([]byte) []byte
+		packed bool
+	}{
+		"nothing":                      {nil, false},
+		"stripped":                     {[]func([]byte) []byte{compression(3, []byte{1})}, false},
+		"zlib":                         {[]func([]byte) []byte{compression(0, nil)}, true},
+		"zlib without saying so":       {[]func([]byte) []byte{encoding()}, true},
+		"bzip2":                        {[]func([]byte) []byte{compression(1, nil)}, true},
+		"encrypted":                    {[]func([]byte) []byte{encoding(number(0x5033, 1))}, true},
+		"stripped, out of turn":        {[]func([]byte) []byte{encoding(number(0x5031, 1), stripping)}, true},
+		"stripped, private data too":   {[]func([]byte) []byte{encoding(number(0x5032, 3))}, true},
+		"zlib in a switched-off track": {[]func([]byte) []byte{compression(0, nil), off}, true},
+	} {
+		b := put(nil, idEBML, func(b []byte) []byte { return putBytes(b, idDocType, []byte("matroska")) })
+		b = open(b, idSegment)
+		b = put(b, idTracks, func(b []byte) []byte {
+			b = track(1, 1, "V_MPEG4/ISO/AVC")(b)
+			return track(2, 17, "S_HDMV/PGS", c.more...)(b)
+		})
+		b = open(b, idCluster)
+		h, err := ReadHeader(From(bytes.NewReader(b)))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if h.Packed != c.packed {
+			t.Errorf("%s: packed %v", name, h.Packed)
+		}
+	}
+}

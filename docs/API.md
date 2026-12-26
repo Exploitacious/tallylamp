@@ -125,15 +125,20 @@ Playing, in detail:
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.
 
 A player that opens files (an app on a TV, never a browser) says so in `Caps`, or in the words of an address (`?on=`): `mkv`, `dts`,
-`truehd`, `pictures`, and in `codecs` (as words of their own in an address) what it decodes besides H.264, HEVC and AV1: `mpeg2`, `vc1`, `vp9`, `mpeg4`.
+`truehd`, `pictures`, and in `codecs` (as words of their own in an address) what it decodes besides H.264, HEVC and AV1: `mpeg2`, `vc1`, `vp9`, `mpeg4`,
+`divx` (a decoder of that name: what a DivX film in a Matroska file asks for, which one for MPEG-4 does not answer).
 
 - With `mkv`, a film or episode comes as `Session.mode` "file": `Session.url` is the file as it is (MKV, MP4, AVI or MPEG-TS), read by byte ranges. It comes
   so when the screen decodes the picture and a sound of the first of the person's languages that the file has (else any; commentaries do not count), and
   nothing asks for a conversion: a chosen size or "audio", the connection from outside, "save data", HDR on a screen without it (unless the quality is
   "original"), an interlaced picture (the same), `safe`. AAC, MP3, FLAC, Opus, Vorbis and PCM are taken as given; AC-3, E-AC-3, DTS and TrueHD by their words.
   MP2 is not counted.
+- And only when the player's own reader gets them out of the file (Media3's, `internal/film/reads.go`). A file with a compressed or encrypted track, subtitles
+  included, or one in packets of 192 bytes, is refused whole by it; a track under a name it does not know it leaves out without a word. Such a film comes
+  repackaged where it can be and converted where it cannot. `Session.mode` and `path` say what was done. Before a file was opened nobody knows, so a title page may still say
+  that it plays as it is.
 - Dolby Vision profile 5 needs `dv`. Profile 7 without `dv` comes repackaged (`mode` "hls"), without the Dolby Vision box, so that the HDR10 picture plays.
-- `Session.audio` and `Session.text` then name every sound and subtitle track of the file, in its order: `id` is the file's own number (Matroska TrackNumber,
+- `Session.audio` and `Session.text` then name every sound and subtitle track that the player finds in the file, in its order: `id` is the file's own number (Matroska TrackNumber,
   MP4 track ID, AVI stream number, transport stream PID), with `codec`, `lang`, `channels`, `default`, `forced` and `hearingImpaired`. Subtitles stored as
   pictures are `kind` "image" (`pgs`, `vobsub`, `dvbsub`); they are listed whether or not the screen says `pictures`, which makes them count as subtitles
   when a copy is chosen and described. No `url`: they are in the file. `chapters`, `credits` and `quality` (size, frame rate, range) are as for any film.

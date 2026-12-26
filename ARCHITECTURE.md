@@ -260,7 +260,10 @@ for it: the first segments are cut from the frames as they arrive, the playlist 
 growing playlist serves files that have no index at all.
 
 A player that opens files by itself (an app on a TV: `Caps.mkv`) gets the file as it is, over the same range requests: MKV, MP4, AVI and MPEG-TS, with
-every sound and subtitle track in it, named in the session by the file's own numbers. `copies.Decide` sends it when the screen decodes the picture and a sound in
+every sound and subtitle track in it, named in the session by the file's own numbers. That player has a reader of its own, which knows fewer names than the
+server does: a track it does not know it drops without a word, and a compressed track stops it altogether. `internal/film/reads.go` holds what it takes, read
+from its code, per container, by the names as the file writes them; it has to be looked at again when the app's player changes. `copies.Decide` sends the file
+when the reader gets the picture and a sound out of it, and the screen decodes the picture and a sound in
 the first of the person's languages that the file has, commentaries aside; a chosen size, a slow connection from outside, a screen without HDR and Dolby Vision
 the screen lacks still count. Profile 7 goes the repackaged way to a screen without Dolby Vision, without the box that says so, so that the HDR10 picture
 underneath shows. Such a player reads the head, jumps to the index at the far end, comes back and asks anew at every jump. The index is read before the film

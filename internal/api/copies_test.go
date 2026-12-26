@@ -55,8 +55,8 @@ func TestWhatTheCopiesSheetSaysAboutTheFirst(t *testing.T) {
 // A player that opens files adds its own words to the address, and the page then says of subtitles
 // stored as pictures what that screen shows. A browser's words mean what they always meant.
 func TestTheWordsOfAPlayerThatOpensFiles(t *testing.T) {
-	got := ReadCaps("hevc.ac3.ch8.mkv.dts.truehd.pictures.mpeg2.vc1.vp9.mpeg4")
-	want := Caps{HEVC: true, AC3: true, Channels: 8, MKV: true, DTS: true, TrueHD: true, Pictures: true, Codecs: []string{"mpeg2", "vc1", "vp9", "mpeg4"}}
+	got := ReadCaps("hevc.ac3.ch8.mkv.dts.truehd.pictures.mpeg2.vc1.vp9.mpeg4.divx")
+	want := Caps{HEVC: true, AC3: true, Channels: 8, MKV: true, DTS: true, TrueHD: true, Pictures: true, Codecs: []string{"mpeg2", "vc1", "vp9", "mpeg4", "divx"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v", got)
 	}

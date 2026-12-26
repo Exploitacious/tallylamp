@@ -97,6 +97,10 @@ type File struct {
 	Texts      int
 	CanConvert bool
 	Why        string // why ffmpeg alone can read it
+	// What the reader of a player that opens files makes of this one (internal/film/reads.go).
+	// Nobody knows either before the file was opened.
+	Refused bool // it stops before the first picture
+	Unread  bool // it finds no picture in it
 }
 
 // FileSound is one sound track of a File.
@@ -107,6 +111,7 @@ type FileSound struct {
 	Channels  int
 	Lang      string // "" when the file does not say
 	Aside     bool   // a commentary, or the picture described for who cannot see it
+	Unread    bool   // the reader of a player that opens files finds no such track
 }
 
 // Hears says whether a sound can go to the screen untouched.
@@ -186,7 +191,7 @@ func Decide(f File, ask Ask) Decision {
 			d.Say = "The file has several sound tracks, so it is repackaged to let you choose. The picture is untouched."
 		case f.Texts > 0:
 			d.Say = "The file has subtitles inside, so it is repackaged to show them. The picture is untouched."
-		case one && !(ask.Caps.opens(f.Container) && lacksDV(f, ask.Caps)):
+		case one && !(ask.Caps.opens(f.Container) && (lacksDV(f, ask.Caps) || lost(f, ask) != "")):
 			return Decision{Mode: AsFile, Path: "as is", Say: "It plays as it is.", Caps: ask.Caps}
 		}
 	} else {
@@ -236,6 +241,9 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 	}
 	if f.DV == 5 && !c.DV {
 		return "This copy's colors are for Dolby Vision screens only."
+	}
+	if why := lost(f, ask); why != "" && !f.Packable && c.opens(f.Container) { // nor can it be repackaged
+		return why + ", so it is converted."
 	}
 	if !f.Packable && f.Tag == "" && fileOnly == "" {
 		return fmt.Sprintf("Only a conversion can play this copy: %s.", cmp.Or(f.Why, "its index is unusual"))
@@ -330,7 +338,7 @@ func (d *Decision) size(f File, ask Ask, wish string) {
 
 var names = map[string]string{
 	"ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "truehd": "Dolby TrueHD", "dts": "DTS", "mp2": "MP2", "mp3": "MP3",
-	"mpeg4": "MPEG-4 (Xvid)", "msmpeg4": "MPEG-4 (DivX 3)", "msmpeg4v3": "MPEG-4 (DivX 3)", "mpeg2": "MPEG-2", "mpeg2video": "MPEG-2",
+	"mpeg4": "MPEG-4 (Xvid)", "xvid": "MPEG-4 (Xvid)", "dx50": "MPEG-4 (DivX 5)", "divx": "DivX", "msmpeg4": "MPEG-4 (DivX 3)", "msmpeg4v3": "MPEG-4 (DivX 3)", "mpeg2": "MPEG-2", "mpeg2video": "MPEG-2", "mpg2": "MPEG-2",
 	"mpeg1": "MPEG-1", "mpeg1video": "MPEG-1", "vc1": "VC-1", "wmv3": "WMV", "vp9": "VP9", "vp8": "VP8", "opus": "Opus", "flac": "FLAC", "vorbis": "Vorbis", "pcm": "PCM",
 }
 

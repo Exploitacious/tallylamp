@@ -221,11 +221,12 @@ var plainNames = map[string]string{
 }
 
 // inFile is every track of a kind as the file has it, for a player that finds them there itself:
-// in the file's order and by the file's own numbers, those no browser could be given included.
+// in the file's order and by the file's own numbers, those no browser could be given included, and
+// without those its reader does not find (reads.go).
 func (p *Playback) inFile(k mp4.Kind) []model.Track {
 	out := []model.Track{}
 	for _, t := range p.m.tracks {
-		if t.kind != k {
+		if t.kind != k || t.unread {
 			continue
 		}
 		codec := cmp.Or(plainNames[t.codec], t.codec)

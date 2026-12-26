@@ -49,11 +49,12 @@ func openMKV(src, lasting, lurk source, size int64, early bool) (*media, error) 
 		return nil, err
 	}
 	d := &matroska{h: h, index: newIndex(), size: size, of: map[int]*mkv.Track{}, zero: map[*mkv.Track]int64{}}
-	m := &media{demux: d, index: d.index, info: model.FilmInfo{Container: "mkv"}}
+	m := &media{demux: d, index: d.index, info: model.FilmInfo{Container: "mkv"}, refused: h.Packed}
 	var pic *track
 	for _, t := range h.Tracks {
 		p := mkvTrack(t)
 		m.tracks = append(m.tracks, p)
+		m.refused = m.refused || mkvStops(t)
 		if t.Unreadable {
 			continue
 		}
@@ -198,6 +199,7 @@ func mkvCodec(t *mkv.Track) string {
 func mkvTrack(t *mkv.Track) *track {
 	p := &track{id: int(min(t.Number, math.MaxInt32)), codec: mkvCodec(t), lang: text.Lang(t.Lang), name: clean(t.Name), def: t.Default, forced: t.Forced, channels: t.Channels}
 	p.num, p.sdh, p.aside = p.id, t.HearingImpaired, t.Commentary || t.VisualImpaired || commentary(p.name)
+	p.unread = !mkvTakes(t)
 	p.out = mp4.Out{ID: 1, Codec: p.codec, Lang: t.Lang}
 	switch t.Kind {
 	case mkv.Video:

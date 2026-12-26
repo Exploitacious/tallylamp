@@ -25,6 +25,11 @@ type Header struct {
 	Chapters     []Chapter
 	FirstCluster int64
 
+	// Packed says that some track, one that is switched off included, is stored in a way other
+	// than as it is or with the first bytes of its frames left off: compressed, or encrypted.
+	// Strict readers, Media3's among them, refuse the whole file for it.
+	Packed bool
+
 	scale    int64 // nanoseconds per timestamp unit
 	segment  int64 // where segment payload starts; cue and seek positions count from here
 	end      int64 // where the segment ends, or sizeUnknown
@@ -80,6 +85,7 @@ type Track struct {
 
 	strip   []byte // header stripping: bytes to put back in front of each frame
 	deflate bool
+	packed  bool // see Header.Packed
 }
 
 // Cue is one entry of the index.
@@ -326,6 +332,7 @@ func (h *Header) track(id uint32, b []byte) error {
 	if t.Lang == "und" {
 		t.Lang = ""
 	}
+	h.Packed = h.Packed || t.packed
 	if enabled && t.Number != 0 {
 		h.Tracks = append(h.Tracks, t)
 	}
@@ -412,14 +419,16 @@ func (t *Track) encodings(b []byte) error {
 			return nil
 		}
 		if n++; n > 1 { // stacked encodings: nothing writes them
-			t.Unreadable = true
+			t.Unreadable, t.packed = true, true
 			return nil
 		}
 		scope, kind := uint64(1), uint64(0)
-		var algo uint64
+		var algo, order uint64
 		var settings []byte
 		err := each(b, func(id uint32, b []byte) error {
 			switch id {
+			case 0x5031:
+				order = uintOf(b)
 			case 0x5032:
 				scope = uintOf(b)
 			case 0x5033:
@@ -440,6 +449,7 @@ func (t *Track) encodings(b []byte) error {
 		if err != nil {
 			return err
 		}
+		t.packed = order != 0 || scope != 1 || kind != 0 || algo != 3
 		switch {
 		case kind != 0 || scope&^1 != 0:
 			t.Unreadable = true

@@ -82,6 +82,16 @@ var films = map[string]string{
 	// The same in an MP4 and a transport stream, with what they can carry.
 	"disc.mp4": "-i {v:25:20} -i {b:20} -i {srt} -map 0 -map 1 -map 1 -map 2 -c:v libx264 -preset ultrafast -g 50 -c:a:0 ac3 -c:a:1 aac -c:s mov_text -metadata:s:a:0 language=eng -metadata:s:a:1 language=ger -metadata:s:s:0 language=spa",
 	"disc.ts":  "-i {v:25:20} -i {b:20} -map 0 -map 1 -map 1 -c:v mpeg2video -g 25 -c:a:0 ac3 -c:a:1 mp2 -ac:a:1 2 -metadata:s:a:0 language=eng -metadata:s:a:1 language=ger",
+	// Picture subtitles and nothing between the track list and the tags, to be written anew by a test.
+	"packed.mkv": "-i {v:25:10} -i {a:10} -i {sup} -map 0 -map 1 -map 2 -c:v libx264 -preset ultrafast -g 50 -c:a aac -c:s copy",
+	// What the TV's reader of AVI and of transport streams does not take: a name, and kinds of sound.
+	"mpeg2.mp4": "-i {v:25:10} -i {a:10} -map 0 -map 1 -c:v mpeg2video -g 25 -c:a aac",
+	"mp4v.avi":  "-i {v:25:10} -i {a:10} -map 0 -map 1 -c:v mpeg4 -vtag MP4V -c:a libmp3lame",
+	"eac3.avi":  "-i {v:25:10} -i {a:10} -map 0 -map 1 -c:v mpeg4 -vtag XVID -c:a eac3",
+	"dts.ts":    "-i {v:25:10} -i {b:10} -map 0 -map 1 -c:v libx264 -preset ultrafast -c:a dca -strict -2",
+	"dtsac3.ts": "-i {v:25:10} -i {b:10} -map 0 -map 1 -map 1 -c:v libx264 -preset ultrafast -c:a:0 dca -strict -2 -c:a:1 ac3",
+	"truehd.ts": "-i {v:25:10} -i {b:10} -map 0 -map 1 -c:v libx264 -preset ultrafast -c:a truehd -strict -2",
+	"disc.m2ts": "-i {v:25:10} -i {b:10} -map 0 -map 1 -c:v libx264 -preset ultrafast -c:a ac3",
 }
 
 const srt = `1

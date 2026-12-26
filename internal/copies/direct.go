@@ -10,8 +10,9 @@ import (
 
 // A player that opens files by itself (an app on a TV: Caps.MKV) gets a film's file over byte
 // ranges, with every sound and subtitle track in it and nothing done to it on the way. It gets it
-// when it decodes the picture and a sound somebody would listen to, and nothing else asks for a
-// conversion: a chosen quality, the connection from outside, a screen without HDR.
+// when its reader finds the picture and a sound somebody would listen to in the file, it decodes
+// them, and nothing else asks for a conversion: a chosen quality, the connection from outside, a
+// screen without HDR.
 
 // opens says whether this screen plays such a file from the file itself. A container is named as
 // its header's reader names it, or, before anybody opened the file, by the provider's ending.
@@ -23,15 +24,17 @@ func (c Screen) opens(container string) bool {
 	return false
 }
 
-// family is a format by the one name a screen asks for it by, whichever reader named it.
+// family is a format by the one name a screen asks for it by, whichever reader named it. "divx"
+// is not MPEG-4 here: it is what a Matroska file in the wrapping of Windows calls its picture, and
+// Media3 wants a decoder of that name for it.
 func family(codec string) string {
 	switch codec {
-	case "mpeg2video", "mpg2":
+	case "mpeg2video":
 		return "mpeg2"
 	case "wvc1":
 		return "vc1"
-	case "xvid", "divx", "dx50":
-		return "mpeg4"
+	case "vp09": // MP4
+		return "vp9"
 	case "mlpa":
 		return "truehd"
 	}
@@ -71,6 +74,20 @@ func (c Screen) decodes(codec string) bool {
 // fall back to it by themselves, so its Dolby Vision marks have to come off on the way.
 func lacksDV(f File, c Screen) bool { return !c.DV && (f.DV == 5 || f.DV == 7) }
 
+// lost says what the player's own reader does not get out of a file, whatever it decodes: the file,
+// its picture, or every sound somebody would listen to. Empty when nothing.
+func lost(f File, ask Ask) string {
+	switch {
+	case f.Refused:
+		return "This screen's player can't open this file as it is"
+	case f.Unread:
+		return "This screen's player can't read the picture in this file as it is"
+	case len(f.Sound) > 0 && !slices.ContainsFunc(wanted(f.Sound, ask.Languages), func(s FileSound) bool { return !s.Unread }):
+		return "This screen's player can't read the sound in this file as it is"
+	}
+	return ""
+}
+
 // wanted are the sounds somebody would listen to: those in the first of their languages that the
 // file has, else any. Commentaries and descriptions count only when there is nothing else.
 func wanted(sounds []FileSound, langs []string) []FileSound {
@@ -95,10 +112,10 @@ func wanted(sounds []FileSound, langs []string) []FileSound {
 // opened says whether the screen gets the file as it is because it can open it itself.
 func opened(f File, ask Ask, wish string) bool {
 	c := ask.Caps
-	if !c.opens(f.Container) || !c.shows(f) || lacksDV(f, c) {
+	if !c.opens(f.Container) || !c.shows(f) || lacksDV(f, c) || lost(f, ask) != "" {
 		return false
 	}
-	if len(f.Sound) > 0 && !slices.ContainsFunc(wanted(f.Sound, ask.Languages), func(s FileSound) bool { return c.decodes(s.Codec) }) {
+	if len(f.Sound) > 0 && !slices.ContainsFunc(wanted(f.Sound, ask.Languages), func(s FileSound) bool { return !s.Unread && c.decodes(s.Codec) }) {
 		return false
 	}
 	var d Decision
@@ -113,6 +130,8 @@ func (d *Decision) repackaging(f File, ask Ask) {
 	why := ""
 	if lacksDV(f, c) {
 		why = "This screen has no Dolby Vision, so the film is repackaged without it. "
+	} else if l := lost(f, ask); l != "" {
+		why = l + ", so it is repackaged. "
 	}
 	d.Path, d.Say = "repackaged", why+"Picture and sound are untouched."
 	if len(f.Sound) == 0 {

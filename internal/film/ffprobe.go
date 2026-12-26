@@ -76,6 +76,7 @@ func fromProbe(b []byte) (*media, error) {
 			Type     string `json:"codec_type"`
 			Codec    string `json:"codec_name"`
 			Tag      string `json:"codec_tag_string"`
+			Number   string `json:"codec_tag"`
 			Width    int    `json:"width"`
 			Height   int    `json:"height"`
 			SAR      string `json:"sample_aspect_ratio"`
@@ -120,6 +121,7 @@ func fromProbe(b []byte) (*media, error) {
 		if n, err := strconv.ParseInt(s.ID, 0, 32); err == nil { // "0x100" in a transport stream: its PID
 			t.num = int(n)
 		}
+		t.unread = !probedTakes(name, s.Type, s.Codec, s.Tag, s.Number)
 		switch s.Type {
 		case "video":
 			picture = true

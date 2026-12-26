@@ -72,6 +72,20 @@ func TestAFileForAPlayerThatOpensIt(t *testing.T) {
 		{"only the commentary would play", sound(dts, FileSound{Codec: "ac3", Packable: true, Channels: 2, Lang: "en", Aside: true}), Ask{Caps: noDTS}, AsHLS, "sound converted", "DTS"},
 		{"nothing but a commentary", sound(FileSound{Codec: "aac", Packable: true, Channels: 2, Aside: true}), Ask{Caps: shield}, AsFile, "as is", ""},
 
+		// What the player's own reader does not get out of the file (internal/film/reads.go), whatever the box decodes.
+		{"a file it refuses", with(mkv, func(f *File) { f.Refused = true }), Ask{Caps: shield}, AsHLS, "sound converted", "DTS sound can't travel"},
+		{"one that repackaging mends", with(sound(ac3), func(f *File) { f.Refused = true }), Ask{Caps: shield}, AsHLS, "repackaged", "can't open this file as it is, so it is repackaged"},
+		{"a picture it does not find", with(sound(ac3), func(f *File) { f.Unread = true }), Ask{Caps: shield}, AsHLS, "repackaged", "can't read the picture"},
+		{"one that cannot be repackaged either", with(old("mpegts", "h264", "ac3"), func(f *File) { f.Unread = true }), Ask{Caps: shield}, AsHLS, "converted", "so it is converted"},
+		{"an MP4 it does not find the picture in", with(sound(ac3), func(f *File) { f.Container, f.Tag, f.Unread = "mp4", "avc1", true }), Ask{Caps: shield}, AsHLS, "repackaged", "can't read the picture"},
+		{"an MP4 whose one sound it does not find", with(sound(ac3), func(f *File) { f.Container, f.Tag, f.Sound[0].Unread = "mp4", "avc1", true }), Ask{Caps: shield}, AsHLS, "repackaged", "can't read the sound"},
+		{"an unindexed MP4 of which that is so", with(sound(ac3), func(f *File) { f.Container, f.Tag, f.Packable, f.Sound[0].Unread = "mp4", "avc1", false, true }), Ask{Caps: shield}, AsHLS, "converted", "so it is converted"},
+		{"a sound it does not find beside one it does", with(sound(ac3, german), func(f *File) { f.Sound[0].Unread = true }), Ask{Caps: shield, Languages: []string{"de"}}, AsFile, "as is", ""},
+		{"their language only where it does not look", with(sound(ac3, german), func(f *File) { f.Sound[0].Unread = true }), Ask{Caps: shield, Languages: []string{"en"}}, AsHLS, "repackaged", "can't read the sound"},
+		{"DivX in the wrapping of Windows", old("mkv", "divx", "mp3"), Ask{Caps: shield}, AsHLS, "converted", "This screen can't show DivX"},
+		{"with a decoder of that name", old("mkv", "divx", "mp3"), Ask{Caps: without(func(s *Screen) { s.Codecs = append(s.Codecs, "divx") })}, AsFile, "as is", ""},
+		{"VP9 as the MP4 reader names it", old("mp4", "vp09", "aac"), Ask{Caps: shield}, AsFile, "as is", ""},
+
 		// Dolby Vision.
 		{"profile 5 without it", dv(5), Ask{Caps: shield}, "", "", "Dolby Vision"},
 		{"profile 5 with it", dv(5), Ask{Caps: without(func(s *Screen) { s.DV = true })}, AsFile, "as is", ""},
@@ -99,6 +113,13 @@ func TestAFileForAPlayerThatOpensIt(t *testing.T) {
 		if d.Mode != c.mode || d.Path != c.path || !strings.Contains(d.Say, c.say) {
 			t.Errorf("%s: %q %q %q, want %q %q ...%q", c.name, d.Mode, d.Path, d.Say, c.mode, c.path, c.say)
 		}
+	}
+
+	// A browser makes nothing of the file itself, so what a TV's reader lacks changes nothing for it.
+	browser := Screen{MSE: true, MaxHeight: 2160}
+	odd := with(sound(ac3), func(f *File) { f.Refused, f.Unread, f.Sound[0].Unread = true, true, true })
+	if got, want := Decide(odd, Ask{Caps: browser}), Decide(sound(ac3), Ask{Caps: browser}); got.Say != want.Say || got.Path != want.Path {
+		t.Errorf("a browser: %q %q, want %q %q", got.Path, got.Say, want.Path, want.Say)
 	}
 
 	// Converted sound keeps its channels for a screen that takes DTS or TrueHD, however many it counts.

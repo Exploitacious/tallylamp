@@ -124,7 +124,7 @@ func openMP4(src source, size int64) (*media, error) {
 
 func mp4Track(t *mp4.Track) *track {
 	p := &track{kind: t.Kind, codec: t.Codec, lang: text.Lang(t.Lang), name: clean(t.Name), def: t.Enabled, channels: t.Channels}
-	p.aside = commentary(p.name)
+	p.aside, p.unread = commentary(p.name), !mp4Takes(t)
 	p.out = mp4.Out{ID: 1, Kind: t.Kind, Codec: t.Codec, Timescale: t.Timescale, Lang: t.Lang, Width: t.Width, Height: t.Height, Rate: t.Rate, Channels: t.Channels}
 	switch t.Kind {
 	case mp4.Video:
