@@ -188,6 +188,7 @@ Everything is optional. With nothing set, the first visit runs setup. Copy [.env
 | `TALLYLAMP_GPU` | first found | Render node such as `/dev/dri/renderD128`, or `none` |
 | `RENDER_GID` | unset | Group of the render node, for `compose.gpu.yml` |
 | `TALLYLAMP_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `TALLYLAMP_HEAR`, `TALLYLAMP_HEAR_MODEL`, `TALLYLAMP_TESSERACT` | set in the image | What movies whose files name no language are [listened to](docs/INSTALL.md#listening-at-night) with |
 | `TALLYLAMP_PASSWORD` | unset | House password, for setup without the screen |
 | `TALLYLAMP_PROFILE` | `Home` | First adult's name, for setup without the screen |
 | `TALLYLAMP_SOURCE_URL` | unset | Server address, such as `http://dispatcharr:9191` |

@@ -218,7 +218,7 @@ export const ENTRIES: Entry[] = [
     id: 'details',
     section: 'storage',
     name: 'Learn more about movies and shows',
-    words: 'details description plot cast actors people background metadata provider',
+    words: 'details description plot cast actors people background metadata provider night listen language subtitles foreign',
   },
   {
     id: 'closed',

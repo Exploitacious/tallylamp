@@ -107,6 +107,15 @@ if (inBundle.has('hls.js')) {
   }
 }
 
+// ---- what the image listens and looks with ----
+
+const licensed = (file) => [block(read(root, 'scripts/licenses', file))];
+const earParts = [
+  { name: 'whisper.cpp and ggml 1.9.6 (hear, which names the language spoken)', texts: licensed('whisper-cpp.txt') },
+  { name: 'OpenAI Whisper, the weights of the base model (ggml-base-q5_1.bin)', texts: licensed('openai-whisper.txt') },
+  { name: 'Tesseract OCR and its English data (the Debian packages)', texts: licensed('tesseract.txt') },
+];
+
 // ---- fonts ----
 
 const fontParts = [{ name: 'Archivo (the typeface of the app)', texts: [block(read(web, 'public/fonts/Archivo-OFL.txt'))] }];
@@ -130,6 +139,7 @@ const page = [
     `| The server | ${goParts.map((p) => p.name).join(', ')} |`,
     `| The web app | ${[...inBundle].sort().join(', ')} |`,
     '| Its typeface | Archivo, SIL Open Font License 1.1 |',
+    '| The container image, to listen and look at night | whisper.cpp and ggml (MIT), OpenAI Whisper model weights (MIT), Tesseract (Apache 2.0) |',
     '| The languages films and shows were made in (`internal/origin`) | Wikidata, public domain (CC0 1.0), https://www.wikidata.org |',
     '| The demo provider only | Nine display faces for its drawn posters and logos, SIL Open Font License 1.1 |',
   ].join('\n'),
@@ -140,6 +150,7 @@ const page = [
   ].join('\n'),
   ...section('Server', goParts),
   ...section('Web app', npmParts),
+  ...section('Listening, in the container image', earParts),
   ...section('Typeface', fontParts),
   ...section('Demo provider (cmd/fakepanel)', demo),
 ].join('\n\n');

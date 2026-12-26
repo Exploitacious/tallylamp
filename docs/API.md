@@ -168,6 +168,8 @@ Browsing, in detail:
 - `Prefs.homeRows` orders the rows of Home by id; `-tonight` takes one away; rows not named follow in the usual order. Row ids: `favorites`, `continue`, `tonight`,
   `in-house`, `picked`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `because-2`, `genre-<slug>`.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
+- `House.ear` (read only) says in a sentence why the server cannot listen at night to films whose files name no language; empty when it can. What it found is in a copy's `facts.ear`: `heard` (a language), `sure`
+  (at two places or more), `shown` (subtitles burned into the picture), `text` (other words there).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.
 
 Series, in detail. A series is a wish for a show on a channel; the matching is `internal/keep/choose.go`, whose tests are the list of cases.

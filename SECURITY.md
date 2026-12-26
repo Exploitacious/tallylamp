@@ -127,6 +127,9 @@ a near-empty environment and its own process group, and it dies with the server.
 pipes; a film it converts or inspects is read from a loopback address with a random token. Its protocols are limited to
 pipes, or to HTTP on that loopback, and the formats it may open are listed.
 
+The same holds for what the house listens and looks with at night: `hear` (whisper.cpp) and tesseract get only what ffmpeg made of a film, decoded sound and gray pictures, on their standard input, run in their
+own process group at the lowest priority, and are ended when they take too long or write too much. Their version and the model are pinned and checked by sha256 when the image is built.
+
 **It is not sandboxed beyond that.** It runs as the same user as the server, so it can read the database, including your
 server login, and it can reach the network. A flaw in one of its decoders, fed by a hostile stream, would be serious.
 The container is the wall around it: a non-root user, a read-only root file system, no capabilities and no new
