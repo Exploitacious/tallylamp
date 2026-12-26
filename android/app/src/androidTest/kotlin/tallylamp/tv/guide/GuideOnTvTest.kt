@@ -269,10 +269,12 @@ class GuideOnTvTest {
         assertTrue("a channel that keeps its programs", c.catchupDays > 0)
         e.hold(KEYCODE_DPAD_LEFT)
         assertTrue("held, Left goes a day back", Hands.onMain { cursor.moment } < now() - 20 * HOUR)
-        press(KEYCODE_DPAD_RIGHT)
-        press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
+        val from = Hands.onMain { cursor.moment }
+        press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
+        press(KEYCODE_DPAD_LEFT)
+        assertTrue("Left goes back by program here", Hands.onMain { cursor.moment } > from)
         val p = program()!!
-        assertTrue("and in the past Left goes on by program", p.stop < now())
+        assertTrue("it is over", p.stop < now())
         Hands.sees("Yesterday")
         Hands.picture("guide-15-yesterday")
         press(KEYCODE_DPAD_CENTER)
