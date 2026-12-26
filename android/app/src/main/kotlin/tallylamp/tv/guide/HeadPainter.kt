@@ -48,7 +48,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: G
     fun DrawScope.paint(desk: GuideDesk) {
         val mode = desk.editing
         if (mode != null) return paint(mode)
-        val c = desk.grid.channel ?: return
+        val c = desk.grid.channel ?: return line(texts.get(desk.group, title, desk.group.name, size.width.toInt()), 0f, 21.dp.toPx(), tones.ink1).let { }
         val cell = desk.grid.here
         val p = cell.program
         val now = desk.now()
@@ -143,7 +143,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: G
     fun says(desk: GuideDesk): String {
         val mode = desk.editing
         if (mode != null) return "${mode.title}. ${mode.say}" + if (mode is Ticking) " ${mode.count} ticked." else ""
-        val c = desk.grid.channel ?: return ""
+        val c = desk.grid.channel ?: return desk.group.name
         val cell = desk.grid.here
         val p = cell.program ?: return "${c.name}. No listings."
         val now = desk.now()

@@ -20,6 +20,7 @@ import tallylamp.core.guide.Move
 import tallylamp.core.guide.OWN_LIST
 import tallylamp.core.guide.Ok
 import tallylamp.core.guide.Program
+import tallylamp.core.guide.RECENT
 import tallylamp.core.guide.WholeList
 import tallylamp.core.guide.copyFrom
 import tallylamp.core.guide.leftOf
@@ -28,6 +29,7 @@ import tallylamp.core.guide.reordered
 import tallylamp.core.guide.strideOf
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.NoGuide
 import tallylamp.core.house.pageOf
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.KeyOutcome
@@ -71,6 +73,10 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     override var group by mutableStateOf(room.named(room.home()))
         private set
     var editing by mutableStateOf<Editing?>(null)
+        private set
+
+    /** Why there is nothing to walk through, in a sentence; null while there is, and for the moment in which that is not known yet. */
+    var empty by mutableStateOf<String?>(null)
         private set
 
     /** What the house says about the program somebody rests on. */
@@ -202,11 +208,13 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         store.onChange = {
             grid.arrived()
             grid.cursor.focus(grid.here)
+            empty = emptied()
             again()
             rest(0)
         }
         grid.hours(s[All.Guide.hours])
         grid.show(store, key = key)
+        empty = emptied()
         moved(sideways = false, key = false)
         finding?.cancel()
         if (key != null && grid.waits) finding = room.scope.launch {
@@ -220,6 +228,18 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 break
             }
             again()
+        }
+    }
+
+    private fun emptied(): String? {
+        val store = grid.listings as? GuideStore ?: return null
+        if (store.total > 0) return null
+        store.problem?.let { return (it as? NoGuide)?.why?.say ?: "The guide isn't answering. It is asked again." }
+        return if (!store.ready) null else when {
+            group.id == "fav" -> "Hold OK on a channel and add it to your favorites to find it here."
+            group.id == RECENT -> "Channels that were on for a while are here."
+            group.id.startsWith(OWN_LIST) -> "Hold OK on a channel and put it in this list to find it here."
+            else -> "There are no channels in this group now."
         }
     }
 
@@ -379,7 +399,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     fun detailHere(): ProgramDetail? = detail?.takeIf { it.channel.key == channel?.key && it.program.s == program?.start }
 
     private fun menu() {
-        val c = channel ?: return
+        val c = channel ?: return sheet("menu") { GroupMenu(this, group) }
         sheet("menu") { GuideMenu(this, c, program) }
     }
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.pages.Page
@@ -143,6 +144,7 @@ private fun Guide(desk: GuideDesk) {
                 more || fast || texts.owes || painter.slides && !still
             },
         )
+        Nothing(desk, Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp))
         if (desk.on == On.GROUPS || desk.on == On.MENU) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else left - 4.dp, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp))
         ProgramsPanel(desk, texts, words, settings, Modifier.align(Alignment.TopEnd).padding(top = gridTop, end = space.gutterX, bottom = space.gutterY - 6.dp))
         Aside(desk)
@@ -154,6 +156,13 @@ private fun Guide(desk: GuideDesk) {
     LaunchedEffect(now) { desk.again() }
     LeavesByItself(desk, settings[All.Guide.idle])
     LineAsks(tv, desk.room.hub)
+}
+
+/** A group with nothing in it, or a guide that does not come: one sentence, which says what to do where something can be done. */
+@Composable
+internal fun Nothing(desk: GuideDesk, modifier: Modifier = Modifier) {
+    val say = desk.empty ?: return
+    Words(say, modifier.width(420.dp), color = look.tones.ink2, lines = 3, align = TextAlign.Center)
 }
 
 /** Laid out again only this often in one frame while a key is held, so that no frame waits for words nobody can read yet. */

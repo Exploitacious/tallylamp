@@ -160,7 +160,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
             if (close && Math.floorMod(f.tickTimes[i], 2 * HALF_HOUR) != 0L) continue
             val at = tick(f.tickTimes[i], now)
             val midnight = !tickWords[at][0].isDigit()
-            words(texts.get(tickWords[at], ruler, tickWords[at], (size.width - x).toInt().coerceAtMost(220)), x + pad, 0f, rulerHeight, if (midnight) tones.ink1 else tones.ink2)
+            words(texts.get(tickWords[at], ruler, tickWords[at], (size.width - x - pad).toInt().coerceAtMost(220)), x + pad, 0f, rulerHeight, if (midnight) tones.ink1 else tones.ink2)
         }
         if (!f.nowX.isNaN()) drawCircle(tones.lamp, 3.5.dp.toPx(), Offset(channels + f.nowX, rulerHeight - 4.dp.toPx()))
     }

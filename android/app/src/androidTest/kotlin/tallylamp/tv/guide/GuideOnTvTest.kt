@@ -1,6 +1,7 @@
 package tallylamp.tv.guide
 
 import android.view.KeyEvent.*
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,6 +11,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.guide.DAY
 import tallylamp.core.guide.HOUR
+import tallylamp.core.house.Good
+import tallylamp.core.house.PlayAnswer
+import tallylamp.core.keys.Action
+import tallylamp.core.keys.Key
+import tallylamp.core.keys.Place
+import tallylamp.core.keys.Press
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.FirstOk
@@ -17,6 +24,9 @@ import tallylamp.core.settings.FromNow
 import tallylamp.core.settings.Order
 import tallylamp.core.settings.Settings
 import tallylamp.core.tune.Phase
+import tallylamp.core.wire.Caps
+import tallylamp.core.wire.PlayRequest
+import tallylamp.core.wire.Target
 import tallylamp.tv.Hands
 
 /** The guide with the keys of a remote, against the real server: app/evening.sh -o shots tallylamp.tv.guide.GuideOnTvTest */
@@ -368,7 +378,76 @@ class GuideOnTvTest {
         with("black-and-large") { it.with(All.Look.theme, tallylamp.core.settings.Theme.BLACK).with(All.Look.text, tallylamp.core.settings.Size.LARGE).with(All.Guide.numbers, true).with(All.ThisTv.sides, 3).with(All.ThisTv.ends, 3) }
         // What is over is faded or not, where there is something that is over and gone.
         Hands.onMain { tv.settings.change { Settings() } }
+        e.hold(KEYCODE_DPAD_LEFT)
+        val faded = Hands.picture("guide-22-yesterday")
+        Hands.onMain { tv.settings.choose(All.Guide.dimPast, false) }
+        assertFalse("nothing is faded", Hands.picture("guide-22-yesterday-unfaded").sameAs(faded))
         assertNotEquals(0, desk.grid.listings.total)
         assertNull("and nothing is asked", e.state.question)
+    }
+
+    @Test
+    fun recentChannelsAreAGroup() {
+        e.begin(Settings().with(All.Banner.recentAfter, 5))
+        e.guide()
+        val (a, b) = row(1) to row(3)
+        for (c in listOf(1 to a, 3 to b)) {
+            Hands.onMain { desk.goToRow(c.first) }
+            press(KEYCODE_DPAD_CENTER)
+            e.plays(c.second.name, c.second.key)
+            until("it counts", 40_000) { e.state.recents.any { it.key == c.second.key } }
+        }
+        press(KEYCODE_DPAD_LEFT)
+        until("a group of them") { desk.groups.any { it.id == tallylamp.core.guide.RECENT } }
+        while (desk.groups[desk.roll.index].id != tallylamp.core.guide.RECENT) press(KEYCODE_DPAD_UP)
+        press(KEYCODE_DPAD_CENTER)
+        until("its rows, newest first") { desk.group.id == "recent" && desk.grid.listings.channel(0)?.key == b.key && desk.grid.listings.channel(1)?.key == a.key }
+        until("with what is on") { desk.grid.here.program != null }
+        Hands.picture("guide-23-recent")
+        // The arrows over the picture keep the list they had.
+        assertEquals("mine", tv.known.list)
+    }
+
+    @Test
+    fun anEmptyGroupSaysWhatToDo() {
+        e.begin()
+        runBlocking { for (f in e.ok(e.phone.library()).favorites) e.phone.favorite(f.key, false) }
+        e.guide()
+        until("no favorites") { desk.groups.firstOrNull { it.id == "fav" }?.count == 0 }
+        Hands.onMain { desk.choose(desk.groups.first { it.id == "fav" }) }
+        Hands.sees("Hold OK on a channel and add it to your favorites")
+        Hands.picture("guide-24-no-favorites")
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.walkTo("Choose which groups are shown")
+        press(KEYCODE_BACK, KEYCODE_DPAD_LEFT)
+        until("the way out is where it always is") { desk.on == On.GROUPS }
+    }
+
+    @Test
+    fun keysThatWereGivenSomethingElse() {
+        e.begin(Settings().let { it.with(it.keys.with(Place.GUIDE, Key.BLUE, Press.SHORT, Action.GROUP_NEXT)!!.with(Place.GUIDE, Key.YELLOW, Press.SHORT, Action.GROUP_BEFORE)!!) })
+        e.guide()
+        val was = desk.group.id
+        press(KEYCODE_PROG_BLUE)
+        assertNotEquals("the next group", was, desk.group.id)
+        press(KEYCODE_PROG_YELLOW)
+        assertEquals("and back", was, desk.group.id)
+    }
+
+    /** Somebody else is watching: it is asked in the guide, and the guide stays. */
+    @Test
+    fun aLineThatIsInUseIsAskedAboutHere() {
+        e.begin()
+        e.guide()
+        val (theirs, mine) = row(2) to row(4)
+        runBlocking { assertTrue(e.phone.play(PlayRequest(Target(theirs.key), Caps(nativeHls = false, mse = true, hevc = false, hevc10 = false, av1 = false, ac3 = false, eac3 = false, hdr = false, maxHeight = 1080), "auto"), 45.seconds) is PlayAnswer.Playing) }
+        Hands.onMain { desk.goToRow(4) }
+        press(KEYCODE_DPAD_CENTER)
+        until("the question") { tv.sheets.any && e.state.question != null }
+        Hands.picture("guide-25-the-line-is-in-use")
+        press(KEYCODE_BACK)
+        until("taken back") { !tv.sheets.any && e.state.question == null }
+        assertEquals(Page.Guide to mine.key, tv.pages.top to channel().key)
+        runBlocking { (e.phone.line() as? Good)?.value?.let { e.phone.stopLine(it.holder) } }
     }
 }

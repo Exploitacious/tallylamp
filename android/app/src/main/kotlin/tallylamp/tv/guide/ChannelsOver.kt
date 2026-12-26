@@ -111,6 +111,7 @@ fun ChannelsOver(at: ListAt, close: () -> Unit) {
                 Box(
                     Modifier.fillMaxSize().graphicsLayer().drawn(desk.cells, { listSays(desk) }) { millis -> with(painter) { paint(desk, millis, still) } },
                 )
+                Nothing(desk, Modifier.align(Alignment.Center).padding(horizontal = space.s24))
             }
             if (grouped) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(before).padding(vertical = space.gutterY - 8.dp))
             ProgramsPanel(desk, texts, words, settings, Modifier.offset(left + LIST_WIDE + space.gutterX - 16.dp).padding(vertical = space.gutterY - 8.dp))

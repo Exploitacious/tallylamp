@@ -4,6 +4,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app has its guide: seven rows by three hours with what is on in color, the details of the program in focus, the picture going on in its window, groups with a menu left of them, reminders and recordings marked, and
+  what is over played by going back a day. OK plays in the window and again on the whole screen, held it opens a menu for the program, the channel and the group. Favorites, own lists and what is hidden are changed for many channels at
+  once, lists are sorted by group, and the arrows go through them in that order. It opens from a copy on the box before the network has answered, and thousands of channels cost it no more than a few.
+- The TV app has the channel list over the picture: Left opens it on the channel that is on, Left again the groups, Right the channel's programs over all its days. It can stay open, stand beside a smaller picture, and leave by itself. The
+  whole guide can lie over the picture too.
+- In the TV app holding Back in the guide goes to the full screen, and holding Left in the groups to the first of them.
 - The TV app can be put on a box and watched with: it finds the house on the network, is let in by a phone, asks who is watching, and comes up on the last channel, full screen. Up and Down zap, Back shows the guide's page with the picture small,
   and leaving, sleep and a lost network do what the tuner promises. Its look, its keys, the pieces its pages are made of and a hundred settings are there; the settings of a TV are kept by the house, and what two people change at once is put
   together. Most pages are still empty ([android/app/README.md](android/app/README.md)).
