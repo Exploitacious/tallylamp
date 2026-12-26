@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -117,6 +118,14 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
         if (busy || pin.length >= 8) return
         pin += d
     }
+    // Whoever has digits on the remote has only OK left to press. Fast fingers are done before the pad has found its own beginning, so it is said for some frames.
+    var typed by remember(wrong, title) { mutableStateOf(false) }
+    LaunchedEffect(typed && pin.length >= 4) {
+        if (typed && pin.length >= 4) repeat(8) {
+            memory?.go("pin/>")
+            withFrameNanos { }
+        }
+    }
     Column(
         Modifier.onPreviewKeyEvent { e ->
             val code = e.nativeKeyEvent.keyCode
@@ -127,7 +136,7 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
             }
             if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
                 digit(d)
-                if (pin.length >= 4) memory?.go("pin/>") // whoever has digits on the remote has only OK left to press
+                typed = true
             }
             true
         },
