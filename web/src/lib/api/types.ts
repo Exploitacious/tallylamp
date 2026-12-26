@@ -1005,6 +1005,15 @@ export interface Caps {
   dv?: boolean; // Dolby Vision
   channels?: number /* int */; // of sound that come out of it; absent means two
   tallest?: number /* int */; // the most lines it decodes smoothly, when that is more than it shows
+  /**
+   * What a player that opens files by itself says it does, an app on a TV and never a browser:
+   * with `mkv` a film comes as the file it is, when nothing asks for a conversion.
+   */
+  mkv?: boolean; // it plays a film from the file's own byte ranges: Matroska, MP4, AVI, MPEG-TS
+  dts?: boolean; // it takes DTS sound, to decode or to hand to a receiver
+  truehd?: boolean; // and Dolby TrueHD
+  pictures?: boolean; // it shows subtitles stored as pictures: PGS, VobSub, DVB
+  codecs?: string[]; // pictures it decodes besides H.264, HEVC and AV1: "mpeg2", "vc1", "vp9", "mpeg4"
 }
 /**
  * DefaultStillHours is when "Still watching?" is asked unless somebody chose otherwise, and

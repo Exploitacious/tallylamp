@@ -11,7 +11,7 @@ func TestDecide(t *testing.T) {
 	chrome := Screen{MSE: true, HDR: true, MaxHeight: 2160}
 	apple := Screen{NativeHLS: true, HEVC: true, HEVC10: true, AC3: true, EAC3: true, HDR: true, MaxHeight: 2160}
 	mp4 := File{Container: "mp4", Tag: "avc1", Video: "h264", Depth: 8, Chroma: 1, Height: 1080, Kbps: 2600, Packable: true, CanConvert: true,
-		Sound: []FileSound{{"aac", true, true, 2}}}
+		Sound: []FileSound{{"aac", true, true, 2, "", false, false}}}
 	with := func(f File, change func(*File)) File { change(&f); return f }
 	mkv := with(mp4, func(f *File) { f.Container, f.Tag = "mkv", "" })
 	uhd := with(mkv, func(f *File) { f.Video, f.Depth, f.Height, f.Kbps = "hevc", 10, 2160, 6400 })
@@ -29,10 +29,10 @@ func TestDecide(t *testing.T) {
 		{"MP4 with subtitles", with(mp4, func(f *File) { f.Texts = 1 }), Ask{Caps: chrome}, AsHLS, "repackaged", 0, "subtitles"},
 		{"MP4 tagged hev1 on Apple", with(mp4, func(f *File) { f.Video, f.Tag = "hevc", "hev1" }), Ask{Caps: apple}, AsHLS, "repackaged", 0, "Apple"},
 		{"MP4 tagged hvc1 on Apple", with(mp4, func(f *File) { f.Video, f.Tag = "hevc", "hvc1" }), Ask{Caps: apple}, AsFile, "as is", 0, ""},
-		{"MP4 with Dolby sound", with(mp4, func(f *File) { f.Sound = []FileSound{{"ac3", true, true, 2}} }), Ask{Caps: chrome}, AsHLS, "sound converted", 0, "Dolby Digital"},
-		{"the same on Apple", with(mp4, func(f *File) { f.Sound = []FileSound{{"ac3", true, true, 2}} }), Ask{Caps: apple}, AsFile, "as is", 0, ""},
+		{"MP4 with Dolby sound", with(mp4, func(f *File) { f.Sound = []FileSound{{"ac3", true, true, 2, "", false, false}} }), Ask{Caps: chrome}, AsHLS, "sound converted", 0, "Dolby Digital"},
+		{"the same on Apple", with(mp4, func(f *File) { f.Sound = []FileSound{{"ac3", true, true, 2, "", false, false}} }), Ask{Caps: apple}, AsFile, "as is", 0, ""},
 		{"MKV", mkv, Ask{Caps: chrome}, AsHLS, "repackaged", 0, "MKV"},
-		{"MKV with DTS", with(mkv, func(f *File) { f.Sound = []FileSound{{"dts", false, true, 2}} }), Ask{Caps: chrome}, AsHLS, "sound converted", 0, "DTS"},
+		{"MKV with DTS", with(mkv, func(f *File) { f.Sound = []FileSound{{"dts", false, true, 2, "", false, false}} }), Ask{Caps: chrome}, AsHLS, "sound converted", 0, "DTS"},
 		{"4K HEVC without HEVC", uhd, Ask{Caps: chrome}, AsHLS, "converted", 1080, "HEVC"},
 		{"4K HEVC on Apple", uhd, Ask{Caps: apple}, AsHLS, "repackaged", 0, ""},
 		{"HDR without HDR", with(uhd, func(f *File) { f.HDR = true }), Ask{Caps: Screen{NativeHLS: true, HEVC: true, HEVC10: true}}, AsHLS, "converted", 1080, "HDR"},
@@ -56,7 +56,7 @@ func TestDecide(t *testing.T) {
 		{"large at home", mkv, Ask{Caps: chrome, AwayKbps: 2000}, AsHLS, "repackaged", 0, ""},
 		{"the last attempt failed", mp4, Ask{Caps: chrome, Safe: true}, AsHLS, "converted", 1080, "could not play"},
 		{"sound only", mkv, Ask{Caps: chrome, Quality: "audio"}, AsHLS, "sound only", 0, ""},
-		{"AVI", File{Container: "avi", Video: "mpeg4", Depth: 8, Chroma: 1, Height: 480, CanConvert: true, Sound: []FileSound{{"mp3", false, false, 2}}}, Ask{Caps: chrome}, AsHLS, "converted", 480, "Xvid"},
+		{"AVI", File{Container: "avi", Video: "mpeg4", Depth: 8, Chroma: 1, Height: 480, CanConvert: true, Sound: []FileSound{{"mp3", false, false, 2, "", false, false}}}, Ask{Caps: chrome}, AsHLS, "converted", 480, "Xvid"},
 		{"AVI without ffmpeg", File{Container: "avi", Video: "mpeg4", Depth: 8, Chroma: 1, Height: 480}, Ask{Caps: chrome}, "", "", 0, "ffmpeg"},
 		{"no sound at all", with(mp4, func(f *File) { f.Sound = nil }), Ask{Caps: chrome}, AsFile, "as is", 0, ""},
 	} {

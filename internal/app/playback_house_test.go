@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -89,6 +90,8 @@ type setting struct {
 	dial    upstream.Config
 
 	provider config.Provider // its own login; the panel's address unless it has one
+
+	wrap func(http.Handler) http.Handler // stands in front of the panel, to see what is asked of it
 }
 
 func newHouse(t testing.TB, change ...func(*setting)) *house {
@@ -107,7 +110,11 @@ func newHouse(t testing.TB, change ...func(*setting)) *house {
 		if err := h.panel.MakeMedia(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		provider := httptest.NewServer(h.panel.Handler())
+		front := h.panel.Handler()
+		if s.wrap != nil {
+			front = s.wrap(front)
+		}
+		provider := httptest.NewServer(front)
 		t.Cleanup(provider.Close)
 		h.where = provider.URL
 		src = store.Source{URL: provider.URL, Username: sourceUser, Password: sourcePass, AdminKey: s.panel.AdminKey, TVUsername: "tv", TVPassword: "tv"}
@@ -371,7 +378,7 @@ func (s *screen) press(req api.PlayRequest) (pressed, error) {
 	if req.Quality == "" {
 		req.Quality = "auto"
 	}
-	if req.Caps == (api.Caps{}) {
+	if reflect.DeepEqual(req.Caps, api.Caps{}) {
 		req.Caps = api.Caps{MSE: true, MaxHeight: 1080}
 	}
 	s.seq = 0

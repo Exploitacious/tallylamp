@@ -93,11 +93,11 @@
 | POST `/api/house/device` A | DeviceAnswer | 204; what another app's device is called, or that nobody wants to say |
 | GET, POST `/api/guides` A; PUT, DELETE `/api/guides/{id}` A | GuideRequest | Guides: the program guides beside the provider's own, and the public ones on offer |
 | POST `/api/guides/{id}/check` A | | Guides; its server is asked now, at most every 10 minutes |
-| GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys, and nothing about screens: their names, whose they are and which come first belong to their sign-in |
-| POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone |
+| GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys. Of a screen it has the settings its app keeps there, and nothing that belongs to its sign-in: whose it is, whether it comes first, what it watched last |
+| POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone, but for the settings their apps keep, when the file has any |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
 | GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8` |
-| GET `/m/{token}/file` | Range | media file as it is |
+| GET `/m/{token}/file` | Range | media file as it is; a read of a part that is not here yet waits for it |
 | GET `/m/{token}/text/{n}.vtt` | | subtitles |
 | GET `/img/{id}/{width}` | widths 96, 160, 240, 360, 500, 780, 1280 | image, immutable; 204 when there is none to be had, good for as long as it is not tried again |
 | GET everything else | | the web app |
@@ -149,7 +149,7 @@ A screen's own settings:
   is, nothing is written (409 `changed`) and the app reads them again. A screen that is open hears of another's write by `changed` with `what: "config"`.
 - They belong to the screen, not to a person: they stay when somebody else is picked there, and when the screen is signed out or removed. A box that is
   paired again is a new screen with an empty set; `PUT` with `{"rev": 0, "from": "<screen id>"}` makes it like another, also like the one it was before.
-  Export and import carry them.
+  Whether it comes first is not one of them: a grown-up says so when it is let in, or later. Export and import carry them.
 
 The TV app:
 
@@ -159,6 +159,28 @@ The TV app:
 - To offer a build, copy it to `tallylamp.apk` in the app folder (`TALLYLAMP_APP_DIR`, `app` in the data directory by default); deleting it takes the offer
   back. There is no upload route. Copy it beside under another name and rename it, so that nobody is given half a file. The version is read from the file's
   own manifest, and the file is read again when it changes.
+
+A player that opens files (an app on a TV, never a browser) says so in `Caps`, or in the words of an address (`?on=`): `mkv`, `dts`,
+`truehd`, `pictures`, and in `codecs` (as words of their own in an address) what it decodes besides H.264, HEVC and AV1: `mpeg2`, `vc1`, `vp9`, `mpeg4`,
+`divx` (a decoder of that name: what a DivX film in a Matroska file asks for, which one for MPEG-4 does not answer).
+
+- With `mkv`, a film or episode comes as `Session.mode` "file": `Session.url` is the file as it is (MKV, MP4, AVI or MPEG-TS), read by byte ranges. It comes
+  so when the screen decodes the picture and a sound of the first of the person's languages that the file has (else any; commentaries do not count), and
+  nothing asks for a conversion: a chosen size or "audio", the connection from outside, "save data", HDR on a screen without it (unless the quality is
+  "original"), an interlaced picture (the same), `safe`. AAC, MP3, FLAC, Opus, Vorbis and PCM are taken as given; AC-3, E-AC-3, DTS and TrueHD by their words.
+  MP2 is not counted.
+- And only when the player's own reader gets them out of the file (Media3's, `internal/film/reads.go`). A file with a compressed or encrypted track, subtitles
+  included, or one in packets of 192 bytes, is refused whole by it; a track under a name it does not know it leaves out without a word. Such a film comes
+  repackaged where it can be and converted where it cannot. `Session.mode` and `path` say what was done. Before a file was opened nobody knows, so a title page may still say
+  that it plays as it is.
+- Dolby Vision profile 5 needs `dv`. Profile 7 without `dv` comes repackaged (`mode` "hls"), without the Dolby Vision box, so that the HDR10 picture plays.
+- `Session.audio` and `Session.text` then name every sound and subtitle track that the player finds in the file, in its order: `id` is the file's own number (Matroska TrackNumber,
+  MP4 track ID, AVI stream number, transport stream PID), with `codec`, `lang`, `channels`, `default`, `forced` and `hearingImpaired`. Subtitles stored as
+  pictures are `kind` "image" (`pgs`, `vobsub`, `dvbsub`); they are listed whether or not the screen says `pictures`, which makes them count as subtitles
+  when a copy is chosen and described. No `url`: they are in the file. `chapters`, `credits` and `quality` (size, frame rate, range) are as for any film.
+- Reading the file: any byte range, a new request at every jump. A request for a part that has not come yet is held, not refused (up to 10 minutes; a
+  player that gives up after 50 s of nothing asks again). Keep sending beats while it waits: a film stops coming in 12 s after the last sign of the screen.
+- Recordings and live are not files: they play from their playlists as everywhere.
 
 Getting to a picture, in detail:
 

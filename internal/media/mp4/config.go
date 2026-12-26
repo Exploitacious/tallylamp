@@ -616,6 +616,8 @@ func AC3Config(b []byte) (codec string, conf []byte, samples int, err error) {
 		return "ac3", w.b, 1536, nil
 	}
 	var fscod, acmod, lfe, bsid, rate, dependent uint32
+	var complexity uint32
+	atmos := false
 	total := 0
 	for len(b) >= 8 && b[0] == 0x0B && b[1] == 0x77 {
 		r := &bitReader{b: b[2:]}
@@ -636,6 +638,9 @@ func AC3Config(b []byte) (codec string, conf []byte, samples int, err error) {
 				rate = [...]uint32{48000, 44100, 32000, 24000}[fs]
 			}
 			samples += n * 256
+		}
+		if c, ok := objects(b[:min(size, len(b))]); ok && !atmos {
+			complexity, atmos = c, true
 		}
 		if size > len(b) {
 			break
@@ -660,5 +665,114 @@ func AC3Config(b []byte) (codec string, conf []byte, samples int, err error) {
 	} else {
 		w.put(0, 1)
 	}
+	// Without this a player takes Dolby Atmos for plain Dolby Digital Plus, though the frames are
+	// the same ("Dolby Digital Plus in ISO base media file format").
+	if atmos {
+		w.put(0, 7)
+		w.put(1, 1) // flag_ec3_extension_type_a
+		w.put(complexity, 8)
+	}
 	return "eac3", w.b, samples, nil
+}
+
+// objects says whether an E-AC-3 sync frame carries Dolby Atmos (joint object coding), and how
+// complex it says that is. The mark is in the additional bitstream information (ETSI TS 103 420),
+// behind everything else in the frame's header, whose fields are walked over as ETSI TS 102 366,
+// E.1.2, lays them out.
+func objects(frame []byte) (complexity uint32, ok bool) {
+	r := &bitReader{b: frame[2:]} // after the sync word
+	kind := r.u(2)                // 0 independent, 1 dependent, 2 converted from AC-3
+	r.skip(3 + 11)                // substream, size
+	fscod, blocks := r.u(2), 6
+	if fscod == 3 {
+		r.skip(2) // the lower rate
+	} else {
+		blocks = [...]int{1, 2, 3, 6}[r.u(2)]
+	}
+	acmod, lfe := r.u(3), r.u1()
+	r.skip(5)     // bsid
+	programs := 1 // acmod 0 is two programs of one channel, each with its own levels
+	if acmod == 0 {
+		programs = 2
+	}
+	optional := func(bits int) { // a field behind a flag that says whether it is there
+		if r.flag() {
+			r.skip(bits)
+		}
+	}
+	for range programs {
+		r.skip(5)   // dialogue level
+		optional(8) // compression
+	}
+	if kind == 1 {
+		optional(16) // which channels a dependent substream adds
+	}
+	if r.flag() { // mixing
+		if acmod > 2 {
+			r.skip(2)
+		}
+		if acmod&1 != 0 && acmod > 2 {
+			r.skip(6)
+		}
+		if acmod&4 != 0 {
+			r.skip(6)
+		}
+		if lfe == 1 {
+			optional(5)
+		}
+		if kind == 0 {
+			for range programs {
+				optional(6)
+			}
+			optional(6)
+			switch r.u(2) {
+			case 1:
+				r.skip(5)
+			case 2:
+				r.skip(12)
+			case 3:
+				r.skip(int(r.u(5)+2) * 8)
+			}
+			if acmod < 2 {
+				for range programs {
+					optional(14)
+				}
+			}
+			if r.flag() {
+				for range blocks {
+					if blocks == 1 || r.flag() {
+						r.skip(5)
+					}
+				}
+			}
+		}
+	}
+	if r.flag() { // what the sound is
+		r.skip(3 + 2)
+		if acmod == 2 {
+			r.skip(4)
+		}
+		if acmod >= 6 {
+			r.skip(2)
+		}
+		for range programs {
+			optional(8)
+		}
+		if fscod < 3 {
+			r.skip(1)
+		}
+	}
+	if kind == 0 && blocks != 6 {
+		r.skip(1)
+	}
+	if kind == 2 && (blocks == 6 || r.flag()) {
+		r.skip(6)
+	}
+	if !r.flag() || r.u(6) < 1 { // additional information, and at least two bytes of it
+		return 0, false
+	}
+	r.skip(7)
+	there := r.flag()
+	complexity = r.u(8)
+	return complexity, there && !r.short
 }

@@ -27,6 +27,9 @@ type media struct {
 	origin time.Duration // the file's own time at the start of the film
 	tag    string        // MP4: the four letters of the picture's description, when a browser can open the file itself
 
+	// refused says that a player that opens the file stops before the first picture (reads.go).
+	refused bool
+
 	// leans is set for H.264 whose keyframes are followed by pictures that need
 	// the group before (open groups of pictures). Chrome stops with an error
 	// when it starts decoding at such a keyframe, as every seek does.
@@ -49,6 +52,10 @@ type track struct {
 	channels int
 	video    mp4.VideoConfig
 	raw      raw
+	num      int  // the number the file itself gives it, which its player knows it by
+	sdh      bool // marked as made for the hard of hearing
+	aside    bool // a commentary, or the picture described for who cannot see it
+	unread   bool // the reader of a player that opens the file finds no such track (reads.go)
 }
 
 // raw is how a sound track is named and configured in Matroska, the wrapping its
@@ -337,7 +344,9 @@ func (r *Reader) inspect(ctx, life context.Context, h how, at time.Duration) (*m
 	var m *media
 	switch {
 	case head[0] == 0x1A && head[1] == 0x45:
-		early := h == pullIt && at < quickCut
+		// A player that opens the file itself wants the index before the first picture, so
+		// nothing is cut from the head for it.
+		early := h == pullIt && at < quickCut && !r.direct
 		m, err = openMKV(src, r.lasting(life, insist), r.lasting(life, passive), size, early)
 	case slices.Contains([]string{"ftyp", "moov", "mdat", "free", "skip", "wide", "pnot"}, string(head[4:8])):
 		m, err = openMP4(src, size)
@@ -353,6 +362,8 @@ func (r *Reader) inspect(ctx, life context.Context, h how, at time.Duration) (*m
 	if err != nil {
 		return nil, err
 	}
+	// A transport stream in packets of 192 bytes, as discs have it, is unknown to Media3.
+	m.refused = m.refused || m.info.Container == "mpegts" && head[0] != 0x47 && head[4] == 0x47
 	m.info.Bytes = size
 	m.info.Seconds = m.info.Duration.Seconds()
 	if q := &m.info.Quality; q.Kbps == 0 && m.info.Seconds > 0 {

@@ -24,6 +24,7 @@ func (f films) Open(ctx context.Context, ask play.FilmAsk) (play.Film, error) {
 	v := ask.View
 	p, err := f.Store.Play(ctx, ask.Source, ask.Ext, time.Duration(ask.From*float64(time.Second)), film.Ask{
 		Caps: film.Caps(v.Caps), Quality: v.Quality, Away: v.Away, AwayKbps: f.away(), Safe: v.Safe, Stereo: ask.Stereo, Surround: ask.Surround, Save: ask.Save,
+		Languages: ask.Languages,
 	}, ask.Grant)
 	if no, ok := errors.AsType[*film.CannotPlay](err); ok {
 		return nil, &play.Problem{Status: http.StatusUnprocessableEntity, Code: "cannot_play", Message: no.Say}

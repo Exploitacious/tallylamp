@@ -206,7 +206,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	}
 
 	if it.way == wayFilm {
-		film, err := p.d.Films.Open(ctx, FilmAsk{Source: x.src, Ext: x.ext, From: it.at, View: s.view, Stereo: it.wish.Stereo, Surround: it.wish.Surround, Save: it.wish.Picture == "save", Grant: grant})
+		film, err := p.d.Films.Open(ctx, FilmAsk{Source: x.src, Ext: x.ext, From: it.at, View: s.view, Stereo: it.wish.Stereo, Surround: it.wish.Surround, Save: it.wish.Picture == "save", Languages: it.listens(), Grant: grant})
 		if err != nil {
 			return fail(err)
 		}

@@ -26,17 +26,17 @@ const (
 func (r *Reader) Decide(ask Ask) Decision { return copies.Decide(r.m.facts(r.f.s.CanConvert()), ask) }
 
 func (m *media) facts(canConvert bool) copies.File {
-	f := copies.File{Container: m.info.Container, Kbps: m.info.Quality.Kbps, CanConvert: canConvert, Why: m.why, Texts: len(m.of(mp4.Text)), Leans: m.leans.Load()}
+	f := copies.File{Container: m.info.Container, Kbps: m.info.Quality.Kbps, CanConvert: canConvert, Why: m.why, Texts: len(m.of(mp4.Text)), Leans: m.leans.Load(), Refused: m.refused}
 	if v := m.first(mp4.Video); v != nil {
 		f.Video, f.Depth, f.Chroma = v.codec, cmp.Or(v.video.Depth, 8), cmp.Or(v.video.Chroma, 1)
 		f.HDR, f.Interlaced, f.Height = v.video.Color.HDR(), v.video.Interlaced, v.out.Height
 		f.DV = v.out.Light.Profile()
 		f.HDR = f.HDR || f.DV > 0
 		f.Packable = m.demux != nil && v.packable()
-		f.Tag = m.tag
+		f.Tag, f.Unread = m.tag, v.unread
 	}
 	for _, a := range m.of(mp4.Audio) {
-		f.Sound = append(f.Sound, copies.FileSound{Codec: a.codec, Packable: a.packable(), Convertee: m.demux != nil && a.raw.id != "", Channels: a.channels})
+		f.Sound = append(f.Sound, copies.FileSound{Codec: a.codec, Packable: a.packable(), Convertee: m.demux != nil && a.raw.id != "", Channels: a.channels, Lang: a.lang, Aside: a.aside, Unread: a.unread})
 	}
 	return f
 }

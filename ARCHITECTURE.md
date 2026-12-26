@@ -47,7 +47,7 @@ Two ideas carry the design:
 │   │    curate · guide · search                                       │
 │   ├─ play (one session per screen) ── line (one state machine)       │
 │   │    live (TS cut at keyframes → reel)                             │
-│   │    film (sparse file, fetch ahead → MP4 as is, MKV → fMP4)       │
+│   │    film (sparse file, fetch ahead → the file, or fMP4)           │
 │   │    keep (recordings: a pinned stretch of reel)                   │
 │   └─ img (artwork by id, resized, cached)                            │
 └───────────┬───────────────────────────────┬──────────────────────────┘
@@ -75,7 +75,7 @@ Two ideas carry the design:
    page. Provider text is rendered as text. Images are asked for by id, never by URL.
 7. **The core talks Xtream, nothing else.** Engine-specific calls live in `internal/engine/<name>` behind an optional
    interface. With no engine extras the app still works and says "can't see other apps on the line".
-8. **ffmpeg is the exception.** The common paths (live H.264 with AAC, MP4 as is, MKV remux) are plain Go. ffmpeg runs only
+8. **ffmpeg is the exception.** The common paths (live H.264 with AAC, a film as its file, MKV remux) are plain Go. ffmpeg runs only
    for codecs a screen cannot play, for small copies for remote viewers, and at night to take out what the house listens
    to and looks at.
 
@@ -252,13 +252,24 @@ different needs are still one connection. A small copy for a remote screen is ma
 ### Films
 
 One sparse file per source with a map of the parts that have arrived. The fetcher runs at full speed from the position the player
-needs, then fills the rest. MP4 plays as the file itself over range requests. MKV becomes fMP4 HLS where **every segment is a pure function
+needs, then fills the rest. In a browser, MP4 plays as the file itself over range requests. MKV becomes fMP4 HLS where **every segment is a pure function
 of a byte range**: the cue index gives keyframe times and offsets, so a segment plan (keyframes, audio boundaries, subtitle overlap)
 is known before the first byte of video, any segment can be made on demand, seeking is exact, and embedded text subtitles fall out of the same bytes as WebVTT. No process, no state.
 
 The cue index of most MKV files sits at their far end, one more trip to the provider away. A film that starts from the beginning does not wait
 for it: the first segments are cut from the frames as they arrive, the playlist says it will grow, and it is whole a second or two later. The same
 growing playlist serves files that have no index at all.
+
+A player that opens files by itself (an app on a TV: `Caps.mkv`) gets the file as it is, over the same range requests: MKV, MP4, AVI and MPEG-TS, with
+every sound and subtitle track in it, named in the session by the file's own numbers. That player has a reader of its own, which knows fewer names than the
+server does: a track it does not know it drops without a word, and a compressed track stops it altogether. `internal/film/reads.go` holds what it takes, read
+from its code, per container, by the names as the file writes them; it has to be looked at again when the app's player changes. `copies.Decide` sends the file
+when the reader gets the picture and a sound out of it, and the screen decodes the picture and a sound in
+the first of the person's languages that the file has, commentaries aside; a chosen size, a slow connection from outside, a screen without HDR and Dolby Vision
+the screen lacks still count. Profile 7 goes the repackaged way to a screen without Dolby Vision, without the box that says so, so that the HDR10 picture
+underneath shows. Such a player reads the head, jumps to the index at the far end, comes back and asks anew at every jump. The index is read before the film
+is handed out, after the first moment of the head (nothing is cut from the frames for it), so that the whole start is three requests of the provider, and a read
+for a part that is not here yet is held, not refused.
 
 Sound a screen cannot play (AC-3, DTS) is converted without touching the picture, one segment at a time: the frames of a segment, with a little
 before and after, pass through a short-lived ffmpeg, and the output frames sit on one grid for the whole film, so segments made apart join without a seam.
@@ -283,7 +294,7 @@ in the first one's language or without a language are tried after it; the others
 in a language the person doesn't understand is closed before the browser hears of it, which gives the line back, and the next one is opened. That costs the usual film nothing: the header has to be read anyway.
 
 Sound that has to be converted keeps 5.1 where the screen has the loudspeakers and gets a stereo mix with clear voices elsewhere. HDR goes to a screen untouched, with its colors, its mastering
-screen and its light level written into the segments (`colr`, `mdcv`, `clli`) and `VIDEO-RANGE` in the playlist. A browser that fits HDR to an ordinary screen by itself gets it too, and the page
+screen and its light level written into the segments (`colr`, `mdcv`, `clli`) and `VIDEO-RANGE` in the playlist. Dolby Atmos in E-AC-3 is said in `dec3`, so that a player can tell it from plain Dolby Digital Plus. A browser that fits HDR to an ordinary screen by itself gets it too, and the page
 says that it shows no HDR there; only one that cannot gets a converted picture.
 
 ### Languages

@@ -73,7 +73,7 @@ func (s *Store) Listen(ctx context.Context, src model.SourceID, ext string, plac
 	}
 
 	// Past the first seconds, so that the index is read before anything else and nothing is read ahead.
-	r, err := s.openAt(ctx, src, ext, time.Minute, claim, true, cancel)
+	r, err := s.openAt(ctx, src, ext, time.Minute, claim, opening{brief: true, quit: cancel})
 	if err != nil {
 		return info, nil, why(errors.Join(err, s.putBack(src)))
 	}
