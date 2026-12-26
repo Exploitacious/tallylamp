@@ -450,7 +450,8 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		if o.open() && o.Profile == who.Profile {
 			theirs++
 		}
-		same := o.Start.Equal(r.Start) || q.Start == 0 && o.open() && o.Start.Before(now) && sameTitle(o.Title, r.Title)
+		// One that somebody has stopped is no answer to whoever wants the rest of it.
+		same := o.Start.Equal(r.Start) && (o.Stop.After(now) || !r.Stop.After(now)) || q.Start == 0 && o.open() && o.Start.Before(now) && sameTitle(o.Title, r.Title)
 		if o.Channel == r.Channel && same && o.State != Missed && o.State != Skipped {
 			k.mu.Unlock()
 			if r.Series != 0 && o.Series != r.Series {

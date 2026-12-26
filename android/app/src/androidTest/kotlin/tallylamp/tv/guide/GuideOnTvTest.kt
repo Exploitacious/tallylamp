@@ -128,7 +128,7 @@ class GuideOnTvTest {
         assertTrue("on what is on then", program()!!.let { it.start <= hour && hour < it.stop })
         e.hold(KEYCODE_DPAD_RIGHT)
         assertEquals("a day", hour + DAY, Hands.onMain { cursor.moment })
-        Hands.sees("Tomorrow, ")
+        Hands.sees("${e.room.words.day(hour + DAY, now())}, ") // tomorrow, and late in the evening the day after
         Hands.picture("guide-04-tomorrow")
         press(KEYCODE_BACK)
         assertTrue(Hands.onMain { cursor.onNow })
@@ -187,6 +187,11 @@ class GuideOnTvTest {
     @Test
     fun whatIsToComeIsAskedAboutAndMarked() {
         e.begin()
+        runBlocking {
+            for (r in e.ok(e.phone.recordings())) e.phone.removeRecording(r.id)
+            for (r in e.ok(e.phone.reminders())) e.phone.forgetReminder(r.key)
+        }
+        until("nothing is marked") { tv.keeping.all.isNullOrEmpty() && tv.keeping.told.isEmpty() }
         e.guide()
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
         val c = channel()

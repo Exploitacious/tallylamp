@@ -471,6 +471,32 @@ func TestInterruptions(t *testing.T) {
 			})
 		}
 	})
+	t.Run("stopped, and wanted all the same", func(t *testing.T) {
+		inDen(t, func(d *den) {
+			d.watch(mila, "c:abc")
+			on := time.Now()
+			d.guide.programs["c:abc"] = []model.Program{{Title: "Jeopardy", Start: on.Add(-10 * time.Minute).Unix(), Stop: on.Add(20 * time.Minute).Unix()}}
+			time.Sleep(5 * time.Minute)
+			q := api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: on.Add(20 * time.Minute).Unix()}
+			one, err := d.k.Add(d.t.Context(), sam, q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(time.Minute)
+			if _, err = d.k.Stop(d.t.Context(), sam, one.ID); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(5 * time.Second)
+			two, err := d.k.Add(d.t.Context(), sam, q)
+			if err != nil || two.ID == one.ID || two.Stop != q.Stop {
+				t.Fatalf("the rest of it is not recorded: %+v, %v", two, err)
+			}
+			time.Sleep(time.Minute)
+			if o, err := d.k.Add(d.t.Context(), sam, q); err != nil || o.ID != two.ID {
+				t.Errorf("and that one is asked for twice: %+v, %v", o, err)
+			}
+		})
+	})
 	t.Run("somebody takes the line from it", func(t *testing.T) {
 		inDen(t, func(d *den) {
 			id := d.in("c:abc", time.Minute, 30*time.Minute)
