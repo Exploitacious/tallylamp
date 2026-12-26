@@ -17,8 +17,9 @@ class DaysTest {
         assertEquals("e", name(e))
         assertEquals("h", name(list.beside(e, 1)))
         assertEquals("b", name(list.beside(e, -1)))
-        assertEquals("around", "b", name(list.beside(list.beside(e, 1), 1)))
-        assertEquals("nothing on that day at that hour: what is nearest of it", "d", name(list.beside(0, 1).let { if (name(it) == "d") it else -1 }.coerceAtLeast(3)))
+        // From tomorrow at half past seven around to yesterday at half past seven.
+        assertEquals("around", "a", name(list.beside(list.beside(e, 1), 1)))
+        assertEquals("nothing is on at that hour of the day: the last one before the next day", "i", name(list.beside(5, 1)))
         assertTrue(list.begins(3))
         assertEquals(1, list.dayOf(5))
         assertEquals("what runs over midnight is of the day it began", "f", name(5))
