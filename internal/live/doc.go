@@ -155,6 +155,9 @@
 //     next one 8 s, a converted segment 9 s, in line or being made (ErrBehind). A screen that is stopped
 //     while its request waits gets the end of the list, not an error.
 //   - More programs at once than the machine can run, however much is asked for.
+//   - Memory that fills because a sender is broken. What waits for its picture, a piece being put together, a
+//     packet that does not end, the tables: each has a bound far above what a station sends (cutter.bound,
+//     cutter.guard, ts.Demuxer). What is left out is counted and said in the log (feed.confess).
 //   - A file name made from provider text. Channel keys are reduced and hashed;
 //     segment names are parsed as numbers and looked up.
 //   - An ffmpeg that outlives us. See process.

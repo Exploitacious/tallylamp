@@ -2,6 +2,7 @@ package live
 
 import (
 	"bytes"
+	"maps"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -41,6 +42,12 @@ const (
 	noKeyLimit = 12 * second
 
 	maxPiece = 64 << 20 // bytes; more than ten seconds at 50 Mbps
+
+	// maxWaiting and maxWaitingUnits bound each list of units that wait for their picture. Sound waits for ten seconds
+	// (sameTimeline) at most; of the richest there is that takes 6 MB, of five tracks of the usual kind 4 MB and 2,500 units.
+	// So only a sender that is broken gets there. It loses the older half of what waits.
+	maxWaiting      = 16 << 20
+	maxWaitingUnits = 5000
 )
 
 // startLengths are how long the first pieces of a stretch become: as short as makes sense, so that a
@@ -200,6 +207,53 @@ type cutter struct {
 	keyless   int64 // time of the first picture since the last place to cut
 	stuck     bool  // this stream has no places to cut
 	cc        map[uint16]uint8
+	spilled   spill // what was left out because no channel sends so much
+}
+
+// spill counts units of a stream and their size.
+type spill struct {
+	units int
+	bytes int64
+}
+
+func (s *spill) add(list []held) {
+	s.units += len(list)
+	for _, h := range list {
+		s.bytes += int64(len(h.raw))
+	}
+}
+
+// bound lets go of the older half of a list of waiting units when it is longer than any channel makes it.
+func (c *cutter) bound(list []held) []held {
+	size := 0
+	for _, h := range list {
+		size += len(h.raw)
+	}
+	if size <= maxWaiting && len(list) <= maxWaitingUnits {
+		return list
+	}
+	n := 0
+	for ; size > maxWaiting/2 || len(list)-n > maxWaitingUnits/2; n++ {
+		size -= len(list[n].raw)
+	}
+	c.spilled.add(list[:n])
+	return slices.Clone(list[n:]) // or the memory would stay
+}
+
+// guard keeps the pieces that are being put together within bounds: one without an end is ended, and pieces
+// that would wait for their sound together with too many others do not.
+func (c *cutter) guard() {
+	if c.open != nil && c.open.size > maxPiece {
+		c.snap()
+	}
+	size := 0
+	for _, p := range c.closing {
+		size += p.size
+	}
+	for size > maxPiece {
+		size -= c.closing[0].size
+		c.finish(1)
+	}
 }
 
 func newCutter(src *ts.Demuxer, now func() time.Time, out func(*cut)) *cutter {
@@ -228,6 +282,11 @@ func (c *cutter) Program(p *ts.Program) {
 		if c.prog = p; c.open != nil {
 			c.open.prog = p
 		}
+		gone := func(pid uint16) bool {
+			return (p.Audio == nil || p.Audio.PID != pid) && !slices.ContainsFunc(p.More, func(s *ts.Stream) bool { return s.PID == pid })
+		}
+		maps.DeleteFunc(c.lastMore, func(pid uint16, _ held) bool { return gone(pid) })
+		maps.DeleteFunc(c.knows, func(pid uint16, _ ts.AudioInfo) bool { return gone(pid) })
 		return
 	}
 	if c.prog != nil {
@@ -239,6 +298,7 @@ func (c *cutter) Program(p *ts.Program) {
 
 // Unit implements ts.Handler.
 func (c *cutter) Unit(u *ts.Unit) {
+	defer c.guard()
 	switch {
 	case u.Kind == ts.Video:
 		c.picture(u)
@@ -586,9 +646,7 @@ func (c *cutter) extra(u *ts.Unit) {
 		}
 		h.pts = c.more[i].pts
 	}
-	if c.more = append(c.more, h); len(c.more) > 1000 {
-		c.more = slices.Clone(c.more[500:])
-	}
+	c.more = c.bound(append(c.more, h))
 	if !c.resuming {
 		c.dealMore()
 	}
@@ -625,7 +683,9 @@ func (c *cutter) dealMore() {
 			continue // from before anybody saw anything
 		}
 		to.add(h)
-		c.lastMore[pid] = h
+		if c.lastMore[pid] = h; h.track.Sound() { // its time is enough
+			c.lastMore[pid] = held{pts: h.pts}
+		}
 	}
 	clear(c.more[len(wait):])
 	c.more = wait
@@ -644,12 +704,10 @@ func (c *cutter) sound(u *ts.Unit) {
 		ours = ours || abs(h.pts-p.end) < sameTimeline
 	}
 	if !ours || c.resuming {
-		if c.stray = append(c.stray, h); len(c.stray) > 500 {
-			c.stray = c.stray[250:]
-		}
+		c.stray = c.bound(append(c.stray, h))
 		return
 	}
-	c.queue = append(c.queue, h)
+	c.queue = c.bound(append(c.queue, h))
 	c.deal()
 }
 
@@ -672,13 +730,7 @@ func (c *cutter) deal() {
 			c.finish(1)
 			continue
 		}
-		if c.open == nil {
-			if len(c.queue) > 500 {
-				c.queue = c.queue[250:]
-			}
-			return
-		}
-		if h.pts > c.open.max {
+		if c.open == nil || h.pts > c.open.max {
 			return
 		}
 		c.give(c.open, h)

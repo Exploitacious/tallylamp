@@ -266,6 +266,10 @@ func (p *Program) take(s *Stream) {
 	}
 }
 
+// maxTracks is how many streams beside the picture are carried. The most a station sends is about a dozen; a table has
+// room for two hundred.
+const maxTracks = 48
+
 // listPMT reads a PMT section: the picture, and everything else we carry.
 func listPMT(sec []byte, pid uint16) *Program {
 	p := &Program{
@@ -296,7 +300,7 @@ func listPMT(sec []byte, pid uint16) *Program {
 				p.Video = s
 			}
 		default:
-			if !slices.ContainsFunc(p.More, func(m *Stream) bool { return m.PID == s.PID }) {
+			if len(p.More) < maxTracks && !slices.ContainsFunc(p.More, func(m *Stream) bool { return m.PID == s.PID }) {
 				p.More = append(p.More, s)
 			}
 		}

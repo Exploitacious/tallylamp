@@ -46,6 +46,13 @@ type Handler interface {
 // beyond this is a stream that lost its way.
 const maxUnit = 16 << 20
 
+// maxSound is the same for everything but the picture, which has to say how long it is and can say no more than 64 KB.
+// Some senders leave it out.
+const maxSound = 256 << 10
+
+// maxPrograms is how many programs of one stream are looked at. A whole satellite channel has some dozen.
+const maxPrograms = 256
+
 // programWait is how many packets a program further down the list is held back
 // while an earlier one has not described itself.
 const programWait = 4000
@@ -77,6 +84,7 @@ type Demuxer struct {
 	clock  int64 // last DTS seen, to unwrap the next one against
 	es     []byte
 	losses int64
+	long   int64
 }
 
 // NewDemuxer returns a Demuxer that reports to h.
@@ -133,6 +141,9 @@ func (d *Demuxer) AudioInfo() AudioInfo { return d.sound }
 // Damage counts bytes that were not transport stream and packets that went
 // missing.
 func (d *Demuxer) Damage() (junk, lost int64) { return d.split.junk, d.losses }
+
+// TooLong counts the PES packets that were given up because they did not end.
+func (d *Demuxer) TooLong() int64 { return d.long }
 
 func (d *Demuxer) packet(p Packet) {
 	d.since++
@@ -208,6 +219,7 @@ func (d *Demuxer) onPAT(sec []byte) {
 			return
 		}
 	}
+	entries = entries[:min(len(entries), maxPrograms)]
 	same := len(entries) == len(d.entries)
 	for i := range entries {
 		same = same && entries[i] == d.entries[i]
@@ -398,9 +410,10 @@ func (a *assembler) push(d *Demuxer, p Packet) {
 	}
 	if a.left == 0 || a.left < -1 {
 		a.emit(d)
-	} else if len(a.raw) > maxUnit {
+	} else if len(a.raw) > maxUnit || a.kind != Video && len(a.raw) > maxSound {
 		a.raw = a.raw[:0]
 		d.losses++
+		d.long++
 	}
 }
 

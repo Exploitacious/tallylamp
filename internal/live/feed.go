@@ -49,6 +49,10 @@ type feed struct {
 	restarts  int
 	restarted time.Time
 	noGPU     bool
+
+	spilled spill     // what the cutters before this one left out
+	said    spill     // how much of it was in the log
+	sayAt   time.Time // when more of it may be
 }
 
 func newFeed(in *ingest) *feed {
@@ -102,6 +106,21 @@ func (f *feed) tick() {
 	if f.conv != nil {
 		f.conv.tick()
 	}
+	f.confess()
+}
+
+// confess says in the log when a sender sent more than anybody can use and some of it was left out, once a minute at most.
+func (f *feed) confess() {
+	all := f.spilled
+	if f.cut != nil {
+		all.units, all.bytes = all.units+f.cut.spilled.units, all.bytes+f.cut.spilled.bytes
+	}
+	all.units += int(f.src.TooLong()) // whose size nobody knows: they had no end
+	if all == f.said || f.now().Before(f.sayAt) {
+		return
+	}
+	f.said, f.sayAt = all, f.now().Add(time.Minute)
+	f.in.r.log.Warn("a channel sends more than belongs to its picture; some of it is left out", "source", f.in.src, "packets", all.units, "bytes", all.bytes)
 }
 
 // close finishes the segments under way.
@@ -110,12 +129,15 @@ func (f *feed) close() {
 	defer f.mu.Unlock()
 	f.src.Interrupt()
 	f.leave()
+	f.sayAt = time.Time{}
+	f.confess()
 }
 
 // leave finishes the current path.
 func (f *feed) leave() {
 	if f.cut != nil {
 		f.cut.flush()
+		f.spilled.units, f.spilled.bytes = f.spilled.units+f.cut.spilled.units, f.spilled.bytes+f.cut.spilled.bytes
 		f.cut = nil
 	}
 	if f.conv != nil {

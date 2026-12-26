@@ -478,3 +478,65 @@ func TestTimesAroundTheWrap(t *testing.T) {
 		}
 	}
 }
+
+// Whatever a broken sender says, little of it is held: a packet of sound that never ends, a table of programs without end,
+// tracks without end.
+func TestNothingGrowsWithoutEnd(t *testing.T) {
+	d := NewDemuxer(&record{})
+	tables := (&Program{Number: 1, PMT: 0x1000, PCR: 0x100, Video: &Stream{PID: 0x100, Type: 0x1b, Codec: H264}, Audio: &Stream{PID: 0x101, Type: 0x0f, Codec: AAC},
+		More: []*Stream{{PID: 0x102, Type: 6, Codec: DVBSub, desc: []byte{0x59, 8, 'e', 'n', 'g', 0x10, 0, 1, 0, 1}}}}).Whole()
+	d.Write(tables)
+	for _, pid := range []uint16{0x101, 0x102} { // the length is left open, as only that of a picture may be
+		start := AppendPES(nil, pid, 0, make([]byte, 100))
+		start[len(start)-PacketSize+4+int(start[4])+1+4], start[len(start)-PacketSize+4+int(start[4])+1+5] = 0, 0
+		d.Write(start)
+		more := AppendPES(nil, pid, 0, make([]byte, 4<<20))[PacketSize:]
+		Renumber(more, map[uint16]uint8{pid: start[3] & 15})
+		d.Write(more)
+	}
+	for _, a := range append([]*assembler{d.audio}, d.more...) {
+		if len(a.raw) > 300<<10 {
+			t.Errorf("%d KB wait for the end of a packet of %#x", len(a.raw)>>10, a.pid)
+		}
+	}
+	if d.TooLong() < 2 {
+		t.Errorf("%d packets are said to be too long", d.TooLong())
+	}
+
+	for n := range 200 { // each part of the table with programs of its own
+		body := []byte{0, 1, 0xc1, byte(1 + n%250), 255}
+		for k := range 200 {
+			num := 2 + n*200 + k
+			body = append(body, byte(num>>8), byte(num), 0xe0|byte(num>>8)&0x1f, byte(num))
+		}
+		b := table(0, 0, body)
+		for at, cc := 0, byte(5*n); at < len(b); at, cc = at+PacketSize, cc+1 { // each takes five packets
+			Packet(b[at : at+PacketSize]).SetCC(cc)
+		}
+		d.Write(b)
+	}
+	if len(d.entries) > 1000 || len(d.pmts) > 1000 {
+		t.Errorf("%d programs and %d tables are kept", len(d.entries), len(d.pmts))
+	}
+
+	body := []byte{0, 1, 0xc1, 0, 0, 0xe1, 0, 0xf0, 0}
+	for pid := range 190 {
+		body = append(body, 0x0f, 0xe0|byte((0x200+pid)>>8), byte(0x200+pid), 0xf0, 0)
+	}
+	sec := append([]byte{2, 0xb0 | byte((len(body)+4)>>8), byte(len(body) + 4)}, append(body, 0, 0, 0, 0)...)
+	if p := parsePMT(sec, 0x1000, false); len(p.More) > 64 || p.Audio == nil || p.Audio.PID != 0x200 {
+		t.Errorf("%d tracks beside the main one, which is %+v", len(p.More), p.Audio)
+	}
+
+	// Frames that only ever add to the one before them.
+	left := []byte(nil)
+	beside := make([]byte, 200)
+	copy(beside, []byte{0x0b, 0x77, 0x40, 99, 0x3f, 0x80}) // E-AC-3 that belongs to what came before, 200 bytes
+	for range 2000 {
+		left = append(left, beside...)
+		_, left, _ = NextSound(EAC3, left, false)
+	}
+	if len(left) > 100<<10 {
+		t.Errorf("%d KB wait for the end of a frame", len(left)>>10)
+	}
+}

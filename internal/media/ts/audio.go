@@ -158,6 +158,9 @@ func NextSound(codec string, es []byte, end bool) (f SoundFrame, rest []byte, ok
 // b came before the next frame could be seen.
 func eac3Rest(b []byte, n, samples int) (size, all int, whole bool) {
 	for len(b) >= n+8 {
+		if n > maxSound/4 {
+			return n, samples, true // seven others belong to a frame at the most, of 4 KB each
+		}
 		more, extra, bad := dolbySize(b[n:])
 		beside := b[n+2]>>6 == 1 || b[n+2]>>3&7 != 0
 		if bad || b[n+5]>>3 <= 10 || !beside && samples+extra > 1536 {
