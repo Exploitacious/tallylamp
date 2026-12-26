@@ -87,11 +87,11 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 	}
 	whole := w.rung == nil || w.rung == full // as large as it can be; whoever wants it small wants nothing that takes room beside it
 	if in.Sound != "" && !in.common() {
-		// For the formats a screen has a word for, the word counts; the others are left to who takes the stream.
-		hears := in.Sound != ts.AAC && a.Caps.Hears(in.Sound) || a.Caps.TS && in.Sound != ts.MP2 && in.Sound != ts.DTS && !in.dolby()
+		hears := in.Sound != ts.AAC && a.Caps.Hears(in.Sound) || a.Caps.TS && in.Sound != ts.MP2 && !in.dolby()
 		// hls.js reads E-AC-3 from fragments only, and those need a picture.
 		fits := in.Sound != ts.EAC3 || a.Caps.NativeHLS || a.Caps.TS || whole && in.Video != "" && (first || fragments)
-		if a.Safe || !hears || !fits {
+		mute := in.Sound == ts.DTS && !a.Caps.DTS // who takes the stream takes what there is no word for, and for DTS there is one
+		if a.Safe || !hears || !fits || mute {
 			w.voice = &stereo
 			if in.Roomy && a.Loud() {
 				w.voice = &surround
