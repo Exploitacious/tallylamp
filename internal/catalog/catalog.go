@@ -161,7 +161,7 @@ func Open(ctx context.Context, cfg Config) (*Catalog, error) {
 		return nil, fmt.Errorf("catalog: reading the household's settings: %w", err)
 	}
 	none := &curate.Output{}
-	c.current.Store(assemble(0, newLive(none, nil, set), newTitles(none, c.now()), join(nil, nil, nil, nil), none, set))
+	c.current.Store(assemble(0, newLive(none, nil, set, nil), newTitles(none, c.now()), join(nil, nil, nil, nil), none, set))
 	c.restore(ctx, set)
 	return c, nil
 }
@@ -379,7 +379,7 @@ func (c *Catalog) build(ctx context.Context, titles *titleRows, partial bool, ch
 // waits for it, except when there was nothing to search before.
 func (c *Catalog) publish(out *curate.Output, titles *Titles, set Settings, ch Change) {
 	g := join(out.Channels, c.own, c.extra, c.current.Load().shows)
-	live := newLive(out, curate.Games(out.Events, broadcasts(out.Channels, g, set, c.now()), c.now(), set.Zone), set)
+	live := newLive(out, curate.Games(out.Events, broadcasts(out.Channels, g, set, c.now()), c.now(), set.Zone), set, c.live.Rows)
 	c.mu.Lock()
 	c.version = max(c.version+1, c.now().UnixMilli())
 	version := c.version

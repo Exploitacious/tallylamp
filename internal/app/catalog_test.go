@@ -134,8 +134,8 @@ func every() []string {
 	for _, when := range []string{"now", "today", "week", "undated"} {
 		out = append(out, "/api/events?when="+when)
 	}
-	for _, s := range []string{"fav", "mine", "local", "news", "kids", "country:us", "group:USA%20%7C%20NEWS", "group:XXX%20%7C%20FOR%20ADULTS", "hidden"} {
-		out = append(out, "/api/guide?scope="+s, "/api/guide?q=forbidden&scope="+s)
+	for _, s := range []string{"fav", "mine", "local", "all", "news", "kids", "country:us", "group:USA%20%7C%20NEWS", "group:XXX%20%7C%20FOR%20ADULTS", "hidden"} {
+		out = append(out, "/api/guide?scope="+s, "/api/guide?q=forbidden&scope="+s, "/api/guide?all=1&sort=watched&scope="+s)
 	}
 	for _, q := range []string{"forbidden", "unspeakable", "harbor", "f", "un", "lantern", "forbiden", "cup"} {
 		out = append(out, "/api/search?q="+q, "/api/search?all=1&q="+q)

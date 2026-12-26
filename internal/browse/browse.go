@@ -137,6 +137,10 @@ type person struct {
 
 	mu   sync.Mutex
 	seen map[*catalog.Wall]catalog.Bits
+	secs map[string]float64 // watched per channel key; nil until the guide is sorted by it
+
+	shown   map[string][]int32 // the lists of channels as they see them (view.scope)
+	shownOf *catalog.Snapshot
 
 	taste   *taste.Profile
 	tasteOf *taste.Index

@@ -20,7 +20,7 @@
 | GET `/api/stream` | | server-sent events |
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
-| GET `/api/guide` P | scope, offset, limit, from, hours, q | GuideWindow |
+| GET `/api/guide` P | scope, offset, limit, from, hours, q, sort, all | GuideWindow |
 | GET `/api/channels/{key}` P | | ChannelDetail |
 | GET `/api/channels/{key}/program` P | start | ProgramDetail |
 | PUT, DELETE `/api/channels/{key}/first` A | FirstVariant | 204; the variant that is tried first |
@@ -149,6 +149,12 @@ Browsing, in detail:
 - `/api/guide`: `scope` defaults to `mine`; `from` to the last half hour, `hours` to 4 (48 at most), `limit` to 30 (100 at most). `q` keeps channels whose name,
   call sign, network, city or number matches, then those showing a matching program inside the window. The scope `hidden` lists what this person hid, so it can be
   brought back; `/api/scopes` names it when there is something in it. An event slot's row is made from its name.
+- The scope `all` is every channel of the house in number order, but for event slots and channels for adults. Like every list of the house's own (the lineup,
+  genres, countries, the provider's groups), it leaves out what the person hid and, but for the groups, channels in languages they do not follow; `all=1`
+  has them too, and `held` says how many are left out without it. Favorites, their lists, `hidden` and `other-languages` are as they are.
+- `sort` is `number` (the default: the order the list has as it is, which for `all` is by number and for the lineup its own), `name`, `provider` (as the
+  provider lists them), `added` (newest first, by when the provider added them) or `watched` (this person's watching in the last year, most first, the rest
+  in the list's own order; up to ten minutes old). Favorites and their lists keep the order they were put in whatever `sort` says. Another word is 400.
 - A channel's `guide` says which extra guide it follows and why: `call`, `name`, `shows` (found by what is on) or `chosen`. `compared` programs of the
   provider's own listings were held against it, `agree` percent had the same titles.
 - `/api/guides` never sends an address back, only its host: an address can hold a password. An address inside the house is fetched only when an adult typed

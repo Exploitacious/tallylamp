@@ -399,7 +399,7 @@ export interface HiddenGroup {
   count: number /* int */; // channels the lists have in it now
 }
 /**
- * GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q. Rows[i]
+ * GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q&sort&all. Rows[i]
  * belongs to Channels[i].
  */
 export interface GuideWindow {
@@ -408,6 +408,7 @@ export interface GuideWindow {
   to: number /* int64 */;
   offset: number /* int */;
   total: number /* int */;
+  held?: number /* int */; // left out by their languages and what they hid; all=1 has them
   version: number /* int64 */; // snapshot id; a change means refetch
   first?: number /* int64 */; // what the whole guide holds: its earliest start
   last?: number /* int64 */; // and its latest end

@@ -364,7 +364,7 @@ type HiddenGroup struct {
 	Count int    `json:"count"` // channels the lists have in it now
 }
 
-// GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q. Rows[i]
+// GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q&sort&all. Rows[i]
 // belongs to Channels[i].
 type GuideWindow struct {
 	Scope    string            `json:"scope"`
@@ -372,6 +372,7 @@ type GuideWindow struct {
 	To       int64             `json:"to"`
 	Offset   int               `json:"offset"`
 	Total    int               `json:"total"`
+	Held     int               `json:"held,omitempty"`  // left out by their languages and what they hid; all=1 has them
 	Version  int64             `json:"version"`         // snapshot id; a change means refetch
 	First    int64             `json:"first,omitempty"` // what the whole guide holds: its earliest start
 	Last     int64             `json:"last,omitempty"`  // and its latest end

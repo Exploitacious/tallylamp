@@ -27,7 +27,8 @@ func (b *Browse) Routes(s *api.Server) {
 	})
 	s.Handle("GET /api/guide", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		q := params{r: r}
-		ask := GuideAsk{Scope: q.text("scope"), Offset: q.whole("offset"), Limit: q.whole("limit"), From: int64(q.whole("from")), Hours: q.number("hours"), Words: q.text("q")}
+		ask := GuideAsk{Scope: q.text("scope"), Offset: q.whole("offset"), Limit: q.whole("limit"), From: int64(q.whole("from")), Hours: q.number("hours"), Words: q.text("q"),
+			Sort: q.text("sort"), All: q.yes("all")}
 		if q.err != nil {
 			return q.err
 		}

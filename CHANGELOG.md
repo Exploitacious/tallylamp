@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The guide has "All channels", every channel of the house in number order, with a person's languages and hidden channels respected and a way to see everything (`all=1`). Lists can be put in order by name, by the provider's order, by when a channel was added, or by what a person watches (`sort=`). Paging stays fast with 10,000 channels, and each person's lists are worked out once per reading of the lists.
 - What a person hid can be listed (`GET /api/hidden`), channels and groups with their names, so that any app can bring a hidden group back.
 - A screen keeps its own settings on the server (`/api/screens/{id}/config`): an app's keys and player settings survive another person, a sign-out and a new box, can be copied from one screen to another, and go into the export.
 - Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
