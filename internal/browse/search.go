@@ -15,7 +15,7 @@ import (
 // How many of each kind an answer carries. The rest is a count.
 const searchShown = 12
 
-var groupNames = map[string]string{"channels": "Channels", "on-now": "On now", "events": "Games and events", "upcoming": "Coming up", "films": "Movies", "shows": "Shows"}
+var groupNames = map[string]string{"channels": "Channels", "on-now": "On now", "events": "Games and events", "upcoming": "Coming up", "past": "From the archive", "films": "Movies", "shows": "Shows"}
 
 // Search answers what somebody types.
 func (b *Browse) Search(ctx context.Context, who model.Viewer, q string, all bool) (*api.Results, error) {
@@ -162,6 +162,9 @@ func (v *view) hit(ctx context.Context, h *search.Hit, group string) (api.Card, 
 		return api.Card{}, false
 	}
 	c := v.program(i, p)
+	if group == "past" { // pressing it plays that showing, from its start
+		c.Play = &api.Target{Key: c.Key, Start: p.Start, Stop: p.Stop}
+	}
 	return c, group != "upcoming" || c.On == nil
 }
 

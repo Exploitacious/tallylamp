@@ -678,7 +678,7 @@ type Results struct {
 }
 
 type ResultGroup struct {
-	ID    string `json:"id"` // "channels", "on-now", "upcoming", "events", "films", "shows", "people"
+	ID    string `json:"id"` // "channels", "on-now", "upcoming", "past", "events", "films", "shows", "people"
 	Title string `json:"title"`
 	Cards []Card `json:"cards"`
 	Total int    `json:"total"`

@@ -2,6 +2,8 @@ package tallylamp.core.pages
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import tallylamp.core.browse.Filters
 
 /** Where somebody can be. [id] names it: two with the same one are the same place, whatever else is in them. */
 @Serializable
@@ -19,9 +21,15 @@ sealed interface Page {
     /** One film or show. */
     @Serializable @SerialName("title") data class Title(val key: String) : Page { override val id get() = "title:$key" }
 
-    /** [words]: what it begins with, such as a name that was pressed. */
-    @Serializable @SerialName("search") data class Search(val words: String = "") : Page { override val id get() = "search" }
+    /** All films or all shows ("films", "shows"). What it is narrowed to is part of where somebody is: Back leads to the same wall, and so does tomorrow. */
+    @Serializable @SerialName("wall") data class Wall(val kind: String, val filters: Filters = Filters()) : Page { override val id get() = "wall:$kind" }
+
+    /** [words]: what it begins with, such as a name that was pressed. [titles]: they came from Movies or Shows, so those come first in the answers. [speaks]: it was opened with a microphone, and begins by listening; that is not so any more when somebody comes back tomorrow. */
+    @Serializable @SerialName("search") data class Search(val words: String = "", val titles: Boolean = false, @Transient val speaks: Boolean = false) : Page { override val id get() = "search" }
     @Serializable @SerialName("my-list") data object MyList : Page { override val id get() = "my-list" }
+
+    /** What was watched, by day. [kind]: "film" or "show" when it is asked for from there. */
+    @Serializable @SerialName("history") data class History(val kind: String = "") : Page { override val id get() = "history" }
     @Serializable @SerialName("recordings") data object Recordings : Page { override val id get() = "recordings" }
 
     /** [group]: the name of a tallylamp.core.settings.Group to open at. */

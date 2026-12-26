@@ -1,6 +1,7 @@
 package tallylamp.tv.box
 
 import coil3.ImageLoader
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -38,6 +39,7 @@ import tallylamp.core.wire.Line
 import tallylamp.core.wire.Prefs
 import tallylamp.tv.kit.Gallery
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.cards.Catalogue
 import tallylamp.tv.play.soundOut
 
 /** How this screen stands with its house. */
@@ -98,13 +100,17 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private var awake = false
 
     val gallery = Gallery(
-        ImageLoader.Builder(tv.app).components { add(OkHttpNetworkFetcherFactory(callFactory = { client.http })) }.build(),
+        // A wall shows eighteen posters, and these are eight walls. A box has little memory, and the disk has the rest.
+        ImageLoader.Builder(tv.app).components { add(OkHttpNetworkFetcherFactory(callFactory = { client.http })) }.memoryCache { MemoryCache.Builder().maxSizeBytes(48L shl 20).build() }.build(),
     ) { id, pixels -> client.image(id, pixels).toString() }
 
     private val lists = MutableStateFlow<Lineup?>(null)
 
     /** The channels Up and Down go through, with what is on them. Null until the house has given it; then the tuner goes by the neighbours the server names. */
     val lineup: StateFlow<Lineup?> = lists.asStateFlow()
+
+    /** What the pages about films, games and what somebody keeps have asked, and what was said on them. */
+    val catalogue by lazy { Catalogue(tv, this, scope) }
 
     init {
         tune()

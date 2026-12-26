@@ -26,6 +26,7 @@ enum class Icon(internal val line: String = "", internal val fill: String = "") 
     SHOWS("M3.6 9.2h16.8v10.4H3.6zM6 6h12M8.6 3h6.8"),
     LIBRARY("M6.6 4h10.8v16L12 15.6 6.6 20z"),
     SEARCH("M10.6 4.4a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4zM15.1 15.1l5.3 5.3"),
+    MICROPHONE("M12 3.6a2.8 2.8 0 0 0-2.8 2.8v5a2.8 2.8 0 0 0 5.6 0v-5A2.8 2.8 0 0 0 12 3.6zM5.8 11.2a6.2 6.2 0 0 0 12.4 0M12 17.4v3M8.8 20.4h6.4"),
     SETTINGS("M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9zM12 8.9a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z"),
     HOUSE("M3.6 11.4 12 4l8.4 7.4M6 9.4v10.4h12V9.4"),
     PLAY(fill = "M7 4.4v15.2L19.6 12z"),

@@ -22,6 +22,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,16 +60,19 @@ class Sheets {
 fun SheetHost(sheets: Sheets, focused: Boolean = true) {
     val all = sheets.all
     all.forEachIndexed { i, sheet ->
-        key(sheet.id) { 
+        key(sheet.id) {
             // Sheets are glass, and of two that lie over each other only the upper one can be read: the lower one waits unseen.
             FocusArea(Modifier.fillMaxSize().graphicsLayer { alpha = if (i == all.lastIndex) 1f else 0f }, active = focused && i == all.lastIndex, closed = true) { sheet.content() }
         }
     }
 }
 
-/** A panel at the right, over the picture or the page: a menu, choices, facts. [solid]: over a page full of words, which would be read through it. */
+/** What is under the sheets is a page and not the picture: nobody has to see it through them, and words of a page would show between those of a menu. */
+val LocalSolid = staticCompositionLocalOf { false }
+
+/** A panel at the right, over the picture or the page: a menu, choices, facts. */
 @Composable
-fun SideSheet(title: String = "", sub: String = "", solid: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnScope.() -> Unit) {
     val space = look.space
     val in_ = remember { Animatable(0f) }
     val move = look.move
@@ -79,7 +83,7 @@ fun SideSheet(title: String = "", sub: String = "", solid: Boolean = false, cont
                 alpha = in_.value
                 translationX = (1 - in_.value) * 24.dp.toPx()
             }.fillMaxHeight().width(space.sheetWidth + space.gutterX - space.s24)
-                .background(if (solid) look.tones.glass1 else look.tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
+                .background(if (LocalSolid.current) look.tones.glass1 else look.tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
             Arrangement.spacedBy(space.s12),
         ) {

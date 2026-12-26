@@ -1,0 +1,193 @@
+package tallylamp.tv.library
+
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.unit.dp
+import tallylamp.core.browse.Do
+import tallylamp.core.browse.Entry
+import tallylamp.core.browse.HistoryView
+import tallylamp.core.browse.Say
+import tallylamp.core.browse.byDay
+import tallylamp.core.pages.Page
+import tallylamp.core.settings.All
+import tallylamp.core.tune.Phase
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.HistoryItem
+import tallylamp.tv.cards.Acts
+import tallylamp.tv.cards.Browsing
+import tallylamp.tv.cards.Holder
+import tallylamp.tv.cards.LocalActs
+import tallylamp.tv.cards.LocalMarked
+import tallylamp.tv.cards.LocalSay
+import tallylamp.tv.cards.chosen
+import tallylamp.tv.cards.nameOf
+import tallylamp.tv.cards.rememberFor
+import tallylamp.tv.frame.LocalHub
+import tallylamp.tv.frame.LocalNow
+import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.MainRail
+import tallylamp.tv.frame.SmallPicture
+import tallylamp.tv.kit.Answer
+import tallylamp.tv.kit.Art
+import tallylamp.tv.kit.Button
+import tallylamp.tv.kit.ChoiceList
+import tallylamp.tv.kit.Empty
+import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.LocalFocusMemory
+import tallylamp.tv.kit.Plate
+import tallylamp.tv.kit.QuestionSheet
+import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.Trouble
+import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.focusName
+import tallylamp.tv.look.look
+
+/** What was watched on every screen of the house, day by day, newest first. What the page leaves out is only not shown. */
+@Composable
+fun HistoryPage(page: Page.History) = Browsing { TheHistory(page) }
+
+private val KINDS = listOf("" to "Everything", "film" to "Movies", "show" to "Shows", "channel" to "Channels")
+
+@Composable
+private fun TheHistory(page: Page.History) {
+    val acts = LocalActs.current
+    val tv = LocalTv.current
+    val hub = LocalHub.current
+    val say = LocalSay.current
+    val now = LocalNow.current
+    val space = look.space
+    val memory = LocalFocusMemory.current
+    var kind by rememberFor("kind/${page.kind}") { page.kind }
+    var withoutNow by rememberSaveable { mutableStateOf(false) }
+    val days = chosen(All.Banner.historyDays)
+    val list = acts.catalogue.history()
+    list.version
+    val view = HistoryView(kind, withoutNow, days)
+    val shown = list.items.filter { it.id !in list.gone && view.has(it, now, say) }
+    val state = rememberLazyListState()
+    val s by hub.tuner.state.collectAsState()
+
+    // The house does not say that something was watched on this very screen, so who opens the page asks.
+    LaunchedEffect(list) {
+        list.again()
+        hub.changed.collect { if (it in setOf("history", "progress", "seen", "all")) list.again() }
+    }
+    // More is asked for when somebody comes near the end, and when what is here shows less than a screen.
+    LaunchedEffect(list, view, shown.size) {
+        snapshotFlow { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 10 }.collect { near -> if (near && !view.ends(list.items, now, say)) list.more() }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(start = space.rail + space.gutterX - space.s32)) {
+            Row(Modifier.fillMaxWidth().padding(start = space.gutterX, end = space.gutterX, top = space.gutterY).height(100.dp), Arrangement.spacedBy(space.s24)) {
+                Column(Modifier.weight(1f)) {
+                    Words("History", style = look.type.title)
+                    Row(
+                        // A line of the list is as wide as the page, so nothing stands over it: Up leads to the first of them.
+                        Modifier.padding(top = space.s12).focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) memory?.go("h/kind") } }.focusGroup(),
+                        Arrangement.spacedBy(space.s8),
+                    ) {
+                        Button(KINDS.first { it.first == kind }.second, { pick(acts, "Show", KINDS, kind) { kind = it } }, Modifier.focusName("h/kind"), icon = Icon.FILTER)
+                        Button(All.Banner.historyDays.kind.say(days), { pick(acts, "How far back", (All.Banner.historyDays.kind as tallylamp.core.settings.Kind.Number).offered.map { it to All.Banner.historyDays.kind.say(it) }, days) { tv.settings.choose(All.Banner.historyDays, it) } }, Modifier.focusName("h/days"), icon = Icon.CALENDAR)
+                        Button("Without what is on now", { withoutNow = !withoutNow }, Modifier.focusName("h/now"), icon = if (withoutNow) Icon.CHECK else null)
+                        Button("Clear", { clear(acts, list) }, Modifier.focusName("h/clear"), icon = Icon.TRASH)
+                    }
+                }
+                if (s.card != null && s.phase != Phase.IDLE) SmallPicture(Modifier.size(160.dp, 90.dp))
+            }
+            val no = list.no
+            when {
+                !list.asked && no != null -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { list.again() }), Modifier.padding(start = space.gutterX, top = space.s32), "The history didn't load")
+                !list.asked -> {
+                    Holder()
+                    Waiting(modifier = Modifier.padding(start = space.s8))
+                }
+                shown.isEmpty() -> Empty(
+                    if (list.items.isEmpty()) "Nothing was watched yet" else "Nothing of that", if (list.items.isEmpty()) "A channel counts after two minutes, a movie after half a minute." else "Look further back, or at everything.",
+                    Modifier.padding(start = space.s8), Icon.CLOCK, answer = if (list.items.isEmpty()) Answer("Home", icon = Icon.HOME) { tv.open(Page.Home) } else Answer("Everything") { kind = ""; withoutNow = false },
+                )
+                else -> LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = space.gutterX - space.s12, end = space.gutterX, bottom = space.s48)) {
+                    byDay(shown, now, say).forEachIndexed { d, day ->
+                        item("day/${day.name}") {
+                            Row(Modifier.fillMaxWidth().padding(start = space.s12, end = space.s12, top = if (d == 0) 0.dp else space.s16, bottom = space.s8), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
+                                Words(day.name, style = look.type.head)
+                                Words(Say.span(day.secs.toLong()), style = look.type.small, color = look.tones.ink2)
+                            }
+                        }
+                        items(day.items, key = { it.id }) { it ->
+                            Line(it, begins = it === shown[0]) {
+                                // The one that moves up has the ring, or the last one.
+                                val at = shown.indexOf(it)
+                                (shown.getOrNull(at + 1) ?: shown.getOrNull(at - 1))?.let { next -> memory?.instead("h/${next.id}") }
+                                list.remove(acts, it)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        MainRail(Page.MyList)
+    }
+}
+
+@Composable
+private fun Line(it: HistoryItem, begins: Boolean, takeOut: () -> Unit) {
+    val acts = LocalActs.current
+    val say = LocalSay.current
+    val marked = LocalMarked.current
+    val c = it.card
+    ListRow(
+        nameOf(c), { acts.press(c) }, Modifier.focusName("h/${it.id}", begins), listOf(if (c.kind == "channel" || c.kind == "episode") c.sub else "", Say.span(it.secs.toLong()), it.where).filter { w -> w.isNotEmpty() }.joinToString(", "),
+        onHold = { acts.menu(c, listOf(Entry(Do.FORGET_ENTRY, "Take out of the history") to takeOut)) }, end = say.clock(it.at),
+        chosen = c.kind != "channel" && marked.seen(c),
+        before = { Small(c) },
+    )
+}
+
+/** What it was, small: a plate for a channel, else its picture. */
+@Composable
+private fun Small(c: Card) = Box(Modifier.width(56.dp), Alignment.Center) {
+    if (c.kind == "channel" || c.kind == "event" || c.kind == "program") Plate(c.title, c.logo, c.plate, c.hue, 56.dp)
+    else Box(Modifier.size(56.dp, 35.dp).clip(RoundedCornerShape(4.dp))) { Art(c.wide.ifEmpty { c.poster }, 56.dp, Modifier.fillMaxSize()) { Plate(c.title, "", "", c.hue, 56.dp) } }
+}
+
+private fun <T> pick(acts: Acts, title: String, all: List<Pair<T, String>>, now: T, choose: (T) -> Unit) = acts.tv.sheets.show("pick") {
+    SideSheet(title) { ChoiceList(all.map { it.first }, now, { v -> all.first { it.first == v }.second }) { acts.tv.sheets.close("pick"); choose(it) } }
+}
+
+private fun clear(acts: Acts, list: HistoryList) = acts.tv.sheets.show("clear") {
+    QuestionSheet(
+        "Clear the whole history?", "It goes from every screen, and Home knows less of what you like. Places in movies and shows stay.",
+        listOf(Answer("Keep it", primary = true) { acts.tv.sheets.close("clear") }, Answer("Clear it", icon = Icon.TRASH) { acts.tv.sheets.close("clear"); list.clear(acts) }),
+    )
+}

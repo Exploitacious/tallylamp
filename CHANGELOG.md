@@ -13,6 +13,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - The TV app has the channel list over the picture: Left opens it on the channel that is on, Left again the groups, Right the channel's programs over all its days. It can stay open, stand beside a smaller picture, and leave by itself. The
   whole guide can lie over the picture too.
 - In the TV app holding Back in the guide goes to the full screen, and holding Left in the groups to the first of them.
+- The TV app has Home, Movies, Shows, Events, title pages, Search and My list. Home leads with one thing and keeps still while somebody goes through its rows; holding OK on anything plays, keeps, marks, records, reminds, or says "more like this" or
+  "not for me", and what takes something away has Undo one press down. Everything there is stands on one wall, however long, narrowed by genre, years, rating, language and what is in the file, with a dial at its edge. A title's page has its
+  copies, its episodes by season with marks up to any of them, who is in it and when it is on TV; Events is a board by hour with a person's teams in front; Search goes by voice or by letters and keeps its answers in their order; My list has what is
+  kept and the history by day. The picture goes on small on every one of them ([android/app/README.md](android/app/README.md)).
+- Search also finds what is over and can still be played ("From the archive"), as far back as its channel keeps it and a week at most, in the browser and on the TV. Pressing it plays that showing from its start.
 - The TV app can be put on a box and watched with: it finds the house on the network, is let in by a phone, asks who is watching, and comes up on the last channel, full screen. Up and Down zap, Back shows the guide's page with the picture small,
   and leaving, sleep and a lost network do what the tuner promises. Its look, its keys, the pieces its pages are made of and a hundred settings are there; the settings of a TV are kept by the house, and what two people change at once is put
   together. Most pages are still empty ([android/app/README.md](android/app/README.md)).

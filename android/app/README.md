@@ -12,6 +12,7 @@
 | `frame` | `Shell` (what lies over what), `KeyDesk` (every key), `PictureSlot` (where the one picture is), `PageFrame`, `MainRail` |
 | `look` | colors, type, distances and movement, from the settings of this screen |
 | `kit` | what pages are made of: buttons, tiles, shelves, rows, sheets, the PIN pad, notices, the tuning card, QR codes |
+| `cards` | what every page of films, games and channels shares: `Catalogue` (what the house was asked, and what was said here since), `Acts` (what OK and holding OK do with a card), the tiles, and `Stack` |
 | `watch`, `guide`, `home`, `titles`, `search`, `library`, `recordings`, `settings`, `people` | the pages, each in a package of its own |
 
 `MainActivity` has the window and the surface and nothing that has to outlive them.
@@ -67,6 +68,29 @@ What holds on every page:
 - **What was changed here** is said with `Hub.did("favorites")`: the house tells the other screens, and not the one it came from.
 - **Undo.** The first press down after something was taken away goes to Undo. A page that is not driven by focus sets `notices.reachable` and gives it focus with `notices.doing`.
 
+## A page of rows
+
+Home, Movies, Shows, a title's page and My list are a `Stack`: at the top a stage (something large, such as the lead) or the head, which says what has focus and has the small picture, and under it rows. The row with
+focus always stands at the same height; the page moves by whole rows, and only by a key.
+
+```kotlin
+@Composable
+fun NewestPage() = Browsing {                                       // what was said here about cards, the words for times, and Acts
+    val acts = LocalActs.current
+    val rows = acts.catalogue.shelves(Kind.FILMS).now().orEmpty()   // what was there last in the first frame, and asked again when it is old
+    val head = remember { Head() }
+    Stack(Page.Movies, stackOf(rows, head, begins = true)) { CardHead(head, "Movies") }
+}
+```
+
+- **Holding OK** is `acts.menu(card)`: what it offers is `Menus` in core, with a test for each kind of card. A mark is shown in the frame of the press (`Marks`), told to the house, and taken back with its words when it says no.
+  What takes something away waits for Undo; the first Down after it goes there.
+- **What changes while somebody looks** goes through `Settle` (core): words and progress change, what is gone goes, what is new waits at the end of its row.
+- **A long list** is a `WallList` over `LongList` (core): it asks for the pages around what is in sight and forgets the rest, so 91,000 titles are a few hundred cards.
+- **A page that can be opened as something else** while it is on the way back (a wall with other filters, another search) keeps what belongs to it with `rememberFor`.
+- **Search by voice** uses the speech service of the box (`Ear`). The microphone key of Google's remotes never reaches an app: the system takes it. The button on the page works with any remote, and so does a search key that
+  is sent as `KEYCODE_SEARCH`.
+
 ## The picture
 
 There is one surface. `PictureSlot` says where it is and how large; without a slot the picture lies under the page's glass, and on `Page.Watching` it is all of the screen. It is never made anew, and never covered by a second
@@ -98,11 +122,14 @@ Whatever comes up by itself never takes a key that was meant for something else:
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.WatchZapTest   # one page alone: WatchZapTest, WatchBarTest, WatchCardsTest, WatchFilmTest
 app/evening.sh -s emulator-5554 -o /tmp/shots                          # a first evening against the real server and cmd/fakepanel, with pictures
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.guide.GuideOnTvTest tallylamp.tv.guide.ListsOnTvTest tallylamp.tv.guide.ScaleOnTvTest   # the guide and the lists
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.BrowseTest  # home, movies, shows, games, search and my list
+app/evening.sh -s emulator-5554 -c full tallylamp.tv.LongWallTest      # a wall as long as a real provider's, with frame times and memory in the log (tag LongWall)
 adb shell am instrument -w -e class tallylamp.tv.KitOnTvTest io.github.exploitacious.tallylamp.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-"Tallylamp gallery" in debug builds shows everything in the kit. The device tests press keys as a remote does and read the screen as somebody does who cannot see it (`Hands`); `Evening` lets the app into the house and makes the provider slow; they use no test clock, because holds, zaps and
-timeouts are about real time.
+"Tallylamp gallery" in debug builds shows everything in the kit. The device tests press keys as a remote does and read the screen as somebody does who cannot see it (`Hands`); they use no test clock, because holds, zaps and
+timeouts are about real time. `Evening` and `House` let the TV in without the pairing, do on a phone what somebody did before, and make the provider slow.
+Frame times of a debug build say nothing: `-b probe`, built with `-Ptests=probe`, runs the same tests on the small, fast build.
 
 The typeface is Archivo (SIL Open Font License, `assets/licenses`); `font.sh` makes the TTF from the web app's file.
 

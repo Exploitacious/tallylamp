@@ -257,11 +257,12 @@ func releaseDate(sh *catalog.Show) string {
 	return strconv.Itoa(sh.Year)
 }
 
+// trailer is a video id of the length YouTube has, for about half of the titles; nothing is behind it.
 func trailer(art string) string {
 	if art[0] > '7' {
 		return ""
 	}
-	return "tl" + art
+	return "tl-" + art
 }
 
 func (p *Panel) seriesEntry(root string, num int, s *catalog.Series) obj {

@@ -1,19 +1,11 @@
 package tallylamp.tv.guide
 
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import tallylamp.core.guide.ChannelRow
-import tallylamp.core.pages.Page
 import tallylamp.core.wire.Scope
 import tallylamp.tv.box.Tv
 import tallylamp.tv.frame.LocalHub
-import tallylamp.tv.frame.LocalTv
-import tallylamp.tv.kit.SideSheet
-
-/** A sheet of the guide. Over the running picture it lets some of that through; over the grid it does not, or the names under it would be read with it. */
-@Composable
-internal fun Panel(title: String, sub: String = "", content: @Composable ColumnScope.() -> Unit) = SideSheet(title, sub, solid = LocalTv.current.pages.top != Page.Watching, content = content)
 
 /** Where a menu about a program, a channel or a group was opened: in the guide, or in the lists over the picture. The menus are the same in both. */
 abstract class Where(val tv: Tv, val room: GuideRoom) {

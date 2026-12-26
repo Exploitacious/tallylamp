@@ -79,14 +79,14 @@ fun PageFrame(page: Page, title: String, sub: String = "", content: @Composable 
 
 /**
  * The picture in the corner of a page while something is on, and nothing at all when nothing is. While a channel is on its way the last picture stays, and its name stands over it with the bars that
- * fill.
+ * fill. [around]: as for [PictureSlot].
  */
 @Composable
-fun SmallPicture(modifier: Modifier = Modifier) {
+fun SmallPicture(modifier: Modifier = Modifier, around: androidx.compose.ui.graphics.Color? = look.tones.glass0) {
     val hub = LocalHub.current
     val s by hub.tuner.state.collectAsState()
     if (s.card == null || s.phase == Phase.IDLE) return Box(modifier)
-    PictureSlot(modifier) {
+    PictureSlot(modifier, around = around) {
         val tuning = s.tuning
         val name = (s.passing ?: s.card)?.title.orEmpty()
         val say = s.waiting ?: s.trouble?.say

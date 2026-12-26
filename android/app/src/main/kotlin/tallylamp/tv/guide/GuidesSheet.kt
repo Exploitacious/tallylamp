@@ -26,6 +26,7 @@ import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
+import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
@@ -62,7 +63,7 @@ fun GuidesSheet(at: Where) {
     val boot = at.room.hub.boot.value
     val read = boot?.catalog?.guide ?: 0
     fun said(t: Long) = "${words.day(t, now)}, ${words.time(t)}".removePrefix("Today, ")
-    Panel("Program guides", if (read > 0) "The provider's own was read ${said(read)}" else "") {
+    SideSheet("Program guides", if (read > 0) "The provider's own was read ${said(read)}" else "") {
         ListRow(
             "Read them again now",
             {

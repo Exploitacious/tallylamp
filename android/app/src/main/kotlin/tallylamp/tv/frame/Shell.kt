@@ -35,8 +35,11 @@ import tallylamp.tv.guide.KeepsGuide
 import tallylamp.tv.home.HomePage
 import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.LocalGallery
+import tallylamp.tv.kit.LocalSolid
 import tallylamp.tv.kit.NoticeHost
 import tallylamp.tv.kit.SheetHost
+import tallylamp.tv.kit.leadsToUndo
+import tallylamp.tv.library.HistoryPage
 import tallylamp.tv.library.MyListPage
 import tallylamp.tv.look.WithLook
 import tallylamp.tv.look.look
@@ -50,6 +53,7 @@ import tallylamp.tv.titles.MoviesPage
 import tallylamp.tv.titles.ShowsPage
 import tallylamp.tv.titles.TitlePage
 import tallylamp.tv.watch.HouseAsks
+import tallylamp.tv.titles.WallPage
 import tallylamp.tv.watch.WatchPage
 
 val LocalTv = staticCompositionLocalOf<Tv> { error("there is no Tv around this") }
@@ -101,7 +105,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
     val updates by tv.updates.state.collectAsState()
     val standing = hub?.standing?.collectAsState()?.value
     val tooOld = standing == Standing.TooOld
-    val covered = tv.sheets.any || tooOld
+    val covered = tv.sheets.any || tooOld || tv.notices.held
     BackHandler { tv.back() }
 
     // Every page keeps its place in its lists and what had focus, also while others lie over it; a page that is not on the way back any more keeps nothing.
@@ -114,11 +118,13 @@ private fun Everything(tv: Tv, hub: Hub?) {
     }
     key(top.id) {
         kept.SaveableStateProvider(top.id) {
-            FocusArea(Modifier.fillMaxSize(), active = !covered) { PageOf(top, hub) }
+            FocusArea(Modifier.fillMaxSize().leadsToUndo(tv.notices), active = !covered) { PageOf(top, hub) }
         }
     }
     // A sheet is opened by a page and has what a page has.
-    if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld) } else SheetHost(tv.sheets, focused = !tooOld)
+    CompositionLocalProvider(LocalSolid provides (top != Page.Watching)) {
+        if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld) } else SheetHost(tv.sheets, focused = !tooOld)
+    }
     if (tv.sheets.any) TakesKeys(null, Layer.SHEET) { false }
     if (hub != null && !tooOld) Box(Modifier.fillMaxSize()) { HouseAsks(hub.tuner.state.collectAsState().value.prompt) }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
@@ -140,8 +146,10 @@ private fun PageOf(page: Page, hub: Hub?) {
             Page.Shows -> ShowsPage()
             Page.Events -> EventsPage()
             is Page.Title -> TitlePage(page.key)
-            is Page.Search -> SearchPage(page.words)
+            is Page.Wall -> WallPage(page)
+            is Page.Search -> SearchPage(page)
             Page.MyList -> MyListPage()
+            is Page.History -> HistoryPage(page)
             Page.Recordings -> RecordingsPage()
             is Page.Settings -> SettingsPage(page.group)
             Page.People -> PeoplePage()

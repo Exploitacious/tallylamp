@@ -30,6 +30,7 @@ import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.NumberRow
+import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
@@ -40,7 +41,7 @@ import tallylamp.tv.look.look
 @Composable
 fun RecordSheet(at: Where, c: ChannelRow, p: Program) {
     val now = at.room.clock.now()
-    Panel("Record", "${p.title}, ${at.room.words.whenOf(p.start, p.stop, now)}") {
+    SideSheet("Record", "${p.title}, ${at.room.words.whenOf(p.start, p.stop, now)}") {
         ListRow("This program", { at.closing { at.deeds.record(c.key, p.title, p.start, p.stop) } }, Modifier.focusName("one", begins = true), if (p.start < now) "With what the house still has of its beginning" else "", icon = Icon.RECORD)
         ListRow("Every new episode", { at.closing { at.deeds.record(c.key, p.title, p.start, p.stop, series = true) } }, Modifier.focusName("series"), "On this channel, about this hour", icon = Icon.LOOP)
         if (p.start <= now) ListRow("Two hours from now", { at.closing { at.deeds.record(c.key, c.name, now, now + TWO_HOURS) } }, Modifier.focusName("hours"), "Whatever is on", icon = Icon.CLOCK)
@@ -60,7 +61,7 @@ fun TimesSheet(at: Where, c: ChannelRow, p: Program) {
     var must by remember { mutableStateOf(false) }
     val begins = remember { Kind.Number((-120..maxOf(0, length - 5) step 5).toList()) { words.time(p.start + it * 60) } }
     val ends = remember { Kind.Number((-(length - 5).coerceAtLeast(0)..240).filter { it % 5 == 0 }.ifEmpty { listOf(0) }) { words.time(p.stop + it * 60) } }
-    Panel("Record with other times", "${p.title} on ${c.name}") {
+    SideSheet("Record with other times", "${p.title} on ${c.name}") {
         NumberRow("Begins", from, begins, { from = it }, Modifier.focusName("from", begins = true), if (from < 0) "${-from} min early" else if (from > 0) "$from min late" else "As the guide has it")
         NumberRow("Ends", to, ends, { to = it }, Modifier.focusName("to"), if (to > 0) "$to min after the end" else if (to < 0) "${-to} min before the end" else "As the guide has it")
         SwitchRow("It must not be missed", must, { must = it }, Modifier.focusName("must"), "It takes the line from whoever watches here then.")
@@ -83,7 +84,7 @@ fun VersionsSheet(at: Where, c: ChannelRow) {
     }
     val d = said
     val all = d?.channel?.variants?.sortedBy { it.rank }.orEmpty()
-    Panel("Other versions", if (at.room.grownUp && all.size > 1) "${c.name}. Hold OK on one to have it tried first." else c.name) {
+    SideSheet("Other versions", if (at.room.grownUp && all.size > 1) "${c.name}. Hold OK on one to have it tried first." else c.name) {
         if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         all.forEachIndexed { i, v ->
             val measured = d?.measured?.get(v.source).orEmpty()
@@ -123,7 +124,7 @@ fun ListingsSheet(at: Where, c: ChannelRow) {
         }
     }
     val g = now?.guide
-    Panel("Where its programs come from", if (g == null) "${c.name} follows the provider's own guide" else "${c.name} follows ${g.channel}" + if (g.why == "chosen") ", as somebody chose" else ", found by itself") {
+    SideSheet("Where its programs come from", if (g == null) "${c.name} follows the provider's own guide" else "${c.name} follows ${g.channel}" + if (g.why == "chosen") ", as somebody chose" else ", found by itself") {
         ListRow("Find one by itself", { follow(null, "The house looks for the guide of ${c.name} by itself") }, Modifier.focusName("auto", begins = true), icon = Icon.REFRESH, chosen = g != null && g.why != "chosen")
         ListRow("Only the provider's own", { follow(GuideChoice("", ""), "${c.name} follows the provider's guide now") }, Modifier.focusName("own"), icon = Icon.CLOSE)
         Entry(text, { text = it }, { text = it; words = it }, Modifier.focusName("words").padding(vertical = look.space.s8), hint = "Look for a channel", icon = Icon.SEARCH)
@@ -151,7 +152,7 @@ private fun ownLists(at: Where): List<Scope>? {
 @Composable
 fun ListsSheet(at: Where, c: ChannelRow) {
     val lists = ownLists(at)
-    Panel("Put it in a list", c.name) {
+    SideSheet("Put it in a list", c.name) {
         ListRow("New list", { at.sheet("name") { NameSheet("Name of the new list", "") { name -> at.closing { at.deeds.newList(name, listOf(c.key)) } } } }, Modifier.focusName("new", begins = true), icon = Icon.PLUS)
         lists?.forEach { l ->
             val on = c.key in l.keys
@@ -164,7 +165,7 @@ fun ListsSheet(at: Where, c: ChannelRow) {
 @Composable
 fun IntoListSheet(at: Where) {
     val lists = ownLists(at)
-    Panel("Put many in a list", at.group.name) {
+    SideSheet("Put many in a list", at.group.name) {
         ListRow(
             "New list", { at.sheet("name") { NameSheet("Name of the new list", "") { name -> at.closing { at.deeds.newList(name, emptyList()) { l -> at.inGuide { tickList(l) } } } } } },
             Modifier.focusName("new", begins = true), icon = Icon.PLUS,
@@ -177,7 +178,7 @@ fun IntoListSheet(at: Where) {
 @Composable
 fun NameSheet(title: String, before: String, onDone: (String) -> Unit) {
     var name by remember { mutableStateOf(before) }
-    Panel(title) {
+    SideSheet(title) {
         Entry(name, { name = it }, { name = it; if (it.isNotBlank()) onDone(it.trim()) }, Modifier.focusName("name", begins = true), hint = "OK opens the keyboard", icon = Icon.EDIT)
         Button("Done", { if (name.isNotBlank()) onDone(name.trim()) }, Modifier.focusName("done").padding(top = look.space.s12), Weight.PRIMARY)
     }

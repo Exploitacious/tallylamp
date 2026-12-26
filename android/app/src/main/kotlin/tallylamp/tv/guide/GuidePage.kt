@@ -210,19 +210,10 @@ internal fun BoxScope.Aside(desk: GuideDesk) {
         }) { MainRail(Page.Guide) }
         LaunchedEffect(Unit) { for (n in 0 until 30) if (memory?.go("rail/${Page.Guide.id}") == true) break else withFrameNanos { } }
     }
-    DisposableEffect(notices, desk.on) {
-        notices.reachable = desk.on == On.NOTICE || desk.on == On.MENU
-        onDispose { notices.reachable = true }
-    }
     if (desk.on == On.NOTICE) {
-        // The ring says where OK leads; the keys stay with the grid, so that the next arrow goes on in it.
-        LaunchedEffect(Unit) {
-            withFrameNanos { } // it can have focus from this frame on
-            notices.doing.requestFocus()
-        }
+        // The ring says where OK leads, and is drawn by what has focus (NoticeHost); the keys stay with the grid, so that the next arrow goes on in it.
         DisposableEffect(Unit) { onDispose { focus.clearFocus(force = true) } }
-        val gone = notices.now?.action == null
-        LaunchedEffect(gone) { if (gone) desk.fromNotice() }
+        LaunchedEffect(notices.held) { if (!notices.held) desk.fromNotice() }
     }
 }
 

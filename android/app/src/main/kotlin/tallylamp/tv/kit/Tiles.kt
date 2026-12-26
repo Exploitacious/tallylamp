@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import tallylamp.core.browse.id
 import tallylamp.core.wire.Card
 import tallylamp.tv.look.look
 
@@ -104,37 +105,41 @@ fun Shelf(
     /** The page begins here. */
     begins: Boolean = false,
     state: LazyListState = rememberLazyListState(),
+    /** What is free before the first and behind the last one, where the row is not as wide as the page. */
+    side: Dp = look.space.gutterX,
     tile: @Composable (Card, Modifier) -> Unit = { card, m -> Tile(card, shape, { onPress(card) }, m, onHold?.let { { it(card) } }, now) },
 ) {
     val space = look.space
     val memory = LocalFocusMemory.current
     val held = remember { Held() }
     var here by remember { mutableStateOf(false) }
-    val keys = remember(cards) { cards.map { it.key } }
+    // Two showings of one program go by the key of the same channel, and a list may name something twice: neither may end the app.
+    val shown = remember(cards) { cards.distinctBy { it.id } }
+    val keys = remember(shown) { shown.map { it.id } }
     fun name(key: String) = "$id/$key"
     // What had focus was taken away under somebody's thumb: the one that moves up has it now, or the last one. It is noted while the row is drawn anew, before Compose gives focus to whatever
-    // comes first.
-    val gap = remember(keys) { if (here && held.key.isNotEmpty() && held.key !in keys) held.index else -1 }
+    // comes first. It may have been taken away from its menu, which had the focus for as long as it was open.
+    val gap = remember(keys) { if ((here || memory?.last == name(held.key)) && held.key.isNotEmpty() && held.key !in keys) held.index else -1 }
     LaunchedEffect(keys) {
         if (gap < 0 || keys.isEmpty()) return@LaunchedEffect
         val next = gap.coerceAtMost(keys.lastIndex)
         state.scrollToItem(next)
         withFrameNanos { }
-        memory?.go(name(keys[next]))
+        memory?.instead(name(keys[next]))
     }
     Column(modifier.fillMaxWidth().onFocusChanged { here = it.hasFocus }, Arrangement.spacedBy(space.s12)) {
-        if (title.isNotEmpty()) Words(title, Modifier.padding(start = space.gutterX), look.type.head, if (here) look.tones.ink1 else look.tones.ink2)
+        if (title.isNotEmpty()) Words(title, Modifier.padding(start = side), look.type.head, if (here) look.tones.ink1 else look.tones.ink2)
         LazyRow(
             Modifier.fillMaxWidth().focusRestorer().focusGroup(), state,
-            contentPadding = PaddingValues(horizontal = space.gutterX, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s16),
+            contentPadding = PaddingValues(horizontal = side, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s16),
         ) {
-            itemsIndexed(cards, key = { _, c -> c.key }) { i, card ->
+            itemsIndexed(shown, key = { _, c -> c.id }) { i, card ->
                 tile(card, Modifier.onFocusChanged {
                     if (it.hasFocus) {
-                        held.key = card.key
+                        held.key = card.id
                         held.index = i
                     }
-                }.focusName(name(card.key), begins && i == 0))
+                }.focusName(name(card.id), begins && i == 0))
             }
         }
     }

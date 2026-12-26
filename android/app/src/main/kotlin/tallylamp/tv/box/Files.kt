@@ -13,6 +13,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import tallylamp.core.browse.Looked
 import tallylamp.core.house.CookieStore
 import tallylamp.core.pages.LeftAt
 import tallylamp.core.settings.Kept
@@ -20,6 +21,7 @@ import tallylamp.core.settings.SettingsFile
 import tallylamp.core.tune.Remembered
 import tallylamp.core.tune.TuneClock
 import tallylamp.core.tune.TuneMemory
+import tallylamp.core.wire.Home
 
 const val TAG = "Tallylamp"
 
@@ -112,10 +114,16 @@ class BoxFiles(private val dir: File, private val scope: CoroutineScope) {
 
     val signedIn: Boolean get() = !cookies.read().isNullOrEmpty()
 
+    /** Home as it was, and what was looked for: of each person. */
+    fun home(who: String) = SmallFile(File(dir, "home-${plain(who)}.json"), Home.serializer(), scope)
+    fun looked(who: String) = SmallFile(File(dir, "looked-${plain(who)}.json"), Looked.serializer(), scope)
+
+    private fun plain(who: String) = who.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+
     /** One file for each person. */
     val memory = object : TuneMemory {
         private val files = HashMap<String, SmallFile<Remembered>>()
-        private fun of(who: String) = files.getOrPut(who) { SmallFile(File(dir, "been-${who.filter { it.isLetterOrDigit() || it == '-' || it == '_' }}.json"), Remembered.serializer(), scope) }
+        private fun of(who: String) = files.getOrPut(who) { SmallFile(File(dir, "been-${plain(who)}.json"), Remembered.serializer(), scope) }
         override fun read(who: String) = of(who).read()
         override fun write(who: String, it: Remembered) = of(who).write(it)
     }

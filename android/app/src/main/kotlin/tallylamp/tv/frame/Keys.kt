@@ -101,7 +101,7 @@ class KeyDesk(private val tv: Tv) {
             // Media keys work on every page. Volume, power and the like stay the system's.
             val then = if (!taken && down && e.repeatCount == 0) EVERYWHERE[key] else null
             note(e, key, if (then != null) then.label else if (taken) "moved focus" else "the system's")
-            if (then != null) deeds.run(then, 0)
+            if (then != null) deeds.run(then, 0, key)
             return taken || then != null || key in EVERYWHERE
         }
         val out = if (down) engine.down(key, place, e.eventTime, e.repeatCount) else engine.up(key, e.eventTime, e.isCanceled)
@@ -114,7 +114,7 @@ class KeyDesk(private val tv: Tv) {
         when (out) {
             is KeyOutcome.Run -> {
                 note(e, key, out.action.label + if (out.press == Press.HOLD) ", held" else "")
-                if (top?.take?.invoke(out) != true) deeds.run(out.action, out.repeat)
+                if (top?.take?.invoke(out) != true) deeds.run(out.action, out.repeat, key)
             }
             is KeyOutcome.Digit -> {
                 note(e, key, "digit")
@@ -175,7 +175,8 @@ class KeyDesk(private val tv: Tv) {
 
 /** What an action does that no page has taken for itself. True when that is something. */
 class Deeds(private val tv: Tv) {
-    fun run(action: Action, repeat: Int): Boolean {
+    /** [by]: the key that did it, where that says more: the one for search is a microphone on most remotes. */
+    fun run(action: Action, repeat: Int, by: Key? = null): Boolean {
         val tuner = tv.hub.value?.tuner
         val s = tv.settings.now
         val prefs = tv.hub.value?.prefs
@@ -195,12 +196,12 @@ class Deeds(private val tv: Tv) {
             Action.RETURN -> if (tv.running != Running.NOTHING) tv.open(Page.Watching)
             Action.BACK -> tv.back()
             Action.HOME -> tv.open(Page.Home)
-            Action.SEARCH -> tv.open(Page.Search())
+            Action.SEARCH -> tv.open(Page.Search(speaks = by == Key.SEARCH))
             Action.SETTINGS -> tv.open(Page.Settings())
             Action.RECORDINGS -> tv.open(Page.Recordings)
             Action.MOVIES -> tv.open(Page.Movies)
             Action.SHOWS -> tv.open(Page.Shows)
-            Action.HISTORY -> tv.open(Page.MyList)
+            Action.HISTORY -> tv.open(Page.History())
             Action.STATS -> tv.settings.choose(All.About.facts, !s[All.About.facts])
             Action.VOLUME_UP -> volume(AudioManager.ADJUST_RAISE)
             Action.VOLUME_DOWN -> volume(AudioManager.ADJUST_LOWER)

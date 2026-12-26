@@ -26,6 +26,7 @@ import tallylamp.core.wire.Scope
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
@@ -120,7 +121,7 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
 fun GuideMenu(at: Where, c: ChannelRow, p: Program?) {
     val d = detailOf(at, c, p)
     val words = at.room.words
-    Panel(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else "No listings") {
+    SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else "No listings") {
         if (p != null) Entries(programEntries(at, c, p, d), first = true)
         else Entries(listOf(Doing("watch", "Watch", Icon.PLAY) { at.closing { at.deeds.watch(c, at.group.id, full = true) } }), first = true)
         // The first part is what a press is mostly for. The others are further down, and there a frame later.
@@ -140,13 +141,13 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?) {
 
 /** The same for a channel without a program in mind, as in the list over the picture. */
 @Composable
-fun GroupMenu(at: Where, g: Scope) = Panel(g.name, if (g.count == 1) "1 channel" else "${g.count} channels") { Entries(groupEntries(at, g, here = true), first = true) }
+fun GroupMenu(at: Where, g: Scope) = SideSheet(g.name, if (g.count == 1) "1 channel" else "${g.count} channels") { Entries(groupEntries(at, g, here = true), first = true) }
 
 /** OK on what is still to come: a reminder first, because it costs nothing. */
 @Composable
 fun ComingSheet(at: Where, c: ChannelRow, p: Program) {
     val d = detailOf(at, c, p)
-    Panel(p.title, "${c.name}, ${at.room.words.whenOf(p.start, p.stop, at.room.clock.now())}") { Entries(programEntries(at, c, p, d), first = true) }
+    SideSheet(p.title, "${c.name}, ${at.room.words.whenOf(p.start, p.stop, at.room.clock.now())}") { Entries(programEntries(at, c, p, d), first = true) }
 }
 
 /** All that is said about a program, what can be done with it, and when it is on again. */
@@ -155,7 +156,7 @@ fun AboutSheet(at: Where, c: ChannelRow, p: Program) {
     val d = detailOf(at, c, p)
     val words = at.room.words
     val now = at.room.clock.now()
-    Panel(p.title, "${c.name}, ${words.whenOf(p.start, p.stop, now)}") {
+    SideSheet(p.title, "${c.name}, ${words.whenOf(p.start, p.stop, now)}") {
         val facts = listOf(GuideWords.facts(p), if ((d?.year ?: 0) > 0) "${d?.year}" else "", d?.rating.orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")
         val side = Modifier.padding(horizontal = look.space.s12)
         if (facts.isNotEmpty()) Words(facts, side, look.type.small, look.tones.ink2, lines = 2)
@@ -178,7 +179,7 @@ fun SortSheet(at: Where, g: Scope) {
     val settings by at.tv.settings.state.collectAsState()
     val own = settings.apart(All.Channels.order, g.id)
     val now = settings[All.Channels.order, g.id]
-    Panel("Sort the channels", g.name) {
+    SideSheet("Sort the channels", g.name) {
         for (o in Order.entries) ListRow(o.label, { at.tv.settings.choose(All.Channels.order, o, g.id) }, Modifier.focusName("order/${o.id}", begins = o == now), chosen = o == now)
         MenuPart("All groups")
         ListRow(
@@ -197,7 +198,7 @@ fun GroupsSheet(at: Where) {
     }
     val off = settings[All.Channels.groupsOff]
     val every = at.room.every
-    Panel("Groups that are shown") {
+    SideSheet("Groups that are shown") {
         ListRow("Show all", { at.tv.settings.choose(All.Channels.groupsOff, emptyList()); hidden.forEach { (id, name) -> at.deeds.showGroup(id, name) } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
         ListRow("Hide all but favorites", { at.tv.settings.choose(All.Channels.groupsOff, every.map { it.id } - "fav") }, Modifier.focusName("none"), icon = Icon.CLOSE)
         for (g in every) {

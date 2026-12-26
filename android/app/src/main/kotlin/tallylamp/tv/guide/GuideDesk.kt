@@ -600,18 +600,13 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     // ---- undo ----
 
-    private var offered = 0L
-
     /** The first press down after something was taken away goes to Undo; the next one goes on. */
-    private fun undo(): Boolean {
-        val n = tv.notices.now?.takeIf { it.action == "Undo" && it.id != offered } ?: return false
-        offered = n.id
-        on = On.NOTICE
-        return true
-    }
+    private fun undo(): Boolean = tv.notices.offers().also { if (it) on = On.NOTICE }
 
     fun fromNotice() {
-        if (on == On.NOTICE) toGrid()
+        if (on != On.NOTICE) return
+        tv.notices.lets()
+        toGrid()
     }
 
     // ---- going somewhere ----

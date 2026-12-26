@@ -16,14 +16,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -61,30 +68,39 @@ class PictureRoom {
 
 val LocalPictureRoom = staticCompositionLocalOf { PictureRoom() }
 
-/** Room for the picture in a page, with the corners of a tube. [content] lies over it, such as the name of a channel that is on its way. */
+/**
+ * Room for the picture in a page, with the corners of a tube. [content] lies over it, such as the name of a channel that is on its way. [around]: what the page is behind it; null when the
+ * page draws something there itself and has left the picture out of it ([leavesOut]).
+ */
 @Composable
-fun PictureSlot(modifier: Modifier = Modifier, radius: Dp = look.space.tubeLarge, content: @Composable BoxScope.() -> Unit = {}) {
+fun PictureSlot(modifier: Modifier = Modifier, radius: Dp = look.space.tubeLarge, around: Color? = look.tones.glass0, content: @Composable BoxScope.() -> Unit = {}) {
     val room = LocalPictureRoom.current
     val slot = remember { PictureRoom.Slot() }
     DisposableEffect(room) {
         room.comes(slot)
         onDispose { room.goes(slot) }
     }
-    val back = look.tones.glass0
     Box(
         modifier.onGloballyPositioned { at -> slot.rect = at.positionInRoot().round().let { IntRect(it, at.size) } }
             // A surface has square corners, so what is around it is drawn over them.
             .drawBehind {
+                if (around == null) return@drawBehind
                 val corners = Path().apply {
                     fillType = PathFillType.EvenOdd
-                    addRect(androidx.compose.ui.geometry.Rect(-1f, -1f, size.width + 1, size.height + 1))
+                    addRect(Rect(-1f, -1f, size.width + 1, size.height + 1))
                     addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius.toPx())))
                 }
-                drawPath(corners, back)
+                drawPath(corners, around)
             }
             .border(1.dp, look.tones.line, RoundedCornerShape(radius)),
         content = content,
     )
+}
+
+/** What is drawn here has a hole with the corners of a tube where [picture] says that the picture is: whatever a page draws lies over it. */
+fun Modifier.leavesOut(radius: Dp, picture: Density.(Size) -> Rect?): Modifier = drawWithCache {
+    val hole = picture(size)?.let { Path().apply { addRoundRect(RoundRect(it, CornerRadius(radius.toPx()))) } }
+    onDrawWithContent { if (hole == null) drawContent() else clipPath(hole, ClipOp.Difference) { this@onDrawWithContent.drawContent() } }
 }
 
 /** Draws the surface. [covered]: nothing is on, or the page has no room for it, and it lies under the page's glass. */

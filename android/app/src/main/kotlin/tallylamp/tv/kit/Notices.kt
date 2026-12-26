@@ -24,6 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.tv.look.look
@@ -39,18 +44,35 @@ class Notices {
 
     var now by mutableStateOf<Notice?>(null)
         private set
+
+    /** The button of the notice has focus. The page has none meanwhile, and gets it back where it was. */
+    var held by mutableStateOf(false)
+        internal set
+    private var offered = 0L
+    internal val button = FocusRequester()
+
+    /**
+     * The first Down after something was taken away. False when there is nothing to take back, or it was offered already. A page whose keys are not Compose's focus, such as the guide, asks this
+     * itself, and says [lets] with the next key.
+     */
+    internal fun offers(): Boolean {
+        val n = now?.takeIf { it.action == UNDO && it.id != offered } ?: return false
+        offered = n.id
+        held = true
+        return true
+    }
+
+    /** The keys are the page's again. */
+    internal fun lets() {
+        held = false
+    }
+
     private var ids = 0L
-
-    /** Gives focus to what can be done about it, for a page whose keys are not Compose's focus. */
-    val doing = FocusRequester()
-
-    /** False on such a page: Android gives focus to whatever can have it, and then a ring would stand on something the keys are not with. */
-    var reachable by mutableStateOf(true)
 
     fun say(words: String, kind: Kind = Kind.INFO) = show(words, kind, null, {}, {})
 
     /** Something was taken away, and is really gone after six seconds. */
-    fun undo(words: String, back: () -> Unit, gone: () -> Unit) = show(words, Kind.INFO, "Undo", back, gone)
+    fun undo(words: String, back: () -> Unit, gone: () -> Unit) = show(words, Kind.INFO, UNDO, back, gone)
 
     fun show(words: String, kind: Kind, action: String?, onAction: () -> Unit, gone: () -> Unit = {}) {
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
@@ -60,23 +82,35 @@ class Notices {
     fun act() {
         val n = now ?: return
         now = null
+        held = false
         n.onAction()
     }
 
     internal fun leave(id: Long) {
         val n = now?.takeIf { it.id == id } ?: return
         now = null
+        held = false
         n.gone()
     }
+
+    companion object {
+        const val UNDO = "Undo"
+    }
 }
+
+/**
+ * Around a page: the first Down after something was taken away goes to Undo, which would be a long way down otherwise, and the next one is an ordinary Down again. Whoever does not want it
+ * is back on the tile they were on with any other key.
+ */
+fun Modifier.leadsToUndo(notices: Notices): Modifier = onPreviewKeyEvent { e -> e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && notices.offers() }
 
 @Composable
 fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = false) {
     val n = notices.now
     var last by remember { mutableStateOf(n) }
     if (n != null) last = n
-    LaunchedEffect(n?.id) {
-        if (n == null) return@LaunchedEffect
+    LaunchedEffect(n?.id, notices.held) {
+        if (n == null || notices.held) return@LaunchedEffect // nobody is hurried who has a thumb on it
         delay(if (n.action != null) 6000L else 2500L + n.say.length * 45L)
         notices.leave(n.id)
     }
@@ -90,7 +124,14 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = f
             ) {
                 if (it.kind == Notices.Kind.WARN) Drawing(Icon.WARN, size = 18.dp, color = look.tones.warn)
                 Words(it.say, Modifier.weight(1f, fill = false).padding(vertical = space.s4), look.type.label, lines = 2)
-                if (it.action != null) Button(it.action, notices::act, Modifier.focusProperties { canFocus = notices.reachable }.focusRequester(notices.doing))
+                if (it.action != null) {
+                    Button(it.action, notices::act, Modifier.focusRequester(notices.button).onPreviewKeyEvent { e ->
+                        val leaves = e.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Back)
+                        if (leaves && notices.held && e.type == KeyEventType.KeyDown) notices.lets()
+                        leaves
+                    }.focusProperties { canFocus = notices.held })
+                    if (notices.held) LaunchedEffect(it.id) { notices.button.requestFocus() }
+                }
             }
         }
     }

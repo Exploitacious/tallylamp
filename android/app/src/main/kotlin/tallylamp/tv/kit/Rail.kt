@@ -43,13 +43,15 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
     val space = look.space
     val tones = look.tones
     var open by remember { mutableStateOf(false) }
+    val memory = LocalFocusMemory.current
     val here = remember { FocusRequester() }
     val inside = space.gutterX - space.s32 // the margin somebody set
     val wide by animateDpAsState((if (open) space.railWide else space.rail) + inside, look.move.calm(), label = "rail")
     Column(
         modifier.fillMaxHeight().width(wide).clipToBounds().background(if (open) tones.glass1 else tones.glass0).onFocusChanged { open = it.hasFocus }
-            // Coming in from the page leads to the page's own entry, and not to what happens to stand at that height.
-            .focusProperties { onEnter = { if (places.any { it.id == at } || at == "people") here.requestFocus() } }.focusGroup()
+            // Coming in from the page leads to the page's own entry, and not to what happens to stand at that height. When what had focus has gone from the page Android would give it to
+            // the first thing there is, which is this menu: it is not for that, and the page has something that is (FocusArea).
+            .focusProperties { onEnter = { if (memory != null && !memory.alive && !memory.goes) cancelFocusChange() else if (places.any { it.id == at } || at == "people") here.requestFocus() } }.focusGroup()
             .padding(start = inside + 6.dp, end = 6.dp, top = space.gutterY, bottom = space.gutterY),
         Arrangement.spacedBy(space.s4),
     ) {
