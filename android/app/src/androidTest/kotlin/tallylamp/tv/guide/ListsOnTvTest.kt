@@ -97,6 +97,11 @@ class ListsOnTvTest {
         Hands.picture("list-01-over")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         Hands.sees(row(4).name)
+        val page = desk.grid.viewport.fullRows
+        press(KEYCODE_MEDIA_FAST_FORWARD)
+        assertEquals("a page", 4 + page, cursor.channel)
+        press(KEYCODE_MEDIA_REWIND)
+        assertEquals(4, cursor.channel)
         assertEquals("moving tunes nothing", session, e.state.session!!.id)
         // Back closes it, one press.
         press(KEYCODE_BACK)
@@ -317,6 +322,8 @@ class ListsOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         until("in it") { runBlocking { e.ok(e.phone.lists()) }.first { it.name == "Mornings" }.keys.contains(c.key) }
         Hands.picture("list-17-lists")
+        press(KEYCODE_DPAD_CENTER)
+        until("and out of it by the same press") { !runBlocking { e.ok(e.phone.lists()) }.first { it.name == "Mornings" }.keys.contains(c.key) }
         press(KEYCODE_BACK, KEYCODE_BACK)
         // The other sheets of a channel.
         e.hold(KEYCODE_DPAD_CENTER)
@@ -365,5 +372,62 @@ class ListsOnTvTest {
             Hands.shell("cmd connectivity airplane-mode disable")
             until("the network again", 60_000) { runBlocking { e.phone.health() } is tallylamp.core.house.Good && e.hub.link.link.value.up }
         }
+    }
+
+    @Test
+    fun manyAtOnce() {
+        e.begin()
+        runBlocking {
+            for (f in e.ok(e.phone.library()).favorites) e.phone.favorite(f.key, false)
+            for (l in e.ok(e.phone.lists())) e.phone.removeList(l.id)
+            e.ok(e.phone.addList("Movie night \uD83C\uDFAC", emptyList()))
+        }
+        e.guide()
+        fun favorites() = runBlocking { e.ok(e.phone.library()).favorites.size }
+        Hands.onMain { desk.choose(desk.groups.first { it.id == "kids" }) }
+        until("the kids' channels") { desk.group.id == "kids" && desk.grid.channel != null }
+        val total = desk.grid.listings.total
+        Hands.onMain { desk.tickFavorites() }
+        until("ticks") { desk.editing is Ticking }
+        press(KEYCODE_DPAD_RIGHT)
+        until("Right: all of them") { (desk.editing as Ticking).count == total && favorites() == total }
+        press(KEYCODE_DPAD_LEFT)
+        until("Left: none") { (desk.editing as Ticking).count == 0 && favorites() == 0 }
+        press(KEYCODE_BACK)
+        // Into a list of one's own, whose name has more than letters in it.
+        until("the list") { desk.groups.any { it.name.startsWith("Movie night") } }
+        fun list() = runBlocking { e.ok(e.phone.lists()) }.first { "night" in it.name }
+        Hands.onMain { desk.tickList(list()) }
+        until("ticks for the list") { desk.editing is Ticking }
+        press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        until("two are in it") { list().keys.size == 2 }
+        press(KEYCODE_BACK)
+        press(KEYCODE_DPAD_LEFT)
+        until("the groups") { desk.on == On.GROUPS }
+        while (!desk.groups[desk.roll.index].name.startsWith("Movie night")) press(KEYCODE_DPAD_DOWN)
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
+        Hands.picture("list-24-own-and-provider-groups")
+        press(KEYCODE_BACK)
+        Hands.onMain { desk.deeds.renameList(list().id, "Late night \uD83C\uDF19") }
+        until("another name") { desk.groups.any { it.name.startsWith("Late night") } }
+        // A group of the provider is hidden for this person, in the house.
+        val g = desk.groups.first { it.id.startsWith("group:") }
+        Hands.onMain { desk.deeds.hideGroup(g) }
+        until("away") { desk.groups.none { it.id == g.id } && runBlocking { e.ok(e.phone.hiddenThings()) }.groups.any { it.key == g.id } }
+        Hands.onMain { desk.deeds.showGroup(g.id, g.name) }
+        until("back") { desk.groups.any { it.id == g.id } }
+        // Every channel of the house, and names in two lines.
+        Hands.onMain {
+            tv.settings.change { it.with(All.Guide.twoLineNames, true).with(All.Guide.rows, 5) }
+            desk.choose(desk.groups.first { it.id == "all" })
+        }
+        until("all channels") { desk.group.id == "all" && desk.grid.listings.total > 150 && desk.grid.channel != null }
+        val long = (0 until desk.grid.listings.total step 5).firstNotNullOf { n ->
+            Hands.onMain { desk.goToRow(n) }
+            until("rows from $n") { (n until minOf(n + 5, desk.grid.listings.total)).all { desk.grid.listings.channel(it) != null } }
+            (n until minOf(n + 5, desk.grid.listings.total)).firstOrNull { row(it).name.length > 26 }
+        }
+        Hands.onMain { desk.goToRow(long) }
+        Hands.picture("list-25-all-and-two-lines")
     }
 }
