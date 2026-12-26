@@ -4,7 +4,7 @@ import type { ChannelChange, ChannelsChange, ChannelsChanged } from '../api/type
 
 /** Everything that shows a channel. */
 export const channelsChanged = () =>
-  invalidate('guide', 'scopes', 'channel', 'home', 'library', 'search', 'groups', 'lists', 'recordings');
+  invalidate('guide', 'scopes', 'channel', 'home', 'library', 'search', 'lists', 'recordings');
 
 /** Does something to channels and says what else came of it, such as to the one that had the number. True when it was done. */
 export async function doing(work: () => Promise<ChannelsChanged>, say?: string): Promise<boolean> {

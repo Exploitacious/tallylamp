@@ -12,7 +12,7 @@ import {
   type Recording,
   type Reminder,
 } from '../api';
-import { later } from '../api/later';
+import { later, laterData } from '../api/later';
 import type { Program } from '../api/model';
 import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
@@ -54,7 +54,7 @@ class Programs {
     return this.#kept;
   }
   #told(): Set<string> {
-    const all = data.reminders().data;
+    const all = laterData.reminders().data;
     if (all !== this.#lists.reminders) {
       this.#lists.reminders = all;
       this.#said = new Set(all?.map((r) => r.key));

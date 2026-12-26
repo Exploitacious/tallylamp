@@ -1,7 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { play } from '../actions';
 import { data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
-import { later } from '../api/later';
+import { later, laterData } from '../api/later';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
 import type { MenuItems } from '../ui';
@@ -72,7 +72,7 @@ class Games {
     }
   }
   reminded = (e: EventCard): boolean =>
-    marks.reminded(e.key, !!e.reminder || !!data.reminders().data?.some((r) => r.key === e.key));
+    marks.reminded(e.key, !!e.reminder || !!laterData.reminders().data?.some((r) => r.key === e.key));
   remind(e: EventCard, on: boolean): void {
     marks.setReminder(e.key, on ? { channel: e.key, start: e.begins, title: e.title, before: 5 } : null, e.title);
   }

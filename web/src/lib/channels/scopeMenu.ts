@@ -16,7 +16,7 @@ export const SORTS = [
 async function choose(work: () => Promise<unknown>): Promise<void> {
   try {
     await work();
-    invalidate('scopes', 'guide', 'library', 'groups', 'channel', 'home');
+    invalidate('scopes', 'guide', 'library', 'channel', 'home');
   } catch (err) {
     notices.fail(err);
   }

@@ -22,13 +22,15 @@
     void come();
     return stop;
   });
+  const pick = () => import('./routes/PickProfile.svelte');
   const gates: Record<string, () => Promise<{ default: import('svelte').Component }>> = {
     setup: () => import('./routes/Setup.svelte'),
     'signed-out': () => import('./routes/SignIn.svelte'),
-    'pick-profile': () => import('./routes/PickProfile.svelte'),
+    'pick-profile': pick,
+    closed: pick, // the same page, for a grown-up's PIN
   };
   const settling = $derived(session.state === 'ready' && session.settling);
-  const gate = $derived(settling ? gates.setup : gates[session.state.replace('closed', 'pick-profile')]);
+  const gate = $derived(settling ? gates.setup : gates[session.state]);
   const inside = $derived(session.state === 'ready' && !settling);
   // Untracked: starting reads where we are, and every page opened after that would start it again.
   $effect(() => (inside ? untrack(() => router.start()) : undefined));

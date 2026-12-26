@@ -222,7 +222,6 @@ export const api = {
   setFollow: (team: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
   remind: (k: string, r: Reminder, o?: CallOptions) => put<void>(`reminders/${key(k)}`, r, o),
-  reminders: (o?: CallOptions) => get<T.Reminder[]>('reminders', undefined, o),
   forgetReminder: (k: string, o?: CallOptions) => del<void>(`reminders/${key(k)}`, o),
   setHidden: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`hidden/${key(k)}`, undefined, o) : del<void>(`hidden/${key(k)}`, o),
