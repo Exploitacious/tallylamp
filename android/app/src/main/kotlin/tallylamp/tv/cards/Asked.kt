@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +70,12 @@ class Asked<T : Any>(private val scope: CoroutineScope, private val ask: suspend
     fun now(): T? {
         val turn by turns.collectAsState()
         LaunchedEffect(this, turn) { want() }
+        // Nobody answered: it is asked again for as long as somebody looks at it, and not only when they press.
+        val why by failed.collectAsState()
+        if (why is Failed.Unreachable) LaunchedEffect(this, why) {
+            delay(5.seconds)
+            stale()
+        }
         return last.collectAsState().value
     }
 }

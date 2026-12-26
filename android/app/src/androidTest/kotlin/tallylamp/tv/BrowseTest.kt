@@ -44,6 +44,7 @@ class BrowseTest {
             tv.knows(tv.known.copy(hints = mapOf("hold" to 3))) // what is said in passing the first three times is its own test
             tv.settings.choose(All.ThisTv.hints, false)
         }
+        Hands.until("what the last test took away is gone, and Down is Down") { tv.notices.now == null }
     }
 
     @After
@@ -70,7 +71,8 @@ class BrowseTest {
 
     @Test
     fun homeLeadsWithWhatWasBegunAndKeepsStillUnderAThumb() {
-        val films = house.ask { browse("films", mapOf("sort" to "rating")) }.cards
+        // What is in the house already has a row of its own there, and is in no other.
+        val films = house.ask { browse("films", mapOf("sort" to "rating")) }.cards.filter { !it.inHouse }
         house.watched(films[2].key, 40.0)
         for (c in films.slice(10..12)) house.ask { watchlist(c.key, true) }
         page(Page.Home, "Continue")

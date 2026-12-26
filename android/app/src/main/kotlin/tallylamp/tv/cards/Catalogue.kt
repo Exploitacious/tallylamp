@@ -91,6 +91,8 @@ class Catalogue(private val tv: Tv, private val hub: Hub, private val scope: Cor
         }
         scope.launch { hub.boot.collect { b -> b?.home?.let { if (b.profile?.id == person) home.came(it) } } }
         scope.launch { hub.changed.collect(::changed) }
+        // What was asked before the house could tell of changes may be old already: somebody pressed something on a phone while this app came up.
+        scope.launch { hub.link.link.map { it.up }.distinctUntilChanged().collect { up -> if (up) changed("all") } }
         // Who has the line decides what leads on Home.
         scope.launch { hub.line.map { it?.state to it?.card?.key }.distinctUntilChanged().drop(1).collect { home.stale() } }
     }
