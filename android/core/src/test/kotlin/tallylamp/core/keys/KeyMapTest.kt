@@ -221,4 +221,16 @@ class KeyMapTest {
         ).forEach { (code, key) -> assertEquals("code $code", key, Key.ofAndroid(code)) }
         assertEquals(listOf(0, 9, -1), listOf(Key.DIGITS[0].digit, Key.DIGITS[9].digit, Key.OK.digit))
     }
+
+    @Test
+    fun `what can be chosen for a key makes sense where it is pressed, and has what the key does now`() {
+        val watching = offers(Place.WATCHING, Key.UP, Action.CHANNEL_UP)
+        assertEquals(Offer.entries.filter { it in watching }, watching.keys.toList())
+        assertTrue(Action.CHANNEL_LAST in watching.getValue(Offer.CHANNELS))
+        assertTrue("there is nothing to choose over the picture", watching.values.flatten().none { it == Action.SELECT || it == Action.MOVE_UP || it == Action.NUMBER })
+        assertTrue(Action.SELECT in offers(Place.GUIDE, Key.OK, null).getValue(Offer.GENERAL))
+        assertTrue("digits type", Action.NUMBER in offers(Place.WATCHING, Key.DIGITS[3], null).getValue(Offer.CHANNELS))
+        for (a in IDLE_ACTIONS) assertTrue("$a does nothing yet, but it is what the key has", a in offers(Place.WATCHING, Key.OK, a).values.flatten())
+        for (a in Action.entries) assertTrue(a.offer.label.isNotEmpty())
+    }
 }

@@ -23,10 +23,11 @@ data class Start(val pages: Pages, val plays: Plays) {
 
     companion object {
         /**
-         * [known]: the house lets this screen in. [person]: somebody was chosen on it. [last]: a channel was on here before. [left] is null when that is unknown.
+         * [known]: the house lets this screen in. [person]: somebody was chosen on it. [last]: a channel was on here before. [left] is null when that is unknown. [title]: the last thing on was a
+         * movie or a recording that somebody was in the middle of.
          * The picture comes first: nothing here waits for an answer of the house.
          */
-        fun of(settings: Settings, known: Boolean, person: Boolean, last: Boolean, left: LeftAt?, now: Long, boot: Int): Start {
+        fun of(settings: Settings, known: Boolean, person: Boolean, last: Boolean, left: LeftAt?, now: Long, boot: Int, title: Boolean = false): Start {
             if (!known) return Start(Pages(Page.Pairing), Plays.Nothing)
             if (!person || settings[All.Locks.ask]) return Start(Pages(Page.People), Plays.Nothing)
             val opens = settings[All.ThisTv.opens]
@@ -35,6 +36,8 @@ data class Start(val pages: Pages, val plays: Plays) {
             val lately = left != null && left.boot == boot && now - left.at in 0 until within
             val pages = left?.pages?.takeUnless { it.top.gate }
             if (pages != null && lately) return Start(pages, Plays.AsItWas)
+            // It goes before what the app opens with otherwise. After hours it asks first, which is the tuner's to know (TunerState.left).
+            if (title && settings[All.ThisTv.resume]) return Start(Pages(Page.Watching), Plays.AsItWas)
             if (pages != null && opens == Opens.AS_LEFT) return Start(pages, if (last) Plays.Last else Plays.Nothing)
             return when (opens) {
                 Opens.HOME -> Start(Pages(Page.Home), Plays.Nothing)
