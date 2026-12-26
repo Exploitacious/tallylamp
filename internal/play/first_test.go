@@ -470,6 +470,18 @@ func TestTwoMoviesOnTwoFirstScreens(t *testing.T) {
 		if st := h.line.Status(); st.Use.Source != "movie:9" || len(st.Ended) != changes {
 			t.Errorf("%+v, %d changes of hands", st.Use, len(st.Ended)-changes)
 		}
+		// Pressing for it is a wish like any other.
+		q := h.open("tv")
+		if q == nil || q.Title != "The rest of Dune is waiting for Heat to finish." || q.Options[0].ID != "switch" {
+			t.Fatalf("prompt %+v", q)
+		}
+		_ = h.p.Answer(tv, q.ID, "switch")
+		time.Sleep(3 * time.Second)
+		if st := h.line.Status(); st.Use.Source != "movie:2" {
+			t.Errorf("pressed, and it still waits for %+v", st.Use)
+		}
+		b = h.play(bed, heat)
+		changes = len(h.line.Status().Ended)
 		// It has minutes in the house and lends the line. Its rest is no new wish.
 		h.under(func() { h.films.ahead["movie:9"] = 400 })
 		for range 4 {

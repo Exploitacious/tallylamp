@@ -88,6 +88,7 @@ type question struct {
 	verdict play.Verdict
 	by      []string // screens
 	tv      bool     // it was about the TV: another app, or a screen that comes first
+	once    bool     // the second of these, which can have the line back: then a yes is not good for ever
 }
 
 // errStopped is why a job ends early when a person ends it.

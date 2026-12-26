@@ -360,9 +360,9 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	}
 	take := s.take
 	s.take = false // one confirmation is good for one takeover
-	pressed := s.pressed
-	if s.open {
-		pressed = time.Time{} // a film that needs the rest of itself
+	pressed, rest := s.pressed, s.open
+	if rest {
+		pressed = s.anew // a film that needs the rest of itself, for which mostly nobody has pressed
 	}
 	p.mu.Unlock()
 	c := model.Claim{
@@ -382,7 +382,7 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	defer cancel()
 	g, err := p.d.Line.Claim(ctx, c)
 	if err != nil {
-		if b, busy := errors.AsType[*model.Busy](err); busy && b.Kept && first && !pressed.IsZero() {
+		if b, busy := errors.AsType[*model.Busy](err); busy && b.Kept && first && !rest && !pressed.IsZero() {
 			p.mu.Lock()
 			s.wished = true
 			p.mu.Unlock()
@@ -392,7 +392,10 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	p.mu.Lock()
 	delete(p.agreed, x.src)
 	s.grant = g.ID()
-	s.back = s.back || first && pressed.IsZero() && before.Grant != "" && before.Use.Source != x.src
+	s.back = s.back || first && rest && before.Grant != "" && before.Use.Source != x.src
+	if rest {
+		s.anew = time.Time{}
+	}
 	if take && len(before.Others) > 0 {
 		s.took = before.Others[0].Client
 	}

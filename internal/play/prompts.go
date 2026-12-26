@@ -263,7 +263,7 @@ func (p *Player) restIsWaiting(s *session, line model.LineStatus) {
 		case s.ctx.Err() != nil:
 		case a.option == "switch":
 			p.mu.Lock()
-			s.there, s.gave = true, false // the film asks for the line again by itself
+			s.there, s.gave, s.anew = true, false, time.Now() // the film asks for the line again by itself
 			p.mu.Unlock()
 		case a.option == "ask":
 			c, err := p.askHolder(s.ctx, s.who, it)

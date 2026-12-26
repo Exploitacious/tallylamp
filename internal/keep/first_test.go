@@ -88,6 +88,16 @@ func TestAGrownUpRecordsOverAFirstScreen(t *testing.T) {
 		if _, err := d.press("c:espn"); !errors.As(err, &busy) || !busy.Kept {
 			t.Errorf("%v, %+v", err, busy)
 		}
+		// Somebody gives the line back to the TV, and there it stays.
+		d.line.GiveBack(d.line.Status().Grant, sam, "Sam gave the line back.")
+		g, err := d.press("c:espn")
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Minute)
+		if s := d.line.Status(); s.Grant != g.ID() {
+			t.Errorf("the recording took it from the TV again: %+v", s.Use)
+		}
 	})
 }
 

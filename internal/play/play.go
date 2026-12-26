@@ -133,6 +133,7 @@ type session struct {
 	joined   bool
 	take     bool
 	pressed  time.Time // when somebody asked for this; zero when the screen went on by itself
+	anew     time.Time // when they asked for the rest of it, where the line was with somebody else
 	there    bool      // somebody is in front of it: they pressed play, or something since
 	gave     bool      // and let somebody else have the line, until they press something again
 	wished   bool      // it comes first, and was turned away because a grown-up had taken the line from it

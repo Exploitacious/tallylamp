@@ -40,7 +40,8 @@ func (k *Keeper) askAbout(ctx context.Context, r Rec, s slot) {
 		k.mu.Unlock()
 		return
 	}
-	q := &question{src: use.Source, tv: use.Use == model.UseExternal || use.First() != nil && !r.Must}
+	first := use.First() != nil && !r.Must
+	q := &question{src: use.Source, tv: use.Use == model.UseExternal || first, once: first}
 	k.asked[r.ID] = q
 	k.mu.Unlock()
 	k.wg.Go(func() {
@@ -210,6 +211,7 @@ func (k *Keeper) capture(ctx context.Context, r Rec, s slot, j *job, failures in
 		return err
 	}
 	defer reader.Close()
+	k.spent(r.ID)
 	for _, screen := range movers {
 		k.d.People.Move(screen, channel)
 	}
@@ -338,6 +340,16 @@ func (k *Keeper) consent(r Rec) (take, agreed bool, movers []string) {
 		return true, false, q.by
 	}
 	return r.Must, false, nil
+}
+
+// spent: the line was had with what a grown-up said about a screen that comes first. When somebody gives it
+// back to that screen, the recording waits like any other instead of taking it again.
+func (k *Keeper) spent(id int64) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if q := k.asked[id]; q != nil && q.once {
+		q.verdict = play.NoAnswer
+	}
 }
 
 // whenOpen waits until asking for the line makes sense again.
