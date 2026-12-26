@@ -26,6 +26,54 @@ class ListsOnTvTest {
     private fun row(at: Int) = Hands.onMain { desk.grid.listings.channel(at)!! }
     private fun until(what: String, ms: Long = 20_000, ok: () -> Boolean) = e.until(what, ms, ok)
 
+    @Test
+    fun longNamesAndChannelsWithoutListings() {
+        e.begin()
+        e.guide()
+        // A name too long for its column goes along once somebody rests on it, and then it stands still again.
+        val total = Hands.onMain { desk.grid.listings.total }
+        fun find(what: (tallylamp.core.guide.ChannelRow) -> Boolean): Int {
+            for (n in 0 until total step 7) {
+                Hands.onMain { desk.goToRow(n) }
+                until("rows from $n") { (n until minOf(n + 7, total)).all { desk.grid.listings.channel(it) != null } }
+                (n until minOf(n + 7, total)).firstOrNull { what(row(it)) }?.let { return it }
+            }
+            throw AssertionError("no such channel")
+        }
+        val at = find { it.name.length > 26 }
+        Hands.onMain { desk.goToRow(at) }
+        /** The name of the row somebody is on, as it stands on the screen. */
+        fun name(b: android.graphics.Bitmap): List<Int> {
+            val y = (230 + (desk.grid.cursor.channel - desk.grid.viewport.targetTop + 0.5f) * 41.1f) * b.height / 540
+            val soft = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            return (204 until 470).flatMap { x -> listOf(-8, -4, 0, 4, 8).map { soft.getPixel(x, y.toInt() + it) } }
+        }
+        Thread.sleep(400)
+        val stands = name(Hands.shot("list-21-long-name"))
+        Thread.sleep(1200)
+        assertTrue("it goes along", name(Hands.shot("list-22-it-goes-along")) != stands)
+        Thread.sleep(9000)
+        assertEquals("once, and then it stands as before", stands, name(Hands.shot("list-22-it-stands")))
+        // Up and down pass over channels nobody has listings of; the row says so, and OK watches them all the same.
+        assertTrue(Hands.onMain { desk.grid.here.let { it.kind == tallylamp.core.guide.CellKind.NO_LISTINGS || it.program != null } })
+    }
+
+    @Test
+    fun theGuidesOfTheHouse() {
+        e.begin()
+        e.guide()
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.walkTo("Program guides of the house")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Read them again now")
+        Hands.sees("The provider's own was read")
+        Hands.walkTo("Forget what is saved on this box")
+        Hands.picture("list-23-guides")
+        press(KEYCODE_DPAD_CENTER)
+        until("no sheet") { !tv.sheets.any }
+        until("the guide is there all the same") { desk.grid.channel != null }
+    }
+
     /** A channel on the whole screen, with a list to walk. */
     private fun watching(settings: Settings = Settings()): String {
         e.begin(settings)
@@ -125,11 +173,23 @@ class ListsOnTvTest {
     @Test
     fun theGuideOverThePicture() {
         val key = watching(Settings().let { it.with(it.keys.with(Place.WATCHING, Key.GREEN, Press.SHORT, Action.GUIDE_OVER)!!) })
-        Hands.onMain { tv.sheets.show("over") { androidx.compose.runtime.CompositionLocalProvider(tallylamp.tv.frame.LocalHub provides e.hub) { GuideOver { tv.sheets.close("over") } } } }
+        press(KEYCODE_PROG_GREEN)
         until("the guide over it") { e.desk?.form == Form.OVER && desk.grid.channel?.key == key }
         Hands.picture("list-09-guide-over")
         assertEquals("the picture goes on under it", Phase.PLAYING, Hands.onMain { e.state.phase })
-        Hands.onMain { tv.sheets.clear() }
+        press(KEYCODE_DPAD_DOWN)
+        val next = Hands.onMain { desk.grid.channel!!.key }
+        press(KEYCODE_DPAD_CENTER)
+        gone()
+        e.plays("a choice closes it", next)
+        Hands.onMain { tv.settings.choose(All.Guide.stayOver, true) }
+        press(KEYCODE_PROG_GREEN)
+        until("again") { e.desk?.form == Form.OVER && desk.grid.channel?.key == next }
+        press(KEYCODE_DPAD_UP, KEYCODE_DPAD_CENTER)
+        e.plays("and it can stay", key)
+        assertTrue(e.desk != null)
+        press(KEYCODE_BACK)
+        gone()
     }
 
     @Test

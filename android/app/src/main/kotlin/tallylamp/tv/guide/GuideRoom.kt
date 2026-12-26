@@ -252,6 +252,18 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
         }
     }
 
+    /** Forgets the copy of the guide and the pictures on this box. What is on the screen comes anew from the house. */
+    fun forgetBox() {
+        scope.launch {
+            withContext(Dispatchers.IO) { dir.listFiles()?.forEach { it.delete() } }
+            hub.gallery.loader.diskCache?.let { withContext(Dispatchers.IO) { it.clear() } }
+            hub.gallery.loader.memoryCache?.clear()
+            logos = null
+            expire()
+            refresh()
+        }
+    }
+
     // ---- marks ----
 
     suspend fun readMarks() {

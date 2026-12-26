@@ -128,7 +128,7 @@ private fun Guide(desk: GuideDesk) {
                     texts.owes
                 },
         )
-        if (window) Window(Modifier.align(Alignment.TopEnd).padding(top = top, end = space.gutterX).size(space.pictureWidth, space.pictureHeight))
+        if (window) Window(desk, Modifier.align(Alignment.TopEnd).padding(top = top, end = space.gutterX).size(space.pictureWidth, space.pictureHeight))
 
         // ---- the grid ----
         val rows = settings[All.Guide.rows]
@@ -140,7 +140,7 @@ private fun Guide(desk: GuideDesk) {
                 texts.allow(if (fast) FEW else Int.MAX_VALUE)
                 val more = desk.grid.step(millis, still)
                 with(painter) { paint(desk.grid, desk, fast, more) }
-                more || fast || texts.owes
+                more || fast || texts.owes || painter.slides && !still
             },
         )
         if (desk.on == On.GROUPS || desk.on == On.MENU) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else left - 4.dp, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp))
@@ -166,11 +166,11 @@ private fun gridSays(desk: GuideDesk): String {
 
 /** The picture goes on in its window. Where nothing is on, the window says so instead of being a hole. */
 @Composable
-private fun Window(modifier: Modifier) {
+private fun Window(desk: GuideDesk, modifier: Modifier) {
     val s by LocalHub.current.tuner.state.collectAsState()
     if (s.card != null && s.phase != Phase.IDLE) return SmallPicture(modifier)
     val shape = RoundedCornerShape(look.space.tubeLarge)
-    Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { Words("OK watches what is on", color = look.tones.ink3) }
+    Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { if (desk.editing == null) Words("OK watches what is on", color = look.tones.ink3) }
 }
 
 @Composable
@@ -201,12 +201,17 @@ internal fun BoxScope.Aside(desk: GuideDesk) {
         }) { MainRail(Page.Guide) }
         LaunchedEffect(Unit) { for (n in 0 until 30) if (memory?.go("rail/${Page.Guide.id}") == true) break else withFrameNanos { } }
     }
+    DisposableEffect(notices, desk.on) {
+        notices.reachable = desk.on == On.NOTICE || desk.on == On.MENU
+        onDispose { notices.reachable = true }
+    }
     if (desk.on == On.NOTICE) {
         // The ring says where OK leads; the keys stay with the grid, so that the next arrow goes on in it.
-        DisposableEffect(Unit) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { } // it can have focus from this frame on
             notices.doing.requestFocus()
-            onDispose { focus.clearFocus(force = true) }
         }
+        DisposableEffect(Unit) { onDispose { focus.clearFocus(force = true) } }
         val gone = notices.now?.action == null
         LaunchedEffect(gone) { if (gone) desk.fromNotice() }
     }

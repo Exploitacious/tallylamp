@@ -103,6 +103,7 @@ class ScaleOnTvTest {
                 override val glass = OnGlass("c:x:3")
                 override val ticks: Ticks? = null
                 override val carried = -1
+                override val rested = 0L
                 override val away = false
                 override fun now() = clock.now()
             }

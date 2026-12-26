@@ -60,9 +60,9 @@ fun WatchPage() {
     val hub = LocalHub.current
     val s by hub.tuner.state.collectAsState()
     val asks = s.question != null || s.trouble != null || s.card == null
-    var list by remember { mutableStateOf<Pair<ListAt, Boolean?>?>(null) }
+    var list by remember { mutableStateOf<ListAt?>(null) }
     TakesKeys(if (asks) null else Place.WATCHING) { run ->
-        val opens = LISTS[run.action]
+        val opens = ListAt.of(run.action)
         if (opens != null) list = opens
         opens != null || takes(tv, hub, s, run)
     }
@@ -88,7 +88,7 @@ fun WatchPage() {
             tuning != null && long && s.passing == null -> TuningCard(s.card!!.title, tuning, { BoxClock.now }, sub = (old?.get(s.card!!.key) ?: s.card)?.on?.title.orEmpty())
             else -> Strip(tv, hub, s, name!!.let { old?.get(it.key) ?: it })
         }
-        list?.let { (at, beside) -> ChannelsOver({ list = null }, at, beside) }
+        list?.let { ChannelsOver(it) { list = null } }
         s.typed?.let { typed ->
             Column(Modifier.align(Alignment.TopEnd).padding(look.space.gutterX, look.space.gutterY).background(look.tones.over).padding(look.space.s16), horizontalAlignment = Alignment.End) {
                 Words(typed.digits, style = look.type.digits)
@@ -97,12 +97,6 @@ fun WatchPage() {
         }
     }
 }
-
-/** The lists over the picture (tallylamp.tv.guide), by the action a key was given. Null: over it or beside it, as the settings say. */
-private val LISTS = mapOf(
-    Action.CHANNELS_OVER to (ListAt.CHANNELS to null), Action.CHANNELS_BESIDE to (ListAt.CHANNELS to true), Action.GROUPS_OVER to (ListAt.GROUPS to null), Action.GROUPS_BESIDE to (ListAt.GROUPS to true),
-    Action.SCHEDULE_OVER to (ListAt.PROGRAMS to null), Action.SCHEDULE_BESIDE to (ListAt.PROGRAMS to true),
-)
 
 private fun takes(tv: Tv, hub: Hub, s: TunerState, run: KeyOutcome.Run): Boolean {
     val past = s.place.live?.let { it.ends > 0 } == true

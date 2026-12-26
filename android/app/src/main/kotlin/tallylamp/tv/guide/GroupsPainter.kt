@@ -23,7 +23,7 @@ class GroupsPainter(look: Look, density: Density, private val texts: Texts, priv
     private val round = CornerRadius(look.space.control.toPx())
     private val grip = Glyph(Icon.GRIP, 14.dp.toPx())
     private val outline = Stroke(look.space.ring.toPx())
-    private val icons = mapOf("fav" to Icon.STAR_ON, "recent" to Icon.CLOCK, "mine" to Icon.TV, "local" to Icon.PIN, "all" to Icon.CHANNELS, "other-languages" to Icon.GLOBE, "hidden" to Icon.CLOSE).mapValues { Glyph(it.value, 14.dp.toPx()) }
+    private val icons = mapOf("fav" to Icon.STAR_ON, "recent" to Icon.CLOCK, "mine" to Icon.TV, "local" to Icon.PIN, "all" to Icon.CHANNELS, "other-languages" to Icon.GLOBE, "hidden" to Icon.CLOSE, "loop" to Icon.LOOP, "team" to Icon.EVENTS).mapValues { Glyph(it.value, 14.dp.toPx()) }
     private val country = Glyph(Icon.GLOBE, 14.dp.toPx())
     private val own = Glyph(Icon.LIBRARY, 14.dp.toPx())
 

@@ -90,10 +90,13 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     val programs = ProgramsDesk(this)
 
     private var lastKey = SystemClock.uptimeMillis()
+    private var movedAt = lastKey
     private var repeat = 0
     private var resting: Job? = null
     private var preview: Job? = null
     private var finding: Job? = null
+    private var sliding: Job? = null
+    private var hint: Job? = null
     private val spots = HashMap<String, String>()
 
     // ---- what the drawing reads ----
@@ -108,6 +111,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     /** A key is held and rows run past: only what can be read then is asked for. */
     val fast: Boolean get() = repeat > 8 && SystemClock.uptimeMillis() - lastKey < 150
     val idle: Long get() = SystemClock.uptimeMillis() - lastKey
+    override val rested: Long get() = SystemClock.uptimeMillis() - movedAt
 
     override fun touched() = touched(0)
 
@@ -149,6 +153,11 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             room.next = null
             it()
         }
+        // What a held OK does is nowhere to be seen, so it is said the first three times.
+        if (form == Form.PAGE) hint = room.scope.launch {
+            delay(1500)
+            if (!tv.sheets.any && tv.notices.now == null && tv.hints("hold-ok")) tv.notices.say("Hold OK for everything else")
+        }
     }
 
     fun exit() {
@@ -159,7 +168,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         val c = channel
         if (c != null && form != Form.LIST) room.was = WasIn(group.id, c.key, grid.cursor.moment.takeUnless { grid.cursor.onNow }, room.glass?.channel, SystemClock.elapsedRealtime())
         room.keep(group.id)
-        listOf(resting, preview, finding).forEach { it?.cancel() }
+        listOf(resting, preview, finding, sliding, hint).forEach { it?.cancel() }
         (grid.listings as? GuideStore)?.let {
             it.onChange = null
             it.close()
@@ -291,10 +300,16 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     /** The cursor is somewhere else: that is drawn now, and what is asked of the house about it waits until it rests. */
     private fun moved(sideways: Boolean, dx: Int = 0, dy: Int = 0, key: Boolean = true) {
         if (key) grid.moved(sideways, dx, dy)
+        movedAt = SystemClock.uptimeMillis()
         grid.cursor.focus(grid.here)
         again()
         rest(DETAIL_AFTER)
         beside(channel)
+        sliding?.cancel()
+        sliding = room.scope.launch {
+            delay(GridPainter.SLIDES_AFTER + 20)
+            cells.again() // a long name goes along now
+        }
     }
 
     fun goToRow(at: Int) {

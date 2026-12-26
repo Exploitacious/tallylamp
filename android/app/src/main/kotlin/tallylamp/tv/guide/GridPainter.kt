@@ -40,6 +40,9 @@ interface GridFacts {
     /** The row that is being carried to another place, or -1. */
     val carried: Int
 
+    /** How long somebody has rested on the row they are on, in milliseconds. */
+    val rested: Long
+
     /** The keys belong to something else, such as the groups: the cell somebody was on is shown, but not as what a key works on. */
     val away: Boolean
     fun now(): Long
@@ -57,6 +60,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     private val number = Texts.Kind(look.type.cell.copy(textAlign = TextAlign.End))
     private val wideNames = s[All.Guide.names]
     private val name = Texts.Kind(look.type.cell, if (s[All.Guide.twoLineNames]) 2 else 1)
+    private val long = Texts.Kind(look.type.cell)
     private val title = Texts.Kind(look.type.cell, if (s[All.Guide.twoLineTitles]) 2 else 1)
 
     /** The same for a cell that is cut by an edge of the grid: set for the part that can be seen. */
@@ -84,7 +88,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     private val check = Glyph(Icon.CHECK, 11.dp.toPx())
     private val ring = Stroke(1.6.dp.toPx())
     private val outline = Stroke(look.space.ring.toPx())
-    private val plates = Plates(look, texts, logos, this, 44.dp, 4.dp)
+    private val plates = Plates(look, texts, logos, this, if (s[All.Guide.rows] > 7) 44.dp else 44.dp * (look.type.cell.fontSize.value / 13.5f), 4.dp) // larger with larger words, where the rows are high enough
 
     /** The height of the hours over the rows, and how wide the channels are; the cells have the rest. */
     val rulerHeight = 28.dp.toPx()
@@ -109,6 +113,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     /** [fast]: rows run past, so logos are not asked for. True when some words are still to come. */
     fun DrawScope.paint(grid: GuideGrid, facts: GridFacts, fast: Boolean, moves: Boolean) {
         this@GridPainter.moves = moves
+        slides = false
         val now = facts.now()
         val f = grid.frame
         rowHeight = grid.viewport.rowPixels
@@ -118,7 +123,8 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         }
         clipRect(channels, rulerHeight, size.width, size.height) {
             for (i in 0 until f.cellCount) back(f.cells[i], f.rows[f.cells[i].row - f.rows[0].index], facts, now)
-            if (whole && !f.nowX.isNaN()) drawRect(tones.lamp, Offset(channels + f.nowX - line / 2, rulerHeight), Size(line, size.height - rulerHeight), alpha = 0.85f)
+            val foot = if (f.rowCount == 0) 0f else minOf(size.height - rulerHeight, f.rows[f.rowCount - 1].y + rowHeight - gap) // no further than there are channels
+            if (whole && !f.nowX.isNaN()) drawRect(tones.lamp, Offset(channels + f.nowX - line / 2, rulerHeight), Size(line, foot), alpha = 0.85f)
             for (i in 0 until f.cellCount) words(f.cells[i], f.rows[f.cells[i].row - f.rows[0].index], facts, now)
         }
     }
@@ -212,7 +218,27 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
             with(star) { at(end, middle - size / 2, tones.ink2) }
             end -= 5.dp.toPx()
         }
-        if (wideNames) words(texts.get(c, name, c.name, (end - x).toInt()), x, y, h, if (row.focused) tones.ink1 else tones.ink2)
+        if (!wideNames) return
+        val ink = if (row.focused) tones.ink1 else tones.ink2
+        val laid = texts.get(c, name, c.name, (end - x).toInt())
+        // A name that does not fit is read by resting on it: it goes along once and comes back.
+        val whole = if (lit && !fast && laid != null && laid.isLineEllipsized(laid.lineCount - 1)) texts.get(c, long, c.name, 4000) else null
+        val by = if (whole != null) slide(whole.size.width - (end - x), facts.rested) else 0f
+        if (whole == null || by == 0f) return words(laid, x, y, h, ink)
+        clipRect(x, y, end, y + h) { words(whole, x - by, y, h, ink) }
+    }
+
+    /** A name is on its way along, so the next frame is another one. */
+    var slides = false
+        private set
+
+    /** How far a name has gone that is [over] too long, after somebody rested on it for so many milliseconds. */
+    private fun slide(over: Float, rested: Long): Float {
+        val after = rested - SLIDES_AFTER
+        val takes = over / 40.dp.toPx() * 1000
+        if (after < 0 || after > takes + STANDS) return 0f
+        slides = true
+        return minOf(over, after / takes * over)
     }
 
     // A number is written as words once.
@@ -311,7 +337,10 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         }
     }
 
-    private companion object {
+    internal companion object {
+        /** Somebody rests on a name for this long before it moves, and it stands at its end for this long. */
+        const val SLIDES_AFTER = 1200L
+        const val STANDS = 1500L
         const val HEAD = "head"
         const val DAY = "day"
         const val NONE = "none"

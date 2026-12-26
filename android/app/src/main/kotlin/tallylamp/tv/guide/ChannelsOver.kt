@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import tallylamp.core.keys.Action
 import tallylamp.core.settings.All
 import tallylamp.core.settings.ListForm
 import tallylamp.tv.frame.Layer
@@ -42,21 +43,36 @@ import tallylamp.tv.frame.SmallPicture
 import tallylamp.tv.frame.TakesKeys
 import tallylamp.tv.look.look
 
-/** What the list over the picture opens with, for the actions a key can be given. */
-enum class ListAt { CHANNELS, GROUPS, PROGRAMS }
+/** What opens over the picture. [beside]: the picture is made smaller, so that nothing of it is covered. */
+data class ListAt(val what: What = What.CHANNELS, val beside: Boolean = false) {
+    enum class What { CHANNELS, GROUPS, PROGRAMS, GUIDE }
+
+    companion object {
+        /** By the action a key was given; null for one that opens no list over the picture. */
+        fun of(action: Action): ListAt? = when (action) {
+            Action.CHANNELS_OVER -> ListAt()
+            Action.CHANNELS_BESIDE -> ListAt(beside = true)
+            Action.GROUPS_OVER -> ListAt(What.GROUPS)
+            Action.GROUPS_BESIDE -> ListAt(What.GROUPS, beside = true)
+            Action.SCHEDULE_OVER -> ListAt(What.PROGRAMS)
+            Action.SCHEDULE_BESIDE -> ListAt(What.PROGRAMS, beside = true)
+            Action.GUIDE_OVER -> ListAt(What.GUIDE)
+            else -> null
+        }
+    }
+}
 
 /**
- * The channel list over the running picture. The page that shows the picture draws this over it and takes it away in [onClose]; while it is there it has the keys. It opens on the channel that is on, in the
- * group that was picked from. OK watches and closes, Left opens the groups, Right the programs of the channel.
- *
- * [beside]: with the picture made small beside it, instead of over the whole of it; null: as the settings say.
+ * The channel list over the running picture, or the whole guide over it. The page that shows the picture draws this over it and takes it away in [close]; while it is there it has the keys
+ * ([Layer.OVER]). It opens on the channel that is on, in the group that was picked from. OK watches and closes, Left opens the groups, Right the programs of the channel.
  */
 @Composable
-fun ChannelsOver(onClose: () -> Unit, at: ListAt = ListAt.CHANNELS, beside: Boolean? = null) {
+fun ChannelsOver(at: ListAt, close: () -> Unit) {
+    if (at.what == ListAt.What.GUIDE) return GuideOver(close)
     val tv = LocalTv.current
     val hub = LocalHub.current
     val room = remember(hub) { GuideRoom.of(tv, hub) }
-    val desk = remember(room) { GuideDesk(tv, room, Form.LIST, onClose) }
+    val desk = remember(room) { GuideDesk(tv, room, Form.LIST, close) }
     val settings by tv.settings.state.collectAsState()
     val boot by hub.boot.collectAsState()
     val groups = room.groups
@@ -64,7 +80,7 @@ fun ChannelsOver(onClose: () -> Unit, at: ListAt = ListAt.CHANNELS, beside: Bool
     BackHandler(!tv.sheets.any) { desk.back() } // what lies over the list goes first
     DisposableEffect(desk) {
         desk.enter()
-        desk.begin(when (at) { ListAt.CHANNELS -> On.GRID; ListAt.GROUPS -> On.GROUPS; ListAt.PROGRAMS -> On.PROGRAMS })
+        desk.begin(when (at.what) { ListAt.What.GROUPS -> On.GROUPS; ListAt.What.PROGRAMS -> On.PROGRAMS; else -> On.GRID })
         onDispose { desk.exit() }
     }
     SideEffect { desk.groups(groups) }
@@ -78,7 +94,7 @@ fun ChannelsOver(onClose: () -> Unit, at: ListAt = ListAt.CHANNELS, beside: Bool
     val words = remember(boot?.prefs?.clock24) { room.words }
     val still = settings[All.Look.still]
     val painter = remember(texts, settings) { ChannelsPainter(drawn, settings, density, texts, room.logos()) }
-    val small = beside ?: (settings[All.Banner.listForm] == ListForm.BESIDE)
+    val small = at.beside || settings[All.Banner.listForm] == ListForm.BESIDE
     val move = look.move
     val comes = remember { Animatable(if (move.still) 1f else 0f) }
     LaunchedEffect(Unit) { comes.animateTo(1f, move.calm()) }
