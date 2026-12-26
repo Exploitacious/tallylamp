@@ -48,6 +48,7 @@ import tallylamp.tv.titles.EventsPage
 import tallylamp.tv.titles.MoviesPage
 import tallylamp.tv.titles.ShowsPage
 import tallylamp.tv.titles.TitlePage
+import tallylamp.tv.watch.HouseAsks
 import tallylamp.tv.watch.WatchPage
 
 val LocalTv = staticCompositionLocalOf<Tv> { error("there is no Tv around this") }
@@ -115,10 +116,12 @@ private fun Everything(tv: Tv, hub: Hub?) {
             FocusArea(Modifier.fillMaxSize(), active = !covered) { PageOf(top, hub) }
         }
     }
-    SheetHost(tv.sheets, focused = !tooOld)
+    // A sheet is opened by a page and has what a page has.
+    if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld) } else SheetHost(tv.sheets, focused = !tooOld)
     if (tv.sheets.any) TakesKeys(null, Layer.SHEET) { false }
+    if (hub != null && !tooOld) Box(Modifier.fillMaxSize()) { HouseAsks(hub.tuner.state.collectAsState().value.prompt) }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
-    NoticeHost(tv.notices)
+    NoticeHost(tv.notices, top = top == Page.Watching) // over the full picture the bottom is the banner's
     if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
     LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }
 }

@@ -1,0 +1,87 @@
+package tallylamp.tv
+
+import android.content.Context
+import android.content.Intent
+import android.view.KeyEvent.KEYCODE_DPAD_CENTER
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.Assert.assertTrue
+import tallylamp.core.house.CookiesInMemory
+import tallylamp.core.house.Good
+import tallylamp.core.house.HouseClient
+import tallylamp.core.settings.All
+import tallylamp.core.settings.Setting
+import tallylamp.core.tune.Phase
+import tallylamp.core.tune.TunerState
+import tallylamp.core.wire.Card
+import tallylamp.tv.box.Tv
+import tallylamp.tv.box.tv
+
+/** An evening that has begun: the app is let into the house of app/evening.sh, Sam is watching, and a phone is in the house too. For tests of single pages, which need no beginning of their own. */
+object Evening {
+    private val runner = InstrumentationRegistry.getInstrumentation()
+    val app: Context = runner.targetContext
+    private val address = checkNotNull(InstrumentationRegistry.getArguments().getString("house")) { "run it with app/evening.sh" }.toHttpUrl()
+    val tv: Tv = Hands.onMain { app.tv }
+    val hub get() = tv.hub.value!!
+    val state: TunerState get() = hub.tuner.state.value
+    val phone = HouseClient(address, CookiesInMemory())
+    private var signedIn = false
+
+    /** The app is in front, somebody is chosen, and there is a list for the arrows. Settings are as they are out of the box. */
+    fun begins() {
+        if (!signedIn) runBlocking {
+            val boot = (phone.signIn("evening-lamp", "Mila's phone", "phone") as Good).value
+            assertTrue(phone.choose(boot.profiles.first { it.name == "Sam" }.id) is Good)
+            signedIn = true
+        }
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Hands.until("the app is in front") { tv.isShown }
+        if (Hands.onMain { tv.hub.value?.boot?.value?.profile } == null) {
+            Hands.sees("Let this TV in")
+            val code = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
+            runBlocking { assertTrue(phone.approve(code.replace(" ", "")) is Good) }
+            Hands.sees("Who's watching?")
+            Hands.press(KEYCODE_DPAD_CENTER)
+        }
+        Hands.until("somebody is here, and the list the arrows go through") { hub.boot.value?.profile != null && hub.lineup.value != null }
+        Hands.onMain {
+            tv.sheets.clear()
+            // What an earlier test has chosen is not what this one is about.
+            for (id in tv.settings.now.entries.keys.toList()) All.byId(id.substringBefore('@'))?.let(::forget)
+        }
+        panel("config?firstByteMs=50")
+    }
+
+    private fun <T : Any> forget(s: Setting<T>) = tv.settings.choose(s, s.default)
+
+    /** Channels that simply play, in the order of the arrows, each the next of the one before. */
+    val channels: List<Card> by lazy {
+        val list = hub.lineup.value!!
+        val plain = generateSequence(list.first()) { list.beside(it.key, 1) }.take(list.size).filter { c -> listOf("orbit", "silverline", "racing", "square", "copper").none { it in c.key } }.toList()
+        val at = plain.indices.first { i -> (0 until 3).all { n -> plain.getOrNull(i + n + 1)?.key == list.beside(plain[i + n].key, 1)!!.key } }
+        plain.drop(at)
+    }
+
+    fun plays(what: String, key: String? = null, ms: Long = 60_000) = Hands.until(what, ms) {
+        state.phase == Phase.PLAYING && (key == null || state.session?.key == key) && tv.player.state.value.let { !it.old && it.picture.shown > 5 }
+    }
+
+    fun watch(card: Card) {
+        Hands.onMain { tv.watch(card) }
+        plays(card.title, card.key)
+    }
+
+    /** The picture alone, without waiting for the banner to leave. */
+    fun alone() = Hands.onMain { tv.watch.gone() }
+
+    /** Makes the provider of this evening slow, or fail (cmd/fakepanel). */
+    fun panel(what: String) {
+        val url = address.newBuilder().port(address.port + 1).build().resolve("/_panel/$what")!!
+        OkHttpClient().newCall(Request.Builder().url(url).post(ByteArray(0).toRequestBody()).build()).execute().use { check(it.isSuccessful) { "the panel said ${it.code} to $what: ${it.body.string()}" } }
+    }
+}

@@ -98,7 +98,7 @@ class Answer(val label: String, val note: String = "", val primary: Boolean = fa
 
 /** A question in the middle of the screen: one sentence, what it means, and the answers, the first one in focus. */
 @Composable
-fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, extra: @Composable ColumnScope.() -> Unit = {}) {
+fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, /** What lies below the answers, out of their way. */ after: @Composable ColumnScope.() -> Unit = {}, extra: @Composable ColumnScope.() -> Unit = {}) {
     val space = look.space
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
         Column(
@@ -118,6 +118,7 @@ fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, extra
                 }
             }
             if (few) Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) { buttons() } else Column(verticalArrangement = Arrangement.spacedBy(space.s12)) { buttons() }
+            after()
         }
     }
 }

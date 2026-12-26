@@ -1,15 +1,21 @@
 package tallylamp.tv.watch
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,146 +27,111 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import tallylamp.core.keys.Action
-import tallylamp.core.keys.Key
-import tallylamp.core.keys.KeyOutcome
-import tallylamp.core.keys.Place
-import tallylamp.core.keys.bent
-import tallylamp.core.pages.Page
+import tallylamp.core.pages.Running
 import tallylamp.core.settings.All
-import tallylamp.core.tune.Phase
+import tallylamp.core.settings.BannerLook
+import tallylamp.core.settings.Edge
 import tallylamp.core.tune.TunerState
+import tallylamp.core.watch.After
+import tallylamp.core.watch.Shows
+import tallylamp.core.wire.Card
+import tallylamp.player.Track
 import tallylamp.tv.box.BoxClock
-import tallylamp.tv.box.Hub
-import tallylamp.tv.box.Tv
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.TakesKeys
-import tallylamp.tv.kit.Answer
-import tallylamp.tv.kit.Empty
-import tallylamp.tv.kit.Icon
-import tallylamp.tv.kit.Plate
-import tallylamp.tv.kit.QuestionSheet
-import tallylamp.tv.kit.SevenBars
-import tallylamp.tv.kit.Trouble
 import tallylamp.tv.kit.TuningCard
-import tallylamp.tv.kit.Words
-import tallylamp.tv.kit.rememberBars
 import tallylamp.tv.look.look
 
 /**
- * The picture, and over it as little as there can be: which channel it is for a moment, a question about the line, and why nothing plays. The banner, the bar, the lists and the menus
- * of SCREENS come in this package.
+ * The picture, and over it what somebody asked for: the banner, the bar, a list, a question. What lies there and what a key does with it is [WatchDesk]'s; this draws it.
+ *
+ * Nothing in here waits for the house before it answers a key. What the banner says of the next channel is in memory (Hub.lineup), and the rest is filled in.
  */
 @Composable
 fun WatchPage() {
     val tv = LocalTv.current
     val hub = LocalHub.current
+    val desk = tv.watch
     val s by hub.tuner.state.collectAsState()
-    val asks = s.question != null || s.trouble != null || s.card == null
-    TakesKeys(if (asks) null else Place.WATCHING) { run -> takes(tv, hub, s, run) }
+    val end = desk.after as? After.Over
+    val asks = s.question != null || s.trouble != null || s.card == null || end != null
+    TakesKeys(if (asks) null else desk.place(s)) { run -> desk.takes(run) }
     BackHandler(s.question != null || s.trouble != null) {
         hub.tuner.dismiss()
         if (hub.tuner.state.value.card == null) tv.back()
     }
+    DisposableEffect(desk) { onDispose { desk.leaves() } }
     Box(Modifier.fillMaxSize()) {
-        val tuning = s.tuning
-        val old = hub.lineup.collectAsState().value
-        // A run through the channels keeps the last picture and a strip; the card is for what takes longer, and for what begins on a black screen.
-        var long by remember(tuning?.since) { mutableStateOf(false) }
-        val glass by tv.player.state.collectAsState()
-        LaunchedEffect(tuning?.since) {
-            delay(if (glass.old) 3000 else 300)
-            long = true
-        }
-        val name = s.passing ?: s.card
         when {
-            s.question != null -> LineQuestion(hub, s)
-            s.trouble != null -> Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) { TroubleOf(tv, hub, s) }
-            s.card == null -> NothingOn(tv, hub, s)
-            tuning != null && long && s.passing == null -> TuningCard(s.card!!.title, tuning, { BoxClock.now }, sub = (old?.get(s.card!!.key) ?: s.card)?.on?.title.orEmpty())
-            else -> Strip(tv, hub, s, name!!.let { old?.get(it.key) ?: it })
+            s.question != null -> LineQuestion(s)
+            s.trouble != null -> TroubleOf(s)
+            s.card == null -> NothingOn(s)
+            end != null -> TheEnd(s, end)
+            else -> OverPicture(s, s.card!!)
         }
-        s.typed?.let { typed ->
-            Column(Modifier.align(Alignment.TopEnd).padding(look.space.gutterX, look.space.gutterY).background(look.tones.over).padding(look.space.s16), horizontalAlignment = Alignment.End) {
-                Words(typed.digits, style = look.type.digits)
-                Words(if (typed.none) "No channel has this number" else typed.matches.firstOrNull()?.title.orEmpty(), style = look.type.body, color = look.tones.ink2)
-            }
-        }
+        Digits(s)
+        Facts(s)
     }
 }
 
-private fun takes(tv: Tv, hub: Hub, s: TunerState, run: KeyOutcome.Run): Boolean {
-    val past = s.place.live?.let { it.ends > 0 } == true
-    val does = bent(run.action, run.key, run.press, tv.running, past, tv.settings.now)
-    return when {
-        // Back is Back, whatever the table opens with it: from a film it goes to the page the film was started from.
-        run.key == Key.BACK && does == Action.GUIDE_BESIDE -> tv.back().let { true }
-        does == run.action -> false
-        else -> tv.keys.does(does, run.repeat)
-    }
-}
-
-/** What is on, for some seconds after it changes: the plate, the name, the program, and the bars while it is on its way. */
 @Composable
-private fun Strip(tv: Tv, hub: Hub, s: TunerState, card: tallylamp.core.wire.Card) {
+private fun BoxScope.OverPicture(s: TunerState, on: Card) {
+    val tv = LocalTv.current
+    val hub = LocalHub.current
+    val desk = tv.watch
+    val player by tv.player.state.collectAsState()
+    val lineup by hub.lineup.collectAsState()
     val settings by tv.settings.state.collectAsState()
-    var fresh by remember { mutableStateOf(true) }
-    LaunchedEffect(card.key, s.tuning == null) {
-        fresh = true
-        if (s.tuning != null || s.passing != null) return@LaunchedEffect
-        settings[All.Banner.seconds].let { if (it > 0) delay(it * 1000L) }
-        fresh = false
+    val tuning = s.tuning
+    // A run through the channels keeps the last picture and the banner; the card is for what takes longer, and for what begins on a black screen.
+    var long by remember(tuning?.since) { mutableStateOf(false) }
+    LaunchedEffect(tuning?.since) {
+        delay(if (player.old) CARD_AFTER else 300)
+        long = true
     }
-    val say = s.waiting ?: if (s.paused) "Paused" else null
-    if (!fresh && say == null) return
-    val tones = look.tones
-    val space = look.space
-    Box(Modifier.fillMaxSize(), Alignment.BottomStart) {
-        Row(
-            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(tones.over.copy(alpha = 0f), tones.over))).padding(start = space.gutterX, end = space.gutterX, top = space.s48, bottom = space.gutterY),
-            Arrangement.spacedBy(space.s16), Alignment.Bottom,
-        ) {
-            val channel = card.kind == "channel" || card.kind == "event"
-            if (channel) Plate(card.title, card.logo, card.plate, card.hue, 96.dp)
-            Column(Modifier.weight(1f), Arrangement.spacedBy(space.s4)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
-                    Words(if (card.number > 0) "${card.number}  ${card.title}" else if (channel) card.title else card.sub, style = look.type.label, color = tones.overInk2)
-                    s.tuning?.let { SevenBars(rememberBars(it) { BoxClock.now }) }
-                }
-                Words(s.program?.t ?: card.on?.title ?: card.title, style = look.type.display, color = tones.overInk)
-                if (say != null) Words(say, color = tones.overInk2)
-            }
+    val heardOnly = !player.old && player.tracks.any { it.kind == Track.Kind.SOUND } && player.tracks.none { it.kind == Track.Kind.PICTURE }
+    if (heardOnly) OnlySound(s, lineup?.get(on.key) ?: on)
+    if (tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(on.title, tuning, { BoxClock.now }, sub = (lineup?.get(on.key) ?: on).on?.title.orEmpty())
+
+    val card = desk.looks ?: s.passing ?: on
+    val shows = desk.over.shows
+    // A sheet is for what is seen or heard: while it is there the picture is all there is beside it.
+    val free = !tv.sheets.any && desk.list == null
+    val low = settings[All.Banner.edge] == Edge.BOTTOM || shows == Shows.BAR
+    val still = look.move.still
+    AnimatedVisibility(shows != Shows.NOTHING && free, Modifier.align(if (low) Alignment.BottomStart else Alignment.TopStart), enter = fadeIn(tween(if (still) 0 else 100)), exit = fadeOut(tween(if (still) 0 else 200))) {
+        Lies(low, settings[All.Banner.look] == BannerLook.CARD) {
+            val title = tv.running == Running.TITLE && desk.looks == null
+            if (title) TitleBanner(s, card) else ChannelBanner(s, lineup?.get(card.key) ?: card, desk.looks != null, still = shows == Shows.BAR || desk.over.asked)
+            if (shows == Shows.BAR) BarRows(s)
         }
     }
-}
-
-/** Somebody else has the line. The words are the server's, and so are the choices; one that ends another's picture takes two presses. */
-@Composable
-private fun LineQuestion(hub: Hub, s: TunerState) {
-    val q = s.question ?: return
-    val asking = q.askingUntil != null
-    val answers = q.conflict.options.map { o ->
-        Answer(if (q.armed == o.id) o.confirm else o.label, o.note, o.primary) { hub.tuner.choose(o.id) }
+    if (shows == Shows.NOTHING && free) Mark(s)
+    if (shows != Shows.BAR && free) {
+        if (desk.dozes != null) Dozes() else (desk.after as? After.Offer)?.let { NextUp(it) }
     }
-    QuestionSheet(
-        q.conflict.title, if (asking) "Asking them. It takes 20 seconds at most." else q.conflict.body,
-        if (asking) listOf(Answer("Never mind") { hub.tuner.dismiss() }) else answers.ifEmpty { listOf(Answer("OK") { hub.tuner.dismiss() }) },
-    )
+    if (shows != Shows.BANNER) CornerClock()
+    desk.list?.let { ChannelsOver(it, desk::closeList) }
 }
 
+/** What the banner lies on: a soft ramp across the picture, or a card of its own. */
 @Composable
-private fun TroubleOf(tv: Tv, hub: Hub, s: TunerState) {
-    val t = s.trouble ?: return
-    val first = t.options.map { o -> Answer(if (t.armed == o.id) o.confirm else o.label) { hub.tuner.choose(o.id) } }
-        .ifEmpty { listOfNotNull(t.resume?.let { Answer(if (t.code == "stopped") "Go on" else "Try again", icon = Icon.REFRESH) { hub.tuner.resume() } }) }
-    Trouble(t.say, (first + Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) }).take(2), title = t.resume?.title.orEmpty())
+private fun Lies(low: Boolean, card: Boolean, content: @Composable () -> Unit) {
+    val space = look.space
+    val on = look.tones.over
+    if (card) return Column(
+        Modifier.padding(horizontal = space.gutterX - space.s8, vertical = space.gutterY - space.s8).fillMaxWidth().background(on, RoundedCornerShape(space.sheet)).padding(space.s16), Arrangement.spacedBy(space.s16),
+    ) { content() }
+    val ramp = remember(low, on) {
+        // Dark enough under every word also over snow, and gone long before the middle of the picture.
+        val stops = listOf(0f to 0f, 0.24f to 0.72f, 0.5f to 1f, 1f to 1f).map { (at, dark) -> (if (low) at else 1 - at) to on.copy(alpha = on.alpha * dark) }.sortedBy { it.first }
+        Brush.verticalGradient(*stops.toTypedArray())
+    }
+    Column(
+        Modifier.fillMaxWidth().background(ramp).padding(start = space.gutterX, end = space.gutterX, top = if (low) 64.dp else space.gutterY, bottom = if (low) space.gutterY else 64.dp), Arrangement.spacedBy(space.s16),
+    ) { content() }
 }
 
-/** The app came up with nothing on, or somebody stopped it. */
-@Composable
-private fun NothingOn(tv: Tv, hub: Hub, s: TunerState) = Box(Modifier.fillMaxSize().background(look.tones.glass0), Alignment.Center) {
-    val left = s.left
-    if (left != null) Empty("Go on with ${left.title}?", "It waits where you left it.", icon = Icon.PLAY, answer = Answer("Resume", icon = Icon.PLAY) { hub.tuner.resume() })
-    else if (s.phase == Phase.IDLE) Empty("Nothing is on", "Pick a channel in the guide.", icon = Icon.TV, answer = Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) })
-}
+/** Milliseconds after which a channel that is still not there is worth a card of its own. */
+private const val CARD_AFTER = 3000L

@@ -22,9 +22,12 @@ enum class Shows { NOTHING, BANNER, BAR }
 
 enum class Way { UP, DOWN, LEFT, RIGHT }
 
+/** What is in a row: whether each of its things [can] be pressed now, as Live cannot on a channel that is live, and which has the focus when somebody comes to it for the [first] time. */
+data class Things(val can: List<Boolean>, val first: Int = 0)
+
 /**
  * What lies over the picture, and what of it has the focus. It is a value that a key turns into the next one, so what a press does is known before anything is drawn, and is the same on
- * every box. A row is a list of what can be pressed in it; false in it is something that is there and cannot be pressed now, such as Live on a channel that is live.
+ * every box.
  */
 data class Over(
     val shows: Shows = Shows.NOTHING,
@@ -46,30 +49,26 @@ data class Over(
     fun gone() = Over()
 
     /** One step. [rows] are those there are, with what can be pressed in each. */
-    fun moved(way: Way, rows: Map<BarRow, List<Boolean>>): Over {
-        val open = BarRow.entries.filter { it in rows && rows.getValue(it).let { r -> it == BarRow.TIME || r.any { can -> can } } }
+    fun moved(way: Way, rows: Map<BarRow, Things>): Over {
+        val open = BarRow.entries.filter { rows[it]?.let { r -> it == BarRow.TIME || r.can.any { can -> can } } == true }
         return when (way) {
             Way.UP -> open.lastOrNull { it < row }?.let { to(it, rows) } ?: this
             Way.DOWN -> open.firstOrNull { it > row }?.let { to(it, rows) } ?: this
-            Way.LEFT -> rows[row]?.let { r -> (at() - 1 downTo 0).firstOrNull { r.getOrElse(it) { false } } }?.let { copy(was = was + (row to it)) } ?: this
-            Way.RIGHT -> rows[row]?.let { r -> (at() + 1..r.lastIndex).firstOrNull { r[it] } }?.let { copy(was = was + (row to it)) } ?: this
+            Way.LEFT -> rows[row]?.let { r -> (at() - 1 downTo 0).firstOrNull { r.can.getOrElse(it) { false } } }?.let { copy(was = was + (row to it)) } ?: this
+            Way.RIGHT -> rows[row]?.let { r -> (at() + 1..r.can.lastIndex).firstOrNull { r.can[it] } }?.let { copy(was = was + (row to it)) } ?: this
         }
     }
 
     /** What had the focus may be gone, or cannot be pressed any more: the nearest has it then. */
-    fun settled(rows: Map<BarRow, List<Boolean>>): Over {
-        val r = rows[row] ?: return if (shows == Shows.BAR) rows.keys.minByOrNull { kotlin.math.abs(it.ordinal - row.ordinal) }?.let { to(it, rows) } ?: this else this
-        if (shows != Shows.BAR || row == BarRow.TIME || r.getOrElse(at()) { false }) return this
+    fun settled(rows: Map<BarRow, Things>): Over {
+        if (shows != Shows.BAR) return this
+        val r = rows[row]?.can ?: return rows.keys.minByOrNull { kotlin.math.abs(it.ordinal - row.ordinal) }?.let { to(it, rows) } ?: this
+        if (row == BarRow.TIME || r.getOrElse(at()) { false }) return this
         val next = r.indices.filter { r[it] }.minByOrNull { kotlin.math.abs(it - at()) } ?: return this
         return copy(was = was + (row to next))
     }
 
-    private fun to(next: BarRow, rows: Map<BarRow, List<Boolean>>) = copy(row = next, was = if (next in was) was else was + (next to (FIRST[next] ?: 0)), carries = null).settled(rows)
-
-    private companion object {
-        /** Coming from above or below: Play and not Live, and the channel before this one and not the guide. */
-        val FIRST = mapOf(BarRow.PLAY to 1, BarRow.RECENTS to 1)
-    }
+    private fun to(next: BarRow, rows: Map<BarRow, Things>) = copy(row = next, was = if (next in was) was else was + (next to (rows[next]?.first ?: 0)), carries = null).settled(rows)
 }
 
 /** The tiles of the bar: the channel before this one, then the others somebody has been on. The present one is not among them: nobody goes where they are. */

@@ -30,10 +30,10 @@ class WatchTest {
     // ---- the bar ----
 
     private val rows = mapOf(
-        BarRow.TIME to emptyList(),
-        BarRow.PLAY to listOf(false, true, true, true, true, true), // Live cannot be pressed on a channel that is live
-        BarRow.RECENTS to listOf(true, true, true),
-        BarRow.BUTTONS to List(5) { true },
+        BarRow.TIME to Things(emptyList()),
+        BarRow.PLAY to Things(listOf(false, true, true, true, true, true), first = 1), // Live cannot be pressed on a channel that is live
+        BarRow.RECENTS to Things(listOf(true, true, true), first = 1),
+        BarRow.BUTTONS to Things(List(5) { true }),
     )
 
     private fun Over.go(vararg ways: Way) = ways.fold(this) { o, w -> o.moved(w, rows) }
@@ -55,8 +55,8 @@ class WatchTest {
     fun `when a row has nothing in it nobody gets stuck there`() {
         val film = rows - BarRow.RECENTS
         assertEquals(BarRow.BUTTONS, Over().bar(BarRow.PLAY, 1).moved(DOWN, film).row)
-        assertEquals("nobody has been on another channel yet", 0, Over().bar(BarRow.RECENTS, 1).settled(rows + (BarRow.RECENTS to listOf(true))).at())
-        assertEquals("the last tile was taken out: the one beside it", 1, Over().bar(BarRow.RECENTS, 2).settled(rows + (BarRow.RECENTS to listOf(true, true))).at())
+        assertEquals("nobody has been on another channel yet", 0, Over().bar(BarRow.RECENTS, 1).settled(rows + (BarRow.RECENTS to Things(listOf(true)))).at())
+        assertEquals("the last tile was taken out: the one beside it", 1, Over().bar(BarRow.RECENTS, 2).settled(rows + (BarRow.RECENTS to Things(listOf(true, true)))).at())
         assertEquals("Live, just reached, cannot be pressed any more", 1, Over().bar(BarRow.PLAY, 0).settled(rows).at())
     }
 
@@ -185,10 +185,11 @@ class WatchTest {
         assertEquals(listOf(false, true, true, true), listOf(30_000L, 45_000L, 95_000L, 100_000L).map { sleeping(at, it, null, null)!!.warns })
         assertEquals(listOf(1f, 0.5f, 0f), listOf(50_000L, 94_000L, 100_000L).map { sleeping(at, it, null, null)!!.loud })
         assertTrue(sleeping(at, 100_001, null, null)!!.over)
-        val end = SleepAt.End("c:a", 0.0)
-        assertNull("nobody knows yet when that is", sleeping(end, 0, "c:a", null))
-        assertFalse(sleeping(end, 0, "c:a", 30.0)!!.over)
-        assertTrue("the next one is something else", sleeping(end, 0, "c:b", 3000.0)!!.over)
+        val end = SleepAt.End("m:a")
+        assertNull("nobody knows yet when that is", sleeping(end, 0, "m:a", null))
+        assertFalse(sleeping(end, 0, "m:a", 30.0)!!.over)
+        assertTrue(sleeping(end, 0, "m:a", 0.0)!!.over)
+        assertNull("somebody has put on something else", sleeping(end, 0, "c:b", 0.0))
     }
 
     // ---- questions ----

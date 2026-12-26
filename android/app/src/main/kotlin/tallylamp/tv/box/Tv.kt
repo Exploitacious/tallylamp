@@ -46,6 +46,7 @@ import tallylamp.tv.kit.Sheets
 import tallylamp.tv.play.BoxPlayer
 import tallylamp.tv.play.Modes
 import tallylamp.tv.play.Probe
+import tallylamp.tv.watch.WatchDesk
 
 /**
  * The one of everything, for as long as the process lives: what is on the box, the house, the player's owner, and where somebody is. The activity comes and goes and holds nothing. All of it is
@@ -71,6 +72,9 @@ class Tv(val app: Application) {
 
     private val hubs = MutableStateFlow<Hub?>(null)
     val hub: StateFlow<Hub?> = hubs.asStateFlow()
+
+    /** What somebody does over the full picture, and what goes on by itself there. It outlives the page: a sleep timer runs on in the guide. */
+    val watch = WatchDesk(this)
 
     /** Where somebody is. */
     var pages by mutableStateOf(Pages(Page.Watching))
