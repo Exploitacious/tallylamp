@@ -442,6 +442,8 @@ export class Room {
       away: false,
       now: now(),
       demo: true,
+      api: 1,
+      oldestApp: 1,
     };
   }
   profiles = () => PROFILES;

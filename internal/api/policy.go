@@ -32,6 +32,7 @@ type Rule struct {
 var Routes = []Rule{
 	{"GET /api/boot", NeedNone},
 	{"GET /api/health", NeedNone},
+	{"GET /api/app/tallylamp.apk", NeedNone}, // a screen installs or updates the app before it signs in
 	{"POST /api/setup/test", NeedSetupOrAdult},
 	{"POST /api/setup", NeedSetup},
 

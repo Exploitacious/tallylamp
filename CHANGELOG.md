@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The house can give its TV app: a `tallylamp.apk` copied into the app folder is offered to every screen with its version and hash, at `/api/app/tallylamp.apk`. The start answer says the level of the API and the oldest app build it serves.
 - The server keeps the channels each screen watched, and "Open on the last channel" now does what it says: the app opens on it when the line is free or already showing it.
 - A screen can take a whole list with its listings in one answer (`/api/guide/sync`), up to 48 hours, to keep a copy of the guide on the box. It costs nothing while the copy is current.
 - The guide has "All channels", every channel of the house in number order, with a person's languages and hidden channels respected and a way to see everything (`all=1`). Lists can be put in order by name, by the provider's order, by when a channel was added, or by what a person watches (`sort=`). Paging stays fast with 10,000 channels, and each person's lists are worked out once per reading of the lists.

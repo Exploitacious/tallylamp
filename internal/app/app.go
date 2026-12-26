@@ -39,6 +39,7 @@ type Config struct {
 	Log   *slog.Logger
 
 	DataDir  string // artwork, exports
+	AppDir   string // the TV app to give; "": none
 	MediaDir string // reel, films, recordings
 	Web      fs.FS  // the built web app; nil: none
 
@@ -142,7 +143,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	}
 	a.srv, err = api.New(api.Config{
 		Store: cfg.Store, Auth: cfg.Auth, Log: cfg.Log, Events: a.hub, Web: cfg.Web, BasePath: cfg.BasePath, PublicURL: cfg.PublicURL,
-		Hosts: cfg.Hosts, Version: cfg.Version, Demo: cfg.Demo, Parts: parts,
+		Hosts: cfg.Hosts, Version: cfg.Version, Demo: cfg.Demo, Parts: parts, AppDir: cfg.AppDir,
 	})
 	if err != nil {
 		return a, err

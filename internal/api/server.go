@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Exploitacious/tallylamp/internal/apk"
 	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/push"
@@ -118,6 +119,7 @@ type Config struct {
 	Version   string
 	Demo      bool
 	Parts     Parts
+	AppDir    string // the folder with the TV app to give; "": none
 }
 
 // Who is asking.
@@ -182,6 +184,7 @@ type Server struct {
 	version string
 	demo    bool
 	web     *webApp
+	apps    *apk.Shelf
 	now     func() time.Time
 
 	mux      *http.ServeMux
@@ -208,7 +211,7 @@ func New(c Config) (*Server, error) {
 	s := &Server{
 		st: c.Store, auth: c.Auth, log: c.Log, hub: c.Events, parts: c.Parts,
 		base: c.BasePath, public: c.PublicURL, hosts: c.Hosts, version: c.Version, demo: c.Demo,
-		web: web, now: time.Now, mux: http.NewServeMux(), handlers: map[string]Handler{},
+		web: web, apps: apk.NewShelf(c.AppDir, c.Log), now: time.Now, mux: http.NewServeMux(), handlers: map[string]Handler{},
 	}
 	for _, rule := range Routes {
 		s.mux.Handle(rule.Pattern, s.route(rule))
@@ -374,7 +377,7 @@ func (s *Server) sameOrigin(r *http.Request, client auth.Client) bool {
 // limitOf is how long a request to a route may take. Media and the stream of news go on for as long as somebody watches.
 func limitOf(path string) (limit time.Duration, limited bool) {
 	switch {
-	case !strings.HasPrefix(path, "/api/"), path == "/api/stream":
+	case !strings.HasPrefix(path, "/api/"), path == "/api/stream", strings.HasPrefix(path, "/api/app/"): // the app is a large file
 		return 0, false
 	case path == "/api/play", strings.HasSuffix(path, "/seek"):
 		return playLimit, true

@@ -1,12 +1,13 @@
 # API routes
 
 > Every route, in one table. Types are in [internal/api/types.go](../internal/api/types.go). All under the base path (default `/`).
-> JSON unless noted. Everything except boot, setup, sign-in and pairing needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; T needs the key of another
+> JSON unless noted. Everything except boot, setup, sign-in, pairing and the app's own download needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; T needs the key of another
 > program as `Authorization: Bearer lamp_...` and takes nothing else ([INTEGRATIONS.md](INTEGRATIONS.md)).
 
 | Method and path | Body or query | Answer |
 |---|---|---|
 | GET `/api/boot` | with=home | Boot |
+| GET `/api/app/tallylamp.apk` | Range | the TV app, no sign-in; 404 `no_app` when there is none |
 | POST `/api/setup/test` | SourceSettings (token in header `X-Setup-Token` until setup is done, then A) | Catalog counts or Error |
 | POST `/api/setup` | SetupRequest | Boot |
 | POST `/api/signin` | SignInRequest | Boot: `ready` when one person lives here and has no PIN, else `pick-profile`, and until then every route marked P is refused |
@@ -141,6 +142,15 @@ A screen's own settings:
 - They belong to the screen, not to a person: they stay when somebody else is picked there, and when the screen is signed out or removed. A box that is
   paired again is a new screen with an empty set; `PUT` with `{"rev": 0, "from": "<screen id>"}` makes it like another, also like the one it was before.
   Export and import carry them.
+
+The TV app:
+
+- Every `Boot`, also before signing in, says `api` (the level of this contract), `oldestApp` (the version code of the oldest app build that is served) and,
+  when there is one to give, `app`: its `versionCode`, `versionName`, `size` and `sha256`. A build older than `oldestApp` has to update before it goes on.
+  Adding fields, routes, events and words does not raise the level (`internal/api/types.go` says when it is raised); an app leaves alone what it does not know.
+- To offer a build, copy it to `tallylamp.apk` in the app folder (`TALLYLAMP_APP_DIR`, `app` in the data directory by default); deleting it takes the offer
+  back. There is no upload route. Copy it beside under another name and rename it, so that nobody is given half a file. The version is read from the file's
+  own manifest, and the file is read again when it changes.
 
 Getting to a picture, in detail:
 

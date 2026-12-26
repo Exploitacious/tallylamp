@@ -144,7 +144,7 @@ func TestPolicyMatchesTheDocumentedRoutes(t *testing.T) {
 	}
 	// Where the document says it in words rather than with P or A.
 	special := map[string]Level{
-		"GET /api/boot": NeedNone, "GET /api/health": NeedNone, "POST /api/signout": NeedNoKid,
+		"GET /api/boot": NeedNone, "GET /api/health": NeedNone, "GET /api/app/tallylamp.apk": NeedNone, "POST /api/signout": NeedNoKid,
 		"POST /api/setup/test": NeedSetupOrAdult, "POST /api/setup": NeedSetup,
 		"POST /api/signin": NeedNone, "POST /api/pair": NeedNone, "GET /api/pair/{}": NeedNone,
 		"GET /m/{}/index.m3u8": NeedNone, "GET /m/{}/{}": NeedNone, "GET /m/{}/file": NeedNone, "GET /m/{}/text/{}": NeedNone,

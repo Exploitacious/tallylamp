@@ -25,6 +25,20 @@ export interface ErrorBody {
   message: string;
 }
 /**
+ * APILevel is the version of this contract, in Boot.API. Raise it only when a change would
+ * break an app that is already installed: a route or a field removed, renamed or meaning
+ * something else, a field or a header the app now has to send, or a behavior it depends on
+ * that changes. Adding a route, a field, an event or a word to a list does not raise it: apps
+ * leave alone what they do not know.
+ */
+export const APILevel = 1;
+/**
+ * OldestApp is the oldest build of the TV app, by its version code, that this server still
+ * serves, in Boot.OldestApp. Raise it when an older build can no longer be served, which
+ * comes with a new APILevel.
+ */
+export const OldestApp = 1;
+/**
  * Boot is GET /api/boot: everything the shell needs before the first screen.
  */
 export interface Boot {
@@ -47,6 +61,22 @@ export interface Boot {
   away: boolean; // this browser reaches us from outside the house network
   now: number /* int64 */;
   demo?: boolean;
+  /**
+   * The TV app's side of the contract, told to everybody, also before signing in: a build that
+   * is too old has to update before it can.
+   */
+  api: number /* int */; // APILevel
+  oldestApp: number /* int */; // version code of the oldest build that is served
+  app?: AppOffer; // the app this server has to give
+}
+/**
+ * AppOffer is the TV app at GET /api/app/tallylamp.apk.
+ */
+export interface AppOffer {
+  versionCode: number /* int64 */;
+  versionName: string;
+  size: number /* int64 */;
+  sha256: string; // of the file, in hex: what was fetched is checked against it
 }
 export interface Features {
   engine?: string; // "dispatcharr" when extras work

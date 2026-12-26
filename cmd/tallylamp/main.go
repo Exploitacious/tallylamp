@@ -90,7 +90,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) (err erro
 		return err
 	}
 	srv, err := app.New(ctx, app.Config{
-		Store: st, Auth: au, Log: log, DataDir: cfg.DataDir, MediaDir: cfg.MediaDir, Web: web.Dist(), BasePath: cfg.BasePath,
+		Store: st, Auth: au, Log: log, DataDir: cfg.DataDir, MediaDir: cfg.MediaDir, AppDir: cfg.AppDir, Web: web.Dist(), BasePath: cfg.BasePath,
 		PublicURL: cfg.PublicURL, Hosts: cfg.Hosts, Version: version, Demo: cfg.Demo, GPU: cfg.GPU, Engine: cfg.Engine, Provider: cfg.Provider,
 		PasswordSet: cfg.Password != "",
 		Ear:         recognize.Tools{Hear: cfg.Ear.Hear, Model: cfg.Ear.Model, Tesseract: cfg.Ear.Tesseract},

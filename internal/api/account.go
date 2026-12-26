@@ -23,6 +23,7 @@ const HouseSetting = "house"
 func (s *Server) accountRoutes() {
 	s.Handle("GET /api/boot", s.getBoot)
 	s.Handle("GET /api/health", s.health)
+	s.Handle("GET /api/app/tallylamp.apk", s.getApp)
 	s.Handle("POST /api/setup/test", s.setupTest)
 	s.Handle("POST /api/setup", s.setup)
 	s.Handle("POST /api/signin", s.signIn)
@@ -47,7 +48,7 @@ func apiProfile(p store.Profile) Profile {
 
 func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error) {
 	b := Boot{Name: "Tallylamp", Build: s.web.build, State: "signed-out", Away: who.Away, Now: s.now().Unix(), Demo: s.demo,
-		Catalog: Catalog{State: "empty"}}
+		Catalog: Catalog{State: "empty"}, API: APILevel, OldestApp: OldestApp, App: s.appOffer()}
 	done, err := s.auth.SetUp(ctx)
 	if err != nil {
 		return b, err
@@ -144,6 +145,32 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request, _ Who) error {
 		return WriteJSON(w, r, http.StatusServiceUnavailable, Health{Version: s.version})
 	}
 	return WriteJSON(w, r, http.StatusOK, Health{OK: true, Version: s.version})
+}
+
+// ---- the TV app ----
+
+func (s *Server) appOffer() *AppOffer {
+	info, ok := s.apps.Offer()
+	if !ok {
+		return nil
+	}
+	return &AppOffer{VersionCode: info.VersionCode, VersionName: info.VersionName, Size: info.Size, SHA256: info.SHA256}
+}
+
+// getApp gives the TV app: the file somebody copied into the app folder.
+func (s *Server) getApp(w http.ResponseWriter, r *http.Request, _ Who) error {
+	f, info, ok := s.apps.Open()
+	if !ok {
+		return fail(http.StatusNotFound, "no_app", "This Tallylamp has no app to give.")
+	}
+	defer f.Close()
+	h := w.Header()
+	h.Set("Content-Type", "application/vnd.android.package-archive")
+	h.Set("Content-Disposition", `attachment; filename="tallylamp.apk"`)
+	h.Set("ETag", `"`+info.SHA256+`"`)
+	h.Set("Cache-Control", "private, no-cache")
+	http.ServeContent(w, r, "", info.Modified, f) // ranges, so that a broken download goes on
+	return nil
 }
 
 // ---- first run ----

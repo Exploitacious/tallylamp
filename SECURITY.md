@@ -82,6 +82,12 @@ provider's own categories and names, and what a kids' channel shows at night is 
 - Request bodies are limited (64 KB, or 64 MB for an import) and timed. Errors answer with a sentence; internal detail
   stays in the log.
 
+## The TV app
+
+`GET /api/app/tallylamp.apk` gives the file that somebody with access to the server copied into the app folder, to anybody on an allowed address, signed in or
+not: a new screen needs the app before it can sign in. It holds nothing of the house. No route writes it; whoever can write that folder decides what the
+screens are offered, and Android installs an update only when it is signed with the same key as the app that is there.
+
 ## Video addresses
 
 Playing something gives that screen an address under `/m/` holding a 192-bit random token. **The token is the only

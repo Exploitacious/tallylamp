@@ -26,6 +26,18 @@ type ErrorBody struct {
 
 // ---- boot, sign-in, people ----
 
+// APILevel is the version of this contract, in Boot.API. Raise it only when a change would
+// break an app that is already installed: a route or a field removed, renamed or meaning
+// something else, a field or a header the app now has to send, or a behavior it depends on
+// that changes. Adding a route, a field, an event or a word to a list does not raise it: apps
+// leave alone what they do not know.
+const APILevel = 1
+
+// OldestApp is the oldest build of the TV app, by its version code, that this server still
+// serves, in Boot.OldestApp. Raise it when an older build can no longer be served, which
+// comes with a new APILevel.
+const OldestApp = 1
+
 // Boot is GET /api/boot: everything the shell needs before the first screen.
 type Boot struct {
 	Name     string    `json:"name"`  // "Tallylamp"
@@ -45,6 +57,19 @@ type Boot struct {
 	Away   bool   `json:"away"` // this browser reaches us from outside the house network
 	Now    int64  `json:"now"`
 	Demo   bool   `json:"demo,omitempty"`
+	// The TV app's side of the contract, told to everybody, also before signing in: a build that
+	// is too old has to update before it can.
+	API       int       `json:"api"`           // APILevel
+	OldestApp int       `json:"oldestApp"`     // version code of the oldest build that is served
+	App       *AppOffer `json:"app,omitempty"` // the app this server has to give
+}
+
+// AppOffer is the TV app at GET /api/app/tallylamp.apk.
+type AppOffer struct {
+	VersionCode int64  `json:"versionCode"`
+	VersionName string `json:"versionName"`
+	Size        int64  `json:"size"`
+	SHA256      string `json:"sha256"` // of the file, in hex: what was fetched is checked against it
 }
 
 type Features struct {

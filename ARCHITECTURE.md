@@ -86,6 +86,7 @@ Two ideas carry the design:
 | `internal/model` | domain types and the interfaces between packages | import any other internal package |
 | `internal/app` | the assembly: what each package gets from the others, the household's settings, starting and stopping in order | hold logic that belongs to a package |
 | `internal/browse` | the catalog as one person sees it: cards, Home, the guide, walls, title pages, search, the library | ask the engine |
+| `internal/apk` | the TV app the house gives: one file in a folder, the version in its manifest, its hash | install or run anything |
 | `internal/api` | request and response types (the source of the TypeScript types), handlers, routes, server-sent events | hold business rules |
 | `internal/upstream` | the Xtream client: lists, guide, title info, opening live, film ranges and catch-up | log a URL or credential |
 | `internal/engine/dispatcharr` | who is on the line, stopping a stream | be required |
@@ -321,6 +322,7 @@ behind it. A stop closes the provider's connection first, saves every place, tel
 - `/data/tallylamp.db`: SQLite, WAL. People and their choices, observed quality, settings, the last snapshot.
 - `/data/img`: resized artwork, safe to delete.
 - `/data/guides`: extra program guides as they came, safe to delete.
+- `/data/app`: `tallylamp.apk`, the TV app somebody copied there for screens to install. Empty by default.
 - `/media/reel`, `/media/film`: the house copies. A byte budget each, least recently watched goes first. Not worth backing up. The reel leaves 1 GB of the
   disk free and movies 1.5 GB, so that a movie gives way first; one that is larger than what is free comes in as it is watched (`film/pull.go`, `look`).
 - `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so.
