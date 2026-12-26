@@ -192,6 +192,9 @@ class EveningTest {
         Hands.until("Right skips in a film") { state.phase == Phase.PLAYING && state.place.at > at + 25 }
         Hands.shot("14-film")
         Hands.press(KEYCODE_BACK)
+        assertEquals("the time bar goes first: Back takes one thing at a time", Page.Title(film.key), tv.pages.all.dropLast(1).last())
+        assertEquals(Page.Watching, tv.pages.top)
+        Hands.press(KEYCODE_BACK)
         Hands.until("its page") { tv.pages.top == Page.Title(film.key) }
         Hands.shot("15-title-with-the-film")
         Hands.press(KEYCODE_MEDIA_STOP)

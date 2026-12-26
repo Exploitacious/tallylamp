@@ -33,9 +33,11 @@ class WatchZapTest {
 
     @Test
     fun a_everyPressIsAnsweredAtOnce() {
+        Hands.onMain { tv.settings.choose(All.Banner.seconds, 15) }
         Evening.watch(a)
-        Hands.shot("z01-banner")
         Hands.sees(a.title)
+        Hands.shot("z01-banner")
+        Hands.onMain { tv.settings.choose(All.Banner.seconds, 5) }
         Evening.alone()
         Evening.panel("config?firstByteMs=1500")
         val asked = System.nanoTime()
@@ -57,23 +59,23 @@ class WatchZapTest {
     @Test
     fun b_aHeldKeyRunsWithoutTuning() {
         Evening.watch(a)
-        val names = LinkedHashSet<String>()
         val sessions = HashSet<String>()
         val watcher = Thread {
             while (true) {
                 Hands.onMain {
-                    state.passing?.let { names += it.key }
                     state.session?.let { sessions += it.id }
                 }
                 try { Thread.sleep(20) } catch (_: InterruptedException) { return@Thread }
             }
         }.apply { start() }
-        Hands.hold(KEYCODE_DPAD_DOWN, ms = 1600)
+        Hands.hold(KEYCODE_DPAD_DOWN, ms = 2200)
         Hands.shot("z04-held")
         Evening.plays("where the finger stopped")
         watcher.interrupt()
         watcher.join()
-        assertTrue("Down runs too, and is no search: ${names.size} channels", names.size > 6)
+        val list = Evening.hub.lineup.value!!
+        val far = generateSequence(a) { list.beside(it.key, -1) }.take(list.size).indexOfFirst { it.key == state.card!!.key }
+        assertTrue("Down runs too, and is no search: $far channels", far > 6)
         assertEquals(Page.Watching, tv.pages.top)
         assertTrue("nothing in between was asked for, only the first press and the last one: ${sessions.size}", sessions.size <= 3)
         Hands.press(KEYCODE_DPAD_RIGHT)
@@ -170,10 +172,10 @@ class WatchZapTest {
         Evening.plays("the first match", c.key)
         Hands.press(KEYCODE_9, KEYCODE_9, KEYCODE_9, KEYCODE_9)
         Hands.sees("No channel has this number")
-        Hands.shot("z11-no-such-number")
-        Hands.press(KEYCODE_BACK)
-        Hands.until("Back forgets it") { state.typed == null }
-        assertEquals(Page.Watching, tv.pages.top)
+        Hands.until("it goes away by itself") { state.typed == null }
+        Hands.press(KEYCODE_9, KEYCODE_BACK)
+        assertNull("Back forgets it", state.typed)
+        assertEquals("and does nothing else", c.key to Page.Watching, state.card?.key to tv.pages.top)
     }
 
     @Test
