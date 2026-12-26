@@ -13,6 +13,10 @@
   /** Many channels at once: into a group, out of sight, locked, or their listings moved. */
   const scopes = data.scopes();
   let scope = $state(router.match?.query.get('list') ?? 'all');
+  // Somebody may have taken "All channels" out of their lists.
+  $effect(() => {
+    if (scopes.data?.length && !scopes.data.some((s) => s.id === scope)) scope = 'mine';
+  });
   let words = $state('');
   let q = $state('');
   let bare = $state(false);
