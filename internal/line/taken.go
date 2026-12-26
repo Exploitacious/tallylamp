@@ -8,12 +8,14 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
-// ---- what was taken from another app, and how it gets it back ----
+// ---- what was taken from the TV, and how it gets it back ----
 
 // A TV app cannot be asked for the line, and once an adult has taken it, it cannot get it
 // back by asking either: our stream is opened in our own name, where the engine does not
 // end it for the app. So we find out whether somebody is standing in front of that TV,
-// from what the engine turned away, and the player says so and ends it in time.
+// from what the engine turned away, and the player says so and ends it in time. A screen of
+// ours that comes first is the same TV with our app on it: what was taken from it is out of its
+// reach, and out of that of an app on it, and its wish is seen here.
 
 const (
 	knockEvery = 5 * time.Second
@@ -28,9 +30,20 @@ type doorman struct {
 }
 
 // took notes from whom an adult takes the line.
-func (l *Line) took(from model.ExternalUse, by model.Viewer, now time.Time) {
-	l.taken = &model.Taken{From: from, By: by, At: now}
+func (l *Line) took(t model.Taken, now time.Time) {
+	t.At = now
+	l.taken, l.firmBy = &t, now.Add(firmFor)
 	l.door.opened, l.door.last = map[model.SourceID]bool{}, time.Time{}
+}
+
+// asks: whoever the line is kept from has asked for something and was turned away. sure is a
+// press on a screen of ours.
+func (l *Line) asks(src model.SourceID, sure bool, now time.Time) {
+	t := l.taken
+	if !t.Waiting(now) {
+		t.Since, t.Sure = now, false
+	}
+	t.Asked, t.Wants, t.Sure = now, src, t.Sure || sure
 }
 
 // keptBy: a new grant. One that the app may end keeps nothing from it.
@@ -49,9 +62,13 @@ func (l *Line) keeping() *model.Taken {
 		return nil
 	}
 	t := *l.taken
-	t.Yields = l.door.opener != nil && l.door.opener.AsTV() != nil
+	t.Told = t.Told || !t.Asked.IsZero()
+	t.Yields = t.Screen != "" || l.tvDoor()
 	return &t
 }
+
+// tvDoor: a stream can be opened in the TV app's name.
+func (l *Line) tvDoor() bool { return l.door.opener != nil && l.door.opener.AsTV() != nil }
 
 // nextKnock is when to ask the engine whom it turned away, zero for not at all.
 func (l *Line) nextKnock() time.Time {
@@ -77,31 +94,31 @@ func (l *Line) knock() {
 				l.log.Debug("line: the engine could not say whom it turned away", "error", err) // may name an address
 				told = false
 			}
-			l.taken.Told = told
+			l.taken.Told = told || l.taken.Screen != ""
 			asked = slices.DeleteFunc(asked, func(s model.SourceID) bool { return l.door.opened[s] })
-			if len(asked) == 0 {
-				return
+			if len(asked) > 0 {
+				l.asks(asked[len(asked)-1], false, time.Now())
 			}
-			now := time.Now()
-			if !l.taken.Waiting(now) {
-				l.taken.Since = now
-			}
-			l.taken.Asked, l.taken.Wants = now, asked[len(asked)-1]
 		})
 	})
 }
 
 // LetIn implements model.LineDesk. The stream is opened again for it, in the app's own name;
-// an app that is waiting gets a moment in which it comes on instead.
+// an app that is waiting gets a moment in which it comes on instead. Without such a name only a screen
+// of ours can be let in, and nothing has to be opened again for that.
 func (l *Line) LetIn(src model.SourceID) {
 	l.onHolder(src, func(g *grant) {
-		if !g.kept() || l.door.opener == nil || l.door.opener.AsTV() == nil {
+		door := l.tvDoor()
+		if !g.kept() || !door && (l.taken == nil || l.taken.Screen == "") {
 			return
 		}
 		now := time.Now()
 		waits := l.taken == nil || !l.taken.Told || l.taken.Waiting(now)
 		g.let.Store(true)
-		l.taken, l.firmBy = nil, time.Time{}
+		l.taken, l.firmBy, l.box = nil, time.Time{}, ownBox{}
+		if !door {
+			return
+		}
 		if waits {
 			l.wasCut(g, quietFor)
 		}
@@ -119,7 +136,7 @@ func (l *Line) LetIn(src model.SourceID) {
 // GiveBack implements model.LineDesk.
 func (l *Line) GiveBack(id string, by model.Viewer, reason string) {
 	l.do(func() {
-		l.taken, l.firmBy = nil, time.Time{}
+		l.taken, l.firmBy, l.box = nil, time.Time{}, ownBox{}
 		if l.phase == held && l.holder.id == id {
 			l.revoke(model.Claim{Who: by, Reason: reason})
 		}

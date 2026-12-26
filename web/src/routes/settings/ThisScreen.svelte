@@ -4,7 +4,7 @@
   import { push, type Told } from '../../lib/push.svelte';
   import { Button, Field, Select, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
-  import { trustOptions } from './trust';
+  import { first, trustOptions } from './trust';
   import { later } from '../../lib/api/later';
 
   /** What belongs to this browser, whoever is looking at it. */
@@ -14,7 +14,7 @@
   const shown = $derived(name ?? me?.name ?? '');
   let busy = $state(false);
 
-  async function save(edit: { name?: string; trust?: string }) {
+  async function save(edit: { name?: string; trust?: string; first?: boolean }) {
     if (!me) return;
     busy = true;
     try {
@@ -73,6 +73,17 @@
         onchange={(trust) => void save({ trust })}
       />
     </Item>
+    {#if me?.trust !== 'kid'}
+      <Item id="first">
+        <Switch
+          label={first.label}
+          note={first.note}
+          checked={!!me?.first}
+          disabled={busy}
+          onchange={(on) => void save({ first: on })}
+        />
+      </Item>
+    {/if}
   {:else}
     <Item id="name"><p class="t-body">This is {me?.name ?? 'a screen'}. A grown-up can rename it.</p></Item>
   {/if}

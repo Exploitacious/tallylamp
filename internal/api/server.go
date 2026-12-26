@@ -127,6 +127,7 @@ type Who struct {
 	Client  auth.Client
 	Away    bool         // from outside the house network
 	Token   *store.Token // another program with a key; Profile is then whoever made it
+	Box     string       // the address of the screen, when it names that one device
 }
 
 // SignedIn reports a signed-in screen.
@@ -149,7 +150,7 @@ func (w Who) Sees() string {
 
 // Viewer is Who as the other packages name people.
 func (w Who) Viewer() model.Viewer {
-	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult()}
+	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box}
 	if w.Profile != nil {
 		v.Profile, v.Name = w.Profile.ID, w.Profile.Name
 	}
@@ -171,6 +172,7 @@ const (
 // Server is the HTTP front: policy, security and routing around the handlers.
 type Server struct {
 	tokens  tokens // of other programs
+	boxes   boxes
 	st      *store.Store
 	auth    *auth.Service
 	log     *slog.Logger
@@ -242,6 +244,7 @@ func New(c Config) (*Server, error) {
 // was playing.
 func (s *Server) gone(screen string) {
 	s.hub.Drop(screen)
+	s.boxes.gone(screen)
 	if s.parts.ScreenGone != nil {
 		s.parts.ScreenGone(screen)
 	}
@@ -450,7 +453,7 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request, client auth.Cl
 	if err != nil {
 		return who, err
 	}
-	who.Screen = d
+	who.Screen, who.Box = d, s.boxes.of(client, d.ID, s.now())
 	if renew {
 		s.setCookie(w, client, cookie.Value)
 	}

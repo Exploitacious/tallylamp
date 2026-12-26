@@ -87,7 +87,7 @@ type question struct {
 	src     model.SourceID // what had the line when they were asked
 	verdict play.Verdict
 	by      []string // screens
-	app     bool     // it was about another app
+	tv      bool     // it was about the TV: another app, or a screen that comes first
 }
 
 // errStopped is why a job ends early when a person ends it.

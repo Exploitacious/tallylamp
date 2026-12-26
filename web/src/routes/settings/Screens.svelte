@@ -7,7 +7,7 @@
   import { router } from '../../router';
   import Item from './Item.svelte';
   import Password from './Password.svelte';
-  import { trustName, trustOptions } from './trust';
+  import { first, trustName, trustOptions } from './trust';
   import { later } from '../../lib/api/later';
 
   /** Every browser that is signed in, and what to call the TV apps that share the line. */
@@ -45,6 +45,11 @@
           run: () => void run(() => later.saveScreen(s.id, { trust: o.value })),
         })),
         null,
+        s.trust !== 'kid' && {
+          ...first,
+          checked: !!s.first,
+          run: () => void run(() => later.saveScreen(s.id, { first: !s.first })),
+        },
         {
           label: 'Rename',
           run: () => {
@@ -105,7 +110,9 @@
           {:else}
             <span class="words">
               <span class="t-label cut">{s.name}</span>
-              <span class="t-small ink-2 num">{seen(s)}, {trustName(s.trust).toLowerCase()}</span>
+              <span class="t-small ink-2 num">
+                {seen(s)}, {trustName(s.trust).toLowerCase()}{s.first ? ', always comes first' : ''}
+              </span>
             </span>
             <IconButton icon="more" label="More for {s.name}" onclick={(e) => more(s, e.currentTarget)} />
           {/if}

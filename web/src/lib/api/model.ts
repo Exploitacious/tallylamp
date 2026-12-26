@@ -351,6 +351,10 @@ export interface Viewer {
   where: string; // "Kitchen iPad"
   adult: boolean;
   external?: boolean;
+  /**
+   * First: their screen always comes first (docs/LINE.md, "A screen that comes first").
+   */
+  first?: boolean;
 }
 /**
  * Stretch is a continuous stretch of reel.

@@ -164,6 +164,7 @@ export interface Screen {
   name: string; // "Kitchen iPad"
   kind: string; // "desktop", "phone", "tablet", "tv"
   trust?: string; // "personal", "shared", "kid"
+  first?: boolean; // it always comes first: it gets the line without a question (docs/LINE.md)
   lastSeen?: number /* int64 */;
   online?: boolean;
   playing?: Card;
@@ -235,13 +236,15 @@ export interface SelectProfile {
  */
 export interface PairApprove {
   code: string;
+  first?: boolean; // as in Screen
 }
 /**
  * ScreenEdit is PUT /api/screens/{id}; an empty field keeps what is there.
  */
 export interface ScreenEdit {
   name?: string;
-  trust?: string; // "personal", "shared", "kid"
+  trust?: string; // "personal", "shared", "kid"; a kid's screen stops coming first
+  first?: boolean; // as in Screen, from the next thing it plays; 409 "kids_screen" on a kid's
 }
 /**
  * Card is a tile. Pressing it opens Key; pressing its play button plays Play.
@@ -891,9 +894,11 @@ export interface PlayRequest {
   safe?: boolean; // the last attempt could not be decoded here: convert
   /**
    * Again says that nobody pressed anything: the screen lost its session, its page was
-   * loaded again, or the next episode began after the countdown. It goes on by itself, and
-   * counts from when somebody last did something about a place on this screen, Ago seconds
-   * ago (ARCHITECTURE.md, "Whose place it is").
+   * loaded again, the next episode began after the countdown, or it was started or woke up and goes on
+   * with what was on before. It counts from when somebody last did something about a place on this
+   * screen, Ago seconds ago (ARCHITECTURE.md, "Whose place it is"). A screen that always comes first takes
+   * the line from nobody like that: while somebody has it the answer is the Conflict, to be shown.
+   * Choosing one of its options, or playing anything else, is a press again and goes without this.
    */
   again?: boolean;
   ago?: number /* float64 */;
@@ -1083,8 +1088,8 @@ export interface ConflictOption {
   stops?: boolean; // it interrupts someone
   target?: Target;
   /**
-   * Confirm is on what would end somebody's picture who cannot be asked, the TV's: the
-   * first press only shows these words, "Stop the living room TV now", and the next one does it.
+   * Confirm is on what would end the TV's picture, that of an app that cannot be asked or of a screen that
+   * always comes first: the first press only shows these words, "Stop the living room TV now", and the next one does it.
    */
   confirm?: string;
 }
@@ -1113,7 +1118,8 @@ export interface Line {
   watching?: string;
   stops?: string;
   /**
-   * Taken is set while the line is kept from another app that an adult took it from.
+   * Taken is set while the line is kept from the TV that an adult took it from: another app, or a
+   * screen here that always comes first.
    */
   taken?: LineTaken;
   /**
@@ -1122,7 +1128,7 @@ export interface Line {
   unnamed?: Unnamed;
 }
 /**
- * LineTaken is the line while it is kept from another app. The words are final.
+ * LineTaken is the line while it is kept from the TV it was taken from. The words are final.
  */
 export interface LineTaken {
   where: string; // "Living room TV"
@@ -1214,8 +1220,8 @@ export interface Stopped {
   saved: boolean; // the place was kept
   resume?: Card;
   /**
-   * Options are what can be done about it, when that is more than resuming: another app
-   * took the line. Each has its target; its ID is sent as PlayRequest.Choice.
+   * Options are what can be done about it, when that is more than resuming: another app, or a screen
+   * that always comes first, took the line. Each has its target; its ID is sent as PlayRequest.Choice.
    */
   options?: ConflictOption[];
 }

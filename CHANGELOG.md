@@ -4,6 +4,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A screen can always come first, such as the TV of the living room with our app on it: a grown-up says so in Settings under Screens, or while letting it in. What somebody plays there starts at once and without a sheet. Whoever had the line
+  keeps their place, reads who has it now, and can watch along or, as a grown-up, take it back in two presses. An ordinary recording gives way and is completed from the archive; a must-have one is the one thing the screen is asked about.
+  Others can join, ask (20 s, it keeps by default), or take the line with a grown-up's two presses, which then holds until the program is over, with who waits and "Give it back" as for a TV app. Of two such screens the newest press wins.
+- A screen that goes on by itself, after sleep or a restart, never takes a line that is in use: it is shown who has it (`PlayRequest.again`).
+- Our app and another one on the same TV: going from one to the other asks nothing, and the other app still gets the line whenever it wants it.
+- A confirmation to stop somebody is no longer good for a screen that is getting the line in that very moment.
 - Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
   80 titles at most a night) and looks for subtitles burned into the picture. The title page says how it is known: "Korean, by the sound of it, with English subtitles in the picture". What is spoken in a
   language of yours plays as heard, what has no sound or subtitles you can follow leaves the lists, and what it cannot tell stays as before. Only English words can be read in the picture.

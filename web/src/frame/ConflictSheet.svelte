@@ -58,7 +58,9 @@
     const t = setInterval(read, 250);
     return () => clearInterval(t);
   });
-  const who = $derived(shown?.holder.viewers?.find((v) => !v.external)?.name || 'them');
+  const asked = $derived(shown?.holder.viewers?.find((v) => !v.external));
+  /** Nobody knows who sits in front of the TV that always comes first. */
+  const who = $derived((asked?.first ? asked.where : asked?.name) || 'them');
 
   function closed() {
     if (answered || !player.conflict) return;

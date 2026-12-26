@@ -53,6 +53,8 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	if b.Touch || b.Act != "" || resumed || (moved && s.state != "opening") || (b.State == "paused" && s.state != "paused") {
 		s.touchAt = now
 	}
+	s.there = s.there || b.Touch || b.Act != ""
+	s.gave = s.gave && b.Act == ""
 	settled := s.state != b.State || b.Act != "" // pausing, resuming, going somewhere and ending are worth keeping at once
 	s.state = b.State
 	it, x := s.item, s.playing()
@@ -165,10 +167,16 @@ func (p *Player) finish(s *session, why string) {
 	delete(p.sessions, s.id)
 	delete(p.tokens, s.token)
 	w, it, open := s.run, s.item, s.open && s.err == nil && s.trouble == nil
+	src, stay := s.src, s.src != "" && s.who.First && len(p.onSource(s.src)) > 0
 	p.mu.Unlock()
 
 	s.cancel()
 	p.detach(s)
+	if stay && p.d.Line.Status().Taken == nil {
+		// The TV goes on to something else, maybe to its other app, and somebody here watches on what it had: from
+		// now on that is an ordinary stream, which the TV can have.
+		p.d.Line.LetIn(src)
+	}
 	if open {
 		if err := p.keep(p.ctx, s, true); err != nil {
 			p.log.Error("play: saving the place", "error", err)
@@ -195,7 +203,7 @@ func (p *Player) finish(s *session, why string) {
 	}
 	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: true, Resume: &card}
 	if s.lostTo != nil {
-		out.Options = p.afterTheTV(s.who, s.lostTo, card.Play)
+		out.Options = p.afterTheTV(s.who, *s.lostTo, card.Play)
 	}
 	p.mu.Lock()
 	p.remember(s.who.Screen, out)
@@ -339,6 +347,7 @@ func (p *Player) tend(now time.Time) {
 	var ends []end
 	var still, there []*session
 	var away []Film
+	var silent []model.SourceID // of screens that come first
 	p.mu.Lock()
 	for src, at := range p.failures {
 		if now.Sub(at) >= failedFor {
@@ -375,9 +384,14 @@ func (p *Player) tend(now time.Time) {
 			ends = append(ends, end{s, why})
 			continue
 		}
-		if s.film != nil && !s.away && now.Sub(s.seenAt) >= awayAfter {
+		if !s.away && now.Sub(s.seenAt) >= awayAfter {
 			s.away = true
-			away = append(away, s.film)
+			if s.film != nil {
+				away = append(away, s.film)
+			}
+			if s.who.First && s.src != "" {
+				silent = append(silent, s.src)
+			}
 		}
 		paused := !s.pausedAt.IsZero()
 		alone := len(p.onSource(s.src)) == 1 && !(isRecording && recording.Channel == s.playing().channel)
@@ -391,6 +405,11 @@ func (p *Player) tend(now time.Time) {
 
 	for _, f := range away {
 		f.Rest(true)
+	}
+	if st.Taken == nil { // else it is kept from somebody, and they are told
+		for _, src := range silent {
+			p.d.Line.LetIn(src) // the TV may be on its other app by now
+		}
 	}
 	for _, e := range ends {
 		p.finish(e.s, e.why)
@@ -429,7 +448,7 @@ func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on 
 	}
 	if taken >= 0 {
 		e := st.Ended[taken]
-		s.lostTo = e.To
+		s.lostTo = tvOf(s.who, e)
 		return p.whyLost(s.who, s.item.title, e), true
 	}
 	if s.goneAt.IsZero() {

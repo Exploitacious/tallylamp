@@ -83,6 +83,9 @@ func (p *Player) tune(s *session) {
 				slices.ContainsFunc(it.tries, func(x try) bool { return x.channel == b.Holder.Channel }) {
 				joinedInstead, i = true, -1
 				p.preferOnAir(&it)
+				if s.who.First && b.Holder.External == nil {
+					it.prefer(b.Holder.Source, b.Holder.Channel) // also while it is only being opened: the reel waits for that
+				}
 				continue
 			}
 			break
@@ -345,13 +348,26 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 		p.mu.Unlock()
 		return nil, errOver
 	}
+	before := p.d.Line.Status()
+	first := s.who.First && s.there && !s.gave && pri == model.PriPerson
+	if first && !s.same && it.way == wayLive && !it.explicit && before.Grant != "" && before.Use.Use == model.UseLive &&
+		before.Use.Channel == x.channel && before.Use.Source != x.src {
+		// Somebody has just come on with the very channel this one wants, in another feed. That is
+		// for joining, not for taking.
+		s.same = true
+		p.mu.Unlock()
+		return nil, &model.Busy{Holder: before.Use, CanTake: true}
+	}
 	take := s.take
 	s.take = false // one confirmation is good for one takeover
+	pressed := s.pressed
+	if s.open {
+		pressed = time.Time{} // a film that needs the rest of itself
+	}
 	p.mu.Unlock()
-	before := p.d.Line.Status()
 	c := model.Claim{
 		Use: model.UseLive, Source: x.src, Channel: x.channel, Key: it.key, Title: it.title, Priority: pri,
-		Who: s.who, Take: take, Reason: saySwitched(s.who.Name, it.title),
+		Who: s.who, Take: take, First: first, Pressed: pressed, Reason: saySwitched(s.who.Name, it.title),
 	}
 	switch it.way {
 	case wayCatchup:
@@ -366,6 +382,11 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	defer cancel()
 	g, err := p.d.Line.Claim(ctx, c)
 	if err != nil {
+		if b, busy := errors.AsType[*model.Busy](err); busy && b.Kept && first && !pressed.IsZero() {
+			p.mu.Lock()
+			s.wished = true
+			p.mu.Unlock()
+		}
 		return nil, err
 	}
 	p.mu.Lock()
@@ -393,8 +414,11 @@ func (p *Player) settled(s *session, x try, trouble *api.Conflict, err error) {
 		s.state = "playing"
 		delete(p.failures, x.src)
 	}
-	replied, q := s.replied, s.quality
+	replied, q, wished := s.replied, s.quality, s.wished && trouble != nil
 	p.mu.Unlock()
+	if wished {
+		p.waitsAnyway(s)
+	}
 	close(s.opened)
 
 	if !ok {
@@ -624,14 +648,23 @@ func (p *Player) liveActions(it *item, l *api.LiveInfo) []api.Action {
 	return out
 }
 
+// onWire is some viewers without what stays on the server.
+func onWire(vs []model.Viewer) []model.Viewer {
+	out := slices.Clone(vs)
+	for i := range out {
+		out[i].Addr = ""
+	}
+	return out
+}
+
 // with lists who else is on the same stream.
 func (p *Player) with(s *session, src model.SourceID) []model.Viewer {
 	if src == "" {
 		return nil
 	}
-	out := p.viewersOf(src, s)
+	out := onWire(p.viewersOf(src, s))
 	for _, u := range p.d.Line.Status().Others {
-		if u.Source == src {
+		if u.Source == src && !s.who.SameBox(u) { // the other app on this very box is no company
 			out = append(out, model.Viewer{Name: u.Client, Where: u.Client, External: true})
 		}
 	}

@@ -330,7 +330,14 @@ export const PEOPLE: Route[] = [
       const list = screens(c.room);
       if (!list.some((s) => s.id === sid)) throw notHere('That screen');
       extra(c.room).screens = list.map((s) =>
-        s.id === sid ? { ...s, ...(e.name ? { name: e.name } : {}), ...(e.trust ? { trust: e.trust } : {}) } : s,
+        s.id === sid
+          ? {
+              ...s,
+              ...(e.name ? { name: e.name } : {}),
+              ...(e.trust ? { trust: e.trust } : {}),
+              first: (e.trust ?? s.trust) !== 'kid' && (e.first ?? !!s.first),
+            }
+          : s,
       );
       const mine = extra(c.room).screens!.find((s) => s.id === 'here');
       if (mine) c.room.screen = { ...c.room.screen, name: mine.name, trust: mine.trust };

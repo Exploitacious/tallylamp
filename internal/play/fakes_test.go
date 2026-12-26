@@ -455,6 +455,7 @@ type fakeLive struct {
 	cannot map[model.SourceID]string // comes in, and this screen cannot be given it: why
 	spans  map[string][]model.Stretch
 	opens  map[model.SourceID]int
+	shy    bool // what is on is not on the air yet: it is only being opened
 	wg     sync.WaitGroup
 }
 
@@ -529,7 +530,7 @@ func (l *fakeLive) Convert(model.SourceID) {}
 func (l *fakeLive) OnAir() (model.SourceID, string, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.cur == nil {
+	if l.cur == nil || l.shy {
 		return "", "", false
 	}
 	return l.cur.src, l.cur.channel, true
@@ -569,7 +570,19 @@ func (l *fakeLive) ingest(src model.SourceID, ch string, g func() (model.Grant, 
 			first = time.After(late)
 			if rc, err := l.up.OpenLive(context.Background(), src); err == nil {
 				_, _ = rc.Read(make([]byte, 1))
-				l.wg.Go(func() { _, _ = io.Copy(io.Discard, rc) }) // as an ingest does, or it would not know when it ends
+				l.wg.Go(func() { // as an ingest does: it reads, or it would not know when it ends, and opens it again
+					for err == nil {
+						_, _ = io.Copy(io.Discard, rc)
+						select {
+						case <-grant.Revoked():
+							return
+						case <-c.over:
+							return
+						case <-time.After(100 * time.Millisecond):
+							rc, err = l.up.OpenLive(context.Background(), src)
+						}
+					}
+				})
 			}
 		}
 		if bad != nil && !errors.Is(bad, errHang) {

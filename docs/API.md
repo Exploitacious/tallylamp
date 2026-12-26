@@ -13,7 +13,7 @@
 | POST `/api/signout` | | 204; not while a kid is the one using the screen |
 | POST `/api/pair` | SignInRequest without password | PairStart; 429 `too_many_codes` |
 | GET `/api/pair/{secret}` | | PairState; sets the cookie when approved |
-| POST `/api/pair/approve` A | {code} | 204 |
+| POST `/api/pair/approve` A | PairApprove; `first` when the new screen is to come first always | 204 |
 | POST `/api/profile` | SelectProfile | Boot; 403 `pin_needed` or `wrong_pin`; 429 `pin_locked` after five wrong ones on this screen, or ten on all the screens where that PIN was never right |
 | POST, PUT, DELETE `/api/profiles[/{id}]` A | Profile plus optional pin | Profile |
 | GET, PUT `/api/prefs` P | Prefs | Prefs |
@@ -77,7 +77,7 @@
 | DELETE `/api/line/log` A | | 204 |
 | POST `/api/titles/regroup`, `/api/channels/regroup` A | Regroup | 204 |
 | POST `/api/prompts/{id}` P | {option} | 204 |
-| GET `/api/screens` P; PUT, DELETE `/api/screens/{id}` | {name} | []Screen |
+| GET `/api/screens` P; PUT, DELETE `/api/screens/{id}` A | ScreenEdit; a field left out stays as it is | []Screen; 409 `kids_screen` for a kid's screen that is to come first |
 | POST `/api/screens/{id}/command` P | Command | 204 |
 | GET, PUT `/api/house` A | House; a field left out stays as it is | House |
 | POST `/api/house/refresh` A | | 202 |
@@ -85,8 +85,8 @@
 | POST `/api/house/device` A | DeviceAnswer | 204; what another app's device is called, or that nobody wants to say |
 | GET, POST `/api/guides` A; PUT, DELETE `/api/guides/{id}` A | GuideRequest | Guides: the program guides beside the provider's own, and the public ones on offer |
 | POST `/api/guides/{id}/check` A | | Guides; its server is asked now, at most every 10 minutes |
-| GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys |
-| POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins and keys alone |
+| GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys, and nothing about screens: their names, whose they are and which come first belong to their sign-in |
+| POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
 | GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8` |
 | GET `/m/{token}/file` | Range | media file as it is |
@@ -99,6 +99,10 @@ Playing, in detail:
 - POST `/api/play` answers once the line is granted, or 1.5 s later at most, with a session whose media URL waits for the first picture. When it fails after
   that, a `stage` event `failed` carries the sheet in `trouble`. With the choice `ask` the request stays open until the answer, 20 s at most. A film answers once its
   header is known, which can take a few seconds.
+- A screen with `first` set gets the line at once and sees no sheet, except over a must-have recording, over an app on another box, and while a grown-up keeps the line from it ([LINE.md](LINE.md), "A screen that
+  comes first"). Say `PlayRequest.again` for everything nobody pressed for: starting with the last channel, coming back from sleep, the next episode after the countdown. Then somebody else's picture is safe and the answer is 409
+  with who has the line. Send what somebody chooses there as `choice`, without `again`. End the session (`DELETE /api/play/{id}`) when the app is left: another app on that TV may have to wait for the line for 12 s otherwise.
+  `Beat.touch` counts as somebody being there from then on. Changing the flag counts from the next thing the screen plays.
 - A screen has one session. Playing something else ends the last one when the new one is sure, and an earlier request that is still opening ends with `superseded`.
 - `POST /api/play/{id}/seek` answers like `POST /api/play`: a new session, or 409 with the sheet when the past needs the line and somebody has it.
 - `Session.source` names the variant or copy that is really playing, which after a failure is not the best one. `FilmStatus.parts` says which stretches
@@ -119,7 +123,7 @@ Playing, in detail:
 - `Beat.chose` says once which sound or subtitle language somebody picked. It comes back as `Session.choice` for every episode of that show, or for that
   film or channel.
 - `Beat.seq` begins at 1 with each session. A beat that was overtaken by a later one changes nothing.
-- When another app took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back). Send the option's `id` as `choice` with
+- When another app, or a screen that always comes first, took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back, in two presses when it has `confirm`). Send the option's `id` as `choice` with
   its `target`. `title` never repeats that the place is saved; `saved` says it.
 - `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.

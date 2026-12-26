@@ -67,7 +67,7 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		b.Profiles = append(b.Profiles, apiProfile(p))
 	}
 	d := who.Screen
-	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, This: true, Online: s.hub.Online(d.ID)}
+	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, This: true, Online: s.hub.Online(d.ID)}
 	if s.parts.Catalog != nil {
 		b.Catalog = s.parts.Catalog.Status()
 	}
@@ -335,7 +335,7 @@ func (s *Server) pairApprove(w http.ResponseWriter, r *http.Request, _ Who) erro
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
 	}
-	if err := s.auth.PairApprove(in.Code); err != nil {
+	if err := s.auth.PairApprove(in.Code, in.First); err != nil {
 		return err
 	}
 	NoContent(w)

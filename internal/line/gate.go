@@ -203,28 +203,29 @@ func (g *grant) hold(c net.Conn) (net.Conn, error) {
 
 // ---- who gives way to whom ----
 
-// givesWay is docs/LINE.md rules 1, 3 and 7. A recording that takes is a must-have
+// givesWay is docs/LINE.md rules 1, 3, 7 and 13. A recording that takes is a must-have
 // one: it needs no grown-up to stop people here, and never stops anything else.
 func (g *grant) givesWay(c model.Claim) bool {
 	if c.Priority == model.PriFetch {
 		return false
 	}
 	if g.recording != nil {
-		return c.Take && c.Who.Adult
+		return c.Take && c.Who.Adult || g.yieldsToFirst(c)
 	}
 	if g.claim.Priority == model.PriFetch || g.yield || len(g.othersThan(c.Who)) == 0 {
 		return true
 	}
-	return c.Take && (c.Priority == model.PriRecording || g.canBeTakenBy(c.Who))
+	return c.Take && (c.Priority == model.PriRecording || g.canBeTakenBy(c.Who)) || g.yieldsToFirst(c)
 }
 
 // canBeTakenBy: an adult may, after confirming, and anyone may stop themselves on
-// another screen.
+// another screen. One that comes first stands in the middle of the house, whoever's profile is on it,
+// so only a grown-up ends that.
 func (g *grant) canBeTakenBy(who model.Viewer) bool {
 	if who.Adult {
 		return true
 	}
-	if g.recording != nil || who.Profile == "" {
+	if g.recording != nil || who.Profile == "" || g.first(who) != nil {
 		return false
 	}
 	return !slices.ContainsFunc(g.othersThan(who), func(v model.Viewer) bool { return v.Profile != who.Profile })
@@ -488,7 +489,12 @@ type body struct {
 func (b *body) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
 	if n > 0 {
-		b.first.Do(func() { b.grant.stepped(model.StepBytes) })
+		b.first.Do(func() {
+			b.grant.stepped(model.StepBytes)
+			if b.asTV { // in our own name it says nothing about an app that is only just coming on
+				b.grant.line.do(func() { b.grant.line.awaited = time.Time{} })
+			}
+		})
 	}
 	b.n += int64(n)
 	if err != nil && b.asTV && b.ctx.Err() == nil { // not our doing: Close and a changed mind end ctx first

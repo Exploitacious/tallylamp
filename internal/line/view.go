@@ -207,7 +207,7 @@ func (l *Line) vacated(u model.ExternalUse, now time.Time) bool {
 
 // lose ends the holder's grant because another app has the line already.
 func (l *Line) lose(u model.ExternalUse) {
-	l.holder.lost, l.cut = true, time.Time{}
+	l.holder.lost, l.cut, l.awaited = true, time.Time{}, time.Time{}
 	l.revoke(model.Claim{Who: viewerOf(u)})
 	l.ends[len(l.ends)-1].To = &u
 }
@@ -219,7 +219,7 @@ func (l *Line) wasCut(g *grant, quiet time.Duration) {
 		return
 	}
 	now := time.Now()
-	l.cut, l.quiet = now, quiet
+	l.cut, l.awaited = now, now.Add(quiet)
 	l.view.soon = nil
 	for _, d := range []time.Duration{0, 300 * time.Millisecond, time.Second, 2 * time.Second, 3500 * time.Millisecond, 5 * time.Second} {
 		l.view.soon = append(l.view.soon, now.Add(d))
@@ -242,9 +242,7 @@ func (l *Line) clearFor(ctx context.Context, g *grant) (known bool, wait time.Du
 			err = ErrRevoked
 			return
 		}
-		if !l.cut.IsZero() {
-			wait = l.quiet - now.Sub(l.cut)
-		}
+		wait = l.awaited.Sub(now)
 		if l.engine == nil || !answered || l.view.bad || l.view.asOf.Before(since) {
 			return
 		}

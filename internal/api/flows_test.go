@@ -151,6 +151,96 @@ func TestPairingOverHTTP(t *testing.T) {
 	}
 }
 
+// The screen that always comes first: a grown-up says so as it is let in, or later; it travels with whoever
+// plays something there.
+func TestAScreenThatComesFirst(t *testing.T) {
+	w := newWorld(t, false)
+	start := decode[PairStart](t, w.do("POST", "/api/pair", "", SignInRequest{Screen: "Living room TV", Kind: "tv"}))
+	adult, _ := w.screen(w.sam.ID)
+	if rec := w.do("POST", "/api/pair/approve", adult, PairApprove{Code: start.Code, First: true}); rec.Code != 204 {
+		t.Fatalf("approve: %d %s", rec.Code, rec.Body)
+	}
+	tv := cookieOf(t, w.do("GET", "/api/pair/"+start.Secret, "", nil).Result().Header).Value
+	b := decode[Boot](t, w.do("GET", "/api/boot", tv, nil))
+	if !b.Screen.First {
+		t.Fatalf("%+v", b.Screen)
+	}
+	first := func(list []Screen) bool {
+		i := slices.IndexFunc(list, func(s Screen) bool { return s.ID == b.Screen.ID })
+		return i >= 0 && list[i].First
+	}
+	if !first(decode[[]Screen](t, w.do("GET", "/api/screens", adult, nil))) {
+		t.Error("not in the list of screens")
+	}
+	path, yes, no := "/api/screens/"+b.Screen.ID, true, false
+	if !first(decode[[]Screen](t, w.do("PUT", path, adult, ScreenEdit{Name: "Den TV"}))) {
+		t.Error("a new name took it away")
+	}
+	if first(decode[[]Screen](t, w.do("PUT", path, adult, ScreenEdit{First: &no}))) || !first(decode[[]Screen](t, w.do("PUT", path, adult, ScreenEdit{First: &yes}))) {
+		t.Error("not as it was set")
+	}
+	kid, kids := w.screen(w.mila.ID)
+	want(t, w.do("PUT", "/api/screens/"+kids.ID, kid, ScreenEdit{First: &yes}), 403, "adult_needed")
+	want(t, w.do("PUT", path, adult, ScreenEdit{Trust: "kid", First: &yes}), 409, "kids_screen")
+	if first(decode[[]Screen](t, w.do("PUT", path, adult, ScreenEdit{Trust: "kid"}))) {
+		t.Error("a kid's screen comes first")
+	}
+}
+
+// Whose box is at an address, and when an address tells nothing (docs/LINE.md, "Two apps on one TV").
+func TestWhichBoxAScreenIsOn(t *testing.T) {
+	w := newWorld(t, false, func(_ *Config, o *auth.Options) {
+		o.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("192.168.1.2/32")}
+	})
+	var seen model.Viewer
+	w.s.handlers["GET /api/line"] = func(rw http.ResponseWriter, _ *http.Request, who Who) error {
+		seen = who.Viewer()
+		NoContent(rw)
+		return nil
+	}
+	at := func(token, from string, headers ...string) string {
+		t.Helper()
+		req := w.request("GET", "/api/line", token, nil)
+		req.RemoteAddr = from + ":5000"
+		for i := 0; i < len(headers); i += 2 {
+			req.Header.Set(headers[i], headers[i+1])
+		}
+		if rec := w.send(req); rec.Code != 204 {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		return seen.Addr
+	}
+	now := time.Now()
+	w.s.now = func() time.Time { return now }
+	tv, _ := w.screen(w.sam.ID)
+	phone, phones := w.screen(w.sam.ID)
+	for _, c := range [][]string{
+		{"192.168.1.20", "192.168.1.20"},
+		{"192.168.1.21", "192.168.1.2", "X-Forwarded-For", "192.168.1.21"}, // through a proxy we know
+		{"", "192.168.1.3", "X-Forwarded-For", "192.168.1.22"},             // and through one we don't
+		{"", "203.0.113.9"},
+		{"", "127.0.0.1"},
+	} {
+		if got := at(tv, c[1], c[2:]...); got != c[0] {
+			t.Errorf("from %v: %q", c[1:], got)
+		}
+	}
+	// The whole house behind one address.
+	at(phone, "172.18.0.1")
+	if got := at(tv, "172.18.0.1"); got != "" {
+		t.Errorf("one address for two screens tells them apart: %q", got)
+	}
+	now = now.Add(boxFor)
+	if got := at(tv, "172.18.0.1"); got == "" {
+		t.Error("a screen that was there days ago still counts")
+	}
+	at(phone, "172.18.0.1")
+	w.s.gone(phones.ID)
+	if got := at(tv, "172.18.0.1"); got == "" {
+		t.Error("a screen that signed out still counts")
+	}
+}
+
 func TestOnlyAllowedHostsOriginsAndJSON(t *testing.T) {
 	w := newWorld(t, false, func(c *Config, _ *auth.Options) {
 		c.Hosts = []string{"tv.example.net"}

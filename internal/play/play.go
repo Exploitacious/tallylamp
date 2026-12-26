@@ -132,6 +132,11 @@ type session struct {
 	quality  model.Quality
 	joined   bool
 	take     bool
+	pressed  time.Time // when somebody asked for this; zero when the screen went on by itself
+	there    bool      // somebody is in front of it: they pressed play, or something since
+	gave     bool      // and let somebody else have the line, until they press something again
+	wished   bool      // it comes first, and was turned away because a grown-up had taken the line from it
+	same     bool      // its channel was on in another feed, and it has tried to join that
 	open     bool
 	replied  bool     // the browser knows about it
 	leaving  *session // what its screen is opening instead
@@ -161,14 +166,14 @@ type session struct {
 	here  float64   // seconds watched since the last jump
 	stood *Spot     // the last place they really watched
 
-	away    bool               // nobody has heard of the screen for awayAfter
-	next    bool               // the next episode was sent for
-	asked   bool               // "Still there?" is on its screen
-	starved bool               // it was told that the rest of the film is waiting
-	seq     int                // of the last beat
-	took    string             // the other app the try under way took the line from
-	said    int                // how far the words of this step are
-	lostTo  *model.ExternalUse // the other app that got the line
+	away    bool           // nobody has heard of the screen for awayAfter
+	next    bool           // the next episode was sent for
+	asked   bool           // "Still there?" is on its screen
+	starved bool           // it was told that the rest of the film is waiting
+	seq     int            // of the last beat
+	took    string         // the other app the try under way took the line from
+	said    int            // how far the words of this step are
+	lostTo  *model.LineUse // the TV that got the line: another app, or a screen here that comes first
 }
 
 // playing needs Player.mu. It is the source the session settled on.
@@ -224,6 +229,10 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 		if err := p.d.Recordings.StopRunning(ctx); err != nil {
 			return nil, nil, err
 		}
+	}
+	it.target = req.Target
+	if !req.Again {
+		it.pressed = now
 	}
 	return p.start(ctx, who, it, view, take)
 }
@@ -366,7 +375,7 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	now := time.Now()
 	s := &session{
 		id: random(9), token: random(24), who: who, view: view, began: now, item: it, take: take,
-		got: make(chan struct{}), opened: make(chan struct{}),
+		got: make(chan struct{}), opened: make(chan struct{}), pressed: it.pressed, there: !it.pressed.IsZero(),
 		seenAt: now, touchAt: now, beatAt: now, state: "opening",
 		run: watching{live: it.way == wayLive || it.way == wayReel || it.way == wayCatchup, dur: it.dur, pos: it.at},
 	}
