@@ -1136,6 +1136,8 @@ func (v twoVoices) make(t testing.TB) []byte {
 	args := []string{"-v", "error", "-nostdin", "-f", "lavfi", "-i", "sine=f=440:r=48000:d=" + dur, "-f", "lavfi", "-i", "sine=f=1500:r=48000:d=" + dur}
 	if v.video != nil {
 		args = append(args, "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d="+dur, "-map", "2:v", "-vf", "format=yuv420p")
+	} else {
+		args = append(args, "-mpegts_start_pid", "257") // the same numbers for the sound
 	}
 	args = append(append(args, "-map", "0:a", "-map", "1:a"), v.video...)
 	args = append(append(args, "-c:a", v.main, "-ac", "2"), v.other...)
@@ -1271,6 +1273,8 @@ func TestATrackThatIsNotSent(t *testing.T) {
 		"AAC in mono beside Dolby": {[]int{spanish, main, spanish}, "aac 1 44100", twoVoices{24, 20, keys(25), "ac3", []string{"-c:a:1", "aac", "-ac:a:1", "1", "-ar:a:1", "44100"}, 0, away, false}},
 		"LATM beside Dolby":        {[]int{spanish, main, spanish}, "aac_latm 2 48000", twoVoices{24, 20, keys(25), "ac3", []string{"-c:a:1", "aac", "-mpegts_flags", "latm"}, 0, away, false}},
 		"not in the table either":  {[]int{spanish, main, spanish}, "mp2 2 24000", twoVoices{24, 20, keys(25), "aac", []string{"-c:a:1", "mp2", "-ar:a:1", "24000", "-b:a:1", "64k"}, 0, away, true}},
+		"radio":                    {[]int{spanish, main, spanish}, "mp2 2 48000", twoVoices{24, 17, nil, "aac", mp2, 0, away, false}},
+		"radio, never":             {[]int{main}, "ac3 2 48000", twoVoices{24, 17, nil, "aac", []string{"-c:a:1", "ac3"}, 0, func(float64) bool { return false }, false}},
 		"MP2 at half the rate":     {[]int{spanish, main, spanish}, "mp2 2 24000", twoVoices{24, 20, keys(25), "aac", []string{"-c:a:1", "mp2", "-ar:a:1", "24000", "-b:a:1", "64k"}, 0, away, false}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1303,14 +1307,22 @@ func TestATrackThatIsNotSent(t *testing.T) {
 				l.names, l.durs = l.names[:len(plain.names)], l.durs[:len(plain.names)] // it may have grown
 				out := l.read(t, rd)
 				list := tstest.Streams(t, out)
-				if len(list) != 2 || list[1]["id"] != "0x102" || fmt.Sprint(list[1]["codec_name"], " ", list[1]["channels"], " ", list[1]["sample_rate"]) != tc.format {
-					t.Fatalf("%s: %d streams, the second %v", who, len(list), list[1])
+				sound := list[len(list)-1]
+				if len(list) != 1+min(len(tc.video), 1) || sound["id"] != "0x102" || fmt.Sprint(sound["codec_name"], " ", sound["channels"], " ", sound["sample_rate"]) != tc.format {
+					t.Fatalf("%s: %d streams, the last %v", who, len(list), sound)
 				}
 				tstest.Decodes(t, out, who)
 				named := map[string]bool{} // in the tables of each segment
 				look := func(b []byte) (lost int64) {
-					d := ts.NewDemuxer(&reading{fn: func(p *ts.Program, _ *ts.Unit) {
+					clock := int64(ts.NoTime)
+					d := ts.NewDemuxer(&reading{fn: func(p *ts.Program, u *ts.Unit) {
 						named[fmt.Sprint(p.Audio.PID, p.Audio.Type, p.Audio.Codec)] = true
+						if u.PCR != ts.NoTime {
+							clock = u.PCR / 300
+						}
+						if u.Kind == ts.Audio && clock != ts.NoTime && abs(u.PTS-clock) > 2*second {
+							t.Fatalf("%s: sound comes %.1f s away from its time", who, seconds(u.PTS-clock))
+						}
 					}})
 					d.Write(b)
 					d.Flush()

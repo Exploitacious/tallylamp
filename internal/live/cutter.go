@@ -901,7 +901,7 @@ func (p *piece) lacks() (out []uint16) {
 		}
 		t.last = h.pts
 	}
-	if p.prog.Audio == nil || p.prog.Video == nil || all[p.prog.Audio.PID] == nil {
+	if p.prog.Audio == nil || all[p.prog.Audio.PID] == nil {
 		return nil
 	}
 	want := min(all[p.prog.Audio.PID].heard, p.end-p.start)

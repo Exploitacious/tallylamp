@@ -247,19 +247,17 @@ func (p parts) withPicture(own *ts.Program, beside []chunk, cc ts.Continuity) ([
 				b = append(b, ts.Marker(prog.Video.PID, clockOf(u), false)...)
 			}
 		}
-		switch {
-		case !p.takes(q, u):
-			if u.PCR != ts.NoTime { // the clock of the program travels with a track that is left out
-				b = append(b, ts.Marker(prog.PCR, u.PCR, false)...)
-			}
-			return
-		case u.Kind == ts.Video && u.DTS != ts.NoTime:
+		if u.DTS != ts.NoTime && (u.Kind == ts.Video || q.Video == nil && u.Kind == ts.Audio) { // on the radio the main sound leads, also when it is left out
 			if lift == ts.NoTime {
 				lift = p.s.lifted(u.DTS)
 			}
 			next(u.DTS + lift)
 		}
-		b = append(b, u.Raw...)
+		if p.takes(q, u) {
+			b = append(b, u.Raw...)
+		} else if u.PCR != ts.NoTime { // the clock of the program travels with a track that is left out
+			b = append(b, ts.Marker(prog.PCR, u.PCR, false)...)
+		}
 	})
 	if err != nil {
 		return nil, err
