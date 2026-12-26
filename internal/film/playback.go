@@ -238,7 +238,7 @@ func (p *Playback) inFile(k mp4.Kind) []model.Track {
 			}
 		}
 		out = append(out, model.Track{ID: t.num, Kind: kind, Codec: codec, Lang: t.lang, Name: t.name, Default: t.def, Forced: t.forced,
-			HearingImpaired: t.sdh, Channels: t.channels})
+			Channels: t.channels, Role: t.role})
 	}
 	return out
 }

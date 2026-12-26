@@ -375,17 +375,13 @@ export interface Track {
   default?: boolean;
   forced?: boolean;
   /**
-   * HearingImpaired: the file marks it as made for the hard of hearing. Said only to a screen that
-   * opens the file itself.
-   */
-  hearingImpaired?: boolean;
-  /**
    * Channels of a sound track, as they are in the file.
    */
   channels?: number /* int */;
   /**
-   * Role is whom a track of a channel is for when that is not everybody: "described" for people who see badly, "hearing" for
-   * those who hear badly, "commentary", "effects", "dialogue", "emergency" or "voiceover".
+   * Role is whom a track of a channel, or of a film's file on a screen that opens it, is for when that is not everybody:
+   * "described" for people who see badly, "hearing" for those who hear badly, "commentary", "effects", "dialogue",
+   * "emergency" or "voiceover".
    */
   role?: string;
   /**

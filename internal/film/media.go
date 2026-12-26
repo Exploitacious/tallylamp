@@ -13,6 +13,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/media/mkv"
 	"github.com/Exploitacious/tallylamp/internal/media/mp4"
+	"github.com/Exploitacious/tallylamp/internal/media/ts"
 	"github.com/Exploitacious/tallylamp/internal/media/vtt"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
@@ -52,10 +53,9 @@ type track struct {
 	channels int
 	video    mp4.VideoConfig
 	raw      raw
-	num      int  // the number the file itself gives it, which its player knows it by
-	sdh      bool // marked as made for the hard of hearing
-	aside    bool // a commentary, or the picture described for who cannot see it
-	unread   bool // the reader of a player that opens the file finds no such track (reads.go)
+	num      int    // the number the file itself gives it, which its player knows it by
+	role     string // whom it is for, as in model.Track
+	unread   bool   // the reader of a player that opens the file finds no such track (reads.go)
 }
 
 // raw is how a sound track is named and configured in Matroska, the wrapping its
@@ -64,6 +64,23 @@ type raw struct {
 	id      string
 	private []byte
 	rate    float64
+}
+
+// aside says that nobody means this track who has not asked for it: a commentary, or the picture described.
+func (t *track) aside() bool { return t.role == ts.Commentary || t.role == ts.Described }
+
+// roleOf is whom a track is for, by what the file marks and by its name: many say only there that it
+// is a commentary.
+func roleOf(name string, commentary, described, hearing bool) string {
+	switch {
+	case commentary || strings.Contains(strings.ToLower(name), "commentary"):
+		return ts.Commentary
+	case described:
+		return ts.Described
+	case hearing:
+		return ts.ForHearing
+	}
+	return ""
 }
 
 // packable says whether the track's frames can go into a segment untouched.

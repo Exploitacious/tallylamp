@@ -55,10 +55,10 @@ func TestTheFileNamesItsTracksForAPlayerThatOpensIt(t *testing.T) {
 	want := []model.Track{
 		{Kind: "audio", Codec: "dts", Lang: "en", Default: true, Channels: 6},
 		{Kind: "audio", Codec: "ac3", Lang: "de", Channels: 6},
-		{Kind: "audio", Codec: "ac3", Lang: "en", Channels: 6},
+		{Kind: "audio", Codec: "ac3", Lang: "en", Channels: 6, Role: "commentary"},
 		{Kind: "audio", Codec: "truehd", Lang: "fr", Channels: 6},
 		{Kind: "text", Codec: "srt", Lang: "en"},
-		{Kind: "text", Codec: "srt", Lang: "en", HearingImpaired: true},
+		{Kind: "text", Codec: "srt", Lang: "en", Role: "hearing"},
 		{Kind: "image", Codec: "pgs", Lang: "de", Forced: true},
 	}
 	got := append(p.Audio(), p.Text()...)
@@ -94,7 +94,7 @@ func TestTheFileNamesItsTracksForAPlayerThatOpensIt(t *testing.T) {
 		t.Fatalf("a browser gets %s", web.Mode())
 	}
 	for _, x := range append(web.Audio(), web.Text()...) {
-		if x.HearingImpaired || x.Kind == "image" {
+		if x.Role != "" || x.Kind == "image" {
 			t.Errorf("a browser is named %+v", x)
 		}
 	}

@@ -301,13 +301,11 @@ type Track struct {
 	Name    string `json:"name,omitempty"`
 	Default bool   `json:"default,omitempty"`
 	Forced  bool   `json:"forced,omitempty"`
-	// HearingImpaired: the file marks it as made for the hard of hearing. Said only to a screen that
-	// opens the file itself.
-	HearingImpaired bool `json:"hearingImpaired,omitempty"`
 	// Channels of a sound track, as they are in the file.
 	Channels int `json:"channels,omitempty"`
-	// Role is whom a track of a channel is for when that is not everybody: "described" for people who see badly, "hearing" for
-	// those who hear badly, "commentary", "effects", "dialogue", "emergency" or "voiceover".
+	// Role is whom a track of a channel, or of a film's file on a screen that opens it, is for when that is not everybody:
+	// "described" for people who see badly, "hearing" for those who hear badly, "commentary", "effects", "dialogue",
+	// "emergency" or "voiceover".
 	Role string `json:"role,omitempty"`
 	// Page is that of teletext, or the number of a caption service (codec "cea708", or "cea608" where 1 is CC1 and 3 is CC3).
 	Page int `json:"page,omitempty"`

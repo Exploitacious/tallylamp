@@ -117,7 +117,7 @@ func fromProbe(b []byte) (*media, error) {
 			continue
 		}
 		t := &track{id: s.Index + 1, codec: s.Codec, lang: text.Lang(s.Tags.Language), name: clean(s.Tags.Title), def: s.Disp.Default == 1, forced: s.Disp.Forced == 1, channels: s.Channels}
-		t.num, t.sdh, t.aside = s.Index, s.Disp.Hearing == 1, s.Disp.Comment == 1 || s.Disp.Visual == 1 || commentary(t.name)
+		t.num, t.role = s.Index, roleOf(t.name, s.Disp.Comment == 1, s.Disp.Visual == 1, s.Disp.Hearing == 1)
 		if n, err := strconv.ParseInt(s.ID, 0, 32); err == nil { // "0x100" in a transport stream: its PID
 			t.num = int(n)
 		}
