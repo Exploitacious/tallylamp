@@ -39,6 +39,8 @@ func TestWhatNeedsListeningTo(t *testing.T) {
 	}
 	w.c.Hear(ctx, src, model.Ear{Bytes: 100}) // nothing could be made out: it may be tried again
 	next(w.c.Nameless, true)
+	w.c.Hear(ctx, src, model.Ear{Shown: "fr", Bytes: 100}) // of no use to who reads no French
+	next(w.c.Nameless, true)
 	w.c.Hear(ctx, src, model.Ear{Heard: "ko", Sure: true, Bytes: 100})
 	next(w.c.Nameless, false)
 

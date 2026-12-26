@@ -46,9 +46,6 @@ type Ear struct {
 	Bytes int64  `json:"bytes,omitempty"` // of the file that was listened to: another file, other findings
 }
 
-// Unknown says that it could tell neither what is spoken nor what is written.
-func (e *Ear) Unknown() bool { return e.Heard == "" && e.Shown == "" }
-
 // Sound is one sound track. Lang is a two-letter code where there is one.
 type Sound struct {
 	Codec    string `json:"codec"`

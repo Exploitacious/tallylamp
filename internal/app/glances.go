@@ -45,6 +45,11 @@ const (
 
 	// What could not be made out stays unknown this long.
 	listenAgain = 180 * 24 * time.Hour
+
+	// The provider says that every connection is in use: somebody the line cannot see has the
+	// account, which says nothing about the file. It is left this long, so that a file that is
+	// always answered so does not hold up the job.
+	busyAgain = time.Hour
 )
 
 // glances is the job. Everything it needs from the house is a function, so that a night can be
@@ -132,10 +137,16 @@ func (g *glances) step(ctx context.Context) time.Duration {
 		g.since = time.Time{}
 		return glanceLook
 	}
-	g.at.Done++
 	if g.at.Leave == nil {
 		g.at.Leave = map[model.SourceID]int64{}
 	}
+	if errors.Is(err, model.ErrLineBusy) {
+		g.since = time.Time{}
+		g.at.Leave[d.Row] = now.Add(busyAgain).Unix()
+		g.saved(g.at)
+		return glanceLook
+	}
+	g.at.Done++
 	switch {
 	case err == nil:
 		g.fails = 0
@@ -178,6 +189,9 @@ func (g *glances) hear(ctx context.Context, d catalog.Doubt, now time.Time) time
 		mark(listenAgain) // known now, or as unknown as before
 	case taken || errors.Is(err, errLater):
 		delete(g.at.Heard, d.Row)
+		g.since = time.Time{}
+	case errors.Is(err, model.ErrLineBusy):
+		mark(busyAgain)
 		g.since = time.Time{}
 	case errors.Is(err, film.ErrInUse): // somebody has it: the mark above leaves it a few days
 	case errors.Is(err, recognize.ErrCannot) || errors.Is(err, recognize.ErrMissing):

@@ -116,7 +116,7 @@ func (h *hall) restart() {
 		return func(leave func(model.SourceID) bool) (catalog.Doubt, bool) {
 			for n := range h.films {
 				src := row(n)
-				if e, heard := h.ears[src]; h.read[src] != known || leave(src) || heard && !e.Unknown() {
+				if e, heard := h.ears[src]; h.read[src] != known || leave(src) || heard && (e.Heard != "" || e.Shown == "en") {
 					continue
 				}
 				return doubt(n), true
@@ -382,5 +382,50 @@ func TestAListenEndsWithTheNight(t *testing.T) {
 	h.at = time.Date(2026, 12, 24, 7, 0, 0, 0, home)
 	if _, _, ok := h.g.take(t.Context()); ok {
 		t.Error("taken at seven")
+	}
+}
+
+// The provider answering that every connection is in use says nothing about a file: the line is
+// somebody's. Nothing is left for long, nothing counts against the provider, and the job waits for
+// calm before it tries again, another title first.
+func TestAProviderThatIsInUse(t *testing.T) {
+	// As the film store gives it.
+	err := &film.WaitError{For: "line", Err: fmt.Errorf("film: opening: %w", model.ErrLineBusy)}
+	for _, glanced := range []bool{false, true} {
+		h := newHall(t, 20)
+		at, tried := []time.Time(nil), map[model.SourceID]bool{}
+		for n := range 20 {
+			h.read[row(n)] = !glanced
+		}
+		h.fail = func(int) error { return err }
+		if glanced {
+			h.g.glance = func(_ context.Context, d catalog.Doubt) error {
+				at, tried[d.Row] = append(at, h.at), true
+				return err
+			}
+		}
+		h.night()
+		marks := h.saves.Heard
+		if glanced {
+			marks = h.saves.Leave
+		} else {
+			at = h.listens
+			for n := range h.places {
+				tried[row(n)] = true
+			}
+		}
+		if len(at) <= glanceTired || len(tried) < 5 || h.g.fails != 0 || h.g.at.Done != 0 {
+			t.Errorf("glanced %v: %d tries of %d titles, %d failures, %d done", glanced, len(at), len(tried), h.g.fails, h.g.at.Done)
+		}
+		for i := 1; i < len(at); i++ {
+			if at[i].Sub(at[i-1]) < glanceCalm {
+				t.Fatalf("glanced %v: tried again after %v", glanced, at[i].Sub(at[i-1]))
+			}
+		}
+		for src, until := range marks {
+			if left := time.Unix(until, 0).Sub(at[len(at)-1]); left > busyAgain {
+				t.Errorf("glanced %v: %s is left for %v", glanced, src, left)
+			}
+		}
 	}
 }

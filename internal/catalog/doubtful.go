@@ -29,11 +29,13 @@ func (c *Catalog) Doubtful(leave func(model.SourceID) bool) (Doubt, bool) {
 }
 
 // Nameless is the next title of which only listening can tell: its file was read and names no
-// language for its sound, and it was never listened to, or nothing could be made out then.
+// language for its sound, and it was never listened to, or nothing could be made out then that
+// is of use here: subtitles in the picture that nobody of this household reads are not.
 func (c *Catalog) Nameless(leave func(model.SourceID) bool) (Doubt, bool) {
+	langs := c.Current().Settings.Languages
 	return c.doubt(func(x *model.Copy) bool {
 		f := c.Facts(x.Source)
-		return copies.Nameless(f) && (f.Ear == nil || f.Ear.Unknown()) && !leave(x.Source)
+		return copies.Nameless(f) && (f.Ear == nil || f.Ear.Heard == "" && !copies.Understood(f.Ear.Shown, langs)) && !leave(x.Source)
 	})
 }
 
