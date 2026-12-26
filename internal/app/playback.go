@@ -174,7 +174,7 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 func (p *Playback) Run(ctx context.Context) {
 	defer p.stop()
 	var wg sync.WaitGroup
-	for _, run := range []func(context.Context){p.play.Run, p.keep.Run, p.room.run, p.room.askProvider, p.logLine, p.careForScreens} {
+	for _, run := range []func(context.Context){p.play.Run, p.keep.Run, p.room.run, p.room.askProvider, p.room.askEnds, p.logLine, p.careForScreens} {
 		wg.Go(func() { run(ctx) })
 	}
 	wg.Wait()

@@ -209,6 +209,9 @@ Browsing, in detail:
   `ends` is when the card is over (events and programs): a screen keeps a card a newer answer leaves out until then. `about` on a program is the key of the film or show that is on, where the server knows it: what was said of
   that title is said of the card.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
+- `House.expires` (read only) is when the subscription ends, by the provider's own account: with `TALLYLAMP_PROVIDER_USERNAME` behind Dispatcharr,
+  whose own logins say "90 days from now", or a panel's own login otherwise. Left out while nothing is said. Grown-ups get a `notice` two weeks and again
+  three days before it, once on each of their screens, and once on closed ones that are told things (`/api/push`).
 - `House.ear` (read only) says in a sentence why the server cannot listen at night to films whose files name no language; empty when it can. What it found is in a copy's `facts.ear`: `heard` (a language), `sure`
   (often enough to count: twice for a language of the household, at three of four places for another), `shown` (subtitles burned into the picture), `text` (other words there).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.

@@ -61,6 +61,10 @@ type connection struct {
 	plain    atomic.Bool      // not Dispatcharr
 	login    login            // what the provider makes of its own login
 
+	payer   *upstream.Client // the provider's own login, whatever the engine: asked when the subscription ends
+	ends    atomic.Int64     // when the subscription ends, unix; 0 while nobody said
+	endsDue time.Time        // when to ask again; only askEnds touches it
+
 	tvWorks   atomic.Bool
 	tvProblem atomic.Pointer[string]
 }
@@ -95,11 +99,14 @@ func (r *engineRoom) connect(src store.Source, name func(model.SourceID) (string
 	// Behind Dispatcharr the provider's numbers are known only with its key.
 	at := r.info
 	c.keyless = at.URL != "" && at.Username != "" && c.engine == nil
-	if at.URL != "" && at.Username != "" && c.engine != nil {
+	if at.URL != "" && at.Username != "" {
 		cfg := r.dial
 		cfg.URL, cfg.Home, cfg.Username, cfg.Password, cfg.UserAgent = at.URL, r.homes.at(at.URL), at.Username, at.Password, upstream.DefaultUserAgent
-		if c.provider, err = upstream.New(cfg); err != nil {
+		if c.payer, err = upstream.New(cfg); err != nil {
 			return nil, err
+		}
+		if c.engine != nil {
+			c.provider = c.payer
 		}
 	}
 	if src.TVUsername != "" && src.TVPassword != "" {

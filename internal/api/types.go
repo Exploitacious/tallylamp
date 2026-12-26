@@ -1295,6 +1295,9 @@ type House struct {
 	// few seconds, so that pages say more and people can be searched for, and look and listen
 	// into foreign ones at night.
 	Details bool `json:"details"`
+	// Expires is when the subscription ends, unix seconds, by the provider's own account; left
+	// out when it has not said (behind Dispatcharr only the provider's own login does). Read only.
+	Expires int64 `json:"expires,omitempty"`
 	// Ear is why the house cannot listen to films whose files name no language, in a sentence;
 	// empty when it can. Never saved.
 	Ear string `json:"ear,omitempty"`

@@ -1435,6 +1435,11 @@ export interface House {
    */
   details: boolean;
   /**
+   * Expires is when the subscription ends, unix seconds, by the provider's own account; left
+   * out when it has not said (behind Dispatcharr only the provider's own login does). Read only.
+   */
+  expires?: number /* int64 */;
+  /**
    * Ear is why the house cannot listen to films whose files name no language, in a sentence;
    * empty when it can. Never saved.
    */

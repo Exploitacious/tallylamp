@@ -85,6 +85,8 @@ type Parts struct {
 	Regrouped func()
 	// Push tells screens things while Tallylamp is closed on them; nil: nobody is told.
 	Push PushService
+	// Expires is when the provider subscription ends; zero when nobody has said.
+	Expires func() time.Time
 	// Find is the key of what somebody most likely means by a name.
 	Find func(ctx context.Context, who Who, text string) (key string, ok bool)
 	// OnNow is the program on a channel at a moment.

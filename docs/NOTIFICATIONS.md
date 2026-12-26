@@ -8,6 +8,7 @@
 switch is in Settings, This screen. It is off until somebody presses it, and the browser asks once more by itself.
 
 - Reminders go to every closed screen of that person that asked for it. "Tell me when it's free" and "Tell me when it's here" go to the screen where it was asked.
+- "The TV subscription ends in 14 days" (and again three days before) goes to every grown-up's closed screen that asked for it.
 - "*Jeopardy* records at 7:00 but the living room TV has the line." goes to every grown-up's closed screen that asked for it. Whoever opens Tallylamp before the start finds the question there.
 - A press on the message opens the channel, the game or the film.
 - Kids' screens get none, and neither does a shared screen while a kid is on it.

@@ -229,6 +229,9 @@ func (s *Server) Run(ctx context.Context) {
 		if err := s.remind(ctx); err != nil && ctx.Err() == nil {
 			s.log.Error("reminders", "err", err)
 		}
+		if err := s.warnExpiry(ctx); err != nil && ctx.Err() == nil {
+			s.log.Error("the subscription's end", "err", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

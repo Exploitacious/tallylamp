@@ -110,6 +110,9 @@ Connection, under "What is in the files":
   have been played.
 - **From this server, for every copy.** Any other Xtream server is simply asked.
 
+The provider's login also says **when the subscription ends**, which Settings, Connection shows, and grown-ups hear of two
+weeks and three days before. Dispatcharr's own logins cannot: they always say 90 days from now.
+
 ## Listening at night
 
 Many files do not say which language is spoken in them. With "Learn more about movies and shows" on (Settings, Storage
