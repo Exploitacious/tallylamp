@@ -208,6 +208,7 @@ export class Room {
     this.house = {
       languages: ['en'],
       countries: ['US', 'UK', 'CA'],
+      numbers: '',
       market: 'Portland OR',
       zone: 'America/Los_Angeles',
       reelHours: 3,

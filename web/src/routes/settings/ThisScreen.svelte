@@ -5,6 +5,7 @@
   import { push, type Told } from '../../lib/push.svelte';
   import { Button, Field, Select, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
+  import ScreenLocks from './ScreenLocks.svelte';
   import { first, trustOptions } from './trust';
   import { later } from '../../lib/api/later';
 
@@ -117,6 +118,7 @@
     </Item>
   </section>
 {/if}
+{#if adult}<ScreenLocks />{/if}
 <section>
   <h2 class="t-head">How it draws</h2>
   <Item id="tv">

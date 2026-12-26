@@ -11,7 +11,7 @@ export interface Slices {
 export function slice(all: readonly Scope[]): Slices {
   const out: Slices = { mine: [], lists: [], kinds: [], countries: [], groups: [] };
   for (const s of all) {
-    if (s.id.startsWith('list:')) out.lists.push(s);
+    if (s.id.startsWith('list:') || s.kind === 'house') out.lists.push(s);
     else if (s.kind === 'personal' || s.kind === 'lineup') out.mine.push(s);
     else if (s.kind === 'country') out.countries.push(s);
     else if (s.kind === 'group') out.groups.push(s);

@@ -12,6 +12,7 @@ import type {
 } from '../src/lib/api/types';
 import { COUNTRIES_FOUND, LANGUAGES_FOUND, MARKETS_FOUND } from './catalog.ts';
 import { now, nowMs } from './clock.ts';
+import { locksOf } from './edits.ts';
 import { ACCEPTED, NO_CONTENT, notHere, Refuse, type Call, type Route } from './routes.ts';
 import { id, type Room } from './state.ts';
 
@@ -95,6 +96,7 @@ function boot(r: Room): Boot {
     ...(b.profile ? { profile: x.profiles.find((p) => p.id === r.profile.id) ?? x.profiles[0]! } : {}),
     features: { ...b.features, ...(r.profile.kind === 'adult' ? { engineAdmin: 'http://panel.example:9191' } : {}) },
     demo: false,
+    locks: locksOf(r),
   };
 }
 

@@ -8,7 +8,8 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { api, data, invalidate, notices, session, type Card } from '../lib/api';
+  import { api, invalidate, notices, session, type Card } from '../lib/api';
+  import { laterData } from '../lib/api/later';
   import type { SeriesFind, SeriesRule, SeriesShow, SeriesShowing, SeriesTry } from '../lib/api/types';
   import { clock } from '../lib/clock.svelte';
   import { clockTime, midway, when } from '../lib/format/time';
@@ -163,7 +164,7 @@
     busy = true;
     try {
       const s = editing ? await ask.change(editing, rule) : await ask.add(rule);
-      data.series().patch((all) => [...all.filter((x) => x.id !== s.id), s]);
+      laterData.series().patch((all) => [...all.filter((x) => x.id !== s.id), s]);
       invalidate('recordings', 'series', 'library', 'program');
       open = false;
       notices.say(s.say, { kind: 'good' });

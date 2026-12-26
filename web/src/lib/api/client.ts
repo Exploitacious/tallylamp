@@ -119,7 +119,7 @@ export async function call<R>(
     if (res.status === 409 && /^play(?:\/[^/]+\/seek)?$/.test(path)) throw new ConflictError(data as T.Conflict);
     const err = (data as T.Error | undefined)?.error;
     // A grown-up's PIN is all it takes: asked for here, so that whoever asked just gets the answer.
-    if (/lock/.test(err?.code ?? '') && (await (await import('./later')).asked(err!, method, body)))
+    if (err?.code.includes('lock') && (await (await import('./later')).asked(err, method, body)))
       return await call<R>(method, path, query, body, opts, headers);
     throw new ApiError(
       res.status,
@@ -147,6 +147,8 @@ export const put = <R>(path: string, body?: unknown, o: CallOptions = {}) => cal
 export const del = <R>(path: string, o: CallOptions = {}) => call<R>('DELETE', path, undefined, undefined, o);
 
 export interface GuideQuery {
+  /** Only channels without listings. */
+  bare?: boolean;
   scope: string;
   offset?: number;
   limit?: number;
@@ -208,7 +210,6 @@ export const api = {
     get<T.TitlePage>(`titles/${key(k)}`, { on: await (await able()).capsWords() }, o),
   search: (q: string, all = false, o?: CallOptions) => get<T.Results>('search', { q, all }, o),
   library: (o?: CallOptions) => get<T.Library>('library', undefined, o),
-  history: (before?: number, o?: CallOptions) => get<T.History>('history', { before }, o),
 
   setFavorite: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`favorites/${key(k)}`, undefined, o) : del<void>(`favorites/${key(k)}`, o),
@@ -232,7 +233,6 @@ export const api = {
     put<T.Scope>(`lists/${id(list)}`, { name, keys }, o),
 
   recordings: (o?: CallOptions) => get<T.Recording[]>('recordings', undefined, o),
-  series: (o?: CallOptions) => get<T.Series[]>('series', undefined, o),
 
   /**
    * Throws `ConflictError` when someone else has the line. The grant itself may take a few seconds. A screen has one session, so

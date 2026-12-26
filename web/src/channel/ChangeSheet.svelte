@@ -1,0 +1,191 @@
+<script lang="ts">
+  import { data } from '../lib/api';
+  import { laterData } from '../lib/api/later';
+  import { change, changeMany, restore } from '../lib/channels/edit';
+  import { changes, moved } from '../lib/channels/words';
+  import { Button, Chips, Field, menu, Plate, Sheet, Skeleton, Stepper, Switch } from '../lib/ui';
+  import PickChannel from './PickChannel.svelte';
+
+  /** What this house calls a channel, its number and logo, when its programs are on, and whether it asks for a PIN. */
+  interface Props {
+    open: boolean;
+    of: string | undefined;
+  }
+  let { open = $bindable(), of }: Props = $props();
+
+  const page = $derived(open && of ? data.channel(of) : undefined);
+  const c = $derived(page?.data);
+  const groups = $derived(open ? laterData.groups().data?.groups.filter((g) => g.kind === 'house') : undefined);
+  const inside = $derived((groups ?? []).filter((g) => g.keys?.includes(of ?? '')).map((g) => g.id));
+
+  let name = $state<string>();
+  let number = $state<string>();
+  let logo = $state<'' | 'channel' | 'address'>('');
+  let address = $state('');
+  let busy = $state(false);
+  $effect(() => {
+    void of;
+    if (!open) return;
+    name = number = undefined;
+    logo = '';
+    address = '';
+  });
+  const title = $derived(c?.card.title ?? '');
+  const told = $derived(changes(c?.edit, c?.was));
+  const nameNow = $derived(name ?? title);
+  const numberNow = $derived(number ?? String(c?.card.number ?? ''));
+  const dirty = $derived(
+    !!c && (nameNow.trim() !== title || Number(numberNow) !== (c.card.number ?? 0)) && /^\d{0,5}$/.test(numberNow),
+  );
+  async function run(work: () => Promise<boolean>) {
+    busy = true;
+    const ok = await work();
+    busy = false;
+    return ok;
+  }
+  async function save() {
+    if (!of || !c || !dirty) return;
+    const next = nameNow.trim();
+    const set = {
+      ...(next !== title ? { name: next } : {}),
+      ...(Number(numberNow) !== (c.card.number ?? 0) ? { number: Number(numberNow) } : {}),
+    };
+    if (await run(() => change(of, set, next && next !== title ? `It is called ${next} now.` : undefined)))
+      name = number = undefined;
+  }
+  const setLogo = async (v: string) => {
+    if (of && (await run(() => change(of, { logo: v })))) logo = '';
+  };
+  function logos(at: Element) {
+    menu.open(
+      [
+        { label: 'Its own', checked: !c?.edit?.logo, run: () => void setLogo('') },
+        { label: 'That of another channel', run: () => (logo = 'channel') },
+        { label: 'A picture from an address', run: () => (logo = 'address') },
+        { label: 'None', checked: c?.edit?.logo === 'none', run: () => void setLogo('none') },
+      ],
+      { at, title: 'Logo' },
+    );
+  }
+  const into = (ids: string | string[]) => {
+    if (!of) return;
+    const now = [ids].flat();
+    const more = now.filter((g) => !inside.includes(g));
+    const less = inside.filter((g) => !now.includes(g));
+    void run(() => changeMany({ keys: [of], set: {}, into: more, outOf: less }));
+  };
+</script>
+
+<Sheet bind:open title="Change this channel" size="s">
+  {#if c && of}
+    <div class="all">
+      <div class="head">
+        <Plate name={title} logo={c.card.logo} plate={c.card.plate} hue={c.card.hue} width={6} />
+        <div>
+          <p class="t-head">{title}</p>
+          <p class="t-small ink-2">{told.length ? told.join(', ') : 'As the provider has it'}</p>
+        </div>
+      </div>
+      <form onsubmit={(e) => (e.preventDefault(), void save())}>
+        <Field value={nameNow} oninput={(e) => (name = e.currentTarget.value)} label="Name" maxlength={60} />
+        <Field
+          value={numberNow}
+          oninput={(e) => (number = e.currentTarget.value.replace(/\D/g, ''))}
+          label="Number"
+          inputmode="numeric"
+          maxlength={5}
+          hint="Another channel that has it gets the one that is free."
+        />
+        <Button kind="primary" type="submit" disabled={!dirty} {busy}>Save</Button>
+      </form>
+      <div class="row">
+        <span class="t-label">Logo</span>
+        <Button size="s" onclick={(e) => logos(e.currentTarget)}>Change the logo</Button>
+      </div>
+      {#if logo === 'channel'}
+        <PickChannel label="Whose logo" but={of} onpick={(x) => void setLogo(x.key)} />
+      {:else if logo === 'address'}
+        <form onsubmit={(e) => (e.preventDefault(), void setLogo(address))}>
+          <Field
+            bind:value={address}
+            label="Address of the picture"
+            type="url"
+            hint="It is fetched once and kept here."
+            data-autofocus
+          />
+          <Button type="submit" disabled={!address.trim()} {busy}>Use it</Button>
+        </form>
+      {/if}
+      <Stepper
+        value={c.edit?.shift ?? 0}
+        label="Its programs begin"
+        note="For listings that are off by a while."
+        min={-720}
+        max={720}
+        step={15}
+        words={moved}
+        onchange={(v) => void run(() => change(of, { shift: v }))}
+      />
+      <Switch
+        checked={!!c.edit?.locked}
+        label="Locked"
+        note={c.lockedBy?.length
+          ? `${c.lockedBy.join(', ')} is locked, and this channel with it.`
+          : "Needs a grown-up's PIN on shared screens and for kids."}
+        onchange={(on) => void run(() => change(of, { locked: on }))}
+      />
+      {#if groups?.length}
+        <div class="groups">
+          <span class="t-label">In these groups</span>
+          <Chips
+            label="Groups for everybody"
+            wrap
+            chips={groups.map((g) => ({ value: g.id, label: g.name }))}
+            value={inside}
+            onchange={into}
+          />
+        </div>
+      {/if}
+    </div>
+  {:else}
+    <Skeleton h="12rem" />
+  {/if}
+  {#snippet actions()}
+    {#if of && (c?.edit || told.length)}
+      <Button kind="quiet" {busy} onclick={() => void run(() => restore(of, c?.was?.name ?? title))}>
+        Back to the original
+      </Button>
+    {/if}
+    <Button onclick={() => (open = false)}>Done</Button>
+  {/snippet}
+</Sheet>
+
+<style>
+  .all {
+    display: grid;
+    gap: var(--s16);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--s12);
+  }
+  form {
+    display: grid;
+    gap: var(--s12);
+    justify-items: start;
+  }
+  form > :global(:not(button)) {
+    width: 100%;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s12);
+  }
+  .groups {
+    display: grid;
+    gap: var(--s8);
+  }
+</style>

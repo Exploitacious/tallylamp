@@ -1,16 +1,16 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { playCard } from '../../lib/actions';
-  import { api, ApiError, data, invalidate, marks, notices, session, type HistoryItem } from '../../lib/api';
+  import { ApiError, invalidate, marks, notices, session, type HistoryItem } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { clockTime, left, span } from '../../lib/format/time';
   import { episodeCode } from '../../lib/format/words';
   import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton } from '../../lib/ui';
   import { byDay, lastWeek, weekIsShort } from './days';
   import Head from './Head.svelte';
-  import { later } from '../../lib/api/later';
+  import { later, laterData } from '../../lib/api/later';
 
-  const newest = data.history();
+  const newest = laterData.history();
   /** Everything older than the newest page. */
   let older = $state.raw<HistoryItem[]>([]);
   let more = $state<boolean>();
@@ -37,7 +37,7 @@
     busy = true;
     problem = undefined;
     try {
-      const h = await api.history(end.at);
+      const h = await later.history(end.at);
       older = [...older, ...h.items];
       more = h.more;
     } catch (err) {

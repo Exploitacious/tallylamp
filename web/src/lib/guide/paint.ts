@@ -544,7 +544,11 @@ export class Painter {
     const at = this.at;
     const active = at?.row === i && !at.head && at.s === c.s;
 
-    const title = p ? p.t : c.bare ? `${channel.name}, no listings` : 'No listings';
+    const title = p
+      ? p.t
+      : c.bare
+        ? `${channel.name}, ${channel.lock === 'shut' ? 'locked' : 'no listings'}`
+        : 'No listings';
     if (b.title.data !== title) b.title.data = title;
     const f = p?.f ?? 0;
     const words = f & 2 ? 'Live' : f & 16 ? 'Premiere' : f & 1 ? 'New' : '';

@@ -36,6 +36,8 @@ export const later = {
   guideOptions: (k: string, words: string, o?: CallOptions) =>
     get<T.GuideOption[]>(`channels/${key(k)}/guide`, words ? { q: words } : undefined, o),
   lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
+  history: (before?: number, o?: CallOptions) => get<T.History>('history', { before }, o),
+  series: (o?: CallOptions) => get<T.Series[]>('series', undefined, o),
   push: (o?: CallOptions) => get<T.PushState>('push', undefined, o),
   savePush: (p: T.PushRequest, o?: CallOptions) => put<void>('push', p, o),
   dropPush: (o?: CallOptions) => del<void>('push', o),
@@ -118,6 +120,8 @@ export const asked = async (err: T.ErrorBody, method: string, body: unknown): Pr
 const SECOND = 1000;
 /** Answers that only the settings and a channel's page ask for: like `data`, loaded with those. */
 export const laterData = {
+  series: () => resource('series', later.series, { keep: 'later', fresh: 60 * SECOND }),
+  history: () => resource('history', (o) => later.history(undefined, o), { keep: 'later', fresh: 20 * SECOND }),
   guides: () => resource('guides', later.guides, { keep: false, fresh: 5 * SECOND }),
   guideOptions: (key: string, words: string) =>
     resource(`guide-options/${key}/${words}`, (o) => later.guideOptions(key, words, o), {

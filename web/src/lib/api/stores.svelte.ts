@@ -569,7 +569,7 @@ export const STALE: Record<string, string[]> = {
   taste: ['taste', 'home', 'shelves', 'title', 'browse'],
   prefs: [],
   screens: ['screens'],
-  channels: ['guide', 'scopes', 'home', 'library', 'channel', 'groups', 'recordings'],
+  channels: ['library', 'home', 'guide', 'scopes', 'channel', 'groups'],
 };
 
 export function wire(): () => void {

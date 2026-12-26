@@ -1,6 +1,8 @@
 <script lang="ts">
   import { ApiError, invalidate, session } from '../api';
   import { later } from '../api/later';
+  import { closesIn } from '../channels/words';
+  import { clock } from '../clock.svelte';
   import { PinPad, Sheet } from '../ui';
 
   interface Props {
@@ -15,17 +17,22 @@
 
   async function tried(pin: string) {
     try {
-      await later.unlock({ pin, what, ...(key ? { key } : {}) });
+      const wait = closesIn(await later.unlock({ pin, what, ...(key ? { key } : {}) }), clock.now());
+      if (wait) setTimeout(look, wait + 1000);
     } catch (err) {
       if (err instanceof ApiError) return err.message;
       throw err;
     }
     right = true;
     open = false;
-    void session.refresh(); // what is open now, and what is on the line
+    look();
+    return undefined;
+  }
+  /** What is open has changed: by the PIN, or because its time is over. */
+  function look() {
+    void session.refresh();
     if (what === 'channels')
       invalidate('guide', 'home', 'scopes', 'channel', 'recordings', 'library', 'events', 'search');
-    return undefined;
   }
 </script>
 
