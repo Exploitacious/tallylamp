@@ -10,8 +10,14 @@ export const other = { name: 'Lumen', rows: /^US - LUMEN (UHD\+|UHD|HD)\b/ };
 /** Has a nightly talk show and, on one of its rows, an archive. */
 export const nightly = { name: 'Marigold', rows: /^US - MARIGOLD (UHD\+|UHD|HD)\b/ };
 
-/** Channels whose sound goes from 5.1 to stereo and back every 12 s, in Dolby and in AAC, and one in HDR. */
-export const studio = { dolby: 'Harvest Stage', aac: 'Tidewater Hall', hdr: 'Aurora Ultra' };
+/** Channels whose sound goes from 5.1 to stereo and back every 12 s, in Dolby and in AAC, one in HDR, one in 1080i with three languages, and one in MPEG-2. */
+export const studio = {
+  dolby: 'Harvest Stage',
+  aac: 'Tidewater Hall',
+  hdr: 'Aurora Ultra',
+  fields: 'Lantern Square',
+  old: 'Copper Gate',
+};
 
 /** An English film: in an MP4 file, which plays as it is, or in an MKV, which is cut as it arrives. */
 export async function film(panel: Panel, ext: 'mp4' | 'mkv' = 'mp4'): Promise<string> {

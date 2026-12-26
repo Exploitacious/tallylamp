@@ -300,6 +300,9 @@ type LiveScreen interface {
 	// moment it exists; with skip it gets only what changed, which keeps a playlist
 	// of several hours to a few hundred bytes. Both waits end by themselves.
 	PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip bool) error
+	// PlaylistWith is PlaylistFor with one of the sound tracks alone, by its Track.ID, for a player that takes the
+	// stream as it came and cannot choose among several in it. Where a segment does not have it, it has the main sound.
+	PlaylistWith(ctx context.Context, w io.Writer, sound int, msn int64, skip bool) error
 	// Behind is where to begin, in seconds from the live edge.
 	Behind() float64
 	// Main is the first playlist for a player that has to be told beforehand what it gets; it

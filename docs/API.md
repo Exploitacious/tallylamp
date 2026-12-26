@@ -88,7 +88,7 @@
 | GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys |
 | POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins and keys alone |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
-| GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8` |
+| GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8`. With `Caps.ts` a channel's segments are the transport stream as it came, and `index.m3u8?sound={id}` is the same with one sound track alone |
 | GET `/m/{token}/file` | Range | media file as it is |
 | GET `/m/{token}/text/{n}.vtt` | | subtitles |
 | GET `/img/{id}/{width}` | widths 96, 160, 240, 360, 500, 780, 1280 | image, immutable; 204 when there is none to be had, good for as long as it is not tried again |
@@ -123,6 +123,18 @@ Playing, in detail:
   its `target`. `title` never repeats that the place is saved; `saved` says it.
 - `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.
+- `Caps.ts` asks for a channel (live, catch-up, recording) as it came: HLS whose segments are the provider's transport stream with every sound track, DVB subtitles, teletext and the ATSC caption service
+  descriptor, never fragments of MP4. `interlaced`, `mpeg2`, `avc10`, `hevc`, `hevc10`, `hdr`, `ac3`, `eac3` and `mp2` say what the screen can do with it. A picture it lacks is converted, and sound it
+  lacks is replaced when it is the main track; everything else still comes along. With `quality` 720, 480 or audio it gets the main sound only, like everybody else. `PlayRequest.safe` has the
+  picture and the main sound converted, for this screen alone, and for this source until the server starts again.
+- `index.m3u8?sound={id}`, with the `id` of a track in `comes.audio`, lists the same segments, at the same times, with that sound track alone beside the picture and the subtitles. It is for players that cannot choose
+  among several in one stream: Media3's HLS source plays one sound track of a transport stream and picks it by its format, not by what is the main one. Asking for another language is loading the other playlist where the
+  first one was; the picture is the same. A segment that lacks the track has the main sound.
+- `comes.audio` and `comes.text` (and `Session.audio`, `Session.text`) name all tracks of a channel or recording. `id` is the PID of the stream a track is in, `role` whom it is for, `page` a teletext page or a
+  caption service. The main sound is first and has `default`; a screen without `ts` gets that one alone. Text of kind "text" without a `url` is teletext or captions in the picture: names, for a player that reads
+  them from the stream. The names come from the sender's tables, and `channels` from the sound itself.
+- `comes.rate` (and `Session.rate`) is how many different pictures a second reach the screen, 59.94 for 1080i whoever weaves its fields: what a display is to be switched to. `quality.fps` stays what the sender counts, with
+  `interlace` beside it.
 
 Getting to a picture, in detail:
 

@@ -4,6 +4,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A channel is written as it comes: 1080i, MPEG-2 and 10 bit pictures, every sound track, subtitles as pictures, teletext, and what the sender says about them. A screen with a player of its own (`Caps.ts`) gets exactly that, and
+  picks its language itself. For a browser the picture is made anew only when it needs that, for that browser alone: 1080i at 50 or 60 pictures a second as before, and nothing is converted while only a TV watches. Recordings
+  and reels from before play on.
+- The first picture of a channel is there earlier, because the first piece of it is half as long: about 0.15 s for a channel that plays as it comes.
+- When a screen could not show a channel, the channel was converted for everybody from then on. Now it is converted for that screen.
+- `Session.audio` and `comes.audio` name all sound tracks of a channel with their language, channels and whom they are for, `comes.text` the subtitles, teletext and caption services, and `rate` how many pictures a second
+  really reach the screen: 59.94 for 1080i, not 29.97.
+- A channel whose clock began anew in the very first picture of a segment lost two pictures there when it was converted.
+- Where a station sends Dolby sound without saying more about it and AAC in another language, the station's own language is played.
 - Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
   80 titles at most a night) and looks for subtitles burned into the picture. The title page says how it is known: "Korean, by the sound of it, with English subtitles in the picture". What is spoken in a
   language of yours plays as heard, what has no sound or subtitles you can follow leaves the lists, and what it cannot tell stays as before. Only English words can be read in the picture.

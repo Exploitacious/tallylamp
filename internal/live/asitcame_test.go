@@ -253,6 +253,36 @@ func TestWhatATelevisionLacks(t *testing.T) {
 		tstest.Decodes(t, out, "without "+name)
 		rd.Close()
 	}
+	// A player that cannot choose within the stream asks for one of them, and gets the others when it asks again.
+	for only, codec := range map[int]string{pidSpanish: "mp2", pidDolby: "ac3", 0x1abc: "ac3"} {
+		for name, rd := range map[string]*Reader{"as it came": all, "converted": func() *Reader {
+			ask := television
+			ask.Caps.MPEG2 = false
+			return openFor(t, r, p, ask)
+		}()} {
+			var b bytes.Buffer
+			if err := rd.PlaylistWith(t.Context(), &b, only, -1, false); err != nil {
+				t.Fatal(err)
+			}
+			one := parse(t, b.String())
+			if len(one.names) != len(l.names) || one.names[0] != fmt.Sprintf("%d-%d.ts", l.seq, only) {
+				t.Fatalf("%s, sound %#x:\n%s", name, only, one.text)
+			}
+			out := one.read(t, rd)
+			list := tstest.Streams(t, out)
+			if len(list) != 4 || list[1]["codec_name"] != codec || list[2]["codec_type"] != "subtitle" || list[3]["codec_type"] != "subtitle" {
+				t.Errorf("%s, sound %#x: %d streams, the second %v", name, only, len(list), list[1]["codec_name"])
+			}
+			if only == pidSpanish && !slices.Equal(unitsOf(out, pidSpanish), unitsOf(whole, pidSpanish)) {
+				t.Errorf("%s: the sound has changed", name)
+			}
+			tstest.Decodes(t, out, name)
+			if rd != all {
+				rd.Close()
+			}
+		}
+	}
+
 	// A smaller picture is asked for to save room, so there is one sound track.
 	ask := television
 	ask.Quality = "480"
@@ -851,5 +881,28 @@ func TestCaptionsOfAConvertedPicture(t *testing.T) {
 	was, is := captionsIn(l.read(t, tv)), captionsIn(l.read(t, rd))
 	if len(was) < 120 || !slices.Equal(was, is) || rd.Path() != "converted" {
 		t.Errorf("path %q, %d captions of %d\n%v\n%v", rd.Path(), len(is), len(was), is, was)
+	}
+}
+
+// When the first picture of a channel does not come in time, it is tried once more, smaller, before a screen is told that it
+// cannot be had: the machine may have been busy for a moment.
+func TestTooSlowForTheFirstPicture(t *testing.T) {
+	t.Parallel()
+	b := tstest.Make(t, tstest.Clip{Seconds: 6, Size: "1920x1080", FPS: "50", Filter: "interlace=lowpass=off",
+		Video: []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-flags", "+ilme+ildct", "-x264-params", "tff=1"}})
+	real, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin, _ := counted(t, `case "$*" in *min\(1080*) exec sleep 60;; esac; exec `+real+` "$@"`)
+	r, p := once(t, b, func(c *Config) { c.FFmpeg = bin })
+	defer r.Close()
+	rd := openFor(t, r, p, laptop)
+	defer rd.Close()
+	at := time.Now()
+	l := playlist(t, rd)
+	v := tstest.Probe(t, listing{names: l.names[:1]}.read(t, rd), "v")
+	if took := time.Since(at); v["height"] != 720.0 || rd.Rate() != 25 || rd.Gets().Height != 720 || took < smallWait || took > smallWait+15*time.Second {
+		t.Errorf("after %v it gets %v lines, %v pictures a second, %+v", took, v["height"], rd.Rate(), rd.Gets())
 	}
 }

@@ -217,7 +217,7 @@ func (r *Reel) steps(g *rung, in *inside) (s step, ok bool) {
 
 // took learns from a conversion how fast this machine is.
 func (r *Reel) took(in *inside, media, spent time.Duration, beside int) {
-	if in == nil || media < 2*time.Second {
+	if in == nil || media < 1800*time.Millisecond {
 		return // the first pieces are short, and starting takes most of their time
 	}
 	r.strained.Lock()
@@ -268,13 +268,21 @@ func (r *Reel) hurries(in *inside) bool {
 // tooSlowFor is how long a kind of picture is left alone that this machine could not keep up with.
 const tooSlowFor = 10 * time.Minute
 
-// giveUp notes that somebody waited in vain for the first moments of such a picture.
-func (r *Reel) giveUp(in *inside) {
+// giveUp notes that somebody waited in vain for the first moments of such a picture. again says that the smallest
+// size has not been tried yet and may still do. HEVC is left alone at once: mostly the same channel is there in
+// another format too, and that is the quicker way to a picture.
+func (r *Reel) giveUp(in *inside) (again bool) {
 	r.strained.Lock()
 	defer r.strained.Unlock()
-	if st := r.strains[r.kindOf(in)]; st != nil {
+	st := r.strains[r.kindOf(in)]
+	switch {
+	case st == nil:
+	case in.Video != ts.HEVC && st.at < len(ladder)-1:
+		st.at, st.hurry, again = len(ladder)-1, true, true
+	default:
 		st.at, st.over = len(ladder), r.cfg.now().Add(tooSlowFor)
 	}
+	return again
 }
 
 func tooSlow(in *inside) error {

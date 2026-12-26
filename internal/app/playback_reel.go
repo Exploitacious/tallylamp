@@ -67,7 +67,11 @@ func (r *reel) Fit(rd model.LiveReader, v play.View) model.LiveReader {
 type fitted struct{ *live.Reader }
 
 func (f fitted) PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip bool) error {
-	err := f.Reader.PlaylistFor(ctx, w, msn, skip)
+	return f.PlaylistWith(ctx, w, 0, msn, skip)
+}
+
+func (f fitted) PlaylistWith(ctx context.Context, w io.Writer, sound int, msn int64, skip bool) error {
+	err := f.Reader.PlaylistWith(ctx, w, sound, msn, skip)
 	if no, ok := errors.AsType[*live.CannotShow](err); ok {
 		return &play.Problem{Status: http.StatusUnprocessableEntity, Code: play.CannotShow, Message: no.Say}
 	}

@@ -112,7 +112,11 @@ func (p *Player) servePlaylist(w http.ResponseWriter, r *http.Request, s *sessio
 			}
 		}
 		skip := r.URL.Query().Get("_HLS_skip")
-		err = screen.PlaylistFor(ctx, &b, msn, skip == "YES" || skip == "v2")
+		sound, serr := strconv.ParseUint(r.URL.Query().Get("sound"), 10, 13) // a PID
+		if serr != nil {
+			sound = 0 // the parameter is not there, or says nothing: all of them
+		}
+		err = screen.PlaylistWith(ctx, &b, int(sound), msn, skip == "YES" || skip == "v2")
 	} else {
 		err = from.Playlist(ctx, &b)
 	}

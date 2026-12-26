@@ -20,6 +20,26 @@ type parts struct {
 	picture string // the file with the picture; "" for none
 	sung    *sung  // nil: the main sound of the segment itself
 	all     bool   // the other tracks come along
+	only    uint16 // of the sound tracks this one alone, 0 for all of them
+}
+
+// picked is the sound track that comes first, or alone.
+func (p parts) picked(own *ts.Program) *ts.Stream {
+	if i := slices.IndexFunc(own.More, func(s *ts.Stream) bool { return s.PID == p.only && s.Sound() }); i >= 0 {
+		return own.More[i]
+	}
+	return own.Audio
+}
+
+// takes says whether a unit of the segment's own file goes out as it is.
+func (p parts) takes(own *ts.Program, u *ts.Unit) bool {
+	switch u.Kind {
+	case ts.Audio:
+		return p.sung == nil && p.picked(own) == own.Audio
+	case ts.Extra:
+		return p.all && (p.only == 0 || !u.Track.Sound() || u.Track == p.picked(own))
+	}
+	return true
 }
 
 // made says that the picture is a rendition.
@@ -83,8 +103,11 @@ func (p parts) stream() ([]byte, error) {
 // program is what the tables of the parts say, made from those of the segment.
 func (p parts) program(own *ts.Program) *ts.Program {
 	q := *own
-	if !p.all {
+	switch {
+	case !p.all:
 		q.More = nil
+	case p.only != 0:
+		q.Audio, q.More = p.picked(own), slices.DeleteFunc(slices.Clone(own.More), (*ts.Stream).Sound)
 	}
 	prog := &q
 	if p.made() && prog.Video != nil {
@@ -118,7 +141,7 @@ func (p parts) beside() (prog *ts.Program, out []chunk, err error) {
 		if lift == ts.NoTime && u.PTS != ts.NoTime {
 			lift = p.s.lifted(u.PTS)
 		}
-		if u.Kind == ts.Audio && p.sung == nil || u.Kind == ts.Extra && p.all {
+		if u.Kind != ts.Video && u.Kind != ts.Clock && p.takes(q, u) {
 			if u.PTS != ts.NoTime {
 				last = u.PTS + lift
 			}
@@ -154,7 +177,7 @@ func (p parts) withPicture(own *ts.Program, beside []chunk) ([]byte, error) {
 			}
 		}
 		switch {
-		case u.Kind == ts.Audio && p.sung != nil, u.Kind == ts.Extra && !p.all:
+		case !p.takes(q, u):
 			if u.PCR != ts.NoTime { // the clock of the program travels with a track that is left out
 				b = append(b, ts.Marker(prog.PCR, u.PCR, false)...)
 			}

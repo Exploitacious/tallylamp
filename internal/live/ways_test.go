@@ -489,7 +489,16 @@ func TestWays(t *testing.T) {
 	small.Quality = "720"
 	saver := func(a copies.Ask) copies.Ask { a.Save = true; return a }
 	radio := inside{Sound: ts.EAC3, Channels: 6, Rate: 48000, Roomy: true}
-	r.strains[r.kindOf(&uhd)] = &strain{} // whatever this machine can do
+	fields := five
+	fields.Interlaced, fields.FPS, fields.Beside = true, 29.97, 3
+	fieldsPlus, leans, old := fields, avc, five
+	fieldsPlus.Sound, leans.Leans = ts.EAC3, true
+	old.Video, old.Sound = ts.MPEG2, ts.MP2
+	asked := func(a copies.Ask, q string) copies.Ask { a.Quality = q; return a }
+	bare := copies.Ask{Quality: "auto", Caps: copies.Screen{TS: true}}
+	for _, in := range []*inside{&uhd, &fields, &leans, &old} { // whatever this machine can do
+		r.strains[r.kindOf(in)] = &strain{}
+	}
 	for name, c := range map[string]struct {
 		ask  copies.Ask
 		in   inside
@@ -512,6 +521,16 @@ func TestWays(t *testing.T) {
 		"the same with H.264":             {saver(laptop), avc, way{rung: rungs["720"]}},
 		"radio in E-AC-3":                 {edge, radio, way{voice: &stereo}},
 		"radio in E-AC-3 on Apple":        {ipad, radio, way{}},
+		"1080i for a laptop":              {laptop, fields, way{rung: full, voice: &stereo}},
+		"1080i as it comes for a laptop":  {asked(laptop, "original"), fields, way{rung: full, voice: &stereo}},
+		"1080i with E-AC-3 in fragments":  {edge, fieldsPlus, way{rung: full, mp4: true}},
+		"open groups on Apple":            {ipad, leans, way{rung: full}},
+		"open groups on the TV":           {television, leans, way{all: true}},
+		"1080i on the TV":                 {television, fieldsPlus, way{all: true}},
+		"HDR on the TV":                   {television, uhd, way{all: true}},
+		"MPEG-2 and MP2 on the TV":        {television, old, way{all: true}},
+		"720 on the TV":                   {asked(television, "720"), fieldsPlus, way{rung: rungs["720"]}},
+		"a TV that can do nothing":        {bare, old, way{rung: full, voice: &stereo, all: true}},
 	} {
 		got, err := r.decide(c.ask, &c.in, 9000, true, false)
 		if err != nil || fmt.Sprint(got) != fmt.Sprint(c.want) {
@@ -667,7 +686,7 @@ func toneThenHush(t *testing.T) (tones, hush []byte) {
 // has says which of the two the sound of a segment is from; ok is false when it is too short to tell.
 func hasTone(t *testing.T, rd *Reader, name string) (yes, ok bool) {
 	t.Helper()
-	if n, _ := parseName(name); rd.sh.find(n).dur < 9*second/10 { // also those that begin without a key picture
+	if n, _, _ := parseName(name); rd.sh.find(n).dur < 9*second/10 { // also those that begin without a key picture
 		return false, false
 	}
 	x := channelsOf(t, listing{names: []string{name}}.read(t, rd), "mpegts")[0]

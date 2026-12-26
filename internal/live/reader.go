@@ -79,6 +79,11 @@ func (rd *Reader) Playlist(ctx context.Context, w io.Writer) error {
 
 // PlaylistFor implements model.LiveScreen.
 func (rd *Reader) PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip bool) error {
+	return rd.PlaylistWith(ctx, w, 0, msn, skip)
+}
+
+// PlaylistWith implements model.LiveScreen.
+func (rd *Reader) PlaylistWith(ctx context.Context, w io.Writer, sound int, msn int64, skip bool) error {
 	wait := firstWait
 	if msn >= 0 {
 		wait = nextWait
@@ -134,6 +139,13 @@ func (rd *Reader) PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip 
 			if ready || ended || late {
 				p := rd.describe(segs, seq, ended)
 				p.Delta = skip
+				if at := p.At; sound > 0 && rd.ask.Caps.TS { // everybody else has one anyway
+					p.At = func(i int) hls.Segment {
+						one := at(i)
+						one.Name = strings.TrimSuffix(one.Name, inStream) + "-" + strconv.Itoa(sound) + inStream
+						return one
+					}
+				}
 				rd.begun, rd.from = true, nil
 				r.mu.Unlock()
 				if _, err := w.Write(p.AppendTo(nil)); err != nil {
@@ -201,7 +213,9 @@ func (rd *Reader) first(ctx context.Context, s *segment, q *rendition) error {
 	rd.r.mu.Lock()
 	defer rd.r.mu.Unlock()
 	if errors.Is(err, context.DeadlineExceeded) && s.in != nil {
-		rd.r.giveUp(s.in)
+		if rd.r.giveUp(s.in) {
+			rd.sh.drop() // all of it is made anew, smaller
+		}
 		rd.ways, rd.mp4 = nil, false // nothing has been sent yet
 		_, err = rd.way(s)           // there may be another, or it says why not
 		return err
@@ -348,7 +362,7 @@ func (rd *Reader) Behind() float64 {
 // never used as a path. A segment that goes out as it lies on the disk is a file, the rest is put
 // together here.
 func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, error) {
-	n, kind := parseName(name)
+	n, only, kind := parseName(name)
 	if kind == "" {
 		return nil, fmt.Errorf("live: no such segment: %w", fs.ErrNotExist)
 	}
@@ -391,7 +405,7 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 		s.refs--
 		r.mu.Unlock()
 	}
-	if w.file(s) && sound == nil {
+	if w.file(s) && sound == nil && (only == 0 || s.in == nil || s.in.Beside == 0) {
 		f, err := os.Open(s.path())
 		if err != nil {
 			release()
@@ -400,7 +414,7 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 		return &openSegment{File: f, release: release}, nil
 	}
 	defer release()
-	b, err := rd.put(ctx, s, w, picture, sound, kind)
+	b, err := rd.put(ctx, s, w, only, picture, sound, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +422,7 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 }
 
 // put waits for what a segment is made from and puts it together.
-func (rd *Reader) put(ctx context.Context, s *segment, w way, picture, sound *rendition, kind string) ([]byte, error) {
+func (rd *Reader) put(ctx context.Context, s *segment, w way, only uint16, picture, sound *rendition, kind string) ([]byte, error) {
 	if kind == opens {
 		o, err := rd.openingFor(ctx, s)
 		if err != nil {
@@ -419,6 +433,12 @@ func (rd *Reader) put(ctx context.Context, s *segment, w way, picture, sound *re
 	limit := time.NewTimer(smallWait)
 	defer limit.Stop()
 	p := parts{s: s, picture: s.path(), all: w.all}
+	if w.all && only != 0 {
+		p.only = only
+		if i := slices.IndexFunc(s.in.Tracks, func(t track) bool { return t.PID == only }); i > 0 {
+			sound = nil // that is the main one, made anew
+		}
+	}
 	if picture != nil {
 		if err := picture.await(ctx, limit.C); err != nil {
 			return nil, err
@@ -442,7 +462,7 @@ func (rd *Reader) put(ctx context.Context, s *segment, w way, picture, sound *re
 		}
 	}
 	if !w.mp4 {
-		if p.sung == nil && w.file(s) {
+		if p.sung == nil && p.only == 0 && w.file(s) {
 			return os.ReadFile(p.picture)
 		}
 		return p.stream()
@@ -477,7 +497,8 @@ const (
 
 func openingName(disc int64) string { return "i" + strconv.FormatInt(disc, 10) + opens }
 
-func parseName(name string) (n int64, kind string) {
+// parseName reads such a name. only is the sound track that is wanted alone, 0 for all there are.
+func parseName(name string) (n int64, only uint16, kind string) {
 	for _, k := range []string{inStream, inFragment, opens} {
 		num, ok := strings.CutSuffix(name, k)
 		if !ok {
@@ -485,14 +506,21 @@ func parseName(name string) (n int64, kind string) {
 		}
 		if k == opens {
 			if num, ok = strings.CutPrefix(num, "i"); !ok {
-				return 0, ""
+				return 0, 0, ""
 			}
 		}
+		if front, pid, ok := strings.Cut(num, "-"); ok && k == inStream {
+			v, err := strconv.ParseUint(pid, 10, 13)
+			if err != nil {
+				return 0, 0, ""
+			}
+			num, only = front, uint16(v)
+		}
 		if n, err := strconv.ParseInt(num, 10, 64); err == nil && n >= 0 {
-			return n, k
+			return n, only, k
 		}
 	}
-	return 0, ""
+	return 0, 0, ""
 }
 
 // beginning is the first segment there still is of a stretch that a decoder can start with. The caller

@@ -217,7 +217,7 @@ func (rd *Reader) prepareAfter(s *segment) {
 	}
 }
 
-// drop stops what is being made of a shelf that nobody watches any more: whoever has changed the channel
+// drop stops what is being made of a shelf, as when nobody watches it any more: whoever has changed the channel
 // needs the machine for the next one. The caller holds mu.
 func (sh *shelf) drop() {
 	for _, s := range slices.Concat(sh.segs, sh.retired) {
