@@ -269,6 +269,7 @@ func (p *Player) describe() {
 	on := p.onUse(st.Use)
 	yield := len(on) > 0
 	var films []float64 // where films that are playing are
+	back := false       // one of them had lent the line, and has it again
 	who := make([]model.Viewer, 0, len(on))
 	for _, s := range on {
 		who = append(who, s.who)
@@ -276,12 +277,16 @@ func (p *Player) describe() {
 		switch {
 		case s.item.way == wayFilm && !paused:
 			films = append(films, s.run.pos)
+			back = back || s.back
 		case s.item.way != wayFilm && !s.wouldKeep(now):
 			yield = false
 		}
 	}
 	agreed := now.Before(p.agreed[src])
 	p.mu.Unlock()
+	if yield && back { // whoever had it for a few minutes and lost it is not to go through that again and again
+		yield = p.d.Films.Status(src).Complete
+	}
 	for _, pos := range films {
 		if yield && !p.d.Films.Status(src).Complete && p.d.Films.Ahead(src, pos) < enoughAhead {
 			yield = false

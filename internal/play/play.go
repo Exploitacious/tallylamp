@@ -137,6 +137,7 @@ type session struct {
 	gave     bool      // and let somebody else have the line, until they press something again
 	wished   bool      // it comes first, and was turned away because a grown-up had taken the line from it
 	same     bool      // its channel was on in another feed, and it has tried to join that
+	back     bool      // a film on a screen that comes first took the line back for its rest: now it lets go when all of it is here
 	open     bool
 	replied  bool     // the browser knows about it
 	leaving  *session // what its screen is opening instead
@@ -231,6 +232,9 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 		}
 	}
 	it.target = req.Target
+	if it.here != nil {
+		it.here.target = req.Target
+	}
 	if !req.Again {
 		it.pressed = now
 	}

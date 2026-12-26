@@ -58,11 +58,14 @@ func TestARecordingGivesWayToAFirstScreen(t *testing.T) {
 func TestAMustHaveRecordingDoesNot(t *testing.T) {
 	inDen(t, func(d *den) {
 		id := d.in("c:abc", time.Minute, 30*time.Minute, must)
-		other := d.in("c:abc", time.Minute, 30*time.Minute) // shares the channel and says nothing about that
+		other := d.in("c:abc", time.Minute+2*time.Second, 30*time.Minute) // shares the channel and is no must
 		time.Sleep(6 * time.Minute)
-		var busy *model.Busy
-		if _, err := d.press("c:espn"); !errors.As(err, &busy) || busy.Gives || busy.Holder.Use != model.UseRecording {
-			t.Errorf("%v, %+v", err, busy)
+		for range 10 { // whichever of the two has spoken last
+			time.Sleep(1300 * time.Millisecond)
+			var busy *model.Busy
+			if _, err := d.press("c:espn"); !errors.As(err, &busy) || busy.Gives || busy.Holder.Use != model.UseRecording {
+				t.Fatalf("%v, %+v", err, busy)
+			}
 		}
 		d.expect(id, Recording, "")
 		d.expect(other, Recording, "")

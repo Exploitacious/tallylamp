@@ -40,11 +40,11 @@ func (g *grant) yieldsToFirst(c model.Claim) bool {
 }
 
 // tookFrom is what a grown-up takes from a screen that comes first with this claim, nil when it is
-// no such thing: what that screen has agreed to, or left paused, is not taken from it, and between two of them there is
-// nothing to hold on to.
+// no such thing: what that screen has let somebody have is not taken with a confirmation, and between two of them
+// there is nothing to hold on to.
 func (g *grant) tookFrom(c model.Claim) *model.Taken {
 	v := g.first(c.Who)
-	if v == nil || !c.Take || !c.Who.Adult || c.Who.First || g.yield {
+	if v == nil || !c.Take || !c.Who.Adult || c.Who.First {
 		return nil
 	}
 	return &model.Taken{Screen: v.Screen, By: c.Who, Told: true, From: model.ExternalUse{
@@ -64,10 +64,22 @@ func elsewhere(c model.Claim, uses []model.ExternalUse) []model.ExternalUse {
 
 // ownBox is the box where somebody has just gone from another app to ours. That app may not have
 // noticed and try to get its stream back, and with ours opened in its user's name it would. It is kept
-// out while this screen goes on, and nobody has to be told: it is let in as soon as the screen is silent.
+// out until it has surely given up, and nobody has to be told: it is let in at once when the screen is silent.
+// Not longer, because what is kept from it is kept from every other TV on the same login.
 type ownBox struct {
 	screen string
 	until  time.Time
+}
+
+// unbox ends that when its time has come.
+func (l *Line) unbox(now time.Time) {
+	if l.box.screen == "" || now.Before(l.box.until) {
+		return
+	}
+	l.box = ownBox{}
+	if g := l.holder; l.phase == held && g.kept() && l.taken == nil && !now.Before(l.firmBy) {
+		l.letIn(g, false)
+	}
 }
 
 func (b ownBox) holds(who model.Viewer, now time.Time) bool {

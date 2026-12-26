@@ -299,7 +299,7 @@ func TestTakenFromAFirstScreenOfOurs(t *testing.T) {
 		if st := stopped(t, h, "desk"); st == nil || st.Title != "Ada gave the line back to the living room TV" {
 			t.Errorf("Sam was told %+v", st)
 		}
-		n := got[api.Notice](h.hub, "tv")
+		n := append([]api.Notice{{}}, got[api.Notice](h.hub, "tv")...)
 		if last := n[len(n)-1]; last.Say != "Ada gave the line back. ESPN can start now." || last.Action == nil || last.Action.Target.Key != espn {
 			t.Errorf("the TV was told %+v", last)
 		}
@@ -422,6 +422,11 @@ func TestAMovieNobodyPressedFor(t *testing.T) {
 		if st := stopped(t, h, "desk"); st == nil || st.Title != "Living room TV switched to Dune" || len(st.Options) != 1 || st.Options[0].ID != "switch" {
 			t.Errorf("Sam was told %+v", st)
 		}
+		// Once is enough: it keeps the line until all of it is here, instead of lending it for a few minutes again.
+		h.watch(tv, s, 30, 10*time.Second)
+		if c := h.sheet(sam, espn); c.Title != "Dune is still coming in for the living room TV" || !slices.Equal(confirms(c), []string{"start-now|Stop the living room TV now"}) {
+			t.Errorf("%+v", c)
+		}
 	})
 }
 
@@ -463,6 +468,16 @@ func TestTwoMoviesOnTwoFirstScreens(t *testing.T) {
 			h.beat(bed, b, api.Beat{Pos: 1, State: "playing", Played: 5})
 		}
 		if st := h.line.Status(); st.Use.Source != "movie:9" || len(st.Ended) != changes {
+			t.Errorf("%+v, %d changes of hands", st.Use, len(st.Ended)-changes)
+		}
+		// It has minutes in the house and lends the line. Its rest is no new wish.
+		h.under(func() { h.films.ahead["movie:9"] = 400 })
+		for range 4 {
+			time.Sleep(5 * time.Second)
+			h.beat(tv, a, api.Beat{Pos: 1, State: "playing", Played: 5})
+			h.beat(bed, b, api.Beat{Pos: 1, State: "playing", Played: 5})
+		}
+		if st := h.line.Status(); st.Use.Source != "movie:2" || len(st.Ended) != changes+1 {
 			t.Errorf("%+v, %d changes of hands", st.Use, len(st.Ended)-changes)
 		}
 	})

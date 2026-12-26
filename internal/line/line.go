@@ -394,6 +394,9 @@ func (l *Line) nextDue() time.Time {
 	if l.take != nil {
 		soonest(l.take.at)
 	}
+	if l.box.screen != "" {
+		soonest(l.box.until)
+	}
 	soonest(l.nextLook(now))
 	soonest(l.nextKnock())
 	for _, t := range []time.Time{l.refused.Add(refusedFor), l.view.ghosts} {
@@ -421,6 +424,7 @@ func (l *Line) advance(now time.Time) {
 	if at := l.nextKnock(); !at.IsZero() && !now.Before(at) {
 		l.knock()
 	}
+	l.unbox(now)
 }
 
 func (l *Line) arrive(r *request) {

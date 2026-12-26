@@ -214,6 +214,23 @@ func TestLettingAFirstScreenInAgain(t *testing.T) {
 	})
 }
 
+// A confirmed press holds also when the TV would not have minded, as with a movie that has minutes in the house: its rest is
+// wanted soon.
+func TestTakenFromAFirstScreenThatYields(t *testing.T) {
+	world(t, func(t *testing.T, h *house, l *Line) {
+		must(t, l, pressed(living, dune))
+		l.Yield(dune, true)
+		hold(t, h, l, must(t, l, take(person(sam, cnn))), cnn)
+		if b := refused(t, l, rest(living, dune)); !b.Kept {
+			t.Errorf("busy = %+v", b)
+		}
+		s := l.Status().Taken
+		if !s.Waiting(time.Now()) || s.Sure {
+			t.Errorf("a movie that asks for its rest is nobody pressing: %+v", s)
+		}
+	})
+}
+
 // It was taken from one TV. The other one has nothing to do with that; and once a TV has the
 // line again, whoever comes next finds nothing that is kept from anybody.
 func TestTakenFromOneTVIsNotKeptFromAnother(t *testing.T) {
@@ -256,6 +273,14 @@ func TestTakenFromTheAppOfTheSameTV(t *testing.T) {
 			if s := l.Status(); s.Grant != g.ID() || s.Taken != nil {
 				t.Errorf("%+v", s)
 			}
+			if c.who.Addr == "" {
+				return
+			}
+			// Its other app was turned away all that time and goes on trying, behind the one in front of it.
+			stubborn(t, h, l, g, dune)
+			if h.watchTV("live:9", "Nine") {
+				t.Error("the app behind ours took the line from it")
+			}
 		})
 	}
 }
@@ -280,6 +305,15 @@ func TestTheOtherAppOnTheSameBox(t *testing.T) {
 		stubborn(t, h, l, must(t, l, pressed(living, "live:9")), "live:9")
 		if h.watchTV(espn, "ESPN") || h.names[len(h.names)-1] != "own" {
 			t.Errorf("it gets the next one, opened as %v", h.names)
+		}
+	})
+	withDoor(t, func(t *testing.T, h *house, l *Line) {
+		h.mayStop = true
+		h.watchTV(espn, "ESPN")
+		stubborn(t, h, l, must(t, l, pressed(living, cnn)), cnn)
+		time.Sleep(firmFor + 5*time.Second)
+		if !h.watchTV(espn, "ESPN") { // from this box, or another TV on the same login
+			t.Errorf("still kept from every TV app, opened as %v", h.names)
 		}
 	})
 	withDoor(t, func(t *testing.T, h *house, l *Line) {

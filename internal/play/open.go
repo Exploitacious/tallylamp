@@ -392,6 +392,7 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	p.mu.Lock()
 	delete(p.agreed, x.src)
 	s.grant = g.ID()
+	s.back = s.back || first && pressed.IsZero() && before.Grant != "" && before.Use.Source != x.src
 	if take && len(before.Others) > 0 {
 		s.took = before.Others[0].Client
 	}

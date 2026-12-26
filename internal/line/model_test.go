@@ -90,7 +90,11 @@ func household(t *testing.T, seed uint64, sum *tally) {
 
 		var now atomic.Pointer[Line]
 		now.Store(New(h, nil))
-		ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+		evening := 40 * time.Second
+		if rng.IntN(10) == 0 { // long enough for what is only kept for a while
+			evening = firmFor + time.Minute
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), evening)
 		defer cancel()
 
 		people := []model.Viewer{sam, mila, {Profile: "p3", Screen: "s3", Name: "Ada", Adult: true}, {Profile: "p1", Screen: "s4", Name: "Sam"}}

@@ -108,28 +108,34 @@ func (l *Line) knock() {
 // of ours can be let in, and nothing has to be opened again for that.
 func (l *Line) LetIn(src model.SourceID) {
 	l.onHolder(src, func(g *grant) {
-		door := l.tvDoor()
-		if !g.kept() || !door && (l.taken == nil || l.taken.Screen == "") {
-			return
+		if g.kept() {
+			l.letIn(g, l.taken == nil || !l.taken.Told || l.taken.Waiting(time.Now()))
 		}
-		now := time.Now()
-		waits := l.taken == nil || !l.taken.Told || l.taken.Waiting(now)
-		g.let.Store(true)
-		l.taken, l.firmBy, l.box = nil, time.Time{}, ownBox{}
-		if !door {
-			return
+	})
+}
+
+// letIn has a holder's stream opened again where the TV app can have it. waits: somebody may be waiting
+// for that.
+func (l *Line) letIn(g *grant, waits bool) {
+	door := l.tvDoor()
+	if !door && (l.taken == nil || l.taken.Screen == "") {
+		return
+	}
+	g.let.Store(true)
+	l.taken, l.firmBy, l.box = nil, time.Time{}, ownBox{}
+	if !door {
+		return
+	}
+	if waits {
+		l.wasCut(g, quietFor)
+	}
+	l.answers = append(l.answers, func() {
+		g.mu.Lock()
+		b := g.opened
+		g.mu.Unlock()
+		if b != nil {
+			l.wg.Go(func() { b.Close() }) // whoever reads it opens it again
 		}
-		if waits {
-			l.wasCut(g, quietFor)
-		}
-		l.answers = append(l.answers, func() {
-			g.mu.Lock()
-			b := g.opened
-			g.mu.Unlock()
-			if b != nil {
-				l.wg.Go(func() { b.Close() }) // whoever reads it opens it again
-			}
-		})
 	})
 }
 
