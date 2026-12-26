@@ -67,9 +67,6 @@ type ChannelChange struct {
 
 const channelEditCols = "SELECT key, name, number, logo, shift, locked, snap, at FROM channel_edits"
 
-// whoseNumber finds another channel that has an own number.
-const whoseNumber = channelEditCols + " WHERE number = ? AND number > 0 AND key <> ?" // the second is what the index is kept for
-
 func (e *ChannelEdit) scan(row interface{ Scan(...any) error }) error {
 	var snap string
 	err := row.Scan(&e.Key, &e.Name, &e.Number, &e.Logo, &e.Shift, &e.Locked, &snap, &e.At)
@@ -111,12 +108,14 @@ func channelEdit(ctx context.Context, tx *sql.Tx, key string) (ChannelEdit, erro
 	return e, nil
 }
 
+const putChannel = "INSERT OR REPLACE INTO channel_edits (key, name, number, logo, shift, locked, snap, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+
 func putChannelEdit(ctx context.Context, tx *sql.Tx, e ChannelEdit) error {
 	snap, err := encodeSnap(e.Snap)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO channel_edits (key, name, number, logo, shift, locked, snap, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+	if _, err := tx.ExecContext(ctx, putChannel,
 		e.Key, e.Name, e.Number, e.Logo, e.Shift, e.Locked, snap, e.At); err != nil {
 		return fmt.Errorf("store: a channel's changes: %w", err)
 	}
@@ -217,36 +216,71 @@ func (s *Store) shareEdits(ctx context.Context, tx *sql.Tx, key string, parts ma
 }
 
 func (s *Store) changeChannels(ctx context.Context, tx *sql.Tx, list []ChannelChange) (lost []ChannelEdit, err error) {
+	// Thousands may change at once, and everybody else who writes waits meanwhile, so what there is is read once and not
+	// looked for in the table for each of them.
+	all, whose := map[string]ChannelEdit{}, map[int]string{}
+	rows, err := tx.QueryContext(ctx, channelEditCols)
+	if err != nil {
+		return nil, fmt.Errorf("store: channels' changes: %w", err)
+	}
+	for rows.Next() && err == nil {
+		var e ChannelEdit
+		if err = e.scan(rows); err == nil {
+			if all[e.Key] = e; e.Number > 0 {
+				whose[e.Number] = e.Key
+			}
+		}
+	}
+	if err := errors.Join(err, rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("store: channels' changes: %w", err)
+	}
+	put, err := tx.PrepareContext(ctx, putChannel)
+	if err != nil {
+		return nil, fmt.Errorf("store: channels' changes: %w", err)
+	}
+	defer put.Close()
+	now := s.now().Unix()
+	keep := func(e ChannelEdit) error {
+		all[e.Key] = e
+		snap, err := encodeSnap(e.Snap)
+		if err != nil {
+			return err
+		}
+		if _, err := put.ExecContext(ctx, e.Key, e.Name, e.Number, e.Logo, e.Shift, e.Locked, snap, e.At); err != nil {
+			return fmt.Errorf("store: a channel's changes: %w", err)
+		}
+		return nil
+	}
 	for _, c := range list {
 		key := s.Resolve(c.Key)
-		had, err := channelEdit(ctx, tx, key)
-		if err != nil {
-			return nil, err
-		}
+		had := all[key]
 		e := had
+		e.Key, e.At = key, now
 		set(&e.Name, c.Name)
 		set(&e.Number, c.Number)
 		set(&e.Logo, c.Logo)
 		set(&e.Shift, c.Shift)
 		set(&e.Locked, c.Locked)
-		if e.Number != 0 && e.Number != had.Number {
-			var other ChannelEdit
-			switch err := other.scan(tx.QueryRowContext(ctx, whoseNumber, e.Number, key)); {
-			case errors.Is(err, sql.ErrNoRows):
-			case err != nil:
-				return nil, fmt.Errorf("store: whose number it was: %w", err)
-			default:
-				lost = append(lost, other)
-				if _, err := tx.ExecContext(ctx, "UPDATE channel_edits SET number = 0 WHERE key = ?", other.Key); err != nil {
-					return nil, fmt.Errorf("store: a channel's number: %w", err)
-				}
-			}
-		}
 		if c.Snap.Title != "" {
 			e.Snap = c.Snap
 		}
-		e.At = s.now().Unix()
-		if err := putChannelEdit(ctx, tx, e); err != nil {
+		if e.Number != had.Number {
+			if whose[had.Number] == key {
+				delete(whose, had.Number)
+			}
+			if other, taken := whose[e.Number]; taken && e.Number > 0 {
+				o := all[other]
+				lost = append(lost, o)
+				o.Number = 0
+				if err := keep(o); err != nil {
+					return nil, err
+				}
+			}
+			if e.Number > 0 {
+				whose[e.Number] = key
+			}
+		}
+		if err := keep(e); err != nil {
 			return nil, err
 		}
 	}

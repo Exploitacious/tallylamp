@@ -33,7 +33,7 @@ type prompt struct {
 
 	about string            // the channel its title names something on
 	plain string            // and the title for a screen that may not hear of that, "" when there is no such thing
-	read  map[string]string // the title each screen has, where it is not Title; needs Player.mu
+	read  map[string]string // the title each screen has; needs Player.mu
 }
 
 // titled is a question as a viewer may read it.

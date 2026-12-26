@@ -13,8 +13,6 @@ CREATE TABLE channel_edits (
   snap   TEXT NOT NULL,
   at     INTEGER NOT NULL
 ) STRICT;
--- Whose number it is, asked for each of thousands when many get one at once.
-CREATE INDEX channel_edits_number ON channel_edits (number) WHERE number > 0;
 
 -- A list of the lists' own by its scope: 'group:USA | NEWS', 'news', 'country:us', 'house:4'. The provider may
 -- call a group something else tomorrow, and drop a channel for a day: the channels that were in it when it was last

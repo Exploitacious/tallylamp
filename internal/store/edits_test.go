@@ -3,12 +3,11 @@ package store
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -134,18 +133,23 @@ func TestWritesThatAreOneStep(t *testing.T) {
 	must(t, slices.Equal(there(), []int{1, 1, 1, 1, 1}), "all of it: %v", there())
 }
 
-// Ten thousand channels get numbers in one step, and whoever has each of them is asked every time.
-func TestWhoseNumberItIsIsAskedOfAnIndex(t *testing.T) {
+// Ten thousand channels get numbers in one step, and then each the next one, which is somebody else's. Nobody can save a place
+// meanwhile. It takes a few tenths of a second; looking in the table for whose number each is took ten and more.
+func TestNumberingEveryChannelIsQuick(t *testing.T) {
+	const many, most = 10_000, 5 * time.Second
 	s, _ := open(t)
-	var plan string
-	ok(t, s.query(ctx, func(r *sql.Rows) error {
-		var a, b, c int
-		var step string
-		err := r.Scan(&a, &b, &c, &step)
-		plan += step
-		return err
-	}, "EXPLAIN QUERY PLAN "+whoseNumber, 5, "c:us:cnn"))
-	must(t, strings.Contains(plan, "channel_edits_number"), "%s", plan)
+	began := time.Now()
+	for round := range 2 {
+		list := make([]ChannelChange, many)
+		for i := range list {
+			list[i] = ChannelChange{Key: fmt.Sprint("c:us:ch-", i), Number: ptr(1 + i + round)}
+		}
+		got(s.ChangeChannels(ctx, list))(t)
+	}
+	took := time.Since(began)
+	all := edits(t, s)
+	must(t, len(all) == many && all["c:us:ch-0"].Number == 2 && all["c:us:ch-9999"].Number == many+1, "numbers: %d", len(all))
+	must(t, took < most, "it takes %v", took)
 }
 
 func TestAPictureLivesAsLongAsAChannelHasIt(t *testing.T) {

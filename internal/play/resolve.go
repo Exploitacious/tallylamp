@@ -42,7 +42,7 @@ var ErrShut = &Problem{http.StatusForbidden, "locked", "This is locked. A grown-
 // locked is ErrShut with the key a PIN is to be typed for.
 type locked struct{ key string }
 
-func (e *locked) Error() string { return ErrShut.Error() + " " + e.key }
+func (e *locked) Error() string { return ErrShut.Error() } // a game's key is its name, and no log has that
 func (e *locked) Unwrap() error { return ErrShut }
 
 // Locked refuses something the house locked. A screen that asks every time opens nothing but key with a PIN, so it
