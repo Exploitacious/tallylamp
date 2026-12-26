@@ -70,9 +70,10 @@ type request struct {
 	claim  model.Claim
 	ctx    context.Context
 	at     time.Time
-	won    bool      // the holder was told to stop for it: it is next, whoever comes now
-	asked  bool      // the engine was asked on its behalf
-	lookBy time.Time // decide without the engine's answer from here on
+	won    bool         // the holder was told to stop for it: it is next, whoever comes now
+	asked  bool         // the engine was asked on its behalf
+	lookBy time.Time    // decide without the engine's answer from here on
+	from   *model.Taken // what a grown-up takes with it from a screen that comes first
 	answer chan result
 }
 
@@ -124,11 +125,12 @@ type Line struct {
 	refused time.Time                         // when the provider last refused us
 	firmBy  time.Time                         // until then nothing is opened in the TV app's name: it was just taken from it
 	cut     time.Time                         // when the engine ended a stream of ours, until it is clear for whom
-	quiet   time.Duration                     // how long to leave it to them
+	awaited time.Time                         // until then whoever that was may still come on, and nothing is opened in their name
 	may     func(time.Time, model.Claim) bool // whether background work may ask at all; nil means always
 	hungUp  atomic.Int64                      // when a stream of ours, or one we had stopped, last ended, in unix nanoseconds
 	cares   int
 	taken   *model.Taken // from whom the line was taken, while firmBy or a firm holder lasts
+	box     ownBox       // where somebody has just gone from another app to ours
 	door    doorman
 	answers []func() // held back until the status is published
 }
@@ -392,6 +394,9 @@ func (l *Line) nextDue() time.Time {
 	if l.take != nil {
 		soonest(l.take.at)
 	}
+	if l.box.screen != "" {
+		soonest(l.box.until)
+	}
 	soonest(l.nextLook(now))
 	soonest(l.nextKnock())
 	for _, t := range []time.Time{l.refused.Add(refusedFor), l.view.ghosts} {
@@ -419,6 +424,7 @@ func (l *Line) advance(now time.Time) {
 	if at := l.nextKnock(); !at.IsZero() && !now.Before(at) {
 		l.knock()
 	}
+	l.unbox(now)
 }
 
 func (l *Line) arrive(r *request) {
@@ -432,15 +438,7 @@ func (l *Line) arrive(r *request) {
 		})
 	}
 	l.wants = append(l.wants, r)
-	slices.SortStableFunc(l.wants, func(a, b *request) int {
-		if a.won != b.won {
-			if a.won {
-				return -1
-			}
-			return 1
-		}
-		return int(b.claim.Priority) - int(a.claim.Priority)
-	})
+	slices.SortStableFunc(l.wants, sooner)
 }
 
 func (l *Line) withdraw(r *request) {
@@ -489,15 +487,22 @@ func (l *Line) decide(r *request) (g *grant, err error, wait bool) {
 	case closing:
 		return nil, nil, true
 	case held:
-		h, s := l.holder, l.sharers(l.holder, now)
+		h, s := l.holder, elsewhere(c, l.sharers(l.holder, now))
 		if !h.givesWay(c) {
+			if c.First && h.keptFrom(c.Who) {
+				l.asks(c.Source, !c.Pressed.IsZero(), now)
+			}
 			return nil, l.busyWithUs(c.Who, now), false
 		}
 		// Letting go would leave the line with the app that shares our channel, so
 		// find that out before costing this person what they are watching.
 		if len(s) > 0 && !sameStream(c, s[0]) && !(c.Take && c.Who.Adult) {
+			if c.First && len(h.othersThan(c.Who)) > 0 {
+				return nil, l.busyWithUs(c.Who, now), false // the sentence has to name everybody it stops
+			}
 			return nil, busyWith(s[0], c.Who), false
 		}
+		r.from = h.tookFrom(c)
 		l.revoke(c)
 		r.won = true
 		return nil, nil, true
@@ -509,33 +514,39 @@ func (l *Line) decide(r *request) (g *grant, err error, wait bool) {
 	}
 	switch {
 	case len(others) > 0:
-		if !c.Take || !c.Who.Adult || c.Priority == model.PriFetch {
-			return nil, busyWith(others[0], c.Who), false
+		theirs := elsewhere(c, others)
+		if len(theirs) > 0 && (!c.Take || !c.Who.Adult || c.Priority == model.PriFetch) {
+			return nil, busyWith(theirs[0], c.Who), false
 		}
 	case c.Priority == model.PriFetch && (l.doubtful(now) || len(l.left(now)) > 0 || l.empty(now)):
 		// A person may try and find out. Background work does not get to guess, and it
 		// can wait for as long as somebody left a film paused.
 		return nil, &model.Busy{Unknown: true}, false
 	}
-	return l.grant(c, others, now), nil, false
+	return l.grant(r, others, now), nil, false
 }
 
 func (l *Line) busyWithUs(who model.Viewer, now time.Time) *model.Busy {
 	h := l.holder
-	b := &model.Busy{Holder: l.useOf(h, now), CanTake: h.canBeTakenBy(who), NextFree: h.until()}
-	if len(l.sharers(h, now)) > 0 && !who.Adult {
+	b := &model.Busy{Holder: l.useOf(h, now), CanTake: h.canBeTakenBy(who), Kept: h.keptFrom(who), NextFree: h.until()}
+	wish := model.Claim{First: who.First, Priority: model.PriPerson, Who: who, Pressed: now}
+	shared := len(elsewhere(wish, l.sharers(h, now))) > 0
+	if shared && !who.Adult {
 		b.CanTake = false // another app would lose it too
 	}
+	b.Gives = !shared && h.yieldsToFirst(wish)
+	b.CanTake = b.CanTake || b.Gives
 	return b
 }
 
 func busyWith(u model.ExternalUse, who model.Viewer) *model.Busy {
-	return &model.Busy{Holder: useOfOther(u), CanTake: who.Adult}
+	return &model.Busy{Holder: useOfOther(u), CanTake: who.Adult || who.SameBox(u), Gives: who.SameBox(u)}
 }
 
 // grant hands the line over. take lists the other apps' streams to stop once our
 // own request is out; what nobody watches any more is stopped with them.
-func (l *Line) grant(c model.Claim, take []model.ExternalUse, now time.Time) *grant {
+func (l *Line) grant(r *request, take []model.ExternalUse, now time.Time) *grant {
+	c := r.claim
 	l.serial++
 	g := &grant{
 		line:    l,
@@ -558,15 +569,25 @@ func (l *Line) grant(c model.Claim, take []model.ExternalUse, now time.Time) *gr
 			g.viewers = []model.Viewer{c.Who}
 		}
 	}
-	if len(take) > 0 {
-		l.firmBy = now.Add(firmFor)
-		l.took(take[0], c.Who, now)
+	if c.Who.First { // whatever was kept from the TV, it has the line
+		if l.taken != nil && l.taken.Screen == "" && c.Who.SameBox(l.taken.From) {
+			l.box = ownBox{c.Who.Screen, now.Add(firmFor)} // its app was turned away until now and may go on trying
+		}
+		l.taken, l.firmBy = nil, time.Time{}
+	}
+	switch theirs := elsewhere(c, take); {
+	case r.from != nil: // before an app that shared its channel: this is who can ask for it
+		l.took(*r.from, now)
+	case len(theirs) > 0:
+		l.took(model.Taken{From: theirs[0], By: c.Who}, now)
+	case len(take) > 0:
+		l.box = ownBox{c.Who.Screen, now.Add(firmFor)}
 	}
 	take = slices.Concat(take, l.left(now))
 	l.phase, l.holder = held, g
 	l.take = nil
 	l.takeOver(g, take)
-	g.firm = now.Before(l.firmBy)
+	g.firm = now.Before(l.firmBy) || l.box.holds(c.Who, now)
 	l.keptBy(g)
 	l.current.Store(g)
 	return g

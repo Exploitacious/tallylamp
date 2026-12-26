@@ -147,6 +147,7 @@ const PREFS: Prefs = {
   skipBack: 10,
   skipAhead: 30,
   resumeLive: false,
+  stillHours: 4,
   spoilers: false,
   clock24: false,
 };
@@ -442,6 +443,8 @@ export class Room {
       away: false,
       now: now(),
       demo: true,
+      api: 1,
+      oldestApp: 1,
     };
   }
   profiles = () => PROFILES;

@@ -288,7 +288,7 @@ func (s *Store) lookInside(src model.SourceID, ext string) {
 // What came in for that goes again, unless some of the film was here before or somebody has begun to
 // watch it meanwhile. No other film makes room for it. line is as for OpenAt.
 func (s *Store) Glance(ctx context.Context, src model.SourceID, ext string, line func(model.Priority) (model.Grant, error)) (info model.FilmInfo, err error) {
-	r, err := s.openAt(ctx, src, ext, 0, line, true, nil)
+	r, err := s.openAt(ctx, src, ext, 0, line, opening{brief: true})
 	if err == nil {
 		info = r.Info()
 		r.Close()

@@ -91,6 +91,10 @@ func (t *tap) hear(n note) {
 	}
 	at := time.Duration(float64(n.at-t.run.base*aacTicks)/second*float64(time.Second)) + time.Second
 	t.mu.Lock()
+	if t.run.ended { // its ffmpeg is gone, and nothing would ever take away what is noted here
+		t.mu.Unlock()
+		return
+	}
 	t.run.fed = append(t.run.fed, fed{n.at, n.nth})
 	t.mu.Unlock()
 	select {
@@ -105,7 +109,7 @@ func (t *tap) begin(n note) bool {
 	if err != nil {
 		return false
 	}
-	p, err := start(t.r.cfg.FFmpeg, voiceArgs(t.v, n.Channels, 0))
+	p, err := start(t.r.cfg.FFmpeg, voiceArgs(t.v, n.Channels, 0, false))
 	if err != nil {
 		t.r.log.Warn("cannot start ffmpeg for the sound", "err", err) // our own path and an errno
 		return false
@@ -282,7 +286,7 @@ type taps struct {
 // its number.
 func (e *taps) hear(u *ts.Unit, nth int64) {
 	codec := u.Sound.Codec
-	if codec != ts.AC3 && codec != ts.EAC3 || e.in.r.cfg.FFmpeg == "" {
+	if codec != ts.AC3 && codec != ts.EAC3 && codec != ts.MP2 || e.in.r.cfg.FFmpeg == "" {
 		return
 	}
 	e.mu.Lock()
@@ -291,7 +295,7 @@ func (e *taps) hear(u *ts.Unit, nth int64) {
 		return
 	}
 	now := e.in.r.cfg.now()
-	for _, v := range e.in.voices() {
+	for _, v := range e.in.voices(codec) {
 		if e.on == nil {
 			e.on = map[voice]*tap{}
 		}

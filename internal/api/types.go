@@ -8,7 +8,11 @@
 // is a sentence a person can act on.
 package api
 
-import "github.com/Exploitacious/tallylamp/internal/model"
+import (
+	"encoding/json"
+
+	"github.com/Exploitacious/tallylamp/internal/model"
+)
 
 // Error is every non-2xx body except 409 from POST /api/play, which is Conflict.
 type Error struct {
@@ -21,6 +25,18 @@ type ErrorBody struct {
 }
 
 // ---- boot, sign-in, people ----
+
+// APILevel is the version of this contract, in Boot.API. Raise it only when a change would
+// break an app that is already installed: a route or a field removed, renamed or meaning
+// something else, a field or a header the app now has to send, or a behavior it depends on
+// that changes. Adding a route, a field, an event or a word to a list does not raise it: apps
+// leave alone what they do not know.
+const APILevel = 1
+
+// OldestApp is the oldest build of the TV app, by its version code, that this server still
+// serves, in Boot.OldestApp. Raise it when an older build can no longer be served, which
+// comes with a new APILevel.
+const OldestApp = 1
 
 // Boot is GET /api/boot: everything the shell needs before the first screen.
 type Boot struct {
@@ -35,9 +51,25 @@ type Boot struct {
 	Catalog  Catalog   `json:"catalog"`
 	Line     *Line     `json:"line,omitempty"`
 	Home     *Home     `json:"home,omitempty"` // with ?with=home, so the first screen is one round trip
-	Away     bool      `json:"away"`           // this browser reaches us from outside the house network
-	Now      int64     `json:"now"`
-	Demo     bool      `json:"demo,omitempty"`
+	// Recent are the channels watched on this screen for more than a moment, last first, as
+	// this person may see them. The first is what "open on the last channel" opens.
+	Recent []Card `json:"recent,omitempty"`
+	Away   bool   `json:"away"` // this browser reaches us from outside the house network
+	Now    int64  `json:"now"`
+	Demo   bool   `json:"demo,omitempty"`
+	// The TV app's side of the contract, told to everybody, also before signing in: a build that
+	// is too old has to update before it can.
+	API       int       `json:"api"`           // APILevel
+	OldestApp int       `json:"oldestApp"`     // version code of the oldest build that is served
+	App       *AppOffer `json:"app,omitempty"` // the app this server has to give
+}
+
+// AppOffer is the TV app at GET /api/app/tallylamp.apk.
+type AppOffer struct {
+	VersionCode int64  `json:"versionCode"`
+	VersionName string `json:"versionName"`
+	Size        int64  `json:"size"`
+	SHA256      string `json:"sha256"` // of the file, in hex: what was fetched is checked against it
 }
 
 type Features struct {
@@ -127,6 +159,9 @@ type Prefs struct {
 	Spoilers      bool     `json:"spoilers"`   // true: show scores and results in names
 	HomeRows      []string `json:"homeRows,omitempty"`
 	Clock24       bool     `json:"clock24"`
+	// StillHours is after how long without anybody touching the player it asks "Still
+	// watching?": 1 to 8 hours, 0 never. A screen may choose its own (PlayRequest.Still).
+	StillHours int `json:"stillHours"`
 }
 
 // ProfileRequest is the body of POST and PUT /api/profiles.
@@ -144,10 +179,42 @@ type Screen struct {
 	Name     string `json:"name"`            // "Kitchen iPad"
 	Kind     string `json:"kind"`            // "desktop", "phone", "tablet", "tv"
 	Trust    string `json:"trust,omitempty"` // "personal", "shared", "kid"
+	First    bool   `json:"first,omitempty"` // it always comes first: it gets the line without a question (docs/LINE.md)
 	LastSeen int64  `json:"lastSeen,omitempty"`
 	Online   bool   `json:"online,omitempty"`
 	Playing  *Card  `json:"playing,omitempty"`
 	This     bool   `json:"this,omitempty"`
+}
+
+// ScreenConfig is GET and PUT /api/screens/{id}/config: what the app on a screen keeps for
+// that screen (keys, player settings). The screen itself may read and write it, a grown-up
+// any screen's. It stays when somebody else is picked there, and when the screen is signed
+// out or removed.
+type ScreenConfig struct {
+	// Rev changes with every write, and a write names the one it was made from. 0: none saved.
+	Rev int64 `json:"rev"`
+	// Config is the app's own: a JSON object of 64 KB at most. The server does not read it.
+	Config  json.RawMessage `json:"config" tstype:"{ [key: string]: unknown }"`
+	Updated int64           `json:"updated,omitempty"`
+}
+
+// ScreenConfigWrite is the body of PUT /api/screens/{id}/config: the settings, or the screen
+// to copy them from.
+type ScreenConfigWrite struct {
+	Rev    int64           `json:"rev"` // as read
+	Config json.RawMessage `json:"config,omitempty" tstype:"{ [key: string]: unknown }"`
+	From   string          `json:"from,omitempty"` // "make it like the bedroom TV": a screen id
+}
+
+// ScreenSetup is one entry of GET /api/screens/configs (adults): a screen whose settings can
+// be copied.
+type ScreenSetup struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Updated int64  `json:"updated"`
+	Gone    bool   `json:"gone,omitempty"` // it is not signed in anymore
+	This    bool   `json:"this,omitempty"`
 }
 
 type SetupRequest struct {
@@ -209,13 +276,15 @@ type SelectProfile struct {
 
 // PairApprove is POST /api/pair/approve.
 type PairApprove struct {
-	Code string `json:"code"`
+	Code  string `json:"code"`
+	First bool   `json:"first,omitempty"` // as in Screen
 }
 
 // ScreenEdit is PUT /api/screens/{id}; an empty field keeps what is there.
 type ScreenEdit struct {
 	Name  string `json:"name,omitempty"`
-	Trust string `json:"trust,omitempty"` // "personal", "shared", "kid"
+	Trust string `json:"trust,omitempty"` // "personal", "shared", "kid"; a kid's screen stops coming first
+	First *bool  `json:"first,omitempty"` // as in Screen, from the next thing it plays; 409 "kids_screen" on a kid's
 }
 
 // ---- cards: the one shape every shelf, grid and result uses ----
@@ -316,7 +385,32 @@ type Scope struct {
 	Keys  []string  `json:"keys,omitempty"` // a person's own lists, from /api/lists and /api/library: the channels in order
 }
 
-// GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q. Rows[i]
+// GuideSync is GET /api/guide/sync?scope&from&hours&since: a whole list with its listings in
+// one answer, for a screen to keep a copy of. Rows[i] belongs to Channels[i].
+type GuideSync struct {
+	// Tag names what this answer says. Sent back as since=, an unchanged one is a 304.
+	Tag      string            `json:"tag"`
+	Scope    string            `json:"scope"`
+	From     int64             `json:"from"`
+	To       int64             `json:"to"`
+	Channels []GuideChannel    `json:"channels"`
+	Rows     [][]model.Program `json:"rows"`
+}
+
+// Hidden is GET /api/hidden: what this person hid. DELETE /api/hidden/{key} brings one back.
+type Hidden struct {
+	Channels []Card        `json:"channels"` // by number; one the lists have lost has only its key and name
+	Groups   []HiddenGroup `json:"groups"`   // by name
+}
+
+// HiddenGroup is one of the provider's groups that somebody hid.
+type HiddenGroup struct {
+	Key   string `json:"key"` // "group:USA | NEWS"
+	Name  string `json:"name"`
+	Count int    `json:"count"` // channels the lists have in it now
+}
+
+// GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q&sort&all. Rows[i]
 // belongs to Channels[i].
 type GuideWindow struct {
 	Scope    string            `json:"scope"`
@@ -324,11 +418,24 @@ type GuideWindow struct {
 	To       int64             `json:"to"`
 	Offset   int               `json:"offset"`
 	Total    int               `json:"total"`
-	Version  int64             `json:"version"`         // snapshot id; a change means refetch
+	Held     int               `json:"held,omitempty"`  // left out by their languages and what they hid; all=1 has them
+	Version  int64             `json:"version"`         // names the list its places point into; a change means refetch
 	First    int64             `json:"first,omitempty"` // what the whole guide holds: its earliest start
 	Last     int64             `json:"last,omitempty"`  // and its latest end
 	Channels []GuideChannel    `json:"channels"`
 	Rows     [][]model.Program `json:"rows"`
+}
+
+// GuidePlace is GET /api/guide/place: the row a channel is on in a list of the guide, so
+// that a screen can jump there. The list is the one GET /api/guide pages through when it is
+// asked with the same scope, sort, all, q, from and hours.
+type GuidePlace struct {
+	Scope   string `json:"scope"`
+	Index   int    `json:"index"` // from 0: an offset of GET /api/guide
+	Total   int    `json:"total"`
+	Key     string `json:"key"`
+	Number  int    `json:"number,omitempty"`
+	Version int64  `json:"version"` // as GuideWindow has it: another one than the pages' means they are old
 }
 
 type GuideChannel struct {
@@ -800,7 +907,30 @@ type Caps struct {
 	DV        bool `json:"dv,omitempty"`       // Dolby Vision
 	Channels  int  `json:"channels,omitempty"` // of sound that come out of it; absent means two
 	Tallest   int  `json:"tallest,omitempty"`  // the most lines it decodes smoothly, when that is more than it shows
+
+	// What a player that opens files by itself says it does, an app on a TV and never a browser:
+	// with `mkv` a film comes as the file it is, when nothing asks for a conversion.
+	MKV      bool     `json:"mkv,omitempty"`      // it plays a film from the file's own byte ranges: Matroska, MP4, AVI, MPEG-TS
+	DTS      bool     `json:"dts,omitempty"`      // it takes DTS sound, to decode or to hand to a receiver
+	TrueHD   bool     `json:"truehd,omitempty"`   // and Dolby TrueHD
+	Pictures bool     `json:"pictures,omitempty"` // it shows subtitles stored as pictures: PGS, VobSub, DVB
+	Codecs   []string `json:"codecs,omitempty"`   // pictures it decodes besides H.264, HEVC and AV1: "mpeg2", "vc1", "vp9", "mpeg4", "divx"
+
+	// TS: it takes a channel as the transport stream that came, with every sound track and all subtitles, and picks among
+	// them by itself. The next ones say what it can do with the picture and the sound in there; what it lacks is
+	// converted, and the rest stays.
+	TS         bool `json:"ts,omitempty"`
+	Interlaced bool `json:"interlaced,omitempty"` // it makes a smooth picture of interlaced video by itself
+	AVC10      bool `json:"avc10,omitempty"`      // H.264 with 10 bits
+	MP2        bool `json:"mp2,omitempty"`        // the sound format
 }
+
+// DefaultStillHours is when "Still watching?" is asked unless somebody chose otherwise, and
+// MaxStillHours the longest that can be chosen.
+const (
+	DefaultStillHours = 4
+	MaxStillHours     = 8
+)
 
 type PlayRequest struct {
 	Target   Target `json:"target"`
@@ -811,30 +941,40 @@ type PlayRequest struct {
 	Replace  string `json:"replace,omitempty"`  // this screen's current session
 	Safe     bool   `json:"safe,omitempty"`     // the last attempt could not be decoded here: convert
 	// Again says that nobody pressed anything: the screen lost its session, its page was
-	// loaded again, or the next episode began after the countdown. It goes on by itself, and
-	// counts from when somebody last did something about a place on this screen, Ago seconds
-	// ago (ARCHITECTURE.md, "Whose place it is").
+	// loaded again, the next episode began after the countdown, or it was started or woke up and goes on
+	// with what was on before. It counts from when somebody last did something about a place on this
+	// screen, Ago seconds ago (ARCHITECTURE.md, "Whose place it is"). A screen that always comes first takes
+	// the line from nobody like that: while somebody has it the answer is the Conflict, to be shown.
+	// Choosing one of its options, or playing anything else, is a press again and goes without this.
 	Again bool    `json:"again,omitempty"`
 	Ago   float64 `json:"ago,omitempty"`
 	// Last is the last beat of Replace. It is taken in before anything else, so the place
 	// is saved whatever becomes of this request.
 	Last *Beat `json:"last,omitempty"`
+	// Still is this screen's own choice of when to ask "Still watching?", in hours, 0 never; it
+	// is sent with every play. Absent: the person's (Prefs.StillHours).
+	Still *int `json:"still,omitempty"`
 }
 
 // Session is 200 from POST /api/play.
 type Session struct {
-	ID       string         `json:"id"`
-	Key      string         `json:"key"`
-	Kind     string         `json:"kind"` // channel, event, film, episode, recording, catchup
-	Mode     string         `json:"mode"` // "hls", "file"
-	URL      string         `json:"url"`
-	Card     Card           `json:"card"`
-	Start    float64        `json:"start"` // where to begin, seconds; for live, seconds behind the edge
-	Duration float64        `json:"duration,omitempty"`
-	Live     *LiveInfo      `json:"live,omitempty"`
-	Audio    []model.Track  `json:"audio,omitempty"`
-	Text     []TextTrack    `json:"text,omitempty"`
-	Quality  model.Quality  `json:"quality"`
+	ID       string    `json:"id"`
+	Key      string    `json:"key"`
+	Kind     string    `json:"kind"` // channel, event, film, episode, recording, catchup
+	Mode     string    `json:"mode"` // "hls", "file"
+	URL      string    `json:"url"`
+	Card     Card      `json:"card"`
+	Start    float64   `json:"start"` // where to begin, seconds; for live, seconds behind the edge
+	Duration float64   `json:"duration,omitempty"`
+	Live     *LiveInfo `json:"live,omitempty"`
+	// Audio of a channel or recording are all sound tracks that came. A screen without Caps.TS gets the one with
+	// default alone.
+	Audio   []model.Track `json:"audio,omitempty"`
+	Text    []TextTrack   `json:"text,omitempty"`
+	Quality model.Quality `json:"quality"`
+	// Rate is how many different pictures a second reach this screen, of a channel or a recording: 59.94 for 1080i at 29.97, whoever
+	// weaves its fields. It is what a display should be switched to. Quality.fps is what the sender counts.
+	Rate     float64        `json:"rate,omitempty"`
 	Path     string         `json:"path"` // "as is", "repackaged", "converted (GPU)", for the nerd panel
 	Variants []CopyLine     `json:"variants,omitempty"`
 	Prev     *Card          `json:"prev,omitempty"`
@@ -893,10 +1033,14 @@ type LiveInfo struct {
 // Comes is what a channel sends and what this screen gets of it.
 type Comes struct {
 	Quality model.Quality `json:"quality"`
+	Rate    float64       `json:"rate,omitempty"`
 	Path    string        `json:"path"`
 	Line    string        `json:"line,omitempty"`
 	Here    string        `json:"here,omitempty"`
-	Text    []TextTrack   `json:"text,omitempty"` // subtitles sent as pictures: listed, never shown
+	Audio   []model.Track `json:"audio,omitempty"`
+	// Text are subtitles and captions as the sender names them: kind "image" for pictures (dvbsub), "text" for teletext and
+	// for captions inside the picture (cea608, cea708). None has a url; who takes the stream finds them in it.
+	Text []TextTrack `json:"text,omitempty"`
 }
 
 // Beat is POST /api/play/{id}/beat, every 5 s and on pause, seek and end.
@@ -947,6 +1091,9 @@ type BeatReply struct {
 	// "stopped" event again, for a screen that did not hear it. Such a session is not to be
 	// opened again without somebody asking for it.
 	Stopped *Stopped `json:"stopped,omitempty"`
+	// Sound is the id of the sound track of a channel or recording (Comes.Audio) that is heard at Beat.Pos. It is the main one
+	// where the track that was asked for alone (index.m3u8?sound=) is not sent. 0 for films, and while nobody knows.
+	Sound int `json:"sound,omitempty"`
 }
 
 // Conflict is 409 from POST /api/play. The words are final: the app shows them as they are.
@@ -970,8 +1117,8 @@ type ConflictOption struct {
 	Primary bool    `json:"primary,omitempty"`
 	Stops   bool    `json:"stops,omitempty"` // it interrupts someone
 	Target  *Target `json:"target,omitempty"`
-	// Confirm is on what would end somebody's picture who cannot be asked, the TV's: the
-	// first press only shows these words, "Stop the living room TV now", and the next one does it.
+	// Confirm is on what would end the TV's picture, that of an app that cannot be asked or of a screen that
+	// always comes first: the first press only shows these words, "Stop the living room TV now", and the next one does it.
 	Confirm string `json:"confirm,omitempty"`
 }
 
@@ -997,13 +1144,14 @@ type Line struct {
 	// stopping it would do, for who may.
 	Watching string `json:"watching,omitempty"`
 	Stops    string `json:"stops,omitempty"`
-	// Taken is set while the line is kept from another app that an adult took it from.
+	// Taken is set while the line is kept from the TV that an adult took it from: another app, or a
+	// screen here that always comes first.
 	Taken *LineTaken `json:"taken,omitempty"`
 	// Unnamed is another app's device nobody has named yet, for the first grown-up who sees it.
 	Unnamed *Unnamed `json:"unnamed,omitempty"`
 }
 
-// LineTaken is the line while it is kept from another app. The words are final.
+// LineTaken is the line while it is kept from the TV it was taken from. The words are final.
 type LineTaken struct {
 	Where   string `json:"where"` // "Living room TV"
 	Since   int64  `json:"since"`
@@ -1101,15 +1249,16 @@ type Stopped struct {
 	Title   string `json:"title"` // "Kitchen iPad switched to CNN"
 	Saved   bool   `json:"saved"` // the place was kept
 	Resume  *Card  `json:"resume,omitempty"`
-	// Options are what can be done about it, when that is more than resuming: another app
-	// took the line. Each has its target; its ID is sent as PlayRequest.Choice.
+	// Options are what can be done about it, when that is more than resuming: another app, or a screen
+	// that always comes first, took the line. Each has its target; its ID is sent as PlayRequest.Choice.
 	Options []ConflictOption `json:"options,omitempty"`
 }
 
 type Changed struct {
 	// "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "all" after
-	// events were missed: refetch whatever is on screen.
+	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "config":
+	// somebody else wrote this screen's settings; "all" after events were missed: refetch
+	// whatever is on screen.
 	What string `json:"what"`
 	Key  string `json:"key,omitempty"`
 }
@@ -1205,6 +1354,9 @@ type House struct {
 	// few seconds, so that pages say more and people can be searched for, and look and listen
 	// into foreign ones at night.
 	Details bool `json:"details"`
+	// Expires is when the subscription ends, unix seconds, by the provider's own account; left
+	// out when it has not said (behind Dispatcharr only the provider's own login does). Read only.
+	Expires int64 `json:"expires,omitempty"`
 	// Ear is why the house cannot listen to films whose files name no language, in a sentence;
 	// empty when it can. Never saved.
 	Ear string `json:"ear,omitempty"`

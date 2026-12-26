@@ -496,12 +496,13 @@ func (p *puller) steer() {
 }
 
 // heading: this read is at the beginning of the file, where somebody will start watching as
-// soon as the index is here, and has not brought in enough of it yet. Called with the lock held.
+// soon as the index is here, and has not brought in enough of it yet. A player that opens the
+// file itself reads the beginning wherever it starts. Called with the lock held.
 func (p *puller) heading(now time.Time) bool {
 	if p.from != 0 || p.pos >= headPart || p.first.IsZero() || now.Sub(p.first) >= headTime {
 		return false
 	}
-	return slices.ContainsFunc(p.f.readers, func(r *Reader) bool { return r.m == nil && !r.away && r.place == 0 })
+	return slices.ContainsFunc(p.f.readers, func(r *Reader) bool { return r.m == nil && !r.away && (r.place == 0 || r.direct) })
 }
 
 // short says whether a viewer has less than enoughAhead of film in the house.

@@ -1,6 +1,9 @@
 package live
 
 import (
+	"bytes"
+	"maps"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -11,15 +14,12 @@ import (
 const (
 	second = ts.Rate
 
-	// The first pieces of a stretch are as short as the stream allows, so that a
-	// picture is there soon; the rest are long enough to keep the overhead down.
-	earlyPieces = 4
-	earlyLength = 8 * second / 10
+	// usualLength is long enough to keep the overhead down.
 	usualLength = 4 * second
-	// startLength is how much of the very first group of pictures makes a piece
-	// when no other key picture has come by then. Waiting for the whole group would
-	// add a second or more before anybody sees anything.
-	startLength = second
+	// halfPieces come after the first ones and are half as long. A picture that is made for a screen is made of
+	// whole pieces, and at the beginning there is nothing in hand to play while a long one is made. Where many
+	// screens need it made, all pieces are half as long: whoever joins or goes back waits for a whole one.
+	halfPieces = 4
 
 	// maxHole is how far the picture may jump ahead before it counts as a break.
 	// Below that a player stretches a frame and nobody notices.
@@ -42,7 +42,31 @@ const (
 	noKeyLimit = 12 * second
 
 	maxPiece = 64 << 20 // bytes; more than ten seconds at 50 Mbps
+
+	// maxWaiting and maxWaitingUnits bound each list of units that wait for their picture. Sound waits for ten seconds
+	// (sameTimeline) at most; of the richest there is that takes 6 MB, of five tracks of the usual kind 4 MB and 2,500 units.
+	// So only a sender that is broken gets there. It loses the older half of what waits.
+	maxWaiting      = 16 << 20
+	maxWaitingUnits = 5000
 )
+
+// startLengths are how long the first pieces of a stretch become: as short as makes sense, so that a
+// picture is there soon. They need no key picture in between: waiting for the whole of the first group would
+// add a second or more before anybody sees anything.
+//
+// hls.js cannot begin with a piece that has no key picture, as when somebody goes back there. So where a browser
+// is waiting for a picture that it gets as it comes, a piece is cut without one only when none has come for soloLength.
+var startLengths = [...]int64{second / 2, second / 2, second, second}
+
+const soloLength = second
+
+// startLength is what the piece under way should become, 0 when it is no longer one of the first.
+func (c *cutter) startLength() int64 {
+	if c.made > len(startLengths) {
+		return 0
+	}
+	return startLengths[max(c.made, 1)-1]
+}
 
 // cut is a finished segment.
 type cut struct {
@@ -60,12 +84,17 @@ type cut struct {
 	heard [2]int64     // from when to when there is sound; zero for none
 	final bool         // nothing continues it
 
+	beside int      // streams in it beside the picture and the main sound
+	list   []track  // the sound tracks, subtitles and captions
+	lacks  []uint16 // the sound tracks among them that are not there, or not all along (piece.lacks)
+
 	spoken [2]int64 // the first and the last number of its packets of sound; zero for none
 }
 
 // held is a unit kept until its segment is written.
 type held struct {
 	kind   ts.Kind
+	track  *ts.Stream // of an extra
 	pts    int64
 	dts    int64
 	pcr    int64
@@ -97,6 +126,16 @@ type piece struct {
 	video   ts.VideoInfo
 }
 
+// learns takes over what later pictures of a piece say about all of it: that they are made of fields, or
+// that they look back past the key picture.
+func (p *piece) learns(v ts.VideoInfo) {
+	f := p.video
+	f.Interlaced, f.LooksBack, f.FPS = v.Interlaced, v.LooksBack, v.FPS
+	if f == v {
+		p.video = f
+	}
+}
+
 func (p *piece) add(h held) {
 	p.units = append(p.units, h)
 	p.size += len(h.raw)
@@ -119,7 +158,9 @@ func (p *piece) lead() held { return p.units[0] }
 // was in the stream: senders put it up to a second before or after the picture it
 // belongs to, and a segment whose sound and picture cover the same stretch can be
 // played, joined, kept or converted without its neighbors. A segment is
-// therefore finished when the sound has caught up with its end.
+// therefore finished when the sound has caught up with its end. The other tracks are dealt
+// out the same way, but nothing waits for them: a table may list one that never sends. What
+// comes too late for its segment is in the next, so none of it is lost.
 //
 // When a source starts over (a reconnect here or further up) it usually repeats
 // some seconds we have. The cutter waits for the point where it left off and
@@ -133,14 +174,21 @@ type cutter struct {
 	nth int64       // the number of the last one
 	src *ts.Demuxer // where the parameters come from
 
+	// brisk says that whoever waits can begin with any piece of such a picture; nil for no.
+	brisk func(ts.VideoInfo) bool
+
 	prog  *ts.Program
 	video ts.VideoInfo // what the segments of this stretch were started with
 	audio ts.AudioInfo
 
 	open    *piece
 	closing []*piece // ended, waiting for their sound
-	queue   []held   // sound that waits for its picture
-	stray   []held   // sound from some other timeline; the picture may follow it there
+	queue   waiting  // sound that waits for its picture
+	stray   waiting  // sound from some other timeline; the picture may follow it there
+	more    waiting  // units of the other tracks that wait for their picture
+
+	lastMore map[uint16]held         // the last unit of each of them
+	knows    map[uint16]ts.AudioInfo // what each sound track last said it is
 
 	last      int64 // time of the last picture in stream order
 	step      int64 // between two pictures
@@ -160,15 +208,97 @@ type cutter struct {
 	keyless   int64 // time of the first picture since the last place to cut
 	stuck     bool  // this stream has no places to cut
 	cc        map[uint16]uint8
+	spilled   spill // what was left out because no channel sends so much
+}
+
+// spill counts units of a stream and their size.
+type spill struct {
+	units int
+	bytes int64
+}
+
+func (s *spill) add(list []held) {
+	s.units += len(list)
+	for _, h := range list {
+		s.bytes += int64(len(h.raw))
+	}
+}
+
+// waiting is a list of units whose picture is still to come, in the order in which they came. There is one way into it, add,
+// and that counts: whatever brings a unit here, no list gets longer than any channel makes it.
+type waiting struct {
+	units []held
+	size  int
+	over  *spill // takes what is let go of
+}
+
+// add puts units at the end. When that is too much it lets go of the older half.
+func (w *waiting) add(list ...held) {
+	for _, h := range list {
+		w.units, w.size = append(w.units, h), w.size+len(h.raw)
+	}
+	if w.size <= maxWaiting && len(w.units) <= maxWaitingUnits {
+		return
+	}
+	n := 0
+	for ; w.size > maxWaiting/2 || len(w.units)-n > maxWaitingUnits/2; n++ {
+		w.size -= len(w.units[n].raw)
+	}
+	w.over.add(w.units[:n])
+	w.units = slices.Clone(w.units[n:]) // or the memory would stay
+}
+
+// take hands out all of it, and nothing waits any more.
+func (w *waiting) take() []held {
+	list := w.units
+	w.units, w.size = nil, 0
+	return list
+}
+
+// next hands out the first.
+func (w *waiting) next() held {
+	h := w.units[0]
+	w.units[0] = held{} // or the memory would stay
+	w.units, w.size = w.units[1:], w.size-len(h.raw)
+	return h
+}
+
+// keep asks of each unit whether it has to wait on. The others are gone.
+func (w *waiting) keep(fn func(held) bool) {
+	w.units = slices.DeleteFunc(w.units, func(h held) bool {
+		if fn(h) {
+			return false
+		}
+		w.size -= len(h.raw)
+		return true
+	})
+}
+
+// guard keeps the pieces that are being put together within bounds: one without an end is ended, and pieces
+// that would wait for their sound together with too many others do not.
+func (c *cutter) guard() {
+	if c.open != nil && c.open.size > maxPiece {
+		c.snap()
+	}
+	size := 0
+	for _, p := range c.closing {
+		size += p.size
+	}
+	for size > maxPiece {
+		size -= c.closing[0].size
+		c.finish(1)
+	}
 }
 
 func newCutter(src *ts.Demuxer, now func() time.Time, out func(*cut)) *cutter {
-	return &cutter{
+	c := &cutter{
 		out: out, now: now, src: src,
 		last: ts.NoTime, lastSound: ts.NoTime, soundEnd: ts.NoTime, lastKey: ts.NoTime, keyless: ts.NoTime, waitFrom: ts.NoTime,
 		step: second / 25, pcrLag: 7 * ts.PCRRate / 10,
-		cc: map[uint16]uint8{},
+		cc: map[uint16]uint8{}, lastMore: map[uint16]held{}, knows: map[uint16]ts.AudioInfo{},
 	}
+	c.queue.over, c.stray.over, c.more.over = &c.spilled, &c.spilled, &c.spilled
+	return c
 }
 
 // ear is what a cutter lets listen in.
@@ -181,16 +311,33 @@ type ear interface {
 // process has seen share a number.
 var packets atomic.Int64
 
-// Program implements ts.Handler. New streams never continue the old ones.
+// Program implements ts.Handler. New streams never continue the old ones, unless only the tracks beside
+// the picture and the main sound changed.
 func (c *cutter) Program(p *ts.Program) {
+	if c.prog != nil && c.prog.SameMain(p) {
+		if c.prog = p; c.open != nil {
+			c.open.prog = p
+		}
+		gone := func(pid uint16) bool {
+			return (p.Audio == nil || p.Audio.PID != pid) && !slices.ContainsFunc(p.More, func(s *ts.Stream) bool { return s.PID == pid })
+		}
+		maps.DeleteFunc(c.lastMore, func(pid uint16, _ held) bool { return gone(pid) })
+		maps.DeleteFunc(c.knows, func(pid uint16, _ ts.AudioInfo) bool { return gone(pid) })
+		return
+	}
 	if c.prog != nil {
 		c.flush()
 	}
-	c.prog, c.queue, c.stray = p, nil, nil
+	c.prog = p
+	c.queue.take()
+	c.stray.take()
+	c.more.take()
+	clear(c.knows)
 }
 
 // Unit implements ts.Handler.
 func (c *cutter) Unit(u *ts.Unit) {
+	defer c.guard()
 	switch {
 	case u.Kind == ts.Video:
 		c.picture(u)
@@ -203,6 +350,8 @@ func (c *cutter) Unit(u *ts.Unit) {
 	case u.Kind == ts.Audio:
 		c.overhear(u)
 		c.sound(u)
+	case u.Kind == ts.Extra:
+		c.extra(u)
 	case c.open != nil && !c.resuming:
 		c.open.add(c.hold(u))
 	}
@@ -219,13 +368,16 @@ func (c *cutter) hold(u *ts.Unit) held {
 	h := hold(u)
 	if u.Kind == ts.Audio {
 		h.nth = c.nth
+		if u.Sound.Rate > 0 && c.prog.Audio != nil {
+			c.knows[c.prog.Audio.PID] = u.Sound
+		}
 	}
 	return h
 }
 
 func hold(u *ts.Unit) held {
 	return held{
-		kind: u.Kind, pts: u.PTS, dts: u.DTS, pcr: u.PCR,
+		kind: u.Kind, track: u.Track, pts: u.PTS, dts: u.DTS, pcr: u.PCR,
 		raw: append([]byte(nil), u.Raw...), key: u.Key != ts.NotKey && u.Params, fields: u.Fields,
 		sound: u.Sound, mixed: u.Mixed, lost: u.Lost,
 	}
@@ -298,6 +450,7 @@ func (c *cutter) picture(u *ts.Unit) {
 		c.lastKey = u.PTS
 	}
 	c.open.add(c.hold(u))
+	c.open.learns(c.src.VideoInfo())
 	c.deal()
 }
 
@@ -314,11 +467,15 @@ func (c *cutter) watchKeys(u *ts.Unit) {
 // ripe decides whether to cut at this picture.
 func (c *cutter) ripe(u *ts.Unit) bool {
 	length := u.PTS - c.open.start
-	if c.made <= earlyPieces {
-		return length >= earlyLength
+	if want := c.startLength(); want > 0 {
+		return length >= want*4/5
 	}
 	// Stop at whichever key picture is nearest to the usual length.
-	return length+c.gop/2 >= usualLength
+	want := int64(usualLength)
+	if c.made <= len(startLengths)+halfPieces || !everybodys(c.open.video) {
+		want /= 2
+	}
+	return length+c.gop/2 >= want
 }
 
 // early decides whether to cut before this picture although it is not a key
@@ -327,8 +484,10 @@ func (c *cutter) ripe(u *ts.Unit) bool {
 func (c *cutter) early(u *ts.Unit) bool {
 	p := c.open
 	have := p.max + c.step - p.start
-	return c.dropLead && c.made <= earlyPieces && have >= startLength &&
-		u.PTS > p.max && abs(have-int64(p.fields)*c.step/2) < c.step/2
+	want := c.startLength()
+	return c.dropLead && want > 0 && have >= want &&
+		u.PTS > p.max && abs(have-int64(p.fields)*c.step/2) < c.step/2 &&
+		(have >= soloLength || c.brisk != nil && c.brisk(p.video))
 }
 
 // changed reports whether a decoder set up for this stretch has to be set up
@@ -363,8 +522,7 @@ func (c *cutter) begin(u *ts.Unit, start int64) {
 // startSound throws away the sound from before a break. The packet nearest to
 // the first picture is the first one kept.
 func (c *cutter) startSound(start int64) {
-	all := append(c.stray, c.queue...)
-	c.queue, c.stray = nil, nil
+	all := append(c.stray.take(), c.queue.take()...)
 	first := 0
 	for i, h := range all {
 		if h.pts < start && (i+1 == len(all) || abs(all[i+1].pts-start) <= start-h.pts) {
@@ -373,10 +531,12 @@ func (c *cutter) startSound(start int64) {
 	}
 	for _, h := range all[first:] {
 		if abs(h.pts-start) < sameTimeline {
-			c.queue = append(c.queue, h)
+			c.queue.add(h)
 		}
 	}
 	c.lastSound, c.soundEnd = ts.NoTime, ts.NoTime
+	c.more.keep(func(h held) bool { return h.pts >= start && h.pts-start < sameTimeline })
+	clear(c.lastMore)
 }
 
 func seconds(t int64) float64 { return float64(t) / second }
@@ -464,7 +624,7 @@ func (c *cutter) resume(u *ts.Unit, starts bool) bool {
 		return true
 	}
 	c.resuming = false
-	c.queue, c.stray = append(c.queue, c.stray...), nil
+	c.queue.add(c.stray.take()...)
 	return true
 }
 
@@ -474,7 +634,7 @@ func (c *cutter) rewind(at int) {
 	p := c.open
 	keep := p.units[:at:at]
 	for _, h := range p.units[at:] {
-		if h.kind == ts.Audio && p.lead().kind == ts.Video {
+		if h.kind == ts.Extra || h.kind == ts.Audio && p.lead().kind == ts.Video {
 			keep = append(keep, h)
 		}
 	}
@@ -488,10 +648,82 @@ func (c *cutter) rewind(at int) {
 	// Nothing of the picture is left, but the piece keeps its place in line. Its
 	// sound is dealt out again.
 	c.dropLead = p.disc
-	if len(keep) > 0 {
-		c.lastSound = keep[0].pts - 1
+	var sound, more []held
+	for _, h := range keep {
+		switch {
+		case h.kind == ts.Audio:
+			sound = append(sound, h)
+		case h.pts != ts.NoTime: // what has no time is lost with the pictures it came with
+			if more = append(more, h); h.pts <= c.lastMore[h.track.PID].pts {
+				c.lastMore[h.track.PID] = held{pts: h.pts - 1}
+			}
+		}
 	}
-	c.queue = append(keep, c.queue...)
+	if len(sound) > 0 {
+		c.lastSound = sound[0].pts - 1
+	}
+	c.queue.add(append(sound, c.queue.take()...)...)
+	c.more.add(append(more, c.more.take()...)...)
+}
+
+// extra takes a unit of another track.
+func (c *cutter) extra(u *ts.Unit) {
+	h := hold(u)
+	if u.Sound.Rate > 0 {
+		c.knows[u.Track.PID] = u.Sound
+	}
+	if h.pts == ts.NoTime { // teletext need not say when it is due: it belongs behind the one before it
+		i := len(c.more.units) - 1
+		for i >= 0 && c.more.units[i].track.PID != h.track.PID {
+			i--
+		}
+		if i < 0 {
+			if c.open != nil && !c.resuming {
+				c.open.add(h)
+			}
+			return
+		}
+		h.pts = c.more.units[i].pts
+	}
+	c.more.add(h)
+	if !c.resuming {
+		c.dealMore()
+	}
+}
+
+// dealMore hands the units of the other tracks to the pieces that show their time.
+func (c *cutter) dealMore() {
+	c.more.keep(func(h held) (waits bool) {
+		pid := h.track.PID
+		if last, ok := c.lastMore[pid]; ok && last.pts-h.pts < maxRepeat &&
+			(h.pts < last.pts || h.pts == last.pts && (h.track.Sound() || bytes.Equal(ts.Data(nil, h.raw), ts.Data(nil, last.raw)))) {
+			return false // sent again; of subtitles several may be due at once
+		}
+		var to *piece
+		for _, p := range c.closing {
+			if h.pts < p.end {
+				to = p
+				break
+			}
+		}
+		if to == nil {
+			if c.open == nil || h.pts > c.open.max && h.pts-c.open.max < sameTimeline {
+				return true // the picture is still to come
+			}
+			to = c.open
+		}
+		switch {
+		case abs(h.pts-to.start) >= sameTimeline+to.max-to.start && h.track.Sound():
+			return true // from some other timeline; the picture may follow it there
+		case to.disc && h.pts < to.start:
+			return false // from before anybody saw anything
+		}
+		to.add(h)
+		if c.lastMore[pid] = h; h.track.Sound() { // its time is enough
+			c.lastMore[pid] = held{pts: h.pts}
+		}
+		return false
+	})
 }
 
 func (c *cutter) sound(u *ts.Unit) {
@@ -507,43 +739,35 @@ func (c *cutter) sound(u *ts.Unit) {
 		ours = ours || abs(h.pts-p.end) < sameTimeline
 	}
 	if !ours || c.resuming {
-		if c.stray = append(c.stray, h); len(c.stray) > 500 {
-			c.stray = c.stray[250:]
-		}
+		c.stray.add(h)
 		return
 	}
-	c.queue = append(c.queue, h)
+	c.queue.add(h)
 	c.deal()
 }
 
 // deal hands the waiting sound to the pieces it belongs to and finishes the
 // pieces that have all of theirs.
 func (c *cutter) deal() {
-	for len(c.queue) > 0 {
-		h := c.queue[0]
+	c.dealMore()
+	for len(c.queue.units) > 0 {
+		h := c.queue.units[0]
 		if c.lastSound != ts.NoTime && h.pts <= c.lastSound && c.lastSound-h.pts < maxRepeat {
-			c.mend(h)
-			c.queue = c.queue[1:] // sent again
+			c.mend(c.queue.next()) // sent again
 			continue
 		}
 		if len(c.closing) > 0 {
 			if p := c.closing[0]; h.pts < p.end && h.pts > p.start-sameTimeline {
-				c.give(p, h)
+				c.give(p)
 				continue
 			}
 			c.finish(1)
 			continue
 		}
-		if c.open == nil {
-			if len(c.queue) > 500 {
-				c.queue = c.queue[250:]
-			}
+		if c.open == nil || h.pts > c.open.max {
 			return
 		}
-		if h.pts > c.open.max {
-			return
-		}
-		c.give(c.open, h)
+		c.give(c.open)
 	}
 	for len(c.closing) > 0 {
 		p := c.closing[0]
@@ -574,14 +798,14 @@ func (c *cutter) mend(h held) {
 }
 
 // give puts the first unit of the queue into a piece.
-func (c *cutter) give(p *piece, h held) {
+func (c *cutter) give(p *piece) {
+	h := c.queue.next()
 	p.add(h)
 	if d := h.pts - c.lastSound; c.lastSound != ts.NoTime && d > 0 && d < second {
 		c.soundStep = d
 	}
 	c.lastSound, c.soundEnd = h.pts, h.pts+c.soundStep
 	p.heard = c.soundEnd
-	c.queue = c.queue[1:]
 }
 
 // tick does what must not wait for the next packet.
@@ -617,6 +841,7 @@ func (c *cutter) finish(n int) {
 			start: p.start, video: p.video, final: p.final,
 		}
 		p.sounds(k)
+		k.beside, k.list, k.lacks = len(p.prog.More), tracksOf(p.prog, c.knows), p.lacks()
 		c.out(k)
 	}
 }
@@ -644,9 +869,51 @@ func (p *piece) sounds(k *cut) {
 	if from == ts.NoTime {
 		return
 	}
+	if k.sound.Codec == "" && p.prog.Audio != nil {
+		k.sound.Codec = p.prog.Audio.Codec // it is there, and says nothing we can read
+	}
 	if k.heard = [2]int64{from, p.heard}; p.prog.Video == nil || p.heard <= from {
 		k.heard[1] = p.end
 	}
+}
+
+// maxSilence is how much sound of another track may be missing in a piece that has it from the main one.
+const maxSilence = second
+
+// lacks lists the sound tracks that the table names beside the main one and that are not heard in a piece: a station
+// may name one it never sends, or send it for some programs only. That is measured against the main sound: where that
+// is missing too, there is nothing to take in its place.
+func (p *piece) lacks() (out []uint16) {
+	type pace struct{ last, step, heard int64 }
+	all := map[uint16]*pace{}
+	for _, h := range p.units {
+		if h.pts == ts.NoTime || h.kind != ts.Audio && (h.kind != ts.Extra || !h.track.Sound()) {
+			continue
+		}
+		pid := ts.Packet(h.raw).PID()
+		t := all[pid]
+		if t == nil {
+			all[pid] = &pace{last: h.pts, step: second / 50}
+			continue
+		}
+		if d := h.pts - t.last; d > 0 && d < maxSilence {
+			t.step, t.heard = d, t.heard+d
+		}
+		t.last = h.pts
+	}
+	if p.prog.Audio == nil || all[p.prog.Audio.PID] == nil {
+		return nil
+	}
+	want := min(all[p.prog.Audio.PID].heard, p.end-p.start)
+	for _, s := range p.prog.More {
+		if !s.Sound() {
+			continue
+		}
+		if t := all[s.PID]; t == nil || want-t.heard-t.step > maxSilence {
+			out = append(out, s.PID)
+		}
+	}
+	return out
 }
 
 // trim ends a piece where its sound ends. When a source breaks off, its last
@@ -685,8 +952,8 @@ func (c *cutter) trim(p *piece, end int64) {
 // decoding can start here and what time it is, then the packets as they came.
 // Only the continuity counters are ours, because packets were left out and moved.
 func (c *cutter) write(p *piece) []byte {
-	b := make([]byte, 0, p.size+3*ts.PacketSize)
-	b = append(b, p.prog.Tables(true, true)...)
+	b := make([]byte, 0, p.size+8*ts.PacketSize)
+	b = append(b, p.prog.Whole()...)
 	first := p.lead()
 	head := ts.Packet(first.raw)
 	clocked := head.PID() == p.prog.PCR

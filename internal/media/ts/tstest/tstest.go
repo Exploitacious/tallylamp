@@ -171,9 +171,17 @@ func Packets(t testing.TB, ts []byte, kind string) []Packet {
 // Probe returns the fields of the first stream of one kind.
 func Probe(t testing.TB, ts []byte, kind string) map[string]any {
 	t.Helper()
+	list := probe(t, ts, "-select_streams", kind+":0", "-show_streams")
+	if len(list) == 0 {
+		t.Fatalf("ffprobe found no %s stream", kind)
+	}
+	return list[0]
+}
+
+func probe(t testing.TB, ts []byte, ask ...string) []map[string]any {
+	t.Helper()
 	Need(t)
-	cmd := exec.Command("ffprobe", "-v", "error", "-f", "mpegts", "-select_streams", kind+":0",
-		"-show_streams", "-of", "json", "pipe:0")
+	cmd := exec.Command("ffprobe", append(append([]string{"-v", "error", "-f", "mpegts"}, ask...), "-of", "json", "pipe:0")...)
 	cmd.Stdin = bytes.NewReader(ts)
 	out, err := cmd.Output()
 	if err != nil {
@@ -183,10 +191,7 @@ func Probe(t testing.TB, ts []byte, kind string) map[string]any {
 	if err := json.Unmarshal(out, &r); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Streams) == 0 {
-		t.Fatalf("ffprobe found no %s stream", kind)
-	}
-	return r.Streams[0]
+	return r.Streams
 }
 
 // Decodes fails the test when a decoder starting at the first byte complains.

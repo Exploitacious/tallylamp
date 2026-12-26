@@ -53,6 +53,8 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	if b.Touch || b.Act != "" || resumed || (moved && s.state != "opening") || (b.State == "paused" && s.state != "paused") {
 		s.touchAt = now
 	}
+	s.there = s.there || b.Touch || b.Act != ""
+	s.gave = s.gave && b.Act == ""
 	settled := s.state != b.State || b.Act != "" // pausing, resuming, going somewhere and ending are worth keeping at once
 	s.state = b.State
 	it, x := s.item, s.playing()
@@ -81,6 +83,17 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	} else if it.way != wayKept {
 		reply.Live = p.liveInfo(reader, x.channel, x.days, it)
 	}
+	if screen, ok := reader.(model.LiveScreen); ok {
+		if it.way == wayKept {
+			reply.Sound = screen.RecordingSound(time.Duration(b.Pos * float64(time.Second)))
+		} else {
+			at := time.Time{}
+			if b.Pos > 0 {
+				at = time.UnixMicro(int64(b.Pos * 1e6))
+			}
+			reply.Sound = screen.Sound(at)
+		}
+	}
 	return reply, err
 }
 
@@ -106,6 +119,10 @@ func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 	if sitting {
 		s.keptAt = time.Now()
 	}
+	channel := ""
+	if !s.noted && it.way == wayLive && w.watched >= lastAfter.Seconds() {
+		channel = s.playing().channel
+	}
 	p.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveLimit)
@@ -127,6 +144,19 @@ func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 		p.mu.Unlock()
 		if leaves {
 			errs = append(errs, p.d.Store.Leave(ctx, s.who.Profile, it.key, at))
+		}
+	}
+	if channel != "" {
+		// Not an event slot, which shows another game tomorrow, and nothing for adults: that is
+		// reached by asking for it, never by opening the app.
+		if c, ok := p.d.Catalog.Channel(channel); ok && c.Type != model.SlotChan && !c.Adult {
+			err := p.d.Store.SaveScreenChannel(ctx, s.who.Screen, channel, time.Now())
+			if err == nil {
+				p.mu.Lock()
+				s.noted = true
+				p.mu.Unlock()
+			}
+			errs = append(errs, err)
 		}
 	}
 	if sitting {
@@ -165,10 +195,16 @@ func (p *Player) finish(s *session, why string) {
 	delete(p.sessions, s.id)
 	delete(p.tokens, s.token)
 	w, it, open := s.run, s.item, s.open && s.err == nil && s.trouble == nil
+	src, stay := s.src, s.src != "" && s.who.First && len(p.onSource(s.src)) > 0
 	p.mu.Unlock()
 
 	s.cancel()
 	p.detach(s)
+	if stay && p.d.Line.Status().Taken == nil {
+		// The TV goes on to something else, maybe to its other app, and somebody here watches on what it had: from
+		// now on that is an ordinary stream, which the TV can have.
+		p.d.Line.LetIn(src)
+	}
 	if open {
 		if err := p.keep(p.ctx, s, true); err != nil {
 			p.log.Error("play: saving the place", "error", err)
@@ -195,7 +231,7 @@ func (p *Player) finish(s *session, why string) {
 	}
 	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: true, Resume: &card}
 	if s.lostTo != nil {
-		out.Options = p.afterTheTV(s.who, s.lostTo, card.Play)
+		out.Options = p.afterTheTV(s.who, *s.lostTo, card.Play)
 	}
 	p.mu.Lock()
 	p.remember(s.who.Screen, out)
@@ -261,6 +297,7 @@ func (p *Player) describe() {
 	on := p.onUse(st.Use)
 	yield := len(on) > 0
 	var films []float64 // where films that are playing are
+	back := false       // one of them had lent the line, and has it again
 	who := make([]model.Viewer, 0, len(on))
 	for _, s := range on {
 		who = append(who, s.who)
@@ -268,12 +305,16 @@ func (p *Player) describe() {
 		switch {
 		case s.item.way == wayFilm && !paused:
 			films = append(films, s.run.pos)
+			back = back || s.back
 		case s.item.way != wayFilm && !s.wouldKeep(now):
 			yield = false
 		}
 	}
 	agreed := now.Before(p.agreed[src])
 	p.mu.Unlock()
+	if yield && back { // whoever had it for a few minutes and lost it is not to go through that again and again
+		yield = p.d.Films.Status(src).Complete
+	}
 	for _, pos := range films {
 		if yield && !p.d.Films.Status(src).Complete && p.d.Films.Ahead(src, pos) < enoughAhead {
 			yield = false
@@ -339,6 +380,7 @@ func (p *Player) tend(now time.Time) {
 	var ends []end
 	var still, there []*session
 	var away []Film
+	var silent []model.SourceID // of screens that come first
 	p.mu.Lock()
 	for src, at := range p.failures {
 		if now.Sub(at) >= failedFor {
@@ -375,15 +417,20 @@ func (p *Player) tend(now time.Time) {
 			ends = append(ends, end{s, why})
 			continue
 		}
-		if s.film != nil && !s.away && now.Sub(s.seenAt) >= awayAfter {
+		if !s.away && now.Sub(s.seenAt) >= awayAfter {
 			s.away = true
-			away = append(away, s.film)
+			if s.film != nil {
+				away = append(away, s.film)
+			}
+			if s.who.First && s.src != "" {
+				silent = append(silent, s.src)
+			}
 		}
 		paused := !s.pausedAt.IsZero()
 		alone := len(p.onSource(s.src)) == 1 && !(isRecording && recording.Channel == s.playing().channel)
 		if s.item.way == wayLive && paused && now.Sub(s.pausedAt) >= askPaused && alone {
 			there = append(there, s)
-		} else if !paused && now.Sub(s.touchAt) >= untouched {
+		} else if !paused && s.still > 0 && now.Sub(s.touchAt) >= s.still {
 			still = append(still, s)
 		}
 	}
@@ -391,6 +438,11 @@ func (p *Player) tend(now time.Time) {
 
 	for _, f := range away {
 		f.Rest(true)
+	}
+	if st.Taken == nil { // else it is kept from somebody, and they are told
+		for _, src := range silent {
+			p.d.Line.LetIn(src) // the TV may be on its other app by now
+		}
 	}
 	for _, e := range ends {
 		p.finish(e.s, e.why)
@@ -429,7 +481,7 @@ func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on 
 	}
 	if taken >= 0 {
 		e := st.Ended[taken]
-		s.lostTo = e.To
+		s.lostTo = tvOf(s.who, e)
 		return p.whyLost(s.who, s.item.title, e), true
 	}
 	if s.goneAt.IsZero() {
@@ -456,6 +508,7 @@ func (p *Player) askStill(s *session, title, yes string, wait time.Duration) {
 		p.mu.Lock()
 		s.asked = false
 		// Coming back to life counts as an answer.
+		s.there = s.there || a.option == "keep" // a press like any other: a screen that went on by itself has somebody in front of it now
 		alive := a.option == "keep" || s.touchAt.After(since)
 		if alive {
 			s.touchAt = time.Now()

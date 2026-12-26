@@ -2,6 +2,7 @@ package film
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -68,7 +69,7 @@ func (e *CannotPlay) Error() string { return "film: " + e.Say }
 // Play opens a film from a position for one screen and decides how it plays
 // there. Closing the playback closes the film. line is as in OpenAt.
 func (s *Store) Play(ctx context.Context, src model.SourceID, ext string, at time.Duration, ask Ask, line func(model.Priority) (model.Grant, error)) (*Playback, error) {
-	r, err := s.OpenAt(ctx, src, ext, at, line)
+	r, err := s.openAt(ctx, src, ext, at, line, opening{direct: ask.Caps.MKV})
 	if err != nil {
 		return nil, err
 	}
@@ -188,8 +189,14 @@ func (p *Playback) Path() string {
 	return p.d.Path
 }
 
+// direct: the screen gets the file and finds the tracks in it itself.
+func (p *Playback) direct() bool { return p.d.Mode == AsFile && p.d.Caps.MKV }
+
 // Audio lists the sound tracks in the order players number them.
 func (p *Playback) Audio() []model.Track {
+	if p.direct() {
+		return p.inFile(mp4.Audio)
+	}
 	if p.d.Mode == AsFile || p.m.demux == nil {
 		return p.list(p.m.of(mp4.Audio))
 	}
@@ -201,7 +208,40 @@ func (p *Playback) Audio() []model.Track {
 }
 
 // Text lists the subtitle tracks in the order players number them.
-func (p *Playback) Text() []model.Track { return p.list(p.text) }
+func (p *Playback) Text() []model.Track {
+	if p.direct() {
+		return p.inFile(mp4.Text)
+	}
+	return p.list(p.text)
+}
+
+// plainNames are what ffprobe calls some formats, and what the rest of this package calls them.
+var plainNames = map[string]string{
+	"hdmv_pgs_subtitle": "pgs", "dvd_subtitle": "vobsub", "mp4s": "vobsub", "dvb_subtitle": "dvbsub", "subrip": "srt", "mov_text": "tx3g",
+}
+
+// inFile is every track of a kind as the file has it, for a player that finds them there itself:
+// in the file's order and by the file's own numbers, those no browser could be given included, and
+// without those its reader does not find (reads.go).
+func (p *Playback) inFile(k mp4.Kind) []model.Track {
+	out := []model.Track{}
+	for _, t := range p.m.tracks {
+		if t.kind != k || t.unread {
+			continue
+		}
+		codec := cmp.Or(plainNames[t.codec], t.codec)
+		kind := "audio"
+		if k == mp4.Text {
+			kind = "text"
+			if codec == "pgs" || codec == "vobsub" || codec == "dvbsub" {
+				kind = "image"
+			}
+		}
+		out = append(out, model.Track{ID: t.num, Kind: kind, Codec: codec, Lang: t.lang, Name: t.name, Default: t.def, Forced: t.forced,
+			Channels: t.channels, Role: t.role})
+	}
+	return out
+}
 
 func (p *Playback) list(ts []*track) []model.Track {
 	out := []model.Track{}
@@ -285,6 +325,10 @@ func (p *Playback) serveFile(w http.ResponseWriter, q *http.Request) {
 		typ = "video/mp4"
 	case "mkv":
 		typ = "video/x-matroska"
+	case "avi":
+		typ = "video/x-msvideo"
+	case "mpegts":
+		typ = "video/mp2t"
 	}
 	w.Header().Set("Content-Type", typ)
 	w.Header().Set("Cache-Control", "private, no-store")
@@ -409,6 +453,7 @@ func (p *Playback) main(ctx context.Context) ([]byte, error) {
 	if v.out.SarNum > 0 && v.out.SarDen > 0 {
 		w = w * v.out.SarNum / v.out.SarDen
 	}
+	light := p.pictureOut().Light
 	rangeOf := "SDR"
 	if p.d.Convert {
 		var err error
@@ -445,10 +490,10 @@ func (p *Playback) main(ctx context.Context) ([]byte, error) {
 	}
 	b.WriteString(",VIDEO-RANGE=" + rangeOf)
 	// Dolby Vision over a picture every HDR screen shows is told apart, so that nobody needs it.
-	if l := v.out.Light; !p.d.Convert && l.Profile() == 8 {
+	if !p.d.Convert && light.Profile() == 8 {
 		brand := map[string]string{"PQ": "db1p", "HLG": "db4h"}[rangeOf]
 		if brand != "" {
-			fmt.Fprintf(&b, ",SUPPLEMENTAL-CODECS=\"dvh1.08.%02d/%s\"", l.Levels(), brand)
+			fmt.Fprintf(&b, ",SUPPLEMENTAL-CODECS=\"dvh1.08.%02d/%s\"", light.Levels(), brand)
 		}
 	}
 	if group != "" {
@@ -617,13 +662,25 @@ func (p *Playback) init(ctx context.Context, kind byte, id int) ([]byte, error) 
 		b, _, err := p.conv.header(ctx)
 		return b, err
 	}
-	tracks := []mp4.Out{p.m.first(mp4.Video).out}
+	tracks := []mp4.Out{p.pictureOut()}
 	if p.mixed {
 		out := p.sound[0].track.out
 		out.ID = 2
 		tracks = append(tracks, out)
 	}
 	return mp4.Init(tracks...)
+}
+
+// pictureOut is the picture as segments describe it to this screen. A player that opens files and
+// has no Dolby Vision is not told of it where the picture underneath is HDR10, so that it shows
+// that one: told of profile 7, it would look for a decoder it does not have.
+func (p *Playback) pictureOut() mp4.Out {
+	v := p.m.first(mp4.Video)
+	out := v.out
+	if p.d.Caps.MKV && !p.d.Caps.DV && v.video.Color.Transfer == 16 {
+		out.Light.Dolby = nil
+	}
+	return out
 }
 
 // bounds returns cut k of the film's own index, for a player that asks for it.

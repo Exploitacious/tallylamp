@@ -135,6 +135,15 @@ func (n *notes) String() string {
 const (
 	x264 = "libx264"
 	vaai = "h264_vaapi"
+
+	usualPreset = "veryfast"
+	// quickPreset takes two thirds of the time, and more bits or a slightly worse picture.
+	quickPreset = "superfast"
+
+	// weave makes a picture of every field, 50 or 60 a second, which is what they were filmed at.
+	weave = "bwdif=mode=send_field:deint=interlaced"
+	// halfWeave makes one of every two.
+	halfWeave = "bwdif=mode=send_frame:deint=interlaced"
 )
 
 func head() []string {
@@ -145,36 +154,25 @@ func gpuDevice(node string) []string {
 	return []string{"-init_hw_device", "vaapi=va:" + node, "-filter_hw_device", "va"}
 }
 
-// liveArgs converts a whole channel: what no browser plays, whatever the screen. The
-// other half stays as it is. Interlaced pictures come out at field rate, 50 or 60 a second,
-// which is what they were filmed at.
-func liveArgs(n needs, radio bool, gpu string) []string {
+// liveArgs converts a whole channel that cannot be cut as it comes. Sound that some screen plays
+// stays as it is.
+func liveArgs(n needs, gpu string) []string {
 	a := head()
-	if n.video && gpu != "" {
+	if gpu != "" {
 		a = append(a, gpuDevice(gpu)...)
 	}
 	// What it gets starts with the tables of one program, some sound and a key
 	// picture (see converter.send), so a short look tells it everything. A longer
 	// one would be time in front of a dark screen.
 	a = append(a, "-fflags", "+genpts", "-probesize", "4000000", "-analyzeduration", "400000",
-		"-f", "mpegts", "-i", "pipe:0")
-	if !radio {
-		a = append(a, "-map", "0:v:0")
+		"-f", "mpegts", "-i", "pipe:0", "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn")
+	filters := weave + ",scale=w=-2:h='min(1080,ih)'"
+	if n.light != 0 {
+		filters += "," + ff.ToSDR(n.light)
 	}
-	a = append(a, "-map", "0:a:0?", "-sn", "-dn")
-	switch {
-	case radio:
-	case n.video:
-		filters := "bwdif=mode=send_field:deint=interlaced,scale=w=-2:h='min(1080,ih)'"
-		if n.light != 0 {
-			filters += "," + ff.ToSDR(n.light)
-		}
-		a = append(a, encode(gpu, filters, "7M", "9M", "20")...)
-		// Keyframes close together at first, for a quick start, then every two seconds.
-		a = append(a, "-force_key_frames", "expr:if(lt(t,4),gte(t,n_forced),gte(t,4+(n_forced-4)*2))")
-	default:
-		a = append(a, "-c:v", "copy")
-	}
+	a = append(a, encode(gpu, usualPreset, filters, "7M", "9M", "20")...)
+	// Keyframes close together at first, for a quick start, then every two seconds.
+	a = append(a, "-force_key_frames", "expr:if(lt(t,4),gte(t,n_forced),gte(t,4+(n_forced-4)*2))")
 	if n.audio {
 		a = append(a, "-c:a", "aac", "-ac", strconv.Itoa(n.channels), "-b:a", strconv.Itoa(ff.Kbps(n.channels))+"k", "-af", ff.Resample(ff.Rate, n.channels, n.channels, 0))
 	} else {
@@ -186,21 +184,21 @@ func liveArgs(n needs, radio bool, gpu string) []string {
 // encode is H.264 every browser plays. filters end in frames in memory; the GPU
 // variant uploads them, because decoding in software copes with every codec and
 // damaged input, and is the smaller part of the work.
-func encode(gpu, filters, rate, peak, crf string) []string {
+func encode(gpu, preset, filters, rate, peak, crf string) []string {
 	end := ",format=yuv420p"
 	if gpu != "" {
 		end = ",format=nv12,hwupload"
 	}
-	return append([]string{"-vf", filters + end}, coder(gpu, rate, peak, crf)...)
+	return append([]string{"-vf", filters + end}, coder(gpu, preset, rate, peak, crf)...)
 }
 
 // coder is the encoder alone.
-func coder(gpu, rate, peak, crf string) []string {
+func coder(gpu, preset, rate, peak, crf string) []string {
 	if gpu != "" {
 		return []string{"-c:v", vaai, "-profile:v", "high",
 			"-rc_mode", "VBR", "-b:v", rate, "-maxrate", peak, "-bufsize", peak, "-bf", "0"}
 	}
-	return []string{"-c:v", x264, "-preset", "veryfast", "-profile:v", "high",
+	return []string{"-c:v", x264, "-preset", preset, "-profile:v", "high",
 		"-crf", crf, "-maxrate", peak, "-bufsize", peak, "-sc_threshold", "0", "-x264-params", "open-gop=0",
 		// Each thread holds a picture back, so more of them make a slower start.
 		"-threads", strconv.Itoa(min(runtime.NumCPU(), 8))}

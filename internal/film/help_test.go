@@ -72,6 +72,26 @@ var films = map[string]string{
 	"heavy.mkv": "-i {v:24:20} -i {a:20} -map 0 -map 1 -vf scale=1280:720,noise=alls=12:allf=t -c:v libx264 -preset ultrafast -b:v 6M -maxrate 7M -bufsize 6M -bf 2 -g 96 -c:a aac",
 	"heavy.mp4": "-i {v:24:20} -i {a:20} -map 0 -map 1 -vf scale=1280:720,noise=alls=12:allf=t -c:v libx264 -preset ultrafast -b:v 6M -maxrate 7M -bufsize 6M -bf 2 -g 96 -c:a aac",
 	"old.avi":   "-i {v:25:20} -i {a:20} -map 0 -map 1 -c:v mpeg4 -vtag XVID -bf 0 -b:v 600k -c:a libmp3lame -b:a 128k",
+	// What a Blu-ray's copy holds: DTS, AC-3 in another language, a commentary, TrueHD, text and
+	// picture subtitles, chapters.
+	"disc.mkv": "-i {v:25:30} -i {b:30} -i {srt} -i {sup} -i {meta} -map_metadata 4 -map_chapters 4 -map 0 -map 1 -map 1 -map 1 -map 1 -map 2 -map 2 -map 3" +
+		" -c:v libx264 -preset ultrafast -g 50 -c:a:0 dca -strict -2 -c:a:1 ac3 -c:a:2 ac3 -c:a:3 truehd -c:s:0 srt -c:s:1 srt -c:s:2 copy" +
+		" -metadata:s:a:0 language=eng -metadata:s:a:1 language=ger -metadata:s:a:2 language=eng -metadata:s:a:3 language=fre" +
+		" -metadata:s:s:0 language=eng -metadata:s:s:1 language=eng -metadata:s:s:2 language=ger" +
+		" -disposition:a:0 default -disposition:a:1 0 -disposition:a:2 comment -disposition:a:3 0 -disposition:s:0 0 -disposition:s:1 hearing_impaired -disposition:s:2 forced",
+	// The same in an MP4 and a transport stream, with what they can carry.
+	"disc.mp4": "-i {v:25:20} -i {b:20} -i {srt} -map 0 -map 1 -map 1 -map 2 -c:v libx264 -preset ultrafast -g 50 -c:a:0 ac3 -c:a:1 aac -c:s mov_text -metadata:s:a:0 language=eng -metadata:s:a:1 language=ger -metadata:s:s:0 language=spa",
+	"disc.ts":  "-i {v:25:20} -i {b:20} -map 0 -map 1 -map 1 -c:v mpeg2video -g 25 -c:a:0 ac3 -c:a:1 mp2 -ac:a:1 2 -metadata:s:a:0 language=eng -metadata:s:a:1 language=ger",
+	// Picture subtitles and nothing between the track list and the tags, to be written anew by a test.
+	"packed.mkv": "-i {v:25:10} -i {a:10} -i {sup} -map 0 -map 1 -map 2 -c:v libx264 -preset ultrafast -g 50 -c:a aac -c:s copy",
+	// What the TV's reader of AVI and of transport streams does not take: a name, and kinds of sound.
+	"mpeg2.mp4": "-i {v:25:10} -i {a:10} -map 0 -map 1 -c:v mpeg2video -g 25 -c:a aac",
+	"mp4v.avi":  "-i {v:25:10} -i {a:10} -map 0 -map 1 -c:v mpeg4 -vtag MP4V -c:a libmp3lame",
+	"eac3.avi":  "-i {v:25:10} -i {a:10} -map 0 -map 1 -c:v mpeg4 -vtag XVID -c:a eac3",
+	"dts.ts":    "-i {v:25:10} -i {b:10} -map 0 -map 1 -c:v libx264 -preset ultrafast -c:a dca -strict -2",
+	"dtsac3.ts": "-i {v:25:10} -i {b:10} -map 0 -map 1 -map 1 -c:v libx264 -preset ultrafast -c:a:0 dca -strict -2 -c:a:1 ac3",
+	"truehd.ts": "-i {v:25:10} -i {b:10} -map 0 -map 1 -c:v libx264 -preset ultrafast -c:a truehd -strict -2",
+	"disc.m2ts": "-i {v:25:10} -i {b:10} -map 0 -map 1 -c:v libx264 -preset ultrafast -c:a ac3",
 }
 
 const srt = `1
@@ -89,6 +109,23 @@ A line across a cut
 4
 00:00:21,000 --> 00:00:22,000
 {\an8}At the top
+`
+
+// sup is a PGS stream that shows nothing: at two seconds the screen is cleared.
+var sup = "PG\x00\x02\xbf\x20\x00\x00\x00\x00\x16\x00\x0b\x07\x80\x04\x38\x10\x00\x00\x80\x00\x00\x00" +
+	"PG\x00\x02\xbf\x20\x00\x00\x00\x00\x80\x00\x00"
+
+const chapters = `;FFMETADATA1
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=20000
+title=The film
+[CHAPTER]
+TIMEBASE=1/1000
+START=20000
+END=30000
+title=End Credits
 `
 
 const ass = `[Script Info]
@@ -122,7 +159,7 @@ func film(t testing.TB, name string) string {
 }
 
 func generate(name, path string) error {
-	for n, s := range map[string]string{"s.srt": srt, "s.ass": ass} {
+	for n, s := range map[string]string{"s.srt": srt, "s.ass": ass, "s.sup": sup, "chapters.txt": chapters} {
 		if err := os.WriteFile(filepath.Join(made.dir, n), []byte(s), 0o600); err != nil {
 			return err
 		}
@@ -153,6 +190,10 @@ func generate(name, path string) error {
 			args = append(args, filepath.Join(made.dir, "s.srt"))
 		case a == "{ass}":
 			args = append(args, filepath.Join(made.dir, "s.ass"))
+		case a == "{sup}":
+			args = append(args, filepath.Join(made.dir, "s.sup"))
+		case a == "{meta}":
+			args = append(args, filepath.Join(made.dir, "chapters.txt"))
 		default:
 			args = append(args, a)
 		}

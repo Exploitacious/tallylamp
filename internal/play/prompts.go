@@ -27,8 +27,14 @@ var errNoPrompt = &Problem{http.StatusGone, "answered", "That question is no lon
 type prompt struct {
 	api.Prompt
 	screens []string
-	adults  bool // every grown-up's screen may answer it, also one that is opened later
+	adults  bool   // every grown-up's screen may answer it, also one that is opened later
+	profile string // a recording question for the person who was watching
 	answer  chan answer
+}
+
+// A shared screen can change hands in the ten minutes before a recording starts.
+func (pr *prompt) forViewer(who model.Viewer) bool {
+	return (!pr.adults || who.Adult) && (pr.profile == "" || pr.profile == who.Profile) && slices.Contains(pr.screens, who.Screen)
 }
 
 type answer struct {
@@ -50,7 +56,7 @@ func (p *Player) ask(ctx context.Context, screens []string, q api.Prompt, wait t
 func (p *Player) askAdults(ctx context.Context, q api.Prompt, told string, wait time.Duration) answer {
 	var screens []string
 	for _, o := range p.d.Hub.Online() {
-		if o.Adult {
+		if o.Adult && !p.inTheWay(o) {
 			screens = append(screens, o.Screen)
 		}
 	}
@@ -104,7 +110,7 @@ func (p *Player) Answer(who model.Viewer, id, option string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	pr := p.prompts[id]
-	if pr == nil || !slices.Contains(pr.screens, who.Screen) {
+	if pr == nil || !pr.forViewer(who) {
 		return errNoPrompt
 	}
 	if !slices.ContainsFunc(pr.Options, func(o api.PromptOption) bool { return o.ID == option }) {
@@ -121,14 +127,19 @@ func (p *Player) Answer(who model.Viewer, id, option string) error {
 // PromptsFor is Prompts for somebody who comes on, who may be a grown-up that a question
 // is open for.
 func (p *Player) PromptsFor(who model.Viewer) []api.Prompt {
+	spared := p.inTheWay(who)
 	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []api.Prompt
 	for _, pr := range p.prompts {
-		if pr.adults && who.Adult && !slices.Contains(pr.screens, who.Screen) {
+		if pr.adults && who.Adult && !spared && !slices.Contains(pr.screens, who.Screen) {
 			pr.screens = append(slices.Clone(pr.screens), who.Screen)
 		}
+		if pr.forViewer(who) {
+			out = append(out, pr.Prompt)
+		}
 	}
-	p.mu.Unlock()
-	return p.Prompts(who.Screen)
+	return out
 }
 
 // Prompts are the questions a screen should be showing, for when it reconnects.
@@ -156,7 +167,7 @@ func (p *Player) toldNo(who model.Viewer, on []model.Viewer) string {
 	defer p.mu.Unlock()
 	for _, v := range on {
 		if n := p.nos[[2]string{who.Profile, v.Screen}]; !v.External && time.Now().Before(n.until) {
-			return sayNoStands(v.Name, n.said)
+			return sayNoStands(called(who, v), n.said)
 		}
 	}
 	return ""
@@ -217,6 +228,9 @@ func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*ap
 	}
 	p.mu.Lock()
 	p.agreed[use.Source] = time.Now().Add(agreedFor)
+	for _, s := range minding {
+		s.gave = true
+	}
 	p.mu.Unlock()
 	p.describe()
 	return nil, nil
@@ -243,7 +257,11 @@ func (p *Player) restIsWaiting(s *session, line model.LineStatus) {
 	it, src := s.item, s.src
 	p.mu.Unlock()
 	opts := []api.PromptOption{}
-	if h.ask {
+	switch {
+	case s.who.First && h.ask && !line.Taken.Keeps(s.who):
+		// It let somebody have the line, or went on by itself. One press and it is theirs again.
+		opts = append(opts, api.PromptOption{ID: "switch", Label: saySwitchNow, Note: sayStops(s.who, line.Use)})
+	case h.ask:
 		opts = append(opts, api.PromptOption{ID: "ask", Label: sayAsk})
 	}
 	opts = append(opts, api.PromptOption{ID: "remind", Label: sayRemind})
@@ -253,6 +271,10 @@ func (p *Player) restIsWaiting(s *session, line model.LineStatus) {
 		}, restFor)
 		switch {
 		case s.ctx.Err() != nil:
+		case a.option == "switch":
+			p.mu.Lock()
+			s.there, s.gave, s.anew = true, false, time.Now() // the film asks for the line again by itself
+			p.mu.Unlock()
 		case a.option == "ask":
 			c, err := p.askHolder(s.ctx, s.who, it)
 			if err == nil && c != nil {
@@ -286,6 +308,8 @@ type waiter struct {
 	since  time.Time
 	free   time.Time // since when the line has been free
 	done   func()    // stop looking at the engine
+	// unasked: nobody asked to be told. A screen that comes first and was turned away is.
+	unasked bool
 }
 
 func (p *Player) await(w *waiter) {
@@ -405,6 +429,16 @@ func (p *Player) tell(w *waiter, say string) {
 
 // ---- recordings ----
 
+// waitsAnyway tells a screen that comes first when the line is free that a grown-up had taken from it,
+// without being asked to: in front of the TV nobody expects to have to press for that.
+func (p *Player) waitsAnyway(s *session) {
+	h := p.hear(s.who, p.d.Line.Status().Use)
+	p.mu.Lock()
+	it := s.item
+	p.mu.Unlock()
+	p.await(&waiter{who: s.who, kind: waitNotify, title: it.title, before: cmp.Or(h.what, something), target: it.target, unasked: true})
+}
+
 // Due is a recording that is about to start while the line is used for something
 // else.
 type Due struct {
@@ -425,18 +459,28 @@ const (
 	Record           // go ahead: the screen that said so switches, or lets the other app be stopped
 )
 
+// inTheWay: it is about this screen, which comes first, that the others are asked.
+func (p *Player) inTheWay(who model.Viewer) bool {
+	return who.First && slices.ContainsFunc(p.d.Line.Status().Use.Viewers, func(v model.Viewer) bool { return v.Screen == who.Screen })
+}
+
 // AskAboutRecording asks whoever is in the way of a recording, or the adults when
-// it is another app, and waits for an answer until it starts. by are the screens
-// that answered: with Record, the ones that switch.
+// it is the TV, and waits for an answer until it starts. by are the screens
+// that answered: with Record, the ones that switch, unless the question was about the TV.
 func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []string) {
 	use := p.d.Line.Status().Use
 	wait := time.Until(d.By)
 	if wait <= 0 || use.Use == "" {
 		return NoAnswer, nil
 	}
-	if use.Use == model.UseExternal {
-		// One question for all adults: the first answer counts.
+	tv := use.First()
+	if use.Use == model.UseExternal || tv != nil && !d.Must {
+		// One question for all adults: the first answer counts. A screen that comes first is asked itself about a
+		// must-have one only; whoever sits there wants to watch.
 		h24, where := false, appOf(use.Viewers)
+		if use.Use != model.UseExternal {
+			where = tv.Where
+		}
 		for _, o := range p.d.Hub.Online() {
 			h24 = h24 || o.Adult && p.clock24(o)
 		}
@@ -468,19 +512,32 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 			def = "switch"
 		}
 		h := p.hear(o, use)
+		q := api.Prompt{
+			Title: sayRecordingDue(d.Title, at, d.On, h.channel),
+			Options: []api.PromptOption{
+				{ID: "switch", Label: saySwitchAt(d.On, at)}, {ID: "skip", Label: saySkipRec},
+			},
+			Default: def,
+		}
+		// A child can give way without being told what records or sent to that channel.
+		if !o.Adult && !p.d.Catalog.Allowed(o.Profile, d.Channel) {
+			q.Title = sayRecordingDue("", at, "", h.channel)
+			q.Options[0] = api.PromptOption{ID: "record", Label: sayRecordIt}
+			if d.Must {
+				q.Default = "record"
+			}
+		}
 		p.spawn(func() {
-			answers <- p.ask(ctx, []string{o.Screen}, api.Prompt{
-				Title: sayRecordingDue(d.Title, at, d.On, h.channel),
-				Options: []api.PromptOption{
-					{ID: "switch", Label: saySwitchAt(d.On, at)}, {ID: "skip", Label: saySkipRec},
-				},
-				Default: def,
-			}, wait)
+			answers <- p.put(ctx, &prompt{Prompt: q, screens: []string{o.Screen}, profile: o.Profile}, wait)
 		})
 	}
 	// Everybody watching has to agree to switch; one of them can skip it.
 	for range asked {
 		a := <-answers
+		if a.option == "record" {
+			v = Record
+			continue // they agreed to give way, not to switch
+		}
 		if v = verdict(a.option, "switch"); v != Record {
 			return v, answeredBy(a)
 		}

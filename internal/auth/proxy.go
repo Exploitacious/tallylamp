@@ -23,11 +23,15 @@ func (s *Service) UnknownProxy(warn func(addr netip.Addr)) {
 	s.proxy.Warn = warn
 }
 
+func forwarded(h http.Header) bool {
+	return h.Get("X-Forwarded-For") != "" || h.Get("X-Forwarded-Host") != ""
+}
+
 // passedOn looks at a request from an address that is not a trusted proxy. Browsers never send
 // these headers by themselves. A public address may say anything, so only one of the
 // house, where proxies are, is worth a word.
 func (w *watchProxy) passedOn(addr netip.Addr, h http.Header) {
-	if h.Get("X-Forwarded-For") == "" && h.Get("X-Forwarded-Host") == "" || !LocalAddr(addr) {
+	if !forwarded(h) || !LocalAddr(addr) {
 		return
 	}
 	w.mu.Lock()

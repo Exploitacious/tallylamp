@@ -85,6 +85,7 @@ func scopes(chans []model.Channel, set Settings) []Scope {
 		m[s.ID].Channels = append(m[s.ID].Channels, int32(i))
 	}
 	daily := everyday(chans, set, market)
+	every := Scope{ID: "all", Name: "All channels", Kind: "lineup"}
 	for i := range chans {
 		c := &chans[i]
 		for _, g := range c.Groups {
@@ -92,6 +93,9 @@ func scopes(chans []model.Channel, set Settings) []Scope {
 		}
 		if c.Adult {
 			continue // only ever in its own group
+		}
+		if c.Type != model.SlotChan { // a slot is shown through its games
+			every.Channels = append(every.Channels, int32(i))
 		}
 		if daily(c) {
 			mine.Channels = append(mine.Channels, int32(i))
@@ -138,6 +142,10 @@ func scopes(chans []model.Channel, set Settings) []Scope {
 		return cmp.Or(cmp.Compare(place(a.ID), place(b.ID)), cmp.Compare(len(b.Channels), len(a.Channels)), strings.Compare(a.ID, b.ID))
 	})...)
 	out = append(out, sorted(groups, func(a, b Scope) int { return strings.Compare(a.Name, b.Name) })...)
+	// By number, which a newcomer does not have in lineup order. Last, so that whoever looks for a
+	// channel's neighbors finds its own shelf first (app.Playable.Around).
+	slices.SortStableFunc(every.Channels, func(a, b int32) int { return cmp.Compare(chans[a].Number, chans[b].Number) })
+	out = append(out, every)
 	return slices.DeleteFunc(out, func(s Scope) bool { return len(s.Channels) == 0 })
 }
 

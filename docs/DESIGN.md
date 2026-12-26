@@ -162,7 +162,7 @@ On a TV the first Down after such a notice goes to Undo.
 
 The everyday lineup is a few hundred channels, not nine thousand: events live on Events, loops ("24/7") in their own scope, other cities' affiliates behind Local, dividers nowhere. Everything is one search away.
 
-**Desktop.** A left rail (208 px) of scopes: Favorites, My channels, Local, Other languages (what is not spoken in theirs, when there is any), then the bars (News, Sports, Movies, Kids, Documentaries, Music, Entertainment), 24/7, countries, my lists, "All provider groups". A strip above the grid: the day ("Tue Dec 23"), Now, Tonight, a filter field, density.
+**Desktop.** A left rail (208 px) of scopes: Favorites, My channels, Local, All channels, Other languages (what is not spoken in theirs, when there is any), then the bars (News, Sports, Movies, Kids, Documentaries, Music, Entertainment), 24/7, countries, my lists, "All provider groups". A strip above the grid: the day ("Tue Dec 23"), Now, Tonight, a filter field, density.
 
 The grid: a sticky channel column (232 px: number, plate, name, a star on hover) and a sticky time ruler. 48 px rows (compact) or 60. 6 px per minute at the default zoom, 15-minute snapping when paging. Resting cells are quiet: glass-2, 2 px gaps, near-square corners, and a 6 px square of the bar's mark before the title when the kind is known. Only the program on now is filled with its bar wash, with the elapsed part slightly brighter, so the column of now is the one band of color in the grid and the now line is felt before it is seen; the line itself is 2 px of lamp with the time on the ruler. The focused cell takes the wash too. Past programs fade unless the channel has catch-up. Titles stick to the left edge of the visible part of a long cell. A channel without a guide shows one flat cell with its name and "No listings", never invented programs.
 
@@ -277,7 +277,7 @@ versions where its listings come from and why, with "Not right?" for adults.
 ## Words
 
 US English. Sentence case. Where the house knows something only from its own listening or looking, it says how: "by the sound of it", "in the picture". Say what happened and what to do: "The provider isn't answering. Trying again in 5 s." Buttons say what they do. Name people and rooms: "Kitchen iPad", not "client 2". Inside a sentence a device of another app takes its article ("the living room TV", "the Samsung TV",
-"Mila's phone"), our screens go by their name, and the reader is "you"; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up"). No exclamation marks.
+"Mila's phone"), our screens go by their name, and the reader is "you", except on a screen that always comes first: nobody knows who sits there, so it is called by its name too; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up"). No exclamation marks.
 
 Empty states teach one action: "Press the star on a channel to keep it here."
 

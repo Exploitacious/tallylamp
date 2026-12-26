@@ -187,7 +187,7 @@ func TestAdultsNeedPINsWhileAChildIsAround(t *testing.T) {
 	s, _, sam := newService(t)
 	_, err := s.SaveProfile(ctx, "", ProfileEdit{Name: "Mila", Kind: store.Kid})
 	want(t, err, "adults_need_pins")
-	_, err = s.EditScreen(ctx, screen(t, s, store.TrustShared, "").ID, "", store.TrustKid)
+	_, err = s.EditScreen(ctx, screen(t, s, store.TrustShared, "").ID, "", store.TrustKid, nil)
 	want(t, err, "adults_need_pins")
 
 	_, err = s.SaveProfile(ctx, sam.ID, ProfileEdit{Name: "Sam", Kind: store.Adult, PIN: ptr("1234")})
@@ -252,7 +252,7 @@ func TestWhichSwitchAsksForAPIN(t *testing.T) {
 
 	// A kid screen drops the adult it was on.
 	d := screen(t, s, store.TrustShared, sam.ID)
-	d, err = s.EditScreen(ctx, d.ID, "Kids' room", store.TrustKid)
+	d, err = s.EditScreen(ctx, d.ID, "Kids' room", store.TrustKid, nil)
 	want(t, err, "")
 	if d.Profile != "" || d.Name != "Kids' room" {
 		t.Fatalf("kid screen kept %+v", d)
@@ -318,6 +318,65 @@ func TestWrongPINsLockOnlyTheirOwnScreen(t *testing.T) {
 	want(t, s.SelectProfile(ctx, tablet, sam.ID, "1234"), "")
 }
 
+// A grown-up says which screens always come first. A kid's never does, whichever way it is tried.
+func TestWhichScreensComeFirst(t *testing.T) {
+	s, _, sam := newService(t)
+	_, err := s.SaveProfile(ctx, sam.ID, ProfileEdit{Name: "Sam", Kind: store.Adult, PIN: ptr("1234")}) // a kid's screen needs that
+	want(t, err, "")
+	yes, no := true, false
+	pair := func(first bool) store.Device {
+		shown, secret, _, err := s.PairStart(ctx, addr("10.0.0.9"), "Living room TV", "tv")
+		want(t, err, "")
+		want(t, s.PairApprove(shown, first), "")
+		_, _, d, err := s.PairPoll(ctx, secret)
+		want(t, err, "")
+		return d
+	}
+	if d := pair(false); d.First {
+		t.Error("comes first although nobody said so")
+	}
+	d := pair(true)
+	if !d.First {
+		t.Fatal("not as it was let in")
+	}
+	edit := func(trust string, first *bool) bool {
+		t.Helper()
+		if _, err := s.EditScreen(ctx, d.ID, "", trust, first); err != nil {
+			t.Fatal(err)
+		}
+		kept, err := s.st.Device(ctx, d.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return kept.First
+	}
+	if !edit(store.TrustPersonal, nil) {
+		t.Error("lost to a change of something else")
+	}
+	if edit("", &no) || !edit("", &yes) {
+		t.Error("not as it was set")
+	}
+	if edit(store.TrustKid, nil) {
+		t.Error("a kid's screen comes first")
+	}
+	_, err = s.EditScreen(ctx, d.ID, "", "", &yes)
+	want(t, err, "kids_screen")
+	_, err = s.EditScreen(ctx, pair(false).ID, "", store.TrustKid, &yes)
+	want(t, err, "kids_screen")
+	if edit(store.TrustShared, nil) {
+		t.Error("it comes first again without a word")
+	}
+	// What is refused changes nothing: the grown-up who is on it stays.
+	if err := s.st.SetDeviceProfile(ctx, d.ID, sam.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.EditScreen(ctx, d.ID, "", store.TrustKid, &yes)
+	want(t, err, "kids_screen")
+	if now, err := s.st.Device(ctx, d.ID); err != nil || now.Profile != sam.ID || now.Trust != store.TrustShared {
+		t.Errorf("%+v, %v", now, err)
+	}
+}
+
 func TestPairingIsShortLivedAndSingleUse(t *testing.T) {
 	s, c, _ := newService(t)
 	shown, secret, _, err := s.PairStart(ctx, addr("10.0.0.9"), "Living room TV", "tv")
@@ -329,9 +388,9 @@ func TestPairingIsShortLivedAndSingleUse(t *testing.T) {
 	if err != nil || state != PairWaiting || token != "" {
 		t.Fatalf("before approval: %s %q %v", state, token, err)
 	}
-	want(t, s.PairApprove("ZZZZZZ"+"Z"), "no_such_code")
-	want(t, s.PairApprove(" "+strings.ToLower(shown[:3])+"-"+strings.ToLower(shown[3:])), "")
-	want(t, s.PairApprove(shown), "no_such_code")
+	want(t, s.PairApprove("ZZZZZZ"+"Z", false), "no_such_code")
+	want(t, s.PairApprove(" "+strings.ToLower(shown[:3])+"-"+strings.ToLower(shown[3:]), false), "")
+	want(t, s.PairApprove(shown, false), "no_such_code")
 	state, token, d, err := s.PairPoll(ctx, secret)
 	if err != nil || state != PairApproved || token == "" || d.Name != "Living room TV" || d.Trust != store.TrustShared {
 		t.Fatalf("after approval: %s %+v %v", state, d, err)
@@ -343,7 +402,7 @@ func TestPairingIsShortLivedAndSingleUse(t *testing.T) {
 	shown, secret, _, err = s.PairStart(ctx, addr("10.0.0.9"), "", "tv")
 	want(t, err, "")
 	c.advance(PairLife)
-	want(t, s.PairApprove(shown), "no_such_code")
+	want(t, s.PairApprove(shown, false), "no_such_code")
 	if state, _, _, _ = s.PairPoll(ctx, secret); state != PairExpired {
 		t.Fatalf("after five minutes: %s", state)
 	}

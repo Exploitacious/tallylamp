@@ -112,14 +112,18 @@ func (p *Player) servePlaylist(w http.ResponseWriter, r *http.Request, s *sessio
 			}
 		}
 		skip := r.URL.Query().Get("_HLS_skip")
-		err = screen.PlaylistFor(ctx, &b, msn, skip == "YES" || skip == "v2")
+		sound, serr := strconv.ParseUint(r.URL.Query().Get("sound"), 10, 13) // a PID
+		if serr != nil {
+			sound = 0 // the parameter is not there, or says nothing: all of them
+		}
+		err = screen.PlaylistWith(ctx, &b, int(sound), msn, skip == "YES" || skip == "v2")
 	} else {
 		err = from.Playlist(ctx, &b)
 	}
 	if err != nil {
 		if r.Context().Err() == nil && !p.goneMeanwhile(w, s) {
 			p.log.Debug("play: playlist", "error", err)
-			mediaError(w, http.StatusServiceUnavailable, "no_picture", sayDown)
+			unavailable(w, "no_picture", err)
 		}
 		return
 	}
@@ -149,7 +153,7 @@ func (p *Player) serveSegment(w http.ResponseWriter, r *http.Request, s *session
 	case err != nil:
 		if r.Context().Err() == nil && !p.goneMeanwhile(w, s) {
 			p.log.Debug("play: segment", "error", err)
-			mediaError(w, http.StatusServiceUnavailable, "not_ready", sayDown)
+			unavailable(w, "not_ready", err)
 		}
 		return
 	}
@@ -168,6 +172,16 @@ func ServeFile(w http.ResponseWriter, r *http.Request, container string, f io.Re
 	}
 	w.Header().Set("Content-Type", t)
 	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// unavailable says that something is not to be had now, and why when that is this server's doing.
+func unavailable(w http.ResponseWriter, code string, err error) {
+	if errors.Is(err, ErrBehind) {
+		w.Header().Set("Retry-After", "1")
+		mediaError(w, ErrBehind.Status, ErrBehind.Code, ErrBehind.Message)
+		return
+	}
+	mediaError(w, http.StatusServiceUnavailable, code, sayDown)
 }
 
 func mediaError(w http.ResponseWriter, status int, code, message string) {

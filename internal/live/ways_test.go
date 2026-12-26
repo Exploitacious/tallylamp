@@ -22,10 +22,13 @@ import (
 
 // Screens as they are met.
 var (
-	laptop   = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, Channels: 2, MaxHeight: 1080, Tallest: 2160}}
-	theater  = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, Channels: 6, MaxHeight: 2160, HEVC: true, HEVC10: true, HDR: true}}
-	ipad     = copies.Ask{Quality: "auto", Caps: copies.Screen{NativeHLS: true, HEVC: true, HEVC10: true, HDR: true, AC3: true, EAC3: true, MaxHeight: 2160}}
-	edge     = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, HEVC: true, HEVC10: true, MapsHDR: true, AC3: true, EAC3: true, MaxHeight: 2160}}
+	laptop  = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, Channels: 2, MaxHeight: 1080, Tallest: 2160}}
+	theater = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, Channels: 6, MaxHeight: 2160, HEVC: true, HEVC10: true, HDR: true}}
+	ipad    = copies.Ask{Quality: "auto", Caps: copies.Screen{NativeHLS: true, HEVC: true, HEVC10: true, HDR: true, AC3: true, EAC3: true, MaxHeight: 2160}}
+	edge    = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, HEVC: true, HEVC10: true, MapsHDR: true, AC3: true, EAC3: true, MaxHeight: 2160}}
+	// television takes the stream as it came.
+	television = copies.Ask{Quality: "auto", Caps: copies.Screen{TS: true, Interlaced: true, Codecs: []string{"mpeg2"}, AVC10: true, MP2: true, DTS: true, HEVC: true, HEVC10: true,
+		AC3: true, EAC3: true, HDR: true, Channels: 8, MaxHeight: 2160, Tallest: 2160}}
 	mustRoom = func(a copies.Ask) copies.Ask { a.Surround = true; return a }
 )
 
@@ -142,7 +145,8 @@ func openFor(t testing.TB, r *Reel, p *provider, a copies.Ask) *Reader {
 // Dolby sound goes out as it came to a screen that plays it, and is made into 5.1 or stereo for the others,
 // all from one connection and one set of files.
 func TestDolbyForEveryScreen(t *testing.T) {
-	b := tstest.Make(t, tstest.Clip{Seconds: 16, FPS: "50", GOP: 100, BFrames: 2, Offset: 95436, Tones: true, Audio: []string{"-c:a", "ac3", "-b:a", "448k"}})
+	// A key picture a second, so that no piece is without: those are made anew for a browser that comes later.
+	b := tstest.Make(t, tstest.Clip{Seconds: 16, FPS: "50", GOP: 50, BFrames: 2, Offset: 95436, Tones: true, Audio: []string{"-c:a", "ac3", "-b:a", "448k"}})
 	p := &provider{serve: whole(b)}
 	bin, pids := counted(t, "")
 	r := newReel(t, p, func(c *Config) { c.FFmpeg = bin })
@@ -150,7 +154,7 @@ func TestDolbyForEveryScreen(t *testing.T) {
 
 	asIs := openFor(t, r, p, edge)
 	defer asIs.Close()
-	eventually(t, "the segments", 10*time.Second, func() bool { return length(playlist(t, asIs)) > 12 })
+	eventually(t, "the segments", 10*time.Second, func() bool { return length(playlist(t, asIs)) > 11 })
 	l := playlist(t, asIs)
 	if n := len(pids()); n != 0 || asIs.Path() != "as is" || (asIs.Gets() != Gets{}) {
 		t.Errorf("untouched: ffmpeg ran %d times, path %q, gets %+v", n, asIs.Path(), asIs.Gets())
@@ -478,15 +482,28 @@ func TestWays(t *testing.T) {
 	uhd.Video, uhd.Depth, uhd.Height, uhd.Transfer = ts.HEVC, 10, 2160, 18
 	quiet := theater
 	quiet.Stereo = true
-	safe := edge
-	safe.Safe = true
+	safe, roomSafe, tvSafe := edge, theater, television
+	safe.Safe, roomSafe.Safe, tvSafe.Safe = true, true, true
+	loud := avc
+	loud.Channels = 6
 	away := laptop
 	away.Away, away.AwayKbps = true, 4000
 	small := edge
 	small.Quality = "720"
 	saver := func(a copies.Ask) copies.Ask { a.Save = true; return a }
 	radio := inside{Sound: ts.EAC3, Channels: 6, Rate: 48000, Roomy: true}
-	r.strains[r.kindOf(&uhd)] = &strain{} // whatever this machine can do
+	fields := five
+	fields.Interlaced, fields.FPS, fields.Beside = true, 29.97, 3
+	fieldsPlus, leans, old := fields, avc, five
+	fieldsPlus.Sound, leans.Leans = ts.EAC3, true
+	old.Video, old.Sound = ts.MPEG2, ts.MP2
+	dts, mute := five, television // its screen says dts; the other one has no receiver behind it
+	dts.Sound, mute.Caps.DTS = ts.DTS, false
+	asked := func(a copies.Ask, q string) copies.Ask { a.Quality = q; return a }
+	bare := copies.Ask{Quality: "auto", Caps: copies.Screen{TS: true}}
+	for _, in := range []*inside{&uhd, &fields, &leans, &old} { // whatever this machine can do
+		r.strains[r.kindOf(in)] = &strain{}
+	}
 	for name, c := range map[string]struct {
 		ask  copies.Ask
 		in   inside
@@ -500,7 +517,10 @@ func TestWays(t *testing.T) {
 		"AC-3 where it plays":             {edge, five, way{}},
 		"E-AC-3 through hls.js":           {edge, plus, way{mp4: true}},
 		"E-AC-3 on Apple":                 {ipad, plus, way{}},
-		"Dolby that failed before":        {safe, five, way{voice: &stereo}},
+		"Dolby that failed before":        {safe, five, way{rung: full, voice: &stereo}},
+		"AAC that failed before":          {safe, avc, way{rung: full, voice: &stereo}},
+		"AAC in 5.1 that failed before":   {roomSafe, loud, way{rung: full, voice: &stereo}},
+		"AAC that failed on the TV":       {tvSafe, avc, way{rung: full, voice: &stereo, all: true}},
 		"HDR where it shows":              {ipad, uhd, way{mp4: true}},
 		"HDR for a laptop":                {laptop, uhd, way{rung: full, voice: &stereo}},
 		"away":                            {away, five, way{rung: rungs["720"], voice: &stereo}},
@@ -509,6 +529,18 @@ func TestWays(t *testing.T) {
 		"the same with H.264":             {saver(laptop), avc, way{rung: rungs["720"]}},
 		"radio in E-AC-3":                 {edge, radio, way{voice: &stereo}},
 		"radio in E-AC-3 on Apple":        {ipad, radio, way{}},
+		"1080i for a laptop":              {laptop, fields, way{rung: full, voice: &stereo}},
+		"1080i as it comes for a laptop":  {asked(laptop, "original"), fields, way{rung: full, voice: &stereo}},
+		"1080i with E-AC-3 in fragments":  {edge, fieldsPlus, way{rung: full, mp4: true}},
+		"open groups on Apple":            {ipad, leans, way{rung: full}},
+		"open groups on the TV":           {television, leans, way{all: true}},
+		"1080i on the TV":                 {television, fieldsPlus, way{all: true}},
+		"HDR on the TV":                   {television, uhd, way{all: true}},
+		"MPEG-2 and MP2 on the TV":        {television, old, way{all: true}},
+		"DTS on the TV":                   {television, dts, way{all: true}},
+		"DTS on a TV that has none":       {mute, dts, way{voice: &surround, all: true}},
+		"720 on the TV":                   {asked(television, "720"), fieldsPlus, way{rung: rungs["720"]}},
+		"a TV that can do nothing":        {bare, old, way{rung: full, voice: &stereo, all: true}},
 	} {
 		got, err := r.decide(c.ask, &c.in, 9000, true, false)
 		if err != nil || fmt.Sprint(got) != fmt.Sprint(c.want) {
@@ -664,6 +696,9 @@ func toneThenHush(t *testing.T) (tones, hush []byte) {
 // has says which of the two the sound of a segment is from; ok is false when it is too short to tell.
 func hasTone(t *testing.T, rd *Reader, name string) (yes, ok bool) {
 	t.Helper()
+	if n, _, _ := parseName(name); rd.sh.find(n).dur < 9*second/10 { // also those that begin without a key picture
+		return false, false
+	}
 	x := channelsOf(t, listing{names: []string{name}}.read(t, rd), "mpegts")[0]
 	return len(x) >= 48000 && tone(x, 300) > 0.05, len(x) >= 48000
 }

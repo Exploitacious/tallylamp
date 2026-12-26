@@ -36,7 +36,7 @@ type File struct {
 type Track struct {
 	ID        uint32
 	Kind      Kind
-	Codec     string // "h264", "hevc", "av1", "aac", "mp3", "ac3", "eac3", "dts", "opus", "flac", "mpeg4", "tx3g", or the raw four letters
+	Codec     string // "h264", "hevc", "av1", "aac", "mp3", "ac3", "eac3", "dts", "opus", "flac", "mpeg4", "mpeg2", "mpeg1", "tx3g", or the raw four letters
 	Tag       string // the sample entry's own name: "hvc1", "hev1", "avc3"
 	Config    []byte // see Out.Config
 	Encrypted bool
@@ -380,6 +380,15 @@ func (t *Track) entry(typ string, b []byte) error {
 				t.Codec, t.Config = "hevc", b
 			case "av1C":
 				t.Codec, t.Config = "av1", b
+			case "esds": // "mp4v" holds MPEG-2 and MPEG-1 pictures too, and only this says so
+				if len(b) >= 4 {
+					switch oti, _ := esDescriptor(b[4:]); {
+					case oti >= 0x60 && oti <= 0x65:
+						t.Codec = "mpeg2"
+					case oti == 0x6A:
+						t.Codec = "mpeg1"
+					}
+				}
 			case "pasp":
 				if len(b) >= 8 {
 					t.SarNum, t.SarDen = int(binary.BigEndian.Uint32(b)), int(binary.BigEndian.Uint32(b[4:]))

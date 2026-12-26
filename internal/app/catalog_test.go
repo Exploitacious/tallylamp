@@ -129,13 +129,14 @@ func (h *kidsHouse) do(method, path, who, body string) *httptest.ResponseRecorde
 
 // every asks each route this side answers for each thing there is.
 func every() []string {
-	out := []string{"/api/boot?with=home", "/api/home", "/api/scopes", "/api/library", "/api/history", "/api/shelves/films", "/api/shelves/shows",
+	out := []string{"/api/boot?with=home", "/api/home", "/api/scopes", "/api/hidden", "/api/library", "/api/history", "/api/shelves/films", "/api/shelves/shows",
 		"/api/browse/films?lang=any", "/api/browse/shows?lang=any", "/api/browse/films?genre=adult", "/api/browse/films?sort=title&q=lantern", "/api/tune?n=1", "/api/tune?n=2", "/api/tune?n=3"}
 	for _, when := range []string{"now", "today", "week", "undated"} {
 		out = append(out, "/api/events?when="+when)
 	}
-	for _, s := range []string{"fav", "mine", "local", "news", "kids", "country:us", "group:USA%20%7C%20NEWS", "group:XXX%20%7C%20FOR%20ADULTS", "hidden"} {
-		out = append(out, "/api/guide?scope="+s, "/api/guide?q=forbidden&scope="+s)
+	for _, s := range []string{"fav", "mine", "local", "all", "news", "kids", "country:us", "group:USA%20%7C%20NEWS", "group:XXX%20%7C%20FOR%20ADULTS", "hidden"} {
+		out = append(out, "/api/guide?scope="+s, "/api/guide?q=forbidden&scope="+s, "/api/guide?all=1&sort=watched&scope="+s, "/api/guide/sync?hours=48&all=1&scope="+s,
+			"/api/guide/place?all=1&channel=c:us:forbidden-news&scope="+s, "/api/guide/place?all=1&channel=c:us:unspeakable-tv&scope="+s, "/api/guide/place?all=1&number=1&scope="+s)
 	}
 	for _, q := range []string{"forbidden", "unspeakable", "harbor", "f", "un", "lantern", "forbiden", "cup"} {
 		out = append(out, "/api/search?q="+q, "/api/search?all=1&q="+q)
@@ -160,6 +161,11 @@ func TestNothingOutOfReachIsNamed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for _, key := range []string{"c:us:forbidden-news", "group:XXX | FOR ADULTS"} {
+		if err := h.st.Hide(ctx, h.ids["mila"], key, store.Snap{Title: "Forbidden"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, key := range []string{"m:the-forbidden-lantern-2026", "s:forbidden-floor-2020/1/1"} {
 		if _, err := h.st.SaveProgress(ctx, h.ids["mila"], store.Progress{Key: key, Pos: 100, Dur: 1000, Snap: store.Snap{Title: "Forbidden", Kind: "film"}}); err != nil {
 			t.Fatal(err)
@@ -170,6 +176,18 @@ func TestNothingOutOfReachIsNamed(t *testing.T) {
 	}
 	if err := h.st.AddWatch(ctx, h.ids["mila"], "m:the-forbidden-lantern-2026", store.Snap{Title: "Forbidden"}); err != nil {
 		t.Fatal(err)
+	}
+	// And on every screen, which is what it opens on: they watched these there.
+	screens, err := h.st.Devices(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range screens {
+		for _, key := range []string{"c:us:harbor-toons", "c:us:forbidden-news"} {
+			if err := h.st.SaveScreenChannel(ctx, d.ID, key, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	named := map[string]int{}
 	for _, path := range every() {
@@ -220,6 +238,22 @@ func TestNothingOutOfReachIsNamed(t *testing.T) {
 	if ok, _ := h.c.Playable().OpenAt(h.ids["theo"], "c:us:harbor-toons", time.Now().Add(150*time.Minute)); !ok {
 		t.Error("an older kid may not watch a cartoon nobody rated")
 	}
+	// A jump finds, over HTTP, the row the pages have the channel on; a child is not told of others.
+	var window api.GuideWindow
+	if err := json.Unmarshal(h.do("GET", "/api/guide?scope=all&sort=name", "sam", "").Body.Bytes(), &window); err != nil || len(window.Channels) < 2 {
+		t.Fatalf("a list to jump into: %v, %d channels", err, len(window.Channels))
+	}
+	second := window.Channels[1]
+	for _, how := range []string{"channel=" + second.Key, fmt.Sprintf("number=%d", second.Number)} {
+		rec := h.do("GET", "/api/guide/place?scope=all&sort=name&"+how, "sam", "")
+		var at api.GuidePlace
+		if err := json.Unmarshal(rec.Body.Bytes(), &at); err != nil || rec.Code != http.StatusOK || at.Index != 1 || at.Key != second.Key || at.Version != window.Version {
+			t.Errorf("jumping by %s: %d %s", how, rec.Code, rec.Body)
+		}
+	}
+	if rec := h.do("GET", "/api/guide/place?all=1&channel=c:us:forbidden-news", "mila", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("a child's jump to the news: %d %s", rec.Code, rec.Body)
+	}
 	// A kid can't keep what they can't see.
 	if rec := h.do("PUT", "/api/favorites/c:us:forbidden-news", "mila", "{}"); rec.Code != http.StatusNotFound {
 		t.Errorf("saving: %d", rec.Code)
@@ -264,5 +298,16 @@ func TestTheHousesSettings(t *testing.T) {
 	}
 	if rec := h.do("GET", "/api/house", "theo", ""); rec.Code != http.StatusForbidden {
 		t.Errorf("a kid reads the settings: %d", rec.Code)
+	}
+}
+
+// A screen's own choice of when "Still watching?" is asked is one of the hours there are.
+func TestAScreensStillWatchingHours(t *testing.T) {
+	h := newKidsHouse(t)
+	for _, bad := range []string{`9`, `-1`} {
+		body := `{"target":{"key":"c:us:harbor-toons"},"caps":{},"still":` + bad + `}`
+		if rec := h.do("POST", "/api/play", "sam", body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Still watching") {
+			t.Errorf("still %s: %d %s", bad, rec.Code, rec.Body)
+		}
 	}
 }

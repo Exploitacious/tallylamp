@@ -20,7 +20,7 @@ import (
 var exported = []string{
 	"profiles", "prefs", "favorites", "watchlist", "taste", "progress", "seen", "history",
 	"lists", "list_items", "hidden", "follows", "reminders", "series_rules", "recordings",
-	"aliases", "regroups", "device_names", "settings", "tracks", "places", "picked", "guides", "guide_choices",
+	"aliases", "regroups", "device_names", "settings", "tracks", "places", "picked", "guides", "guide_choices", "screen_config",
 }
 
 // PushKeySetting is the setting with the key that signs this house's push messages.
@@ -28,6 +28,10 @@ const PushKeySetting = "push-key"
 
 // secretSettings are the settings that hold a secret: the engine's login and the push key.
 var secretSettings = []string{sourceSetting, PushKeySetting}
+
+// late are tables that came after the first export files. A file that says nothing about one
+// leaves what is there: an old file must not take the screens' settings away.
+var late = map[string]bool{"screen_config": true}
 
 // kept names the rows of a table that an export leaves out and an import leaves alone:
 // secrets, and guides at an address somebody typed, which may hold a password.
@@ -127,6 +131,9 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		// Children first; profiles take what hangs off them.
 		for _, table := range slices.Backward(exported) {
+			if _, said := in.Tables[table]; !said && late[table] {
+				continue
+			}
 			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+whereExported(table)); err != nil {
 				return fmt.Errorf("store: import %s: %w", table, err)
 			}

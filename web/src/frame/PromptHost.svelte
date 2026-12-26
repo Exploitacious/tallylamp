@@ -32,7 +32,7 @@
     const target = p.options.find((o) => o.id === p.default)?.play;
     house.withdraw(p.id);
     // Not for a question from before this page was open: its time ran out without anybody seeing it.
-    if (target && whole > 1) play(target);
+    if (target && whole > 1) play(target, undefined, undefined, true);
   });
   function answer(p: Prompt, o: PromptOption) {
     void house.answer(p, o);

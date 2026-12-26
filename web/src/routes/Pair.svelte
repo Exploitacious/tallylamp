@@ -1,9 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { ApiError, invalidate, session } from '../lib/api';
-  import { Button, EmptyState, Field, Icon } from '../lib/ui';
+  import { Button, EmptyState, Field, Icon, Switch } from '../lib/ui';
   import { router } from '../router';
   import { later } from '../lib/api/later';
+  import { first as always } from './settings/trust';
 
   /** Where a code scanned off a new screen leads: an adult looks at both and lets it in. */
   const clean = (s: string) =>
@@ -17,12 +18,13 @@
   let wrong = $state<string>();
   let busy = $state(false);
   let done = $state(false);
+  let first = $state(false);
 
   async function approve() {
     busy = true;
     wrong = undefined;
     try {
-      await later.pairApprove(code);
+      await later.pairApprove(code, first);
       done = true;
       invalidate('screens');
     } catch (err) {
@@ -77,6 +79,7 @@
         Check that the new screen shows the same letters. It can then watch and change things here.
       </p>
     {/if}
+    <Switch label={always.label} note="For the TV everybody sits in front of. {always.note}" bind:checked={first} />
     <div class="do">
       <Button
         kind="primary"

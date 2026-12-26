@@ -20,6 +20,8 @@ func TestWordsAreThoseOfTheDoc(t *testing.T) {
 	living := model.Viewer{Name: "Living room TV", Where: "Living room TV", External: true}
 	tv := model.LineUse{Viewers: []model.Viewer{living}}
 	kitchen := model.LineUse{Viewers: []model.Viewer{mila}}
+	tv0 := model.Viewer{Profile: "p1", Name: "Sam", Screen: "tv", Where: "Living room TV", Adult: true, First: true}
+	first := model.LineUse{Viewers: []model.Viewer{tv0}}
 	seven := time.Date(2026, 1, 2, 19, 0, 0, 0, time.UTC)
 	for name, say := range map[string]string{
 		"joined":         sayJoined(living, "ESPN"),
@@ -86,6 +88,26 @@ func TestWordsAreThoseOfTheDoc(t *testing.T) {
 		"no English":     sayNotComingIn("12 Strong", "English"),
 		"other copies":   sayOtherCopies(2, []string{"French", "Bulgarian"}),
 		"in French":      sayPlayIn("French", false),
+
+		"first took it":       saySwitched("Living room TV", "CNN"),
+		"another first":       saySwitched("Bedroom TV", "CNN"),
+		"take it back":        sayTakeBack,
+		"stops the first":     sayStops(sam, first),
+		"stop it now, first":  confirmOf(sam, first),
+		"first has it, own":   sayWatching(sam, first, "ESPN"),
+		"first has it":        sayWatching(ada, model.LineUse{Viewers: []model.Viewer{{Profile: "p2", Name: "Mila", Where: "Living room TV", First: true}}}, "Bake Off"),
+		"goes on later":       sayGoesOnLater,
+		"taken here":          sayTakenHere("News at Nine"),
+		"taken from":          sayTakenFrom("Living room TV"),
+		"waits":               sayWaits("Living room TV"),
+		"wants there":         sayWantsThere("Tumble"),
+		"gave back":           strings.TrimSuffix(sayGaveBack("Sam", "Living room TV"), " "+sayPlaceHeld),
+		"yours":               sayYours("Sam", "ESPN"),
+		"time is up":          sayTimeIsUp("News at Nine", "Living room TV", true),
+		"stops the phone":     sayStops(tv0, model.LineUse{Viewers: []model.Viewer{sam}}),
+		"due, first":          sayRecordingDueApp("Jeopardy", Clock(seven, false), "Living room TV"),
+		"another box's app":   sayAppHas("Guest room TV", "ESPN"),
+		"switch, over a tape": saySwitchTo("CNN"),
 	} {
 		if !strings.Contains(doc, say) {
 			t.Errorf("%s: %q is not in docs/LINE.md", name, say)
@@ -102,6 +124,9 @@ func TestSentencesReadAloud(t *testing.T) {
 	noor := model.Viewer{Profile: "p3", Name: "Noor", Screen: "phone", Where: "Noor's phone", Adult: true}
 	sofa := model.Viewer{Profile: "p1", Name: "Sam", Screen: "sofa", Where: "Sofa", Adult: true} // Sam's other screen
 	use := func(vs ...model.Viewer) model.LineUse { return model.LineUse{Viewers: vs} }
+	// A TV that always comes first, on the profile it was left on.
+	den := model.Viewer{Profile: "p1", Name: "Sam", Screen: "den", Where: "Living room TV", Adult: true, First: true}
+	roku := model.Viewer{Profile: "p3", Name: "Noor", Screen: "roku", Where: "Roku", First: true}
 	for _, c := range [][2]string{
 		// Who is watching, told to Sam at the desk.
 		{sayWatching(sam, use(mila), "ESPN"), "Mila is watching ESPN on Kitchen iPad"},
@@ -147,6 +172,31 @@ func TestSentencesReadAloud(t *testing.T) {
 		{sayStopsKids("Living room TV"), "Stops the kids' show on the living room TV"},
 		{sayStopsKids("The TV"), "Stops the kids' show on the TV"},
 		{sayStopsKids("Another app"), "Stops the kids' show in the other app"},
+
+		// A screen that comes first is called by its name where its profile is the reader's own.
+		{sayWatching(sam, use(den), "ESPN"), "Living room TV is watching ESPN"},
+		{sayWatching(noor, use(den), "ESPN"), "Sam is watching ESPN on Living room TV"},
+		{sayWatching(sam, use(mila, den), "ESPN"), "Mila and the living room TV are watching ESPN"},
+		{sayWatching(sam, use(den, living), "ESPN"), "Living room TV is watching ESPN"}, // both its apps
+		{sayStops(sam, use(den, living)), "Stops Living room TV; their place is kept"},
+		{sayStops(sam, use(den, tv)), "Stops the TV and Living room TV. Living room TV keeps its place."},
+		{sayWatching(den, use(sam), "ESPN"), "Sam is watching ESPN on Desk"}, // nobody knows that it is Sam who sits there
+		{sayStillWatching(called(sam, den)), "Living room TV is still watching."},
+		{sayStillWatching(called(noor, den)), "Sam is still watching."},
+		{sayNoStands(called(sam, den), true), "Living room TV said not now."},
+		{sayStops(sam, use(den)), "Stops Living room TV; their place is kept"},
+		{sayStops(sam, use(den, sofa)), "Stops Living room TV and Sofa; everybody's place is kept"},
+		{confirmOf(sam, use(den)), "Stop the living room TV now"},
+		{confirmOf(sam, use(mila, roku)), "Stop the Roku now"},
+		{confirmOf(sam, use(tv, den)), "Stop the TV and the living room TV now"},
+		{confirmOf(den, use(mila, roku, living)), ""}, // there the sheet was the question
+		{sayPauses("ESPN", sam, use(den)), "Pauses ESPN for the living room TV"},
+		{sayMayPause(sam, use(den), "movie"), "The living room TV's movie may pause"},
+		{sayComingIn("Dune", sam, use(den), 0), "Dune is still coming in for the living room TV"},
+		{sayTakenHere(""), "The line was taken from this screen for a while."},
+		{sayWantsThere(""), "Somebody there wants the line."},
+		{sayTimeIsUp("", "Roku", true), "Roku is waiting for the line."},
+		{sayYours("Tallylamp", "ESPN"), "Tallylamp gave the line back. ESPN can start now."},
 
 		// Movies on their way in.
 		{sayMayPause(sam, use(mila), "movie"), "Mila's movie may pause"},

@@ -1,26 +1,29 @@
 # API routes
 
 > Every route, in one table. Types are in [internal/api/types.go](../internal/api/types.go). All under the base path (default `/`).
-> JSON unless noted. Everything except boot, setup, sign-in and pairing needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; T needs the key of another
+> JSON unless noted. Everything except boot, setup, sign-in, pairing and the app's own download needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; T needs the key of another
 > program as `Authorization: Bearer lamp_...` and takes nothing else ([INTEGRATIONS.md](INTEGRATIONS.md)).
 
 | Method and path | Body or query | Answer |
 |---|---|---|
 | GET `/api/boot` | with=home | Boot |
+| GET `/api/app/tallylamp.apk` | Range | the TV app, no sign-in; 404 `no_app` when there is none |
 | POST `/api/setup/test` | SourceSettings (token in header `X-Setup-Token` until setup is done, then A) | Catalog counts or Error |
 | POST `/api/setup` | SetupRequest | Boot |
 | POST `/api/signin` | SignInRequest | Boot: `ready` when one person lives here and has no PIN, else `pick-profile`, and until then every route marked P is refused |
 | POST `/api/signout` | | 204; not while a kid is the one using the screen |
 | POST `/api/pair` | SignInRequest without password | PairStart; 429 `too_many_codes` |
 | GET `/api/pair/{secret}` | | PairState; sets the cookie when approved |
-| POST `/api/pair/approve` A | {code} | 204 |
+| POST `/api/pair/approve` A | PairApprove; `first` when the new screen is to come first always | 204 |
 | POST `/api/profile` | SelectProfile | Boot; 403 `pin_needed` or `wrong_pin`; 429 `pin_locked` after five wrong ones on this screen, or ten on all the screens where that PIN was never right |
 | POST, PUT, DELETE `/api/profiles[/{id}]` A | Profile plus optional pin | Profile |
 | GET, PUT `/api/prefs` P | Prefs | Prefs |
 | GET `/api/stream` | | server-sent events |
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
-| GET `/api/guide` P | scope, offset, limit, from, hours, q | GuideWindow |
+| GET `/api/guide` P | scope, offset, limit, from, hours, q, sort, all | GuideWindow |
+| GET `/api/guide/place` P | channel or number; scope, from, hours, q, sort, all | GuidePlace: the row a channel is on in that list, for a jump; 404 when it is not in it |
+| GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | | ChannelDetail |
 | GET `/api/channels/{key}/program` P | start | ProgramDetail |
 | PUT, DELETE `/api/channels/{key}/first` A | FirstVariant | 204; the variant that is tried first |
@@ -56,6 +59,7 @@
 | GET `/api/reminders` P | | []Reminder |
 | PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before} | 204 |
 | GET, POST `/api/lists`; PUT, DELETE `/api/lists/{id}` P | {name, keys} | Scope |
+| GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
 | PUT, DELETE `/api/hidden/{key}` P | channel or `group:<name>` | 204 |
 | GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
@@ -77,19 +81,23 @@
 | DELETE `/api/line/log` A | | 204 |
 | POST `/api/titles/regroup`, `/api/channels/regroup` A | Regroup | 204 |
 | POST `/api/prompts/{id}` P | {option} | 204 |
-| GET `/api/screens` P; PUT, DELETE `/api/screens/{id}` | {name} | []Screen |
+| GET `/api/screens` P; PUT, DELETE `/api/screens/{id}` A | ScreenEdit; a field left out stays as it is | []Screen; 409 `kids_screen` for a kid's screen that is to come first |
 | POST `/api/screens/{id}/command` P | Command | 204 |
+| GET `/api/screens/configs` A | | []ScreenSetup: the screens whose settings can be copied, also ones that are signed out |
+| GET `/api/screens/{id}/config` | | ScreenConfig: what the app on that screen keeps for it. A screen its own, a grown-up any (403 `other_screen`) |
+| PUT `/api/screens/{id}/config` | ScreenConfigWrite | ScreenConfig; 409 `changed` when somebody else wrote since that `rev`, 413 `too_big` over 64 KB |
+| DELETE `/api/screens/{id}/config` | | 204; forgets them, as for a screen that is gone for good |
 | GET, PUT `/api/house` A | House; a field left out stays as it is | House |
 | POST `/api/house/refresh` A | | 202 |
 | POST `/api/house/password` A | PasswordChange | PasswordChanged; `signOut` ends every other screen's sign-in and takes all keys back; 401 `bad_password`, and a wait after five wrong ones |
 | POST `/api/house/device` A | DeviceAnswer | 204; what another app's device is called, or that nobody wants to say |
 | GET, POST `/api/guides` A; PUT, DELETE `/api/guides/{id}` A | GuideRequest | Guides: the program guides beside the provider's own, and the public ones on offer |
 | POST `/api/guides/{id}/check` A | | Guides; its server is asked now, at most every 10 minutes |
-| GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys |
-| POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins and keys alone |
+| GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys. Of a screen it has the settings its app keeps there, and nothing that belongs to its sign-in: whose it is, whether it comes first, what it watched last |
+| POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone, but for the settings their apps keep, when the file has any |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
-| GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8` |
-| GET `/m/{token}/file` | Range | media file as it is |
+| GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8`. With `Caps.ts` a channel's segments are the transport stream as it came, and `index.m3u8?sound={id}` is the same with one sound track alone |
+| GET `/m/{token}/file` | Range | media file as it is; a read of a part that is not here yet waits for it |
 | GET `/m/{token}/text/{n}.vtt` | | subtitles |
 | GET `/img/{id}/{width}` | widths 96, 160, 240, 360, 500, 780, 1280 | image, immutable; 204 when there is none to be had, good for as long as it is not tried again |
 | GET everything else | | the web app |
@@ -99,6 +107,13 @@ Playing, in detail:
 - POST `/api/play` answers once the line is granted, or 1.5 s later at most, with a session whose media URL waits for the first picture. When it fails after
   that, a `stage` event `failed` carries the sheet in `trouble`. With the choice `ask` the request stays open until the answer, 20 s at most. A film answers once its
   header is known, which can take a few seconds.
+- A channel that was watched for more than 10 s is kept as the screen's last one (not event slots, not channels for adults). `Boot.recent` names the last 20 of this
+  screen, last first, as the person on it may see them; the first is what `Prefs.resumeLive` ("open on the last channel") opens as the app starts, when
+  the line is free or is showing it. They go when the screen signs out.
+- A screen with `first` set gets the line at once and sees no sheet, except over a must-have recording, over an app on another box, and while a grown-up keeps the line from it ([LINE.md](LINE.md), "A screen that
+  comes first"). Say `PlayRequest.again` for everything nobody pressed for: starting with the last channel, coming back from sleep, the next episode after the countdown. Then somebody else's picture is safe and the answer is 409
+  with who has the line. Send what somebody chooses there as `choice`, without `again`. End the session (`DELETE /api/play/{id}`) when the app is left: another app on that TV may have to wait for the line for 12 s otherwise.
+  `Beat.touch` counts as somebody being there from then on. Changing the flag counts from the next thing the screen plays.
 - A screen has one session. Playing something else ends the last one when the new one is sure, and an earlier request that is still opening ends with `superseded`.
 - `POST /api/play/{id}/seek` answers like `POST /api/play`: a new session, or 409 with the sheet when the past needs the line and somebody has it.
 - `Session.source` names the variant or copy that is really playing, which after a failure is not the best one. `FilmStatus.parts` says which stretches
@@ -118,11 +133,69 @@ Playing, in detail:
 - `LiveInfo.ends` is set while something from the past is replayed: where it is over. A moment between `edge` and `ends` is still coming in; wait for it, or POST `seek`.
 - `Beat.chose` says once which sound or subtitle language somebody picked. It comes back as `Session.choice` for every episode of that show, or for that
   film or channel.
+- "Still watching?" is asked when nobody has touched the player for `Prefs.stillHours` (1 to 8, 0 never; 4 unless somebody chose), or for
+  `PlayRequest.still` when the screen has a choice of its own, which the app keeps in its settings and sends with every play. What starts by itself
+  (`PlayRequest.again`: the next episode, a reconnect) carries the count on from the session it replaces; a press starts it anew.
 - `Beat.seq` begins at 1 with each session. A beat that was overtaken by a later one changes nothing.
-- When another app took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back). Send the option's `id` as `choice` with
+- When another app, or a screen that always comes first, took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back, in two presses when it has `confirm`). Send the option's `id` as `choice` with
   its `target`. `title` never repeats that the place is saved; `saved` says it.
-- `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list.
+- `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list. A part of a channel that has to be converted for this screen is waited for 9 s
+  at most; then the answer is 503 `not_ready` with `Retry-After: 1`. The work goes on meanwhile, so ask for the same part again.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.
+- `Caps.ts` asks for a channel (live, catch-up, recording) as it came: HLS whose segments are the provider's transport stream with every sound track, DVB subtitles, teletext and the ATSC caption service
+  descriptor, never fragments of MP4. `interlaced`, `avc10`, `hevc`, `hevc10`, `hdr`, `ac3`, `eac3`, `dts`, `mp2` and "mpeg2" in `codecs` say what the screen can do with it, as they do for films (below). A picture it lacks is converted, and sound it
+  lacks is replaced when it is the main track; everything else still comes along. With `quality` 720, 480 or audio it gets the main sound only, like everybody else. `PlayRequest.safe` has the
+  picture and the main sound converted, whatever they are (plain AAC becomes stereo AAC), for this screen alone, and for this source until the server starts again.
+- `index.m3u8?sound={id}`, with the `id` of a track in `comes.audio`, lists the same segments, at the same times, with that sound track alone beside the picture and the subtitles. It is for players that cannot choose
+  among several in one stream: Media3's HLS source plays one sound track of a transport stream and picks it by its format, not by what is the main one. Asking for another language is loading the other playlist where the
+  first one was; the picture is the same. A station may name a track it does not send, or not all the time. Where more than a second of it is missing in a segment, that segment has the main sound
+  instead, and the next one that has the track has it again. A player notices nothing of either: the main sound comes under the PID of that track and in its format (codec, channels, sample rate), so the list has no
+  discontinuity for it. That takes ffmpeg; without it, and for a track in DTS or Opus, there is silence instead. `BeatReply.sound` says which track is heard at `Beat.pos`.
+- `comes.audio` and `comes.text` (and `Session.audio`, `Session.text`) name all tracks of a channel or recording. `id` is the PID of the stream a track is in, `role` whom it is for, `page` a teletext page or a
+  caption service. The main sound is first and has `default`; a screen without `ts` gets that one alone. Text of kind "text" without a `url` is teletext or captions in the picture: names, for a player that reads
+  them from the stream. The names come from the sender's tables, and `channels` from the sound itself.
+- `comes.rate` (and `Session.rate`) is how many different pictures a second reach the screen, 59.94 for 1080i whoever weaves its fields: what a display is to be switched to. `quality.fps` stays what the sender counts, with
+  `interlace` beside it.
+
+A screen's own settings:
+
+- `config` is a JSON object of 64 KB at most that only the app reads; the server keeps it as it came, apart from spaces.
+- `rev` changes with every write and is never used twice. A write names the `rev` it was made from, 0 when there were none; when that is not the one there
+  is, nothing is written (409 `changed`) and the app reads them again. A screen that is open hears of another's write by `changed` with `what: "config"`.
+- They belong to the screen, not to a person: they stay when somebody else is picked there, and when the screen is signed out or removed. A box that is
+  paired again is a new screen with an empty set; `PUT` with `{"rev": 0, "from": "<screen id>"}` makes it like another, also like the one it was before.
+  Whether it comes first is not one of them: a grown-up says so when it is let in, or later. Export and import carry them.
+
+The TV app:
+
+- Every `Boot`, also before signing in, says `api` (the level of this contract), `oldestApp` (the version code of the oldest app build that is served) and,
+  when there is one to give, `app`: its `versionCode`, `versionName`, `size` and `sha256`. A build older than `oldestApp` has to update before it goes on.
+  Adding fields, routes, events and words does not raise the level (`internal/api/types.go` says when it is raised); an app leaves alone what it does not know.
+- To offer a build, copy it to `tallylamp.apk` in the app folder (`TALLYLAMP_APP_DIR`, `app` in the data directory by default); deleting it takes the offer
+  back. There is no upload route. Copy it beside under another name and rename it, so that nobody is given half a file. The version is read from the file's
+  own manifest, and the file is read again when it changes.
+
+A player that opens files (an app on a TV, never a browser) says so in `Caps`, or in the words of an address (`?on=`): `mkv`, `dts`,
+`truehd`, `mp2`, `pictures`, `interlaced`, `avc10`, and in `codecs` (as words of their own in an address) what it decodes besides H.264, HEVC and AV1: `mpeg2`, `vc1`, `vp9`, `mpeg4`,
+`divx` (a decoder of that name: what a DivX film in a Matroska file asks for, which one for MPEG-4 does not answer).
+
+- With `mkv`, a film or episode comes as `Session.mode` "file": `Session.url` is the file as it is (MKV, MP4, AVI or MPEG-TS), read by byte ranges. It comes
+  so when the screen decodes the picture and a sound of the first of the person's languages that the file has (else any; commentaries do not count), and
+  nothing asks for a conversion: a chosen size or "audio", the connection from outside, "save data", HDR on a screen without it (unless the quality is
+  "original"), an interlaced picture on a screen without `interlaced` (the same), `safe`. AAC, MP3, FLAC, Opus, Vorbis and PCM are taken as given; AC-3, E-AC-3,
+  DTS, TrueHD and MP2 by their words.
+- And only when the player's own reader gets them out of the file (Media3's, `internal/film/reads.go`). A file with a compressed or encrypted track, subtitles
+  included, or one in packets of 192 bytes, is refused whole by it; a track under a name it does not know it leaves out without a word. Such a film comes
+  repackaged where it can be and converted where it cannot. `Session.mode` and `path` say what was done. Before a file was opened nobody knows, so a title page may still say
+  that it plays as it is.
+- Dolby Vision profile 5 needs `dv`. Profile 7 without `dv` comes repackaged (`mode` "hls"), without the Dolby Vision box, so that the HDR10 picture plays.
+- `Session.audio` and `Session.text` then name every sound and subtitle track that the player finds in the file, in its order: `id` is the file's own number (Matroska TrackNumber,
+  MP4 track ID, AVI stream number, transport stream PID), with `codec`, `lang`, `channels`, `default`, `forced` and `role`, as for a channel ("commentary", "described", "hearing"). Subtitles stored as
+  pictures are `kind` "image" (`pgs`, `vobsub`, `dvbsub`); they are listed whether or not the screen says `pictures`, which makes them count as subtitles
+  when a copy is chosen and described. No `url`: they are in the file. `chapters`, `credits` and `quality` (size, frame rate, range) are as for any film.
+- Reading the file: any byte range, a new request at every jump. A request for a part that has not come yet is held, not refused (up to 10 minutes; a
+  player that gives up after 50 s of nothing asks again). Keep sending beats while it waits: a film stops coming in 12 s after the last sign of the screen.
+- Recordings and live are not files: they play from their playlists as everywhere.
 
 Getting to a picture, in detail:
 
@@ -135,6 +208,20 @@ Browsing, in detail:
 - `/api/guide`: `scope` defaults to `mine`; `from` to the last half hour, `hours` to 4 (48 at most), `limit` to 30 (100 at most). `q` keeps channels whose name,
   call sign, network, city or number matches, then those showing a matching program inside the window. The scope `hidden` lists what this person hid, so it can be
   brought back; `/api/scopes` names it when there is something in it. An event slot's row is made from its name.
+- The scope `all` is every channel of the house in number order, but for event slots and channels for adults. Like every list of the house's own (the lineup,
+  genres, countries, the provider's groups), it leaves out what the person hid and, but for the groups, channels in languages they do not follow; `all=1`
+  has them too, and `held` says how many are left out without it. Favorites, their lists, `hidden` and `other-languages` are as they are.
+- `/api/guide/place` answers where a channel is in such a list: give it the same `scope`, `sort`, `all`, `q`, `from` and `hours`, and either `channel` (a
+  key) or `number` (the first row with that number), not both. `index` is the row, to be used as an `offset` of `/api/guide`.
+- `version` names the list those offsets point into. It changes when the lists are read anew from the provider, and when the channels of this list change or
+  move for this person: something hidden or saved, or `watched` in a new order. Pages with the same version fit together; on another one, read what is on
+  screen again. With `q` it is that of the list before the words, so it does not change with the hours.
+- `/api/guide/sync` is the same lists and listings without pages, for a copy on a box: `scope` defaults to `mine`, `from` to the last half hour, `hours`
+  to 24. It holds 48 hours at most, 1,000 channels, and 500 of them for two days (channels times hours at most 24,000); more is 422 `too_large`. The answer's
+  `tag` names what it says: `since=<tag>` (or `If-None-Match`) gets 304 with no body while nothing in it changed. Descriptions are not in it.
+- `sort` is `number` (the default: the order the list has as it is, which for `all` is by number and for the lineup its own), `name`, `provider` (as the
+  provider lists them), `added` (newest first, by when the provider added them) or `watched` (this person's watching in the last year, most first, the rest
+  in the list's own order; up to ten minutes old). Favorites and their lists keep the order they were put in whatever `sort` says. Another word is 400.
 - A channel's `guide` says which extra guide it follows and why: `call`, `name`, `shows` (found by what is on) or `chosen`. `compared` programs of the
   provider's own listings were held against it, `agree` percent had the same titles.
 - `/api/guides` never sends an address back, only its host: an address can hold a password. An address inside the house is fetched only when an adult typed
@@ -172,6 +259,9 @@ Browsing, in detail:
   `ends` is when the card is over (events and programs): a screen keeps a card a newer answer leaves out until then. `about` on a program is the key of the film or show that is on, where the server knows it: what was said of
   that title is said of the card.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
+- `House.expires` (read only) is when the subscription ends, by the provider's own account: with `TALLYLAMP_PROVIDER_USERNAME` behind Dispatcharr,
+  whose own logins say "90 days from now", or a panel's own login otherwise. Left out while nothing is said. Grown-ups get a `notice` two weeks and again
+  three days before it, once on each of their screens, and once on closed ones that are told things (`/api/push`).
 - `House.ear` (read only) says in a sentence why the server cannot listen at night to films whose files name no language; empty when it can. What it found is in a copy's `facts.ear`: `heard` (a language), `sure`
   (often enough to count: twice for a language of the household, at three of four places for another), `shown` (subtitles burned into the picture), `text` (other words there).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.

@@ -23,14 +23,15 @@ const (
 
 // converter sends one program through ffmpeg and cuts what comes back.
 type converter struct {
-	f    *feed
-	how  path
-	p    *process
-	in   chan []byte
-	size atomic.Int64 // bytes in the queue
-	skip bool         // the queue was full; wait for a key picture
-	held []held       // the beginning, until some sound is there
-	on   bool         // the beginning was sent
+	f     *feed
+	how   path
+	p     *process
+	in    chan []byte
+	size  atomic.Int64 // bytes in the queue
+	skip  bool         // the queue was full; wait for a key picture
+	held  []held       // the beginning, until some sound is there
+	holds int          // and its size
+	on    bool         // the beginning was sent
 
 	picture, sound int64     // times of the last units sent
 	again          time.Time // set while the source repeats what was sent, to when that has to end
@@ -49,7 +50,7 @@ func startConverter(f *feed, n needs, how path) (*converter, error) {
 	if how == byGPU {
 		gpu = f.in.r.cfg.GPU
 	}
-	p, err := start(f.in.r.cfg.FFmpeg, liveArgs(n, f.prog.Video == nil, gpu))
+	p, err := start(f.in.r.cfg.FFmpeg, liveArgs(n, gpu))
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +74,7 @@ func (h converted) Unit(u *ts.Unit)       { h.c.cut.Unit(u) }
 // send queues a unit. It never blocks: the upstream connection must keep
 // draining whatever ffmpeg does.
 func (c *converter) send(u *ts.Unit, starts bool) {
-	if c.repeated(u) {
+	if u.Kind == ts.Extra || c.repeated(u) {
 		return
 	}
 	if starts || c.f.keyless {
@@ -94,8 +95,9 @@ func (c *converter) send(u *ts.Unit, starts bool) {
 	// ffmpeg looks at the first moments to find out what it gets. Sound can be a
 	// second late in the stream, so it goes first here.
 	c.held = append(c.held, hold(u))
+	c.holds += len(u.Raw)
 	late := u.Kind == ts.Video && u.DTS != ts.NoTime && u.DTS-c.held[0].dts >= audioWait
-	if c.f.prog.Audio != nil && u.Kind != ts.Audio && !late && len(c.held) < 500 {
+	if c.f.prog.Audio != nil && u.Kind != ts.Audio && !late && len(c.held) < 500 && c.holds < queueLimit/2 {
 		return
 	}
 	c.on = true

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/media/mkv"
 	"github.com/Exploitacious/tallylamp/internal/media/mp4"
+	"github.com/Exploitacious/tallylamp/internal/media/ts"
 	"github.com/Exploitacious/tallylamp/internal/media/vtt"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
@@ -26,6 +27,9 @@ type media struct {
 	why    string        // in plain words, when demux is nil
 	origin time.Duration // the file's own time at the start of the film
 	tag    string        // MP4: the four letters of the picture's description, when a browser can open the file itself
+
+	// refused says that a player that opens the file stops before the first picture (reads.go).
+	refused bool
 
 	// leans is set for H.264 whose keyframes are followed by pictures that need
 	// the group before (open groups of pictures). Chrome stops with an error
@@ -49,6 +53,9 @@ type track struct {
 	channels int
 	video    mp4.VideoConfig
 	raw      raw
+	num      int    // the number the file itself gives it, which its player knows it by
+	role     string // whom it is for, as in model.Track
+	unread   bool   // the reader of a player that opens the file finds no such track (reads.go)
 }
 
 // raw is how a sound track is named and configured in Matroska, the wrapping its
@@ -57,6 +64,23 @@ type raw struct {
 	id      string
 	private []byte
 	rate    float64
+}
+
+// aside says that nobody means this track who has not asked for it: a commentary, or the picture described.
+func (t *track) aside() bool { return t.role == ts.Commentary || t.role == ts.Described }
+
+// roleOf is whom a track is for, by what the file marks and by its name: many say only there that it
+// is a commentary.
+func roleOf(name string, commentary, described, hearing bool) string {
+	switch {
+	case commentary || strings.Contains(strings.ToLower(name), "commentary"):
+		return ts.Commentary
+	case described:
+		return ts.Described
+	case hearing:
+		return ts.ForHearing
+	}
+	return ""
 }
 
 // packable says whether the track's frames can go into a segment untouched.
@@ -337,7 +361,9 @@ func (r *Reader) inspect(ctx, life context.Context, h how, at time.Duration) (*m
 	var m *media
 	switch {
 	case head[0] == 0x1A && head[1] == 0x45:
-		early := h == pullIt && at < quickCut
+		// A player that opens the file itself wants the index before the first picture, so
+		// nothing is cut from the head for it.
+		early := h == pullIt && at < quickCut && !r.direct
 		m, err = openMKV(src, r.lasting(life, insist), r.lasting(life, passive), size, early)
 	case slices.Contains([]string{"ftyp", "moov", "mdat", "free", "skip", "wide", "pnot"}, string(head[4:8])):
 		m, err = openMP4(src, size)
@@ -353,6 +379,8 @@ func (r *Reader) inspect(ctx, life context.Context, h how, at time.Duration) (*m
 	if err != nil {
 		return nil, err
 	}
+	// A transport stream in packets of 192 bytes, as discs have it, is unknown to Media3.
+	m.refused = m.refused || m.info.Container == "mpegts" && head[0] != 0x47 && head[4] == 0x47
 	m.info.Bytes = size
 	m.info.Seconds = m.info.Duration.Seconds()
 	if q := &m.info.Quality; q.Kbps == 0 && m.info.Seconds > 0 {

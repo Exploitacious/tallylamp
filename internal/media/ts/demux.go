@@ -1,6 +1,9 @@
 package ts
 
-import "bytes"
+import (
+	"bytes"
+	"slices"
+)
 
 // Kind says what a unit carries.
 type Kind uint8
@@ -8,14 +11,16 @@ type Kind uint8
 const (
 	Clock Kind = iota // packets that only carry the program clock
 	Video
-	Audio
+	Audio // the main sound
+	Extra // another sound track, subtitles or teletext; Unit.Track says which
 )
 
 // Unit is one whole PES packet as it came: its transport packets, untouched,
 // and what was read from them.
 type Unit struct {
-	Kind Kind
-	Raw  []byte // whole packets; only valid during the callback
+	Kind  Kind
+	Track *Stream // for Extra
+	Raw   []byte  // whole packets; only valid during the callback
 	// PTS and DTS are in Rate ticks and never wrap: they continue past 2^33.
 	// Both are NoTime when the packet had none; DTS equals PTS when it had one.
 	PTS, DTS int64
@@ -31,7 +36,8 @@ type Unit struct {
 
 // Handler receives what a Demuxer finds, in stream order.
 type Handler interface {
-	// Program is called before the first unit and whenever the streams change.
+	// Program is called before the first unit and whenever the streams change. When only tracks beside
+	// the picture and the main sound did (Program.SameMain), what went on goes on.
 	Program(p *Program)
 	Unit(u *Unit)
 }
@@ -39,6 +45,13 @@ type Handler interface {
 // maxUnit bounds one PES packet. A 4K key picture is about 2 MB; anything
 // beyond this is a stream that lost its way.
 const maxUnit = 16 << 20
+
+// maxSound is the same for everything but the picture, which has to say how long it is and can say no more than 64 KB.
+// Some senders leave it out.
+const maxSound = 256 << 10
+
+// maxPrograms is how many programs of one stream are looked at. A whole satellite channel has some dozen.
+const maxPrograms = 256
 
 // programWait is how many packets a program further down the list is held back
 // while an earlier one has not described itself.
@@ -50,6 +63,8 @@ type Demuxer struct {
 	// Surround has Dolby sound in more than two channels preferred to stereo that every browser plays. For
 	// whoever can make the one into the other. Set it before the first write.
 	Surround bool
+	// Ours says that a file of our own is read, which lists the main sound first.
+	Ours bool
 
 	h     Handler
 	split splitter
@@ -63,11 +78,13 @@ type Demuxer struct {
 	prog   *Program
 	video  *assembler
 	audio  *assembler
+	more   []*assembler // of Program.More, in the same order
 	scan   videoScanner
 	sound  AudioInfo
 	clock  int64 // last DTS seen, to unwrap the next one against
 	es     []byte
 	losses int64
+	long   int64
 }
 
 // NewDemuxer returns a Demuxer that reports to h.
@@ -103,7 +120,7 @@ func (d *Demuxer) Interrupt() {
 	for pid := range d.pmts {
 		d.pmts[pid] = &sections{}
 	}
-	for _, a := range []*assembler{d.video, d.audio} {
+	for _, a := range append([]*assembler{d.video, d.audio}, d.more...) {
 		if a != nil {
 			a.raw, a.seen, a.lost = a.raw[:0], false, false
 		}
@@ -124,6 +141,9 @@ func (d *Demuxer) AudioInfo() AudioInfo { return d.sound }
 // Damage counts bytes that were not transport stream and packets that went
 // missing.
 func (d *Demuxer) Damage() (junk, lost int64) { return d.split.junk, d.losses }
+
+// TooLong counts the PES packets that were given up because they did not end.
+func (d *Demuxer) TooLong() int64 { return d.long }
 
 func (d *Demuxer) packet(p Packet) {
 	d.since++
@@ -153,7 +173,16 @@ func (d *Demuxer) packet(p Packet) {
 		d.video.push(d, p)
 	case d.audio != nil && pid == d.audio.pid:
 		d.audio.push(d, p)
-	case pid == d.prog.PCR:
+	default:
+		for _, a := range d.more {
+			if a.pid == pid {
+				a.push(d, p)
+				return
+			}
+		}
+		if pid != d.prog.PCR {
+			return
+		}
 		if v, ok := p.PCR(); ok {
 			d.h.Unit(&Unit{Kind: Clock, Raw: clockOnly(p), PTS: NoTime, DTS: NoTime, PCR: v})
 		}
@@ -190,6 +219,7 @@ func (d *Demuxer) onPAT(sec []byte) {
 			return
 		}
 	}
+	entries = entries[:min(len(entries), maxPrograms)]
 	same := len(entries) == len(d.entries)
 	for i := range entries {
 		same = same && entries[i] == d.entries[i]
@@ -221,7 +251,12 @@ func (d *Demuxer) onPMT(sec []byte, pid uint16) {
 	if sec[0] != 2 || len(sec) < 16 {
 		return
 	}
-	p := parsePMT(sec, pid, d.Surround)
+	var p *Program
+	if d.Ours {
+		p = ownPMT(sec, pid)
+	} else {
+		p = parsePMT(sec, pid, d.Surround)
+	}
 	listed := false
 	for _, e := range d.entries {
 		listed = listed || e.number == p.Number && e.pid == pid
@@ -233,8 +268,29 @@ func (d *Demuxer) onPMT(sec []byte, pid uint16) {
 	if d.prog == nil || d.found[d.prog.Number] == nil {
 		d.choose()
 	} else if d.prog.Number == p.Number && !d.prog.same(p) && (p.Video != nil || p.Audio != nil) {
-		d.follow(p)
+		if d.prog.SameMain(p) {
+			d.refresh(p)
+		} else {
+			d.follow(p)
+		}
 	}
+}
+
+// refresh takes over what changed beside the picture and the main sound, which go on.
+func (d *Demuxer) refresh(p *Program) {
+	old := d.more
+	d.more = nil
+	for _, s := range p.More {
+		i := slices.IndexFunc(old, func(a *assembler) bool { return a.pid == s.PID && a.track.Codec == s.Codec })
+		if i < 0 {
+			d.more = append(d.more, &assembler{pid: s.PID, kind: Extra, track: s})
+			continue
+		}
+		old[i].track = s
+		d.more = append(d.more, old[i])
+	}
+	d.prog = p
+	d.h.Program(p)
 }
 
 // choose picks the program to follow: the first one with a picture, in the
@@ -277,7 +333,11 @@ func (d *Demuxer) follow(p *Program) {
 	d.audio = nil
 	d.sound = AudioInfo{}
 	if p.Audio != nil {
-		d.audio = &assembler{pid: p.Audio.PID, kind: Audio}
+		d.audio = &assembler{pid: p.Audio.PID, kind: Audio, track: p.Audio}
+	}
+	d.more = nil
+	for _, s := range p.More {
+		d.more = append(d.more, &assembler{pid: s.PID, kind: Extra, track: s})
 	}
 	d.h.Program(p)
 }
@@ -290,17 +350,21 @@ func (d *Demuxer) finish() {
 	if d.audio != nil {
 		d.audio.emit(d)
 	}
+	for _, a := range d.more {
+		a.emit(d)
+	}
 }
 
 // assembler collects the packets of one stream into units.
 type assembler struct {
-	pid  uint16
-	kind Kind
-	raw  []byte
-	left int              // payload bytes the PES packet still promises; -1 when it does not say
-	last [PacketSize]byte // the packet before, to recognize one sent twice
-	seen bool
-	lost bool
+	pid   uint16
+	kind  Kind
+	track *Stream // of sound and extras
+	raw   []byte
+	left  int              // payload bytes the PES packet still promises; -1 when it does not say
+	last  [PacketSize]byte // the packet before, to recognize one sent twice
+	seen  bool
+	lost  bool
 }
 
 func (a *assembler) push(d *Demuxer, p Packet) {
@@ -320,7 +384,7 @@ func (a *assembler) push(d *Demuxer, p Packet) {
 	}
 	if p.Starts() && len(body) > 0 {
 		// The counter goes to 15 only: now and then it goes on by chance where a sender started over.
-		a.lost = a.lost || a.kind == Audio && len(a.raw) > 0 && a.left > 0
+		a.lost = a.lost || a.kind != Video && len(a.raw) > 0 && a.left > 0
 		a.emit(d)
 		if !pesStart(body, a.kind) {
 			return
@@ -346,9 +410,10 @@ func (a *assembler) push(d *Demuxer, p Packet) {
 	}
 	if a.left == 0 || a.left < -1 {
 		a.emit(d)
-	} else if len(a.raw) > maxUnit {
+	} else if len(a.raw) > maxUnit || a.kind != Video && len(a.raw) > maxSound {
 		a.raw = a.raw[:0]
 		d.losses++
+		d.long++
 	}
 }
 
@@ -364,6 +429,9 @@ func (a *assembler) emit(d *Demuxer) {
 		return
 	}
 	u := Unit{Kind: a.kind, Raw: a.raw, PTS: NoTime, DTS: NoTime, PCR: NoTime, Lost: a.lost}
+	if a.kind == Extra {
+		u.Track = a.track
+	}
 	a.lost = false
 	es := d.es[:0]
 	for at := 0; at < len(a.raw); at += PacketSize {
@@ -378,12 +446,15 @@ func (a *assembler) emit(d *Demuxer) {
 	d.es = es
 	flags, size := es[7], 9+int(es[8])
 	if flags&0x80 != 0 && size >= 14 && len(es) >= 14 {
-		u.PTS = d.unwrap(stamp(es[9:]))
-		u.DTS = u.PTS
-		if flags&0x40 != 0 && size >= 19 && len(es) >= 19 {
-			u.DTS = d.unwrap(stamp(es[14:]))
+		shown := stamp(es[9:])
+		if u.DTS = shown; flags&0x40 != 0 && size >= 19 && len(es) >= 19 {
+			u.DTS = stamp(es[14:])
 		}
-		if a.kind == Video || d.video == nil {
+		if d.clock != NoTime {
+			u.DTS = near(u.DTS, d.clock)
+		}
+		u.PTS = near(shown, u.DTS) // the counter may begin anew between the two, also in the first unit there is
+		if a.kind == Video || d.video == nil && a.kind == Audio {
 			d.clock = u.DTS
 		}
 	}
@@ -392,8 +463,10 @@ func (a *assembler) emit(d *Demuxer) {
 		if a.kind == Video {
 			pic := d.scan.scan(es)
 			u.Key, u.Params, u.Fields = pic.key, pic.params, pic.fields
-		} else if first, last, ok := layouts(d.prog.Audio.Codec, es); ok {
-			d.sound, u.Sound, u.Mixed = last, first, first != last
+		} else if first, last, ok := layouts(a.track.Codec, es); ok && a.track.Sound() {
+			if u.Sound, u.Mixed = first, first != last; a.kind == Audio {
+				d.sound = last
+			}
 		}
 	}
 	d.h.Unit(&u)
@@ -404,20 +477,17 @@ func stamp(b []byte) int64 {
 	return int64(b[0]>>1&7)<<30 | int64(b[1])<<22 | int64(b[2]>>1)<<15 | int64(b[3])<<7 | int64(b[4]>>1)
 }
 
-// unwrap continues a 33-bit timestamp from the last one seen: of all the times
-// it can mean, the nearest. Sound is measured against the picture, so both
-// streams of a program stay on one time line.
-func (d *Demuxer) unwrap(t int64) int64 {
+// near continues a 33-bit timestamp from another time: of all the times it can mean, the
+// nearest. Sound is measured against the picture, so both streams of a program stay on one
+// time line.
+func near(t, from int64) int64 {
 	const wrap = 1 << 33
-	if d.clock == NoTime {
-		return t
-	}
-	diff := (t - d.clock) % wrap
+	diff := (t - from) % wrap
 	if diff < 0 {
 		diff += wrap
 	}
 	if diff >= wrap/2 {
 		diff -= wrap
 	}
-	return d.clock + diff
+	return from + diff
 }

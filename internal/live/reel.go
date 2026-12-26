@@ -105,8 +105,8 @@ type Reel struct {
 	ctx  context.Context
 	stop context.CancelFunc
 	wg   sync.WaitGroup
-	conv chan struct{} // a place for each conversion of a segment that may run at once
 
+	made     atomic.Int64 // pictures of segments, to name their files
 	gpuFails atomic.Int32
 	gpuBlind atomic.Int32 // decodes of HEVC in a row that the graphics card failed
 
@@ -119,10 +119,11 @@ type Reel struct {
 	ingests map[string]*ingest // by ingest.key
 	onAir   *ingest
 	pins    map[*Pin]struct{}
-	kept    map[string]*shelf       // recordings that are open, by directory
-	encode  map[model.SourceID]bool // H.264 sources whose picture is always encoded again
+	kept    map[string]*shelf // recordings that are open, by directory
 	bytes   int64
 	closed  bool
+
+	pictures, voices places // the conversions of segments that run, and those that wait for their turn
 }
 
 var _ model.Reel = (*Reel)(nil)
@@ -157,16 +158,16 @@ func New(cfg Config) (*Reel, error) {
 		cfg.free = diskFree
 	}
 	r := &Reel{
-		cfg:     cfg,
-		log:     cfg.Log,
-		conv:    make(chan struct{}, smallAtOnce),
-		changed: make(chan struct{}),
-		shelves: map[string]*shelf{},
-		ingests: map[string]*ingest{},
-		pins:    map[*Pin]struct{}{},
-		kept:    map[string]*shelf{},
-		encode:  map[model.SourceID]bool{},
-		strains: map[load]*strain{},
+		cfg:      cfg,
+		log:      cfg.Log,
+		changed:  make(chan struct{}),
+		shelves:  map[string]*shelf{},
+		ingests:  map[string]*ingest{},
+		pins:     map[*Pin]struct{}{},
+		kept:     map[string]*shelf{},
+		strains:  map[load]*strain{},
+		pictures: places{many: picturesAtOnce()},
+		voices:   places{many: voicesAtOnce()},
 	}
 	r.ctx, r.stop = context.WithCancel(context.Background())
 	if err := r.load(); err != nil {
@@ -366,8 +367,8 @@ func (r *Reel) attach(in *ingest) *Reader {
 		in.idle.Stop()
 		in.idle = nil
 	}
-	in.sh.readers++
-	rd := &Reader{r: r, sh: in.sh, in: in}
+	rd := r.reader(in.sh)
+	rd.in, rd.born = in, in.sh.next
 	in.on = append(in.on, rd)
 	if p := in.past; p != nil {
 		rd.pin = r.pin(in.channel, p.start, p.to, in.sh)
@@ -405,15 +406,6 @@ func (r *Reel) Usage() int64 {
 	return r.bytes
 }
 
-// Convert has the picture of a source encoded again from its next key picture on,
-// now and whenever it is opened later. It is for a stream that looks fine from
-// here and that a screen still could not decode. Without ffmpeg it does nothing.
-func (r *Reel) Convert(src model.SourceID) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.encode[src] = true
-}
-
 // gpu is the device to encode with, or empty. A device that keeps failing is left
 // alone until the next start: every try costs somebody a second.
 func (r *Reel) gpu() string {
@@ -421,12 +413,6 @@ func (r *Reel) gpu() string {
 		return ""
 	}
 	return r.cfg.GPU
-}
-
-func (r *Reel) converts(src model.SourceID) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.encode[src]
 }
 
 // ---- making room ----
@@ -489,7 +475,7 @@ func (r *Reel) trim(need int64, force bool) {
 	for _, sh := range r.shelves {
 		keep := sh.retired[:0]
 		for _, s := range sh.retired {
-			waits := !urgent && (sh.readers > 0 || sh.writers > 0) && now.Sub(s.gone) < retiredFor
+			waits := !urgent && (len(sh.on) > 0 || sh.writers > 0) && now.Sub(s.gone) < retiredFor
 			if s.refs > 0 || waits {
 				keep = append(keep, s)
 				continue
@@ -532,10 +518,10 @@ func (r *Reel) oldest() (*shelf, int) {
 	at := 0
 	for _, sh := range r.shelves {
 		edge := time.Time{}
-		if sh.past != 0 && (sh.writers > 0 || sh.readers > 0) {
+		if sh.past != 0 && (sh.writers > 0 || len(sh.on) > 0) {
 			continue
 		}
-		if n := len(sh.segs); n > 0 && (sh.writers > 0 || sh.readers > 0) {
+		if n := len(sh.segs); n > 0 && (sh.writers > 0 || len(sh.on) > 0) {
 			edge = sh.segs[n-1].to().Add(-edgeKept)
 		}
 		for i, s := range sh.segs {
@@ -563,7 +549,7 @@ func (r *Reel) add(in *ingest, k *cut, q *model.Quality) error {
 
 	r.mu.Lock()
 	s := &segment{home: sh, n: sh.next, disc: sh.disc, dur: k.dur, lead: k.lead, bytes: int64(len(k.data)), key: k.key, quality: q}
-	s.start, s.heard, s.spoken, s.mixed, s.final = k.start, k.heard, k.spoken, k.mixed, k.final
+	s.start, s.heard, s.spoken, s.mixed, s.final, s.lacks = k.start, k.heard, k.spoken, k.mixed, k.final, k.lacks
 	var end time.Time
 	var before *inside
 	if n := len(sh.segs); n > 0 {
@@ -606,6 +592,13 @@ func (r *Reel) add(in *ingest, k *cut, q *model.Quality) error {
 	in.last = s.n
 	if s.in != before {
 		in.gather() // it may have turned out to be in stereo, or in 5.1 at last
+	}
+	for _, rd := range in.on { // whoever is close to the edge will ask for it soon
+		if _, near := rd.reaches(s, 0); near {
+			if w, err := rd.way(s); err == nil {
+				r.prepare(sh, s, w)
+			}
+		}
 	}
 	if in.first < 0 {
 		in.first = s.n

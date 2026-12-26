@@ -25,6 +25,23 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
+// The TV app is offered from a folder next to the data, unless another one is named.
+func TestTheAppFolder(t *testing.T) {
+	for _, c := range []struct {
+		env  map[string]string
+		want string
+	}{
+		{nil, filepath.Join("data", "app")},
+		{map[string]string{"TALLYLAMP_DATA": "/srv/lamp"}, filepath.Join("/srv/lamp", "app")},
+		{map[string]string{"TALLYLAMP_DATA": "/srv/lamp", "TALLYLAMP_APP_DIR": "/srv/builds"}, "/srv/builds"},
+	} {
+		got, err := load(t, c.env)
+		if err != nil || got.AppDir != c.want {
+			t.Errorf("%v: %q, want %q (%v)", c.env, got.AppDir, c.want, err)
+		}
+	}
+}
+
 func TestFlagsBeatEnvironmentAndBasePathFollowsPublicURL(t *testing.T) {
 	c, err := load(t, map[string]string{
 		"TALLYLAMP_LISTEN":          "127.0.0.1:1",

@@ -10,17 +10,19 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
-// needs says what has to be converted before every browser can play a stream.
+// needs says what has to be converted before a stream can go to the disk at all: nothing, unless there
+// is no place in it to cut.
 type needs struct {
-	video, audio bool
-	light        int // the transfer function of an HDR picture, when that has to be converted
-	channels     int // that sound keeps when it is converted here
+	video    bool
+	audio    bool // the sound too: no browser plays what comes
+	light    int  // the transfer function of an HDR picture
+	channels int  // that sound keeps
 }
 
-// feed is the way from upstream bytes to segments. It reads the stream, measures
-// it, decides once it has seen a key picture whether the packets can go to disk as
-// they are, and sends them down that path or through ffmpeg. If the stream turns
-// into something else later, it changes paths at a break.
+// feed is the way from upstream bytes to segments. It reads the stream, measures it and
+// passes the packets on to be cut as they are, whatever they hold: what a screen cannot play
+// is made for that screen, later (ways.go). Only a stream that offers no place to cut goes
+// through ffmpeg first. If the stream turns into something else later, it changes paths at a break.
 type feed struct {
 	in *ingest
 
@@ -39,7 +41,6 @@ type feed struct {
 	needs     needs
 	keyless   bool // no place to cut was found, so the picture has to be encoded again
 	waitFrom  int64
-	pending   []ts.Unit // what came since an open key picture, until the path is known
 	pictures  int
 	connects  int
 	gotMedia  bool
@@ -48,6 +49,10 @@ type feed struct {
 	restarts  int
 	restarted time.Time
 	noGPU     bool
+
+	spilled spill     // what the cutters before this one left out
+	said    spill     // how much of it was in the log
+	sayAt   time.Time // when more of it may be
 }
 
 func newFeed(in *ingest) *feed {
@@ -101,6 +106,21 @@ func (f *feed) tick() {
 	if f.conv != nil {
 		f.conv.tick()
 	}
+	f.confess()
+}
+
+// confess says in the log when a sender sent more than anybody can use and some of it was left out, once a minute at most.
+func (f *feed) confess() {
+	all := f.spilled
+	if f.cut != nil {
+		all.units, all.bytes = all.units+f.cut.spilled.units, all.bytes+f.cut.spilled.bytes
+	}
+	all.units += int(f.src.TooLong()) // whose size nobody knows: they had no end
+	if all == f.said || f.now().Before(f.sayAt) {
+		return
+	}
+	f.said, f.sayAt = all, f.now().Add(time.Minute)
+	f.in.r.log.Warn("a channel sends more than belongs to its picture; some of it is left out", "source", f.in.src, "packets", all.units, "bytes", all.bytes)
 }
 
 // close finishes the segments under way.
@@ -109,12 +129,15 @@ func (f *feed) close() {
 	defer f.mu.Unlock()
 	f.src.Interrupt()
 	f.leave()
+	f.sayAt = time.Time{}
+	f.confess()
 }
 
 // leave finishes the current path.
 func (f *feed) leave() {
 	if f.cut != nil {
 		f.cut.flush()
+		f.spilled.units, f.spilled.bytes = f.spilled.units+f.cut.spilled.units, f.spilled.bytes+f.cut.spilled.bytes
 		f.cut = nil
 	}
 	if f.conv != nil {
@@ -125,11 +148,14 @@ func (f *feed) leave() {
 
 // Program implements ts.Handler.
 func (f *feed) Program(p *ts.Program) {
-	f.prog = p
-	f.in.r.mu.Lock()
-	f.in.texts = p.Texts
-	f.in.r.mu.Unlock()
-	f.meter, f.pending = meter{}, nil
+	goesOn := f.prog != nil && f.prog.SameMain(p)
+	if f.prog = p; goesOn {
+		if f.cut != nil {
+			f.cut.Program(p)
+		}
+		return
+	}
+	f.meter = meter{}
 	f.leave()
 }
 
@@ -149,57 +175,18 @@ func (f *feed) Unit(u *ts.Unit) {
 	if starts || f.keyless && u.Kind == ts.Video && f.pictures%25 == 0 {
 		f.measure()
 	}
-	if f.failure() != nil {
-		return
-	}
 	if f.conv != nil && f.conv.dead() {
 		f.again()
 	}
-	undecided := f.cut == nil && f.conv == nil
-	if undecided && (len(f.pending) > 0 || starts && u.Key == ts.OpenKey && !radio && f.prog.Video.Codec == ts.H264) {
-		f.hold(u, starts)
+	if f.failure() != nil {
 		return
 	}
 	if starts {
-		if want := f.judge(); undecided || want != f.needs {
+		if want := f.judge(); f.cut == nil && f.conv == nil || want != f.needs {
 			f.take(want)
 		}
 	}
 	f.pass(u, starts)
-}
-
-// hold keeps back what follows an open key picture until it is clear whether a
-// decoder can start there, which the next few pictures tell. It takes a third of
-// a second of media at most, and saves a false start.
-func (f *feed) hold(u *ts.Unit, starts bool) {
-	if starts && len(f.pending) > 0 {
-		f.settle()
-		f.pass(u, starts)
-		return
-	}
-	c := *u
-	c.Raw = append([]byte(nil), u.Raw...)
-	f.pending = append(f.pending, c)
-	pictures := 0
-	for _, p := range f.pending {
-		if p.Kind == ts.Video {
-			pictures++
-		}
-	}
-	if pictures > 8 || len(f.pending) > 100 || f.src.VideoInfo().LooksBack {
-		f.settle()
-	}
-}
-
-// settle chooses the path and sends what was held down it.
-func (f *feed) settle() {
-	held := f.pending
-	f.pending = nil
-	f.take(f.judge())
-	for i := range held {
-		u := &held[i]
-		f.pass(u, u.Kind == ts.Video && u.Key != ts.NotKey && u.Params)
-	}
 }
 
 // pass sends a unit down the path that was chosen.
@@ -226,27 +213,17 @@ func (f *feed) pass(u *ts.Unit, starts bool) {
 	}
 }
 
-// judge decides what this stream needs before it goes to the disk. Every browser we care
-// about plays 8-bit 4:2:0 progressive H.264 with AAC-LC. HEVC and Dolby sound play on some
-// screens and are better there than anything made from them, so they are kept as they are and
-// made into something else for the screens that need it (ways.go). Everything beyond is converted
-// once, here, for all. Streams that look back past their key pictures play straight through but
-// break when somebody rewinds or joins, so they are converted too when that is possible.
+// judge decides whether this stream can go to the disk as it comes. All of them can that have key pictures
+// we know how to find. What has none, or is in a format we do not read, is converted once, here, for
+// all, into what every browser plays, and its other tracks are left out.
 func (f *feed) judge() needs {
 	v, a := f.src.VideoInfo(), f.src.AudioInfo()
 	var n needs
-	if f.prog.Video != nil {
-		switch n.video = f.keyless || v.Interlaced || v.Chroma != 1; v.Codec {
-		case ts.H264:
-			n.video = n.video || v.Depth != 8 || (v.LooksBack || f.in.r.converts(f.in.src)) && f.in.r.cfg.FFmpeg != ""
-		case ts.HEVC:
-			n.video = n.video || v.Depth > 10
-		default:
-			n.video = true
-		}
-		if n.video && v.HDR {
-			n.light = v.Transfer
-		}
+	if f.prog.Video == nil || !f.keyless && (v.Codec == ts.H264 || v.Codec == ts.HEVC || v.Codec == ts.MPEG2) {
+		return n
+	}
+	if n.video = true; v.HDR {
+		n.light = v.Transfer
 	}
 	if p := f.prog.Audio; p != nil {
 		switch p.Codec {
@@ -273,14 +250,14 @@ func (f *feed) take(n needs) {
 	switch {
 	case n == needs{}:
 		f.cut = newCutter(f.src, f.now, f.publish)
-		f.cut.tap = &f.in.taps
+		f.cut.tap, f.cut.brisk = &f.in.taps, f.in.brisk
 		f.cut.Program(f.prog)
 	case f.in.r.cfg.FFmpeg == "":
 		f.fail(ErrNoConverter)
 		return
 	default:
 		how = bySoftware
-		if n.video && f.in.r.gpu() != "" && !f.noGPU {
+		if f.in.r.gpu() != "" && !f.noGPU {
 			how = byGPU
 		}
 		if !f.in.started() {
@@ -378,6 +355,9 @@ type meter struct {
 }
 
 func (m *meter) add(u *ts.Unit, radio bool) {
+	if u.Kind == ts.Extra {
+		return // it is about what everybody gets
+	}
 	m.bytes += int64(len(u.Raw))
 	if u.DTS == ts.NoTime || u.Kind != ts.Video && !radio {
 		return

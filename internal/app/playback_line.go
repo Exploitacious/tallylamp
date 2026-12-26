@@ -92,7 +92,7 @@ func (h hub) Online() []model.Viewer {
 			h.missing(err)
 			continue
 		}
-		out = append(out, model.Viewer{Profile: p.ID, Name: p.Name, Screen: d.ID, Where: d.Name, Adult: l.Adult})
+		out = append(out, model.Viewer{Profile: p.ID, Name: p.Name, Screen: d.ID, Where: d.Name, Adult: l.Adult, First: d.First})
 	}
 	return out
 }

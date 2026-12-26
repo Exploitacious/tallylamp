@@ -223,6 +223,8 @@ type Claim struct {
 	Glance    bool // only the header of a file is read: nothing to tell anybody about
 	Who       Viewer
 	Take      bool           // the person confirmed taking it from someone else
+	First     bool           // it is for a screen that always comes first, and somebody is in front of it: nobody here is asked
+	Pressed   time.Time      // when somebody asked for this; zero when nobody did just now, as when a film needs the rest of itself
 	Recording *LineRecording // a recording says what it records and until when; Title is then the channel
 	Reason    string         // the sentence for whoever has to stop, "Sam switched to CNN. Your place is saved."
 }
@@ -242,6 +244,8 @@ type Grant interface {
 type Busy struct {
 	Holder   LineUse
 	CanTake  bool // this viewer could take it by confirming
+	Gives    bool // this screen comes first, and would have it as soon as somebody presses there
+	Kept     bool // it was taken from this very screen, which has to ask for it like any other until that is over
 	Unknown  bool // the engine could not say who has it
 	NextFree time.Time
 }
@@ -260,6 +264,16 @@ type LineUse struct {
 	Until    time.Time // expected release: film fetch or recording end; zero = open-ended
 	External *ExternalUse
 	Glance   bool // as in Claim
+}
+
+// First is a screen on it that always comes first, nil when there is none.
+func (u LineUse) First() *Viewer {
+	for i, v := range u.Viewers {
+		if v.First {
+			return &u.Viewers[i]
+		}
+	}
+	return nil
 }
 
 // Line is the coordinator.
@@ -300,6 +314,9 @@ type LiveScreen interface {
 	// moment it exists; with skip it gets only what changed, which keeps a playlist
 	// of several hours to a few hundred bytes. Both waits end by themselves.
 	PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip bool) error
+	// PlaylistWith is PlaylistFor with one of the sound tracks alone, by its Track.ID, for a player that takes the
+	// stream as it came and cannot choose among several in it. Where a segment does not have it, it has the main sound.
+	PlaylistWith(ctx context.Context, w io.Writer, sound int, msn int64, skip bool) error
 	// Behind is where to begin, in seconds from the live edge.
 	Behind() float64
 	// Main is the first playlist for a player that has to be told beforehand what it gets; it
@@ -308,8 +325,16 @@ type LiveScreen interface {
 	// Path is what happens to the stream: "as is", "repackaged", "sound converted", "converted",
 	// "converted (GPU)".
 	Path() string
-	// Texts are the languages of subtitles that come as pictures and are only listed.
-	Texts() []string
+	// Tracks are the sound tracks, subtitles and captions that came, the main sound first. Every screen but one
+	// that takes the transport stream gets that one alone.
+	Tracks() []Track
+	// Sound is the Track.ID of the sound track that this screen hears at a moment: the one it asked for alone, or the main one
+	// where that is not sent. The zero time is the newest moment there is. 0 when nobody knows.
+	Sound(at time.Time) int
+	// RecordingSound uses time played from the beginning of a recording, including one still on the reel.
+	RecordingSound(pos time.Duration) int
+	// Rate is how many different pictures a second reach the eye, each field of interlaced video being one.
+	Rate() float64
 	// Err is why the source stopped, nil while it runs.
 	Err() error
 }

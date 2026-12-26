@@ -3,6 +3,7 @@ package catalog
 import (
 	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,8 +37,9 @@ type Snapshot struct {
 	shows   *shows
 	aliases map[string]string
 	rows    map[model.SourceID]string
-	epg     []string           // per channel: its id in the guide, "" without listings
-	airs    map[string][]int32 // guide id to the channels that follow it, best known first
+	epg     []string                  // per channel: its id in the guide, "" without listings
+	airs    map[string][]int32        // guide id to the channels that follow it, best known first
+	orders  map[string]func() []int32 // every channel, in each order the guide can be asked for
 	index   func() *search.Index
 	masks   [Everyone]func() *search.Mask
 	hidden  [Everyone]func() []uint64 // pictures only things past that reach have
@@ -63,9 +65,11 @@ type Live struct {
 	games    []Reach            // of events
 	adult    bool               // there is something for adults only
 	eventsOf map[string][]int32 // slot channel key to its events
+	listed   []int              // per channel: where the provider lists its first row
+	added    []int64            // per channel: when the provider added its oldest row, 0 unknown
 }
 
-func newLive(out *curate.Output, events []model.Event, set Settings) *Live {
+func newLive(out *curate.Output, events []model.Event, set Settings, rows []model.RawLive) *Live {
 	l := &Live{Channels: out.Channels, Dividers: out.Dividers, Events: events, Teams: out.Teams, Markets: out.Markets,
 		byKey: make(map[string]int32, len(out.Channels)), divider: make(map[string]int32, len(out.Dividers)), event: make(map[string]int32, len(events)),
 		team: make(map[string]int32, len(out.Teams)), number: make(map[int]int32, len(out.Channels)),
@@ -95,6 +99,7 @@ func newLive(out *curate.Output, events []model.Event, set Settings) *Live {
 	for i := range l.Teams {
 		l.team[l.Teams[i].Key] = int32(i)
 	}
+	l.place(rows)
 	l.Scopes = scopes(l.Channels, set)
 	l.scope = make(map[string]int32, len(l.Scopes))
 	for i := range l.Scopes {
@@ -103,9 +108,75 @@ func newLive(out *curate.Output, events []model.Event, set Settings) *Live {
 	return l
 }
 
+// place notes for each channel where the provider lists it and since when, by the rows it is
+// made of.
+func (l *Live) place(rows []model.RawLive) {
+	at := make(map[model.SourceID]int, len(rows))
+	for i := range rows {
+		at[model.SourceID("live:"+strconv.Itoa(rows[i].ID))] = i
+	}
+	l.listed, l.added = make([]int, len(l.Channels)), make([]int64, len(l.Channels))
+	for i := range l.Channels {
+		first := len(rows) // one of no row, behind the rest
+		for _, v := range l.Channels[i].Variants {
+			k, ok := at[v.Source]
+			if !ok {
+				continue
+			}
+			first = min(first, k)
+			if t := rows[k].Added; !t.IsZero() && (l.added[i] == 0 || t.Unix() < l.added[i]) {
+				l.added[i] = t.Unix()
+			}
+		}
+		l.listed[i] = first
+	}
+}
+
+// The orders the guide can be asked for beside a list's own.
+const (
+	OrderName     = "name"
+	OrderProvider = "provider" // as the provider lists them
+	OrderAdded    = "added"    // newest first
+)
+
+// Order is every channel's place in Live.Channels, in the order asked for; false for an order
+// there is no such thing as. It is made when it is first asked for and kept with the snapshot.
+func (s *Snapshot) Order(by string) ([]int32, bool) {
+	f, ok := s.orders[by]
+	if !ok {
+		return nil, false
+	}
+	return f(), true
+}
+
+func (l *Live) order(by func(a, b int) int) func() []int32 {
+	return sync.OnceValue(func() []int32 {
+		out := make([]int32, len(l.Channels))
+		for i := range out {
+			out[i] = int32(i)
+		}
+		slices.SortFunc(out, func(a, b int32) int {
+			return cmp.Or(by(int(a), int(b)), cmp.Compare(l.Channels[a].Number, l.Channels[b].Number), cmp.Compare(a, b))
+		})
+		return out
+	})
+}
+
 // assemble puts the halves together.
 func assemble(version int64, l *Live, t *Titles, g *shows, out *curate.Output, set Settings) *Snapshot {
 	s := &Snapshot{Version: version, Live: l, Titles: t, Guide: g.merged, Settings: set, shows: g, aliases: out.Aliases, rows: out.Rows, epg: g.epg}
+	name := sync.OnceValue(func() []string {
+		out := make([]string, len(l.Channels))
+		for i := range out {
+			out[i] = text.Fold(l.Channels[i].Name)
+		}
+		return out
+	})
+	s.orders = map[string]func() []int32{
+		OrderName:     l.order(func(a, b int) int { return strings.Compare(name()[a], name()[b]) }),
+		OrderProvider: l.order(func(a, b int) int { return cmp.Compare(l.listed[a], l.listed[b]) }),
+		OrderAdded:    l.order(func(a, b int) int { return cmp.Compare(l.added[b], l.added[a]) }),
+	}
 	s.airs = map[string][]int32{}
 	for i, id := range s.epg {
 		if id != "" {

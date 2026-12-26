@@ -4,6 +4,7 @@
   import { starting } from '../lib/actions';
   import { focus, focusFirst, keys } from '../lib/focus';
   import { look } from '../lib/look.svelte';
+  import { byItself } from '../lib/resume';
   import { player } from '../lib/player';
   import { skippable } from '../lib/player/scrub';
   import { takeLeft } from '../lib/player/memory';
@@ -85,7 +86,7 @@
     if (!key || player.target?.key === key || starting.key === key) return;
     const left = takeLeft();
     if (left && left.target.key === key) return player.restore(left);
-    void player.play({ key });
+    void player.play({ key }, { again: byItself(key) });
     // A name for the card, from what is in memory over there: sooner than the provider.
     void name(key).then((card) => {
       if (card && !player.card && player.target?.key === key) player.card = card;

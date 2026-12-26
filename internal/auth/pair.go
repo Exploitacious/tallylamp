@@ -23,6 +23,7 @@ type pair struct {
 	from             netip.Prefix
 	expires          time.Time
 	approved         bool
+	first            bool // whoever let it in said that it always comes first
 }
 
 // PairState values.
@@ -95,15 +96,16 @@ func (s *Service) PairStart(ctx context.Context, addr netip.Addr, name, kind str
 	return shown, secret, expires, nil
 }
 
-// PairApprove lets the screen showing this code in. The caller is an adult.
-func (s *Service) PairApprove(entered string) error {
+// PairApprove lets the screen showing this code in, and says whether it always comes first on the
+// line. The caller is an adult.
+func (s *Service) PairApprove(entered string, first bool) error {
 	want := normalizeCode(entered)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.prunePairs()
 	for _, p := range s.pairs {
 		if p.code == want && !p.approved {
-			p.approved = true
+			p.approved, p.first = true, first
 			return nil
 		}
 	}
@@ -126,7 +128,7 @@ func (s *Service) PairPoll(ctx context.Context, secret string) (state, token str
 	}
 	delete(s.pairs, secret) // single use, whatever happens next
 	s.mu.Unlock()
-	token, d, err = s.newScreen(ctx, p.name, p.kind)
+	token, d, err = s.newScreen(ctx, p.name, p.kind, p.first)
 	if err != nil {
 		return "", "", d, err
 	}

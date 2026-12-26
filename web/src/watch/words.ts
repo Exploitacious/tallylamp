@@ -1,4 +1,5 @@
-import type { model } from '../lib/api';
+import type { model, Session } from '../lib/api';
+import { langName } from '../lib/format/langs';
 
 type Quality = model.Quality;
 const CODECS: Record<string, string> = {
@@ -35,3 +36,15 @@ export const qualityWords = (q: Quality): string =>
 /** "stereo", "5.1". */
 export const channels = (n: number | undefined): string =>
   n === undefined ? '' : ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] ?? `${n} channels`);
+
+/** What is said where there is no sound to choose. A browser is sent the main sound of a channel, or of a recording of one, alone. */
+export function oneSound(s: Pick<Session, 'kind' | 'audio'> | undefined): string {
+  const all = s?.audio ?? [];
+  if (s?.kind === 'film' || s?.kind === 'episode')
+    return all[0]?.lang ? 'This copy has one language.' : 'There is one sound track.';
+  const main = all.find((t) => t.default)?.lang;
+  const others = new Set(all.filter((t) => t.lang && t.lang !== main).map((t) => langName(t.lang!)));
+  return others.size
+    ? `It also comes with ${[...others].join(', ')}. In a browser you hear the main sound.`
+    : 'There is one sound track.';
+}

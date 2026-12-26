@@ -39,7 +39,7 @@ func (s *Server) screens(ctx context.Context, who Who) ([]Screen, error) {
 	}
 	out := []Screen{}
 	for _, d := range devices {
-		v := Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, LastSeen: d.LastSeen,
+		v := Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, LastSeen: d.LastSeen,
 			Online: s.hub.Online(d.ID), This: d.ID == who.Screen.ID}
 		if s.parts.Playing != nil {
 			v.Playing = s.parts.Playing.Playing(d.ID)
@@ -77,8 +77,11 @@ func (s *Server) editScreen(w http.ResponseWriter, r *http.Request, who Who) err
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
 	}
-	d, err := s.auth.EditScreen(r.Context(), r.PathValue("id"), in.Name, in.Trust)
+	d, err := s.auth.EditScreen(r.Context(), r.PathValue("id"), in.Name, in.Trust, in.First)
 	if err != nil {
+		return err
+	}
+	if err := s.st.RenameScreenConfig(r.Context(), d.ID, d.Name); err != nil {
 		return err
 	}
 	if d.Profile == "" {
@@ -128,6 +131,11 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request, who Who) error 
 	// A child drives their own screen and other children's, nothing else.
 	if !who.Adult() {
 		if d.ID != who.Screen.ID {
+			// The TV stands for the room even when it was left on a child's profile.
+			// A command there could stop it or take the line on its behalf.
+			if d.First {
+				return errNeedAdult
+			}
 			p, err := s.st.Profile(r.Context(), d.Profile)
 			if err != nil && !errors.Is(err, store.ErrNotFound) {
 				return err
@@ -225,6 +233,9 @@ func (s *Server) Run(ctx context.Context) {
 	for {
 		if err := s.remind(ctx); err != nil && ctx.Err() == nil {
 			s.log.Error("reminders", "err", err)
+		}
+		if err := s.warnExpiry(ctx); err != nil && ctx.Err() == nil {
+			s.log.Error("the subscription's end", "err", err)
 		}
 		select {
 		case <-ctx.Done():

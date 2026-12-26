@@ -14,6 +14,8 @@ interface Look {
   /** Unset: decided by what the browser says it is. */
   tv?: boolean;
   lean?: boolean;
+  /** When "Still watching?" is asked on this screen, in hours, 0 never. Unset: as the person chose. */
+  still?: number;
 }
 
 /** Evening, until somebody says otherwise. The same in public/boot.js. */
@@ -110,6 +112,13 @@ class LookStore {
   }
   setLean(on: boolean | undefined): void {
     this.#look.lean = on;
+  }
+  /** Sent with every play (PlayRequest.still). */
+  get still(): number | undefined {
+    return this.#look.still;
+  }
+  setStill(hours: number | undefined): void {
+    this.#look.still = hours;
   }
 
   /** Three long frames in a row while scrolling mean this screen is weaker than it says. */

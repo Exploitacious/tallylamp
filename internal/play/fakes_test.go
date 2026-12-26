@@ -27,6 +27,9 @@ var (
 )
 
 // home is a whole house around a Player: a real line, and fakes for the rest.
+// untouched is when a house that chose nothing asks "Still watching?".
+const untouched = api.DefaultStillHours * time.Hour
+
 type home struct {
 	t     *testing.T
 	p     *Player
@@ -355,6 +358,7 @@ type fakeStore struct {
 	tracks   map[string]api.TracksChoice
 	settings map[string]string
 	picked   model.SourceID // for everything
+	screens  []string       // "screen channel", as they were kept
 }
 
 func (s *fakeStore) Setting(_ context.Context, name string, v any) (bool, error) {
@@ -377,7 +381,7 @@ func (s *fakeStore) SetSetting(_ context.Context, name string, v any) error {
 
 func newStore() *fakeStore {
 	return &fakeStore{
-		prefs: api.Prefs{Languages: []string{"en"}}, places: map[string]Place{}, sittings: map[string]Sitting{},
+		prefs: api.Prefs{Languages: []string{"en"}, StillHours: api.DefaultStillHours}, places: map[string]Place{}, sittings: map[string]Sitting{},
 		measured: map[model.SourceID]model.Quality{}, tracks: map[string]api.TracksChoice{}, settings: map[string]string{},
 	}
 }
@@ -399,6 +403,12 @@ func (s *fakeStore) SaveTracks(_ context.Context, profile, key string, c api.Tra
 	return nil
 }
 
+func (s *fakeStore) SaveScreenChannel(_ context.Context, screen, channel string, _ time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.screens = append(s.screens, screen+" "+channel)
+	return nil
+}
 func (s *fakeStore) Prefs(context.Context, string) (api.Prefs, error) { return s.prefs, nil }
 func (s *fakeStore) Place(_ context.Context, profile, key string) (Place, bool, error) {
 	s.mu.Lock()
@@ -455,6 +465,7 @@ type fakeLive struct {
 	cannot map[model.SourceID]string // comes in, and this screen cannot be given it: why
 	spans  map[string][]model.Stretch
 	opens  map[model.SourceID]int
+	shy    bool // what is on is not on the air yet: it is only being opened
 	wg     sync.WaitGroup
 }
 
@@ -524,12 +535,10 @@ func (o *theirs) OpenLive(ctx context.Context, _ model.SourceID) (io.ReadCloser,
 
 func (l *fakeLive) wait() { l.wg.Wait() }
 
-func (l *fakeLive) Convert(model.SourceID) {}
-
 func (l *fakeLive) OnAir() (model.SourceID, string, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.cur == nil {
+	if l.cur == nil || l.shy {
 		return "", "", false
 	}
 	return l.cur.src, l.cur.channel, true
@@ -569,7 +578,19 @@ func (l *fakeLive) ingest(src model.SourceID, ch string, g func() (model.Grant, 
 			first = time.After(late)
 			if rc, err := l.up.OpenLive(context.Background(), src); err == nil {
 				_, _ = rc.Read(make([]byte, 1))
-				l.wg.Go(func() { _, _ = io.Copy(io.Discard, rc) }) // as an ingest does, or it would not know when it ends
+				l.wg.Go(func() { // as an ingest does: it reads, or it would not know when it ends, and opens it again
+					for err == nil {
+						_, _ = io.Copy(io.Discard, rc)
+						select {
+						case <-grant.Revoked():
+							return
+						case <-c.over:
+							return
+						case <-time.After(100 * time.Millisecond):
+							rc, err = l.up.OpenLive(context.Background(), src)
+						}
+					}
+				})
 			}
 		}
 		if bad != nil && !errors.Is(bad, errHang) {
@@ -661,7 +682,13 @@ func (r *reader) Playlist(ctx context.Context, w io.Writer) error {
 }
 
 func (r *reader) Segment(_ context.Context, name string) (io.ReadSeekCloser, error) {
-	if name != "1.ts" {
+	switch name {
+	case "1.ts":
+	case "7.ts":
+		return nil, ErrBehind
+	case "8.ts":
+		return nil, errors.New("something else")
+	default:
 		return nil, fs.ErrNotExist
 	}
 	return nopCloser{strings.NewReader("segment")}, nil

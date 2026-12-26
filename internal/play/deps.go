@@ -132,6 +132,8 @@ type Store interface {
 	// Before is where they were before their place was last moved a long way.
 	Before(ctx context.Context, profile, key string) (Spot, bool, error)
 	SaveSitting(ctx context.Context, profile string, s Sitting) error
+	// SaveScreenChannel keeps a channel as the last one a screen watched.
+	SaveScreenChannel(ctx context.Context, screen, channel string, at time.Time) error
 	// Measured is what playing a source really showed. From memory: it is asked
 	// for every candidate at every press.
 	Measured(src model.SourceID) (model.Quality, bool)
@@ -154,6 +156,7 @@ type View struct {
 	Away    bool        // outside the house network
 	Safe    bool        // it could not decode the last attempt: convert
 	Wish    copies.Wish // what the person prefers, for channels
+	Still   *int        // as in api.PlayRequest
 }
 
 // Live is the reel, with what the player needs beyond model.Reel. The context
@@ -169,9 +172,6 @@ type Live interface {
 	// screen gets is decided when the first of it is here: a *Problem from the first playlist
 	// means that this source cannot be shown there. Fit must not wait for media.
 	Fit(r model.LiveReader, v View) model.LiveReader
-	// Convert has the picture of an H.264 source encoded again, now and later, for everybody: a
-	// screen could not decode it although it looks right.
-	Convert(src model.SourceID)
 }
 
 // FilmAsk opens a film or episode.
@@ -184,6 +184,9 @@ type FilmAsk struct {
 	// Surround says that they want it also where the screen counts two loudspeakers.
 	Surround bool
 	Save     bool // the person wants to save data
+	// Languages to hear it in, best first: the one chosen for this title, then theirs. A screen that
+	// opens the file itself gets it as it is when it takes a sound of the first of them that it has.
+	Languages []string
 	// Grant asks for the line. Open calls it only when the bytes at From are not in
 	// the house and nobody else is bringing this film in already: what is here plays
 	// without the line, and a refusal here is the sheet the person sees. It may be called again later, and again after a

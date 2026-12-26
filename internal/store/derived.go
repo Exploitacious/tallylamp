@@ -73,6 +73,7 @@ var unsourced = []struct{ table, owner, newest string }{
 	{"tracks", "profile", "at"},
 	{"places", "profile", ""},
 	{"picked", "profile", "at"},
+	{"screen_channels", "screen", "at"},
 }
 
 var references = []struct{ table, column string }{

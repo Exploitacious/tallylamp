@@ -12,6 +12,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
 // troubleFor turns why nothing plays into the sheet for it.
@@ -114,7 +115,7 @@ func (p *Player) hear(who model.Viewer, use model.LineUse) holding {
 		}
 	}
 	for _, v := range use.Viewers {
-		h.ask = h.ask || (!v.External && v.Profile != who.Profile)
+		h.ask = h.ask || !v.External && v.Screen != who.Screen && !own(who, v)
 	}
 	h.no = p.toldNo(who, use.Viewers)
 	h.ask = h.ask && h.no == "" && use.External == nil && use.Use != model.UseRecording
@@ -163,6 +164,9 @@ func holderID(st model.LineStatus) string {
 func (p *Player) confirmed(screen string) bool {
 	st := p.d.Line.Status()
 	now := named(st.Use, st.Others)
+	if st.Next != nil { // the line is just changing hands
+		now = append(now, "screen "+st.Next.Who.Screen)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	shown, ok := p.shown[screen]
@@ -180,13 +184,13 @@ func (p *Player) show(screen string, use model.LineUse) {
 	p.shown[screen] = names
 }
 
-// heardTitle is what another app shows, as far as this person may hear it.
-func (p *Player) heardTitle(who model.Viewer, u *model.ExternalUse) string {
-	key := cmp.Or(u.Channel, u.Key)
-	if u.Title == "" || !who.Adult && (key == "" || !p.d.Catalog.Allowed(who.Profile, key)) {
+// heardTitle is what the TV shows, as far as this person may hear it.
+func (p *Player) heardTitle(who model.Viewer, use model.LineUse) string {
+	key := cmp.Or(use.Key, use.Channel)
+	if use.Title == "" || !who.Adult && (key == "" || !p.d.Catalog.Allowed(who.Profile, key)) {
 		return something
 	}
-	return u.Title
+	return use.Title
 }
 
 // titleFor is a title in a sentence for somebody it may not be for.
@@ -204,6 +208,8 @@ func (p *Player) whyLost(who model.Viewer, title string, e model.LineEnd) string
 	switch {
 	case e.To != nil:
 		return saySwitched(e.To.Client, p.titleFor(who, cmp.Or(e.To.Channel, e.To.Key), e.To.Title))
+	case c.Priority == model.PriPerson && c.Who.First && c.Title != "": // as for the TV's other apps: it is the TV that has it, whoever sits there
+		return saySwitched(c.Who.Where, p.titleFor(who, cmp.Or(c.Key, c.Channel), c.Title))
 	case c.Priority == model.PriRecording && !who.Adult && !p.d.Catalog.Allowed(who.Profile, cmp.Or(c.Channel, c.Key)):
 		return sayRecordingNeedsIt
 	case c.Priority == model.PriPerson && c.Title != "":
@@ -221,31 +227,55 @@ func (p *Player) whyLost(who model.Viewer, title string, e model.LineEnd) string
 	return e.Reason
 }
 
-// afterTheTV is what somebody can do whose stream the TV has just ended.
-func (p *Player) afterTheTV(who model.Viewer, u *model.ExternalUse, back *api.Target) []api.ConflictOption {
-	use := model.LineUse{
-		Use: model.UseExternal, Source: u.Source, Channel: u.Channel, Key: cmp.Or(u.Channel, u.Key), Title: u.Title, External: u,
-		Viewers: []model.Viewer{{Name: u.Client, Where: u.Client, External: true}},
+// tvOf is the TV that got the line when a stream of who ended, in its own way: another app, which got it from the
+// engine, or a screen here that comes first. Nil when it was somebody else.
+func tvOf(who model.Viewer, e model.LineEnd) *model.LineUse {
+	c := e.For
+	switch {
+	case e.To != nil:
+		u := e.To
+		return &model.LineUse{
+			Use: model.UseExternal, Source: u.Source, Channel: u.Channel, Key: cmp.Or(u.Channel, u.Key), Title: u.Title, External: u,
+			Viewers: []model.Viewer{{Name: u.Client, Where: u.Client, External: true}},
+		}
+	case c.Priority == model.PriPerson && c.Who.First && c.Who.Screen != who.Screen:
+		return &model.LineUse{Use: c.Use, Source: c.Source, Channel: c.Channel, Key: c.Key, Title: c.Title, Viewers: []model.Viewer{c.Who}}
 	}
+	return nil
+}
+
+// afterTheTV is what somebody can do whose stream the TV has just ended.
+func (p *Player) afterTheTV(who model.Viewer, use model.LineUse, back *api.Target) []api.ConflictOption {
 	p.show(who.Screen, use)
 	var out []api.ConflictOption
-	if what := p.heardTitle(who, u); what != something && u.Channel != "" && u.Sharable {
+	if what := p.heardTitle(who, use); what != something && use.Channel != "" && (use.Use == model.UseLive || use.External != nil && use.External.Sharable) {
 		out = append(out, api.ConflictOption{ID: "join", Label: sayWatchToo(what), Target: joinTarget(use), Primary: true})
 	}
-	if who.Adult {
+	if who.Adult || who.First && use.External == nil {
 		out = append(out, api.ConflictOption{ID: "switch", Label: sayTakeBack, Note: sayStops(who, use), Confirm: confirmOf(who, use), Stops: true, Target: back})
 	}
 	return out
 }
 
-// confirmOf is what a second press says before an app outside is stopped: whoever sits in
-// front of it cannot be asked, and would lose the picture to one tap. Empty when nobody
-// but screens here is stopped, who can be asked and keep their place.
+// confirmOf is what a second press says before the TV is stopped: whoever sits in front of an app
+// outside cannot be asked, and would lose the picture to one tap, and a screen that always comes
+// first is somebody's evening too. Empty when nobody
+// but other screens here is stopped, who can be asked and keep their place, and on a screen that comes first
+// itself: there the sheet is the one question, and nobody gets that far with a thumb that was only passing.
 func confirmOf(who model.Viewer, use model.LineUse) string {
-	if _, apps := company(who, use.Viewers); len(apps) > 0 {
-		return sayStopNow(apps)
+	if who.First {
+		return ""
 	}
-	return ""
+	_, tvs := company(who, use.Viewers)
+	for _, v := range others(who, use.Viewers) {
+		if v.First {
+			tvs = once(tvs, text.InSentence(v.Where))
+		}
+	}
+	if len(tvs) == 0 {
+		return ""
+	}
+	return sayStopNow(tvs)
 }
 
 // busyWith is the table in docs/LINE.md.
@@ -253,6 +283,11 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 	p.show(who.Screen, b.Holder)
 	h := p.hear(who, b.Holder)
 	use := h.use
+	why := h.no
+	if b.Kept {
+		why = strings.TrimSpace(p.whyKept(who) + " " + why)
+	}
+	h.ask = h.ask && !b.Gives // one press here and it is theirs: there is nobody to ask
 	join := func(label string) []api.ConflictOption {
 		if !h.known || use.Channel == "" || (use.Use != model.UseLive && use.Use != model.UseRecording && (use.External == nil || !use.External.Sharable)) {
 			return nil
@@ -276,6 +311,8 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 			opts = append(opts, api.ConflictOption{ID: "live", Label: sayLive, Target: joinTarget(use)})
 		}
 		opts = append(opts, when(who.Adult, api.ConflictOption{ID: "stop-recording", Label: sayStopRec, Stops: true})...)
+		// An ordinary one gives way to a screen that comes first, as soon as somebody presses there.
+		opts = append(opts, when(b.Gives, api.ConflictOption{ID: "switch", Label: saySwitchTo(it.title), Note: sayGoesOnLater, Stops: true})...)
 		opts = append(opts, api.ConflictOption{ID: "notify", Label: sayTellDone})
 		title := SayRecording(h.what)
 		if !use.Until.IsZero() {
@@ -302,10 +339,10 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 	case use.Use == model.UseFilm:
 		opts := slices.Concat(
 			when(true, api.ConflictOption{ID: "after", Label: sayWhenIn}),
-			when(b.CanTake, api.ConflictOption{ID: "start-now", Label: sayStartNow, Note: sayMayPause(who, use, nounOf(use.Key)), Stops: true}),
+			when(b.CanTake, api.ConflictOption{ID: "start-now", Label: sayStartNow, Note: sayMayPause(who, use, nounOf(use.Key)), Confirm: confirmOf(who, use), Stops: true}),
 			when(!b.CanTake && h.ask, api.ConflictOption{ID: "ask", Label: sayAsk}),
 		)
-		return p.sheet(who, sayComingIn(h.what, who, use, p.leftOf(use.Source)), h.no, opts...)
+		return p.sheet(who, sayComingIn(h.what, who, use, p.leftOf(use.Source)), why, opts...)
 
 	case it.way == wayFilm:
 		opts := slices.Concat(
@@ -313,7 +350,7 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 			when(b.CanTake, api.ConflictOption{ID: "start-now", Label: sayStartNow, Note: sayPauses(h.channel, who, use), Confirm: confirmOf(who, use), Stops: true}),
 			when(!b.CanTake && h.ask, api.ConflictOption{ID: "ask", Label: sayAsk}),
 		)
-		return p.sheet(who, sayNeeds(it.title, p.takes(it)), h.no, opts...)
+		return p.sheet(who, sayNeeds(it.title, p.takes(it)), why, opts...)
 	}
 
 	opts := slices.Concat(
@@ -322,7 +359,7 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 		when(b.CanTake, api.ConflictOption{ID: "switch", Label: saySwitchNow, Note: sayStops(who, use), Confirm: confirmOf(who, use), Stops: true}),
 		when(h.no != "", api.ConflictOption{ID: "notify", Label: sayTellFree}),
 	)
-	return p.sheet(who, sayWatching(who, use, h.what), h.no, opts...)
+	return p.sheet(who, sayWatching(who, use, h.what), why, opts...)
 }
 
 func (p *Player) forKids(key string) bool {
@@ -344,7 +381,7 @@ func (p *Player) saidNo(who model.Viewer, use model.LineUse, by model.Viewer) *a
 	// There is always something to press: a child who may neither join nor take over is not
 	// left with a sentence and an empty player.
 	opts = append(opts, api.ConflictOption{ID: "notify", Label: sayTellFree})
-	return p.sheet(who, sayStillWatching(by.Name), "", opts...)
+	return p.sheet(who, sayStillWatching(called(who, by)), "", opts...)
 }
 
 // joinTarget is what plays what is on: the game when it is one, so that it is
@@ -454,7 +491,7 @@ func (p *Player) LineFor(who model.Viewer) api.Line {
 	}
 	h := p.hear(who, use)
 	l.Use, l.Since, l.CanStop = use.Use, use.Since.Unix(), who.Adult
-	l.Viewers = use.Viewers
+	l.Viewers = onWire(use.Viewers)
 	if !use.Until.IsZero() {
 		l.Until = use.Until.Unix()
 	}
@@ -462,7 +499,7 @@ func (p *Player) LineFor(who model.Viewer) api.Line {
 	l.Taken = p.takenFor(who, st, l.Mine)
 	here, apps := company(model.Viewer{}, use.Viewers)
 	if len(here) > 0 || len(apps) > 1 { // the lamp names a single app already
-		l.Watching = capital(list(slices.Concat(here, apps)))
+		l.Watching = capital(list(once(here, apps...)))
 	}
 	if who.Adult {
 		l.Stops = sayStops(model.Viewer{Profile: who.Profile}, use)

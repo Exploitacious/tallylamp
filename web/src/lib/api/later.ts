@@ -24,7 +24,8 @@ export const later = {
   signIn: (req: T.SignInRequest, o?: CallOptions) => post<T.Boot>('signin', req, o),
   pair: (req: Omit<T.SignInRequest, 'password'>, o?: CallOptions) => post<T.PairStart>('pair', req, o),
   pairState: (secret: string, o?: CallOptions) => get<T.PairState>(`pair/${id(secret)}`, undefined, o),
-  pairApprove: (code: string, o?: CallOptions) => post<void>('pair/approve', { code }, o),
+  pairApprove: (code: string, first = false, o?: CallOptions) =>
+    post<void>('pair/approve', { code, ...(first ? { first } : {}) }, o),
   addProfile: (p: T.ProfileRequest, o?: CallOptions) => post<T.Profile>('profiles', p, o),
   saveProfile: (pid: string, p: T.ProfileRequest, o?: CallOptions) => put<T.Profile>(`profiles/${id(pid)}`, p, o),
   removeProfile: (pid: string, o?: CallOptions) => del<void>(`profiles/${id(pid)}`, o),

@@ -130,8 +130,8 @@ With another Xtream server everything works except seeing other apps on the line
 
 ## A graphics card
 
-Most live channels and movies play as they are. Converting is needed for pictures a screen cannot play (HEVC on some
-screens, old AVI files, small copies for viewing away from home), and a graphics card does that with far less effort.
+Most live channels and movies play as they are. Converting is needed for pictures a screen cannot play (1080i in a browser,
+HEVC on some screens, old AVI files, small copies for viewing away from home), and a graphics card does that with far less effort.
 Intel and AMD work through VA-API; see [docs/INSTALL.md](docs/INSTALL.md#graphics-card).
 
 ## HTTPS
@@ -195,9 +195,10 @@ Everything is optional. With nothing set, the first visit runs setup. Copy [.env
 | `TALLYLAMP_SOURCE_USERNAME`, `TALLYLAMP_SOURCE_PASSWORD` | unset | Tallylamp's login there |
 | `TALLYLAMP_ENGINE_ADMIN_URL`, `TALLYLAMP_ENGINE_ADMIN_KEY` | unset | Dispatcharr's admin API |
 | `TALLYLAMP_TV_USERNAME`, `TALLYLAMP_TV_PASSWORD` | unset | The TV app's login, so the TV always wins |
-| `TALLYLAMP_PROVIDER_URL`, `TALLYLAMP_PROVIDER_USERNAME`, `TALLYLAMP_PROVIDER_PASSWORD` | unset | Behind Dispatcharr: the provider's own login, to know what is in every copy of a movie ([why](docs/INSTALL.md#what-is-in-the-files)) |
+| `TALLYLAMP_PROVIDER_URL`, `TALLYLAMP_PROVIDER_USERNAME`, `TALLYLAMP_PROVIDER_PASSWORD` | unset | Behind Dispatcharr: the provider's own login, to know what is in every copy of a movie ([why](docs/INSTALL.md#what-is-in-the-files)) and when the subscription ends |
 | `TALLYLAMP_LISTEN` | `:9292` | Address to listen on (without compose) |
 | `TALLYLAMP_DATA`, `TALLYLAMP_MEDIA` | `/data`, `/media` in the image | Database, and the house copies |
+| `TALLYLAMP_APP_DIR` | `app` in the data directory | A `tallylamp.apk` put here is offered to TV screens as the app |
 
 Setup without the screen needs `TALLYLAMP_PASSWORD`, `TALLYLAMP_SOURCE_URL`, `TALLYLAMP_SOURCE_USERNAME` and
 `TALLYLAMP_SOURCE_PASSWORD` together. Each secret can come from a file instead, as `TALLYLAMP_PASSWORD_FILE` and so on.

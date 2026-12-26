@@ -83,6 +83,9 @@ func (p *Player) tune(s *session) {
 				slices.ContainsFunc(it.tries, func(x try) bool { return x.channel == b.Holder.Channel }) {
 				joinedInstead, i = true, -1
 				p.preferOnAir(&it)
+				if s.who.First && b.Holder.External == nil {
+					it.prefer(b.Holder.Source, b.Holder.Channel) // also while it is only being opened: the reel waits for that
+				}
 				continue
 			}
 			break
@@ -203,7 +206,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	}
 
 	if it.way == wayFilm {
-		film, err := p.d.Films.Open(ctx, FilmAsk{Source: x.src, Ext: x.ext, From: it.at, View: s.view, Stereo: it.wish.Stereo, Surround: it.wish.Surround, Save: it.wish.Picture == "save", Grant: grant})
+		film, err := p.d.Films.Open(ctx, FilmAsk{Source: x.src, Ext: x.ext, From: it.at, View: s.view, Stereo: it.wish.Stereo, Surround: it.wish.Surround, Save: it.wish.Picture == "save", Languages: it.listens(), Grant: grant})
 		if err != nil {
 			return fail(err)
 		}
@@ -222,9 +225,6 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		return won()
 	}
 
-	if s.view.Safe && x.src != "" {
-		p.d.Live.Convert(x.src)
-	}
 	var r model.LiveReader
 	var err error
 	live := func() (model.Grant, error) { return grant(model.PriPerson) }
@@ -242,7 +242,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		return fail(err)
 	}
 	view := s.view
-	view.Wish = it.wish
+	view.Wish, view.Safe = it.wish, p.careful(s.who.Screen, x.src, view.Safe)
 	fitted := p.d.Live.Fit(r, view)
 	p.mu.Lock()
 	s.reader, s.joined = fitted, !asked
@@ -262,6 +262,21 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	s.quality, s.path = q, path
 	p.mu.Unlock()
 	return won()
+}
+
+// careful says whether a screen is given a source converted because it could not decode it as it comes, now
+// or another time since the start. That is this screen's trouble and nobody else's.
+func (p *Player) careful(screen string, src model.SourceID, now bool) bool {
+	if src == "" {
+		return now
+	}
+	k := [2]string{screen, string(src)}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if now {
+		p.fragile[k] = true
+	}
+	return p.fragile[k]
 }
 
 // outOfTime watches an attempt, says how it is going, and returns true when it has had its
@@ -345,13 +360,26 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 		p.mu.Unlock()
 		return nil, errOver
 	}
+	before := p.d.Line.Status()
+	first := s.who.First && s.there && !s.gave && pri == model.PriPerson
+	if first && !s.same && it.way == wayLive && !it.explicit && before.Grant != "" && before.Use.Use == model.UseLive &&
+		before.Use.Channel == x.channel && before.Use.Source != x.src {
+		// Somebody has just come on with the very channel this one wants, in another feed. That is
+		// for joining, not for taking.
+		s.same = true
+		p.mu.Unlock()
+		return nil, &model.Busy{Holder: before.Use, CanTake: true}
+	}
 	take := s.take
 	s.take = false // one confirmation is good for one takeover
+	pressed, rest := s.pressed, s.open
+	if rest {
+		pressed = s.anew // a film that needs the rest of itself, for which mostly nobody has pressed
+	}
 	p.mu.Unlock()
-	before := p.d.Line.Status()
 	c := model.Claim{
 		Use: model.UseLive, Source: x.src, Channel: x.channel, Key: it.key, Title: it.title, Priority: pri,
-		Who: s.who, Take: take, Reason: saySwitched(s.who.Name, it.title),
+		Who: s.who, Take: take, First: first, Pressed: pressed, Reason: saySwitched(s.who.Name, it.title),
 	}
 	switch it.way {
 	case wayCatchup:
@@ -366,11 +394,20 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	defer cancel()
 	g, err := p.d.Line.Claim(ctx, c)
 	if err != nil {
+		if b, busy := errors.AsType[*model.Busy](err); busy && b.Kept && first && !rest && !pressed.IsZero() {
+			p.mu.Lock()
+			s.wished = true
+			p.mu.Unlock()
+		}
 		return nil, err
 	}
 	p.mu.Lock()
 	delete(p.agreed, x.src)
 	s.grant = g.ID()
+	s.back = s.back || first && rest && before.Grant != "" && before.Use.Source != x.src
+	if rest {
+		s.anew = time.Time{}
+	}
 	if take && len(before.Others) > 0 {
 		s.took = before.Others[0].Client
 	}
@@ -393,8 +430,11 @@ func (p *Player) settled(s *session, x try, trouble *api.Conflict, err error) {
 		s.state = "playing"
 		delete(p.failures, x.src)
 	}
-	replied, q := s.replied, s.quality
+	replied, q, wished := s.replied, s.quality, s.wished && trouble != nil
 	p.mu.Unlock()
+	if wished {
+		p.waitsAnyway(s)
+	}
 	close(s.opened)
 
 	if !ok {
@@ -514,7 +554,7 @@ func (p *Player) answer(s *session) *api.Session {
 		}
 	case wayKept:
 		if c := comes(reader, it.caps); c != nil {
-			out.Line, out.Here, out.Text = c.Line, c.Here, c.Text
+			out.Line, out.Here, out.Rate, out.Audio, out.Text = c.Line, c.Here, c.Rate, c.Audio, c.Text
 		}
 		out.Start = it.at
 		out.Chapters = it.parts()
@@ -535,7 +575,7 @@ func (p *Player) answer(s *session) *api.Session {
 			out.Credits = float64(it.to.Unix()) - pastOffer
 		}
 		if c := out.Live.Comes; c != nil {
-			out.Line, out.Here, out.Text = c.Line, c.Here, c.Text
+			out.Line, out.Here, out.Rate, out.Audio, out.Text = c.Line, c.Here, c.Rate, c.Audio, c.Text
 		}
 		for i, t := range it.tries {
 			m, _ := p.d.Store.Measured(t.src)
@@ -590,7 +630,7 @@ func comes(r model.LiveReader, caps api.Caps) *api.Comes {
 	if !q.Measured {
 		return nil
 	}
-	c := &api.Comes{Quality: q, Path: screen.Path(), Line: spec(q)}
+	c := &api.Comes{Quality: q, Rate: screen.Rate(), Path: screen.Path(), Line: spec(q)}
 	f := &model.Facts{Width: q.Width, Height: q.Height, Range: q.Range, Audio: []model.Sound{{Codec: q.Audio, Channels: q.Channels}}}
 	if s := copies.SoundName(q.Channels); s != "" {
 		c.Line = strings.TrimPrefix(c.Line+", "+s, ", ")
@@ -598,8 +638,12 @@ func comes(r model.LiveReader, caps api.Caps) *api.Comes {
 	if g, ok := r.(interface{ Gets() copies.Gets }); ok {
 		c.Here = copies.ChannelHere(f, g.Gets(), copies.Screen(caps))
 	}
-	for i, lang := range screen.Texts() {
-		c.Text = append(c.Text, api.TextTrack{Track: model.Track{ID: i, Kind: "image", Lang: lang}})
+	for _, t := range screen.Tracks() {
+		if t.Kind == "audio" {
+			c.Audio = append(c.Audio, t)
+		} else {
+			c.Text = append(c.Text, api.TextTrack{Track: t})
+		}
 	}
 	return c
 }
@@ -624,14 +668,23 @@ func (p *Player) liveActions(it *item, l *api.LiveInfo) []api.Action {
 	return out
 }
 
+// onWire is some viewers without what stays on the server.
+func onWire(vs []model.Viewer) []model.Viewer {
+	out := slices.Clone(vs)
+	for i := range out {
+		out[i].Addr = ""
+	}
+	return out
+}
+
 // with lists who else is on the same stream.
 func (p *Player) with(s *session, src model.SourceID) []model.Viewer {
 	if src == "" {
 		return nil
 	}
-	out := p.viewersOf(src, s)
+	out := onWire(p.viewersOf(src, s))
 	for _, u := range p.d.Line.Status().Others {
-		if u.Source == src {
+		if u.Source == src && !s.who.SameBox(u) { // the other app on this very box is no company
 			out = append(out, model.Viewer{Name: u.Client, Where: u.Client, External: true})
 		}
 	}

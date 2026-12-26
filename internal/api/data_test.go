@@ -51,6 +51,56 @@ func TestExportComesBackAndJunkChangesNothing(t *testing.T) {
 	}
 }
 
+// What an export has of a TV, and what an import does to one: the settings its app keeps and when "Still watching?" is
+// asked travel. Whether it comes first and what it watched last belong to its sign-in, so they are in no file and stay.
+func TestAnImportAndTheTV(t *testing.T) {
+	w := newWorld(t, false)
+	sam, _ := w.screen(w.sam.ID)
+	tok, tv := w.screen(w.sam.ID)
+	yes, no := true, false
+	want(t, w.do("PUT", "/api/screens/"+tv.ID, sam, ScreenEdit{Name: "Living room TV", First: &yes}), 200, "")
+	status, _, kept := settings(w, "PUT", tv.ID, tok, `{"rev":0,"config":{"keys":"as before"}}`)
+	if status != 200 {
+		t.Fatalf("its settings: %d", status)
+	}
+	hours := func(n int) {
+		t.Helper()
+		p := decode[Prefs](t, w.do("GET", "/api/prefs", tok, nil))
+		p.StillHours = n
+		want(t, w.do("PUT", "/api/prefs", tok, p), 200, "")
+	}
+	hours(2)
+	if err := w.st.SaveScreenChannel(ctx, tv.ID, "c:us:latest", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	file := w.do("GET", "/api/export", sam, nil).Body.String()
+	if !strings.Contains(file, "as before") || strings.Contains(file, "comes_first") || strings.Contains(file, "c:us:latest") {
+		t.Errorf("the export has too little of a screen, or too much: %s", file)
+	}
+
+	settings(w, "PUT", tv.ID, tok, ScreenConfigWrite{Rev: kept.Rev, Config: []byte(`{"keys":"new"}`)})
+	hours(0)
+	want(t, w.do("POST", "/api/import", sam, file), 204, "")
+	b := decode[Boot](t, w.do("GET", "/api/boot", tok, nil))
+	if b.State != "pick-profile" || !b.Screen.First || b.Screen.Name != "Living room TV" {
+		t.Errorf("the TV starts with %s, %+v", b.State, b.Screen)
+	}
+	if status, _, c := settings(w, "GET", tv.ID, tok, nil); status != 200 || string(c.Config) != `{"keys":"as before"}` {
+		t.Errorf("its settings: %d %s", status, c.Config)
+	}
+	want(t, w.do("POST", "/api/profile", tok, SelectProfile{ID: w.sam.ID, PIN: "1234"}), 200, "")
+	if b := decode[Boot](t, w.do("GET", "/api/boot", tok, nil)); b.Prefs.StillHours != 2 || len(b.Recent) != 1 || b.Recent[0].Key != "c:us:latest" {
+		t.Errorf("asked after %d hours, last channels %+v", b.Prefs.StillHours, b.Recent)
+	}
+	// And a flag that was taken away since is not brought back.
+	want(t, w.do("POST", "/api/profile", sam, SelectProfile{ID: w.sam.ID, PIN: "1234"}), 200, "")
+	want(t, w.do("PUT", "/api/screens/"+tv.ID, sam, ScreenEdit{First: &no}), 200, "")
+	want(t, w.do("POST", "/api/import", sam, file), 204, "")
+	if decode[Boot](t, w.do("GET", "/api/boot", tok, nil)).Screen.First {
+		t.Error("an import made it come first again")
+	}
+}
+
 // The app gives an import two minutes to arrive, so nothing may stop it before: a big file over slow Wi-Fi.
 func TestAnImportHasTimeToArrive(t *testing.T) {
 	for path, least := range map[string]time.Duration{"/api/import": importWait + 10*time.Second, "/api/play": playLimit, "/api/home": requestLimit} {

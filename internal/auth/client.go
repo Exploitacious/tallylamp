@@ -12,6 +12,7 @@ type Client struct {
 	Addr   netip.Addr
 	Secure bool   // the browser used https
 	Host   string // the name the browser asked for
+	Passed bool   // a proxy nobody named passed it on, so Addr is that proxy's
 }
 
 func contains(list []netip.Prefix, a netip.Addr) bool {
@@ -36,6 +37,7 @@ func (s *Service) Client(r *http.Request) Client {
 	}
 	if !contains(s.proxies, c.Addr) {
 		s.proxy.passedOn(c.Addr, r.Header)
+		c.Passed = forwarded(r.Header)
 		return c
 	}
 	// The nearest hop is last; walk back past our own proxies.

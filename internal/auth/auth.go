@@ -333,15 +333,19 @@ func cleanName(n string, max int) string {
 
 // NewSession signs a screen in and returns the token for its cookie.
 func (s *Service) NewSession(ctx context.Context, name, kind, trust, profile string) (string, store.Device, error) {
-	if screenKinds[kind] == "" {
-		kind = "desktop"
+	return s.newSession(ctx, store.Device{Name: name, Kind: kind, Trust: trust, Profile: profile})
+}
+
+func (s *Service) newSession(ctx context.Context, d store.Device) (string, store.Device, error) {
+	if screenKinds[d.Kind] == "" {
+		d.Kind = "desktop"
 	}
-	if name = cleanName(name, 40); name == "" {
-		name = screenKinds[kind]
+	if d.Name = cleanName(d.Name, 40); d.Name == "" {
+		d.Name = screenKinds[d.Kind]
 	}
 	token := base64.RawURLEncoding.EncodeToString(random(32))
 	now := s.now().Unix()
-	d := store.Device{ID: newID(), Name: name, Kind: kind, Trust: trust, Profile: profile, Created: now, LastSeen: now, Renewed: now}
+	d.ID, d.Created, d.LastSeen, d.Renewed = newID(), now, now, now
 	if err := s.st.CreateDevice(ctx, d, tokenHash(token)); err != nil {
 		return "", store.Device{}, err
 	}
@@ -354,13 +358,13 @@ func (s *Service) SignIn(ctx context.Context, addr netip.Addr, password, name, k
 	if err := s.knows(ctx, addr, password); err != nil {
 		return "", store.Device{}, err
 	}
-	return s.newScreen(ctx, name, kind)
+	return s.newScreen(ctx, name, kind, false)
 }
 
 // newScreen signs in a screen nobody has said anything about. When one person lives here
 // and has no PIN, it is theirs to begin with: there is nothing to choose. Otherwise nothing
 // can be read or played on it before somebody was picked.
-func (s *Service) newScreen(ctx context.Context, name, kind string) (string, store.Device, error) {
+func (s *Service) newScreen(ctx context.Context, name, kind string, first bool) (string, store.Device, error) {
 	people, err := s.st.Profiles(ctx)
 	if err != nil {
 		return "", store.Device{}, err
@@ -369,7 +373,7 @@ func (s *Service) newScreen(ctx context.Context, name, kind string) (string, sto
 	if len(people) == 1 && people[0].PINHash == "" {
 		who = people[0].ID
 	}
-	return s.NewSession(ctx, name, kind, store.TrustShared, who)
+	return s.newSession(ctx, store.Device{Name: name, Kind: kind, Trust: store.TrustShared, First: first, Profile: who})
 }
 
 // knows checks the household password, one try at a time per address.

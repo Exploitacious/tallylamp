@@ -139,6 +139,9 @@ func sayPauses(what string, who model.Viewer, use model.LineUse) string {
 	return "P" + s
 }
 
+// sayGoesOnLater is on the button of a screen that comes first, over a recording that gives way to it.
+const sayGoesOnLater = "The recording goes on when you're done"
+
 func sayMayPause(who model.Viewer, use model.LineUse, noun string) string {
 	here, _ := company(who, use.Viewers)
 	switch {
@@ -149,7 +152,7 @@ func sayMayPause(who model.Viewer, use model.LineUse, noun string) string {
 	case here[0] == you:
 		return "Your " + noun + " may pause"
 	}
-	return possessive(here[0]) + " " + noun + " may pause"
+	return capital(possessive(here[0])) + " " + noun + " may pause"
 }
 
 func sayStillThere(what string) string { return "Still there? " + what + " stops in 1 minute." }
@@ -193,6 +196,11 @@ func sayStops(who model.Viewer, use model.LineUse) string {
 			}
 		}
 	}
+	for _, v := range use.Viewers { // two apps on one TV are one thing to whoever reads this
+		if v.First && v.Screen != who.Screen {
+			apps = slices.DeleteFunc(apps, func(a string) bool { return a == text.InSentence(v.Where) })
+		}
+	}
 	n := len(ours)
 	ours = once(nil, ours...)
 	s := "Stops " + list(slices.Concat(apps, ours))
@@ -226,12 +234,14 @@ func sayWatching(who model.Viewer, use model.LineUse, what string) string {
 	if len(here) == 0 && len(apps) == 1 {
 		return sayAppHas(appOf(vs), what)
 	}
-	names := slices.Concat(here, apps)
+	names := once(here, apps...)
 	where := places(vs)
 	s := capital(list(names)) + " is watching " + what
 	switch {
 	case len(names) == 1 && names[0] == you:
 		return "You're watching " + what + " on " + list(where)
+	case len(names) == 1 && len(where) == 1 && names[0] == text.InSentence(where[0]): // a TV that comes first, and nobody knows who sits there
+		return sayAppHas(where[0], what)
 	case len(names) != 1:
 		s = capital(list(names)) + " are watching " + what
 	}
@@ -252,6 +262,23 @@ const (
 
 // appName is an app's device at the beginning of a sentence.
 func appName(where string) string { return cmp.Or(where, anotherApp) }
+
+// sayWantsThere is about a press on a screen of ours, which is a person for sure.
+func sayWantsThere(what string) string {
+	if what == "" {
+		return "Somebody there wants the line."
+	}
+	return "Somebody there wants to watch " + what + "."
+}
+
+// sayTakenHere is told to the TV itself, where what it asks for is kept from it. until is the
+// program it was taken for, "" when nobody knows which.
+func sayTakenHere(until string) string {
+	if until == "" {
+		return "The line was taken from this screen for a while."
+	}
+	return "The line was taken from this screen until " + until + " is over."
+}
 
 func sayWaits(where string) string        { return appName(where) + " is waiting" }
 func sayWaitsForLine(where string) string { return sayWaits(where) + " for the line." }
@@ -279,6 +306,11 @@ func sayTimeIsUp(what, where string, waits bool) string {
 
 func sayGaveBack(name, where string) string {
 	return name + " gave the line back to " + text.InSentence(where) + ". " + sayPlaceHeld
+}
+
+// sayYours is for the TV when it gets the line back.
+func sayYours(name, what string) string {
+	return name + " gave the line back. " + what + " can start now."
 }
 
 func sayGetsItNow(where string) string { return appName(where) + " can have the line again." }
@@ -337,6 +369,9 @@ func SayRecordingTookOver(what, channel string) string {
 }
 
 func sayRecordingDue(what, at, channel, watching string) string {
+	if channel == "" {
+		return "A recording starts at " + at + ". You're watching " + watching + "."
+	}
 	return what + " records at " + at + " on " + channel + ". You're watching " + watching + "."
 }
 
@@ -427,7 +462,20 @@ func possessive(name string) string {
 // you is how a sentence calls the person it is for.
 const you = "you"
 
-func own(who, v model.Viewer) bool { return who.Profile != "" && v.Profile == who.Profile }
+// own: v is the same person on another screen. On one that always comes first nobody knows that: it stands where
+// the whole house sits, on whoever's profile it was left.
+func own(who, v model.Viewer) bool {
+	return who.Profile != "" && v.Profile == who.Profile && !who.First && !v.First
+}
+
+// called is what somebody is told v is called: their name, or the screen's when all that is known of who
+// sits there is that it goes by the reader's own profile.
+func called(who, v model.Viewer) string {
+	if v.First && who.Profile != "" && v.Profile == who.Profile {
+		return v.Where
+	}
+	return cmp.Or(v.Name, v.Where)
+}
 
 // others are the viewers without the screen the sentence is for.
 func others(who model.Viewer, vs []model.Viewer) []model.Viewer {
@@ -445,8 +493,10 @@ func company(who model.Viewer, vs []model.Viewer) (here, apps []string) {
 			if !slices.Contains(here, you) {
 				here = slices.Insert(here, 0, you)
 			}
+		case called(who, v) != v.Name && v.First:
+			here = once(here, text.InSentence(v.Where))
 		default:
-			here = once(here, cmp.Or(v.Name, v.Where))
+			here = once(here, called(who, v))
 		}
 	}
 	return here, apps

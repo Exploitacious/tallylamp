@@ -4,6 +4,49 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A screen can ask where a channel is in a list of the guide (`GET /api/guide/place`, by key or by number), to jump there in a list of thousands without reading up to it.
+- The guide no longer shows a channel twice and leaves another out when the list changes while it is scrolled, as when it is sorted by most watched and something is saved on a phone: the answer's `version` now changes with the list, and the screen reads it again.
+- A provider login that is set only in part (`TALLYLAMP_PROVIDER_*`) no longer keeps the server from connecting. The log says which setting is missing.
+- "Still watching?" is now also asked in a row of episodes that play by themselves: the next one no longer starts the count again.
+- "Still watching?" can be asked after 1 to 8 hours or never, chosen by each person ("Still watching?" in Settings) or for one screen (Settings, This screen). It stays at 4 hours until somebody chooses.
+- Grown-ups see when the subscription ends and hear of it two weeks and three days before. The date is the provider's own: behind Dispatcharr that needs the provider's login, since Dispatcharr itself always says 90 days from now.
+- The house can give its TV app: a `tallylamp.apk` copied into the app folder is offered to every screen with its version and hash, at `/api/app/tallylamp.apk`. The start answer says the level of the API and the oldest app build it serves.
+- The server keeps the channels each screen watched, and "Open on the last channel" now does what it says: the app opens on it when the line is free or already showing it.
+- A screen can take a whole list with its listings in one answer (`/api/guide/sync`), up to 48 hours, to keep a copy of the guide on the box. It costs nothing while the copy is current.
+- The guide has "All channels", every channel of the house in number order, with a person's languages and hidden channels respected and a way to see everything (`all=1`). Lists can be put in order by name, by the provider's order, by when a channel was added, or by what a person watches (`sort=`). Paging stays fast with 10,000 channels, and each person's lists are worked out once per reading of the lists.
+- What a person hid can be listed (`GET /api/hidden`), channels and groups with their names, so that any app can bring a hidden group back.
+- A screen keeps its own settings on the server (`/api/screens/{id}/config`): an app's keys and player settings survive another person, a sign-out and a new box, can be copied from one screen to another, and go into the export.
+- A screen can always come first, such as the TV of the living room with our app on it: a grown-up says so in Settings under Screens, or while letting it in. What somebody plays there starts at once and without a sheet. Whoever had the line
+  keeps their place, reads who has it now, and can watch along or, as a grown-up, take it back in two presses. An ordinary recording gives way and is completed from the archive; a must-have one is the one thing the screen is asked about.
+  Others can join, ask (20 s, it keeps by default), or take the line with a grown-up's two presses, which then holds until the program is over, with who waits and "Give it back" as for a TV app. Of two such screens the newest press wins.
+- A screen that goes on by itself, after sleep or a restart, never takes a line that is in use: it is shown who has it (`PlayRequest.again`).
+- Our app and another one on the same TV: going from one to the other asks nothing, and the other app still gets the line whenever it wants it.
+- A confirmation to stop somebody is no longer good for a screen that is getting the line in that very moment.
+- Of several feeds of a channel a TV is no longer given a smaller one first because the better one is in MPEG-2 or in 10 bits: what the TV decodes counts as played.
+- "Yes" to "Still watching?" counts as a press on a screen that always comes first and had gone on by itself: from then on it comes first again.
+- A recording of a channel that comes in several languages says so in the browser, as the channel does, instead of "This copy has one language".
+- A TV app that opens video files by itself now gets a movie or episode as the file it is, MKV, MP4, AVI or MPEG-TS, with every sound and subtitle track in it (DTS, Dolby TrueHD and picture subtitles
+  included), when it can play the picture and a sound in your language. It says what it can do with the new words `mkv`, `dts`, `truehd`, `pictures`, `mp2`, `interlaced`, `avc10` and `codecs`, which hold for channels as well; browsers play as before. Dolby Vision
+  profile 7 is repackaged without its Dolby Vision marks for a screen that has none. A file that the app's own reader would open without a picture or without
+  the sound, or refuse to open (compressed subtitle tracks, old codec names, some AVI and disc streams), is repackaged or converted as before instead.
+- Dolby Atmos carried in Dolby Digital Plus is now labelled as such when a channel or a movie is repackaged, so that a player that hands it to a receiver can name it.
+- A channel is written as it comes: 1080i, MPEG-2 and 10 bit pictures, every sound track, subtitles as pictures, teletext, and what the sender says about them. A screen with a player of its own (`Caps.ts`) gets exactly that, and
+  picks its language itself. For a browser the picture is made anew only when it needs that, for that browser alone: 1080i at 50 or 60 pictures a second as before, and nothing is converted while only a TV watches. Recordings
+  and reels from before play on.
+- For a screen that takes the stream as it comes the first piece of a channel is half as long, so its picture is there 0.15 s earlier; one in 1080i, a second earlier. A picture that has to be made for a browser is there a fifth to a third sooner
+  than before, and does not stand still while the next one is made.
+- A screen that jumps to another part of a channel, or leaves it, no longer interrupts somebody else whose picture is being converted: in a recording, in the past of the channel, or beside it.
+- However many parts of a channel are asked for at once, only as many are converted at the same time as the machine can do. The others wait their turn, first those of the screen that would stand still first, and a
+  part that is not ready after 9 s is answered with `not_ready` and `Retry-After`.
+- Whoever listens to another language on a channel hears the main sound while the station does not send that track, instead of nothing, and the other language again when it is back, without a break in the picture, whatever the picture
+  is like. `BeatReply.sound` says which one is heard.
+- A channel whose sender is broken can no longer fill the memory: everything that waits for its picture has a bound in bytes. What is left out is counted in the log.
+- A recording or a rewind that begins in the first moments after a channel came on, between two key pictures, no longer stays dark in a browser.
+- When a screen could not show a channel, the channel was converted for everybody from then on. Now it is converted for that screen, and its sound too, whatever it is: a screen cannot tell which of the two failed.
+- `Session.audio` and `comes.audio` name all sound tracks of a channel with their language, channels and whom they are for, `comes.text` the subtitles, teletext and caption services, and `rate` how many pictures a second
+  really reach the screen: 59.94 for 1080i, not 29.97.
+- A channel whose clock began anew in the very first picture of a segment lost two pictures there when it was converted.
+- Where a station sends Dolby sound without saying more about it and AAC in another language, the station's own language is played.
 - Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
   80 titles at most a night) and looks for subtitles burned into the picture. The title page says how it is known: "Korean, by the sound of it, with English subtitles in the picture". What is spoken in a
   language of yours plays as heard, what has no sound or subtitles you can follow leaves the lists, and what it cannot tell stays as before. Only English words can be read in the picture.

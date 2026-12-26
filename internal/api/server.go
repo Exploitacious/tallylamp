@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Exploitacious/tallylamp/internal/apk"
 	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/push"
@@ -84,6 +85,8 @@ type Parts struct {
 	Regrouped func()
 	// Push tells screens things while Tallylamp is closed on them; nil: nobody is told.
 	Push PushService
+	// Expires is when the provider subscription ends; zero when nobody has said.
+	Expires func() time.Time
 	// Find is the key of what somebody most likely means by a name.
 	Find func(ctx context.Context, who Who, text string) (key string, ok bool)
 	// OnNow is the program on a channel at a moment.
@@ -118,6 +121,7 @@ type Config struct {
 	Version   string
 	Demo      bool
 	Parts     Parts
+	AppDir    string // the folder with the TV app to give; "": none
 }
 
 // Who is asking.
@@ -127,6 +131,7 @@ type Who struct {
 	Client  auth.Client
 	Away    bool         // from outside the house network
 	Token   *store.Token // another program with a key; Profile is then whoever made it
+	Box     string       // the address of the screen, when it names that one device
 }
 
 // SignedIn reports a signed-in screen.
@@ -149,7 +154,7 @@ func (w Who) Sees() string {
 
 // Viewer is Who as the other packages name people.
 func (w Who) Viewer() model.Viewer {
-	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult()}
+	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box}
 	if w.Profile != nil {
 		v.Profile, v.Name = w.Profile.ID, w.Profile.Name
 	}
@@ -171,6 +176,7 @@ const (
 // Server is the HTTP front: policy, security and routing around the handlers.
 type Server struct {
 	tokens  tokens // of other programs
+	boxes   boxes
 	st      *store.Store
 	auth    *auth.Service
 	log     *slog.Logger
@@ -182,6 +188,7 @@ type Server struct {
 	version string
 	demo    bool
 	web     *webApp
+	apps    *apk.Shelf
 	now     func() time.Time
 
 	mux      *http.ServeMux
@@ -208,7 +215,7 @@ func New(c Config) (*Server, error) {
 	s := &Server{
 		st: c.Store, auth: c.Auth, log: c.Log, hub: c.Events, parts: c.Parts,
 		base: c.BasePath, public: c.PublicURL, hosts: c.Hosts, version: c.Version, demo: c.Demo,
-		web: web, now: time.Now, mux: http.NewServeMux(), handlers: map[string]Handler{},
+		web: web, apps: apk.NewShelf(c.AppDir, c.Log), now: time.Now, mux: http.NewServeMux(), handlers: map[string]Handler{},
 	}
 	for _, rule := range Routes {
 		s.mux.Handle(rule.Pattern, s.route(rule))
@@ -232,6 +239,7 @@ func New(c Config) (*Server, error) {
 	s.accountRoutes()
 	s.libraryRoutes()
 	s.houseRoutes()
+	s.screenRoutes()
 	s.householdRoutes()
 	s.dataRoutes()
 	s.outsideRoutes()
@@ -242,6 +250,7 @@ func New(c Config) (*Server, error) {
 // was playing.
 func (s *Server) gone(screen string) {
 	s.hub.Drop(screen)
+	s.boxes.gone(screen)
 	if s.parts.ScreenGone != nil {
 		s.parts.ScreenGone(screen)
 	}
@@ -373,7 +382,7 @@ func (s *Server) sameOrigin(r *http.Request, client auth.Client) bool {
 // limitOf is how long a request to a route may take. Media and the stream of news go on for as long as somebody watches.
 func limitOf(path string) (limit time.Duration, limited bool) {
 	switch {
-	case !strings.HasPrefix(path, "/api/"), path == "/api/stream":
+	case !strings.HasPrefix(path, "/api/"), path == "/api/stream", strings.HasPrefix(path, "/api/app/"): // the app is a large file
 		return 0, false
 	case path == "/api/play", strings.HasSuffix(path, "/seek"):
 		return playLimit, true
@@ -450,7 +459,7 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request, client auth.Cl
 	if err != nil {
 		return who, err
 	}
-	who.Screen = d
+	who.Screen, who.Box = d, s.boxes.of(client, d.ID, s.now())
 	if renew {
 		s.setCookie(w, client, cookie.Value)
 	}

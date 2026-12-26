@@ -491,8 +491,21 @@ func TestProviderTrouble(t *testing.T) {
 		two := h.cat.plain(t, 9, nil)[6]
 		p := sam.play(two.Key, func(r *api.PlayRequest) { r.Safe = true })
 		sam.toFirst(p)
-		v := sam.play(two.Key)
-		h.until(10*time.Second, "a converted picture", func() bool { return strings.HasPrefix(v.Session.Path, "converted") })
+		v, w := sam.play(two.Key), h.signIn("Bedroom", h.sam)
+		u := w.play(two.Key)
+		path := func(s *screen, p pressed) string {
+			l := s.beat(p.Session.ID, api.Beat{Pos: float64(time.Now().Unix()), State: "playing"}).Live
+			if l == nil || l.Comes == nil {
+				return ""
+			}
+			return l.Comes.Path
+		}
+		h.until(20*time.Second, "a converted picture", func() bool { return strings.HasPrefix(path(sam, v), "converted") })
+		h.until(20*time.Second, "one that is not", func() bool { return path(w, u) != "" })
+		if got := path(w, u); got != "as is" {
+			t.Errorf("the trouble of one screen changes what another gets: %q", got)
+		}
+		w.stop(u.Session.ID)
 		sam.stop(v.Session.ID)
 	})
 	h.until(15*time.Second, "the line to come free", func() bool { return len(h.panel.Active()) == 0 })

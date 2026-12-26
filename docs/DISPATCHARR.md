@@ -157,6 +157,8 @@ An older Dispatcharr, a log that is switched off, or a key that may not read it:
 - A channel whose source is in your own network (a tuner, an encoder) and whose stream profile is Redirect doesn't play: Dispatcharr then sends Tallylamp to that device, and it
   follows nobody into the house ([SECURITY.md](../SECURITY.md#the-providers-data)). With the Proxy profile it plays.
 - The TV user's stream limit counts every device that signs in with it. Two TVs on one user end each other's streams, with or without Tallylamp.
+- Our own app on a TV needs no user in Dispatcharr. What it shows is opened in the TV user's name like everything else, so the TV's other app gets the line from it as from any browser. What happens when somebody goes from one to
+  the other is in [LINE.md](LINE.md), "Two apps on one TV".
 - Dispatcharr's stats name a film only by its listed name, so another app's film can be joined by nobody, only stopped. Tallylamp finds that name in its own lists and shows
   the title, the season and the episode, and the poster.
 - **What an app that plays a film looks like.** TiviMate fetches an episode at full speed (500 MB in two minutes) and shows it from memory. Dispatcharr ends a session one second after

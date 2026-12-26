@@ -15,6 +15,12 @@ const (
 	AC3   = "ac3"
 	EAC3  = "eac3"
 	MP2   = "mp2"
+	DTS   = "dts"
+
+	DVBSub   = "dvbsub" // subtitles as pictures
+	Teletext = "teletext"
+	CEA608   = "cea608" // American captions, which travel inside the picture
+	CEA708   = "cea708"
 )
 
 // VideoInfo is what the stream's own parameter sets say about the picture.
@@ -274,14 +280,16 @@ func (a *avc) follow(nal []byte) {
 		}
 	}
 	a.refs = append(a.refs, num)
-	if !orders && len(a.refs) > a.sps.maxRefs {
+	if !orders && len(a.refs) > a.sps.maxRefs || len(a.refs) > 64 { // a decoder keeps 32 fields at the most
 		a.refs = a.refs[1:]
 	}
 }
 
 func parseAVCPPS(nal []byte) (id uint32, p avcPPS, ok bool) {
 	r := bits{b: unescape(nal[1:], 256)}
-	id = r.ue()
+	if id = r.ue(); id > 255 {
+		return id, p, false // there are no more
+	}
 	r.ue()
 	r.skip(1)
 	p.bottomOrder = r.flag()
@@ -853,8 +861,12 @@ func (m *mpeg2) scan(es []byte) picture {
 			}
 			p.params = true
 		case 0xb5:
-			if len(nal) > 2 && nal[1]>>4 == 1 {
+			switch {
+			case len(nal) > 2 && nal[1]>>4 == 1:
 				m.vi.Interlaced = nal[2]&0x08 == 0 // progressive_sequence
+				m.vi.Chroma = int(nal[2] >> 1 & 3)
+			case len(nal) > 3 && nal[1]>>4 == 8 && pictures > 0 && nal[3]&3 != 3:
+				p.fields-- // this picture is one field; the other has a header of its own
 			}
 		case 0xb8:
 			if len(nal) > 4 {

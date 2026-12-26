@@ -72,10 +72,21 @@ type item struct {
 	caps     api.Caps    // of the screen it is for
 	here     *item       // the part of it that is on the disk, for when the rest cannot be had
 
+	target  api.Target // what was asked for
+	pressed time.Time  // and when somebody pressed for it; zero when nobody did
+
 	was   Place     // where this person was in it
 	had   bool      // and that is somewhere to go on from
 	acted time.Time // when somebody did something about the place, for the session (place.go)
 	meant bool      // and chose where to begin
+}
+
+// listens are the languages to hear a film in, best first.
+func (it *item) listens() []string {
+	if it.sound == "" {
+		return it.wish.Languages
+	}
+	return append([]string{it.sound}, it.wish.Languages...)
 }
 
 // tracksKey is what a choice of sound and subtitles is remembered for.
@@ -83,6 +94,10 @@ func (it *item) tracksKey() string {
 	show, _, _ := strings.Cut(it.key, "/")
 	return show
 }
+
+// ErrBehind: a part of a channel has to be converted for this screen, and that took longer than a request can wait. The
+// work goes on, so whoever asks again gets it, or has less to wait for.
+var ErrBehind = &Problem{http.StatusServiceUnavailable, "not_ready", "This server is still converting that part."}
 
 // CannotShow is the Code of a Problem with a source that comes in and that this screen cannot be given.
 const CannotShow = "cannot_show"
@@ -347,29 +362,31 @@ func (p *Player) preferOnAir(it *item) {
 	if it.explicit {
 		return
 	}
-	first := func(match func(try) bool, src model.SourceID) bool {
-		i := slices.IndexFunc(it.tries, match)
-		if i < 0 {
-			return false
-		}
-		x := it.tries[i]
-		if src != "" && x.src != src {
-			x.src, x.label, x.rawName = src, "", ""
-		}
-		it.tries = slices.Insert(slices.Delete(it.tries, i, i+1), 0, x)
-		return true
-	}
-	if src, ch, ok := p.d.Live.OnAir(); ok {
-		if first(func(x try) bool { return x.src == src }, "") || first(func(x try) bool { return x.channel == ch }, src) {
-			return
-		}
+	if src, ch, ok := p.d.Live.OnAir(); ok && it.prefer(src, ch) {
+		return
 	}
 	for _, u := range p.d.Line.Status().Others {
-		if u.Sharable && u.Source != "" &&
-			(first(func(x try) bool { return x.src == u.Source }, "") || first(func(x try) bool { return x.channel == u.Channel }, u.Source)) {
+		if u.Sharable && u.Source != "" && it.prefer(u.Source, u.Channel) {
 			return
 		}
 	}
+}
+
+// prefer moves a feed of the channel to the front, whether or not it was among those to try.
+func (it *item) prefer(src model.SourceID, channel string) bool {
+	i := slices.IndexFunc(it.tries, func(x try) bool { return x.src == src })
+	if i < 0 {
+		i = slices.IndexFunc(it.tries, func(x try) bool { return x.channel == channel })
+	}
+	if i < 0 {
+		return false
+	}
+	x := it.tries[i]
+	if x.src != src {
+		x.src, x.label, x.rawName = src, "", ""
+	}
+	it.tries = slices.Insert(slices.Delete(it.tries, i, i+1), 0, x)
+	return true
 }
 
 // ---- films and episodes ----
