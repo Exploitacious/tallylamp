@@ -71,9 +71,11 @@ func TestJudge(t *testing.T) {
 		"music never decides":                      {"ko", en, []string{"nn .99", "la .95"}, "", false},
 		"nor after four":                           {"ko", en, []string{"nn .99", "la .95", "jw .9", "haw .9"}, "", true},
 		"below the line":                           {"ko", en, []string{"ko .79", "ko .75"}, "", false},
-		"their language":                           {"ko", en, []string{"en .9", "nn .5"}, "en", true},
+		"their language once in a foreign film":    {"ko", en, []string{"nn .6 la .2", "en .93"}, "en", false},
+		"once, in a film made in theirs":           {"en", en, []string{"nn .6", "en .93"}, "en", true},
+		"their language twice":                     {"ko", en, []string{"en .9", "en .9"}, "en sure", true},
 		"their language once, the other disagrees": {"ko", en, []string{"en .9", "ko .6 en .2"}, "", false},
-		"a little of the other side":               {"ko", en, []string{"en .9", "ko .45 en .2"}, "en", true},
+		"a little of the other side":               {"ko", en, []string{"en .9", "ko .45 en .2"}, "en", false},
 		"the sides are split over two windows":     {"ko", en, []string{"ko .9", "en .9", "ko .9", "en .9"}, "", true},
 		"many small ones make the other side":      {"ko", en, []string{"en .9", "ko .2 ja .2 zh .2"}, "", false},
 		"two foreign languages are one side":       {"ko", en, []string{"ko .9", "ja .9"}, "ko", false},
@@ -85,16 +87,30 @@ func TestJudge(t *testing.T) {
 		"Danish with Norwegian":                    {"da", en, []string{"no .5 da .4", "da .9"}, "da sure", true},
 		"Nynorsk says nothing":                     {"no", en, []string{"nn .9", "nn .9"}, "", false},
 		"Cantonese is Chinese":                     {"zh", en, []string{"yue .9", "zh .9"}, "zh sure", true},
-		"theirs includes the family":               {"ko", []string{"sh"}, []string{"sr .9", "nn .9"}, "sr", true},
+		"theirs includes the family":               {"ko", []string{"sh"}, []string{"sr .9", "nn .9"}, "sr", false},
+		"Spanish in a Catalan film":                {"ca", en, []string{"es .99", "es .99"}, "es sure", true},
+		"Spanish in a Galician film":               {"gl", en, []string{"es .99", "es .99"}, "es sure", true},
+		"a Catalan household hears its own":        {"ko", []string{"ca", "en"}, []string{"ca .97", "ca .9"}, "ca sure", true},
+		"a Galician household hears its own":       {"ko", []string{"gl", "en"}, []string{"gl .97", "gl .9"}, "gl sure", true},
+		"a Danish dub heard as Norwegian":          {"ko", []string{"da", "en"}, []string{"no .9 da .08", "no .9 da .08"}, "da sure", true},
+		"Urdu heard as Hindi":                      {"ko", []string{"ur", "en"}, []string{"hi .95 ur .03", "hi .9"}, "ur sure", true},
+		"Slovak heard as Czech":                    {"ko", []string{"sk", "en"}, []string{"cs .85 sk .12", "cs .9"}, "sk sure", true},
+		"a made language with no real share":       {"da", en, []string{"no .9 da .08", "no .9"}, "no sure", true},
 		"not looked at":                            {"ko", en, []string{"ko .9; -", "ko .9"}, "ko", false},
 		"English subtitles":                        {"ko", en, []string{"ko .9; " + subs, "nn .9"}, "ko shown en", true},
 		"English subtitles and no language":        {"ko", en, []string{"nn .9; " + subs, "la .9"}, "shown en", true},
-		"words in one picture only":                {"ko", en, []string{"ko .9; What are you doing here", "ko .9"}, "ko sure text", true},
+		"words in one picture only":                {"ko", en, []string{"ko .9; What are you doing here", "ko .9"}, "ko sure text", false},
+		"one line at one of two places":            {"ko", en, []string{"ko .97; Where are we going?", "ko .4"}, "ko text", false},
+		"and the subtitles at the later ones":      {"ko", en, []string{"ko .97; Where are we going?", "ko .4", "ko .97; What did you do?|I don't know.", "ko .97; Are you sure about that?|We have to go."}, "ko sure shown en", true},
+		"a banner":                                 {"ko", en, []string{"ko .97; YOU CAN GET IT NOW|YOU CAN GET IT NOW", "ko .97; YOU CAN GET IT NOW"}, "ko sure text", false},
+		"a banner read in part":                    {"ko", en, []string{"ko .97; YOU CAN GET IT NOW|YOU CAN GET NOW", "ko .97; CAN GET IT"}, "ko sure text", false},
+		"English subtitles for who reads none":     {"ko", []string{"de"}, []string{"nn .7; What are you doing?|I don't know.", "la .4"}, "shown en", false},
+		"the dub is at the later places":           {"ko", []string{"de"}, []string{"nn .7; What are you doing?|I don't know.", "la .4", "de .97", "de .97"}, "de sure shown en", true},
 		"four words, one of them in two pictures":  {"ko", en, []string{"ko .9; you you you|you", "ko .9"}, "ko sure", true},
-		"other words":                              {"ko", en, []string{"ko .9; Wo bist du gewesen?", "ko .9"}, "ko sure text", true},
-		"a title card":                             {"ko", en, []string{"ko .9; EPISODE TEARS", "ko .9"}, "ko sure text", true},
+		"other words":                              {"ko", en, []string{"ko .9; Wo bist du gewesen?", "ko .9"}, "ko sure text", false},
+		"a title card":                             {"ko", en, []string{"ko .9; EPISODE TEARS", "ko .9"}, "ko sure text", false},
 		"specks of noise":                          {"ko", en, []string{"ko .9; 8680 K ||= 4|rp", "ko .9; E' - BAS"}, "ko sure", true},
-		"one window, something written":            {"ko", en, []string{"ko .9; tavern closed", "nn .5"}, "ko text", true},
+		"one window, something written":            {"ko", en, []string{"ko .9; tavern closed", "nn .5"}, "ko text", false},
 		"a household without English":              {"ko", []string{"de"}, []string{"ko .9", "nn .5"}, "ko", true},
 	} {
 		ws := windows(t, c.ws...)
@@ -102,7 +118,7 @@ func TestJudge(t *testing.T) {
 		if got := words(e); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
-		if done := Enough(len(ws), e, c.theirs); done != c.done {
+		if done := Enough(ws, c.made, c.theirs); done != c.done {
 			t.Errorf("%s: enough %v after %d", name, done, len(ws))
 		}
 	}
@@ -112,7 +128,7 @@ func TestPlaces(t *testing.T) {
 	if First != 2 || len(Places) != 4 {
 		t.Fatalf("%d of %v", First, Places)
 	}
-	if Enough(1, model.Ear{Heard: "en"}, []string{"en"}) {
+	if Enough(windows(t, "en .9"), "ko", []string{"en"}) {
 		t.Error("one place is not enough")
 	}
 }

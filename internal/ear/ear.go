@@ -20,8 +20,9 @@ const (
 	Against      = 0.5 // one that gives the other side (theirs against not theirs) this much speaks against it
 	Twice        = 2   // windows that must hear the same language before it may count against a film
 	Looked       = 10  // pictures of the fifteen or so of a window that make it looked at
+	Share        = 0.2 // of what its family of languages got: with less, the made one is not named for the family
 	CommonWords  = 4   // different very common English words,
-	CommonFrames = 2   // over this many pictures, are English subtitles
+	CommonFrames = 2   // in this many pictures that do not say the same, are English subtitles
 	OtherWords   = 2   // different words of three letters or more say that something is written there
 	First        = 2   // places taken at first
 	Bright       = 200 // of 255: only what is brighter than this in a picture is read, as subtitles are
@@ -79,44 +80,55 @@ type Window struct {
 // knows), and theirs are the household's languages.
 func Judge(ws []Window, made string, theirs []string) model.Ear {
 	var e model.Ear
-	e.Heard, e.Sure = heard(ws, made, theirs)
+	e.Heard, _, e.Sure = heard(ws, made, theirs)
 	e.Shown, e.Text = read(ws)
 	return e
 }
 
 // Enough says whether more places would not change what comes of it.
-func Enough(places int, e model.Ear, theirs []string) bool {
+func Enough(ws []Window, made string, theirs []string) bool {
 	switch {
-	case places >= len(Places):
+	case len(ws) >= len(Places):
 		return true
-	case places < First:
+	case len(ws) < First:
 		return false
-	case e.Shown != "":
-		return true
-	case e.Heard == "":
-		return false
-	case copies.Understood(e.Heard, theirs):
-		return true
 	}
-	// Another language: more places matter while it could still be all that is in the film.
-	return e.Sure || e.Text || !copies.Understood("en", theirs)
+	lang, times, sure := heard(ws, made, theirs)
+	shown, text := read(ws)
+	switch {
+	case copies.Understood(shown, theirs): // they can follow it, whatever is spoken
+		return true
+	case lang == "":
+		return false
+	case copies.Understood(lang, theirs):
+		// In a film made in another language, one place in theirs may be a scene, not a dub.
+		return times >= Twice || copies.Understood(made, theirs)
+	case !copies.Understood("en", theirs):
+		return true // only English is read, so the ear never says no to this household
+	}
+	// Another language: more places matter while it could still be all that is in the film, and
+	// while something is written that may turn out to be subtitles.
+	return sure && !text
+}
+
+// members are the languages that count as one with a language, itself among them.
+func members(code string) []string {
+	for _, f := range families {
+		if slices.Contains(f, code) {
+			return f
+		}
+	}
+	return []string{code}
 }
 
 // family is the group a language counts with: the first of its members.
-func family(code string) string {
-	for _, f := range families {
-		if slices.Contains(f, code) {
-			return f[0]
-		}
-	}
-	return code
-}
+func family(code string) string { return members(code)[0] }
 
-// heard is the language of the windows, "" when they do not agree or say nothing clear, and
-// whether Twice of those that heard it clearly were looked at too.
-func heard(ws []Window, made string, theirs []string) (string, bool) {
+// heard is the language of the windows, "" when they do not agree or say nothing clear; how many
+// of them heard it clearly; and whether Twice of those were looked at too.
+func heard(ws []Window, made string, theirs []string) (string, int, bool) {
 	sums := make([]map[string]float64, len(ws)) // by family
-	members := map[string]float64{}             // over all windows
+	got := map[string]float64{}                 // by language, over all windows
 	for i, w := range ws {
 		sums[i] = map[string]float64{}
 		for code, p := range w.Langs {
@@ -125,28 +137,41 @@ func heard(ws []Window, made string, theirs []string) (string, bool) {
 			}
 			if code = text.Lang(code); code != "" {
 				sums[i][family(code)] += p
-				members[code] += p
+				got[code] += p
 			}
 		}
 	}
-	// A family goes by the language the film was made in, when that is one of them. Spanish stands
-	// for its neighbors, which the model hears in it; of the others the likeliest does.
+	// A family is theirs when any of it is, and then goes by the one of theirs that was heard
+	// most. Otherwise it goes by the language the film was made in, where the model gave that a
+	// real share. Spanish stands for its neighbors, which the model hears in it; of the others
+	// the likeliest does.
+	understood := func(code string) bool { return copies.Understood(code, theirs) }
+	mine := func(f string) bool { return slices.ContainsFunc(members(f), understood) }
 	name := func(f string) string {
-		if made != "" && family(made) == f {
-			return made
+		most := func(of []string) (best string) {
+			for _, code := range of {
+				if best == "" || got[code] > got[best] || got[code] == got[best] && code == made {
+					best = code
+				}
+			}
+			return best
 		}
-		if f == "es" {
+		all := members(f)
+		if mine(f) {
+			return most(slices.DeleteFunc(slices.Clone(all), func(code string) bool { return !understood(code) }))
+		}
+		total := 0.0
+		for _, code := range all {
+			total += got[code]
+		}
+		switch {
+		case made != "" && family(made) == f && got[made] >= Share*total:
+			return made
+		case f == "es":
 			return f
 		}
-		best := f
-		for code, p := range members {
-			if family(code) == f && (p > members[best] || p == members[best] && code < best) {
-				best = code
-			}
-		}
-		return best
+		return most(all)
 	}
-	mine := func(f string) bool { return copies.Understood(name(f), theirs) }
 	against := func(f string, but int) bool {
 		for i, w := range sums {
 			other := 0.0
@@ -203,40 +228,59 @@ func heard(ws []Window, made string, theirs []string) (string, bool) {
 		}
 	}
 	if best == nil {
-		return "", false
+		return "", 0, false
 	}
-	return name(best.family), best.twice >= Twice
+	return name(best.family), best.times, best.twice >= Twice
 }
 
 // read says whether English subtitles are burned into the pictures, and otherwise whether
 // anything else is written there.
 func read(ws []Window) (shown string, other bool) {
 	english, all := map[string]bool{}, map[string]bool{}
-	frames := 0
+	var lines []map[string]bool // the common words of pictures, none of them a part of another's
 	for _, w := range ws {
 		for _, picture := range w.Words {
-			some := false
+			here := map[string]bool{}
 			for _, seen := range picture {
 				if seen.Sure <= Confidence {
 					continue
 				}
 				word := plain(seen.Text)
 				if common[word] {
-					english[word], some = true, true
+					english[word], here[word] = true, true
 				}
 				if len([]rune(word)) >= 3 {
 					all[word] = true
 				}
 			}
-			if some {
-				frames++
+			if len(here) > 0 {
+				lines = line(lines, here)
 			}
 		}
 	}
-	if len(english) >= CommonWords && frames >= CommonFrames {
+	// Subtitles change from picture to picture. A banner stands in every one, whole or read in
+	// part, and is one line however often.
+	if len(english) >= CommonWords && len(lines) >= CommonFrames {
 		return "en", false
 	}
 	return "", len(all) >= OtherWords || len(english) >= OtherWords
+}
+
+// line adds the words of one picture to the lines, unless a line has them all; it replaces the
+// lines that are a part of it.
+func line(lines []map[string]bool, words map[string]bool) []map[string]bool {
+	within := func(a, b map[string]bool) bool {
+		for w := range a {
+			if !b[w] {
+				return false
+			}
+		}
+		return true
+	}
+	if slices.ContainsFunc(lines, func(l map[string]bool) bool { return within(words, l) }) {
+		return lines
+	}
+	return append(slices.DeleteFunc(lines, func(l map[string]bool) bool { return within(l, words) }), words)
 }
 
 // plain is a word as it is compared: small letters, without what stands around it; "" for what is

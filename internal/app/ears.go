@@ -85,7 +85,7 @@ func (l *listener) listen(ctx context.Context, d catalog.Doubt, take func(contex
 		}
 		size = info.Bytes
 		found = ear.Judge(windows, d.Made, theirs)
-		if ear.Enough(len(windows), found, theirs) {
+		if ear.Enough(windows, d.Made, theirs) {
 			break
 		}
 	}
