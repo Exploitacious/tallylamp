@@ -47,6 +47,7 @@ import tallylamp.tv.cards.LocalMarked
 import tallylamp.tv.cards.LocalSay
 import tallylamp.tv.cards.chosen
 import tallylamp.tv.cards.nameOf
+import tallylamp.tv.cards.rememberFor
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
@@ -84,7 +85,7 @@ private fun TheHistory(page: Page.History) {
     val now = LocalNow.current
     val space = look.space
     val memory = LocalFocusMemory.current
-    var kind by rememberSaveable(page.kind) { mutableStateOf(page.kind) }
+    var kind by rememberFor("kind/${page.kind}") { page.kind }
     var withoutNow by rememberSaveable { mutableStateOf(false) }
     val days = chosen(All.Banner.historyDays)
     val list = acts.catalogue.history()

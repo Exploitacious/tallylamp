@@ -230,6 +230,7 @@ class BrowseTest {
         // Narrowed: the sentence says it, and Back takes the page and not the filter.
         Hands.onMain { tv.open(Page.Wall("films", abc.with(Narrow.DECADE, "1970").turned(Narrow.UNSEEN))) }
         Hands.sees("from the 1970s, not watched yet")
+        Hands.sees("1 of ") // the other wall was left in the middle, and this one begins at its beginning
         Hands.shot("wall-5-narrow")
         press(KEYCODE_BACK)
         Hands.until("the page before the wall") { top() == Page.Movies }
@@ -307,6 +308,20 @@ class BrowseTest {
         Hands.until("and back") { top() == Page.Title(film.key) }
     }
 
+    @Test
+    fun aTrailerIsOpenedByWhateverTheBoxHasForIt() {
+        val film = house.ask { browse("films", mapOf("sort" to "rating")) }.cards.first { c -> house.ask { title(c.key) }.trailer.isNotEmpty() }
+        Hands.onMain { tv.open(Page.Title(film.key)) }
+        Hands.sees("Trailer")
+        Hands.focusOn("Play")
+        Hands.walk(KEYCODE_DPAD_RIGHT, "Trailer")
+        Hands.shot("title-8-trailer")
+        ok()
+        Hands.eventually("somebody else's app, or a word that there is none") { !tv.isShown || "There is no app on this TV" in Hands.words }
+        if (!tv.isShown) house.open()
+        Hands.until("and the page is still there") { top() == Page.Title(film.key) }
+    }
+
     // ---- games ----
 
     @Test
@@ -372,6 +387,16 @@ class BrowseTest {
         assertTrue("with its words", "har" in Hands.words)
         Hands.shot("search-4-back")
 
+        // Another search that lies over this one is another one: its words are the name that was pressed.
+        Hands.onMain { tv.open(Page.Title(found[1].key)); tv.open(Page.Search("lantern")) }
+        Hands.sees("lantern")
+        assertFalse("the words of the last one are not in it", "| har |" in Hands.words)
+        Hands.onMain { tv.open(Page.Search()) }
+        Hands.sees("Say it, or spell it")
+        on("a")
+        spell("har")
+        Hands.sees("On now")
+
         // Held, Back begins a new one, and what led somewhere stands under the empty field.
         Hands.hold(KEYCODE_BACK, ms = 900)
         Hands.sees("Looked for lately")
@@ -403,16 +428,14 @@ class BrowseTest {
         val (title, card) = keeps.asSequence().flatMap { c -> house.ask { channel(c.key) }.schedule.filter { it.e < now - 3600 && it.t.length > 8 }.take(6) }.map { it.t }.distinct()
             .map { t -> t to house.ask { search(t) }.groups.firstOrNull { it.id == "past" }?.cards?.firstOrNull { c -> c.title == t } }.first { it.second != null }
         assertEquals("from the start of that showing", card!!.starts, card.play!!.start)
-        page(Page.Search(title), "Everything")
-        for (i in 0 until 14) if (!onPast(title)) press(KEYCODE_DPAD_DOWN).also { Thread.sleep(350) } else break
+        page(Page.Search(title), "Clear")
+        val then = Say().time(card.starts, now) // it says when that was
+        for (i in 0 until 14) if (then !in Hands.focused) press(KEYCODE_DPAD_DOWN).also { Thread.sleep(350) } else break
         Hands.shot("search-8-archive")
         ok()
         Hands.until("it plays, and it is that showing", 60_000) { house.state.phase == Phase.PLAYING && house.state.place.live?.let { it.ends > 0 } == true && house.state.place.at < card.ends }
         Hands.shot("search-9-from-the-archive")
     }
-
-    /** On a tile of something that is over: it says when that was. */
-    private fun onPast(title: String) = Hands.focused.let { title in it && ("Yesterday" in it || Regex("\\d (AM|PM)").containsMatchIn(it)) && "On now" !in it && "Tomorrow" !in it }
 
     /** What somebody says, as the speech service tells it. */
     private class Somebody : Ear {

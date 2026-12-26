@@ -35,7 +35,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -77,6 +76,7 @@ import tallylamp.tv.cards.LocalSay
 import tallylamp.tv.cards.PosterTile
 import tallylamp.tv.cards.chosen
 import tallylamp.tv.cards.factsOf
+import tallylamp.tv.cards.rememberFor
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.MainRail
@@ -109,6 +109,7 @@ private fun TheWall(page: Page.Wall) {
     val hub = LocalHub.current
     val space = look.space
     val kind = Kind.of(page.kind)
+    val across = if (chosen(All.Titles.rows) > 1) 8 else 6
     val f = page.filters
     val wall = remember(kind, f) { acts.catalogue.wall(kind, f) }
     wall.version
@@ -119,12 +120,11 @@ private fun TheWall(page: Page.Wall) {
     val prefs = hub.boot.collectAsState().value?.prefs
     val genres = facts?.genres.orEmpty()
 
-    val state = rememberSaveable(f, saver = LazyGridState.Saver) { LazyGridState() }
-    var at by rememberSaveable(f) { mutableIntStateOf(0) }
+    var at by rememberFor("at/$f") { 0 }
+    val state = remember(f) { LazyGridState(at / across * across) } // a wall is its place in it: nothing else has to be kept
     var inWall by remember { mutableStateOf(false) }
     val memory = LocalFocusMemory.current
     val scope = rememberCoroutineScope()
-    val across = if (chosen(All.Titles.rows) > 1) 8 else 6
 
     val free = with(LocalDensity.current) { space.s12.toPx() } // the ring of the first row needs room above it
     val rowOnTop = remember(free) { RowOnTop(free) }

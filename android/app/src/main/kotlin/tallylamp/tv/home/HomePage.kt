@@ -2,7 +2,7 @@ package tallylamp.tv.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,6 +20,7 @@ import tallylamp.core.pages.Page
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Home
 import tallylamp.core.wire.Row
+import tallylamp.tv.cards.Blank
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.CardHead
 import tallylamp.tv.cards.Head
@@ -32,13 +33,11 @@ import tallylamp.tv.cards.StackRow
 import tallylamp.tv.cards.stackOf
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
-import tallylamp.tv.frame.MainRail
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Empty
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Trouble
 import tallylamp.tv.kit.Waiting
-import tallylamp.tv.look.look
 
 /** Home: the one thing that leads, and the rows of the house under it. */
 @Composable
@@ -99,20 +98,18 @@ internal class StillHome {
 private fun NothingYet(home: Home?, no: String?, again: () -> Unit) {
     val hub = LocalHub.current
     val lists = hub.boot.collectAsState().value?.catalog
-    val space = look.space
-    Box(Modifier.fillMaxSize().padding(start = space.rail + space.gutterX, top = space.gutterY)) {
+    Blank(Page.Home, "Home") {
         when {
-            no != null -> Trouble(no, listOf(Answer("Try again", icon = Icon.REFRESH, onPress = again)), Modifier.padding(space.s24), "Home didn't load")
+            no != null -> Trouble(no, listOf(Answer("Try again", icon = Icon.REFRESH, onPress = again)), title = "Home didn't load")
             home == null -> {
                 Holder()
                 Waiting()
             }
             lists?.state == "loading" -> {
                 Holder()
-                Empty("The channels are coming in", lists.problem.ifEmpty { "This page fills itself as channels and movies arrive from the provider." }, icon = Icon.HOME)
+                Empty("The channels are coming in", lists.problem.ifEmpty { "This page fills itself as channels and movies arrive from the provider." }, Modifier.offset(x = (-24).dp), Icon.HOME)
             }
-            else -> Empty("Nothing to show yet", "This page fills itself as channels and movies arrive from the provider.", icon = Icon.HOME, answer = Answer("Look again", icon = Icon.REFRESH, onPress = again))
+            else -> Empty("Nothing to show yet", "This page fills itself as channels and movies arrive from the provider.", Modifier.offset(x = (-24).dp), Icon.HOME, answer = Answer("Look again", icon = Icon.REFRESH, onPress = again))
         }
     }
-    MainRail(Page.Home)
 }

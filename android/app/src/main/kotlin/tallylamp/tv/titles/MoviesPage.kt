@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
@@ -25,6 +24,7 @@ import tallylamp.core.browse.Say
 import tallylamp.core.browse.Settle
 import tallylamp.core.pages.Page
 import tallylamp.core.wire.Row
+import tallylamp.tv.cards.Blank
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.CardHead
 import tallylamp.tv.cards.Head
@@ -37,7 +37,6 @@ import tallylamp.tv.cards.StackRow
 import tallylamp.tv.cards.stackOf
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
-import tallylamp.tv.frame.MainRail
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Empty
@@ -89,15 +88,14 @@ internal fun Landing(kind: Kind) {
     }
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { still.touched = true; false }) {
         if (shown == null) {
-            Box(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX, top = look.space.gutterY)) {
+            Blank(page, kind.label) {
                 val say = no
-                if (say != null) Trouble(say.say, listOf(Answer("Try again", icon = Icon.REFRESH) { asked.stale() }), Modifier.padding(look.space.s24), "${kind.label} didn't load")
+                if (say != null) Trouble(say.say, listOf(Answer("Try again", icon = Icon.REFRESH) { asked.stale() }), title = "${kind.label} didn't load")
                 else {
                     Holder()
                     Waiting()
                 }
             }
-            MainRail(page)
             return@Box
         }
         val rows = shown.mapNotNull { r -> r.cards.filterNot(marked::away).let { if (it.isEmpty()) null else r.copy(cards = it) } }

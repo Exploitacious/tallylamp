@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -188,9 +189,42 @@ internal object Still : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
 }
 
+/**
+ * As rememberSaveable, for a page that can be opened again as something else while it is on the way back: a wall with other filters, a search for another name. What was kept is kept for
+ * [of], and what is opened now begins at its beginning.
+ */
+@Composable
+fun <T : Any> rememberFor(of: String, start: () -> T): MutableState<T> {
+    val kept = rememberSaveable { mutableStateOf(arrayListOf<Any>(of, start())) }
+    return remember(kept, of) {
+        if (kept.value[0] != of) kept.value = arrayListOf(of, start())
+        object : MutableState<T> {
+            @Suppress("UNCHECKED_CAST") // it was put in here, or saved from here
+            override var value: T
+                get() = kept.value[1] as T
+                set(it) {
+                    if (it != kept.value[1]) kept.value = arrayListOf(of, it)
+                }
+            override fun component1() = value
+            override fun component2(): (T) -> Unit = { value = it }
+        }
+    }
+}
+
 /** Something that has the focus while a page has nothing to give it to yet. Without it the menu at the side would open by itself. */
 @Composable
 fun Holder() = Box(Modifier.size(1.dp).focusName("holder", begins = true).focusable())
+
+/** A page that has nothing to show yet, or did not get it: its name stands where it always does, and under it what there is to say. */
+@Composable
+fun Blank(page: Page, title: String, content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) {
+    val space = look.space
+    Column(Modifier.padding(start = space.rail + space.gutterX - space.s32 + space.gutterX, top = space.gutterY)) {
+        Box(Modifier.height(StackSpace.head)) { Words(title, style = look.type.title) }
+        content()
+    }
+    MainRail(page)
+}
 
 /** What the head says when it is about a card: its name whole, its facts, and what it is about as soon as that is known. */
 @Composable

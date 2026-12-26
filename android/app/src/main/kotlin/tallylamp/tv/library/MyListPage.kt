@@ -6,7 +6,6 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -32,6 +31,7 @@ import tallylamp.core.wire.Library
 import tallylamp.core.wire.Reminder
 import tallylamp.core.wire.Row
 import tallylamp.tv.cards.Acts
+import tallylamp.tv.cards.Blank
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.CardHead
 import tallylamp.tv.cards.CardRow
@@ -45,7 +45,6 @@ import tallylamp.tv.cards.StackRow
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
-import tallylamp.tv.frame.MainRail
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Drawing
@@ -82,15 +81,14 @@ private fun TheList() {
     var ticked by remember { mutableStateOf<Set<String>?>(null) }
 
     if (library == null) {
-        Box(Modifier.fillMaxSize().padding(start = space.rail + space.gutterX, top = space.gutterY)) {
+        return Blank(Page.MyList, "My list") {
             val say = no
-            if (say != null) Trouble(say.say, listOf(Answer("Try again", icon = Icon.REFRESH) { asked.stale() }), Modifier.padding(space.s24), "Your list didn't load")
+            if (say != null) Trouble(say.say, listOf(Answer("Try again", icon = Icon.REFRESH) { asked.stale() }), title = "Your list didn't load")
             else {
                 Holder()
                 Waiting()
             }
         }
-        return MainRail(Page.MyList)
     }
     val rows = rowsOf(library, told.orEmpty(), marked, now) { key -> lineup?.get(key) }
     val picks = ticked

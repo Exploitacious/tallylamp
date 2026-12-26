@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.browse.Do
@@ -46,6 +47,7 @@ import tallylamp.core.wire.Row as Shelved
 import tallylamp.core.wire.Target
 import tallylamp.core.wire.TitlePage as Told
 import tallylamp.tv.cards.Acts
+import tallylamp.tv.cards.Blank
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.CardHead
 import tallylamp.tv.cards.CardRow
@@ -57,14 +59,12 @@ import tallylamp.tv.cards.LocalSay
 import tallylamp.tv.cards.Scene
 import tallylamp.tv.cards.Stack
 import tallylamp.tv.cards.StackRow
-import tallylamp.tv.cards.StackSpace
 import tallylamp.tv.cards.StagePicture
 import tallylamp.tv.cards.iconOf
 import tallylamp.tv.cards.stackOf
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
-import tallylamp.tv.frame.MainRail
 import tallylamp.tv.frame.leavesOut
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Art
@@ -121,11 +121,10 @@ private fun TheTitle(key: String) {
 private fun NotHere(key: String, no: Failed, again: () -> Unit) {
     val tv = LocalTv.current
     val gone = (no as? Failed.Refused)?.status == 404
-    Box(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX, top = look.space.gutterY + StackSpace.head)) {
+    Blank(Page.Title(key), LocalActs.current.catalogue.card(key)?.title.orEmpty()) {
         if (gone) Trouble("The provider has taken it away, or it goes by another name now.", listOf(Answer("Search for it", icon = Icon.SEARCH) { tv.open(Page.Search(key.substringAfter(':').replace('-', ' '))) }, Answer("Back") { tv.back() }), title = "This title isn't here")
         else Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH, onPress = again), Answer("Back") { tv.back() }), title = "This page didn't load")
     }
-    MainRail(Page.Title(key))
 }
 
 private val TALL = 326.dp
@@ -165,7 +164,7 @@ private fun TitleStage(key: String, card: Card?, page: Told?) {
             Words(copy, text, look.type.small, tones.ink2, lines = 2)
             Box(Modifier.weight(1f))
             Buttons(key, page)
-            Words(page?.title?.plot.orEmpty().ifEmpty { if (page?.pending == true) if (show) "The provider is asked for its episodes." else "The provider is asked what it is about." else "" }, inset.width(620.dp).height(if (show) 42.dp else 63.dp), color = tones.ink2, lines = if (show) 2 else 3)
+            Words(page?.title?.plot.orEmpty().ifEmpty { if (page?.pending == true) if (show) "The provider is asked for its episodes." else "The provider is asked what it is about." else "" }, inset.width(620.dp).height(with(LocalDensity.current) { look.type.body.lineHeight.toDp() } * if (show) 2 else 3), color = tones.ink2, lines = if (show) 2 else 3)
         }
     }
 }

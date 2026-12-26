@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -68,6 +67,7 @@ import tallylamp.tv.cards.LocalMarked
 import tallylamp.tv.cards.PosterTile
 import tallylamp.tv.cards.chosen
 import tallylamp.tv.cards.iconOf
+import tallylamp.tv.cards.rememberFor
 import tallylamp.tv.cards.nameOf
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
@@ -118,10 +118,10 @@ private fun TheSearch(page: Page.Search) {
             override suspend fun numbers(digits: String) = client.numbers(digits)
         }, page.titles)
     }
-    var words by rememberSaveable(page.words) { mutableStateOf(page.words) }
+    var words by rememberFor("words/${page.words}") { page.words }
     LaunchedEffect(words) { finder.type(words) }
     val found by finder.state.collectAsState()
-    var only by rememberSaveable { mutableStateOf(Answers.Only.ALL) }
+    var only by rememberFor("only/${page.words}") { Answers.Only.ALL }
     val remembers = chosen(All.Searching.history)
     val voiceFirst = chosen(All.Searching.voice)
     val s by hub.tuner.state.collectAsState()
@@ -146,7 +146,7 @@ private fun TheSearch(page: Page.Search) {
         awaited = false
     }
     // "Begin with the microphone", or the page was opened with the key that is one. Not when somebody comes back to what they had found.
-    var begun by rememberSaveable { mutableStateOf(false) }
+    var begun by rememberFor("begun/${page.words}") { false }
     LaunchedEffect(page) {
         if (!begun && page.words.isNotEmpty()) awaited = true // a name was pressed, and what they want is what it leads to
         if (listening.can && (page.speaks || !begun && voiceFirst && words.isEmpty())) listening.start()
