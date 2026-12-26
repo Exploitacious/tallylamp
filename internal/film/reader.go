@@ -57,6 +57,7 @@ func (s *Store) OpenAt(ctx context.Context, src model.SourceID, ext string, at t
 
 func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), brief bool, quit context.CancelCauseFunc) (*Reader, error) {
 	s.mu.Lock()
+	fresh := s.at(src) == nil
 	f, err := s.get(src, ext)
 	if err != nil {
 		s.mu.Unlock()
@@ -80,6 +81,15 @@ func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at t
 	r.epoch = f.epoch
 	err = f.ensure()
 	f.readers = append(f.readers, r)
+	switch {
+	case brief:
+		f.look = f.look || fresh
+	case f.look: // somebody has come to watch it: what is here is theirs, also after a restart
+		f.look = false
+		if f.total > 0 {
+			err = errors.Join(err, f.save())
+		}
+	}
 	f.mu.Unlock()
 	if err != nil {
 		r.Close()
@@ -156,18 +166,32 @@ func (r *Reader) here(at time.Duration) (bool, error) {
 // askForLine waits until the line is granted or refused.
 func (r *Reader) askForLine(ctx context.Context) error {
 	f := r.f
-	f.s.schedule()
-	f.mu.Lock()
-	p := f.pull
-	if p == nil || p.held && p.ctx.Err() == nil {
-		err := f.failed
-		f.mu.Unlock()
-		return err
+	var c chan error
+	ask := func(p *puller) { // with the lock held
+		c = make(chan error, 1)
+		p.asks = append(p.asks, c)
+		p.handOver()
+		p.nudge()
 	}
-	c := make(chan error, 1)
-	p.asks = append(p.asks, c)
-	p.nudge()
+	f.mu.Lock()
+	if p := f.pull; p != nil && p.lent() {
+		// A glance or a listen has the line, which is not ours to watch on. Ask before anything
+		// ends its read, so that the answer to the next claim is heard here.
+		ask(p)
+	}
 	f.mu.Unlock()
+	f.s.schedule()
+	if c == nil {
+		f.mu.Lock()
+		p := f.pull
+		if p == nil || p.held && p.ctx.Err() == nil && !p.lent() {
+			err := f.failed
+			f.mu.Unlock()
+			return err
+		}
+		ask(p)
+		f.mu.Unlock()
+	}
 	select {
 	case err := <-c:
 		return err

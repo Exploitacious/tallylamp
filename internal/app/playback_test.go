@@ -14,6 +14,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/cmd/fakepanel/panel"
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/film"
 	"github.com/Exploitacious/tallylamp/internal/live"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
@@ -77,6 +78,34 @@ func TestAListenIsNoEntryInTheLog(t *testing.T) {
 	if saved, err := ReadHouse(t.Context(), h.st); err != nil || saved.Ear != "" {
 		t.Errorf("saved %q, %v", saved.Ear, err)
 	}
+}
+
+// Who presses play on a film that is being listened to watches it in their own name: the line says
+// so, and another screen is asked before it takes it.
+func TestPlayingWhatIsListenedTo(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t, func(s *setting) {
+		s.panel.Timing = panel.FastTiming()
+		s.panel.Timing.MovieRate = 150_000 // so that neither the listen nor the movie is over at once
+	})
+	sam, kitchen := h.signIn("Desk", h.sam), h.signIn("Kitchen", h.sam)
+	movie := h.cat.films(t, 1, "mkv")[0]
+	channel := h.cat.plain(t, 1, nil)[0]
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := h.p.Listen(context.Background(), movie.Copies[0].Source, movie.Copies[0].Ext, []float64{0.5})
+		done <- err
+	}()
+	h.until(20*time.Second, "the listen has the line", func() bool { return h.p.line.Status().Use.Glance && len(h.panel.Active()) > 0 })
+	sam.play(movie.Key)
+	if err := <-done; !errors.Is(err, film.ErrInUse) {
+		t.Errorf("the listen ended with %v", err)
+	}
+	h.until(10*time.Second, "the line is the viewer's", func() bool {
+		use := h.p.line.Status().Use
+		return use.Use == model.UseFilm && !use.Glance && len(use.Viewers) == 1
+	})
+	kitchen.sheet(channel.Key)
 }
 
 // An evening on two screens: everything a person can press, over real connections and

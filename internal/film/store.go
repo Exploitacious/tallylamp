@@ -149,6 +149,7 @@ type meta struct {
 	Have   extents        `json:"have"`
 	Used   time.Time      `json:"used"`
 	Queued time.Time      `json:"queued,omitzero"`
+	Look   bool           `json:"look,omitempty"` // see file.look
 }
 
 func (s *Store) load() error {
@@ -167,6 +168,9 @@ func (s *Store) load() error {
 		f, err := s.loadOne(filepath.Join(s.opt.Dir, e.Name()))
 		if err != nil {
 			s.log.Warn("film: dropping a damaged entry", "err", err)
+			continue
+		}
+		if f.look { // the server was cut off in the middle of a glance or a listen
 			continue
 		}
 		s.files[f.src] = f
@@ -200,7 +204,7 @@ func (s *Store) loadOne(path string) (*file, error) {
 	if f.base+metaSuffix != path {
 		return nil, errors.New("misplaced map")
 	}
-	f.used, f.queued = m.Used, m.Queued
+	f.used, f.queued, f.look = m.Used, m.Queued, m.Look
 	if m.Total == 0 {
 		if m.Queued.IsZero() {
 			return nil, errors.New("empty")
@@ -253,10 +257,15 @@ func (s *Store) Fetch(_ context.Context, src model.SourceID, ext string) error {
 		return err
 	}
 	f.mu.Lock()
+	keep := f.look // now it is wanted for itself
+	f.look = false
 	if !f.complete() && f.queued.IsZero() {
 		f.quitListening()
 		f.queued = time.Now()
 		f.failed = nil
+		keep = true
+	}
+	if keep {
 		err = f.save()
 	}
 	f.mu.Unlock()
@@ -279,27 +288,16 @@ func (s *Store) lookInside(src model.SourceID, ext string) {
 // What came in for that goes again, unless some of the film was here before or somebody has begun to
 // watch it meanwhile. No other film makes room for it. line is as for OpenAt.
 func (s *Store) Glance(ctx context.Context, src model.SourceID, ext string, line func(model.Priority) (model.Grant, error)) (info model.FilmInfo, err error) {
-	had := s.has(src)
 	r, err := s.openAt(ctx, src, ext, 0, line, true, nil)
 	if err == nil {
 		info = r.Info()
 		r.Close()
 	}
-	if had {
-		return info, err
-	}
 	return info, errors.Join(err, s.putBack(src))
 }
 
-// has says whether anything of a film is known here.
-func (s *Store) has(src model.SourceID) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.at(src) != nil
-}
-
 // putBack deletes what came in of a film for a look into it, unless somebody has begun to watch it
-// or asked for it meanwhile.
+// or asked for it meanwhile (see file.look).
 func (s *Store) putBack(src model.SourceID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -309,7 +307,7 @@ func (s *Store) putBack(src model.SourceID) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(f.readers) > 0 || !f.queued.IsZero() {
+	if !f.look || len(f.readers) > 0 || !f.queued.IsZero() {
 		return nil
 	}
 	return s.drop(f)
@@ -429,7 +427,8 @@ func (s *Store) Bytes() int64 {
 	return n
 }
 
-// Remove deletes a film from the house. It refuses while someone watches it.
+// Remove deletes a film from the house. It refuses while someone watches it; a listen is not
+// somebody, and ends.
 func (s *Store) Remove(src model.SourceID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -439,9 +438,10 @@ func (s *Store) Remove(src model.SourceID) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(f.readers) > 0 {
+	if slices.ContainsFunc(f.readers, func(r *Reader) bool { return r.quit == nil }) {
 		return errors.New("film: someone is watching it")
 	}
+	f.quitListening()
 	return s.drop(f)
 }
 

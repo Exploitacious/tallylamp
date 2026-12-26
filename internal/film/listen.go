@@ -72,20 +72,14 @@ func (s *Store) Listen(ctx context.Context, src model.SourceID, ext string, plac
 		return err
 	}
 
-	had := s.has(src)
 	// Past the first seconds, so that the index is read before anything else and nothing is read ahead.
 	r, err := s.openAt(ctx, src, ext, time.Minute, claim, true, cancel)
 	if err != nil {
-		if !had && !errors.Is(err, ErrInUse) {
-			err = errors.Join(err, s.putBack(src))
-		}
-		return info, nil, why(err)
+		return info, nil, why(errors.Join(err, s.putBack(src)))
 	}
 	defer func() {
 		s.letGo(r)
-		if !had {
-			err = errors.Join(err, s.putBack(src))
-		}
+		err = errors.Join(err, s.putBack(src))
 	}()
 	info = r.Info()
 	out, err = r.samples(ctx, cancel, places)
@@ -167,12 +161,15 @@ func (r *Reader) samples(ctx context.Context, cancel context.CancelCauseFunc, pl
 		at := min(max(time.Duration(place*float64(long)), 0), long-Stretch)
 		var x model.Sample
 		if sound >= 0 {
-			b, err := r.take(ctx, at, soundRate*2*int(Stretch.Seconds()), nil,
+			// Resampled from a place between two samples, ffmpeg writes one or two more than the time
+			// asked for holds. Up to a second more is taken, and cut off.
+			want := soundRate * 2 * int(Stretch.Seconds())
+			b, err := r.take(ctx, at, want+soundRate*2, nil,
 				"-map", "0:a:"+strconv.Itoa(sound), "-vn", "-sn", "-dn", "-ac", "1", "-ar", strconv.Itoa(soundRate), "-c:a", "pcm_s16le", "-f", "s16le")
 			if err != nil {
 				return out, err
 			}
-			x.Sound = b[:len(b)&^1]
+			x.Sound = b[:min(len(b), want)&^1]
 		}
 		if wide > 0 {
 			n := int(Stretch / pictureEvery)

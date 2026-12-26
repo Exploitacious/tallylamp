@@ -3,6 +3,7 @@ package film
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -210,6 +211,7 @@ func TestListenLeavesWhatIsWatched(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("it went on")
 	}
+	until(t, "the viewer has the line, not the listen", func() bool { return theirs.times() > 0 && theirs.live.Load() == 1 && mine.live.Load() == 0 })
 	if s3.Status(src).Have == 0 {
 		t.Error("what the viewer has was thrown away")
 	}
@@ -262,4 +264,220 @@ func TestListenToWhatCannotBe(t *testing.T) {
 	}
 	until(t, "the line is given back", func() bool { return l.live.Load() == 0 })
 	left(t, s, src)
+}
+
+// Who comes to watch gets the line in their own name, also when enough of the film is in the house
+// to start at once, and also from a glance. The grant of a glance or a listen is the least of all:
+// whoever wants the line takes it from a viewer on it, without asking.
+func TestAViewerTakesOverTheLine(t *testing.T) {
+	path := lengthy(t, "mkv")
+	listen := func(places ...float64) func(*Store, *line) error {
+		return func(s *Store, l *line) error {
+			_, _, err := s.Listen(context.Background(), src, "mkv", places, l.claim)
+			return err
+		}
+	}
+	for name, c := range map[string]struct {
+		look  func(*Store, *line) error
+		ready int64 // fetched before the viewer comes
+	}{
+		"short of film": {listen(0.5), 1},
+		"film to go on": {listen(0, 0.5), 12 << 20},
+		"from a glance": {func(s *Store, l *line) error {
+			_, err := s.Glance(context.Background(), src, "mkv", l.claim)
+			return err
+		}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &provider{path: path, rate: 4 << 20, latency: 300 * time.Millisecond}
+			if name == "from a glance" {
+				p.rate = 256 << 10
+			}
+			s := newStore(t, Options{Upstream: p})
+			mine, theirs := &line{}, &line{}
+			done := make(chan error, 1)
+			go func() { done <- c.look(s, mine) }()
+			until(t, "the look is under way", func() bool { return p.served.Load() >= c.ready })
+			viewer, err := s.Open(t.Context(), src, "mkv", theirs.claim)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer viewer.Close()
+			until(t, "the viewer has the line", func() bool { return theirs.live.Load() == 1 && mine.live.Load() == 0 })
+			var b [4]byte
+			if _, err := viewer.(*Reader).ReadAtContext(t.Context(), b[:], 100<<20); err != nil {
+				t.Errorf("the viewer: %v", err)
+			}
+			<-done
+			if _, over := p.seen(); over > 0 {
+				t.Error("two connections at once")
+			}
+		})
+	}
+}
+
+// The server is cut off in the middle of a listen. What had come in for it is gone at the next
+// start; what somebody has come to watch meanwhile is not.
+func TestListenCutOff(t *testing.T) {
+	path := lengthy(t, "mkv")
+	// asLeft is the store's directory as a power cut would leave it now.
+	asLeft := func(t *testing.T, s *Store) *Store {
+		t.Helper()
+		dir := t.TempDir()
+		var m meta
+		base := filepath.Join(s.opt.Dir, "movie-7")
+		until(t, "the map is on the disk", func() bool {
+			b, err := os.ReadFile(base + metaSuffix)
+			return err == nil && json.Unmarshal(b, &m) == nil && m.Total > 0
+		})
+		b, err := os.ReadFile(base + metaSuffix)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range map[string][]byte{"movie-7" + metaSuffix: b, "movie-7" + dataSuffix: nil} {
+			if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Truncate(filepath.Join(dir, "movie-7"+dataSuffix), m.Total); err != nil {
+			t.Fatal(err)
+		}
+		return newStore(t, Options{Dir: dir, Upstream: &provider{path: path}})
+	}
+	for name, watched := range map[string]bool{"nobody came": false, "a viewer came": true} {
+		t.Run(name, func(t *testing.T) {
+			p := &provider{path: path, rate: 768 << 10}
+			s := newStore(t, Options{Upstream: p})
+			done := make(chan error, 1)
+			ctx, stop := context.WithCancel(context.Background())
+			defer func() { stop(); <-done }()
+			go func() {
+				_, _, err := s.Listen(ctx, src, "mkv", []float64{0.5}, (&line{}).claim)
+				done <- err
+			}()
+			until(t, "a few megabytes have come", func() bool { return p.served.Load() > 2<<20 })
+			if watched {
+				viewer, err := s.Open(t.Context(), src, "mkv", (&line{}).claim)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer viewer.Close()
+			}
+			after := asLeft(t, s)
+			switch list := after.List(); {
+			case watched && len(list) != 1:
+				t.Errorf("what somebody watches: %+v", list)
+			case !watched:
+				if len(list) != 0 {
+					t.Errorf("a film nobody asked for is listed: %+v", list)
+				}
+				left(t, after, src)
+			}
+		})
+	}
+}
+
+// slowly is an ffmpeg that takes sound at the pace of the film, and says when it does.
+func slowly(t *testing.T, started string) string {
+	t.Helper()
+	return script(t, `case "$*" in *s16le*) : > "`+started+`"; exec "$real" -readrate 1 "$@";; esac
+exec "$real" "$@"
+`)
+}
+
+// script stands in for ffmpeg: a shell script in which $real is the program itself.
+func script(t *testing.T, body string) string {
+	t.Helper()
+	real, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "ffmpeg")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nreal='"+real+"'\n"+body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// A film in the house can be deleted while it is listened to: nobody is watching it.
+func TestRemoveWhileListenedTo(t *testing.T) {
+	p, l := &provider{path: lengthy(t, "mkv")}, &line{}
+	started := filepath.Join(t.TempDir(), "started")
+	s := newStore(t, Options{Upstream: p, FFmpeg: slowly(t, started), Background: func(context.Context, model.SourceID) (model.Grant, error) { return l.claim(model.PriFetch) }})
+	if err := s.Fetch(t.Context(), src, "mkv"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, "it is in the house", func() bool { return s.Status(src).Complete })
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := s.Listen(context.Background(), src, "mkv", []float64{0.5}, l.claim)
+		done <- err
+	}()
+	until(t, "the converter runs", func() bool { _, err := os.Stat(started); return err == nil })
+	if err := s.Remove(src); err != nil {
+		t.Errorf("remove: %v", err)
+	}
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrInUse) {
+			t.Errorf("got %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("it went on")
+	}
+	left(t, s, src)
+}
+
+// Resampled from between two samples, 30 s of 44.1 kHz sound come out a sample or two longer than
+// 30 s. That is no flood: it is cut to length.
+func TestListenToSoundThatRunsOver(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cd.mkv")
+	if out, err := exec.Command("ffmpeg", "-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=192x108:r=24:d=100",
+		"-f", "lavfi", "-i", "aevalsrc=0.3*sin(2*PI*440*t)|0.3*sin(2*PI*550*t):s=44100:d=100", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-pix_fmt", "yuv420p", path).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	// Places at which ffmpeg 8.0 writes two bytes too many; other versions have others, so
+	// some are added here too.
+	over := script(t, `"$real" "$@" || exit
+case "$*" in *s16le*) printf '\0\0\0\0\0\0\0\0';; esac
+`)
+	s := newStore(t, Options{Upstream: &provider{path: path}, FFmpeg: over})
+	_, got, err := s.Listen(t.Context(), src, "mkv", []float64{10.639 / 100.023, 52.644 / 100.023}, (&line{}).claim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, x := range got {
+		if len(x.Sound) != int(Stretch.Seconds())*soundRate*2 {
+			t.Errorf("place %d: %d bytes of sound", i, len(x.Sound))
+		}
+	}
+}
+
+// A listen's read does not go on from where nobody reads any more: the reads may have gone far ahead
+// in what is in the house already, and all that lies between would come in for nothing.
+func TestListenReadsOnlyWhereItIsAskedFor(t *testing.T) {
+	s := newStore(t, Options{})
+	f := s.newFile(src, "mkv")
+	f.readers = []*Reader{{f: f, brief: true, quit: func(error) {}}}
+	f.focus = 100 << 20
+	for _, c := range []struct {
+		name  string
+		pos   int64
+		waits bool
+	}{
+		{"far short of what was read last", 1 << 20, true},
+		{"a little short of it", 99 << 20, false},
+		{"a little past it", 101 << 20, false},
+		{"far past it", 110 << 20, true},
+	} {
+		p := newPuller(f)
+		p.nudge() // or it would wait here until asked
+		stall := time.NewTimer(time.Hour)
+		if held := p.hold(t.Context(), stall, c.pos); held != c.waits {
+			t.Errorf("%s: waits %v", c.name, held)
+		}
+		stall.Stop()
+		p.cancel()
+	}
+	f.readers = nil
 }

@@ -337,6 +337,13 @@ func (l *line) claim(p model.Priority) (model.Grant, error) {
 	return g, nil
 }
 
+// times is how often the line was asked for.
+func (l *line) times() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.asked)
+}
+
 func (l *line) take(busy error) {
 	l.mu.Lock()
 	l.busy = busy

@@ -44,7 +44,7 @@ var (
 	errMoved   = errors.New("film: a viewer needs another part")
 	errRevoked = errors.New("film: the line was taken back")
 	errStalled = fmt.Errorf("film: the provider stopped sending: %w", model.ErrUnavailable)
-	errRaised  = errors.New("film: a viewer has joined work nobody waited for")
+	errRaised  = errors.New("film: a viewer has joined work nobody waited for") // or work of a glance or a listen
 	errEnough  = errors.New("film: enough for now, the disk has no room for all of it")
 )
 
@@ -64,6 +64,7 @@ type puller struct {
 
 	// guarded
 	held    bool // the line is ours
+	brief   bool // a glance or a listen asked for it: in its name, and with its place in the line
 	reading bool
 	holding bool  // reading, and waiting until more is asked for
 	pos     int64 // the next byte to arrive
@@ -257,26 +258,57 @@ func (p *puller) claim(urgent bool) error {
 		case <-p.grant.Revoked():
 			p.giveBack()
 		default:
-			if p.priority >= pri {
+			if p.priority >= pri && !p.isLent() {
 				return nil
 			}
-			p.giveBack() // it was granted as background work, which anyone may stop
+			p.giveBack() // it was granted as background work, which anyone may stop, or to a glance or a listen
 		}
 	}
-	g, err := p.ask(pri)
-	if err == nil && g == nil {
-		err = errors.New("film: no grant and no reason")
+	for {
+		g, brief, err := p.ask(pri)
+		if err == nil && g == nil {
+			err = errors.New("film: no grant and no reason")
+		}
+		f.mu.Lock()
+		if brief && f.joined() { // a viewer came while it was asked for: the line is theirs to ask for
+			f.mu.Unlock()
+			if g != nil {
+				g.Release()
+			}
+			continue
+		}
+		defer f.mu.Unlock()
+		if err != nil {
+			p.answer(err)
+			return err
+		}
+		p.grant, p.held, p.brief, p.priority = g, true, brief, pri
+		p.waiting, p.refused = "", nil
+		p.answer(nil)
+		return nil
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if err != nil {
-		p.answer(err)
-		return err
+}
+
+// lent says that the line we hold was asked for by a glance or a listen, and that a viewer has
+// come. They must not watch on such a grant: it is the least of all, so anyone may take the line
+// from them without a question, and the house is told nothing of it. Called with the lock held.
+func (p *puller) lent() bool { return p.held && p.brief && p.f.joined() }
+
+func (p *puller) isLent() bool {
+	p.f.mu.Lock()
+	defer p.f.mu.Unlock()
+	return p.lent()
+}
+
+// handOver ends the read under way when the line has to be asked for anew. Called with the lock held.
+func (p *puller) handOver() {
+	if !p.lent() {
+		return
 	}
-	p.grant, p.held, p.priority = g, true, pri
-	p.waiting, p.refused = "", nil
-	p.answer(nil)
-	return nil
+	if p.reading {
+		p.stop(errRaised)
+	}
+	p.nudge()
 }
 
 func priority(urgent bool) model.Priority {
@@ -295,23 +327,27 @@ func (p *puller) answer(err error) {
 }
 
 // ask calls for the line on behalf of the viewer who came last, or of an earlier
-// one when that viewer's session is over, or of the queue.
-func (p *puller) ask(pri model.Priority) (model.Grant, error) {
+// one when that viewer's session is over, or of the queue. A glance or a listen is
+// asked for only when nobody else wants the film; brief says that it was.
+func (p *puller) ask(pri model.Priority) (g model.Grant, brief bool, err error) {
 	p.f.mu.Lock()
 	readers := slices.DeleteFunc(slices.Clone(p.f.readers), func(r *Reader) bool { return r.away })
 	p.f.mu.Unlock()
-	err := ErrClosed
+	if slices.ContainsFunc(readers, func(r *Reader) bool { return !r.brief }) {
+		readers = slices.DeleteFunc(readers, func(r *Reader) bool { return r.brief })
+	}
+	err = ErrClosed
 	for _, r := range slices.Backward(readers) {
-		var g model.Grant
 		var busy *model.Busy
 		if g, err = r.line(pri); err == nil || errors.As(err, &busy) {
-			return g, err
+			return g, r.brief, err
 		}
 	}
 	if len(readers) == 0 && p.f.s.opt.Background != nil {
-		return p.f.s.opt.Background(p.ctx, p.f.src)
+		g, err = p.f.s.opt.Background(p.ctx, p.f.src)
+		return g, false, err
 	}
-	return nil, err
+	return nil, false, err
 }
 
 func (p *puller) giveBack() {
@@ -599,7 +635,7 @@ func (p *puller) read(from int64) (got int64, err error) {
 			}
 			return got, fmt.Errorf("film: reading from the provider: %w", rerr)
 		}
-		if p.priority < model.PriPerson && p.urgent() {
+		if p.priority < model.PriPerson && p.urgent() || p.brief && p.isLent() {
 			return got, errRaised
 		}
 		if time.Since(flushed) > flushEvery {
@@ -653,7 +689,9 @@ func (p *puller) look(total int64, ahead time.Duration) error {
 func (p *puller) hold(ctx context.Context, stall *time.Timer, pos int64) bool {
 	f := p.f
 	f.mu.Lock()
-	p.holding = f.sparing() && !f.wanted() && pos >= f.focus+spare
+	// Far past what was last asked for, or far short of it: the reads have gone on in what is here
+	// already, and going on from here would bring in all that lies between.
+	p.holding = f.sparing() && !f.wanted() && (pos >= f.focus+spare || f.focus >= pos+spare)
 	holding := p.holding
 	f.mu.Unlock()
 	if !holding {
