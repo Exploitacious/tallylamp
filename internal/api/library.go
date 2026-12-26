@@ -22,7 +22,8 @@ func (s *Server) libraryRoutes() {
 	s.Handle("DELETE /api/favorites/{key...}", s.unsave("favorites", s.st.RemoveFavorite))
 	s.Handle("PUT /api/watchlist/{key...}", s.save("watchlist", s.st.AddWatch, "m:", "s:"))
 	s.Handle("DELETE /api/watchlist/{key...}", s.unsave("watchlist", s.st.RemoveWatch))
-	s.Handle("PUT /api/hidden/{key...}", s.save("hidden", s.st.Hide, "c:", "group:"))
+	s.Handle("PUT /api/hidden", s.hideMany)
+	s.Handle("PUT /api/hidden/{key...}", s.save("hidden", s.st.Hide, hideable...))
 	s.Handle("DELETE /api/hidden/{key...}", s.unsave("hidden", s.st.Unhide))
 	s.Handle("PUT /api/taste/{key...}", s.judge)
 	s.Handle("DELETE /api/taste/{key...}", s.unsave("taste", s.st.Unjudge))
@@ -45,9 +46,14 @@ func (s *Server) libraryRoutes() {
 	s.Handle("DELETE /api/history/{id}", s.deleteHistory)
 }
 
+// hideable is what somebody can take out of their lists: a channel, a provider's group, a list that is there
+// by itself, and a genre or collection of movies or shows.
+var hideable = []string{"c:", "group:", "scope:", "films:", "shows:"}
+
 const (
 	maxKeys  = 2000
-	maxMarks = 1000 // fits in maxBody
+	maxHides = 20_000 // "hide all" of a large list
+	maxMarks = 1000   // fits in maxBody
 )
 
 // checkKey refuses anything that could not be a key of one of the given kinds.
@@ -69,6 +75,9 @@ var errNotYours = fail(http.StatusNotFound, "not_found", "That isn't here.")
 func (s *Server) snapshot(who Who, key string) (store.Snap, error) {
 	if s.parts.Catalog == nil || strings.HasPrefix(key, "group:") {
 		return store.Snap{Title: strings.TrimPrefix(key, "group:")}, nil
+	}
+	if kind, _, _ := strings.Cut(key, ":"); kind == "scope" || kind == "films" || kind == "shows" {
+		return store.Snap{}, nil // a word of ours: its name is where it is shown
 	}
 	item, ok := s.parts.Catalog.Item(s.st.Resolve(key), who.Sees())
 	if !ok {
@@ -99,6 +108,15 @@ func (s *Server) allowed(who Who, key string) bool {
 
 // card shows a saved key: the catalog's card, else the snapshot.
 func (s *Server) card(who Who, key string, snap store.Snap) Card {
+	if s.shut(who, key) {
+		c := Card{Key: key, Kind: snap.Kind, Title: snap.Title, Logo: snap.Logo, Hue: snap.Hue}
+		if s.parts.Catalog != nil {
+			if item, ok := s.parts.Catalog.Item(key, who.Sees()); ok {
+				c = item.Card
+			}
+		}
+		return Veil(c)
+	}
 	if s.parts.Catalog != nil {
 		if item, ok := s.parts.Catalog.Item(key, who.Sees()); ok {
 			return item.Card
@@ -147,6 +165,32 @@ func (s *Server) unsave(what string, remove unsaver) Handler {
 		}
 		return s.done(w, who, what, key)
 	}
+}
+
+// hideMany hides or brings back many things at once.
+func (s *Server) hideMany(w http.ResponseWriter, r *http.Request, who Who) error {
+	var in HideRequest
+	if err := readJSON(w, r, &in, maxHides*80); err != nil {
+		return err
+	}
+	if len(in.Keys) == 0 || len(in.Keys) > maxHides {
+		return badRequest("Say which ones, 20,000 at most.")
+	}
+	items := make([]store.Item, len(in.Keys))
+	for i, key := range in.Keys {
+		if err := checkKey(key, hideable...); err != nil {
+			return err
+		}
+		snap, err := s.snapshot(who, key)
+		if err != nil {
+			return err
+		}
+		items[i] = store.Item{Key: key, Snap: snap}
+	}
+	if err := s.st.HideMany(r.Context(), who.Profile.ID, items, in.Hidden); err != nil {
+		return err
+	}
+	return s.done(w, who, "hidden", "")
 }
 
 // judge takes in what somebody says about a film or a show.
@@ -278,6 +322,9 @@ func (s *Server) getReminders(w http.ResponseWriter, r *http.Request, who Who) e
 	now := s.now().Unix()
 	out := []Reminder{}
 	for _, m := range all {
+		if s.shut(who, m.Channel) {
+			m.Title = SayLocked
+		}
 		if m.Start > now && s.allowed(who, m.Channel) {
 			out = append(out, Reminder{Key: m.Key, Channel: m.Channel, Start: m.Start, Title: m.Title, Before: m.Lead})
 		}

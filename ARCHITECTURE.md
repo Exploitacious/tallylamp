@@ -174,6 +174,16 @@ While nobody watches or records, the house asks about titles by itself (`interna
 their languages, what is labelled 4K before the rest, 1,500 a day at most, with longer and longer rests when the engine has trouble. It uses no media connection, but an engine may pass the question on to the provider. What was told is laid
 over the lists at their next reading, so the walls and the search know it too; genres stay as the lists have them, because they decide what a child may see.
 
+**What the house changes** (`internal/catalog/edits.go`, `store/edits.go`). A name, a number, a logo, a guide offset or a lock is a row beside the lists, by the key of the channel, and laid over the curator's channels every time a
+snapshot is made: `Live.Channels` is what people see, `Live.Plain` the same without it. Nothing is written over, so the original is one press away, a better curator changes everything nobody touched, and a channel that was
+in no list for a week finds its changes when it is back. What must not depend on a name somebody gave goes by `Plain`: how far a child sees, and which extra guide fits. A change is in the next answer: a new
+snapshot shares the titles and the guide with the last one and takes the milliseconds the live half costs (`Catalog.Edited`); the search goes by the old index until a new one is made behind it.
+Per house: names, numbers, logos, guide offset and guide source, locks, the shared groups with their channels, names and order of all groups. Per person: favorites, own lists, what is hidden, the order of the groups they see, and how
+each list is sorted, also by hand. An own number wins; the channel that had it takes the one that has become free, and whoever asked for it is told.
+
+**Locks** (`internal/auth/locks.go`). What the house locked needs a grown-up's PIN on every screen that is not one grown-up's own. `model.Viewer.Shut` says so for a request, `Snapshot.Shut` for a key, and every
+answer that names a program asks both; a test walks through all routes (`internal/app/edits_test.go`). How long a PIN is good for, and whether the app and the settings ask for one, belongs to the screen.
+
 **What only the file knows** (`internal/app/glances.go`). Of the foreign films and shows that a list calls English and says no more about, a third have English sound or subtitles and some have neither. From one to seven at night, after ten calm
 minutes, the house opens them one by one, the best known first, reads the header (`film.Store.Glance`) and lets go. It claims the line with the lowest priority, so whoever wants to watch takes it at once. 25 s lie between two, 400 is the most for a night, and five
 failures in a row end it for that night. `House.details` turns it off together with the job above.
@@ -341,7 +351,7 @@ behind it. A stop closes the provider's connection first, saves every place, tel
 
 ## Data
 
-- `/data/tallylamp.db`: SQLite, WAL. People and their choices, observed quality, settings, the last snapshot.
+- `/data/tallylamp.db`: SQLite, WAL. People and their choices, what the house changed about its channels with the pictures it gave them, observed quality, settings, the last snapshot.
 - `/data/img`: resized artwork, safe to delete.
 - `/data/guides`: extra program guides as they came, safe to delete.
 - `/data/app`: `tallylamp.apk`, the TV app somebody copied there for screens to install. Empty by default.

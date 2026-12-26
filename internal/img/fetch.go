@@ -21,6 +21,10 @@ func (r *refusal) Error() string { return "img: " + r.why }
 func (s *Service) download(ref string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, s.cfg.Timeout)
 	defer cancel()
+	return s.fetch(ctx, s.client, ref)
+}
+
+func (s *Service) fetch(ctx context.Context, client *http.Client, ref string) ([]byte, error) {
 	const op = "img: fetch"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ref, nil)
 	if err != nil {
@@ -28,7 +32,7 @@ func (s *Service) download(ref string) ([]byte, error) {
 	}
 	req.Header.Set("User-Agent", s.cfg.UserAgent)
 	req.Header.Set("Accept", "image/webp,image/jpeg,image/png,image/gif")
-	resp, err := s.client.Do(req)
+	resp, err := client.Do(req)
 	switch {
 	case errors.Is(err, netguard.ErrPrivate):
 		return nil, &refusal{"that address is not public"}

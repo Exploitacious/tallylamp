@@ -154,6 +154,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	a.srv.Handle("PUT /api/house", a.putHouse)
 	a.srv.Handle("POST /api/house/refresh", a.refresh)
 	a.guideRoutes()
+	a.editRoutes()
 	if missing := a.srv.Missing(); len(missing) > 0 {
 		return a, fmt.Errorf("app: nothing answers %v", missing)
 	}

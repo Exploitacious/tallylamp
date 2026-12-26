@@ -1,0 +1,646 @@
+package app
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/auth"
+	"github.com/Exploitacious/tallylamp/internal/browse"
+	"github.com/Exploitacious/tallylamp/internal/catalog"
+	"github.com/Exploitacious/tallylamp/internal/img"
+	"github.com/Exploitacious/tallylamp/internal/listings"
+	"github.com/Exploitacious/tallylamp/internal/store"
+)
+
+// What a household changes about its channels and groups. The store keeps it, the catalog lays it
+// over the lists (internal/catalog/edits.go), and here is what it means: who may, what else happens
+// to a channel that nobody named, and which screens hear of it.
+
+const (
+	longestName  = 60
+	highestOwn   = 99_999 // what a remote can type
+	furthest     = 24 * 60
+	manyChannels = 20_000
+)
+
+func (a *App) editRoutes() {
+	a.srv.Handle("PUT /api/channels/{key}", a.editChannel)
+	a.srv.Handle("DELETE /api/channels/{key}", a.restoreChannel)
+	a.srv.Handle("POST /api/channels/edit", a.editChannels)
+	a.srv.Handle("GET /api/channels/edits", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
+		return answered(w, r)(a.Catalog.Browse.Edits(r.Context(), who.Viewer()))
+	})
+	a.srv.Handle("GET /api/groups", a.getGroups)
+	a.srv.Handle("PUT /api/groups", a.putGroupRules)
+	a.srv.Handle("POST /api/groups/preview", a.previewGroups)
+	a.srv.Handle("POST /api/groups", a.putGroup)
+	a.srv.Handle("PUT /api/groups/{id...}", a.putGroup)
+	a.srv.Handle("DELETE /api/groups/{id...}", a.deleteGroup)
+	a.srv.Handle("PUT /api/scopes/{id...}", a.sortScope)
+	a.srv.Handle("POST /api/bring/match", a.matchBrought)
+	a.srv.Handle("PUT /api/bring", a.bring)
+}
+
+func answered(w http.ResponseWriter, r *http.Request) func(v any, err error) error {
+	return func(v any, err error) error {
+		if err != nil {
+			return err
+		}
+		return api.WriteJSON(w, r, http.StatusOK, v)
+	}
+}
+
+func isGone(what string) error {
+	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " isn't here anymore."}
+}
+
+// edited takes a change of the house in and tells every screen.
+func (a *App) edited(ctx context.Context) error {
+	if err := a.Catalog.Edited(ctx); err != nil {
+		return err
+	}
+	a.hub.Broadcast("changed", api.Changed{What: "channels"})
+	return nil
+}
+
+// theirs tells the other screens of a person that something of theirs has changed.
+func (a *App) theirs(who api.Who, what string) {
+	a.hub.ToProfile(who.Profile.ID, who.Screen.ID, "changed", api.Changed{What: what})
+}
+
+// locking refuses a lock nobody could open, and to open one without the PIN.
+func (a *App) locking(ctx context.Context, who api.Who, on bool) error {
+	if !on {
+		return a.keeps(who)
+	}
+	has, err := a.cfg.Auth.HasPIN(ctx)
+	if err == nil && !has {
+		err = auth.ErrNoPIN
+	}
+	return err
+}
+
+func (a *App) keeps(who api.Who) error {
+	if a.Catalog.Current().Live.Locks() && !who.Keeps() {
+		return api.ErrDoor
+	}
+	return nil
+}
+
+// ownName is a name as somebody typed it, emoji and all.
+func ownName(s string) (string, error) {
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > longestName || !utf8.ValidString(s) || strings.ContainsFunc(s, unicode.IsControl) {
+		return "", bad(fmt.Sprintf("A name has %d letters at most.", longestName))
+	}
+	return s, nil
+}
+
+// ---- channels ----
+
+func (a *App) editChannel(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	var in api.ChannelChange
+	if err := api.ReadJSON(w, r, &in); err != nil {
+		return err
+	}
+	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Set: in}, true))
+}
+
+func (a *App) restoreChannel(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	return answered(w, r)(a.change(r.Context(), who, api.ChannelsChange{Keys: []string{r.PathValue("key")}, Reset: true}, true))
+}
+
+func (a *App) editChannels(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	var in api.ChannelsChange
+	if err := api.ReadMany(w, r, &in); err != nil {
+		return err
+	}
+	return answered(w, r)(a.change(r.Context(), who, in, false))
+}
+
+// named are the channels a change is about, each once.
+func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]string, error) {
+	keys := in.Keys
+	if f := in.Where; f != nil {
+		if len(keys) > 0 {
+			return nil, bad("Say which channels: by their keys or by a list.")
+		}
+		q := browse.GuideAsk{Scope: f.Scope, Words: f.Q, All: f.All, Bare: f.Bare}
+		if f.Fav {
+			q.Favs = "only"
+		}
+		var err error
+		if keys, err = a.Catalog.Browse.Listed(ctx, who.Viewer(), q); err != nil {
+			return nil, err
+		}
+	}
+	if len(keys) == 0 && in.Where == nil || len(keys) > manyChannels {
+		return nil, bad("Say which channels, 20,000 at most.")
+	}
+	seen, out := make(map[string]bool, len(keys)), make([]string, 0, len(keys))
+	at := a.Catalog.Playable()
+	for _, k := range keys {
+		if k = at.resolve(k); !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	return out, nil
+}
+
+// change does what somebody wants with some channels. Everything that can be refused is looked at
+// before anything is done.
+func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, one bool) (*api.ChannelsChanged, error) {
+	keys, err := a.named(ctx, who, in)
+	if err != nil {
+		return nil, err
+	}
+	if in.Try {
+		return &api.ChannelsChanged{Count: len(keys)}, nil
+	}
+	set := in.Set
+	if set.Name != nil && !one {
+		return nil, bad("Two channels with one name can't be told apart. Name them one by one.")
+	}
+	st := a.cfg.Store
+	house, err := st.ChannelEdits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	had := make(map[string]store.ChannelEdit, len(house))
+	for _, x := range house {
+		had[x.Key] = x
+	}
+	before := a.Catalog.Current()
+	list := make([]store.ChannelChange, 0, len(keys))
+	opens := set.Locked != nil && !*set.Locked
+	for _, key := range keys {
+		c := store.ChannelChange{Key: key}
+		if i, ok := before.ChannelAt(key); ok {
+			plain := &before.Live.Plain[i]
+			c.Snap = store.Snap{Kind: "channel", Title: plain.Name, Hue: plain.Hue}
+			for _, v := range plain.Variants {
+				c.Snap.Sources = append(c.Snap.Sources, v.Source)
+			}
+		} else if _, away := had[key]; !away {
+			return nil, isGone("That channel")
+		}
+		if in.Reset {
+			c.Name, c.Number, c.Logo, c.Shift, c.Locked = new(""), new(0), new(""), new(int64(0)), new(false)
+			opens = opens || had[key].Locked
+		}
+		list = append(list, c)
+	}
+	if opens {
+		if err := a.keeps(who); err != nil {
+			return nil, err
+		}
+	}
+	picture, err := a.lay(ctx, who, set, list)
+	if err != nil {
+		return nil, err
+	}
+	into, err := a.lists(ctx, who, slices.Concat(in.Into, in.OutOf))
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range in.OutOf {
+		if x := before.ScopeOf(id); x != nil && x.Locked { // it would be open then
+			if err := a.keeps(who); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	var lost []store.ChannelEdit
+	if picture != nil {
+		lost, err = st.KeepPicture(ctx, picture.id, picture.body, list)
+	} else if in.Reset || set.Name != nil || set.Number != nil || set.Logo != nil || set.Shift != nil || set.Locked != nil {
+		lost, err = st.ChangeChannels(ctx, list)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := a.guidesFor(ctx, set.Guide, in.Reset, list); err != nil {
+		return nil, err
+	}
+	items := make([]store.Item, len(list))
+	for i, c := range list {
+		items[i] = store.Item{Key: c.Key, Snap: c.Snap}
+	}
+	if set.Hidden != nil {
+		if err := st.HideMany(ctx, who.Profile.ID, items, *set.Hidden); err != nil {
+			return nil, err
+		}
+		a.theirs(who, "hidden")
+	}
+	for _, id := range in.Into {
+		if err := a.put(ctx, who, id, into[id], items, nil); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range in.OutOf {
+		if err := a.put(ctx, who, id, into[id], nil, keys); err != nil {
+			return nil, err
+		}
+	}
+	if err := a.edited(ctx); err != nil {
+		return nil, err
+	}
+	out := &api.ChannelsChanged{Count: len(keys)}
+	out.Moved = renumbered(before, a.Catalog.Current(), keys, lost)
+	out.Say = sayMoved(out.Moved)
+	return out, nil
+}
+
+type picture struct {
+	id   string
+	body []byte
+}
+
+// lay checks what is to be different about channels and writes it into their changes.
+func (a *App) lay(ctx context.Context, who api.Who, set api.ChannelChange, list []store.ChannelChange) (*picture, error) {
+	if set.Name != nil {
+		name, err := ownName(*set.Name)
+		if err != nil {
+			return nil, err
+		}
+		for i := range list {
+			if list[i].Name = &name; name == list[i].Snap.Title {
+				list[i].Name = new("") // that is what the lists call it
+			}
+		}
+	}
+	if set.Number != nil {
+		if n := *set.Number; n < 0 || n > 0 && n+len(list)-1 > highestOwn {
+			return nil, bad("Channel numbers run from 1 to 99999.")
+		}
+		for i := range list {
+			n := *set.Number
+			if n > 0 {
+				n += i
+			}
+			list[i].Number = &n
+		}
+	}
+	if set.Shift != nil {
+		if m := *set.Shift; m < -furthest || m > furthest {
+			return nil, bad("Listings can be moved by a day at most.")
+		}
+		for i := range list {
+			list[i].Shift = new(int64(*set.Shift) * 60)
+		}
+	}
+	if set.Locked != nil {
+		if err := a.locking(ctx, who, *set.Locked); err != nil {
+			return nil, err
+		}
+		for i := range list {
+			list[i].Locked = set.Locked
+		}
+	}
+	if set.Logo == nil {
+		return nil, nil
+	}
+	logo := strings.TrimSpace(*set.Logo)
+	if strings.HasPrefix(logo, "c:") {
+		logo = a.Catalog.Playable().resolve(logo)
+		if i, ok := a.Catalog.Current().ChannelAt(logo); !ok || a.Catalog.Current().Live.Plain[i].LogoID == "" {
+			return nil, bad("That channel has no logo.")
+		}
+	} else if logo != "" && logo != store.NoLogo {
+		im := a.Catalog.images.Load()
+		if im == nil {
+			return nil, bad("This server keeps no pictures.")
+		}
+		id, body, err := im.Take(ctx, logo)
+		switch {
+		case errors.Is(err, img.ErrAddress):
+			return nil, bad("That isn't the address of a picture. It begins with https:// or http://.")
+		case errors.Is(err, img.ErrPicture):
+			return nil, bad("There is no picture at that address. It has to be a PNG, JPEG, GIF or WebP.")
+		case err != nil:
+			return nil, bad("Nobody answers at that address.")
+		}
+		return &picture{id, body}, nil
+	}
+	for i := range list {
+		if list[i].Logo = &logo; logo == list[i].Key {
+			list[i].Logo = new("")
+		}
+	}
+	return nil, nil
+}
+
+// guidesFor keeps where the listings of channels come from.
+func (a *App) guidesFor(ctx context.Context, c *api.GuideChoice, reset bool, list []store.ChannelChange) error {
+	if c == nil && !reset {
+		return nil
+	}
+	chosen, err := a.cfg.Store.GuideChoices(ctx)
+	if err != nil {
+		return err
+	}
+	for _, x := range list {
+		if c != nil && !c.Auto {
+			err = a.guides.Choose(ctx, x.Key, listings.Choice{Guide: c.Guide, ID: c.ID}, x.Snap)
+		} else if _, had := chosen[x.Key]; had {
+			err = a.guides.Forget(ctx, x.Key)
+		}
+		if err != nil {
+			return refused(err)
+		}
+	}
+	return nil
+}
+
+// lists checks that somebody may put channels into these lists: the house's groups, their own
+// lists and favorites.
+func (a *App) lists(ctx context.Context, who api.Who, ids []string) (map[string]int64, error) {
+	out := map[string]int64{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	groups, err := a.cfg.Store.HouseGroups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	own, err := a.cfg.Store.Lists(ctx, who.Profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range groups {
+		out["house:"+strconv.FormatInt(g.ID, 10)] = g.ID
+	}
+	for _, l := range own {
+		out["list:"+strconv.FormatInt(l.ID, 10)] = l.ID
+	}
+	out["fav"] = 0
+	for _, id := range ids {
+		if _, ok := out[id]; !ok {
+			return nil, isGone("That group")
+		}
+	}
+	return out, nil
+}
+
+func (a *App) put(ctx context.Context, who api.Who, scope string, id int64, add []store.Item, drop []string) error {
+	st, me := a.cfg.Store, who.Profile.ID
+	switch {
+	case scope == "fav":
+		for _, k := range drop {
+			if err := st.RemoveFavorite(ctx, me, k); err != nil {
+				return err
+			}
+		}
+		if err := st.Bring(ctx, me, store.Brought{Favorites: add}); err != nil {
+			return err
+		}
+		a.theirs(who, "favorites")
+	case strings.HasPrefix(scope, "list:"):
+		if err := st.AddToList(ctx, me, id, add, drop); err != nil {
+			return err
+		}
+		a.theirs(who, "lists")
+	default:
+		_, err := st.SaveHouseGroup(ctx, id, store.HouseGroupChange{Add: add, Drop: drop})
+		return err
+	}
+	return nil
+}
+
+// renumbered are the channels nobody named that have another number after a change.
+func renumbered(before, after *catalog.Snapshot, keys []string, lost []store.ChannelEdit) []api.Renumbered {
+	named := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		named[k] = true
+	}
+	var out []api.Renumbered
+	for i := range before.Live.Channels {
+		c := &before.Live.Channels[i]
+		if k, ok := after.ChannelAt(c.Key); ok && !named[c.Key] && after.Live.Channels[k].Number != c.Number {
+			out = append(out, api.Renumbered{Key: c.Key, Name: c.Name, From: c.Number, To: after.Live.Channels[k].Number})
+		}
+	}
+	for _, x := range lost {
+		if _, here := after.ChannelAt(x.Key); !here && !named[x.Key] {
+			out = append(out, api.Renumbered{Key: x.Key, Name: cmp.Or(x.Name, x.Snap.Title, x.Key), From: x.Number})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b api.Renumbered) int { return cmp.Compare(a.From, b.From) })
+	return out
+}
+
+func sayMoved(moved []api.Renumbered) string {
+	switch n := len(moved); {
+	case n == 0:
+		return ""
+	case n > 1:
+		return fmt.Sprintf("%d other channels have new numbers, %s among them: %d is now %d.", n, moved[0].Name, moved[0].From, moved[0].To)
+	}
+	if m := moved[0]; m.To == 0 {
+		return fmt.Sprintf("%s had number %d. It is in no list just now, and gets another one when it is back.", m.Name, m.From)
+	}
+	return fmt.Sprintf("%s had number %d. It has %d now.", moved[0].Name, moved[0].From, moved[0].To)
+}
+
+// ---- groups ----
+
+func (a *App) getGroups(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	return answered(w, r)(a.Catalog.Browse.Groups(r.Context(), who.Viewer()))
+}
+
+// rules reads the rules of a request over those there are.
+func (a *App) rules(w http.ResponseWriter, r *http.Request) (catalog.GroupRules, error) {
+	now := a.Catalog.Current().Rules()
+	var in api.GroupRules
+	if err := api.ReadMany(w, r, &in); err != nil {
+		return now, err
+	}
+	if in.By != nil {
+		if !slices.Contains([]string{catalog.GroupsOurs, catalog.GroupsName, catalog.GroupsProvider, catalog.GroupsHand}, *in.By) {
+			return now, bad("Groups come in our order, by name, as the provider has them, or by hand.")
+		}
+		now.By = *in.By
+	}
+	if in.Keys != nil {
+		now.Keys = in.Keys
+	}
+	if in.Clean != nil {
+		now.Clean = *in.Clean
+	}
+	if in.Strip != nil {
+		now.Strip = slices.DeleteFunc(slices.Clone(in.Strip), func(s string) bool { return strings.TrimSpace(s) == "" })
+	}
+	if len(now.Keys) > manyChannels || len(now.Strip) > 50 || slices.ContainsFunc(now.Strip, func(s string) bool { return len(s) > 100 }) {
+		return now, bad("That is too much to go by.")
+	}
+	return now, nil
+}
+
+func (a *App) putGroupRules(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	a.saving.Lock()
+	defer a.saving.Unlock()
+	rules, err := a.rules(w, r)
+	if err != nil {
+		return err
+	}
+	if err := a.cfg.Store.SetSetting(r.Context(), catalog.GroupsSetting, rules); err != nil {
+		return err
+	}
+	if err := a.edited(r.Context()); err != nil {
+		return err
+	}
+	return a.getGroups(w, r, who)
+}
+
+func (a *App) previewGroups(w http.ResponseWriter, r *http.Request, _ api.Who) error {
+	rules, err := a.rules(w, r)
+	if err != nil {
+		return err
+	}
+	return api.WriteJSON(w, r, http.StatusOK, a.Catalog.Browse.GroupNames(rules))
+}
+
+// items are channels as they are kept with a group.
+func (a *App) items(keys []string) []store.Item {
+	if keys == nil {
+		return nil
+	}
+	now, out := a.Catalog.Current(), make([]store.Item, 0, len(keys))
+	for _, k := range keys {
+		it := store.Item{Key: a.Catalog.Playable().resolve(k)}
+		if i, ok := now.ChannelAt(it.Key); ok {
+			it.Snap = store.Snap{Kind: "channel", Title: now.Live.Plain[i].Name}
+			for _, v := range now.Live.Plain[i].Variants {
+				it.Snap.Sources = append(it.Snap.Sources, v.Source)
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+func (a *App) putGroup(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	ctx, id := r.Context(), r.PathValue("id")
+	var in api.GroupChange
+	if err := api.ReadMany(w, r, &in); err != nil {
+		return err
+	}
+	if in.Name != nil {
+		name, err := ownName(*in.Name)
+		if err != nil {
+			return err
+		}
+		in.Name = &name
+	}
+	for _, k := range slices.Concat(in.Keys, in.Add, in.Remove) {
+		if !strings.HasPrefix(k, "c:") || len(k) > 300 {
+			return bad("A group holds channels.")
+		}
+	}
+	house, own := store.IsHouseGroup(id)
+	scope := a.Catalog.Current().ScopeOf(id)
+	switch {
+	case (id == "" || own) && (in.Name != nil && *in.Name == "" || id == "" && in.Name == nil):
+		return bad("Give the group a name.")
+	case len(in.Keys)+len(in.Add)+len(in.Remove) > manyChannels:
+		return bad("That is too many channels for one group.")
+	case id != "" && scope == nil:
+		return isGone("That group")
+	case id != "" && !own && in.Keys != nil, id != "" && !own && len(in.Add)+len(in.Remove) > 0:
+		return bad("That group is the provider's or made by itself. Copy its channels to one of yours.")
+	case in.Locked != nil && *in.Locked && (id == "mine" || id == "all"):
+		return bad("That would lock everything. Lock a group or single channels.")
+	}
+	if in.Locked != nil {
+		if err := a.locking(ctx, who, *in.Locked); err != nil {
+			return err
+		}
+	}
+	if scope != nil && scope.Locked && (in.Keys != nil || len(in.Remove) > 0) { // what leaves it is open
+		if err := a.keeps(who); err != nil {
+			return err
+		}
+	}
+	st := a.cfg.Store
+	if id == "" || own {
+		var err error
+		if house, err = st.SaveHouseGroup(ctx, house, store.HouseGroupChange{Name: in.Name, Set: a.items(in.Keys), Add: a.items(in.Add), Drop: in.Remove}); err != nil {
+			return err
+		}
+		id, in.Name = "house:"+strconv.FormatInt(house, 10), nil
+	}
+	if in.Name != nil && scope != nil && *in.Name == scope.Was {
+		in.Name = new("")
+	}
+	if in.Name != nil || in.Locked != nil {
+		if err := st.EditGroup(ctx, id, in.Name, in.Locked); err != nil {
+			return err
+		}
+	}
+	if err := a.edited(ctx); err != nil {
+		return err
+	}
+	all, err := a.Catalog.Browse.Groups(ctx, who.Viewer())
+	if err != nil {
+		return err
+	}
+	if i := slices.IndexFunc(all.Groups, func(g api.Group) bool { return g.ID == id }); i >= 0 {
+		return api.WriteJSON(w, r, http.StatusOK, all.Groups[i])
+	}
+	return isGone("That group")
+}
+
+// deleteGroup takes a group of the house away, or gives another its own name back and takes its
+// lock off.
+func (a *App) deleteGroup(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	ctx, id := r.Context(), r.PathValue("id")
+	if x := a.Catalog.Current().ScopeOf(id); x != nil && x.Locked {
+		if err := a.keeps(who); err != nil {
+			return err
+		}
+	}
+	var err error
+	if n, own := store.IsHouseGroup(id); own {
+		err = a.cfg.Store.DeleteHouseGroup(ctx, n)
+	} else {
+		err = a.cfg.Store.EditGroup(ctx, id, new(""), new(false))
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		return isGone("That group")
+	}
+	if err != nil {
+		return err
+	}
+	if err := a.edited(ctx); err != nil {
+		return err
+	}
+	api.NoContent(w)
+	return nil
+}
+
+func (a *App) sortScope(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	var in api.ScopeChoice
+	if err := api.ReadMany(w, r, &in); err != nil {
+		return err
+	}
+	if len(in.Keys) > manyChannels {
+		return bad("That is too many channels.")
+	}
+	if err := a.Catalog.Browse.SortScope(r.Context(), who.Viewer(), r.PathValue("id"), in); err != nil {
+		return err
+	}
+	a.theirs(who, "channels")
+	api.NoContent(w)
+	return nil
+}

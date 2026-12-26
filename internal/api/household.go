@@ -57,6 +57,9 @@ func (s *Server) lineLog(w http.ResponseWriter, r *http.Request, who Who) error 
 	}
 	out := LineLog{Entries: []LineEntry{}}
 	for _, e := range rows {
+		if s.shut(who, e.Key) {
+			e.What, e.Why = SayLocked, ""
+		}
 		out.Entries = append(out.Entries, LineEntry{ID: e.ID, At: e.At, Until: e.Until, Who: e.Who, Where: e.Where, What: e.What, Why: e.Why})
 	}
 	if len(rows) == logShown {

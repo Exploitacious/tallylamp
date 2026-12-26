@@ -34,7 +34,7 @@ func expected(level Level, who string) string {
 		return ""
 	case who == "no profile":
 		return "profile_needed"
-	case (level == NeedAdult || level == NeedSetupOrAdult) && who == "kid":
+	case (level == NeedAdult || level == NeedSettings || level == NeedSetupOrAdult) && who == "kid":
 		return "adult_needed"
 	}
 	return ""
@@ -203,6 +203,8 @@ func TestPolicyMatchesTheDocumentedRoutes(t *testing.T) {
 						switch {
 						case marker == "A" || (marker == "A to delete" && method == "DELETE"):
 							level = NeedAdult
+						case marker == "S":
+							level = NeedSettings
 						case marker == "P":
 							level = NeedProfile
 						case marker == "T":

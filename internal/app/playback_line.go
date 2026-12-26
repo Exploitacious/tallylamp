@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/play"
 	"github.com/Exploitacious/tallylamp/internal/push"
@@ -92,7 +93,9 @@ func (h hub) Online() []model.Viewer {
 			h.missing(err)
 			continue
 		}
-		out = append(out, model.Viewer{Profile: p.ID, Name: p.Name, Screen: d.ID, Where: d.Name, Adult: l.Adult, First: d.First})
+		v := model.Viewer{Profile: p.ID, Name: p.Name, Screen: d.ID, Where: d.Name, Adult: l.Adult, First: d.First}
+		v.Shut, v.Opened = auth.Shut(d, l.Adult, time.Now())
+		out = append(out, v)
 	}
 	return out
 }

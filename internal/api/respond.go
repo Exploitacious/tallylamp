@@ -49,6 +49,12 @@ const (
 // ReadJSON decodes one JSON body, bounded in size and time.
 func ReadJSON(w http.ResponseWriter, r *http.Request, v any) error { return readJSON(w, r, v, maxBody) }
 
+// MaxMany is the room for a request about every channel of a large provider.
+const MaxMany = 4 << 20
+
+// ReadMany is ReadJSON for a request that may name thousands of things.
+func ReadMany(w http.ResponseWriter, r *http.Request, v any) error { return readJSON(w, r, v, MaxMany) }
+
 func readJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) error {
 	rc := http.NewResponseController(w)
 	if err := rc.SetReadDeadline(time.Now().Add(bodyWait)); err != nil && !errors.Is(err, http.ErrNotSupported) {

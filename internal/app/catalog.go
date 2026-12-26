@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -101,7 +102,7 @@ func (c *Catalog) openImages(ctx context.Context, engine string) error {
 	if old != nil && engine == c.engine {
 		return nil
 	}
-	next, err := img.Open(img.Config{Dir: c.cfg.ImageDir, Budget: c.cfg.ImageBudget, Engine: engine, Home: c.cfg.Typed.at(engine), Log: c.cfg.Log, Find: c.findArt})
+	next, err := img.Open(img.Config{Dir: c.cfg.ImageDir, Budget: c.cfg.ImageBudget, Engine: engine, Home: c.cfg.Typed.at(engine), Log: c.cfg.Log, Find: c.findArt, Own: c.ownPicture})
 	if err != nil {
 		return err
 	}
@@ -118,6 +119,17 @@ func (c *Catalog) findArt(id string) (img.Kind, string, bool) {
 		return 0, "", false // still opening
 	}
 	return c.FindArt(id)
+}
+
+// ownPicture is a picture somebody gave a channel.
+func (c *Catalog) ownPicture(id string) ([]byte, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), readsLimit)
+	defer cancel()
+	body, err := c.cfg.Store.Picture(ctx, id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		c.cfg.Log.Warn("catalog: a channel's own picture was not read", "err", err)
+	}
+	return body, err == nil
 }
 
 // Connect points the catalog at an engine: after the first setup, when the
@@ -240,6 +252,7 @@ func (c *Catalog) detailed(key string) {
 // Parts plugs the catalog side into the server.
 func (c *Catalog) Parts(p *api.Parts) {
 	p.Catalog, p.Home, p.Regrouped = catalogView{c}, homeView{c}, c.Rebuild
+	p.Locked, p.Shut, p.Imported = func() bool { return c.Current().Live.Locks() }, c.Browse.Shut, c.Edited
 }
 
 // ---- status ----

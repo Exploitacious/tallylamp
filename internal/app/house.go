@@ -86,7 +86,7 @@ func catalogSettings(st *store.Store) func(context.Context) (catalog.Settings, e
 		if err != nil {
 			return catalog.Settings{}, err
 		}
-		return catalog.Settings{Languages: h.Languages, Countries: h.Countries, Market: h.Market, Zone: zoneOf(&h), Details: h.Details}, nil
+		return catalog.Settings{Languages: h.Languages, Countries: h.Countries, Market: h.Market, Zone: zoneOf(&h), Details: h.Details, Numbers: h.Numbers}, nil
 	}
 }
 
@@ -208,7 +208,7 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, _ api.Who) error 
 		if err := a.connect(ctx, src); err != nil {
 			return err
 		}
-	} else if !slices.Equal(old.Languages, in.Languages) || !slices.Equal(old.Countries, in.Countries) || old.Market != in.Market || old.Zone != in.Zone || old.Details != in.Details {
+	} else if !slices.Equal(old.Languages, in.Languages) || !slices.Equal(old.Countries, in.Countries) || old.Market != in.Market || old.Zone != in.Zone || old.Details != in.Details || old.Numbers != in.Numbers {
 		a.Catalog.Rebuild()
 	}
 	a.Playback.settings(ctx, keep)
@@ -258,6 +258,8 @@ func checkHouse(h *api.House) error {
 		return bad("Choose at least one language.")
 	case len(h.Countries) == 0 || len(h.Countries) > 100 || slices.ContainsFunc(h.Countries, func(l string) bool { return !code(l, 2, 4) }):
 		return bad("Choose at least one country.")
+	case h.Numbers != "" && h.Numbers != catalog.NumbersProvider:
+		return bad("Channels have our numbers or the provider's.")
 	case len(h.Market) > 100:
 		return bad("Choose a city from the list.")
 	case h.ReelHours < 1 || h.ReelHours > 48:

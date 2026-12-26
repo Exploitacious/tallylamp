@@ -1,12 +1,13 @@
 # API routes
 
 > Every route, in one table. Types are in [internal/api/types.go](../internal/api/types.go). All under the base path (default `/`).
-> JSON unless noted. Everything except boot, setup, sign-in, pairing and the app's own download needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; T needs the key of another
+> JSON unless noted. Everything except boot, setup, sign-in, pairing and the app's own download needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; S needs an adult too, and
+> a grown-up's PIN before where the screen asks for one at its settings (below, "Locks and the PIN"); T needs the key of another
 > program as `Authorization: Bearer lamp_...` and takes nothing else ([INTEGRATIONS.md](INTEGRATIONS.md)).
 
 | Method and path | Body or query | Answer |
 |---|---|---|
-| GET `/api/boot` | with=home | Boot |
+| GET `/api/boot` | with=home; start=1 from an app that has just begun | Boot |
 | GET `/api/app/tallylamp.apk` | Range | the TV app, no sign-in; 404 `no_app` when there is none |
 | POST `/api/setup/test` | SourceSettings (token in header `X-Setup-Token` until setup is done, then A) | Catalog counts or Error |
 | POST `/api/setup` | SetupRequest | Boot |
@@ -16,19 +17,28 @@
 | GET `/api/pair/{secret}` | | PairState; sets the cookie when approved |
 | POST `/api/pair/approve` A | PairApprove; `first` when the new screen is to come first always | 204 |
 | POST `/api/profile` | SelectProfile | Boot; 403 `pin_needed` or `wrong_pin`; 429 `pin_locked` after five wrong ones on this screen, or ten on all the screens where that PIN was never right |
-| POST, PUT, DELETE `/api/profiles[/{id}]` A | Profile plus optional pin | Profile |
+| POST, PUT, DELETE `/api/profiles[/{id}]` S | Profile plus optional pin | Profile |
+| POST `/api/unlock` | Unlock | Locks; 403 `wrong_pin`, 429 `pin_locked`, counted like the tries at a profile; 409 `no_pin` when no grown-up has one |
+| DELETE `/api/unlock` | | Locks; what a PIN had opened here is closed again |
 | GET, PUT `/api/prefs` P | Prefs | Prefs |
 | GET `/api/stream` | | server-sent events |
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
 | GET `/api/guide` P | scope, offset, limit, from, hours, q, sort, all | GuideWindow |
 | GET `/api/guide/place` P | channel or number; scope, from, hours, q, sort, all | GuidePlace: the row a channel is on in that list, for a jump; 404 when it is not in it |
+| PUT `/api/scopes/{id}` P | ScopeChoice | 204; how this person sorts a list, the order they made by hand, and whether it is in their rail |
+| GET, PUT `/api/groups` S | GroupRules; a field left out stays as it is | Groups: every list that is the house's, in its order |
+| POST `/api/groups/preview` S | GroupRules | []GroupName: how the provider's groups would read |
+| POST `/api/groups` S; PUT, DELETE `/api/groups/{id}` S | GroupChange | Group. DELETE takes a group of the house away, and gives any other its own name back |
 | GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | | ChannelDetail |
+| PUT, DELETE `/api/channels/{key}` S | ChannelChange, any part of it | ChannelsChanged; DELETE gives back everything the house changed about it |
+| POST `/api/channels/edit` S | ChannelsChange: many channels, by keys or by a list of the guide | ChannelsChanged |
+| GET `/api/channels/edits` S | | ChannelEdits: every channel the house changed, those that are away too |
 | GET `/api/channels/{key}/program` P | start | ProgramDetail |
-| PUT, DELETE `/api/channels/{key}/first` A | FirstVariant | 204; the variant that is tried first |
-| GET `/api/channels/{key}/guide` A | q | []GuideOption: what the channel could follow, or what the words find |
-| PUT, DELETE `/api/channels/{key}/guide` A | GuideChoice | 204; both fields empty: no extra guide. DELETE finds one by itself again |
+| PUT, DELETE `/api/channels/{key}/first` S | FirstVariant | 204; the variant that is tried first |
+| GET `/api/channels/{key}/guide` S | q | []GuideOption: what the channel could follow, or what the words find |
+| PUT, DELETE `/api/channels/{key}/guide` S | GuideChoice | 204; both fields empty: no extra guide. DELETE finds one by itself again |
 | GET `/api/tune` P | n (digits) | []Card, best first |
 | GET `/api/events` P | when, sport, q | Events |
 | GET `/api/browse/{films,shows}` P | see Browse | Browse |
@@ -53,14 +63,15 @@
 | PUT, DELETE `/api/follows/{team}` P | | 204 |
 | GET `/api/push` P | | PushState: whether this screen is told things while the app is closed, and the key to subscribe with |
 | PUT `/api/push` A; DELETE `/api/push` A | PushRequest | 204 |
-| GET, POST `/api/tokens` A; DELETE `/api/tokens/{id}` A | {name, scope} | []AccessToken; the new one with its secret, once |
+| GET, POST `/api/tokens` S; DELETE `/api/tokens/{id}` S | {name, scope} | []AccessToken; the new one with its secret, once |
 | GET `/api/state` T | | HouseState, for other programs |
 | POST `/api/do` T | Do | what the app's own route answers |
 | GET `/api/reminders` P | | []Reminder |
 | PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before} | 204 |
 | GET, POST `/api/lists`; PUT, DELETE `/api/lists/{id}` P | {name, keys} | Scope |
 | GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
-| PUT, DELETE `/api/hidden/{key}` P | channel or `group:<name>` | 204 |
+| PUT `/api/hidden` P | HideRequest | 204; many at once, 20,000 at most |
+| PUT, DELETE `/api/hidden/{key}` P | channel, `group:<name>`, `scope:<id>` (a list that is there by itself), `films:<genre>`, `shows:<genre>` or `films:c-<collection>` | 204 |
 | GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
 | POST `/api/recordings/{id}/stop` A | | Recording: it ends now, by the server's clock, and `secs` says how much is kept; `missed` with none means nothing had come in and nothing is left |
@@ -77,24 +88,27 @@
 | GET `/api/line` P | | Line. With no screen open the engine is asked first, for up to 2 s, when the last look is older than 6 s |
 | POST `/api/line/stop` A | {holder} the Line's holder id | 204, or 409 when it changed |
 | POST `/api/line/back` P | {holder} | LineBack: what was taken from the TV goes back to it. Whoever is watching, and adults |
-| GET `/api/line/log` A | before | LineLog, the last 30 days |
-| DELETE `/api/line/log` A | | 204 |
-| POST `/api/titles/regroup`, `/api/channels/regroup` A | Regroup | 204 |
+| GET `/api/line/log` S | before | LineLog, the last 30 days |
+| DELETE `/api/line/log` S | | 204 |
+| POST `/api/titles/regroup`, `/api/channels/regroup` S | Regroup | 204 |
 | POST `/api/prompts/{id}` P | {option} | 204 |
-| GET `/api/screens` P; PUT, DELETE `/api/screens/{id}` A | ScreenEdit; a field left out stays as it is | []Screen; 409 `kids_screen` for a kid's screen that is to come first |
+| GET `/api/screens` P; PUT, DELETE `/api/screens/{id}` S | ScreenEdit; a field left out stays as it is | []Screen; 409 `kids_screen` for a kid's screen that is to come first |
 | POST `/api/screens/{id}/command` P | Command | 204 |
-| GET `/api/screens/configs` A | | []ScreenSetup: the screens whose settings can be copied, also ones that are signed out |
+| PUT `/api/screens/{id}/locks` S | LockRules; a field left out stays as it is | LockRules: how that screen asks for a grown-up's PIN |
+| GET `/api/screens/configs` S | | []ScreenSetup: the screens whose settings can be copied, also ones that are signed out |
 | GET `/api/screens/{id}/config` | | ScreenConfig: what the app on that screen keeps for it. A screen its own, a grown-up any (403 `other_screen`) |
 | PUT `/api/screens/{id}/config` | ScreenConfigWrite | ScreenConfig; 409 `changed` when somebody else wrote since that `rev`, 413 `too_big` over 64 KB |
 | DELETE `/api/screens/{id}/config` | | 204; forgets them, as for a screen that is gone for good |
-| GET, PUT `/api/house` A | House; a field left out stays as it is | House |
-| POST `/api/house/refresh` A | | 202 |
-| POST `/api/house/password` A | PasswordChange | PasswordChanged; `signOut` ends every other screen's sign-in and takes all keys back; 401 `bad_password`, and a wait after five wrong ones |
+| GET, PUT `/api/house` S | House; a field left out stays as it is | House |
+| POST `/api/house/refresh` S | | 202 |
+| POST `/api/house/password` S | PasswordChange | PasswordChanged; `signOut` ends every other screen's sign-in and takes all keys back; 401 `bad_password`, and a wait after five wrong ones |
 | POST `/api/house/device` A | DeviceAnswer | 204; what another app's device is called, or that nobody wants to say |
-| GET, POST `/api/guides` A; PUT, DELETE `/api/guides/{id}` A | GuideRequest | Guides: the program guides beside the provider's own, and the public ones on offer |
-| POST `/api/guides/{id}/check` A | | Guides; its server is asked now, at most every 10 minutes |
-| GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys. Of a screen it has the settings its app keeps there, and nothing that belongs to its sign-in: whose it is, whether it comes first, what it watched last |
-| POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone, but for the settings their apps keep, when the file has any |
+| GET, POST `/api/guides` S; PUT, DELETE `/api/guides/{id}` S | GuideRequest | Guides: the program guides beside the provider's own, and the public ones on offer |
+| POST `/api/guides/{id}/check` S | | Guides; its server is asked now, at most every 10 minutes |
+| POST `/api/bring/match` S | BringRequest | BringMatch: what the favorites of another app are here; nothing is saved |
+| PUT `/api/bring` S | Brought | 204; adds them to what somebody has |
+| GET `/api/export` S | | what people decided, as a JSON file; no passwords, engine logins or keys. Of a screen it has the settings its app keeps there, and nothing that belongs to its sign-in: whose it is, whether it comes first, what it watched last |
+| POST `/api/import` S | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone, but for the settings their apps keep, when the file has any |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
 | GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8`. With `Caps.ts` a channel's segments are the transport stream as it came, and `index.m3u8?sound={id}` is the same with one sound track alone |
 | GET `/m/{token}/file` | Range | media file as it is; a read of a part that is not here yet waits for it |
@@ -219,7 +233,7 @@ Browsing, in detail:
 - `/api/guide/sync` is the same lists and listings without pages, for a copy on a box: `scope` defaults to `mine`, `from` to the last half hour, `hours`
   to 24. It holds 48 hours at most, 1,000 channels, and 500 of them for two days (channels times hours at most 24,000); more is 422 `too_large`. The answer's
   `tag` names what it says: `since=<tag>` (or `If-None-Match`) gets 304 with no body while nothing in it changed. Descriptions are not in it.
-- `sort` is `number` (the default: the order the list has as it is, which for `all` is by number and for the lineup its own), `name`, `provider` (as the
+- `sort` is `number` (the order the list has as it is, which for `all` is by number and for the lineup its own; the default, unless this person chose another for that list), `numbers` (by the numbers of the channels), `hand`, `name`, `provider` (as the
   provider lists them), `added` (newest first, by when the provider added them) or `watched` (this person's watching in the last year, most first, the rest
   in the list's own order; up to ten minutes old). Favorites and their lists keep the order they were put in whatever `sort` says. Another word is 400.
 - A channel's `guide` says which extra guide it follows and why: `call`, `name`, `shows` (found by what is on) or `chosen`. `compared` programs of the
@@ -265,6 +279,49 @@ Browsing, in detail:
 - `House.ear` (read only) says in a sentence why the server cannot listen at night to films whose files name no language; empty when it can. What it found is in a copy's `facts.ear`: `heard` (a language), `sure`
   (often enough to count: twice for a language of the household, at three of four places for another), `shown` (subtitles burned into the picture), `text` (other words there).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.
+
+What a household changes, in detail. It is kept by the key of a channel and laid over what the lists say ([ARCHITECTURE.md](../ARCHITECTURE.md), "What the house changes").
+
+| For the whole house | For one person |
+|---|---|
+| a channel's name, number, logo, guide offset, guide, lock (`/api/channels`) | favorites and own lists (`/api/favorites`, `/api/lists`) |
+| groups of the house and their channels (`/api/groups`, scopes `house:<id>`) | hidden channels, groups, built-in lists and genres (`/api/hidden`) |
+| names, order and locks of all groups (`/api/groups`) | the order of the groups they see (`Prefs.groupsBy`, `Prefs.groups`) |
+| whose numbers channels have (`House.numbers`) | how each list is sorted, also by hand (`/api/scopes/{id}`), favorites first (`Prefs.favsFirst`) |
+
+- **One route.** `PUT /api/channels/{key}` takes any part: `{"name": "News One", "shift": -30}`. What is left out stays, an empty name or logo and a 0 are the lists' own again. `POST /api/channels/edit` does the
+  same for many: `keys`, or `where` for a list as the guide has it for whoever asks, with `into` and `outOf` for groups of the house, own lists and `fav`, and `reset`. `try` only counts. A `number` there is
+  that of the first, and the others count on. It is all or nothing for what is checked first; an answer that is an error has changed nothing.
+- **Numbers.** An own number wins. The channel that had it by itself gets the one that has become free, everybody else keeps theirs, and `say` and `moved` tell it. An own number that another channel is given is
+  gone from the first. `/api/tune` and `sort=numbers` go by them at once.
+- **Logos.** `logo` is `none`, the key of another channel (what that one has in the lists), or an address: the server fetches it once, like everything a stranger's address leads to, makes it small, keeps it in its database,
+  and never asks there again. `ChannelEdit.logo` then says `own`.
+- **`shift`** is in minutes and comes on top of the shift that was found out (`ChannelGuide.shift`). `bare=1` in `/api/guide` lists the channels without any listings.
+- **Groups.** `GroupRules.clean` words the provider's names ("USA | SPORTS HD" is "Sports HD"), `strip` takes other beginnings away; two that would read alike keep what tells them apart. `/api/groups/preview` shows
+  it before. A name given by hand wins. `Scope.was` and `Group.was` have the original. `Scope.adult` marks the provider's groups that are mostly for adults, for a client that shows them only when asked. The
+  provider's groups keep their channels: copy them to a group of the house.
+- **`sort`** left out of `/api/guide` is what this person chose for that list. `hand` is the order they made: what is new stands behind it. `favs=first`, `only` or `mixed` says it for one question.
+  The scope `recent` has the channels they watched last. `Prefs.watchedFrom` starts the count for `watched` over.
+- **Events.** Every change of the house is `changed` with `what: "channels"`, to all screens: names, numbers, logos, locks and lists are to be read again. What is one person's comes as before (`hidden`, `lists`,
+  `favorites`), and as `channels` for the order of their groups and lists. `GuideWindow.version` changes with all of it. A search finds a channel by its new name a few seconds later, and always by the old one.
+- **Bringing over.** `POST /api/bring/match` takes names or the provider's numbers one a line, an M3U playlist (every `group-title` is a list, one called favorites is that), or JSON: names, numbers, or objects with
+  `name`, `stream_id`, `tvg_id`, in lists called `favorites`, `hidden`, `hidden_groups` or anything else. A row is `sure` when it is the name of a row in the lists, or when one channel alone goes by it in the household's
+  countries; a number alone counts only without a name. Everything else is `unsure`, with what it may be. The text is neither kept nor logged: a playlist holds the provider's login.
+
+Locks and the PIN, in detail:
+
+- A channel is locked by itself or with a group it is in. That holds for shared and kids' screens, for a kid anywhere, and for programs with a key; a grown-up on a screen of their own needs no PIN. What a kid may see at all is
+  a rule of its own and the stronger one: a PIN does not widen it.
+- **What a locked channel says.** `lock: "shut"` on cards, `GuideChannel` and `Scope`: name, number and logo are there, `on`, its row and its schedule are empty, it is in no answer that is about programs, and a game that is on
+  locked channels alone is in none at all. Recordings and series of it are there as "Locked". The line, other screens and the house log say that something is on, and not what. `POST /api/play`, `/program`, recording and the like answer
+  403 `locked`. With `lock: "open"` it is locked and open here now.
+- **`POST /api/unlock`** with a grown-up's PIN opens it, for as long as the screen says (`LockRules.minutes`): 10 to 120 minutes, until the app starts again (-1), or for `key` alone for two minutes, long enough to begin (0,
+  "always ask"). What plays goes on when the time is over. Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
+- **`Boot.locks`** says it all for this screen. An app says `start=1` with the first boot after it began, and only then: that ends "until the app starts again", and where `LockRules.start` is set the answer is `state: "closed"`
+  with nobody on the screen, and everything but `POST /api/unlock` with `what: "app"` is refused (403 `app_locked`).
+- **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. The same answer comes on every screen where locked things are shut, for what
+  would open them another way: taking a lock off, a new PIN, another trust for a screen, export and import. A lock can only be set while some grown-up has a PIN, and the last PIN cannot go while something is locked.
+- Locking a channel that a shared screen is showing stops it there within a few seconds.
 
 Series, in detail. A series is a wish for a show on a channel; the matching is `internal/keep/choose.go`, whose tests are the list of cases.
 

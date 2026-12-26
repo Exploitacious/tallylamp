@@ -4,6 +4,16 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A household can change its channels: another name (emoji too), a number of its own, another channel's logo, a picture from an address or none, and listings moved by minutes. Everything is laid over what the provider lists, by the
+  channel and not by its place, so it holds through every new list and is one press from the original. A number that another channel had says what became of that one. `PUT /api/channels/{key}` takes any part of it, `POST /api/channels/edit` does it for
+  many at once, and Settings has a page for it.
+- Groups for everybody in the house, with their channels in an order of their own. The provider's groups can be renamed one by one or by a rule that takes "USA |" and the like off all of them, with a preview, and stand in our order, by name, as the
+  provider has them, or by hand. Each person can order the groups they see, hide built-in ones and genres of movies and shows, and sort every list their way, also by hand, with favorites first if they like.
+- Channels and groups can be locked. On shared and kids' screens they then need a grown-up's PIN to play and to read what is on, for as long as the screen says: that once, 10 minutes to 2 hours, or until the app starts again. A screen can also ask for
+  the PIN before it opens, and at its settings.
+- Favorites and hidden groups can be brought along from another app as a list of names or numbers, an M3U playlist or JSON. What a name could mean is shown for a choice, and nothing is saved before.
+- The guide has "Recently watched", can list the channels without listings, sort by number, and start the count of what is watched over. Channels can have the provider's numbers instead of ours.
+- All of this is in the export. An export from before does not take it away.
 - A screen can ask where a channel is in a list of the guide (`GET /api/guide/place`, by key or by number), to jump there in a list of thousands without reading up to it.
 - The guide no longer shows a channel twice and leaves another out when the list changes while it is scrolled, as when it is sorted by most watched and something is saved on a phone: the answer's `version` now changes with the list, and the screen reads it again.
 - A provider login that is set only in part (`TALLYLAMP_PROVIDER_*`) no longer keeps the server from connecting. The log says which setting is missing.
