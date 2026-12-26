@@ -28,7 +28,7 @@
     'pick-profile': () => import('./routes/PickProfile.svelte'),
   };
   const settling = $derived(session.state === 'ready' && session.settling);
-  const gate = $derived(settling ? gates.setup : gates[session.state]);
+  const gate = $derived(settling ? gates.setup : gates[session.state.replace('closed', 'pick-profile')]);
   const inside = $derived(session.state === 'ready' && !settling);
   // Untracked: starting reads where we are, and every page opened after that would start it again.
   $effect(() => (inside ? untrack(() => router.start()) : undefined));

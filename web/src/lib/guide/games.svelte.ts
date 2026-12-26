@@ -1,11 +1,11 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { play } from '../actions';
-import { api, data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
+import { data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
+import { later } from '../api/later';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
-import { later } from '../api/later';
 
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
@@ -43,7 +43,7 @@ class Games {
     try {
       if (on) {
         const start = e.begins || clock.now();
-        const r = await api.record({
+        const r = await later.record({
           channel: e.feeds[0]?.channel ?? e.key,
           start,
           stop: e.ends || start + 3 * 3600,

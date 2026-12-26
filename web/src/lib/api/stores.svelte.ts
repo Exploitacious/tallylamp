@@ -164,7 +164,7 @@ class Session {
   open(): void {
     persistFor(undefined);
     const had = readNow<T.Boot>('screen:boot');
-    if (had?.value.state !== 'ready') return;
+    if (had?.value.state !== 'ready' || had.value.locks?.start) return;
     this.#take(had.value, false);
     if (had.value.line && Date.now() - had.at < LINE_KEEPS) {
       const was = (house.line = had.value.line);
@@ -189,7 +189,7 @@ class Session {
   async #ask(home: boolean): Promise<void> {
     clearTimeout(this.#again);
     try {
-      this.apply(await api.boot(home));
+      this.apply(await api.boot(home, !this.#build));
       this.problem = undefined;
       this.#wait = 2000;
     } catch (err) {
@@ -569,6 +569,7 @@ export const STALE: Record<string, string[]> = {
   taste: ['taste', 'home', 'shelves', 'title', 'browse'],
   prefs: [],
   screens: ['screens'],
+  channels: ['guide', 'scopes', 'home', 'library', 'channel', 'groups', 'recordings'],
 };
 
 export function wire(): () => void {
@@ -601,7 +602,7 @@ export function wire(): () => void {
     events.on('title', (t) => invalidate(`title/${t.key}`)),
     events.on('changed', (c) => {
       marks.forget(c.what, c.key);
-      if (c.what === 'prefs' || c.what === 'profiles' || c.what === 'all') void session.refresh();
+      if (c.what === 'prefs' || c.what === 'profiles' || c.what === 'locks' || c.what === 'all') void session.refresh();
       if (c.what === 'all') resync();
       else invalidate(...(STALE[c.what] ?? []));
     }),

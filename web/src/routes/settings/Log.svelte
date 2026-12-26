@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { api, data, invalidate, notices, session, type LineEntry } from '../../lib/api';
+  import { invalidate, notices, session, type LineEntry } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { clockTime, dayName, span } from '../../lib/format/time';
   import { look } from '../../lib/look.svelte';
   import { Button, EmptyState, Skeleton } from '../../lib/ui';
   import { folded } from './log';
   import Item from './Item.svelte';
-  import { later } from '../../lib/api/later';
+  import { later, laterData } from '../../lib/api/later';
 
   /** Who had the line, by day. It settles arguments between grown-ups, and is no record of what a child does. */
-  const log = data.lineLog();
+  const log = laterData.lineLog();
   let older = $state.raw<LineEntry[]>([]);
   let from = $state<number>();
   let busy = $state(false);
@@ -29,7 +29,7 @@
   async function earlier() {
     busy = true;
     try {
-      const next = await api.lineLog(more);
+      const next = await later.lineLog(more);
       older = [...older, ...next.entries];
       from = next.more ?? 0;
     } catch (err) {

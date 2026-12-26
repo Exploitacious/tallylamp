@@ -8,13 +8,15 @@
   import { Button, PinPad, Wordmark } from '../lib/ui';
   import NoticeHost from '../lib/ui/NoticeHost.svelte';
 
+  import Closed from './Closed.svelte';
+
   const who = new Choosing();
   const people = $derived(session.boot?.profiles ?? []);
   let main = $state<HTMLElement>();
   onMount(() => {
     // One person and no PIN is no question.
     const [only] = people;
-    if (only && people.length === 1 && !only.hasPin) void who.pick(only);
+    if (only && people.length === 1 && !only.hasPin && session.state !== 'closed') void who.pick(only);
     if (look.tv) focusFirst(document);
     const off = [
       keys.start(),
@@ -36,7 +38,9 @@
 </script>
 
 <main bind:this={main}>
-  {#if who.asking}
+  {#if session.state === 'closed'}
+    <Closed />
+  {:else if who.asking}
     <div class="ask">
       <Avatar profile={{ ...who.asking, hasPin: false }} size={5} />
       <PinPad label={pinLabel(who.asking)} onpin={who.pin} />

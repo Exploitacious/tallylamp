@@ -1,7 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { play } from '../actions';
 import {
-  api,
   data,
   invalidate,
   marks,
@@ -13,6 +12,7 @@ import {
   type Recording,
   type Reminder,
 } from '../api';
+import { later } from '../api/later';
 import type { Program } from '../api/model';
 import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
@@ -20,7 +20,6 @@ import { clockTime, dayName } from '../format/time';
 import { player } from '../player';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
-import { later } from '../api/later';
 
 /**
  * What can be done with a program: watch it, start it over, record it, be reminded of it. The same for a box in the grid, a line in a
@@ -95,7 +94,7 @@ class Programs {
     const key = reminderKey(on.key, p.s);
     this.#over.set(key, true);
     try {
-      const r = await api.record({
+      const r = await later.record({
         channel: on.key,
         start: p.s,
         stop: p.e,

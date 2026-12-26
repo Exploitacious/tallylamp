@@ -44,10 +44,11 @@ export const OldestApp = 1;
 export interface Boot {
   name: string; // "Tallylamp"
   build: string; // changes when the web app should reload
-  state: string; // "setup", "signed-out", "pick-profile", "ready"
+  state: string; // "setup", "signed-out", "pick-profile", "closed" (Locks.Start: only a grown-up's PIN goes on from here), "ready"
   profile?: Profile;
   profiles?: Profile[];
   screen?: Screen;
+  locks?: Locks; // where this screen asks for a grown-up's PIN, and what one has opened
   prefs?: Prefs;
   features: Features;
   catalog: Catalog;
@@ -185,6 +186,20 @@ export interface Prefs {
    * watching?": 1 to 8 hours, 0 never. A screen may choose its own (PlayRequest.Still).
    */
   stillHours: number /* int */;
+  /**
+   * GroupsBy is the order of the groups in the guide for this person: "" as the house has it, else as
+   * GroupRules.By. With "hand" Groups are the ids of scopes, in order; what is not named follows.
+   */
+  groupsBy?: string;
+  groups?: string[];
+  /**
+   * FavsFirst puts favorites in front in every list of the guide but those with an order of their own.
+   */
+  favsFirst?: boolean;
+  /**
+   * WatchedFrom is from when on watching counts for the sort "watched", unix seconds: "start over".
+   */
+  watchedFrom?: number /* int64 */;
 }
 /**
  * ProfileRequest is the body of POST and PUT /api/profiles.
@@ -325,6 +340,14 @@ export interface ScreenEdit {
   first?: boolean; // as in Screen, from the next thing it plays; 409 "kids_screen" on a kid's
 }
 /**
+ * What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+ */
+export const LockShut = "shut"; // it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on
+/**
+ * What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+ */
+export const LockOpen = "open"; // the house locked it, and it is open here now
+/**
  * Card is a tile. Pressing it opens Key; pressing its play button plays Play.
  */
 export interface Card {
@@ -355,6 +378,7 @@ export interface Card {
   speech?: string; // films and shows: "Korean" when that is what is spoken and not theirs
   taste?: string; // what they said about it: "more", "less"
   why?: string; // on a shelf of picks: "Like The Godfather"
+  lock?: string; // channels and recordings: LockShut or LockOpen
 }
 /**
  * OnAir is what a channel shows now and next.
@@ -419,12 +443,248 @@ export interface Row {
  * Scope is a way to slice channels: a list, a kind, a country, a provider group.
  */
 export interface Scope {
-  id: string; // "fav", "mine", "local", "news", "list:4", "group:USA | NEWS"
+  id: string; // "fav", "recent", "mine", "local", "news", "list:4", "house:2", "group:USA | NEWS"
   name: string;
-  kind: string; // "personal", "lineup", "genre", "country", "group"
+  kind: string; // "personal", "lineup", "house" (a group the house made for everybody), "genre", "country", "group"
   count: number /* int */;
   hue?: model.Hue;
   keys?: string[]; // a person's own lists, from /api/lists and /api/library: the channels in order
+  adult?: boolean; // a provider's group that is mostly for adults: to be hidden until somebody asks for it
+  lock?: string; // as on Card: the whole group is locked
+  sort?: string; // how this person sorts it, when they said so (ScopeChoice)
+  was?: string; // its name in the lists, when it goes by another here
+}
+/**
+ * ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
+ * stays as it is.
+ */
+export interface ScopeChoice {
+  /**
+   * Sort is a sort of GET /api/guide, "hand" for the order of Keys, or "" for the list's own. The guide
+   * goes by it on every screen when it is asked without one.
+   */
+  sort?: string;
+  /**
+   * Keys are the channels in the order made by hand; what is not named follows. It is kept while they
+   * sort by something else. Not for favorites and lists, which are one order: PUT /api/favorites and /api/lists.
+   */
+  keys?: string[];
+  hidden?: boolean; // take it out of the rail
+}
+/**
+ * ChannelEdit is what the house decided about a channel. It lies over what the lists say; what is
+ * left out is as they have it.
+ */
+export interface ChannelEdit {
+  name?: string;
+  number?: number /* int */;
+  logo?: string; // "none", the key of the channel whose logo it has, or "own": a picture the server keeps
+  shift?: number /* int */; // minutes its listings are moved by, beside ChannelGuide.Shift
+  locked?: boolean;
+}
+/**
+ * ChannelWas is a channel as the lists have it, beside what the house made of it.
+ */
+export interface ChannelWas {
+  name: string;
+  number?: number /* int */;
+  logo?: string; // image id
+  plate?: string;
+}
+/**
+ * ChannelChange is PUT /api/channels/{key} (adults): any part of it. What is left out stays; an empty
+ * name or logo and a 0 are the lists' own again.
+ */
+export interface ChannelChange {
+  name?: string;
+  number?: number /* int */;
+  /**
+   * Logo is "none", a channel's key for the logo that channel has in the lists, or the address of a picture,
+   * which the server fetches once and keeps.
+   */
+  logo?: string;
+  shift?: number /* int */; // minutes, a day at most either way
+  locked?: boolean;
+  guide?: GuideChoice; // as PUT /api/channels/{key}/guide; with auto it is found by itself again
+  hidden?: boolean; // for whoever asks, not for the house
+}
+/**
+ * ChannelsChange is POST /api/channels/edit (adults): the same for many channels at once, by their keys
+ * or by a list of the guide.
+ */
+export interface ChannelsChange {
+  keys?: string[];
+  where?: ChannelFilter;
+  set: ChannelChange; // without a name; a number is that of the first, and the others count on
+  into?: string[]; // copy them to these: groups of the house ("house:2") and own lists ("list:4", "fav")
+  outOf?: string[]; // and take them out of these
+  reset?: boolean; // first of all, back to how the lists have them
+  try?: boolean; // only say how many that would be
+}
+/**
+ * ChannelFilter is a list of the guide as GET /api/guide has it.
+ */
+export interface ChannelFilter {
+  scope: string;
+  q?: string;
+  all?: boolean;
+  bare?: boolean;
+  fav?: boolean;
+}
+/**
+ * ChannelsChanged answers both.
+ */
+export interface ChannelsChanged {
+  count: number /* int */;
+  /**
+   * Say is what else happened, in a sentence, such as to the channel that had the number.
+   */
+  say?: string;
+  moved?: Renumbered[]; // channels nobody named that have another number now
+}
+export interface Renumbered {
+  key: string;
+  name: string;
+  from: number /* int */;
+  to?: number /* int */; // 0: it is in no list just now
+}
+/**
+ * ChannelEdits is GET /api/channels/edits (adults): every channel the house changed.
+ */
+export interface ChannelEdits {
+  channels: EditedChannel[];
+}
+export interface EditedChannel {
+  card: Card;
+  edit: ChannelEdit;
+  was: ChannelWas;
+  gone?: boolean; // in no list just now; it finds its changes when it is back
+}
+/**
+ * Groups is GET /api/groups (adults): every list of channels that is not one person's, also the ones whoever
+ * asks has hidden.
+ */
+export interface Groups {
+  groups: Group[];
+  rules: GroupRules;
+}
+export interface Group {
+  id: string; // of the scope
+  name: string;
+  was?: string; // its own name, when it goes by another
+  named?: boolean; // somebody gave it that name; otherwise GroupRules did
+  kind: string;
+  count: number /* int */;
+  adult?: boolean;
+  locked?: boolean;
+  hidden?: boolean; // for whoever asks
+  keys?: string[]; // of a group of the house: its channels in order, those that are away too
+}
+/**
+ * GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview.
+ */
+export interface GroupRules {
+  by?: string; // the order of the rail: "ours", "name", "provider" (their list's), "hand"
+  keys?: string[]; // with "hand": ids of scopes in order; what is not named follows
+  clean?: boolean; // "USA | SPORTS HD" reads "Sports HD"
+  strip?: string[]; // what else goes from the front of the provider's names
+}
+/**
+ * GroupName is one line of the answer to POST /api/groups/preview: every group of the provider's.
+ */
+export interface GroupName {
+  id: string;
+  was: string;
+  name: string;
+}
+/**
+ * GroupChange is POST /api/groups, which makes a group for everybody, and PUT /api/groups/{id} (adults) for that
+ * or for one of the lists that are there by themselves. What is left out stays.
+ */
+export interface GroupChange {
+  name?: string; // "" is its own again, not for a group of the house
+  locked?: boolean;
+  keys?: string[]; // a group of the house: its channels from now on, in order
+  add?: string[];
+  remove?: string[];
+}
+/**
+ * HideRequest is PUT /api/hidden: many at once.
+ */
+export interface HideRequest {
+  keys: string[];
+  hidden: boolean;
+}
+/**
+ * Locks is how this screen asks for a grown-up's PIN: in Boot, and the answer to /api/unlock. A shared or a
+ * kid's screen, and a kid anywhere, needs one for what the house locked; a grown-up's own screen does not.
+ */
+export interface Locks extends LockRules {
+  asks: boolean; // what is locked needs a PIN here
+  open?: boolean; // and one has opened it
+  until?: number /* int64 */; // until then; left out while it is open until the app starts again
+  door?: boolean; // the settings are open
+  pin: boolean; // a grown-up of the house has a PIN; without one nothing can be locked
+  any?: boolean; // the house has locked something
+  closed?: boolean; // the app itself waits for one: Boot.State "closed"
+}
+/**
+ * LockRules is PUT /api/screens/{id}/locks (adults).
+ */
+export interface LockRules {
+  /**
+   * Minutes is how long a PIN opens what is locked: 10, 30, 60 or 120, 0 for that channel alone and only now ("always
+   * ask"), -1 until the app starts again.
+   */
+  minutes: number /* int */;
+  start: boolean; // the app asks before it opens
+  settings: boolean; // what grown-ups change about the house asks first
+}
+/**
+ * Unlock is POST /api/unlock. The PIN is that of any grown-up of the house.
+ */
+export interface Unlock {
+  pin: string;
+  what?: string; // "channels" (when left out), "settings" or "app"
+  key?: string; // the channel, game or recording somebody pressed; needed where Minutes is 0
+}
+/**
+ * BringRequest is POST /api/bring/match (adults): what another app had, as text. One name or provider's number of a
+ * channel a line, an M3U playlist, or JSON with names, numbers or lists of them.
+ */
+export interface BringRequest {
+  text: string;
+}
+/**
+ * BringMatch is what it is here. Nothing is saved yet, and nothing is guessed without saying so.
+ */
+export interface BringMatch {
+  format: string; // "names", "m3u", "json"
+  lists: BroughtSet[]; // in the order they were there
+  groups: BroughtRow[]; // names of groups that were hidden there
+}
+/**
+ * BroughtSet is one list of channels: favorites, a group, or what was hidden.
+ */
+export interface BroughtSet {
+  name?: string;
+  for: string; // what it seems to have been: "favorites", "hidden", "list"
+  rows: BroughtRow[];
+}
+export interface BroughtRow {
+  said: string; // as it was there
+  how: string; // "sure", "unsure" (somebody has to choose), "none"
+  key?: string; // when it is sure
+  cards?: Card[]; // the channel, or what it may be, likeliest first; for a group only key and title
+}
+/**
+ * Brought is PUT /api/bring (adults): what to add to what somebody has. Nothing of theirs is taken away.
+ */
+export interface Brought {
+  profile?: string; // for whom; whoever asks when left out
+  favorites?: string[];
+  hidden?: string[]; // channels and "group:<name>"
+  lists?: ListRequest[];
 }
 /**
  * GuideSync is GET /api/guide/sync?scope&from&hours&since: a whole list with its listings in
@@ -452,7 +712,7 @@ export interface Hidden {
  * HiddenGroup is one of the provider's groups that somebody hid.
  */
 export interface HiddenGroup {
-  key: string; // "group:USA | NEWS"
+  key: string; // "group:USA | NEWS"; "scope:news" for a list that is there by itself; "films:crime" and "shows:crime" for a genre
   name: string;
   count: number /* int */; // channels the lists have in it now
 }
@@ -497,6 +757,8 @@ export interface GuideChannel {
   fav?: boolean;
   variants?: number /* int */;
   spec?: string; // measured only: "1080p60"
+  lock?: string; // as on Card; a shut channel's row is empty
+  adult?: boolean;
 }
 /**
  * ProgramDetail is GET /api/channels/{key}/program?start=.
@@ -533,6 +795,9 @@ export interface ChannelDetail {
   schedule: model.Program[]; // catch-up window to the end of the guide
   reel?: model.Stretch[];
   guide?: ChannelGuide; // where its listings come from, when not only from the provider
+  edit?: ChannelEdit; // what the house changed, for grown-ups
+  was?: ChannelWas; // and how the lists have it
+  lockedBy?: string[]; // the locked groups it is in
 }
 /**
  * ChannelGuide is the extra guide a channel follows.
@@ -564,6 +829,7 @@ export interface GuideOption {
 export interface GuideChoice {
   guide: string;
   id: string;
+  auto?: boolean; // in a ChannelChange: find it by itself again
 }
 /**
  * Events is GET /api/events?when=now|today|week|undated&sport=&q=.
@@ -1403,7 +1669,9 @@ export interface Stopped {
 export interface Changed {
   /**
    * "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "config":
+   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "channels": the
+   * house changed something about its channels or groups, so names, numbers, logos, locks and
+   * lists are to be read again; "locks": what needs a PIN on this screen; "config":
    * somebody else wrote this screen's settings; "all" after events were missed: refetch
    * whatever is on screen.
    */
@@ -1481,6 +1749,7 @@ export interface House {
   languages: string[]; // household default
   countries: string[]; // which countries' channels make the lineup
   market: string; // "Portland OR"
+  numbers: string; // whose numbers channels have: "" our own, "provider" theirs, where two may have the same
   markets?: Facet[];
   zone: string;
   reelHours: number /* int */;

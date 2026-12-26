@@ -39,11 +39,4 @@ export const data = {
   lists: () => resource('lists', api.lists, { fresh: 60 * SECOND }),
   screens: () => resource('screens', api.screens, { fresh: 10 * SECOND }),
   house: () => resource('house', api.house, { fresh: 20 * SECOND }),
-  guides: () => resource('guides', api.guides, { keep: false, fresh: 5 * SECOND }),
-  guideOptions: (key: string, words: string) =>
-    resource(`guide-options/${key}/${words}`, (o) => api.guideOptions(key, words, o), {
-      keep: false,
-      fresh: 60 * SECOND,
-    }),
-  lineLog: () => resource('line/log', (o) => api.lineLog(undefined, o), { fresh: 20 * SECOND }),
 };

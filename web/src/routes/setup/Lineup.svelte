@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, notices, session } from '../../lib/api';
+  import { notices, session } from '../../lib/api';
   import { COMMON_COUNTRIES, COMMON_LANGS, countryName, langName } from '../../lib/format/langs';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Button, Picks, Skeleton, Switch } from '../../lib/ui';
@@ -42,7 +42,7 @@
   let guides = $state(false);
   async function addGuides() {
     try {
-      const { offers } = await api.guides();
+      const { offers } = await later.guides();
       for (const o of offers) if (o.ours) await later.addGuide({ offer: o.id });
     } catch (err) {
       notices.fail(err);
