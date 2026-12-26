@@ -254,6 +254,7 @@ func (s *Store) Fetch(_ context.Context, src model.SourceID, ext string) error {
 	}
 	f.mu.Lock()
 	if !f.complete() && f.queued.IsZero() {
+		f.quitListening()
 		f.queued = time.Now()
 		f.failed = nil
 		err = f.save()
@@ -278,10 +279,8 @@ func (s *Store) lookInside(src model.SourceID, ext string) {
 // What came in for that goes again, unless some of the film was here before or somebody has begun to
 // watch it meanwhile. No other film makes room for it. line is as for OpenAt.
 func (s *Store) Glance(ctx context.Context, src model.SourceID, ext string, line func(model.Priority) (model.Grant, error)) (info model.FilmInfo, err error) {
-	s.mu.Lock()
-	had := s.at(src) != nil
-	s.mu.Unlock()
-	r, err := s.openAt(ctx, src, ext, 0, line, true)
+	had := s.has(src)
+	r, err := s.openAt(ctx, src, ext, 0, line, true, nil)
 	if err == nil {
 		info = r.Info()
 		r.Close()
@@ -289,18 +288,31 @@ func (s *Store) Glance(ctx context.Context, src model.SourceID, ext string, line
 	if had {
 		return info, err
 	}
+	return info, errors.Join(err, s.putBack(src))
+}
+
+// has says whether anything of a film is known here.
+func (s *Store) has(src model.SourceID) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.at(src) != nil
+}
+
+// putBack deletes what came in of a film for a look into it, unless somebody has begun to watch it
+// or asked for it meanwhile.
+func (s *Store) putBack(src model.SourceID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f := s.at(src)
 	if f == nil {
-		return info, err
+		return nil
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.readers) > 0 || !f.queued.IsZero() {
-		return info, err
+		return nil
 	}
-	return info, errors.Join(err, s.drop(f))
+	return s.drop(f)
 }
 
 // Unfetch takes a film off the queue. What has arrived stays.

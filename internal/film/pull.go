@@ -25,6 +25,8 @@ const (
 	calmAfter   = 10 * time.Second
 	minRun      = 1500 * time.Millisecond
 	sameStream  = 16 << 20 // this far beyond where a run stopped is a return to it
+	spare       = 4 << 20  // beyond what a listen has read, before the read waits for it
+	spareIdle   = 20 * time.Second
 	giveUpAfter = 3        // failures in a row before the line is given back between tries
 	saysNo      = 2        // failures in a row before a film nothing has come of is given up
 	lookEvery   = 16 << 20 // bytes between two looks at how full the disk is
@@ -54,6 +56,7 @@ type puller struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wake   chan struct{} // ask again now
+	done   chan struct{} // closed when it has given the line back and ended
 
 	grant    model.Grant
 	priority model.Priority // what the grant was asked for as
@@ -62,6 +65,7 @@ type puller struct {
 	// guarded
 	held    bool // the line is ours
 	reading bool
+	holding bool  // reading, and waiting until more is asked for
 	pos     int64 // the next byte to arrive
 	since   time.Time
 	from    int64                   // where this read began
@@ -84,7 +88,7 @@ type move struct {
 }
 
 func newPuller(f *file) *puller {
-	p := &puller{f: f, wake: make(chan struct{}, 1), latency: 700 * time.Millisecond}
+	p := &puller{f: f, wake: make(chan struct{}, 1), done: make(chan struct{}), latency: 700 * time.Millisecond}
 	p.ctx, p.cancel = context.WithCancel(f.s.ctx)
 	return p
 }
@@ -100,6 +104,7 @@ func (p *puller) nudge() {
 func (p *puller) run() {
 	f := p.f
 	defer f.s.wg.Done()
+	defer close(p.done)
 	flushed := time.Now()
 	for p.ctx.Err() == nil {
 		f.mu.Lock()
@@ -109,7 +114,12 @@ func (p *puller) run() {
 		}
 		at, urgent := p.target()
 		total := f.total
+		idle := f.sparing() && !f.wanted() && len(p.asks) == 0
 		f.mu.Unlock()
+		if idle {
+			p.sleep(askLater)
+			continue
+		}
 
 		if total > 0 {
 			err := p.look(total, enoughAhead/2) // not at every minute that is watched: each time is a new request
@@ -408,7 +418,17 @@ func (p *puller) steer() {
 		return
 	}
 	w := p.pick()
-	if w == nil || p.near(p.pos, w.off) {
+	if w == nil {
+		return
+	}
+	if p.near(p.pos, w.off) {
+		if p.holding {
+			p.nudge()
+		}
+		return
+	}
+	if p.holding { // no bytes are arriving to ask again
+		p.stop(errMoved)
 		return
 	}
 	now := time.Now()
@@ -454,7 +474,7 @@ func (p *puller) short() bool { return p.shortOf(enoughAhead) }
 
 func (p *puller) shortOf(ahead time.Duration) bool {
 	for _, r := range p.f.readers {
-		if r.away {
+		if r.away || r.quit != nil {
 			continue
 		}
 		if r.m == nil || p.f.ahead(r.m, r.place) < min(ahead, r.m.info.Duration-r.place) {
@@ -543,6 +563,12 @@ func (p *puller) read(from int64) (got int64, err error) {
 	buf := make([]byte, 256<<10)
 	flushed, looked := time.Now(), pos
 	for ctx.Err() == nil {
+		if p.hold(ctx, stall, pos) {
+			continue
+		}
+		if ctx.Err() != nil {
+			break
+		}
 		stall.Reset(stallLimit)
 		n, rerr := rg.Body.Read(buf)
 		if n > 0 {
@@ -622,9 +648,35 @@ func (p *puller) look(total int64, ahead time.Duration) error {
 	return nil
 }
 
+// hold waits, with the read open, while a listen has not asked for what comes next: it is to fetch
+// no more than it looks at. It says whether it waited; after spareIdle it gives the read up.
+func (p *puller) hold(ctx context.Context, stall *time.Timer, pos int64) bool {
+	f := p.f
+	f.mu.Lock()
+	p.holding = f.sparing() && !f.wanted() && pos >= f.focus+spare
+	holding := p.holding
+	f.mu.Unlock()
+	if !holding {
+		return false
+	}
+	stall.Stop()
+	t := time.NewTimer(spareIdle)
+	defer t.Stop()
+	select {
+	case <-p.wake:
+	case <-ctx.Done():
+	case <-t.C:
+		p.stop(errEnough)
+	}
+	return true
+}
+
 func (p *puller) write(d io.WriterAt, b []byte, at int64) error {
 	_, err := d.WriteAt(b, at)
-	if errors.Is(err, syscall.ENOSPC) {
+	p.f.mu.Lock()
+	brief := p.f.sparing()
+	p.f.mu.Unlock()
+	if errors.Is(err, syscall.ENOSPC) && !brief { // no film is deleted for a listen
 		if _, ok := p.f.s.room(p.f, 0, int64(len(b))+1); ok {
 			_, err = d.WriteAt(b, at)
 		}

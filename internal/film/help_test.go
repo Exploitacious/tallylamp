@@ -205,6 +205,8 @@ type provider struct {
 	fail   func(n int, from int64) error
 	grow   int64 // pretend the file is this much longer
 	broken int64 // cut connections after this many bytes
+
+	served atomic.Int64 // bytes handed out
 }
 
 func (p *provider) OpenLive(context.Context, model.SourceID) (io.ReadCloser, error) {
@@ -252,7 +254,7 @@ func (p *provider) OpenFilm(ctx context.Context, _ model.SourceID, _ string, fro
 		return nil, err
 	}
 	return &model.Range{Start: from, Total: st.Size() + grow, Type: "video/x-matroska",
-		Body: &slow{ctx: ctx, f: f, rate: p.rate, start: time.Now(), done: release, cut: broken}}, nil
+		Body: &slow{ctx: ctx, f: f, rate: p.rate, start: time.Now(), done: release, cut: broken, served: &p.served}}, nil
 }
 
 func (p *provider) seen() (opens []int64, over int) {
@@ -269,6 +271,8 @@ type slow struct {
 	sent  int64
 	done  func()
 	cut   int64
+
+	served *atomic.Int64
 }
 
 func (s *slow) Read(p []byte) (int, error) {
@@ -289,6 +293,7 @@ func (s *slow) Read(p []byte) (int, error) {
 	}
 	n, err := s.f.Read(p)
 	s.sent += int64(n)
+	s.served.Add(int64(n))
 	return n, err
 }
 

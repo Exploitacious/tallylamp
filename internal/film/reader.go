@@ -24,8 +24,10 @@ type Reader struct {
 	once   sync.Once
 
 	place time.Duration // up to where the player has asked for film; guarded by the file's lock
-	brief bool          // a glance: it reads the header and leaves
-	away  bool          // nobody has heard of the viewer for a while; guarded by the file's lock
+	brief bool          // a glance or a listen: it takes a little and leaves
+	// quit is set for a reader that listens (Listen): it ends it when somebody else wants the film.
+	quit context.CancelCauseFunc
+	away bool // nobody has heard of the viewer for a while; guarded by the file's lock
 
 	mu    sync.Mutex
 	plays []*Playback
@@ -50,22 +52,31 @@ func (s *Store) Open(ctx context.Context, src model.SourceID, ext string, line f
 // line back: with PriPerson while the viewer is short of film, with PriFetch
 // while they have plenty.
 func (s *Store) OpenAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error)) (*Reader, error) {
-	return s.openAt(ctx, src, ext, at, line, false)
+	return s.openAt(ctx, src, ext, at, line, false, nil)
 }
 
-func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), brief bool) (*Reader, error) {
+func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), brief bool, quit context.CancelCauseFunc) (*Reader, error) {
 	s.mu.Lock()
 	f, err := s.get(src, ext)
 	if err != nil {
 		s.mu.Unlock()
 		return nil, err
 	}
-	r := &Reader{f: f, line: line, place: at, brief: brief}
+	r := &Reader{f: f, line: line, place: at, brief: brief, quit: quit}
 	r.ctx, r.cancel = context.WithCancel(s.ctx)
 	f.mu.Lock()
 	s.mu.Unlock()
+	switch {
+	case quit == nil:
+		f.quitListening()
+		f.used = time.Now()
+	case len(f.readers) > 0 || !f.complete() && (!f.queued.IsZero() || f.pull != nil):
+		// Listening never touches a film that somebody watches or that is coming in.
+		f.mu.Unlock()
+		r.cancel()
+		return nil, ErrInUse
+	}
 	f.failed = nil
-	f.used = time.Now()
 	r.epoch = f.epoch
 	err = f.ensure()
 	f.readers = append(f.readers, r)
@@ -108,7 +119,9 @@ func (r *Reader) start(ctx context.Context, at time.Duration) error {
 		return err
 	}
 	r.learn(m)
-	r.head(at)
+	if r.quit == nil { // who listens goes where it needs to, and no earlier
+		r.head(at)
+	}
 	return nil
 }
 
@@ -326,7 +339,9 @@ func (r *Reader) Close() {
 		f := r.f
 		f.mu.Lock()
 		f.readers = slices.DeleteFunc(f.readers, func(x *Reader) bool { return x == r })
-		f.used = time.Now()
+		if r.quit == nil {
+			f.used = time.Now()
+		}
 		if f.total > 0 {
 			if err := f.save(); err != nil {
 				f.s.log.Warn("film: could not save when it was watched", "err", err)

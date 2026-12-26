@@ -122,6 +122,21 @@ func (f *file) tend() {
 	}
 }
 
+// sparing says that only a listen holds the film, so that no more of it is brought in than is asked
+// for. Called with the lock held.
+func (f *file) sparing() bool {
+	return len(f.readers) > 0 && !slices.ContainsFunc(f.readers, func(r *Reader) bool { return r.quit == nil })
+}
+
+// quitListening ends a listen: somebody else wants the film. Called with the lock held.
+func (f *file) quitListening() {
+	for _, r := range f.readers {
+		if r.quit != nil {
+			r.quit(ErrInUse)
+		}
+	}
+}
+
 // watched says whether somebody is in front of it. Called with the lock held.
 func (f *file) watched() bool {
 	return slices.ContainsFunc(f.readers, func(r *Reader) bool { return !r.away })
