@@ -382,6 +382,13 @@ func TestMedia(t *testing.T) {
 				t.Errorf("%s: %d, want %d", name, w.Code, code)
 			}
 		}
+		// What this server has not converted yet is not the provider's fault, and worth asking for again.
+		if w := get(dir + "7.ts"); w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "1" || !strings.Contains(w.Body.String(), "converting") {
+			t.Errorf("a part that is not converted yet: %d %v %s", w.Code, w.Header(), w.Body)
+		}
+		if w := get(dir + "8.ts"); w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "" || !strings.Contains(w.Body.String(), sayDown) {
+			t.Errorf("a part that cannot be had: %d %v %s", w.Code, w.Header(), w.Body)
+		}
 		if w := get("/m/" + strings.Repeat("A", 32) + "/index.m3u8"); w.Code != http.StatusGone {
 			t.Errorf("a made-up token: %d", w.Code)
 		}

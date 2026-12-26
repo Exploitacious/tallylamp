@@ -383,7 +383,7 @@ func (v voice) head(size int) []byte {
 }
 
 // makeVoice is the sound of a segment for screens that cannot play what came.
-func (r *Reel) makeVoice(ctx context.Context, before, s *segment, v voice, tap *tap) (*sung, error) {
+func (r *Reel) makeVoice(ctx context.Context, q *rendition, before, s *segment, v voice, tap *tap) (*sung, error) {
 	from, to := s.frames(before)
 	out := &sung{voice: v, from: float64(from * aacTicks)}
 	follows := before != nil && before.disc == s.disc && before.n == s.n-1
@@ -406,18 +406,28 @@ func (r *Reel) makeVoice(ctx context.Context, before, s *segment, v voice, tap *
 	if err != nil {
 		return nil, err
 	}
+	leave, err := r.place(ctx, &r.voices, q)
+	if err != nil {
+		return nil, err
+	}
+	defer leave()
 	out.frames, err = r.speak(ctx, append(notes, own...), v, out.from, int(to-from))
 	return out, err
 }
 
 // mendVoice makes the sound of a segment anew that has other channels further in, all of it with
 // those of its beginning. A browser is told once how many there are, and gives up when it finds others.
-func (r *Reel) mendVoice(ctx context.Context, s *segment) (*sung, error) {
+func (r *Reel) mendVoice(ctx context.Context, q *rendition, s *segment) (*sung, error) {
 	v := voice{s.in.Channels, s.in.Rate}
 	notes, err := notesOf(s, 0)
 	if err != nil {
 		return nil, err
 	}
+	leave, err := r.place(ctx, &r.voices, q)
+	if err != nil {
+		return nil, err
+	}
+	defer leave()
 	out := &sung{voice: v, from: float64(s.heard[0])}
 	out.frames, err = r.speak(ctx, notes, v, out.from, int(math.Round(float64(s.heard[1]-s.heard[0])/v.frame())))
 	return out, err

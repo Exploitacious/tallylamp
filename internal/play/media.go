@@ -123,7 +123,7 @@ func (p *Player) servePlaylist(w http.ResponseWriter, r *http.Request, s *sessio
 	if err != nil {
 		if r.Context().Err() == nil && !p.goneMeanwhile(w, s) {
 			p.log.Debug("play: playlist", "error", err)
-			mediaError(w, http.StatusServiceUnavailable, "no_picture", sayDown)
+			unavailable(w, "no_picture", err)
 		}
 		return
 	}
@@ -153,7 +153,7 @@ func (p *Player) serveSegment(w http.ResponseWriter, r *http.Request, s *session
 	case err != nil:
 		if r.Context().Err() == nil && !p.goneMeanwhile(w, s) {
 			p.log.Debug("play: segment", "error", err)
-			mediaError(w, http.StatusServiceUnavailable, "not_ready", sayDown)
+			unavailable(w, "not_ready", err)
 		}
 		return
 	}
@@ -172,6 +172,16 @@ func ServeFile(w http.ResponseWriter, r *http.Request, container string, f io.Re
 	}
 	w.Header().Set("Content-Type", t)
 	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// unavailable says that something is not to be had now, and why when that is this server's doing.
+func unavailable(w http.ResponseWriter, code string, err error) {
+	if errors.Is(err, ErrBehind) {
+		w.Header().Set("Retry-After", "1")
+		mediaError(w, ErrBehind.Status, ErrBehind.Code, ErrBehind.Message)
+		return
+	}
+	mediaError(w, http.StatusServiceUnavailable, code, sayDown)
 }
 
 func mediaError(w http.ResponseWriter, status int, code, message string) {

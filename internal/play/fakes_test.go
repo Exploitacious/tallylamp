@@ -659,7 +659,13 @@ func (r *reader) Playlist(ctx context.Context, w io.Writer) error {
 }
 
 func (r *reader) Segment(_ context.Context, name string) (io.ReadSeekCloser, error) {
-	if name != "1.ts" {
+	switch name {
+	case "1.ts":
+	case "7.ts":
+		return nil, ErrBehind
+	case "8.ts":
+		return nil, errors.New("something else")
+	default:
 		return nil, fs.ErrNotExist
 	}
 	return nopCloser{strings.NewReader("segment")}, nil

@@ -560,7 +560,9 @@ func TestJoiningWhatATelevisionWatches(t *testing.T) {
 	if n := len(shown(t, out)); math.Abs(float64(n)-50*(l.durs[at]+l.durs[at+1])) > 1 {
 		t.Errorf("%d pictures in %.2f s", n, l.durs[at]+l.durs[at+1])
 	}
-	// It goes back, and what was got ready for where it was stops when nobody else is there.
+	// It goes from the edge to the beginning, and what was got ready for where it was stops when nobody else is there.
+	other := openFor(t, r, p, laptop)
+	playlist(t, other)
 	r.mu.Lock()
 	unfinished := func(from, to int) (n int) {
 		for _, s := range rd.sh.segs[from:to] {
@@ -572,23 +574,20 @@ func TestJoiningWhatATelevisionWatches(t *testing.T) {
 		}
 		return n
 	}
-	was := rd.asks
+	was := rd.sh.segs[len(rd.sh.segs)-4]
+	rd.went(was)
 	for s := rd.sh.find(was.n + 1); s != nil; s = rd.sh.find(s.n + 1) {
 		delete(s.small, full.name)
 	}
 	rd.prepareAfter(was)
-	busy := unfinished(0, len(rd.sh.segs))
-	r.mu.Unlock()
-	other := openFor(t, r, p, laptop)
-	r.mu.Lock()
-	rd.jumped(was, rd.sh.segs[0])
-	still := unfinished(0, len(rd.sh.segs))
+	all := len(rd.sh.segs)
+	busy := unfinished(0, all)
+	rd.went(rd.sh.segs[0])
+	still := unfinished(0, all)
+	other.went(rd.sh.segs[0])
+	none := unfinished(0, all)
 	r.mu.Unlock()
 	other.Close()
-	r.mu.Lock()
-	rd.jumped(was, rd.sh.segs[0])
-	none := unfinished(0, len(rd.sh.segs))
-	r.mu.Unlock()
 	if busy == 0 || still == 0 || none != 0 {
 		t.Errorf("%d being made, %d with another browser there, %d with the TV alone", busy, still, none)
 	}
@@ -956,7 +955,7 @@ func TestStoppedAndAskedForAgain(t *testing.T) {
 		<-end
 		return 5, nil // it was done just then
 	})
-	s.halt()
+	one.halt()
 	two := r.make(s, "full", nil, func(_ context.Context, q *rendition) (int64, error) {
 		q.path = path
 		<-finish
@@ -964,12 +963,12 @@ func TestStoppedAndAskedForAgain(t *testing.T) {
 	})
 	r.mu.Unlock()
 	close(end)
-	if err := one.await(t.Context(), nil); err == nil {
+	if <-one.ready; one.err == nil {
 		t.Error("what was stopped passes for finished")
 	}
 	close(finish)
-	if err := two.await(t.Context(), nil); err != nil {
-		t.Error(err)
+	if <-two.ready; two.err != nil {
+		t.Error(two.err)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

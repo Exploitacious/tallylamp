@@ -210,7 +210,7 @@ type shelf struct {
 	retired []*segment // no longer listed, deleted soon
 	next    int64
 	disc    int64
-	readers int
+	on      []*Reader // everybody who watches something of it, live or later
 	writers int
 	live    *taps     // of the ingest that writes here, or did last
 	used    time.Time // last read or written; the archive goes by it, live by its own time

@@ -105,9 +105,7 @@ type Reel struct {
 	ctx  context.Context
 	stop context.CancelFunc
 	wg   sync.WaitGroup
-	conv chan struct{} // a place for each conversion of a segment that may run at once
 
-	hasty    atomic.Int32 // conversions beside those, which somebody waits for
 	made     atomic.Int64 // pictures of segments, to name their files
 	gpuFails atomic.Int32
 	gpuBlind atomic.Int32 // decodes of HEVC in a row that the graphics card failed
@@ -124,6 +122,8 @@ type Reel struct {
 	kept    map[string]*shelf // recordings that are open, by directory
 	bytes   int64
 	closed  bool
+
+	pictures, voices places // the conversions of segments that run, and those that wait for their turn
 }
 
 var _ model.Reel = (*Reel)(nil)
@@ -158,15 +158,16 @@ func New(cfg Config) (*Reel, error) {
 		cfg.free = diskFree
 	}
 	r := &Reel{
-		cfg:     cfg,
-		log:     cfg.Log,
-		conv:    make(chan struct{}, atOnce()),
-		changed: make(chan struct{}),
-		shelves: map[string]*shelf{},
-		ingests: map[string]*ingest{},
-		pins:    map[*Pin]struct{}{},
-		kept:    map[string]*shelf{},
-		strains: map[load]*strain{},
+		cfg:      cfg,
+		log:      cfg.Log,
+		changed:  make(chan struct{}),
+		shelves:  map[string]*shelf{},
+		ingests:  map[string]*ingest{},
+		pins:     map[*Pin]struct{}{},
+		kept:     map[string]*shelf{},
+		strains:  map[load]*strain{},
+		pictures: places{many: picturesAtOnce()},
+		voices:   places{many: voicesAtOnce()},
 	}
 	r.ctx, r.stop = context.WithCancel(context.Background())
 	if err := r.load(); err != nil {
@@ -366,8 +367,8 @@ func (r *Reel) attach(in *ingest) *Reader {
 		in.idle.Stop()
 		in.idle = nil
 	}
-	in.sh.readers++
-	rd := &Reader{r: r, sh: in.sh, in: in, born: in.sh.next}
+	rd := r.reader(in.sh)
+	rd.in, rd.born = in, in.sh.next
 	in.on = append(in.on, rd)
 	if p := in.past; p != nil {
 		rd.pin = r.pin(in.channel, p.start, p.to, in.sh)
@@ -474,7 +475,7 @@ func (r *Reel) trim(need int64, force bool) {
 	for _, sh := range r.shelves {
 		keep := sh.retired[:0]
 		for _, s := range sh.retired {
-			waits := !urgent && (sh.readers > 0 || sh.writers > 0) && now.Sub(s.gone) < retiredFor
+			waits := !urgent && (len(sh.on) > 0 || sh.writers > 0) && now.Sub(s.gone) < retiredFor
 			if s.refs > 0 || waits {
 				keep = append(keep, s)
 				continue
@@ -517,10 +518,10 @@ func (r *Reel) oldest() (*shelf, int) {
 	at := 0
 	for _, sh := range r.shelves {
 		edge := time.Time{}
-		if sh.past != 0 && (sh.writers > 0 || sh.readers > 0) {
+		if sh.past != 0 && (sh.writers > 0 || len(sh.on) > 0) {
 			continue
 		}
-		if n := len(sh.segs); n > 0 && (sh.writers > 0 || sh.readers > 0) {
+		if n := len(sh.segs); n > 0 && (sh.writers > 0 || len(sh.on) > 0) {
 			edge = sh.segs[n-1].to().Add(-edgeKept)
 		}
 		for i, s := range sh.segs {
@@ -593,9 +594,9 @@ func (r *Reel) add(in *ingest, k *cut, q *model.Quality) error {
 		in.gather() // it may have turned out to be in stereo, or in 5.1 at last
 	}
 	for _, rd := range in.on { // whoever is close to the edge will ask for it soon
-		if at := rd.asks; at != nil && at.disc == s.disc && s.start-at.start-at.dur < ahead {
+		if _, near := rd.reaches(s, 0); near {
 			if w, err := rd.way(s); err == nil {
-				r.prepare(sh, s, w, false)
+				r.prepare(sh, s, w)
 			}
 		}
 	}

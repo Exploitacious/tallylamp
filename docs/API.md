@@ -121,7 +121,8 @@ Playing, in detail:
 - `Beat.seq` begins at 1 with each session. A beat that was overtaken by a later one changes nothing.
 - When another app took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back). Send the option's `id` as `choice` with
   its `target`. `title` never repeats that the place is saved; `saved` says it.
-- `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list.
+- `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list. A part of a channel that has to be converted for this screen is waited for 9 s
+  at most; then the answer is 503 `not_ready` with `Retry-After: 1`. The work goes on meanwhile, so ask for the same part again.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.
 - `Caps.ts` asks for a channel (live, catch-up, recording) as it came: HLS whose segments are the provider's transport stream with every sound track, DVB subtitles, teletext and the ATSC caption service
   descriptor, never fragments of MP4. `interlaced`, `mpeg2`, `avc10`, `hevc`, `hevc10`, `hdr`, `ac3`, `eac3` and `mp2` say what the screen can do with it. A picture it lacks is converted, and sound it

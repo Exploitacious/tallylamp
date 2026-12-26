@@ -52,9 +52,13 @@
 // converted, and the others do not.
 //
 // It costs time to make a segment, about half of what it plays on a busy machine from 2014. So a channel that most
-// browsers cannot show is cut into segments half as long, the first answer waits for a second of picture, what comes
-// next is made ahead (ahead), what somebody waits for goes first, and when the last screen leaves, the rest is dropped.
-// Pictures are kept for an hour, so going back in what one has watched waits for nothing.
+// browsers cannot show is cut into segments half as long, the first answer waits for a second of picture, and what comes
+// next is made ahead (ahead). Pictures are kept for an hour, so going back in what one has watched waits for nothing.
+//
+// Only so many conversions run at once (places.go), and the others stand in line. What somebody waits for goes first, and
+// of that first what is for the screen that has the least left to play. Work is given up when nobody waits for
+// it and no screen that needs it is near: what one screen does, going somewhere else or away, never costs another one, or
+// a recording, what it waits for.
 //
 // When an ingest ends, whether revoked, abandoned or given up, the connection is
 // closed first, the grant is released next, and only then are the last files
@@ -148,8 +152,9 @@
 //
 //   - A second connection, for probing or anything else.
 //   - A request that waits without end: the first playlist 45 s at the very most, the
-//     next one 8 s, a converted segment 9 s. A screen that is stopped while its request waits
-//     gets the end of the list, not an error.
+//     next one 8 s, a converted segment 9 s, in line or being made (ErrBehind). A screen that is stopped
+//     while its request waits gets the end of the list, not an error.
+//   - More programs at once than the machine can run, however much is asked for.
 //   - A file name made from provider text. Channel keys are reduced and hashed;
 //     segment names are parsed as numbers and looked up.
 //   - An ffmpeg that outlives us. See process.

@@ -84,6 +84,10 @@ func (it *item) tracksKey() string {
 	return show
 }
 
+// ErrBehind: a part of a channel has to be converted for this screen, and that took longer than a request can wait. The
+// work goes on, so whoever asks again gets it, or has less to wait for.
+var ErrBehind = &Problem{http.StatusServiceUnavailable, "not_ready", "This server is still converting that part."}
+
 // CannotShow is the Code of a Problem with a source that comes in and that this screen cannot be given.
 const CannotShow = "cannot_show"
 

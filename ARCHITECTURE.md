@@ -247,7 +247,8 @@ discontinuity. The playlist covers up to the last few hours of reel.
 as pictures, teletext, and the descriptors that name them. A screen that says `ts` gets these very files and picks among the tracks by itself; `interlaced`, `mpeg2`,
 `avc10`, `hevc`, `ac3` and the like say what it can do with them. A browser gets the picture and the main sound. What a screen lacks is made for it and for nobody else:
 the sound of a segment into 5.1 or stereo AAC, its picture into progressive H.264 without HDR, one segment at a time, on request, under the same playlist, and shared by every
-screen that needs the same: two screens with different needs are still one connection. A small copy for a remote screen is made the same way. The choice is `copies.Decide`,
+screen that needs the same: two screens with different needs are still one connection. A small copy for a remote screen is made the same way. Only so many conversions
+run at once; the others stand in line, first what somebody waits for, in the order in which screens run dry, and what nobody waits for or is near is given up. The choice is `copies.Decide`,
 as for films. Only a stream without key pictures, or in a format we cannot take apart, passes through ffmpeg on its way to the segmenter. The index of a shelf says for every
 segment what is in it; one that an earlier version wrote says less, and what it does not say did not apply then, so old reels and recordings play on. What "now" means, where a player starts and how long windows behave is written down in the comment of
 `internal/live`.
