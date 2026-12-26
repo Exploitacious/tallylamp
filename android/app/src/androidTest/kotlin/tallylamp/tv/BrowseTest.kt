@@ -555,9 +555,10 @@ class BrowseTest {
         Hands.focusOn("S1 E1")
         hold()
         on("Play")
-        Hands.walk(KEYCODE_DPAD_DOWN, "Mark the whole show as")
+        val all = house.ask { title(show.key) }.seasons.flatMap { it.episodes }.all { it.seen } // it may have more than one season
+        Hands.walk(KEYCODE_DPAD_DOWN, "Mark the whole show as ${if (all) "not watched" else "watched"}")
         ok()
-        Hands.eventually("and nothing of it") { house.ask { title(show.key) }.seasons.flatMap { it.episodes }.let { e -> e.none { it.seen } || e.all { it.seen } } }
+        Hands.eventually("the whole of it") { house.ask { title(show.key) }.seasons.flatMap { it.episodes }.all { it.seen != all } }
     }
 
     @Test
