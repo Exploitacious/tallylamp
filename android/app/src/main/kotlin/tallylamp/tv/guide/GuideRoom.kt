@@ -160,7 +160,10 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     private fun sortOf(id: String): String = tv.settings.now[All.Channels.order, id].let { if (it == Order.NUMBER) "" else it.id }
     private fun nameOf(id: String) = "$id ${sortOf(id)}"
 
-    fun source(id: String): GuideSource = if (id == RECENT && all.none { it.id == RECENT }) PickedGuide(hub.client, lately) else HouseGuide(hub.client, sortOf(id))
+    /** Where lists come from. A test puts one of its own here, with more channels than any house has. */
+    internal var from: (String) -> GuideSource? = { null }
+
+    private fun source(id: String): GuideSource = from(id) ?: if (id == RECENT && all.none { it.id == RECENT }) PickedGuide(hub.client, lately) else HouseGuide(hub.client, sortOf(id))
 
     /** A list of the guide, with what was here of it last time until the house has answered. */
     fun store(id: String): GuideStore {
@@ -182,6 +185,12 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     } catch (e: IOException) {
         Log.i(TAG, "where a channel is in $id: ${e.message}")
         null
+    }
+
+    /** Nothing of any list is known any more. */
+    internal fun forget() {
+        stores.values.forEach { it.close() }
+        stores.clear()
     }
 
     /** What is here is old: it stays in sight until its successor has come. A list that is made on the box is made anew. */

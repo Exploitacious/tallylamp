@@ -46,7 +46,9 @@ class Evening {
                 val hub = tv.belongsTo(house)
                 val boot = ok(hub.client.signIn("evening-lamp", "Living room TV", "tv"))
                 hub.came(boot)
-                hub.choose(boot.profiles.first { it.name == "Sam" }.id)
+                var no: Any? = null
+                for (n in 0 until 5) no = hub.choose(boot.profiles.first { it.name == "Sam" }.id) ?: break
+                check(hub.boot.value?.profile != null) { "Sam is not let in: $no" }
             }
         }
         Hands.until("somebody is on it") { tv.hub.value?.boot?.value?.profile != null }

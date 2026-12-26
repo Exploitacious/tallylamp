@@ -19,6 +19,9 @@ import androidx.compose.ui.semantics.contentDescription
 class Drawn {
     internal var node: DrawnNode? = null
 
+    /** How often it was drawn, for the tests that count what a key costs. */
+    internal var times = 0L
+
     fun again() {
         node?.redraw()
     }
@@ -70,6 +73,7 @@ internal class DrawnNode(private var by: Drawn, private var says: () -> String, 
     }
 
     override fun ContentDrawScope.draw() {
+        by.times++
         val at = System.nanoTime()
         // The first frame of a movement is one frame long, whenever the last one was.
         val millis = if (last == 0L) 16 else ((at - last) / 1_000_000).coerceIn(1, 64)
