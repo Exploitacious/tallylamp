@@ -370,7 +370,7 @@ func (c *Catalog) build(ctx context.Context, titles *titleRows, partial bool, ch
 		c.decided = &out.Next
 	}
 	c.built = c.now()
-	c.publish(&out, keep, set, ch)
+	c.publish(&source{out: &out, live: c.live, had: old.Live.groups()}, keep, set, ch)
 	c.pub.Lock()
 	c.remember(ctx, c.current.Load())
 	c.pub.Unlock()
@@ -393,12 +393,11 @@ func (c *Catalog) build(ctx context.Context, titles *titleRows, partial bool, ch
 
 // publish makes a snapshot the current one. Its index is built first, so nobody
 // waits for it, except when there was nothing to search before.
-func (c *Catalog) publish(out *curate.Output, titles *Titles, set Settings, ch Change) {
+func (c *Catalog) publish(from *source, titles *Titles, set Settings, ch Change) {
 	c.mu.Lock()
-	c.health = out.Health
+	c.health = from.out.Health
 	c.mu.Unlock()
 	hurry := len(c.current.Load().Live.Channels) == 0
-	from := &source{out: out, live: c.live}
 	for {
 		edits := c.edits.Load()
 		s := c.snapshot(from, titles, set, c.own, c.extra, c.current.Load().shows, edits)
@@ -437,7 +436,7 @@ func (c *Catalog) republish(ch Change) {
 		out = &curate.Output{}
 	}
 	old := c.current.Load()
-	c.publish(out, old.Titles, old.Settings, ch)
+	c.publish(&source{out: out, live: c.live, had: old.from.had}, old.Titles, old.Settings, ch)
 }
 
 func (c *Catalog) registerChannels(list []model.Channel) {

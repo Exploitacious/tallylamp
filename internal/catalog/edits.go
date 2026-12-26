@@ -244,7 +244,7 @@ func numbered(auto, own []int) []int {
 }
 
 // words lays names and locks over the scopes, and puts the house's groups behind them.
-func (l *Live) words(e *Edits, cats []model.RawCategory, w *whereabouts) {
+func (l *Live) words(e *Edits, cats []model.RawCategory, had map[string]bool, w *whereabouts) {
 	place := make(map[string]int, len(cats))
 	for i, c := range cats {
 		if _, twice := place[c.Name]; !twice {
@@ -268,7 +268,7 @@ func (l *Live) words(e *Edits, cats []model.RawCategory, w *whereabouts) {
 	if e.Rules.Clean || len(e.Rules.Strip) > 0 {
 		clean = curate.GroupNames(l.groupNames(), e.Rules.Strip)
 	}
-	changed := l.follow(e, w)
+	changed := l.follow(e, had, w)
 	for i := range l.Scopes {
 		s := &l.Scopes[i]
 		s.Was = s.Name
@@ -317,11 +317,11 @@ type following struct {
 }
 
 // follow finds the scope that each change of a group is about, by its id. The provider's groups are known by their names, and one
-// that goes by another tomorrow is found by its channels: nearly all that are left of it are in one list, and that is mostly made of them.
-// Anything less is not the same group: the lock of a small one that was put into a large one would be on strangers, and of one that was
-// split half would be open. Then its channels stay locked one by one, and it is among Lost. A category's number would tell
+// that goes by another tomorrow is found by its channels: nearly all that are left of it are in one list that is new, and that is mostly made
+// of them. Anything less is not the same group: the lock of a small one that was put into a large one would be on strangers, of one that was
+// split half would be open, and one that is only away for a day would come back without. Then its channels stay locked one by one, and it is among Lost. A category's number would tell
 // less: another provider, and Dispatcharr after a rename, give numbers of their own.
-func (l *Live) follow(e *Edits, w *whereabouts) map[string]*store.GroupEdit {
+func (l *Live) follow(e *Edits, had map[string]bool, w *whereabouts) map[string]*store.GroupEdit {
 	if len(e.Groups) == 0 {
 		return nil
 	}
@@ -363,7 +363,7 @@ func (l *Live) follow(e *Edits, w *whereabouts) map[string]*store.GroupEdit {
 	}
 	for _, x := range gone {
 		here, left := sort(x)
-		if now := l.goesBy(x.Key, here); now != "" {
+		if now := l.goesBy(x.Key, here, had); now != "" {
 			take(x, now, left)
 			continue
 		}
@@ -399,15 +399,26 @@ func (l *Live) follow(e *Edits, w *whereabouts) map[string]*store.GroupEdit {
 	return on
 }
 
-// goesBy is the scope of the provider's group that has the channels of one that is not in the lists any more, "" for none.
-func (l *Live) goesBy(id string, here []int32) string {
-	if !strings.HasPrefix(id, "group:") || len(here) == 0 {
+// groups are the provider's, by their scopes.
+func (l *Live) groups() map[string]bool {
+	out := map[string]bool{}
+	for i := range l.Scopes {
+		if l.Scopes[i].Kind == "group" {
+			out[l.Scopes[i].ID] = true
+		}
+	}
+	return out
+}
+
+// goesBy is the scope of the provider's new group that has the channels of one that is not in the lists any more, "" for none.
+func (l *Live) goesBy(id string, here []int32, had map[string]bool) string {
+	if !strings.HasPrefix(id, "group:") || len(here) == 0 || had == nil {
 		return ""
 	}
 	best, like := "", 0.0
 	for i := range l.Scopes {
 		s := &l.Scopes[i]
-		if s.Kind != "group" {
+		if s.Kind != "group" || had[s.ID] {
 			continue
 		}
 		both := 0
@@ -586,6 +597,9 @@ func (s *Snapshot) Shut(key, opened string) bool {
 type source struct {
 	out  *curate.Output
 	live liveRows
+	// had are the provider's groups at the reading before this one, nil when this is no new reading: one of them is not what
+	// another is called now.
+	had map[string]bool
 }
 
 // Edited takes in what the house has just decided. When it returns the next answer has it: only
@@ -707,7 +721,7 @@ func (c *Catalog) make(version int64, from *source, titles *Titles, set Settings
 	for _, i := range parts {
 		live.lock(i)
 	}
-	live.words(e, from.live.Categories, where)
+	live.words(e, from.live.Categories, from.had, where)
 	live.byScope()
 	s := assemble(version, live, titles, g, out, set)
 	s.from, s.edits = from, e

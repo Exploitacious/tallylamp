@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -534,6 +535,37 @@ func TestALockFollowsAProvidersGroup(t *testing.T) {
 			}
 		})
 	}
+	// Its channels are in another list as well, which was there before. That is no new name for it: on the day it is back it has
+	// its lock, and until then so has each of its channels.
+	t.Run("it is away for a day, and another list has all of its channels", func(t *testing.T) {
+		w := newWorld(t)
+		for i := range 5 {
+			w.e.Channel("USA | NIGHT", fmt.Sprintf("US - PIER %d HD", i+1), 0)
+			w.e.Channel("USA | NIGHT HD", fmt.Sprintf("US - PIER %d FHD", i+1), 0)
+		}
+		w.all()
+		w.ok(w.st.EditGroup(ctx, old, nil, ptr(true)))
+		w.edited()
+		whole := w.e.Live
+		w.e.Edit(func() {
+			w.e.Live = slices.DeleteFunc(slices.Clone(whole), func(r model.RawLive) bool {
+				return strings.HasPrefix(r.Name, "US - PIER") && strings.HasSuffix(r.Name, " HD")
+			})
+		})
+		for _, when := range []string{"away", "started again"} {
+			w.read(liveList)
+			if n := w.shuts(append(locked, first)...); !slices.Equal(n, locked) || w.scope("group:USA | NIGHT HD").Locked || len(w.c.Current().Live.Lost()) != 1 {
+				t.Errorf("%s: locked %v, lost %+v", when, n, w.c.Current().Live.Lost())
+			}
+			w.open()
+			w.c.Connect(w.e)
+		}
+		w.e.Edit(func() { w.e.Live = whole })
+		w.read(liveList)
+		if !w.scope(old).Locked || w.scope("group:USA | NIGHT HD").Locked || len(w.c.Current().Live.Lost()) != 0 {
+			t.Errorf("back: %+v", w.scope(old))
+		}
+	})
 	for name, harm := range map[string]func(w *world){
 		"it is split":                     func(w *world) { move(w, category(w, "US | EAST"), 0, 1, 2); move(w, category(w, "US | WEST"), 3, 4) },
 		"it is put into a larger one":     func(w *world) { move(w, w.e.Live[0].CategoryIDs[0], 0, 1, 2, 3, 4) },

@@ -222,7 +222,7 @@ func (c *Catalog) restore(ctx context.Context, set Settings) {
 	c.reads[liveList].hash = hashOf(live.Rows)
 	c.first = head.Read.IsZero()
 	c.mu.Unlock()
-	c.publish(&out, newTitles(&out, c.now()), set, Change{Live: true, Guide: g != nil, Titles: titles != nil})
+	c.publish(&source{out: &out, live: c.live}, newTitles(&out, c.now()), set, Change{Live: true, Guide: g != nil, Titles: titles != nil})
 	// The ids of the artwork were saved with it. Telling the image service where all
 	// of it lives takes longer than reading the catalog, so that happens behind the
 	// first answers; what is asked for before is looked up one by one (FindArt).
