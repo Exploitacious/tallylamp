@@ -30,6 +30,10 @@ export class Choice {
     this.keys.clear();
     this.whole = true;
   }
+  /** Another list is on screen: single ones stay chosen, "all" does not mean this one. */
+  leave(): void {
+    if (this.whole) this.clear();
+  }
   clear(): void {
     this.keys.clear();
     this.whole = false;

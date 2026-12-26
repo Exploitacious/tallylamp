@@ -32,10 +32,10 @@
     () => ({ scope, q, bare }),
     () => load.total,
   );
-  // Another list is another question: what was ticked before is not in sight any more.
+  // What was ticked stays while somebody looks for the next one. "All" was all of the list that was there.
   $effect(() => {
     void [scope, q, bare];
-    untrack(() => (choice.clear(), load.need(0, 20)));
+    untrack(() => (choice.leave(), load.need(0, 20)));
   });
   let stale = $state(0);
   let changing = $state(false);

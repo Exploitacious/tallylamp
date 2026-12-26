@@ -45,6 +45,11 @@ describe('choosing many channels', () => {
     expect([c.count, c.has('never seen'), c.said]).toEqual([4000, true, { where: { scope: 'news', q: 'hd' } }]);
     c.toggle('b'); // begins anew: nobody meant the other 3,999
     expect([c.count, c.has('b'), c.has('a')]).toEqual([1, true, false]);
+    c.leave(); // looking for the next one keeps this one
+    expect(c.count).toBe(1);
+    c.all();
+    c.leave();
+    expect(c.count).toBe(0);
   });
 });
 
