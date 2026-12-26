@@ -23,8 +23,11 @@ import (
 const (
 	earMissing = "This server has nothing to listen with, so a movie whose file names no language stays unsorted."
 	earCannot  = "This server's processor is too old to listen with, so a movie whose file names no language stays unsorted."
-	earFailed  = "Listening kept failing and is off until the server starts again."
+	earFailed  = "Listening failed and is off until the server starts again."
 )
+
+// listenLine is how long a listen may hold the line at most.
+const listenLine = 5 * time.Minute
 
 var errLater = errors.New("app: not now")
 
@@ -123,6 +126,3 @@ func (a *App) deaf(err error) {
 	}
 	a.ear.Store(&why)
 }
-
-// listenLine is how long a listen may hold the line at most.
-const listenLine = 5 * time.Minute

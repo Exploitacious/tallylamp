@@ -474,7 +474,7 @@ func (p *puller) short() bool { return p.shortOf(enoughAhead) }
 
 func (p *puller) shortOf(ahead time.Duration) bool {
 	for _, r := range p.f.readers {
-		if r.away || r.quit != nil {
+		if r.away || r.quit != nil && r.m != nil { // who listens is not short of film once it knows where
 			continue
 		}
 		if r.m == nil || p.f.ahead(r.m, r.place) < min(ahead, r.m.info.Duration-r.place) {
@@ -668,6 +668,9 @@ func (p *puller) hold(ctx context.Context, stall *time.Timer, pos int64) bool {
 	case <-t.C:
 		p.stop(errEnough)
 	}
+	f.mu.Lock()
+	p.holding = false
+	f.mu.Unlock()
 	return true
 }
 
