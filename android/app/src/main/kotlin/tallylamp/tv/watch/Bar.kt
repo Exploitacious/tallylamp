@@ -162,6 +162,7 @@ private fun nameOf(key: PlayKey, s: TunerState, desk: WatchDesk): String {
         PlayKey.RESTART -> "Start over"
         PlayKey.RECORD -> if (desk.records(s.card?.key) != null) "Stop recording" else "Record"
         PlayKey.EPISODES -> "Episodes"
+        PlayKey.PREVIOUS -> "Back to ${s.session?.prev?.let { it.sub.ifEmpty { it.title } }.orEmpty()}"
         PlayKey.NEXT -> "Next: ${s.session?.next?.let { it.sub.ifEmpty { it.title } }.orEmpty()}"
         PlayKey.SUBTITLES -> "Subtitles: ${subtitlesNow(player)}"
         PlayKey.SOUND -> "Sound: ${soundNow(tv)}"

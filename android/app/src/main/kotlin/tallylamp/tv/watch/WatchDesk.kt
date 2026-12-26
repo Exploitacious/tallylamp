@@ -59,7 +59,7 @@ import tallylamp.tv.kit.Icon
 /** What can be pressed beside Play. For a channel, and then for a film. */
 enum class PlayKey(val icon: Icon) {
     LIVE(Icon.TV), PLAY(Icon.PLAY), BACK(Icon.BACK_10), AHEAD(Icon.AHEAD_30), RESTART(Icon.RESTART), RECORD(Icon.RECORD),
-    EPISODES(Icon.SHOWS), NEXT(Icon.NEXT), SUBTITLES(Icon.CAPTIONS), SOUND(Icon.AUDIO), SPEED(Icon.SPEED), PICTURE(Icon.SHAPE), VERSION(Icon.QUALITY), ABOUT(Icon.INFO), TV(Icon.TV),
+    EPISODES(Icon.SHOWS), PREVIOUS(Icon.PREV), NEXT(Icon.NEXT), SUBTITLES(Icon.CAPTIONS), SOUND(Icon.AUDIO), SPEED(Icon.SPEED), PICTURE(Icon.SHAPE), VERSION(Icon.QUALITY), ABOUT(Icon.INFO), TV(Icon.TV),
 }
 
 /** One tile of the row of recent channels. */
@@ -375,7 +375,12 @@ class WatchDesk(private val tv: Tv) {
                 else -> back(s)
             }
             Action.MENU -> if (!hidden && over.row == BarRow.BUTTONS) gone() else bar(BarRow.BUTTONS)
-            Action.CHANNEL_UP, Action.CHANNEL_DOWN -> if (title) bar(BarRow.PLAY) else {
+            // The keys that say so go from episode to episode; those of channels mean nothing here.
+            Action.CHANNEL_UP, Action.CHANNEL_DOWN -> if (title) when {
+                run.key == Key.NEXT && s.session?.next != null -> tuner?.next(taken = true)
+                run.key == Key.PREVIOUS && s.session?.prev != null -> tuner?.before()
+                else -> bar(BarRow.PLAY)
+            } else {
                 over = Over()
                 return watching(run.action, run, s)
             }
@@ -549,6 +554,7 @@ class WatchDesk(private val tv: Tv) {
         return listOfNotNull(
             PlayKey.RESTART to true, PlayKey.PLAY to true,
             (PlayKey.EPISODES to true).takeIf { session?.kind == "episode" },
+            (PlayKey.PREVIOUS to true).takeIf { session?.prev != null },
             (PlayKey.NEXT to true).takeIf { session?.next != null },
             PlayKey.SUBTITLES to true, PlayKey.SOUND to true, PlayKey.SPEED to true, PlayKey.PICTURE to true,
             (PlayKey.VERSION to true).takeIf { versions(s).size > 1 },
@@ -621,6 +627,7 @@ class WatchDesk(private val tv: Tv) {
             PlayKey.RESTART -> tuner?.startOver()
             PlayKey.RECORD -> tv.keeping.press()
             PlayKey.EPISODES -> sheet(WatchSheet.EPISODES)
+            PlayKey.PREVIOUS -> tuner?.before()
             PlayKey.NEXT -> tuner?.next(taken = true)
             PlayKey.SUBTITLES -> sheet(WatchSheet.SUBTITLES)
             PlayKey.SOUND -> sheet(WatchSheet.SOUND)

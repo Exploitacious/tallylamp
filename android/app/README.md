@@ -65,9 +65,10 @@ What holds on every page:
   objects and about 130 drawings a frame at rest, and at most 24 words laid out in one frame while a key is held.
 - **State that is read while drawing** (marks, what is on, ticks) is Compose state and draws itself anew. State that is read by a page composes it, so a cursor is none.
 - **A new setting of the guide** is read in the painter's constructor or in `GuideDesk.adjust`.
-- **A new entry of a menu** is one `Doing` in `Menus.kt`: `programEntries`, `channelEntries` or `groupEntries`. It is then in the guide and over the picture alike.
+- **A new entry of a menu** about a program or a channel is one line in core (`browse/Menus.kt`) and one in `Where.does` (`guide/Menus.kt`); it is then in the guide, over the picture, on Home and in a search alike. One about a
+  group is a `Doing` in `groupEntries`.
 - **What was changed here** is said with `Hub.did("favorites")`: the house tells the other screens, and not the one it came from.
-- **Undo.** The first press down after something was taken away goes to Undo. A page that is not driven by focus sets `notices.reachable` and gives it focus with `notices.doing`.
+- **Undo.** The first press down after something was taken away goes to Undo (`Notices.offers`). The guide, which is not driven by focus, asks that itself and gives the keys back with `lets`.
 
 ## A page of rows
 
@@ -84,7 +85,7 @@ fun NewestPage() = Browsing {                                       // what was 
 }
 ```
 
-- **Holding OK** is `acts.menu(card)`: what it offers is `Menus` in core, with a test for each kind of card. A mark is shown in the frame of the press (`Marks`), told to the house, and taken back with its words when it says no.
+- **Holding OK** is `acts.menu(card)`: what it offers is `Menus` in core, with a test for each kind of thing. A card of a channel or a program has the menu it has in the guide (`GuideMenu` with an `OnPage`). A mark is shown in the frame of the press (`Marks`), told to the house, and taken back with its words when it says no.
   What takes something away waits for Undo; the first Down after it goes there.
 - **What changes while somebody looks** goes through `Settle` (core): words and progress change, what is gone goes, what is new waits at the end of its row.
 - **A long list** is a `WallList` over `LongList` (core): it asks for the pages around what is in sight and forgets the rest, so 91,000 titles are a few hundred cards.
@@ -102,24 +103,30 @@ one. A slot goes with its page.
 `watch/WatchDesk` holds everything that lies over the picture and says what each key does there; there is one for as long as the process lives (`tv.watch`), and the page only draws it. Its rules without Android are
 in `core/watch`. The bar has a focus of its own and not Compose's: a press is a new value of `Over`, so it is answered before anything is drawn, and can be tried on the JVM.
 
-What other pages can use from there:
+## One way to do one thing
+
+What can be done with something is written once, so that it is called the same and does the same wherever it is met:
 
 | | |
 |---|---|
-| `ProgramSheet(channel, start)` | the page of one program at the right: what it is, what can be done with it, other airings. In a sheet: `tv.sheets.show("program") { ProgramSheet(card, start) }` |
-| `ChannelsOver(at, close)` | the hook for the channel list over the picture. What stands there is a plain list; the guide's own takes its place, and has the keys by `TakesKeys(Place.CHANNELS, Layer.OVER)` |
-| `Digits(s)` | a channel's number as it is typed, with what it can become |
-| `tv.watch.records(…)`, `endRecording`, `recordings` | begins and ends a recording, says so, and knows what runs |
-| `tv.watch.prefer { … }` | changes what a person takes to every screen (Prefs): seen at once, and taken back when the house says no |
-| `HouseAsks` | is on every page already (`Shell`): another person wants the line, a recording is due, "Still watching?" |
+| what a menu offers, in which words | `Menus` in `core/browse`, for a program, a channel, a film or a show, a game, a recording |
+| a program or a channel, from any page | `GuideMenu`, `ComingSheet`, `ProgramSheet`, `ProgramsSheet` with a `Where`: the guide and the lists over the picture are one (`GuideDesk`), every other page is `OnPage(tv, hub)` |
+| recordings and reminders | `tv.keeping`: what there is (`all`, `told`, `marks`), and `press`, `record`, `unrecord`, `remind`, `forgetReminder`. Nobody else asks the house for them |
+| the star of a channel | `hub.star(card)`, `hub.isFavorite(card)` |
+| what goes with a person to every screen | `hub.prefer { it.copy(…) }`: seen at once, and taken back when the house says no |
+| something was changed here | `hub.did("favorites")`: the house tells the other screens, and not the one it came from |
+| times and amounts in words | `Say` in `core/words` |
+| a sentence in passing | `tv.notices.say(…)`: a whole sentence, which gets its full stop there |
+| what asks something in the corner by itself | `CornerDesk` (`frame/Corner.kt`): another person who wants the line, a reminder. How somebody gets to it is the same for all of them |
+| the line is in use | `LineQuestion` |
 
 Whatever comes up by itself never takes a key that was meant for something else: for the first 0.8 s it hears none, and what stands first in it leaves everything as it is.
 
 ## Recordings and reminders
 
-What can be done about a recording, and in which words it is said, is `tv.keeping` (`recordings/Keeping.kt`), from any page: `record(channel, program)`, `record(key, start, stop, title)`, `stops(recording)`, `ownTime(OwnTime.of(card, program, says))`
-for the form of a time of one's own, `show(rule = …)` for a show by its rule, `remind(card, start, title)` and `remindAt(card)`. How recordings are sorted, what a child is not offered and what the forms send is in
-`tallylamp.core.keep`, tested without a TV.
+What can be done about a recording, and in which words it is said, is `tv.keeping` (`recordings/Keeping.kt`), from any page: `press(channel, program)` for the record key, `record(key, start, stop, title)`, `unrecord(recording)`,
+`ownTime(OwnTime.of(card, program, says))` for the form of a time of one's own, `show(rule = …)` for a show by its rule, `remind(key, start, title)` and `remindAt(card)`. How recordings are sorted, what a child is not offered and what the
+forms send is in `tallylamp.core.keep`, tested without a TV.
 
 A reminder is the house's; when it rings is the box's own alarm, set anew with every change (`reminders` on the event stream), at the start of the box and every half hour. `tallylamp.core.remind` decides which card is due and what
 happens when nobody answers. With "And then: the channel changes" it changes as the program begins, never minutes before, and never when somebody else would lose the picture.

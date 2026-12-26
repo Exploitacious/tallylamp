@@ -18,6 +18,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   copies, its episodes by season with marks up to any of them, who is in it and when it is on TV; Events is a board by hour with a person's teams in front; Search goes by voice or by letters and keeps its answers in their order; My list has what is
   kept and the history by day. The picture goes on small on every one of them ([android/app/README.md](android/app/README.md)).
 - Search also finds what is over and can still be played ("From the archive"), as far back as its channel keeps it and a week at most, in the browser and on the TV. Pressing it plays that showing from its start.
+- In the TV app a thing has one menu wherever it is met: a program or a channel offers the same on Home, in a search and over the picture as in the guide, in the same words, with a way from there to where it stands in the guide. A
+  recording, a reminder or a star that is made or taken back in one place is so in all of them with the press. A program from the past can be kept as a recording, Next and Previous go from episode to episode, and what asks something in the
+  corner (another person, a reminder) is reached the same way each time and never takes a key that was meant for something else.
 - The TV app has its recordings: what runs, what is to come and what stands in its way, shows with their rule, single ones and missed ones with the reason. OK plays, also from the start of what is still being recorded. A time of one's own, once or
   on chosen days, a show by its name, changing, stopping, keeping and deleting several at once are all done with the remote, and what goes away can be taken back for six seconds.
 - The TV app reminds: a card over what plays, over another app where the box allows that, and out of sleep when somebody wants it. It can change the channel by itself as the program begins, never when that would stop somebody else.

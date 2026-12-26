@@ -19,9 +19,10 @@
 | `tallylamp.core.house` | the server at one address: `HouseClient` (routes, answers, sign-in), `EventLink` (what the house tells without being asked), `pairing` (letting a screen in with a code) |
 | `tallylamp.core.settings` | everything that can be chosen on a screen, once, with its words (`All`), and how that is kept in step with the house (`SettingsKeeper`) |
 | `tallylamp.core.pages` | where somebody can be, the rules of Back (`Pages`), and how the app comes up (`Start`) |
-| `tallylamp.core.watch` | what lies over the full picture, without its drawing: the rows of the bar and which of their things has the focus, the line of time, a key that is held on it, facts and times in words, the sleep timer, what comes after a film |
-| `tallylamp.core.browse` | what the pages of films, games and search go by, as rules without a screen: what a card's menu offers, what keeps still, the next episode, a wall's filters, sentence and dial, a night of games as a board, search from letter to letter, and times in words |
-| `tallylamp.core.keep` | recordings: how they are shelved, what can be done with each, times of one's own, and all times and amounts in words (`Says`) |
+| `tallylamp.core.watch` | what lies over the full picture, without its drawing: the rows of the bar and which of their things has the focus, the line of time, a key that is held on it, facts in words, the sleep timer, what comes after a film |
+| `tallylamp.core.browse` | what the pages of films, games and search go by, as rules without a screen: what the menu of every kind of thing offers (`Menus`, also for the guide), what keeps still, the next episode, a wall's filters, sentence and dial, a night of games as a board, and search from letter to letter |
+| `tallylamp.core.words` | times, days, lengths and amounts in words (`Say`), as the web app writes them |
+| `tallylamp.core.keep` | recordings: how they are shelved, what can be done with each, and times of one's own |
 | `tallylamp.core.remind`, `locks` | when a reminder's card is due and whether the channel may change by itself; what stands before the settings |
 | `tallylamp.core.guide` | the guide without its drawing: the cursor, what is in sight, the pages that are here and those that are asked for (`GuideGrid` puts them together), groups, marks, what OK and Left come to, the copy on the box |
 | `tallylamp.core.keys`, `display` | what a key means, which mode a television should be in |
