@@ -33,17 +33,7 @@ export const data = {
   search: (query: string, all = false) =>
     resource(`search${q({ q: query, all })}`, (o) => api.search(query, all, o), { fresh: 60 * SECOND }),
   recordings: () => resource('recordings', api.recordings, { keep: 'later', fresh: 20 * SECOND }),
-  series: () => resource('series', api.series, { keep: 'later', fresh: 60 * SECOND }),
-  history: () => resource('history', (o) => api.history(undefined, o), { keep: 'later', fresh: 20 * SECOND }),
-  reminders: () => resource('reminders', api.reminders, { keep: 'later', fresh: 60 * SECOND }),
   lists: () => resource('lists', api.lists, { fresh: 60 * SECOND }),
   screens: () => resource('screens', api.screens, { fresh: 10 * SECOND }),
   house: () => resource('house', api.house, { fresh: 20 * SECOND }),
-  guides: () => resource('guides', api.guides, { keep: false, fresh: 5 * SECOND }),
-  guideOptions: (key: string, words: string) =>
-    resource(`guide-options/${key}/${words}`, (o) => api.guideOptions(key, words, o), {
-      keep: false,
-      fresh: 60 * SECOND,
-    }),
-  lineLog: () => resource('line/log', (o) => api.lineLog(undefined, o), { fresh: 20 * SECOND }),
 };

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { api, invalidate, notices, session } from '../lib/api';
+  import { invalidate, notices, session } from '../lib/api';
+  import { later } from '../lib/api/later';
   import { clockTime, place, span as length } from '../lib/format/time';
   import { player } from '../lib/player';
   import { Hold, momentAt, partOf, programPieces, type Span } from '../lib/player/scrub';
@@ -111,7 +112,7 @@
     if (!channel) return;
     busy = true;
     try {
-      await api.record({
+      await later.record({
         channel,
         start: Math.floor(a),
         stop: Math.ceil(b),

@@ -48,7 +48,7 @@ func (b *Browse) Airing(ctx context.Context, who model.Viewer, name string, limi
 	v.s.Guide.Find(name, v.at.Add(-26*time.Hour).Unix(), func(id string, p model.Program) {
 		for _, i := range v.s.Following(id) {
 			c := &v.s.Live.Channels[i]
-			if v.s.Live.ChannelReach(int(i)) > v.p.reach || v.p.hides(c) || v.forAdults(c.Key) ||
+			if v.s.Live.ChannelReach(int(i)) > v.p.reach || v.shut(int(i)) || v.p.hides(c) || v.forAdults(c.Key) ||
 				c.Type == model.Local && !v.p.fav[c.Key] && text.Fold(c.Market) != text.Fold(v.s.Settings.Market) {
 				continue
 			}

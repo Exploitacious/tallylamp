@@ -280,6 +280,10 @@ type Viewer struct {
 	// Addr is the address of the screen, or of an app's device. It never leaves the server, and is
 	// empty when it would not tell one device from another.
 	Addr string `json:"-"`
+	// Shut: what the house locked is closed to them, because nobody typed a grown-up's PIN on this
+	// screen. Opened is one channel that is open there all the same.
+	Shut   bool   `json:"-"`
+	Opened string `json:"-"`
 }
 
 // SameBox says that an app outside runs on the very box of a screen that comes first. Whoever sits in

@@ -137,7 +137,7 @@ the connection to the engine (`internal/app/playback_source.go`) asks for the nu
 A channel without a country is `c:int:...`; an event whose day the provider did not give is `e:undated:...`.
 Keys are derived from cleaned text, never from engine ids. Every row a person decided on keeps its key **and** the source ids it stood for. When a
 sync makes a key vanish and its sources now sit under one new key, an alias is recorded and every lookup follows it; when they split, the row
-goes to a short "needs a look" list instead of guessing. Two groups that would land on one key with different posters stay apart. An adult can
+goes to a short "needs a look" list instead of guessing. Only a lock and a place in a group of the house go to every part. Two groups that would land on one key with different posters stay apart. An adult can
 overrule the curator from the details sheet ("Not the same", "Same as"); those decisions are applied before the rules.
 
 ## Keeping the catalog
@@ -173,6 +173,19 @@ first, about two a second after a short burst, kept for 20 hours (shows) or 21 d
 While nobody watches or records, the house asks about titles by itself (`internal/catalog/filler.go`): one question every 4 s, what people keep first, then what is new and well known in
 their languages, what is labelled 4K before the rest, 1,500 a day at most, with longer and longer rests when the engine has trouble. It uses no media connection, but an engine may pass the question on to the provider. What was told is laid
 over the lists at their next reading, so the walls and the search know it too; genres stay as the lists have them, because they decide what a child may see.
+
+**What the house changes** (`internal/catalog/edits.go`, `store/edits.go`). A name, a number, a logo, a guide offset or a lock is a row beside the lists, by the key of the channel, and laid over the curator's channels every time a
+snapshot is made: `Live.Channels` is what people see, `Live.Plain` the same without it. Nothing is written over, so the original is one press away, a better curator changes everything nobody touched, and a channel that was
+in no list for a week finds its changes when it is back. Two changed channels that become one keep both changes, the one whose key it is first. A change is one step in the store (`Store.Together`): what is refused has changed nothing. What must not depend on a name somebody gave goes by `Plain`: how far a child sees, and which extra guide fits. A change is in the next answer: a new
+snapshot shares the titles and the guide with the last one and takes the milliseconds the live half costs (`Catalog.Edited`); the search goes by the old index until a new one is made behind it.
+Per house: names, numbers, logos, guide offset and guide source, locks, the shared groups with their channels, names and order of all groups. Per person: favorites, own lists, what is hidden, the order of the groups they see, and how
+each list is sorted, also by hand. An own number wins; the channel that had it takes the one that has become free, and whoever asked for it is told.
+
+**Locks** (`internal/auth/locks.go`). What the house locked needs a grown-up's PIN on every screen that is not one grown-up's own. `model.Viewer.Shut` says so for a request, `Snapshot.Shut` for a key, and every
+answer that names a program asks both; a test walks through all routes (`internal/app/edits_test.go`). A refusal carries the key a PIN is to be typed for, and the test for that sends what a pad sends (`locks_test.go` there). What
+plays has the right it was begun with, and hands it to a session that goes on with the same thing on the same screen (`play.goesOn`); sentences for somebody go by how their screen is now (`play.asNow`).
+A lock is on more than what is in the lists today. `Snapshot.Shut` knows the locked channels that are away, and the provider's groups are known by their channels, which are kept with every group the house changed (`Live.follow`): the
+same channels under another name are the same group, and where nobody can say which one it is now, each of its channels stays locked. A game of yesterday and a recording that was deleted go by the rows they were on. How long a PIN is good for, and whether the app and the settings ask for one, belongs to the screen.
 
 **What only the file knows** (`internal/app/glances.go`). Of the foreign films and shows that a list calls English and says no more about, a third have English sound or subtitles and some have neither. From one to seven at night, after ten calm
 minutes, the house opens them one by one, the best known first, reads the header (`film.Store.Glance`) and lets go. It claims the line with the lowest priority, so whoever wants to watch takes it at once. 25 s lie between two, 400 is the most for a night, and five
@@ -341,7 +354,7 @@ behind it. A stop closes the provider's connection first, saves every place, tel
 
 ## Data
 
-- `/data/tallylamp.db`: SQLite, WAL. People and their choices, observed quality, settings, the last snapshot.
+- `/data/tallylamp.db`: SQLite, WAL. People and their choices, what the house changed about its channels with the pictures it gave them, observed quality, settings, the last snapshot.
 - `/data/img`: resized artwork, safe to delete.
 - `/data/guides`: extra program guides as they came, safe to delete.
 - `/data/app`: `tallylamp.apk`, the TV app somebody copied there for screens to install. Empty by default.

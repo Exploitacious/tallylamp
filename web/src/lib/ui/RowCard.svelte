@@ -42,7 +42,7 @@
   );
   const line = $derived.by(() => {
     if (sub !== undefined) return sub;
-    if (card.kind === 'channel') return on ? on.title : 'No listings';
+    if (card.kind === 'channel') return on ? on.title : card.lock === 'shut' ? 'Locked' : 'No listings';
     if (card.kind === 'program' || card.kind === 'event')
       return [
         card.sub,

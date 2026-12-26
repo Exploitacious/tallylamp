@@ -289,7 +289,7 @@
         <span class="t-label what">
           {#if p && programs().records(c.key, p.s, p.e)}<span class="lamp"></span>{/if}
           {#if p && programs().reminded(c.key, p.s)}<Icon name="bellOn" size={0.875} />{/if}
-          <span class="cut">{p?.t ?? (s.known ? 'No listings' : '\u00a0')}</span>
+          <span class="cut">{p?.t ?? (s.known ? (c.lock === 'shut' ? 'Locked' : 'No listings') : '\u00a0')}</span>
         </span>
         {#if on && p}<span class="bar"><Progress value={through(p.s, p.e, now)} hue /></span>{/if}
         {#if s.next}<span class="t-small ink-3 num cut">{short(s.next.s)} {s.next.t}</span>{/if}

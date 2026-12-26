@@ -34,6 +34,7 @@ import { file, filmPlaylist, livePlaylist, LOOPS, pastPlaylist, piece, subtitles
 import { hash, slug } from './rand.ts';
 import { PEOPLE } from './people.ts';
 import { DEFAULTS, formerPlace, id, room, type Playing, type Room, type Settings } from './state.ts';
+import { editRoutes, houseScopes, laid, laidDetail, refuseShut } from './edits';
 import { factsOf, guideOf, GUIDES } from './guides';
 import { follows } from './languages.ts';
 import { TASTE, tasteOf } from './taste.ts';
@@ -670,6 +671,7 @@ export type Route = [method: string, path: RegExp, run: (c: Call, a: string, b: 
 const ROUTES: Route[] = [
   ...PEOPLE,
   ...TITLES,
+  ...editRoutes,
   ...GUIDES,
   ...TASTE,
   ['GET', /^prefs$/, (c) => c.room.prefs],
@@ -684,8 +686,8 @@ const ROUTES: Route[] = [
       ask: tasteOf(c.room).from < 5,
     }),
   ],
-  ['GET', /^scopes$/, (c) => c.room.scopes()],
-  ['GET', /^guide$/, guide],
+  ['GET', /^scopes$/, (c) => [...c.room.scopes(), ...houseScopes(c.room)]],
+  ['GET', /^guide$/, (c) => laid(c.room, guide(c))],
   ['GET', /^channels\/([^/]+)\/program$/, program],
   [
     '*',
@@ -704,7 +706,7 @@ const ROUTES: Route[] = [
       const ch = findChannel(key);
       if (!ch) throw notHere('That channel');
       const t = now();
-      return {
+      return laidDetail(c.room, {
         card: c.room.mark(channelCard(ch)),
         channel: ch.model,
         // Labels lie: the one that says 4K is often the worst of them.
@@ -717,7 +719,7 @@ const ROUTES: Route[] = [
         schedule: schedule(ch, t - Math.max(0.25, ch.model.catchup) * 86_400, t + 4 * 86_400),
         guide: guideOf(c.room, key, ch.model.name, allChannels.indexOf(ch)),
         reel: [{ from: new Date((t - 1700) * 1000).toISOString(), to: new Date(t * 1000).toISOString() }],
-      };
+      });
     },
   ],
   [
@@ -942,7 +944,14 @@ const ROUTES: Route[] = [
       NO_CONTENT
     ),
   ],
-  ['POST', /^play$/, play],
+  [
+    'POST',
+    /^play$/,
+    (c) => {
+      refuseShut(c.room, (c.body.target as { key?: string } | undefined)?.key ?? '');
+      return play(c);
+    },
+  ],
   [
     'POST',
     /^play\/([^/]+)\/beat$/,

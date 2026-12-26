@@ -27,6 +27,7 @@ var (
 	_ keep.Guide    = Playable{}
 	_ play.Chooser  = Playable{}
 	_ play.Guardian = Playable{}
+	_ play.Warden   = Playable{}
 )
 
 // Playable returns play.Catalog and keep.Guide.
@@ -129,6 +130,9 @@ func (p Playable) Allowed(profile, key string) bool {
 	defer cancel()
 	return p.c.Browse.Allowed(ctx, profile, key)
 }
+
+// Shut reports whether something is locked and closed on a viewer's screen.
+func (p Playable) Shut(who model.Viewer, key string) bool { return p.c.Browse.Shut(who, key) }
 
 // OpenAt reports whether a profile may watch what a channel shows at a moment.
 func (p Playable) OpenAt(profile, channel string, at time.Time) (bool, time.Time) {

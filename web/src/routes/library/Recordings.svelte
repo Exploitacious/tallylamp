@@ -1,6 +1,7 @@
 <script lang="ts">
   import { play, playCard } from '../../lib/actions';
   import { data, marks, session, type Recording, type Series } from '../../lib/api';
+  import { laterData } from '../../lib/api/later';
   import { clock } from '../../lib/clock.svelte';
   import { ago, dayName, left, midway, through, when } from '../../lib/format/time';
   import { many, size } from '../../lib/format/words';
@@ -15,7 +16,7 @@
 
   let { recordings }: { recordings: Recording[] } = $props();
 
-  const rules = data.series();
+  const rules = laterData.series();
   // Free space is for adults: it comes with the settings of the house.
   const house = $derived(session.kid ? undefined : data.house());
   const now = $derived(clock.minute);
@@ -225,7 +226,7 @@
                   label="Take {r.card.title} off the list"
                   size="s"
                   tabindex={-1}
-                  onclick={() => remove(r)}
+                  onclick={() => void remove(r)}
                 />{/if}
             </li>
           {/each}

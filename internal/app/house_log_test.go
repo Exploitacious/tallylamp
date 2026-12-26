@@ -65,4 +65,14 @@ func TestTheHouseLog(t *testing.T) {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}
+	// A game goes by its channel as well: that is what may be locked, and the game is in no list tomorrow.
+	const game, slot = "e:20261226:harbor-tide", "c:us:slot-1"
+	if e := entry(model.LineUse{Title: "Harbor at Tide", Key: game, Channel: slot}, on); e.Key != game || e.Channel != slot {
+		t.Errorf("%+v", e)
+	}
+	for want, c := range map[string]model.Claim{slot: {Key: game, Channel: slot}, "m:dune-2021": {Key: "m:dune-2021"}} {
+		if got := cameAfter(model.LineStatus{Ended: []model.LineEnd{{By: sam, For: c, At: time.Now()}}}); got != want {
+			t.Errorf("after it came %q, want %q", got, want)
+		}
+	}
 }

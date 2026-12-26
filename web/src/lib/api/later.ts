@@ -1,3 +1,4 @@
+import { resource } from './cache.svelte';
 import { BASE, call, del, get, post, put, type CallOptions } from './client';
 import type * as T from './types';
 
@@ -29,6 +30,18 @@ export const later = {
   addProfile: (p: T.ProfileRequest, o?: CallOptions) => post<T.Profile>('profiles', p, o),
   saveProfile: (pid: string, p: T.ProfileRequest, o?: CallOptions) => put<T.Profile>(`profiles/${id(pid)}`, p, o),
   removeProfile: (pid: string, o?: CallOptions) => del<void>(`profiles/${id(pid)}`, o),
+  record: (r: T.RecordRequest, o?: CallOptions) => post<T.Recording>('recordings', r, o),
+  guides: (o?: CallOptions) => get<T.Guides>('guides', undefined, o),
+  /** What of the guides a channel could follow; with words, what they find. */
+  guideOptions: (k: string, words: string, o?: CallOptions) =>
+    get<T.GuideOption[]>(`channels/${key(k)}/guide`, words ? { q: words } : undefined, o),
+  lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
+  history: (before?: number, o?: CallOptions) => get<T.History>('history', { before }, o),
+  series: (o?: CallOptions) => get<T.Series[]>('series', undefined, o),
+  reminders: (o?: CallOptions) => get<T.Reminder[]>('reminders', undefined, o),
+  push: (o?: CallOptions) => get<T.PushState>('push', undefined, o),
+  savePush: (p: T.PushRequest, o?: CallOptions) => put<void>('push', p, o),
+  dropPush: (o?: CallOptions) => del<void>('push', o),
   prefs: (o?: CallOptions) => get<T.Prefs>('prefs', undefined, o),
   /** Which variant is tried first; without a source the picture decides again. */
   setFirst: (k: string, source: string | undefined, o?: CallOptions) =>
@@ -70,6 +83,28 @@ export const later = {
     c === undefined
       ? del<void>(`channels/${key(k)}/guide`, o)
       : put<void>(`channels/${key(k)}/guide`, c ?? { guide: '', id: '' }, o),
+
+  // What the house changes about its channels. The PIN that opens a lock is asked for by `call`.
+  unlock: (u: T.Unlock) => post<T.Locks>('unlock', u),
+  relock: () => del<T.Locks>('unlock'),
+  setLocks: (screen: string, l: Partial<T.LockRules>) => put<T.LockRules>(`screens/${id(screen)}/locks`, l),
+  changeChannel: (k: string, c: T.ChannelChange) =>
+    put<T.ChannelsChanged>(`channels/${key(k)}`, c, { deadline: 30_000 }),
+  restoreChannel: (k: string) => del<T.ChannelsChanged>(`channels/${key(k)}`),
+  changeChannels: (c: T.ChannelsChange) => post<T.ChannelsChanged>('channels/edit', c, { deadline: 60_000 }),
+  channelEdits: () => get<T.ChannelEdits>('channels/edits'),
+  groups: () => get<T.Groups>('groups'),
+  setGroupRules: (r: T.GroupRules) => put<T.Groups>('groups', r),
+  previewGroups: (r: T.GroupRules) => post<T.GroupName[]>('groups/preview', r),
+  addGroup: (g: T.GroupChange) => post<T.Group>('groups', g),
+  changeGroup: (g: string, c: T.GroupChange) => put<T.Group>(`groups/${key(g)}`, c),
+  dropGroup: (g: string) => del<void>(`groups/${key(g)}`),
+  chooseScope: (s: string, c: T.ScopeChoice) => put<void>(`scopes/${key(s)}`, c),
+  hideMany: (keys: string[], hidden: boolean) => put<void>('hidden', { keys, hidden }),
+  hidden: () => get<T.Hidden>('hidden'),
+  matchBrought: (text: string) => post<T.BringMatch>('bring/match', { text }, { deadline: 60_000 }),
+  bring: (b: T.Brought) => put<void>('bring', b),
+
   clearLog: (o?: CallOptions) => del<void>('line/log', o),
   health: (o?: CallOptions) => get<T.Health>('health', undefined, o),
   /** Replaces everybody and what they saved. `file` is what `exportUrl` gave. */
@@ -78,3 +113,25 @@ export const later = {
 
 /** A link that downloads what the household saved. */
 export const exportUrl = () => `${BASE}api/export`;
+
+/** A route asks for a grown-up's PIN (`call`): whether somebody typed it, and it is worth asking the route again. */
+export const asked = async (err: T.ErrorBody, method: string, body: unknown): Promise<boolean> =>
+  (await import('../pin')).asked(err, method, body);
+
+const SECOND = 1000;
+/** Answers that only the settings and a channel's page ask for: like `data`, loaded with those. */
+export const laterData = {
+  reminders: () => resource('reminders', later.reminders, { keep: 'later', fresh: 60 * SECOND }),
+  series: () => resource('series', later.series, { keep: 'later', fresh: 60 * SECOND }),
+  history: () => resource('history', (o) => later.history(undefined, o), { keep: 'later', fresh: 20 * SECOND }),
+  guides: () => resource('guides', later.guides, { keep: false, fresh: 5 * SECOND }),
+  guideOptions: (key: string, words: string) =>
+    resource(`guide-options/${key}/${words}`, (o) => later.guideOptions(key, words, o), {
+      keep: false,
+      fresh: 60 * SECOND,
+    }),
+  lineLog: () => resource('line/log', (o) => later.lineLog(undefined, o), { fresh: 20 * SECOND }),
+  groups: () => resource('scopes/groups', later.groups, { keep: false, fresh: 5 * SECOND }),
+  channelEdits: () => resource('scopes/edits', later.channelEdits, { keep: false, fresh: 5 * SECOND }),
+  hidden: () => resource('scopes/hidden', later.hidden, { keep: false, fresh: 5 * SECOND }),
+};

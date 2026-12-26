@@ -130,7 +130,7 @@ func (v *view) dayEnd() int64 {
 func (v *view) games() []int32 {
 	out := make([]int32, 0, len(v.s.Live.Events))
 	for i := range v.s.Live.Events {
-		if e := &v.s.Live.Events[i]; !e.Stale && len(e.Feeds) > 0 && v.s.Live.EventReach(i) <= min(v.p.reach, catalog.Family) {
+		if e := &v.s.Live.Events[i]; !e.Stale && len(e.Feeds) > 0 && v.s.Live.EventReach(i) <= min(v.p.reach, catalog.Family) && !v.shutKey(e.Key) {
 			out = append(out, int32(i))
 		}
 	}
@@ -196,6 +196,9 @@ func (v *view) planned() []api.Recording {
 func (v *view) eventCard(i int32, planned []api.Recording) api.EventCard {
 	e := &v.s.Live.Events[i]
 	c := api.EventCard{Event: *e, State: stateOf(e, v.now), Follow: v.follows(e)}
+	if v.who.Shut && v.who.Opened != e.Key && slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return v.shutKey(f.Channel) }) {
+		c.Feeds = slices.DeleteFunc(slices.Clone(e.Feeds), func(f model.Feed) bool { return v.shutKey(f.Channel) })
+	}
 	if !e.Start.IsZero() {
 		c.Begins, c.Ends = e.Start.Unix(), e.Stop.Unix()
 	}

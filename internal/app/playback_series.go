@@ -7,6 +7,7 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/keep"
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/play"
 )
 
 // This file is the routes about series: shows that are recorded again and again.
@@ -34,7 +35,7 @@ func (p *Playback) seriesRoutes(s *api.Server) {
 		}
 		return p.dressed(me)(p.keep.EditSeries(ctx, me, id, q, h24))
 	}))
-	s.Handle("DELETE /api/series/{id}", p.byID(func(ctx context.Context, id int64) error { return p.keep.RemoveRule(ctx, id) }))
+	s.Handle("DELETE /api/series/{id}", p.byID(p.keep.RemoveRule))
 	s.Handle("POST /api/series/{id}/record", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		id, err := number(r)
 		if err != nil {
@@ -94,6 +95,9 @@ func (p *Playback) dressed(me model.Viewer) func(api.Series, error) (api.Series,
 
 func (p *Playback) channelCard(me model.Viewer, channel string) api.Card {
 	if c, ok := p.c.Catalog.Card(me.Profile, channel); ok {
+		if w, watched := p.c.Catalog.(play.Warden); watched && w.Shut(me, channel) {
+			c = api.Veil(c)
+		}
 		return c
 	}
 	return api.Card{Key: channel, Kind: "channel", Title: "A channel that is gone"}
@@ -110,7 +114,7 @@ func (p *Playback) clock24(ctx context.Context, me model.Viewer) bool {
 // same.
 func (p *Playback) findSeries(w http.ResponseWriter, r *http.Request, who api.Who) error {
 	me := who.Viewer()
-	out := p.c.Catalog.FindShows(me.Profile, r.URL.Query().Get("q"))
+	out := p.c.Catalog.FindShows(me, r.URL.Query().Get("q"))
 	for i := range out.Shows {
 		for _, x := range p.keep.Rules() {
 			if x.Channel == out.Shows[i].Channel.Key && keep.SameShow(x.Title, out.Shows[i].Title) {

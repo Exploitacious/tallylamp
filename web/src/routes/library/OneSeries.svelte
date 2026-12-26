@@ -75,15 +75,14 @@
         done.length > 0 && {
           label: `Delete ${many(done.length, 'watched episode')}`,
           icon: 'trash',
-          run: () => removeAll(done, group.title),
+          run: () => void removeAll(done, group.title),
         },
         s && {
           label: 'Stop recording this show',
           note: 'What is here stays',
           icon: 'stop',
           run: () => {
-            endSeries(s);
-            router.go(router.href('library', { tab: 'recordings' }));
+            void endSeries(s).then((over) => over && router.go(router.href('library', { tab: 'recordings' })));
           },
         },
       ],

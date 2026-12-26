@@ -118,6 +118,9 @@ export async function call<R>(
     if (res.ok) return data as R;
     if (res.status === 409 && /^play(?:\/[^/]+\/seek)?$/.test(path)) throw new ConflictError(data as T.Conflict);
     const err = (data as T.Error | undefined)?.error;
+    // A grown-up's PIN is all it takes: asked for here, so that whoever asked just gets the answer.
+    if (err?.code.includes('lock') && (await (await import('./later')).asked(err, method, body)))
+      return await call<R>(method, path, query, body, opts, headers);
     throw new ApiError(
       res.status,
       err?.code ?? `http_${res.status}`,
@@ -144,12 +147,16 @@ export const put = <R>(path: string, body?: unknown, o: CallOptions = {}) => cal
 export const del = <R>(path: string, o: CallOptions = {}) => call<R>('DELETE', path, undefined, undefined, o);
 
 export interface GuideQuery {
+  /** Only channels without listings. */
+  bare?: boolean;
   scope: string;
   offset?: number;
   limit?: number;
   from?: number;
   hours?: number;
   q?: string;
+  /** `q` is for names, numbers and cities, and not for what is on. */
+  names?: boolean;
 }
 export interface BrowseQuery {
   /** What is in the file, in a copy the person understands. */
@@ -186,7 +193,7 @@ export interface Reminder {
 
 export const api = {
   /** `home`: with the answer the first screen shows, so that opening is one question. */
-  boot: (home = false, o?: CallOptions) => get<T.Boot>('boot', home ? { with: 'home' } : undefined, o),
+  boot: (home = false, start?: boolean) => get<T.Boot>('boot', { with: home && 'home', start }),
   signOut: (o?: CallOptions) => post<void>('signout', undefined, o),
   chooseProfile: (req: T.SelectProfile, o?: CallOptions) => post<T.Boot>('profile', req, o),
   savePrefs: (p: T.Prefs, o?: CallOptions) => put<T.Prefs>('prefs', p, o),
@@ -205,7 +212,6 @@ export const api = {
     get<T.TitlePage>(`titles/${key(k)}`, { on: await (await able()).capsWords() }, o),
   search: (q: string, all = false, o?: CallOptions) => get<T.Results>('search', { q, all }, o),
   library: (o?: CallOptions) => get<T.Library>('library', undefined, o),
-  history: (before?: number, o?: CallOptions) => get<T.History>('history', { before }, o),
 
   setFavorite: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`favorites/${key(k)}`, undefined, o) : del<void>(`favorites/${key(k)}`, o),
@@ -218,22 +224,16 @@ export const api = {
   setFollow: (team: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
   remind: (k: string, r: Reminder, o?: CallOptions) => put<void>(`reminders/${key(k)}`, r, o),
-  push: (o?: CallOptions) => get<T.PushState>('push', undefined, o),
-  savePush: (p: T.PushRequest, o?: CallOptions) => put<void>('push', p, o),
-  dropPush: (o?: CallOptions) => del<void>('push', o),
-  reminders: (o?: CallOptions) => get<T.Reminder[]>('reminders', undefined, o),
   forgetReminder: (k: string, o?: CallOptions) => del<void>(`reminders/${key(k)}`, o),
   setHidden: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`hidden/${key(k)}`, undefined, o) : del<void>(`hidden/${key(k)}`, o),
   lists: (o?: CallOptions) => get<T.Scope[]>('lists', undefined, o),
+  removeList: (list: string, o?: CallOptions) => del<void>(`lists/${id(list)}`, o),
   addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
   saveList: (list: string, name: string, keys: string[], o?: CallOptions) =>
     put<T.Scope>(`lists/${id(list)}`, { name, keys }, o),
-  removeList: (list: string, o?: CallOptions) => del<void>(`lists/${id(list)}`, o),
 
   recordings: (o?: CallOptions) => get<T.Recording[]>('recordings', undefined, o),
-  record: (r: T.RecordRequest, o?: CallOptions) => post<T.Recording>('recordings', r, o),
-  series: (o?: CallOptions) => get<T.Series[]>('series', undefined, o),
 
   /**
    * Throws `ConflictError` when someone else has the line. The grant itself may take a few seconds. A screen has one session, so
@@ -252,11 +252,6 @@ export const api = {
   answer: (prompt: string, option: string, o?: CallOptions) => post<void>(`prompts/${id(prompt)}`, { option }, o),
   screens: (o?: CallOptions) => get<T.Screen[]>('screens', undefined, o),
   house: (o?: CallOptions) => get<T.House>('house', undefined, o),
-  guides: (o?: CallOptions) => get<T.Guides>('guides', undefined, o),
-  /** What of the guides a channel could follow; with words, what they find. */
-  guideOptions: (k: string, words: string, o?: CallOptions) =>
-    get<T.GuideOption[]>(`channels/${key(k)}/guide`, words ? { q: words } : undefined, o),
-  lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
 };
 /** Address of an image at the width it is shown. */
 export const WIDTHS = [96, 160, 240, 360, 500, 780, 1280] as const;

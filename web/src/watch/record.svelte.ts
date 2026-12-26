@@ -1,9 +1,9 @@
-import { api, data, invalidate, notices, session, type Recording, type RecordRequest } from '../lib/api';
+import { data, invalidate, notices, session, type Recording, type RecordRequest } from '../lib/api';
+import { later } from '../lib/api/later';
 import { clockTime, span as length } from '../lib/format/time';
 import { player } from '../lib/player';
 import type { MenuItems } from '../lib/ui';
 import { stage } from './stage.svelte';
-import { later } from '../lib/api/later';
 
 /** Recording from the player: what is on, every episode of it, or a part of what was. */
 export function running(list: Recording[] | undefined): Recording | undefined {
@@ -20,7 +20,7 @@ export const canRecord = () =>
 const h24 = () => session.prefs.clock24;
 
 function send(r: RecordRequest, done: string): void {
-  api.record(r).then(
+  later.record(r).then(
     (rec) => {
       // It can be stopped from this moment on, not from when the list has been read again.
       data.recordings().patch((all) => [rec, ...all.filter((x) => x.id !== rec.id)]);

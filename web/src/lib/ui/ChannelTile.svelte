@@ -50,7 +50,7 @@
     </span>
     <span class="what">
       <span class={['t-label', program && card.on?.next ? 'cut' : 'cut-2']}>
-        {program?.title ?? (card.on ? 'Between programs' : 'No listings')}
+        {program?.title ?? (card.on ? 'Between programs' : card.lock === 'shut' ? 'Locked' : 'No listings')}
       </span>
       {#if program}<span class="t-small ink-2 cut">
           {program.next ? `Then ${program.next}` : program.stop ? left(program.stop - now) : 'Just started'}

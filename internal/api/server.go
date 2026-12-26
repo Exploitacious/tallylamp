@@ -83,6 +83,12 @@ type Parts struct {
 	SourceChanged func(store.Source)
 	// Regrouped is called after an adult corrects the curator.
 	Regrouped func()
+	// Locked reports whether the house locked anything, and Shut whether a channel, a game or a
+	// recording is locked and closed on the viewer's screen.
+	Locked func() bool
+	Shut   func(v model.Viewer, key string) bool
+	// Imported is called after everything people decided was replaced by a file.
+	Imported func(ctx context.Context) error
 	// Push tells screens things while Tallylamp is closed on them; nil: nobody is told.
 	Push PushService
 	// Expires is when the provider subscription ends; zero when nobody has said.
@@ -132,6 +138,13 @@ type Who struct {
 	Away    bool         // from outside the house network
 	Token   *store.Token // another program with a key; Profile is then whoever made it
 	Box     string       // the address of the screen, when it names that one device
+
+	// Locks (locks.go): what the house locked is closed to them, but for one channel; a PIN has
+	// opened the settings; the app waits for one, and Profile is nil.
+	Shut   bool
+	Opened string
+	Door   bool
+	Closed bool
 }
 
 // SignedIn reports a signed-in screen.
@@ -154,7 +167,7 @@ func (w Who) Sees() string {
 
 // Viewer is Who as the other packages name people.
 func (w Who) Viewer() model.Viewer {
-	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box}
+	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box, Shut: w.Shut, Opened: w.Opened}
 	if w.Profile != nil {
 		v.Profile, v.Name = w.Profile.ID, w.Profile.Name
 	}
@@ -243,6 +256,7 @@ func New(c Config) (*Server, error) {
 	s.householdRoutes()
 	s.dataRoutes()
 	s.outsideRoutes()
+	s.lockRoutes()
 	return s, nil
 }
 
@@ -463,17 +477,24 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request, client auth.Cl
 	if renew {
 		s.setCookie(w, client, cookie.Value)
 	}
-	if d.Profile != "" {
-		p, err := s.st.Profile(r.Context(), d.Profile)
+	return who, s.pick(r.Context(), &who)
+}
+
+// pick reads who is on the screen, and what is open to them.
+func (s *Server) pick(ctx context.Context, who *Who) error {
+	who.Profile = nil
+	if id := who.Screen.Profile; id != "" {
+		p, err := s.st.Profile(ctx, id)
 		switch {
 		case errors.Is(err, store.ErrNotFound):
 		case err != nil:
-			return who, err
+			return err
 		default:
 			who.Profile = &p
 		}
 	}
-	return who, nil
+	s.known(who)
+	return nil
 }
 
 func (s *Server) setCookie(w http.ResponseWriter, client auth.Client, token string) {
@@ -512,14 +533,21 @@ func (s *Server) permit(r *http.Request, level Level, who Who) error {
 		return nil
 	case !who.SignedIn():
 		return auth.ErrSignedOut
-	case level == NeedScreen, level == NeedNoKid && who.Profile == nil:
+	case who.Closed && r.Pattern != "POST /api/unlock":
+		// A closed app waits for its PIN even for data belonging to the screen itself.
+		return errClosed
+	case level == NeedScreen:
+		return nil
+	case level == NeedNoKid && who.Profile == nil:
 		return nil
 	case level == NeedNoKid && !who.Adult():
 		return errNeedAdult
 	case who.Profile == nil:
 		return errNeedProfile
-	case level == NeedAdult && !who.Adult():
+	case (level == NeedAdult || level == NeedSettings) && !who.Adult():
 		return errNeedAdult
+	case level == NeedSettings && who.Screen.Locks.Settings && !who.Door:
+		return ErrDoor
 	}
 	return nil
 }

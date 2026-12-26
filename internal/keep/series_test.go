@@ -326,7 +326,7 @@ func TestPeopleOverruleASeries(t *testing.T) {
 		if err != nil || r.Series != s.ID {
 			t.Fatalf("%+v, %v", r, err)
 		}
-		if err := d.k.Remove(t.Context(), s.Coming[0].ID); err != nil {
+		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID); err != nil {
 			t.Fatal(err)
 		}
 		d.guided(plain, late23(1, 0, again), late23(2, 10), late23(3, 0))
@@ -351,7 +351,7 @@ func TestPeopleOverruleASeries(t *testing.T) {
 		if _, err := d.k.AddSeries(t.Context(), sam, api.SeriesRule{Channel: plain, Title: "Late Lamp"}, false); err == nil {
 			t.Error("the same show twice")
 		}
-		if err := d.k.RemoveRule(t.Context(), s.ID); err != nil || len(d.story()) != 0 {
+		if err := d.k.RemoveRule(t.Context(), sam, s.ID); err != nil || len(d.story()) != 0 {
 			t.Errorf("after ending it %v %v", d.story(), err)
 		}
 	})

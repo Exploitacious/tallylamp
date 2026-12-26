@@ -17,6 +17,7 @@ import (
 //   - there is always at least one adult profile;
 //   - while there is a child's profile or a child's screen, every adult profile
 //     has a PIN, so a child can't switch to one;
+//   - while the house locked something, or a screen asks for a PIN, some adult has one (locks.go);
 //   - which screen asks for a PIN depends on its trust (see needsPIN);
 //   - five wrong tries lock the PIN on that screen, longer each time. Other screens
 //     go on working, or a child could lock a grown-up out of the whole house;
@@ -38,6 +39,8 @@ var (
 	errNoProfile = refuse(http.StatusNotFound, "no_such_profile", "That profile isn't here anymore.")
 	errNeedPINs  = refuse(http.StatusConflict, "adults_need_pins",
 		"While there is a child's profile or screen, every adult profile needs a PIN, so a child can't switch to one.")
+	errLocks = refuse(http.StatusConflict, "locks_need_pin",
+		"Something here is locked, and this is the last PIN that opens it. Take the locks off first, or give another adult a PIN.")
 	errLastAdult = refuse(http.StatusConflict, "last_adult", "Keep at least one adult profile.")
 	errKidFirst  = refuse(http.StatusConflict, "kids_screen", "A kid's screen can't be the one that always comes first.")
 )
@@ -110,7 +113,7 @@ func (s *Service) apply(ctx context.Context, p *store.Profile, e ProfileEdit, ot
 }
 
 // check applies the household rules to a proposed set of profiles.
-func check(profiles []store.Profile, kidScreen bool) error {
+func check(profiles []store.Profile, kidScreen, locks bool) error {
 	adults, open, kids := 0, 0, 0
 	for _, p := range profiles {
 		switch {
@@ -128,6 +131,9 @@ func check(profiles []store.Profile, kidScreen bool) error {
 	}
 	if open > 0 && (kids > 0 || kidScreen) {
 		return errNeedPINs
+	}
+	if locks && open == adults {
+		return errLocks
 	}
 	return nil
 }
@@ -171,7 +177,11 @@ func (s *Service) SaveProfile(ctx context.Context, id string, e ProfileEdit) (st
 	} else {
 		profiles[at] = p
 	}
-	if err := check(profiles, kidScreen); err != nil {
+	locks, err := s.st.AsksPIN(ctx)
+	if err != nil {
+		return p, err
+	}
+	if err := check(profiles, kidScreen, locks); err != nil {
 		return p, err
 	}
 	if id == "" {
@@ -192,7 +202,11 @@ func (s *Service) DeleteProfile(ctx context.Context, id string) error {
 	if at < 0 {
 		return errNoProfile
 	}
-	if err := check(slices.Delete(profiles, at, at+1), kidScreen); err != nil {
+	locks, err := s.st.AsksPIN(ctx)
+	if err != nil {
+		return err
+	}
+	if err := check(slices.Delete(profiles, at, at+1), kidScreen, locks); err != nil {
 		return err
 	}
 	return s.st.DeleteProfile(ctx, id)
@@ -223,7 +237,7 @@ func (s *Service) EditScreen(ctx context.Context, id, name, trust string, first 
 		if err != nil {
 			return d, err
 		}
-		if err := check(profiles, true); err != nil {
+		if err := check(profiles, true, false); err != nil {
 			return d, err
 		}
 		d.Trust = trust
@@ -295,7 +309,11 @@ func (s *Service) SelectProfile(ctx context.Context, d store.Device, id, pin str
 			return err
 		}
 	}
-	return s.st.SetDeviceProfile(ctx, d.ID, target.ID)
+	if err := s.st.SetDeviceProfile(ctx, d.ID, target.ID); err != nil {
+		return err
+	}
+	_, err = s.Relock(ctx, d) // what a PIN opened was for whoever was here
+	return err
 }
 
 // locked refuses for a while, on this screen or on all where stranger's PIN was never right.
@@ -357,17 +375,22 @@ func (c pinCounts) open(target store.Profile, owners []store.Profile, now time.T
 // has none. A wrong one counts against target on that screen, and against everybody it was
 // held against who never had theirs right there. Callers hold s.people.
 func (s *Service) tryPIN(ctx context.Context, screen string, target store.Profile, pin string, profiles []store.Profile) error {
+	owners := []store.Profile{target}
+	if target.PINHash == "" {
+		owners = withPIN(profiles)
+	}
+	if len(owners) == 0 {
+		return refuse(http.StatusForbidden, "pin_unset", "An adult profile needs a PIN before this screen can switch.")
+	}
+	return s.checkPIN(ctx, screen, target, owners, pin)
+}
+
+// checkPIN holds a PIN against those of owners and counts a wrong one against target.
+func (s *Service) checkPIN(ctx context.Context, screen string, target store.Profile, owners []store.Profile, pin string) error {
 	now := s.now()
 	counts, err := s.pinCounts(ctx, screen)
 	if err != nil {
 		return err
-	}
-	owners := []store.Profile{target}
-	if target.PINHash == "" {
-		owners = slices.DeleteFunc(slices.Clone(profiles), func(p store.Profile) bool { return p.Kind != store.Adult || p.PINHash == "" })
-	}
-	if len(owners) == 0 {
-		return refuse(http.StatusForbidden, "pin_unset", "An adult profile needs a PIN before this screen can switch.")
 	}
 	open, shut := counts.open(target, owners, now)
 	if len(open) == 0 {
@@ -436,7 +459,7 @@ func (s *Service) rightPIN(ctx context.Context, screen string, target, owner sto
 	}
 	if owner.ID == target.ID {
 		mine = store.PINTries{}
-	} else if err := s.st.SetPINTries(ctx, screen, target.ID, store.PINTries{}); err != nil {
+	} else if err := s.st.SetPINTries(ctx, screen, target.ID, store.PINTries{Known: counts.here[target.ID].Known}); err != nil {
 		return err
 	}
 	mine.Known = true

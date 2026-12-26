@@ -59,6 +59,8 @@ func (v *view) sift(id string) ([]int32, bool) {
 			keys[i] = it.Key
 		}
 		return pick(keys), true // also a hidden one: they asked for it by name
+	case id == recentScope:
+		return slices.DeleteFunc(pick(v.p.recent), func(i int32) bool { return v.s.Live.Channels[i].Adult }), true
 	case id == "hidden":
 		var out []int32
 		for i := range v.s.Live.Channels {
@@ -91,7 +93,7 @@ func (v *view) sift(id string) ([]int32, bool) {
 	if !ok || v.p.reach == catalog.Kids && strings.HasPrefix(id, "group:") {
 		return nil, false
 	}
-	list := v.visible(all, strings.HasPrefix(id, "group:"))
+	list := v.visible(all, strings.HasPrefix(id, "group:") || strings.HasPrefix(id, "house:"))
 	return list, len(list) > 0 || v.p.reach == catalog.Everyone // an empty list with a name would tell a kid what it is of
 }
 
@@ -99,7 +101,7 @@ func (v *view) sift(id string) ([]int32, bool) {
 // what they may not see. The lists somebody made themselves, and those of what is left out, are
 // whole already (ok false: there is no other way to see them). The rest is as scope has it.
 func (v *view) whole(id string) (list []int32, ok bool) {
-	if id == "fav" || id == "hidden" || id == otherLanguages || strings.HasPrefix(id, "list:") {
+	if ownOrder(id) || id == "hidden" || id == otherLanguages {
 		return nil, false
 	}
 	all, ok := v.s.Scope(id)
@@ -124,20 +126,33 @@ const (
 	sortWatched = "watched"
 )
 
+// recentScope is the list of the channels this person watched last, recentShown of them at most.
+const (
+	recentScope = "recent"
+	recentShown = 60
+)
+
+// ownOrder: lists that are in an order somebody or something gave them, and are sorted no other way.
+func ownOrder(id string) bool {
+	return id == "fav" || id == recentScope || strings.HasPrefix(id, "list:")
+}
+
 // ordered puts a list in the order asked for.
 func (v *view) ordered(ctx context.Context, scope string, list []int32, by string) ([]int32, error) {
 	if by == "" || by == sortNumber {
 		return list, nil
 	}
 	all, known := v.s.Order(by)
-	if !known && by != sortWatched {
+	if !known && by != sortWatched && by != store.ByHand {
 		return nil, bad("The guide has no such order.")
 	}
-	if scope == "fav" || strings.HasPrefix(scope, "list:") {
+	switch {
+	case ownOrder(scope):
 		return list, nil
-	}
-	if by == sortWatched {
+	case by == sortWatched:
 		return v.byWatched(ctx, list)
+	case by == store.ByHand:
+		return v.byHand(scope, list), nil
 	}
 	in := make([]bool, len(v.s.Live.Channels))
 	for _, i := range list {
@@ -150,6 +165,64 @@ func (v *view) ordered(ctx context.Context, scope string, list []int32, by strin
 		}
 	}
 	return out, nil
+}
+
+// byHand puts the channels somebody put in order first, in that order; the rest stay as they were,
+// newcomers among them.
+func (v *view) byHand(scope string, list []int32) []int32 {
+	left := make([]bool, len(v.s.Live.Channels))
+	for _, i := range list {
+		left[i] = true
+	}
+	out := make([]int32, 0, len(list))
+	for _, i := range v.handMade(scope) {
+		if left[i] {
+			left[i] = false
+			out = append(out, i)
+		}
+	}
+	for _, i := range list {
+		if left[i] {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// handMade is where the channels are that somebody put in order, found once for a snapshot: there
+// may be thousands.
+func (v *view) handMade(scope string) []int32 {
+	v.p.mu.Lock()
+	defer v.p.mu.Unlock()
+	if v.p.handOf != v.s {
+		v.p.handAt, v.p.handOf = map[string][]int32{}, v.s
+	}
+	at, ok := v.p.handAt[scope]
+	if !ok {
+		for _, k := range v.p.hand[scope] {
+			if i, ok := v.s.ChannelAt(v.s.Resolve(k)); ok {
+				at = append(at, int32(i))
+			}
+		}
+		v.p.handAt[scope] = at
+	}
+	return at
+}
+
+// favsFirst puts favorites in front of a list, or leaves only them.
+func (v *view) favsFirst(list []int32, only bool) []int32 {
+	out, rest := make([]int32, 0, len(list)), make([]int32, 0, len(list))
+	for _, i := range list {
+		if v.p.fav[v.s.Live.Channels[i].Key] {
+			out = append(out, i)
+		} else {
+			rest = append(rest, i)
+		}
+	}
+	if only {
+		return out
+	}
+	return append(out, rest...)
 }
 
 // byWatched puts the channels this person watched first, most watched first; the rest stay as
@@ -177,7 +250,7 @@ func (v *view) watchedSeconds(ctx context.Context) (map[int]float64, error) {
 	v.p.mu.Lock()
 	defer v.p.mu.Unlock()
 	if v.p.secs == nil {
-		secs, err := v.b.st.ChannelSeconds(ctx, v.p.id)
+		secs, err := v.b.st.ChannelSeconds(ctx, v.p.id, v.p.prefs.WatchedFrom)
 		if err != nil {
 			return nil, fmt.Errorf("browse: reading what a person watched: %w", err)
 		}
@@ -210,49 +283,6 @@ func (v *view) visible(all []int32, every bool) []int32 {
 	return out
 }
 
-// Scopes is the guide's rail.
-func (b *Browse) Scopes(ctx context.Context, who model.Viewer) ([]api.Scope, error) {
-	v, err := b.view(ctx, who)
-	if err != nil {
-		return nil, err
-	}
-	count := func(id string) int {
-		list, _ := v.scope(id)
-		return len(list)
-	}
-	out := []api.Scope{{ID: "fav", Name: "Favorites", Kind: "personal", Count: count("fav")}}
-	var rest []api.Scope
-	for i := range v.s.Live.Scopes {
-		sc := &v.s.Live.Scopes[i]
-		if sc.Kind == "group" && v.p.groups[strings.TrimPrefix(sc.ID, "group:")] {
-			continue
-		}
-		n := count(sc.ID)
-		if n == 0 {
-			continue
-		}
-		x := api.Scope{ID: sc.ID, Name: sc.Name, Kind: sc.Kind, Count: n, Hue: sc.Hue}
-		if sc.Kind == "lineup" {
-			out = append(out, x)
-		} else {
-			rest = append(rest, x)
-		}
-	}
-	for _, l := range v.p.lists {
-		id := "list:" + strconv.FormatInt(l.ID, 10)
-		out = append(out, api.Scope{ID: id, Name: l.Name, Kind: "personal", Count: count(id)})
-	}
-	if n := count(otherLanguages); n > 0 {
-		rest = append(rest, api.Scope{ID: otherLanguages, Name: "Other languages", Kind: "personal", Count: n})
-	}
-	if len(v.p.hidden)+len(v.p.groups) > 0 {
-		if n := count("hidden"); n > 0 {
-			rest = append(rest, api.Scope{ID: "hidden", Name: "Hidden", Kind: "personal", Count: n})
-		}
-	}
-	return append(out, rest...), nil
-}
-
 // ---- what somebody hid ----
 
 // Hidden names the channels and groups a person hid, so that they can be brought back. What
@@ -273,16 +303,15 @@ func (b *Browse) Hidden(ctx context.Context, who model.Viewer) (*api.Hidden, err
 			if v.p.reach == catalog.Kids {
 				continue
 			}
-			g := api.HiddenGroup{Key: it.Key, Name: name}
-			all, _ := v.s.Scope(it.Key)
-			for _, i := range all {
-				if v.s.Live.ChannelReach(int(i)) <= v.p.reach {
-					g.Count++
-				}
-			}
-			if g.Count > 0 || v.p.reach == catalog.Everyone {
-				out.Groups = append(out.Groups, g)
-			}
+			out.Groups = append(out.Groups, v.hiddenList(it.Key, it.Key, name)...)
+			continue
+		}
+		if id, ok := strings.CutPrefix(it.Key, "scope:"); ok {
+			out.Groups = append(out.Groups, v.hiddenList(it.Key, id, cmp.Or(it.Snap.Title, id))...)
+			continue
+		}
+		if kind, slug, _ := strings.Cut(it.Key, ":"); kind == "films" || kind == "shows" {
+			out.Groups = append(out.Groups, api.HiddenGroup{Key: it.Key, Name: cmp.Or(it.Snap.Title, first(genreNames[slug], slug))})
 			continue
 		}
 		if !strings.HasPrefix(it.Key, "c:") {
@@ -306,6 +335,24 @@ func (b *Browse) Hidden(ctx context.Context, who model.Viewer) (*api.Hidden, err
 	return out, nil
 }
 
+// hiddenList is a list of the guide that somebody hid, by the name it goes by; nothing when there
+// is nothing in it for this person.
+func (v *view) hiddenList(key, scope, name string) []api.HiddenGroup {
+	g := api.HiddenGroup{Key: key, Name: name}
+	if x := v.s.ScopeOf(scope); x != nil {
+		g.Name = x.Name
+		for _, i := range x.Channels {
+			if v.s.Live.ChannelReach(int(i)) <= v.p.reach {
+				g.Count++
+			}
+		}
+	}
+	if g.Count == 0 && v.p.reach != catalog.Everyone {
+		return nil
+	}
+	return []api.HiddenGroup{g}
+}
+
 // ---- the guide ----
 
 // GuideAsk is a window onto the guide.
@@ -316,8 +363,11 @@ type GuideAsk struct {
 	From   int64
 	Hours  float64
 	Words  string
-	Sort   string // "" or "number": the list's own order; "name", "provider", "added", "watched"
+	Sort   string // "": as this person sorts it; "number": the list's own order; "numbers", "name", "provider", "added", "watched", "hand"
 	All    bool   // also what their languages and what they hid would leave out
+	Favs   string // "first": favorites in front, "only", "mixed": as they come; "": as this person has it
+	Bare   bool   // only channels without listings
+	Names  bool   // Words are looked for in the names, numbers and cities of channels, and not in what is on
 }
 
 // listed is the channels of a list as it was asked for, and how many of them their languages and
@@ -333,8 +383,21 @@ func (v *view) listed(ctx context.Context, q GuideAsk) (list []int32, held int, 
 		}
 		held = len(all) - len(list)
 	}
-	list, err = v.ordered(ctx, q.Scope, list, q.Sort)
-	return list, held, err
+	if list, err = v.ordered(ctx, q.Scope, list, cmp.Or(q.Sort, v.p.sorts[q.Scope])); err != nil {
+		return nil, 0, err
+	}
+	switch {
+	case q.Favs == "only":
+		list = v.favsFirst(list, true)
+	case !ownOrder(q.Scope) && (q.Favs == "first" || q.Favs == "" && v.p.prefs.FavsFirst):
+		list = v.favsFirst(list, false)
+	case q.Favs != "" && q.Favs != "first" && q.Favs != "mixed":
+		return nil, 0, bad("Favorites come first, mixed with the others, or alone.")
+	}
+	if q.Bare {
+		list = slices.DeleteFunc(slices.Clone(list), func(i int32) bool { return v.s.EPG(int(i)) != "" || v.s.Live.Channels[i].Type == model.SlotChan })
+	}
+	return list, held, nil
 }
 
 const (
@@ -369,7 +432,7 @@ func (v *view) ask(ctx context.Context, q *GuideAsk) (asked, error) {
 	out := asked{list: list, to: q.From + int64(min(q.Hours, guideLong)*3600), held: held}
 	out.version = v.version(list) // before the words: what they find changes with the hours asked for
 	if words := strings.Fields(text.Fold(q.Words)); len(words) > 0 {
-		out.list = v.filter(list, words, q.From, out.to)
+		out.list = v.filter(list, words, q.Names, q.From, out.to)
 	}
 	return out, nil
 }
@@ -483,29 +546,34 @@ func (v *view) rows(list []int32, from, to int64) ([]api.GuideChannel, [][]model
 	rows := v.s.Guide.Window(ids, from, to)
 	v.veilAll(rows...)
 	for k, i := range list {
-		if c := &v.s.Live.Channels[i]; c.Type == model.SlotChan {
+		if v.shut(int(i)) {
+			rows[k] = []model.Program{}
+		} else if c := &v.s.Live.Channels[i]; c.Type == model.SlotChan {
 			rows[k] = v.slotRow(c.Key, from, to)
 		}
 	}
 	return channels, rows
 }
 
-// filter keeps the channels whose name holds the words, or that show something in
+// filter keeps the channels whose name holds the words, or, unless only names count, that show something in
 // the window whose title does. Names come first.
-func (v *view) filter(list []int32, words []string, from, to int64) []int32 {
+func (v *view) filter(list []int32, words []string, names bool, from, to int64) []int32 {
 	n := -1
 	if len(words) == 1 {
 		if k, err := strconv.Atoi(words[0]); err == nil {
 			n = k
 		}
 	}
-	showing := v.s.Guide.Showing(words, from, to)
+	var showing map[string]bool
+	if !names {
+		showing = v.s.Guide.Showing(words, from, to)
+	}
 	var named, airing []int32
 	for _, i := range list {
 		switch {
 		case v.s.Live.Matches(int(i), words), n > 0 && v.s.Live.Channels[i].Number == n:
 			named = append(named, i)
-		case showing[v.s.EPG(int(i))] && v.shows(int(i), words, from, to):
+		case showing[v.s.EPG(int(i))] && !v.shut(int(i)) && v.shows(int(i), words, from, to):
 			airing = append(airing, i)
 		}
 	}
@@ -537,7 +605,7 @@ func (v *view) slotRow(channel string, from, to int64) []model.Program {
 
 func (v *view) guideChannel(i int) api.GuideChannel {
 	c := &v.s.Live.Channels[i]
-	g := api.GuideChannel{Key: c.Key, Name: c.Name, Number: c.Number, Logo: c.LogoID, Hue: c.Hue, Catchup: c.Catchup, Fav: v.p.fav[c.Key], Variants: len(c.Variants)}
+	g := api.GuideChannel{Key: c.Key, Name: c.Name, Number: c.Number, Logo: c.LogoID, Hue: c.Hue, Catchup: c.Catchup, Fav: v.p.fav[c.Key], Variants: len(c.Variants), Lock: v.lock(i), Adult: c.Adult}
 	g.Plate = v.plate(g.Logo)
 	g.Spec = v.bestSpec(c)
 	return g
@@ -567,7 +635,10 @@ func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string) (*ap
 		return nil, gone("That channel")
 	}
 	c := &v.s.Live.Channels[i]
-	out := &api.ChannelDetail{Card: v.channel(i), Channel: *c, Reel: b.house.Reel(c.Key), Schedule: []model.Program{}}
+	out := &api.ChannelDetail{Card: v.channel(i), Channel: *c, Reel: b.house.Reel(c.Key), Schedule: []model.Program{}, LockedBy: v.s.Live.LockedBy(i)}
+	if who.Adult {
+		v.changed(i, out)
+	}
 	for _, x := range c.Variants {
 		if s := spec(b.house.Measured(x.Source)); s != "" {
 			if out.Measured == nil {
@@ -581,6 +652,17 @@ func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string) (*ap
 		return nil, err
 	}
 	out.First = chosen[c.Key]
+	out.Guide = v.listedBy(c.Key)
+	if v.shut(i) {
+		out.Reel = nil
+		if c.Type == model.SlotChan { // its name in the lists is the game that is on
+			out.Channel.Variants = slices.Clone(c.Variants)
+			for k := range out.Channel.Variants {
+				out.Channel.Variants[k].RawName = ""
+			}
+		}
+		return out, nil
+	}
 	from := v.at.Add(-time.Duration(max(c.Catchup, 0)) * 24 * time.Hour)
 	if c.Type == model.SlotChan {
 		out.Schedule = v.slotRow(c.Key, from.Unix(), 1<<60)
@@ -588,8 +670,73 @@ func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string) (*ap
 		v.veilAll(p)
 		out.Schedule = p
 	}
-	out.Guide = v.listedBy(c.Key)
 	return out, nil
+}
+
+// changed tells what the house decided about a channel, and how the lists have it.
+func (v *view) changed(i int, out *api.ChannelDetail) {
+	if x, ok := v.s.Live.Edit(i); ok {
+		out.Edit, out.Was = editOf(x), v.was(i)
+	} else if was := v.was(i); was.Number != v.s.Live.Channels[i].Number { // another channel has its number
+		out.Was = was
+	}
+}
+
+func (v *view) was(i int) *api.ChannelWas {
+	c := &v.s.Live.Plain[i]
+	return &api.ChannelWas{Name: c.Name, Number: c.Number, Logo: c.LogoID, Plate: v.plate(c.LogoID)}
+}
+
+func editOf(x store.ChannelEdit) *api.ChannelEdit {
+	out := &api.ChannelEdit{Name: x.Name, Number: x.Number, Logo: x.Logo, Shift: int(x.Shift / 60), Locked: x.Locked}
+	if strings.HasPrefix(x.Logo, store.OwnLogo) {
+		out.Logo = "own"
+	}
+	return out
+}
+
+// Edits lists every channel the house changed.
+func (b *Browse) Edits(ctx context.Context, who model.Viewer) (*api.ChannelEdits, error) {
+	v, err := b.view(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	all, err := b.st.ChannelEdits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &api.ChannelEdits{Channels: []api.EditedChannel{}}
+	for _, x := range all {
+		i, ok := v.s.ChannelAt(v.s.Resolve(x.Key))
+		if !ok {
+			out.Channels = append(out.Channels, api.EditedChannel{Card: api.Card{Key: x.Key, Kind: "channel", Title: cmp.Or(x.Name, x.Snap.Title, x.Key), Number: x.Number},
+				Edit: *editOf(x), Was: api.ChannelWas{Name: cmp.Or(x.Snap.Title, x.Key)}, Gone: true})
+			continue
+		}
+		out.Channels = append(out.Channels, api.EditedChannel{Card: v.channel(i), Edit: *editOf(x), Was: *v.was(i)})
+	}
+	slices.SortStableFunc(out.Channels, func(a, b api.EditedChannel) int {
+		return cmp.Or(btoi(a.Gone)-btoi(b.Gone), cmp.Compare(cmp.Or(a.Card.Number, math.MaxInt), cmp.Or(b.Card.Number, math.MaxInt)), strings.Compare(a.Card.Title, b.Card.Title))
+	})
+	return out, nil
+}
+
+// Listed is the keys of a list of the guide as somebody sees it, and how the channels go by the
+// lists, for a change of all of them.
+func (b *Browse) Listed(ctx context.Context, who model.Viewer, q GuideAsk) ([]string, error) {
+	v, err := b.view(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	a, err := v.ask(ctx, &q)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]string, len(a.list))
+	for k, i := range a.list {
+		keys[k] = v.s.Live.Channels[i].Key
+	}
+	return keys, nil
 }
 
 // listedBy tells where a channel's listings come from beside the provider.
@@ -617,6 +764,9 @@ func (b *Browse) Program(ctx context.Context, who model.Viewer, key string, star
 		return nil, gone("That channel")
 	}
 	c := &v.s.Live.Channels[i]
+	if v.shut(i) {
+		return nil, shutAt(c.Key)
+	}
 	var p model.Program
 	if c.Type == model.SlotChan {
 		for _, x := range v.slotRow(c.Key, start, start+1) {
@@ -719,7 +869,7 @@ func (v *view) airings(title string, limit int, want func(channel int, p model.P
 	for _, a := range v.s.Guide.Airings(title, v.now, airingsRead) {
 		for _, i := range v.s.Following(a.ID) {
 			c := &v.s.Live.Channels[i]
-			if used[i] || v.s.Live.ChannelReach(int(i)) > v.p.reach || v.p.hides(c) || !catalog.Suits(v.p.reach, &a.Program) || !want(int(i), a.Program) {
+			if used[i] || v.s.Live.ChannelReach(int(i)) > v.p.reach || v.shut(int(i)) || v.p.hides(c) || !catalog.Suits(v.p.reach, &a.Program) || !want(int(i), a.Program) {
 				continue
 			}
 			used[i] = true

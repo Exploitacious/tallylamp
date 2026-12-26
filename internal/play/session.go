@@ -58,7 +58,7 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	settled := s.state != b.State || b.Act != "" // pausing, resuming, going somewhere and ending are worth keeping at once
 	s.state = b.State
 	it, x := s.item, s.playing()
-	reader, src := s.reader, s.src
+	reader, src, let := s.reader, s.src, s.entitled()
 	p.mu.Unlock()
 
 	// The evening's cartoons end, and a small child is still sitting there.
@@ -67,6 +67,11 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 			p.finish(s, "What comes now is for grown-ups")
 			return api.BeatReply{}, nil
 		}
+	}
+	// Somebody locked it just now. What was opened with a PIN plays on, also when its time is over.
+	if !let && p.shut(who, x.channel) {
+		p.finish(s, "A grown-up locked this")
+		return api.BeatReply{}, nil
 	}
 	err := p.keep(ctx, s, settled)
 	if b.Chose != nil {
@@ -231,7 +236,7 @@ func (p *Player) finish(s *session, why string) {
 	}
 	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: true, Resume: &card}
 	if s.lostTo != nil {
-		out.Options = p.afterTheTV(s.who, *s.lostTo, card.Play)
+		out.Options = p.afterTheTV(p.asNow(s.who), *s.lostTo, card.Play)
 	}
 	p.mu.Lock()
 	p.remember(s.who.Screen, out)
@@ -376,6 +381,7 @@ func (p *Player) tend(now time.Time) {
 	type end struct {
 		s   *session
 		why string
+		to  *model.LineEnd
 	}
 	var ends []end
 	var still, there []*session
@@ -410,11 +416,11 @@ func (p *Player) tend(now time.Time) {
 			continue
 		}
 		if now.Sub(s.seenAt) >= idleAfter {
-			ends = append(ends, end{s, ""})
+			ends = append(ends, end{s: s})
 			continue
 		}
-		if why, gone := p.lost(s, st, onAir, on, now); gone {
-			ends = append(ends, end{s, why})
+		if why, to, gone := p.lost(s, st, onAir, on, now); gone {
+			ends = append(ends, end{s, why, to})
 			continue
 		}
 		if !s.away && now.Sub(s.seenAt) >= awayAfter {
@@ -445,6 +451,9 @@ func (p *Player) tend(now time.Time) {
 		}
 	}
 	for _, e := range ends {
+		if e.to != nil { // who may read what is asked of the store, which nobody waits for with p.mu
+			e.why = p.whyLost(p.asNow(e.s.who), e.s.item.title, *e.to)
+		}
 		p.finish(e.s, e.why)
 	}
 	for _, s := range there {
@@ -460,10 +469,10 @@ func (p *Player) tend(now time.Time) {
 
 // lost needs p.mu. A live session is over when its channel is no longer coming in:
 // at once when the line was taken from it, after a few seconds otherwise, because
-// the reel may be reconnecting.
-func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on bool, now time.Time) (string, bool) {
+// the reel may be reconnecting. to is whom it was given to, when it was; the sentence is about that then.
+func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on bool, now time.Time) (why string, to *model.LineEnd, gone bool) {
 	if s.item.way != wayLive && s.item.way != wayCatchup {
-		return "", false
+		return "", nil, false
 	}
 	taken := slices.IndexFunc(st.Ended, func(e model.LineEnd) bool {
 		if s.grant != "" { // the one it asked for itself; one before it may have been for the same source
@@ -473,21 +482,21 @@ func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on 
 	})
 	if s.item.way == wayCatchup {
 		if taken < 0 {
-			return "", false
+			return "", nil, false
 		}
 	} else if on && onAir == s.src {
 		s.goneAt = time.Time{}
-		return "", false
+		return "", nil, false
 	}
 	if taken >= 0 {
 		e := st.Ended[taken]
 		s.lostTo = tvOf(s.who, e)
-		return p.whyLost(s.who, s.item.title, e), true
+		return "", &e, true
 	}
 	if s.goneAt.IsZero() {
 		s.goneAt = now
 	}
-	return "The provider stopped sending " + s.item.title + ". " + sayPlaceHeld, now.Sub(s.goneAt) >= goneFor
+	return "The provider stopped sending " + s.item.title + ". " + sayPlaceHeld, nil, now.Sub(s.goneAt) >= goneFor
 }
 
 // askStill asks a screen where nothing has moved for a long time, and stops it

@@ -30,6 +30,25 @@ type prompt struct {
 	adults  bool   // every grown-up's screen may answer it, also one that is opened later
 	profile string // a recording question for the person who was watching
 	answer  chan answer
+
+	about string            // the channel its title names something on
+	plain string            // and the title for a screen that may not hear of that, "" when there is no such thing
+	read  map[string]string // the title each screen has; needs Player.mu
+}
+
+// titled is a question as a viewer may read it.
+func (p *Player) titled(pr *prompt, who model.Viewer) api.Prompt {
+	q := pr.Prompt
+	if pr.plain != "" && !p.may(who, pr.about) {
+		q.Title = pr.plain
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if pr.read == nil {
+		pr.read = map[string]string{}
+	}
+	pr.read[who.Screen] = q.Title
+	return q
 }
 
 // A shared screen can change hands in the ten minutes before a recording starts.
@@ -48,37 +67,52 @@ func (p *Player) ask(ctx context.Context, screens []string, q api.Prompt, wait t
 	if len(screens) == 0 {
 		return answer{}
 	}
-	return p.put(ctx, &prompt{Prompt: q, screens: screens}, wait)
+	return p.put(ctx, &prompt{Prompt: q, screens: screens}, nil, wait)
 }
 
 // askAdults asks every grown-up, also those who have closed the app and were told so there:
-// the question is still open when they come.
-func (p *Player) askAdults(ctx context.Context, q api.Prompt, told string, wait time.Duration) answer {
-	var screens []string
+// the question is still open when they come. A phone shows a message to whoever looks at it, so nothing on a locked
+// channel is named in one.
+func (p *Player) askAdults(ctx context.Context, pr *prompt, told string, wait time.Duration) answer {
+	var on []model.Viewer
 	for _, o := range p.d.Hub.Online() {
 		if o.Adult && !p.inTheWay(o) {
-			screens = append(screens, o.Screen)
+			on = append(on, o)
+			pr.screens = append(pr.screens, o.Screen)
 		}
 	}
 	away := 0
 	if c, ok := p.d.Hub.(Caller); ok {
-		away = c.CallAdults(ctx, q.Title, told, time.Now().Add(wait))
+		title := pr.Title
+		if pr.plain != "" && p.shut(model.Viewer{Adult: true, Shut: true}, pr.about) {
+			title = pr.plain
+		}
+		away = c.CallAdults(ctx, title, told, time.Now().Add(wait))
 	}
-	if len(screens)+away == 0 {
+	if len(on)+away == 0 {
 		return answer{}
 	}
-	return p.put(ctx, &prompt{Prompt: q, screens: screens, adults: true}, wait)
+	pr.adults = true
+	return p.put(ctx, pr, on, wait)
 }
 
-func (p *Player) put(ctx context.Context, pr *prompt, wait time.Duration) answer {
+// put shows a question on its screens, on those of a viewer in on as they may read it, and waits for the first answer.
+func (p *Player) put(ctx context.Context, pr *prompt, on []model.Viewer, wait time.Duration) answer {
 	pr.ID = random(9)
 	pr.Deadline = time.Now().Add(wait).Unix()
 	pr.answer = make(chan answer, 1)
-	q, screens := pr.Prompt, pr.screens
+	screens, each := pr.screens, map[string]api.Prompt{}
+	for _, o := range on {
+		each[o.Screen] = p.titled(pr, o)
+	}
 	p.mu.Lock()
-	p.prompts[q.ID] = pr
+	p.prompts[pr.ID] = pr
 	p.mu.Unlock()
 	for _, s := range screens {
+		q, ok := each[s]
+		if !ok {
+			q = pr.Prompt
+		}
 		p.send(s, "prompt", q)
 	}
 	t := time.NewTimer(wait)
@@ -90,7 +124,7 @@ func (p *Player) put(ctx context.Context, pr *prompt, wait time.Duration) answer
 	case <-ctx.Done():
 	}
 	p.mu.Lock()
-	delete(p.prompts, q.ID)
+	delete(p.prompts, pr.ID)
 	screens = pr.screens // some may have come since
 	select {
 	case a = <-pr.answer: // it crossed with the deadline
@@ -99,7 +133,7 @@ func (p *Player) put(ctx context.Context, pr *prompt, wait time.Duration) answer
 	p.mu.Unlock()
 	for _, s := range screens {
 		if s != a.by {
-			p.send(s, "unprompt", api.Gone{ID: q.ID})
+			p.send(s, "unprompt", api.Gone{ID: pr.ID})
 		}
 	}
 	return a
@@ -129,15 +163,19 @@ func (p *Player) Answer(who model.Viewer, id, option string) error {
 func (p *Player) PromptsFor(who model.Viewer) []api.Prompt {
 	spared := p.inTheWay(who)
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	var out []api.Prompt
+	var open []*prompt
 	for _, pr := range p.prompts {
 		if pr.adults && who.Adult && !spared && !slices.Contains(pr.screens, who.Screen) {
 			pr.screens = append(slices.Clone(pr.screens), who.Screen)
 		}
 		if pr.forViewer(who) {
-			out = append(out, pr.Prompt)
+			open = append(open, pr)
 		}
+	}
+	p.mu.Unlock()
+	var out []api.Prompt
+	for _, pr := range open {
+		out = append(out, p.titled(pr, who))
 	}
 	return out
 }
@@ -149,7 +187,9 @@ func (p *Player) Prompts(screen string) []api.Prompt {
 	var out []api.Prompt
 	for _, pr := range p.prompts {
 		if slices.Contains(pr.screens, screen) {
-			out = append(out, pr.Prompt)
+			q := pr.Prompt
+			q.Title = cmp.Or(pr.read[screen], q.Title)
+			out = append(out, q)
 		}
 	}
 	return out
@@ -203,7 +243,7 @@ func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*ap
 			defer done()
 			defer context.AfterFunc(s.ctx, done)()
 			a := p.ask(ctx, []string{s.who.Screen}, api.Prompt{
-				Title:   sayWants(who.Name, p.titleFor(s.who, it.key, it.title)),
+				Title:   sayWants(who.Name, p.titleFor(p.asNow(s.who), it.key, it.title)),
 				Options: []api.PromptOption{{ID: "let", Label: sayLetThem}, {ID: "keep", Label: sayKeep}},
 				Default: "keep",
 			}, askFor)
@@ -252,7 +292,7 @@ func (p *Player) minding(who model.Viewer, src model.SourceID) []*session {
 
 // restIsWaiting tells somebody whose film ran into the end of what is here.
 func (p *Player) restIsWaiting(s *session, line model.LineStatus) {
-	h := p.hear(s.who, line.Use)
+	h := p.hear(p.asNow(s.who), line.Use)
 	p.mu.Lock()
 	it, src := s.item, s.src
 	p.mu.Unlock()
@@ -432,7 +472,7 @@ func (p *Player) tell(w *waiter, say string) {
 // waitsAnyway tells a screen that comes first when the line is free that a grown-up had taken from it,
 // without being asked to: in front of the TV nobody expects to have to press for that.
 func (p *Player) waitsAnyway(s *session) {
-	h := p.hear(s.who, p.d.Line.Status().Use)
+	h := p.hear(p.asNow(s.who), p.d.Line.Status().Use)
 	p.mu.Lock()
 	it := s.item
 	p.mu.Unlock()
@@ -488,13 +528,14 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 		if p.forKids(use.Key) {
 			note = sayStopsKids(where)
 		}
-		a := p.askAdults(ctx, api.Prompt{
-			Title: sayRecordingDueApp(d.Title, Clock(d.Start.In(p.o.Zone()), h24), where),
+		at := Clock(d.Start.In(p.o.Zone()), h24)
+		a := p.askAdults(ctx, &prompt{about: d.Channel, plain: sayRecordingDueApp("", at, where), Prompt: api.Prompt{
+			Title: sayRecordingDueApp(d.Title, at, where),
 			Options: []api.PromptOption{
 				{ID: "record", Label: sayRecordIt, Note: note}, {ID: "skip", Label: saySkip},
 			},
 			Default: "skip",
-		}, sayOpenToDecide, wait)
+		}}, sayOpenToDecide, wait)
 		return verdict(a.option, "record"), answeredBy(a)
 	}
 	ctx, cancel := context.WithCancel(ctx)
@@ -505,6 +546,7 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 		if o.External || o.Screen == "" {
 			continue
 		}
+		o = p.asNow(o)
 		asked++
 		at := Clock(d.Start.In(p.o.Zone()), p.clock24(o))
 		def := "skip"
@@ -520,15 +562,14 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 			Default: def,
 		}
 		// A child can give way without being told what records or sent to that channel.
-		if !o.Adult && !p.d.Catalog.Allowed(o.Profile, d.Channel) {
-			q.Title = sayRecordingDue("", at, "", h.channel)
+		if !p.may(o, d.Channel) {
 			q.Options[0] = api.PromptOption{ID: "record", Label: sayRecordIt}
 			if d.Must {
 				q.Default = "record"
 			}
 		}
 		p.spawn(func() {
-			answers <- p.put(ctx, &prompt{Prompt: q, screens: []string{o.Screen}, profile: o.Profile}, wait)
+			answers <- p.put(ctx, &prompt{Prompt: q, screens: []string{o.Screen}, profile: o.Profile, about: d.Channel, plain: sayRecordingDue("", at, "", h.channel)}, []model.Viewer{o}, wait)
 		})
 	}
 	// Everybody watching has to agree to switch; one of them can skip it.

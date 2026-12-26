@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -66,6 +67,8 @@ var keyed = []struct{ table, owner, newest string }{
 	{"reminders", "profile", ""},
 	{"list_items", "list", ""},
 	{"guide_choices", "", ""},
+	{"channel_edits", "", ""},
+	{"house_group_items", "grp", ""},
 }
 
 // unsourced also follow a renamed key, but do not know the rows behind it.
@@ -74,6 +77,7 @@ var unsourced = []struct{ table, owner, newest string }{
 	{"places", "profile", ""},
 	{"picked", "profile", "at"},
 	{"screen_channels", "screen", "at"},
+	{"scope_items", "profile", ""},
 }
 
 var references = []struct{ table, column string }{
@@ -83,6 +87,9 @@ var references = []struct{ table, column string }{
 	{"recordings", "event"},
 	{"series_rules", "channel"},
 	{"line_log", "key"},
+	{"line_log", "channel"},
+	{"line_log", "after"},
+	{"channel_edits", "logo"},
 }
 
 // AddAliases records that old keys are now known by new ones, and rewrites
@@ -93,7 +100,8 @@ func (s *Store) AddAliases(ctx context.Context, renames map[string]string) error
 	}
 	now := s.now().Unix()
 	err := s.tx(ctx, func(tx *sql.Tx) error {
-		for old, nw := range renames {
+		for _, old := range slices.Sorted(maps.Keys(renames)) { // of several that become one the same one wins every time
+			nw := renames[old]
 			// Follow a chain inside this batch; a loop means nothing moved.
 			for hops := 0; hops < len(renames); hops++ {
 				next, ok := renames[nw]
@@ -138,6 +146,9 @@ func rewrite(ctx context.Context, tx *sql.Tx, old, nw string) error {
 		return fmt.Sprintf("(%[1]s = ?1 OR (%[1]s >= ?3 AND %[1]s < ?4))", col)
 	}
 	moved := func(col string) string { return fmt.Sprintf("?2 || substr(%s, length(?1) + 1)", col) }
+	if err := joinEdits(ctx, tx, old, nw); err != nil {
+		return err
+	}
 	for _, t := range slices.Concat(keyed, unsourced) {
 		if t.newest != "" {
 			q := fmt.Sprintf(`DELETE FROM %[1]s AS n WHERE (n.key = ?2 OR (n.key >= ?5 AND n.key < ?6))
@@ -174,7 +185,8 @@ type KeyIndex interface {
 // Reconcile follows saved keys across a catalog rebuild. Call it only with a
 // complete catalog. A saved key that vanished and whose sources now all sit
 // under one new key is aliased to it; one whose sources split is put on the
-// "needs a look" list. It returns how many keys moved.
+// "needs a look" list, but for a lock and a place in a group of the house, which every part gets (shareEdits).
+// It returns how many keys moved, or gave something to their parts.
 func (s *Store) Reconcile(ctx context.Context, idx KeyIndex) (int, error) {
 	type saved struct {
 		title   string
@@ -247,21 +259,29 @@ func (s *Store) Reconcile(ctx context.Context, idx KeyIndex) (int, error) {
 		}
 	}
 
-	renames := map[string]string{}
+	renames, splits := map[string]string{}, map[string]map[string][]model.SourceID{}
 	for key, d := range decided {
-		if idx.Has(key) {
+		here := idx.Has(key)
+		if here {
 			if _, err := s.exec(ctx, "DELETE FROM attention WHERE key = ?", key); err != nil {
 				return 0, err
 			}
-			continue
+			if !strings.HasPrefix(key, "c:") || len(d.sources) < 2 {
+				continue
+			}
 		}
-		targets := map[string]bool{}
-		for src := range d.sources {
+		targets := map[string][]model.SourceID{}
+		for _, src := range slices.Sorted(maps.Keys(d.sources)) {
 			if k, ok := idx.KeyOf(src); ok {
-				targets[k] = true
+				targets[k] = append(targets[k], src)
 			}
 		}
 		switch {
+		case here:
+			// A variant can leave a channel while another still has the original key.
+			if len(targets) > 1 && len(targets[key]) > 0 {
+				splits[key] = targets
+			}
 		case len(targets) == 1:
 			for k := range targets {
 				renames[key] = k
@@ -272,9 +292,27 @@ func (s *Store) Reconcile(ctx context.Context, idx KeyIndex) (int, error) {
 			if err != nil {
 				return 0, err
 			}
+			splits[key] = targets
 		}
 	}
-	return len(renames), s.AddAliases(ctx, renames)
+	moved := len(renames)
+	if len(splits) > 0 {
+		if err := s.tx(ctx, func(tx *sql.Tx) error {
+			for key, parts := range splits {
+				more, err := s.shareEdits(ctx, tx, key, parts)
+				if err != nil {
+					return err
+				}
+				if more {
+					moved++
+				}
+			}
+			return nil
+		}); err != nil {
+			return 0, err
+		}
+	}
+	return moved, s.AddAliases(ctx, renames)
 }
 
 // NeedsLook lists saved keys a rebuild could not follow.
@@ -401,6 +439,9 @@ type LineEntry struct {
 	Why   string
 	Key   string // of what was watched, when known
 	Adult bool   // never shown to a kid
+
+	Channel string // it was on: a game is in no list the day after
+	After   string // the channel, or what else, that Why says came on after it
 }
 
 // LogLine adds an entry, drops old ones and returns the new id.
@@ -411,19 +452,19 @@ func (s *Store) LogLine(ctx context.Context, e LineEntry) (int64, error) {
 	if _, err := s.exec(ctx, "DELETE FROM line_log WHERE at < ?", s.now().Add(-logKept).Unix()); err != nil {
 		return 0, err
 	}
-	st, err := s.stmt(ctx, s.w, `INSERT INTO line_log (at, until, who, place, what, why, key, adult)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+	st, err := s.stmt(ctx, s.w, `INSERT INTO line_log (at, until, who, place, what, why, key, adult, channel, after)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
 	if err != nil {
 		return 0, err
 	}
 	var id int64
-	err = st.QueryRowContext(ctx, e.At, e.Until, e.Who, e.Where, e.What, e.Why, s.Resolve(e.Key), e.Adult).Scan(&id)
+	err = st.QueryRowContext(ctx, e.At, e.Until, e.Who, e.Where, e.What, e.Why, s.Resolve(e.Key), e.Adult, s.Resolve(e.Channel), s.Resolve(e.After)).Scan(&id)
 	return id, err
 }
 
-// EndLine closes an entry. An empty why keeps the one it had.
-func (s *Store) EndLine(ctx context.Context, id, until int64, why string) error {
-	return s.execOne(ctx, "UPDATE line_log SET until = ?, why = CASE WHEN ?2 = '' THEN why ELSE ?2 END WHERE id = ?3", until, why, id)
+// EndLine closes an entry. An empty why keeps the one it had; after is the key of what why names, if it does.
+func (s *Store) EndLine(ctx context.Context, id, until int64, why, after string) error {
+	return s.execOne(ctx, "UPDATE line_log SET until = ?1, why = CASE WHEN ?2 = '' THEN why ELSE ?2 END, after = ?3 WHERE id = ?4", until, why, s.Resolve(after), id)
 }
 
 // JoinLine says who else watched during an entry.
@@ -442,12 +483,12 @@ func (s *Store) LineLog(ctx context.Context, before int64, limit int) ([]LineEnt
 	var out []LineEntry
 	err := s.query(ctx, func(r *sql.Rows) error {
 		var e LineEntry
-		if err := r.Scan(&e.ID, &e.At, &e.Until, &e.Who, &e.Where, &e.What, &e.Why, &e.Key, &e.Adult); err != nil {
+		if err := r.Scan(&e.ID, &e.At, &e.Until, &e.Who, &e.Where, &e.What, &e.Why, &e.Key, &e.Adult, &e.Channel, &e.After); err != nil {
 			return err
 		}
 		out = append(out, e)
 		return nil
-	}, "SELECT id, at, until, who, place, what, why, key, adult FROM line_log WHERE at >= ?1 AND (?2 = 0 OR id < ?2) ORDER BY id DESC LIMIT ?3",
+	}, "SELECT id, at, until, who, place, what, why, key, adult, channel, after FROM line_log WHERE at >= ?1 AND (?2 = 0 OR id < ?2) ORDER BY id DESC LIMIT ?3",
 		s.now().Add(-logKept).Unix(), before, limit)
 	return out, err
 }

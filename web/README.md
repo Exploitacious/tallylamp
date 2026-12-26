@@ -34,6 +34,7 @@ now, a household with history, and video that really plays. The names and pictur
 - `?room=name` gives the browser a house of its own, so tests running side by side do not share favorites.
 - Some titles are from elsewhere (subtitled, dubbed or neither), and a few channels speak French or Spanish; `mock/languages.ts` says what a
   person can follow, `mock/taste.ts` what they like.
+- Channels can be renamed, grouped, locked and unlocked (`mock/edits.ts`); a grown-up's PIN is 1234 there.
 - `/__mock` is the same as buttons, plus every question of docs/LINE.md, a notice, another screen or the TV taking over, a press from another
   screen, and a dropped connection.
 - Channels that keep the past have `catchup`; one of the three pictures (Terra, for one) carries real captions (`mock/media/captions.mjs`).
@@ -56,6 +57,8 @@ now, a household with history, and video that really plays. The names and pictur
 | `src/lib/actions.ts`                        | what pressing a card does, and its menu                                                        |
 | `src/lib/does.ts`                           | the first and second button of something prominent                                             |
 | `src/lib/search/`                           | `finder` (what is looked for), recent searches, commands                                       |
+| `src/lib/channels/`                         | what a house changes about its channels: choosing many, the menu of a list, bringing favorites |
+| `src/lib/pin/`                              | the pad for a grown-up's PIN; `call` loads it when a route wants one, and asks the route again |
 | `src/lib/taste/`                            | "More like this" and "Not for me", their routes, and the sheet of "What do you like?"          |
 | `src/routes/*/`                             | the parts of a page, and its logic with tests beside it                                        |
 | `src/lib/house/`                            | the household's settings (`houseSettings`), how the lists are doing, the city picker           |

@@ -177,6 +177,10 @@ A better guide brings its colors: the wash and the square follow the program, no
 of a wide cell says "New" or "Live" and the episode; the reader and the sheet add "S4 E66". The sheet also has the rating, the year or the day it was first
 shown, and the program's picture when there is one.
 
+A list in the rail has a menu: its order (its own, by number, by name, newest, most watched), Hide this list, and for grown-ups its lock and "Choose several channels", which opens the page for many at once with
+that list. Groups the house made stand with a person's own lists. A locked channel keeps its place, number and logo, and its row says "Locked": pressing it asks for a grown-up's PIN on a pad over
+whatever is open, and then does what was pressed.
+
 **Phone.** A list, not a squeezed grid. Scope chips across the top, then rows of 72 px: plate, channel name, what is on in `label`, minutes left as a bar, what is next in `small`. Tap plays. The button at the end of a row opens the day's schedule of that channel (past with catch-up above now, future below). A swipe moves the list half an hour, holding a row opens its menu. A time control at the top moves the whole list ("Now", "8 PM", "Tomorrow").
 
 **TV.** The picture keeps playing top right, details of the focused program top left, seven large rows below. Left from the first column opens scopes. OK watches, hold OK for the menu, channel keys page.
@@ -268,6 +272,15 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 Places on the left, one of them open; on a phone the list alone, then a page. One field finds any single setting by the words people use and lands on it. Three groups: the person (look, languages and what lists show in them, subtitles, playing; what you like: the genres watched most, genres to leave out, what was said "more" and "less" about, and Start over) and this screen; the house, for adults (people, screens, channels and languages, connection, storage and recording, the log); and data and about. Changes
 apply at once and are taken back with a sentence when the server refuses; only the connection is tested first and then saved. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
+
+**Changing a channel** is one sheet, from its page, from its menu in the guide and from Settings: name, number, logo, when its programs begin, Locked, the groups it is in, and "Back to the original". Under the name stands
+what is different ("was CNN, number 4, locked"). A number another channel had is said at once ("ESPN had number 5. It has 12 now.").
+
+**Channels** in Settings is for what is a chore on a TV, and works on a phone: a list with a tick for each channel, "Choose all 412", and a bar that stays in reach with Copy to and More (hide, lock, move the listings, back to the
+original); the groups with their order, names and locks, those the provider no longer has with what their lock still holds, and the rule for the provider's names with what it would do shown before it counts; every channel that was changed; and favorites from another app, where a name that could be
+several channels waits for a choice and is left out until it has one, and one that is taken for a channel stands beside its number and country.
+
+**A grown-up's PIN** (This screen): how long one is good for, whether the app asks before it opens, and whether the house's settings do. A screen that asks at its start shows "Hello" and the pad, and nothing else.
 
 **Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), the free ones for
 the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Files a volunteer collects and gives

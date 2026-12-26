@@ -13,9 +13,10 @@ const (
 	NeedSetup                     // anyone, until first run is done; then nobody
 	NeedSetupOrAdult              // the setup token until first run is done; then an adult
 	NeedToken                     // another program of the house, with a key an adult made; no browser session counts
+	NeedSettings                  // an adult, and a PIN before where the screen asks for one at its settings (locks.go)
 )
 
-var levelNames = [...]string{"none", "screen", "screen without a kid", "profile", "adult", "setup", "setup or adult", "token"}
+var levelNames = [...]string{"none", "screen", "screen without a kid", "profile", "adult", "setup", "setup or adult", "token", "settings"}
 
 func (l Level) String() string { return levelNames[l] }
 
@@ -43,27 +44,43 @@ var Routes = []Rule{
 	{"POST /api/pair/approve", NeedAdult},
 
 	{"POST /api/profile", NeedScreen},
-	{"POST /api/profiles", NeedAdult},
-	{"PUT /api/profiles/{id}", NeedAdult},
-	{"DELETE /api/profiles/{id}", NeedAdult},
+	{"POST /api/profiles", NeedSettings},
+	{"PUT /api/profiles/{id}", NeedSettings},
+	{"DELETE /api/profiles/{id}", NeedSettings},
 	{"GET /api/prefs", NeedProfile},
 	{"PUT /api/prefs", NeedProfile},
+
+	{"POST /api/unlock", NeedScreen},
+	{"DELETE /api/unlock", NeedScreen},
+	{"POST /api/bring/match", NeedSettings},
+	{"PUT /api/bring", NeedSettings},
 
 	{"GET /api/stream", NeedScreen},
 	{"GET /api/home", NeedProfile},
 
 	{"GET /api/scopes", NeedProfile},
+	{"PUT /api/scopes/{id...}", NeedProfile},
+	{"GET /api/groups", NeedSettings},
+	{"PUT /api/groups", NeedSettings},
+	{"POST /api/groups", NeedSettings},
+	{"POST /api/groups/preview", NeedSettings},
+	{"PUT /api/groups/{id...}", NeedSettings},
+	{"DELETE /api/groups/{id...}", NeedSettings},
 	{"GET /api/guide", NeedProfile},
 	{"GET /api/guide/place", NeedProfile},
 	{"GET /api/guide/sync", NeedProfile},
 	{"GET /api/channels/{key}", NeedProfile},
+	{"PUT /api/channels/{key}", NeedSettings},
+	{"DELETE /api/channels/{key}", NeedSettings},
+	{"GET /api/channels/edits", NeedSettings},
+	{"POST /api/channels/edit", NeedSettings},
 	{"GET /api/channels/{key}/program", NeedProfile},
-	{"POST /api/channels/regroup", NeedAdult},
-	{"PUT /api/channels/{key}/first", NeedAdult},
-	{"DELETE /api/channels/{key}/first", NeedAdult},
-	{"GET /api/channels/{key}/guide", NeedAdult},
-	{"PUT /api/channels/{key}/guide", NeedAdult},
-	{"DELETE /api/channels/{key}/guide", NeedAdult},
+	{"POST /api/channels/regroup", NeedSettings},
+	{"PUT /api/channels/{key}/first", NeedSettings},
+	{"DELETE /api/channels/{key}/first", NeedSettings},
+	{"GET /api/channels/{key}/guide", NeedSettings},
+	{"PUT /api/channels/{key}/guide", NeedSettings},
+	{"DELETE /api/channels/{key}/guide", NeedSettings},
 	{"GET /api/tune", NeedProfile},
 	{"GET /api/events", NeedProfile},
 	{"GET /api/browse/films", NeedProfile},
@@ -75,7 +92,7 @@ var Routes = []Rule{
 	{"DELETE /api/titles/{key}/fetch", NeedProfile},
 	{"PUT /api/titles/{key}/copy", NeedProfile},
 	{"DELETE /api/titles/{key}/copy", NeedProfile},
-	{"POST /api/titles/regroup", NeedAdult},
+	{"POST /api/titles/regroup", NeedSettings},
 	{"GET /api/search", NeedProfile},
 
 	{"GET /api/library", NeedProfile},
@@ -100,9 +117,9 @@ var Routes = []Rule{
 	{"GET /api/push", NeedProfile},
 	{"PUT /api/push", NeedAdult},
 	{"DELETE /api/push", NeedAdult},
-	{"GET /api/tokens", NeedAdult},
-	{"POST /api/tokens", NeedAdult},
-	{"DELETE /api/tokens/{id}", NeedAdult},
+	{"GET /api/tokens", NeedSettings},
+	{"POST /api/tokens", NeedSettings},
+	{"DELETE /api/tokens/{id}", NeedSettings},
 	{"GET /api/state", NeedToken},
 	{"POST /api/do", NeedToken},
 	{"GET /api/reminders", NeedProfile},
@@ -113,6 +130,7 @@ var Routes = []Rule{
 	{"PUT /api/lists/{id}", NeedProfile},
 	{"DELETE /api/lists/{id}", NeedProfile},
 	{"GET /api/hidden", NeedProfile},
+	{"PUT /api/hidden", NeedProfile},
 	{"PUT /api/hidden/{key...}", NeedProfile},
 	{"DELETE /api/hidden/{key...}", NeedProfile},
 
@@ -138,31 +156,32 @@ var Routes = []Rule{
 	{"GET /api/line", NeedProfile},
 	{"POST /api/line/stop", NeedAdult},
 	{"POST /api/line/back", NeedProfile}, // whoever watches, and adults
-	{"GET /api/line/log", NeedAdult},
-	{"DELETE /api/line/log", NeedAdult},
+	{"GET /api/line/log", NeedSettings},
+	{"DELETE /api/line/log", NeedSettings},
 	{"POST /api/prompts/{id}", NeedProfile},
 
 	{"GET /api/screens", NeedProfile},
-	{"PUT /api/screens/{id}", NeedAdult},
-	{"DELETE /api/screens/{id}", NeedAdult},
+	{"PUT /api/screens/{id}", NeedSettings},
+	{"DELETE /api/screens/{id}", NeedSettings},
 	{"POST /api/screens/{id}/command", NeedProfile},
-	{"GET /api/screens/configs", NeedAdult},
+	{"PUT /api/screens/{id}/locks", NeedSettings},
+	{"GET /api/screens/configs", NeedSettings},
 	{"GET /api/screens/{id}/config", NeedScreen}, // its own; a grown-up any (screens.go)
 	{"PUT /api/screens/{id}/config", NeedScreen},
 	{"DELETE /api/screens/{id}/config", NeedScreen},
 
-	{"GET /api/house", NeedAdult},
-	{"PUT /api/house", NeedAdult},
-	{"POST /api/house/refresh", NeedAdult},
-	{"POST /api/house/password", NeedAdult},
+	{"GET /api/house", NeedSettings},
+	{"PUT /api/house", NeedSettings},
+	{"POST /api/house/refresh", NeedSettings},
+	{"POST /api/house/password", NeedSettings},
 	{"POST /api/house/device", NeedAdult},
-	{"GET /api/guides", NeedAdult},
-	{"POST /api/guides", NeedAdult},
-	{"PUT /api/guides/{id}", NeedAdult},
-	{"DELETE /api/guides/{id}", NeedAdult},
-	{"POST /api/guides/{id}/check", NeedAdult},
-	{"GET /api/export", NeedAdult},
-	{"POST /api/import", NeedAdult},
+	{"GET /api/guides", NeedSettings},
+	{"POST /api/guides", NeedSettings},
+	{"PUT /api/guides/{id}", NeedSettings},
+	{"DELETE /api/guides/{id}", NeedSettings},
+	{"POST /api/guides/{id}/check", NeedSettings},
+	{"GET /api/export", NeedSettings},
+	{"POST /api/import", NeedSettings},
 
 	// Media: the unguessable token in the path is the permission.
 	{"GET /m/{token}/index.m3u8", NeedNone},

@@ -41,7 +41,7 @@ func (b *Browse) search(ctx context.Context, who model.Viewer, q string, all, na
 	if named {
 		holds = func(search.Kind, int32) bool { return false }
 	}
-	r := v.s.Index().Query(q, search.Options{Now: v.at, Limit: searchShown + 4, All: all && v.p.reach == catalog.Everyone, Languages: v.p.prefs.Languages, Only: v.s.Mask(v.p.reach), Has: v.has, Holds: holds})
+	r := v.s.Index().Query(q, search.Options{Now: v.at, Limit: searchShown + 4, All: all && v.p.reach == catalog.Everyone, Languages: v.p.prefs.Languages, Only: v.s.Mask(v.p.reach, v.who.Shut), Has: v.has, Holds: holds})
 	out.Fixed, out.Hidden = r.Fixed, r.Hidden
 	if v.p.reach != catalog.Everyone {
 		out.Hidden = 0 // nothing a kid could do about it, and not theirs to know
@@ -151,7 +151,7 @@ func (v *view) hit(ctx context.Context, h *search.Hit, group string) (api.Card, 
 		return v.card(ctx, h.Key)
 	}
 	i, ok := v.s.ChannelAt(h.Channel)
-	if !ok {
+	if !ok || v.shut(i) {
 		return api.Card{}, false
 	}
 	p := model.Program{Start: h.Start, Stop: h.Stop, Title: h.Title}

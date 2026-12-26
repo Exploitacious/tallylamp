@@ -55,6 +55,10 @@ func (s *Server) screens(ctx context.Context, who Who) ([]Screen, error) {
 				v.Playing = nil
 			}
 		}
+		if v.Playing != nil && s.shut(who, v.Playing.Key) && d.ID != who.Screen.ID {
+			c := Veil(*v.Playing)
+			v.Playing = &c
+		}
 		out = append(out, v)
 	}
 	return out, nil
@@ -76,6 +80,11 @@ func (s *Server) editScreen(w http.ResponseWriter, r *http.Request, who Who) err
 	var in ScreenEdit
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
+	}
+	if in.Trust != "" { // on a screen of their own nobody is asked for a PIN
+		if err := s.keeper(who); err != nil {
+			return err
+		}
 	}
 	d, err := s.auth.EditScreen(r.Context(), r.PathValue("id"), in.Name, in.Trust, in.First)
 	if err != nil {
@@ -163,12 +172,17 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request, who Who) error 
 var sourceID = regexp.MustCompile(`^(live|movie|series|episode):[0-9]{1,12}$`)
 
 func (s *Server) regroup(kinds ...string) Handler {
-	return func(w http.ResponseWriter, r *http.Request, _ Who) error {
+	return func(w http.ResponseWriter, r *http.Request, who Who) error {
 		var in Regroup
 		if err := ReadJSON(w, r, &in); err != nil {
 			return err
 		}
 		kind, _, _ := strings.Cut(string(in.Source), ":")
+		if kind == "live" { // a row that is taken out of a locked channel is one of its own
+			if err := s.keeper(who); err != nil {
+				return err
+			}
+		}
 		switch {
 		case !sourceID.MatchString(string(in.Source)) || !slices.Contains(kinds, kind):
 			return badRequest("That isn't a row this page can move.")
@@ -255,6 +269,9 @@ func (s *Server) remind(ctx context.Context) error {
 	}
 	for _, r := range due {
 		start := time.Unix(r.Start, 0)
+		if s.parts.Shut != nil && s.parts.Shut(ShutViewer, r.Channel) {
+			r.Title = "Something on a locked channel" // it is said on every screen they are on
+		}
 		if now.Sub(start) <= remindLate {
 			outside := 0
 			if s.parts.Push != nil {

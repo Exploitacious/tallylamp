@@ -36,6 +36,63 @@ var (
 	errNotYet     = &Problem{http.StatusUnprocessableEntity, "not_yet", "This recording hasn't started."}
 )
 
+// ErrShut: the house locked it, and nobody typed a PIN on this screen.
+var ErrShut = &Problem{http.StatusForbidden, "locked", "This is locked. A grown-up's PIN opens it."}
+
+// locked is ErrShut with the key a PIN is to be typed for.
+type locked struct{ key string }
+
+func (e *locked) Error() string { return ErrShut.Error() } // a game's key is its name, and no log has that
+func (e *locked) Unwrap() error { return ErrShut }
+
+// Locked refuses something the house locked. A screen that asks every time opens nothing but key with a PIN, so it
+// has to be one that lets the same request through.
+func Locked(key string) error { return &locked{key} }
+
+// shut reports whether something is locked and closed to a viewer. Whoever is watching it is in already.
+func (p *Player) shut(who model.Viewer, key string) bool {
+	w, ok := p.d.Catalog.(Warden)
+	return ok && who.Shut && key != "" && w.Shut(who, key)
+}
+
+// entitled needs Player.mu. It reports whether whoever began a session was let in to what it plays, by a PIN or because their screen
+// asks for none: then it goes on, also when the time of the PIN is over. What was locked since is not theirs.
+func (s *session) entitled() bool {
+	return !s.who.Shut || s.who.Opened == s.item.key || s.who.Opened == s.playing().channel
+}
+
+// goesOn gives a viewer who goes on with what their screen is playing, at another moment or after a reconnect, the right it was
+// begun with. It is for that one thing, and ends with the session: a screen that was away for longer asks again.
+func (p *Player) goesOn(who model.Viewer, session, key string) model.Viewer {
+	if !who.Shut || session == "" {
+		return who
+	}
+	if s := p.of(who, session); s != nil {
+		p.mu.Lock()
+		if s.item.key == key && s.entitled() {
+			who.Opened = key
+		}
+		p.mu.Unlock()
+	}
+	return who
+}
+
+// asNow is a viewer as their screen is at this moment. A session has them as they were when it began, and the time of a PIN
+// may be over since: that is no matter for what they play, and one for what they read about others.
+func (p *Player) asNow(v model.Viewer) model.Viewer {
+	online := p.d.Hub.Online()
+	if i := slices.IndexFunc(online, func(o model.Viewer) bool { return o.Screen == v.Screen && o.Profile == v.Profile }); i >= 0 {
+		v.Shut, v.Opened = online[i].Shut, online[i].Opened
+	}
+	return v
+}
+
+// may reports whether a viewer may hear of something, and play it: a child what is for them, and
+// everybody what is not locked on their screen. What has no key is for grown-ups.
+func (p *Player) may(who model.Viewer, key string) bool {
+	return (who.Adult || key != "" && p.d.Catalog.Allowed(who.Profile, key)) && !p.shut(who, key)
+}
+
 // way is how an item reaches the screen.
 type way int
 
@@ -140,6 +197,9 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		if !allowed(ch.Key) {
 			return nil, errNotAllowed
 		}
+		if p.shut(who, ch.Key) {
+			return nil, Locked(ch.Key)
+		}
 		if err := p.guard(who, ch.Key, ch.Name, time.Unix(t.Start, 0)); err != nil {
 			return nil, err
 		}
@@ -156,8 +216,14 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		if !allowed(ev.Key) {
 			return nil, errNotAllowed
 		}
+		if p.shut(who, ev.Key) {
+			return nil, Locked(ev.Key)
+		}
 		it := &item{key: ev.Key, kind: "event", title: ev.Title, noun: "game", wish: v.Wish, caps: v.Caps}
 		for _, f := range ev.Feeds {
+			if who.Opened != ev.Key && p.shut(who, f.Channel) {
+				continue // it is on another one that is not locked
+			}
 			it.tries = append(it.tries, try{src: f.Source, channel: f.Channel, label: f.Label, rawName: f.Label})
 		}
 		slices.SortStableFunc(it.tries, func(a, b try) int { return flag(p.failed(a.src)) - flag(p.failed(b.src)) })
@@ -200,6 +266,9 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		}
 		if !allowed(t.Key) || !allowed(rec.Channel) {
 			return nil, errNotAllowed
+		}
+		if who.Opened != t.Key && p.shut(who, rec.Channel) {
+			return nil, Locked(t.Key)
 		}
 		if g, ok := p.d.Catalog.(Guardian); ok && !g.Suits(who.Profile, model.Program{Title: rec.Card.Title, Sub: rec.Card.Sub}) {
 			return nil, errNotAllowed

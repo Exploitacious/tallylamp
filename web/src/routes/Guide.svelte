@@ -143,6 +143,20 @@
         run: () => star(c),
       },
       { label: 'Add to a list', icon: 'plus', run: () => ((listFor = { key: c.key, name: c.name }), (lists = true)) },
+      ...(session.kid
+        ? []
+        : [
+            {
+              label: 'Change this channel',
+              icon: 'edit' as const,
+              run: () => ((changeOf = c.key), (changing = true)),
+            },
+            {
+              label: 'Choose several channels',
+              icon: 'check' as const,
+              run: () => router.go(router.href('settings', { section: 'channels' }, { list: scope })),
+            },
+          ]),
       {
         label: 'Hide this channel',
         icon: 'close',
@@ -165,6 +179,8 @@
 
   // ---- lists ----
 
+  let changing = $state(false);
+  let changeOf = $state<string>();
   let lists = $state(false);
   let listFor = $state<{ key: string; name: string }>();
   let listOf = $state.raw<Scope>();
@@ -361,6 +377,9 @@
 {/if}
 
 <ProgramSheet bind:open={sheet} of={sheetOf} />
+{#if changeOf}
+  {#await import('../channel/ChangeSheet.svelte') then m}<m.default bind:open={changing} of={changeOf} />{/await}
+{/if}
 <ListSheet bind:open={lists} channel={listFor} list={listOf} onmade={(l) => pick(l.id)} />
 
 <style>

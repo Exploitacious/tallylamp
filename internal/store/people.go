@@ -245,12 +245,17 @@ type Device struct {
 	Created  int64
 	LastSeen int64
 	Renewed  int64 // when the cookie was last re-issued
+	Locks    Locks // how it asks for a grown-up's PIN
+	Open     Opened
 }
 
-const deviceCols = "SELECT id, name, kind, trust, comes_first, COALESCE(profile, ''), created, last_seen, renewed FROM devices"
+const deviceCols = `SELECT id, name, kind, trust, comes_first, COALESCE(profile, ''), created, last_seen, renewed,
+	COALESCE(l.minutes, 0), COALESCE(l.at_start, 0), COALESCE(l.settings, 0), open_until, open_key, open_key_until, door_until, closed
+	FROM devices LEFT JOIN screen_locks l ON l.screen = id`
 
 func (d *Device) fields() []any {
-	return []any{&d.ID, &d.Name, &d.Kind, &d.Trust, &d.First, &d.Profile, &d.Created, &d.LastSeen, &d.Renewed}
+	return []any{&d.ID, &d.Name, &d.Kind, &d.Trust, &d.First, &d.Profile, &d.Created, &d.LastSeen, &d.Renewed,
+		&d.Locks.Minutes, &d.Locks.Start, &d.Locks.Settings, &d.Open.Until, &d.Open.Key, &d.Open.KeyUntil, &d.Open.Door, &d.Open.Closed}
 }
 
 // CreateDevice stores a new session. tokenHash is all that is kept of the token.

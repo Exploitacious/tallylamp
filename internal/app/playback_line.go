@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/play"
 	"github.com/Exploitacious/tallylamp/internal/push"
@@ -92,7 +94,9 @@ func (h hub) Online() []model.Viewer {
 			h.missing(err)
 			continue
 		}
-		out = append(out, model.Viewer{Profile: p.ID, Name: p.Name, Screen: d.ID, Where: d.Name, Adult: l.Adult, First: d.First})
+		v := model.Viewer{Profile: p.ID, Name: p.Name, Screen: d.ID, Where: d.Name, Adult: l.Adult, First: d.First}
+		v.Shut, v.Opened = auth.Shut(d, l.Adult, time.Now())
+		out = append(out, v)
 	}
 	return out
 }
@@ -119,9 +123,9 @@ func (p *Playback) logLine(ctx context.Context) {
 			p.log.Error("app: the house log", "doing", what, "error", err)
 		}
 	}
-	end := func(why string) {
+	end := func(why, after string) {
 		if id != 0 {
-			save("ending an entry", func(c context.Context) error { return p.c.Store.EndLine(c, id, time.Now().Unix(), why) })
+			save("ending an entry", func(c context.Context) error { return p.c.Store.EndLine(c, id, time.Now().Unix(), why, after) })
 			id = 0
 		}
 	}
@@ -135,7 +139,7 @@ func (p *Playback) logLine(ctx context.Context) {
 		}
 		switch {
 		case now != last:
-			end(whyEnded(st))
+			end(whyEnded(st), cameAfter(st))
 			if last = now; now != "" {
 				on = watchers{}
 				on.add(st.Use)
@@ -152,7 +156,7 @@ func (p *Playback) logLine(ctx context.Context) {
 		case <-ctx.Done():
 		}
 	}
-	end("Tallylamp was stopped")
+	end("Tallylamp was stopped", "")
 }
 
 // holding tells one stretch of the line from the next. People who join or leave do not end
@@ -223,7 +227,7 @@ func inLog(v model.Viewer) string {
 
 func entry(use model.LineUse, on watchers) store.LineEntry {
 	e := store.LineEntry{
-		At: use.Since.Unix(), Who: on.names(), Where: strings.Join(on.where, ", "), What: use.Title, Key: use.Key,
+		At: use.Since.Unix(), Who: on.names(), Where: strings.Join(on.where, ", "), What: use.Title, Key: use.Key, Channel: use.Channel,
 		// What cannot be looked up cannot be checked for a child either.
 		Adult: use.Key == "",
 	}
@@ -235,6 +239,15 @@ func entry(use model.LineUse, on watchers) store.LineEntry {
 		e.Who = "Recording"
 	}
 	return e
+}
+
+// cameAfter is the key of what whyEnded names, a game by the channel it is on: its own is good for a day.
+func cameAfter(st model.LineStatus) string {
+	if len(st.Ended) == 0 {
+		return ""
+	}
+	c := st.Ended[len(st.Ended)-1].For
+	return cmp.Or(c.Channel, c.Key)
 }
 
 func whyEnded(st model.LineStatus) string {

@@ -203,6 +203,7 @@ var errOver = errors.New("play: the session is over")
 func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.PlayRequest) (*api.Session, *api.Conflict, error) {
 	now := time.Now()
 	p.lastWord(ctx, who, req.Replace, req.Last)
+	who = p.goesOn(who, req.Replace, req.Target.Key)
 	view := View{Caps: req.Caps, Quality: req.Quality, Away: away, Safe: req.Safe, Still: req.Still}
 	it, err := p.resolve(ctx, who, req.Target, view)
 	if err != nil {
@@ -254,7 +255,7 @@ func (p *Player) Seek(ctx context.Context, who model.Viewer, id string, start in
 		return nil, nil, errGone
 	}
 	p.mu.Lock()
-	t, req := api.Target{Key: s.item.key, Start: start}, api.PlayRequest{Caps: s.view.Caps, Quality: s.view.Quality, Safe: s.view.Safe, Still: s.view.Still}
+	t, req := api.Target{Key: s.item.key, Start: start}, api.PlayRequest{Replace: id, Caps: s.view.Caps, Quality: s.view.Quality, Safe: s.view.Safe, Still: s.view.Still}
 	away := s.view.Away
 	p.mu.Unlock()
 	req.Target = t
@@ -497,7 +498,11 @@ func random(n int) string {
 // is logged, and told as that.
 func Explain(err error) (status int, body api.ErrorBody) {
 	if p, ok := errors.AsType[*Problem](err); ok {
-		return p.Status, api.ErrorBody{Code: p.Code, Message: p.Message}
+		body = api.ErrorBody{Code: p.Code, Message: p.Message}
+		if l, ok := errors.AsType[*locked](err); ok {
+			body.Key = l.key
+		}
+		return p.Status, body
 	}
 	if errors.Is(err, ErrSuperseded) || errors.Is(err, context.Canceled) {
 		// Not 409: from POST /api/play that is a Conflict.

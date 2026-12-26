@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,17 +22,33 @@ var exported = []string{
 	"profiles", "prefs", "favorites", "watchlist", "taste", "progress", "seen", "history",
 	"lists", "list_items", "hidden", "follows", "reminders", "series_rules", "recordings",
 	"aliases", "regroups", "device_names", "settings", "tracks", "places", "picked", "guides", "guide_choices", "screen_config",
+	"channel_edits", "group_edits", "house_groups", "house_group_items", "pictures", "scope_sorts", "scope_items", "screen_locks",
 }
 
 // PushKeySetting is the setting with the key that signs this house's push messages.
 const PushKeySetting = "push-key"
 
+// GroupsSetting is the setting with how the house orders and names its groups.
+const GroupsSetting = "groups"
+
 // secretSettings are the settings that hold a secret: the engine's login and the push key.
 var secretSettings = []string{sourceSetting, PushKeySetting}
 
 // late are tables that came after the first export files. A file that says nothing about one
-// leaves what is there: an old file must not take the screens' settings away.
-var late = map[string]bool{"screen_config": true}
+// leaves what is there: an old file must not take the screens' settings away, or the names and
+// locks the house gave its channels.
+var late = map[string]bool{"screen_config": true, "channel_edits": true, "group_edits": true, "house_groups": true, "house_group_items": true,
+	"pictures": true, "scope_sorts": true, "scope_items": true, "screen_locks": true}
+
+// lateSettings are settings that came after the first export files. They are left alone in the same way.
+var lateSettings = []string{GroupsSetting}
+
+// unsaid are the late settings that a file says nothing about.
+func (in export) unsaid() []string {
+	return slices.DeleteFunc(slices.Clone(lateSettings), func(name string) bool {
+		return slices.ContainsFunc(in.Tables["settings"], func(row map[string]any) bool { return row["name"] == name })
+	})
+}
 
 // kept names the rows of a table that an export leaves out and an import leaves alone:
 // secrets, and guides at an address somebody typed, which may hold a password.
@@ -54,6 +71,9 @@ const (
 
 // ErrNotExport is returned by Import for a file it can't use. Nothing was changed.
 var ErrNotExport = errors.New("store: not a usable export")
+
+// ErrImportPIN means that the restored household would have locks but no way to open them.
+var ErrImportPIN = errors.New("store: no adult PIN for the locks after import")
 
 type export struct {
 	Format int                         `json:"format"`
@@ -129,19 +149,38 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 		return fmt.Errorf("%w: it has no adult profile, so nothing was changed", ErrNotExport)
 	}
 	err := s.tx(ctx, func(tx *sql.Tx) error {
+		theirs, err := leftTo(ctx, tx, in)
+		if err != nil {
+			return err
+		}
 		// Children first; profiles take what hangs off them.
 		for _, table := range slices.Backward(exported) {
 			if _, said := in.Tables[table]; !said && late[table] {
 				continue
 			}
-			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+whereExported(table)); err != nil {
+			q, args := "DELETE FROM "+table+whereExported(table), []any(nil)
+			if table == "settings" {
+				for _, name := range in.unsaid() {
+					q, args = q+" AND name <> ?", append(args, name)
+				}
+			}
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 				return fmt.Errorf("store: import %s: %w", table, err)
 			}
 		}
 		for _, table := range exported {
-			if err := importTable(ctx, tx, table, in.Tables[table]); err != nil {
+			if err := importTable(ctx, tx, table, append(in.Tables[table], theirs[table]...)); err != nil {
 				return fmt.Errorf("store: import %s: %w", table, err)
 			}
+		}
+		// An older file replaces the profiles but leaves the house's locks. Check the
+		// combination before committing, while the original profiles can still be kept.
+		var stranded bool
+		if err := tx.QueryRowContext(ctx, "SELECT ("+asksPIN+") AND NOT EXISTS (SELECT 1 FROM profiles WHERE kind = ? AND pin <> '')", Adult).Scan(&stranded); err != nil {
+			return fmt.Errorf("store: checking locks after import: %w", err)
+		}
+		if stranded {
+			return ErrImportPIN
 		}
 		return nil
 	})
@@ -152,6 +191,31 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	return s.loadAliases(ctx)
 }
 
+// leftTo is what a file that says nothing about a late table leaves to the people in it. The rows go with
+// their person, who is made anew, so they have to be put back.
+func leftTo(ctx context.Context, tx *sql.Tx, in export) (map[string][]map[string]any, error) {
+	out := map[string][]map[string]any{}
+	for table := range late {
+		if _, said := in.Tables[table]; said {
+			continue
+		}
+		rows, err := tx.QueryContext(ctx, "SELECT * FROM "+table)
+		if err != nil {
+			return nil, fmt.Errorf("store: import %s: %w", table, err)
+		}
+		list, err := scanMaps(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: import %s: %w", table, err)
+		}
+		for _, row := range list {
+			if who, ok := row["profile"]; ok && slices.ContainsFunc(in.Tables["profiles"], func(p map[string]any) bool { return p["id"] == who }) {
+				out[table] = append(out[table], row)
+			}
+		}
+	}
+	return out, nil
+}
+
 func importTable(ctx context.Context, tx *sql.Tx, table string, list []map[string]any) error {
 	// Column names from the file go into SQL only if the table really has them.
 	rows, err := tx.QueryContext(ctx, "SELECT * FROM "+table+" LIMIT 0")
@@ -159,6 +223,14 @@ func importTable(ctx context.Context, tx *sql.Tx, table string, list []map[strin
 		return err
 	}
 	cols, err := rows.Columns()
+	bytes := map[string]bool{} // JSON has no bytes: they are in the file as base64
+	if types, terr := rows.ColumnTypes(); terr != nil {
+		err = errors.Join(err, terr)
+	} else {
+		for _, c := range types {
+			bytes[c.Name()] = c.DatabaseTypeName() == "BLOB"
+		}
+	}
 	if cerr := rows.Close(); err == nil {
 		err = cerr
 	}
@@ -182,6 +254,11 @@ func importTable(ctx context.Context, tx *sql.Tx, table string, list []map[strin
 					v = i
 				} else if f, err := n.Float64(); err == nil {
 					v = f
+				}
+			}
+			if s, isText := v.(string); isText && bytes[c] {
+				if v, err = base64.StdEncoding.DecodeString(s); err != nil {
+					return fmt.Errorf("%s: %w", c, err)
 				}
 			}
 			names = append(names, c)

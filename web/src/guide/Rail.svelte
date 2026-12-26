@@ -1,6 +1,7 @@
 <script lang="ts">
   import { data, type Scope } from '../lib/api';
   import { count } from '../lib/format/words';
+  import { scopeMenu } from '../lib/channels/scopeMenu';
   import { slice } from '../lib/guide/scopes.svelte';
   import { contextMenu, Icon, Skeleton, type MenuItems } from '../lib/ui';
 
@@ -24,8 +25,10 @@
       ? [
           { label: 'Change the name', icon: 'edit', run: () => onlist(s) },
           { label: 'Delete this list', icon: 'trash', run: () => ondrop(s) },
+          null,
+          ...scopeMenu(s),
         ]
-      : [];
+      : scopeMenu(s);
 </script>
 
 {#snippet one(s: Scope)}
@@ -41,6 +44,7 @@
     {#if s.id === 'fav'}<Icon name="starOn" size={1} />{:else if s.hue && s.hue !== 'general'}<span class="bar"
       ></span>{:else if s.kind === 'genre'}<span class="bar plain"></span>{/if}
     <span class="cut">{s.name}</span>
+    {#if s.lock}<Icon name="lock" size={0.875} />{/if}
     <span class="n t-small num">{count(s.count)}</span>
   </button>
 {/snippet}

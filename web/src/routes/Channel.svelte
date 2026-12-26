@@ -23,6 +23,7 @@
   const at = Number(router.match?.query.get('at')) || undefined;
   const page = $derived(data.channel(key));
   const c = $derived(page.data);
+  let changing = $state(false);
   const on = $derived<On | undefined>(
     c && {
       key: c.card.key,
@@ -174,11 +175,15 @@
             <span class="t-small num">{left(current.e - now)}</span>
           </div>
         {:else}
-          <h2 class="t-title">{list.length ? 'Between programs' : 'No listings'}</h2>
+          <h2 class="t-title">
+            {c.card.lock === 'shut' ? 'Locked' : list.length ? 'Between programs' : 'No listings'}
+          </h2>
           <p class="t-body desc ink-2">
-            {list.length
-              ? 'The guide has nothing for this moment.'
-              : 'The guide has nothing for this channel. It can still be watched, and recorded by time.'}
+            {c.card.lock === 'shut'
+              ? "A grown-up's PIN opens it, and says what is on."
+              : list.length
+                ? 'The guide has nothing for this moment.'
+                : 'The guide has nothing for this channel. It can still be watched, and recorded by time.'}
           </p>
         {/if}
         <div class="do" data-nav="row">
@@ -245,16 +250,27 @@
         <h2 class="t-head">{c.channel.variants.length > 1 ? 'Versions' : 'Where it comes from'}</h2>
         <Variants {c} onplay={start} />
         <GuideLine {c} />
+        {#if !session.kid}
+          <Button size="s" icon="edit" onclick={() => (changing = true)}>Change this channel</Button>
+        {/if}
       </aside>
     {/if}
   </div>
 
   {#if look.frame === 'phone'}
-    <Sheet bind:open={versions} title="Versions"><Variants {c} onplay={start} /><GuideLine {c} /></Sheet>
+    <Sheet bind:open={versions} title="Versions">
+      <Variants {c} onplay={start} /><GuideLine {c} />
+      {#if !session.kid}
+        <Button icon="edit" onclick={() => ((versions = false), (changing = true))}>Change this channel</Button>
+      {/if}
+    </Sheet>
   {/if}
   <ProgramSheet bind:open={sheet} of={sheetOf} />
   <ListSheet bind:open={lists} channel={{ key: c.card.key, name: c.card.title }} />
   <RecordByTime bind:open={byTime} {on} />
+  {#if changing}
+    {#await import('../channel/ChangeSheet.svelte') then m}<m.default bind:open={changing} of={c.card.key} />{/await}
+  {/if}
 {:else if page.error}
   <EmptyState
     title={page.error.status === 404 ? "This channel isn't here" : "This channel didn't load"}

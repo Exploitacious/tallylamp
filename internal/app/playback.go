@@ -40,7 +40,7 @@ type PlaybackCatalog interface {
 	// Listings is Programs with everything the guide tells about each.
 	Listings(channel string, from, to time.Time) []model.Program
 	// FindShows looks for a show by its name in the guide.
-	FindShows(profile, q string) api.SeriesFind
+	FindShows(who model.Viewer, q string) api.SeriesFind
 	// Named is what a film or an episode another app plays is called here, and its key
 	// when it is in the lists.
 	Named(dispatcharr.Listed) (title, key string)

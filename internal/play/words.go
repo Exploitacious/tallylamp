@@ -376,6 +376,9 @@ func sayRecordingDue(what, at, channel, watching string) string {
 }
 
 func sayRecordingDueApp(what, at, where string) string {
+	if what == "" {
+		return "A recording starts at " + at + " but " + text.InSentence(where) + " has the line."
+	}
 	return what + " records at " + at + " but " + text.InSentence(where) + " has the line."
 }
 

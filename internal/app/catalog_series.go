@@ -8,13 +8,14 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/keep"
+	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
 const showsFound = 8
 
 // FindShows looks for a show in the guide by what somebody typed, and says when it is usually on.
-func (p Playable) FindShows(profile, q string) api.SeriesFind {
+func (p Playable) FindShows(me model.Viewer, q string) api.SeriesFind {
 	name, who := keep.Presented(q)
 	out := api.SeriesFind{Title: name, Shows: []api.SeriesShow{}}
 	if who != "" {
@@ -26,7 +27,7 @@ func (p Playable) FindShows(profile, q string) api.SeriesFind {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), readsLimit)
 	defer cancel()
-	found, err := p.c.Browse.Airing(ctx, p.viewer(ctx, profile), bare, showsFound, keep.SameShow)
+	found, err := p.c.Browse.Airing(ctx, me, bare, showsFound, keep.SameShow)
 	if err != nil {
 		p.c.cfg.Log.Warn("catalog: looking for a show", "err", err)
 		return out // it can be recorded without a suggestion

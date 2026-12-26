@@ -26,8 +26,9 @@ type shows struct {
 
 // join gives every channel its listings: its extra guide where it follows one, filled up
 // from the provider's. Slots have none: an engine files one filler guide under all of
-// them. old is used again when nothing about it has changed, which is most of the time.
-func join(chans []model.Channel, own *guide.Guide, extra *listings.Set, old *shows) *shows {
+// them. move is how far the house moved the listings of each channel, nil when it moved none. old
+// is used again when nothing about it has changed, which is most of the time.
+func join(chans []model.Channel, move []int64, own *guide.Guide, extra *listings.Set, old *shows) *shows {
 	s := &shows{own: own, extra: extra, epg: make([]string, len(chans))}
 	for i := range chans {
 		c := &chans[i]
@@ -42,6 +43,9 @@ func join(chans []model.Channel, own *guide.Guide, extra *listings.Set, old *sho
 		}
 		if r.Own == "" && r.Extra == "" {
 			continue
+		}
+		if move != nil {
+			r.Move = move[i]
 		}
 		s.epg[i] = c.Key
 		s.rows = append(s.rows, r)
@@ -105,8 +109,8 @@ func (c *Catalog) Extra() *listings.Set { return c.current.Load().shows.extra }
 func (c *Catalog) Matchable() listings.Catalog {
 	s := c.current.Load()
 	out := listings.Catalog{Own: s.shows.own}
-	for i := range s.Live.Channels {
-		if x := &s.Live.Channels[i]; x.Type != model.SlotChan && x.Type != model.Loop && !x.Adult {
+	for i := range s.Live.Plain { // by the names the guides may know, not by those of the house
+		if x := &s.Live.Plain[i]; x.Type != model.SlotChan && x.Type != model.Loop && !x.Adult {
 			out.Channels = append(out.Channels, matchable(x, s.shows.own))
 		}
 	}
@@ -138,7 +142,7 @@ func (s *Snapshot) Matchable(key string) (listings.Channel, bool) {
 	if !ok {
 		return listings.Channel{}, false
 	}
-	return matchable(&s.Live.Channels[i], s.shows.own), true
+	return matchable(&s.Live.Plain[i], s.shows.own), true
 }
 
 // takePending puts a new set to use and saves it.
@@ -263,8 +267,8 @@ func (s *Snapshot) OpenAt(r Reach, i int, t int64) (ok bool, until int64) {
 		}
 	}
 	// Nothing is known about what is on. That is fine on most children's channels.
-	hours, late := shared[strings.ToLower(s.Live.Channels[i].Name)]
-	if c := &s.Live.Channels[i]; r > Kids || !late || c.Country != "US" && c.Country != "CA" {
+	hours, late := shared[strings.ToLower(s.Live.Plain[i].Name)]
+	if c := &s.Live.Plain[i]; r > Kids || !late || c.Country != "US" && c.Country != "CA" {
 		return true, 0
 	}
 	at := time.Unix(t, 0).In(newYork)

@@ -21,7 +21,10 @@ func (s *Server) dataRoutes() {
 	s.Handle("POST /api/import", s.importData)
 }
 
-func (s *Server) exportData(w http.ResponseWriter, r *http.Request, _ Who) error {
+func (s *Server) exportData(w http.ResponseWriter, r *http.Request, who Who) error {
+	if err := s.keeper(who); err != nil { // it names what was watched and recorded
+		return err
+	}
 	// Whole before the first byte goes out: half a file would look like one.
 	var body bytes.Buffer
 	if err := s.st.Export(r.Context(), &body); err != nil {
@@ -33,7 +36,10 @@ func (s *Server) exportData(w http.ResponseWriter, r *http.Request, _ Who) error
 	return nil
 }
 
-func (s *Server) importData(w http.ResponseWriter, r *http.Request, _ Who) error {
+func (s *Server) importData(w http.ResponseWriter, r *http.Request, who Who) error {
+	if err := s.keeper(who); err != nil {
+		return err
+	}
 	rc := http.NewResponseController(w)
 	if err := rc.SetReadDeadline(time.Now().Add(importWait)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		return err
@@ -46,6 +52,8 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, _ Who) error
 	switch {
 	case errors.As(err, &tooBig):
 		return fail(http.StatusRequestEntityTooLarge, "too_big", "That file is too large to be a Tallylamp export. Nothing was changed.")
+	case errors.Is(err, store.ErrImportPIN):
+		return fail(http.StatusConflict, "locks_need_pin", "That file would leave something locked without a grown-up's PIN. Take the locks off first or choose another file. Nothing was changed.")
 	case errors.Is(err, store.ErrNotExport):
 		s.log.Info("import refused", "err", err)
 		return fail(http.StatusUnprocessableEntity, "not_an_export",
@@ -56,6 +64,11 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, _ Who) error
 	// Everybody is new: screens ask who is watching, and the curator has other corrections to follow.
 	if err := s.retarget(r.Context()); err != nil {
 		return err
+	}
+	if s.parts.Imported != nil {
+		if err := s.parts.Imported(r.Context()); err != nil {
+			return err
+		}
 	}
 	if s.parts.Regrouped != nil {
 		s.parts.Regrouped()

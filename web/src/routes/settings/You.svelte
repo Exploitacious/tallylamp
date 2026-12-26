@@ -3,6 +3,7 @@
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
   import { stillChoices } from '../../lib/format/still';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
+  import GuideLists from './GuideLists.svelte';
   import Item from './Item.svelte';
   import ThemePicker from './ThemePicker.svelte';
 
@@ -205,6 +206,7 @@
     />
   </Item>
 </section>
+<GuideLists />
 
 <style>
   .sample {
