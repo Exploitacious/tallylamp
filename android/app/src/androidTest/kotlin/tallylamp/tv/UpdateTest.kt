@@ -19,10 +19,7 @@ class UpdateTest {
     fun anUpdateGoesAsFarAsTheSystemsQuestion() {
         val tv = Hands.onMain { app.tv }
         HouseHands.it.begin() // it comes to somebody who lives here, and nothing of theirs may be lost by it
-        Hands.onMain {
-            tv.settings.choose(All.Banner.seconds, 8)
-            tv.open(tallylamp.core.pages.Page.Home)
-        }
+        Hands.onMain { tv.settings.choose(All.Banner.seconds, 8) }
         Hands.sees("There is a new version of Tallylamp", 40_000)
         Hands.shot("20-update")
         Hands.focusOn("Update")

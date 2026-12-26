@@ -9,7 +9,7 @@ class AfterAnUpdateTest {
     @Test
     fun nothingIsLost() {
         val h = HouseHands.it
-        assertEquals("the new one", 2, BuildConfig.VERSION_CODE)
+        assertEquals("the new one", 2L, androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(h.app.packageManager.getPackageInfo(h.app.packageName, 0)))
         h.open()
         Hands.until("let in as before") { h.tv.hub.value?.boot?.value?.profile?.name == "Sam" }
         assertEquals("as somebody had it", 8, h.tv.settings.now[All.Banner.seconds])

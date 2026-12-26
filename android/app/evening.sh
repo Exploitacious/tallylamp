@@ -67,11 +67,12 @@ if [ -n "$newer" ]; then # and again once it may put in others, for which Androi
 	version() { "${adb[@]}" shell dumpsys package $app | grep -o 'versionCode=[0-9]*' | head -1; }
 	front() { "${adb[@]}" shell dumpsys activity activities | grep -m1 'mResumedActivity'; }
 	echo "before: $(version)"
-	for key in DPAD_CENTER DPAD_RIGHT DPAD_CENTER DPAD_DOWN DPAD_CENTER; do
+	for key in DPAD_RIGHT DPAD_CENTER; do # Cancel has the focus, and Install is beside it
 		[ "$(version)" = versionCode=2 ] && break
 		"${adb[@]}" shell input keyevent KEYCODE_$key
-		sleep 4
+		sleep 1
 	done
+	for i in $(seq 60); do [ "$(version)" = versionCode=2 ] && break; sleep 1; done
 	echo "after: $(version)"
 	for i in $(seq 20); do front | grep -q "$app" && break; sleep 1; done
 	echo "in front: $(front)"
@@ -82,6 +83,7 @@ if [ -n "$newer" ]; then # and again once it may put in others, for which Androi
 fi
 if [ -n "$restart" ]; then
 	grep -q '^OK (' "$work/said"
+	"${adb[@]}" shell cmd appops write-settings # what a box is allowed is written down after a while, and adb does not wait for that
 	"${adb[@]}" reboot
 	"${adb[@]}" wait-for-device
 	until [ "$("${adb[@]}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
