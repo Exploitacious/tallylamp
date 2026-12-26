@@ -277,8 +277,8 @@ apply at once and are taken back with a sentence when the server refuses; only t
 what is different ("was CNN, number 4, locked"). A number another channel had is said at once ("ESPN had number 5. It has 12 now.").
 
 **Channels** in Settings is for what is a chore on a TV, and works on a phone: a list with a tick for each channel, "Choose all 412", and a bar that stays in reach with Copy to and More (hide, lock, move the listings, back to the
-original); the groups with their order, names and locks, and the rule for the provider's names with what it would do shown before it counts; every channel that was changed; and favorites from another app, where a name that could be
-several channels waits for a choice and is left out until it has one.
+original); the groups with their order, names and locks, those the provider no longer has with what their lock still holds, and the rule for the provider's names with what it would do shown before it counts; every channel that was changed; and favorites from another app, where a name that could be
+several channels waits for a choice and is left out until it has one, and one that is taken for a channel stands beside its number and country.
 
 **A grown-up's PIN** (This screen): how long one is good for, whether the app asks before it opens, and whether the house's settings do. A screen that asks at its start shows "Hello" and the pad, and nothing else.
 

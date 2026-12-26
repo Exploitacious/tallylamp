@@ -16,7 +16,7 @@
   const lost = $derived(groups.filter((g) => g.gone));
   const holds = (g: Group): string =>
     !g.locked
-      ? 'Its new name has nothing to stand on'
+      ? 'You renamed it'
       : g.count
         ? `Its lock is on ${many(g.count, 'channel')} in other groups now`
         : 'Its lock is on no channel that is here, only on what was recorded and watched';
@@ -140,8 +140,8 @@
       </form>
     {:else}
       <span class="words">
-        <span class="t-label cut">
-          {g.name}
+        <span class="name">
+          <span class="t-label cut">{g.name}</span>
           {#if g.locked}<Icon name="lock" size={0.875} />{/if}
         </span>
         <span class="t-small ink-2 cut">
@@ -172,8 +172,8 @@
       {#each lost as g (g.id)}
         <li>
           <span class="words">
-            <span class="t-label cut">
-              {g.name}
+            <span class="name">
+              <span class="t-label cut">{g.name}</span>
               {#if g.locked}<Icon name="lock" size={0.875} />{/if}
             </span>
             <span class="t-small ink-2">{holds(g)}</span>
@@ -252,6 +252,11 @@
     display: grid;
     flex: 1;
     min-width: 0;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: var(--s8);
   }
   form {
     display: flex;
