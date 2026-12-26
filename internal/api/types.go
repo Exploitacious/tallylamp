@@ -800,6 +800,14 @@ type Caps struct {
 	DV        bool `json:"dv,omitempty"`       // Dolby Vision
 	Channels  int  `json:"channels,omitempty"` // of sound that come out of it; absent means two
 	Tallest   int  `json:"tallest,omitempty"`  // the most lines it decodes smoothly, when that is more than it shows
+
+	// What a player that opens files by itself says it does, an app on a TV and never a browser:
+	// with `mkv` a film comes as the file it is, when nothing asks for a conversion.
+	MKV      bool     `json:"mkv,omitempty"`      // it plays a film from the file's own byte ranges: Matroska, MP4, AVI, MPEG-TS
+	DTS      bool     `json:"dts,omitempty"`      // it takes DTS sound, to decode or to hand to a receiver
+	TrueHD   bool     `json:"truehd,omitempty"`   // and Dolby TrueHD
+	Pictures bool     `json:"pictures,omitempty"` // it shows subtitles stored as pictures: PGS, VobSub, DVB
+	Codecs   []string `json:"codecs,omitempty"`   // pictures it decodes besides H.264, HEVC and AV1: "mpeg2", "vc1", "vp9", "mpeg4"
 }
 
 type PlayRequest struct {

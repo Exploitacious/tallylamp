@@ -65,6 +65,7 @@ func openMP4(src source, size int64) (*media, error) {
 		}
 		p := mp4Track(t)
 		p.id = i + 1
+		p.num = cmp.Or(int(t.ID), p.id)
 		m.tracks = append(m.tracks, p)
 		if t.Encrypted {
 			m.demux, m.index, m.why, m.tag = nil, nil, "the file is encrypted", ""
@@ -123,6 +124,7 @@ func openMP4(src source, size int64) (*media, error) {
 
 func mp4Track(t *mp4.Track) *track {
 	p := &track{kind: t.Kind, codec: t.Codec, lang: text.Lang(t.Lang), name: clean(t.Name), def: t.Enabled, channels: t.Channels}
+	p.aside = commentary(p.name)
 	p.out = mp4.Out{ID: 1, Kind: t.Kind, Codec: t.Codec, Timescale: t.Timescale, Lang: t.Lang, Width: t.Width, Height: t.Height, Rate: t.Rate, Channels: t.Channels}
 	switch t.Kind {
 	case mp4.Video:

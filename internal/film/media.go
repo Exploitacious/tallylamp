@@ -49,6 +49,9 @@ type track struct {
 	channels int
 	video    mp4.VideoConfig
 	raw      raw
+	num      int  // the number the file itself gives it, which its player knows it by
+	sdh      bool // marked as made for the hard of hearing
+	aside    bool // a commentary, or the picture described for who cannot see it
 }
 
 // raw is how a sound track is named and configured in Matroska, the wrapping its
@@ -337,7 +340,9 @@ func (r *Reader) inspect(ctx, life context.Context, h how, at time.Duration) (*m
 	var m *media
 	switch {
 	case head[0] == 0x1A && head[1] == 0x45:
-		early := h == pullIt && at < quickCut
+		// A player that opens the file itself wants the index before the first picture, so
+		// nothing is cut from the head for it.
+		early := h == pullIt && at < quickCut && !r.direct
 		m, err = openMKV(src, r.lasting(life, insist), r.lasting(life, passive), size, early)
 	case slices.Contains([]string{"ftyp", "moov", "mdat", "free", "skip", "wide", "pnot"}, string(head[4:8])):
 		m, err = openMP4(src, size)

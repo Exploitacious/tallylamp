@@ -36,7 +36,7 @@ func (m *media) facts(canConvert bool) copies.File {
 		f.Tag = m.tag
 	}
 	for _, a := range m.of(mp4.Audio) {
-		f.Sound = append(f.Sound, copies.FileSound{Codec: a.codec, Packable: a.packable(), Convertee: m.demux != nil && a.raw.id != "", Channels: a.channels})
+		f.Sound = append(f.Sound, copies.FileSound{Codec: a.codec, Packable: a.packable(), Convertee: m.demux != nil && a.raw.id != "", Channels: a.channels, Lang: a.lang, Aside: a.aside})
 	}
 	return f
 }

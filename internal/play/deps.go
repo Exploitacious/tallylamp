@@ -184,6 +184,9 @@ type FilmAsk struct {
 	// Surround says that they want it also where the screen counts two loudspeakers.
 	Surround bool
 	Save     bool // the person wants to save data
+	// Languages to hear it in, best first: the one chosen for this title, then theirs. A screen that
+	// opens the file itself gets it as it is when it takes a sound of the first of them that it has.
+	Languages []string
 	// Grant asks for the line. Open calls it only when the bytes at From are not in
 	// the house and nobody else is bringing this film in already: what is here plays
 	// without the line, and a refusal here is the sheet the person sees. It may be called again later, and again after a

@@ -89,7 +89,7 @@
 | POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins and keys alone |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
 | GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8` |
-| GET `/m/{token}/file` | Range | media file as it is |
+| GET `/m/{token}/file` | Range | media file as it is; a read of a part that is not here yet waits for it |
 | GET `/m/{token}/text/{n}.vtt` | | subtitles |
 | GET `/img/{id}/{width}` | widths 96, 160, 240, 360, 500, 780, 1280 | image, immutable; 204 when there is none to be had, good for as long as it is not tried again |
 | GET everything else | | the web app |
@@ -123,6 +123,23 @@ Playing, in detail:
   its `target`. `title` never repeats that the place is saved; `saved` says it.
 - `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.
+
+A player that opens files (an app on a TV, never a browser) says so in `Caps`, or in the words of an address (`?on=`): `mkv`, `dts`,
+`truehd`, `pictures`, and in `codecs` (as words of their own in an address) what it decodes besides H.264, HEVC and AV1: `mpeg2`, `vc1`, `vp9`, `mpeg4`.
+
+- With `mkv`, a film or episode comes as `Session.mode` "file": `Session.url` is the file as it is (MKV, MP4, AVI or MPEG-TS), read by byte ranges. It comes
+  so when the screen decodes the picture and a sound of the first of the person's languages that the file has (else any; commentaries do not count), and
+  nothing asks for a conversion: a chosen size or "audio", the connection from outside, "save data", HDR on a screen without it (unless the quality is
+  "original"), an interlaced picture (the same), `safe`. AAC, MP3, FLAC, Opus, Vorbis and PCM are taken as given; AC-3, E-AC-3, DTS and TrueHD by their words.
+  MP2 is not counted.
+- Dolby Vision profile 5 needs `dv`. Profile 7 without `dv` comes repackaged (`mode` "hls"), without the Dolby Vision box, so that the HDR10 picture plays.
+- `Session.audio` and `Session.text` then name every sound and subtitle track of the file, in its order: `id` is the file's own number (Matroska TrackNumber,
+  MP4 track ID, AVI stream number, transport stream PID), with `codec`, `lang`, `channels`, `default`, `forced` and `hearingImpaired`. Subtitles stored as
+  pictures are `kind` "image" (`pgs`, `vobsub`, `dvbsub`); they are listed whether or not the screen says `pictures`, which makes them count as subtitles
+  when a copy is chosen and described. No `url`: they are in the file. `chapters`, `credits` and `quality` (size, frame rate, range) are as for any film.
+- Reading the file: any byte range, a new request at every jump. A request for a part that has not come yet is held, not refused (up to 10 minutes; a
+  player that gives up after 50 s of nothing asks again). Keep sending beats while it waits: a film stops coming in 12 s after the last sign of the screen.
+- Recordings and live are not files: they play from their playlists as everywhere.
 
 Getting to a picture, in detail:
 

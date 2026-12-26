@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A TV app that opens video files by itself now gets a movie or episode as the file it is, MKV, MP4, AVI or MPEG-TS, with every sound and subtitle track in it (DTS, Dolby TrueHD and picture subtitles
+  included), when it can play the picture and a sound in your language. It says what it can do with the new words `mkv`, `dts`, `truehd`, `pictures` and `codecs`; browsers play as before. Dolby Vision
+  profile 7 is repackaged without its Dolby Vision marks for a screen that has none.
 - Dolby Atmos carried in Dolby Digital Plus is now labelled as such when a channel or a movie is repackaged, so that a player that hands it to a receiver can name it.
 - Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
   80 titles at most a night) and looks for subtitles burned into the picture. The title page says how it is known: "Korean, by the sound of it, with English subtitles in the picture". What is spoken in a

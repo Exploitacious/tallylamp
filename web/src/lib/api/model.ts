@@ -364,12 +364,17 @@ export interface Stretch {
  */
 export interface Track {
   id: number /* int */;
-  kind: string; // video, audio, text, image (subtitles stored as pictures: listed, not playable)
+  kind: string; // video, audio, text, image (subtitles stored as pictures: only a screen that opens the file shows them)
   codec: string;
   lang?: string;
   name?: string;
   default?: boolean;
   forced?: boolean;
+  /**
+   * HearingImpaired: the file marks it as made for the hard of hearing. Said only to a screen that
+   * opens the file itself.
+   */
+  hearingImpaired?: boolean;
   /**
    * Channels of a sound track, as they are in the file.
    */

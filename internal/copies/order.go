@@ -21,6 +21,9 @@ type Wish struct {
 // On is what a screen wants for somebody with these wishes.
 func (w Wish) On(ask Ask) Ask {
 	ask.Save, ask.Stereo, ask.Surround = ask.Save || w.Picture == "save", ask.Stereo || w.Stereo, ask.Surround || w.Surround
+	if len(ask.Languages) == 0 {
+		ask.Languages = w.Languages
+	}
 	return ask
 }
 
@@ -94,9 +97,9 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		case r.Way.Convert:
 			way = 1
 		}
-		words := 0
+		words, seen := 0, AsSeen(f, r.Way)
 		if w.Text != "" && (w.Always || r.Choice.Lang == "" || !understood(r.Choice.Lang, w.Languages)) {
-			words = has(f, c.Tags, w.Text)
+			words = has(seen, c.Tags, w.Text)
 		}
 		// Subtitles in the picture are there whether or not any were asked for: where the speech
 		// is foreign, a copy that has theirs there can be followed, and one without cannot.
@@ -278,7 +281,7 @@ func fileOf(c Copy) File {
 	}
 	for _, a := range k.Audio {
 		packable := a.Codec == "aac" || a.Codec == "ac3" || a.Codec == "eac3"
-		f.Sound = append(f.Sound, FileSound{Codec: a.Codec, Packable: packable, Convertee: f.Packable, Channels: a.Channels})
+		f.Sound = append(f.Sound, FileSound{Codec: a.Codec, Packable: packable, Convertee: f.Packable, Channels: a.Channels, Lang: a.Lang})
 	}
 	return f
 }

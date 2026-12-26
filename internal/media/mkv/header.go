@@ -56,6 +56,10 @@ type Track struct {
 	FrameDur time.Duration // zero when the file does not say
 	Delay    time.Duration // codec delay, already taken off block times
 
+	// What the track is for, when the file says: for the hard of hearing, for who cannot see the
+	// picture, or talk about the film.
+	HearingImpaired, VisualImpaired, Commentary bool
+
 	Width, Height    int // coded
 	ShowW, ShowH     int // display size or ratio, zero when the file does not say
 	Interlaced       bool
@@ -263,6 +267,12 @@ func (h *Header) track(id uint32, b []byte) error {
 			t.Default = uintOf(b) != 0
 		case 0x55AA:
 			t.Forced = uintOf(b) != 0
+		case 0x55AB:
+			t.HearingImpaired = uintOf(b) != 0
+		case 0x55AC:
+			t.VisualImpaired = uintOf(b) != 0
+		case 0x55AF:
+			t.Commentary = uintOf(b) != 0
 		case 0x86:
 			t.CodecID = textOf(b)
 		case 0x63A2:

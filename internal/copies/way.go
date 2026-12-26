@@ -24,10 +24,17 @@ type Screen struct {
 	DV        bool // Dolby Vision
 	Channels  int  // of sound that come out of it; 0 means two
 	Tallest   int  // the most lines it decodes smoothly, which can be more than it shows; 0 means MaxHeight
+
+	// What a player that opens files by itself says it does: an app on a TV, never a browser (direct.go).
+	MKV      bool     // it plays a film from the file's own byte ranges: Matroska, MP4, AVI, MPEG-TS
+	DTS      bool     // it takes DTS sound, to decode or to hand to a receiver
+	TrueHD   bool     // and Dolby TrueHD
+	Pictures bool     // it shows subtitles stored as pictures: PGS, VobSub, DVB
+	Codecs   []string // it decodes these pictures besides H.264, HEVC and AV1: "mpeg2", "vc1", "vp9", "mpeg4"
 }
 
-// Surround says whether more than two channels come out of it.
-func (c Screen) Surround() bool { return c.Channels > 2 }
+// Surround says whether more than two channels come out of it. Who takes DTS or TrueHD has them.
+func (c Screen) Surround() bool { return c.Channels > 2 || c.DTS || c.TrueHD }
 
 // Ask is what a screen wants.
 type Ask struct {
@@ -39,6 +46,9 @@ type Ask struct {
 	Stereo   bool   // the person wants no surround sound
 	Surround bool   // the person wants it even where the screen counts two loudspeakers
 	Save     bool   // the person wants to save data, also at home
+	// Languages the person understands, best first. Only a player that opens files goes by them: it
+	// gets a file as it is when it takes a sound of theirs in it.
+	Languages []string
 }
 
 // Loud says whether sound with more than two channels keeps them when it has to be converted.
@@ -95,6 +105,8 @@ type FileSound struct {
 	Packable  bool
 	Convertee bool // can be converted alone, without touching the picture
 	Channels  int
+	Lang      string // "" when the file does not say
+	Aside     bool   // a commentary, or the picture described for who cannot see it
 }
 
 // Hears says whether a sound can go to the screen untouched.
@@ -106,6 +118,10 @@ func (c Screen) Hears(codec string) bool {
 		return c.AC3
 	case "eac3":
 		return c.EAC3
+	case "dts":
+		return c.DTS
+	case "truehd":
+		return c.TrueHD
 	}
 	return false
 }
@@ -114,7 +130,7 @@ func (c Screen) Hears(codec string) bool {
 // repackaged, or a conversion.
 func Decide(f File, ask Ask) Decision {
 	if ask.Safe {
-		ask.Caps.AC3, ask.Caps.EAC3 = false, false
+		ask.Caps.AC3, ask.Caps.EAC3, ask.Caps.DTS, ask.Caps.TrueHD = false, false, false, false
 	}
 	d := Decision{Mode: AsHLS, Caps: ask.Caps, Stereo: !ask.Loud()}
 	wish := cmp.Or(ask.Quality, "auto")
@@ -127,6 +143,9 @@ func Decide(f File, ask Ask) Decision {
 			}
 		}
 		return Decision{Say: "There is no sound in this copy that can be played on its own."}
+	}
+	if opened(f, ask, wish) {
+		return Decision{Mode: AsFile, Path: "as is", Say: "It plays as it is.", Caps: ask.Caps}
 	}
 
 	if why := d.picture(f, ask, wish); why != "" {
@@ -167,7 +186,7 @@ func Decide(f File, ask Ask) Decision {
 			d.Say = "The file has several sound tracks, so it is repackaged to let you choose. The picture is untouched."
 		case f.Texts > 0:
 			d.Say = "The file has subtitles inside, so it is repackaged to show them. The picture is untouched."
-		case one:
+		case one && !(ask.Caps.opens(f.Container) && lacksDV(f, ask.Caps)):
 			return Decision{Mode: AsFile, Path: "as is", Say: "It plays as it is.", Caps: ask.Caps}
 		}
 	} else {
@@ -178,6 +197,9 @@ func Decide(f File, ask Ask) Decision {
 		d.Path = "sound converted"
 		d.Say = fmt.Sprintf("This screen can't play %s sound, so the sound is converted. The picture is untouched.", loud(f.Sound[0].Codec))
 	}
+	if ask.Caps.opens(f.Container) {
+		d.repackaging(f, ask)
+	}
 	return d
 }
 
@@ -185,6 +207,7 @@ func Decide(f File, ask Ask) Decision {
 func (d *Decision) picture(f File, ask Ask, wish string) string {
 	d.size(f, ask, wish)
 	c := ask.Caps
+	fileOnly := "" // the screen decodes it, but only out of the file, which it is not getting
 	switch f.Video {
 	case "h264":
 		if f.Depth > 8 || f.Chroma != 1 {
@@ -202,14 +225,28 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 			return "This screen can't show AV1 video, so the picture is converted."
 		}
 	default:
-		return fmt.Sprintf("Browsers can't show %s video, so the picture is converted.", loud(f.Video))
+		switch {
+		case !c.opens(f.Container):
+			return fmt.Sprintf("Browsers can't show %s video, so the picture is converted.", loud(f.Video))
+		case !c.shows(f):
+			return fmt.Sprintf("This screen can't show %s video, so the picture is converted.", loud(f.Video))
+		}
+		// Unless a limit below says why it does not get the file, it is the sound.
+		fileOnly = fmt.Sprintf("%s video can only reach this screen in the file itself, which has no sound it can play, so the film is converted.", loud(f.Video))
 	}
 	if f.DV == 5 && !c.DV {
 		return "This copy's colors are for Dolby Vision screens only."
 	}
-	if !f.Packable && f.Tag == "" {
+	if !f.Packable && f.Tag == "" && fileOnly == "" {
 		return fmt.Sprintf("Only a conversion can play this copy: %s.", cmp.Or(f.Why, "its index is unusual"))
 	}
+	return cmp.Or(d.limits(f, ask, wish), fileOnly)
+}
+
+// limits says why a picture the screen decodes is converted all the same: what the screen shows,
+// what was chosen, and the connection. Called after size.
+func (d *Decision) limits(f File, ask Ask, wish string) string {
+	c := ask.Caps
 	if ask.Safe {
 		return "This screen could not play the picture as it is, so it is converted."
 	}

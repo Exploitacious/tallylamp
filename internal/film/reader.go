@@ -25,6 +25,9 @@ type Reader struct {
 
 	place time.Duration // up to where the player has asked for film; guarded by the file's lock
 	brief bool          // a glance or a listen: it takes a little and leaves
+	// direct: its player opens the file itself, so it reads the head of it and its index
+	// wherever it starts, and nothing needs to be cut from it.
+	direct bool
 	// quit is set for a reader that listens (Listen): it ends it when somebody else wants the film.
 	quit context.CancelCauseFunc
 	away bool // nobody has heard of the viewer for a while; guarded by the file's lock
@@ -52,10 +55,18 @@ func (s *Store) Open(ctx context.Context, src model.SourceID, ext string, line f
 // line back: with PriPerson while the viewer is short of film, with PriFetch
 // while they have plenty.
 func (s *Store) OpenAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error)) (*Reader, error) {
-	return s.openAt(ctx, src, ext, at, line, false, nil)
+	return s.openAt(ctx, src, ext, at, line, opening{})
 }
 
-func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), brief bool, quit context.CancelCauseFunc) (*Reader, error) {
+// opening is what kind of viewer opens a film.
+type opening struct {
+	brief  bool
+	quit   context.CancelCauseFunc
+	direct bool
+}
+
+func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), how opening) (*Reader, error) {
+	brief, quit := how.brief, how.quit
 	s.mu.Lock()
 	fresh := s.at(src) == nil
 	f, err := s.get(src, ext)
@@ -63,7 +74,7 @@ func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at t
 		s.mu.Unlock()
 		return nil, err
 	}
-	r := &Reader{f: f, line: line, place: at, brief: brief, quit: quit}
+	r := &Reader{f: f, line: line, place: at, brief: brief, quit: quit, direct: how.direct}
 	r.ctx, r.cancel = context.WithCancel(s.ctx)
 	f.mu.Lock()
 	s.mu.Unlock()

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -47,6 +48,35 @@ func TestWhatTheCopiesSheetSaysAboutTheFirst(t *testing.T) {
 		line := CopyOf(&o[0], w)
 		if got := line.Label + " | Plays now. " + line.Why; got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
+		}
+	}
+}
+
+// A player that opens files adds its own words to the address, and the page then says of subtitles
+// stored as pictures what that screen shows. A browser's words mean what they always meant.
+func TestTheWordsOfAPlayerThatOpensFiles(t *testing.T) {
+	got := ReadCaps("hevc.ac3.ch8.mkv.dts.truehd.pictures.mpeg2.vc1.vp9.mpeg4")
+	want := Caps{HEVC: true, AC3: true, Channels: 8, MKV: true, DTS: true, TrueHD: true, Pictures: true, Codecs: []string{"mpeg2", "vc1", "vp9", "mpeg4"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v", got)
+	}
+	browser := ReadCaps("mse.hevc.hevc10.hdr.ch6.h2160.t2160")
+	if want := (Caps{MSE: true, HEVC: true, HEVC10: true, HDR: true, Channels: 6, MaxHeight: 2160, Tallest: 2160}); !reflect.DeepEqual(browser, want) {
+		t.Errorf("%+v", browser)
+	}
+
+	facts := &model.Facts{From: model.FromFile, Video: "h264", Width: 1920, Height: 1080, Depth: 8, Range: model.RangeSDR,
+		Audio: []model.Sound{{Codec: "dts", Channels: 6, Lang: "en"}}, Text: []model.Words{{Lang: "en", Pictures: true}}}
+	w := copies.Wish{Languages: []string{"en"}}
+	for screen, want := range map[string][3]string{
+		"mkv.dts.pictures.ch8": {"1080p, 5.1, English subtitles", "English", "Plays as it is here"},
+		"mkv.dts.ch8":          {"1080p, 5.1, English subtitles stored as pictures", "English, stored as pictures, which cannot be shown here", "Plays as it is here"},
+		"mse.ch8":              {"1080p, 5.1, English subtitles stored as pictures", "English, stored as pictures, which cannot be shown here", "The picture as it is, the sound is converted and stays 5.1"},
+	} {
+		o := copies.Order([]copies.Copy{{Source: "a", Lang: "en", Ext: "mkv", Facts: facts}}, w, AskOf(ReadCaps(screen), "auto", false, 0, false), "", 0)
+		line := CopyOf(&o[0], w)
+		if got := [3]string{line.Line, line.Words, line.Here}; got != want {
+			t.Errorf("%s: %q, want %q", screen, got, want)
 		}
 	}
 }

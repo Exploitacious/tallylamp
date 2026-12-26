@@ -31,8 +31,9 @@ func CopyOf(c *copies.Choice, w copies.Wish) CopyLine {
 	if l := c.Labelled(); l != "" {
 		labelled = "Labelled " + name(l)
 	}
+	seen := copies.AsSeen(f, c.Way) // for the words about subtitles: what this screen shows of them
 	out := CopyLine{Source: c.Source, Label: labelOf(c, labelled), Labelled: labelled, InHouse: c.InHouse, Lang: c.Lang, Facts: f, Why: c.Why,
-		Line: copies.Line(f, c.Tags, w, name), Picture: copies.PictureWords(f, c.Tags), Sound: copies.SoundWords(f, c.Tags, name), Words: copies.TextWords(f, c.Tags, w, name),
+		Line: copies.Line(seen, c.Tags, w, name), Picture: copies.PictureWords(f, c.Tags), Sound: copies.SoundWords(f, c.Tags, name), Words: copies.TextWords(seen, c.Tags, w, name),
 		Size: copies.SizeWords(f), Way: "as-is", Slow: c.Slow}
 	if f != nil {
 		out.Spec = copies.PictureName(f)
@@ -73,7 +74,8 @@ func AskOf(c Caps, quality string, away bool, awayKbps int, safe bool) copies.As
 }
 
 // ReadCaps reads what a screen can do from the short form in an address, such as
-// "mse.hevc.hevc10.hdr.ch6.h2160.t2160".
+// "mse.hevc.hevc10.hdr.ch6.h2160.t2160". A player that opens files by itself adds its own words,
+// "mkv.dts.truehd.pictures" and each further picture format it decodes: "mpeg2", "vc1", "vp9", "mpeg4".
 func ReadCaps(s string) Caps {
 	var c Caps
 	for w := range splitWords(s) {
@@ -104,6 +106,16 @@ func ReadCaps(s string) Caps {
 			c.MapsHDR = true
 		case "dv":
 			c.DV = true
+		case "mkv":
+			c.MKV = true
+		case "dts":
+			c.DTS = true
+		case "truehd":
+			c.TrueHD = true
+		case "pictures":
+			c.Pictures = true
+		case "mpeg2", "vc1", "vp9", "mpeg4":
+			c.Codecs = append(c.Codecs, w)
 		default:
 			switch w[0] {
 			case 'c':

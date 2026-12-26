@@ -286,12 +286,15 @@ type Stretch struct {
 // Tracks inside a film.
 type Track struct {
 	ID      int    `json:"id"`
-	Kind    string `json:"kind"` // video, audio, text, image (subtitles stored as pictures: listed, not playable)
+	Kind    string `json:"kind"` // video, audio, text, image (subtitles stored as pictures: only a screen that opens the file shows them)
 	Codec   string `json:"codec"`
 	Lang    string `json:"lang,omitempty"`
 	Name    string `json:"name,omitempty"`
 	Default bool   `json:"default,omitempty"`
 	Forced  bool   `json:"forced,omitempty"`
+	// HearingImpaired: the file marks it as made for the hard of hearing. Said only to a screen that
+	// opens the file itself.
+	HearingImpaired bool `json:"hearingImpaired,omitempty"`
 	// Channels of a sound track, as they are in the file.
 	Channels int `json:"channels,omitempty"`
 }

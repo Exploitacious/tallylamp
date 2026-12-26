@@ -78,6 +78,14 @@ type item struct {
 	meant bool      // and chose where to begin
 }
 
+// listens are the languages to hear a film in, best first.
+func (it *item) listens() []string {
+	if it.sound == "" {
+		return it.wish.Languages
+	}
+	return append([]string{it.sound}, it.wish.Languages...)
+}
+
 // tracksKey is what a choice of sound and subtitles is remembered for.
 func (it *item) tracksKey() string {
 	show, _, _ := strings.Cut(it.key, "/")

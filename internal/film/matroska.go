@@ -197,6 +197,7 @@ func mkvCodec(t *mkv.Track) string {
 
 func mkvTrack(t *mkv.Track) *track {
 	p := &track{id: int(min(t.Number, math.MaxInt32)), codec: mkvCodec(t), lang: text.Lang(t.Lang), name: clean(t.Name), def: t.Default, forced: t.Forced, channels: t.Channels}
+	p.num, p.sdh, p.aside = p.id, t.HearingImpaired, t.Commentary || t.VisualImpaired || commentary(p.name)
 	p.out = mp4.Out{ID: 1, Codec: p.codec, Lang: t.Lang}
 	switch t.Kind {
 	case mkv.Video:
@@ -231,6 +232,9 @@ func mkvTrack(t *mkv.Track) *track {
 	}
 	return p
 }
+
+// commentary: many files only say it in the track's name.
+func commentary(name string) bool { return strings.Contains(strings.ToLower(name), "commentary") }
 
 // setVideo reads the decoder configuration. A codec it cannot read stays
 // unpackable, which sends the film to ffmpeg.

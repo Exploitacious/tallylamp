@@ -47,10 +47,11 @@ func why(at int, first, second *Choice, n int, w Wish, s Screen) string {
 	case 8:
 		return "It has surround sound."
 	case 9:
-		if burned(f, w.Languages) != "" && (w.Text == "" || has(f, first.Tags, w.Text) != 0) {
+		seen := AsSeen(f, first.Way) // pictures are subtitles to a screen that shows them
+		if burned(f, w.Languages) != "" && (w.Text == "" || has(seen, first.Tags, w.Text) != 0) {
 			return "It has subtitles you can read, in the picture."
 		}
-		return [...]string{"It has the subtitles you want.", "Its label promises several subtitles.", "It may have the subtitles you want.", "It has the subtitles you want, but only as pictures."}[has(f, first.Tags, w.Text)]
+		return [...]string{"It has the subtitles you want.", "Its label promises several subtitles.", "It may have the subtitles you want.", "It has the subtitles you want, but only as pictures."}[has(seen, first.Tags, w.Text)]
 	case 10:
 		return "It is in the house already."
 	case 11:
