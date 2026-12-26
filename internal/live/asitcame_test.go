@@ -1273,8 +1273,8 @@ func TestATrackThatIsNotSent(t *testing.T) {
 		"AAC in mono beside Dolby": {[]int{spanish, main, spanish}, "aac 1 44100", twoVoices{24, 20, keys(25), "ac3", []string{"-c:a:1", "aac", "-ac:a:1", "1", "-ar:a:1", "44100"}, 0, away, false}},
 		"LATM beside Dolby":        {[]int{spanish, main, spanish}, "aac_latm 2 48000", twoVoices{24, 20, keys(25), "ac3", []string{"-c:a:1", "aac", "-mpegts_flags", "latm"}, 0, away, false}},
 		"not in the table either":  {[]int{spanish, main, spanish}, "mp2 2 24000", twoVoices{24, 20, keys(25), "aac", []string{"-c:a:1", "mp2", "-ar:a:1", "24000", "-b:a:1", "64k"}, 0, away, true}},
-		"radio":                    {[]int{spanish, main, spanish}, "mp2 2 48000", twoVoices{24, 17, nil, "aac", mp2, 0, away, false}},
-		"radio, never":             {[]int{main}, "ac3 2 48000", twoVoices{24, 17, nil, "aac", []string{"-c:a:1", "ac3"}, 0, func(float64) bool { return false }, false}},
+		"radio":                    {[]int{spanish, main, spanish}, "mp2 2 48000", twoVoices{24, 20, nil, "aac", mp2, 0, away, false}},
+		"radio, never":             {[]int{main}, "ac3 2 48000", twoVoices{24, 20, nil, "aac", []string{"-c:a:1", "ac3"}, 0, func(float64) bool { return false }, false}},
 		"MP2 at half the rate":     {[]int{spanish, main, spanish}, "mp2 2 24000", twoVoices{24, 20, keys(25), "aac", []string{"-c:a:1", "mp2", "-ar:a:1", "24000", "-b:a:1", "64k"}, 0, away, false}},
 	} {
 		t.Run(name, func(t *testing.T) {
