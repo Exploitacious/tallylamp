@@ -179,7 +179,7 @@ func (g *glances) hear(ctx context.Context, d catalog.Doubt, now time.Time) time
 	case taken || errors.Is(err, errLater):
 		delete(g.at.Heard, d.Row)
 		g.since = time.Time{}
-	case errors.Is(err, film.ErrInUse): // somebody has it: tomorrow
+	case errors.Is(err, film.ErrInUse): // somebody has it: the mark above leaves it a few days
 	case errors.Is(err, recognize.ErrCannot) || errors.Is(err, recognize.ErrMissing):
 		delete(g.at.Heard, d.Row)
 		g.stopListening(err)

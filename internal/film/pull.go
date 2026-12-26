@@ -676,10 +676,7 @@ func (p *puller) hold(ctx context.Context, stall *time.Timer, pos int64) bool {
 
 func (p *puller) write(d io.WriterAt, b []byte, at int64) error {
 	_, err := d.WriteAt(b, at)
-	p.f.mu.Lock()
-	brief := p.f.sparing()
-	p.f.mu.Unlock()
-	if errors.Is(err, syscall.ENOSPC) && !brief { // no film is deleted for a listen
+	if errors.Is(err, syscall.ENOSPC) && !p.listening() { // no film is deleted for a listen
 		if _, ok := p.f.s.room(p.f, 0, int64(len(b))+1); ok {
 			_, err = d.WriteAt(b, at)
 		}
@@ -691,6 +688,12 @@ func (p *puller) write(d io.WriterAt, b []byte, at int64) error {
 		return fmt.Errorf("film: writing the house copy: %w", err)
 	}
 	return nil
+}
+
+func (p *puller) listening() bool {
+	p.f.mu.Lock()
+	defer p.f.mu.Unlock()
+	return p.f.sparing()
 }
 
 // arrived records n new bytes ending at pos and says whether to read on from

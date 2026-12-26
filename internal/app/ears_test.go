@@ -278,8 +278,8 @@ func TestARecognizerThatFails(t *testing.T) {
 	}
 }
 
-// What cannot be listened to is remembered: the provider's trouble for a few days, what is wrong
-// with the file for long, and what somebody watches until tomorrow.
+// What cannot be listened to is remembered: the provider's trouble and what somebody watches for a
+// few days, what is wrong with the file for long.
 func TestListeningRemembersFailures(t *testing.T) {
 	for name, c := range map[string]struct {
 		err  error
