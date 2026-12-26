@@ -238,10 +238,10 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 		}
 	default:
 		switch {
-		case f.Packable && c.shows(f): // a channel: its segments are the stream as it came
+		case f.Packable && c.Shows(f): // a channel: its segments are the stream as it came
 		case !c.opens(f.Container):
 			return fmt.Sprintf("Browsers can't show %s video, so the picture is converted.", loud(f.Video))
-		case !c.shows(f):
+		case !c.Shows(f):
 			return fmt.Sprintf("This screen can't show %s video, so the picture is converted.", loud(f.Video))
 		default:
 			// Unless a limit below says why it does not get the file, it is the sound.

@@ -44,9 +44,9 @@ func family(codec string) string {
 	return codec
 }
 
-// shows says whether a player that takes files or streams as they are decodes this picture. "mpeg2" is one word
+// Shows says whether a player that takes files or streams as they are decodes this picture. "mpeg2" is one word
 // for both, in a film's file and in a channel.
-func (c Screen) shows(f File) bool {
+func (c Screen) Shows(f File) bool {
 	switch v := family(f.Video); v {
 	case "h264":
 		return (f.Depth <= 8 || c.AVC10 && f.Depth == 10) && f.Chroma == 1
@@ -115,7 +115,7 @@ func wanted(sounds []FileSound, langs []string) []FileSound {
 // opened says whether the screen gets the file as it is because it can open it itself.
 func opened(f File, ask Ask, wish string) bool {
 	c := ask.Caps
-	if !c.opens(f.Container) || !c.shows(f) || lacksDV(f, c) || lost(f, ask) != "" {
+	if !c.opens(f.Container) || !c.Shows(f) || lacksDV(f, c) || lost(f, ask) != "" {
 		return false
 	}
 	if len(f.Sound) > 0 && !slices.ContainsFunc(wanted(f.Sound, ask.Languages), func(s FileSound) bool { return !s.Unread && c.decodes(s.Codec) }) {

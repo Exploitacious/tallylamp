@@ -495,6 +495,8 @@ func TestWays(t *testing.T) {
 	fieldsPlus, leans, old := fields, avc, five
 	fieldsPlus.Sound, leans.Leans = ts.EAC3, true
 	old.Video, old.Sound = ts.MPEG2, ts.MP2
+	dts, mute := five, television // its screen says dts; the other one has no receiver behind it
+	dts.Sound, mute.Caps.DTS = ts.DTS, false
 	asked := func(a copies.Ask, q string) copies.Ask { a.Quality = q; return a }
 	bare := copies.Ask{Quality: "auto", Caps: copies.Screen{TS: true}}
 	for _, in := range []*inside{&uhd, &fields, &leans, &old} { // whatever this machine can do
@@ -530,6 +532,8 @@ func TestWays(t *testing.T) {
 		"1080i on the TV":                 {television, fieldsPlus, way{all: true}},
 		"HDR on the TV":                   {television, uhd, way{all: true}},
 		"MPEG-2 and MP2 on the TV":        {television, old, way{all: true}},
+		"DTS on the TV":                   {television, dts, way{all: true}},
+		"DTS on a TV that has none":       {mute, dts, way{voice: &surround, all: true}},
 		"720 on the TV":                   {asked(television, "720"), fieldsPlus, way{rung: rungs["720"]}},
 		"a TV that can do nothing":        {bare, old, way{rung: full, voice: &stereo, all: true}},
 	} {

@@ -12,6 +12,37 @@ import (
 var shield = Screen{MKV: true, HEVC: true, HEVC10: true, AC3: true, EAC3: true, DTS: true, TrueHD: true, Pictures: true, HDR: true,
 	MaxHeight: 2160, Channels: 8, Codecs: []string{"mpeg2", "vc1", "vp9", "mpeg4"}}
 
+// takesAll is one that says all there is to say: it takes channels as they come as well.
+var takesAll = func() Screen {
+	s := shield
+	s.TS, s.Interlaced, s.AVC10, s.MP2 = true, true, true, true
+	return s
+}()
+
+// A channel in MPEG-2 goes out in its segments, whatever its sound: that it can be had from a file as well does not
+// send it to the converter. A film's MPEG-2 has no way but the file.
+func TestOneWordForMPEG2(t *testing.T) {
+	channel := File{Container: "ts", Video: "mpeg2", Depth: 8, Chroma: 1, Height: 576, Packable: true, CanConvert: true, Sound: []FileSound{{Codec: "dts", Convertee: true, Channels: 6}}}
+	film := channel
+	film.Packable = false
+	quiet, both := Screen{TS: true, AC3: true, HDR: true, Codecs: []string{"mpeg2"}}, Screen{TS: true, MKV: true, AC3: true, HDR: true, Codecs: []string{"mpeg2"}}
+	for _, c := range []struct {
+		name string
+		f    File
+		s    Screen
+		want bool // the picture is converted
+	}{
+		{"a channel", channel, quiet, false},
+		{"a channel for a player that opens files too", channel, both, false},
+		{"a channel on a screen without it", channel, Screen{TS: true, MKV: true, HDR: true}, true},
+		{"a film whose sound it cannot play", film, both, true},
+	} {
+		if d := Decide(c.f, Ask{Caps: c.s}); d.Convert != c.want || c.want && !strings.Contains(d.Say, "MPEG-2") {
+			t.Errorf("%s: %+v", c.name, d)
+		}
+	}
+}
+
 // TestAFileForAPlayerThatOpensIt: such a player gets the file as it is, unless there is something a
 // conversion or a repackaging has to do to it. A browser that sends none of the words is not touched.
 func TestAFileForAPlayerThatOpensIt(t *testing.T) {
@@ -64,6 +95,15 @@ func TestAFileForAPlayerThatOpensIt(t *testing.T) {
 		{"MP2, which no screen says it decodes", sound(FileSound{Codec: "mp2", Convertee: true, Channels: 2}), Ask{Caps: shield}, AsHLS, "sound converted", "MP2"},
 		{"10-bit H.264", with(mkv, func(f *File) { f.Depth = 10 }), Ask{Caps: shield}, AsHLS, "converted", "H.264"},
 		{"4K HEVC with HDR", uhd, Ask{Caps: shield}, AsFile, "as is", ""},
+
+		// What such a screen says of a channel's picture and sound holds for a file's too.
+		{"interlaced", with(mkv, func(f *File) { f.Interlaced = true }), Ask{Caps: shield}, AsHLS, "converted", "interlaced"},
+		{"interlaced on a TV that weaves it", with(mkv, func(f *File) { f.Interlaced = true }), Ask{Caps: takesAll}, AsFile, "as is", ""},
+		{"10-bit H.264 on a TV that decodes it", with(mkv, func(f *File) { f.Depth = 10 }), Ask{Caps: takesAll}, AsFile, "as is", ""},
+		{"but not 12 bits", with(mkv, func(f *File) { f.Depth = 12 }), Ask{Caps: takesAll}, AsHLS, "converted", "H.264"},
+		{"MP2 on a TV with a decoder for it", sound(FileSound{Codec: "mp2", Convertee: true, Channels: 2}), Ask{Caps: takesAll}, AsFile, "as is", ""},
+		{"an interlaced disc in a transport stream", with(old("mpegts", "mpeg2video", "mp2"), func(f *File) { f.Interlaced = true }), Ask{Caps: takesAll}, AsFile, "as is", ""},
+		{"MPEG-2 for studios", with(old("mkv", "mpeg2", "ac3"), func(f *File) { f.Chroma = 2 }), Ask{Caps: takesAll}, AsHLS, "converted", "This screen can't show MPEG-2"},
 
 		// Which sound somebody wants to hear decides, not any sound that happens to play.
 		{"their language only in DTS", sound(dts, german), Ask{Caps: noDTS, Languages: []string{"en"}}, AsHLS, "sound converted", "can't play DTS"},

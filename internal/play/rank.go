@@ -78,10 +78,10 @@ func fits(height int, c api.Caps) int {
 // plays says whether the picture can stay as it is. Making other sound costs next to nothing.
 func plays(q model.Quality, c api.Caps) bool {
 	switch q.Video {
-	case "", "h264":
+	case "":
 		return q.Depth <= 8
-	case "hevc":
-		return c.HEVC && (q.Depth <= 8 || c.HEVC10) && (!q.HDR || c.HDR || c.MapsHDR)
+	case "h264", "hevc", "mpeg2": // the others are converted for everybody, as they come in
+		return copies.Screen(c).Shows(copies.File{Video: q.Video, Depth: q.Depth, Chroma: 1}) && (!q.HDR || c.HDR || c.MapsHDR)
 	}
 	return false
 }
