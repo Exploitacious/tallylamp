@@ -37,11 +37,25 @@ func (b *Browse) Item(key, sees string) (api.Item, bool) {
 }
 
 // sources lists the rows behind a key. An episode also brings its show's, which
-// outlive it.
+// outlive it, and a game or a recording those of the channel it is on, which say whether its name is a locked one's when
+// it is no longer here itself.
 func (v *view) sources(ctx context.Context, key string) []model.SourceID {
 	var out []model.SourceID
 	root, rest := catalog.Root(key)
-	if c, ok := v.s.Channel(key); ok {
+	if i, ok := v.s.EventAt(key); ok {
+		for _, f := range v.s.Live.Events[i].Feeds {
+			out = append(out, f.Source)
+		}
+	}
+	on := key
+	if strings.HasPrefix(key, "r:") {
+		for _, r := range v.b.house.Recordings(v.who) {
+			if r.Card.Key == key {
+				on = v.s.Resolve(v.b.st.Resolve(r.Channel))
+			}
+		}
+	}
+	if c, ok := v.s.Channel(on); ok {
 		for _, x := range c.Variants {
 			out = append(out, x.Source)
 		}
@@ -101,7 +115,7 @@ func (b *Browse) Allowed(ctx context.Context, profile, key string) bool {
 }
 
 // Shut reports whether the house locked a channel, a game or a recording and it is closed on this
-// viewer's screen: nobody typed a grown-up's PIN there.
+// viewer's screen: nobody typed a grown-up's PIN there. A row of the lists stands for the channel it is in.
 func (b *Browse) Shut(who model.Viewer, key string) bool {
 	if !who.Shut || key == who.Opened {
 		return false
@@ -110,6 +124,9 @@ func (b *Browse) Shut(who model.Viewer, key string) bool {
 		return slices.ContainsFunc(b.house.Recordings(who), func(r api.Recording) bool { return r.Card.Key == key && r.Card.Lock == api.LockShut })
 	}
 	s := b.cat.Current()
+	if strings.HasPrefix(key, "live:") {
+		key, _ = s.KeyOf(model.SourceID(key))
+	}
 	return s.Shut(s.Resolve(b.st.Resolve(key)), who.Opened)
 }
 

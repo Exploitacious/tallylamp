@@ -134,7 +134,8 @@ func (a *App) named(ctx context.Context, who api.Who, in api.ChannelsChange) ([]
 		if len(keys) > 0 {
 			return nil, bad("Say which channels: by their keys or by a list.")
 		}
-		q := browse.GuideAsk{Scope: f.Scope, Words: f.Q, All: f.All, Bare: f.Bare}
+		// By names, never by what is on: that is another list by the time somebody has read this one and pressed.
+		q := browse.GuideAsk{Scope: f.Scope, Words: f.Q, Names: true, All: f.All, Bare: f.Bare}
 		if f.Fav {
 			q.Favs = "only"
 		}
@@ -213,6 +214,10 @@ func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, on
 	if err != nil {
 		return nil, err
 	}
+	follow, err := a.guideFor(set.Guide)
+	if err != nil {
+		return nil, err
+	}
 	for _, id := range in.OutOf {
 		if x := before.ScopeOf(id); x != nil && x.Locked { // it would be open then
 			if err := a.keeps(who); err != nil {
@@ -222,35 +227,55 @@ func (a *App) change(ctx context.Context, who api.Who, in api.ChannelsChange, on
 	}
 
 	var lost []store.ChannelEdit
-	if picture != nil {
-		lost, err = st.KeepPicture(ctx, picture.id, picture.body, list)
-	} else if in.Reset || set.Name != nil || set.Number != nil || set.Logo != nil || set.Shift != nil || set.Locked != nil {
-		lost, err = st.ChangeChannels(ctx, list)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := a.guidesFor(ctx, set.Guide, in.Reset, list); err != nil {
-		return nil, err
-	}
+	rematch := false
 	items := make([]store.Item, len(list))
 	for i, c := range list {
 		items[i] = store.Item{Key: c.Key, Snap: c.Snap}
 	}
-	if set.Hidden != nil {
-		if err := st.HideMany(ctx, who.Profile.ID, items, *set.Hidden); err != nil {
-			return nil, err
+	// All of it or nothing: half a change would be there at the next start, and nobody was told.
+	if err := st.Together(ctx, func(ctx context.Context) (err error) {
+		if picture != nil {
+			lost, err = st.KeepPicture(ctx, picture.id, picture.body, list)
+		} else if in.Reset || set.Name != nil || set.Number != nil || set.Logo != nil || set.Shift != nil || set.Locked != nil {
+			lost, err = st.ChangeChannels(ctx, list)
 		}
+		if err != nil {
+			return err
+		}
+		if rematch, err = a.guidesFor(ctx, follow, in.Reset || set.Guide != nil, list); err != nil {
+			return err
+		}
+		if set.Hidden != nil {
+			if err := st.HideMany(ctx, who.Profile.ID, items, *set.Hidden); err != nil {
+				return err
+			}
+		}
+		for _, id := range in.Into {
+			if err := a.put(ctx, who, id, into[id], items, nil); err != nil {
+				return err
+			}
+		}
+		for _, id := range in.OutOf {
+			if err := a.put(ctx, who, id, into[id], nil, keys); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if rematch {
+		a.guides.Rematch()
+	}
+	if set.Hidden != nil {
 		a.theirs(who, "hidden")
 	}
-	for _, id := range in.Into {
-		if err := a.put(ctx, who, id, into[id], items, nil); err != nil {
-			return nil, err
-		}
-	}
-	for _, id := range in.OutOf {
-		if err := a.put(ctx, who, id, into[id], nil, keys); err != nil {
-			return nil, err
+	for _, id := range slices.Concat(in.Into, in.OutOf) {
+		switch {
+		case id == "fav":
+			a.theirs(who, "favorites")
+		case strings.HasPrefix(id, "list:"):
+			a.theirs(who, "lists")
 		}
 	}
 	if err := a.edited(ctx); err != nil {
@@ -341,26 +366,44 @@ func (a *App) lay(ctx context.Context, who api.Who, set api.ChannelChange, list 
 	return nil, nil
 }
 
-// guidesFor keeps where the listings of channels come from.
-func (a *App) guidesFor(ctx context.Context, c *api.GuideChoice, reset bool, list []store.ChannelChange) error {
-	if c == nil && !reset {
-		return nil
+// guideFor is what channels are to take their listings from, nil when nobody says.
+func (a *App) guideFor(c *api.GuideChoice) (*store.GuideChoice, error) {
+	if c == nil || c.Auto {
+		return nil, nil
+	}
+	out, err := a.guides.Can(listings.Choice{Guide: c.Guide, ID: c.ID})
+	if err != nil {
+		return nil, refused(err)
+	}
+	return &out, nil
+}
+
+// guidesFor keeps where the listings of channels come from; without a choice it is found out for each again. It says whether
+// that is anything new.
+func (a *App) guidesFor(ctx context.Context, c *store.GuideChoice, asked bool, list []store.ChannelChange) (moved bool, err error) {
+	if !asked {
+		return false, nil
 	}
 	chosen, err := a.cfg.Store.GuideChoices(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, x := range list {
-		if c != nil && !c.Auto {
-			err = a.guides.Choose(ctx, x.Key, listings.Choice{Guide: c.Guide, ID: c.ID}, x.Snap)
-		} else if _, had := chosen[x.Key]; had {
-			err = a.guides.Forget(ctx, x.Key)
+		_, had := chosen[x.Key]
+		switch {
+		case c != nil:
+			err = a.cfg.Store.ChooseGuide(ctx, x.Key, *c, x.Snap)
+		case had:
+			err = a.cfg.Store.ForgetGuide(ctx, x.Key)
+		default:
+			continue
 		}
 		if err != nil {
-			return refused(err)
+			return false, err
 		}
+		moved = true
 	}
-	return nil
+	return moved, nil
 }
 
 // lists checks that somebody may put channels into these lists: the house's groups, their own
@@ -402,20 +445,13 @@ func (a *App) put(ctx context.Context, who api.Who, scope string, id int64, add 
 				return err
 			}
 		}
-		if err := st.Bring(ctx, me, store.Brought{Favorites: add}); err != nil {
-			return err
-		}
-		a.theirs(who, "favorites")
+		return st.Bring(ctx, me, store.Brought{Favorites: add})
 	case strings.HasPrefix(scope, "list:"):
-		if err := st.AddToList(ctx, me, id, add, drop); err != nil {
-			return err
-		}
-		a.theirs(who, "lists")
+		return st.AddToList(ctx, me, id, add, drop)
 	default:
 		_, err := st.SaveHouseGroup(ctx, id, store.HouseGroupChange{Add: add, Drop: drop})
 		return err
 	}
-	return nil
 }
 
 // renumbered are the channels nobody named that have another number after a change.
@@ -549,13 +585,13 @@ func (a *App) putGroup(w http.ResponseWriter, r *http.Request, who api.Who) erro
 		}
 	}
 	house, own := store.IsHouseGroup(id)
-	scope := a.Catalog.Current().ScopeOf(id)
+	scope, away := a.Catalog.Current().ScopeOf(id), a.away(id)
 	switch {
 	case (id == "" || own) && (in.Name != nil && *in.Name == "" || id == "" && in.Name == nil):
 		return bad("Give the group a name.")
 	case len(in.Keys)+len(in.Add)+len(in.Remove) > manyChannels:
 		return bad("That is too many channels for one group.")
-	case id != "" && scope == nil:
+	case id != "" && scope == nil && away == nil:
 		return isGone("That group")
 	case id != "" && !own && in.Keys != nil, id != "" && !own && len(in.Add)+len(in.Remove) > 0:
 		return bad("That group is the provider's or made by itself. Copy its channels to one of yours.")
@@ -573,20 +609,23 @@ func (a *App) putGroup(w http.ResponseWriter, r *http.Request, who api.Who) erro
 		}
 	}
 	st := a.cfg.Store
-	if id == "" || own {
-		var err error
-		if house, err = st.SaveHouseGroup(ctx, house, store.HouseGroupChange{Name: in.Name, Set: a.items(in.Keys), Add: a.items(in.Add), Drop: in.Remove}); err != nil {
-			return err
-		}
-		id, in.Name = "house:"+strconv.FormatInt(house, 10), nil
-	}
-	if in.Name != nil && scope != nil && *in.Name == scope.Was {
+	if in.Name != nil && scope != nil && *in.Name == scope.Was && !own {
 		in.Name = new("")
 	}
-	if in.Name != nil || in.Locked != nil {
-		if err := st.EditGroup(ctx, id, in.Name, in.Locked); err != nil {
-			return err
+	if err := st.Together(ctx, func(ctx context.Context) error { // a group that is to be locked is never there without
+		if id == "" || own {
+			var err error
+			if house, err = st.SaveHouseGroup(ctx, house, store.HouseGroupChange{Name: in.Name, Set: a.items(in.Keys), Add: a.items(in.Add), Drop: in.Remove}); err != nil {
+				return err
+			}
+			id, in.Name = "house:"+strconv.FormatInt(house, 10), nil
 		}
+		if in.Name == nil && in.Locked == nil {
+			return nil
+		}
+		return st.EditGroup(ctx, id, in.Name, in.Locked)
+	}); err != nil {
+		return err
 	}
 	if err := a.edited(ctx); err != nil {
 		return err
@@ -598,14 +637,27 @@ func (a *App) putGroup(w http.ResponseWriter, r *http.Request, who api.Who) erro
 	if i := slices.IndexFunc(all.Groups, func(g api.Group) bool { return g.ID == id }); i >= 0 {
 		return api.WriteJSON(w, r, http.StatusOK, all.Groups[i])
 	}
+	if away != nil { // it was there for as long as something was different about it
+		return api.WriteJSON(w, r, http.StatusOK, api.Group{ID: id, Name: away.Name, Kind: away.Kind, Gone: true})
+	}
 	return isGone("That group")
+}
+
+// away is a group the house changed that is in the lists no more, nil when it is none.
+func (a *App) away(id string) *catalog.LostGroup {
+	lost := a.Catalog.Current().Live.Lost()
+	if i := slices.IndexFunc(lost, func(g catalog.LostGroup) bool { return g.Key == id }); i >= 0 {
+		return &lost[i]
+	}
+	return nil
 }
 
 // deleteGroup takes a group of the house away, or gives another its own name back and takes its
 // lock off.
 func (a *App) deleteGroup(w http.ResponseWriter, r *http.Request, who api.Who) error {
 	ctx, id := r.Context(), r.PathValue("id")
-	if x := a.Catalog.Current().ScopeOf(id); x != nil && x.Locked {
+	x, away := a.Catalog.Current().ScopeOf(id), a.away(id)
+	if x != nil && x.Locked || away != nil && away.Locked {
 		if err := a.keeps(who); err != nil {
 			return err
 		}

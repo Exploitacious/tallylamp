@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/model"
@@ -54,6 +55,21 @@ func (s *Server) locked() bool { return s.parts.Locked != nil && s.parts.Locked(
 // shut reports whether something is locked and closed to whoever asks.
 func (s *Server) shut(who Who, key string) bool {
 	return who.Shut && s.parts.Shut != nil && s.parts.Shut(who.Viewer(), key)
+}
+
+// shutSaved is shut for something that was saved with snap. A game is in no list the day after, and a recording may be
+// deleted: then the rows it was on tell whether its name is that of something on a locked channel.
+func (s *Server) shutSaved(who Who, key string, snap store.Snap) bool {
+	if s.shut(who, key) {
+		return true
+	}
+	if !who.Shut || s.parts.Catalog == nil || len(snap.Sources) == 0 || !strings.HasPrefix(key, "e:") && !strings.HasPrefix(key, "r:") {
+		return false
+	}
+	if _, here := s.parts.Catalog.Item(key, who.Sees()); here {
+		return false
+	}
+	return !slices.ContainsFunc(snap.Sources, func(src model.SourceID) bool { return !s.shut(who, string(src)) })
 }
 
 // SayLocked stands where the name of something is that is on a locked channel.

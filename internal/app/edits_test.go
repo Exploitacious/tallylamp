@@ -126,12 +126,16 @@ func TestALockHoldsOnEveryRoute(t *testing.T) {
 	for _, x := range [][3]string{
 		{"PUT", "/api/channels/" + news, `{"locked":false}`}, {"DELETE", "/api/channels/" + news, ""}, {"POST", "/api/channels/edit", fmt.Sprintf(`{"keys":[%q],"reset":true}`, news)},
 		{"PUT", "/api/screens/" + h.screen("sam").ID, `{"trust":"personal"}`}, {"PUT", "/api/screens/" + h.screen("sam").ID + "/locks", `{"minutes":120}`},
-		{"PUT", "/api/profiles/" + sam, `{"name":"Sam","kind":"adult","pin":"0000"}`}, {"POST", "/api/channels/regroup", `{"source":"live:1","verb":"apart"}`},
+		{"PUT", "/api/profiles/" + sam, `{"name":"Sam","kind":"adult","pin":"0000"}`}, {"PUT", "/api/profiles/" + h.ids["mila"], `{"name":"Mila","kind":"adult"}`},
+		{"PUT", "/api/profiles/" + h.ids["mila"], `{"name":"Mila","kind":"kid","sees":"family"}`}, {"POST", "/api/profiles", `{"name":"Noor","kind":"adult"}`}, {"DELETE", "/api/profiles/" + h.ids["mila"], ""},
+		{"PUT", "/api/house", `{"countries":["CA"]}`}, {"POST", "/api/channels/regroup", `{"source":"live:1","verb":"apart"}`},
 		{"GET", "/api/export", ""}, {"POST", "/api/import", `{}`},
 	} {
 		refused("settings_locked", h.do(x[0], x[1], "sam", x[2]))
 	}
 	// What says nothing about a program is as easy as before.
+	h.want(200, "PUT", "/api/profiles/"+h.ids["mila"], "sam", `{"name":"Mila M","kind":"kid","sees":"kids","color":"news"}`, nil)
+	h.want(200, "PUT", "/api/house", "sam", `{"countries":["US"]}`, nil)
 	h.want(200, "PUT", "/api/channels/"+news, "sam", `{"name":"Evening News"}`, nil)
 
 	refused("wrong_pin", h.do("POST", "/api/unlock", "sam", fmt.Sprintf(`{"pin":"9999","key":%q}`, news)))
@@ -356,7 +360,8 @@ func TestBringingFavoritesAlong(t *testing.T) {
 		return out
 	}
 	got := match("US| Forbidden News FHD\nHarbor Toons\n5\n\nUS - TIDE NEWS HD\nUK: Tide News\nPier One\nNobody Knows This Qqq\n")
-	want := []string{"sure " + news, "sure " + toons, "sure c:us:tide-news", "sure c:uk:tide-news", "unsure c:uk:pier-one", "none "}
+	// The 5 is the channel with that number here, or the provider's row, which stands behind the same line.
+	want := []string{"sure " + news, "sure " + toons, "unsure c:ca:tide-news c:us:tide-news", "sure c:us:tide-news", "sure c:uk:tide-news", "unsure c:uk:pier-one", "none "}
 	if s := say(got.Lists[0].Rows); got.Format != "names" || !slices.Equal(s, want) {
 		t.Errorf("names: %q\nwant   %q", s, want)
 	}

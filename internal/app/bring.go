@@ -34,12 +34,13 @@ const (
 type theirRow struct {
 	name, group string
 	id          int    // the provider's number of the row, 0 when it did not say
+	number      int    // or a number and nothing else, which may be that, the one in the provider's list or the one here
 	epg         string // its id in the guide
 }
 
 func (s theirRow) words() string {
-	if s.name == "" && s.id > 0 {
-		return strconv.Itoa(s.id)
+	if n := cmp.Or(s.id, s.number); s.name == "" && n > 0 {
+		return strconv.Itoa(n)
 	}
 	return s.name
 }
@@ -57,7 +58,7 @@ type told struct {
 }
 
 func (t *told) add(name, use string, x theirRow) {
-	if x.name = strings.TrimSpace(x.name); x.name == "" && x.id == 0 {
+	if x.name = strings.TrimSpace(x.name); x.name == "" && x.id == 0 && x.number == 0 {
 		return
 	}
 	i := slices.IndexFunc(t.lists, func(l toldList) bool { return l.name == name && l.use == use })
@@ -88,7 +89,7 @@ func readBrought(body string) told {
 		line = strings.TrimSpace(line)
 		x := theirRow{name: line}
 		if n, err := strconv.Atoi(line); err == nil && n > 0 {
-			x = theirRow{id: n}
+			x = theirRow{number: n}
 		}
 		t.add("", "favorites", x)
 	}
@@ -156,7 +157,7 @@ func (t *told) json(v any, name, use string) {
 		t.add(name, use, theirRow{name: v})
 	case json.Number:
 		if n, err := v.Int64(); err == nil && n > 0 {
-			t.add(name, use, theirRow{id: int(n)})
+			t.add(name, use, theirRow{number: int(n)})
 		}
 	case []any:
 		for _, x := range v {
@@ -190,12 +191,13 @@ func (t *told) json(v any, name, use string) {
 			}
 			return
 		}
-		id, err := strconv.Atoi(word("stream_id", "streamId", "id", "channel_id"))
-		if title != "" || err == nil && len(v) <= 3 {
+		id, _ := strconv.Atoi(word("stream_id", "streamId"))
+		number, err := strconv.Atoi(word("id", "channel_id")) // the app's own, or the provider's: a name says more
+		if title != "" || id > 0 || err == nil && len(v) <= 3 {
 			if yes, _ := v["hidden"].(bool); yes {
 				use, name = "hidden", ""
 			}
-			t.add(name, use, theirRow{name: title, id: max(id, 0), epg: word("tvg_id", "tvg-id", "epg_channel_id"), group: word("group", "category", "group_title")})
+			t.add(name, use, theirRow{name: title, id: max(id, 0), number: max(number, 0), epg: word("tvg_id", "tvg-id", "epg_channel_id"), group: word("group", "category", "group_title")})
 			return
 		}
 		for _, k := range slices.Sorted(mapKeys(v)) {
@@ -241,13 +243,17 @@ type matcher struct {
 	name   map[string][]int // by the clean name
 	epg    map[string][]int
 	parsed map[string]string // a name, and the key the curator would give it
+	listed map[int][]int     // by the number a row has in the provider's list
 	card   func(i int) api.Card
 	now    time.Time
+	// strange: the rows are numbered some other way than here, as an app has them that goes to the provider past
+	// Dispatcharr. Then a number says nothing.
+	strange bool
 }
 
 func (a *App) newMatcher(t told, card func(i int) api.Card) *matcher {
 	s := a.Catalog.Current()
-	m := &matcher{s: s, raw: map[string][]int{}, name: map[string][]int{}, epg: map[string][]int{}, parsed: map[string]string{}, card: card, now: time.Now()}
+	m := &matcher{s: s, raw: map[string][]int{}, name: map[string][]int{}, epg: map[string][]int{}, parsed: map[string]string{}, listed: s.ListNumbers(), card: card, now: time.Now()}
 	put := func(to map[string][]int, k string, i int) {
 		if k != "" && !slices.Contains(to[k], i) {
 			to[k] = append(to[k], i)
@@ -285,46 +291,64 @@ func (a *App) newMatcher(t told, card func(i int) api.Card) *matcher {
 	for i, r := range rows {
 		m.parsed[r.Name+"\n"+cats[atoi(r.CategoryIDs[0])-1].Name] = out.Rows[model.SourceID("live:"+strconv.Itoa(i+1))]
 	}
+	same, other := 0, 0
+	for _, l := range t.lists {
+		for _, x := range l.rows {
+			row, numbered := m.row(x.id)
+			if named, ok := m.named(x); ok && numbered {
+				if named == row {
+					same++
+				} else {
+					other++
+				}
+			}
+		}
+	}
+	m.strange = other >= fewOdd && other >= 4*same
 	return m
+}
+
+// fewOdd is how many rows have to be somebody else's by their number before that is taken for the rule. Fewer are the
+// provider's own doing, or a mistake, and somebody looks at each.
+const fewOdd = 5
+
+// row is the channel with a provider's number of a row.
+func (m *matcher) row(id int) (int, bool) {
+	if key, ok := m.s.KeyOf(model.SourceID("live:" + strconv.Itoa(id))); ok && id > 0 && !m.strange {
+		return m.s.ChannelAt(key)
+	}
+	return 0, false
 }
 
 func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
 
-// find says what a channel of another app is here. It is sure when the row says so by its name or
-// its number, or when one channel alone goes by the name in the household's countries.
-func (m *matcher) find(x theirRow) api.BroughtRow {
-	out := api.BroughtRow{Said: x.words(), How: "none"}
-	sure := func(i int) api.BroughtRow {
-		out.How, out.Key, out.Cards = "sure", m.s.Live.Channels[i].Key, []api.Card{m.card(i)}
-		return out
-	}
-	var byID []int
-	if x.id > 0 {
-		if key, ok := m.s.KeyOf(model.SourceID("live:" + strconv.Itoa(x.id))); ok {
-			if i, ok := m.s.ChannelAt(key); ok {
-				byID = []int{i}
-			}
-		}
-	}
+// named is the channel that a row of another app is by its name, when that leaves no doubt: it is the name of one row here, or of one
+// channel in the household's countries. One and the same name twice is told apart by the number.
+func (m *matcher) named(x theirRow) (int, bool) {
 	if x.name == "" {
-		if len(byID) == 1 {
-			return sure(byID[0])
-		}
-		return out
+		return 0, false
 	}
 	rows := m.raw[text.Glue(text.Fold(x.name))]
-	switch {
-	case len(rows) == 1:
-		return sure(rows[0])
-	case len(byID) == 1 && slices.Contains(rows, byID[0]): // the number tells two of one name apart; alone it may be another row by now
-		return sure(byID[0])
+	if len(rows) == 1 {
+		return rows[0], true
+	}
+	if i, ok := m.row(x.id); ok && slices.Contains(rows, i) {
+		return i, true
 	}
 	key := m.parsed[x.name+"\n"+x.group]
 	if i, ok := m.s.ChannelAt(key); ok && !strings.HasPrefix(key, "c:int:") {
-		return sure(i)
+		return i, true
 	}
-	// Without a country the name is that of several channels, or of one.
+	if home := m.home(m.like(x)); len(home) == 1 && (!strings.HasPrefix(key, "c:") || strings.HasPrefix(key, "c:int:")) {
+		return home[0], true
+	}
+	return 0, false
+}
+
+// like are the channels that go by a name that says no country: several, or one.
+func (m *matcher) like(x theirRow) []int {
 	names := slices.Clone(m.name[text.Glue(text.Fold(x.name))])
+	key := m.parsed[x.name+"\n"+x.group]
 	if _, slug, ok := strings.Cut(strings.TrimPrefix(key, "c:"), ":"); ok {
 		for _, c := range m.s.Settings.Countries {
 			if i, ok := m.s.ChannelAt("c:" + strings.ToLower(c) + ":" + slug); ok && !slices.Contains(names, i) {
@@ -335,11 +359,57 @@ func (m *matcher) find(x theirRow) api.BroughtRow {
 			names = append(names, i)
 		}
 	}
-	home := slices.DeleteFunc(slices.Clone(names), func(i int) bool { return !slices.Contains(m.s.Settings.Countries, m.s.Live.Channels[i].Country) })
-	if len(home) == 1 && !strings.HasPrefix(key, "c:") || len(home) == 1 && strings.HasPrefix(key, "c:int:") {
-		return sure(home[0])
+	return names
+}
+
+func (m *matcher) home(names []int) []int {
+	return slices.DeleteFunc(slices.Clone(names), func(i int) bool { return !slices.Contains(m.s.Settings.Countries, m.s.Live.Channels[i].Country) })
+}
+
+// find says what a channel of another app is here. It is sure when its name says so and its number says nothing
+// else. What could be several things is for somebody to choose, likeliest first.
+func (m *matcher) find(x theirRow) api.BroughtRow {
+	out := api.BroughtRow{Said: x.words(), How: "none"}
+	sure := func(i int) api.BroughtRow {
+		out.How, out.Key, out.Cards = "sure", m.s.Live.Channels[i].Key, []api.Card{m.card(i)}
+		return out
 	}
-	guess := slices.Concat(home, names, rows, byID, m.epg[x.epg])
+	of := func(guess ...int) api.BroughtRow {
+		seen := map[int]bool{}
+		for _, i := range guess {
+			if !seen[i] && len(out.Cards) < likely {
+				seen[i] = true
+				out.Cards = append(out.Cards, m.card(i))
+			}
+		}
+		if len(out.Cards) > 0 {
+			out.How = "unsure"
+		}
+		return out
+	}
+	row, numbered := m.row(x.id)
+	if x.name == "" && x.id > 0 {
+		if numbered {
+			return sure(row) // the row itself, as a playlist or a list of rows names it
+		}
+		return out
+	}
+	if x.name == "" {
+		return m.number(x.number, sure, of)
+	}
+	named, ok := m.named(x)
+	switch {
+	case ok && (!numbered || row == named):
+		return sure(named)
+	case ok:
+		return of(named, row)
+	}
+	like := m.like(x)
+	guess := slices.Concat(m.home(like), like, m.raw[text.Glue(text.Fold(x.name))])
+	if numbered {
+		guess = append(guess, row)
+	}
+	guess = append(guess, m.epg[x.epg]...)
 	if len(guess) < likely {
 		for _, g := range m.s.Index().Query(x.name, search.Options{Now: m.now, Limit: likely, All: true}).Groups {
 			for _, h := range g.Hits {
@@ -349,17 +419,28 @@ func (m *matcher) find(x theirRow) api.BroughtRow {
 			}
 		}
 	}
-	seen := map[int]bool{}
-	for _, i := range guess {
-		if !seen[i] && len(out.Cards) < likely {
-			seen[i] = true
-			out.Cards = append(out.Cards, m.card(i))
-		}
+	return of(guess...)
+}
+
+// number reads a number with nothing beside it: what somebody typed is most likely the one a channel has here, or had in the
+// app they come from, which is the one in the provider's list. A file may also mean the row. Where these are different channels only
+// the one who typed it knows; and where nothing here has the number, one reading alone is no more than a guess.
+func (m *matcher) number(n int, sure func(int) api.BroughtRow, of func(...int) api.BroughtRow) api.BroughtRow {
+	var all []int
+	here, ok := m.s.Numbered(n)
+	if ok {
+		all = append(all, here)
 	}
-	if len(out.Cards) > 0 {
-		out.How = "unsure"
+	theirs := m.listed[n]
+	all = append(all, theirs...)
+	row, numbered := m.row(n)
+	if numbered {
+		all = append(all, row)
 	}
-	return out
+	if len(all) > 0 && (ok || len(theirs) > 0 && numbered) && !slices.ContainsFunc(all, func(i int) bool { return i != all[0] }) {
+		return sure(all[0])
+	}
+	return of(all...)
 }
 
 // group finds one of the provider's groups by its name.

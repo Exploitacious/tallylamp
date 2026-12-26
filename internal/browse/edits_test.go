@@ -2,6 +2,7 @@ package browse
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -122,7 +123,8 @@ func TestNothingTellsWhatIsOnALockedChannel(t *testing.T) {
 	if !strings.Contains(after["guide mine"], `"lock":"shut"`) || !strings.Contains(after["search cnn"], cnn) || !strings.Contains(after["digits"], `"lock":"shut"`) {
 		t.Error("the channel itself is gone from the lists")
 	}
-	if _, err := w.b.Program(ctx, shut, cnn, w.at.Unix()); err != errShut {
+	_, err := w.b.Program(ctx, shut, cnn, w.at.Unix())
+	if no, ok := errors.AsType[*api.Fail](err); !ok || no.Code != "locked" || no.Key != cnn {
 		t.Errorf("a program's page: %v", err)
 	}
 	if !w.b.Shut(shut, cnn) || w.b.Shut(w.sam, cnn) {

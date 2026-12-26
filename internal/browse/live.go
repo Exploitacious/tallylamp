@@ -367,6 +367,7 @@ type GuideAsk struct {
 	All    bool   // also what their languages and what they hid would leave out
 	Favs   string // "first": favorites in front, "only", "mixed": as they come; "": as this person has it
 	Bare   bool   // only channels without listings
+	Names  bool   // Words are looked for in the names, numbers and cities of channels, and not in what is on
 }
 
 // listed is the channels of a list as it was asked for, and how many of them their languages and
@@ -431,7 +432,7 @@ func (v *view) ask(ctx context.Context, q *GuideAsk) (asked, error) {
 	out := asked{list: list, to: q.From + int64(min(q.Hours, guideLong)*3600), held: held}
 	out.version = v.version(list) // before the words: what they find changes with the hours asked for
 	if words := strings.Fields(text.Fold(q.Words)); len(words) > 0 {
-		out.list = v.filter(list, words, q.From, out.to)
+		out.list = v.filter(list, words, q.Names, q.From, out.to)
 	}
 	return out, nil
 }
@@ -554,16 +555,19 @@ func (v *view) rows(list []int32, from, to int64) ([]api.GuideChannel, [][]model
 	return channels, rows
 }
 
-// filter keeps the channels whose name holds the words, or that show something in
+// filter keeps the channels whose name holds the words, or, unless only names count, that show something in
 // the window whose title does. Names come first.
-func (v *view) filter(list []int32, words []string, from, to int64) []int32 {
+func (v *view) filter(list []int32, words []string, names bool, from, to int64) []int32 {
 	n := -1
 	if len(words) == 1 {
 		if k, err := strconv.Atoi(words[0]); err == nil {
 			n = k
 		}
 	}
-	showing := v.s.Guide.Showing(words, from, to)
+	var showing map[string]bool
+	if !names {
+		showing = v.s.Guide.Showing(words, from, to)
+	}
 	var named, airing []int32
 	for _, i := range list {
 		switch {
@@ -759,10 +763,10 @@ func (b *Browse) Program(ctx context.Context, who model.Viewer, key string, star
 	if !ok || v.s.Live.ChannelReach(i) > v.p.reach {
 		return nil, gone("That channel")
 	}
-	if v.shut(i) {
-		return nil, errShut
-	}
 	c := &v.s.Live.Channels[i]
+	if v.shut(i) {
+		return nil, shutAt(c.Key)
+	}
 	var p model.Program
 	if c.Type == model.SlotChan {
 		for _, x := range v.slotRow(c.Key, start, start+1) {

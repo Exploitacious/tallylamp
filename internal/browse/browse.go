@@ -472,7 +472,10 @@ func tooMuch(message string) error {
 	return &api.Fail{Status: http.StatusUnprocessableEntity, Code: "too_large", Message: message}
 }
 
-var errShut = &api.Fail{Status: http.StatusForbidden, Code: "locked", Message: "This is locked. A grown-up's PIN opens it."}
+// shutAt refuses something on a channel that is locked, with the key a PIN is to be typed for.
+func shutAt(key string) error {
+	return &api.Fail{Status: http.StatusForbidden, Code: "locked", Message: "This is locked. A grown-up's PIN opens it.", Key: key}
+}
 
 func bad(message string) error {
 	return &api.Fail{Status: http.StatusBadRequest, Code: "bad_request", Message: message}

@@ -108,7 +108,7 @@ func (s *Server) allowed(who Who, key string) bool {
 
 // card shows a saved key: the catalog's card, else the snapshot.
 func (s *Server) card(who Who, key string, snap store.Snap) Card {
-	if s.shut(who, key) {
+	if s.shutSaved(who, key, snap) {
 		c := Card{Key: key, Kind: snap.Kind, Title: snap.Title, Logo: snap.Logo, Hue: snap.Hue}
 		if s.parts.Catalog != nil {
 			if item, ok := s.parts.Catalog.Item(key, who.Sees()); ok {

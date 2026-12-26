@@ -161,6 +161,9 @@ func (b *Browse) Groups(ctx context.Context, who model.Viewer) (*api.Groups, err
 	if r.By == catalog.GroupsHand {
 		byHand(out.Groups, func(g api.Group) string { return g.ID }, r.Keys)
 	}
+	for _, x := range v.s.Live.Lost() { // their name and their lock can be taken off here, or nowhere
+		out.Groups = append(out.Groups, api.Group{ID: x.Key, Name: x.Name, Named: x.Named, Kind: x.Kind, Count: len(x.Channels), Locked: x.Locked, Gone: true})
+	}
 	return out, nil
 }
 
@@ -196,8 +199,11 @@ func (b *Browse) SortScope(ctx context.Context, who model.Viewer, id string, c a
 	if _, ok := v.scope(id); !ok {
 		return gone("That list")
 	}
-	if c.Sort != nil || c.Keys != nil {
-		sort := v.p.sorts[id]
+	if id == "hidden" && c.Hidden != nil {
+		return bad("That list is there for as long as something is hidden.")
+	}
+	sort, sorts := v.p.sorts[id], c.Sort != nil || c.Keys != nil
+	if sorts {
 		if c.Sort != nil {
 			sort = *c.Sort
 		}
@@ -210,15 +216,16 @@ func (b *Browse) SortScope(ctx context.Context, who model.Viewer, id string, c a
 		if _, err := v.ordered(ctx, id, nil, sort); err != nil {
 			return err
 		}
-		if err := b.st.SetSort(ctx, who.Profile, id, sort, c.Keys); err != nil {
-			return err
+	}
+	return b.st.Together(ctx, func(ctx context.Context) error {
+		if sorts {
+			if err := b.st.SetSort(ctx, who.Profile, id, sort, c.Keys); err != nil {
+				return err
+			}
 		}
-	}
-	if c.Hidden == nil {
-		return nil
-	}
-	if id == "hidden" {
-		return bad("That list is there for as long as something is hidden.")
-	}
-	return b.st.HideMany(ctx, who.Profile, []store.Item{{Key: hidScope(id), Snap: store.Snap{Title: name}}}, *c.Hidden)
+		if c.Hidden == nil {
+			return nil
+		}
+		return b.st.HideMany(ctx, who.Profile, []store.Item{{Key: hidScope(id), Snap: store.Snap{Title: name}}}, *c.Hidden)
+	})
 }

@@ -469,7 +469,11 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, who Who) er
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
 	}
-	if in.PIN != nil { // somebody's new PIN opens every lock
+	opens, err := s.opens(r.Context(), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	if opens {
 		if err := s.keeper(who); err != nil {
 			return err
 		}
@@ -484,7 +488,25 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, who Who) er
 	return WriteJSON(w, r, http.StatusOK, apiProfile(p))
 }
 
-func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, _ Who) error {
+// opens reports whether a change of a profile could open what is locked: a new PIN is good for every lock, a grown-up
+// on a screen of their own is asked for none, which goes for a child who is made one and for somebody new, and how much a child sees
+// is their other lock. A name and a color open nothing.
+func (s *Server) opens(ctx context.Context, id string, in ProfileRequest) (bool, error) {
+	if in.PIN != nil || id == "" {
+		return in.PIN != nil || in.Kind == store.Adult, nil
+	}
+	had, err := s.st.Profile(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil // SaveProfile has the words for it
+	}
+	return err == nil && (in.Kind != had.Kind || in.Sees != "" && in.Sees != had.Sees), err
+}
+
+func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, who Who) error {
+	// Without a child in the house grown-ups need no PIN of their own to be picked.
+	if err := s.keeper(who); err != nil {
+		return err
+	}
 	if err := s.auth.DeleteProfile(r.Context(), r.PathValue("id")); err != nil {
 		return err
 	}

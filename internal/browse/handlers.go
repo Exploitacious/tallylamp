@@ -130,7 +130,7 @@ type params struct {
 
 // guide reads which list of the guide is asked about, and for which hours.
 func (p *params) guide() GuideAsk {
-	return GuideAsk{Scope: p.text("scope"), From: int64(p.whole("from")), Hours: p.number("hours"), Words: p.text("q"), Sort: p.text("sort"), All: p.yes("all"), Favs: p.text("favs"), Bare: p.yes("bare")}
+	return GuideAsk{Scope: p.text("scope"), From: int64(p.whole("from")), Hours: p.number("hours"), Words: p.text("q"), Sort: p.text("sort"), All: p.yes("all"), Favs: p.text("favs"), Bare: p.yes("bare"), Names: p.yes("names")}
 }
 
 func (p *params) text(name string) string {
