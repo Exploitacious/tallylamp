@@ -16,4 +16,7 @@ describe('a program whose hour has come', () => {
     expect(isOn(program(now + 600))).toBe(false);
     expect(offers(program(now + 600))).not.toContain('Watch');
   });
+  it('nor one that is over', () => {
+    expect(isOn({ ...program(now - 600), ends: now - 60 })).toBe(false);
+  });
 });

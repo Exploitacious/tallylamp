@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, Home, Row } from '../../lib/api/types';
-import { leadOf, steady, steadyRows } from './settle';
+import { current, leadOf, steady, steadyRows } from './settle';
 import { outrun } from '../../lib/format/onair';
 
 const card = (key: string, kind = 'film', more: Partial<Card> = {}): Card => ({ key, kind, title: key, ...more });
@@ -65,6 +65,15 @@ describe('what is on TV for somebody, while they look', () => {
   it('is not joined by another showing of the same', () => {
     const later = tv('z', 2500, 3500, { title: 'a' });
     expect(keys(after([tonight(later, tv('d', 2000, 3000, { title: 'd' }))]))).toBe('abcd');
+  });
+  it('is joined by the next showing once it has begun', () => {
+    const next = tv('z', 2500, 3500, { title: 'b' });
+    expect(keys(after([tonight(next)]))).toBe('abcz');
+  });
+  it('goes by itself when it is over, also without a new answer', () => {
+    const home: Home = { rows: [...shown, { ...row('tonight'), cards: [tv('x', 1, 2)] }] };
+    expect(current(home, 1999)).toBe(home);
+    expect(ids(current(home, 2000).rows)).toEqual(['on-for-you:ac', 'tonight:x']);
   });
   it('takes its game out of the other row of games', () => {
     const game = card('e:1', 'event', { starts: 2000, ends: 3000 });

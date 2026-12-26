@@ -9,7 +9,7 @@
   import { afterFrame } from '../lib/quiet';
   import { Button, CardShelf, EmptyState, Skeleton } from '../lib/ui';
   import Lead from './home/Lead.svelte';
-  import { leadOf, steady } from './home/settle';
+  import { current, leadOf, steady } from './home/settle';
   import { router } from '../router';
 
   const answer = data.home();
@@ -54,6 +54,12 @@
       )
     )
       void answer.refresh();
+    untrack(() => {
+      const left = shown && current(shown, now);
+      if (left === shown) return;
+      if (page?.contains(document.activeElement)) void tick().then(recover);
+      shown = left;
+    });
   });
   onMount(() => {
     // On the page itself: a press on the small player or a key for search says nothing about the rows.

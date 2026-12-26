@@ -63,4 +63,11 @@ describe('Home', () => {
     expect(document.activeElement?.matches('[data-item]')).toBe(true);
     close();
   });
+  it('does not leave a program standing that is over', async () => {
+    const [row] = answer('on-for-you', 'seven', 'eight').rows;
+    const [over, next] = row!.cards;
+    const close = await open({ rows: [{ ...row!, cards: [{ ...over!, starts: 1000, ends: 2000 }, next!] }] });
+    expect(said()).toBe('eight');
+    close();
+  });
 });

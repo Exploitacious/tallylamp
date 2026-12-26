@@ -34,12 +34,13 @@ function holds(c: Card, now: number, away?: Away): Card | undefined {
 
 function sameOrder(shown: readonly Card[], fresh: readonly Card[], now: number, away?: Away): Card[] {
   const next = new Map(fresh.map((c) => [cardId(c), c]));
-  const held = new Set<string>(); // by title: another showing of what is held is not added beside it
+  const held = new Set<string>(); // by title: another showing of what is held and still to come is not added beside it
   const kept = shown.flatMap((c) => {
     const is = next.get(cardId(c));
     if (is) return is;
     const old = now ? holds(c, now, away) : undefined;
-    if (old) held.add(c.title);
+    // Once it has begun the next showing may be the one they can still see whole.
+    if (old && c.starts! > now) held.add(c.title);
     return old ?? [];
   });
   for (const c of kept) next.delete(cardId(c));
@@ -59,6 +60,13 @@ export function steadyRows(shown: readonly Row[], fresh: readonly Row[], now = 0
   // A game that is held there is not among the others as well.
   const there = new Set(all.find((r) => r.id === TV)?.cards.map((c) => c.key));
   return all.map((r) => (r.id === 'tonight' ? { ...r, cards: r.cards.filter((c) => !there.has(c.key)) } : r));
+}
+
+/** Without the programs of the row of TV that are over: the server may say the same as before, and then no new answer comes. */
+export function current(home: Home, now: number): Home {
+  const ended = (c: Card) => c.kind === 'program' && !!c.ends && c.ends <= now;
+  if (!home.rows.some((r) => r.id === TV && r.cards.some(ended))) return home;
+  return { ...home, rows: home.rows.map((r) => (r.id === TV ? { ...r, cards: r.cards.filter((c) => !ended(c)) } : r)) };
 }
 
 /** `over`: what the shown lead was about is no longer so, such as something to join that has stopped. */

@@ -102,6 +102,7 @@ export function pageHref(c: Card): string {
 }
 /** Whether pressing play on it shows a picture now. A game and a program go by the hour: the answer that says so may be late. */
 export function isOn(c: Card, now = clock.now()): boolean {
+  if (c.kind === 'program' && c.ends && c.ends <= now) return false; // its channel shows something else now
   if (c.kind === 'event' || c.kind === 'program') return !!c.on || (!!c.starts && c.starts <= now);
   return c.kind === 'channel' || !!c.play;
 }
