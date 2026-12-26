@@ -1,6 +1,8 @@
 package tallylamp.tv
 
 import android.view.KeyEvent.*
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -226,5 +228,43 @@ class WatchBarTest {
         Hands.until("the other one") { state.phase == Phase.PLAYING && state.session!!.source != was }
         assertEquals(many.key, state.card?.key)
         Hands.shot("b19-the-other-version")
+    }
+
+    @Test
+    fun g_recordingWhatIsOn() {
+        opens("record", "From now on")
+        Hands.focusOn("This program")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("it is recorded", 40_000) { desk.records(a.key)?.state == "recording" }
+        Hands.until("the sheet has gone") { !tv.sheets.any }
+        Evening.alone()
+        Hands.press(KEYCODE_INFO)
+        Hands.sees("REC")
+        Hands.shot("b20-recording")
+        Hands.press(KEYCODE_BACK)
+        opens("record", "Stop recording")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("and ended", 40_000) { desk.records(a.key) == null }
+        assertEquals("the channel plays on", a.key to Phase.PLAYING, state.card?.key to state.phase)
+    }
+
+    @Test
+    fun h_goesOnAtAnotherScreen() {
+        val link = tallylamp.core.house.EventLink(Evening.phone)
+        val told = java.util.concurrent.CopyOnWriteArrayList<tallylamp.core.wire.Command>()
+        val phone = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+        phone.launch { link.events.collect { if (it is tallylamp.core.house.HouseEvent.Told) told += it.command } }
+        phone.launch { link.run() }
+        try {
+            opens("screens", "Send ${a.title} to")
+            Hands.focusOn("Mila's phone")
+            Hands.shot("b21-send-it")
+            Hands.press(KEYCODE_DPAD_CENTER)
+            Hands.until("the phone is told what to play") { told.any { it.`do` == "play" && it.target?.key == a.key } }
+            Hands.until("and here it stops, so that the line is free") { state.card == null }
+            Hands.sees("goes on at Mila's phone")
+        } finally {
+            phone.cancel()
+        }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -104,8 +105,10 @@ internal fun BoxScope.CornerClock() {
         Modifier.align(side).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).background(look.tones.over.copy(alpha = solid), RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s12, vertical = look.space.s4),
         Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically,
     ) {
-        if (settings[All.Banner.cornerDate]) Words(times.date(now), style = look.type.label, color = look.tones.overInk2)
-        Words(times.clock(now), style = style, color = look.tones.overInk)
+        // Without glass behind it, it is read by its shadow.
+        val shadow = if (solid < 0.6f) Shadow(look.tones.plateDark, blurRadius = 10f) else null
+        if (settings[All.Banner.cornerDate]) Words(times.date(now), style = look.type.label.copy(shadow = shadow), color = look.tones.overInk2)
+        Words(times.clock(now), style = style.copy(shadow = shadow), color = look.tones.overInk)
     }
 }
 

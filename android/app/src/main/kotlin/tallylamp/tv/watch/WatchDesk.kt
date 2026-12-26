@@ -357,7 +357,7 @@ class WatchDesk(private val tv: Tv) {
     fun takes(key: KeyOutcome.Run): Boolean {
         val s = state
         // The bar may have left in the moment between a press and what is made of it. Then the key means what it means over the picture alone.
-        val run = if (place(s) == Place.PANEL) key else key.copy(action = ALONE[key.action] ?: key.action)
+        val run = if (place(s) == Place.PANEL) key else key.copy(action = settings.keys.action(Place.WATCHING, key.key, key.press) ?: key.action)
         val press = run.press == Press.SHORT && run.repeat == 0
         val alone = over.shows != Shows.BAR
         if (press && alone && s.prompt.let { it != null && !isStill(it) } && !stray(askedAt) && run.key in setOf(Key.OK, Key.DOWN)) {
@@ -894,11 +894,6 @@ class WatchDesk(private val tv: Tv) {
     }
 
     private companion object {
-        val ALONE = mapOf(
-            Action.MOVE_UP to Action.CHANNEL_UP, Action.MOVE_DOWN to Action.CHANNEL_DOWN, Action.MOVE_LEFT to Action.CHANNELS_OVER, Action.MOVE_RIGHT to Action.CHANNEL_LAST,
-            Action.SELECT to Action.RECENT, Action.OPTIONS to Action.MENU,
-        )
-
         /** A held key comes every 50 ms. */
         const val LET_GO = 250L
         const val COUNT_TICK = 100L
