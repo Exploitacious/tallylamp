@@ -111,6 +111,53 @@ func TestAShowOnABreak(t *testing.T) {
 	})
 }
 
+// TestByTheClock: an hour of the chosen nights is recorded whatever the guide has there. What somebody took off stays off, and a new hour moves what is on the schedule.
+func TestByTheClock(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.guide.set(plain, other(1, 0, 24*12))
+		wish := api.SeriesRule{Channel: plain, Title: "Early hour", At: "18:00", Minutes: 45, Nights: []int{1, 3}, Keep: "last", KeepN: 3, Names: []string{"Ada Park"}}
+		s := d.wish(wish)
+		if s.Say != "Early hour, Mondays and Wednesdays from 6 PM to 6:45 PM on ABC, keeps the last 3." || s.Rule.Minutes != 45 || s.Rule.Every || len(s.Rule.Names) != 0 {
+			t.Errorf("%+v", s)
+		}
+		if got := d.story(); !slices.Equal(got, []string{"3 18:00 scheduled", "5 18:00 scheduled"}) {
+			t.Fatalf("%v", got)
+		}
+		if err := d.k.Remove(t.Context(), s.Coming[0].ID); err != nil {
+			t.Fatal(err)
+		}
+		wish.At = "19:30"
+		if _, err := d.k.EditSeries(t.Context(), sam, s.ID, wish, false); err != nil {
+			t.Fatal(err)
+		}
+		if got := d.story(); !slices.Equal(got, []string{"5 19:30 scheduled"}) {
+			t.Fatalf("moved, and one taken off: %v", got)
+		}
+		d.until(5, 12, 0)
+		d.until(6, 1, 0)
+		d.k.GuideChanged(t.Context())
+		if got := d.story(); !slices.Equal(got, []string{"5 19:30 done", "10 19:30 scheduled", "12 19:30 scheduled"}) {
+			t.Errorf("a week on: %v", got)
+		}
+		for _, q := range []api.SeriesRule{{Channel: plain, Title: "x", Minutes: 30}, {Channel: plain, Title: "x", At: "18:00", Minutes: -1}, {Channel: plain, Title: "x", At: "18:00", Minutes: 13 * 60}} {
+			if _, err := d.k.TrySeries(sam, q, false); err == nil {
+				t.Errorf("took %+v", q)
+			}
+		}
+	})
+}
+
+// TestByTheClockWhileItIsOn: made in the middle of its hour it begins at once.
+func TestByTheClockWhileItIsOn(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.guide.set(plain, other(1, 0, 48))
+		d.until(1, 18, 10)
+		if s := d.wish(api.SeriesRule{Channel: plain, Title: "Early hour", At: "18:00", Minutes: 45}); len(s.Coming) == 0 || s.Coming[0].Start != time.Date(2000, 1, 1, 18, 0, 0, 0, time.UTC).Unix() {
+			t.Errorf("%+v", s.Coming)
+		}
+	})
+}
+
 // TestTheGuideShrinksAndGrows: what is on the schedule stays while the guide is silent about it, follows
 // when it is moved, and goes when the guide says that something else is on.
 func TestTheGuideShrinksAndGrows(t *testing.T) {

@@ -1031,6 +1031,9 @@ data class Recording(
     val since: Long = 0L,
     /** Secs is how much there is, of one that is partial and in the answer to POST /api/recordings/{id}/stop. */
     val secs: Long = 0L,
+    /** PadStart and PadStop are the minutes it begins early and runs over, of one that is still to come or running. */
+    val padStart: Int = 0,
+    val padStop: Int = 0,
 )
 
 /** KeepRequest is PUT /api/recordings/{id}/keep (adults). */
@@ -1055,6 +1058,11 @@ data class SeriesRule(
     val nights: List<Int> = emptyList(),
     /** At is about when, "23:00" in the household's time: an hour before to an hour and a half after. Empty: at any hour. */
     val at: String = "",
+    /**
+     * Minutes makes it a rule by the clock: on those nights from At on for this long, whatever the guide has there.
+     * Title is only what the recordings are called then, and Every, Names and Either say nothing.
+     */
+    val minutes: Int = 0,
     /** repeats too, as long as they are not here already */
     val every: Boolean = false,
     /** Names are who or what the guide has to name: a host, a team, a word. Any of them will do. */
@@ -1176,7 +1184,7 @@ data class RecordRequest(
     /** 0, without a start: in two hours, or when somebody stops it */
     val stop: Long,
     val title: String,
-    /** minutes; left out: what the household set */
+    /** minutes; left out: what the household set, and in a PUT what the recording has */
     val padStart: Int = 0,
     val padStop: Int = 0,
     /** keep what is already on the reel */

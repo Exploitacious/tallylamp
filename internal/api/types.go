@@ -751,6 +751,9 @@ type Recording struct {
 	Since int64 `json:"since,omitempty"`
 	// Secs is how much there is, of one that is partial and in the answer to POST /api/recordings/{id}/stop.
 	Secs int64 `json:"secs,omitempty"`
+	// PadStart and PadStop are the minutes it begins early and runs over, of one that is still to come or running.
+	PadStart int `json:"padStart,omitempty"`
+	PadStop  int `json:"padStop,omitempty"`
 }
 
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -768,8 +771,11 @@ type SeriesRule struct {
 	// Nights are days of the week, 0 for Sunday; none for every night. An evening ends at five in the morning.
 	Nights []int `json:"nights,omitempty"`
 	// At is about when, "23:00" in the household's time: an hour before to an hour and a half after. Empty: at any hour.
-	At    string `json:"at,omitempty"`
-	Every bool   `json:"every,omitempty"` // repeats too, as long as they are not here already
+	At string `json:"at,omitempty"`
+	// Minutes makes it a rule by the clock: on those nights from At on for this long, whatever the guide has there.
+	// Title is only what the recordings are called then, and Every, Names and Either say nothing.
+	Minutes int  `json:"minutes,omitempty"`
+	Every   bool `json:"every,omitempty"` // repeats too, as long as they are not here already
 	// Names are who or what the guide has to name: a host, a team, a word. Any of them will do.
 	Names  []string `json:"names,omitempty"`
 	Either bool     `json:"either,omitempty"` // the right night or the right name is enough; otherwise it takes both
@@ -853,7 +859,7 @@ type RecordRequest struct {
 	Start    int64  `json:"start"` // 0: what the screen shows now, with what is here of its program
 	Stop     int64  `json:"stop"`  // 0, without a start: in two hours, or when somebody stops it
 	Title    string `json:"title"`
-	PadStart int    `json:"padStart,omitempty"` // minutes; left out: what the household set
+	PadStart int    `json:"padStart,omitempty"` // minutes; left out: what the household set, and in a PUT what the recording has
 	PadStop  int    `json:"padStop,omitempty"`
 	FromReel bool   `json:"fromReel"` // keep what is already on the reel
 	Event    string `json:"event,omitempty"`

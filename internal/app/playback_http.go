@@ -286,7 +286,11 @@ func (p *Playback) editRecording(w http.ResponseWriter, r *http.Request, who api
 	if err != nil {
 		return err
 	}
-	var in api.RecordRequest
+	had, err := p.keep.Recording(r.Context(), id)
+	if err != nil {
+		return said(err)
+	}
+	in := api.RecordRequest{PadStart: had.PadStart, PadStop: had.PadStop} // for what is left out
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
 	}

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -584,6 +585,16 @@ func TestRecordings(t *testing.T) {
 	p := sam.play(rec.Card.Key)
 	sam.toFirst(p)
 	sam.stop(p.Session.ID)
+
+	// What a change does not say stays as it is, the minutes in front and behind too.
+	soon := api.Recording{}
+	sam.do(http.MethodPost, "/api/recordings", api.RecordRequest{Channel: ch.Key, Start: now.Add(26 * time.Hour).Unix(), Stop: now.Add(27 * time.Hour).Unix(), Title: "Tomorrow", PadStart: 7, PadStop: 9}, &soon, http.StatusOK)
+	one := fmt.Sprintf("/api/recordings/%d", soon.ID)
+	sam.do(http.MethodPut, one, api.RecordRequest{Channel: ch.Key, Must: true}, &soon, http.StatusOK)
+	if soon.PadStart != 7 || soon.PadStop != 9 || !soon.Must {
+		t.Errorf("after a change of something else: %+v", soon)
+	}
+	sam.do(http.MethodDelete, one, struct{}{}, nil, http.StatusNoContent)
 
 	// A series is a rule, and rules can be listed and ended.
 	pr := h.cat.Programs(ch.Key, now.Add(2*time.Hour), now.Add(12*time.Hour))

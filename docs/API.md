@@ -15,7 +15,7 @@
 | POST `/api/pair` | SignInRequest without password | PairStart; 429 `too_many_codes` |
 | GET `/api/pair/{secret}` | | PairState; sets the cookie when approved |
 | POST `/api/pair/approve` A | PairApprove; `first` when the new screen is to come first always | 204 |
-| POST `/api/profile` | SelectProfile | Boot; 403 `pin_needed` or `wrong_pin`; 429 `pin_locked` after five wrong ones on this screen, or ten on all the screens where that PIN was never right |
+| POST `/api/profile` | SelectProfile | Boot; 403 `pin_needed` or `wrong_pin`; 429 `pin_locked` after five wrong ones on this screen, or ten on all the screens where that PIN was never right. A PIN that is sent is checked, also where none is needed and for who is there already: that is how an app asks for one by itself |
 | POST, PUT, DELETE `/api/profiles[/{id}]` A | Profile plus optional pin | Profile |
 | GET, PUT `/api/prefs` P | Prefs | Prefs |
 | GET `/api/stream` | | server-sent events |
@@ -285,6 +285,8 @@ Series, in detail. A series is a wish for a show on a channel; the matching is `
 - **A guide that moves.** What is on the schedule follows its program, also while it is being recorded, where it can only become longer. It goes when the guide says that
   something else is on at that hour. What the guide is silent about stays, so one that reaches half a day after one that reached a week changes nothing.
   When there are no listings for the hour by three hours before it, a series with `at` goes by the clock and says so in `note`.
+- **By the clock.** With `minutes` a rule is about an hour and not about a show: from `at` on for that long, on its nights, a week ahead, whatever the guide has there. `title` is what the recordings are called; `every`,
+  `names` and `either` say nothing then. 400 `bad_time` without `at`.
 - **An episode that came to nothing** is recorded from its repeat, when there is one within a day and a half.
 - **`wait`** says why nothing is coming. `coming` holds what runs and waits for the archive too.
 - **`keep`.** Everybody who has begun an episode of a series follows it, and "watched" means by all of them. What somebody is watching, stopped in the middle of in the last two

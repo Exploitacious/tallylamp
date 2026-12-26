@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- An hour can be recorded by the clock, again and again: on chosen nights from a time on for so many minutes, whatever the guide has there (`SeriesRule.minutes`).
+- A PIN that an app sends is checked also when nobody asked for one, so that a TV can ask for it at its start and before its settings.
 - The TV app can be put on a box and watched with: it finds the house on the network, is let in by a phone, asks who is watching, and comes up on the last channel, full screen. Up and Down zap, Back shows the guide's page with the picture small,
   and leaving, sleep and a lost network do what the tuner promises. Its look, its keys, the pieces its pages are made of and a hundred settings are there; the settings of a TV are kept by the house, and what two people change at once is put
   together. Most pages are still empty ([android/app/README.md](android/app/README.md)).

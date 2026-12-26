@@ -32,6 +32,7 @@ var (
 	errNoSeries = problem(http.StatusNotFound, "gone", "That series isn't being recorded.")
 	errNoTitle  = problem(http.StatusBadRequest, "no_title", "Give the show its name.")
 	errAnyTime  = problem(http.StatusBadRequest, "bad_time", "Give the time as hours and minutes, such as 23:00, or none at all.")
+	errClock    = problem(http.StatusBadRequest, "bad_time", "By the clock it needs an hour to begin at, such as 18:00.")
 	errNights   = problem(http.StatusBadRequest, "bad_nights", "The nights are numbered from 0, Sunday, to 6.")
 	errKeepWhat = problem(http.StatusBadRequest, "bad_keep", "Keep them all, the last few, or each until some days after it is watched.")
 	errNotThere = problem(http.StatusNotFound, "not_listed", "The guide doesn't have that any more.")
@@ -69,6 +70,15 @@ func (k *Keeper) ruleOf(who model.Viewer, q api.SeriesRule) (Rule, model.Channel
 			return fail(errAnyTime)
 		}
 		r.At = at.Hour()*60 + at.Minute()
+	}
+	if q.Minutes != 0 {
+		if r.At == anytime {
+			return fail(errClock)
+		}
+		if r.Span = time.Duration(q.Minutes) * time.Minute; r.Span < 0 || r.Span > longest {
+			return fail(errTimes)
+		}
+		r.New, r.Either, q.Names = false, false, nil
 	}
 	for _, n := range q.Names {
 		if n = strings.Join(strings.Fields(n), " "); n != "" && len(n) <= mostName && len(r.Names) < mostNames {
@@ -323,6 +333,9 @@ func (k *Keeper) follow(ctx context.Context, id int64, begun bool) (changed bool
 			from = start.Add(-time.Second)
 		}
 	}
+	if start := moment(evening(now, z), rule.At, z); begun && rule.Span > stillWorthIt && !start.After(now) && start.Add(rule.Span-stillWorthIt).After(now) {
+		from = start.Add(-time.Second)
+	}
 	f := &fit{k: k, ctx: ctx, rule: rule, now: now, z: z, ps: ps, recs: k.all(), used: map[int64]bool{}}
 	picks := rule.choose(ps, f.recs, from, now, z)
 	f.run(picks)
@@ -332,6 +345,9 @@ func (k *Keeper) follow(ctx context.Context, id int64, begun bool) (changed bool
 
 // remember notes what has been on, and how the show is called and how long it is.
 func (k *Keeper) remember(ctx context.Context, rule Rule, ps []model.Program, picks []pick, now time.Time) {
+	if rule.Span > 0 {
+		return // it is about an hour and not about a show
+	}
 	z := k.o.Zone()
 	seen := slices.Clone(rule.Seen)
 	for _, p := range ps {
@@ -416,7 +432,7 @@ func (f *fit) run(picks []pick) {
 			if p, ok := movedTo(r, f.ps); ok {
 				f.move(r, p)
 			}
-		case r.Channel != f.rule.Channel || f.spoken(r):
+		case r.Channel != f.rule.Channel || f.rule.Span > 0 || f.spoken(r):
 			// The guide speaks about that hour and says something else. What it is silent about stays:
 			// a guide that reaches less far today than yesterday has not changed its mind.
 			f.drop(r)
@@ -634,6 +650,9 @@ func (r *Rule) wire() api.SeriesRule {
 	}
 	if r.At != anytime {
 		out.At = fmt.Sprintf("%02d:%02d", r.At/60, r.At%60)
+	}
+	if out.Minutes = int(r.Span / time.Minute); out.Minutes > 0 {
+		out.Every = false
 	}
 	return out
 }

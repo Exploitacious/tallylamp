@@ -120,13 +120,14 @@ type SeriesRule struct {
 	Keep     int // newest to keep, 0 = all
 	KeepDays int // days after it was watched, -1 = no matter
 	Must     bool
+	Span     int64           // seconds; not 0: by the clock, whatever the guide says
 	Length   int64           // seconds
 	Showings json.RawMessage // the recorder's own notes
 	Snap     Snap
 	Created  int64
 }
 
-const ruleColumns = "profile, channel, title, new_only, nights, hour, names, either, pad_start, pad_stop, keep, keep_days, must, length, showings, snap"
+const ruleColumns = "profile, channel, title, new_only, nights, hour, names, either, pad_start, pad_stop, keep, keep_days, must, span, length, showings, snap"
 
 // SeriesRules lists them.
 func (s *Store) SeriesRules(ctx context.Context) ([]SeriesRule, error) {
@@ -135,7 +136,7 @@ func (s *Store) SeriesRules(ctx context.Context) ([]SeriesRule, error) {
 		var v SeriesRule
 		var snap, names, showings string
 		if err := r.Scan(&v.ID, &v.Profile, &v.Channel, &v.Title, &v.NewOnly, &v.Nights, &v.Hour, &names, &v.Either, &v.PadStart, &v.PadStop,
-			&v.Keep, &v.KeepDays, &v.Must, &v.Length, &showings, &snap, &v.Created); err != nil {
+			&v.Keep, &v.KeepDays, &v.Must, &v.Span, &v.Length, &showings, &snap, &v.Created); err != nil {
 			return err
 		}
 		v.Showings = json.RawMessage(showings)
@@ -166,7 +167,7 @@ func (s *Store) SaveSeriesRule(ctx context.Context, v SeriesRule) (int64, error)
 		v.Showings = json.RawMessage("[]")
 	}
 	return s.saveRow(ctx, "series_rules", ruleColumns, v.ID, v.Profile, s.Resolve(v.Channel), v.Title, v.NewOnly, v.Nights, v.Hour, string(names), v.Either,
-		v.PadStart, v.PadStop, v.Keep, v.KeepDays, v.Must, v.Length, string(v.Showings), snap)
+		v.PadStart, v.PadStop, v.Keep, v.KeepDays, v.Must, v.Span, v.Length, string(v.Showings), snap)
 }
 
 // DeleteSeriesRule removes one.

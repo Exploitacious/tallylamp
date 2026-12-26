@@ -828,6 +828,11 @@ export interface Recording {
    * Secs is how much there is, of one that is partial and in the answer to POST /api/recordings/{id}/stop.
    */
   secs?: number /* int64 */;
+  /**
+   * PadStart and PadStop are the minutes it begins early and runs over, of one that is still to come or running.
+   */
+  padStart?: number /* int */;
+  padStop?: number /* int */;
 }
 /**
  * KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -854,6 +859,11 @@ export interface SeriesRule {
    * At is about when, "23:00" in the household's time: an hour before to an hour and a half after. Empty: at any hour.
    */
   at?: string;
+  /**
+   * Minutes makes it a rule by the clock: on those nights from At on for this long, whatever the guide has there.
+   * Title is only what the recordings are called then, and Every, Names and Either say nothing.
+   */
+  minutes?: number /* int */;
   every?: boolean; // repeats too, as long as they are not here already
   /**
    * Names are who or what the guide has to name: a host, a team, a word. Any of them will do.
@@ -948,7 +958,7 @@ export interface RecordRequest {
   start: number /* int64 */; // 0: what the screen shows now, with what is here of its program
   stop: number /* int64 */; // 0, without a start: in two hours, or when somebody stops it
   title: string;
-  padStart?: number /* int */; // minutes; left out: what the household set
+  padStart?: number /* int */; // minutes; left out: what the household set, and in a PUT what the recording has
   padStop?: number /* int */;
   fromReel: boolean; // keep what is already on the reel
   event?: string;
