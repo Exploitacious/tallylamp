@@ -1452,6 +1452,7 @@ func TestWhatIsKnownOfATrack(t *testing.T) {
 	sounds := func(list ...track) *inside { return &inside{Video: ts.H264, Tracks: list} }
 	english, spanish := track{PID: 0x101, Codec: ts.AAC, Channels: 2, Rate: 48000}, track{PID: 0x102, Codec: ts.MP2, Channels: 1, Rate: 44100}
 	unheard, ac3 := track{PID: 0x102, Codec: ts.MP2}, track{PID: 0x102, Codec: ts.AC3}
+	likely := track{PID: 0x102, Codec: ts.AC3, Rate: 48000}
 	other := track{PID: 0x105, Codec: ts.AC3, Channels: 6, Rate: 48000} // whose picture may well be 0x102
 	sh := &shelf{segs: []*segment{
 		{n: 0, disc: 0, in: sounds(english)}, {n: 1, disc: 0, in: sounds(english, unheard)}, {n: 2, disc: 0, in: sounds(english, spanish)}, {n: 3, disc: 0, in: sounds(english)},
@@ -1463,7 +1464,7 @@ func TestWhatIsKnownOfATrack(t *testing.T) {
 	}}
 	rd, all := &Reader{sh: sh, only: spanish.PID}, sh.segs
 	for range 2 {
-		for i, want := range []track{spanish, spanish, spanish, spanish, ac3 /* the newest there is */, other, spanish, ac3, {}} {
+		for i, want := range []track{spanish, spanish, spanish, spanish, likely /* the newest there is */, other, spanish, likely, {}} {
 			if got := rd.chosen(all[i], true); got != want {
 				t.Errorf("segment %d: %+v, want %+v", i, got, want)
 			}

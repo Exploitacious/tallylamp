@@ -80,7 +80,7 @@ var codings = map[string]coding{
 // ponytail: DTS and Opus beside the main sound of a channel are nowhere to be found, so whoever chooses such a track hears
 // nothing where it is missing. A line in codings, and how to tell their frames apart (ts.NextSound), would do.
 func (t track) voice() *voice {
-	v := voice{t.Codec, cmp.Or(t.Channels, 2), cmp.Or(t.Rate, ff.Rate)} // of one that was never heard nobody knows more
+	v := voice{t.Codec, cmp.Or(t.Channels, 2), cmp.Or(t.Rate, ff.Rate)}
 	switch t.Codec {
 	case ts.AAC, ts.LATM:
 		if v.channels > 2 {

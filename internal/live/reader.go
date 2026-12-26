@@ -813,6 +813,8 @@ func (rd *Reader) chosen(s *segment, all bool) track {
 	}
 	if !named || !all {
 		t = s.mainSound()
+	} else if t.Rate == 0 { // nobody has heard it yet: most likely it is like the main one
+		t.Rate = s.mainSound().Rate
 	}
 	if rd.choices == nil {
 		rd.choices = map[choice]track{}
