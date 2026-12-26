@@ -95,9 +95,9 @@ class RecordingsOnTvTest {
         h.goTo("Delete")
         h.ok()
         h.goTo("Undo") // there are six seconds for it
-        assertTrue("gone at once", tv.keeping.kept()!!.isEmpty)
-        Hands.shot("r-06-undo")
+        val gone = tv.keeping.kept()!!.isEmpty
         h.ok()
+        assertTrue("gone at once", gone)
         Hands.until("back again") { tv.keeping.kept()?.single?.size == 1 }
         Thread.sleep(7000)
         assertEquals("and stays", 1, all.size)
@@ -223,7 +223,7 @@ class RecordingsOnTvTest {
         h.ok()
         h.goTo("Save")
         h.ok()
-        Hands.until("changed") { tv.keeping.series.singleOrNull()?.rule?.nights == listOf(1, 2, 3, 4, 5) }
+        Hands.until("changed") { tv.keeping.series.singleOrNull()?.rule?.nights == listOf(1, 2, 3, 4, 5) && !tv.sheets.any }
         h.back()
         Hands.until("where they came from") { tv.pages.top == Page.Recordings }
         Hands.sees("By show")
@@ -233,6 +233,7 @@ class RecordingsOnTvTest {
         h.goTo("Stop recording this show")
         h.ok()
         Hands.sees("What is here stays")
+        h.shot("r-06-undo")
         Hands.until("the house ends it after a while", 15_000) { tv.keeping.series.isEmpty() }
         assertEquals(0, house { h.phone.series() }.size)
         Hands.onMain { tv.settings.choose(All.Recordings.ask, true) }

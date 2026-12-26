@@ -93,10 +93,14 @@ class RemindersOnTvTest {
         Hands.sees("Evening Song begins now")
         h.shot("m-04-on-a-page")
         assertTrue("focus stays where it was: ${Hands.focused}", "This TV" in Hands.focused)
-        for (i in 0 until 14) if (Hands.focused.trim() != "Watch" && "Not now" !in Hands.focused) Hands.press(KEYCODE_DPAD_DOWN)
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        assertFalse("into the choices first", tv.reminders.entered)
+        h.goTo("Watch", KEYCODE_DPAD_RIGHT, 3)
         h.goTo("Not now", KEYCODE_DPAD_RIGHT, 3)
         h.ok()
         Hands.until("gone") { tv.reminders.card == null }
+        Thread.sleep(300)
+        assertTrue("back where they were: ${Hands.focused}", "Watch" !in Hands.focused && Hands.focused.isNotBlank())
         assertEquals(a.key, h.state.session?.key)
     }
 
@@ -116,8 +120,7 @@ class RemindersOnTvTest {
     @Test
     fun overAnotherApp() {
         val b = h.channels[1]
-        Hands.shell("am start -a android.settings.SETTINGS")
-        Hands.until("another app is in front") { !tv.isShown }
+        h.home() // the box's own launcher is an app like any other
         remind(b, "The Harbor Game", 8)
         runBlocking { tv.reminders.looksAgain() } // what the box does every half hour
         Hands.until("the card", 40_000) { tv.reminders.card != null }

@@ -106,7 +106,7 @@ class KeyDesk(private val tv: Tv) {
         }
         val place = top?.place?.invoke()
         if (place == null) {
-            val taken = pass(e)
+            val taken = pass(e) || down && key in OUTWARD && tv.reminders.leads()
             // Media keys work on every page. Volume, power and the like stay the system's.
             val then = if (!taken && down && e.repeatCount == 0) EVERYWHERE[key] else null
             note(e, key, if (then != null) then.label else if (taken) "moved focus" else "the system's")
@@ -168,6 +168,9 @@ class KeyDesk(private val tv: Tv) {
     }
 
     private companion object {
+        /** Arrows that lead to a card in the corner when nothing of the page is there any more. */
+        val OUTWARD = setOf(Key.RIGHT, Key.DOWN)
+
         /** What does the same on every page. */
         val EVERYWHERE = mapOf(
             Key.PLAY_PAUSE to Action.PLAY_PAUSE, Key.STOP to Action.STOP, Key.REWIND to Action.SEEK_BACK, Key.FORWARD to Action.SEEK_AHEAD, Key.GUIDE to Action.GUIDE_BESIDE,

@@ -73,7 +73,7 @@ private fun rememberMillis(): Long {
 
 /** A reminder: what begins, where and when, and what somebody can say to it. [hint]: nobody has gone to it yet, so nothing in it looks as if OK would press it. */
 @Composable
-private fun ReminderCard(desk: RemindDesk, due: Due, hint: Boolean) {
+private fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
     val now = rememberMillis()
     val from = remember(due) { System.currentTimeMillis() }
     val left = (due.until * 1000 - now).coerceAtLeast(0)
@@ -89,11 +89,11 @@ private fun ReminderCard(desk: RemindDesk, due: Due, hint: Boolean) {
             RunsDown(left / (due.until * 1000f - from).coerceAtLeast(1f), ((left + 999) / 1000).toInt())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-            Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint) Weight.PLAIN else Weight.PRIMARY)
-            if (due.of.start * 1000 - now > 60_000 && !due.switches) Button("When it begins", { desk.later() }, Modifier.focusName("remind/later"))
+            Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint.isNotEmpty()) Weight.PLAIN else Weight.PRIMARY)
+            if (due.of.start * 1000 - now > 20_000 && !due.switches) Button("When it begins", { desk.later() }, Modifier.focusName("remind/later"))
             Button("Not now", { desk.notNow() }, Modifier.focusName("remind/no"))
         }
-        if (hint) Words("OK or Down to answer, Back to close.", style = look.type.small, color = look.tones.ink2)
+        if (hint.isNotEmpty()) Words(hint, style = look.type.small, color = look.tones.ink2)
     }
 }
 
@@ -128,15 +128,14 @@ internal fun ReminderHost(tv: Tv, hub: Hub) {
         BackHandler { desk.notNow() }
     }
     Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), if (tv.sheets.any) Alignment.BottomStart else Alignment.BottomEnd) {
-        val driven = full || tv.pages.top == Page.Guide
-        if (driven) FocusArea(active = desk.entered, closed = desk.entered) { ReminderCard(desk, due, hint = !desk.entered) } else ReminderCard(desk, due, hint = false)
+        FocusArea(active = desk.entered, closed = desk.entered) { ReminderCard(desk, due, if (desk.entered) "" else if (full) "OK or Down to answer, Back to close." else "Go right to answer, Back to close.") }
     }
 }
 
 /** The same card in a window of its own, over another app. */
 @Composable
 internal fun ReminderOver(desk: RemindDesk, due: Due) = Box(Modifier.padding(horizontal = look.space.gutterX, vertical = look.space.gutterY)) {
-    FocusArea(closed = true) { ReminderCard(desk, due, hint = false) }
+    FocusArea(closed = true) { ReminderCard(desk, due, "") }
 }
 
 /**

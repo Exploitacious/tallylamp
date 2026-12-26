@@ -159,6 +159,7 @@ class RemindDesk(private val tv: Tv) {
     fun looks() {
         val s = card
         val due = Reminding(tv.settings.now, has).due(now)
+        Log.i(TAG, "reminders: ${has.list.size} known, ${if (due == null) "none" else "one"} due, ${if (s != null) "a card is there" else "no card"}")
         when {
             due == null || s?.due?.of?.key == due.of.key -> Unit
             s != null -> Unit // one after the other: this one says when it goes
@@ -196,6 +197,8 @@ class RemindDesk(private val tv: Tv) {
         @Suppress("DEPRECATION") // what replaces it belongs to an activity, and there is none
         val on = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "tallylamp:reminds")
         on.acquire((due.until - now + 10).coerceAtLeast(20) * 1000)
+        // Some boxes take no notice of that alone, Android's own television image among them. A window that turns the screen on works on those.
+        if (InFront.may(app)) app.startActivity(Intent(app, WakesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         tv.scope.launch {
             delay(1500.milliseconds)
             if (card == null) if (tv.isShown) shows(due) else overOthers(due)
@@ -253,19 +256,26 @@ class RemindDesk(private val tv: Tv) {
     private val taken = HashSet<Int>()
 
     /**
-     * Over the full picture the card never takes a press that was meant for something else: OK or Down goes to it, the next OK is the answer, and Back sends it away. On a page the arrows lead to
-     * it as to everything else.
+     * Over the full picture the card never takes a press that was meant for something else: OK or Down goes to it, and the next OK is the answer. On a page it is where the arrows end ([leads]).
+     * Back sends it away before anything else, because it lies on top.
      */
     private fun takes(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_UP) return taken.remove(e.keyCode)
         if (e.repeatCount > 0) return e.keyCode in taken
-        if (card == null || entered || !tv.isShown || tv.sheets.any || tv.pages.top != Page.Watching) return false
+        if (card == null || entered || !tv.isShown || tv.sheets.any) return false
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_DOWN -> entered = true
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_DOWN -> if (tv.pages.top == Page.Watching) entered = true else return false
             KeyEvent.KEYCODE_BACK -> notNow()
             else -> return false
         }
         taken += e.keyCode
+        return true
+    }
+
+    /** An arrow to the right or down that leads nowhere on a page any more leads to the card. */
+    internal fun leads(): Boolean {
+        if (card == null || entered || !tv.isShown) return false
+        entered = true
         return true
     }
 
@@ -288,6 +298,14 @@ class RemindDesk(private val tv: Tv) {
             if (jobs.getPendingJob(1) != null) return
             jobs.schedule(JobInfo.Builder(1, ComponentName(context, LooksAgain::class.java)).setPeriodic(30.minutes.inWholeMilliseconds).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
         }
+    }
+}
+
+/** Turns the screen on, which only a window can on some boxes, and leaves whatever is under it in front. */
+class WakesActivity : android.app.Activity() {
+    override fun onResume() {
+        super.onResume()
+        window.decorView.postDelayed(::finish, 800)
     }
 }
 

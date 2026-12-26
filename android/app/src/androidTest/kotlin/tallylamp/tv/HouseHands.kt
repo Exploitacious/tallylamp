@@ -46,6 +46,7 @@ class HouseHands private constructor() {
     }
 
     fun open() {
+        Hands.shell("input keyevent $KEYCODE_WAKEUP")
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Hands.until("the app is in front") { tv.isShown }
     }

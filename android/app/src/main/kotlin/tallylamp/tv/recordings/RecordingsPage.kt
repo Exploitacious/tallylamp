@@ -222,7 +222,7 @@ internal fun KeepsPlace(keys: List<String>) {
         val last = memory.last
         val i = were.indexOf(last)
         // The page has just been opened with what was there last time, and before anything had focus the house knew better: nobody has gone anywhere yet.
-        val fresh = System.currentTimeMillis() - since < 1500 && (last == null || last.startsWith("rail/"))
+        val fresh = System.currentTimeMillis() - since < 2500 && (last == null || last.startsWith("rail/"))
         if (last in keys || keys.isEmpty() || i < 0 && !(fresh && were.isNotEmpty())) null
         else if (i < 0) keys.first()
         else were.drop(i + 1).firstOrNull { it in keys } ?: were.take(i).lastOrNull { it in keys } ?: keys.first()
@@ -230,8 +230,11 @@ internal fun KeepsPlace(keys: List<String>) {
     LaunchedEffect(keys) {
         were.clear()
         were += keys
-        if (lost != null) for (n in 0 until 20) {
-            if (memory.go(lost)) break
+        if (lost == null) return@LaunchedEffect
+        // Twice: what had the focus may only now be taken off, and then Android gives it to whatever stands first.
+        for (n in 0 until 24) {
+            if (n % 8 == 0 && n > 0 && memory.last == lost) break
+            memory.go(lost)
             androidx.compose.runtime.withFrameNanos { }
         }
     }

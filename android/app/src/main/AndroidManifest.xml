@@ -64,6 +64,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Brings the TV app to the front when the box wakes up, because somebody has chosen that." />
         </service>
+        <!-- Nothing to see: it turns the screen on for a reminder and is gone. -->
+        <activity
+            android:name="tallylamp.tv.remind.WakesActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:taskAffinity="tallylamp.tv.wakes"
+            android:theme="@style/Theme.Nothing"
+            android:turnScreenOn="true" />
         <receiver
             android:name="tallylamp.tv.remind.Rings"
             android:exported="false" />
