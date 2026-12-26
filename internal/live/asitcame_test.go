@@ -1253,6 +1253,11 @@ func TestATrackThatIsNotSent(t *testing.T) {
 						if got := rd.Sound(l.walls[0].Add(time.Duration((at + d/2) * float64(time.Second)))); got != tc.tracks[i] {
 							t.Errorf("%s: at %.1f s it is said to hear %#x, not %#x", who, at+d/2, got, tc.tracks[i])
 						}
+						if rd == kept {
+							if got := rd.RecordingSound(time.Duration((at + d/2) * float64(time.Second))); got != tc.tracks[i] {
+								t.Errorf("%.1f s into the recording: track %#x, want %#x", at+d/2, got, tc.tracks[i])
+							}
+						}
 						at += d
 					}
 				}

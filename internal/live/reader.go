@@ -821,6 +821,20 @@ func (rd *Reader) Sound(at time.Time) int {
 	return int(rd.heard(segs[max(i-1, 0)]))
 }
 
+// RecordingSound counts only the segments in the playlist. A gap in reception takes no time to play.
+func (rd *Reader) RecordingSound(pos time.Duration) int {
+	rd.r.mu.Lock()
+	defer rd.r.mu.Unlock()
+	segs, _ := rd.list()
+	for i, s := range segs {
+		if pos < ticks(s.dur) || i == len(segs)-1 {
+			return int(rd.heard(s))
+		}
+		pos -= ticks(s.dur)
+	}
+	return 0
+}
+
 // way decides how a segment gets to this screen. The caller holds mu.
 func (rd *Reader) way(s *segment) (way, error) {
 	w, err := rd.usual(s)

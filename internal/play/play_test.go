@@ -264,6 +264,38 @@ func TestAMomentThatHasPassed(t *testing.T) {
 	})
 }
 
+type recordedTracks struct {
+	model.LiveReader
+	model.LiveScreen
+}
+
+func (recordedTracks) Sound(time.Time) int { return 0 }
+
+func (recordedTracks) RecordingSound(pos time.Duration) int {
+	if pos >= 10*time.Second {
+		return 258
+	}
+	return 257
+}
+
+func TestSoundInARecording(t *testing.T) {
+	inHome(t, func(h *home) {
+		h.under(func() {
+			h.recs.all = map[int64]api.Recording{4: {ID: 4, Channel: cnn, State: "done", Stop: 60}}
+		})
+		s := h.play(sam, "r:4")
+		session := h.p.of(sam, s.ID)
+		h.p.mu.Lock()
+		session.reader = recordedTracks{LiveReader: session.reader}
+		h.p.mu.Unlock()
+		for pos, want := range map[float64]int{0: 257, 9.9: 257, 10: 258, 15: 258} {
+			if got := h.beat(sam, s, api.Beat{Pos: pos, State: "playing"}).Sound; got != want {
+				t.Errorf("%.1f s into a recording: track %d, want %d", pos, got, want)
+			}
+		}
+	})
+}
+
 func TestWhatAProfileMayPlay(t *testing.T) {
 	inHome(t, func(h *home) {
 		h.under(func() {

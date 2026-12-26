@@ -317,6 +317,8 @@ type LiveScreen interface {
 	// Sound is the Track.ID of the sound track that this screen hears at a moment: the one it asked for alone, or the main one
 	// where that is not sent. The zero time is the newest moment there is. 0 when nobody knows.
 	Sound(at time.Time) int
+	// RecordingSound uses time played from the beginning of a recording, including one still on the reel.
+	RecordingSound(pos time.Duration) int
 	// Rate is how many different pictures a second reach the eye, each field of interlaced video being one.
 	Rate() float64
 	// Err is why the source stopped, nil while it runs.
