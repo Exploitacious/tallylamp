@@ -91,6 +91,14 @@ type question struct {
 	once    bool     // the second of these, which can have the line back: then a yes is not good for ever
 }
 
+// missed: a screen that comes first has joined what plays since this was settled. Whoever said yes was not
+// told about it and has not said it for it.
+func (q *question) missed(use model.LineUse) bool {
+	return q.verdict == play.Record && !q.tv && slices.ContainsFunc(use.Viewers, func(v model.Viewer) bool {
+		return v.First && !slices.Contains(q.by, v.Screen)
+	})
+}
+
 // errStopped is why a job ends early when a person ends it.
 var errStopped = errors.New("keep: stopped by a person")
 

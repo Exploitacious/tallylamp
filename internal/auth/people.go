@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -210,6 +211,9 @@ func (s *Service) EditScreen(ctx context.Context, id, name, trust string, first 
 	if name = cleanName(name, 40); name != "" {
 		d.Name = name
 	}
+	if first != nil && *first && cmp.Or(trust, d.Trust) == store.TrustKid {
+		return d, errKidFirst // before anything is changed
+	}
 	switch trust {
 	case "":
 	case store.TrustPersonal, store.TrustShared:
@@ -233,9 +237,7 @@ func (s *Service) EditScreen(ctx context.Context, id, name, trust string, first 
 		return d, refuse(http.StatusBadRequest, "bad_trust", "A screen is personal, shared or a kid's.")
 	}
 	if first != nil {
-		if d.First = *first; d.First && d.Trust == store.TrustKid {
-			return d, errKidFirst
-		}
+		d.First = *first
 	}
 	d.First = d.First && d.Trust != store.TrustKid
 	return d, s.st.EditDevice(ctx, id, d.Name, d.Trust, d.First)

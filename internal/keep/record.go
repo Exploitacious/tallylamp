@@ -36,7 +36,7 @@ func (k *Keeper) askAbout(ctx context.Context, r Rec, s slot) {
 		return // it is in the house within minutes and gives way by itself
 	}
 	k.mu.Lock()
-	if q := k.asked[r.ID]; q != nil && q.src == use.Source {
+	if q := k.asked[r.ID]; q != nil && q.src == use.Source && !q.missed(use) {
 		k.mu.Unlock()
 		return
 	}
@@ -333,7 +333,7 @@ func (k *Keeper) consent(r Rec) (take, agreed bool, movers []string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	q := k.asked[r.ID]
-	if q != nil && q.verdict == play.Record && q.src == use.Source {
+	if q != nil && q.verdict == play.Record && q.src == use.Source && !q.missed(use) {
 		if q.tv {
 			return true, true, nil
 		}

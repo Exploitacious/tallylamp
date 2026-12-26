@@ -412,6 +412,21 @@ func TestAnAppStillTakesItFromAFirstScreen(t *testing.T) {
 	})
 }
 
+// A film retries for missing bytes after two seconds, before a screen that left without a word
+// is known to be away. That retry is not a press to switch back from the other app.
+func TestFilmRetryLeavesTheOtherAppOnTheSameBoxAlone(t *testing.T) {
+	withDoor(t, func(t *testing.T, h *house, l *Line) {
+		stubborn(t, h, l, must(t, l, pressed(living, dune)), dune)
+		if !h.watchTV(cnn, "CNN") {
+			t.Fatal("the app was refused")
+		}
+		time.Sleep(3 * time.Second)
+		if b := refused(t, l, rest(living, dune)); b.Holder.External == nil || b.Holder.Source != cnn {
+			t.Errorf("the app lost its picture: %+v", b)
+		}
+	})
+}
+
 // A recording that a grown-up let have the line from another screen holds like what they take for themselves.
 func TestARecordingAGrownUpAgreedTo(t *testing.T) {
 	world(t, func(t *testing.T, h *house, l *Line) {
@@ -438,6 +453,25 @@ func TestAFirstScreenAndAClosedLine(t *testing.T) {
 		l.Close()
 		if err := <-got; !errors.Is(err, ErrClosed) {
 			t.Errorf("err = %v", err)
+		}
+	})
+}
+
+// Two TVs watch one channel, and a grown-up takes the line from both. Neither gets it back by itself.
+func TestTakenFromTwoFirstScreens(t *testing.T) {
+	withDoor(t, func(t *testing.T, h *house, l *Line) {
+		up := bedroom
+		up.First = true
+		g := must(t, l, pressed(living, espn))
+		hold(t, h, l, g, espn)
+		l.Watching(espn, []model.Viewer{living, up})
+		time.Sleep(10 * time.Second)
+		stubborn(t, h, l, must(t, l, take(person(sam, cnn))), cnn)
+		time.Sleep(10 * time.Second)
+		for _, tv := range []model.Viewer{living, up} {
+			if b := refused(t, l, pressed(tv, dune)); !b.Kept {
+				t.Errorf("%s: %+v", tv.Where, b)
+			}
 		}
 	})
 }

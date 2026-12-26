@@ -187,6 +187,28 @@ func TestAScreenThatComesFirst(t *testing.T) {
 	}
 }
 
+// "Bring it here" stops the other screen by remote control before asking for the line.
+// A child cannot use that to end the TV's picture even when it was left on their profile.
+func TestAChildCannotDriveAnotherScreenThatComesFirst(t *testing.T) {
+	w := newWorld(t, false)
+	adult, _ := w.screen(w.sam.ID)
+	kid, _ := w.screen(w.mila.ID)
+	_, tv := w.screen(w.mila.ID)
+	path := "/api/screens/" + tv.ID
+	yes := true
+	decode[[]Screen](t, w.do("PUT", path, adult, ScreenEdit{First: &yes}))
+	sub, _, _, _, _ := w.s.hub.subscribe(tv.ID, w.mila.ID, false, "")
+	for _, c := range []Command{{Do: "stop"}, {Do: "play", Target: &Target{Key: "c:us:toons"}}} {
+		want(t, w.do("POST", path+"/command", kid, c), 403, "adult_needed")
+	}
+	if got := queued(sub); got != "" {
+		t.Errorf("the TV received %q", got)
+	}
+	if got := w.do("POST", path+"/command", adult, Command{Do: "stop"}); got.Code != 204 {
+		t.Fatalf("adult remote control: %d", got.Code)
+	}
+}
+
 // Whose box is at an address, and when an address tells nothing (docs/LINE.md, "Two apps on one TV").
 func TestWhichBoxAScreenIsOn(t *testing.T) {
 	w := newWorld(t, false, func(_ *Config, o *auth.Options) {

@@ -130,3 +130,27 @@ func TestAMustHaveRecordingAsksAFirstScreen(t *testing.T) {
 		}
 	})
 }
+
+// Somebody on a phone agrees to switch, and then the TV joins what they watch. Their yes was not for the TV:
+// a grown-up is asked again, about the TV this time, and without a yes the TV keeps its picture.
+func TestAYesFromBeforeTheFirstScreenJoined(t *testing.T) {
+	inDen(t, func(d *den) {
+		phone := model.Viewer{Profile: "p2", Name: "Mila", Screen: "phone", Where: "Mila's phone", Adult: true}
+		d.people.verdict, d.people.by = play.Record, []string{"phone"}
+		d.watch(phone, "c:espn")
+		id := d.in("c:abc", 15*time.Minute, 30*time.Minute)
+		time.Sleep(8 * time.Minute)
+		if d.asked() != 1 {
+			t.Fatalf("asked %d times", d.asked())
+		}
+		d.people.verdict, d.people.by = play.NoAnswer, nil
+		d.line.Watching(d.guide.channels["c:espn"].Variants[0].Source, []model.Viewer{phone, tv})
+		time.Sleep(9 * time.Minute)
+		if use := d.line.Status().Use; use.Channel != "c:espn" || d.asked() != 2 {
+			t.Errorf("the line has %q, asked %d times", use.Channel, d.asked())
+		}
+		if r, _ := d.k.Recording(d.t.Context(), id); r.State == string(Recording) {
+			t.Error("it records over the TV")
+		}
+	})
+}
