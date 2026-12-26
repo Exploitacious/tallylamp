@@ -251,8 +251,7 @@ type matcher struct {
 	strange bool
 }
 
-func (a *App) newMatcher(t told, card func(i int) api.Card) *matcher {
-	s := a.Catalog.Current()
+func (a *App) newMatcher(s *catalog.Snapshot, t told, card func(i int) api.Card) *matcher {
 	m := &matcher{s: s, raw: map[string][]int{}, name: map[string][]int{}, epg: map[string][]int{}, parsed: map[string]string{}, listed: s.ListNumbers(), card: card, now: time.Now()}
 	put := func(to map[string][]int, k string, i int) {
 		if k != "" && !slices.Contains(to[k], i) {
@@ -488,7 +487,7 @@ func (a *App) matchBrought(w http.ResponseWriter, r *http.Request, _ api.Who) er
 		return bad("That is more than 5,000 channels. Bring only what you want to keep.")
 	}
 	s := a.Catalog.Current()
-	m := a.newMatcher(t, func(i int) api.Card {
+	m := a.newMatcher(s, t, func(i int) api.Card {
 		c := &s.Live.Channels[i]
 		card := api.Card{Key: c.Key, Kind: "channel", Title: c.Name, Number: c.Number, Logo: c.LogoID, Hue: c.Hue, Sub: cmp.Or(c.Market, catalog.CountryName(c.Country))}
 		return card

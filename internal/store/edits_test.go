@@ -299,3 +299,42 @@ func TestBringingAddsAndTakesNothingAway(t *testing.T) {
 	ok(t, s.HideMany(ctx, "sam", []Item{{Key: "group:XXX"}}, false))
 	must(t, len(got(s.Hidden(ctx, "sam"))(t)) == 0, "brought back")
 }
+
+// How the house orders and names its groups is a setting that came later: a file from before says nothing about it.
+func TestAnOldExportLeavesTheRulesOfTheGroups(t *testing.T) {
+	s, _ := open(t)
+	givePIN(t, s)
+	ok(t, s.SetSetting(ctx, "house", map[string]int{"reel": 4}))
+	var before, after bytes.Buffer
+	ok(t, s.Export(ctx, &before))
+	ok(t, s.SetSetting(ctx, GroupsSetting, map[string]bool{"clean": true}))
+	ok(t, s.SetSetting(ctx, "house", map[string]int{"reel": 9}))
+	ok(t, s.Export(ctx, &after))
+	ok(t, s.Import(ctx, bytes.NewReader(before.Bytes())))
+	var rules map[string]bool
+	must(t, got(s.Setting(ctx, GroupsSetting, &rules))(t) && rules["clean"], "an old file took them away")
+	var house map[string]int
+	must(t, got(s.Setting(ctx, "house", &house))(t) && house["reel"] == 4, "and what the file says was not taken: %v", house)
+	// One that has them brings its own.
+	ok(t, s.SetSetting(ctx, GroupsSetting, map[string]bool{"clean": false}))
+	ok(t, s.Import(ctx, bytes.NewReader(after.Bytes())))
+	rules = nil
+	must(t, got(s.Setting(ctx, GroupsSetting, &rules))(t) && rules["clean"], "the file's own rules")
+}
+
+// Somebody reads what is hidden while a step with more in it is not done yet, and keeps that. When it is done they have to
+// hear of it.
+func TestAStepIsHeardOfWhenItIsDone(t *testing.T) {
+	s, _ := open(t)
+	var during uint64
+	ok(t, s.Together(ctx, func(step context.Context) error {
+		ok(t, s.HideMany(step, "sam", []Item{{Key: "group:XXX"}}, true))
+		during = s.Rev("sam")
+		must(t, len(got(s.Hidden(ctx, "sam"))(t)) == 0, "read before it is done")
+		return nil
+	}))
+	must(t, s.Rev("sam") != during, "what was read in the middle counts as new for good")
+	rev := s.Rev("sam")
+	must(t, s.Together(ctx, func(context.Context) error { return ErrNotFound }) != nil, "no error")
+	must(t, s.Rev("sam") == rev, "a step that came to nothing is told of")
+}

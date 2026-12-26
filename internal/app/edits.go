@@ -339,7 +339,8 @@ func (a *App) lay(ctx context.Context, who api.Who, set api.ChannelChange, list 
 	logo := strings.TrimSpace(*set.Logo)
 	if strings.HasPrefix(logo, "c:") {
 		logo = a.Catalog.Playable().resolve(logo)
-		if i, ok := a.Catalog.Current().ChannelAt(logo); !ok || a.Catalog.Current().Live.Plain[i].LogoID == "" {
+		now := a.Catalog.Current() // one look: a new reading of the lists may come between two
+		if i, ok := now.ChannelAt(logo); !ok || now.Live.Plain[i].LogoID == "" {
 			return nil, bad("That channel has no logo.")
 		}
 	} else if logo != "" && logo != store.NoLogo {

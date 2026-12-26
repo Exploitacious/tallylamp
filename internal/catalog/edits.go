@@ -23,7 +23,7 @@ import (
 // is in no list for a week finds its changes when it is back.
 
 // GroupsSetting is the setting with the GroupRules, in the store.
-const GroupsSetting = "groups"
+const GroupsSetting = store.GroupsSetting
 
 // How the groups in the guide's rail are ordered.
 const (

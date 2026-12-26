@@ -176,7 +176,13 @@ type together struct{}
 // and nothing of it otherwise. What it reads is still as it was before. It is for what goes through tx and exec; a
 // write that has a statement of its own would wait for the step it is in.
 func (s *Store) Together(ctx context.Context, fn func(context.Context) error) error {
-	return s.tx(ctx, func(tx *sql.Tx) error { return fn(context.WithValue(ctx, together{}, tx)) })
+	if err := s.tx(ctx, func(tx *sql.Tx) error { return fn(context.WithValue(ctx, together{}, tx)) }); err != nil {
+		return err
+	}
+	if _, inside := ctx.Value(together{}).(*sql.Tx); !inside {
+		s.touchAll() // whoever has read since one of the writes, and before all of it was there, read what was before
+	}
+	return nil
 }
 
 func (s *Store) tx(ctx context.Context, fn func(*sql.Tx) error) error {

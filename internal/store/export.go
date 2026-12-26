@@ -28,6 +28,9 @@ var exported = []string{
 // PushKeySetting is the setting with the key that signs this house's push messages.
 const PushKeySetting = "push-key"
 
+// GroupsSetting is the setting with how the house orders and names its groups.
+const GroupsSetting = "groups"
+
 // secretSettings are the settings that hold a secret: the engine's login and the push key.
 var secretSettings = []string{sourceSetting, PushKeySetting}
 
@@ -36,6 +39,16 @@ var secretSettings = []string{sourceSetting, PushKeySetting}
 // locks the house gave its channels.
 var late = map[string]bool{"screen_config": true, "channel_edits": true, "group_edits": true, "house_groups": true, "house_group_items": true,
 	"pictures": true, "scope_sorts": true, "scope_items": true, "screen_locks": true}
+
+// lateSettings are settings that came after the first export files. They are left alone in the same way.
+var lateSettings = []string{GroupsSetting}
+
+// unsaid are the late settings that a file says nothing about.
+func (in export) unsaid() []string {
+	return slices.DeleteFunc(slices.Clone(lateSettings), func(name string) bool {
+		return slices.ContainsFunc(in.Tables["settings"], func(row map[string]any) bool { return row["name"] == name })
+	})
+}
 
 // kept names the rows of a table that an export leaves out and an import leaves alone:
 // secrets, and guides at an address somebody typed, which may hold a password.
@@ -145,7 +158,13 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 			if _, said := in.Tables[table]; !said && late[table] {
 				continue
 			}
-			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+whereExported(table)); err != nil {
+			q, args := "DELETE FROM "+table+whereExported(table), []any(nil)
+			if table == "settings" {
+				for _, name := range in.unsaid() {
+					q, args = q+" AND name <> ?", append(args, name)
+				}
+			}
+			if _, err := tx.ExecContext(ctx, q, args...); err != nil {
 				return fmt.Errorf("store: import %s: %w", table, err)
 			}
 		}

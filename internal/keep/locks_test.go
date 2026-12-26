@@ -118,17 +118,21 @@ func TestThePINForWhatWasPressed(t *testing.T) {
 			}
 		}
 		// Taking away is asked for as well.
-		for name, do := range map[string]func(who model.Viewer) error{
-			"a recording": func(who model.Viewer) error { return d.k.Remove(d.t.Context(), who, id) },
-			"a series":    func(who model.Viewer) error { return d.k.RemoveRule(d.t.Context(), who, rule.ID) },
+		d.k.changeRuleChannel(t, rule.ID, "c:abc")
+		for _, c := range []struct { // in this order: the series takes its recordings along
+			name string
+			do   func(who model.Viewer) error
+		}{
+			{"a recording", func(who model.Viewer) error { return d.k.Remove(d.t.Context(), who, id) }},
+			{"a series", func(who model.Viewer) error { return d.k.RemoveRule(d.t.Context(), who, rule.ID) }},
 		} {
-			if d.k.changeRuleChannel(t, rule.ID, "c:abc"); !errors.Is(do(room), play.ErrShut) {
-				t.Errorf("deleting %s without the PIN", name)
+			if !errors.Is(c.do(room), play.ErrShut) {
+				t.Errorf("deleting %s without the PIN", c.name)
 			}
 			with := room
 			with.Opened = "c:abc"
-			if err := do(with); err != nil {
-				t.Errorf("deleting %s with it: %v", name, err)
+			if err := c.do(with); err != nil {
+				t.Errorf("deleting %s with it: %v", c.name, err)
 			}
 		}
 	})
