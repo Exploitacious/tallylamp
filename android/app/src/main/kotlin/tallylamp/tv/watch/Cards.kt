@@ -120,7 +120,7 @@ fun BoxScope.HouseAsks(prompt: Prompt?) {
                     }
                 }
                 answersOf(p).firstOrNull { it.note.isNotEmpty() }?.let { Words("${it.label}: ${it.note}", style = look.type.small, color = look.tones.ink2) }
-                if (full && !entered) Words("Down to answer. Otherwise nothing changes.".takeIf { p.default == answersOf(p).first().id } ?: "Down to answer.", style = look.type.small, color = look.tones.ink2)
+                if (full) Words(if (entered) "Left and Right to choose, Back to leave it" else if (p.default == answersOf(p).first().id) "Down to answer. Otherwise nothing changes." else "Down to answer.", style = look.type.small, color = look.tones.ink2)
             }
         }
         if (full) FocusArea(active = entered, closed = entered) { body() } else body()

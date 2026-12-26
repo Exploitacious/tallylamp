@@ -59,7 +59,10 @@ class Sheets {
 fun SheetHost(sheets: Sheets, focused: Boolean = true) {
     val all = sheets.all
     all.forEachIndexed { i, sheet ->
-        key(sheet.id) { FocusArea(Modifier.fillMaxSize(), active = focused && i == all.lastIndex, closed = true) { sheet.content() } }
+        key(sheet.id) { 
+            // Sheets are glass, and of two that lie over each other only the upper one can be read: the lower one waits unseen.
+            FocusArea(Modifier.fillMaxSize().graphicsLayer { alpha = if (i == all.lastIndex) 1f else 0f }, active = focused && i == all.lastIndex, closed = true) { sheet.content() }
+        }
     }
 }
 

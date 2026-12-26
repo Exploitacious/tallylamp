@@ -14,9 +14,11 @@ object Hands {
     @Suppress("DEPRECATION") // the one place a test may write that adb may read, on every Android there is
     private val shots by lazy { File(runner.targetContext.externalMediaDirs.first(), "shots").apply { mkdirs() } }
 
+    /** No finger is faster than this, and what comes sooner after a release is taken for a bouncing switch (KeyEngine). */
     fun press(vararg codes: Int) = codes.forEach { code ->
         runner.sendKeyDownUpSync(code)
         runner.waitForIdleSync()
+        SystemClock.sleep(60)
     }
 
     /** As a finger that stays on the button: the system repeats it, first after 400 ms and then every 50. */

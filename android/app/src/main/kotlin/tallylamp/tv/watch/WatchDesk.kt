@@ -48,6 +48,7 @@ import tallylamp.core.watch.recentsOf
 import tallylamp.core.watch.sleeping
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Command
+import tallylamp.core.wire.CopyLine
 import tallylamp.core.wire.Prefs
 import tallylamp.core.wire.Recording
 import tallylamp.tv.box.BoxClock
@@ -130,6 +131,8 @@ class WatchDesk(private val tv: Tv) {
     /** What is on now on channels that are not in the list the arrows go through. */
     private val fresh = mutableStateMapOf<String, Card>()
 
+    private val feeds = mutableStateMapOf<String, List<CopyLine>>()
+
     private val scope get() = tv.scope
     private val settings get() = tv.settings.now
     private val hub: Hub? get() = tv.hub.value
@@ -153,6 +156,7 @@ class WatchDesk(private val tv: Tv) {
     private var shownKey: String? = null
     private var shownProgram = 0L
     private var promptId: String? = null
+    private var aheadOf = ""
 
     /** Since when something is on the screen that OK would answer. */
     private var askedAt = 0L
@@ -166,6 +170,7 @@ class WatchDesk(private val tv: Tv) {
                 recordings = emptyList()
                 plots.clear()
                 fresh.clear()
+                feeds.clear()
                 if (hub == null) return@collectLatest
                 launch { hub.tuner.state.collect(::sees) }
                 launch {
@@ -177,6 +182,25 @@ class WatchDesk(private val tv: Tv) {
                 launch { hub.boot.first { it?.profile != null }?.let { ahead = it.now - System.currentTimeMillis() / 1000 } }
                 launch { hub.boot.first { it?.profile != null }.also { askRecordings(hub) } }
                 launch { hub.changed.collect { if (it == "recordings" || it == "all") askRecordings(hub) } }
+            }
+        }
+    }
+
+    /** The copies or feeds there are of what is on. A session for one that somebody has picked names that one alone, so what was known before is kept. */
+    fun versions(s: TunerState): List<CopyLine> {
+        val now = s.session?.variants.orEmpty()
+        return if (now.size > 1) now else feeds[s.session?.key]?.takeIf { it.size > 1 } ?: now
+    }
+
+    /** The app may have come back on a feed that was picked yesterday, with nothing known of the others. */
+    private fun askFeeds(s: TunerState) {
+        val it = s.session ?: return
+        if (it.variants.size > 1) feeds[it.key] = it.variants
+        else if (it.key !in feeds && it.kind == "channel" && !s.target?.source.isNullOrEmpty()) {
+            feeds[it.key] = it.variants
+            scope.launch {
+                val d = (hub?.client?.channel(it.key) as? Good)?.value ?: return@launch
+                feeds[it.key] = d.channel.variants.map { v -> CopyLine(v.source, v.label, d.measured[v.source].orEmpty(), v.rawName) }
             }
         }
     }
@@ -210,7 +234,12 @@ class WatchDesk(private val tv: Tv) {
             // The first one belongs to the channel that has just come on.
             if (shownProgram != 0L && settings[All.Banner.onProgram]) banner()
             shownProgram = program
-            if (s.phase == Phase.PLAYING) neighbours(s)
+        }
+        askFeeds(s)
+        // Once the picture is there the line is free for what the next presses will want to know.
+        if (s.phase == Phase.PLAYING && s.passing == null && program != 0L && "${card?.key}@$program" != aheadOf) {
+            aheadOf = "${card?.key}@$program"
+            neighbours(s)
         }
         val stands = s.question != null || s.trouble != null
         if (stands && over.shows != Shows.NOTHING) over = Over()
@@ -325,8 +354,10 @@ class WatchDesk(private val tv: Tv) {
     private fun stray(since: Long) = BoxClock.now - since < STRAY
 
     /** What a key means here. False: nothing of its own, so it does what it does everywhere. */
-    fun takes(run: KeyOutcome.Run): Boolean {
+    fun takes(key: KeyOutcome.Run): Boolean {
         val s = state
+        // The bar may have left in the moment between a press and what is made of it. Then the key means what it means over the picture alone.
+        val run = if (place(s) == Place.PANEL) key else key.copy(action = ALONE[key.action] ?: key.action)
         val press = run.press == Press.SHORT && run.repeat == 0
         val alone = over.shows != Shows.BAR
         if (press && alone && s.prompt.let { it != null && !isStill(it) } && !stray(askedAt) && run.key in setOf(Key.OK, Key.DOWN)) {
@@ -501,11 +532,11 @@ class WatchDesk(private val tv: Tv) {
         if (repeat == 0) {
             stopRun()
             held = Run(s.place.at, step, BoxClock.now)
-            limit = if (by > 0 && s.place.atEdge) "This is live" else limitOf(line, s.place.at + step)
-            if (by < 0 || !s.place.atEdge) tuner?.skip(step)
+            limit = if (by > 0 && s.place.newest) "This is live" else limitOf(line, s.place.at + step)
+            if (by < 0 || !s.place.newest) tuner?.skip(step)
             return
         }
-        if (by > 0 && s.place.atEdge) return
+        if (by > 0 && s.place.newest) return
         val to = held?.at(BoxClock.now) ?: return
         limit = limitOf(line, to)
         runs = to.coerceIn(line.reach.takeIf { it.isFinite() }, line.until)
@@ -538,7 +569,7 @@ class WatchDesk(private val tv: Tv) {
 
     fun playKeys(s: TunerState): List<Pair<PlayKey, Boolean>> {
         if (tv.running != Running.TITLE) return listOf(
-            PlayKey.LIVE to !s.place.atEdge, PlayKey.PLAY to true, PlayKey.BACK to true, PlayKey.AHEAD to !s.place.atEdge, PlayKey.RESTART to (s.program != null), PlayKey.RECORD to true,
+            PlayKey.LIVE to !s.place.newest, PlayKey.PLAY to true, PlayKey.BACK to true, PlayKey.AHEAD to !s.place.newest, PlayKey.RESTART to (s.program != null), PlayKey.RECORD to true,
         )
         val session = s.session
         return listOfNotNull(
@@ -546,7 +577,7 @@ class WatchDesk(private val tv: Tv) {
             (PlayKey.EPISODES to true).takeIf { session?.kind == "episode" },
             (PlayKey.NEXT to true).takeIf { session?.next != null },
             PlayKey.SUBTITLES to true, PlayKey.SOUND to true, PlayKey.SPEED to true, PlayKey.PICTURE to true,
-            (PlayKey.VERSION to true).takeIf { (session?.variants?.size ?: 0) > 1 },
+            (PlayKey.VERSION to true).takeIf { versions(s).size > 1 },
             PlayKey.ABOUT to true, PlayKey.TV to true,
         )
     }
@@ -561,7 +592,7 @@ class WatchDesk(private val tv: Tv) {
                 // ponytail: nothing shows several pictures yet; when a page does, its button comes back by taking out this line.
                 MenuButton.MULTIVIEW -> false
                 MenuButton.CHANNELS, MenuButton.FAVORITE, MenuButton.RECORD -> !title
-                MenuButton.VERSIONS -> (s.session?.variants?.size ?: 0) > 1
+                MenuButton.VERSIONS -> versions(s).size > 1
                 MenuButton.CORNER -> tv.player.glass?.canCorner == true
                 else -> true
             }
@@ -857,6 +888,11 @@ class WatchDesk(private val tv: Tv) {
     }
 
     private companion object {
+        val ALONE = mapOf(
+            Action.MOVE_UP to Action.CHANNEL_UP, Action.MOVE_DOWN to Action.CHANNEL_DOWN, Action.MOVE_LEFT to Action.CHANNELS_OVER, Action.MOVE_RIGHT to Action.CHANNEL_LAST,
+            Action.SELECT to Action.RECENT, Action.OPTIONS to Action.MENU,
+        )
+
         /** A held key comes every 50 ms. */
         const val LET_GO = 250L
         const val COUNT_TICK = 100L

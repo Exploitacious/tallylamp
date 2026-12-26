@@ -113,7 +113,9 @@ class WatchZapTest {
         Evening.plays("OK and OK is the channel before", b.key)
 
         Evening.alone()
-        Hands.press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_RIGHT)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        assertEquals("the one before is the first, and the present one is not among them", listOf(a.title, c.title), Hands.onMain { desk.recents(state).filterIsInstance<tallylamp.tv.watch.RecentTile.Of>().map { it.card.title }.take(2) })
+        Hands.press(KEYCODE_DPAD_RIGHT)
         Hands.focusOn(c.title)
         Hands.hold(KEYCODE_DPAD_CENTER)
         assertFalse("held, it leaves the row", desk.recents(state).any { it.toString().contains(c.key) })

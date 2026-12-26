@@ -77,7 +77,7 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
     val said = saidOf(s, card)
     val here = !looks && s.passing == null
     // Behind now, the bar and the minutes left are those of the moment that is watched.
-    val at = if (here && s.place.live != null && !s.place.atEdge && s.place.at > 0) s.place.at.toLong() else LocalNow.current
+    val at = if (here && s.place.live != null && !s.place.newest && s.place.at > 0) s.place.at.toLong() else LocalNow.current
     val wants = settings[All.Banner.plot] == When.ALWAYS || settings[All.Banner.plot] == When.CHANGE && !still
     LaunchedEffect(card.key, said.from, wants) {
         delay(300) // nobody reads it in a run through the channels
@@ -90,14 +90,16 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
         }
         Column(Modifier.weight(1f)) {
             Row(Modifier.height(20.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
-                Words(card.title, Modifier.weight(1f, fill = false), type.label, tones.overInk2)
+                if (said.title.isNotEmpty()) Words(card.title, Modifier.weight(1f, fill = false), type.label, tones.overInk2)
                 if (desk.isFavorite(card)) Drawing(Icon.STAR_ON, size = 13.dp, color = tones.overInk2)
                 if (settings[All.Banner.groupName]) GroupName(hub.lineup.collectAsState().value?.scope.orEmpty())
                 val tuning = s.tuning
                 if (!looks && (tuning != null || s.passing != null)) SevenBars(if (tuning != null && s.passing == null) rememberBars(tuning) { BoxClock.now } else 0, Modifier.padding(start = space.s4))
                 if (looks) Words("OK to watch, Back to stay", Modifier.padding(start = space.s4), type.small, tones.overInk2)
             }
-            Words(said.title.ifEmpty { if (card.kind == "event") card.title else "No listings" }, style = type.display, color = if (said.title.isEmpty() && card.kind != "event") tones.overInk2 else tones.overInk)
+            // Without listings the channel itself is what is on, and that nobody knows more is said quietly.
+            Words(said.title.ifEmpty { card.title }, style = type.display, color = tones.overInk)
+            if (said.title.isEmpty() && card.kind != "event") Words("No listings", Modifier.padding(top = space.s4), type.body, tones.overInk2)
             if (said.to > said.from) {
                 Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
                     Words(times.range(said.from, said.to), style = type.body, color = tones.overInk)
@@ -110,7 +112,7 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
                 val plot = desk.plot(card.key, said.from)
                 // Its line is kept while it is on its way: what somebody reads does not jump. Where nobody has written anything there is none.
                 val room = remember(card.key, said.from) { plot == null || plot.isNotEmpty() }
-                if (room) Words(plot.orEmpty().replace('\n', ' '), Modifier.widthIn(max = 560.dp).padding(top = space.s4), type.body, tones.overInk2)
+                if (room) Words(plot.orEmpty().replace('\n', ' '), Modifier.widthIn(max = 660.dp).padding(top = space.s4), type.body, tones.overInk2)
             }
             if (said.next.isNotEmpty()) Words("Next: ${said.next}" + if (said.to > 0) ", ${times.clock(said.to)}" else "", Modifier.padding(top = space.s4), type.small, tones.overInk2)
             else if (said.to > 0) Words(" ", Modifier.padding(top = space.s4), type.small)

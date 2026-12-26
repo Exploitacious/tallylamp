@@ -26,7 +26,7 @@ object Evening {
     private val runner = InstrumentationRegistry.getInstrumentation()
     val app: Context = runner.targetContext
     private val address = checkNotNull(InstrumentationRegistry.getArguments().getString("house")) { "run it with app/evening.sh" }.toHttpUrl()
-    val tv: Tv = Hands.onMain { app.tv }
+    val tv: Tv by lazy { Hands.onMain { app.tv } } // not as this object is made: the main thread would wait for that, and this for the main thread
     val hub get() = tv.hub.value!!
     val state: TunerState get() = hub.tuner.state.value
     val phone = HouseClient(address, CookiesInMemory())
@@ -52,12 +52,12 @@ object Evening {
         Hands.onMain {
             tv.sheets.clear()
             // What an earlier test has chosen is not what this one is about.
-            for (id in tv.settings.now.entries.keys.toList()) All.byId(id.substringBefore('@'))?.let(::forget)
+            for (id in tv.settings.now.entries.keys.toList()) All.byId(id.substringBefore('@'))?.let { forget(it, id.substringAfter('@', "")) }
         }
         panel("config?firstByteMs=50")
     }
 
-    private fun <T : Any> forget(s: Setting<T>) = tv.settings.choose(s, s.default)
+    private fun <T : Any> forget(s: Setting<T>, of: String) = tv.settings.choose(s, s.default, of)
 
     /** Channels that simply play, in the order of the arrows, each the next of the one before. */
     val channels: List<Card> by lazy {
@@ -76,8 +76,32 @@ object Evening {
         plays(card.title, card.key)
     }
 
+    /** As if nothing had been on: at now, and not where an earlier test has left it. */
+    fun begin(card: Card) {
+        Hands.onMain { hub.tuner.stop() }
+        watch(card)
+    }
+
+    /** Back, and the sheet is gone. */
+    fun shut() {
+        Hands.press(android.view.KeyEvent.KEYCODE_BACK)
+        Hands.until("the sheet is closed") { !tv.sheets.any }
+        android.os.SystemClock.sleep(200) // the keys are the picture's again with the next frame, which on a busy machine is a while
+    }
+
     /** The picture alone, without waiting for the banner to leave. */
     fun alone() = Hands.onMain { tv.watch.gone() }
+
+    /** Who holds the phone. */
+    fun phoneIs(name: String, pin: String = "") = runBlocking {
+        val boot = (phone.boot() as Good).value
+        assertTrue("$name on the phone", phone.choose(boot.profiles.first { it.name == name }.id, pin) is Good)
+    }
+
+    /** Nothing that an earlier test has left on the phone holds the line. */
+    fun phoneStops() = runBlocking {
+        (phone.line() as? Good)?.value?.let { if (it.state == "busy") phone.stopLine(it.holder) }
+    }
 
     /** Makes the provider of this evening slow, or fail (cmd/fakepanel). */
     fun panel(what: String) {

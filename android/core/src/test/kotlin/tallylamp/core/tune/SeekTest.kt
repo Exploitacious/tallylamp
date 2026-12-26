@@ -200,6 +200,21 @@ class SeekTest {
         assertEquals("seek", house.beats.last().second.act)
     }
 
+    @Test
+    fun `ten seconds back there is something newer to go to, and at now there is not`() = evening {
+        watching(1, long = 5.seconds)
+        assertTrue(state.place.newest)
+        tuner.skip(-10.0)
+        settle()
+        assertTrue("it says so with the first press", !state.place.newest)
+        tuner.toLive()
+        settle()
+        assertTrue(state.place.newest)
+        tuner.pause()
+        pass(8000)
+        assertTrue("a picture that stands falls behind", !state.place.newest)
+    }
+
     // ---- a trip that another press took back ----
 
     /** Two hours back, which only the server can do, and something else before it was asked. */

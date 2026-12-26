@@ -100,7 +100,7 @@ private fun thisOne(s: TunerState) = when (s.session?.kind) {
 internal fun wordsOf(p: PlayerState): List<Track> = p.tracks.filter { it.kind == Track.Kind.SUBTITLES || it.kind == Track.Kind.SUBTITLE_PICTURES || it.kind == Track.Kind.CAPTIONS }
 
 internal fun wordsName(t: Track, nth: Int): String {
-    val lang = languageOf(t.lang).ifEmpty { t.name.ifEmpty { if (t.kind == Track.Kind.CAPTIONS) "Captions" else "Subtitles $nth" } }
+    val lang = languageOf(t.lang).ifEmpty { t.name.ifEmpty { if (t.kind == Track.Kind.CAPTIONS) "Captions $nth" else "Subtitles $nth" } }
     return if (t.forced) "$lang, only what is foreign" else if (t.described) "$lang, ${roleOf("hearing")}" else lang
 }
 
@@ -120,7 +120,7 @@ private fun SubtitlesSheet(s: TunerState) {
         all.forEachIndexed { i, t ->
             val sub = when {
                 !t.playable -> "This box cannot show them"
-                t.kind == Track.Kind.CAPTIONS -> if (t.silent) "Captions. Nothing has been said in them yet" else "Captions"
+                t.kind == Track.Kind.CAPTIONS -> if (t.silent) "Nothing has been said in them yet" else "Captions"
                 t.kind == Track.Kind.SUBTITLE_PICTURES -> "Pictures: their size stays as it is"
                 else -> ""
             }
@@ -166,7 +166,7 @@ private fun SoundSheet(s: TunerState) {
     SideSheet("Sound", s.session?.here.orEmpty()) {
         voices.forEachIndexed { i, v ->
             ListRow(
-                soundName(Heard(v.codec, v.channels, v.lang, v.name, v.role), i + 1),
+                if (voices.size == 1 && v.lang.isEmpty() && v.name.isEmpty()) "The one there is" else soundName(Heard(v.codec, v.channels, v.lang, v.name, v.role), i + 1),
                 {
                     if (v.playable && !v.chosen) {
                         tv.player.hear(v)
@@ -248,7 +248,7 @@ private fun PictureSheet(s: TunerState) {
 @Composable
 private fun VersionsSheet(s: TunerState) {
     val hub = LocalHub.current
-    val all = s.session?.variants.orEmpty()
+    val all = LocalTv.current.watch.versions(s)
     val on = s.session?.source.orEmpty().ifEmpty { all.firstOrNull { it.best }?.source.orEmpty() }
     val live = s.place.live != null
     SideSheet(if (live) "Other versions" else "Version", if (all.size < 2) (if (live) "This channel comes in one version." else "There is one copy of it.") else s.card?.title.orEmpty()) {
@@ -258,6 +258,8 @@ private fun VersionsSheet(s: TunerState) {
             ListRow(name.ifEmpty { v.rawName }, { if (v.source != on) hub.tuner.useSource(v.source) }, Modifier.focusName("version/${v.source}", begins = v.source == on), more, end = v.size, chosen = v.source == on, subLines = 2)
         }
         if (all.isEmpty()) ListRow("OK", { }, Modifier.focusName("ok", begins = true))
+        // Until something else is on it stays with what was picked, also when that one fails.
+        if (!s.target?.source.isNullOrEmpty()) ListRow("As the house chooses", { hub.tuner.useSource("") }, Modifier.focusName("any"), "The best one that works", icon = Icon.REFRESH)
     }
 }
 
@@ -286,8 +288,8 @@ private fun SleepSheet(s: TunerState) {
         val live = s.place.live != null && s.place.live?.ends == 0L
         val program = s.program
         if (!live || program != null) ListRow(
-            if (live) "When ${program!!.t} is over" else if (s.session?.kind == "episode") "When this episode is over" else if (s.session?.kind == "film") "When this movie is over" else "When this is over",
-            { does { desk.sleepsWithThis() } }, Modifier.focusName("end", begins = at is SleepAt.End), if (live) "At ${desk.times.clock(program!!.e)}" else "", chosen = at is SleepAt.End,
+            if (live) "When this program is over" else if (s.session?.kind == "episode") "When this episode is over" else if (s.session?.kind == "film") "When this movie is over" else "When this is over",
+            { does { desk.sleepsWithThis() } }, Modifier.focusName("end", begins = at is SleepAt.End), if (live) "${program!!.t}, at ${desk.times.clock(program.e)}" else "", chosen = at is SleepAt.End,
         )
         for (m in SLEEP_CHOICES) ListRow("In ${Times.minutes(m * 60.0)}", { does { desk.sleepsIn(m) } }, Modifier.focusName("sleep/$m", begins = at is SleepAt.Time && at.minutes == m), "At ${desk.times.clock(LocalNow.current + m * 60)}", chosen = at is SleepAt.Time && at.minutes == m)
     }

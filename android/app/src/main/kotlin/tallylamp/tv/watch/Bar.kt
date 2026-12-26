@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.focused
@@ -109,7 +110,7 @@ private fun LivePill(s: TunerState, focus: Boolean, can: Boolean) {
     val tones = look.tones
     val say = if (can) "${Times.span(s.place.behind)} behind" else "Live"
     Box(
-        Modifier.has(focus, if (can) "Live, $say" else "Live").ring(focus, ROUND / 2).size(PILL, ROUND).background(if (focus) tones.glass3 else if (can) tones.glass2 else Color.Transparent, CircleShape), Alignment.Center,
+        Modifier.has(focus, "Live").ring(focus, ROUND / 2).size(PILL, ROUND).background(if (focus) tones.glass3 else if (can) tones.glass2 else Color.Transparent, CircleShape), Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8), verticalAlignment = Alignment.CenterVertically) {
             if (!can) Box(Modifier.size(7.dp).background(tones.lamp, CircleShape))
@@ -160,7 +161,7 @@ private fun nameOf(key: PlayKey, s: TunerState, desk: WatchDesk): String {
         PlayKey.SOUND -> "Sound: ${soundNow(tv)}"
         PlayKey.SPEED -> "Speed: ${speedOf(player.speed)}"
         PlayKey.PICTURE -> "Picture: ${tv.settings.state.collectAsState().value[All.Picture.shape, keyOf(s)].label}"
-        PlayKey.VERSION -> "Version: ${s.session?.variants?.firstOrNull { it.source == s.session?.source }?.let { it.spec.ifEmpty { it.label } }.orEmpty()}"
+        PlayKey.VERSION -> "Version: ${desk.versions(s).firstOrNull { it.source == s.session?.source }?.let { it.spec.ifEmpty { it.label } }.orEmpty()}"
         PlayKey.ABOUT -> "About"
         PlayKey.TV -> "Back to TV"
     }
@@ -250,8 +251,9 @@ private fun Recents(s: TunerState) {
         else if (at <= 1) list.animateScrollToItem(0)
     }
     val hint = remember { tv.hints("bar") }
-    Column(verticalArrangement = Arrangement.spacedBy(space.s8)) {
-        LazyRow(Modifier.fillMaxWidth().height(TILE_HIGH + 12.dp), list, PaddingValues(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s12)) {
+    Column(verticalArrangement = Arrangement.spacedBy(space.s4)) {
+        // The row reaches a little over its edges, so that the ring of the first tile is whole and the tile itself stands under the plate.
+        LazyRow(Modifier.wider(6.dp).height(TILE_HIGH + 12.dp), list, PaddingValues(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s12)) {
             itemsIndexed(tiles, key = { _, t -> if (t is RecentTile.Of) t.card.key else t.toString() }) { i, tile ->
                 when (tile) {
                     RecentTile.Guide -> WordTile(Icon.GUIDE, "Guide", i == at)
@@ -260,8 +262,14 @@ private fun Recents(s: TunerState) {
                 }
             }
         }
-        if (hint) Words("Up for the time bar, Down for more. Hold OK to take a channel out of the row.", Modifier.padding(start = 6.dp), look.type.small, look.tones.overInk2)
+        if (hint) Words("Up for the time bar, Down for more. Hold OK to take a channel out of the row.", style = look.type.small, color = look.tones.overInk2)
     }
+}
+
+private fun Modifier.wider(by: Dp) = layout { it, room ->
+    val more = by.roundToPx()
+    val made = it.measure(room.copy(minWidth = room.maxWidth + 2 * more, maxWidth = room.maxWidth + 2 * more))
+    layout(room.maxWidth, made.height) { made.place(-more, 0) }
 }
 
 @Composable
@@ -305,7 +313,7 @@ private fun Buttons(s: TunerState) {
     val at = desk.over.at(BarRow.BUTTONS)
     val space = look.space
     val hint = remember { tv.hints("buttons") }
-    Column(Modifier.padding(start = 6.dp, top = 6.dp)) {
+    Column(Modifier.padding(top = 6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
             buttons.forEachIndexed { i, b -> Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts], carried = desk.over.carries == b.id) }
         }

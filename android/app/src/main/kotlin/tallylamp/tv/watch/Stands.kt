@@ -115,7 +115,7 @@ internal fun NothingOn(s: TunerState) = Box(Modifier.fillMaxSize().background(lo
 /** While nothing else lies over the picture and it does not move, this says why, small, where the banner would begin. */
 @Composable
 internal fun BoxScope.Mark(s: TunerState) {
-    val behind = s.place.live != null && s.place.live?.ends == 0L && !s.place.atEdge && s.place.behind >= 1
+    val behind = s.place.live != null && s.place.live?.ends == 0L && !s.place.newest && s.place.behind >= 1
     val say = s.waiting ?: if (s.paused && s.tuning == null) if (behind) "Paused, ${Times.span(s.place.behind)} behind" else "Paused" else return
     val tones = look.tones
     Row(

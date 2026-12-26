@@ -19,12 +19,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.pages.Running
@@ -35,11 +38,15 @@ import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.After
 import tallylamp.core.watch.Shows
 import tallylamp.core.wire.Card
+import tallylamp.player.Phase
+import tallylamp.player.PlayerState
 import tallylamp.player.Track
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.TakesKeys
+import tallylamp.tv.kit.FocusArea
+import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.TuningCard
 import tallylamp.tv.look.look
 
@@ -64,15 +71,25 @@ fun WatchPage() {
     DisposableEffect(desk) { onDispose { desk.leaves() } }
     Box(Modifier.fillMaxSize()) {
         when {
-            s.question != null -> LineQuestion(s)
-            s.trouble != null -> TroubleOf(s)
-            s.card == null -> NothingOn(s)
-            end != null -> TheEnd(s, end)
+            s.question != null -> Asked("question") { LineQuestion(s) }
+            s.trouble != null -> Asked("trouble") { TroubleOf(s) }
+            s.card == null -> Asked("nothing") { NothingOn(s) }
+            end != null -> Asked("end") { TheEnd(s, end) }
             else -> OverPicture(s, s.card!!)
         }
         Digits(s)
         Facts(s)
     }
+}
+
+/**
+ * Something that has to be answered, in the place of what lies over the picture. The page has nothing that could have the focus until this comes, and this takes it as it does: nobody
+ * presses OK into nothing.
+ */
+@Composable
+private fun Asked(name: String, content: @Composable BoxScope.() -> Unit) {
+    val page = LocalFocusMemory.current
+    key(name) { FocusArea(Modifier.fillMaxSize(), active = page?.open != false, content = content) }
 }
 
 @Composable
@@ -87,7 +104,8 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
     // A run through the channels keeps the last picture and the banner; the card is for what takes longer, and for what begins on a black screen.
     var long by remember(tuning?.since) { mutableStateOf(false) }
     LaunchedEffect(tuning?.since) {
-        delay(if (player.old) CARD_AFTER else 300)
+        // The tuner is ahead of the player here: what is on the glass is still the last channel, which plays on.
+        delay(if (dark(tv.player.state.value)) 300 else CARD_AFTER)
         long = true
     }
     val heardOnly = !player.old && player.tracks.any { it.kind == Track.Kind.SOUND } && player.tracks.none { it.kind == Track.Kind.PICTURE }
@@ -123,15 +141,20 @@ private fun Lies(low: Boolean, card: Boolean, content: @Composable () -> Unit) {
     if (card) return Column(
         Modifier.padding(horizontal = space.gutterX - space.s8, vertical = space.gutterY - space.s8).fillMaxWidth().background(on, RoundedCornerShape(space.sheet)).padding(space.s16), Arrangement.spacedBy(space.s16),
     ) { content() }
-    val ramp = remember(low, on) {
-        // Dark enough under every word also over snow, and gone long before the middle of the picture.
-        val stops = listOf(0f to 0f, 0.24f to 0.72f, 0.5f to 1f, 1f to 1f).map { (at, dark) -> (if (low) at else 1 - at) to on.copy(alpha = on.alpha * dark) }.sortedBy { it.first }
-        Brush.verticalGradient(*stops.toTypedArray())
+    val rise = 64.dp
+    val ramp = with(LocalDensity.current) { rise.toPx() }.let { high ->
+        // Dark enough under the first line also over snow, and gone long before the middle of the picture, however much stands on it.
+        remember(on, high) { Brush.verticalGradient(0f to on.copy(alpha = 0f), 0.5f to on.copy(alpha = on.alpha * 0.45f), 1f to on, endY = high) }
     }
     Column(
-        Modifier.fillMaxWidth().background(ramp).padding(start = space.gutterX, end = space.gutterX, top = if (low) 64.dp else space.gutterY, bottom = if (low) space.gutterY else 64.dp), Arrangement.spacedBy(space.s16),
+        Modifier.fillMaxWidth().then(if (low) Modifier else Modifier.graphicsLayer { scaleY = -1f }).background(ramp).then(if (low) Modifier else Modifier.graphicsLayer { scaleY = -1f })
+            .padding(start = space.gutterX, end = space.gutterX, top = if (low) rise + space.s4 else space.gutterY, bottom = if (low) space.gutterY else rise + space.s4),
+        Arrangement.spacedBy(space.s16),
     ) { content() }
 }
+
+/** There is no picture that somebody could go on looking at. */
+private fun dark(p: PlayerState) = p.phase == Phase.IDLE || p.phase == Phase.OPENING && !p.old
 
 /** Milliseconds after which a channel that is still not there is worth a card of its own. */
 private const val CARD_AFTER = 3000L

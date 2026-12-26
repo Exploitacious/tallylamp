@@ -1,6 +1,8 @@
 package tallylamp.tv.watch
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -24,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Answer
@@ -73,22 +78,33 @@ internal fun AboutSheet(s: TunerState) {
 private fun AboutPane(art: String, over: String, title: String, sub: String, facts: String, text: String, below: @Composable () -> Unit) {
     val space = look.space
     val tones = look.tones
-    Box(Modifier.fillMaxSize(), Alignment.CenterEnd) {
+    var whole by remember { mutableStateOf(false) }
+    var cut by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    // On a television what gets the focus is brought to a third of the height. Here that would push the title out over the top before anybody has read it: it moves only as far as it has to.
+    CompositionLocalProvider(LocalBringIntoViewSpec provides object : BringIntoViewSpec {}) { Box(Modifier.fillMaxSize(), Alignment.CenterEnd) {
         Column(
             Modifier.fillMaxHeight().width(400.dp).background(tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
-                .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY).verticalScroll(rememberScrollState()),
+                .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY).verticalScroll(scroll),
         ) {
-            if (art.isNotEmpty()) Art(art, 340.dp, Modifier.padding(horizontal = space.s12).fillMaxWidth().height(184.dp).clip(RoundedCornerShape(space.tube)).background(tones.glass2))
+            if (art.isNotEmpty() && !whole) Art(art, 340.dp, Modifier.padding(horizontal = space.s12).fillMaxWidth().height(150.dp).clip(RoundedCornerShape(space.tube)).background(tones.glass2))
             Column(Modifier.padding(horizontal = space.s12).padding(top = if (art.isEmpty()) 0.dp else space.s12), Arrangement.spacedBy(space.s4)) {
                 if (over.isNotEmpty()) Words(over, style = look.type.small, color = tones.ink2)
                 Words(title, style = look.type.title, lines = 3)
                 if (sub.isNotEmpty()) Words(sub, style = look.type.label, lines = 2)
                 if (facts.isNotEmpty()) Words(facts, style = look.type.small, color = tones.ink2, lines = 2)
-                if (text.isNotEmpty()) Words(text, Modifier.padding(top = space.s4), lines = 14)
+                if (text.isNotEmpty()) BasicText(
+                    text, Modifier.padding(top = space.s4), look.type.body.copy(color = tones.ink1), { if (it.hasVisualOverflow) cut = true }, TextOverflow.Ellipsis, maxLines = if (whole) 40 else if (art.isEmpty()) 10 else 5,
+                )
             }
-            Column(Modifier.padding(top = space.s12), Arrangement.spacedBy(2.dp)) { below() }
+            Column(Modifier.padding(top = space.s12), Arrangement.spacedBy(2.dp)) {
+                below()
+                if (cut && !whole) ListRow("Read all of it", { whole = true }, Modifier.focusName("whole"), icon = Icon.DOWN)
+            }
         }
-    }
+    } }
+    // All of the text at once, from its beginning.
+    LaunchedEffect(whole) { if (whole) scroll.animateScrollTo(0) }
 }
 
 /**
@@ -124,9 +140,13 @@ fun ProgramSheet(channel: Card, start: Long) {
             if (start != 0L && trouble.isEmpty()) return@AboutPane Waiting()
             return@AboutPane ListRow("OK", { tv.sheets.close() }, Modifier.focusName("ok", begins = true))
         }
-        d.actions.forEachIndexed { i, a -> ListRow(a.label, { scope.launch { if (acts(tv, a, d)) again++ } }, Modifier.focusName("act/${a.id}", begins = i == 0), a.note, icon = iconOf(a.id)) }
+        val playing = hub.tuner.state.collectAsState().value
+        // What is on already needs no button to put it on.
+        val here = playing.card?.key == channel.key && playing.place.newest && now in d.program.s until d.program.e
+        val actions = d.actions.filterNot { it.id == "watch" && here }
+        actions.forEachIndexed { i, a -> ListRow(a.label, { scope.launch { if (acts(tv, a, d)) again++ } }, Modifier.focusName("act/${a.id}", begins = i == 0), a.note, icon = iconOf(a.id)) }
         val title = d.title
-        if (title != null) ListRow("In the house: ${title.title}", { tv.open(Page.Title(title.key)) }, Modifier.focusName("title", begins = d.actions.isEmpty()), icon = Icon.MOVIES)
+        if (title != null) ListRow("In the house: ${title.title}", { tv.open(Page.Title(title.key)) }, Modifier.focusName("title", begins = actions.isEmpty()), icon = Icon.MOVIES)
         if (d.also.isNotEmpty()) {
             MenuPart("Also on")
             d.also.take(8).forEachIndexed { i, c ->
@@ -134,7 +154,7 @@ fun ProgramSheet(channel: Card, start: Long) {
                 val on = channelOf(c)
                 ListRow(if (at > 0) times.moment(at, now) else c.title, {
                     if (at > now) scope.launch { reminds(tv, on, at, d.program.t) } else c.play?.let { tv.watch(it) }
-                }, Modifier.focusName("also/$i", begins = i == 0 && d.actions.isEmpty() && title == null), c.sub.ifEmpty { c.title }, icon = if (at > now) Icon.BELL else Icon.PLAY)
+                }, Modifier.focusName("also/$i", begins = i == 0 && actions.isEmpty() && title == null), c.sub.ifEmpty { c.title }, icon = if (at > now) Icon.BELL else Icon.PLAY)
             }
         }
     }
