@@ -228,7 +228,7 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 			return nil, nil, err
 		}
 	}
-	return p.start(ctx, who, it, view, take)
+	return p.start(ctx, who, it, view, take, req.Again)
 }
 
 // Seek answers POST /api/play/{id}/seek: a live moment outside the window.
@@ -378,7 +378,7 @@ func (p *Player) stillAfter(ctx context.Context, profile string, screen *int) (t
 
 // start opens it and answers as soon as the answer is known: at once for things in
 // the house, after the grant and a moment for a quick refusal otherwise.
-func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view View, take bool) (*api.Session, *api.Conflict, error) {
+func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view View, take, again bool) (*api.Session, *api.Conflict, error) {
 	still, err := p.stillAfter(ctx, who.Profile, view.Still)
 	if err != nil {
 		return nil, nil, err
@@ -406,6 +406,11 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 			o.err = ErrSuperseded
 			o.cancel()
 		}
+	}
+	// What starts by itself (the next episode, a reconnect) is nobody touching anything: the
+	// time since somebody did goes on, or a row of episodes would never be asked about.
+	if again && last != nil {
+		s.touchAt = last.touchAt
 	}
 	p.sessions[s.id], p.tokens[s.token] = s, s
 	p.mu.Unlock()

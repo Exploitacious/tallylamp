@@ -8,12 +8,12 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
-// lean plays on without a touch, saying so every 20 s: often enough to stay, for hours.
+// lean plays on without a touch, saying so every 25 s: often enough to stay, for hours.
 func lean(h *home, s *api.Session, d time.Duration) {
 	h.t.Helper()
-	for range int(d / (20 * time.Second)) {
-		time.Sleep(20 * time.Second)
-		if !h.beat(mila, s, api.Beat{Pos: float64(time.Now().Unix()), State: "playing", Played: 20}).OK {
+	for range int(d / (25 * time.Second)) {
+		time.Sleep(25 * time.Second)
+		if !h.beat(mila, s, api.Beat{Pos: float64(time.Now().Unix()), State: "playing", Played: 25}).OK {
 			h.t.Fatal("the session ended while somebody was watching")
 		}
 	}
@@ -43,7 +43,7 @@ func TestStillWatchingAfterTheChosenTime(t *testing.T) {
 				time.Sleep(time.Second) // for the first picture
 				quiet := c.after - time.Minute
 				if c.after == 0 {
-					quiet = (api.MaxStillHours + 1) * time.Hour
+					quiet = api.MaxStillHours*time.Hour + 30*time.Minute
 				}
 				lean(h, s, quiet)
 				if q := h.open("ipad"); q != nil {
@@ -52,7 +52,7 @@ func TestStillWatchingAfterTheChosenTime(t *testing.T) {
 				if c.after == 0 {
 					return
 				}
-				lean(h, s, time.Minute+20*time.Second)
+				lean(h, s, time.Minute+30*time.Second)
 				if q := h.open("ipad"); q == nil || q.Title != sayStill {
 					t.Fatalf("not asked after %v: %+v", c.after, q)
 				}
@@ -71,10 +71,29 @@ func TestStillWatchingAfterTheChosenTime(t *testing.T) {
 				t.Fatalf("seek: %+v %v", next, err)
 			}
 			time.Sleep(time.Second)
-			lean(h, next, time.Hour+20*time.Second)
+			lean(h, next, time.Hour+30*time.Second)
 			if q := h.open("ipad"); q == nil || q.Title != sayStill {
 				t.Errorf("after the seek: %+v", q)
 			}
 		})
 	})
+}
+
+// The next episode and a reconnect start by themselves: the time since somebody was there goes
+// on. Pressing play starts it anew.
+func TestStillWatchingCountsOverWhatStartsByItself(t *testing.T) {
+	for _, again := range []bool{true, false} {
+		inHome(t, func(h *home) {
+			one := 1
+			s := h.play(mila, espn, func(r *api.PlayRequest) { r.Still = &one })
+			time.Sleep(time.Second)
+			lean(h, s, 40*time.Minute)
+			next := h.play(mila, espn, func(r *api.PlayRequest) { r.Still, r.Again, r.Replace = &one, again, s.ID })
+			time.Sleep(time.Second)
+			lean(h, next, 21*time.Minute)
+			if asked := h.open("ipad") != nil; asked != again {
+				t.Errorf("by itself %v: asked %v after 61 minutes without a touch", again, asked)
+			}
+		})
+	}
 }

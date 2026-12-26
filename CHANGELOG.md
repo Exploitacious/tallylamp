@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- "Still watching?" is now also asked in a row of episodes that play by themselves: the next one no longer starts the count again.
 - "Still watching?" can be asked after 1 to 8 hours or never, chosen by each person ("Still watching?" in Settings) or for one screen (Settings, This screen). It stays at 4 hours until somebody chooses.
 - Grown-ups see when the subscription ends and hear of it two weeks and three days before. The date is the provider's own: behind Dispatcharr that needs the provider's login, since Dispatcharr itself always says 90 days from now.
 - The house can give its TV app: a `tallylamp.apk` copied into the app folder is offered to every screen with its version and hash, at `/api/app/tallylamp.apk`. The start answer says the level of the API and the oldest app build it serves.
