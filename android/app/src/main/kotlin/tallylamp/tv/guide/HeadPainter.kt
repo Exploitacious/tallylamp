@@ -24,8 +24,8 @@ class HeadPainter(private val look: Look, density: Density, private val words: G
     private val title = Texts.Kind(look.type.title, 2)
     private val times = Texts.Kind(look.type.label)
     private val facts = Texts.Kind(look.type.small)
-    private val plot3 = Texts.Kind(look.type.body, 3)
-    private val plot2 = Texts.Kind(look.type.body, 2)
+    private val plots = Array(3) { Texts.Kind(look.type.body, it + 1) }
+    private val plotLine = look.type.body.lineHeight.toPx()
     private val star = Glyph(Icon.STAR_ON, 11.dp.toPx())
     private val clock = Glyph(Icon.CLOCK, 11.dp.toPx())
     private val bell = Glyph(Icon.BELL_ON, 13.dp.toPx())
@@ -127,15 +127,15 @@ class HeadPainter(private val look: Look, density: Density, private val words: G
         } else y += 4.dp.toPx()
         val about = desk.detailHere()?.desc.orEmpty()
         if (about.isEmpty()) return
-        // Three lines, or two under a name that needed two itself.
-        val lines = ((size.height - y) / 20.dp.toPx()).toInt()
-        line(texts.get(p, if (lines >= 3) plot3 else plot2, about, width), 0f, y, tones.ink2)
+        // Three lines, or as many as there is room for under a name that needed two itself.
+        val lines = ((size.height + 2 - y) / plotLine).toInt().coerceAtMost(3)
+        if (lines > 0) line(texts.get(p, plots[lines - 1], about, width), 0f, y, tones.ink2)
     }
 
     private fun DrawScope.paint(mode: Editing) {
         val width = size.width.toInt()
         line(texts.get(mode, title, mode.title, width), 0f, 0f, tones.ink1)
-        line(texts.get(mode, plot3, mode.say, width), 0f, 40.dp.toPx(), tones.ink2)
+        line(texts.get(mode, plots[2], mode.say, width), 0f, 40.dp.toPx(), tones.ink2)
         if (mode is Ticking) line(texts.get(mode, times, if (mode.count == 1) "1 channel" else "${mode.count} channels", width), 0f, 112.dp.toPx(), tones.ink1)
     }
 

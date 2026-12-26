@@ -22,15 +22,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import tallylamp.core.settings.All
 import tallylamp.core.settings.ListForm
 import tallylamp.tv.frame.Layer
@@ -60,7 +61,7 @@ fun ChannelsOver(onClose: () -> Unit, at: ListAt = ListAt.CHANNELS, beside: Bool
     val boot by hub.boot.collectAsState()
     val groups = room.groups
     TakesKeys(desk.place, Layer.OVER) { desk.take(it) }
-    BackHandler { desk.back() }
+    BackHandler(!tv.sheets.any) { desk.back() } // what lies over the list goes first
     DisposableEffect(desk) {
         desk.enter()
         desk.begin(when (at) { ListAt.CHANNELS -> On.GRID; ListAt.GROUPS -> On.GROUPS; ListAt.PROGRAMS -> On.PROGRAMS })
@@ -82,7 +83,9 @@ fun ChannelsOver(onClose: () -> Unit, at: ListAt = ListAt.CHANNELS, beside: Bool
     val comes = remember { Animatable(if (move.still) 1f else 0f) }
     LaunchedEffect(Unit) { comes.animateTo(1f, move.calm()) }
     val grouped = desk.on == On.GROUPS || desk.on == On.MENU
-    val left = if (grouped) GROUPS_WIDE + space.gutterX else 0.dp
+    // The groups come in at the left of the channels, and the menu of the app at the left of the groups: each moves what is beside it out of the way.
+    val before = if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else space.gutterX - 8.dp
+    val left = if (grouped) before + GROUPS_WIDE else 0.dp
 
     Box(Modifier.fillMaxSize()) {
         if (small) Beside()
@@ -93,7 +96,7 @@ fun ChannelsOver(onClose: () -> Unit, at: ListAt = ListAt.CHANNELS, beside: Bool
                     Modifier.fillMaxSize().graphicsLayer().drawn(desk.cells, { listSays(desk) }) { millis -> with(painter) { paint(desk, millis, still) } },
                 )
             }
-            if (grouped) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(space.gutterX - 8.dp).padding(vertical = space.gutterY - 8.dp))
+            if (grouped) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(before).padding(vertical = space.gutterY - 8.dp))
             ProgramsPanel(desk, texts, words, settings, Modifier.offset(left + LIST_WIDE + space.gutterX - 16.dp).padding(vertical = space.gutterY - 8.dp))
         }
         Aside(desk)
@@ -115,13 +118,12 @@ private fun Beside() {
     val back = look.tones.glass0
     var hole by remember { mutableStateOf(Rect.Zero) }
     Box(Modifier.fillMaxSize().drawBehind {
-        drawPath(Path().apply {
-            fillType = PathFillType.EvenOdd
-            addRect(Rect(0f, 0f, size.width, size.height))
-            addRect(hole)
-        }, back)
+        drawRect(back, Offset.Zero, Size(size.width, hole.top))
+        drawRect(back, Offset(0f, hole.bottom), Size(size.width, size.height - hole.bottom))
+        drawRect(back, Offset(0f, hole.top), Size(hole.left, hole.height))
+        drawRect(back, Offset(hole.right, hole.top), Size(size.width - hole.right, hole.height))
     }) {
-        SmallPicture(Modifier.align(Alignment.TopEnd).padding(top = space.gutterY, end = space.gutterX).size(WINDOW_WIDE, WINDOW_WIDE * 9 / 16).onGloballyPositioned { hole = it.boundsInParent() })
+        SmallPicture(Modifier.align(Alignment.TopEnd).padding(top = space.gutterY, end = space.gutterX).size(WINDOW_WIDE, WINDOW_WIDE * 9 / 16).onGloballyPositioned { hole = Rect(it.positionInRoot(), it.size.toSize()) })
     }
 }
 

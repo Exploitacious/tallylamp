@@ -38,13 +38,16 @@ class ListRoll {
         private set
     private var placed = false
 
+    /** It has just opened and was not drawn yet: only the first drawing knows how many rows there are room for. */
+    private var fresh = false
+
     fun size(count: Int, full: Int) {
         val same = count == this.count && full == this.full
         this.count = count
         this.full = maxOf(1, full)
         if (same) return
         index = index.coerceIn(0, maxOf(0, count - 1))
-        follow()
+        if (fresh) open(index) else follow()
     }
 
     /** Puts somebody on a row at once, as when a list opens: in the middle where it can be. */
@@ -53,6 +56,7 @@ class ListRoll {
         target = (index - full / 2).coerceIn(0, maxOf(0, count - full))
         top = target.toFloat()
         placed = true
+        fresh = true
     }
 
     /** False at an end that is not gone around. */
@@ -91,6 +95,7 @@ class ListRoll {
 
     /** One step of a smooth scroll; true while there is more to do. [quick]: at once, for whoever wants less movement. */
     fun advance(millis: Long, quick: Boolean = false): Boolean {
+        fresh = false
         val dy = target - top
         if (dy == 0f) return false
         if (quick) {

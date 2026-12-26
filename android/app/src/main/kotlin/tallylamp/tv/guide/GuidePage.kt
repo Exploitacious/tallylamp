@@ -96,7 +96,7 @@ private fun Guide(desk: GuideDesk) {
     val boot by desk.room.hub.boot.collectAsState()
     val groups = desk.room.groups
     TakesKeys(desk.place, if (desk.over) Layer.OVER else Layer.PAGE) { desk.take(it) }
-    BackHandler(desk.place == null || desk.over) { desk.back() }
+    BackHandler((desk.place == null || desk.over) && !tv.sheets.any) { desk.back() }
     DisposableEffect(desk) {
         desk.enter()
         onDispose { desk.exit() }
@@ -107,7 +107,7 @@ private fun Guide(desk: GuideDesk) {
     val space = look.space
     val window = settings[All.Guide.window] && !desk.over
     val top = space.gutterY
-    val head = if (window) space.pictureHeight else 132.dp
+    val head = if (window) space.pictureHeight else 146.dp
     val gridTop = top + head + 4.dp
     val left = space.gutterX
     val density = LocalDensity.current
@@ -143,7 +143,7 @@ private fun Guide(desk: GuideDesk) {
                 more || fast || texts.owes
             },
         )
-        if (desk.on == On.GROUPS || desk.on == On.MENU) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(if (desk.on == On.MENU) space.railWide + space.gutterX - 24.dp else left - 4.dp, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp))
+        if (desk.on == On.GROUPS || desk.on == On.MENU) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else left - 4.dp, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp))
         ProgramsPanel(desk, texts, words, settings, Modifier.align(Alignment.TopEnd).padding(top = gridTop, end = space.gutterX, bottom = space.gutterY - 6.dp))
         Aside(desk)
         Typed(desk)

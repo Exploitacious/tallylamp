@@ -37,11 +37,14 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     private fun say(words: String, kind: Notices.Kind = Notices.Kind.INFO) = tv.notices.say(words, kind)
     private fun failed(it: Failed) = say(it.say, Notices.Kind.WARN)
 
-    /** Asks the house, and says why not when it says no. */
-    private fun ask(what: suspend () -> Answer<*>, no: () -> Unit = {}, yes: suspend () -> Unit = {}) {
+    /** Asks the house, and says why not when it says no. [did]: what was changed by it, as the pages hear of it (Hub.changed). */
+    private fun ask(what: suspend () -> Answer<*>, no: () -> Unit = {}, did: String = "", yes: suspend () -> Unit = {}) {
         room.scope.launch {
             when (val it = what()) {
-                is Good -> yes()
+                is Good -> {
+                    if (did.isNotEmpty()) hub.did(did)
+                    yes()
+                }
                 is Failed -> {
                     no()
                     failed(it)
@@ -85,14 +88,14 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         val key = Marks.key(channel, start)
         room.marked(reminder = Reminder(key, channel, start, title, before))
         say(if (before == 0) "You will be reminded when $title begins" else "You will be reminded ${GuideWords.span(before * 60L)} before $title", Notices.Kind.GOOD)
-        ask({ hub.client.remind(key, ReminderRequest(channel, start, title, before)) }, { room.unmarked(reminder = key) })
+        ask({ hub.client.remind(key, ReminderRequest(channel, start, title, before)) }, { room.unmarked(reminder = key) }, "reminders")
     }
 
     fun forgetReminder(channel: String, start: Long) {
         val it = room.marks.reminder(channel, start) ?: return
         room.unmarked(reminder = it.key)
         say("No reminder for ${it.title}")
-        ask({ hub.client.forgetReminder(it.key) }, { room.marked(reminder = it) })
+        ask({ hub.client.forgetReminder(it.key) }, { room.marked(reminder = it) }, "reminders")
     }
 
     /** [stop] 0: for two hours, or until somebody stops it. [series]: every new episode at that hour. */
@@ -105,7 +108,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
                     room.marked(recording = r)
                     val words = if (series) "Every new episode of $title will be recorded" else if (r.state == "recording" || start <= now) "$title is being recorded" else "$title will be recorded"
                     say(if (r.clash.isEmpty()) words else "$words. ${r.clash}", if (r.clash.isEmpty()) Notices.Kind.GOOD else Notices.Kind.WARN)
-                    room.readMarks()
+                    hub.did("recordings")
                 }
                 is Failed -> failed(it)
             }
@@ -115,15 +118,12 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     /** One that has begun is stopped, and what there is of it stays; one that is still to come is taken off the list. */
     fun unrecord(r: Recording) {
         val name = r.card.title
-        if (r.state == "recording") return ask({ hub.client.stopRecording(r.id) }) {
-            say("$name is no longer being recorded. What there is of it stays")
-            room.readMarks()
-        }
+        if (r.state == "recording") return ask({ hub.client.stopRecording(r.id) }, did = "recordings") { say("$name is no longer being recorded. What there is of it stays") }
         room.unmarked(recording = r.id)
-        tv.notices.undo("$name won't be recorded", back = { room.marked(recording = r) }, gone = { ask({ hub.client.removeRecording(r.id) }, { room.marked(recording = r) }) })
+        tv.notices.undo("$name won't be recorded", back = { room.marked(recording = r) }, gone = { ask({ hub.client.removeRecording(r.id) }, { room.marked(recording = r) }, "recordings") })
     }
 
-    fun keepTitle(title: Card, on: Boolean) = ask({ hub.client.watchlist(title.key, on) }) { say(if (on) "${title.title} is on your list" else "${title.title} is no longer on your list", Notices.Kind.GOOD) }
+    fun keepTitle(title: Card, on: Boolean) = ask({ hub.client.watchlist(title.key, on) }, did = "watchlist") { say(if (on) "${title.title} is on your list" else "${title.title} is no longer on your list", Notices.Kind.GOOD) }
 
     // ---- a channel ----
 
@@ -131,13 +131,13 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
 
     fun hide(c: ChannelRow, gone: () -> Unit) {
         // It leaves the list at once and comes back with Undo, so the house is told now and not in six seconds: what is in the list is the house's word.
-        ask({ hub.client.hidden(c.key, true) }) {
+        ask({ hub.client.hidden(c.key, true) }, did = "hidden") {
             gone()
-            tv.notices.undo("${c.name} is hidden", back = { ask({ hub.client.hidden(c.key, false) }) }, gone = {})
+            tv.notices.undo("${c.name} is hidden", back = { ask({ hub.client.hidden(c.key, false) }, did = "hidden") }, gone = {})
         }
     }
 
-    fun show(key: String, name: String) = ask({ hub.client.hidden(key, false) }) { say("$name is back", Notices.Kind.GOOD) }
+    fun show(key: String, name: String) = ask({ hub.client.hidden(key, false) }, did = "hidden") { say("$name is back", Notices.Kind.GOOD) }
 
     fun tryFirst(c: ChannelRow, source: String?) = ask({ hub.client.firstFeed(c.key, source) }) { say(if (source == null) "The house chooses again which version comes first" else "This version of ${c.name} is tried first from now on", Notices.Kind.GOOD) }
 
@@ -149,7 +149,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
 
     fun inList(list: Scope, c: ChannelRow, on: Boolean, done: () -> Unit) {
         val keys = if (on) list.keys + c.key else list.keys - c.key
-        ask({ hub.client.saveList(list.id, list.name, keys) }) {
+        ask({ hub.client.saveList(list.id, list.name, keys) }, did = "lists") {
             say(if (on) "${c.name} is in ${list.name}" else "${c.name} is no longer in ${list.name}", Notices.Kind.GOOD)
             done()
         }
@@ -160,6 +160,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
             when (val it = hub.client.addList(name, keys)) {
                 is Good -> {
                     say("$name is there", Notices.Kind.GOOD)
+                    hub.did("lists")
                     done(it.value)
                 }
                 is Failed -> failed(it)
@@ -170,7 +171,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     fun renameList(id: String, name: String) {
         room.scope.launch {
             val list = room.lists().firstOrNull { it.id == id } ?: return@launch say("That list isn't there any more", Notices.Kind.WARN)
-            ask({ hub.client.saveList(id, name, list.keys) }) { say("The list is called $name now", Notices.Kind.GOOD) }
+            ask({ hub.client.saveList(id, name, list.keys) }, did = "lists") { say("The list is called $name now", Notices.Kind.GOOD) }
         }
     }
 
@@ -179,14 +180,14 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         val off = tv.settings.now[All.Channels.groupsOff]
         tv.settings.choose(All.Channels.groupsOff, off + id)
         val back = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
-        tv.notices.undo("$name is gone", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }) { back() } })
+        tv.notices.undo("$name is gone", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } })
     }
 
     // ---- groups ----
 
     /** The provider's groups are hidden by the house, for this person on every screen; the others are left out on this TV. */
     fun hideGroup(s: Scope) {
-        if (s.id.startsWith(PROVIDER_GROUP)) return ask({ hub.client.hidden(s.id, true) }) { tv.notices.undo("${s.name} is hidden", back = { ask({ hub.client.hidden(s.id, false) }) }, gone = {}) }
+        if (s.id.startsWith(PROVIDER_GROUP)) return ask({ hub.client.hidden(s.id, true) }, did = "hidden") { tv.notices.undo("${s.name} is hidden", back = { ask({ hub.client.hidden(s.id, false) }, did = "hidden") }, gone = {}) }
         val off = tv.settings.now[All.Channels.groupsOff]
         tv.settings.choose(All.Channels.groupsOff, off + s.id)
         tv.notices.undo("${s.name} is hidden on this TV", back = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - s.id) }, gone = {})

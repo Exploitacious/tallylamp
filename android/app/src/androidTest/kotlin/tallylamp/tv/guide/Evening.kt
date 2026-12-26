@@ -71,7 +71,18 @@ class Evening {
     fun plays(what: String, key: String? = null) = try {
         Hands.until(what, 60_000) { state.phase == Phase.PLAYING && (key == null || state.session?.key == key) && tv.player.state.value.let { !it.old && it.picture.shown > 5 } }
     } catch (it: AssertionError) {
-        throw AssertionError("${it.message}: ${state.phase} ${state.card?.key} ${state.trouble} ${state.question} on ${tv.pages}, ${tv.sheets.all.map { s -> s.id }}, ${desk?.on} ${desk?.grid?.channel?.key} ${desk?.grid?.here?.let { c -> "${c.kind} ${c.start} ${c.stop}" }}, ${tv.keys.heard.toList()}", it)
+        throw AssertionError("${it.message}\n   with ${how()}", it)
+    }
+
+    /** Everything a test that waited in vain wants to know. */
+    fun how() = "${tv.pages.all.map { it.id }}, sheets ${tv.sheets.all.map { it.id }}, notice ${tv.notices.now?.say}, " +
+        "${desk?.run { "$form $on, group ${group.id} of ${groups.size}, row ${grid.cursor.channel} of ${grid.listings.total}: ${grid.channel?.key}, ${grid.here.kind} ${grid.here.program?.title}, editing $editing, carries $carries" }}, " +
+        "${state.phase} ${state.card?.key} ${state.trouble?.say} ${state.question?.conflict?.title}, link ${hub.link.link.value}, keys ${tv.keys.heard.map { "${it.key.id}:${it.became}" }}"
+
+    fun until(what: String, ms: Long = 20_000, ok: () -> Boolean) = try {
+        Hands.until(what, ms, ok)
+    } catch (it: AssertionError) {
+        throw AssertionError("${it.message}\n   with ${how()}", it)
     }
 
     /** Presses, and waits until what they changed is drawn: a key that comes while a page or a sheet is only on its way belongs to what was there before it. */
@@ -106,7 +117,7 @@ class Evening {
         Hands.until("$page") { tv.pages.top == page }
         Thread.sleep(400) // a page is there a moment before it has the keys, which on a slow emulator is a while
     } catch (it: AssertionError) {
-        throw AssertionError("${it.message}: on ${tv.pages}, ${tv.sheets.all.map { s -> s.id }}, $state, ${tv.keys.heard.toList()}", it)
+        throw AssertionError("${it.message}\n   with ${how()}", it)
     }
 
     /** The guide, on its first row. */

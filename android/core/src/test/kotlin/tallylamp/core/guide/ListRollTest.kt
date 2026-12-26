@@ -52,6 +52,18 @@ class ListRollTest {
     }
 
     @Test
+    fun `opened before anybody knows its height, it still opens with all that fits above`() {
+        val list = ListRoll()
+        list.size(20, 1)
+        list.open(2)
+        list.size(20, 8)
+        assertEquals("the first rows are not left out of sight", 0, list.target)
+        list.advance(16)
+        list.size(20, 4)
+        assertEquals("later it only keeps its row in sight", 0, list.target)
+    }
+
+    @Test
     fun `the guide's cursor goes around in the same way`() {
         val day = programs("20:00" to "Eight", until = "23:00")
         val table = Table(MutableList(5) { channel(it + 1) }, List(5) { day })

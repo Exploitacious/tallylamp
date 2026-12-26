@@ -23,6 +23,8 @@ sealed interface Editing {
 /** OK ticks a channel; Left takes all ticks away and Right sets them all. Every tick is told to the house as it is made, one after the other, so nothing has to be saved in the end. */
 class Ticking(
     override val title: String, override val list: WholeList, private val began: (ChannelRow) -> Boolean, scope: CoroutineScope, private val tell: suspend (ChannelRow, Boolean) -> Boolean,
+    /** Everything is told, a moment after somebody has left. */
+    private val told: () -> Unit,
 ) : Editing, Ticks {
     override val say = "OK ticks a channel. Left takes all ticks away, Right sets them all. Back when you are done."
     private val changed = mutableStateMapOf<String, Boolean>()
@@ -30,6 +32,7 @@ class Ticking(
 
     private val work: Job = scope.launch {
         for ((c, on) in asks) if (changed[c.key] == on && !tell(c, on)) changed[c.key] = !on // the house says no, and has said why
+        told()
     }
 
     override fun on(channel: ChannelRow) = changed[channel.key] ?: began(channel)

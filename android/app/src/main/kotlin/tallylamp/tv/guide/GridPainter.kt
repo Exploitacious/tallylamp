@@ -130,7 +130,8 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         if (now / 30 != todayAt) {
             todayAt = now / 30
             day0At = Long.MIN_VALUE
-            today = "${words.date(now)}, ${words.time(now)}"
+            // Where the column is only as wide as a logo the day has no room, and half a day says nothing.
+            today = if (channels - dotRoom < 130.dp.toPx()) words.time(now) else "${words.date(now)}, ${words.time(now)}"
         }
         words(texts.get(HEAD, day, today, (channels - dotRoom).toInt()), dotRoom, 0f, rulerHeight, tones.ink1)
         // The day stands where the hours begin when it is another one than today, and at midnight where the next one does.
@@ -144,10 +145,13 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
             words(it, channels + pad, 0f, rulerHeight, tones.ink1)
             from = channels + pad + it.size.width + pad
         }
+        // With many hours in sight only the full ones have room for their words.
+        val close = grid.viewport.pixelsPerSecond * HALF_HOUR < 64.dp.toPx()
         for (i in 0 until f.tickCount) {
             val x = channels + f.tickXs[i]
             drawRect(tones.lineStrong, Offset(x, rulerHeight - 5.dp.toPx()), Size(1f, 4.dp.toPx()))
             if (x < from) continue
+            if (close && Math.floorMod(f.tickTimes[i], 2 * HALF_HOUR) != 0L) continue
             val at = tick(f.tickTimes[i], now)
             val midnight = !tickWords[at][0].isDigit()
             words(texts.get(tickWords[at], ruler, tickWords[at], (size.width - x).toInt().coerceAtMost(220)), x + pad, 0f, rulerHeight, if (midnight) tones.ink1 else tones.ink2)

@@ -318,6 +318,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         }
     }
 
+    /** Something somebody keeps was changed on this very screen. The house tells the others of it, and not the one it came from, so the pages hear it from here. */
+    fun did(what: String) {
+        if (what in setOf("favorites", "lists", "hidden")) scope.launch { list(tv.known.list, anew = false) }
+        news.tryEmit(what)
+    }
+
     private fun say(words: String, kind: String) = tv.notices.say(words, kindOf(kind))
 
     private fun kindOf(word: String) = when (word) {

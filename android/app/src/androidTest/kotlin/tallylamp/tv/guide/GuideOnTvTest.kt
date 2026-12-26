@@ -30,7 +30,7 @@ class GuideOnTvTest {
     private fun program() = Hands.onMain { desk.grid.here.program }
     private fun row(at: Int) = Hands.onMain { desk.grid.listings.channel(at)!! }
     private fun now() = System.currentTimeMillis() / 1000
-    private fun until(what: String, ms: Long = 20_000, ok: () -> Boolean) = Hands.until(what, ms, ok)
+    private fun until(what: String, ms: Long = 20_000, ok: () -> Boolean) = e.until(what, ms, ok)
 
     @Test
     fun okPlaysInTheWindowThenFillsTheScreenAndBackLeadsHere() {

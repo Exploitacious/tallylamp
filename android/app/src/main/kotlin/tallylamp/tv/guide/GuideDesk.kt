@@ -192,6 +192,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         store.around = s[All.Guide.wrap]
         store.onChange = {
             grid.arrived()
+            grid.cursor.focus(grid.here)
             again()
             rest(0)
         }
@@ -636,7 +637,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     }
 
     fun tickFavorites() = through(group.id) { _, list ->
-        Ticking("Favorites", list, { it.favorite }, room.scope) { c, on -> told(hub.client.favorite(c.key, on)) }
+        Ticking("Favorites", list, { it.favorite }, room.scope, { c, on -> told(hub.client.favorite(c.key, on)) }) { hub.did("favorites") }
     }
 
     /** With what is hidden already, so that it can be brought back; but not with what is left out because nobody here speaks its language. */
@@ -651,7 +652,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 val rows = page.channels.indices.filter { i -> page.channels[i].key.let { it in hidden || it in seen } }
                 val part = page.copy(channels = rows.map { page.channels[it] }, rows = rows.map { page.rows[it] }, total = rows.size)
                 val from = copyFrom(now())
-                Ticking("Channels that are shown", WholeList(part, from, from + DAY / 3), { it.key !in hidden }, room.scope) { c, on -> told(hub.client.hidden(c.key, !on)) }
+                Ticking("Channels that are shown", WholeList(part, from, from + DAY / 3), { it.key !in hidden }, room.scope, { c, on -> told(hub.client.hidden(c.key, !on)) }) { hub.did("hidden") }
             }
         }
     }
@@ -660,10 +661,10 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     fun tickList(list: Scope) {
         val keys = list.keys.toMutableList()
         through(group.id) { _, all ->
-            Ticking(list.name, all, { it.key in list.keys }, room.scope) { c, on ->
+            Ticking(list.name, all, { it.key in list.keys }, room.scope, { c, on ->
                 if (on) keys += c.key else keys -= c.key
                 told(hub.client.saveList(list.id, list.name, keys.toList()))
-            }
+            }) { hub.did("lists") }
         }
     }
 
@@ -674,6 +675,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             Ordering(if (id == "fav") "Order of favorites" else "Order of ${group.name}", list) { keys ->
                 room.scope.launch {
                     if (id == "fav") told(hub.client.orderFavorites(keys)) else room.lists().firstOrNull { it.id == id }?.let { told(hub.client.saveList(id, it.name, reordered(it.keys, keys))) }
+                    hub.did(if (id == "fav") "favorites" else "lists")
                 }
             }.also { if (carry) it.turn() }
         }
@@ -722,7 +724,6 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         }
         val key = channel?.key
         editing = null
-        room.expire()
         open(group.id, key)
     }
 
