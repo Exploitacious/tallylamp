@@ -549,7 +549,7 @@ func (r *Reel) add(in *ingest, k *cut, q *model.Quality) error {
 
 	r.mu.Lock()
 	s := &segment{home: sh, n: sh.next, disc: sh.disc, dur: k.dur, lead: k.lead, bytes: int64(len(k.data)), key: k.key, quality: q}
-	s.start, s.heard, s.spoken, s.mixed, s.final = k.start, k.heard, k.spoken, k.mixed, k.final
+	s.start, s.heard, s.spoken, s.mixed, s.final, s.lacks = k.start, k.heard, k.spoken, k.mixed, k.final, k.lacks
 	var end time.Time
 	var before *inside
 	if n := len(sh.segs); n > 0 {

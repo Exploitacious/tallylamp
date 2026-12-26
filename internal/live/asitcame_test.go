@@ -1115,3 +1115,189 @@ func TestOldSoundIsReadyAtTheEdge(t *testing.T) {
 		t.Errorf("there is a click: %.5f, usually %.5f", worst, usual)
 	}
 }
+
+// twoVoices is a channel that names a second sound track in Spanish, in another format, and sends it only when sent says so,
+// and so much later than the rest. gop is how many pictures there are from one key picture to the next.
+func twoVoices(t testing.TB, sec float64, gop int, late float64, sent func(sec float64) bool) []byte {
+	t.Helper()
+	tstest.Need(t)
+	dur := fmt.Sprint(sec)
+	b := tstest.Run(t, nil, "-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d="+dur, "-f", "lavfi", "-i", "sine=f=440:r=48000:d="+dur, "-f", "lavfi", "-i", "sine=f=1500:r=48000:d="+dur,
+		"-map", "0:v", "-map", "1:a", "-map", "2:a", "-vf", "format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-g", strconv.Itoa(gop), "-keyint_min", strconv.Itoa(gop), "-bf", "2", "-sc_threshold", "0",
+		"-c:a", "aac", "-c:a:1", "mp2", "-ac", "2", "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=spa", "-f", "mpegts", "pipe:1")
+	type sound struct {
+		at  int64
+		raw []byte
+	}
+	var out []byte
+	var other []sound
+	from := int64(ts.NoTime)
+	d := ts.NewDemuxer(&reading{fn: func(p *ts.Program, u *ts.Unit) {
+		if from == ts.NoTime && u.Kind == ts.Video {
+			from = u.PTS
+			out = p.Whole()
+		}
+		switch {
+		case from == ts.NoTime:
+			return
+		case u.Kind == ts.Extra:
+			if sent(seconds(u.PTS - from)) {
+				other = append(other, sound{u.PTS, bytes.Clone(u.Raw)})
+			}
+			return
+		case u.Kind == ts.Audio: // the two are in step but for what is asked for
+			for len(other) > 0 && seconds(u.PTS-other[0].at) >= late {
+				out, other = append(out, other[0].raw...), other[1:]
+			}
+		}
+		out = append(out, u.Raw...)
+	}})
+	d.Write(b)
+	d.Flush()
+	ts.Renumber(out, map[uint16]uint8{})
+	return out
+}
+
+func soundList(t testing.TB, rd *Reader, pid int, skip bool) listing {
+	t.Helper()
+	var b bytes.Buffer
+	if err := rd.PlaylistWith(t.Context(), &b, pid, -1, skip); err != nil {
+		t.Fatal(err)
+	}
+	return parse(t, b.String())
+}
+
+// A table may name a sound track that the station does not send, or stops sending for a while. Whoever chose it hears
+// the main one instead, is told so, and has the choice honored again as soon as the track is back.
+func TestATrackThatIsNotSent(t *testing.T) {
+	const main, spanish = 0x100 + 1, 0x100 + 2
+	safe := television
+	safe.Safe = true
+	away := func(s float64) bool { return s < 9.3 || s > 16.4 }
+	for name, tc := range map[string]struct {
+		sent   func(sec float64) bool
+		tracks []int // what is heard, stretch by stretch
+		gop    int
+		late   float64 // seconds
+	}{
+		"always":                   {func(float64) bool { return true }, []int{spanish}, 25, 0},
+		"always, a little late":    {func(float64) bool { return true }, []int{spanish}, 25, 0.4},
+		"never":                    {func(float64) bool { return false }, []int{main}, 25, 0},
+		"not for a while":          {away, []int{spanish, main, spanish}, 25, 0},
+		"not for a while, late":    {away, []int{main, spanish, main, spanish}, 25, 0.8}, // the first piece is over before any of it is there
+		"later":                    {func(s float64) bool { return s > 7.5 }, []int{main, spanish}, 25, 0},
+		"before the next key":      {func(s float64) bool { return s > 1.1 }, []int{main, spanish}, 150, 0},
+		"gone before the next key": {func(s float64) bool { return s < 1.9 }, []int{spanish, main}, 150, 0},
+		"no more":                  {func(s float64) bool { return s < 12.2 }, []int{spanish, main}, 25, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r, p := once(t, twoVoices(t, 24, tc.gop, tc.late, tc.sent), nil)
+			defer r.Close()
+			tv := openFor(t, r, p, television)
+			defer tv.Close()
+			eventually(t, "the segments", 20*time.Second, func() bool { return length(playlist(t, tv)) > map[bool]float64{true: 20, false: 17}[tc.gop == 25] })
+			pin := r.Pin(channel, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+			defer pin.Release()
+			dir := filepath.Join(t.TempDir(), "kept")
+			if err := pin.Export(t.Context(), dir); err != nil {
+				t.Fatal(err)
+			}
+			kept, err := r.OpenKept(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept.For(television)
+			defer kept.Close()
+			fragile := openFor(t, r, p, safe)
+			defer fragile.Close()
+			plain := playlist(t, tv)
+			for who, rd := range map[string]*Reader{"as it came": tv, "a recording": kept, "converted": fragile} {
+				l := soundList(t, rd, spanish, false)
+				if len(l.names) != len(plain.names) || len(l.breaks) != len(tc.tracks)-1 {
+					t.Fatalf("%s: breaks at %v, want %d\n%s", who, l.breaks, len(tc.tracks)-1, l.text)
+				}
+				at, last := 0.0, int64(ts.NoTime)
+				for i, from := range append([]int{0}, l.breaks...) {
+					to := append(slices.Clone(l.breaks), len(l.names))[i]
+					out := listing{names: l.names[from:to]}.read(t, rd)
+					codec, hz, other := "mp2", 1500, 440
+					if tc.tracks[i] == main {
+						codec, hz, other = "aac", 440, 1500
+					}
+					list := tstest.Streams(t, out)
+					if len(list) != 2 || list[1]["codec_name"] != codec {
+						t.Fatalf("%s, stretch %d: %d streams, the second %v, want %s", who, i, len(list), list[1]["codec_name"], codec)
+					}
+					heard := channelsOf(t, out, "mpegts")[0]
+					if len(heard) > 48000 && (tone(heard, hz) < 0.04 || tone(heard, other) > 0.01) {
+						t.Errorf("%s, stretch %d: %.4f of what should be heard and %.4f of the other", who, i, tone(heard, hz), tone(heard, other))
+					}
+					// The sound goes on where that of the stretch before ended: no hole of more than a second, and what a late
+					// track had still to send, so less than a piece; and nothing twice.
+					packets := tstest.Packets(t, out, "a")
+					if first := packets[0].PTS; last != ts.NoTime && (seconds(first-last) > 1+tc.late || first-last < -second/5) {
+						t.Errorf("%s, stretch %d begins %.2f s after the sound before it", who, i, seconds(first-last))
+					}
+					for k := 1; k < len(packets); k++ {
+						if d := packets[k].PTS - packets[k-1].PTS; d > second || d <= 0 {
+							t.Errorf("%s, stretch %d: a hole of %.2f s", who, i, seconds(d))
+						}
+					}
+					last = packets[len(packets)-1].PTS
+					if i > 0 {
+						tstest.Decodes(t, listing{names: l.names[from : from+1]}.read(t, rd), who+": where the sound changes")
+					}
+					// And the screen is told, wherever it is.
+					for _, d := range l.durs[from:to] {
+						if got := rd.Sound(l.walls[0].Add(time.Duration((at + d/2) * float64(time.Second)))); got != tc.tracks[i] {
+							t.Errorf("%s: at %.1f s it is said to hear %#x, not %#x", who, at+d/2, got, tc.tracks[i])
+						}
+						at += d
+					}
+				}
+			}
+
+			// Who asked for a small picture has the main sound alone, and nothing to begin anew for.
+			less := television
+			less.Quality = "audio"
+			radio := openFor(t, r, p, less)
+			defer radio.Close()
+			if l := soundList(t, radio, spanish, false); l.breaks != nil || radio.Sound(l.walls[0]) != main {
+				t.Errorf("sound only: hears %#x, breaks at %v", radio.Sound(l.walls[0]), l.breaks)
+			}
+
+			// The list loses its beginning and grows on: the breaks keep their numbers.
+			was := soundList(t, tv, spanish, false)
+			number := func(l listing) map[string]int {
+				out, disc := map[string]int{}, l.disc
+				for i, name := range l.names {
+					if slices.Contains(l.breaks, i) {
+						disc++
+					}
+					out[name] = disc
+				}
+				return out
+			}
+			for range len(was.names) - 2 {
+				r.mu.Lock()
+				tv.sh.remove(0)
+				r.mu.Unlock()
+				is := soundList(t, tv, spanish, false)
+				for name, n := range number(is) {
+					if n != number(was)[name] {
+						t.Fatalf("%s comes after %d breaks, and before that it was %d\n%s", name, n, number(was)[name], is.text)
+					}
+				}
+			}
+			// Whoever did not choose hears the main one.
+			if got := kept.Sound(time.Time{}); got != tc.tracks[len(tc.tracks)-1] {
+				t.Errorf("at the end it hears %#x", got)
+			}
+			playlist(t, kept)
+			if got := kept.Sound(time.Time{}); got != main {
+				t.Errorf("without a choice it hears %#x", got)
+			}
+		})
+	}
+}

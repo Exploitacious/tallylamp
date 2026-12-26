@@ -21,6 +21,7 @@ type parts struct {
 	sung    *sung  // nil: the main sound of the segment itself
 	all     bool   // the other tracks come along
 	only    uint16 // of the sound tracks this one alone, 0 for all of them
+	anew    bool   // and it takes over here from the main one, which was heard until the segment began
 }
 
 // picked is the sound track that comes first, or alone.
@@ -37,6 +38,9 @@ func (p parts) takes(own *ts.Program, u *ts.Unit) bool {
 	case ts.Audio:
 		return p.sung == nil && p.picked(own) == own.Audio
 	case ts.Extra:
+		if p.all && p.anew && u.Track.Sound() && u.PTS != ts.NoTime && u.PTS+p.s.lifted(u.PTS) < p.s.start {
+			return false // it came too late for the segment before this one, and there the other was heard
+		}
 		return p.all && (p.only == 0 || !u.Track.Sound() || u.Track == p.picked(own))
 	}
 	return true

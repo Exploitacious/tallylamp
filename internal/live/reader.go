@@ -63,6 +63,9 @@ type Reader struct {
 	dry    time.Time     // when it will have played that
 	gone   chan struct{} // closed with it
 
+	only  uint16            // the sound track it asked for alone, 0 for all of them
+	turns map[uint16]*turns // where that and the main sound take turns, for each it has asked for
+
 	ask   copies.Ask
 	asked bool            // For was called; without it everything goes out as it is
 	ways  map[*inside]way // decided so far
@@ -110,6 +113,7 @@ func (rd *Reader) PlaylistWith(ctx context.Context, w io.Writer, sound int, msn 
 	for {
 		r := rd.r
 		r.mu.Lock()
+		rd.only = uint16(sound)
 		segs, ended := rd.list()
 		if rd.closed {
 			if !asked || len(segs) == 0 {
@@ -162,9 +166,11 @@ func (rd *Reader) PlaylistWith(ctx context.Context, w io.Writer, sound int, msn 
 				p := rd.describe(segs, seq, ended)
 				p.Delta = skip
 				if at := p.At; sound > 0 && rd.ask.Caps.TS { // everybody else has one anyway
+					turns := rd.turnsIn(segs)
 					p.At = func(i int) hls.Segment {
 						one := at(i)
 						one.Name = strings.TrimSuffix(one.Name, inStream) + "-" + strconv.Itoa(sound) + inStream
+						one.Disc += turns(segs[i].n)
 						return one
 					}
 				}
@@ -465,12 +471,23 @@ func (rd *Reader) send(ctx context.Context, s *segment, only uint16, kind string
 	}
 	r := rd.r
 	r.mu.Lock()
+	rd.only = only
 	w, err := rd.way(s)
 	if err != nil {
 		r.mu.Unlock()
 		return nil, err
 	}
 	picture, sound := r.prepare(rd.sh, s, w)
+	p := parts{s: s, picture: s.path(), all: w.all}
+	if w.all && only != 0 {
+		p.only = rd.hears(s, w)
+		if before := rd.sh.find(s.n - 1); before != nil && before.disc == s.disc {
+			p.anew = p.only != s.mainSound() && !rd.sh.plays(before, only)
+		}
+		if p.only != s.mainSound() {
+			sound = nil // that would be the main one, made anew
+		}
+	}
 	if picture == nil || picture.finished() {
 		rd.prepareAfter(s)
 	}
@@ -486,7 +503,7 @@ func (rd *Reader) send(ctx context.Context, s *segment, only uint16, kind string
 	r.mu.Unlock()
 	defer image.leave()
 	defer tone.leave()
-	b, err := rd.put(ctx, s, w, only, image, tone)
+	b, err := rd.put(ctx, p, w, image, tone)
 	if err != nil {
 		return nil, err
 	}
@@ -494,14 +511,8 @@ func (rd *Reader) send(ctx context.Context, s *segment, only uint16, kind string
 }
 
 // put waits for what a segment is made from and puts it together.
-func (rd *Reader) put(ctx context.Context, s *segment, w way, only uint16, picture, sound *wait) ([]byte, error) {
-	p := parts{s: s, picture: s.path(), all: w.all}
-	if w.all && only != 0 {
-		p.only = only
-		if i := slices.IndexFunc(s.in.Tracks, func(t track) bool { return t.PID == only }); i > 0 {
-			sound = nil // that is the main one, made anew
-		}
-	}
+func (rd *Reader) put(ctx context.Context, p parts, w way, picture, sound *wait) ([]byte, error) {
+	s := p.s
 	if picture != nil {
 		if err := picture.until(ctx); err != nil {
 			return nil, err
@@ -739,9 +750,88 @@ func (rd *Reader) For(a copies.Ask) {
 	}
 }
 
+// turns are the places in a list with one sound track alone where the main one takes its place, or gives it back.
+// A decoder begins anew there, so the list has a break. They are counted for as long as the screen is there, because the
+// breaks of a list have to keep their numbers when its beginning is gone.
+type turns struct {
+	seen int64   // the number of the last segment that was looked at
+	at   []int64 // the numbers of the segments that begin one
+}
+
+// turnsIn looks for them in what is listed now, and returns how many there are up to a segment. The caller holds mu; what it
+// gets works without.
+func (rd *Reader) turnsIn(segs []*segment) func(n int64) int64 {
+	t := rd.turns[rd.only]
+	if t == nil {
+		t = &turns{seen: -1}
+		if rd.turns == nil {
+			rd.turns = map[uint16]*turns{}
+		}
+		rd.turns[rd.only] = t
+	}
+	first, _ := slices.BinarySearchFunc(segs, t.seen+1, func(s *segment, n int64) int { return cmp.Compare(s.n, n) })
+	for i := first; i < len(segs); i++ {
+		s := segs[i]
+		if t.seen = s.n; i == 0 {
+			continue
+		}
+		if b := segs[i-1]; b.n == s.n-1 && b.disc == s.disc && rd.heard(b) != rd.heard(s) {
+			t.at = append(t.at, s.n)
+		}
+	}
+	at := t.at
+	return func(n int64) int64 {
+		i, found := slices.BinarySearch(at, n)
+		if found {
+			i++
+		}
+		return int64(i)
+	}
+}
+
+// heard is what hears says about a segment on its way to this screen.
+func (rd *Reader) heard(s *segment) uint16 {
+	w, err := rd.way(s)
+	if err != nil {
+		return 0
+	}
+	return rd.hears(s, w)
+}
+
+// hears is the sound track that this screen has of a segment, by its PID; 0 when nobody knows. The caller holds mu.
+func (rd *Reader) hears(s *segment, w way) uint16 {
+	if rd.only != 0 && w.all && rd.sh.plays(s, rd.only) {
+		return rd.only
+	}
+	return s.mainSound()
+}
+
+// Sound implements model.LiveScreen.
+func (rd *Reader) Sound(at time.Time) int {
+	rd.r.mu.Lock()
+	defer rd.r.mu.Unlock()
+	segs, _ := rd.list()
+	if len(segs) == 0 {
+		return 0
+	}
+	i := len(segs)
+	if !at.IsZero() {
+		i, _ = slices.BinarySearchFunc(segs, at.UnixMicro(), func(s *segment, at int64) int { return cmp.Compare(s.wall, at+1) })
+	}
+	return int(rd.heard(segs[max(i-1, 0)]))
+}
+
 // way decides how a segment gets to this screen. The caller holds mu.
 func (rd *Reader) way(s *segment) (way, error) {
 	w, err := rd.usual(s)
+	if err == nil && w.all && rd.only != 0 {
+		if w.voice != nil && rd.hears(s, w) != s.mainSound() {
+			w.voice = nil // it is for the main sound, and this screen listens to another
+		}
+		if w.rung == nil && rd.r.cfg.FFmpeg != "" && rd.sh.ends(s, rd.only) {
+			w.rung = full
+		}
+	}
 	// A browser that comes to the beginning of a stretch later may want to start with a piece that has no key
 	// picture, and cannot. One that has watched since then has it already, and began before it.
 	if err == nil && s.key == ts.NotKey && s.n < rd.born && w.rung == nil && !w.mp4 && rd.asked && !rd.ask.Caps.TS && s.in != nil && s.in.Video != "" && rd.r.cfg.FFmpeg != "" {

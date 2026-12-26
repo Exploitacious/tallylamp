@@ -965,6 +965,9 @@ type BeatReply struct {
 	// "stopped" event again, for a screen that did not hear it. Such a session is not to be
 	// opened again without somebody asking for it.
 	Stopped *Stopped `json:"stopped,omitempty"`
+	// Sound is the id of the sound track of a channel or recording (Comes.Audio) that is heard at Beat.Pos. It is the main one
+	// where the track that was asked for alone (index.m3u8?sound=) is not sent. 0 for films, and while nobody knows.
+	Sound int `json:"sound,omitempty"`
 }
 
 // Conflict is 409 from POST /api/play. The words are final: the app shows them as they are.

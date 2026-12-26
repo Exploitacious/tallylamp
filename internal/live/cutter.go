@@ -84,8 +84,9 @@ type cut struct {
 	heard [2]int64     // from when to when there is sound; zero for none
 	final bool         // nothing continues it
 
-	beside int     // streams in it beside the picture and the main sound
-	list   []track // the sound tracks, subtitles and captions
+	beside int      // streams in it beside the picture and the main sound
+	list   []track  // the sound tracks, subtitles and captions
+	lacks  []uint16 // the sound tracks among them that are not there, or not all along (piece.lacks)
 
 	spoken [2]int64 // the first and the last number of its packets of sound; zero for none
 }
@@ -807,7 +808,7 @@ func (c *cutter) finish(n int) {
 			start: p.start, video: p.video, final: p.final,
 		}
 		p.sounds(k)
-		k.beside, k.list = len(p.prog.More), tracksOf(p.prog, c.knows)
+		k.beside, k.list, k.lacks = len(p.prog.More), tracksOf(p.prog, c.knows), p.lacks()
 		c.out(k)
 	}
 }
@@ -841,6 +842,45 @@ func (p *piece) sounds(k *cut) {
 	if k.heard = [2]int64{from, p.heard}; p.prog.Video == nil || p.heard <= from {
 		k.heard[1] = p.end
 	}
+}
+
+// maxSilence is how much sound of another track may be missing in a piece that has it from the main one.
+const maxSilence = second
+
+// lacks lists the sound tracks that the table names beside the main one and that are not heard in a piece: a station
+// may name one it never sends, or send it for some programs only. That is measured against the main sound: where that
+// is missing too, there is nothing to take in its place.
+func (p *piece) lacks() (out []uint16) {
+	type pace struct{ last, step, heard int64 }
+	all := map[uint16]*pace{}
+	for _, h := range p.units {
+		if h.pts == ts.NoTime || h.kind != ts.Audio && (h.kind != ts.Extra || !h.track.Sound()) {
+			continue
+		}
+		pid := ts.Packet(h.raw).PID()
+		t := all[pid]
+		if t == nil {
+			all[pid] = &pace{last: h.pts, step: second / 50}
+			continue
+		}
+		if d := h.pts - t.last; d > 0 && d < maxSilence {
+			t.step, t.heard = d, t.heard+d
+		}
+		t.last = h.pts
+	}
+	if p.prog.Audio == nil || p.prog.Video == nil || all[p.prog.Audio.PID] == nil {
+		return nil
+	}
+	want := min(all[p.prog.Audio.PID].heard, p.end-p.start)
+	for _, s := range p.prog.More {
+		if !s.Sound() {
+			continue
+		}
+		if t := all[s.PID]; t == nil || want-t.heard-t.step > maxSilence {
+			out = append(out, s.PID)
+		}
+	}
+	return out
 }
 
 // trim ends a piece where its sound ends. When a source breaks off, its last

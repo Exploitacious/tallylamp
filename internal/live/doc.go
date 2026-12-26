@@ -14,7 +14,8 @@
 //
 // One of the sound tracks is the main one (ts.Stream.better): the first in the station's language, in 5.1
 // if there is one. It decides where a segment ends, it is the first in our tables, and it is what a player gets
-// that takes one track.
+// that takes one track. It also stands in for another one that somebody chose and that the station names and does not send
+// (piece.lacks, shelf.plays): segment by segment, with a break in the list where they take turns.
 //
 // # From the disk to a screen
 //

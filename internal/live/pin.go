@@ -191,7 +191,7 @@ func (p *Pin) Export(ctx context.Context, dir string) error {
 				return err
 			}
 			k := &segment{home: out, n: int64(i), disc: breaks[i], wall: s.wall, dur: s.dur, lead: s.lead, bytes: s.bytes, key: s.key, quality: s.quality,
-				in: s.in, start: s.start, heard: s.heard, mixed: s.mixed, final: s.final}
+				in: s.in, start: s.start, heard: s.heard, mixed: s.mixed, final: s.final, lacks: s.lacks}
 			if err := linkOrCopy(s.path(), k.path()); err != nil {
 				return fmt.Errorf("live: keeping a segment: %w", err)
 			}

@@ -41,6 +41,7 @@ type segment struct {
 	heard [2]int64 // as in cut
 	mixed bool     // as in cut
 	final bool     // as in cut
+	lacks []uint16 // as in cut; an earlier version did not look
 
 	spoken [2]int64 // as in cut; zero too when an earlier run wrote it
 
@@ -238,6 +239,7 @@ type line struct {
 	Heard [2]int64 `json:"a,omitzero"`
 	Mixed bool     `json:"m,omitempty"`
 	Final bool     `json:"e,omitempty"`
+	Lacks []uint16 `json:"x,omitempty"`
 }
 
 const indexName = "index"
@@ -326,7 +328,7 @@ func loadShelf(dir string, tidy bool) (*shelf, error) {
 			in = l.Inside
 		case "segment":
 			s := &segment{home: sh, n: l.N, disc: l.Disc, wall: l.Wall, dur: l.Dur, lead: l.Lead, bytes: l.Bytes, key: l.Key, quality: q,
-				in: in, start: l.Start, heard: l.Heard, mixed: l.Mixed, final: l.Final}
+				in: in, start: l.Start, heard: l.Heard, mixed: l.Mixed, final: l.Final, lacks: l.Lacks}
 			sh.next, sh.disc = max(sh.next, s.n+1), max(sh.disc, s.disc)
 			if size, ok := sizes[s.file()]; !ok || size != s.bytes || s.dur <= 0 {
 				continue
@@ -399,7 +401,7 @@ func (sh *shelf) rewrite(segs []*segment, next, disc int64) error {
 
 func (s *segment) line() line {
 	return line{T: "segment", N: s.n, Disc: s.disc, Wall: s.wall, Dur: s.dur, Lead: s.lead, Bytes: s.bytes, Key: s.key,
-		Start: s.start, Heard: s.heard, Mixed: s.mixed, Final: s.final}
+		Start: s.start, Heard: s.heard, Mixed: s.mixed, Final: s.final, Lacks: s.lacks}
 }
 
 // note appends a segment to the index. The caller holds writing.
@@ -444,7 +446,53 @@ func (sh *shelf) shut() {
 	}
 }
 
+// mainSound is the PID of the main sound, 0 when there is none, or when an earlier version wrote the segment.
+func (s *segment) mainSound() uint16 {
+	if s.in == nil || len(s.in.Tracks) == 0 || !s.in.Tracks[0].sound() {
+		return 0
+	}
+	return s.in.Tracks[0].PID
+}
+
+func (t track) sound() bool {
+	switch t.Codec {
+	case ts.DVBSub, ts.Teletext, ts.CEA608, ts.CEA708:
+		return false
+	}
+	return true
+}
+
 // ---- guarded by Reel.mu from here on ----
+
+// plays says whether a segment is played with a sound track that somebody chose, and not with the main one in its place: the
+// table names it and it is there all along. A decoder begins anew where that changes, for which it needs a key
+// picture. So before the next one a track does not begin again. One that ends does when the picture can be made
+// with one from there on (Reader.way), else it is silent until then, which is not long in the other formats.
+func (sh *shelf) plays(s *segment, pid uint16) bool {
+	if s.in == nil || !slices.ContainsFunc(s.in.Tracks, func(t track) bool { return t.PID == pid && t.sound() }) {
+		return false
+	}
+	there := !slices.Contains(s.lacks, pid)
+	before := sh.find(s.n - 1)
+	if s.key != ts.NotKey || before == nil || before.disc != s.disc {
+		return there
+	}
+	return sh.plays(before, pid) && (there || s.in.Video != ts.H264)
+}
+
+// ends says whether a sound track that somebody chose has ended since the last key picture before a segment.
+func (sh *shelf) ends(s *segment, pid uint16) bool {
+	for s.key == ts.NotKey && !sh.plays(s, pid) {
+		before := sh.find(s.n - 1)
+		if before == nil || before.disc != s.disc {
+			return false
+		}
+		if s = before; sh.plays(s, pid) {
+			return true
+		}
+	}
+	return false
+}
 
 // find returns a listed or just retired segment.
 func (sh *shelf) find(n int64) *segment {
