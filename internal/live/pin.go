@@ -119,11 +119,18 @@ func (p *Pin) Have() ([]model.Stretch, int64) {
 // inOrder sorts segments that may come from several shelves by when they were on
 // air, and leaves out what is there twice.
 func inOrder(segs []*segment) []*segment {
+	have := map[*segment]bool{}
+	for _, s := range segs {
+		have[s] = true
+	}
 	segs = slices.Clone(segs)
 	slices.SortStableFunc(segs, func(a, b *segment) int { return cmp.Compare(a.wall, b.wall) })
 	out := segs[:0]
 	for _, s := range segs {
 		if n := len(out); n > 0 && s.home != out[n-1].home {
+			if on := out[n-1]; on.home.goesOn(on, have) {
+				continue // one shelf is good as long as it goes on: pieces of two of them do not meet
+			}
 			if last := out[n-1].to(); !s.to().After(last.Add(joint)) || s.from().Add(ticks(s.dur)/2).Before(last) {
 				continue // most of it is covered by the other shelf
 			}
@@ -131,6 +138,12 @@ func inOrder(segs []*segment) []*segment {
 		out = append(out, s)
 	}
 	return out
+}
+
+// goesOn says whether what follows a segment without a break is there too.
+func (sh *shelf) goesOn(s *segment, have map[*segment]bool) bool {
+	next := sh.find(s.n + 1)
+	return next != nil && have[next] && next.disc == s.disc
 }
 
 // joint is how close two pieces have to be to count as touching.

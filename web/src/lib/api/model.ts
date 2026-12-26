@@ -363,7 +363,7 @@ export interface Stretch {
  * Tracks inside a film.
  */
 export interface Track {
-  id: number /* int */;
+  id: number /* int */; // for a channel the PID of the stream it is in
   kind: string; // video, audio, text, image (subtitles stored as pictures: listed, not playable)
   codec: string;
   lang?: string;
@@ -374,6 +374,15 @@ export interface Track {
    * Channels of a sound track, as they are in the file.
    */
   channels?: number /* int */;
+  /**
+   * Role is whom a track of a channel is for when that is not everybody: "described" for people who see badly, "hearing" for
+   * those who hear badly, "commentary", "effects", "dialogue", "emergency" or "voiceover".
+   */
+  role?: string;
+  /**
+   * Page is that of teletext, or the number of a caption service (codec "cea708", or "cea608" where 1 is CC1 and 3 is CC3).
+   */
+  page?: number /* int */;
 }
 /**
  * FilmInfo is what the packager learned from the file itself.

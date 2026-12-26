@@ -104,6 +104,16 @@ func ReadCaps(s string) Caps {
 			c.MapsHDR = true
 		case "dv":
 			c.DV = true
+		case "ts":
+			c.TS = true
+		case "interlaced":
+			c.Interlaced = true
+		case "mpeg2":
+			c.MPEG2 = true
+		case "avc10":
+			c.AVC10 = true
+		case "mp2":
+			c.MP2 = true
 		default:
 			switch w[0] {
 			case 'c':

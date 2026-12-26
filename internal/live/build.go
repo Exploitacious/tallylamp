@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/Exploitacious/tallylamp/internal/media/mp4"
 	"github.com/Exploitacious/tallylamp/internal/media/ts"
@@ -17,20 +18,25 @@ import (
 type parts struct {
 	s       *segment
 	picture string // the file with the picture; "" for none
-	sung    *sung  // nil: the sound of the segment itself
+	sung    *sung  // nil: the main sound of the segment itself
+	all     bool   // the other tracks come along
 }
+
+// made says that the picture is a rendition.
+func (p parts) made() bool { return p.picture != "" && p.picture != p.s.path() }
 
 // pesFrames is how many frames of a voice travel in one packet, a tenth of a second.
 const pesFrames = 5
 
-// chunk is a piece of sound in transport packets.
+// chunk is a piece of anything but the picture, in transport packets, with its time in the stream's own time, which
+// does not wrap.
 type chunk struct {
 	at  int64
 	raw []byte
 }
 
-// chunks wraps a voice for a transport stream. Whoever sends them gives them their PID.
-func (v *sung) chunks() []chunk {
+// chunks wraps a voice for a transport stream.
+func (v *sung) chunks(pid uint16) []chunk {
 	const wrap = 1 << 33
 	var out []chunk
 	for i := 0; i < len(v.frames); i += pesFrames {
@@ -38,80 +44,124 @@ func (v *sung) chunks() []chunk {
 		for _, f := range v.frames[i:min(i+pesFrames, len(v.frames))] {
 			es = append(append(es, v.head(len(f))...), f...)
 		}
-		out = append(out, chunk{v.due(i), ts.AppendPES(nil, 0, v.due(i)&(wrap-1), es)})
+		out = append(out, chunk{v.due(i), ts.AppendPES(nil, pid, v.due(i)&(wrap-1), es)})
 	}
 	return out
 }
 
-// stream puts the parts into a transport stream like the one they came from.
+// stream puts the parts into a transport stream like the one they came from, with its PIDs.
 func (p parts) stream() ([]byte, error) {
-	var sound []chunk
-	var voice *ts.Stream // how the tables announce the sound
-	if p.sung != nil {
-		sound, voice = p.sung.chunks(), (&ts.Stream{PID: 0x101}).As(ts.AAC)
-	} else if err := units(p.s.path(), func(prog *ts.Program, u *ts.Unit) {
-		if u.Kind == ts.Audio {
-			voice = prog.Audio
-			sound = append(sound, chunk{u.PTS, bytes.Clone(u.Raw)})
-		}
-	}); err != nil {
-		return nil, err
-	}
-	b := p.soundOnly(sound, voice)
-	if p.picture != "" {
-		var err error
-		if b, err = p.withPicture(sound, voice); err != nil {
+	var own *ts.Program
+	var beside []chunk // what is not in the file of the picture
+	var b []byte
+	var err error
+	if p.made() || p.picture == "" {
+		if own, beside, err = p.beside(); err != nil {
 			return nil, err
 		}
 	}
+	switch {
+	case p.picture != "":
+		if b, err = p.withPicture(own, beside); err != nil {
+			return nil, err
+		}
+	case own != nil:
+		prog := p.program(own)
+		b = soundOnly(p.sing(prog, beside), prog.Audio)
+	}
 	if len(b) == 0 {
 		return nil, errors.New("live: a segment without anything in it")
+	}
+	// The next one begins where this one ends, as the format wants it within a stretch.
+	if len(b) >= 2*ts.PacketSize {
+		b = ts.Even(b, 0, ts.Packet(b[ts.PacketSize:]).PID())
 	}
 	ts.Renumber(b, map[uint16]uint8{})
 	return b, nil
 }
 
-// withPicture deals the sound out among the pictures.
-func (p parts) withPicture(sound []chunk, voice *ts.Stream) ([]byte, error) {
+// program is what the tables of the parts say, made from those of the segment.
+func (p parts) program(own *ts.Program) *ts.Program {
+	q := *own
+	if !p.all {
+		q.More = nil
+	}
+	prog := &q
+	if p.made() && prog.Video != nil {
+		prog = prog.WithVideo(prog.Video.As(ts.H264))
+	}
+	if p.sung != nil {
+		voice := prog.Audio
+		if voice == nil {
+			voice = &ts.Stream{PID: prog.PCR + 1}
+		}
+		prog = prog.WithSound(voice.As(ts.AAC))
+	}
+	return prog
+}
+
+// sing puts the voice in its place among the other tracks.
+func (p parts) sing(prog *ts.Program, beside []chunk) []chunk {
+	if p.sung == nil {
+		return beside
+	}
+	beside = append(p.sung.chunks(prog.Audio.PID), beside...)
+	slices.SortStableFunc(beside, func(a, b chunk) int { return cmp.Compare(a.at, b.at) })
+	return beside
+}
+
+// beside reads what a segment has beside its picture, as far as it is wanted.
+func (p parts) beside() (prog *ts.Program, out []chunk, err error) {
+	lift, last := int64(ts.NoTime), int64(0)
+	err = units(p.s.path(), func(q *ts.Program, u *ts.Unit) {
+		prog = q
+		if lift == ts.NoTime && u.PTS != ts.NoTime {
+			lift = p.s.lifted(u.PTS)
+		}
+		if u.Kind == ts.Audio && p.sung == nil || u.Kind == ts.Extra && p.all {
+			if u.PTS != ts.NoTime {
+				last = u.PTS + lift
+			}
+			out = append(out, chunk{last, bytes.Clone(u.Raw)}) // one without a time stays where it is
+		}
+	})
+	return prog, out, err
+}
+
+// withPicture deals out what is beside the picture among the pictures. own are the tables of the segment, nil
+// when the pictures come from its own file, which has them.
+func (p parts) withPicture(own *ts.Program, beside []chunk) ([]byte, error) {
 	var b []byte
-	lift := int64(ts.NoTime) // from the times in this file to those of the sound
+	var prog *ts.Program
+	lift := int64(ts.NoTime) // from the times in this file to the stream's own
 	next := func(upTo int64) {
-		for len(sound) > 0 && (upTo == ts.NoTime || sound[0].at == ts.NoTime || sound[0].at <= upTo) {
-			ts.SetPID(sound[0].raw, voice.PID)
-			b, sound = append(b, sound[0].raw...), sound[1:]
+		for len(beside) > 0 && (upTo == ts.NoTime || beside[0].at <= upTo) {
+			b, beside = append(b, beside[0].raw...), beside[1:]
 		}
 	}
-	err := units(p.picture, func(prog *ts.Program, u *ts.Unit) {
+	err := units(p.picture, func(q *ts.Program, u *ts.Unit) {
 		if b == nil {
-			switch {
-			case voice == nil:
-			case p.picture == p.s.path() && prog.Audio != nil:
-				voice = prog.Audio.As(voice.Codec)
-			default: // tables of another program: keep out of the way of its PIDs
-				moved := *voice
-				moved.PID = prog.Video.PID + 1
-				voice = &moved
-			}
-			b = append(make([]byte, 0, 4<<20), prog.WithSound(voice).Tables(true, voice != nil)...)
+			prog = p.program(cmp.Or(own, q))
+			beside = p.sing(prog, beside)
+		}
+		if p.made() {
+			ts.SetPID(u.Raw, prog.Video.PID) // there is nothing else in it
+		}
+		if b == nil {
+			b = append(make([]byte, 0, 4<<20), prog.Whole()...)
 			if u.Kind == ts.Video && !ts.Packet(u.Raw).RandomAccess() {
 				b = append(b, ts.Marker(prog.Video.PID, clockOf(u), false)...)
 			}
 		}
-		switch u.Kind {
-		case ts.Audio:
-			if u.PCR != ts.NoTime { // the clock of the program travels with sound that is left out
+		switch {
+		case u.Kind == ts.Audio && p.sung != nil, u.Kind == ts.Extra && !p.all:
+			if u.PCR != ts.NoTime { // the clock of the program travels with a track that is left out
 				b = append(b, ts.Marker(prog.PCR, u.PCR, false)...)
 			}
 			return
-		case ts.Video:
-			if u.DTS == ts.NoTime {
-				break
-			}
+		case u.Kind == ts.Video && u.DTS != ts.NoTime:
 			if lift == ts.NoTime {
-				lift = 0
-				if p.sung != nil {
-					lift = p.s.lifted(u.DTS)
-				}
+				lift = p.s.lifted(u.DTS)
 			}
 			next(u.DTS + lift)
 		}
@@ -135,18 +185,17 @@ func clockOf(u *ts.Unit) int64 {
 
 // soundOnly gives sound a clock of its own, a little ahead of what is heard, as a sender would: the
 // program's went with the pictures.
-func (p parts) soundOnly(sound []chunk, voice *ts.Stream) []byte {
-	if voice == nil || p.picture != "" {
+func soundOnly(sound []chunk, voice *ts.Stream) []byte {
+	if voice == nil {
 		return nil
 	}
 	b := append([]byte(nil), (&ts.Program{Number: 1, PMT: 0x1000, PCR: voice.PID, Audio: voice}).Tables(false, true)...)
 	clock := int64(ts.NoTime)
 	for _, c := range sound {
-		if c.at != ts.NoTime && (clock == ts.NoTime || c.at-clock > second/2) {
+		if clock == ts.NoTime || c.at-clock > second/2 {
 			clock = c.at
 			b = append(b, ts.Marker(voice.PID, clockOf(&ts.Unit{PCR: ts.NoTime, DTS: c.at}), false)...)
 		}
-		ts.SetPID(c.raw, voice.PID)
 		b = append(b, c.raw...)
 	}
 	return b
@@ -174,14 +223,17 @@ func isSet(codec string, nal []byte) (kind byte, set, idle bool) {
 // trimmed is a unit without the zeros that may trail it.
 func trimmed(nal []byte) []byte { return bytes.TrimRight(nal, "\x00") }
 
-// openingOf makes it from a segment that begins with a key picture, and the one that says what sound
-// there is, which is mostly the same; nil for none.
-func openingOf(s, voiced *segment, v *voice) (*opening, error) {
+// openingOf makes it from a segment that begins with a key picture, or from what was made of that one's picture,
+// and the one that says what sound there is, which is mostly the same; nil for none.
+func openingOf(s *segment, path string, voiced *segment, v *voice) (*opening, error) {
 	o := &opening{}
-	in := s.in
+	in := *s.in
+	if path != s.path() {
+		in = inside{Video: ts.H264}
+	}
 	sets := map[byte][]byte{}
 	var key []byte
-	if err := units(s.path(), func(p *ts.Program, u *ts.Unit) {
+	if err := units(path, func(p *ts.Program, u *ts.Unit) {
 		if u.Kind == ts.Video && key == nil && u.Key != ts.NotKey && u.Params {
 			es := ts.Data(nil, u.Raw)
 			ts.EachNAL(es, func(nal []byte) {
@@ -273,6 +325,10 @@ func (p parts) fragment(o *opening) ([]byte, error) {
 		data      []byte
 	}
 	var pictures []picture
+	codec := s.in.Video
+	if p.made() {
+		codec = ts.H264
+	}
 	var notes []note
 	l := &listener{codec: s.in.Sound, next: ts.NoTime}
 	lift := int64(ts.NoTime)
@@ -280,7 +336,7 @@ func (p parts) fragment(o *opening) ([]byte, error) {
 		n.at += lift
 		notes = append(notes, n)
 	}
-	err := units(s.path(), func(prog *ts.Program, u *ts.Unit) {
+	err := units(p.picture, func(prog *ts.Program, u *ts.Unit) {
 		if lift == ts.NoTime && u.DTS != ts.NoTime {
 			lift = s.lifted(u.DTS)
 		}
@@ -294,7 +350,7 @@ func (p parts) fragment(o *opening) ([]byte, error) {
 				if nal = trimmed(nal); len(nal) < 3 {
 					return
 				}
-				_, set, idle := isSet(s.in.Video, nal)
+				_, set, idle := isSet(codec, nal)
 				if idle {
 					return
 				}
@@ -311,7 +367,13 @@ func (p parts) fragment(o *opening) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.sung == nil && s.in.Sound != "" {
+	switch {
+	case p.sung != nil || s.in.Sound == "":
+	case p.made(): // the sound is in the other file
+		if notes, err = notesOf(s, 0); err != nil {
+			return nil, err
+		}
+	default:
 		l.end(keep)
 	}
 	var runs []mp4.Run

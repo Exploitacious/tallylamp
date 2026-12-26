@@ -24,6 +24,12 @@ type Screen struct {
 	DV        bool // Dolby Vision
 	Channels  int  // of sound that come out of it; 0 means two
 	Tallest   int  // the most lines it decodes smoothly, which can be more than it shows; 0 means MaxHeight
+
+	TS         bool // it takes a channel as the transport stream that came, and picks among its tracks by itself
+	Interlaced bool // it makes a smooth picture of interlaced video by itself
+	MPEG2      bool // the picture format
+	AVC10      bool // H.264 with 10 bits
+	MP2        bool // the sound format
 }
 
 // Surround says whether more than two channels come out of it.
@@ -106,6 +112,8 @@ func (c Screen) Hears(codec string) bool {
 		return c.AC3
 	case "eac3":
 		return c.EAC3
+	case "mp2":
+		return c.MP2
 	}
 	return false
 }
@@ -187,7 +195,7 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 	c := ask.Caps
 	switch f.Video {
 	case "h264":
-		if f.Depth > 8 || f.Chroma != 1 {
+		if f.Depth > 8 && !(c.AVC10 && f.Depth == 10) || f.Chroma != 1 {
 			return "This copy uses a kind of H.264 that browsers can't show, so the picture is converted."
 		}
 	case "hevc":
@@ -200,6 +208,10 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 	case "av1":
 		if !c.AV1 {
 			return "This screen can't show AV1 video, so the picture is converted."
+		}
+	case "mpeg2":
+		if !c.MPEG2 || f.Chroma != 1 {
+			return "This screen can't show MPEG-2 video, so the picture is converted."
 		}
 	default:
 		return fmt.Sprintf("Browsers can't show %s video, so the picture is converted.", loud(f.Video))
@@ -222,7 +234,7 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 	if f.HDR && !c.HDR && !c.MapsHDR {
 		return "This screen has no HDR, so the colors are converted."
 	}
-	if f.Interlaced {
+	if f.Interlaced && !c.Interlaced {
 		return "The picture is interlaced, so it is converted for a smooth image."
 	}
 	if most := max(c.MaxHeight, c.Tallest); most > 0 && f.Height > most+most/16 {
@@ -292,10 +304,13 @@ func (d *Decision) size(f File, ask Ask, wish string) {
 }
 
 var names = map[string]string{
-	"ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "truehd": "Dolby TrueHD", "dts": "DTS", "mp2": "MP2", "mp3": "MP3",
+	"ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "aac_latm": "AAC", "truehd": "Dolby TrueHD", "dts": "DTS", "mp2": "MP2", "mp3": "MP3",
 	"mpeg4": "MPEG-4 (Xvid)", "msmpeg4": "MPEG-4 (DivX 3)", "msmpeg4v3": "MPEG-4 (DivX 3)", "mpeg2": "MPEG-2", "mpeg2video": "MPEG-2",
 	"mpeg1": "MPEG-1", "mpeg1video": "MPEG-1", "vc1": "VC-1", "wmv3": "WMV", "vp9": "VP9", "vp8": "VP8", "opus": "Opus", "flac": "FLAC", "vorbis": "Vorbis", "pcm": "PCM",
 }
+
+// SoundFormat is a sound format as people write it.
+func SoundFormat(codec string) string { return loud(codec) }
 
 // Loud is a format's name as people write it.
 func loud(s string) string {

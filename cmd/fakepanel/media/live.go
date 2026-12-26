@@ -20,8 +20,8 @@ type LiveSpec struct {
 	Detail     string // a small line under the name
 	W, H, FPS  int
 	GOP        float64 // seconds
-	Codec      string  // "h264" or "hevc"
-	Audio      string  // "aac" or "ac3"
+	Codec      string  // "h264", "hevc" or "mpeg2"
+	Audio      string  // "aac", "ac3" or "mp2"
 	Interlaced bool
 	BFrames    int
 	Kbps       int
@@ -29,6 +29,9 @@ type LiveSpec struct {
 	// Breaks makes the sound 5.1, each channel with a tone of its own, and every second stretch of this
 	// length stereo.
 	Breaks time.Duration
+	// Langs are the languages of its sound tracks. Those after the first are stereo AAC; without any there is one
+	// track that says nothing about its language.
+	Langs []string
 }
 
 // ptsWrap is where a 33-bit 90 kHz clock wraps, in seconds.
@@ -99,7 +102,14 @@ func (g *Generator) liveArgs(s LiveSpec, inFPS int, from time.Time, length time.
 		"-crf", "23", "-maxrate", strconv.Itoa(s.Kbps) + "k", "-bufsize", strconv.Itoa(2*s.Kbps) + "k",
 		"-pix_fmt", "yuv420p",
 	}
-	if s.Codec == "hevc" {
+	switch s.Codec {
+	case "mpeg2":
+		args = append(args, "-c:v", "mpeg2video", "-g", strconv.Itoa(gop), "-bf", strconv.Itoa(s.BFrames), "-pix_fmt", "yuv420p",
+			"-b:v", strconv.Itoa(s.Kbps)+"k", "-maxrate", strconv.Itoa(2*s.Kbps)+"k", "-bufsize", strconv.Itoa(s.Kbps/2)+"k")
+		if s.Interlaced {
+			args = append(args, "-flags", "+ildct+ilme")
+		}
+	case "hevc":
 		params := fmt.Sprintf("keyint=%d:min-keyint=%d:scenecut=0:bframes=%d:log-level=error", gop, gop, s.BFrames)
 		if s.HLG {
 			params += ":colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc"
@@ -107,7 +117,7 @@ func (g *Generator) liveArgs(s LiveSpec, inFPS int, from time.Time, length time.
 		}
 		args = append(args, "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", params)
 		args = append(args, rate...)
-	} else {
+	default:
 		args = append(args, "-c:v", "libx264", "-preset", "ultrafast", "-threads", "4",
 			"-g", strconv.Itoa(gop), "-keyint_min", strconv.Itoa(gop), "-sc_threshold", "0",
 			"-bf", strconv.Itoa(s.BFrames))
@@ -120,9 +130,18 @@ func (g *Generator) liveArgs(s LiveSpec, inFPS int, from time.Time, length time.
 	case s.Breaks > 0:
 		args = append(args, "-map", "2:a", "-c:a", s.Audio, "-b:a:0", "384k", "-ac:a:0", "6", "-b:a:1", "192k", "-filter:a:1", "pan=stereo|c0=c0|c1=c1", "-pes_payload_size", "0")
 	case s.Audio == "ac3":
-		args = append(args, "-c:a", "ac3", "-b:a", "384k", "-ac", "6")
+		args = append(args, "-c:a:0", "ac3", "-b:a:0", "384k", "-ac:a:0", "6")
+	case s.Audio == "mp2":
+		args = append(args, "-c:a:0", "mp2", "-b:a:0", "192k", "-ac:a:0", "2")
 	default:
 		args = append(args, "-c:a", "aac", "-b:a", "128k", "-ac", "2")
+	}
+	for i, lang := range s.Langs {
+		if i > 0 {
+			n := strconv.Itoa(i)
+			args = append(args, "-map", "2:a", "-c:a:"+n, "aac", "-b:a:"+n, "128k", "-ac:a:"+n, "2")
+		}
+		args = append(args, "-metadata:s:a:"+strconv.Itoa(i), "language="+lang)
 	}
 	if length > 0 {
 		args = append(args, "-t", strconv.FormatFloat(length.Seconds(), 'f', 3, 64))

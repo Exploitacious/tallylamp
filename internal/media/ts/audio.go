@@ -1,5 +1,7 @@
 package ts
 
+import "bytes"
+
 // AudioInfo is what the audio frames themselves say.
 type AudioInfo struct {
 	Codec    string
@@ -228,6 +230,101 @@ func parseAudio(codec string, es []byte) (AudioInfo, bool) {
 		return dolby(es, codec)
 	case MP2:
 		return mpegAudio(es)
+	case LATM:
+		return latm(es)
+	case DTS:
+		return dts(es)
 	}
 	return AudioInfo{Codec: codec}, true
+}
+
+// latm reads what the first frame of AAC in LATM that says so holds. A frame may also say "as before".
+func latm(b []byte) (AudioInfo, bool) {
+	for len(b) >= 3 {
+		if b[0] != 0x56 || b[1]&0xe0 != 0xe0 {
+			b = b[1:]
+			continue
+		}
+		size := 3 + int(b[1]&0x1f)<<8 + int(b[2])
+		r := bits{b: b[3:min(size, len(b))]}
+		if !r.flag() {
+			if a, ok := r.muxConfig(); ok {
+				return a, true
+			}
+		}
+		b = b[min(size, len(b)):]
+	}
+	return AudioInfo{}, false
+}
+
+// muxConfig reads a StreamMuxConfig as far as its first AudioSpecificConfig.
+func (r *bits) muxConfig() (AudioInfo, bool) {
+	number := func() {
+		for n := r.u(2) + 1; n > 0; n-- {
+			r.skip(8)
+		}
+	}
+	version := r.flag()
+	if version {
+		if r.flag() {
+			return AudioInfo{}, false // a version that is not defined
+		}
+		number()
+	}
+	r.skip(1 + 6 + 4 + 3)
+	if version {
+		number()
+	}
+	object := func() int {
+		if o := r.u(5); o != 31 {
+			return int(o)
+		}
+		return 32 + int(r.u(6))
+	}
+	rate := func() int {
+		i := r.u(4)
+		if i == 15 {
+			return int(r.u(24))
+		}
+		if int(i) < len(aacRates) {
+			return aacRates[i]
+		}
+		return 0
+	}
+	a := AudioInfo{Codec: LATM, Object: object(), Rate: rate(), Channels: int(r.u(4))}
+	if a.Channels == 7 {
+		a.Channels = 8
+	}
+	if a.Object == 5 || a.Object == 29 { // the rate behind it is the one that is heard
+		a.Rate = rate()
+		if a.Object == 29 {
+			a.Channels = 2 // sent as one, with how to make two of it
+		}
+	}
+	return a, !r.short && a.Rate > 0
+}
+
+var (
+	dtsChannels = [...]int{1, 2, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 6, 7, 8, 8}
+	dtsRates    = [...]int{0, 8000, 16000, 32000, 0, 0, 11025, 22050, 44100, 0, 0, 12000, 24000, 48000, 96000, 192000}
+)
+
+// dts reads the header of the core every DTS frame has.
+func dts(b []byte) (AudioInfo, bool) {
+	at := bytes.Index(b, []byte{0x7f, 0xfe, 0x80, 0x01})
+	if at < 0 {
+		return AudioInfo{}, false
+	}
+	r := bits{b: b[at+4:]}
+	r.skip(1 + 5 + 1 + 7 + 14)
+	mode, rate := r.u(6), r.u(4)
+	r.skip(5 + 5 + 3 + 1 + 1)
+	a := AudioInfo{Codec: DTS, Rate: dtsRates[rate]}
+	if int(mode) < len(dtsChannels) {
+		a.Channels = dtsChannels[mode]
+	}
+	if deep := r.u(2); deep == 1 || deep == 2 {
+		a.Channels++
+	}
+	return a, !r.short && a.Rate > 0
 }

@@ -308,8 +308,11 @@ type LiveScreen interface {
 	// Path is what happens to the stream: "as is", "repackaged", "sound converted", "converted",
 	// "converted (GPU)".
 	Path() string
-	// Texts are the languages of subtitles that come as pictures and are only listed.
-	Texts() []string
+	// Tracks are the sound tracks, subtitles and captions that came, the main sound first. Every screen but one
+	// that takes the transport stream gets that one alone.
+	Tracks() []Track
+	// Rate is how many different pictures a second reach the eye, each field of interlaced video being one.
+	Rate() float64
 	// Err is why the source stopped, nil while it runs.
 	Err() error
 }

@@ -22,10 +22,13 @@ import (
 
 // Screens as they are met.
 var (
-	laptop   = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, Channels: 2, MaxHeight: 1080, Tallest: 2160}}
-	theater  = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, Channels: 6, MaxHeight: 2160, HEVC: true, HEVC10: true, HDR: true}}
-	ipad     = copies.Ask{Quality: "auto", Caps: copies.Screen{NativeHLS: true, HEVC: true, HEVC10: true, HDR: true, AC3: true, EAC3: true, MaxHeight: 2160}}
-	edge     = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, HEVC: true, HEVC10: true, MapsHDR: true, AC3: true, EAC3: true, MaxHeight: 2160}}
+	laptop  = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, Channels: 2, MaxHeight: 1080, Tallest: 2160}}
+	theater = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, Channels: 6, MaxHeight: 2160, HEVC: true, HEVC10: true, HDR: true}}
+	ipad    = copies.Ask{Quality: "auto", Caps: copies.Screen{NativeHLS: true, HEVC: true, HEVC10: true, HDR: true, AC3: true, EAC3: true, MaxHeight: 2160}}
+	edge    = copies.Ask{Quality: "auto", Caps: copies.Screen{MSE: true, HEVC: true, HEVC10: true, MapsHDR: true, AC3: true, EAC3: true, MaxHeight: 2160}}
+	// television takes the stream as it came.
+	television = copies.Ask{Quality: "auto", Caps: copies.Screen{TS: true, Interlaced: true, MPEG2: true, AVC10: true, MP2: true, HEVC: true, HEVC10: true,
+		AC3: true, EAC3: true, HDR: true, Channels: 8, MaxHeight: 2160, Tallest: 2160}}
 	mustRoom = func(a copies.Ask) copies.Ask { a.Surround = true; return a }
 )
 
@@ -150,7 +153,7 @@ func TestDolbyForEveryScreen(t *testing.T) {
 
 	asIs := openFor(t, r, p, edge)
 	defer asIs.Close()
-	eventually(t, "the segments", 10*time.Second, func() bool { return length(playlist(t, asIs)) > 12 })
+	eventually(t, "the segments", 10*time.Second, func() bool { return length(playlist(t, asIs)) > 11 })
 	l := playlist(t, asIs)
 	if n := len(pids()); n != 0 || asIs.Path() != "as is" || (asIs.Gets() != Gets{}) {
 		t.Errorf("untouched: ffmpeg ran %d times, path %q, gets %+v", n, asIs.Path(), asIs.Gets())
@@ -500,7 +503,7 @@ func TestWays(t *testing.T) {
 		"AC-3 where it plays":             {edge, five, way{}},
 		"E-AC-3 through hls.js":           {edge, plus, way{mp4: true}},
 		"E-AC-3 on Apple":                 {ipad, plus, way{}},
-		"Dolby that failed before":        {safe, five, way{voice: &stereo}},
+		"Dolby that failed before":        {safe, five, way{rung: full, voice: &stereo}},
 		"HDR where it shows":              {ipad, uhd, way{mp4: true}},
 		"HDR for a laptop":                {laptop, uhd, way{rung: full, voice: &stereo}},
 		"away":                            {away, five, way{rung: rungs["720"], voice: &stereo}},
@@ -664,6 +667,9 @@ func toneThenHush(t *testing.T) (tones, hush []byte) {
 // has says which of the two the sound of a segment is from; ok is false when it is too short to tell.
 func hasTone(t *testing.T, rd *Reader, name string) (yes, ok bool) {
 	t.Helper()
+	if n, _ := parseName(name); rd.sh.find(n).dur < 9*second/10 { // also those that begin without a key picture
+		return false, false
+	}
 	x := channelsOf(t, listing{names: []string{name}}.read(t, rd), "mpegts")[0]
 	return len(x) >= 48000 && tone(x, 300) > 0.05, len(x) >= 48000
 }

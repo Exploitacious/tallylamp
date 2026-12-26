@@ -105,7 +105,7 @@ func (t *tap) begin(n note) bool {
 	if err != nil {
 		return false
 	}
-	p, err := start(t.r.cfg.FFmpeg, voiceArgs(t.v, n.Channels, 0))
+	p, err := start(t.r.cfg.FFmpeg, voiceArgs(t.v, n.Channels, 0, false))
 	if err != nil {
 		t.r.log.Warn("cannot start ffmpeg for the sound", "err", err) // our own path and an errno
 		return false

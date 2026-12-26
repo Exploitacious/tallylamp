@@ -22,10 +22,14 @@ type way struct {
 	rung  *rung  // the picture is made anew
 	voice *voice // the sound is
 	mp4   bool   // it travels in fragments of MP4: some players take HEVC and E-AC-3 from nothing else
+	all   bool   // every track comes along; the others are given the main sound
 }
 
-// plain says that the file itself is sent.
-func (w way) plain() bool { return w == way{} }
+// plain says that the picture and the main sound are sent as they lie on the disk.
+func (w way) plain() bool { return w.rung == nil && w.voice == nil && !w.mp4 }
+
+// file says that a segment goes out as the file it is.
+func (w way) file(s *segment) bool { return w.plain() && (w.all || s.in == nil || s.in.Beside == 0) }
 
 // decide picks the lightest way that works, by the same rules as for films (package copies). Whether it
 // comes in fragments is decided for the first segment a screen gets, and holds for all that follow.
@@ -50,11 +54,17 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 		return w, nil
 	}
 	shows := func(a copies.Ask) bool { // the picture as it is
-		if in.Video != ts.HEVC { // everything else on the disk plays everywhere
+		switch {
+		case in.Video == "":
+			return true
+		case a.Safe && can, in.Interlaced && !a.Caps.Interlaced, in.Leans && !a.Caps.TS && can:
+			return false // also when it is wanted as it comes: it would not be a picture anybody can watch
+		case in.plain():
 			return true
 		}
-		f := copies.File{Container: "ts", Video: in.Video, Depth: cmp.Or(in.Depth, 8), Chroma: 1, HDR: in.hdr(), Height: in.Height, Kbps: kbps, Packable: true, CanConvert: true}
-		return !copies.Decide(f, a).Convert && (first || fragments || !a.Caps.NativeHLS)
+		f := copies.File{Container: "ts", Video: in.Video, Depth: cmp.Or(in.Depth, 8), Chroma: cmp.Or(in.Chroma, 1), HDR: in.hdr(), Interlaced: in.Interlaced,
+			Height: in.Height, Kbps: kbps, Packable: true, CanConvert: true}
+		return !copies.Decide(f, a).Convert && (in.Video != ts.HEVC || first || fragments || a.Caps.TS || !a.Caps.NativeHLS)
 	}
 	if w.rung == nil && !shows(a) {
 		w.rung = full
@@ -75,27 +85,33 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 			w.rung = nil // they asked for less than there is; all of it is better than nothing
 		}
 	}
-	if in.dolby() {
+	whole := w.rung == nil || w.rung == full // as large as it can be; whoever wants it small wants nothing that takes room beside it
+	if in.Sound != "" && !in.common() {
+		hears := in.Sound != ts.AAC && a.Caps.Hears(in.Sound) || a.Caps.TS && in.Sound != ts.MP2 && !in.dolby()
 		// hls.js reads E-AC-3 from fragments only, and those need a picture.
-		fits := in.Sound == ts.AC3 || a.Caps.NativeHLS || w.rung == nil && in.Video != "" && (first || fragments)
-		if a.Safe || !a.Caps.Hears(in.Sound) || !fits {
+		fits := in.Sound != ts.EAC3 || a.Caps.NativeHLS || a.Caps.TS || whole && in.Video != "" && (first || fragments)
+		if a.Safe || !hears || !fits {
 			w.voice = &stereo
 			if in.Roomy && a.Loud() {
 				w.voice = &surround
 			}
 			if !can {
-				return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This screen can't play this channel's Dolby sound, and this server has no ffmpeg to convert it."})
+				return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This screen can't play this channel's " + copies.SoundFormat(in.Sound) + " sound, and this server has no ffmpeg to convert it."})
 			}
 		}
 	}
 	switch {
+	case a.Caps.TS:
+		w.all = whole
 	case !first:
 		w.mp4 = fragments
-	case w.rung == nil:
-		w.mp4 = in.Video == ts.HEVC || in.Sound == ts.EAC3 && w.voice == nil && !a.Caps.NativeHLS
+	default:
+		w.mp4 = w.rung == nil && in.Video == ts.HEVC || whole && in.Sound == ts.EAC3 && w.voice == nil && !a.Caps.NativeHLS
 	}
-	if w.mp4 {
-		w.rung = nil // only when the channel turned into something else under way
+	if w.mp4 && !first && !whole { // the beginning it was told is about the picture as it comes
+		if w.rung = nil; !shows(copies.Ask{Caps: a.Caps, Safe: a.Safe}) {
+			w.rung = full // the channel turned into something else under way
+		}
 	}
 	return w, nil
 }
@@ -133,13 +149,14 @@ type strain struct {
 	slow  int       // conversions in a row that took longer than they play
 	quick int       // and in a row that took less than a quarter of it
 	over  time.Time // it was too slow even at the last step; tried again after this
+	hurry bool      // it takes long enough to be made in a hurry
 }
 
-type load struct{ tall, hdr, fast, gpu bool }
+type load struct{ tall, hdr, fast, fields, gpu bool }
 
 // kindOf is what a conversion costs by.
 func (r *Reel) kindOf(in *inside) load {
-	return load{tall: in.Height > 1200, hdr: in.hdr(), fast: in.FPS == 0 || in.FPS > 31, gpu: r.gpu() != ""}
+	return load{tall: in.Height > 1200, hdr: in.hdr(), fast: in.FPS == 0 || in.FPS > 31 || in.Interlaced, fields: in.Interlaced, gpu: r.gpu() != ""}
 }
 
 // firstStep is a careful guess from the number of cores, because whoever has just changed the channel waits
@@ -173,10 +190,11 @@ func firstStep(k load, cores int) int {
 	return at(4, 2, 1)
 }
 
-// steps is the size to make a picture of this kind in. ok is false when the machine is too slow for it.
+// steps is the size to make a picture of this kind in. ok is false when the machine is too slow for it. What
+// every screen shows is only ever made smaller by choice, and then in the size that was chosen.
 func (r *Reel) steps(g *rung, in *inside) (s step, ok bool) {
 	s = step{g.height, g.halve}
-	if in == nil || in.Video != ts.HEVC {
+	if in == nil || in.plain() && g != full {
 		return s, true
 	}
 	r.strained.Lock()
@@ -199,7 +217,7 @@ func (r *Reel) steps(g *rung, in *inside) (s step, ok bool) {
 
 // took learns from a conversion how fast this machine is.
 func (r *Reel) took(in *inside, media, spent time.Duration, beside int) {
-	if in == nil || in.Video != ts.HEVC || media < 2*time.Second {
+	if in == nil || media < 2*time.Second {
 		return // the first pieces are short, and starting takes most of their time
 	}
 	r.strained.Lock()
@@ -217,6 +235,11 @@ func (r *Reel) took(in *inside, media, spent time.Duration, beside int) {
 	default:
 		st.slow, st.quick = 0, 0
 	}
+	if spent > media*3/5 {
+		st.hurry = true
+	} else if spent < media/3 {
+		st.hurry = false
+	}
 	switch {
 	case st.slow == 2:
 		st.at++
@@ -229,6 +252,17 @@ func (r *Reel) took(in *inside, media, spent time.Duration, beside int) {
 		st.at--
 		st.quick = 0
 	}
+}
+
+// hurries says whether pictures of this kind are made in a hurry, so that they need not be made smaller.
+func (r *Reel) hurries(in *inside) bool {
+	if in == nil {
+		return false
+	}
+	r.strained.Lock()
+	defer r.strained.Unlock()
+	st := r.strains[r.kindOf(in)]
+	return st != nil && st.hurry
 }
 
 // tooSlowFor is how long a kind of picture is left alone that this machine could not keep up with.

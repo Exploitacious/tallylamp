@@ -87,7 +87,6 @@ type ingest struct {
 	last    int64
 	err     error
 	quality model.Quality
-	texts   []string // languages of its subtitles, as pictures
 	path    path
 
 	on     []*Reader               // everybody who watches it

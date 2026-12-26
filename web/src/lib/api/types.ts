@@ -880,6 +880,16 @@ export interface Caps {
   dv?: boolean; // Dolby Vision
   channels?: number /* int */; // of sound that come out of it; absent means two
   tallest?: number /* int */; // the most lines it decodes smoothly, when that is more than it shows
+  /**
+   * TS: it takes a channel as the transport stream that came, with every sound track and all subtitles, and picks among
+   * them by itself. The next ones say what it can do with the picture and the sound in there; what it lacks is
+   * converted, and the rest stays.
+   */
+  ts?: boolean;
+  interlaced?: boolean; // it makes a smooth picture of interlaced video by itself
+  mpeg2?: boolean;
+  avc10?: boolean; // H.264 with 10 bits
+  mp2?: boolean; // the sound format
 }
 export interface PlayRequest {
   target: Target;
@@ -916,9 +926,18 @@ export interface Session {
   start: number /* float64 */; // where to begin, seconds; for live, seconds behind the edge
   duration?: number /* float64 */;
   live?: LiveInfo;
+  /**
+   * Audio of a channel or recording are all sound tracks that came. A screen without Caps.TS gets the one with
+   * default alone.
+   */
   audio?: model.Track[];
   text?: TextTrack[];
   quality: model.Quality;
+  /**
+   * Rate is how many different pictures a second reach this screen, of a channel or a recording: 59.94 for 1080i at 29.97, whoever
+   * weaves its fields. It is what a display should be switched to. Quality.fps is what the sender counts.
+   */
+  rate?: number /* float64 */;
   path: string; // "as is", "repackaged", "converted (GPU)", for the nerd panel
   variants?: CopyLine[];
   prev?: Card;
@@ -992,10 +1011,16 @@ export interface LiveInfo {
  */
 export interface Comes {
   quality: model.Quality;
+  rate?: number /* float64 */;
   path: string;
   line?: string;
   here?: string;
-  text?: TextTrack[]; // subtitles sent as pictures: listed, never shown
+  audio?: model.Track[];
+  /**
+   * Text are subtitles and captions as the sender names them: kind "image" for pictures (dvbsub), "text" for teletext and
+   * for captions inside the picture (cea608, cea708). None has a url; who takes the stream finds them in it.
+   */
+  text?: TextTrack[];
 }
 /**
  * Beat is POST /api/play/{id}/beat, every 5 s and on pause, seek and end.

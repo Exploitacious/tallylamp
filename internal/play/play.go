@@ -73,6 +73,7 @@ type Player struct {
 	agreed   map[model.SourceID]time.Time
 	nos      map[[2]string]no // by who asked and whose screen
 	failures map[model.SourceID]time.Time
+	fragile  map[[2]string]bool  // screens and the sources they could not decode as they come
 	began    map[[2]string]begun // by profile and film or show
 	lamps    map[string]api.Line // what each screen's lamp shows
 	bytesSec int64               // how fast films came in last
@@ -104,7 +105,7 @@ func New(d Deps, o Options) *Player {
 		d: d, o: o, log: o.Log,
 		sessions: map[string]*session{}, tokens: map[string]*session{},
 		prompts: map[string]*prompt{}, waits: map[string]*waiter{}, shown: map[string][]string{}, agreed: map[model.SourceID]time.Time{}, nos: map[[2]string]no{},
-		failures: map[model.SourceID]time.Time{}, began: map[[2]string]begun{}, lamps: map[string]api.Line{}, views: map[string]View{}, bytesSec: 3_500_000,
+		failures: map[model.SourceID]time.Time{}, fragile: map[[2]string]bool{}, began: map[[2]string]begun{}, lamps: map[string]api.Line{}, views: map[string]View{}, bytesSec: 3_500_000,
 	}
 	p.ctx, p.stop = context.WithCancel(context.Background())
 	return p

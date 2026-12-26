@@ -524,8 +524,6 @@ func (o *theirs) OpenLive(ctx context.Context, _ model.SourceID) (io.ReadCloser,
 
 func (l *fakeLive) wait() { l.wg.Wait() }
 
-func (l *fakeLive) Convert(model.SourceID) {}
-
 func (l *fakeLive) OnAir() (model.SourceID, string, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
