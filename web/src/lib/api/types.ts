@@ -169,6 +169,44 @@ export interface Screen {
   playing?: Card;
   this?: boolean;
 }
+/**
+ * ScreenConfig is GET and PUT /api/screens/{id}/config: what the app on a screen keeps for
+ * that screen (keys, player settings). The screen itself may read and write it, a grown-up
+ * any screen's. It stays when somebody else is picked there, and when the screen is signed
+ * out or removed.
+ */
+export interface ScreenConfig {
+  /**
+   * Rev changes with every write, and a write names the one it was made from. 0: none saved.
+   */
+  rev: number /* int64 */;
+  /**
+   * Config is the app's own: a JSON object of 64 KB at most. The server does not read it.
+   */
+  config: { [key: string]: unknown };
+  updated?: number /* int64 */;
+}
+/**
+ * ScreenConfigWrite is the body of PUT /api/screens/{id}/config: the settings, or the screen
+ * to copy them from.
+ */
+export interface ScreenConfigWrite {
+  rev: number /* int64 */; // as read
+  config?: { [key: string]: unknown };
+  from?: string; // "make it like the bedroom TV": a screen id
+}
+/**
+ * ScreenSetup is one entry of GET /api/screens/configs (adults): a screen whose settings can
+ * be copied.
+ */
+export interface ScreenSetup {
+  id: string;
+  name: string;
+  kind: string;
+  updated: number /* int64 */;
+  gone?: boolean; // it is not signed in anymore
+  this?: boolean;
+}
 export interface SetupRequest {
   token: string; // printed by the server at first start
   password: string;
@@ -1222,8 +1260,9 @@ export interface Stopped {
 export interface Changed {
   /**
    * "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "all" after
-   * events were missed: refetch whatever is on screen.
+   * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "config":
+   * somebody else wrote this screen's settings; "all" after events were missed: refetch
+   * whatever is on screen.
    */
   what: string;
   key?: string;

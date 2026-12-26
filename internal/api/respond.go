@@ -46,12 +46,14 @@ const (
 )
 
 // ReadJSON decodes one JSON body, bounded in size and time.
-func ReadJSON(w http.ResponseWriter, r *http.Request, v any) error {
+func ReadJSON(w http.ResponseWriter, r *http.Request, v any) error { return readJSON(w, r, v, maxBody) }
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) error {
 	rc := http.NewResponseController(w)
 	if err := rc.SetReadDeadline(time.Now().Add(bodyWait)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		return err
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	err := dec.Decode(v)
 	if err == nil {
 		if _, more := dec.Token(); more != io.EOF {

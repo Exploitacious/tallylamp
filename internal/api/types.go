@@ -8,7 +8,11 @@
 // is a sentence a person can act on.
 package api
 
-import "github.com/Exploitacious/tallylamp/internal/model"
+import (
+	"encoding/json"
+
+	"github.com/Exploitacious/tallylamp/internal/model"
+)
 
 // Error is every non-2xx body except 409 from POST /api/play, which is Conflict.
 type Error struct {
@@ -148,6 +152,37 @@ type Screen struct {
 	Online   bool   `json:"online,omitempty"`
 	Playing  *Card  `json:"playing,omitempty"`
 	This     bool   `json:"this,omitempty"`
+}
+
+// ScreenConfig is GET and PUT /api/screens/{id}/config: what the app on a screen keeps for
+// that screen (keys, player settings). The screen itself may read and write it, a grown-up
+// any screen's. It stays when somebody else is picked there, and when the screen is signed
+// out or removed.
+type ScreenConfig struct {
+	// Rev changes with every write, and a write names the one it was made from. 0: none saved.
+	Rev int64 `json:"rev"`
+	// Config is the app's own: a JSON object of 64 KB at most. The server does not read it.
+	Config  json.RawMessage `json:"config" tstype:"{ [key: string]: unknown }"`
+	Updated int64           `json:"updated,omitempty"`
+}
+
+// ScreenConfigWrite is the body of PUT /api/screens/{id}/config: the settings, or the screen
+// to copy them from.
+type ScreenConfigWrite struct {
+	Rev    int64           `json:"rev"` // as read
+	Config json.RawMessage `json:"config,omitempty" tstype:"{ [key: string]: unknown }"`
+	From   string          `json:"from,omitempty"` // "make it like the bedroom TV": a screen id
+}
+
+// ScreenSetup is one entry of GET /api/screens/configs (adults): a screen whose settings can
+// be copied.
+type ScreenSetup struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Updated int64  `json:"updated"`
+	Gone    bool   `json:"gone,omitempty"` // it is not signed in anymore
+	This    bool   `json:"this,omitempty"`
 }
 
 type SetupRequest struct {
@@ -1108,8 +1143,9 @@ type Stopped struct {
 
 type Changed struct {
 	// "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "all" after
-	// events were missed: refetch whatever is on screen.
+	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "config":
+	// somebody else wrote this screen's settings; "all" after events were missed: refetch
+	// whatever is on screen.
 	What string `json:"what"`
 	Key  string `json:"key,omitempty"`
 }

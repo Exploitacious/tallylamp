@@ -81,6 +81,9 @@ func (s *Server) editScreen(w http.ResponseWriter, r *http.Request, who Who) err
 	if err != nil {
 		return err
 	}
+	if err := s.st.RenameScreenConfig(r.Context(), d.ID, d.Name); err != nil {
+		return err
+	}
 	if d.Profile == "" {
 		s.hub.SetProfile(d.ID, "", false)
 	}

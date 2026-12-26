@@ -142,6 +142,10 @@ var Routes = []Rule{
 	{"PUT /api/screens/{id}", NeedAdult},
 	{"DELETE /api/screens/{id}", NeedAdult},
 	{"POST /api/screens/{id}/command", NeedProfile},
+	{"GET /api/screens/configs", NeedAdult},
+	{"GET /api/screens/{id}/config", NeedScreen}, // its own; a grown-up any (screens.go)
+	{"PUT /api/screens/{id}/config", NeedScreen},
+	{"DELETE /api/screens/{id}/config", NeedScreen},
 
 	{"GET /api/house", NeedAdult},
 	{"PUT /api/house", NeedAdult},

@@ -79,6 +79,10 @@
 | POST `/api/prompts/{id}` P | {option} | 204 |
 | GET `/api/screens` P; PUT, DELETE `/api/screens/{id}` | {name} | []Screen |
 | POST `/api/screens/{id}/command` P | Command | 204 |
+| GET `/api/screens/configs` A | | []ScreenSetup: the screens whose settings can be copied, also ones that are signed out |
+| GET `/api/screens/{id}/config` | | ScreenConfig: what the app on that screen keeps for it. A screen its own, a grown-up any (403 `other_screen`) |
+| PUT `/api/screens/{id}/config` | ScreenConfigWrite | ScreenConfig; 409 `changed` when somebody else wrote since that `rev`, 413 `too_big` over 64 KB |
+| DELETE `/api/screens/{id}/config` | | 204; forgets them, as for a screen that is gone for good |
 | GET, PUT `/api/house` A | House; a field left out stays as it is | House |
 | POST `/api/house/refresh` A | | 202 |
 | POST `/api/house/password` A | PasswordChange | PasswordChanged; `signOut` ends every other screen's sign-in and takes all keys back; 401 `bad_password`, and a wait after five wrong ones |
@@ -123,6 +127,15 @@ Playing, in detail:
   its `target`. `title` never repeats that the place is saved; `saved` says it.
 - `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.
+
+A screen's own settings:
+
+- `config` is a JSON object of 64 KB at most that only the app reads; the server keeps it as it came, apart from spaces.
+- `rev` changes with every write and is never used twice. A write names the `rev` it was made from, 0 when there were none; when that is not the one there
+  is, nothing is written (409 `changed`) and the app reads them again. A screen that is open hears of another's write by `changed` with `what: "config"`.
+- They belong to the screen, not to a person: they stay when somebody else is picked there, and when the screen is signed out or removed. A box that is
+  paired again is a new screen with an empty set; `PUT` with `{"rev": 0, "from": "<screen id>"}` makes it like another, also like the one it was before.
+  Export and import carry them.
 
 Getting to a picture, in detail:
 

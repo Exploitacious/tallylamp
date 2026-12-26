@@ -1,0 +1,81 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+// ErrStale means that somebody else wrote since what the writer holds was read.
+var ErrStale = errors.New("store: changed since it was read")
+
+// ScreenConfig is what the app on one screen keeps for it.
+type ScreenConfig struct {
+	Screen  string
+	Name    string // of the screen
+	Kind    string
+	Rev     int64
+	Body    string // a JSON object, as the app wrote it
+	Updated int64
+	Gone    bool // the screen is not signed in (set by ScreenConfigs)
+}
+
+// ScreenConfig reads one screen's settings; ErrNotFound when it never saved any.
+func (s *Store) ScreenConfig(ctx context.Context, screen string) (ScreenConfig, error) {
+	c := ScreenConfig{Screen: screen}
+	err := s.row(ctx, "SELECT name, kind, rev, body, updated FROM screen_config WHERE screen = ?", []any{screen},
+		&c.Name, &c.Kind, &c.Rev, &c.Body, &c.Updated)
+	return c, err
+}
+
+// ScreenConfigs lists whose settings are kept, without the settings, last written first.
+func (s *Store) ScreenConfigs(ctx context.Context) ([]ScreenConfig, error) {
+	var out []ScreenConfig
+	err := s.query(ctx, func(r *sql.Rows) error {
+		var c ScreenConfig
+		if err := r.Scan(&c.Screen, &c.Name, &c.Kind, &c.Updated, &c.Gone); err != nil {
+			return err
+		}
+		out = append(out, c)
+		return nil
+	}, `SELECT c.screen, COALESCE(d.name, c.name), COALESCE(d.kind, c.kind), c.updated, d.id IS NULL
+		FROM screen_config c LEFT JOIN devices d ON d.id = c.screen ORDER BY c.updated DESC, c.screen`)
+	return out, err
+}
+
+// SaveScreenConfig writes a screen's settings over the revision the writer read, 0 when there
+// were none; ErrStale when that is not the one there is. It returns them as they are now.
+func (s *Store) SaveScreenConfig(ctx context.Context, c ScreenConfig, over int64) (ScreenConfig, error) {
+	now := s.now()
+	// A clock that was set back must not bring a revision back that somebody may still hold.
+	c.Rev, c.Updated = max(over+1, now.UnixMilli()), now.Unix()
+	var n int64
+	var err error
+	if over == 0 {
+		n, err = s.exec(ctx, `INSERT INTO screen_config (screen, name, kind, rev, body, updated) VALUES (?, ?, ?, ?, ?, ?)
+			ON CONFLICT (screen) DO NOTHING`, c.Screen, c.Name, c.Kind, c.Rev, c.Body, c.Updated)
+	} else {
+		n, err = s.exec(ctx, "UPDATE screen_config SET name = ?, kind = ?, rev = ?, body = ?, updated = ? WHERE screen = ? AND rev = ?",
+			c.Name, c.Kind, c.Rev, c.Body, c.Updated, c.Screen, over)
+	}
+	switch {
+	case err != nil:
+		return ScreenConfig{}, fmt.Errorf("store: a screen's settings: %w", err)
+	case n == 0:
+		return ScreenConfig{}, ErrStale
+	}
+	return c, nil
+}
+
+// RenameScreenConfig keeps the name a screen goes by with its settings, for when it is gone.
+func (s *Store) RenameScreenConfig(ctx context.Context, screen, name string) error {
+	_, err := s.exec(ctx, "UPDATE screen_config SET name = ? WHERE screen = ?", name, screen)
+	return err
+}
+
+// DeleteScreenConfig forgets a screen's settings; there may be none.
+func (s *Store) DeleteScreenConfig(ctx context.Context, screen string) error {
+	_, err := s.exec(ctx, "DELETE FROM screen_config WHERE screen = ?", screen)
+	return err
+}

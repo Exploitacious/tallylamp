@@ -232,6 +232,7 @@ func New(c Config) (*Server, error) {
 	s.accountRoutes()
 	s.libraryRoutes()
 	s.houseRoutes()
+	s.screenRoutes()
 	s.householdRoutes()
 	s.dataRoutes()
 	s.outsideRoutes()
