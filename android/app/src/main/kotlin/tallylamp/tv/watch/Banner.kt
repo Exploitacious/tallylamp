@@ -20,10 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.house.Good
+import tallylamp.core.keys.Action
+import tallylamp.core.keys.Key
+import tallylamp.core.keys.Place
+import tallylamp.core.keys.Press
 import tallylamp.core.settings.All
 import tallylamp.core.settings.When
 import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.Heard
+import tallylamp.core.watch.Shows
 import tallylamp.core.watch.Times
 import tallylamp.core.watch.factsOf
 import tallylamp.core.wire.Card
@@ -102,7 +107,8 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
             if (said.title.isEmpty() && card.kind != "event") Words("No listings", Modifier.padding(top = space.s4), type.body, tones.overInk2)
             if (said.to > said.from) {
                 Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
-                    Words(times.range(said.from, said.to), style = type.body, color = tones.overInk)
+                    val day = times.day(said.from, LocalNow.current).takeIf { here && it != "Today" && said.to < LocalNow.current }
+                    Words(listOfNotNull(day, times.range(said.from, said.to)).joinToString(", "), style = type.body, color = tones.overInk)
                     Passed((at - said.from).toFloat() / (said.to - said.from), tones.bar(said.hue).mark, Modifier.width(200.dp), 4.dp)
                     Words(if (at >= said.to) "Over" else Times.left((said.to - at).toDouble()), style = type.body, color = tones.overInk2)
                     if (said.sub.isNotEmpty()) Words(said.sub, Modifier.weight(1f, fill = false), type.body, tones.overInk2)
@@ -117,7 +123,22 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
             if (said.next.isNotEmpty()) Words("Next: ${said.next}" + if (said.to > 0) ", ${times.clock(said.to)}" else "", Modifier.padding(top = space.s4), type.small, tones.overInk2)
             else if (said.to > 0) Words(" ", Modifier.padding(top = space.s4), type.small)
         }
-        AtTheRight(s.takeIf { here && it.tuning == null }, tv, times)
+        Column(horizontalAlignment = Alignment.End) {
+            AtTheRight(s.takeIf { here && it.tuning == null }, tv, times)
+            if (here && desk.over.shows == Shows.BANNER) WayBack(s, card)
+        }
+    }
+}
+
+/** After a change: which channel one key leads back to, for as long as the banner is there. */
+@Composable
+private fun WayBack(s: TunerState, card: Card) {
+    val back = s.previous?.takeIf { it.key != card.key } ?: return
+    val settings by LocalTv.current.settings.state.collectAsState()
+    val byRight = settings.keys.action(Place.WATCHING, Key.RIGHT, Press.SHORT) == Action.CHANNEL_LAST
+    Row(Modifier.padding(top = look.space.s8).widthIn(max = 200.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
+        Words("Back to ${back.title}", Modifier.weight(1f, fill = false), look.type.small, look.tones.overInk2)
+        if (byRight) Drawing(Icon.RIGHT, size = 12.dp, color = look.tones.overInk2)
     }
 }
 

@@ -11,11 +11,13 @@ import org.junit.Test
 import org.junit.runners.MethodSorters
 import tallylamp.core.house.Good
 import tallylamp.core.pages.Page
+import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
 import tallylamp.core.watch.After
 import tallylamp.core.watch.BarRow
 import tallylamp.core.watch.Shows
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.Program
 import tallylamp.core.wire.Target
 
 /** A film and an episode with the remote: the arrows skip, OK brings the time bar, the next episode comes, and at the end nobody sits before a black screen. */
@@ -160,16 +162,34 @@ class WatchFilmTest {
         Hands.press(KEYCODE_BACK)
     }
 
+    /** A program that is over, on a channel with an archive. */
+    private fun past(): Pair<Card, Program> = runBlocking {
+        val now = System.currentTimeMillis() / 1000
+        for (c in Evening.channels) {
+            val d = (Evening.hub.client.channel(c.key) as Good).value
+            if (d.channel.catchup > 0) d.schedule.lastOrNull { it.e < now - 2400 && it.e - it.s < 4000 }?.let { return@runBlocking c to it }
+        }
+        error("no channel here has an archive")
+    }
+
+    @Test
+    fun e_whatIsOverRollsOnOrSleeps() {
+        val (card, p) = past()
+        // Near its end, so that nobody waits for half an hour.
+        plays(Target(card.key, start = p.e - 40, stop = p.e))
+        Evening.alone()
+        Hands.until("the program after it, and nobody is asked", 90_000) { state.phase == Phase.PLAYING && state.program != null && state.program!!.s >= p.e }
+        assertEquals(card.key, state.card?.key)
+        assertEquals("nothing lies in the way", After.Nothing, desk.after)
+
+        plays(Target(card.key, start = p.e - 40, stop = p.e))
+        Hands.onMain { desk.sleepsWithThis() }
+        Hands.until("who wanted to sleep then does", 90_000) { state.card == null && desk.slept != null }
+    }
+
     @Test
     fun d_somethingFromThePastAndBackToNow() {
-        val now = System.currentTimeMillis() / 1000
-        val (card, p) = runBlocking {
-            for (c in Evening.channels) {
-                val d = (Evening.hub.client.channel(c.key) as Good).value
-                if (d.channel.catchup > 0) d.schedule.lastOrNull { it.e < now - 600 && it.e - it.s < 4000 }?.let { return@runBlocking c to it }
-            }
-            error("no channel here has an archive")
-        }
+        val (card, p) = past()
         plays(Target(card.key, start = p.s, stop = p.e))
         Hands.sees(p.t)
         Hands.shot("f13-from-the-past")
@@ -180,6 +200,13 @@ class WatchFilmTest {
         Hands.shot("f14-its-line")
         Hands.press(KEYCODE_BACK)
         assertEquals("the bar first", Shows.NOTHING, desk.over.shows)
+
+        // Over the border into the program before: the banner says so, for who wants that.
+        Hands.onMain { tv.settings.choose(All.Banner.onProgram, true) }
+        Hands.onMain { Evening.hub.tuner.seek(p.s - 120.0) }
+        Hands.until("another program", 60_000) { state.phase == Phase.PLAYING && state.program != null && state.program!!.s != p.s }
+        assertEquals("a new program shows the banner", Shows.BANNER, desk.over.shows)
+        Evening.alone()
         Hands.press(KEYCODE_BACK)
         Hands.until("then what is on now, on the same channel") { state.place.live?.ends == 0L && state.card?.key == card.key }
         assertEquals(Page.Watching, tv.pages.top)

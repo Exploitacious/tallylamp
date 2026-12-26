@@ -790,6 +790,8 @@ class WatchDesk(private val tv: Tv) {
         if (next == had) return
         after = next
         if (next is After.Offer && had !is After.Offer) offeredAt = BoxClock.now
+        // Whoever wanted to sleep when this is over does not want the one after it. The next one would be on before the timer had looked again.
+        if (next is After.RollsOn && sleep is SleepAt.End) return over()
         if (next is After.RollsOn) return if (next.next != null) tuner?.next(taken = false) ?: Unit else tuner?.toLive() ?: Unit
         val counts = next is After.Offer && next.counts || next is After.Over && next.counts
         val goesOn = counts && counting?.isActive == true && next is After.Over // the credits ran out under the card

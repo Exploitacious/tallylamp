@@ -219,4 +219,29 @@ class WatchZapTest {
         assertNull(desk.list)
         assertEquals(Page.Watching, tv.pages.top)
     }
+
+    @Test
+    fun i_largeWordsAndWideMargins() {
+        val bare = generateSequence(a) { Evening.hub.lineup.value!!.beside(it.key, 1) }.take(200).firstOrNull { it.on == null && it.kind == "channel" }
+        Hands.onMain {
+            tv.settings.choose(All.Look.text, tallylamp.core.settings.Size.LARGE)
+            tv.settings.choose(All.ThisTv.sides, 4)
+            tv.settings.choose(All.ThisTv.ends, 4)
+        }
+        Evening.watch(b)
+        Evening.watch(a)
+        Evening.alone()
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.shot("z20-large-recents")
+        Hands.press(KEYCODE_DPAD_UP)
+        Hands.shot("z21-large-time")
+        Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
+        Hands.shot("z22-large-buttons")
+        Evening.alone()
+        if (bare != null) {
+            Hands.onMain { tv.watch(bare) }
+            Hands.sees("No listings")
+            Hands.shot("z23-no-listings")
+        }
+    }
 }

@@ -108,7 +108,9 @@ private val PILL = 116.dp
 @Composable
 private fun LivePill(s: TunerState, focus: Boolean, can: Boolean) {
     val tones = look.tones
-    val say = if (can) "${Times.span(s.place.behind)} behind" else "Live"
+    // Of something from the past nobody asks how many hours it is behind.
+    val past = (s.place.live?.ends ?: 0L) > 0
+    val say = if (!can) "Live" else if (past) "Back to live" else "${Times.span(s.place.behind)} behind"
     Box(
         Modifier.has(focus, "Live").ring(focus, ROUND / 2).size(PILL, ROUND).background(if (focus) tones.glass3 else if (can) tones.glass2 else Color.Transparent, CircleShape), Alignment.Center,
     ) {
