@@ -156,6 +156,7 @@ type View struct {
 	Away    bool        // outside the house network
 	Safe    bool        // it could not decode the last attempt: convert
 	Wish    copies.Wish // what the person prefers, for channels
+	Still   *int        // as in api.PlayRequest
 }
 
 // Live is the reel, with what the player needs beyond model.Reel. The context

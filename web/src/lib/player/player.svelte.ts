@@ -18,6 +18,7 @@ import type {
 } from '../api/types';
 import type { FilmStatus, Program } from '../api/model';
 import { clock } from '../clock.svelte';
+import { look } from '../look.svelte';
 import {
   Awake,
   clearMediaSession,
@@ -396,6 +397,7 @@ class Player {
           ...(last ? { last } : {}),
           ...(opts.again ? { again: true, ...(this.#last ? { ago: this.#since(this.#last) } : {}) } : {}),
           ...(this.#safe === target.key ? { safe: true } : {}),
+          ...(look.still !== undefined ? { still: look.still } : {}),
         },
         { signal: stop.signal, deadline: asks ? ASK + 30_000 : 40_000 },
       );

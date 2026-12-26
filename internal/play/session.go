@@ -400,7 +400,7 @@ func (p *Player) tend(now time.Time) {
 		alone := len(p.onSource(s.src)) == 1 && !(isRecording && recording.Channel == s.playing().channel)
 		if s.item.way == wayLive && paused && now.Sub(s.pausedAt) >= askPaused && alone {
 			there = append(there, s)
-		} else if !paused && now.Sub(s.touchAt) >= untouched {
+		} else if !paused && s.still > 0 && now.Sub(s.touchAt) >= s.still {
 			still = append(still, s)
 		}
 	}

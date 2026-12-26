@@ -128,6 +128,9 @@ Playing, in detail:
 - `LiveInfo.ends` is set while something from the past is replayed: where it is over. A moment between `edge` and `ends` is still coming in; wait for it, or POST `seek`.
 - `Beat.chose` says once which sound or subtitle language somebody picked. It comes back as `Session.choice` for every episode of that show, or for that
   film or channel.
+- "Still watching?" is asked when nobody has touched the player for `Prefs.stillHours` (1 to 8, 0 never; 4 unless somebody chose), or for
+  `PlayRequest.still` when the screen has a choice of its own, which the app keeps in its settings and sends with every play. A new session starts the
+  count again, the next episode included.
 - `Beat.seq` begins at 1 with each session. A beat that was overtaken by a later one changes nothing.
 - When another app took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back). Send the option's `id` as `choice` with
   its `target`. `title` never repeats that the place is saved; `saved` says it.

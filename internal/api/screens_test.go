@@ -153,3 +153,24 @@ func TestBootNamesTheScreensLastChannels(t *testing.T) {
 		t.Errorf("a child's: %v", got)
 	}
 }
+
+func TestStillWatchingIsAPreference(t *testing.T) {
+	w := newWorld(t, false)
+	tok, _ := w.screen(w.sam.ID)
+	prefs := func() Prefs { return decode[Prefs](t, w.do("GET", "/api/prefs", tok, nil)) }
+	if p := prefs(); p.StillHours != 4 {
+		t.Errorf("unless somebody chose: %d", p.StillHours)
+	}
+	for _, bad := range []string{`{"stillHours":9}`, `{"stillHours":-1}`} {
+		want(t, w.do("PUT", "/api/prefs", tok, bad), 400, "bad_request")
+	}
+	want(t, w.do("PUT", "/api/prefs", tok, `{"stillHours":0}`), 200, "")
+	if p := prefs(); p.StillHours != 0 {
+		t.Errorf("never: %d", p.StillHours)
+	}
+	// Saving something else leaves it.
+	want(t, w.do("PUT", "/api/prefs", tok, `{"theme":"black"}`), 200, "")
+	if p := prefs(); p.StillHours != 0 {
+		t.Errorf("after another change: %d", p.StillHours)
+	}
+}

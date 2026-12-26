@@ -271,3 +271,14 @@ func TestTheHousesSettings(t *testing.T) {
 		t.Errorf("a kid reads the settings: %d", rec.Code)
 	}
 }
+
+// A screen's own choice of when "Still watching?" is asked is one of the hours there are.
+func TestAScreensStillWatchingHours(t *testing.T) {
+	h := newKidsHouse(t)
+	for _, bad := range []string{`9`, `-1`} {
+		body := `{"target":{"key":"c:us:harbor-toons"},"caps":{},"still":` + bad + `}`
+		if rec := h.do("POST", "/api/play", "sam", body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Still watching") {
+			t.Errorf("still %s: %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+}

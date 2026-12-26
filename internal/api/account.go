@@ -475,7 +475,7 @@ func ReadPrefs(ctx context.Context, st *store.Store, profile string) (Prefs, err
 		return Prefs{}, err
 	}
 	p := Prefs{Theme: "dark", Density: "auto", Languages: house.Languages, Subtitles: "auto", SubtitlesWhen: "always", Picture: "best", Sound: "surround", SubtitleSize: 100, SubtitleBack: "box",
-		AutoNext: true, SkipBack: 10, SkipAhead: 30, Follow: "read"}
+		AutoNext: true, SkipBack: 10, SkipAhead: 30, Follow: "read", StillHours: DefaultStillHours}
 	if len(p.Languages) == 0 {
 		p.Languages = []string{"en"}
 	}
@@ -517,6 +517,8 @@ func checkPrefs(p Prefs) error {
 		return badRequest("That subtitle background doesn't exist.")
 	case p.SkipBack < 5 || p.SkipBack > 120 || p.SkipAhead < 5 || p.SkipAhead > 600:
 		return badRequest("Skip back takes 5 to 120 seconds and skip ahead 5 to 600.")
+	case p.StillHours < 0 || p.StillHours > MaxStillHours:
+		return badRequest("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
 	case len(p.HomeRows) > 40 || slices.ContainsFunc(p.HomeRows, func(r string) bool { return len(r) > 80 }):
 		return badRequest("That is too many home rows.")
 	}

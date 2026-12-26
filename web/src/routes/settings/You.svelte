@@ -1,6 +1,7 @@
 <script lang="ts">
   import { data, session } from '../../lib/api';
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
+  import { stillChoices } from '../../lib/format/still';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
   import ThemePicker from './ThemePicker.svelte';
@@ -183,6 +184,17 @@
       note="Starts playing as soon as Tallylamp opens, when the line is free"
       onchange={(resumeLive) => set({ resumeLive })}
     />
+  </Item>
+  <Item id="still">
+    <Select
+      label="Still watching?"
+      value={String(p.stillHours)}
+      options={stillChoices}
+      onchange={(v) => set({ stillHours: Number(v) })}
+    />
+    <p class="t-small ink-2">
+      Asked when nobody has pressed anything for that long, and it stops unless somebody answers.
+    </p>
   </Item>
   <Item id="spoilers">
     <Switch

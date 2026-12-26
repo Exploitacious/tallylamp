@@ -159,6 +159,9 @@ type Prefs struct {
 	Spoilers      bool     `json:"spoilers"`   // true: show scores and results in names
 	HomeRows      []string `json:"homeRows,omitempty"`
 	Clock24       bool     `json:"clock24"`
+	// StillHours is after how long without anybody touching the player it asks "Still
+	// watching?": 1 to 8 hours, 0 never. A screen may choose its own (PlayRequest.Still).
+	StillHours int `json:"stillHours"`
 }
 
 // ProfileRequest is the body of POST and PUT /api/profiles.
@@ -891,6 +894,13 @@ type Caps struct {
 	Tallest   int  `json:"tallest,omitempty"`  // the most lines it decodes smoothly, when that is more than it shows
 }
 
+// DefaultStillHours is when "Still watching?" is asked unless somebody chose otherwise, and
+// MaxStillHours the longest that can be chosen.
+const (
+	DefaultStillHours = 4
+	MaxStillHours     = 8
+)
+
 type PlayRequest struct {
 	Target   Target `json:"target"`
 	Caps     Caps   `json:"caps"`
@@ -908,6 +918,9 @@ type PlayRequest struct {
 	// Last is the last beat of Replace. It is taken in before anything else, so the place
 	// is saved whatever becomes of this request.
 	Last *Beat `json:"last,omitempty"`
+	// Still is this screen's own choice of when to ask "Still watching?", in hours, 0 never; it
+	// is sent with every play. Absent: the person's (Prefs.StillHours).
+	Still *int `json:"still,omitempty"`
 }
 
 // Session is 200 from POST /api/play.

@@ -147,6 +147,7 @@ const PREFS: Prefs = {
   skipBack: 10,
   skipAhead: 30,
   resumeLive: false,
+  stillHours: 4,
   spoilers: false,
   clock24: false,
 };

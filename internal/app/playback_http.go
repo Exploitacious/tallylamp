@@ -116,6 +116,9 @@ func (p *Playback) postPlay(w http.ResponseWriter, r *http.Request, who api.Who)
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
 	}
+	if in.Still != nil && (*in.Still < 0 || *in.Still > api.MaxStillHours) {
+		return bad("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
+	}
 	s, c, err := p.play.Play(r.Context(), who.Viewer(), who.Away, in)
 	return played(w, r, s, c, err)
 }

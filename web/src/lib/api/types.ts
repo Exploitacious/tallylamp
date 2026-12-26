@@ -180,6 +180,11 @@ export interface Prefs {
   spoilers: boolean; // true: show scores and results in names
   homeRows?: string[];
   clock24: boolean;
+  /**
+   * StillHours is after how long without anybody touching the player it asks "Still
+   * watching?": 1 to 8 hours, 0 never. A screen may choose its own (PlayRequest.Still).
+   */
+  stillHours: number /* int */;
 }
 /**
  * ProfileRequest is the body of POST and PUT /api/profiles.
@@ -985,6 +990,16 @@ export interface Caps {
   channels?: number /* int */; // of sound that come out of it; absent means two
   tallest?: number /* int */; // the most lines it decodes smoothly, when that is more than it shows
 }
+/**
+ * DefaultStillHours is when "Still watching?" is asked unless somebody chose otherwise, and
+ * MaxStillHours the longest that can be chosen.
+ */
+export const DefaultStillHours = 4;
+/**
+ * DefaultStillHours is when "Still watching?" is asked unless somebody chose otherwise, and
+ * MaxStillHours the longest that can be chosen.
+ */
+export const MaxStillHours = 8;
 export interface PlayRequest {
   target: Target;
   caps: Caps;
@@ -1006,6 +1021,11 @@ export interface PlayRequest {
    * is saved whatever becomes of this request.
    */
   last?: Beat;
+  /**
+   * Still is this screen's own choice of when to ask "Still watching?", in hours, 0 never; it
+   * is sent with every play. Absent: the person's (Prefs.StillHours).
+   */
+  still?: number /* int */;
 }
 /**
  * Session is 200 from POST /api/play.

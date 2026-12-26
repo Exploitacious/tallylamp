@@ -93,7 +93,8 @@ screens are offered, and Android installs an update only when it is signed with 
 Playing something gives that screen an address under `/m/` holding a 192-bit random token. **The token is the only
 permission:** it works without the cookie, so that a TV or AirPlay can fetch it. It dies when that playback ends, after
 30 seconds without a beat or a request, when the screen signs out or is removed, and after four hours with nobody
-touching the player unless somebody answers "Still watching?". Anybody who learns the address while it lives can watch
+touching the player unless somebody answers "Still watching?" (a person or a screen can choose 1 to 8 hours, or never,
+which leaves the other limits). Anybody who learns the address while it lives can watch
 that playback. Over plain HTTP, somebody listening on the network can learn it.
 
 ## The provider's data

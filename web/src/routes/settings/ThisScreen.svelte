@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError, house, notices, session } from '../../lib/api';
+  import { stillChoices } from '../../lib/format/still';
   import { look } from '../../lib/look.svelte';
   import { push, type Told } from '../../lib/push.svelte';
   import { Button, Field, Select, Switch } from '../../lib/ui';
@@ -88,6 +89,19 @@
         checked={push.state === 'on'}
         disabled={push.state !== 'on' && push.state !== 'off'}
         onchange={(on) => void (on ? push.turnOn() : push.turnOff())}
+      />
+    </Item>
+  </section>
+{/if}
+{#if adult}
+  <section>
+    <h2 class="t-head">Playing here</h2>
+    <Item id="still-screen">
+      <Select
+        label="Still watching? on this screen"
+        value={look.still === undefined ? 'person' : String(look.still)}
+        options={[{ value: 'person', label: 'As each person chose' }, ...stillChoices]}
+        onchange={(v) => look.setStill(v === 'person' ? undefined : Number(v))}
       />
     </Item>
   </section>

@@ -27,6 +27,9 @@ var (
 )
 
 // home is a whole house around a Player: a real line, and fakes for the rest.
+// untouched is when a house that chose nothing asks "Still watching?".
+const untouched = api.DefaultStillHours * time.Hour
+
 type home struct {
 	t     *testing.T
 	p     *Player
@@ -378,7 +381,7 @@ func (s *fakeStore) SetSetting(_ context.Context, name string, v any) error {
 
 func newStore() *fakeStore {
 	return &fakeStore{
-		prefs: api.Prefs{Languages: []string{"en"}}, places: map[string]Place{}, sittings: map[string]Sitting{},
+		prefs: api.Prefs{Languages: []string{"en"}, StillHours: api.DefaultStillHours}, places: map[string]Place{}, sittings: map[string]Sitting{},
 		measured: map[model.SourceID]model.Quality{}, tracks: map[string]api.TracksChoice{}, settings: map[string]string{},
 	}
 }
