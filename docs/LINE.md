@@ -48,6 +48,7 @@ Names in *italics* are filled in.
 | Same, but the channel has catch-up | Nobody is asked; it is fetched later | On the recording: "Will be fetched from catch-up when nobody is watching" |
 | Same, and the line brings in a movie | Nobody is asked: it gives way within minutes | none |
 | Same, by another app | Adults' screens are asked | "*Jeopardy* records at 7:00 but *the living room TV* has the line." **Record it** ("Stops *the living room TV*") · **Skip**. A closed app gets the same as a notification |
+| Either of these, for something on a channel the house locked | The same screens. Where nobody typed the PIN, and in every notification, it has no name | "A recording starts at 7:00 but *the living room TV* has the line." "A recording starts at 7:00. You're watching *ESPN*." |
 | A *must have* recording takes the line | They are told | "Recording *Jeopardy* on *ABC* now. Your place is saved." |
 | *Living room TV* takes the line from a recording, and the channel has catch-up | It goes on when the TV is done; what is missing is fetched later | On the recording: "*Living room TV* has the line. What is missing is fetched from the archive afterwards." |
 | Same, without catch-up | It goes on when the TV is done, and the hole stays | On the recording: "Misses 12 minutes after 10 minutes. *Living room TV* had the line." |

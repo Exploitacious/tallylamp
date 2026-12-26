@@ -24,12 +24,12 @@
 | GET `/api/stream` | | server-sent events |
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
-| GET `/api/guide` P | scope, offset, limit, from, hours, q, sort, all | GuideWindow |
+| GET `/api/guide` P | scope, offset, limit, from, hours, q, names, sort, all | GuideWindow |
 | GET `/api/guide/place` P | channel or number; scope, from, hours, q, sort, all | GuidePlace: the row a channel is on in that list, for a jump; 404 when it is not in it |
 | PUT `/api/scopes/{id}` P | ScopeChoice | 204; how this person sorts a list, the order they made by hand, and whether it is in their rail |
 | GET, PUT `/api/groups` S | GroupRules; a field left out stays as it is | Groups: every list that is the house's, in its order |
 | POST `/api/groups/preview` S | GroupRules | []GroupName: how the provider's groups would read |
-| POST `/api/groups` S; PUT, DELETE `/api/groups/{id}` S | GroupChange | Group. DELETE takes a group of the house away, and gives any other its own name back |
+| POST `/api/groups` S; PUT, DELETE `/api/groups/{id}` S | GroupChange | Group. DELETE takes a group of the house away, and gives any other its own name back and takes its lock off, also one the provider no longer has (`gone`) |
 | GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | | ChannelDetail |
 | PUT, DELETE `/api/channels/{key}` S | ChannelChange, any part of it | ChannelsChanged; DELETE gives back everything the house changed about it |
@@ -83,7 +83,7 @@
 | DELETE `/api/series/{id}` A | | 204 (ends a series; what was recorded stays) |
 | POST `/api/play` P | PlayRequest | Session, or 409 Conflict |
 | POST `/api/play/{id}/beat` P | Beat | BeatReply; `stopped` says who ended a session that is over, and then it is not to be opened again unasked |
-| POST `/api/play/{id}/seek` P | {start} live moment outside the current window | Session |
+| POST `/api/play/{id}/seek` P | {start} live moment outside the current window | Session; what a PIN opened goes on, also when its time is over |
 | DELETE `/api/play/{id}` P | also accepts POST with `?end=1` for sendBeacon | 204 |
 | GET `/api/line` P | | Line. With no screen open the engine is asked first, for up to 2 s, when the last look is older than 6 s |
 | POST `/api/line/stop` A | {holder} the Line's holder id | 204, or 409 when it changed |
@@ -220,7 +220,7 @@ Getting to a picture, in detail:
 Browsing, in detail:
 
 - `/api/guide`: `scope` defaults to `mine`; `from` to the last half hour, `hours` to 4 (48 at most), `limit` to 30 (100 at most). `q` keeps channels whose name,
-  call sign, network, city or number matches, then those showing a matching program inside the window. The scope `hidden` lists what this person hid, so it can be
+  call sign, network, city or number matches, then those showing a matching program inside the window; `names=1` leaves the second out. The scope `hidden` lists what this person hid, so it can be
   brought back; `/api/scopes` names it when there is something in it. An event slot's row is made from its name.
 - The scope `all` is every channel of the house in number order, but for event slots and channels for adults. Like every list of the house's own (the lineup,
   genres, countries, the provider's groups), it leaves out what the person hid and, but for the groups, channels in languages they do not follow; `all=1`
@@ -291,22 +291,26 @@ What a household changes, in detail. It is kept by the key of a channel and laid
 
 - **One route.** `PUT /api/channels/{key}` takes any part: `{"name": "News One", "shift": -30}`. What is left out stays, an empty name or logo and a 0 are the lists' own again. `POST /api/channels/edit` does the
   same for many: `keys`, or `where` for a list as the guide has it for whoever asks, with `into` and `outOf` for groups of the house, own lists and `fav`, and `reset`. `try` only counts. A `number` there is
-  that of the first, and the others count on. It is all or nothing for what is checked first; an answer that is an error has changed nothing.
+  that of the first, and the others count on. It is all or nothing: an answer that is an error has changed nothing. `where.q` looks at names, call signs, networks, cities and numbers, never at what is on, or it would be other channels by the time
+  somebody has read the list and pressed: show that list with `names=1`.
 - **Numbers.** An own number wins. The channel that had it by itself gets the one that has become free, everybody else keeps theirs, and `say` and `moved` tell it. An own number that another channel is given is
-  gone from the first. `/api/tune` and `sort=numbers` go by them at once.
-- **Logos.** `logo` is `none`, the key of another channel (what that one has in the lists), or an address: the server fetches it once, like everything a stranger's address leads to, makes it small, keeps it in its database,
-  and never asks there again. `ChannelEdit.logo` then says `own`.
+  gone from the first. Where the provider has one number twice, the others that have it get the next one that is free. `/api/tune` and `sort=numbers` go by them at once.
+- **Logos.** `logo` is `none`, the key of another channel (what that one has in the lists), or an address: the server fetches it once, makes it small, keeps it in its database,
+  and never asks there again. The address is one a grown-up typed, so it may be inside the house, as that of a guide may: a picture on the own NAS works. Nothing else inside is reached by it, not after a redirect either. `ChannelEdit.logo` then says `own`.
 - **`shift`** is in minutes and comes on top of the shift that was found out (`ChannelGuide.shift`). `bare=1` in `/api/guide` lists the channels without any listings.
 - **Groups.** `GroupRules.clean` words the provider's names ("USA | SPORTS HD" is "Sports HD"), `strip` takes other beginnings away; two that would read alike keep what tells them apart. `/api/groups/preview` shows
   it before. A name given by hand wins. `Scope.was` and `Group.was` have the original. `Scope.adult` marks the provider's groups that are mostly for adults, for a client that shows them only when asked. The
-  provider's groups keep their channels: copy them to a group of the house.
+  provider's groups keep their channels: copy them to a group of the house. When the provider words a group another way, its name here and its lock go along: it is known by its channels. When it cannot be told which group it is
+  now, `Groups` still has it, with `gone`: its lock is on each of the `count` channels of it that are in other groups by then, and DELETE (or `locked: false`) takes it off.
 - **`sort`** left out of `/api/guide` is what this person chose for that list. `hand` is the order they made: what is new stands behind it. `favs=first`, `only` or `mixed` says it for one question.
   The scope `recent` has the channels they watched last. `Prefs.watchedFrom` starts the count for `watched` over.
-- **Events.** Every change of the house is `changed` with `what: "channels"`, to all screens: names, numbers, logos, locks and lists are to be read again. What is one person's comes as before (`hidden`, `lists`,
+- **Events.** Every change of the house is `changed` with `what: "channels"`, to all screens: names, numbers, logos, locks and lists are to be read again, and with them recordings, series, reminders, history, games and searches: hardly an answer has no channel in it. What is one person's comes as before (`hidden`, `lists`,
   `favorites`), and as `channels` for the order of their groups and lists. `GuideWindow.version` changes with all of it. A search finds a channel by its new name a few seconds later, and always by the old one.
 - **Bringing over.** `POST /api/bring/match` takes names or the provider's numbers one a line, an M3U playlist (every `group-title` is a list, one called favorites is that), or JSON: names, numbers, or objects with
   `name`, `stream_id`, `tvg_id`, in lists called `favorites`, `hidden`, `hidden_groups` or anything else. A row is `sure` when it is the name of a row in the lists, or when one channel alone goes by it in the household's
-  countries; a number alone counts only without a name. Everything else is `unsure`, with what it may be. The text is neither kept nor logged: a playlist holds the provider's login.
+  countries, and its `stream_id` (or the number in its address) is not that of another one here; with several that are, they count for nothing, because then the other app is numbered some other way. A `stream_id` without a name is that row. A number with nothing
+  beside it may be the number a channel has here, the one it has in the provider's list, or a row's: `sure` only when these are one channel. Everything else is `unsure`, with what it may be. `cards` have the number and the city or country: show them beside
+  a sure one too, because several channels go by one name. The text is neither kept nor logged: a playlist holds the provider's login.
 
 Locks and the PIN, in detail:
 
@@ -315,12 +319,18 @@ Locks and the PIN, in detail:
 - **What a locked channel says.** `lock: "shut"` on cards, `GuideChannel` and `Scope`: name, number and logo are there, `on`, its row and its schedule are empty, it is in no answer that is about programs, and a game that is on
   locked channels alone is in none at all. Recordings and series of it are there as "Locked". The line, other screens and the house log say that something is on, and not what. `POST /api/play`, `/program`, recording and the like answer
   403 `locked`. With `lock: "open"` it is locked and open here now.
+- **A lock outlives the lists.** A channel that is in no list for a day is as locked as before, and so are its recordings, its series and what of it was watched, yesterday's games among them. Two channels that the provider makes one keep what either
+  had, and of one that becomes several each part is locked.
+- **What else wants the hour of a recording** has no name for somebody who may not hear of it: `clash` is "Overlaps another recording". A question about a recording on a locked channel says "A recording starts at 8:00 PM" on every screen where that is
+  shut, and in every message to a phone.
 - **`POST /api/unlock`** with a grown-up's PIN opens it, for as long as the screen says (`LockRules.minutes`): 10 to 120 minutes, until the app starts again (-1), or for `key` alone for two minutes, long enough to begin (0,
-  "always ask"). What plays goes on when the time is over. Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
+  "always ask"). **What to give as `key`** is in the refusal: `{"error": {"code": "locked", "message": "...", "key": "r:12"}}`. With that the very same request is let through, whatever it was: playing, a program's page, recording, changing, keeping, stopping or
+  deleting a recording, and everything about a series. It is the channel, game or recording that was pressed, and the channel for a series; the key of the channel is good for all of its recordings too. What plays goes on when the time is over: a jump
+  (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat. Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
 - **`Boot.locks`** says it all for this screen. An app says `start=1` with the first boot after it began, and only then: that ends "until the app starts again", and where `LockRules.start` is set the answer is `state: "closed"`
   with nobody on the screen, and everything but `POST /api/unlock` with `what: "app"` is refused (403 `app_locked`).
 - **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. The same answer comes on every screen where locked things are shut, for what
-  would open them another way: taking a lock off, a new PIN, another trust for a screen, export and import. A lock can only be set while some grown-up has a PIN, and the last PIN cannot go while something is locked.
+  would open them another way: taking a lock off, a new PIN, another trust for a screen, a grown-up more or a child made one, what a child sees, taking a person away, other countries, export and import. A lock can only be set while some grown-up has a PIN, and the last PIN cannot go while something is locked.
 - Locking a channel that a shared screen is showing stops it there within a few seconds.
 
 Series, in detail. A series is a wish for a show on a channel; the matching is `internal/keep/choose.go`, whose tests are the list of cases.
