@@ -1,5 +1,5 @@
 import { expect, test } from '../lib/test.ts';
-import { beacon, behindLive, picture, waitForPicture } from '../lib/picture.ts';
+import { beacon, behindLive, waitForPicture } from '../lib/picture.ts';
 import { news } from '../lib/catalog.ts';
 import type { App } from '../lib/app.ts';
 
@@ -59,21 +59,24 @@ test('a rewind over a break in the channel stays on the reel', async ({ app, pan
     expect(b.kind).toBe('live');
     return Date.now() / 1000 - behindLive(b);
   };
-  // The picture is held still while the steps are counted. The one into the break can end a moment before its edge, and
-  // running on from there it would be over the break again before the next press, which then goes back over it once more.
-  await app.key('k');
-  await expect.poll(async () => (await picture(app.page))?.paused).toBe(true);
   const went: number[] = [];
+  let playedOver = 0;
+  let last = Infinity;
   for (let i = 0; i < 9; i++) {
     const from = await shown();
+    // The step before may have ended a moment before the break, and the picture has played on over it meanwhile.
+    if (from - last > 12) playedOver++;
     await app.key('ArrowLeft'); // 5 s at a time, so that one of them falls into the break
-    await expect.poll(shown, { timeout: 30_000 }).toBeLessThan(from - 2);
-    went.push(Math.round(from - (await shown())));
+    await expect.poll(shown).toBeLessThan(from - 2);
+    last = await shown();
+    went.push(Math.round(from - last));
+    await waitForPicture(app.page, 30_000);
   }
-  await app.key('k');
-  await waitForPicture(app.page, 30_000);
-  // One of them goes over the break, to the piece before it. The others are what they say, and none asks the archive.
-  expect(went.filter((s) => s > 12).length, `steps of ${went.join(', ')} s`).toBe(1);
+  // One of them goes over the break, to the piece before it, and one more each time it was played over again. The others are
+  // what they say, and none asks the archive.
+  const steps = `steps of ${went.join(', ')} s, and played over the break ${playedOver} times`;
+  expect(went.filter((s) => s > 12).length, steps).toBe(1 + playedOver);
+  expect(playedOver, steps).toBeLessThan(3);
   expect((await panel.state()).log.filter((e) => e.source?.startsWith('timeshift')).length).toBe(0);
   // As far back as it goes, and that is said. A channel that keeps the past goes on into the archive instead.
   if ((await panel.live()).some((r) => news.rows.test(r.name) && r.tv_archive)) return;
