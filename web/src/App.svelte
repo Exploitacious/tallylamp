@@ -2,7 +2,6 @@
   import { onMount, tick, untrack } from 'svelte';
   import { session } from './lib/api';
   import { look } from './lib/look.svelte';
-  import { openLast } from './lib/resume';
   import { Button, Wordmark } from './lib/ui';
   import Frame from './frame/Frame.svelte';
   import { router } from './router';
@@ -13,7 +12,8 @@
   async function come() {
     const home = router.at('home');
     await session.refresh(home);
-    if (!home || session.problem) return;
+    if (!home || session.problem || !session.prefs.resumeLive) return;
+    const { openLast } = await import('./lib/resume'); // only for who wants it: the first script is at its budget
     await tick(); // the router has started
     openLast(session.boot, (key) => router.go(router.href('watch', { key })));
   }

@@ -11,7 +11,7 @@ export function lastToOpen(boot: Boot | undefined): string | undefined {
 }
 
 /** Something was playing when this page was reloaded (player/memory.ts). That comes back by itself. */
-export function wasPlaying(): boolean {
+function wasPlaying(): boolean {
   try {
     return !!sessionStorage.getItem('tl-left');
   } catch {
