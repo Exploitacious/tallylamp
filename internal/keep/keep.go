@@ -407,6 +407,9 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	if !k.d.Guide.Allowed(who.Profile, r.Channel) || (r.Event != "" && !k.d.Guide.Allowed(who.Profile, r.Event)) {
 		return api.Recording{}, errKids
 	}
+	if k.shut(who, r.Channel) {
+		return api.Recording{}, play.ErrShut
+	}
 	if q.Series && !who.Adult {
 		return api.Recording{}, errKids
 	}
@@ -533,8 +536,8 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 	if err != nil {
 		return api.Recording{}, err
 	}
-	if !k.d.Guide.Allowed(who.Profile, r.Channel) {
-		return api.Recording{}, errKids
+	if err := k.mayTouch(who, r); err != nil {
+		return api.Recording{}, err
 	}
 	var refused error
 	r, err = k.change(ctx, id, func(r *Rec) {
@@ -578,8 +581,8 @@ func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Reco
 	if err != nil {
 		return api.Recording{}, err
 	}
-	if !k.d.Guide.Allowed(who.Profile, r.Channel) {
-		return api.Recording{}, errKids
+	if err := k.mayTouch(who, r); err != nil {
+		return api.Recording{}, err
 	}
 	now := time.Now()
 	early := false
@@ -745,10 +748,41 @@ func (k *Keeper) List(who model.Viewer) []api.Recording {
 	})
 	out := make([]api.Recording, 0, len(all))
 	for _, r := range all {
-		out = append(out, k.wire(r, slots[r.ID]))
+		x := k.wire(r, slots[r.ID])
+		if k.shut(who, r.Channel) && who.Opened != keyOf(r.ID) {
+			x = veiled(x)
+		}
+		out = append(out, x)
 	}
 	return out
 }
+
+// shut reports whether the house locked a channel and it is closed on this viewer's screen.
+func (k *Keeper) shut(who model.Viewer, channel string) bool {
+	w, ok := k.d.Guide.(play.Warden)
+	return ok && who.Shut && w.Shut(who, channel)
+}
+
+func (k *Keeper) mayTouch(who model.Viewer, r Rec) error {
+	switch {
+	case !k.d.Guide.Allowed(who.Profile, r.Channel):
+		return errKids
+	case k.shut(who, r.Channel):
+		return play.ErrShut
+	}
+	return nil
+}
+
+// veiled is a recording of a locked channel: that there is one, of which channel and when, and not
+// what it is.
+func veiled(r api.Recording) api.Recording {
+	c := r.Card
+	r.Card = api.Card{Key: c.Key, Kind: c.Kind, Title: sayLocked, Sub: r.Name, Logo: c.Logo, Hue: c.Hue, Starts: c.Starts, InHouse: c.InHouse, Play: c.Play, Lock: api.LockShut}
+	r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", "", "", ""
+	return r
+}
+
+const sayLocked = "Locked"
 
 func keyOf(id int64) string { return "r:" + strconv.FormatInt(id, 10) }
 

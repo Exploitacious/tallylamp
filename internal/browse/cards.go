@@ -77,7 +77,7 @@ func (v *view) card(ctx context.Context, key string) (api.Card, bool) {
 
 func (v *view) channel(i int) api.Card {
 	c := &v.s.Live.Channels[i]
-	card := api.Card{Key: c.Key, Kind: "channel", Title: c.Name, Number: c.Number, Hue: c.Hue, Fav: v.p.fav[c.Key], Play: &api.Target{Key: c.Key}}
+	card := api.Card{Key: c.Key, Kind: "channel", Title: c.Name, Number: c.Number, Hue: c.Hue, Fav: v.p.fav[c.Key], Play: &api.Target{Key: c.Key}, Lock: v.lock(i)}
 	v.logo(&card, c)
 	switch {
 	case c.Type == model.Local && c.Market != "" && !strings.Contains(c.Name, strings.TrimSuffix(c.Market, " "+lastWord(c.Market))):
@@ -89,6 +89,9 @@ func (v *view) channel(i int) api.Card {
 		card.Sub = curate.Proper(strings.TrimSpace(c.Groups[0][strings.LastIndexByte(c.Groups[0], '|')+1:]))
 	case c.Type == model.Loop:
 		card.Sub = "Around the clock"
+	}
+	if card.Lock == api.LockShut {
+		return card
 	}
 	now, next := v.s.OnNow(i, v.now)
 	now, next = v.veiled(now), v.veiled(next)
@@ -106,6 +109,25 @@ func (v *view) channel(i int) api.Card {
 		}
 	}
 	return card
+}
+
+// shut reports whether a channel is locked and closed on this screen: it is in the lists, and
+// nothing says what is on. lock is the same in the word the wire has for it.
+func (v *view) shut(i int) bool { return v.lock(i) == api.LockShut }
+
+func (v *view) lock(i int) string {
+	switch {
+	case !v.s.Live.Locked(i):
+		return ""
+	case v.who.Shut && v.s.Live.Channels[i].Key != v.who.Opened:
+		return api.LockShut
+	}
+	return api.LockOpen
+}
+
+// shutKey is shut for the key of a channel or a game.
+func (v *view) shutKey(key string) bool {
+	return v.who.Shut && key != v.who.Opened && v.s.Shut(key, v.who.Opened)
 }
 
 func lastWord(s string) string { return s[strings.LastIndexByte(s, ' ')+1:] }

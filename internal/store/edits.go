@@ -1,0 +1,511 @@
+package store
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// ---- channels, for the whole house ----
+
+// Logos a channel can have beside its own: none, that of another channel (its key), or a
+// picture the server keeps (OwnLogo and the picture's id).
+const (
+	NoLogo  = "none"
+	OwnLogo = "own:"
+)
+
+// ChannelEdit is what the house decided about a channel. What is zero is as the lists have it.
+type ChannelEdit struct {
+	Key    string
+	Name   string
+	Number int
+	Logo   string // NoLogo, a channel's key, or OwnLogo and an id
+	Shift  int64  // seconds its listings are moved by
+	Locked bool
+	Snap   Snap
+	At     int64
+}
+
+// Empty reports that nothing is different.
+func (e ChannelEdit) Empty() bool {
+	return e.Name == "" && e.Number == 0 && e.Logo == "" && e.Shift == 0 && !e.Locked
+}
+
+// ChannelChange changes some of it. What is nil stays; a zero is the lists' own again.
+type ChannelChange struct {
+	Key    string
+	Snap   Snap
+	Name   *string
+	Number *int
+	Logo   *string
+	Shift  *int64
+	Locked *bool
+}
+
+const channelEditCols = "SELECT key, name, number, logo, shift, locked, snap, at FROM channel_edits"
+
+func (e *ChannelEdit) scan(row interface{ Scan(...any) error }) error {
+	var snap string
+	err := row.Scan(&e.Key, &e.Name, &e.Number, &e.Logo, &e.Shift, &e.Locked, &snap, &e.At)
+	if err == nil {
+		e.Snap, err = decodeSnap(snap)
+	}
+	return err
+}
+
+// ChannelEdits lists what the house decided about its channels, those that are in no list just
+// now included.
+func (s *Store) ChannelEdits(ctx context.Context) ([]ChannelEdit, error) {
+	var out []ChannelEdit
+	err := s.query(ctx, func(r *sql.Rows) error {
+		var e ChannelEdit
+		err := e.scan(r)
+		out = append(out, e)
+		return err
+	}, channelEditCols+" ORDER BY key")
+	return out, err
+}
+
+// ChangeChannels changes channels, all or none. An own number belongs to one channel: whoever had
+// it loses it, and lost says who that was. A picture nobody has any more is forgotten.
+func (s *Store) ChangeChannels(ctx context.Context, list []ChannelChange) (lost []ChannelEdit, err error) {
+	err = s.tx(ctx, func(tx *sql.Tx) (err error) {
+		lost, err = s.changeChannels(ctx, tx, list)
+		return err
+	})
+	return lost, err
+}
+
+func (s *Store) changeChannels(ctx context.Context, tx *sql.Tx, list []ChannelChange) (lost []ChannelEdit, err error) {
+	for _, c := range list {
+		key := s.Resolve(c.Key)
+		had := ChannelEdit{Key: key}
+		if err := had.scan(tx.QueryRowContext(ctx, channelEditCols+" WHERE key = ?", key)); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("store: a channel's changes: %w", err)
+		}
+		e := had
+		set(&e.Name, c.Name)
+		set(&e.Number, c.Number)
+		set(&e.Logo, c.Logo)
+		set(&e.Shift, c.Shift)
+		set(&e.Locked, c.Locked)
+		if e.Number != 0 && e.Number != had.Number {
+			var other ChannelEdit
+			switch err := other.scan(tx.QueryRowContext(ctx, channelEditCols+" WHERE number = ? AND key <> ?", e.Number, key)); {
+			case errors.Is(err, sql.ErrNoRows):
+			case err != nil:
+				return nil, fmt.Errorf("store: whose number it was: %w", err)
+			default:
+				lost = append(lost, other)
+				if _, err := tx.ExecContext(ctx, "UPDATE channel_edits SET number = 0 WHERE key = ?", other.Key); err != nil {
+					return nil, fmt.Errorf("store: a channel's number: %w", err)
+				}
+			}
+		}
+		if c.Snap.Title != "" {
+			e.Snap = c.Snap
+		}
+		snap, err := encodeSnap(e.Snap)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO channel_edits (key, name, number, logo, shift, locked, snap, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			key, e.Name, e.Number, e.Logo, e.Shift, e.Locked, snap, s.now().Unix()); err != nil {
+			return nil, fmt.Errorf("store: a channel's changes: %w", err)
+		}
+	}
+	// What is as the lists have it again, a channel that lost nothing but its number among them.
+	if _, err := tx.ExecContext(ctx, "DELETE FROM channel_edits WHERE name = '' AND number = 0 AND logo = '' AND shift = 0 AND locked = 0"); err != nil {
+		return nil, fmt.Errorf("store: a channel's changes: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM pictures WHERE '"+OwnLogo+"' || id NOT IN (SELECT logo FROM channel_edits)"); err != nil {
+		return nil, fmt.Errorf("store: old pictures: %w", err)
+	}
+	return lost, nil
+}
+
+func set[T any](to *T, from *T) {
+	if from != nil {
+		*to = *from
+	}
+}
+
+// KeepPicture keeps a picture and gives it to channels as their logo, in one step: one that no
+// channel has is forgotten.
+func (s *Store) KeepPicture(ctx context.Context, id string, body []byte, list []ChannelChange) (lost []ChannelEdit, err error) {
+	logo := OwnLogo + id
+	list = slices.Clone(list)
+	for i := range list {
+		list[i].Logo = &logo
+	}
+	err = s.tx(ctx, func(tx *sql.Tx) (err error) {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO pictures (id, body, at) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING", id, body, s.now().Unix()); err != nil {
+			return fmt.Errorf("store: a picture: %w", err)
+		}
+		lost, err = s.changeChannels(ctx, tx, list)
+		return err
+	})
+	return lost, err
+}
+
+// Picture is one of the pictures the server keeps.
+func (s *Store) Picture(ctx context.Context, id string) ([]byte, error) {
+	var body []byte
+	err := s.row(ctx, "SELECT body FROM pictures WHERE id = ?", []any{id}, &body)
+	return body, err
+}
+
+// ---- groups, for the whole house ----
+
+// GroupEdit is what the house decided about one of the lists of channels that are there by
+// themselves: a provider's group, a kind of channel, a country.
+type GroupEdit struct {
+	Key    string // its scope: "group:USA | NEWS", "news"
+	Name   string // "": its own
+	Locked bool
+}
+
+// GroupEdits lists them.
+func (s *Store) GroupEdits(ctx context.Context) ([]GroupEdit, error) {
+	var out []GroupEdit
+	err := s.query(ctx, func(r *sql.Rows) error {
+		var e GroupEdit
+		err := r.Scan(&e.Key, &e.Name, &e.Locked)
+		out = append(out, e)
+		return err
+	}, "SELECT key, name, locked FROM group_edits ORDER BY key")
+	return out, err
+}
+
+// EditGroup changes one of them. What is nil stays; an empty name is its own again.
+func (s *Store) EditGroup(ctx context.Context, key string, name *string, locked *bool) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var e GroupEdit
+		err := tx.QueryRowContext(ctx, "SELECT name, locked FROM group_edits WHERE key = ?", key).Scan(&e.Name, &e.Locked)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("store: a group's changes: %w", err)
+		}
+		set(&e.Name, name)
+		set(&e.Locked, locked)
+		if e.Name == "" && !e.Locked {
+			_, err = tx.ExecContext(ctx, "DELETE FROM group_edits WHERE key = ?", key)
+		} else {
+			_, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO group_edits (key, name, locked, at) VALUES (?, ?, ?, ?)", key, e.Name, e.Locked, s.now().Unix())
+		}
+		if err != nil {
+			return fmt.Errorf("store: a group's changes: %w", err)
+		}
+		return nil
+	})
+}
+
+// HouseGroups lists the groups the house made itself, oldest first.
+func (s *Store) HouseGroups(ctx context.Context) ([]List, error) {
+	return s.lists(ctx, `SELECT l.id, l.name, i.key, i.snap FROM house_groups l LEFT JOIN house_group_items i ON i.grp = l.id
+		ORDER BY l.id, i.pos, i.key`)
+}
+
+// HouseGroupChange changes a group of the house. What is nil stays.
+type HouseGroupChange struct {
+	Name *string
+	Set  []Item // when it is not nil: its channels from now on, in this order
+	Add  []Item // behind the others, but for those it has
+	Drop []string
+}
+
+// SaveHouseGroup makes a group (id 0) or changes one, and returns its id.
+func (s *Store) SaveHouseGroup(ctx context.Context, id int64, c HouseGroupChange) (int64, error) {
+	err := s.tx(ctx, func(tx *sql.Tx) (err error) {
+		if id == 0 {
+			id, err = newHouseGroup(ctx, tx, *cmp.Or(c.Name, new(string)), s.now().Unix())
+			if err != nil {
+				return err
+			}
+		} else if err := tx.QueryRowContext(ctx, "SELECT id FROM house_groups WHERE id = ?", id).Scan(&id); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("store: a group: %w", err)
+		}
+		if c.Name != nil {
+			if _, err := tx.ExecContext(ctx, "UPDATE house_groups SET name = ? WHERE id = ?", *c.Name, id); err != nil {
+				return fmt.Errorf("store: a group's name: %w", err)
+			}
+		}
+		if c.Set != nil {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM house_group_items WHERE grp = ?", id); err != nil {
+				return fmt.Errorf("store: a group's channels: %w", err)
+			}
+		}
+		for _, key := range c.Drop {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM house_group_items WHERE grp = ? AND key = ?", id, s.Resolve(key)); err != nil {
+				return fmt.Errorf("store: a group's channels: %w", err)
+			}
+		}
+		return s.addItems(ctx, tx, "house_group_items", "grp", id, slices.Concat(c.Set, c.Add))
+	})
+	return id, err
+}
+
+func newHouseGroup(ctx context.Context, tx *sql.Tx, name string, at int64) (int64, error) {
+	res, err := tx.ExecContext(ctx, "INSERT INTO house_groups (name, created) VALUES (?, ?)", name, at)
+	if err != nil {
+		return 0, fmt.Errorf("store: a group: %w", err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return 0, fmt.Errorf("store: a group: %w", err)
+	}
+	return id, nil
+}
+
+// addItems puts channels behind those a list has. One that is there already keeps its place.
+// The names of the table and its column are constants, never input.
+func (s *Store) addItems(ctx context.Context, tx *sql.Tx, table, owner string, id int64, items []Item) error {
+	var last int
+	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(pos), -1) FROM "+table+" WHERE "+owner+" = ?", id).Scan(&last); err != nil {
+		return fmt.Errorf("store: a list's channels: %w", err)
+	}
+	for i, it := range items {
+		snap, err := encodeSnap(it.Snap)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO "+table+" ("+owner+", key, pos, snap) VALUES (?, ?, ?, ?)", id, s.Resolve(it.Key), last+1+i, snap); err != nil {
+			return fmt.Errorf("store: a list's channels: %w", err)
+		}
+	}
+	return nil
+}
+
+// DeleteHouseGroup removes a group. Its channels stay where else they are.
+func (s *Store) DeleteHouseGroup(ctx context.Context, id int64) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM group_edits WHERE key = ?", fmt.Sprintf("house:%d", id)); err != nil {
+			return fmt.Errorf("store: a group: %w", err)
+		}
+		res, err := tx.ExecContext(ctx, "DELETE FROM house_groups WHERE id = ?", id)
+		if err != nil {
+			return fmt.Errorf("store: a group: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return errors.Join(ErrNotFound, err)
+		}
+		return nil
+	})
+}
+
+// ---- one person's own lists, many channels at once ----
+
+// AddToList puts channels behind those a person's list has, and takes some out.
+func (s *Store) AddToList(ctx context.Context, profile string, id int64, add []Item, drop []string) error {
+	return s.touched(profile, s.tx(ctx, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(ctx, "SELECT id FROM lists WHERE id = ? AND profile = ?", id, profile).Scan(&id); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("store: a list: %w", err)
+		}
+		for _, key := range drop {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM list_items WHERE list = ? AND key = ?", id, s.Resolve(key)); err != nil {
+				return fmt.Errorf("store: a list's channels: %w", err)
+			}
+		}
+		return s.addItems(ctx, tx, "list_items", "list", id, add)
+	}))
+}
+
+// HideMany hides or brings back many things at once, all or none.
+func (s *Store) HideMany(ctx context.Context, profile string, items []Item, on bool) error {
+	return s.touched(profile, s.tx(ctx, func(tx *sql.Tx) error { return s.hideMany(ctx, tx, profile, items, on) }))
+}
+
+func (s *Store) hideMany(ctx context.Context, tx *sql.Tx, profile string, items []Item, on bool) error {
+	for _, it := range items {
+		key, q, args := s.Resolve(it.Key), "DELETE FROM hidden WHERE profile = ? AND key = ?", []any(nil)
+		if args = []any{profile, key}; on {
+			snap, err := encodeSnap(it.Snap)
+			if err != nil {
+				return err
+			}
+			q, args = "INSERT OR IGNORE INTO hidden (profile, key, snap, added) VALUES (?, ?, ?, ?)", append(args, snap, s.now().Unix())
+		}
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return fmt.Errorf("store: hidden: %w", err)
+		}
+	}
+	return nil
+}
+
+// ---- how one person sorts a list ----
+
+// ByHand is the sort of a list that somebody put in order themselves.
+const ByHand = "hand"
+
+// Sorts are how a person sorts the lists of the guide, by scope, and the keys of those they put
+// in order by hand.
+func (s *Store) Sorts(ctx context.Context, profile string) (by map[string]string, hand map[string][]string, err error) {
+	by, hand = map[string]string{}, map[string][]string{}
+	err = s.query(ctx, func(r *sql.Rows) error {
+		var scope, sort string
+		err := r.Scan(&scope, &sort)
+		by[scope] = sort
+		return err
+	}, "SELECT scope, sort FROM scope_sorts WHERE profile = ?", profile)
+	if err != nil {
+		return nil, nil, err
+	}
+	err = s.query(ctx, func(r *sql.Rows) error {
+		var scope, key string
+		err := r.Scan(&scope, &key)
+		hand[scope] = append(hand[scope], key)
+		return err
+	}, "SELECT scope, key FROM scope_items WHERE profile = ? ORDER BY scope, pos, key", profile)
+	return by, hand, err
+}
+
+// SetSort keeps how a person sorts a list, "" for its own order. keys, when they are not nil, are
+// the order they made by hand; it stays when they sort by something else for a while.
+func (s *Store) SetSort(ctx context.Context, profile, scope, sort string, keys []string) error {
+	return s.touched(profile, s.tx(ctx, func(tx *sql.Tx) error {
+		q, args := "INSERT OR REPLACE INTO scope_sorts (profile, scope, sort) VALUES (?, ?, ?)", []any{profile, scope, sort}
+		if sort == "" {
+			q, args = "DELETE FROM scope_sorts WHERE profile = ? AND scope = ?", args[:2]
+		}
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return fmt.Errorf("store: a list's order: %w", err)
+		}
+		if keys == nil {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM scope_items WHERE profile = ? AND scope = ?", profile, scope); err != nil {
+			return fmt.Errorf("store: a list's order: %w", err)
+		}
+		for i, k := range keys {
+			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO scope_items (profile, scope, key, pos) VALUES (?, ?, ?, ?)", profile, scope, s.Resolve(k), i); err != nil {
+				return fmt.Errorf("store: a list's order: %w", err)
+			}
+		}
+		return nil
+	}))
+}
+
+// RecentChannels are the channels a person watched last, newest first.
+func (s *Store) RecentChannels(ctx context.Context, profile string, limit int) ([]string, error) {
+	var out []string
+	err := s.query(ctx, func(r *sql.Rows) error {
+		var key string
+		err := r.Scan(&key)
+		out = append(out, key)
+		return err
+	}, "SELECT key FROM history WHERE profile = ? AND key >= 'c:' AND key < 'c;' GROUP BY key ORDER BY MAX(at) DESC, key LIMIT ?", profile, limit)
+	return out, err
+}
+
+// ---- what somebody brings along from another app ----
+
+// Brought is what was in another app, matched with what is here.
+type Brought struct {
+	Favorites []Item // in their order there
+	Hidden    []Item // channels and "group:<name>"
+	Lists     []List // new ones, or more channels for one of the same name
+}
+
+// Bring adds it to what a person has, all or none. What they had stays, and favorites stay in front.
+func (s *Store) Bring(ctx context.Context, profile string, b Brought) error {
+	return s.touched(profile, s.tx(ctx, func(tx *sql.Tx) error {
+		var last int
+		if err := tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(pos), 0) FROM favorites WHERE profile = ?", profile).Scan(&last); err != nil {
+			return fmt.Errorf("store: favorites: %w", err)
+		}
+		for i, it := range b.Favorites {
+			snap, err := encodeSnap(it.Snap)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO favorites (profile, key, pos, snap, added) VALUES (?, ?, ?, ?, ?)",
+				profile, s.Resolve(it.Key), last+1+i, snap, s.now().Unix()); err != nil {
+				return fmt.Errorf("store: favorites: %w", err)
+			}
+		}
+		if err := s.hideMany(ctx, tx, profile, b.Hidden, true); err != nil {
+			return err
+		}
+		for _, l := range b.Lists {
+			var id int64
+			switch err := tx.QueryRowContext(ctx, "SELECT id FROM lists WHERE profile = ? AND name = ? ORDER BY id LIMIT 1", profile, l.Name).Scan(&id); {
+			case errors.Is(err, sql.ErrNoRows):
+				res, err := tx.ExecContext(ctx, "INSERT INTO lists (profile, name, created) VALUES (?, ?, ?)", profile, l.Name, s.now().Unix())
+				if err != nil {
+					return fmt.Errorf("store: a list: %w", err)
+				}
+				if id, err = res.LastInsertId(); err != nil {
+					return fmt.Errorf("store: a list: %w", err)
+				}
+			case err != nil:
+				return fmt.Errorf("store: a list: %w", err)
+			}
+			if err := s.addItems(ctx, tx, "list_items", "list", id, l.Items); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+}
+
+// ---- a grown-up's PIN on a screen ----
+
+// UntilStart stands for a time that ends when the app starts again.
+const UntilStart = -1
+
+// Locks is how a screen asks for a grown-up's PIN.
+type Locks struct {
+	Minutes  int  // how long a right one opens what is locked; 0: that once, UntilStart: until the app starts again
+	Start    bool // the app itself waits for one
+	Settings bool // and so do the settings
+}
+
+// Opened is what a right PIN has opened on a screen. Times are unix seconds.
+type Opened struct {
+	Until    int64  // what is locked; UntilStart: until the app starts again
+	Key      string // or this one channel
+	KeyUntil int64
+	Door     int64 // the settings; UntilStart as above
+	Closed   bool  // the app has started and waits for a PIN
+}
+
+// SetLocks keeps how a screen asks.
+func (s *Store) SetLocks(ctx context.Context, screen string, l Locks) error {
+	_, err := s.exec(ctx, "INSERT OR REPLACE INTO screen_locks (screen, minutes, at_start, settings) VALUES (?, ?, ?, ?)", screen, l.Minutes, l.Start, l.Settings)
+	return err
+}
+
+// SetOpened keeps what is open on a screen.
+func (s *Store) SetOpened(ctx context.Context, screen string, o Opened) error {
+	return s.execOne(ctx, "UPDATE devices SET open_until = ?, open_key = ?, open_key_until = ?, door_until = ?, closed = ? WHERE id = ?",
+		o.Until, o.Key, o.KeyUntil, o.Door, o.Closed, screen)
+}
+
+// AsksPIN reports whether anything asks for a grown-up's PIN: the house locked a channel or a
+// group, or a screen that is signed in asks at its start or for its settings.
+func (s *Store) AsksPIN(ctx context.Context) (bool, error) {
+	var n int
+	err := s.row(ctx, `SELECT EXISTS (SELECT 1 FROM channel_edits WHERE locked <> 0) OR EXISTS (SELECT 1 FROM group_edits WHERE locked <> 0)
+		OR EXISTS (SELECT 1 FROM screen_locks l JOIN devices d ON d.id = l.screen WHERE l.at_start <> 0 OR l.settings <> 0)`, nil, &n)
+	return n != 0, err
+}
+
+// IsHouseGroup takes "house:4" apart.
+func IsHouseGroup(scope string) (id int64, ok bool) {
+	rest, ok := strings.CutPrefix(scope, "house:")
+	if !ok {
+		return 0, false
+	}
+	_, err := fmt.Sscanf(rest, "%d", &id)
+	return id, err == nil && id > 0 && fmt.Sprint(id) == rest
+}

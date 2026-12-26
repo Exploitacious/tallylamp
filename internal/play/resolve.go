@@ -36,6 +36,21 @@ var (
 	errNotYet     = &Problem{http.StatusUnprocessableEntity, "not_yet", "This recording hasn't started."}
 )
 
+// ErrShut: the house locked it, and nobody typed a PIN on this screen.
+var ErrShut = &Problem{http.StatusForbidden, "locked", "This is locked. A grown-up's PIN opens it."}
+
+// shut reports whether something is locked and closed to a viewer. Whoever is watching it is in already.
+func (p *Player) shut(who model.Viewer, key string) bool {
+	w, ok := p.d.Catalog.(Warden)
+	return ok && who.Shut && key != "" && w.Shut(who, key)
+}
+
+// may reports whether a viewer may hear of something, and play it: a child what is for them, and
+// everybody what is not locked on their screen. What has no key is for grown-ups.
+func (p *Player) may(who model.Viewer, key string) bool {
+	return (who.Adult || key != "" && p.d.Catalog.Allowed(who.Profile, key)) && !p.shut(who, key)
+}
+
 // way is how an item reaches the screen.
 type way int
 
@@ -140,6 +155,9 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		if !allowed(ch.Key) {
 			return nil, errNotAllowed
 		}
+		if p.shut(who, ch.Key) {
+			return nil, ErrShut
+		}
 		if err := p.guard(who, ch.Key, ch.Name, time.Unix(t.Start, 0)); err != nil {
 			return nil, err
 		}
@@ -156,8 +174,14 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		if !allowed(ev.Key) {
 			return nil, errNotAllowed
 		}
+		if p.shut(who, ev.Key) {
+			return nil, ErrShut
+		}
 		it := &item{key: ev.Key, kind: "event", title: ev.Title, noun: "game", wish: v.Wish, caps: v.Caps}
 		for _, f := range ev.Feeds {
+			if who.Opened != ev.Key && p.shut(who, f.Channel) {
+				continue // it is on another one that is not locked
+			}
 			it.tries = append(it.tries, try{src: f.Source, channel: f.Channel, label: f.Label, rawName: f.Label})
 		}
 		slices.SortStableFunc(it.tries, func(a, b try) int { return flag(p.failed(a.src)) - flag(p.failed(b.src)) })
@@ -200,6 +224,9 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		}
 		if !allowed(t.Key) || !allowed(rec.Channel) {
 			return nil, errNotAllowed
+		}
+		if who.Opened != t.Key && p.shut(who, rec.Channel) {
+			return nil, ErrShut
 		}
 		if g, ok := p.d.Catalog.(Guardian); ok && !g.Suits(who.Profile, model.Program{Title: rec.Card.Title, Sub: rec.Card.Sub}) {
 			return nil, errNotAllowed

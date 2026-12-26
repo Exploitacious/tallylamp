@@ -72,12 +72,17 @@ func (p *Player) sheet(who model.Viewer, title, body string, options ...api.Conf
 // playsNow is docs/LINE.md rule 5: the channel that is on, then what is on the disk.
 func (p *Player) playsNow(who model.Viewer) []api.Card {
 	var out []api.Card
-	if _, ch, on := p.d.Live.OnAir(); on && p.d.Catalog.Allowed(who.Profile, ch) {
+	if _, ch, on := p.d.Live.OnAir(); on && p.d.Catalog.Allowed(who.Profile, ch) && !p.shut(who, ch) {
 		if c, ok := p.d.Catalog.Card(who.Profile, ch); ok {
 			out = append(out, c)
 		}
 	}
-	return append(out, p.d.Catalog.InHouse(who.Profile, 8)...)
+	for _, c := range p.d.Catalog.InHouse(who.Profile, 8) {
+		if !p.shut(who, c.Key) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // holding is the holder as one person may hear about it.
@@ -105,7 +110,10 @@ func (p *Player) hear(who model.Viewer, use model.LineUse) holding {
 	if key == "" {
 		key = use.Channel
 	}
-	h.known = use.Title != "" && (who.Adult || (key != "" && p.d.Catalog.Allowed(who.Profile, key)))
+	for _, v := range use.Viewers {
+		who.Shut = who.Shut && v.Screen != who.Screen // they are watching it: it was opened there
+	}
+	h.known = use.Title != "" && p.may(who, key)
 	if !h.known {
 		h.channel, h.what = something, something
 	} else if use.Channel != "" && (use.Use == model.UseLive || use.Use == model.UseExternal) { // else it is no program of this moment
@@ -187,7 +195,7 @@ func (p *Player) show(screen string, use model.LineUse) {
 // heardTitle is what the TV shows, as far as this person may hear it.
 func (p *Player) heardTitle(who model.Viewer, use model.LineUse) string {
 	key := cmp.Or(use.Key, use.Channel)
-	if use.Title == "" || !who.Adult && (key == "" || !p.d.Catalog.Allowed(who.Profile, key)) {
+	if use.Title == "" || !p.may(who, key) {
 		return something
 	}
 	return use.Title
@@ -195,7 +203,7 @@ func (p *Player) heardTitle(who model.Viewer, use model.LineUse) string {
 
 // titleFor is a title in a sentence for somebody it may not be for.
 func (p *Player) titleFor(who model.Viewer, key, title string) string {
-	if title == "" || !who.Adult && !p.d.Catalog.Allowed(who.Profile, key) {
+	if title == "" || !p.may(who, key) {
 		return somethingElse
 	}
 	return title
@@ -210,7 +218,7 @@ func (p *Player) whyLost(who model.Viewer, title string, e model.LineEnd) string
 		return saySwitched(e.To.Client, p.titleFor(who, cmp.Or(e.To.Channel, e.To.Key), e.To.Title))
 	case c.Priority == model.PriPerson && c.Who.First && c.Title != "": // as for the TV's other apps: it is the TV that has it, whoever sits there
 		return saySwitched(c.Who.Where, p.titleFor(who, cmp.Or(c.Key, c.Channel), c.Title))
-	case c.Priority == model.PriRecording && !who.Adult && !p.d.Catalog.Allowed(who.Profile, cmp.Or(c.Channel, c.Key)):
+	case c.Priority == model.PriRecording && !p.may(who, cmp.Or(c.Channel, c.Key)):
 		return sayRecordingNeedsIt
 	case c.Priority == model.PriPerson && c.Title != "":
 		what := p.titleFor(who, cmp.Or(c.Key, c.Channel), c.Title)
@@ -474,7 +482,7 @@ func (p *Player) LineNow(ctx context.Context, who model.Viewer) api.Line {
 func (p *Player) LineFor(who model.Viewer) api.Line {
 	st := p.d.Line.Status()
 	l := api.Line{State: string(st.State), Say: sayFree, Holder: holderID(st)}
-	if r, ok := p.d.Recordings.Upcoming(); ok && p.d.Catalog.Allowed(who.Profile, r.Channel) {
+	if r, ok := p.d.Recordings.Upcoming(); ok && p.d.Catalog.Allowed(who.Profile, r.Channel) && !p.shut(who, r.Channel) {
 		l.Next = &r
 	}
 	use := st.Use

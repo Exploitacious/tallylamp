@@ -6,6 +6,7 @@ type Row struct {
 	Own   string // its id in the provider's guide; "" when that has nothing for it
 	Extra string // its id in the extra guide; "" keeps the provider's as they are
 	Shift int64  // seconds to add to the extra guide's times: another coast's feed
+	Move  int64  // and seconds to add to all of it, because somebody said so
 }
 
 const (
@@ -27,6 +28,7 @@ func Merge(own, extra *Guide, rows []Row) *Guide {
 		} else if len(base) > 0 {
 			c.progs = fill(c.progs, base)
 		}
+		c.progs = shifted(c.progs, r.Move)
 		chans = append(chans, c)
 	}
 	return newGuide(chans, Stats{})

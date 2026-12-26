@@ -830,8 +830,12 @@ type fakeGuide struct {
 	programs map[string][]model.Program
 	event    model.Event
 	hidden   string
+	locked   string
 }
 
+func (g *fakeGuide) Shut(who model.Viewer, key string) bool {
+	return who.Shut && key == g.locked && key != who.Opened
+}
 func (g *fakeGuide) set(ch string, ps ...model.Program) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

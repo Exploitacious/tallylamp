@@ -6,12 +6,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/curate"
 	"github.com/Exploitacious/tallylamp/internal/guide"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/search"
+	"github.com/Exploitacious/tallylamp/internal/store"
 	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
@@ -22,7 +24,13 @@ type Settings struct {
 	Market    string   // "Portland OR"
 	Zone      *time.Location
 	Details   bool // ask about titles while nobody watches (filler.go)
+	// Numbers is whose numbers the channels have: "" our own, NumbersProvider the ones in the
+	// provider's list. What the house gave a channel itself wins over both.
+	Numbers string
 }
+
+// NumbersProvider is for Settings.Numbers.
+const NumbersProvider = "provider"
 
 // Snapshot is the whole catalog at one moment. It never changes, so any number of
 // requests may read it while the next one is built. Its halves are shared between
@@ -40,14 +48,16 @@ type Snapshot struct {
 	epg     []string                  // per channel: its id in the guide, "" without listings
 	airs    map[string][]int32        // guide id to the channels that follow it, best known first
 	orders  map[string]func() []int32 // every channel, in each order the guide can be asked for
-	index   func() *search.Index
-	masks   [Everyone]func() *search.Mask
+	finder  atomic.Pointer[finder]
 	hidden  [Everyone]func() []uint64 // pictures only things past that reach have
+	edits   *Edits
+	from    *source
 }
 
 // Live is the half made from the live rows.
 type Live struct {
-	Channels []model.Channel // lineup order, slots last
+	Channels []model.Channel // lineup order, slots last; with what the house changed about them
+	Plain    []model.Channel // the same without that, in the same places
 	Dividers []model.Channel
 	Events   []model.Event // by start, undated last
 	Teams    []curate.Team
@@ -67,21 +77,24 @@ type Live struct {
 	eventsOf map[string][]int32 // slot channel key to its events
 	listed   []int              // per channel: where the provider lists its first row
 	added    []int64            // per channel: when the provider added its oldest row, 0 unknown
+	edits    map[int]*store.ChannelEdit
+	locked   []bool // per channel; nil when nothing is locked
 }
 
-func newLive(out *curate.Output, events []model.Event, set Settings, rows []model.RawLive) *Live {
-	l := &Live{Channels: out.Channels, Dividers: out.Dividers, Events: events, Teams: out.Teams, Markets: out.Markets,
+// newLive is the live half of chans, which are the channels of out with what the house changed.
+func newLive(out *curate.Output, chans []model.Channel, events []model.Event, set Settings, first listedAt) *Live {
+	l := &Live{Channels: chans, Plain: out.Channels, listed: first.at, added: first.added, Dividers: out.Dividers, Events: events, Teams: out.Teams, Markets: out.Markets,
 		byKey: make(map[string]int32, len(out.Channels)), divider: make(map[string]int32, len(out.Dividers)), event: make(map[string]int32, len(events)),
 		team: make(map[string]int32, len(out.Teams)), number: make(map[int]int32, len(out.Channels)),
 		folded: make([]string, len(out.Channels)), reach: make([]Reach, len(out.Channels)), eventsOf: map[string][]int32{}}
 	for i := range l.Channels {
 		c := &l.Channels[i]
 		l.byKey[c.Key] = int32(i)
-		if c.Number > 0 {
+		if _, twice := l.number[c.Number]; c.Number > 0 && !twice { // a provider's numbers may be there twice
 			l.number[c.Number] = int32(i)
 		}
-		l.folded[i] = text.Fold(c.Name + " " + c.Call + " " + c.Network + " " + c.Market)
-		l.reach[i] = channelReach(c)
+		l.folded[i] = folded(c, &l.Plain[i])
+		l.reach[i] = channelReach(&l.Plain[i]) // by the name in the lists: another one makes nothing fit for children
 		l.adult = l.adult || c.Adult
 	}
 	l.games = make([]Reach, len(l.Events))
@@ -99,37 +112,46 @@ func newLive(out *curate.Output, events []model.Event, set Settings, rows []mode
 	for i := range l.Teams {
 		l.team[l.Teams[i].Key] = int32(i)
 	}
-	l.place(rows)
 	l.Scopes = scopes(l.Channels, set)
+	return l
+}
+
+func (l *Live) byScope() {
 	l.scope = make(map[string]int32, len(l.Scopes))
 	for i := range l.Scopes {
 		l.scope[l.Scopes[i].ID] = int32(i)
 	}
-	return l
 }
 
-// place notes for each channel where the provider lists it and since when, by the rows it is
-// made of.
-func (l *Live) place(rows []model.RawLive) {
+// listedAt is for each channel where the provider lists its first row, and when it added the
+// oldest, 0 when nobody knows.
+type listedAt struct {
+	at    []int
+	added []int64
+}
+
+// places finds the channels in the provider's rows, by the ones they are made of.
+func places(chans []model.Channel, rows []model.RawLive) listedAt {
 	at := make(map[model.SourceID]int, len(rows))
 	for i := range rows {
 		at[model.SourceID("live:"+strconv.Itoa(rows[i].ID))] = i
 	}
-	l.listed, l.added = make([]int, len(l.Channels)), make([]int64, len(l.Channels))
-	for i := range l.Channels {
+	out := listedAt{make([]int, len(chans)), make([]int64, len(chans))}
+	for i := range chans {
 		first := len(rows) // one of no row, behind the rest
-		for _, v := range l.Channels[i].Variants {
+		for _, v := range chans[i].Variants {
 			k, ok := at[v.Source]
 			if !ok {
 				continue
 			}
 			first = min(first, k)
-			if t := rows[k].Added; !t.IsZero() && (l.added[i] == 0 || t.Unix() < l.added[i]) {
-				l.added[i] = t.Unix()
+			if t := rows[k].Added; !t.IsZero() && (out.added[i] == 0 || t.Unix() < out.added[i]) {
+				out.added[i] = t.Unix()
 			}
 		}
-		l.listed[i] = first
+		out.at[i] = first
 	}
+	return out
 }
 
 // The orders the guide can be asked for beside a list's own.
@@ -137,6 +159,7 @@ const (
 	OrderName     = "name"
 	OrderProvider = "provider" // as the provider lists them
 	OrderAdded    = "added"    // newest first
+	OrderNumbers  = "numbers"  // by the numbers they have, own ones among them
 )
 
 // Order is every channel's place in Live.Channels, in the order asked for; false for an order
@@ -176,6 +199,9 @@ func assemble(version int64, l *Live, t *Titles, g *shows, out *curate.Output, s
 		OrderName:     l.order(func(a, b int) int { return strings.Compare(name()[a], name()[b]) }),
 		OrderProvider: l.order(func(a, b int) int { return cmp.Compare(l.listed[a], l.listed[b]) }),
 		OrderAdded:    l.order(func(a, b int) int { return cmp.Compare(l.added[b], l.added[a]) }),
+		OrderNumbers: l.order(func(a, b int) int { // those without one last
+			return cmp.Or(cmp.Compare(btoi(l.Channels[a].Number == 0), btoi(l.Channels[b].Number == 0)), cmp.Compare(l.Channels[a].Number, l.Channels[b].Number))
+		}),
 	}
 	s.airs = map[string][]int32{}
 	for i, id := range s.epg {
@@ -186,26 +212,65 @@ func assemble(version int64, l *Live, t *Titles, g *shows, out *curate.Output, s
 	for _, on := range s.airs {
 		slices.SortStableFunc(on, func(a, b int32) int { return cmp.Compare(l.Channels[b].Popular, l.Channels[a].Popular) })
 	}
-	s.index = sync.OnceValue(func() *search.Index {
-		return search.Build(search.Catalog{Channels: l.Channels, Events: l.Events, Titles: t.All, Guide: airing{s},
-			Languages: set.Languages, Countries: set.Countries, Market: set.Market})
-	})
 	for r := range Everyone {
 		s.hidden[r] = sync.OnceValue(func() []uint64 { return s.hiddenPictures(r) })
-		s.masks[r] = sync.OnceValue(func() *search.Mask {
-			return s.index().Mask(func(kind search.Kind, key string) bool {
-				if kind == search.Channel || kind == search.Event {
-					return s.reachLive(key) <= r
-				}
-				i, ok := t.byKey[key]
-				return ok && t.reach[i] <= r
-			}, func(channel, _ string, start int64) bool {
-				p, ok := s.Guide.Program(channel, start)
-				return ok && Suits(r, &p)
-			})
+	}
+	s.finder.Store(newFinder(s, nil))
+	return s
+}
+
+// finder is how a snapshot is searched. After a change of the house a snapshot goes by the index of
+// the one before for a moment (Edited): what it finds are keys, and those are the same.
+type finder struct {
+	index func() *search.Index
+	own   bool // the index was made from this very snapshot
+	masks [Everyone][2]func() *search.Mask
+}
+
+// newFinder searches s with an index, or one of its own when that is nil.
+func newFinder(s *Snapshot, index func() *search.Index) *finder {
+	f := &finder{index: index, own: index == nil}
+	l, t := s.Live, s.Titles
+	if f.own {
+		f.index = sync.OnceValue(func() *search.Index {
+			return search.Build(search.Catalog{Channels: l.Channels, Events: l.Events, Titles: t.All, Guide: airing{s},
+				Languages: s.Settings.Languages, Countries: s.Settings.Countries, Market: s.Settings.Market})
 		})
 	}
-	return s
+	for r := range Everyone {
+		for shut := range 2 {
+			f.masks[r][shut] = sync.OnceValue(func() *search.Mask {
+				return f.index().Mask(func(kind search.Kind, key string) bool {
+					if kind == search.Channel || kind == search.Event {
+						return s.reachLive(key) <= r && (shut == 0 || kind == search.Channel || !s.Shut(key, ""))
+					}
+					i, ok := t.byKey[key]
+					return ok && t.reach[i] <= r
+				}, func(channel, _ string, start int64) bool {
+					if shut == 1 && s.Shut(channel, "") {
+						return false
+					}
+					p, ok := s.Guide.Program(channel, start)
+					return ok && Suits(r, &p)
+				})
+			})
+		}
+	}
+	return f
+}
+
+// warm makes what the first question would wait for.
+func (f *finder) warm() {
+	f.index()
+	f.masks[Kids][0]()
+	f.masks[Family][0]()
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // airing feeds the guide to the search index: what is on from now to a week ahead, under
@@ -224,19 +289,21 @@ func (l airing) Each(fn func(channel string, start, stop int64, title string)) {
 
 // Index is the search index. The first call builds it, which takes about a
 // second at full size; the catalog makes that call before anybody else can.
-func (s *Snapshot) Index() *search.Index { return s.index() }
+func (s *Snapshot) Index() *search.Index { return s.finder.Load().index() }
 
 // Mask is what search may find for a reach; nil is everything. Titles and channels
 // for adults only are left out for adults too: they are found by asking for them,
-// never by accident.
-func (s *Snapshot) Mask(r Reach) *search.Mask {
+// never by accident. shut: what the house locked is closed on this screen, so nothing that is on
+// there is found, and nothing is counted either.
+func (s *Snapshot) Mask(r Reach, shut bool) *search.Mask {
+	shut = shut && s.Live.Locks()
 	if r >= Family {
-		if !s.Titles.adult && !s.Live.adult {
+		if !s.Titles.adult && !s.Live.adult && !shut {
 			return nil
 		}
 		r = Family
 	}
-	return s.masks[r]()
+	return s.finder.Load().masks[r][btoi(shut)]()
 }
 
 // Resolve follows a key that the catalog has renamed. A show's new name covers its

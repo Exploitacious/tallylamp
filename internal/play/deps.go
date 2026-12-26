@@ -77,6 +77,12 @@ type Guardian interface {
 	Suits(profile string, p model.Program) bool
 }
 
+// Warden may be implemented by a Catalog: whether the house locked a channel, a game or a recording
+// and it is closed to this viewer's screen now, which is a grown-up's PIN away. From memory.
+type Warden interface {
+	Shut(who model.Viewer, key string) bool
+}
+
 // Shelf may be implemented by a Recordings: which recordings of the same show come before and
 // after one, for this person. Empty for none.
 type Shelf interface {

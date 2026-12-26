@@ -115,12 +115,22 @@ func (b *Browse) Wall(ctx context.Context, who model.Viewer, q WallAsk) (*api.Br
 		return nil, err
 	}
 	out.Genres, out.Decades = facets(p.Genres, nil), facets(p.Decades, nil)
+	out.Genres = slices.DeleteFunc(out.Genres, func(g api.Facet) bool { return v.p.hidden[categoryKey(q.Kind, g.ID)] && g.ID != q.Genre })
 	out.Langs = facets(p.Langs, catalog.LanguageName)
 	out.Of, out.Known, out.Held = p.Of, p.Known, p.Held
 	for _, j := range p.Jumps {
 		out.Jumps = append(out.Jumps, api.Jump{Name: j.Name, At: j.At})
 	}
 	return out, nil
+}
+
+// categoryKey is what a genre of movies or shows, or a collection ("c-" and its name), is hidden under. Hidden,
+// it is not offered and has no shelf; its titles stay where else they are.
+func categoryKey(kind model.TitleKind, slug string) string {
+	if kind == model.Show {
+		return "shows:" + slug
+	}
+	return "films:" + slug
 }
 
 func facets(in []catalog.Count, name func(string) string) []api.Facet {
@@ -427,7 +437,7 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 	add("new", "New in "+catalog.LanguageName(v.p.prefs.Languages[0]), v.deal(ctx, on, w, v.suit(ctx, w, p.fresh[kind]), shelfCards, false), "sort=new")
 	add("top", "Top rated", v.deal(ctx, on, w, p.best[kind], shelfCards, false), "sort=rating")
 	add("uhd", "4K", v.deal(ctx, on, w, v.suit(ctx, w, v.today("uhd", p.uhd[kind])), shelfCards, false), "uhd=1")
-	genres := v.genres(ctx, p.genre[kind])
+	genres := v.genres(ctx, kind, p.genre[kind])
 	genre := func(slug string) {
 		add(slug, first(genreNames[slug], p.names[slug]), v.deal(ctx, on, w, v.suit(ctx, w, v.today(slug, p.genre[kind][slug])), shelfCards, false), "genre="+slug)
 	}
@@ -435,7 +445,8 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 	for _, slug := range genres[:lead] {
 		genre(slug)
 	}
-	for _, slug := range p.order[kind][:min(len(p.order[kind]), shelfLists)] {
+	collections := slices.DeleteFunc(slices.Clone(p.order[kind]), func(slug string) bool { return v.p.hidden[categoryKey(kind, "c-"+slug)] })
+	for _, slug := range collections[:min(len(collections), shelfLists)] {
 		// A collection is shown whole and in its own order, also what stands above.
 		add("c-"+slug, p.names[slug], v.deal(ctx, shown{}, w, p.shelf[kind][slug], shelfCards, false), "collection="+slug)
 	}
@@ -454,15 +465,15 @@ var usualGenres = []string{"comedy", "action", "crime", "sci-fi", "drama", "thri
 	"romance", "fantasy", "history", "war", "western", "music", "kids", "anime", "reality", "superhero", "sport", "cooking", "biography"}
 
 // genres orders the genres that have enough on them: what this person likes first, then the
-// usual. What they left out is not among them.
-func (v *view) genres(ctx context.Context, pools map[string][]int32) []string {
+// usual. What they left out or hid is not among them.
+func (v *view) genres(ctx context.Context, kind model.TitleKind, pools map[string][]int32) []string {
 	var theirs []string
 	if p := v.taste(ctx); p.Knows() { // one film does not make a taste
 		theirs = p.Genres()
 	}
 	var out []string
 	for slug, pool := range pools {
-		if len(pool) >= 12 && slug != "classic" && !slices.Contains(v.p.prefs.Without, slug) {
+		if len(pool) >= 12 && slug != "classic" && !slices.Contains(v.p.prefs.Without, slug) && !v.p.hidden[categoryKey(kind, slug)] {
 			out = append(out, slug)
 		}
 	}
@@ -808,7 +819,7 @@ func (v *view) family(t *model.Title, w *catalog.Wall) []int32 {
 
 // with lists titles somebody plays in.
 func (v *view) with(name string, on shown, n int) []api.Card {
-	r := v.s.Index().Query(name, search.Options{Now: v.at, Limit: 4, Languages: v.p.prefs.Languages, Only: v.s.Mask(v.p.reach)})
+	r := v.s.Index().Query(name, search.Options{Now: v.at, Limit: 4, Languages: v.p.prefs.Languages, Only: v.s.Mask(v.p.reach, v.who.Shut)})
 	for _, g := range r.Groups {
 		if g.ID != "people" {
 			continue

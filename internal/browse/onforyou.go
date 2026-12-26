@@ -205,7 +205,7 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 	}
 	for _, i := range list {
 		c := &v.s.Live.Channels[i]
-		if c.Type == model.SlotChan || v.s.Live.ChannelReach(int(i)) > reach || v.p.hides(c) || v.strange(c) && !v.p.own[c.Key] {
+		if c.Type == model.SlotChan || v.s.Live.ChannelReach(int(i)) > reach || v.p.hides(c) || v.shut(int(i)) || v.strange(c) && !v.p.own[c.Key] {
 			continue
 		}
 		for _, x := range v.s.Guide.Schedule(v.s.EPG(int(i)), v.now, until) {

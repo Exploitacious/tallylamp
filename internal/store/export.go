@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +22,7 @@ var exported = []string{
 	"profiles", "prefs", "favorites", "watchlist", "taste", "progress", "seen", "history",
 	"lists", "list_items", "hidden", "follows", "reminders", "series_rules", "recordings",
 	"aliases", "regroups", "device_names", "settings", "tracks", "places", "picked", "guides", "guide_choices", "screen_config",
+	"channel_edits", "group_edits", "house_groups", "house_group_items", "pictures", "scope_sorts", "scope_items", "screen_locks",
 }
 
 // PushKeySetting is the setting with the key that signs this house's push messages.
@@ -30,8 +32,10 @@ const PushKeySetting = "push-key"
 var secretSettings = []string{sourceSetting, PushKeySetting}
 
 // late are tables that came after the first export files. A file that says nothing about one
-// leaves what is there: an old file must not take the screens' settings away.
-var late = map[string]bool{"screen_config": true}
+// leaves what is there: an old file must not take the screens' settings away, or the names and
+// locks the house gave its channels.
+var late = map[string]bool{"screen_config": true, "channel_edits": true, "group_edits": true, "house_groups": true, "house_group_items": true,
+	"pictures": true, "scope_sorts": true, "scope_items": true, "screen_locks": true}
 
 // kept names the rows of a table that an export leaves out and an import leaves alone:
 // secrets, and guides at an address somebody typed, which may hold a password.
@@ -159,6 +163,14 @@ func importTable(ctx context.Context, tx *sql.Tx, table string, list []map[strin
 		return err
 	}
 	cols, err := rows.Columns()
+	bytes := map[string]bool{} // JSON has no bytes: they are in the file as base64
+	if types, terr := rows.ColumnTypes(); terr != nil {
+		err = errors.Join(err, terr)
+	} else {
+		for _, c := range types {
+			bytes[c.Name()] = c.DatabaseTypeName() == "BLOB"
+		}
+	}
 	if cerr := rows.Close(); err == nil {
 		err = cerr
 	}
@@ -182,6 +194,11 @@ func importTable(ctx context.Context, tx *sql.Tx, table string, list []map[strin
 					v = i
 				} else if f, err := n.Float64(); err == nil {
 					v = f
+				}
+			}
+			if s, isText := v.(string); isText && bytes[c] {
+				if v, err = base64.StdEncoding.DecodeString(s); err != nil {
+					return fmt.Errorf("%s: %w", c, err)
 				}
 			}
 			names = append(names, c)

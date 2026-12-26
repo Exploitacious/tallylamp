@@ -68,6 +68,11 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 			return api.BeatReply{}, nil
 		}
 	}
+	// Somebody locked it just now. What was opened with a PIN plays on, also when its time is over.
+	if by := s.who; by.Shut && by.Opened != x.channel && by.Opened != it.key && p.shut(who, x.channel) {
+		p.finish(s, "A grown-up locked this")
+		return api.BeatReply{}, nil
+	}
 	err := p.keep(ctx, s, settled)
 	if b.Chose != nil {
 		if e := p.d.Store.SaveTracks(ctx, who.Profile, it.tracksKey(), *b.Chose); e != nil {

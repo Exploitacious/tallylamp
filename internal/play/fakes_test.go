@@ -241,6 +241,7 @@ type fakeCatalog struct {
 	episodes map[string][]model.Episode
 	programs map[string][]model.Program
 	hidden   map[string]bool // from kids
+	locked   map[string]bool
 	store    *fakeStore
 	kids     map[string]bool // made for them
 	facts    map[model.SourceID]*model.Facts
@@ -294,6 +295,7 @@ func newCatalog() *fakeCatalog {
 		episodes: map[string][]model.Episode{show.Key: eps},
 		programs: map[string][]model.Program{},
 		hidden:   map[string]bool{},
+		locked:   map[string]bool{},
 	}
 }
 
@@ -336,11 +338,16 @@ func (c *fakeCatalog) Allowed(profile, key string) bool {
 	defer c.mu.Unlock()
 	return profile != mila.Profile || !c.hidden[key]
 }
+func (c *fakeCatalog) Shut(who model.Viewer, key string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return who.Shut && c.locked[key] && key != who.Opened
+}
 func (c *fakeCatalog) Card(_, key string) (api.Card, bool) {
 	if strings.Count(key, "/") == 2 {
 		return api.Card{Key: key, Kind: "episode"}, true
 	}
-	return api.Card{Key: key}, true
+	return api.Card{Key: key, On: &api.OnAir{Title: "On " + key}}, true
 }
 func (c *fakeCatalog) InHouse(string, int) []api.Card {
 	return []api.Card{{Key: "m:already-here-2001"}}

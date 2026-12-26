@@ -12,6 +12,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/play"
 )
 
 const (
@@ -52,6 +53,9 @@ func (k *Keeper) ruleOf(who model.Viewer, q api.SeriesRule) (Rule, model.Channel
 	}
 	if !k.d.Guide.Allowed(who.Profile, ch.Key) {
 		return fail(errKids)
+	}
+	if k.shut(who, ch.Key) {
+		return fail(play.ErrShut)
 	}
 	r.Channel = ch.Key
 	for _, n := range q.Nights {
@@ -141,6 +145,9 @@ func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q a
 	}
 	if o, ok := k.sameRule(n); ok && o.ID != id {
 		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is being recorded already.")
+	}
+	if o, ok := k.rule(id); ok && k.shut(who, o.Channel) { // it was on another channel until now
+		return api.Series{}, play.ErrShut
 	}
 	r, err := k.changeRule(ctx, id, func(r *Rule) {
 		n.ID, n.Created, n.Profile = r.ID, r.Created, r.Profile
@@ -584,8 +591,8 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 	if !ok {
 		return api.Recording{}, errNoSeries
 	}
-	if !k.d.Guide.Allowed(who.Profile, rule.Channel) {
-		return api.Recording{}, errKids
+	if err := k.mayTouch(who, Rec{Channel: rule.Channel}); err != nil {
+		return api.Recording{}, err
 	}
 	now := time.Now()
 	for _, p := range k.d.Guide.Listings(rule.Channel, now, now.Add(guideAhead)) {
@@ -678,6 +685,10 @@ func (k *Keeper) OneSeries(who model.Viewer, id int64, h24 bool) (api.Series, er
 			s.Next = &s.Coming[i]
 			break
 		}
+	}
+	if k.shut(who, r.Channel) {
+		s.Title, s.Say, s.Rule = sayLocked, "", api.SeriesRule{Channel: r.Channel, Title: sayLocked}
+		return s, nil
 	}
 	now, z := time.Now(), k.o.Zone()
 	ps := k.d.Guide.Listings(r.Channel, now.Add(-guideBehind), now.Add(guideAhead))

@@ -520,7 +520,7 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 			Default: def,
 		}
 		// A child can give way without being told what records or sent to that channel.
-		if !o.Adult && !p.d.Catalog.Allowed(o.Profile, d.Channel) {
+		if !p.may(o, d.Channel) {
 			q.Title = sayRecordingDue("", at, "", h.channel)
 			q.Options[0] = api.PromptOption{ID: "record", Label: sayRecordIt}
 			if d.Must {

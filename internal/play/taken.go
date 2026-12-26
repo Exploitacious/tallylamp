@@ -110,7 +110,7 @@ func (p *Player) whyKept(who model.Viewer) string {
 	p.mu.Lock()
 	until := p.kept.what
 	p.mu.Unlock()
-	if ch := p.d.Line.Status().Use.Channel; until != "" && !who.Adult && !p.d.Catalog.Allowed(who.Profile, ch) {
+	if ch := p.d.Line.Status().Use.Channel; until != "" && !p.may(who, ch) {
 		until = ""
 	}
 	return sayTakenHere(until)
@@ -296,7 +296,7 @@ func (p *Player) wanted(who model.Viewer, src model.SourceID) string {
 		return ""
 	}
 	key, ok := f.Find(src)
-	if !ok || !who.Adult && !p.d.Catalog.Allowed(who.Profile, key) {
+	if !ok || !p.may(who, key) {
 		return ""
 	}
 	c, ok := p.d.Catalog.Card(who.Profile, key)

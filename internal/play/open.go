@@ -504,6 +504,12 @@ func (p *Player) answer(s *session) *api.Session {
 		if !ok {
 			return nil
 		}
+		if p.shut(s.who, key) {
+			if strings.HasPrefix(key, "r:") {
+				return nil
+			}
+			c.On, c.Lock = nil, api.LockShut // the channel is no secret, what is on is
+		}
 		if c.Play == nil {
 			c.Play = &api.Target{Key: key}
 		}

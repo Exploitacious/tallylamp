@@ -66,6 +66,8 @@ var keyed = []struct{ table, owner, newest string }{
 	{"reminders", "profile", ""},
 	{"list_items", "list", ""},
 	{"guide_choices", "", ""},
+	{"channel_edits", "", ""},
+	{"house_group_items", "grp", ""},
 }
 
 // unsourced also follow a renamed key, but do not know the rows behind it.
@@ -74,6 +76,7 @@ var unsourced = []struct{ table, owner, newest string }{
 	{"places", "profile", ""},
 	{"picked", "profile", "at"},
 	{"screen_channels", "screen", "at"},
+	{"scope_items", "profile", ""},
 }
 
 var references = []struct{ table, column string }{
@@ -83,6 +86,7 @@ var references = []struct{ table, column string }{
 	{"recordings", "event"},
 	{"series_rules", "channel"},
 	{"line_log", "key"},
+	{"channel_edits", "logo"},
 }
 
 // AddAliases records that old keys are now known by new ones, and rewrites

@@ -100,6 +100,19 @@ func (b *Browse) Allowed(ctx context.Context, profile, key string) bool {
 	return b.cat.Current().Allows(p.reach, b.st.Resolve(key))
 }
 
+// Shut reports whether the house locked a channel, a game or a recording and it is closed on this
+// viewer's screen: nobody typed a grown-up's PIN there.
+func (b *Browse) Shut(who model.Viewer, key string) bool {
+	if !who.Shut || key == who.Opened {
+		return false
+	}
+	if strings.HasPrefix(key, "r:") {
+		return slices.ContainsFunc(b.house.Recordings(who), func(r api.Recording) bool { return r.Card.Key == key && r.Card.Lock == api.LockShut })
+	}
+	s := b.cat.Current()
+	return s.Shut(s.Resolve(b.st.Resolve(key)), who.Opened)
+}
+
 // OpenAt reports whether a profile may watch what a channel shows at a moment, and when
 // that changes next.
 func (b *Browse) OpenAt(ctx context.Context, profile, channel string, at time.Time) (bool, time.Time) {
@@ -237,7 +250,7 @@ func (v *view) goingShow(ctx context.Context, show string, at []store.Progress) 
 // goingLive is a channel or game somebody left while the disk still has the rest.
 func (v *view) goingLive(ctx context.Context, p store.Progress) (going, bool) {
 	c, ok := v.card(ctx, p.Key)
-	if !ok {
+	if !ok || c.Lock == api.LockShut {
 		return going{}, false
 	}
 	channels := []string{p.Key}
@@ -381,7 +394,7 @@ func (v *view) houseCards(ctx context.Context, limit int) []api.Card {
 		}
 	}
 	for _, r := range v.b.house.Recordings(v.who) {
-		if (r.State == "done" || r.State == "partial") && len(out) < limit {
+		if (r.State == "done" || r.State == "partial") && r.Card.Lock != api.LockShut && len(out) < limit {
 			out = append(out, v.recording(r))
 		}
 	}

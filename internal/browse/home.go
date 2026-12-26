@@ -253,10 +253,10 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 		}
 		add(id, b.say+b.of.Name, "poster", v.deal(ctx, on, w, v.alike(v.told(ctx, b.of)), homeTitles, true), "", 5)
 	}
-	genres := v.genres(ctx, p.genre[model.Film])
+	genres := v.genres(ctx, model.Film, p.genre[model.Film])
 	for k, slug := range genres[:min(len(genres), homeGenres)] {
 		w, kind, tail, path := films, model.Film, "", "/movies/all?genre="
-		if k%2 == 1 && len(p.genre[model.Show][slug]) >= 12 { // half of what people watch is shows
+		if k%2 == 1 && len(p.genre[model.Show][slug]) >= 12 && !v.p.hidden[categoryKey(model.Show, slug)] { // half of what people watch is shows
 			w, kind, tail, path = shows, model.Show, " shows", "/shows/all?genre="
 		}
 		name := first(genreNames[slug], p.names[slug])
@@ -471,10 +471,15 @@ func (v *view) lead(ctx context.Context, list []going, hs []habit, games []int32
 	}
 	watch := func(i int32, reason string) *api.Lead {
 		c := v.channel(int(i))
+		if c.Lock == api.LockShut {
+			return nil // what is on there is not told, so it is no invitation
+		}
 		return &api.Lead{Card: c, Reason: reason, Action: "Watch " + c.Title, Plot: v.plotOf(ctx, c)}
 	}
 	if h, ok := usual(hs); ok {
-		return watch(h.at, "Usually on at this hour")
+		if l := watch(h.at, "Usually on at this hour"); l != nil {
+			return l
+		}
 	}
 	if l := goOn(goOnLate); l != nil {
 		return l
@@ -482,7 +487,9 @@ func (v *view) lead(ctx context.Context, list []going, hs []habit, games []int32
 	favorites, _ := v.scope("fav")
 	for _, i := range favorites {
 		if now, _ := v.s.OnNow(int(i), v.now); now != nil && now.Stop-v.now > 300 {
-			return watch(i, "On now")
+			if l := watch(i, "On now"); l != nil {
+				return l
+			}
 		}
 	}
 	return v.newest(ctx)
@@ -532,6 +539,9 @@ func (v *view) newest(ctx context.Context) *api.Lead {
 	}
 	for _, i := range v.starters() {
 		c := v.channel(int(i))
+		if c.Lock == api.LockShut {
+			continue
+		}
 		return &api.Lead{Card: c, Reason: "On now", Action: "Watch " + c.Title, Plot: v.plotOf(ctx, c)}
 	}
 	return nil
