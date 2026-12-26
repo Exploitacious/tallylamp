@@ -4,6 +4,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
+  80 titles at most a night) and looks for subtitles burned into the picture. The title page says how it is known: "Korean, by the sound of it, with English subtitles in the picture". What is spoken in a
+  language of yours plays as heard, what has no sound or subtitles you can follow leaves the lists, and what it cannot tell stays as before. Only English words can be read in the picture.
+- The container image brings what that takes, whisper.cpp with the Whisper base model (about 60 MB) and tesseract. It needs a processor with AVX2 or a 64-bit ARM one; where it cannot listen, Settings says why.
+- The bar of what is loaded no longer trips when a part of it goes while it is read, which showed as an error in the browser's console.
 - Home has a row of what is on TV for each person, "On for you tonight" (by day "today"): films, shows and games that are on or start in the next hours, each with the reason it is there ("You watch this", "Like Survivor", "Your team",
   "On your watchlist"). A film that began a while ago is offered only where it can be started over from the catch-up or from a reel that is still running, and says so. A film, or an episode, that leads the page or waits in Continue watching is
   not repeated there. Cards stay while somebody looks, until they are over. Somebody the house knows nothing about does not get the row; `Prefs.homeRows` moves it or takes it away (`on-for-you`).

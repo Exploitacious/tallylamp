@@ -1325,9 +1325,15 @@ export interface House {
   padStop: number /* int */; // and runs over
   /**
    * Details lets the house ask the provider about titles while nobody watches, one every
-   * few seconds, so that pages say more and people can be searched for.
+   * few seconds, so that pages say more and people can be searched for, and look and listen
+   * into foreign ones at night.
    */
   details: boolean;
+  /**
+   * Ear is why the house cannot listen to films whose files name no language, in a sentence;
+   * empty when it can. Never saved.
+   */
+  ear?: string;
   /**
    * PasswordSetBy names what sets the house password at every start of the server; then it
    * can't be changed from here. Never saved.

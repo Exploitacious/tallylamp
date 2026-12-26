@@ -24,8 +24,10 @@ type Reader struct {
 	once   sync.Once
 
 	place time.Duration // up to where the player has asked for film; guarded by the file's lock
-	brief bool          // a glance: it reads the header and leaves
-	away  bool          // nobody has heard of the viewer for a while; guarded by the file's lock
+	brief bool          // a glance or a listen: it takes a little and leaves
+	// quit is set for a reader that listens (Listen): it ends it when somebody else wants the film.
+	quit context.CancelCauseFunc
+	away bool // nobody has heard of the viewer for a while; guarded by the file's lock
 
 	mu    sync.Mutex
 	plays []*Playback
@@ -50,25 +52,44 @@ func (s *Store) Open(ctx context.Context, src model.SourceID, ext string, line f
 // line back: with PriPerson while the viewer is short of film, with PriFetch
 // while they have plenty.
 func (s *Store) OpenAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error)) (*Reader, error) {
-	return s.openAt(ctx, src, ext, at, line, false)
+	return s.openAt(ctx, src, ext, at, line, false, nil)
 }
 
-func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), brief bool) (*Reader, error) {
+func (s *Store) openAt(ctx context.Context, src model.SourceID, ext string, at time.Duration, line func(model.Priority) (model.Grant, error), brief bool, quit context.CancelCauseFunc) (*Reader, error) {
 	s.mu.Lock()
+	fresh := s.at(src) == nil
 	f, err := s.get(src, ext)
 	if err != nil {
 		s.mu.Unlock()
 		return nil, err
 	}
-	r := &Reader{f: f, line: line, place: at, brief: brief}
+	r := &Reader{f: f, line: line, place: at, brief: brief, quit: quit}
 	r.ctx, r.cancel = context.WithCancel(s.ctx)
 	f.mu.Lock()
 	s.mu.Unlock()
+	switch {
+	case quit == nil:
+		f.quitListening()
+		f.used = time.Now()
+	case len(f.readers) > 0 || !f.complete() && (!f.queued.IsZero() || f.pull != nil):
+		// Listening never touches a film that somebody watches or that is coming in.
+		f.mu.Unlock()
+		r.cancel()
+		return nil, ErrInUse
+	}
 	f.failed = nil
-	f.used = time.Now()
 	r.epoch = f.epoch
 	err = f.ensure()
 	f.readers = append(f.readers, r)
+	switch {
+	case brief:
+		f.look = f.look || fresh
+	case f.look: // somebody has come to watch it: what is here is theirs, also after a restart
+		f.look = false
+		if f.total > 0 {
+			err = errors.Join(err, f.save())
+		}
+	}
 	f.mu.Unlock()
 	if err != nil {
 		r.Close()
@@ -108,7 +129,9 @@ func (r *Reader) start(ctx context.Context, at time.Duration) error {
 		return err
 	}
 	r.learn(m)
-	r.head(at)
+	if r.quit == nil { // who listens goes where it needs to, and no earlier
+		r.head(at)
+	}
 	return nil
 }
 
@@ -143,18 +166,32 @@ func (r *Reader) here(at time.Duration) (bool, error) {
 // askForLine waits until the line is granted or refused.
 func (r *Reader) askForLine(ctx context.Context) error {
 	f := r.f
-	f.s.schedule()
-	f.mu.Lock()
-	p := f.pull
-	if p == nil || p.held && p.ctx.Err() == nil {
-		err := f.failed
-		f.mu.Unlock()
-		return err
+	var c chan error
+	ask := func(p *puller) { // with the lock held
+		c = make(chan error, 1)
+		p.asks = append(p.asks, c)
+		p.handOver()
+		p.nudge()
 	}
-	c := make(chan error, 1)
-	p.asks = append(p.asks, c)
-	p.nudge()
+	f.mu.Lock()
+	if p := f.pull; p != nil && p.lent() {
+		// A glance or a listen has the line, which is not ours to watch on. Ask before anything
+		// ends its read, so that the answer to the next claim is heard here.
+		ask(p)
+	}
 	f.mu.Unlock()
+	f.s.schedule()
+	if c == nil {
+		f.mu.Lock()
+		p := f.pull
+		if p == nil || p.held && p.ctx.Err() == nil && !p.lent() {
+			err := f.failed
+			f.mu.Unlock()
+			return err
+		}
+		ask(p)
+		f.mu.Unlock()
+	}
 	select {
 	case err := <-c:
 		return err
@@ -326,7 +363,9 @@ func (r *Reader) Close() {
 		f := r.f
 		f.mu.Lock()
 		f.readers = slices.DeleteFunc(f.readers, func(x *Reader) bool { return x == r })
-		f.used = time.Now()
+		if r.quit == nil {
+			f.used = time.Now()
+		}
 		if f.total > 0 {
 			if err := f.save(); err != nil {
 				f.s.log.Warn("film: could not save when it was watched", "err", err)

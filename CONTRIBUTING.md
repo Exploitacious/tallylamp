@@ -18,6 +18,7 @@ make quick         # the same without the Go tests, which take minutes
 make e2e           # real video in Google Chrome
 make screenshots   # the pictures in the README
 make notices       # THIRD_PARTY_NOTICES.md, after changing dependencies
+make ear IMAGE_TAG=tallylamp:ear  # the recognizers of a built image, on speech made offline
 ```
 
 You need Go (the version in `go.mod`), Node 24, ffmpeg, and for the browser tests Google Chrome.

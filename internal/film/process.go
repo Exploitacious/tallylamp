@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Exploitacious/tallylamp/internal/child"
 )
 
 // process is one ffmpeg or ffprobe under supervision: its own process group,
@@ -32,7 +34,7 @@ func spawn(ctx context.Context, stdin io.Reader, secret, name string, args ...st
 	p.cmd.Stdin = stdin
 	p.cmd.Stderr = p.tail
 	p.cmd.WaitDelay = 2 * time.Second // for pipes held open by something it started
-	leash(p.cmd)
+	child.Leash(p.cmd)
 	var err error
 	if p.stdout, err = p.cmd.StdoutPipe(); err != nil {
 		return nil, fmt.Errorf("film: starting a conversion: %w", err)

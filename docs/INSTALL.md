@@ -110,6 +110,29 @@ Connection, under "What is in the files":
   have been played.
 - **From this server, for every copy.** Any other Xtream server is simply asked.
 
+## Listening at night
+
+Many files do not say which language is spoken in them. With "Learn more about movies and shows" on (Settings, Storage
+and recording), and unless movies are never brought in ahead, the server listens to those at night, from one to seven,
+when nobody watches: half a minute at two places of a movie, at four before it says that you cannot follow it, at most 80 movies a
+night.
+It also looks at the lower part of the picture for subtitles that are burned in. Whoever wants to watch gets the line at
+once, and nothing that was fetched for it stays on the disk. Nothing leaves your house: the recognizers run on your server.
+
+The image brings what it takes: `hear` (whisper.cpp with OpenAI's Whisper "base" model, about 60 MB) and tesseract.
+It needs a processor with AVX2 (Intel Haswell or AMD Excavator, 2013 and later) or an ARM one of 64 bits, about 200 MB
+of memory while it works, and a few seconds of two cores per place, at the lowest priority. Where it cannot, Settings
+says why and everything else works as before.
+
+Without the image, build `hear` from `hear/` and name the three programs:
+
+```sh
+cmake -S hear -B build -DWHISPER_SOURCE_DIR=/path/to/whisper.cpp && cmake --build build --target hear
+TALLYLAMP_HEAR=$PWD/build/hear
+TALLYLAMP_HEAR_MODEL=/path/to/ggml-base-q5_1.bin
+TALLYLAMP_TESSERACT=/usr/bin/tesseract            # with its English data
+```
+
 ## HTTPS
 
 Put a reverse proxy in front, or let Tailscale serve it. Either way, tell Tallylamp two things in `deploy/.env`:

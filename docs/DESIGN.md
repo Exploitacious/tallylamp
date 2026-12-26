@@ -202,7 +202,7 @@ Poster grid: 7 across at 1440, 3 on a phone, virtualized, stable scroll position
 
 **Title page.** Wide art across the top (max 480 px) fading into glass; on a phone the poster stands in its lower edge. Many titles have no wide art, so there are two more ways to draw the top, and neither may look like
 something is missing: with a poster only, it stands on a field in its own color with the ring of a test card behind it; with nothing at all, the name is the art, on its bar's wash with a strip of tape.
-Title in `display`, facts (year, runtime, rating, genres), the primary button ("Play", "Resume, 1:14:22", "Play S1 E1", "Watch again from S1 E1"), Watchlist, More like this and Not for me (drawings; with words on a phone), Mark watched, a quiet line about the language when it was not made in one of theirs ("Korean with English subtitles"), and one plain line about the copy
+Title in `display`, facts (year, runtime, rating, genres), the primary button ("Play", "Resume, 1:14:22", "Play S1 E1", "Watch again from S1 E1"), Watchlist, More like this and Not for me (drawings; with words on a phone), Mark watched, a quiet line about the language when it was not made in one of theirs ("Korean with English subtitles"; where only listening told, "Korean, by the sound of it, with English subtitles in the picture"), and one plain line about the copy
 that will play ("4K HDR, 5.1, English subtitles") that opens *Copies*. An adult corrects the curator there ("Not the same movie", "Same as another movie"). Beside it, where the bytes
 are: "Bring it into the house", how far it has come, or "In the house. It plays without the line." When somebody else has the line, a sentence says that a question will come first.
 *Copies* compares them all, grouped by language in the order they would play: picture, sound, subtitles and size in words, and at the right edge what this screen makes of each ("Plays as it is here",
@@ -276,7 +276,7 @@ versions where its listings come from and why, with "Not right?" for adults.
 
 ## Words
 
-US English. Sentence case. Say what happened and what to do: "The provider isn't answering. Trying again in 5 s." Buttons say what they do. Name people and rooms: "Kitchen iPad", not "client 2". Inside a sentence a device of another app takes its article ("the living room TV", "the Samsung TV",
+US English. Sentence case. Where the house knows something only from its own listening or looking, it says how: "by the sound of it", "in the picture". Say what happened and what to do: "The provider isn't answering. Trying again in 5 s." Buttons say what they do. Name people and rooms: "Kitchen iPad", not "client 2". Inside a sentence a device of another app takes its article ("the living room TV", "the Samsung TV",
 "Mila's phone"), our screens go by their name, and the reader is "you"; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up"). No exclamation marks.
 
 Empty states teach one action: "Press the star on a channel to keep it here."

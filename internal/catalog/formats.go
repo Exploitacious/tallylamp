@@ -66,12 +66,27 @@ func (c *Catalog) asked(src model.SourceID) bool {
 	return c.formats.of[src] != nil
 }
 
-// EpisodeFacts is the same for a copy of an episode, which came with its show.
+// EpisodeFacts is the same for a copy of an episode, which came with its show. What the house
+// heard and saw in the first episode of its row holds for the others too, where their own files
+// name no language.
 func (c *Catalog) EpisodeFacts(x *model.Copy) *model.Facts {
-	if f := c.Facts(x.Source); f != nil {
+	f := c.Facts(x.Source)
+	if f == nil {
+		f = x.Facts
+	}
+	if x.Of == "" || f != nil && (f.Ear != nil || slices.ContainsFunc(f.Audio, func(a model.Sound) bool { return a.Lang != "" })) {
 		return f
 	}
-	return x.Facts
+	row := c.Facts(x.Of)
+	if row == nil || row.Ear == nil {
+		return f
+	}
+	var out model.Facts // of nothing but the ear, when nothing else is known of the episode
+	if f != nil {
+		out = *f
+	}
+	out.Ear = row.Ear
+	return &out
 }
 
 // Learn takes in what somebody found out about a copy. The file's own header beats the
@@ -85,6 +100,26 @@ func (c *Catalog) Learn(ctx context.Context, src model.SourceID, now model.Facts
 	c.formats.mu.Unlock()
 	if err := c.cfg.Store.SaveFacts(ctx, src, &next); err != nil && ctx.Err() == nil {
 		c.log.Error("catalog: what a copy holds was not saved", "err", err) // it is in memory, and asked for again after a restart
+	}
+}
+
+// Hear takes in what listening to a copy and looking at it found. It is kept beside what the
+// file's header says, so there is nothing to hang it on before that was read.
+func (c *Catalog) Hear(ctx context.Context, src model.SourceID, heard model.Ear) {
+	src = c.Kept(src)
+	c.formats.mu.Lock()
+	old := c.formats.of[src]
+	if !old.Whole() {
+		c.formats.mu.Unlock()
+		return
+	}
+	next := *old
+	next.Ear = &heard
+	c.formats.of[src] = &next
+	c.formats.rev++
+	c.formats.mu.Unlock()
+	if err := c.cfg.Store.SaveFacts(ctx, src, &next); err != nil && ctx.Err() == nil {
+		c.log.Error("catalog: what was heard in a copy was not saved", "err", err)
 	}
 }
 

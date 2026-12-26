@@ -114,6 +114,10 @@ notices: $(WEB_DEPS) ## regenerate THIRD_PARTY_NOTICES.md from the dependency tr
 origins: ## ask Wikidata again in which languages films and shows were made (about half an hour)
 	go run ./cmd/origins
 
+.PHONY: ear
+ear: ## listen and look with the real recognizers in a built image (needs Docker): make ear IMAGE_TAG=tallylamp:ear
+	scripts/ear-e2e.sh $(IMAGE_TAG)
+
 .PHONY: lab
 lab: ## run a real Dispatcharr against fakepanel and check it (needs Docker)
 	python3 -I deploy/dispatcharr-lab/lab.py check

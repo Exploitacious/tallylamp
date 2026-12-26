@@ -33,6 +33,7 @@ type file struct {
 	focus   int64 // where the last viewer read: what is missing after it matters most
 	used    time.Time
 	queued  time.Time // when Fetch asked for it; zero when not
+	look    bool      // here for a glance or a listen only: nothing of it is to stay, not even when the server is cut off
 	turn    bool      // the queue's current pick
 	pull    *puller
 	failed  error // the provider said no for good; cleared by the next open
@@ -117,9 +118,32 @@ func (f *file) tend() {
 		f.pull = newPuller(f)
 		f.s.wg.Add(1)
 		go f.pull.run()
+	case want && f.pull != nil:
+		f.pull.handOver()
 	case !want && f.pull != nil:
 		f.pull.cancel()
 	}
+}
+
+// sparing says that only a listen holds the film, so that no more of it is brought in than is asked
+// for. Called with the lock held.
+func (f *file) sparing() bool {
+	return len(f.readers) > 0 && !slices.ContainsFunc(f.readers, func(r *Reader) bool { return r.quit == nil })
+}
+
+// quitListening ends a listen: somebody else wants the film. Called with the lock held.
+func (f *file) quitListening() {
+	for _, r := range f.readers {
+		if r.quit != nil {
+			r.quit(ErrInUse)
+		}
+	}
+}
+
+// joined says whether a viewer is in front of it, and not only a glance or a listen. Called with
+// the lock held.
+func (f *file) joined() bool {
+	return slices.ContainsFunc(f.readers, func(r *Reader) bool { return !r.brief && !r.away })
 }
 
 // watched says whether somebody is in front of it. Called with the lock held.
@@ -166,7 +190,7 @@ func (f *file) save() error {
 	if f.gone {
 		return nil
 	}
-	b, err := json.Marshal(meta{Source: f.src, Ext: f.ext, Total: f.total, Have: f.synced, Used: f.used, Queued: f.queued})
+	b, err := json.Marshal(meta{Source: f.src, Ext: f.ext, Total: f.total, Have: f.synced, Used: f.used, Queued: f.queued, Look: f.look})
 	if err != nil {
 		return err
 	}

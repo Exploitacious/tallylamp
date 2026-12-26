@@ -1202,8 +1202,12 @@ type House struct {
 	PadStart  int    `json:"padStart"`  // minutes a recording starts early
 	PadStop   int    `json:"padStop"`   // and runs over
 	// Details lets the house ask the provider about titles while nobody watches, one every
-	// few seconds, so that pages say more and people can be searched for.
+	// few seconds, so that pages say more and people can be searched for, and look and listen
+	// into foreign ones at night.
 	Details bool `json:"details"`
+	// Ear is why the house cannot listen to films whose files name no language, in a sentence;
+	// empty when it can. Never saved.
+	Ear string `json:"ear,omitempty"`
 	// PasswordSetBy names what sets the house password at every start of the server; then it
 	// can't be changed from here. Never saved.
 	PasswordSetBy string `json:"passwordSetBy,omitempty"`

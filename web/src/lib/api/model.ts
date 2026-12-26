@@ -49,6 +49,21 @@ export interface Facts {
   kbps?: number /* int */;
   bytes?: number /* int64 */;
   seconds?: number /* int */;
+  /**
+   * Ear is what the house found out by listening to the file and looking at its pictures, kept
+   * apart from what the file says; nil until it did (internal/ear).
+   */
+  ear?: Ear;
+}
+/**
+ * Ear is what listening and looking found. All empty: it could not tell.
+ */
+export interface Ear {
+  heard?: string; // the language that is spoken
+  sure?: boolean; // heard clearly often enough to count, at places whose pictures were seen too
+  shown?: string; // the language of subtitles burned into the picture
+  text?: boolean; // something else is written there, which may be subtitles
+  bytes?: number /* int64 */; // of the file that was listened to: another file, other findings
 }
 /**
  * Sound is one sound track. Lang is a two-letter code where there is one.

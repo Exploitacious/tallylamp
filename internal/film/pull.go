@@ -25,6 +25,8 @@ const (
 	calmAfter   = 10 * time.Second
 	minRun      = 1500 * time.Millisecond
 	sameStream  = 16 << 20 // this far beyond where a run stopped is a return to it
+	spare       = 4 << 20  // beyond what a listen has read, before the read waits for it
+	spareIdle   = 20 * time.Second
 	giveUpAfter = 3        // failures in a row before the line is given back between tries
 	saysNo      = 2        // failures in a row before a film nothing has come of is given up
 	lookEvery   = 16 << 20 // bytes between two looks at how full the disk is
@@ -42,7 +44,7 @@ var (
 	errMoved   = errors.New("film: a viewer needs another part")
 	errRevoked = errors.New("film: the line was taken back")
 	errStalled = fmt.Errorf("film: the provider stopped sending: %w", model.ErrUnavailable)
-	errRaised  = errors.New("film: a viewer has joined work nobody waited for")
+	errRaised  = errors.New("film: a viewer has joined work nobody waited for") // or work of a glance or a listen
 	errEnough  = errors.New("film: enough for now, the disk has no room for all of it")
 )
 
@@ -54,6 +56,7 @@ type puller struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wake   chan struct{} // ask again now
+	done   chan struct{} // closed when it has given the line back and ended
 
 	grant    model.Grant
 	priority model.Priority // what the grant was asked for as
@@ -61,7 +64,9 @@ type puller struct {
 
 	// guarded
 	held    bool // the line is ours
+	brief   bool // a glance or a listen asked for it: in its name, and with its place in the line
 	reading bool
+	holding bool  // reading, and waiting until more is asked for
 	pos     int64 // the next byte to arrive
 	since   time.Time
 	from    int64                   // where this read began
@@ -84,7 +89,7 @@ type move struct {
 }
 
 func newPuller(f *file) *puller {
-	p := &puller{f: f, wake: make(chan struct{}, 1), latency: 700 * time.Millisecond}
+	p := &puller{f: f, wake: make(chan struct{}, 1), done: make(chan struct{}), latency: 700 * time.Millisecond}
 	p.ctx, p.cancel = context.WithCancel(f.s.ctx)
 	return p
 }
@@ -100,6 +105,7 @@ func (p *puller) nudge() {
 func (p *puller) run() {
 	f := p.f
 	defer f.s.wg.Done()
+	defer close(p.done)
 	flushed := time.Now()
 	for p.ctx.Err() == nil {
 		f.mu.Lock()
@@ -109,7 +115,12 @@ func (p *puller) run() {
 		}
 		at, urgent := p.target()
 		total := f.total
+		idle := f.sparing() && !f.wanted() && len(p.asks) == 0
 		f.mu.Unlock()
+		if idle {
+			p.sleep(askLater)
+			continue
+		}
 
 		if total > 0 {
 			err := p.look(total, enoughAhead/2) // not at every minute that is watched: each time is a new request
@@ -247,26 +258,57 @@ func (p *puller) claim(urgent bool) error {
 		case <-p.grant.Revoked():
 			p.giveBack()
 		default:
-			if p.priority >= pri {
+			if p.priority >= pri && !p.isLent() {
 				return nil
 			}
-			p.giveBack() // it was granted as background work, which anyone may stop
+			p.giveBack() // it was granted as background work, which anyone may stop, or to a glance or a listen
 		}
 	}
-	g, err := p.ask(pri)
-	if err == nil && g == nil {
-		err = errors.New("film: no grant and no reason")
+	for {
+		g, brief, err := p.ask(pri)
+		if err == nil && g == nil {
+			err = errors.New("film: no grant and no reason")
+		}
+		f.mu.Lock()
+		if brief && f.joined() { // a viewer came while it was asked for: the line is theirs to ask for
+			f.mu.Unlock()
+			if g != nil {
+				g.Release()
+			}
+			continue
+		}
+		defer f.mu.Unlock()
+		if err != nil {
+			p.answer(err)
+			return err
+		}
+		p.grant, p.held, p.brief, p.priority = g, true, brief, pri
+		p.waiting, p.refused = "", nil
+		p.answer(nil)
+		return nil
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if err != nil {
-		p.answer(err)
-		return err
+}
+
+// lent says that the line we hold was asked for by a glance or a listen, and that a viewer has
+// come. They must not watch on such a grant: it is the least of all, so anyone may take the line
+// from them without a question, and the house is told nothing of it. Called with the lock held.
+func (p *puller) lent() bool { return p.held && p.brief && p.f.joined() }
+
+func (p *puller) isLent() bool {
+	p.f.mu.Lock()
+	defer p.f.mu.Unlock()
+	return p.lent()
+}
+
+// handOver ends the read under way when the line has to be asked for anew. Called with the lock held.
+func (p *puller) handOver() {
+	if !p.lent() {
+		return
 	}
-	p.grant, p.held, p.priority = g, true, pri
-	p.waiting, p.refused = "", nil
-	p.answer(nil)
-	return nil
+	if p.reading {
+		p.stop(errRaised)
+	}
+	p.nudge()
 }
 
 func priority(urgent bool) model.Priority {
@@ -285,23 +327,27 @@ func (p *puller) answer(err error) {
 }
 
 // ask calls for the line on behalf of the viewer who came last, or of an earlier
-// one when that viewer's session is over, or of the queue.
-func (p *puller) ask(pri model.Priority) (model.Grant, error) {
+// one when that viewer's session is over, or of the queue. A glance or a listen is
+// asked for only when nobody else wants the film; brief says that it was.
+func (p *puller) ask(pri model.Priority) (g model.Grant, brief bool, err error) {
 	p.f.mu.Lock()
 	readers := slices.DeleteFunc(slices.Clone(p.f.readers), func(r *Reader) bool { return r.away })
 	p.f.mu.Unlock()
-	err := ErrClosed
+	if slices.ContainsFunc(readers, func(r *Reader) bool { return !r.brief }) {
+		readers = slices.DeleteFunc(readers, func(r *Reader) bool { return r.brief })
+	}
+	err = ErrClosed
 	for _, r := range slices.Backward(readers) {
-		var g model.Grant
 		var busy *model.Busy
 		if g, err = r.line(pri); err == nil || errors.As(err, &busy) {
-			return g, err
+			return g, r.brief, err
 		}
 	}
 	if len(readers) == 0 && p.f.s.opt.Background != nil {
-		return p.f.s.opt.Background(p.ctx, p.f.src)
+		g, err = p.f.s.opt.Background(p.ctx, p.f.src)
+		return g, false, err
 	}
-	return nil, err
+	return nil, false, err
 }
 
 func (p *puller) giveBack() {
@@ -408,7 +454,17 @@ func (p *puller) steer() {
 		return
 	}
 	w := p.pick()
-	if w == nil || p.near(p.pos, w.off) {
+	if w == nil {
+		return
+	}
+	if p.near(p.pos, w.off) {
+		if p.holding {
+			p.nudge()
+		}
+		return
+	}
+	if p.holding { // no bytes are arriving to ask again
+		p.stop(errMoved)
 		return
 	}
 	now := time.Now()
@@ -454,7 +510,7 @@ func (p *puller) short() bool { return p.shortOf(enoughAhead) }
 
 func (p *puller) shortOf(ahead time.Duration) bool {
 	for _, r := range p.f.readers {
-		if r.away {
+		if r.away || r.quit != nil && r.m != nil { // who listens is not short of film once it knows where
 			continue
 		}
 		if r.m == nil || p.f.ahead(r.m, r.place) < min(ahead, r.m.info.Duration-r.place) {
@@ -543,6 +599,12 @@ func (p *puller) read(from int64) (got int64, err error) {
 	buf := make([]byte, 256<<10)
 	flushed, looked := time.Now(), pos
 	for ctx.Err() == nil {
+		if p.hold(ctx, stall, pos) {
+			continue
+		}
+		if ctx.Err() != nil {
+			break
+		}
 		stall.Reset(stallLimit)
 		n, rerr := rg.Body.Read(buf)
 		if n > 0 {
@@ -573,7 +635,7 @@ func (p *puller) read(from int64) (got int64, err error) {
 			}
 			return got, fmt.Errorf("film: reading from the provider: %w", rerr)
 		}
-		if p.priority < model.PriPerson && p.urgent() {
+		if p.priority < model.PriPerson && p.urgent() || p.brief && p.isLent() {
 			return got, errRaised
 		}
 		if time.Since(flushed) > flushEvery {
@@ -622,9 +684,37 @@ func (p *puller) look(total int64, ahead time.Duration) error {
 	return nil
 }
 
+// hold waits, with the read open, while a listen has not asked for what comes next: it is to fetch
+// no more than it looks at. It says whether it waited; after spareIdle it gives the read up.
+func (p *puller) hold(ctx context.Context, stall *time.Timer, pos int64) bool {
+	f := p.f
+	f.mu.Lock()
+	// Far past what was last asked for, or far short of it: the reads have gone on in what is here
+	// already, and going on from here would bring in all that lies between.
+	p.holding = f.sparing() && !f.wanted() && (pos >= f.focus+spare || f.focus >= pos+spare)
+	holding := p.holding
+	f.mu.Unlock()
+	if !holding {
+		return false
+	}
+	stall.Stop()
+	t := time.NewTimer(spareIdle)
+	defer t.Stop()
+	select {
+	case <-p.wake:
+	case <-ctx.Done():
+	case <-t.C:
+		p.stop(errEnough)
+	}
+	f.mu.Lock()
+	p.holding = false
+	f.mu.Unlock()
+	return true
+}
+
 func (p *puller) write(d io.WriterAt, b []byte, at int64) error {
 	_, err := d.WriteAt(b, at)
-	if errors.Is(err, syscall.ENOSPC) {
+	if errors.Is(err, syscall.ENOSPC) && !p.listening() { // no film is deleted for a listen
 		if _, ok := p.f.s.room(p.f, 0, int64(len(b))+1); ok {
 			_, err = d.WriteAt(b, at)
 		}
@@ -636,6 +726,12 @@ func (p *puller) write(d io.WriterAt, b []byte, at int64) error {
 		return fmt.Errorf("film: writing the house copy: %w", err)
 	}
 	return nil
+}
+
+func (p *puller) listening() bool {
+	p.f.mu.Lock()
+	defer p.f.mu.Unlock()
+	return p.f.sparing()
 }
 
 // arrived records n new bytes ending at pos and says whether to read on from

@@ -1653,9 +1653,10 @@ class Player {
     const v = this.#video;
     if (!v) return;
     const out: [number, number][] = [];
-    for (let i = 0; i < v.buffered.length; i++) {
-      const a = v.buffered.start(i);
-      const b = v.buffered.end(i);
+    const held = v.buffered; // as it is now: asked for again, it may have fewer parts
+    for (let i = 0; i < held.length; i++) {
+      const a = held.start(i);
+      const b = held.end(i);
       if (!this.session?.live) out.push([a, b]);
       else {
         const wa = this.#engine?.wall(a);
@@ -1667,9 +1668,9 @@ class Player {
   #ahead(): number {
     const v = this.#video;
     if (!v) return 0;
-    for (let i = 0; i < v.buffered.length; i++)
-      if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime)
-        return v.buffered.end(i) - v.currentTime;
+    const held = v.buffered;
+    for (let i = 0; i < held.length; i++)
+      if (held.start(i) <= v.currentTime + 0.5 && held.end(i) > v.currentTime) return held.end(i) - v.currentTime;
     return 0;
   }
 

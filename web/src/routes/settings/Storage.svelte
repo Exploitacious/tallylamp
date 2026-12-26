@@ -151,10 +151,13 @@
     <Item id="details">
       <Switch
         label="Learn more about movies and shows"
-        note="Asks the provider what they are about and who is in them, one every few seconds, what you keep and what is new first. It does not use the line. How far it has come is under About."
+        note="Asks the provider what they are about and who is in them, one every few seconds, what you keep and what is new first. At night, unless nothing is ever brought in ahead, it also opens foreign ones for a moment, and listens and looks where a file names no language. Watching always comes first. How far it has come is under About."
         checked={h.details}
         onchange={(details) => set({ details })}
       />
+      {#if h.details && h.ear}
+        <p class="t-body ink-2">{h.ear}</p>
+      {/if}
     </Item>
   </section>
 
