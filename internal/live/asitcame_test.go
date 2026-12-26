@@ -1445,3 +1445,32 @@ func TestATrackThatIsNotSentWithoutFFmpeg(t *testing.T) {
 		t.Errorf("hears %#x, breaks at %v, path %q", got, l.breaks, tv.Path())
 	}
 }
+
+// What a screen gets under the PID of the track it chose is settled once for a stretch, by what is known best of that track,
+// and stays when that is gone. A PID of another source may be anything there.
+func TestWhatIsKnownOfATrack(t *testing.T) {
+	sounds := func(list ...track) *inside { return &inside{Video: ts.H264, Tracks: list} }
+	english, spanish := track{PID: 0x101, Codec: ts.AAC, Channels: 2, Rate: 48000}, track{PID: 0x102, Codec: ts.MP2, Channels: 1, Rate: 44100}
+	unheard, ac3 := track{PID: 0x102, Codec: ts.MP2}, track{PID: 0x102, Codec: ts.AC3}
+	other := track{PID: 0x105, Codec: ts.AC3, Channels: 6, Rate: 48000} // whose picture may well be 0x102
+	sh := &shelf{segs: []*segment{
+		{n: 0, disc: 0, in: sounds(english)}, {n: 1, disc: 0, in: sounds(english, unheard)}, {n: 2, disc: 0, in: sounds(english, spanish)}, {n: 3, disc: 0, in: sounds(english)},
+		{n: 4, disc: 1, in: sounds(english)},
+		{n: 5, disc: 2, in: sounds(other)},
+		{n: 6, disc: 3, in: sounds(english, unheard)},
+		{n: 7, disc: 4, in: sounds(english, ac3)},
+		{n: 8, disc: 5}, // from a version that did not say
+	}}
+	rd, all := &Reader{sh: sh, only: spanish.PID}, sh.segs
+	for range 2 {
+		for i, want := range []track{spanish, spanish, spanish, spanish, ac3 /* the newest there is */, other, spanish, ac3, {}} {
+			if got := rd.chosen(all[i], true); got != want {
+				t.Errorf("segment %d: %+v, want %+v", i, got, want)
+			}
+		}
+		sh.segs = nil
+	}
+	if got := (&Reader{sh: sh, only: spanish.PID}).chosen(&segment{in: sounds(english, spanish)}, false); got != english {
+		t.Errorf("who gets the main sound alone has %+v", got)
+	}
+}

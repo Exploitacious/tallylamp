@@ -790,35 +790,29 @@ type choice struct {
 // decoders once, for a PID and a format, and to do it again it needs a key picture. So where the station does not send the
 // track, nothing may change for the player: the main sound stands in on the same PID and in the same format (track.voice),
 // from the very next segment on, and the list has no break. What that is, is settled when the stretch is first looked
-// at, by what is known best then, because a table may name the track for one program and not for the next. The main sound is
-// chosen where nobody has heard of the PID, and for a screen that gets that alone (way.all). The caller holds mu.
+// at, by what is known of the track then: a table may name it for one program and not for the next, and only its sound says
+// what it is like. The main sound is chosen where the source has never named the PID, and for a screen that gets that
+// alone (way.all). The caller holds mu.
 func (rd *Reader) chosen(s *segment, all bool) track {
 	key := choice{s.disc, rd.only}
 	if t, ok := rd.choices[key]; ok {
 		return t
 	}
-	t, best := s.mainSound(), 0
-	look := func(x *segment) {
-		is, ok := x.named(rd.only)
-		if !ok {
-			return
-		}
-		known := 1
-		if x.disc == s.disc {
-			known += 2
-		}
-		if is.Rate > 0 { // it was heard, too
-			known++
-		}
-		if known > best {
-			t, best = is, known
+	t, named := s.named(rd.only)
+	for _, here := range []bool{true, false} { // in this stretch, then in the others
+		for i := len(rd.sh.segs) - 1; i >= 0 && t.Rate == 0; i-- {
+			x := rd.sh.segs[i]
+			is, ok := x.named(rd.only)
+			if !ok || (x.disc == s.disc) != here || x.mainSound().PID != s.mainSound().PID { // another source has other numbers
+				continue
+			}
+			if !named || is.Rate > 0 && is.Codec == t.Codec {
+				t, named = is, true
+			}
 		}
 	}
-	if all {
-		look(s)
-		for i := len(rd.sh.segs) - 1; i >= 0 && best < 4; i-- {
-			look(rd.sh.segs[i])
-		}
+	if !named || !all {
+		t = s.mainSound()
 	}
 	if rd.choices == nil {
 		rd.choices = map[choice]track{}
