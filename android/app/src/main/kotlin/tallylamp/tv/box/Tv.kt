@@ -161,6 +161,7 @@ class Tv(val app: Application) {
     }
 
     private fun gate(page: Page) {
+        asksWho = false
         if (pages.top == page) return
         sheets.clear()
         pages = if (page == Page.People) Pages(page) else pages.open(page)
@@ -301,6 +302,8 @@ class Tv(val app: Application) {
     }
 
     fun open(page: Page) {
+        // Whoever opens the faces by hand is asked although the house knows, and a word of the house about something else does not take the page away.
+        if (page == Page.People) asksWho = true
         sheets.clear()
         pages = pages.open(page)
     }
