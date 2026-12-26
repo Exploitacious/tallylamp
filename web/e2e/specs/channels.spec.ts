@@ -90,3 +90,51 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
   expect(after.find((c) => c.key === had.key)!.number).toBe(had.number);
   expect(await row(tv)).toMatchObject({ programs: true });
 });
+
+// A screen that asks every time opens the one thing somebody pressed, and nothing else: also a recording, which goes by a number.
+test('the PIN on a shared screen lets through what was pressed', async ({ app }) => {
+  await app.addPerson('Theo', 'kid', 'family');
+  const now = Math.floor(Date.now() / 1000);
+  const add = (title: string, hours: number) =>
+    app.api('POST', 'recordings', {
+      channel: key(news.name),
+      start: now + hours * 3600,
+      stop: now + (hours + 1) * 3600,
+      title,
+    });
+  await add('Night Watch', 2);
+  await add('Late Watch', 5);
+  await app.api('POST', 'channels/edit', { keys: [key(news.name)], set: { locked: true } });
+  await app.page.goto(`${app.url}/library/recordings`);
+  const row = app.page.locator('button[data-fk^="r:"]'); // a press opens its menu
+  await expect(row).toHaveCount(2);
+  await expect(row.first()).toContainText('Locked');
+  await expect(app.page.getByText(/Night Watch|Late Watch/)).toHaveCount(0);
+  const press = async (which: number, what: string) => {
+    await row.nth(which).click();
+    await app.page.getByRole('menuitem', { name: what }).click();
+  };
+  const pin = async () => {
+    await expect(app.says(/This channel is locked/)).toBeVisible();
+    await app.page.keyboard.type('2468');
+    await app.page.keyboard.press('Enter');
+  };
+  // Done at once: the server refuses it, says what the PIN is for, and lets it through.
+  await press(0, 'Record it whoever is watching');
+  await pin();
+  await expect(app.says(/It takes the line when it starts/)).toBeVisible();
+  await expect(app.page.getByText('Night Watch').first()).toBeVisible();
+  await expect(app.page.getByText('Late Watch')).toHaveCount(0); // the PIN was for the other one
+  // Done when the chance to undo has passed: the pad comes at the press, and never after it.
+  await press(1, 'Cancel this recording');
+  await pin();
+  await expect(app.says(`something on ${news.name} will not be recorded.`)).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await app.api<{ card: { title: string }; must?: boolean }[]>('GET', 'recordings')).map((r) => r.must),
+      { timeout: 15_000 },
+    )
+    .toEqual([true]);
+  await expect(app.says(/This channel is locked/)).toHaveCount(0);
+});
