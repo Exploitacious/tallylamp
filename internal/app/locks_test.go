@@ -292,6 +292,13 @@ func TestWhatIsOverOnALockedChannelHasNoName(t *testing.T) {
 	if body := read("/api/line/log"); !strings.Contains(body, "Sam switched to something else") || !strings.Contains(body, "Sam switched to Harbor Pups") {
 		t.Errorf("the reasons: %s", body)
 	}
+	// The provider can take the whole slot down when the game is over.
+	h.e.Edit(func() { h.e.Live = slices.Clone(h.e.Live[:3]) })
+	h.c.Refresh()
+	h.until("the list without the slot", func() bool { _, ok := h.c.Playable().Channel(slot); return !ok })
+	if body := read("/api/history"); strings.Contains(body, "Forbidden Final") {
+		t.Errorf("history while the slot is away: %s", body)
+	}
 }
 
 // "All of them" is what somebody has read: a list by names, not whatever a word finds in the listings of the hours to come.

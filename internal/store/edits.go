@@ -140,15 +140,37 @@ func joinEdits(ctx context.Context, tx *sql.Tx, old, nw string) error {
 
 // shareEdits is for a channel that the lists have made several of. Which of them its name was meant for nobody
 // can say, but a lock goes to every one, and so does its place in a group of the house. Its own rows stay,
-// for what was recorded under its key, and forget what the channel was made of: this is done once, and a lock that somebody
+// for what was recorded under its key, and keep only the sources still there: this is done once, and a lock that somebody
 // takes off one of the parts later stays off. more says that something was changed.
 func (s *Store) shareEdits(ctx context.Context, tx *sql.Tx, key string, parts map[string][]model.SourceID) (more bool, err error) {
+	// A favorite or an old recording can remember the split after the lock and the group have
+	// already followed it. Only spread the rows still saved with each decision.
+	split := func(sources []model.SourceID) map[string][]model.SourceID {
+		if len(parts[key]) == 0 {
+			return parts
+		}
+		out := map[string][]model.SourceID{}
+		for part, rows := range parts {
+			for _, src := range rows {
+				if slices.Contains(sources, src) {
+					out[part] = append(out[part], src)
+				}
+			}
+		}
+		if len(out[key]) == 0 || len(out) < 2 {
+			return nil
+		}
+		return out
+	}
 	e, err := channelEdit(ctx, tx, key)
 	if err != nil {
 		return false, err
 	}
-	if e.Locked && len(e.Snap.Sources) > 0 {
+	if parts := split(e.Snap.Sources); e.Locked && len(e.Snap.Sources) > 0 && len(parts) > 0 {
 		for part, sources := range parts {
+			if part == key {
+				continue
+			}
 			p, err := channelEdit(ctx, tx, part)
 			if err != nil {
 				return false, err
@@ -158,7 +180,7 @@ func (s *Store) shareEdits(ctx context.Context, tx *sql.Tx, key string, parts ma
 				return false, err
 			}
 		}
-		e.Snap.Sources, more = nil, true
+		e.Snap.Sources, more = parts[key], true
 		if err := putChannelEdit(ctx, tx, e); err != nil {
 			return false, err
 		}
@@ -190,6 +212,10 @@ func (s *Store) shareEdits(ctx context.Context, tx *sql.Tx, key string, parts ma
 		return false, fmt.Errorf("store: a group's channels: %w", err)
 	}
 	for _, p := range in {
+		parts := split(p.snap.Sources)
+		if len(parts) == 0 {
+			continue
+		}
 		put := func(key string, sources []model.SourceID) error {
 			p.snap.Sources = sources
 			snap, err := encodeSnap(p.snap)
@@ -203,11 +229,14 @@ func (s *Store) shareEdits(ctx context.Context, tx *sql.Tx, key string, parts ma
 			return nil
 		}
 		for part, sources := range parts {
+			if part == key {
+				continue
+			}
 			if err := put(part, sources); err != nil {
 				return false, err
 			}
 		}
-		if err := put(key, nil); err != nil {
+		if err := put(key, parts[key]); err != nil {
 			return false, err
 		}
 		more = true
@@ -716,12 +745,14 @@ func (s *Store) SetOpened(ctx context.Context, screen string, o Opened) error {
 		o.Until, o.Key, o.KeyUntil, o.Door, o.Closed, screen)
 }
 
+const asksPIN = `EXISTS (SELECT 1 FROM channel_edits WHERE locked <> 0) OR EXISTS (SELECT 1 FROM group_edits WHERE locked <> 0)
+		OR EXISTS (SELECT 1 FROM screen_locks l JOIN devices d ON d.id = l.screen WHERE l.at_start <> 0 OR l.settings <> 0)`
+
 // AsksPIN reports whether anything asks for a grown-up's PIN: the house locked a channel or a
 // group, or a screen that is signed in asks at its start or for its settings.
 func (s *Store) AsksPIN(ctx context.Context) (bool, error) {
 	var n int
-	err := s.row(ctx, `SELECT EXISTS (SELECT 1 FROM channel_edits WHERE locked <> 0) OR EXISTS (SELECT 1 FROM group_edits WHERE locked <> 0)
-		OR EXISTS (SELECT 1 FROM screen_locks l JOIN devices d ON d.id = l.screen WHERE l.at_start <> 0 OR l.settings <> 0)`, nil, &n)
+	err := s.row(ctx, "SELECT "+asksPIN, nil, &n)
 	return n != 0, err
 }
 

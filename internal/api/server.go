@@ -533,10 +533,11 @@ func (s *Server) permit(r *http.Request, level Level, who Who) error {
 		return nil
 	case !who.SignedIn():
 		return auth.ErrSignedOut
+	case who.Closed && r.Pattern != "POST /api/unlock":
+		// A closed app waits for its PIN even for data belonging to the screen itself.
+		return errClosed
 	case level == NeedScreen:
 		return nil
-	case who.Closed:
-		return errClosed
 	case level == NeedNoKid && who.Profile == nil:
 		return nil
 	case level == NeedNoKid && !who.Adult():

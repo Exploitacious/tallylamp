@@ -8,6 +8,29 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/store"
 )
 
+// Turning the setting on from a phone must not leave the TV's settings open.
+func TestAnotherScreenSetsTheSettingsLock(t *testing.T) {
+	w := newWorld(t, false)
+	phone, _ := w.screen(w.sam.ID)
+	tv, d := w.screen(w.sam.ID)
+	want(t, w.do("PUT", "/api/screens/"+d.ID+"/locks", phone, LockRules{Settings: true}), 200, "")
+	want(t, w.do("GET", "/api/screens/configs", tv, nil), 403, "settings_locked")
+	want(t, w.do("POST", "/api/unlock", tv, Unlock{What: "settings", PIN: "1234"}), 200, "")
+	want(t, w.do("GET", "/api/screens/configs", tv, nil), 200, "")
+}
+
+func TestAClosedAppWaitsForItsPINBeforeReadingScreenData(t *testing.T) {
+	w := newWorld(t, false)
+	token, d := w.screen(w.sam.ID)
+	want(t, w.do("PUT", "/api/screens/"+d.ID+"/locks", token, LockRules{Start: true}), 200, "")
+	want(t, w.do("GET", "/api/boot?start=1", token, nil), 200, "")
+	for _, path := range []string{"/api/screens/" + d.ID + "/config", "/api/stream"} {
+		want(t, w.do("GET", path, token, nil), 403, "app_locked")
+	}
+	want(t, w.do("POST", "/api/unlock", token, Unlock{What: "app", PIN: "1234"}), 200, "")
+	want(t, w.do("GET", "/api/screens/"+d.ID+"/config", token, nil), 200, "")
+}
+
 // A screen that asks for the PIN at its settings asks on every route that is marked for it, and on no other.
 func TestTheSettingsAreMarkedInThePolicy(t *testing.T) {
 	w := newWorld(t, false)

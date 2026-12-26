@@ -173,7 +173,7 @@ func (s *Server) putLocks(w http.ResponseWriter, r *http.Request, who Who) error
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
 	}
-	if d, err = s.auth.SetLocks(r.Context(), d.ID, store.Locks{Minutes: in.Minutes, Start: in.Start, Settings: in.Settings}); err != nil {
+	if d, err = s.auth.SetLocks(r.Context(), d.ID, who.Screen.ID, store.Locks{Minutes: in.Minutes, Start: in.Start, Settings: in.Settings}); err != nil {
 		return err
 	}
 	if d.ID == who.Screen.ID {

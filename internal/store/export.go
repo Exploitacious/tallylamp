@@ -59,6 +59,9 @@ const (
 // ErrNotExport is returned by Import for a file it can't use. Nothing was changed.
 var ErrNotExport = errors.New("store: not a usable export")
 
+// ErrImportPIN means that the restored household would have locks but no way to open them.
+var ErrImportPIN = errors.New("store: no adult PIN for the locks after import")
+
 type export struct {
 	Format int                         `json:"format"`
 	At     int64                       `json:"at"`
@@ -150,6 +153,15 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 			if err := importTable(ctx, tx, table, append(in.Tables[table], theirs[table]...)); err != nil {
 				return fmt.Errorf("store: import %s: %w", table, err)
 			}
+		}
+		// An older file replaces the profiles but leaves the house's locks. Check the
+		// combination before committing, while the original profiles can still be kept.
+		var stranded bool
+		if err := tx.QueryRowContext(ctx, "SELECT ("+asksPIN+") AND NOT EXISTS (SELECT 1 FROM profiles WHERE kind = ? AND pin <> '')", Adult).Scan(&stranded); err != nil {
+			return fmt.Errorf("store: checking locks after import: %w", err)
+		}
+		if stranded {
+			return ErrImportPIN
 		}
 		return nil
 	})

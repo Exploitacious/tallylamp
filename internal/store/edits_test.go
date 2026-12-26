@@ -183,8 +183,16 @@ func TestGroupsOfTheHouse(t *testing.T) {
 	must(t, len(got(s.GroupEdits(ctx))(t)) == 0, "a group as the lists have it still has a row")
 }
 
+func givePIN(t *testing.T, s *Store) {
+	t.Helper()
+	p := got(s.Profile(ctx, "sam"))(t)
+	p.PINHash = "test-pin-hash"
+	ok(t, s.UpdateProfile(ctx, p))
+}
+
 func TestExportCarriesWhatTheHouseChanged(t *testing.T) {
 	s, _ := open(t)
+	givePIN(t, s)
 	got(s.ChangeChannels(ctx, []ChannelChange{{Key: "c:us:cnn", Name: ptr("News One"), Number: ptr(4), Shift: ptr(int64(1800)), Locked: ptr(true)}}))(t)
 	got(s.KeepPicture(ctx, "abc", []byte{0x89, 0, 0xff}, []ChannelChange{{Key: "c:us:cnn"}}))(t)
 	got(s.SaveHouseGroup(ctx, 0, HouseGroupChange{Name: ptr("Kitchen"), Set: []Item{{Key: "c:us:cnn"}}}))(t)
@@ -198,6 +206,7 @@ func TestExportCarriesWhatTheHouseChanged(t *testing.T) {
 	must(t, !bytes.Contains(file.Bytes(), []byte("open_until")), "what is open on a screen is in the export")
 
 	other, _ := open(t)
+	givePIN(t, other)
 	ok(t, other.Export(ctx, &old))
 	ok(t, other.Import(ctx, bytes.NewReader(file.Bytes())))
 	e := edits(t, other)["c:us:cnn"]
@@ -220,6 +229,7 @@ func TestExportCarriesWhatTheHouseChanged(t *testing.T) {
 // everybody anew. Who is not in the file is gone, and what was theirs with them.
 func TestAnOldExportTakesNothingAwayThatItDoesNotKnow(t *testing.T) {
 	s, _ := open(t)
+	givePIN(t, s)
 	ok(t, s.CreateProfile(ctx, Profile{ID: "ada", Name: "Ada", Kind: Adult, Color: "news"}))
 	var file bytes.Buffer
 	ok(t, s.Export(ctx, &file))

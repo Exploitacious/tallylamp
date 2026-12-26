@@ -43,7 +43,7 @@ func TestAPINOpensWhatItWasTypedFor(t *testing.T) {
 	d := screen(t, s, store.TrustShared, sam.ID)
 	_, err := s.Unlock(ctx, d.ID, OpenChannels, "", "1234")
 	want(t, err, "no_pin")
-	_, err = s.SetLocks(ctx, d.ID, store.Locks{Start: true})
+	_, err = s.SetLocks(ctx, d.ID, d.ID, store.Locks{Start: true})
 	want(t, err, "no_pin")
 	_, err = s.SaveProfile(ctx, sam.ID, ProfileEdit{Name: "Sam", Kind: store.Adult, PIN: ptr("1234")})
 	want(t, err, "")
@@ -76,7 +76,7 @@ func TestAPINOpensWhatItWasTypedFor(t *testing.T) {
 		t.Errorf("still open for %q", key)
 	}
 	// Half an hour.
-	_, err = s.SetLocks(ctx, d.ID, store.Locks{Minutes: 30, Settings: true})
+	_, err = s.SetLocks(ctx, d.ID, d.ID, store.Locks{Minutes: 30, Settings: true})
 	want(t, err, "")
 	open(OpenChannels, "", "1234")
 	if shut() || Door(d, c.now().Add(doorFor)) {
@@ -90,7 +90,7 @@ func TestAPINOpensWhatItWasTypedFor(t *testing.T) {
 		t.Error("the PIN for the settings opened the channels too, or not the settings")
 	}
 	// Until the app starts again, and an app that asks as it starts.
-	_, err = s.SetLocks(ctx, d.ID, store.Locks{Minutes: store.UntilStart, Start: true})
+	_, err = s.SetLocks(ctx, d.ID, d.ID, store.Locks{Minutes: store.UntilStart, Start: true})
 	want(t, err, "")
 	open(OpenChannels, "", "1234")
 	if c.advance(100 * time.Hour); shut() {

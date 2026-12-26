@@ -261,11 +261,14 @@ func (s *Store) Reconcile(ctx context.Context, idx KeyIndex) (int, error) {
 
 	renames, splits := map[string]string{}, map[string]map[string][]model.SourceID{}
 	for key, d := range decided {
-		if idx.Has(key) {
+		here := idx.Has(key)
+		if here {
 			if _, err := s.exec(ctx, "DELETE FROM attention WHERE key = ?", key); err != nil {
 				return 0, err
 			}
-			continue
+			if !strings.HasPrefix(key, "c:") || len(d.sources) < 2 {
+				continue
+			}
 		}
 		targets := map[string][]model.SourceID{}
 		for _, src := range slices.Sorted(maps.Keys(d.sources)) {
@@ -274,6 +277,11 @@ func (s *Store) Reconcile(ctx context.Context, idx KeyIndex) (int, error) {
 			}
 		}
 		switch {
+		case here:
+			// A variant can leave a channel while another still has the original key.
+			if len(targets) > 1 && len(targets[key]) > 0 {
+				splits[key] = targets
+			}
 		case len(targets) == 1:
 			for k := range targets {
 				renames[key] = k

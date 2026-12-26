@@ -125,9 +125,9 @@ func (s *Service) Started(ctx context.Context, d store.Device) (store.Device, er
 	return d, s.st.SetOpened(ctx, d.ID, o)
 }
 
-// SetLocks keeps how a screen asks. What is open there closes, but for the settings: whoever changes
-// this is in them.
-func (s *Service) SetLocks(ctx context.Context, screen string, l store.Locks) (store.Device, error) {
+// SetLocks keeps how a screen asks. Whoever turns the lock on locally is already in the
+// settings. A change from another screen grants nobody on this one that time.
+func (s *Service) SetLocks(ctx context.Context, screen, by string, l store.Locks) (store.Device, error) {
 	if !slices.Contains([]int{store.UntilStart, 0, 10, 30, 60, 120}, l.Minutes) {
 		return store.Device{}, refuse(http.StatusBadRequest, "bad_minutes", "A PIN is good for one channel, 10, 30, 60 or 120 minutes, or until the app starts again.")
 	}
@@ -149,7 +149,10 @@ func (s *Service) SetLocks(ctx context.Context, screen string, l store.Locks) (s
 	}
 	door := d.Open.Door
 	if l.Settings && !d.Locks.Settings {
-		door = s.now().Add(doorFor).Unix()
+		door = 0
+		if screen == by {
+			door = s.now().Add(doorFor).Unix()
+		}
 	}
 	d.Locks, d.Open = l, store.Opened{Door: door, Closed: d.Open.Closed && l.Start}
 	return d, s.st.SetOpened(ctx, screen, d.Open)

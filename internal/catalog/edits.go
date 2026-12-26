@@ -85,16 +85,20 @@ func newWhereabouts(out *curate.Output) *whereabouts {
 // find is where a channel is: by its key, by the one it was renamed to, or by the rows it was made of. Those are in
 // several places when the lists have made more than one of it, and nowhere while it is away.
 func (w *whereabouts) find(key string, sources []model.SourceID) []int32 {
-	for _, k := range []string{key, w.out.Aliases[key]} {
-		if i, ok := w.at[k]; ok {
-			return []int32{i}
-		}
-	}
 	var out []int32
 	for _, src := range sources {
 		if i, ok := w.at[w.out.Rows[src]]; ok && !slices.Contains(out, i) {
 			out = append(out, i)
 		}
+	}
+	// One part may still have the old key, or the curator may have picked the larger part
+	// as an alias. Neither accounts for all the rows of a split channel.
+	if i, here := w.at[key]; here {
+		if len(out) < 2 || !slices.Contains(out, i) {
+			return []int32{i}
+		}
+	} else if i, ok := w.at[w.out.Aliases[key]]; ok && len(out) < 2 {
+		return []int32{i}
 	}
 	return out
 }
@@ -113,6 +117,11 @@ func (e *Edits) changes(w *whereabouts) (found map[int]*store.ChannelEdit, parts
 			moved = append(moved, x)
 		} else {
 			found[int(w.at[x.Key])] = x
+			if x.Locked && len(x.Snap.Sources) > 1 {
+				if at := w.find(x.Key, x.Snap.Sources); len(at) > 1 {
+					parts = append(parts, at...)
+				}
+			}
 		}
 	}
 	for _, x := range moved {
@@ -364,7 +373,7 @@ func (l *Live) follow(e *Edits, had map[string]bool, w *whereabouts) map[string]
 	}
 	for _, x := range gone {
 		here, left := sort(x)
-		if now := l.goesBy(x.Key, here, had); now != "" {
+		if now := l.goesBy(x, here, had); now != "" {
 			take(x, now, left)
 			continue
 		}
@@ -412,8 +421,8 @@ func (l *Live) groups() map[string]bool {
 }
 
 // goesBy is the scope of the provider's new group that has the channels of one that is not in the lists any more, "" for none.
-func (l *Live) goesBy(id string, here []int32, had map[string]bool) string {
-	if !strings.HasPrefix(id, "group:") || len(here) == 0 || had == nil {
+func (l *Live) goesBy(group *store.GroupEdit, here []int32, had map[string]bool) string {
+	if !strings.HasPrefix(group.Key, "group:") || len(here) == 0 || had == nil {
 		return ""
 	}
 	best, like := "", 0.0
@@ -427,6 +436,10 @@ func (l *Live) goesBy(id string, here []int32, had map[string]bool) string {
 			if _, ok := slices.BinarySearch(here, c); ok {
 				both++
 			}
+		}
+		// Taking a partial match for a rename would open every channel left in another group.
+		if group.Locked && both != len(here) {
+			continue
 		}
 		if 5*both < 4*len(here) || 2*both < len(s.Channels) {
 			continue
@@ -445,7 +458,7 @@ func (l *Live) keepShut(e *Edits, w *whereabouts) {
 		if x := &e.Channels[i]; x.Locked {
 			l.locks = true
 			if !w.has(x.Key) {
-				l.shut([]store.Member{{Key: x.Key}})
+				l.shut([]store.Member{{Key: x.Key, Sources: x.Snap.Sources}})
 			}
 		}
 	}
@@ -456,7 +469,7 @@ func (l *Live) keepShut(e *Edits, w *whereabouts) {
 		if s := l.Scopes[slices.IndexFunc(l.Scopes, func(s Scope) bool { return s.ID == "house:"+strconv.FormatInt(g.ID, 10) })]; s.Locked {
 			for _, it := range g.Items {
 				if !w.has(it.Key) {
-					l.shut([]store.Member{{Key: it.Key}})
+					l.shut([]store.Member{{Key: it.Key, Sources: it.Snap.Sources}})
 				}
 			}
 		}
@@ -469,6 +482,11 @@ func (l *Live) shut(away []store.Member) {
 	}
 	for _, m := range away {
 		l.away[m.Key] = true
+		// A game or deleted recording in history remembers the rows it was on.
+		// While the channel is away the current lists cannot translate those rows.
+		for _, src := range m.Sources {
+			l.away[string(src)] = true
+		}
 	}
 }
 

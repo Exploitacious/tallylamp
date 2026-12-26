@@ -568,6 +568,7 @@ func TestALockFollowsAProvidersGroup(t *testing.T) {
 	})
 	for name, harm := range map[string]func(w *world){
 		"it is split":                     func(w *world) { move(w, category(w, "US | EAST"), 0, 1, 2); move(w, category(w, "US | WEST"), 3, 4) },
+		"one goes to another new group":   func(w *world) { move(w, category(w, "US | EAST"), 0, 1, 2, 3); move(w, category(w, "US | WEST"), 4) },
 		"it is put into a larger one":     func(w *world) { move(w, w.e.Live[0].CategoryIDs[0], 0, 1, 2, 3, 4) },
 		"it is gone with all that it had": func(w *world) { w.e.Live = slices.Clone(w.e.Live[:60]) },
 	} {
@@ -592,6 +593,59 @@ func TestALockFollowsAProvidersGroup(t *testing.T) {
 				t.Errorf("taken off, and still locked: %v", n)
 			}
 		})
+	}
+}
+
+// The provider gives just one quality its own name. The old key still exists, but a lock and
+// membership in a group of the house belong to both parts, starting with the first answer.
+func TestOneVariantLeavesALockedChannel(t *testing.T) {
+	w := newWorld(t)
+	w.e.Channel("USA | NEWS", "US - HARBOR NEWS 100 FHD", 0)
+	w.all()
+	snap := store.Snap{Title: w.channel(first).Name}
+	for _, v := range w.channel(first).Variants {
+		snap.Sources = append(snap.Sources, v.Source)
+	}
+	if len(snap.Sources) != 2 {
+		t.Fatalf("want two variants, got %v", snap.Sources)
+	}
+	id, err := w.st.SaveHouseGroup(ctx, 0, store.HouseGroupChange{Name: ptr("Kitchen"), Set: []store.Item{{Key: first, Snap: snap}}})
+	w.ok(err)
+	w.change(store.ChannelChange{Key: first, Snap: snap, Locked: ptr(true), Name: ptr("Local")})
+	// A favorite remembers both rows even after the split.
+	w.ok(w.st.AddFavorite(ctx, "sam", first, snap))
+	const other = "c:us:harbor-news-200"
+	check := func() {
+		t.Helper()
+		if !w.c.Current().Shut(first, "") || !w.c.Current().Shut(other, "") || len(w.scope("house:1").Channels) != 2 {
+			t.Errorf("locked %v, in Kitchen %v", w.shuts(first, other), w.scope("house:1").Channels)
+		}
+	}
+	w.c.cfg.Changed = func(ch Change) {
+		if ch.Snapshot {
+			check()
+		}
+	}
+	w.e.Edit(func() {
+		w.e.Live = slices.Clone(w.e.Live)
+		w.e.Live[60].Name = "US - HARBOR NEWS 200 FHD"
+	})
+	w.read(liveList)
+	w.open()
+	check()
+	if w.channel(first).Name != "Local" || w.channel(other).Name == "Local" {
+		t.Fatal("the name should stay with the original key")
+	}
+	if x, ok := w.c.Current().Live.Edit(place(w, other)); !ok || !x.Locked {
+		t.Fatal("the new channel did not get its own lock")
+	}
+	w.change(store.ChannelChange{Key: other, Locked: ptr(false)})
+	_, err = w.st.SaveHouseGroup(ctx, id, store.HouseGroupChange{Drop: []string{other}})
+	w.ok(err)
+	w.edited()
+	w.ok(w.c.build(ctx, nil, false, Change{Live: true}))
+	if w.c.Current().Shut(other, "") || len(w.scope("house:1").Channels) != 1 {
+		t.Fatal("the next reading undid the choice about the new channel")
 	}
 }
 

@@ -125,7 +125,9 @@ func (b *Browse) Shut(who model.Viewer, key string) bool {
 	}
 	s := b.cat.Current()
 	if strings.HasPrefix(key, "live:") {
-		key, _ = s.KeyOf(model.SourceID(key))
+		if channel, ok := s.KeyOf(model.SourceID(key)); ok {
+			key = channel
+		}
 	}
 	return s.Shut(s.Resolve(b.st.Resolve(key)), who.Opened)
 }
