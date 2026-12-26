@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -51,36 +52,101 @@ type segment struct {
 }
 
 // inside is what the file of a segment holds. That is what the source sends, unless the
-// picture had to be converted on its way in.
+// picture had to be converted on its way in. What a version before this one wrote says nothing about
+// the fields it did not know, and none of them applied: it converted such pictures before they were written, and kept
+// one track.
 type inside struct {
-	Video    string  `json:"v,omitempty"`
-	Width    int     `json:"w,omitempty"`
-	Height   int     `json:"h,omitempty"`
-	FPS      float64 `json:"f,omitempty"`
-	Depth    int     `json:"d,omitempty"`
-	Transfer int     `json:"t,omitempty"` // 16 is PQ, 18 HLG
-	Sound    string  `json:"s,omitempty"`
-	Channels int     `json:"c,omitempty"`
-	Rate     int     `json:"r,omitempty"`
-	// Roomy is set once this channel has had more than two channels of sound. Dolby sound that
+	Video      string  `json:"v,omitempty"`
+	Width      int     `json:"w,omitempty"`
+	Height     int     `json:"h,omitempty"`
+	FPS        float64 `json:"f,omitempty"` // whole frames, also when they are made of two fields
+	Depth      int     `json:"d,omitempty"`
+	Chroma     int     `json:"x,omitempty"` // 0 is the usual 4:2:0, else as in ts.VideoInfo
+	Transfer   int     `json:"t,omitempty"` // 16 is PQ, 18 HLG
+	Interlaced bool    `json:"i,omitempty"`
+	Leans      bool    `json:"l,omitempty"` // it looks back past its key pictures (ts.VideoInfo.LooksBack)
+	Sound      string  `json:"s,omitempty"` // the main sound, which the next three are about too
+	Channels   int     `json:"c,omitempty"`
+	Rate       int     `json:"r,omitempty"`
+	Object     int     `json:"o,omitempty"` // of AAC that is not the usual AAC-LC
+	// Roomy is set once this channel has had more than two channels of sound. Sound that
 	// has to be converted is given that many from then on, so that a commercial in stereo
 	// changes nothing for a screen.
 	Roomy bool `json:"m,omitempty"`
+
+	Beside int     `json:"b,omitempty"` // streams beside the picture and the main sound
+	Tracks []track `json:"p,omitempty"` // what the sender names: sound tracks, the main one first, subtitles and captions
+}
+
+// track is one thing to listen to or to read along.
+type track struct {
+	PID      uint16 `json:"i"` // the stream it is in; captions are in that of the picture
+	Codec    string `json:"c"`
+	Lang     string `json:"l,omitempty"`
+	Role     string `json:"r,omitempty"` // as in ts.Stream
+	Page     int    `json:"p,omitempty"` // as in ts.Text
+	Channels int    `json:"n,omitempty"`
+}
+
+// tracksOf lists what the tables name. knows is what the frames of the sound tracks say about themselves.
+func tracksOf(p *ts.Program, knows map[uint16]ts.AudioInfo) (out []track) {
+	for _, s := range append([]*ts.Stream{p.Audio}, p.More...) {
+		if s != nil && s.Sound() {
+			out = append(out, track{PID: s.PID, Codec: s.Codec, Lang: s.Lang, Role: s.Role, Channels: knows[s.PID].Channels})
+		}
+	}
+	for _, s := range append([]*ts.Stream{p.Video}, p.More...) {
+		if s != nil {
+			for _, t := range s.Texts {
+				out = append(out, track{PID: s.PID, Codec: t.Codec, Lang: t.Lang, Role: t.Role, Page: t.Page})
+			}
+		}
+	}
+	return out
+}
+
+// same says that two segments hold the same, also when one of them was read back from the disk.
+func (in *inside) same(o *inside) bool {
+	return reflect.DeepEqual(in, o)
 }
 
 func (in *inside) hdr() bool { return in.Transfer == 16 || in.Transfer == 18 }
 
+// dolby is sound that some browsers play as it is.
 func (in *inside) dolby() bool { return in.Sound == ts.AC3 || in.Sound == ts.EAC3 }
+
+// tapped is sound that a voice can be made of while it comes in (tap.go).
+func (in *inside) tapped() bool { return in.dolby() || in.Sound == ts.MP2 }
+
+// common is sound that every screen plays.
+func (in *inside) common() bool { return in.Sound == ts.AAC && in.Object == 0 && in.Channels > 0 }
+
+// plain is a picture that every browser shows, and can begin with at every key picture.
+func (in *inside) plain() bool {
+	return in.Video == "" || in.Video == ts.H264 && in.Depth <= 8 && in.Chroma == 0 && !in.Interlaced && !in.Leans
+}
+
+// everybodys is plain for a picture that comes in.
+func everybodys(v ts.VideoInfo) bool {
+	return v.Codec == "" || v.Codec == ts.H264 && v.Depth <= 8 && v.Chroma == 1 && !v.Interlaced && !v.LooksBack
+}
 
 // insideOf describes a finished segment that comes after another.
 func insideOf(k *cut, before *inside) *inside {
-	in := inside{Video: k.video.Codec, Width: k.video.Width, Height: k.video.Height, FPS: k.video.FPS, Depth: k.video.Depth, Transfer: k.video.Transfer,
-		Sound: k.sound.Codec, Channels: k.sound.Channels, Rate: k.sound.Rate}
-	if in.Sound == "" && before != nil && k.heard[1] == 0 { // a moment without sound says nothing about it
-		in.Sound, in.Channels, in.Rate = before.Sound, before.Channels, before.Rate
+	v, a := k.video, k.sound
+	in := inside{Video: v.Codec, Width: v.Width, Height: v.Height, FPS: v.FPS, Depth: v.Depth, Transfer: v.Transfer, Interlaced: v.Interlaced, Leans: v.LooksBack,
+		Sound: a.Codec, Channels: a.Channels, Rate: a.Rate, Beside: k.beside, Tracks: k.list}
+	if v.Chroma != 1 {
+		in.Chroma = v.Chroma
 	}
-	in.Roomy = in.dolby() && (in.Channels > 2 || before != nil && before.Roomy)
-	if before != nil && in == *before {
+	if a.Codec == ts.AAC && a.Object != 2 {
+		in.Object = a.Object
+	}
+	if in.Sound == "" && before != nil && k.heard[1] == 0 { // a moment without sound says nothing about it
+		in.Sound, in.Channels, in.Rate, in.Object = before.Sound, before.Channels, before.Rate, before.Object
+	}
+	in.Roomy = in.Sound != "" && !in.common() && (in.Channels > 2 || before != nil && before.Roomy)
+	if before != nil && in.same(before) {
 		return before
 	}
 	return &in
@@ -303,7 +369,7 @@ func (sh *shelf) rewrite(segs []*segment, next, disc int64) error {
 	var in *inside
 	n := 1
 	for _, s := range segs {
-		if s.in != nil && (in == nil || *in != *s.in) {
+		if s.in != nil && (in == nil || !in.same(s.in)) {
 			in = s.in
 			err = errors.Join(err, put(line{T: "inside", Inside: in}))
 			n++
@@ -353,7 +419,7 @@ func (sh *shelf) note(s *segment) error {
 		}
 		sh.lines++
 	}
-	if s.in != nil && (sh.noted == nil || *sh.noted != *s.in) {
+	if s.in != nil && (sh.noted == nil || !sh.noted.same(s.in)) {
 		if err := enc.Encode(line{T: "inside", Inside: s.in}); err != nil {
 			return fmt.Errorf("writing a reel index: %w", err)
 		}
@@ -415,8 +481,16 @@ func (sh *shelf) tail(last int64, since time.Time) []*segment {
 // for most, the one before when pictures look back into it, and in each case back to
 // a key picture, because the group before may have been cut up.
 func (sh *shelf) group(s *segment) []*segment {
+	if s.key == ts.ClosedKey && s.lead <= 0 {
+		return nil
+	}
+	return sh.upTo(s)
+}
+
+// upTo returns what comes right before s, back to a key picture.
+func (sh *shelf) upTo(s *segment) []*segment {
 	var out []*segment
-	for s.key != ts.ClosedKey || s.lead > 0 {
+	for {
 		b := sh.find(s.n - 1)
 		if b == nil || b.disc != s.disc {
 			break

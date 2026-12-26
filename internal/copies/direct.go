@@ -44,11 +44,14 @@ func family(codec string) string {
 	return codec
 }
 
-// shows says whether such a player decodes the picture of this file.
+// shows says whether a player that takes files or streams as they are decodes this picture. "mpeg2" is one word
+// for both, in a film's file and in a channel.
 func (c Screen) shows(f File) bool {
 	switch v := family(f.Video); v {
 	case "h264":
-		return f.Depth <= 8 && f.Chroma == 1
+		return (f.Depth <= 8 || c.AVC10 && f.Depth == 10) && f.Chroma == 1
+	case "mpeg2":
+		return slices.Contains(c.Codecs, v) && f.Chroma == 1
 	case "hevc":
 		return c.HEVC && (f.Depth <= 8 || c.HEVC10 && f.Depth <= 10) && f.Chroma == 1
 	case "av1":
@@ -59,8 +62,8 @@ func (c Screen) shows(f File) bool {
 }
 
 // decodes says whether such a player makes something of a sound in a file. Every Android TV box
-// decodes the plain formats by itself; Dolby and DTS go by what the screen says. MP2 is not counted:
-// not every box has a decoder for it, and no screen says that it has one.
+// decodes the plain formats by itself; Dolby, DTS and MP2, for which not every box has a decoder, go
+// by what the screen says.
 func (c Screen) decodes(codec string) bool {
 	switch codec = family(codec); codec {
 	case "mp3", "flac", "opus", "vorbis", "pcm":

@@ -107,6 +107,8 @@ type Reel struct {
 	wg   sync.WaitGroup
 	conv chan struct{} // a place for each conversion of a segment that may run at once
 
+	hasty    atomic.Int32 // conversions beside those, which somebody waits for
+	made     atomic.Int64 // pictures of segments, to name their files
 	gpuFails atomic.Int32
 	gpuBlind atomic.Int32 // decodes of HEVC in a row that the graphics card failed
 
@@ -119,8 +121,7 @@ type Reel struct {
 	ingests map[string]*ingest // by ingest.key
 	onAir   *ingest
 	pins    map[*Pin]struct{}
-	kept    map[string]*shelf       // recordings that are open, by directory
-	encode  map[model.SourceID]bool // H.264 sources whose picture is always encoded again
+	kept    map[string]*shelf // recordings that are open, by directory
 	bytes   int64
 	closed  bool
 }
@@ -159,13 +160,12 @@ func New(cfg Config) (*Reel, error) {
 	r := &Reel{
 		cfg:     cfg,
 		log:     cfg.Log,
-		conv:    make(chan struct{}, smallAtOnce),
+		conv:    make(chan struct{}, atOnce()),
 		changed: make(chan struct{}),
 		shelves: map[string]*shelf{},
 		ingests: map[string]*ingest{},
 		pins:    map[*Pin]struct{}{},
 		kept:    map[string]*shelf{},
-		encode:  map[model.SourceID]bool{},
 		strains: map[load]*strain{},
 	}
 	r.ctx, r.stop = context.WithCancel(context.Background())
@@ -367,7 +367,7 @@ func (r *Reel) attach(in *ingest) *Reader {
 		in.idle = nil
 	}
 	in.sh.readers++
-	rd := &Reader{r: r, sh: in.sh, in: in}
+	rd := &Reader{r: r, sh: in.sh, in: in, born: in.sh.next}
 	in.on = append(in.on, rd)
 	if p := in.past; p != nil {
 		rd.pin = r.pin(in.channel, p.start, p.to, in.sh)
@@ -405,15 +405,6 @@ func (r *Reel) Usage() int64 {
 	return r.bytes
 }
 
-// Convert has the picture of a source encoded again from its next key picture on,
-// now and whenever it is opened later. It is for a stream that looks fine from
-// here and that a screen still could not decode. Without ffmpeg it does nothing.
-func (r *Reel) Convert(src model.SourceID) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.encode[src] = true
-}
-
 // gpu is the device to encode with, or empty. A device that keeps failing is left
 // alone until the next start: every try costs somebody a second.
 func (r *Reel) gpu() string {
@@ -421,12 +412,6 @@ func (r *Reel) gpu() string {
 		return ""
 	}
 	return r.cfg.GPU
-}
-
-func (r *Reel) converts(src model.SourceID) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.encode[src]
 }
 
 // ---- making room ----
@@ -606,6 +591,13 @@ func (r *Reel) add(in *ingest, k *cut, q *model.Quality) error {
 	in.last = s.n
 	if s.in != before {
 		in.gather() // it may have turned out to be in stereo, or in 5.1 at last
+	}
+	for _, rd := range in.on { // whoever is close to the edge will ask for it soon
+		if at := rd.asks; at != nil && at.disc == s.disc && s.start-at.start-at.dur < ahead {
+			if w, err := rd.way(s); err == nil {
+				r.prepare(sh, s, w, false)
+			}
+		}
 	}
 	if in.first < 0 {
 		in.first = s.n

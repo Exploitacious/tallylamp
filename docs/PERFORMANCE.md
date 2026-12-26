@@ -110,6 +110,31 @@ the number of channels changes in the middle of a channel, the sound was away fo
 
 A 4K picture at 50 pictures a second takes three of these cores to decode, and one in Full HD five to fit from HDR. With a graphics card only the second stays with the processor.
 
+Since channels are written as they come (December 2026), a picture is made for the screen that lacks it and not before it reaches the disk. The same machine at load 10 to 40, a clip with grain, a provider that hands
+over 15 s in the first 4, from its first byte to the first segment in the player's hands. *Best / middle / worst* of three runs of 40 s each, taken in turn with the version before. "Stood still" is how long
+a player that begins with the first segment had nothing to play. "TV" takes the transport stream (`Caps.ts`).
+
+| Channel and screen | First segment, before | now | Stood still, before | now | Processor, before | now |
+|---|---|---|---|---|---|---|
+| 720p59.94 H.264, AAC: browser | 333 / 333 / 336 ms | 333 / 336 / 336 ms | 0 | 0 | 1% | 1% |
+| the same: TV | 334 / 334 / 335 ms | 180 / 182 / 186 ms | 0 | 0 | 1% | 1% |
+| 1080i59.94 H.264, Dolby 5.1: browser | 1.31 / 1.31 / 1.54 s | 1.03 / 1.06 / 1.34 s | 0 / 0.1 / 1.2 s | 0 | 499 / 533 / 558% | 517 / 523 / 548% |
+| the same: TV | 1.21 / 1.32 / 1.53 s | 206 / 206 / 209 ms | 0 / 0 / 0.9 s | 0 | 493 / 501 / 510% | 1 / 1 / 2% |
+| 1080p50 HEVC, Dolby 5.1: browser without HEVC | 1.29 / 1.45 / 1.47 s | 0.82 / 0.93 / 1.14 s | 1.1 / 1.2 / 2.0 s | 0 | 471 / 489 / 505% | 460 / 474 / 479% |
+| the same: TV | 297 / 297 / 312 ms | 129 / 130 / 135 ms | 0 | 0 | 2% | 1 / 1 / 2% |
+| 720p50 H.264, MP2: browser | 288 / 289 / 289 ms | 290 / 291 / 340 ms | 0 | 0 | 11 / 12 / 13% | 14 / 15 / 15% |
+| 1080i59.94: a browser joins a TV that has been watching | 448 / 526 / 652 ms | **1.37 / 1.42 / 1.67 s** | | | | |
+| 1080i59.94: that browser goes back to where no browser has been | 182 / 187 / 212 ms | **1.06 / 1.22 / 1.37 s** | | | | |
+
+The last two are the price: what was on the disk for browsers whoever watched is now made when one of them asks. What a browser has watched is kept for an hour, so going back in that waits for nothing. A graphics card
+shortens it, a second connection never happens, and with nobody but the TV on the channel five cores have nothing to do.
+
+`TALLYLAMP_MEASURE=3 go test -run TestMeasure -v -timeout 60m ./internal/live` is the ruler. It builds against the version before, too.
+
+For a TV, and for a browser whose picture is made for it, the first piece of a channel is half a second long; a browser that gets the picture as it comes needs a key picture at the front of the next piece, so for it that
+is so only when there are two a second. With a whole second, as before, the first segment of a channel that plays as it comes was there after 335 ms, with half after 181, with a quarter after 130. A picture
+that has to be made was not earlier with a quarter (1.4 to 1.5 s) than with half (1.0 to 1.3 s), because a program starts for every piece, and a player that begins with a quarter of a second has nothing in hand when a packet is late.
+
 Three public guides of the United States (62 MB packed, 660 MB unpacked, 5,562 channels, 737,000 programs) against a real list of 9,306 rows: fetched and
 matched in 10 s, 7 s of it reading and matching, for 1,373 channels and 150,585 programs that stay in memory. The server's peak stayed at 613 MB, set earlier by
 reading the films.

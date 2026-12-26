@@ -314,6 +314,9 @@ type LiveScreen interface {
 	// moment it exists; with skip it gets only what changed, which keeps a playlist
 	// of several hours to a few hundred bytes. Both waits end by themselves.
 	PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip bool) error
+	// PlaylistWith is PlaylistFor with one of the sound tracks alone, by its Track.ID, for a player that takes the
+	// stream as it came and cannot choose among several in it. Where a segment does not have it, it has the main sound.
+	PlaylistWith(ctx context.Context, w io.Writer, sound int, msn int64, skip bool) error
 	// Behind is where to begin, in seconds from the live edge.
 	Behind() float64
 	// Main is the first playlist for a player that has to be told beforehand what it gets; it
@@ -322,8 +325,11 @@ type LiveScreen interface {
 	// Path is what happens to the stream: "as is", "repackaged", "sound converted", "converted",
 	// "converted (GPU)".
 	Path() string
-	// Texts are the languages of subtitles that come as pictures and are only listed.
-	Texts() []string
+	// Tracks are the sound tracks, subtitles and captions that came, the main sound first. Every screen but one
+	// that takes the transport stream gets that one alone.
+	Tracks() []Track
+	// Rate is how many different pictures a second reach the eye, each field of interlaced video being one.
+	Rate() float64
 	// Err is why the source stopped, nil while it runs.
 	Err() error
 }

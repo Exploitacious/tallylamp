@@ -1,5 +1,7 @@
 package ts
 
+import "bytes"
+
 // AudioInfo is what the audio frames themselves say.
 type AudioInfo struct {
 	Codec    string
@@ -113,10 +115,14 @@ type SoundFrame struct {
 
 // NextSound takes the next frame off the front of an elementary stream. ok is false when what is
 // left is not a whole frame; rest is then what to put in front of what follows. end says that
-// nothing follows. Only AAC with ADTS headers, AC-3 and E-AC-3 are read.
+// nothing follows. Only AAC with ADTS headers, AC-3, E-AC-3 and MPEG audio are read.
 func NextSound(codec string, es []byte, end bool) (f SoundFrame, rest []byte, ok bool) {
 	size, info, head := adtsSize, adts, 7
-	if codec != AAC {
+	switch codec {
+	case AAC:
+	case MP2:
+		size, info, head = mpegSize, mpegAudio, 4
+	default:
 		size, head = dolbySize, 8
 		info = func(b []byte) (AudioInfo, bool) { return dolby(b, codec) }
 	}
@@ -175,6 +181,36 @@ func adtsSize(b []byte) (n, samples int, bad bool) {
 	return n, 1024 * (int(b[6]&3) + 1), n < 8 || int(b[2]>>2&0xf) >= len(aacRates)
 }
 
+// Bit rates of MPEG audio: the first version by layer, then the second, whose layers II and III share theirs.
+var mpegKbps = [...][15]int{
+	{0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448},
+	{0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384},
+	{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320},
+	{0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256},
+	{0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160},
+	{0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160},
+}
+
+func mpegSize(b []byte) (n, samples int, bad bool) {
+	info, ok := mpegAudio(b[:4])
+	layer, rate := 4-int(b[1]>>1&3), int(b[2]>>4)
+	if !ok || b[0] != 0xff || b[1]&0xe0 != 0xe0 || rate == 0 || rate == 15 {
+		return 0, 0, true
+	}
+	table, first := layer-1, b[1]>>3&3 == 3
+	if !first {
+		table += 3
+	}
+	bits, pad := mpegKbps[table][rate]*1000, int(b[2]>>1&1)
+	switch {
+	case layer == 1:
+		return (12*bits/info.Rate + pad) * 4, 384, false
+	case layer == 3 && !first:
+		return 72*bits/info.Rate + pad, 576, false
+	}
+	return 144*bits/info.Rate + pad, 1152, false
+}
+
 var ac3Kbps = [...]int{32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576, 640}
 
 func dolbySize(b []byte) (n, samples int, bad bool) {
@@ -228,6 +264,101 @@ func parseAudio(codec string, es []byte) (AudioInfo, bool) {
 		return dolby(es, codec)
 	case MP2:
 		return mpegAudio(es)
+	case LATM:
+		return latm(es)
+	case DTS:
+		return dts(es)
 	}
 	return AudioInfo{Codec: codec}, true
+}
+
+// latm reads what the first frame of AAC in LATM that says so holds. A frame may also say "as before".
+func latm(b []byte) (AudioInfo, bool) {
+	for len(b) >= 3 {
+		if b[0] != 0x56 || b[1]&0xe0 != 0xe0 {
+			b = b[1:]
+			continue
+		}
+		size := 3 + int(b[1]&0x1f)<<8 + int(b[2])
+		r := bits{b: b[3:min(size, len(b))]}
+		if !r.flag() {
+			if a, ok := r.muxConfig(); ok {
+				return a, true
+			}
+		}
+		b = b[min(size, len(b)):]
+	}
+	return AudioInfo{}, false
+}
+
+// muxConfig reads a StreamMuxConfig as far as its first AudioSpecificConfig.
+func (r *bits) muxConfig() (AudioInfo, bool) {
+	number := func() {
+		for n := r.u(2) + 1; n > 0; n-- {
+			r.skip(8)
+		}
+	}
+	version := r.flag()
+	if version {
+		if r.flag() {
+			return AudioInfo{}, false // a version that is not defined
+		}
+		number()
+	}
+	r.skip(1 + 6 + 4 + 3)
+	if version {
+		number()
+	}
+	object := func() int {
+		if o := r.u(5); o != 31 {
+			return int(o)
+		}
+		return 32 + int(r.u(6))
+	}
+	rate := func() int {
+		i := r.u(4)
+		if i == 15 {
+			return int(r.u(24))
+		}
+		if int(i) < len(aacRates) {
+			return aacRates[i]
+		}
+		return 0
+	}
+	a := AudioInfo{Codec: LATM, Object: object(), Rate: rate(), Channels: int(r.u(4))}
+	if a.Channels == 7 {
+		a.Channels = 8
+	}
+	if a.Object == 5 || a.Object == 29 { // the rate behind it is the one that is heard
+		a.Rate = rate()
+		if a.Object == 29 {
+			a.Channels = 2 // sent as one, with how to make two of it
+		}
+	}
+	return a, !r.short && a.Rate > 0
+}
+
+var (
+	dtsChannels = [...]int{1, 2, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 6, 7, 8, 8}
+	dtsRates    = [...]int{0, 8000, 16000, 32000, 0, 0, 11025, 22050, 44100, 0, 0, 12000, 24000, 48000, 96000, 192000}
+)
+
+// dts reads the header of the core every DTS frame has.
+func dts(b []byte) (AudioInfo, bool) {
+	at := bytes.Index(b, []byte{0x7f, 0xfe, 0x80, 0x01})
+	if at < 0 {
+		return AudioInfo{}, false
+	}
+	r := bits{b: b[at+4:]}
+	r.skip(1 + 5 + 1 + 7 + 14)
+	mode, rate := r.u(6), r.u(4)
+	r.skip(5 + 5 + 3 + 1 + 1)
+	a := AudioInfo{Codec: DTS, Rate: dtsRates[rate]}
+	if int(mode) < len(dtsChannels) {
+		a.Channels = dtsChannels[mode]
+	}
+	if deep := r.u(2); deep == 1 || deep == 2 {
+		a.Channels++
+	}
+	return a, !r.short && a.Rate > 0
 }

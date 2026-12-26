@@ -9,6 +9,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/media/ff"
@@ -17,16 +19,20 @@ import (
 )
 
 const (
-	// smallAtOnce is how many pictures are converted at the same time. Each uses
-	// several cores already.
-	smallAtOnce = 2
+	// smallAtOnce is how many pictures are converted at the same time, and one more for every so many cores
+	// beyond the first: each uses several already.
+	smallAtOnce  = 2
+	coresForMore = 8
+	// quickBelow is how short a piece is whose picture is always made in a hurry: the first ones of a channel.
+	quickBelow = 3 * second / 2
 	// smallLimit bounds one conversion.
 	smallLimit = 20 * time.Second
 	// smallWait bounds how long a request waits for one. Players give up at ten
 	// seconds and ask again; the work goes on in between.
 	smallWait = 9 * time.Second
-	// smallIdle is how long an unused conversion is kept.
-	smallIdle = 10 * time.Minute
+	// smallIdle is how long an unused conversion is kept: long enough to go back to the beginning of what one
+	// is watching.
+	smallIdle = time.Hour
 	// voiceIdle is the same for sound, which is kept in memory: a minute of it is 3 MB, and made
 	// again in no time.
 	voiceIdle = 2 * time.Minute
@@ -34,6 +40,8 @@ const (
 	// below for what is shown before it.
 	zero = 3600 * second
 )
+
+func atOnce() int { return max(smallAtOnce, runtime.GOMAXPROCS(0)/coresForMore) }
 
 // rung is a picture that is made anew: one step down from the original, for a connection that
 // cannot carry it, or the same size for a screen that cannot decode or show it.
@@ -64,6 +72,7 @@ type rendition struct {
 	err   error // valid after ready, like the next two
 	path  string
 	sung  *sung // set for sound, which stays in memory: it is small, and gone with the segment
+	stop  func()
 
 	// Guarded by Reel.mu.
 	bytes int64
@@ -93,19 +102,23 @@ func (q *rendition) await(ctx context.Context, limit <-chan time.Time) error {
 
 func (r *Reel) smallRoot() string { return filepath.Join(r.cfg.Root, ".small") }
 
-// prepare gets everything going that a segment needs to go out one way, unless somebody else has.
-// The caller holds mu.
+// prepare gets everything going that a segment needs to go out one way, unless somebody else has. waits says
+// that somebody waits for it now. The caller holds mu.
 //
 // What is made has the same playlist as the original, segment for segment, and is made from the one
 // original segment when somebody asks for it. So everything behind the edge can be rewound to at once,
 // viewers of the same kind share the work and the result, a recording works the same way, and there is
 // no long-running process to look after.
-func (r *Reel) prepare(sh *shelf, s *segment, w way) (picture, sound *rendition) {
+func (r *Reel) prepare(sh *shelf, s *segment, w way, waits bool) (picture, sound *rendition) {
 	if w.rung != nil && w.rung.height > 0 {
 		before := sh.group(s)
-		picture = r.make(s, w.rung.name, before, func(q *rendition) (n int64, err error) {
-			q.path = filepath.Join(r.smallRoot(), sh.name+"."+w.rung.name, s.file())
-			return r.makePicture(before, s, w.rung, q.path)
+		if before == nil && s.in != nil && s.in.Interlaced {
+			before = sh.upTo(s) // what fills the lines between those of a field is in the picture before it, too
+		}
+		picture = r.make(s, w.rung.name, before, func(ctx context.Context, q *rendition) (n int64, err error) {
+			// A name of its own, because one that was stopped may still be cleaning up after itself.
+			q.path = filepath.Join(r.smallRoot(), sh.name+"."+w.rung.name, fmt.Sprintf("%d-%d.ts", s.n, r.made.Add(1)))
+			return r.makePicture(ctx, before, s, w.rung, waits, q.path)
 		})
 	}
 	var before *segment
@@ -114,37 +127,42 @@ func (r *Reel) prepare(sh *shelf, s *segment, w way) (picture, sound *rendition)
 	}
 	switch {
 	case s.in == nil:
-	case w.voice != nil && s.in.dolby():
+	case w.voice != nil && !s.in.common() && s.in.Sound != "":
 		var t *tap
-		if sh.live != nil {
+		if sh.live != nil && s.in.tapped() {
 			t = sh.live.of(*w.voice)
 		}
 		var near []*segment
 		if before != nil {
 			near = []*segment{before}
 		}
-		sound = r.make(s, w.voice.name(), near, func(q *rendition) (n int64, err error) {
-			q.sung, err = r.makeVoice(before, s, *w.voice, t)
+		sound = r.make(s, w.voice.name(), near, func(ctx context.Context, q *rendition) (n int64, err error) {
+			q.sung, err = r.makeVoice(ctx, before, s, *w.voice, t)
 			return 0, err
 		})
-	case s.mixed && s.in.Sound == ts.AAC && r.cfg.FFmpeg != "":
-		sound = r.make(s, "mended", nil, func(q *rendition) (n int64, err error) {
-			q.sung, err = r.mendVoice(s)
+	case s.mixed && s.in.common() && r.cfg.FFmpeg != "":
+		sound = r.make(s, "mended", nil, func(ctx context.Context, q *rendition) (n int64, err error) {
+			q.sung, err = r.mendVoice(ctx, s)
 			return 0, err
 		})
 	}
 	return picture, sound
 }
 
+// errDropped is why something is not there that was being made and that nobody needed any more.
+var errDropped = errors.New("live: nobody waits for it any more")
+
 // make returns what has been made from s under a name, starting the work if nobody has. The caller
 // holds mu.
-func (r *Reel) make(s *segment, name string, needs []*segment, do func(*rendition) (int64, error)) *rendition {
+func (r *Reel) make(s *segment, name string, needs []*segment, do func(context.Context, *rendition) (int64, error)) *rendition {
 	if q := s.small[name]; q != nil {
 		q.used = r.cfg.now()
 		return q
 	}
-	q := &rendition{ready: make(chan struct{}), used: r.cfg.now()}
+	ctx, stop := context.WithCancel(r.ctx)
+	q := &rendition{ready: make(chan struct{}), used: r.cfg.now(), stop: stop}
 	if r.closed {
+		stop()
 		q.err = ErrClosed
 		close(q.ready)
 		return q
@@ -158,25 +176,32 @@ func (r *Reel) make(s *segment, name string, needs []*segment, do func(*renditio
 		b.refs++
 	}
 	r.wg.Go(func() {
-		n, err := do(q)
+		n, err := do(ctx, q)
+		gone := ctx.Err() != nil
+		stop()
 		r.mu.Lock()
 		s.refs--
 		for _, b := range needs {
 			b.refs--
 		}
-		wanted := s.small[name] == q
+		wanted := s.small[name] == q // another one may have taken its place, when this one was stopped
+		if !wanted {
+			err = errDropped // also when it was done just then: its file goes
+		}
 		if q.err = err; err != nil {
-			delete(s.small, name) // the next request tries again
-			if r.ctx.Err() == nil {
+			if wanted {
+				delete(s.small, name) // the next request tries again
+			}
+			if !gone {
 				r.log.Warn("converting a segment failed", "copy", name, "why", kind(err))
 			}
-		} else if wanted {
+		} else {
 			q.bytes = n
 			r.bytes += n
 		}
 		close(q.ready)
 		r.mu.Unlock()
-		if err == nil && !wanted && q.path != "" { // the recording was closed meanwhile
+		if !wanted && q.path != "" {
 			if err := os.Remove(q.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				r.log.Warn("cannot delete a small segment", "why", kind(err))
 			}
@@ -185,14 +210,74 @@ func (r *Reel) make(s *segment, name string, needs []*segment, do func(*renditio
 	return q
 }
 
+// ahead is how much of a channel is got ready beyond what a screen has asked for.
+const ahead = 6 * second
+
+// prepareAfter gets the segments after s going, so that the player does not have to wait for them. The caller
+// holds mu.
+func (rd *Reader) prepareAfter(s *segment) {
+	left := int64(ahead)
+	for next := rd.sh.find(s.n + 1); next != nil && left > 0; next = rd.sh.find(next.n + 1) {
+		if w, err := rd.way(next); err == nil {
+			rd.r.prepare(rd.sh, next, w, false)
+		}
+		left -= next.dur
+	}
+}
+
+// jumped stops what was got ready for where a screen was before it went somewhere else, so that what it waits for
+// now has the machine for itself. When somebody else may need it, it goes on. The caller holds mu.
+func (rd *Reader) jumped(was, now *segment) {
+	if now.n >= was.n-3 && now.n <= was.n+1 || rd.in == nil && rd.sh.readers > 1 {
+		return
+	}
+	if rd.in != nil {
+		for _, other := range rd.in.on {
+			if w, err := other.way(was); other != rd && err == nil && !w.plain() {
+				return
+			}
+		}
+	}
+	left := int64(ahead)
+	for s := rd.sh.find(was.n + 1); s != nil && left > 0; s = rd.sh.find(s.n + 1) {
+		if s != now {
+			s.halt()
+		}
+		left -= s.dur
+	}
+}
+
+// halt stops what is being made of a segment. Whoever asks for it later has it made anew. The caller holds mu.
+func (s *segment) halt() {
+	for name, q := range s.small {
+		if !q.finished() {
+			q.stop()
+			delete(s.small, name)
+		}
+	}
+}
+
+// drop stops what is being made of a shelf, as when nobody watches it any more: whoever has changed the channel
+// needs the machine for the next one. The caller holds mu.
+func (sh *shelf) drop() {
+	for _, s := range slices.Concat(sh.segs, sh.retired) {
+		s.halt()
+	}
+}
+
 // makePicture writes the picture of a segment in another form and returns its size. Its sound stays
 // where it is.
-func (r *Reel) makePicture(before []*segment, s *segment, g *rung, path string) (int64, error) {
-	select {
-	case r.conv <- struct{}{}:
-		defer func() { <-r.conv }()
-	case <-r.ctx.Done():
-		return 0, ErrClosed
+func (r *Reel) makePicture(ctx context.Context, before []*segment, s *segment, g *rung, waits bool, path string) (int64, error) {
+	if waits { // whoever has just gone somewhere else is not behind what was got ready for where they were
+		r.hasty.Add(1)
+		defer r.hasty.Add(-1)
+	} else {
+		select {
+		case r.conv <- struct{}{}:
+			defer func() { <-r.conv }()
+		case <-ctx.Done():
+			return 0, ErrClosed
+		}
 	}
 	x := extract{}
 	for _, b := range before {
@@ -200,7 +285,7 @@ func (r *Reel) makePicture(before []*segment, s *segment, g *rung, path string) 
 			return 0, err
 		}
 	}
-	x.first, x.fields = ts.NoTime, 0
+	x.leadIn()
 	if err := x.read(s.path()); err != nil {
 		return 0, err
 	}
@@ -208,14 +293,17 @@ func (r *Reel) makePicture(before []*segment, s *segment, g *rung, path string) 
 		return 0, fmt.Errorf("%w: there is no picture in it", ErrNoConverter)
 	}
 	shift := zero - x.first
-	ts.Shift(x.b, shift)
+	ts.Shift(x.b, shift) // the tables hold no times
 	size, ok := r.steps(g, s.in)
 	if !ok {
 		return 0, fmt.Errorf("%w: too slow for it", ErrNoConverter)
 	}
-	p := picturing{rung: g, step: size, in: s.in, first: x.first, fps: float64(x.fields) / 2 / seconds(s.dur)}
-	began, beside := r.cfg.now(), len(r.conv)
-	out, err := r.paint(p, x.b)
+	p := picturing{rung: g, step: size, in: s.in, first: x.first, fps: float64(x.fields) / 2 / seconds(s.dur), preset: usualPreset}
+	if waits || s.dur < quickBelow || r.hurries(s.in) {
+		p.preset = quickPreset // somebody looks at a dark screen or a still one, or soon would
+	}
+	began, beside := r.cfg.now(), len(r.conv)+int(r.hasty.Load())
+	out, err := r.paint(ctx, p, append(x.tables, x.b...))
 	if err != nil {
 		return 0, err
 	}
@@ -236,12 +324,12 @@ func (r *Reel) makePicture(before []*segment, s *segment, g *rung, path string) 
 // paint runs one conversion with the best this machine has, and with the next best when that fails. A
 // graphics card that decodes HEVC saves most of the work, but not every one does; that it cannot says
 // nothing about its encoder.
-func (r *Reel) paint(p picturing, in []byte) ([]byte, error) {
+func (r *Reel) paint(ctx context.Context, p picturing, in []byte) ([]byte, error) {
 	p.gpu = r.gpu()
-	if p.gpu != "" && p.in != nil && p.in.Video == ts.HEVC && r.gpuBlind.Load() < 3 {
+	if p.gpu != "" && p.in != nil && p.in.Video == ts.HEVC && !p.in.Interlaced && r.gpuBlind.Load() < 3 {
 		p.decode = true
-		out, err := r.runOnce(p.args(), in)
-		if err == nil && len(out) > 0 || r.ctx.Err() != nil {
+		out, err := r.runOnce(ctx, p.args(), in)
+		if err == nil && len(out) > 0 || ctx.Err() != nil {
 			r.gpuBlind.Store(0)
 			return out, err
 		}
@@ -250,29 +338,41 @@ func (r *Reel) paint(p picturing, in []byte) ([]byte, error) {
 		}
 		p.decode = false
 	}
-	out, err := r.runOnce(p.args(), in)
-	if err != nil && p.gpu != "" && r.ctx.Err() == nil {
+	out, err := r.runOnce(ctx, p.args(), in)
+	if err != nil && p.gpu != "" && ctx.Err() == nil {
 		r.gpuFails.Add(1)
 		p.gpu = ""
-		out, err = r.runOnce(p.args(), in)
+		out, err = r.runOnce(ctx, p.args(), in)
 	}
 	return out, err
 }
 
-// extract collects the pictures of our own segments, under tables that say what is left.
+// extract collects the pictures of our own segments, and tables that say what is left.
 type extract struct {
+	tables []byte
 	b      []byte
 	first  int64 // time of the first picture shown
 	fields int   // twice the number of pictures
+	key    int   // where the last key picture begins
+}
+
+// leadIn says that what was read so far only leads up to what is wanted. From its last key picture on is
+// enough for that, which saves decoding the rest.
+func (x *extract) leadIn() {
+	x.b, x.key = x.b[x.key:], 0
+	x.first, x.fields = ts.NoTime, 0
 }
 
 func (x *extract) read(path string) error {
 	return units(path, func(p *ts.Program, u *ts.Unit) {
-		if u.Kind == ts.Audio {
+		if u.Kind == ts.Audio || u.Kind == ts.Extra {
 			return
 		}
-		if len(x.b) == 0 {
-			x.b = append(x.b, p.Tables(true, false)...)
+		if x.tables == nil {
+			x.tables = p.Tables(true, false)
+		}
+		if u.Kind == ts.Video && u.Key != ts.NotKey && u.Params {
+			x.key = len(x.b)
 		}
 		x.fields += u.Fields
 		if u.Kind == ts.Video && u.PTS != ts.NoTime && (x.first == ts.NoTime || u.PTS < x.first) {
@@ -290,6 +390,7 @@ type picturing struct {
 	in     *inside
 	first  int64
 	fps    float64
+	preset string
 	gpu    string
 	decode bool // the graphics card decodes too
 }
@@ -305,8 +406,15 @@ func (p picturing) args() []string {
 		a = append(a, "-hwaccel", "vaapi", "-hwaccel_device", "va", "-hwaccel_output_format", "vaapi")
 	}
 	a = append(a, "-copyts", "-probesize", "256M", "-analyzeduration", "60M", "-f", "mpegts", "-i", "pipe:0", "-map", "0:v:0", "-an", "-sn", "-dn")
-	filters := fmt.Sprintf("trim=start_pts=%d", int64(zero))
-	if p.step.halve && p.fps > 31 {
+	filters := fmt.Sprintf("trim=start=%d", int64(zero/second))
+	// Of what leads up to it the last pictures are woven too, for the sake of the first one, and then cut off.
+	near := fmt.Sprintf("trim=start=%.1f,", seconds(zero)-0.2)
+	switch {
+	case p.in != nil && p.in.Interlaced && p.step.halve:
+		filters = near + halfWeave + "," + filters
+	case p.in != nil && p.in.Interlaced:
+		filters = near + weave + "," + filters
+	case p.step.halve && p.fps > 31:
 		// Every second picture, counted on the channel's own time line rather than
 		// from the start of the segment, so that the rhythm holds across segments.
 		filters += fmt.Sprintf(",select='not(mod(round((t%+.6f)*%.5f),2))'", seconds(p.first-zero), standard(p.fps))
@@ -318,7 +426,7 @@ func (p picturing) args() []string {
 		if bright {
 			filters += "," + ff.ToSDR(p.in.Transfer)
 		}
-		a = append(a, encode(p.gpu, filters, p.rate, p.peak, p.crf)...)
+		a = append(a, encode(p.gpu, p.preset, filters, p.rate, p.peak, p.crf)...)
 	default:
 		// The card makes it smaller too: what goes back and forth is then a quarter of a 4K picture.
 		h := min(p.step.height, p.in.Height)
@@ -328,7 +436,7 @@ func (p picturing) args() []string {
 		} else {
 			filters += ":format=nv12"
 		}
-		a = append(append(a, "-vf", filters), coder(p.gpu, p.rate, p.peak, p.crf)...)
+		a = append(append(a, "-vf", filters), coder(p.gpu, p.preset, p.rate, p.peak, p.crf)...)
 	}
 	a = append(a, "-fps_mode", "passthrough", "-enc_time_base", "1:90000")
 	return append(a, tsOut()...)
@@ -362,14 +470,14 @@ func (g *rung) quality(s step, q model.Quality) model.Quality {
 }
 
 // runOnce sends in through ffmpeg and returns what comes out.
-func (r *Reel) runOnce(args []string, in []byte) ([]byte, error) {
+func (r *Reel) runOnce(ctx context.Context, args []string, in []byte) ([]byte, error) {
 	p, err := start(r.cfg.FFmpeg, args)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNoConverter, err)
 	}
 	limit := time.AfterFunc(smallLimit, p.kill)
 	defer limit.Stop()
-	stop := context.AfterFunc(r.ctx, p.kill)
+	stop := context.AfterFunc(ctx, p.kill)
 	defer stop()
 	go func() {
 		p.stdin.Write(in) // cut short only when the process ends, which wait reports

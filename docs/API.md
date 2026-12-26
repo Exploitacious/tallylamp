@@ -96,7 +96,7 @@
 | GET `/api/export` A | | what people decided, as a JSON file; no passwords, engine logins or keys. Of a screen it has the settings its app keeps there, and nothing that belongs to its sign-in: whose it is, whether it comes first, what it watched last |
 | POST `/api/import` A | such a file | 204; replaces people and everything they saved, and leaves this house's logins, keys and screens alone, but for the settings their apps keep, when the file has any |
 | GET `/api/health` | | {ok, version} for monitors; no sign-in |
-| GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8` |
+| GET `/m/{token}/index.m3u8`, `/m/{token}/{name}` | | media; the token is the permission. The first playlist waits for the picture, at most as long as tuning may take; for Apple's player and an HDR channel it names a second one, `live.m3u8`. With `Caps.ts` a channel's segments are the transport stream as it came, and `index.m3u8?sound={id}` is the same with one sound track alone |
 | GET `/m/{token}/file` | Range | media file as it is; a read of a part that is not here yet waits for it |
 | GET `/m/{token}/text/{n}.vtt` | | subtitles |
 | GET `/img/{id}/{width}` | widths 96, 160, 240, 360, 500, 780, 1280 | image, immutable; 204 when there is none to be had, good for as long as it is not tried again |
@@ -141,6 +141,18 @@ Playing, in detail:
   its `target`. `title` never repeats that the place is saved; `saved` says it.
 - `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.
+- `Caps.ts` asks for a channel (live, catch-up, recording) as it came: HLS whose segments are the provider's transport stream with every sound track, DVB subtitles, teletext and the ATSC caption service
+  descriptor, never fragments of MP4. `interlaced`, `avc10`, `hevc`, `hevc10`, `hdr`, `ac3`, `eac3`, `dts`, `mp2` and "mpeg2" in `codecs` say what the screen can do with it, as they do for films
+  (below). A picture it lacks is converted, and sound it lacks is replaced when it is the main track; everything else still comes along. With `quality` 720, 480 or audio it gets the main sound only,
+  like everybody else. `PlayRequest.safe` has the picture and the main sound converted, for this screen alone, and for this source until the server starts again.
+- `index.m3u8?sound={id}`, with the `id` of a track in `comes.audio`, lists the same segments, at the same times, with that sound track alone beside the picture and the subtitles. It is for players that cannot choose
+  among several in one stream: Media3's HLS source plays one sound track of a transport stream and picks it by its format, not by what is the main one. Asking for another language is loading the other playlist where the
+  first one was; the picture is the same. A segment that lacks the track has the main sound.
+- `comes.audio` and `comes.text` (and `Session.audio`, `Session.text`) name all tracks of a channel or recording. `id` is the PID of the stream a track is in, `role` whom it is for, `page` a teletext page or a
+  caption service. The main sound is first and has `default`; a screen without `ts` gets that one alone. Text of kind "text" without a `url` is teletext or captions in the picture: names, for a player that reads
+  them from the stream. The names come from the sender's tables, and `channels` from the sound itself.
+- `comes.rate` (and `Session.rate`) is how many different pictures a second reach the screen, 59.94 for 1080i whoever weaves its fields: what a display is to be switched to. `quality.fps` stays what the sender counts, with
+  `interlace` beside it.
 
 A screen's own settings:
 
@@ -161,14 +173,14 @@ The TV app:
   own manifest, and the file is read again when it changes.
 
 A player that opens files (an app on a TV, never a browser) says so in `Caps`, or in the words of an address (`?on=`): `mkv`, `dts`,
-`truehd`, `pictures`, and in `codecs` (as words of their own in an address) what it decodes besides H.264, HEVC and AV1: `mpeg2`, `vc1`, `vp9`, `mpeg4`,
+`truehd`, `mp2`, `pictures`, `interlaced`, `avc10`, and in `codecs` (as words of their own in an address) what it decodes besides H.264, HEVC and AV1: `mpeg2`, `vc1`, `vp9`, `mpeg4`,
 `divx` (a decoder of that name: what a DivX film in a Matroska file asks for, which one for MPEG-4 does not answer).
 
 - With `mkv`, a film or episode comes as `Session.mode` "file": `Session.url` is the file as it is (MKV, MP4, AVI or MPEG-TS), read by byte ranges. It comes
   so when the screen decodes the picture and a sound of the first of the person's languages that the file has (else any; commentaries do not count), and
   nothing asks for a conversion: a chosen size or "audio", the connection from outside, "save data", HDR on a screen without it (unless the quality is
-  "original"), an interlaced picture (the same), `safe`. AAC, MP3, FLAC, Opus, Vorbis and PCM are taken as given; AC-3, E-AC-3, DTS and TrueHD by their words.
-  MP2 is not counted.
+  "original"), an interlaced picture on a screen without `interlaced` (the same), `safe`. AAC, MP3, FLAC, Opus, Vorbis and PCM are taken as given; AC-3, E-AC-3,
+  DTS, TrueHD and MP2 by their words.
 - And only when the player's own reader gets them out of the file (Media3's, `internal/film/reads.go`). A file with a compressed or encrypted track, subtitles
   included, or one in packets of 192 bytes, is refused whole by it; a track under a name it does not know it leaves out without a word. Such a film comes
   repackaged where it can be and converted where it cannot. `Session.mode` and `path` say what was done. Before a file was opened nobody knows, so a title page may still say

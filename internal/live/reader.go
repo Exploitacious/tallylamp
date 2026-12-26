@@ -50,10 +50,13 @@ type Reader struct {
 
 	// Guarded by Reel.mu.
 	closed bool
-	native bool  // played by the browser itself rather than by hls.js
-	target int   // never goes down: a player may rely on what it was told
-	open   bool  // a segment that does not decode alone was listed
-	at     int64 // the latest moment that was asked for, unix microseconds
+	born   int64    // the number of the first segment that was finished after it came
+	native bool     // played by the browser itself rather than by hls.js
+	target int      // never goes down: a player may rely on what it was told
+	open   bool     // a segment that does not decode alone was listed
+	at     int64    // the latest moment that was asked for, unix microseconds
+	asks   *segment // the last one that was asked for
+	from   *segment // where this screen will begin, while the picture for that is being made
 
 	ask   copies.Ask
 	asked bool            // For was called; without it everything goes out as it is
@@ -77,6 +80,11 @@ func (rd *Reader) Playlist(ctx context.Context, w io.Writer) error {
 
 // PlaylistFor implements model.LiveScreen.
 func (rd *Reader) PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip bool) error {
+	return rd.PlaylistWith(ctx, w, 0, msn, skip)
+}
+
+// PlaylistWith implements model.LiveScreen.
+func (rd *Reader) PlaylistWith(ctx context.Context, w io.Writer, sound int, msn int64, skip bool) error {
 	wait := firstWait
 	if msn >= 0 {
 		wait = nextWait
@@ -106,34 +114,47 @@ func (rd *Reader) PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip 
 		// A request for something further ahead than the next segment is a mistake
 		// and is answered as it stands.
 		if len(segs) > 0 && started && (late || ended || msn <= last || msn > last+2) {
-			next := rd.next(segs, ended, msn)
-			how, err := rd.way(next)
+			at := rd.next(segs, ended, msn)
+			how, err := rd.way(segs[at])
 			if err != nil {
 				r.mu.Unlock()
 				return err
 			}
-			var picture *rendition
+			ready := true
 			if !rd.closed {
-				picture, _ = r.prepare(rd.sh, next, how) // before it is asked for
-			}
-			if picture != nil && !rd.begun {
-				// The first answer means that there is a picture, so it waits for this one too.
-				r.mu.Unlock()
-				if err := rd.first(ctx, next, picture); err != nil {
-					return err
+				r.prepare(rd.sh, segs[at], how, !rd.begun) // before it is asked for
+				if !rd.begun {
+					// The first answer means that there is a picture, so it waits for this one too.
+					var s *segment
+					var made *rendition
+					rd.from = segs[at] // the edge moves on meanwhile, and quickly at first
+					if s, made, ready = rd.unready(segs[at:]); made != nil {
+						r.mu.Unlock()
+						if err := rd.first(ctx, s, made); err != nil {
+							return err
+						}
+						continue
+					}
 				}
-				continue
 			}
-			rd.begun = true
-			p := rd.describe(segs, seq, ended)
-			p.Delta = skip
-			r.mu.Unlock()
-			if _, err := w.Write(p.AppendTo(nil)); err != nil {
-				return fmt.Errorf("live: sending a playlist: %w", err)
+			if ready || ended || late {
+				p := rd.describe(segs, seq, ended)
+				p.Delta = skip
+				if at := p.At; sound > 0 && rd.ask.Caps.TS { // everybody else has one anyway
+					p.At = func(i int) hls.Segment {
+						one := at(i)
+						one.Name = strings.TrimSuffix(one.Name, inStream) + "-" + strconv.Itoa(sound) + inStream
+						return one
+					}
+				}
+				rd.begun, rd.from = true, nil
+				r.mu.Unlock()
+				if _, err := w.Write(p.AppendTo(nil)); err != nil {
+					return fmt.Errorf("live: sending a playlist: %w", err)
+				}
+				return nil
 			}
-			return nil
-		}
-		if ended || late {
+		} else if ended || late {
 			err := ErrNoPicture
 			if rd.in != nil && rd.in.err != nil {
 				err = rd.in.err
@@ -155,7 +176,34 @@ func (rd *Reader) PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip 
 	}
 }
 
-// first waits for the first picture that has to be made for this screen.
+// inHand is how much of a channel whose picture is made for a screen there is before the screen is told. The
+// first pieces are over sooner than the next one is made, and it would stand still right after it began.
+const inHand = 9 * second / 10
+
+// unready is the first of the segments a player begins with whose picture is still being made, and what it waits for.
+// ready is false when not enough of them have come in yet. The caller holds mu.
+func (rd *Reader) unready(segs []*segment) (_ *segment, made *rendition, ready bool) {
+	left := int64(inHand)
+	for _, s := range segs {
+		w, err := rd.way(s)
+		if err != nil {
+			return nil, nil, true // it is told when it asks for that one
+		}
+		if made, _ = rd.r.prepare(rd.sh, s, w, true); made == nil {
+			return nil, nil, true
+		}
+		if rd.asks = s; !made.finished() {
+			return s, made, false
+		}
+		if left -= s.dur; left <= 0 {
+			rd.prepareAfter(s)
+			return nil, nil, true
+		}
+	}
+	return nil, nil, false
+}
+
+// first waits for a picture that has to be made before this screen can begin.
 func (rd *Reader) first(ctx context.Context, s *segment, q *rendition) error {
 	limit := time.NewTimer(smallWait)
 	defer limit.Stop()
@@ -165,13 +213,18 @@ func (rd *Reader) first(ctx context.Context, s *segment, q *rendition) error {
 	}
 	rd.r.mu.Lock()
 	defer rd.r.mu.Unlock()
-	if errors.Is(err, context.DeadlineExceeded) && s.in != nil && s.in.Video == ts.HEVC {
-		rd.r.giveUp(s.in)
+	if errors.Is(err, errDropped) { // somebody else gave up on it; it is made anew
+		return nil
+	}
+	if errors.Is(err, context.DeadlineExceeded) && s.in != nil {
+		if rd.r.giveUp(s.in) {
+			rd.sh.drop() // all of it is made anew, smaller
+		}
 		rd.ways, rd.mp4 = nil, false // nothing has been sent yet
 		_, err = rd.way(s)           // there may be another, or it says why not
 		return err
 	}
-	rd.begun = true
+	rd.begun = rd.begun || err != nil // the next request does not wait for it again
 	return err
 }
 
@@ -262,9 +315,16 @@ func (rd *Reader) describe(segs []*segment, seq int64, ended bool) hls.Playlist 
 // segments from the end would begin in it.
 func (rd *Reader) behind(segs []*segment) float64 {
 	var have int64
+	far := float64(2 * max(rd.target, target)) // it may be asked before anything was described
 	for i := len(segs) - 1; i >= 0 && segs[i].n >= rd.in.first; i-- {
 		have += segs[i].dur
-		if ticks(have).Seconds() >= float64(2*rd.target) && segs[i].key != ts.NotKey {
+		if rd.from != nil && segs[0].n <= rd.from.n {
+			if segs[i] == rd.from {
+				break
+			}
+			continue
+		}
+		if ticks(have).Seconds() >= far && segs[i].key != ts.NotKey {
 			break
 		}
 	}
@@ -274,19 +334,19 @@ func (rd *Reader) behind(segs []*segment) float64 {
 
 // next guesses which segment a player asks for after reading a playlist: the one
 // to begin with after its first, the newest after that. The caller holds mu.
-func (rd *Reader) next(segs []*segment, ended bool, msn int64) *segment {
+func (rd *Reader) next(segs []*segment, ended bool, msn int64) int {
 	switch {
 	case msn >= 0:
-		return segs[len(segs)-1]
+		return len(segs) - 1
 	case ended || rd.pin != nil || rd.kept:
-		return segs[0]
+		return 0
 	}
 	at, left := len(segs)-1, rd.behind(segs)
 	for at > 0 && left > ticks(segs[at].dur).Seconds() {
 		left -= ticks(segs[at].dur).Seconds()
 		at--
 	}
-	return segs[at]
+	return at
 }
 
 // Behind is where a player should begin, in seconds from the live edge, as the
@@ -306,7 +366,7 @@ func (rd *Reader) Behind() float64 {
 // never used as a path. A segment that goes out as it lies on the disk is a file, the rest is put
 // together here.
 func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, error) {
-	n, kind := parseName(name)
+	n, only, kind := parseName(name)
 	if kind == "" {
 		return nil, fmt.Errorf("live: no such segment: %w", fs.ErrNotExist)
 	}
@@ -334,15 +394,16 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 	s.refs++
 	rd.sh.used = r.cfg.now()
 	if kind != opens {
-		rd.at = max(rd.at, s.wall)
+		if rd.asks != nil {
+			rd.jumped(rd.asks, s)
+		}
+		rd.at, rd.asks = max(rd.at, s.wall), s
 	}
 	var picture, sound *rendition
 	if kind != opens {
-		picture, sound = r.prepare(rd.sh, s, w)
-		if next := rd.sh.find(s.n + 1); next != nil { // so that the player does not have to wait for it
-			if w, err := rd.way(next); err == nil {
-				r.prepare(rd.sh, next, w)
-			}
+		picture, sound = r.prepare(rd.sh, s, w, true)
+		if picture == nil || picture.finished() {
+			rd.prepareAfter(s)
 		}
 	}
 	r.mu.Unlock()
@@ -351,7 +412,7 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 		s.refs--
 		r.mu.Unlock()
 	}
-	if w.plain() && sound == nil {
+	if w.file(s) && sound == nil && (only == 0 || s.in == nil || s.in.Beside == 0) {
 		f, err := os.Open(s.path())
 		if err != nil {
 			release()
@@ -360,7 +421,7 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 		return &openSegment{File: f, release: release}, nil
 	}
 	defer release()
-	b, err := rd.put(ctx, s, w, picture, sound, kind)
+	b, err := rd.put(ctx, s, w, only, picture, sound, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -368,9 +429,9 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 }
 
 // put waits for what a segment is made from and puts it together.
-func (rd *Reader) put(ctx context.Context, s *segment, w way, picture, sound *rendition, kind string) ([]byte, error) {
+func (rd *Reader) put(ctx context.Context, s *segment, w way, only uint16, picture, sound *rendition, kind string) ([]byte, error) {
 	if kind == opens {
-		o, err := rd.openingFor(ctx, s, w)
+		o, err := rd.openingFor(ctx, s)
 		if err != nil {
 			return nil, err
 		}
@@ -378,12 +439,23 @@ func (rd *Reader) put(ctx context.Context, s *segment, w way, picture, sound *re
 	}
 	limit := time.NewTimer(smallWait)
 	defer limit.Stop()
-	p := parts{s: s, picture: s.path()}
+	p := parts{s: s, picture: s.path(), all: w.all}
+	if w.all && only != 0 {
+		p.only = only
+		if i := slices.IndexFunc(s.in.Tracks, func(t track) bool { return t.PID == only }); i > 0 {
+			sound = nil // that is the main one, made anew
+		}
+	}
 	if picture != nil {
 		if err := picture.await(ctx, limit.C); err != nil {
 			return nil, err
 		}
 		p.picture = picture.path
+		rd.r.mu.Lock()
+		if !rd.closed && rd.asks == s { // not before: this one has the machine for itself as long as somebody waits for it
+			rd.prepareAfter(s)
+		}
+		rd.r.mu.Unlock()
 	} else if w.rung != nil && w.rung.height == 0 {
 		p.picture = ""
 	}
@@ -397,7 +469,7 @@ func (rd *Reader) put(ctx context.Context, s *segment, w way, picture, sound *re
 		}
 	}
 	if !w.mp4 {
-		if p.sung == nil && p.picture == s.path() {
+		if p.sung == nil && p.only == 0 && w.file(s) {
 			return os.ReadFile(p.picture)
 		}
 		return p.stream()
@@ -412,7 +484,7 @@ func (rd *Reader) put(ctx context.Context, s *segment, w way, picture, sound *re
 	if first == nil {
 		return nil, fmt.Errorf("live: nothing begins this stretch: %w", fs.ErrNotExist)
 	}
-	o, err := rd.openingFor(ctx, first, w)
+	o, err := rd.openingFor(ctx, first)
 	r.mu.Lock()
 	first.refs--
 	r.mu.Unlock()
@@ -432,7 +504,8 @@ const (
 
 func openingName(disc int64) string { return "i" + strconv.FormatInt(disc, 10) + opens }
 
-func parseName(name string) (n int64, kind string) {
+// parseName reads such a name. only is the sound track that is wanted alone, 0 for all there are.
+func parseName(name string) (n int64, only uint16, kind string) {
 	for _, k := range []string{inStream, inFragment, opens} {
 		num, ok := strings.CutSuffix(name, k)
 		if !ok {
@@ -440,14 +513,21 @@ func parseName(name string) (n int64, kind string) {
 		}
 		if k == opens {
 			if num, ok = strings.CutPrefix(num, "i"); !ok {
-				return 0, ""
+				return 0, 0, ""
 			}
 		}
+		if front, pid, ok := strings.Cut(num, "-"); ok && k == inStream {
+			v, err := strconv.ParseUint(pid, 10, 13)
+			if err != nil {
+				return 0, 0, ""
+			}
+			num, only = front, uint16(v)
+		}
 		if n, err := strconv.ParseInt(num, 10, 64); err == nil && n >= 0 {
-			return n, k
+			return n, only, k
 		}
 	}
-	return 0, ""
+	return 0, 0, ""
 }
 
 // beginning is the first segment there still is of a stretch that a decoder can start with. The caller
@@ -517,8 +597,8 @@ func (rd *Reader) voiced(ctx context.Context, s *segment, w way) (*segment, way)
 	}
 }
 
-// openingFor makes the beginning of the stretch s is in, once for this screen.
-func (rd *Reader) openingFor(ctx context.Context, s *segment, w way) (*opening, error) {
+// openingFor makes the beginning of the stretch that s begins, once for this screen.
+func (rd *Reader) openingFor(ctx context.Context, s *segment) (*opening, error) {
 	rd.heading.Lock()
 	defer rd.heading.Unlock()
 	if o := rd.heads[s.disc]; o != nil {
@@ -526,6 +606,26 @@ func (rd *Reader) openingFor(ctx context.Context, s *segment, w way) (*opening, 
 	}
 	if s.in == nil {
 		return nil, fmt.Errorf("live: an old segment has no fragments: %w", fs.ErrNotExist)
+	}
+	r := rd.r
+	r.mu.Lock()
+	w, err := rd.way(s)
+	var made *rendition
+	if err == nil {
+		made, _ = r.prepare(rd.sh, s, w, true)
+	}
+	r.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	picture := s.path()
+	if made != nil {
+		limit := time.NewTimer(smallWait)
+		defer limit.Stop()
+		if err := made.await(ctx, limit.C); err != nil {
+			return nil, err
+		}
+		picture = made.path
 	}
 	sound := s
 	if s.heard[1] == 0 {
@@ -541,7 +641,7 @@ func (rd *Reader) openingFor(ctx context.Context, s *segment, w way) (*opening, 
 			}()
 		}
 	}
-	o, err := openingOf(s, sound, w.voice)
+	o, err := openingOf(s, picture, sound, w.voice)
 	if err != nil {
 		return nil, err
 	}
@@ -580,8 +680,19 @@ func (rd *Reader) For(a copies.Ask) {
 	}
 }
 
-// way decides how a segment gets to this screen, once for each kind of content. The caller holds mu.
+// way decides how a segment gets to this screen. The caller holds mu.
 func (rd *Reader) way(s *segment) (way, error) {
+	w, err := rd.usual(s)
+	// A browser that comes to the beginning of a stretch later may want to start with a piece that has no key
+	// picture, and cannot. One that has watched since then has it already, and began before it.
+	if err == nil && s.key == ts.NotKey && s.n < rd.born && w.rung == nil && !w.mp4 && rd.asked && !rd.ask.Caps.TS && s.in != nil && s.in.Video != "" && rd.r.cfg.FFmpeg != "" {
+		w.rung = full
+	}
+	return w, err
+}
+
+// usual is the way of a kind of content to this screen, decided once. The caller holds mu.
+func (rd *Reader) usual(s *segment) (way, error) {
 	if !rd.asked {
 		return way{}, nil
 	}
@@ -603,10 +714,14 @@ func (rd *Reader) way(s *segment) (way, error) {
 	return w, nil
 }
 
-// voices are what this screen would need made of Dolby sound, for a head start: before the first segment
+// voices are what this screen would need made of Dolby sound, or of MP2, for a head start: before the first segment
 // is there. The caller holds mu.
-func (rd *Reader) voices() []voice {
-	if !rd.asked || rd.closed || rd.ask.Caps.AC3 && rd.ask.Caps.EAC3 && !rd.ask.Safe {
+func (rd *Reader) voices(mp2 bool) []voice {
+	hears := rd.ask.Caps.AC3 && rd.ask.Caps.EAC3
+	if mp2 {
+		hears = rd.ask.Caps.MP2
+	}
+	if !rd.asked || rd.closed || hears && !rd.ask.Safe {
 		return nil
 	}
 	n := len(rd.sh.segs)
@@ -657,7 +772,7 @@ func (rd *Reader) Main() []byte {
 	if err != nil || first == nil {
 		return nil
 	}
-	o, err := rd.openingFor(context.Background(), first, w)
+	o, err := rd.openingFor(context.Background(), first)
 	if err != nil {
 		r.log.Warn("cannot say beforehand what a channel is made of", "why", kind(err))
 		return nil
@@ -667,10 +782,11 @@ func (rd *Reader) Main() []byte {
 		codecs += "," + o.sound
 	}
 	shine := "SDR"
-	switch s.in.Transfer {
-	case 16:
+	switch {
+	case w.rung != nil:
+	case s.in.Transfer == 16:
 		shine = "PQ"
-	case 18:
+	case s.in.Transfer == 18:
 		shine = "HLG"
 	}
 	var b strings.Builder
@@ -713,6 +829,32 @@ func (rd *Reader) Quality() model.Quality {
 	return model.Quality{}
 }
 
+// Rate is how many different pictures a second reach the eye here. Each field of interlaced video is one,
+// whether they are woven here or by the screen. 0 while nobody knows.
+func (rd *Reader) Rate() float64 {
+	q := rd.Quality()
+	rd.r.mu.Lock()
+	defer rd.r.mu.Unlock()
+	rate := q.FPS
+	if q.Interlace {
+		rate *= 2
+	}
+	segs, _ := rd.list()
+	if len(segs) == 0 || q.Video == "" {
+		return 0
+	}
+	s := segs[len(segs)-1]
+	if w, err := rd.way(s); err == nil && w.rung != nil {
+		if w.rung.height == 0 {
+			return 0
+		}
+		if at, _ := rd.r.steps(w.rung, s.in); at.halve && rate > 31 {
+			rate /= 2
+		}
+	}
+	return rate
+}
+
 // Path says what happens to the stream on its way: "as is", "repackaged", "sound converted", "converted" or
 // "converted (GPU)".
 func (rd *Reader) Path() string {
@@ -738,15 +880,33 @@ func (rd *Reader) Path() string {
 	return "as is"
 }
 
-// Texts are the languages of the subtitles the channel brings along. They are pictures, which no browser
-// shows and nobody here turns into words.
-func (rd *Reader) Texts() []string {
+// Tracks are the sound tracks, the subtitles and the captions the sender names, the main sound first. A screen that
+// takes the stream as it came has them all; the others get the main sound, and the captions in the picture.
+func (rd *Reader) Tracks() []model.Track {
 	rd.r.mu.Lock()
 	defer rd.r.mu.Unlock()
-	if rd.in == nil {
+	segs, _ := rd.list()
+	if len(segs) == 0 || segs[len(segs)-1].in == nil {
 		return nil
 	}
-	return rd.in.texts
+	in := segs[len(segs)-1].in
+	if len(in.Tracks) == 0 && in.Sound != "" { // from a version that did not note them
+		return []model.Track{{Kind: "audio", Codec: in.Sound, Channels: in.Channels, Default: true}}
+	}
+	var out []model.Track
+	for i, t := range in.Tracks {
+		m := model.Track{ID: int(t.PID), Kind: "audio", Codec: t.Codec, Lang: t.Lang, Role: t.Role, Page: t.Page, Channels: t.Channels}
+		switch t.Codec {
+		case ts.DVBSub:
+			m.Kind = "image"
+		case ts.Teletext, ts.CEA608, ts.CEA708:
+			m.Kind = "text"
+		default:
+			m.Default = i == 0
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 // Err is why the ingest behind this reader ended, or nil while it runs, when it
@@ -771,7 +931,9 @@ func (rd *Reader) Close() {
 	}
 	rd.closed = true
 	r.wake() // a playlist request may be waiting on this reader
-	rd.sh.readers--
+	if rd.sh.readers--; rd.sh.readers == 0 {
+		rd.sh.drop()
+	}
 	rd.sh.used = r.cfg.now()
 	if rd.kept {
 		if rd.sh.readers == 0 {

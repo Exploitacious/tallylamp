@@ -30,7 +30,12 @@ type Screen struct {
 	DTS      bool     // it takes DTS sound, to decode or to hand to a receiver
 	TrueHD   bool     // and Dolby TrueHD
 	Pictures bool     // it shows subtitles stored as pictures: PGS, VobSub, DVB
-	Codecs   []string // it decodes these pictures besides H.264, HEVC and AV1: "mpeg2", "vc1", "vp9", "mpeg4"
+	Codecs   []string // it decodes these pictures besides H.264, HEVC and AV1: "mpeg2", "vc1", "vp9", "mpeg4", "divx"
+
+	TS         bool // it takes a channel as the transport stream that came, and picks among its tracks by itself
+	Interlaced bool // it makes a smooth picture of interlaced video by itself
+	AVC10      bool // H.264 with 10 bits
+	MP2        bool // the sound format
 }
 
 // Surround says whether more than two channels come out of it. Who takes DTS or TrueHD has them.
@@ -127,6 +132,8 @@ func (c Screen) Hears(codec string) bool {
 		return c.DTS
 	case "truehd":
 		return c.TrueHD
+	case "mp2":
+		return c.MP2
 	}
 	return false
 }
@@ -135,7 +142,7 @@ func (c Screen) Hears(codec string) bool {
 // repackaged, or a conversion.
 func Decide(f File, ask Ask) Decision {
 	if ask.Safe {
-		ask.Caps.AC3, ask.Caps.EAC3, ask.Caps.DTS, ask.Caps.TrueHD = false, false, false, false
+		ask.Caps.AC3, ask.Caps.EAC3, ask.Caps.DTS, ask.Caps.TrueHD, ask.Caps.MP2 = false, false, false, false, false
 	}
 	d := Decision{Mode: AsHLS, Caps: ask.Caps, Stereo: !ask.Loud()}
 	wish := cmp.Or(ask.Quality, "auto")
@@ -215,7 +222,7 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 	fileOnly := "" // the screen decodes it, but only out of the file, which it is not getting
 	switch f.Video {
 	case "h264":
-		if f.Depth > 8 || f.Chroma != 1 {
+		if f.Depth > 8 && !(c.AVC10 && f.Depth == 10) || f.Chroma != 1 {
 			return "This copy uses a kind of H.264 that browsers can't show, so the picture is converted."
 		}
 	case "hevc":
@@ -231,13 +238,15 @@ func (d *Decision) picture(f File, ask Ask, wish string) string {
 		}
 	default:
 		switch {
+		case f.Packable && c.shows(f): // a channel: its segments are the stream as it came
 		case !c.opens(f.Container):
 			return fmt.Sprintf("Browsers can't show %s video, so the picture is converted.", loud(f.Video))
 		case !c.shows(f):
 			return fmt.Sprintf("This screen can't show %s video, so the picture is converted.", loud(f.Video))
+		default:
+			// Unless a limit below says why it does not get the file, it is the sound.
+			fileOnly = fmt.Sprintf("%s video can only reach this screen in the file itself, which has no sound it can play, so the film is converted.", loud(f.Video))
 		}
-		// Unless a limit below says why it does not get the file, it is the sound.
-		fileOnly = fmt.Sprintf("%s video can only reach this screen in the file itself, which has no sound it can play, so the film is converted.", loud(f.Video))
 	}
 	if f.DV == 5 && !c.DV {
 		return "This copy's colors are for Dolby Vision screens only."
@@ -267,7 +276,7 @@ func (d *Decision) limits(f File, ask Ask, wish string) string {
 	if f.HDR && !c.HDR && !c.MapsHDR {
 		return "This screen has no HDR, so the colors are converted."
 	}
-	if f.Interlaced {
+	if f.Interlaced && !c.Interlaced {
 		return "The picture is interlaced, so it is converted for a smooth image."
 	}
 	if most := max(c.MaxHeight, c.Tallest); most > 0 && f.Height > most+most/16 {
@@ -337,10 +346,13 @@ func (d *Decision) size(f File, ask Ask, wish string) {
 }
 
 var names = map[string]string{
-	"ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "truehd": "Dolby TrueHD", "dts": "DTS", "mp2": "MP2", "mp3": "MP3",
+	"ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "aac_latm": "AAC", "truehd": "Dolby TrueHD", "dts": "DTS", "mp2": "MP2", "mp3": "MP3",
 	"mpeg4": "MPEG-4 (Xvid)", "xvid": "MPEG-4 (Xvid)", "dx50": "MPEG-4 (DivX 5)", "divx": "DivX", "msmpeg4": "MPEG-4 (DivX 3)", "msmpeg4v3": "MPEG-4 (DivX 3)", "mpeg2": "MPEG-2", "mpeg2video": "MPEG-2", "mpg2": "MPEG-2",
 	"mpeg1": "MPEG-1", "mpeg1video": "MPEG-1", "vc1": "VC-1", "wmv3": "WMV", "vp9": "VP9", "vp8": "VP8", "opus": "Opus", "flac": "FLAC", "vorbis": "Vorbis", "pcm": "PCM",
 }
+
+// SoundFormat is a sound format as people write it.
+func SoundFormat(codec string) string { return loud(codec) }
 
 // Loud is a format's name as people write it.
 func loud(s string) string {

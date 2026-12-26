@@ -222,7 +222,7 @@ func (p *Panel) liveSpec(ch *catalog.Channel) media.LiveSpec {
 	}
 	return media.LiveSpec{
 		StreamID: ch.ID, Name: name, Detail: detail, W: v.W, H: v.H, FPS: v.FPS, GOP: v.GOP,
-		Codec: v.Codec, Audio: v.Audio, Interlaced: v.Interlaced, BFrames: v.BFrames, Kbps: v.Kbps, HLG: v.HLG, Breaks: v.Breaks,
+		Codec: v.Codec, Audio: v.Audio, Interlaced: v.Interlaced, BFrames: v.BFrames, Kbps: v.Kbps, HLG: v.HLG, Breaks: v.Breaks, Langs: v.Langs,
 	}
 }
 

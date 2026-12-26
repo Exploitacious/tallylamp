@@ -49,7 +49,7 @@ func startConverter(f *feed, n needs, how path) (*converter, error) {
 	if how == byGPU {
 		gpu = f.in.r.cfg.GPU
 	}
-	p, err := start(f.in.r.cfg.FFmpeg, liveArgs(n, f.prog.Video == nil, gpu))
+	p, err := start(f.in.r.cfg.FFmpeg, liveArgs(n, gpu))
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (h converted) Unit(u *ts.Unit)       { h.c.cut.Unit(u) }
 // send queues a unit. It never blocks: the upstream connection must keep
 // draining whatever ffmpeg does.
 func (c *converter) send(u *ts.Unit, starts bool) {
-	if c.repeated(u) {
+	if u.Kind == ts.Extra || c.repeated(u) {
 		return
 	}
 	if starts || c.f.keyless {

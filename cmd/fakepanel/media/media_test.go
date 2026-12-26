@@ -118,6 +118,7 @@ func TestLiveFrameCarriesItsBeacon(t *testing.T) {
 	for name, spec := range map[string]LiveSpec{
 		"h264":       {StreamID: 1001, Name: "Meridian News", W: 640, H: 360, FPS: 30, GOP: 1, Codec: "h264", Audio: "aac", BFrames: 2, Kbps: 900},
 		"interlaced": {StreamID: 1002, Name: "Harbor Racing", W: 720, H: 576, FPS: 25, GOP: 1, Codec: "h264", Audio: "ac3", Interlaced: true, BFrames: 2, Kbps: 1500},
+		"mpeg2":      {StreamID: 1003, Name: "Copper Gate", W: 720, H: 576, FPS: 25, GOP: 0.5, Codec: "mpeg2", Audio: "mp2", Interlaced: true, BFrames: 2, Kbps: 4000, Langs: []string{"eng", "spa"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			from := time.Date(2026, 12, 23, 1, 2, 3, 0, time.UTC)

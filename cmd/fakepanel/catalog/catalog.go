@@ -73,13 +73,14 @@ type Video struct {
 	W, H       int
 	FPS        int
 	GOP        float64 // seconds between keyframes
-	Codec      string  // "h264", "hevc"
-	Audio      string  // "aac", "ac3"
+	Codec      string  // "h264", "hevc", "mpeg2"
+	Audio      string  // "aac", "ac3", "mp2"
 	Interlaced bool
 	BFrames    int
 	Kbps       int
 	HLG        bool          // HDR as broadcasters send it
 	Breaks     time.Duration // the sound is 5.1 and stereo in turns of this length
+	Langs      []string      // of its sound tracks; the ones after the first are stereo AAC
 }
 
 // Brand is one real channel behind one or more rows: shared logo and guide.

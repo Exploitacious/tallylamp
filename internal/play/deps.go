@@ -172,9 +172,6 @@ type Live interface {
 	// screen gets is decided when the first of it is here: a *Problem from the first playlist
 	// means that this source cannot be shown there. Fit must not wait for media.
 	Fit(r model.LiveReader, v View) model.LiveReader
-	// Convert has the picture of an H.264 source encoded again, now and later, for everybody: a
-	// screen could not decode it although it looks right.
-	Convert(src model.SourceID)
 }
 
 // FilmAsk opens a film or episode.

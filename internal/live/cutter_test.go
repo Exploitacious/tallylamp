@@ -88,9 +88,9 @@ func TestSegmentsHoldEveryFrame(t *testing.T) {
 		clip tstest.Clip
 		want []float64 // lengths of the first segments
 	}{
-		"25 fps, 1 s":             {tstest.Clip{Seconds: 14}, []float64{1, 1, 1, 1, 4, 4, 2}},
-		"30 fps, 2 s, b-frames":   {tstest.Clip{Seconds: 20, FPS: "30", GOP: 60, BFrames: 3}, []float64{1.1, 0.9, 2, 2, 4, 4, 4, 2}},
-		"50 fps, 0.5 s":           {tstest.Clip{Seconds: 10, FPS: "50", GOP: 25}, []float64{1, 1, 1, 1, 4, 2}},
+		"25 fps, 1 s":             {tstest.Clip{Seconds: 14}, []float64{1, 1, 1, 1, 2, 2, 2, 2, 2}},
+		"30 fps, 2 s, b-frames":   {tstest.Clip{Seconds: 20, FPS: "30", GOP: 60, BFrames: 3}, []float64{1.1, 0.9, 2, 2, 2, 2, 2, 2, 4, 2}},
+		"50 fps, 0.5 s":           {tstest.Clip{Seconds: 10, FPS: "50", GOP: 25}, []float64{0.5, 0.5, 1, 1, 2, 2, 2, 1}},
 		"60 fps, 3 s":             {tstest.Clip{Seconds: 18, FPS: "60", GOP: 180}, []float64{1, 1, 1, 3, 3, 3, 3, 3}},
 		"59.94 fps, 1.92 s":       {tstest.Clip{Seconds: 16, FPS: "60000/1001", GOP: 115, BFrames: 2}, nil},
 		"30 fps, open GOP":        {tstest.Clip{Seconds: 14, FPS: "30", GOP: 30, BFrames: 2, Open: true}, nil},
@@ -133,7 +133,7 @@ func TestSegmentsHoldEveryFrame(t *testing.T) {
 						t.Errorf("segment %d starts with an open key picture", i)
 					}
 				case ts.NotKey:
-					if !firstGroup || i >= earlyPieces+1 {
+					if !firstGroup || i >= len(startLengths)+1 {
 						t.Errorf("segment %d starts without a key picture", i)
 					}
 				}
@@ -393,8 +393,8 @@ func TestRadio(t *testing.T) {
 	src := tstest.Run(t, nil, "-v", "error", "-f", "lavfi", "-i", "sine=d=20", "-c:a", "aac", "-f", "mpegts", "pipe:1")
 	cuts := slice(src)
 	sameFrames(t, "sound", hashes(t, joined(cuts), "a"), hashes(t, src, "a"))
-	if n := len(cuts); n < 7 || n > 9 {
-		t.Errorf("%d segments, want about 8", n)
+	if n := len(cuts); n < 10 || n > 12 {
+		t.Errorf("%d segments, want about 11", n)
 	}
 }
 
@@ -409,4 +409,22 @@ func TestStreamWithoutKeysIsNoticed(t *testing.T) {
 	if !s.c.stuck {
 		t.Error("did not notice")
 	}
+}
+
+// Where whoever waits can begin with any piece, the first ones are half as long, whatever the key pictures do.
+func TestShorterForAScreenThatTakesIt(t *testing.T) {
+	src := tstest.Make(t, tstest.Clip{Seconds: 6, BFrames: 2, FPS: "50", GOP: 50})
+	s := newSlicer()
+	s.c.brisk = func(v ts.VideoInfo) bool { return v.Codec == ts.H264 }
+	s.feed(src)
+	cuts := s.end()
+	for i, want := range []float64{0.54, 0.46, 1, 1, 2} {
+		if d := seconds(cuts[i].dur); d < want-0.05 || d > want+0.05 {
+			t.Errorf("segment %d is %.2f s, want %.2f", i, d, want)
+		}
+	}
+	if cuts[1].key != ts.NotKey || cuts[2].key != ts.ClosedKey {
+		t.Errorf("begin with %v and %v", cuts[1].key, cuts[2].key)
+	}
+	sameFrames(t, "picture", hashes(t, joined(cuts), "v"), hashes(t, src, "v"))
 }

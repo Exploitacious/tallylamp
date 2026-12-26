@@ -130,8 +130,8 @@ With another Xtream server everything works except seeing other apps on the line
 
 ## A graphics card
 
-Most live channels and movies play as they are. Converting is needed for pictures a screen cannot play (HEVC on some
-screens, old AVI files, small copies for viewing away from home), and a graphics card does that with far less effort.
+Most live channels and movies play as they are. Converting is needed for pictures a screen cannot play (1080i in a browser,
+HEVC on some screens, old AVI files, small copies for viewing away from home), and a graphics card does that with far less effort.
 Intel and AMD work through VA-API; see [docs/INSTALL.md](docs/INSTALL.md#graphics-card).
 
 ## HTTPS

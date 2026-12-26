@@ -74,9 +74,9 @@ func AskOf(c Caps, quality string, away bool, awayKbps int, safe bool) copies.As
 }
 
 // ReadCaps reads what a screen can do from the short form in an address, such as
-// "mse.hevc.hevc10.hdr.ch6.h2160.t2160". A player that opens files by itself adds its own words,
-// "mkv.dts.truehd.pictures" and each further picture format it decodes: "mpeg2", "vc1", "vp9", "mpeg4",
-// "divx" (a decoder of that name, which is not the same as one for MPEG-4).
+// "mse.hevc.hevc10.hdr.ch6.h2160.t2160". A player that takes files and channels as they are adds its own words,
+// "mkv.ts.dts.truehd.mp2.pictures.interlaced.avc10" and each further picture format it decodes: "mpeg2", "vc1", "vp9",
+// "mpeg4", "divx" (a decoder of that name, which is not the same as one for MPEG-4).
 func ReadCaps(s string) Caps {
 	var c Caps
 	for w := range splitWords(s) {
@@ -117,6 +117,14 @@ func ReadCaps(s string) Caps {
 			c.Pictures = true
 		case "mpeg2", "vc1", "vp9", "mpeg4", "divx":
 			c.Codecs = append(c.Codecs, w)
+		case "ts":
+			c.TS = true
+		case "interlaced":
+			c.Interlaced = true
+		case "avc10":
+			c.AVC10 = true
+		case "mp2":
+			c.MP2 = true
 		default:
 			switch w[0] {
 			case 'c':

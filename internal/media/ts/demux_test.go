@@ -71,6 +71,7 @@ func TestUnitsMatchFFprobe(t *testing.T) {
 		"mpeg2 interlaced":    {Seconds: 3, Size: "720x576", Video: []string{"-c:v", "mpeg2video", "-flags", "+ilme+ildct", "-g", "12"}},
 		"ac3 5.1":             {Seconds: 3, Audio: []string{"-c:a", "ac3", "-ac", "6"}},
 		"eac3":                {Seconds: 3, Audio: []string{"-c:a", "eac3", "-ac", "2"}},
+		"aac in latm":         {Seconds: 3, Audio: []string{"-c:a", "aac", "-ac", "6"}, Mux: []string{"-mpegts_flags", "+latm"}},
 		"aac 5.1":             {Seconds: 3, Audio: []string{"-c:a", "aac", "-ac", "6"}},
 		"open gop, pyramid":   {Seconds: 4, FPS: "30", Video: x264("-preset", "medium", "-bf", "3", "-g", "30", "-x264-params", "open-gop=1:scenecut=0:b-pyramid=normal:weightb=1:weightp=2")},
 		"closed gop, pyramid": {Seconds: 4, FPS: "30", Video: x264("-preset", "medium", "-bf", "3", "-g", "30", "-x264-params", "scenecut=0:b-pyramid=normal")},
@@ -292,6 +293,103 @@ func TestTablesDescribeTheProgram(t *testing.T) {
 	}
 }
 
+// A table with more in it than one packet holds comes back as it was, and says which sound is the main one.
+func TestCrowdedTable(t *testing.T) {
+	p := &Program{Number: 7, PMT: 0x1000, PCR: 0x100, Video: &Stream{PID: 0x100, Type: 0x1b, Codec: H264}, Audio: &Stream{PID: 0x150, Type: 0x81, Codec: AC3}}
+	for i := range 40 {
+		lang := []byte{0x0a, 4, 'a', 'b', 'a' + byte(i%26), 0}
+		p.More = append(p.More, &Stream{PID: 0x110 + uint16(i), Type: 0x0f, Codec: AAC, Lang: string(lang[2:5]), desc: lang})
+	}
+	b := p.Whole()
+	if len(b) != 4*PacketSize {
+		t.Fatalf("%d packets", len(b)/PacketSize)
+	}
+	Renumber(b, map[uint16]uint8{0x1000: 14}) // the counter begins anew in the middle of it
+	r := &record{}
+	d := NewDemuxer(r)
+	d.Ours = true
+	d.Write(b)
+	d.Flush()
+	if len(r.programs) != 1 || !r.programs[0].same(p) || r.programs[0].Audio.PID != 0x150 || r.programs[0].More[39].Lang != "abn" {
+		t.Fatalf("read back %+v", r.programs)
+	}
+	// Somebody else's table is read by what suits a browser best.
+	d = NewDemuxer(r)
+	d.Write(b)
+	d.Flush()
+	if q := r.programs[1]; q.Audio.PID != 0x110 || len(q.More) != 40 {
+		t.Errorf("took %#x of somebody else's, and %d more", q.Audio.PID, len(q.More))
+	}
+}
+
+// Pieces that are numbered on their own follow each other without a hole, and hold what they held.
+func TestPiecesOfAnyLengthMeet(t *testing.T) {
+	src := tstest.Add(t, tstest.Make(t, tstest.Clip{Seconds: 3, BFrames: 2}), []tstest.Added{{PID: 0x140, Type: 6, Desc: []byte{0x59, 8, 'e', 'n', 'g', 0x10, 0, 1, 0, 1},
+		Units: tstest.Subtitles(130000, Rate/10, 20)}}, nil)
+	r, _ := demux(src)
+	var out []byte
+	at := 0
+	for _, n := range []int{7, 60, 1, 33, len(r.units)} {
+		piece := r.programs[0].Whole()
+		for _, u := range r.units[at:min(at+n, len(r.units))] {
+			piece = append(piece, u.Raw...)
+		}
+		at += n
+		piece = Even(piece, 0, 0x1000)
+		Renumber(piece, map[uint16]uint8{})
+		if out = append(out, piece...); at >= len(r.units) {
+			break
+		}
+	}
+	q, d := demux(out)
+	if _, lost := d.Damage(); lost != 0 {
+		t.Errorf("%d holes", lost)
+	}
+	for _, pid := range []uint16{0x100, 0x101, 0x140} { // one unit may overtake another of a different stream
+		of := func(all []Unit) (some []Unit) {
+			for _, u := range all {
+				if Packet(u.Raw).PID() == pid {
+					some = append(some, u)
+				}
+			}
+			return some
+		}
+		was, is := of(r.units), of(q.units)
+		if len(is) != len(was) || len(is) < 10 {
+			t.Fatalf("stream %#x: %d units of %d", pid, len(is), len(was))
+		}
+		for i, u := range is {
+			if o := was[i]; u.PTS != o.PTS || u.DTS != o.DTS || u.PCR != o.PCR || !bytes.Equal(Data(nil, u.Raw), Data(nil, o.Raw)) {
+				t.Fatalf("stream %#x: unit %d has changed", pid, i)
+			}
+		}
+	}
+	if n := len(tstest.Packets(t, out, "v")); n != 75 {
+		t.Errorf("ffprobe finds %d pictures", n)
+	}
+}
+
+// Some MPEG-2 channels send the two fields of a picture as two pictures.
+func TestFieldPictures(t *testing.T) {
+	head := []byte{0, 0, 1, 0xb3, 0x2d, 0x02, 0x40, 0x33, 0, 0, 0, 0, 0, 0, 1, 0xb5, 0x14, 0x82, 0, 1, 0, 0}
+	field := func(kind, structure byte) []byte {
+		return []byte{0, 0, 1, 0, 0, kind << 3, 0xff, 0xf8, 0, 0, 1, 0xb5, 0x8f, 0xff, 0xf0 | structure, 0x80, 0, 0, 0, 1, 1, 0x22}
+	}
+	for name, c := range map[string]struct {
+		es     []byte
+		fields int
+	}{
+		"a whole picture": {append(bytes.Clone(head), field(1, 3)...), 2},
+		"two fields":      {append(append(bytes.Clone(head), field(1, 1)...), field(2, 2)...), 2},
+		"one of them":     {append(bytes.Clone(head), field(1, 1)...), 1},
+	} {
+		m := &mpeg2{}
+		if p := m.scan(c.es); p.fields != c.fields || p.key != OpenKey || !m.vi.Interlaced || m.vi.Chroma != 1 || m.vi.Width != 720 {
+			t.Errorf("%s: %+v, %+v", name, p, m.vi)
+		}
+	}
+}
+
 func TestMarkerCarriesTheClock(t *testing.T) {
 	for _, pcr := range []int64{0, 1, 299, 300, 27000000*3600 + 7, (1<<33 - 1) * 300} {
 		m := Marker(0x1abc, pcr, true)
@@ -361,4 +459,23 @@ func FuzzDemuxer(f *testing.F) {
 			}
 		}
 	})
+}
+
+// The first picture of a file may be due after the counter has begun anew and be decoded before that. The
+// pictures that are shown before it are still from before it.
+func TestTimesAroundTheWrap(t *testing.T) {
+	src := tstest.Make(t, tstest.Clip{Seconds: 3, BFrames: 2, Open: true})
+	const wrap = 1 << 33
+	first := tstest.Packets(t, src, "v")[0]
+	Shift(src, wrap-(first.PTS+first.DTS)/2) // right between the two
+	r, _ := demux(src)
+	pictures := r.kind(Video)
+	if u := pictures[0]; u.PTS-u.DTS != first.PTS-first.DTS || u.DTS >= wrap || u.PTS <= wrap {
+		t.Fatalf("the first picture is due at %d and decoded at %d", u.PTS, u.DTS)
+	}
+	for i, u := range pictures[1:] {
+		if d := u.PTS - pictures[i].PTS; d > Rate || d < -Rate {
+			t.Fatalf("picture %d is due at %d, and the one before it at %d", i+1, u.PTS, pictures[i].PTS)
+		}
+	}
 }

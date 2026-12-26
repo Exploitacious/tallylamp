@@ -47,8 +47,9 @@ The image is for x86-64. `docker compose -f deploy/compose.yml up -d --build` bu
 
 ## Graphics card
 
-Only converting uses it: HEVC for screens that cannot play it, old formats, HDR on a plain screen and small copies for
-viewing away from home. Without a card the processor converts.
+Only converting uses it: 1080i channels in a browser, HEVC for screens that cannot play it, old formats, HDR on a plain
+screen and small copies for viewing away from home. Without a card the processor converts, and a 1080i channel in a
+browser takes about five cores of a server from 2014.
 
 Tallylamp uses VA-API, so Intel and AMD graphics work. Nvidia is not supported.
 

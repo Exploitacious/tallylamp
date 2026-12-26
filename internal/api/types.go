@@ -914,7 +914,15 @@ type Caps struct {
 	DTS      bool     `json:"dts,omitempty"`      // it takes DTS sound, to decode or to hand to a receiver
 	TrueHD   bool     `json:"truehd,omitempty"`   // and Dolby TrueHD
 	Pictures bool     `json:"pictures,omitempty"` // it shows subtitles stored as pictures: PGS, VobSub, DVB
-	Codecs   []string `json:"codecs,omitempty"`   // pictures it decodes besides H.264, HEVC and AV1: "mpeg2", "vc1", "vp9", "mpeg4"
+	Codecs   []string `json:"codecs,omitempty"`   // pictures it decodes besides H.264, HEVC and AV1: "mpeg2", "vc1", "vp9", "mpeg4", "divx"
+
+	// TS: it takes a channel as the transport stream that came, with every sound track and all subtitles, and picks among
+	// them by itself. The next ones say what it can do with the picture and the sound in there; what it lacks is
+	// converted, and the rest stays.
+	TS         bool `json:"ts,omitempty"`
+	Interlaced bool `json:"interlaced,omitempty"` // it makes a smooth picture of interlaced video by itself
+	AVC10      bool `json:"avc10,omitempty"`      // H.264 with 10 bits
+	MP2        bool `json:"mp2,omitempty"`        // the sound format
 }
 
 // DefaultStillHours is when "Still watching?" is asked unless somebody chose otherwise, and
@@ -950,18 +958,23 @@ type PlayRequest struct {
 
 // Session is 200 from POST /api/play.
 type Session struct {
-	ID       string         `json:"id"`
-	Key      string         `json:"key"`
-	Kind     string         `json:"kind"` // channel, event, film, episode, recording, catchup
-	Mode     string         `json:"mode"` // "hls", "file"
-	URL      string         `json:"url"`
-	Card     Card           `json:"card"`
-	Start    float64        `json:"start"` // where to begin, seconds; for live, seconds behind the edge
-	Duration float64        `json:"duration,omitempty"`
-	Live     *LiveInfo      `json:"live,omitempty"`
-	Audio    []model.Track  `json:"audio,omitempty"`
-	Text     []TextTrack    `json:"text,omitempty"`
-	Quality  model.Quality  `json:"quality"`
+	ID       string    `json:"id"`
+	Key      string    `json:"key"`
+	Kind     string    `json:"kind"` // channel, event, film, episode, recording, catchup
+	Mode     string    `json:"mode"` // "hls", "file"
+	URL      string    `json:"url"`
+	Card     Card      `json:"card"`
+	Start    float64   `json:"start"` // where to begin, seconds; for live, seconds behind the edge
+	Duration float64   `json:"duration,omitempty"`
+	Live     *LiveInfo `json:"live,omitempty"`
+	// Audio of a channel or recording are all sound tracks that came. A screen without Caps.TS gets the one with
+	// default alone.
+	Audio   []model.Track `json:"audio,omitempty"`
+	Text    []TextTrack   `json:"text,omitempty"`
+	Quality model.Quality `json:"quality"`
+	// Rate is how many different pictures a second reach this screen, of a channel or a recording: 59.94 for 1080i at 29.97, whoever
+	// weaves its fields. It is what a display should be switched to. Quality.fps is what the sender counts.
+	Rate     float64        `json:"rate,omitempty"`
 	Path     string         `json:"path"` // "as is", "repackaged", "converted (GPU)", for the nerd panel
 	Variants []CopyLine     `json:"variants,omitempty"`
 	Prev     *Card          `json:"prev,omitempty"`
@@ -1020,10 +1033,14 @@ type LiveInfo struct {
 // Comes is what a channel sends and what this screen gets of it.
 type Comes struct {
 	Quality model.Quality `json:"quality"`
+	Rate    float64       `json:"rate,omitempty"`
 	Path    string        `json:"path"`
 	Line    string        `json:"line,omitempty"`
 	Here    string        `json:"here,omitempty"`
-	Text    []TextTrack   `json:"text,omitempty"` // subtitles sent as pictures: listed, never shown
+	Audio   []model.Track `json:"audio,omitempty"`
+	// Text are subtitles and captions as the sender names them: kind "image" for pictures (dvbsub), "text" for teletext and
+	// for captions inside the picture (cea608, cea708). None has a url; who takes the stream finds them in it.
+	Text []TextTrack `json:"text,omitempty"`
 }
 
 // Beat is POST /api/play/{id}/beat, every 5 s and on pause, seek and end.

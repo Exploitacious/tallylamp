@@ -225,9 +225,6 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		return won()
 	}
 
-	if s.view.Safe && x.src != "" {
-		p.d.Live.Convert(x.src)
-	}
 	var r model.LiveReader
 	var err error
 	live := func() (model.Grant, error) { return grant(model.PriPerson) }
@@ -245,7 +242,7 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		return fail(err)
 	}
 	view := s.view
-	view.Wish = it.wish
+	view.Wish, view.Safe = it.wish, p.careful(s.who.Screen, x.src, view.Safe)
 	fitted := p.d.Live.Fit(r, view)
 	p.mu.Lock()
 	s.reader, s.joined = fitted, !asked
@@ -265,6 +262,21 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	s.quality, s.path = q, path
 	p.mu.Unlock()
 	return won()
+}
+
+// careful says whether a screen is given a source converted because it could not decode it as it comes, now
+// or another time since the start. That is this screen's trouble and nobody else's.
+func (p *Player) careful(screen string, src model.SourceID, now bool) bool {
+	if src == "" {
+		return now
+	}
+	k := [2]string{screen, string(src)}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if now {
+		p.fragile[k] = true
+	}
+	return p.fragile[k]
 }
 
 // outOfTime watches an attempt, says how it is going, and returns true when it has had its
@@ -542,7 +554,7 @@ func (p *Player) answer(s *session) *api.Session {
 		}
 	case wayKept:
 		if c := comes(reader, it.caps); c != nil {
-			out.Line, out.Here, out.Text = c.Line, c.Here, c.Text
+			out.Line, out.Here, out.Rate, out.Audio, out.Text = c.Line, c.Here, c.Rate, c.Audio, c.Text
 		}
 		out.Start = it.at
 		out.Chapters = it.parts()
@@ -563,7 +575,7 @@ func (p *Player) answer(s *session) *api.Session {
 			out.Credits = float64(it.to.Unix()) - pastOffer
 		}
 		if c := out.Live.Comes; c != nil {
-			out.Line, out.Here, out.Text = c.Line, c.Here, c.Text
+			out.Line, out.Here, out.Rate, out.Audio, out.Text = c.Line, c.Here, c.Rate, c.Audio, c.Text
 		}
 		for i, t := range it.tries {
 			m, _ := p.d.Store.Measured(t.src)
@@ -618,7 +630,7 @@ func comes(r model.LiveReader, caps api.Caps) *api.Comes {
 	if !q.Measured {
 		return nil
 	}
-	c := &api.Comes{Quality: q, Path: screen.Path(), Line: spec(q)}
+	c := &api.Comes{Quality: q, Rate: screen.Rate(), Path: screen.Path(), Line: spec(q)}
 	f := &model.Facts{Width: q.Width, Height: q.Height, Range: q.Range, Audio: []model.Sound{{Codec: q.Audio, Channels: q.Channels}}}
 	if s := copies.SoundName(q.Channels); s != "" {
 		c.Line = strings.TrimPrefix(c.Line+", "+s, ", ")
@@ -626,8 +638,12 @@ func comes(r model.LiveReader, caps api.Caps) *api.Comes {
 	if g, ok := r.(interface{ Gets() copies.Gets }); ok {
 		c.Here = copies.ChannelHere(f, g.Gets(), copies.Screen(caps))
 	}
-	for i, lang := range screen.Texts() {
-		c.Text = append(c.Text, api.TextTrack{Track: model.Track{ID: i, Kind: "image", Lang: lang}})
+	for _, t := range screen.Tracks() {
+		if t.Kind == "audio" {
+			c.Audio = append(c.Audio, t)
+		} else {
+			c.Text = append(c.Text, api.TextTrack{Track: t})
+		}
 	}
 	return c
 }

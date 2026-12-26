@@ -294,8 +294,8 @@ type Stretch struct {
 
 // Tracks inside a film.
 type Track struct {
-	ID      int    `json:"id"`
-	Kind    string `json:"kind"` // video, audio, text, image (subtitles stored as pictures: only a screen that opens the file shows them)
+	ID      int    `json:"id"`   // for a channel the PID of the stream it is in
+	Kind    string `json:"kind"` // video, audio, text, image (subtitles stored as pictures: only a player that opens the file or takes the stream as it came shows them)
 	Codec   string `json:"codec"`
 	Lang    string `json:"lang,omitempty"`
 	Name    string `json:"name,omitempty"`
@@ -306,6 +306,11 @@ type Track struct {
 	HearingImpaired bool `json:"hearingImpaired,omitempty"`
 	// Channels of a sound track, as they are in the file.
 	Channels int `json:"channels,omitempty"`
+	// Role is whom a track of a channel is for when that is not everybody: "described" for people who see badly, "hearing" for
+	// those who hear badly, "commentary", "effects", "dialogue", "emergency" or "voiceover".
+	Role string `json:"role,omitempty"`
+	// Page is that of teletext, or the number of a caption service (codec "cea708", or "cea608" where 1 is CC1 and 3 is CC3).
+	Page int `json:"page,omitempty"`
 }
 
 // FilmInfo is what the packager learned from the file itself.

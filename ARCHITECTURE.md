@@ -242,11 +242,15 @@ Transport stream in, transport stream segments out. The ingest finds PAT, PMT an
 GOP for the first few segments so the picture comes fast, then about 4 s) and writes numbered files plus an index. Each segment starts
 with PAT and PMT and can be decoded alone; only the first GOP after a break is cut finer, so that a long one does not hold up the picture.
 When a source starts over and repeats itself, the repeat is left out and the join does not show; a real timestamp jump becomes a
-discontinuity. The playlist covers up to the last few hours of reel. Streams that are not progressive H.264 with AAC, or that a decoder cannot
-enter at a keyframe, pass through ffmpeg on their way to the segmenter. HEVC, HDR and Dolby sound
-stay as they came. A screen that plays them gets them untouched; for the others the sound of a segment is made into 5.1 or stereo AAC, or its picture
-into H.264 without HDR, one segment at a time, on request, under the same playlist, and shared by every screen that needs the same: two screens with
-different needs are still one connection. A small copy for a remote screen is made the same way. The choice is `copies.Decide`, as for films. What "now" means, where a player starts and how long windows behave is written down in the comment of
+discontinuity. The playlist covers up to the last few hours of reel.
+
+**One reel, as it came.** The segments hold what the provider sent: the picture whatever it is (1080i, MPEG-2, HEVC, HDR, 10 bits), every sound track, subtitles
+as pictures, teletext, and the descriptors that name them. A screen that says `ts` gets these very files and picks among the tracks by itself; `interlaced`, `mpeg2`,
+`avc10`, `hevc`, `ac3` and the like say what it can do with them. A browser gets the picture and the main sound. What a screen lacks is made for it and for nobody else:
+the sound of a segment into 5.1 or stereo AAC, its picture into progressive H.264 without HDR, one segment at a time, on request, under the same playlist, and shared by every
+screen that needs the same: two screens with different needs are still one connection. A small copy for a remote screen is made the same way. The choice is `copies.Decide`,
+as for films. Only a stream without key pictures, or in a format we cannot take apart, passes through ffmpeg on its way to the segmenter. The index of a shelf says for every
+segment what is in it; one that an earlier version wrote says less, and what it does not say did not apply then, so old reels and recordings play on. What "now" means, where a player starts and how long windows behave is written down in the comment of
 `internal/live`.
 
 ### Films

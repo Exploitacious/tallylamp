@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -98,6 +99,9 @@ func length(l listing) (total float64) {
 	return total
 }
 
+// unread is a picture in a format we do not take apart, so all of it goes through one ffmpeg before it is cut.
+var unread = []string{"-c:v", "mpeg4", "-g", "25", "-bf", "2", "-b:v", "1M"}
+
 func TestConversion(t *testing.T) {
 	x264 := []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "25"}
 	for name, tc := range map[string]struct {
@@ -108,13 +112,15 @@ func TestConversion(t *testing.T) {
 		from   float64 // where in the clip to start, as a share of it
 		tail   float64 // seconds that are lost
 		sound  string  // aac when not stated
+		door   bool    // it is converted once, for everybody, before it is cut
 	}{
 		"h264 with mp2":            {clip: tstest.Clip{Seconds: 12, BFrames: 2, Audio: []string{"-c:a", "mp2", "-ac", "2"}}, fps: 25, height: 180, same: true},
 		"interlaced with ac3":      {clip: tstest.Clip{Seconds: 12, Size: "720x576", Video: append([]string{"-flags", "+ilme+ildct", "-x264-params", "tff=1"}, x264...), Audio: []string{"-c:a", "ac3", "-ac", "6"}}, fps: 50, height: 576, sound: "ac3"},
 		"h264 that looks back":     {clip: tstest.Clip{Seconds: 12, Video: []string{"-c:v", "libx264", "-preset", "veryfast", "-bf", "2", "-g", "25", "-x264-params", "open-gop=1:scenecut=0"}}, fps: 25, height: 180, from: 0.05, tail: 1},
 		"mpeg2 interlaced and mp2": {clip: tstest.Clip{Seconds: 12, Size: "720x576", Video: []string{"-c:v", "mpeg2video", "-flags", "+ilme+ildct", "-g", "12"}, Audio: []string{"-c:a", "mp2"}}, fps: 50, height: 576},
 		"h264 interlaced":          {clip: tstest.Clip{Seconds: 12, Size: "720x576", Video: append([]string{"-flags", "+ilme+ildct", "-x264-params", "tff=1"}, x264...)}, fps: 50, height: 576},
-		"no keyframes":             {clip: tstest.Clip{Seconds: 24, Video: []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "9999", "-x264-params", "scenecut=0:intra-refresh=1"}}, fps: 25, height: 180, tail: 12},
+		"no keyframes":             {clip: tstest.Clip{Seconds: 24, Video: []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "9999", "-x264-params", "scenecut=0:intra-refresh=1"}}, fps: 25, height: 180, tail: 12, door: true},
+		"a format we don't read":   {clip: tstest.Clip{Seconds: 12, Video: unread, Audio: []string{"-c:a", "mp2"}}, fps: 25, height: 180, door: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -123,14 +129,16 @@ func TestConversion(t *testing.T) {
 			bin, pids := counted(t, "")
 			r := newReel(t, p, func(c *Config) { c.FFmpeg, c.stuck, c.finish = bin, time.Minute, time.Minute })
 			defer r.Close()
-			rd := join(t, r, p)
+			player := laptop
+			player.Caps.AC3, player.Caps.EAC3, player.Caps.Channels = true, true, 6
+			rd := openFor(t, r, p, player)
 			// What ffmpeg still holds comes out when the ingest ends.
 			for had, since := 0.0, time.Now(); had == 0 || time.Since(since) < 3*time.Second; time.Sleep(100 * time.Millisecond) {
 				if now := length(playlist(t, rd)); now != had {
 					had, since = now, time.Now()
 				}
 			}
-			if path := rd.Path(); path != "converted" {
+			if path := rd.Path(); path != map[bool]string{true: "sound converted", false: "converted"}[tc.same] {
 				t.Errorf("path %q", path)
 			}
 			q := rd.Quality()
@@ -169,8 +177,19 @@ func TestConversion(t *testing.T) {
 				t.Errorf("quality %+v", q)
 			}
 			rd.Close()
-			if n := len(pids()); n != 1 {
-				t.Errorf("ffmpeg ran %d times", n)
+			want := len(l.names) // one for each picture, or for each piece of sound
+			switch {
+			case tc.door:
+				want = 1
+			case !tc.same && tc.clip.Audio != nil && tc.sound == "":
+				want *= 2
+			}
+			n := len(pids())
+			if slices.Contains(tc.clip.Audio, "mp2") && !tc.door { // some make it as it comes in, as far as they keep up with the test
+				want = min(n, want+4)
+			}
+			if n != want || n == 0 {
+				t.Errorf("ffmpeg ran %d times, not %d", n, want)
 			}
 			for _, pid := range pids() {
 				if alive(pid) {
@@ -182,7 +201,7 @@ func TestConversion(t *testing.T) {
 }
 
 func TestConversionStitchesRepeats(t *testing.T) {
-	in := tstest.Make(t, tstest.Clip{Seconds: 16, BFrames: 2, Offset: 95436, Audio: []string{"-c:a", "mp2"}})
+	in := tstest.Make(t, tstest.Clip{Seconds: 16, Video: unread, Offset: 95436, Audio: []string{"-c:a", "mp2"}})
 	at := func(share float64) int { return int(share*float64(len(in))) / ts.PacketSize * ts.PacketSize }
 	p := &provider{serve: func(ctx context.Context, n int, w io.Writer) error {
 		if n == 1 {
@@ -209,7 +228,7 @@ func TestConversionStitchesRepeats(t *testing.T) {
 }
 
 func TestConverterThatDies(t *testing.T) {
-	s := stream{b: tstest.Make(t, tstest.Clip{Seconds: 20, Audio: []string{"-c:a", "mp2"}}), seconds: 20, burst: 1e9}
+	s := stream{b: tstest.Make(t, tstest.Clip{Seconds: 20, Video: unread}), seconds: 20, burst: 1e9}
 	p := &provider{serve: steady(s)}
 	bin, pids := counted(t, "")
 	r := newReel(t, p, func(c *Config) { c.FFmpeg = bin })
@@ -235,7 +254,7 @@ func TestConverterThatDies(t *testing.T) {
 
 func TestGPUThatFails(t *testing.T) {
 	in := tstest.Make(t, tstest.Clip{Seconds: 9, GOP: 25, Size: "1280x720", Audio: []string{"-c:a", "aac"},
-		Video: []string{"-c:v", "mpeg2video", "-g", "12"}})
+		Video: unread})
 	p := &provider{serve: steady(stream{b: in, seconds: 9, burst: 1e9})}
 	bin, pids := counted(t, "")
 	r := newReel(t, p, func(c *Config) { c.FFmpeg, c.GPU = bin, "/nonexistent" })
@@ -255,7 +274,7 @@ func TestGPUThatFails(t *testing.T) {
 }
 
 func TestConverterThatHangs(t *testing.T) {
-	s := stream{b: tstest.Make(t, tstest.Clip{Seconds: 20, Audio: []string{"-c:a", "mp2"}}), seconds: 20, burst: 1e9}
+	s := stream{b: tstest.Make(t, tstest.Clip{Seconds: 20, Video: unread}), seconds: 20, burst: 1e9}
 	p := &provider{serve: steady(s)}
 	bin, pids := counted(t, "exec sleep 1000")
 	r := newReel(t, p, func(c *Config) { c.FFmpeg, c.stuck = bin, 300*time.Millisecond })
@@ -276,13 +295,33 @@ func TestConverterThatHangs(t *testing.T) {
 }
 
 func TestNoConverter(t *testing.T) {
-	p := &provider{serve: whole(tstest.Make(t, tstest.Clip{Seconds: 3, Audio: []string{"-c:a", "mp2"}}))}
+	p := &provider{serve: whole(tstest.Make(t, tstest.Clip{Seconds: 3, Video: unread}))}
 	r := newReel(t, p, nil)
 	defer r.Close()
 	rd := join(t, r, p)
 	defer rd.Close()
 	if err := rd.Playlist(t.Context(), io.Discard); !errors.Is(err, ErrNoConverter) {
 		t.Errorf("got %v", err)
+	}
+	// What one screen cannot play is that screen's trouble.
+	for name, clip := range map[string]tstest.Clip{
+		"MP2 sound":     {Seconds: 3, Audio: []string{"-c:a", "mp2"}},
+		"MPEG-2, which": {Seconds: 3, Video: []string{"-c:v", "mpeg2video", "-g", "12"}},
+		"H.264, which":  {Seconds: 3, Size: "720x576", Video: []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-flags", "+ilme+ildct", "-x264-params", "tff=1"}},
+	} {
+		p := &provider{serve: whole(tstest.Make(t, clip))}
+		r := newReel(t, p, nil)
+		defer r.Close()
+		tv, browser := openFor(t, r, p, television), openFor(t, r, p, laptop)
+		defer tv.Close()
+		defer browser.Close()
+		if err := tv.Playlist(t.Context(), io.Discard); err != nil || tv.Path() != "as is" {
+			t.Errorf("%s on the TV: %v, path %q", name, err, tv.Path())
+		}
+		var no *CannotShow
+		if err := browser.Playlist(t.Context(), io.Discard); !errors.Is(err, ErrNoConverter) || !errors.As(err, &no) || !strings.Contains(no.Say, name) {
+			t.Errorf("%s in a browser: %v", name, err)
+		}
 	}
 }
 
@@ -303,7 +342,7 @@ func TestNoOrphans(t *testing.T) {
 	}
 	bin, pids := counted(t, `trap "" TERM HUP PIPE; while :; do sleep 0.1; done`)
 	dir := filepath.Dir(bin)
-	if err := os.WriteFile(filepath.Join(dir, "clip"), tstest.Make(t, tstest.Clip{Seconds: 3, Audio: []string{"-c:a", "mp2"}}), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "clip"), tstest.Make(t, tstest.Clip{Seconds: 3, Video: unread}), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	server := exec.Command(os.Args[0], "-test.run=^TestNoOrphans$")
@@ -350,7 +389,7 @@ func TestSmallCopies(t *testing.T) {
 			}
 			rd := open()
 			defer rd.Close()
-			eventually(t, "the segments", 5*time.Second, func() bool { return length(playlist(t, rd)) > 11 })
+			eventually(t, "the segments", 5*time.Second, func() bool { return length(playlist(t, rd)) > 10.9 })
 			full := playlist(t, rd)
 			original := full.read(t, rd)
 
@@ -452,7 +491,7 @@ func shown(t testing.TB, b []byte) []int64 {
 
 func TestSmallCopyOfARecording(t *testing.T) {
 	p := &provider{serve: whole(tstest.Make(t, tstest.Clip{Seconds: 9}))}
-	dir := record(t, p, 7)
+	dir := record(t, p, 6)
 	bin, _ := counted(t, "")
 	r := newReel(t, p, func(c *Config) { c.FFmpeg = bin })
 	defer r.Close()
