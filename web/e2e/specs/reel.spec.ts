@@ -1,5 +1,5 @@
 import { expect, test } from '../lib/test.ts';
-import { beacon, behindLive, waitForPicture } from '../lib/picture.ts';
+import { beacon, behindLive, picture, waitForPicture } from '../lib/picture.ts';
 import { news } from '../lib/catalog.ts';
 import type { App } from '../lib/app.ts';
 
@@ -59,14 +59,19 @@ test('a rewind over a break in the channel stays on the reel', async ({ app, pan
     expect(b.kind).toBe('live');
     return Date.now() / 1000 - behindLive(b);
   };
+  // The picture is held still while the steps are counted. The one into the break can end a moment before its edge, and
+  // running on from there it would be over the break again before the next press, which then goes back over it once more.
+  await app.key('k');
+  await expect.poll(async () => (await picture(app.page))?.paused).toBe(true);
   const went: number[] = [];
   for (let i = 0; i < 9; i++) {
     const from = await shown();
     await app.key('ArrowLeft'); // 5 s at a time, so that one of them falls into the break
-    await expect.poll(shown).toBeLessThan(from - 2);
+    await expect.poll(shown, { timeout: 30_000 }).toBeLessThan(from - 2);
     went.push(Math.round(from - (await shown())));
-    await waitForPicture(app.page, 30_000);
   }
+  await app.key('k');
+  await waitForPicture(app.page, 30_000);
   // One of them goes over the break, to the piece before it. The others are what they say, and none asks the archive.
   expect(went.filter((s) => s > 12).length, `steps of ${went.join(', ')} s`).toBe(1);
   expect((await panel.state()).log.filter((e) => e.source?.startsWith('timeshift')).length).toBe(0);
