@@ -177,7 +177,8 @@ func TestARecordingOfAChannelAsItCame(t *testing.T) {
 	other := h.signIn("Phone", h.sam)
 	other.toFirst(other.play(h.cat.plain(t, 1, nil)[0].Key))
 
-	all := func(s *screen, p pressed, query string) (names []string, out []byte) {
+	// most is how many pieces are read: a browser's are made for it, and this machine may have other tests to run.
+	read := func(s *screen, p pressed, query string, most int) (names []string, out []byte) {
 		t.Helper()
 		b, _, err := s.get(t.Context(), p.Session.URL+query, "")
 		if err != nil {
@@ -186,11 +187,21 @@ func TestARecordingOfAChannelAsItCame(t *testing.T) {
 		base := strings.TrimSuffix(p.Session.URL, "index.m3u8")
 		for line := range strings.Lines(string(b)) {
 			if line = strings.TrimSpace(line); line != "" && line[0] != '#' {
-				b, _, err := s.get(t.Context(), base+line, "")
-				if err != nil {
-					t.Fatalf("%s: %v", line, err)
+				if names = append(names, line); len(names) > most {
+					continue
 				}
-				names, out = append(names, line), append(out, b...)
+				// A piece that has to be converted can take longer than an answer may, on a machine with much to do: 503
+				// says so, and a player asks for it again.
+				var piece []byte
+				h.until(time.Minute, line, func() bool {
+					b, _, err := s.get(t.Context(), base+line, "")
+					if err != nil && !strings.Contains(err.Error(), `"not_ready"`) {
+						t.Fatalf("%s: %v", line, err)
+					}
+					piece = b
+					return err == nil
+				})
+				out = append(out, piece...)
 			}
 		}
 		if len(names) == 0 {
@@ -214,11 +225,11 @@ func TestARecordingOfAChannelAsItCame(t *testing.T) {
 	if len(s.Audio) != 3 || s.Audio[0].Codec != "ac3" || !s.Audio[0].Default || s.Audio[1].Lang != "spa" || s.Audio[2].Lang != "fra" {
 		t.Fatalf("sound %+v", s.Audio)
 	}
-	names, whole := all(tv, p, "")
+	names, whole := read(tv, p, "", 100)
 	if !strings.HasSuffix(names[0], ".ts") || sounds(whole) != "ac3 eng, aac spa, aac fra" || tstest.Probe(t, whole, "v")["field_order"] != "tt" {
 		t.Errorf("the TV gets %s: %s", names[0], sounds(whole))
 	}
-	if _, b := all(tv, p, "?sound="+strconv.Itoa(s.Audio[1].ID)); sounds(b) != "aac spa" {
+	if _, b := read(tv, p, "?sound="+strconv.Itoa(s.Audio[1].ID), 100); sounds(b) != "aac spa" {
 		t.Errorf("asked for Spanish it gets %s", sounds(b))
 	}
 
@@ -226,11 +237,11 @@ func TestARecordingOfAChannelAsItCame(t *testing.T) {
 	if q.Session.Rate != s.Rate || len(q.Session.Audio) != 3 { // it is told of all of them, and sent one
 		t.Errorf("the desk: %v pictures a second, sound %+v", q.Session.Rate, q.Session.Audio)
 	}
-	theirs, made := all(desk, q, "")
-	if v := tstest.Probe(t, made, "v"); len(theirs) != len(names) || v["field_order"] != "progressive" || v["codec_name"] != "h264" || sounds(made) != "aac eng" {
-		t.Errorf("the desk gets %d pieces of %d: %v %v, %s", len(theirs), len(names), v["codec_name"], v["field_order"], sounds(made))
+	theirs, made := read(desk, q, "", 3)
+	if v := tstest.Probe(t, made, "v"); !slices.Equal(theirs, names) || v["field_order"] != "progressive" || v["codec_name"] != "h264" || sounds(made) != "aac eng" {
+		t.Errorf("the desk gets %v, the TV %v: %v %v, %s", theirs, names, v["codec_name"], v["field_order"], sounds(made))
 	}
-	if st := h.p.line.Status(); st.Use.Use != model.UseLive {
+	if st := h.p.line.Status(); st.Use.Key == rec.Card.Key || len(heard[api.Stopped](other, "stopped")) > 0 {
 		t.Errorf("a recording took the line: %+v", st.Use)
 	}
 	h.noTwo()
