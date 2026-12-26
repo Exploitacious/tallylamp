@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,5 +100,78 @@ func TestTheHouseSaysWhenTheSubscriptionEnds(t *testing.T) {
 	var saved api.House
 	if _, err := h.st.Setting(t.Context(), api.HouseSetting, &saved); err != nil || saved.Expires != 0 {
 		t.Errorf("saved %d, %v", saved.Expires, err)
+	}
+}
+
+// Half a provider login is a mistake to say so about, never a reason for the TV to stay off: what
+// the login adds (what is in the files, when the subscription ends) is extra.
+func TestHalfAProviderLogin(t *testing.T) {
+	st, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "lamp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	homes, err := newTyped(t.Context(), st, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const at = "http://provider.example"
+	for missing, info := range map[string]config.Provider{
+		"TALLYLAMP_PROVIDER_PASSWORD":                              {URL: at, Username: "house"},
+		"TALLYLAMP_PROVIDER_USERNAME":                              {URL: at, Password: "canary"},
+		"TALLYLAMP_PROVIDER_URL":                                   {Username: "house", Password: "canary"},
+		"TALLYLAMP_PROVIDER_URL, TALLYLAMP_PROVIDER_USERNAME":      {Password: "canary"},
+		"TALLYLAMP_PROVIDER_USERNAME, TALLYLAMP_PROVIDER_PASSWORD": {URL: at},
+	} {
+		for _, key := range []string{"", "key"} { // with and without the engine's key
+			var said strings.Builder
+			room := &engineRoom{log: slog.New(slog.NewTextHandler(&said, nil)), homes: homes, info: info}
+			c, err := room.connect(store.Source{URL: "http://engine.example", Username: "lamp", Password: "lamp", AdminKey: key}, nil, nil)
+			if err != nil {
+				t.Errorf("without %s, key %q: %v", missing, key, err)
+				continue
+			}
+			if c.payer != nil || c.provider != nil || c.keyless {
+				t.Errorf("without %s, key %q: half a login is used: %v %v %v", missing, key, c.payer, c.provider, c.keyless)
+			}
+			if !strings.Contains(said.String(), `missing="`+missing+`"`) && !strings.Contains(said.String(), "missing="+missing+"\n") {
+				t.Errorf("without %s, key %q, the log says: %s", missing, key, said.String())
+			}
+			if strings.Contains(said.String(), "canary") {
+				t.Errorf("the log has the password: %s", said.String())
+			}
+		}
+	}
+}
+
+// A whole login that can't be used, here for an address without its http, is left out the same way.
+func TestAnUnusableProviderLogin(t *testing.T) {
+	st, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "lamp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	homes, err := newTyped(t.Context(), st, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said strings.Builder
+	room := &engineRoom{log: slog.New(slog.NewTextHandler(&said, nil)), homes: homes, info: config.Provider{URL: "provider.example", Username: "house", Password: "canary"}}
+	c, err := room.connect(store.Source{URL: "http://engine.example", Username: "lamp", Password: "lamp", AdminKey: "key"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.payer != nil || c.provider != nil || !strings.Contains(said.String(), "is not used") || strings.Contains(said.String(), "canary") {
+		t.Errorf("%v %v, the log says: %s", c.payer, c.provider, said.String())
+	}
+}
+
+// The server starts with half a provider login, and serves.
+func TestAHouseStartsWithHalfAProviderLogin(t *testing.T) {
+	t.Parallel()
+	h := newHouse(t, func(s *setting) { s.provider = config.Provider{Username: "provider"} })
+	h.signIn("Desk", h.sam).do(http.MethodGet, "/api/house", nil, nil, http.StatusOK)
+	if !strings.Contains(h.log.String(), "TALLYLAMP_PROVIDER_PASSWORD") {
+		t.Error("nothing says which setting is missing")
 	}
 }

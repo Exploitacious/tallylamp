@@ -101,6 +101,8 @@ Connection, under "What is in the files":
   TALLYLAMP_ENGINE_ADMIN_KEY=...           # or the same key in Settings, Connection
   ```
 
+  The login needs all three of its lines. With only some of them Tallylamp starts all the same, leaves the login out and says in its log which is missing.
+
   The page says so once the provider has taken the login. **"The provider refused this login"** means what it says: correct
   the two lines above and start Tallylamp again. **"The provider didn't answer the last time it was asked"** passes by itself. Until
   then nothing new is known about a copy before it has been played.
