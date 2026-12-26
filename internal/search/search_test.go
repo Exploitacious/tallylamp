@@ -34,13 +34,14 @@ func small() *search.Index {
 		return model.Channel{Key: key, Name: name, Country: country, Type: kind, Number: number, Popular: popular, Aliases: aliases,
 			Variants: []model.Variant{{Source: "live:1", RawName: strings.ToUpper(country + " - " + name + " UHD+")}}}
 	}
+	keeps := func(days int, c model.Channel) model.Channel { c.Catchup = days; return c }
 	at := func(h int) int64 { return now.Add(time.Duration(h) * time.Hour).Unix() }
 	return search.Build(search.Catalog{
 		Channels: []model.Channel{
 			ch("c:us:cnn", "CNN", "US", model.Linear, 14, 98),
 			ch("c:us:espn", "ESPN", "US", model.Linear, 20, 96),
 			ch("c:us:espn2", "ESPN2", "US", model.Linear, 21, 90),
-			ch("c:us:tcm", "TCM", "US", model.Linear, 30, 70, "Turner Classic Movies"),
+			keeps(2, ch("c:us:tcm", "TCM", "US", model.Linear, 30, 70, "Turner Classic Movies")),
 			ch("c:us:tru-tv", "truTV", "US", model.Linear, 31, 60),
 			ch("c:us:kzqa", "NBC 8 Portland", "US", model.Local, 2, 97),
 			ch("c:pl:port", "Port TV", "PL", model.Linear, 900, 20),
@@ -71,6 +72,7 @@ func small() *search.Index {
 			{Channel: "c:us:espn", Start: at(-1), Stop: at(1), Title: "Harbor Tonight"},
 			{Channel: "c:us:cnn", Start: at(3), Stop: at(4), Title: "Harbor Tonight"},
 			{Channel: "c:us:cnn", Start: at(-5), Stop: at(-4), Title: "Yesterday's Harvest"},
+			{Channel: "c:us:tcm", Start: at(-5), Stop: at(-4), Title: "Copper Kettle"},
 			{Channel: "c:us:cnn", Start: at(0), Stop: at(4), Title: "US - CNN UHD+"}, // an engine's filler
 			{Channel: "c:pl:port", Start: at(-1), Stop: at(1), Title: "Portowe Wieczory"},
 		},
@@ -131,6 +133,14 @@ func TestProgramsOnNowAndLater(t *testing.T) {
 	}
 	if r := small().Query("harvest", search.Options{Now: now}); len(r.Groups) != 0 {
 		t.Errorf("a program that is over: %+v", r.Groups)
+	}
+	// What is over is an answer as long as its channel can still play it.
+	r = small().Query("copper kettle", search.Options{Now: now})
+	if was := group(r, "past"); len(r.Groups) != 1 || len(was) != 1 || was[0].Channel != "c:us:tcm" || was[0].Start != now.Add(-5*time.Hour).Unix() {
+		t.Errorf("in the archive: %+v", r.Groups)
+	}
+	if r := small().Query("copper kettle", search.Options{Now: now.Add(48 * time.Hour)}); len(r.Groups) != 0 {
+		t.Errorf("two days later the channel has let go of it: %+v", r.Groups)
 	}
 	if r := small().Query("harbor tonight", search.Options{Now: now.Add(3 * time.Hour)}); len(group(r, "on-now")) != 1 || group(r, "on-now")[0].Channel != "c:us:cnn" {
 		t.Errorf("three hours on: %+v", r.Groups)

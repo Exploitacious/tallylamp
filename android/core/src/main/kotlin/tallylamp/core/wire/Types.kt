@@ -931,7 +931,7 @@ data class Results(
 
 @Serializable
 data class ResultGroup(
-    /** "channels", "on-now", "upcoming", "events", "films", "shows", "people" */
+    /** "channels", "on-now", "upcoming", "past", "events", "films", "shows", "people" */
     val id: String,
     val title: String,
     @EncodeDefault val cards: List<Card> = emptyList(),

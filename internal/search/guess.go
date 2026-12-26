@@ -342,7 +342,7 @@ func (r *run) wording(p query) string {
 // results turns the best candidates into answers.
 func (r *run) results(fixed string) Results {
 	out := Results{Fixed: fixed, Hidden: r.hidden}
-	ids := [kinds + 1]string{Channel: "channels", Event: "events", Film: "films", Show: "shows", Program: "on-now", Person: "people", later: "upcoming"}
+	ids := [kinds + 2]string{Channel: "channels", Event: "events", Film: "films", Show: "shows", Program: "on-now", Person: "people", later: "upcoming", past: "past"}
 	for i := range r.s.best {
 		b := &r.s.best[i]
 		if len(b.hits) == 0 {
@@ -350,7 +350,7 @@ func (r *run) results(fixed string) Results {
 		}
 		g := Group{ID: ids[i], Total: b.total, Hits: make([]Hit, 0, len(b.hits))}
 		for _, f := range b.hits {
-			g.Hits = r.hit(g.Hits, f, Kind(i) == later)
+			g.Hits = r.hit(g.Hits, f, Kind(i))
 		}
 		if len(g.Hits) > r.limit {
 			g.Hits = g.Hits[:r.limit]
@@ -368,7 +368,7 @@ func (r *run) results(fixed string) Results {
 	return out
 }
 
-func (r *run) hit(list []Hit, f found, upcoming bool) []Hit {
+func (r *run) hit(list []Hit, f found, of Kind) []Hit {
 	x := r.x
 	d := &x.docs[f.doc]
 	h := Hit{Kind: d.kind, Score: int(f.score), Why: f.why}
@@ -414,17 +414,29 @@ func (r *run) hit(list []Hit, f found, upcoming bool) []Hit {
 			}
 		}
 	case Program:
-		return r.airings(list, h, &x.programs[d.ref], upcoming)
+		return r.airings(list, h, &x.programs[d.ref], of)
 	}
 	return append(list, h)
 }
 
-// airings lists where a program is on, or on next: the best known channels first,
-// at most three so that one rerun does not fill the shelf.
-func (r *run) airings(list []Hit, h Hit, p *program, upcoming bool) []Hit {
+// airings lists where a program is on, or on next, or was and can still be played (of: Program, later or past):
+// the best known channels first, at most three so that one rerun does not fill the shelf.
+func (r *run) airings(list []Hit, h Hit, p *program, of Kind) []Hit {
 	var pick []airing
-	for _, a := range p.on {
-		if on := a.start <= r.now && a.stop > r.now; on == upcoming || a.stop <= r.now || !r.follows(a.channel) {
+	on := p.on
+	if of == past { // the latest showing of each channel
+		on = slices.Clone(on)
+		slices.Reverse(on)
+	}
+	for _, a := range on {
+		fits := a.start <= r.now && a.stop > r.now
+		switch of {
+		case later:
+			fits = a.start > r.now
+		case past:
+			fits = r.keeps(a)
+		}
+		if !fits || !r.follows(a.channel) {
 			continue
 		}
 		if slices.ContainsFunc(pick, func(b airing) bool { return b.channel == a.channel }) {
@@ -436,7 +448,7 @@ func (r *run) airings(list []Hit, h Hit, p *program, upcoming bool) []Hit {
 	}
 	h.Title = p.title
 	slices.SortStableFunc(pick, func(a, b airing) int {
-		if upcoming && max(a.start, b.start)-min(a.start, b.start) > 12*3600 {
+		if of == later && max(a.start, b.start)-min(a.start, b.start) > 12*3600 {
 			return cmp.Compare(a.start, b.start)
 		}
 		return cmp.Compare(r.x.channels[b.channel].Popular, r.x.channels[a.channel].Popular)

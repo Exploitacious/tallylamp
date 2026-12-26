@@ -18,5 +18,7 @@ describe('a program whose hour has come', () => {
   });
   it('nor one that is over', () => {
     expect(isOn({ ...program(now - 600), ends: now - 60 })).toBe(false);
+    // Unless its channel still has it: a search offers that with the moment it began.
+    expect(isOn({ ...program(now - 600), ends: now - 60, play: { key: 'c:x', start: now - 600 } })).toBe(true);
   });
 });

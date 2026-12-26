@@ -56,7 +56,7 @@ type Hit struct {
 
 // Group is one shelf of answers, best first. Total counts all of them.
 type Group struct {
-	ID    string // "channels", "on-now", "upcoming", "events", "films", "shows", "people"
+	ID    string // "channels", "on-now", "upcoming", "past", "events", "films", "shows", "people"
 	Hits  []Hit
 	Total int
 }
@@ -178,7 +178,7 @@ type scratch struct {
 	round uint32
 	held  []uint32 // question in which a document was counted as held back, once for all its rounds
 	asked uint32
-	best  [kinds + 1]top // programs keep two: on now, later
+	best  [kinds + 2]top // programs keep three: on now, later, and what can still be played
 }
 
 func newScratch(entries, docs int) *scratch {
@@ -208,7 +208,11 @@ type top struct {
 	total int
 }
 
-const later = kinds // index of upcoming programs in scratch.best
+// Where upcoming programs, and past ones that a channel still has, are in scratch.best.
+const (
+	later = kinds
+	past  = kinds + 1
+)
 
 func (t *top) offer(f found, limit int) {
 	for i := range t.hits {
@@ -604,6 +608,7 @@ var kindEdge = [kinds]int32{Channel: 45, Event: 20, Film: 0, Show: 5, Program: -
 const (
 	onNowEdge    = 50  // a program that can be watched this minute
 	upcomingEdge = -90 // one that is only a reminder away
+	pastEdge     = -95 // one that has been, and that its channel still plays
 	loopEdge     = -60 // a channel that plays The Harbor all day is not The Harbor
 )
 
@@ -658,8 +663,8 @@ func (r *run) take(i, pts int32, why Why) {
 	case Event:
 		pts += r.eventEdge(d.ref)
 	case Program:
-		on, next, foreign := r.airs(d.ref)
-		if foreign && !on && !next && s.held[e.doc] != s.asked { // only on channels in another language: there is a way to it
+		on, next, gone, foreign := r.airs(d.ref)
+		if foreign && !on && !next && !gone && s.held[e.doc] != s.asked { // only on channels in another language: there is a way to it
 			s.held[e.doc] = s.asked
 			r.hidden++
 		}
@@ -674,6 +679,12 @@ func (r *run) take(i, pts int32, why Why) {
 			s.best[later].offer(found{score: pts + upcomingEdge, doc: e.doc, entry: i, why: why}, r.limit)
 			if first {
 				s.best[later].total++
+			}
+		}
+		if gone {
+			s.best[past].offer(found{score: pts + pastEdge, doc: e.doc, entry: i, why: why}, r.limit)
+			if first {
+				s.best[past].total++
 			}
 		}
 		s.doc[e.doc] = s.round
@@ -711,9 +722,18 @@ func (r *run) eventEdge(i int32) int32 {
 // longest is the longest a program is expected to run.
 const longest = 8 * 3600
 
-// airs reports whether a program is on now and whether it comes later, and whether it does so on a
-// channel that is held back for its language.
-func (r *run) airs(i int32) (on, next, foreign bool) {
+// looksBack is how many showings of a program are looked at for one that can still be played: the
+// news is on a thousand times a week, mostly on channels that keep nothing.
+const looksBack = 300
+
+// keeps reports whether a channel still has what began at a moment.
+func (r *run) keeps(a airing) bool {
+	return a.stop <= r.now && r.now-a.start < int64(r.x.channels[a.channel].Catchup)*24*3600
+}
+
+// airs reports whether a program is on now, whether it comes later and whether a showing that is over can
+// still be played, and whether it is only on channels that are held back for their language.
+func (r *run) airs(i int32) (on, next, gone, foreign bool) {
 	open := func(channel int32) bool {
 		ok := r.follows(channel)
 		foreign = foreign || !ok && r.open(channel)
@@ -727,12 +747,18 @@ func (r *run) airs(i int32) (on, next, foreign bool) {
 			break
 		}
 	}
-	for j := k; j < len(list); j++ {
-		if open(list[j].channel) {
-			return on, true, foreign
+	for j := k - 1; j >= max(0, k-looksBack); j-- {
+		if r.keeps(list[j]) && open(list[j].channel) {
+			gone = true
+			break
 		}
 	}
-	return on, false, foreign
+	for j := k; j < len(list); j++ {
+		if open(list[j].channel) {
+			return on, true, gone, foreign
+		}
+	}
+	return on, false, gone, foreign
 }
 
 // follows reports whether a channel they may tune to is also in a language they follow.

@@ -208,14 +208,20 @@ func assemble(version int64, l *Live, t *Titles, g *shows, out *curate.Output, s
 	return s
 }
 
-// airing feeds the guide to the search index: what is on from now to a week ahead, under
-// the channel's own key.
+// airing feeds the guide to the search index: what is on from now to a week ahead, and what is over
+// as far back as its channel keeps it, under the channel's own key.
 type airing struct{ s *Snapshot }
+
+// searchedBack is how many days back a search goes at most, however long a channel keeps things.
+const searchedBack = 7
 
 func (l airing) Each(fn func(channel string, start, stop int64, title string)) {
 	from := time.Now().Add(-12 * time.Hour)
-	l.s.Guide.Each(from.Unix(), from.AddDate(0, 0, 8).Unix(), func(id string, p model.Program) bool {
+	l.s.Guide.Each(from.AddDate(0, 0, -searchedBack).Unix(), from.AddDate(0, 0, 8).Unix(), func(id string, p model.Program) bool {
 		for _, i := range l.s.airs[id] {
+			if p.Stop <= from.Unix() && from.Unix()-p.Start >= int64(l.s.Live.Channels[i].Catchup)*24*3600 {
+				continue // over, and nobody can play it any more
+			}
 			fn(l.s.Live.Channels[i].Key, p.Start, p.Stop, p.Title)
 		}
 		return true

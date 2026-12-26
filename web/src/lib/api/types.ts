@@ -751,7 +751,7 @@ export interface Results {
   hidden?: number /* int */; // matches left out by language or lineup
 }
 export interface ResultGroup {
-  id: string; // "channels", "on-now", "upcoming", "events", "films", "shows", "people"
+  id: string; // "channels", "on-now", "upcoming", "past", "events", "films", "shows", "people"
   title: string;
   cards: Card[];
   total: number /* int */;
