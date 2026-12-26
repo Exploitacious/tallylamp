@@ -154,8 +154,9 @@ class RemindDesk(private val tv: Tv) {
         val due = Reminding(tv.settings.now, has).due(now)
         Log.i(TAG, "reminders: ${has.list.size} known, ${if (due == null) "none" else "one"} due, ${if (s != null) "a card is there" else "no card"}")
         when {
-            due == null || s?.due?.of?.key == due.of.key -> Unit
-            s != null -> Unit // one after the other: this one says when it goes
+            due == null -> Unit
+            // One after the other: this one says when it goes. It lay over another app; now that this one is in front it stands in it, and not in both.
+            s != null -> if (tv.isShown) over.goes()
             tv.isShown -> shows(due)
             app.getSystemService(PowerManager::class.java).isInteractive -> overOthers(due)
             tv.settings.now[All.Recordings.wake] -> wakes(due)
