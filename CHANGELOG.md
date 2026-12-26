@@ -35,6 +35,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - A recording or a rewind that begins in the first moments after a channel came on, between two key pictures, no longer stays dark in a browser.
 - Of several feeds of a channel a TV is no longer given a smaller one first because the better one is in MPEG-2 or in 10 bits: what the TV decodes counts as played.
 - "Yes" to "Still watching?" counts as a press on a screen that always comes first and had gone on by itself: from then on it comes first again.
+- A recording of a channel that comes in several languages says so in the browser, as the channel does, instead of "This copy has one language".
 - When a screen could not show a channel, the channel was converted for everybody from then on. Now it is converted for that screen.
 - `Session.audio` and `comes.audio` name all sound tracks of a channel with their language, channels and whom they are for, `comes.text` the subtitles, teletext and caption services, and `rate` how many pictures a second
   really reach the screen: 59.94 for 1080i, not 29.97.

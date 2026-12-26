@@ -6,6 +6,7 @@
   import { decode, LARGEST, parse } from '../lib/player/subfile';
   import { Button, Chips, Icon, IconButton, Sheet, Switch } from '../lib/ui';
   import { stage } from './stage.svelte';
+  import { oneSound } from './words';
 
   // Subtitles and voices. What is chosen here is remembered for the show; how it looks belongs to the person.
   let open = $derived(stage.panel === 'tracks');
@@ -33,12 +34,6 @@
   const drawn = $derived(
     (player.session?.text ?? []).filter((t) => t.kind === 'image' && t.lang).map((t) => langName(t.lang!)),
   );
-  /** What a channel can be heard in besides: a browser is sent the main sound alone. */
-  const others = $derived.by(() => {
-    const all = player.session?.audio ?? [];
-    const main = all.find((t) => t.default)?.lang;
-    return [...new Set(all.filter((t) => t.lang && t.lang !== main).map((t) => langName(t.lang!)))];
-  });
   /** A file from this screen: for a film that came without words, or with pictures of them. */
   let picker = $state<HTMLInputElement>();
   async function opened() {
@@ -160,13 +155,7 @@
         </div>
       {:else}
         <p class="t-small ink-2">
-          {#if player.isLive && others.length}
-            It also comes with {others.join(', ')}. In a browser you hear the main sound.
-          {:else}
-            {!player.isLive && player.session?.audio?.[0]?.lang
-              ? 'This copy has one language.'
-              : 'There is one sound track.'}
-          {/if}
+          {oneSound(player.session)}
         </p>
       {/if}
       {#if player.nightPossible}
