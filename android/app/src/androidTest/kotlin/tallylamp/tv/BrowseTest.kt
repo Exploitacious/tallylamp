@@ -32,6 +32,8 @@ import tallylamp.tv.search.earOf
 class BrowseTest {
     private val house = House()
     private val tv = house.tv
+
+    @get:org.junit.Rule val fails = Hands.WhenItFails()
     private val catalogue get() = tv.hub.value!!.catalogue
     private val realEar: (Context) -> Ear? = earOf
 
@@ -582,8 +584,10 @@ class BrowseTest {
         ok()
         on("Go on recording")
         press(KEYCODE_DPAD_RIGHT)
+        on("Stop and keep")
         ok()
-        Hands.eventually("and does not any more") { house.ask { recordings() }.none { it.channel == first.key && it.state in setOf("recording", "scheduled", "waiting") } }
+        // What ran before anybody pressed may still be fetched from the archive of the channel.
+        Hands.eventually("and does not any more") { house.ask { recordings() }.none { it.channel == first.key && it.state in setOf("recording", "scheduled") } }
         on(first.title)
         hold()
         on("Watch")

@@ -253,7 +253,7 @@ class GuideOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Record a time of my own")
         Hands.sees("How long")
-        Hands.sees(c.name)
+        Hands.sees(channel().name)
         Hands.picture("guide-14-other-times")
         press(KEYCODE_BACK)
         until("nothing over it") { !tv.sheets.any }

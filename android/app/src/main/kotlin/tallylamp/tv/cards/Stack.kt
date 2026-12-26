@@ -299,7 +299,8 @@ fun CardRow(
     val wall = remember(row.more) { Filters.path(row.more) }
     val cards = remember(row.cards, wall) { if (wall != null && row.cards.size >= 12) row.cards + Card(ALL, "more", "See all") else row.cards }
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
-        Words(row.title, Modifier.padding(start = look.space.gutterX), look.type.head, look.tones.ink1)
+        // The house calls it after the web app's watchlist; on a TV that list is My list, everywhere.
+        Words(if (row.id == "watchlist") "From my list" else row.title, Modifier.padding(start = look.space.gutterX), look.type.head, look.tones.ink1)
         Shelf(row.id, "", cards, {}, begins = begins) { card, m ->
             val here = m.onFocusChanged {
                 if (it.hasFocus) if (card.key == ALL) head.rests() else head.has(card, "${row.cards.indexOf(card) + 1} of ${row.cards.size}")

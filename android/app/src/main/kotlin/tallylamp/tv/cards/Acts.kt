@@ -309,7 +309,7 @@ private fun partOf(d: Do) = when (d) {
 fun iconOf(e: Entry): Icon = when (e.does) {
     Do.PLAY -> Icon.PLAY
     Do.RESTART -> Icon.RESTART
-    Do.OPEN -> Icon.LIBRARY
+    Do.OPEN -> if (e.note.isNotEmpty()) Icon.LIBRARY else Icon.INFO // what the library has of a program is named beside it
     Do.ABOUT -> Icon.INFO
     Do.EPISODES -> Icon.SHOWS
     Do.PROGRAMS -> Icon.CALENDAR

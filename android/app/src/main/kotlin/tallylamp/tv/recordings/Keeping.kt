@@ -278,7 +278,8 @@ class Keeping(private val tv: Tv) {
     /** Ends it now and keeps what there is. */
     fun stop(r: Recording) = does { hub ->
         hub.client.stopRecording(r.id).or {
-            if (it.secs > 0) good("Kept ${Say.span(it.secs)} of ${r.card.title}.") else tv.notices.say("Nothing had come in yet, so nothing of ${r.card.title} is kept.")
+            if (it.state == "waiting") good("It is not recorded any more. What ran before that of ${r.card.title} is fetched from the archive.")
+            else if (it.secs > 0) good("Kept ${Say.span(it.secs)} of ${r.card.title}.") else tv.notices.say("Nothing had come in yet, so nothing of ${r.card.title} is kept.")
         }
     }
 

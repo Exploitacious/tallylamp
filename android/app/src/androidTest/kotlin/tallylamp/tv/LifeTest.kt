@@ -181,9 +181,13 @@ class LifeTest {
             h.ok()
             Hands.sees("PIN of Sam")
             Hands.focusOn("1")
-            Hands.press(KEYCODE_9, KEYCODE_9, KEYCODE_9, KEYCODE_9, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
+            Hands.press(KEYCODE_9, KEYCODE_9, KEYCODE_9, KEYCODE_9)
+            Hands.focusOn("Done") // digits of the remote leave only OK to press
+            Hands.press(KEYCODE_DPAD_CENTER)
             Hands.sees("That PIN isn't right") // although he was here before, and the house knows him
-            Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8, KEYCODE_DPAD_CENTER)
+            Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8)
+            Hands.focusOn("Done")
+            Hands.press(KEYCODE_DPAD_CENTER)
             Hands.until("in") { !tv.pages.top.gate }
         } finally {
             kotlinx.coroutines.runBlocking { h.phone.savePerson(sam.id, tallylamp.core.wire.ProfileRequest("Sam", "adult", pin = "")) }
