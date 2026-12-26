@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -343,18 +344,21 @@ const (
 	guideLong  = 48
 )
 
-// Guide is a window of channels by hours.
-func (b *Browse) Guide(ctx context.Context, who model.Viewer, q GuideAsk) (*api.GuideWindow, error) {
-	v, err := b.view(ctx, who)
+// asked is the list a question about the guide is about: what a window is cut from and what a
+// place in it is counted in, so that the two can't disagree.
+type asked struct {
+	list    []int32
+	to      int64
+	held    int
+	version int64
+}
+
+// ask reads the list of a question, and fills in what the question left to be taken for granted.
+func (v *view) ask(ctx context.Context, q *GuideAsk) (asked, error) {
+	q.Scope = cmp.Or(q.Scope, "mine")
+	list, held, err := v.listed(ctx, *q)
 	if err != nil {
-		return nil, err
-	}
-	if q.Scope == "" {
-		q.Scope = "mine"
-	}
-	list, held, err := v.listed(ctx, q)
-	if err != nil {
-		return nil, err
+		return asked{}, err
 	}
 	if q.From == 0 {
 		q.From = v.now - v.now%1800
@@ -362,19 +366,73 @@ func (b *Browse) Guide(ctx context.Context, who model.Viewer, q GuideAsk) (*api.
 	if q.Hours <= 0 {
 		q.Hours = guideHours
 	}
-	to := q.From + int64(min(q.Hours, guideLong)*3600)
+	out := asked{list: list, to: q.From + int64(min(q.Hours, guideLong)*3600), held: held}
+	out.version = v.version(list) // before the words: what they find changes with the hours asked for
 	if words := strings.Fields(text.Fold(q.Words)); len(words) > 0 {
-		list = v.filter(list, words, q.From, to)
+		out.list = v.filter(list, words, q.From, out.to)
+	}
+	return out, nil
+}
+
+// version names what the places of a list point into: the snapshot, and the channels this person
+// has in it in the order asked for. Both move places: a new reading of the provider, and what they
+// hid, saved or watched in the meantime. Pages that agree on it fit together.
+func (v *view) version(list []int32) int64 {
+	const prime = 1099511628211 // FNV-1a, a word at a time
+	h := (uint64(14695981039346656037) ^ uint64(v.s.Version)) * prime
+	for _, i := range list {
+		h = (h ^ uint64(i)) * prime
+	}
+	return int64(h >> 11) // a browser holds whole numbers of 53 bits
+}
+
+// Guide is a window of channels by hours.
+func (b *Browse) Guide(ctx context.Context, who model.Viewer, q GuideAsk) (*api.GuideWindow, error) {
+	v, err := b.view(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	a, err := v.ask(ctx, &q)
+	if err != nil {
+		return nil, err
 	}
 	if q.Limit <= 0 {
 		q.Limit = guideRows
 	}
-	q.Offset = min(max(q.Offset, 0), len(list))
-	cut := list[q.Offset:min(q.Offset+min(q.Limit, guideMost), len(list))]
+	q.Offset = min(max(q.Offset, 0), len(a.list))
+	cut := a.list[q.Offset:min(q.Offset+min(q.Limit, guideMost), len(a.list))]
 	whole := v.s.Guide.Stats()
-	out := &api.GuideWindow{Scope: q.Scope, From: q.From, To: to, Offset: q.Offset, Total: len(list), Held: held, Version: v.s.Version, First: whole.From, Last: whole.To}
-	out.Channels, out.Rows = v.rows(cut, q.From, to)
+	out := &api.GuideWindow{Scope: q.Scope, From: q.From, To: a.to, Offset: q.Offset, Total: len(a.list), Held: a.held, Version: a.version, First: whole.From, Last: whole.To}
+	out.Channels, out.Rows = v.rows(cut, q.From, a.to)
 	return out, nil
+}
+
+// Place is the row of one channel in a list of the guide: the channel with a key, or else
+// the first with a number. Offset and limit mean nothing to it.
+func (b *Browse) Place(ctx context.Context, who model.Viewer, q GuideAsk, key string, number int) (*api.GuidePlace, error) {
+	if (key == "") == (number <= 0) {
+		return nil, bad("Say which channel: its key or its number.")
+	}
+	v, err := b.view(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	a, err := v.ask(ctx, &q)
+	if err != nil {
+		return nil, err
+	}
+	is := func(i int32) bool { return v.s.Live.Channels[i].Number == number }
+	if key != "" {
+		want, ok := v.s.ChannelAt(v.s.Resolve(b.st.Resolve(key)))
+		is = func(i int32) bool { return ok && int(i) == want }
+	}
+	// The list holds only what this person may see, so nothing beyond it is ever named.
+	at := slices.IndexFunc(a.list, is)
+	if at < 0 {
+		return nil, &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "That channel isn't in this list."}
+	}
+	c := &v.s.Live.Channels[a.list[at]]
+	return &api.GuidePlace{Scope: q.Scope, Index: at, Total: len(a.list), Key: c.Key, Number: c.Number, Version: a.version}, nil
 }
 
 // What one copy of the guide may hold. It is for the lineup somebody zaps through, kept on a

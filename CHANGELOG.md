@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A screen can ask where a channel is in a list of the guide (`GET /api/guide/place`, by key or by number), to jump there in a list of thousands without reading up to it.
+- The guide no longer shows a channel twice and leaves another out when the list changes while it is scrolled, as when it is sorted by most watched and something is saved on a phone: the answer's `version` now changes with the list, and the screen reads it again.
 - A provider login that is set only in part (`TALLYLAMP_PROVIDER_*`) no longer keeps the server from connecting. The log says which setting is missing.
 - "Still watching?" is now also asked in a row of episodes that play by themselves: the next one no longer starts the count again.
 - "Still watching?" can be asked after 1 to 8 hours or never, chosen by each person ("Still watching?" in Settings) or for one screen (Settings, This screen). It stays at 4 hours until somebody chooses.

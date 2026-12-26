@@ -126,6 +126,7 @@ func BenchmarkBigLineup(b *testing.B) {
 			return fmt.Sprintf("/api/guide?scope=all&offset=%d&limit=40&hours=6%s", i*377%bigChannels, more)
 		}
 	}
+	channels := h.c.Current().Live.Channels
 	for _, c := range []struct {
 		name string
 		path func(int) string
@@ -136,6 +137,9 @@ func BenchmarkBigLineup(b *testing.B) {
 		{"provider", page("&sort=provider")},
 		{"added", page("&sort=added")},
 		{"watched", page("&sort=watched")},
+		{"place", func(i int) string { // a jump anywhere in the list, in the order that costs most to make
+			return "/api/guide/place?scope=all&all=1&sort=watched&channel=" + url.QueryEscape(channels[i*377%len(channels)].Key)
+		}},
 		{"scopes", func(int) string { return "/api/scopes" }},
 		{"group", func(int) string {
 			return "/api/guide?scope=" + url.QueryEscape("group:"+everydayGroup) + "&limit=40&hours=6"

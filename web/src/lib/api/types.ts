@@ -464,11 +464,24 @@ export interface GuideWindow {
   offset: number /* int */;
   total: number /* int */;
   held?: number /* int */; // left out by their languages and what they hid; all=1 has them
-  version: number /* int64 */; // snapshot id; a change means refetch
+  version: number /* int64 */; // names the list its places point into; a change means refetch
   first?: number /* int64 */; // what the whole guide holds: its earliest start
   last?: number /* int64 */; // and its latest end
   channels: GuideChannel[];
   rows: model.Program[][];
+}
+/**
+ * GuidePlace is GET /api/guide/place: the row a channel is on in a list of the guide, so
+ * that a screen can jump there. The list is the one GET /api/guide pages through when it is
+ * asked with the same scope, sort, all, q, from and hours.
+ */
+export interface GuidePlace {
+  scope: string;
+  index: number /* int */; // from 0: an offset of GET /api/guide
+  total: number /* int */;
+  key: string;
+  number?: number /* int */;
+  version: number /* int64 */; // as GuideWindow has it: another one than the pages' means they are old
 }
 export interface GuideChannel {
   key: string;

@@ -123,7 +123,7 @@ if every station in it were wanted. One that comes to more than 256 MB is refuse
 First run (channels 0.7 s, everything 10.7 s), restart (1.1 to 1.4 s) and memory (579 MB at its peak) are from the build before and did not change.
 
 With 10,000 channels and listings for each (`BenchmarkBigLineup`), a page of 40 rows of the guide over all of them takes 1.2 to 2.4 ms of processor time at p99 in
-every order, and the rail 1.2 ms (load 55). A copy of the guide (`/api/guide/sync`) for 400 of those channels by 24 hours, 9,765 programs, is 800 KB, 159 KB gzipped,
+every order, and the rail 1.2 ms (load 55). A jump to a channel anywhere in that list (`/api/guide/place`, sorted by what a person watches) takes 1.1 ms (load 42). A copy of the guide (`/api/guide/sync`) for 400 of those channels by 24 hours, 9,765 programs, is 800 KB, 159 KB gzipped,
 made in 24 ms; finding that nothing changed takes 13 ms (`BenchmarkGuideCopy`, load 60).
 
 Tried and not kept: a layer of its own for every row of the guide (rows took a quarter longer), and dressing a poster that leaves the wall as the one that comes in (a third more script than making a new one).

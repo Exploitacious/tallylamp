@@ -40,12 +40,20 @@ func (b *Browse) Routes(s *api.Server) {
 	})
 	s.Handle("GET /api/guide", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		q := params{r: r}
-		ask := GuideAsk{Scope: q.text("scope"), Offset: q.whole("offset"), Limit: q.whole("limit"), From: int64(q.whole("from")), Hours: q.number("hours"), Words: q.text("q"),
-			Sort: q.text("sort"), All: q.yes("all")}
+		ask := q.guide()
+		ask.Offset, ask.Limit = q.whole("offset"), q.whole("limit")
 		if q.err != nil {
 			return q.err
 		}
 		return answer(w, r)(b.Guide(r.Context(), who.Viewer(), ask))
+	})
+	s.Handle("GET /api/guide/place", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
+		q := params{r: r}
+		ask, key, number := q.guide(), q.text("channel"), q.whole("number")
+		if q.err != nil {
+			return q.err
+		}
+		return answer(w, r)(b.Place(r.Context(), who.Viewer(), ask, key, number))
 	})
 	s.Handle("GET /api/channels/{key}", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return answer(w, r)(b.Channel(r.Context(), who.Viewer(), r.PathValue("key")))
@@ -118,6 +126,11 @@ func answer(w http.ResponseWriter, r *http.Request) func(v any, err error) error
 type params struct {
 	r   *http.Request
 	err error
+}
+
+// guide reads which list of the guide is asked about, and for which hours.
+func (p *params) guide() GuideAsk {
+	return GuideAsk{Scope: p.text("scope"), From: int64(p.whole("from")), Hours: p.number("hours"), Words: p.text("q"), Sort: p.text("sort"), All: p.yes("all")}
 }
 
 func (p *params) text(name string) string {

@@ -416,11 +416,23 @@ type GuideWindow struct {
 	Offset   int               `json:"offset"`
 	Total    int               `json:"total"`
 	Held     int               `json:"held,omitempty"`  // left out by their languages and what they hid; all=1 has them
-	Version  int64             `json:"version"`         // snapshot id; a change means refetch
+	Version  int64             `json:"version"`         // names the list its places point into; a change means refetch
 	First    int64             `json:"first,omitempty"` // what the whole guide holds: its earliest start
 	Last     int64             `json:"last,omitempty"`  // and its latest end
 	Channels []GuideChannel    `json:"channels"`
 	Rows     [][]model.Program `json:"rows"`
+}
+
+// GuidePlace is GET /api/guide/place: the row a channel is on in a list of the guide, so
+// that a screen can jump there. The list is the one GET /api/guide pages through when it is
+// asked with the same scope, sort, all, q, from and hours.
+type GuidePlace struct {
+	Scope   string `json:"scope"`
+	Index   int    `json:"index"` // from 0: an offset of GET /api/guide
+	Total   int    `json:"total"`
+	Key     string `json:"key"`
+	Number  int    `json:"number,omitempty"`
+	Version int64  `json:"version"` // as GuideWindow has it: another one than the pages' means they are old
 }
 
 type GuideChannel struct {

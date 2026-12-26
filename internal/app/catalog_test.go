@@ -135,7 +135,8 @@ func every() []string {
 		out = append(out, "/api/events?when="+when)
 	}
 	for _, s := range []string{"fav", "mine", "local", "all", "news", "kids", "country:us", "group:USA%20%7C%20NEWS", "group:XXX%20%7C%20FOR%20ADULTS", "hidden"} {
-		out = append(out, "/api/guide?scope="+s, "/api/guide?q=forbidden&scope="+s, "/api/guide?all=1&sort=watched&scope="+s, "/api/guide/sync?hours=48&all=1&scope="+s)
+		out = append(out, "/api/guide?scope="+s, "/api/guide?q=forbidden&scope="+s, "/api/guide?all=1&sort=watched&scope="+s, "/api/guide/sync?hours=48&all=1&scope="+s,
+			"/api/guide/place?all=1&channel=c:us:forbidden-news&scope="+s, "/api/guide/place?all=1&channel=c:us:unspeakable-tv&scope="+s, "/api/guide/place?all=1&number=1&scope="+s)
 	}
 	for _, q := range []string{"forbidden", "unspeakable", "harbor", "f", "un", "lantern", "forbiden", "cup"} {
 		out = append(out, "/api/search?q="+q, "/api/search?all=1&q="+q)
@@ -224,6 +225,22 @@ func TestNothingOutOfReachIsNamed(t *testing.T) {
 	}
 	if ok, _ := h.c.Playable().OpenAt(h.ids["theo"], "c:us:harbor-toons", time.Now().Add(150*time.Minute)); !ok {
 		t.Error("an older kid may not watch a cartoon nobody rated")
+	}
+	// A jump finds, over HTTP, the row the pages have the channel on; a child is not told of others.
+	var window api.GuideWindow
+	if err := json.Unmarshal(h.do("GET", "/api/guide?scope=all&sort=name", "sam", "").Body.Bytes(), &window); err != nil || len(window.Channels) < 2 {
+		t.Fatalf("a list to jump into: %v, %d channels", err, len(window.Channels))
+	}
+	second := window.Channels[1]
+	for _, how := range []string{"channel=" + second.Key, fmt.Sprintf("number=%d", second.Number)} {
+		rec := h.do("GET", "/api/guide/place?scope=all&sort=name&"+how, "sam", "")
+		var at api.GuidePlace
+		if err := json.Unmarshal(rec.Body.Bytes(), &at); err != nil || rec.Code != http.StatusOK || at.Index != 1 || at.Key != second.Key || at.Version != window.Version {
+			t.Errorf("jumping by %s: %d %s", how, rec.Code, rec.Body)
+		}
+	}
+	if rec := h.do("GET", "/api/guide/place?all=1&channel=c:us:forbidden-news", "mila", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("a child's jump to the news: %d %s", rec.Code, rec.Body)
 	}
 	// A kid can't keep what they can't see.
 	if rec := h.do("PUT", "/api/favorites/c:us:forbidden-news", "mila", "{}"); rec.Code != http.StatusNotFound {

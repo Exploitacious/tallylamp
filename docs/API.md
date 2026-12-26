@@ -22,6 +22,7 @@
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
 | GET `/api/guide` P | scope, offset, limit, from, hours, q, sort, all | GuideWindow |
+| GET `/api/guide/place` P | channel or number; scope, from, hours, q, sort, all | GuidePlace: the row a channel is on in that list, for a jump; 404 when it is not in it |
 | GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | | ChannelDetail |
 | GET `/api/channels/{key}/program` P | start | ProgramDetail |
@@ -169,6 +170,11 @@ Browsing, in detail:
 - The scope `all` is every channel of the house in number order, but for event slots and channels for adults. Like every list of the house's own (the lineup,
   genres, countries, the provider's groups), it leaves out what the person hid and, but for the groups, channels in languages they do not follow; `all=1`
   has them too, and `held` says how many are left out without it. Favorites, their lists, `hidden` and `other-languages` are as they are.
+- `/api/guide/place` answers where a channel is in such a list: give it the same `scope`, `sort`, `all`, `q`, `from` and `hours`, and either `channel` (a
+  key) or `number` (the first row with that number), not both. `index` is the row, to be used as an `offset` of `/api/guide`.
+- `version` names the list those offsets point into. It changes when the lists are read anew from the provider, and when the channels of this list change or
+  move for this person: something hidden or saved, or `watched` in a new order. Pages with the same version fit together; on another one, read what is on
+  screen again. With `q` it is that of the list before the words, so it does not change with the hours.
 - `/api/guide/sync` is the same lists and listings without pages, for a copy on a box: `scope` defaults to `mine`, `from` to the last half hour, `hours`
   to 24. It holds 48 hours at most, 1,000 channels, and 500 of them for two days (channels times hours at most 24,000); more is 422 `too_large`. The answer's
   `tag` names what it says: `since=<tag>` (or `If-None-Match`) gets 304 with no body while nothing in it changed. Descriptions are not in it.
