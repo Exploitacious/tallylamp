@@ -56,8 +56,16 @@ private fun Line(name: String, begins: Boolean, onPress: () -> Unit, onHold: () 
     }
 }
 
+/** Which plate a logo needs is known of the channel, and not of what was recorded there. */
 @Composable
-private fun PlateOf(r: Recording) = Plate(r.channelName.ifEmpty { r.card.title }, r.card.logo, r.card.plate, r.card.hue, 56.dp)
+private fun PlateOf(r: Recording) {
+    val c = LocalTv.current.hub.value?.lineup?.value?.get(r.channel)
+    Plate(r.channelName.ifEmpty { r.card.title }, c?.logo ?: r.card.logo, c?.plate ?: r.card.plate, r.card.hue, 56.dp)
+}
+
+/** The rest of a bar on a row: the light one is not seen on the light of the focus. */
+@Composable
+private fun restOn(ink: Color) = if (ink == look.tones.onFocus) ink.copy(alpha = 0.25f) else look.tones.track
 
 @Composable
 internal fun RecordingRow(r: Recording, rows: RowsOf) {
@@ -75,7 +83,7 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
             Words(if (rows.own) episodeOf(r).ifEmpty { if (r.isAhead) r.card.title else says.day(r.start, now) } else r.card.title, style = look.type.label, color = ink)
             Words(aboutOf(r, says, now, rows.own), style = look.type.small, color = quiet)
             val p = r.card.progress
-            if (r.isHere && p != null && !r.card.seen && p.dur > 0) Passed((p.pos / p.dur).toFloat(), ink, Modifier.padding(top = look.space.s4).width(120.dp))
+            if (r.isHere && p != null && !r.card.seen && p.dur > 0) Passed((p.pos / p.dur).toFloat(), ink, Modifier.padding(top = look.space.s4).width(120.dp), track = restOn(ink))
         }
         if (r.clash.isNotEmpty()) Mark(Icon.WARN, "Something is in its way", if (ink == look.tones.onFocus) ink else look.tones.warn)
         if (r.state == "partial") Mark(Icon.WARN, "A part is missing", quiet)
@@ -110,7 +118,7 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
                 Words(r.card.title, style = look.type.label, color = ink)
             }
             Words((if (r.since > 0) "On " else "Waiting for the picture of ") + r.channelName, style = look.type.small, color = quiet)
-            Passed(((now - r.start).toFloat() / (r.stop - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth())
+            Passed(((now - r.start).toFloat() / (r.stop - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
         }
         Column(Modifier.width(112.dp), horizontalAlignment = Alignment.End) {
             Words("Until ${says.clock(r.stop)}", style = look.type.label, color = ink)
@@ -124,7 +132,7 @@ internal fun ShowRow(s: Show, rows: RowsOf) {
     val tv = LocalTv.current
     val now = LocalNow.current
     val says = tv.keeping.says
-    val card = s.series?.card ?: s.episodes.firstOrNull()?.card
+    val card = s.series?.card ?: s.episodes.firstOrNull()?.let { r -> tv.hub.value?.lineup?.value?.get(r.channel) ?: r.card }
     Line("s/${s.id}", rows.begins == "s/${s.id}", { tv.open(Page.Recorded(s.id)) }, { tv.sheets.show("show") { ShowMenu(s) } }, { rows.onLook(Looked.Of(s)) }, { Plate(s.channel.ifEmpty { s.title }, card?.logo.orEmpty(), card?.plate.orEmpty(), card?.hue.orEmpty(), 56.dp) }) { ink, quiet ->
         Column(Modifier.weight(1f)) {
             Words(s.title, style = look.type.label, color = ink)

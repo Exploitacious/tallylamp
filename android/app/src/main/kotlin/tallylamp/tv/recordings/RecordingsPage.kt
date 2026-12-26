@@ -115,7 +115,7 @@ fun RecordingsPage() {
             Column(Modifier.width(SIDE).fillMaxHeight().padding(top = look.space.gutterY), Arrangement.spacedBy(look.space.s16)) {
                 SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
                 val several = ticked
-                if (several != null) Several(several, kept) { ticked = null } else looked?.let { Told(it) }
+                if (several != null) Several(several, kept) { ticked = null } else looked?.takeIf { it.isIn(kept) }?.let { Told(it) }
             }
         }
         MainRail(Page.Recordings)
@@ -135,6 +135,12 @@ private fun Part.has(k: Kept) = when (this) {
 private fun room(k: Kept?, keeping: Keeping): String = listOfNotNull(
     k?.bytes?.takeIf { it > 0 }?.let { "${Says.size(it)} of recordings" }, keeping.free?.let { "${Says.size(it)} free" },
 ).joinToString(", ")
+
+/** What was taken away a moment ago has nothing more to say. */
+private fun Looked.isIn(k: Kept?): Boolean = k != null && when (this) {
+    is Looked.At -> (k.running + k.coming + k.single + k.missed).any { it.id == r.id } || k.shows.any { s -> s.episodes.any { it.id == r.id } }
+    is Looked.Of -> k.show(s.id) != null
+}
 
 /** The name of a page and what can be done on it, in one line. */
 @Composable

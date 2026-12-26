@@ -131,7 +131,7 @@ class Keeping(private val tv: Tv) {
             everyEpisode -> "Every new episode of ${r.card.title} is recorded."
             r.state == "done" || r.state == "partial" -> "${r.card.title} is kept."
             r.state == "recording" -> "Recording ${r.card.title} until ${says.clock(r.stop)}."
-            else -> "${r.card.title} will be recorded ${Says.midway(says.whenIs(r.start, now))}."
+            else -> "${r.card.title} will be recorded ${says.at(r.start, now)}."
         }
         return if (r.clash.isEmpty()) what else "$what ${r.clash}."
     }
@@ -167,7 +167,7 @@ class Keeping(private val tv: Tv) {
 
     fun remind(channel: Card, start: Long, title: String, before: Int = tv.settings.now[All.Recordings.before]) = does { hub ->
         hub.client.remind("${channel.key}@$start", ReminderRequest(channel.key, start, title, before)).or {
-            good("You are reminded ${Says.midway(says.whenIs(start - before * 60L, System.currentTimeMillis() / 1000))}.")
+            good("You are reminded ${says.at(start - before * 60L, System.currentTimeMillis() / 1000)}.")
         }
         hub.changes("reminders")
     }

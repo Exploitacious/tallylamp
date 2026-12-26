@@ -43,8 +43,8 @@ for i in $(seq 600); do
 done
 ask -o /dev/null -d '{"name":"Ada","kind":"adult","color":"docs","pin":"1357"}' "$house/api/profiles"
 
-"${adb[@]}" install -r -t "app/build/outputs/apk/$build/app-$build.apk" >/dev/null
-"${adb[@]}" install -r -t "app/build/outputs/apk/androidTest/$build/app-$build-androidTest.apk" >/dev/null
+"${adb[@]}" install -r -t -d "app/build/outputs/apk/$build/app-$build.apk" >/dev/null
+"${adb[@]}" install -r -t -d "app/build/outputs/apk/androidTest/$build/app-$build-androidTest.apk" >/dev/null
 "${adb[@]}" shell pm clear $app >/dev/null
 "${adb[@]}" shell appops set $app REQUEST_INSTALL_PACKAGES default
 tests=$*

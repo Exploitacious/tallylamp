@@ -126,6 +126,7 @@ class SaysTest {
         assertEquals("Tomorrow 7:00 AM", says.whenIs(t("2026-12-27T07:00:00-05:00"), now))
         assertEquals("Friday 7:00 AM", says.whenIs(t("2027-01-01T07:00:00-05:00"), now))
         assertEquals("Sat Jan 2 7:00 AM", says.whenIs(t("2027-01-02T07:00:00-05:00"), now))
+        assertEquals("tomorrow at 7:00 AM", says.at(t("2026-12-27T07:00:00-05:00"), now))
         assertEquals("Yesterday", says.day(t("2026-12-25T23:59:00-05:00"), now))
         assertEquals("Jan 9, 2027", says.full(t("2027-01-09T07:00:00-05:00")))
         assertEquals("2 h ago", says.ago(now - 7200, now))

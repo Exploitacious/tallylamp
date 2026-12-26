@@ -60,6 +60,9 @@ class Says(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDef
     /** "7:30 PM", "Tomorrow 7:30 PM", "Friday 7:30 PM". */
     fun whenIs(t: Long, now: Long): String = day(t, now).let { if (it == "Today") clock(t) else "$it ${clock(t)}" }
 
+    /** The same in a sentence: "today at 7:30 PM", "Friday at 7:30 PM". */
+    fun at(t: Long, now: Long): String = "${midway(day(t, now))} at ${clock(t)}"
+
     /** Long ago in few words: "5 min ago", "2 h ago", "Yesterday", "Tue Dec 1". */
     fun ago(t: Long, now: Long): String {
         val d = now - t
