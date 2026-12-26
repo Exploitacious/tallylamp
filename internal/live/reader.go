@@ -469,6 +469,10 @@ func (rd *Reader) send(ctx context.Context, s *segment, only uint16, kind string
 	}
 	r := rd.r
 	r.mu.Lock()
+	if rd.closed { // since the request came: what is begun now, nobody would stop
+		r.mu.Unlock()
+		return nil, ErrClosed
+	}
 	rd.only = only
 	w, err := rd.way(s)
 	if err != nil {
@@ -702,6 +706,10 @@ func (rd *Reader) openingFor(ctx context.Context, s *segment) (*opening, error) 
 	}
 	r := rd.r
 	r.mu.Lock()
+	if rd.closed {
+		r.mu.Unlock()
+		return nil, ErrClosed
+	}
 	w, err := rd.way(s)
 	var made *wait
 	if err == nil {

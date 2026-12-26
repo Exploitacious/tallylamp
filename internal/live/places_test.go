@@ -368,3 +368,44 @@ func TestWhoRunsDryFirst(t *testing.T) {
 		t.Errorf("made in the order %s, want %s", got, want)
 	}
 }
+
+// Somebody may leave between two steps of a request of theirs. Nothing is begun for them any more: nobody would stop it.
+func TestNothingIsBegunForWhoHasLeft(t *testing.T) {
+	t.Parallel()
+	b := tstest.Make(t, tstest.Clip{Seconds: 8, FPS: "50", GOP: 25, Audio: []string{"-c:a", "ac3", "-b:a", "192k"}})
+	dir := record(t, &provider{serve: whole(b)}, 5)
+	bin, pids := counted(t, "")
+	r := newReel(t, &provider{}, func(c *Config) { c.FFmpeg = bin })
+	defer r.Close()
+	rd, err := r.OpenKept(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rd.For(laptop)
+	playlist(t, rd)
+	s := rd.sh.segs[1]
+	for _, one := range rd.sh.segs { // what the playlist has got ready
+		for _, q := range one.small {
+			<-q.ready
+		}
+	}
+	rd.Close()
+	was := len(pids())
+	if _, err := rd.send(t.Context(), s, 0, inStream, func() {}); !errors.Is(err, ErrClosed) {
+		t.Errorf("a segment: %v", err)
+	}
+	if _, err := rd.openingFor(t.Context(), s); !errors.Is(err, ErrClosed) {
+		t.Errorf("the beginning of a stretch: %v", err)
+	}
+	r.mu.Lock()
+	for _, s := range rd.sh.segs {
+		if len(s.small) > 0 {
+			t.Errorf("%d conversions of segment %d", len(s.small), s.n)
+		}
+	}
+	r.mu.Unlock()
+	r.Close() // waits for what runs
+	if n := len(pids()) - was; n > 0 {
+		t.Errorf("ffmpeg ran %d times", n)
+	}
+}
