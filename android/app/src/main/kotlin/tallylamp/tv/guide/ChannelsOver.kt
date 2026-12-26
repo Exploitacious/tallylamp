@@ -1,0 +1,129 @@
+package tallylamp.tv.guide
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import tallylamp.core.settings.All
+import tallylamp.core.settings.ListForm
+import tallylamp.tv.frame.Layer
+import tallylamp.tv.frame.LocalHub
+import tallylamp.tv.frame.LocalNow
+import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.SmallPicture
+import tallylamp.tv.frame.TakesKeys
+import tallylamp.tv.look.look
+
+/** What the list over the picture opens with, for the actions a key can be given. */
+enum class ListAt { CHANNELS, GROUPS, PROGRAMS }
+
+/**
+ * The channel list over the running picture. The page that shows the picture draws this over it and takes it away in [onClose]; while it is there it has the keys. It opens on the channel that is on, in the
+ * group that was picked from. OK watches and closes, Left opens the groups, Right the programs of the channel.
+ *
+ * [beside]: with the picture made small beside it, instead of over the whole of it; null: as the settings say.
+ */
+@Composable
+fun ChannelsOver(onClose: () -> Unit, at: ListAt = ListAt.CHANNELS, beside: Boolean? = null) {
+    val tv = LocalTv.current
+    val hub = LocalHub.current
+    val room = remember(hub) { GuideRoom.of(tv, hub) }
+    val desk = remember(room) { GuideDesk(tv, room, Form.LIST, onClose) }
+    val settings by tv.settings.state.collectAsState()
+    val boot by hub.boot.collectAsState()
+    val groups = room.groups
+    TakesKeys(desk.place, Layer.OVER) { desk.take(it) }
+    BackHandler { desk.back() }
+    DisposableEffect(desk) {
+        desk.enter()
+        desk.begin(when (at) { ListAt.CHANNELS -> On.GRID; ListAt.GROUPS -> On.GROUPS; ListAt.PROGRAMS -> On.PROGRAMS })
+        onDispose { desk.exit() }
+    }
+    SideEffect { desk.groups(groups) }
+    LaunchedEffect(settings, boot?.prefs) { desk.adjust() }
+
+    val space = look.space
+    val drawn = look
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer(0)
+    val texts = remember(measurer, look, density) { Texts(measurer) }
+    val words = remember(boot?.prefs?.clock24) { room.words }
+    val still = settings[All.Look.still]
+    val painter = remember(texts, settings) { ChannelsPainter(drawn, settings, density, texts, room.logos()) }
+    val small = beside ?: (settings[All.Banner.listForm] == ListForm.BESIDE)
+    val move = look.move
+    val comes = remember { Animatable(if (move.still) 1f else 0f) }
+    LaunchedEffect(Unit) { comes.animateTo(1f, move.calm()) }
+    val grouped = desk.on == On.GROUPS || desk.on == On.MENU
+    val left = if (grouped) GROUPS_WIDE + space.gutterX else 0.dp
+
+    Box(Modifier.fillMaxSize()) {
+        if (small) Beside()
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = comes.value; translationX = (comes.value - 1) * 24.dp.toPx() }) {
+            // It begins at the very edge of the screen and keeps what is in it inside of what a television shows.
+            Box(Modifier.offset(left).fillMaxHeight().width(LIST_WIDE + space.gutterX - 24.dp).background(if (small) look.tones.glass1 else look.tones.over).padding(start = if (grouped) 0.dp else space.gutterX - 24.dp, top = space.gutterY - 8.dp, bottom = space.gutterY - 8.dp)) {
+                Box(
+                    Modifier.fillMaxSize().graphicsLayer().drawn(desk.cells, { listSays(desk) }) { millis -> with(painter) { paint(desk, millis, still) } },
+                )
+            }
+            if (grouped) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(space.gutterX - 8.dp).padding(vertical = space.gutterY - 8.dp))
+            ProgramsPanel(desk, texts, words, settings, Modifier.offset(left + LIST_WIDE + space.gutterX - 16.dp).padding(vertical = space.gutterY - 8.dp))
+        }
+        Aside(desk)
+    }
+    val now = LocalNow.current
+    LaunchedEffect(now) { desk.again() }
+    LeavesByItself(desk, settings[All.Banner.panel])
+}
+
+private fun listSays(desk: GuideDesk): String {
+    val c = desk.grid.channel ?: return "${desk.group.name}, channels"
+    return "${desk.group.name}, " + saysOf(c, desk.grid.here.program)
+}
+
+/** The page's glass around a smaller picture, for whoever wants to see all of it while they look for another channel. */
+@Composable
+private fun Beside() {
+    val space = look.space
+    val back = look.tones.glass0
+    var hole by remember { mutableStateOf(Rect.Zero) }
+    Box(Modifier.fillMaxSize().drawBehind {
+        drawPath(Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRect(Rect(0f, 0f, size.width, size.height))
+            addRect(hole)
+        }, back)
+    }) {
+        SmallPicture(Modifier.align(Alignment.TopEnd).padding(top = space.gutterY, end = space.gutterX).size(WINDOW_WIDE, WINDOW_WIDE * 9 / 16).onGloballyPositioned { hole = it.boundsInParent() })
+    }
+}
+
+private val LIST_WIDE = 372.dp
+private val WINDOW_WIDE = 500.dp

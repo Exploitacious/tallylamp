@@ -127,8 +127,10 @@ class GuideViewport(private val wall: WallClock) {
 
     val pixelsPerSecond: Float get() = if (span > 0) width / span else 0f
 
+    val rowPixels: Float get() = rowHeight
+
     /** Rows that fit whole. */
-    val fullRows: Int get() = maxOf(1, (height / rowHeight).toInt())
+    val fullRows: Int get() = maxOf(1, (height / rowHeight + 0.01f).toInt()) // seven rows of a seventh each are seven
 
     fun size(width: Float, height: Float, rowHeight: Float, minCell: Float) {
         this.width = width
@@ -180,6 +182,12 @@ class GuideViewport(private val wall: WallClock) {
         }
         if (m < targetLeft || m >= targetLeft + span) targetLeft = wall.floorHalf(m)
         if (!placed) snap()
+    }
+
+    /** The cursor's row in the middle, where the list is long enough, and at once: for a list that has just opened. */
+    fun center(cursor: GuideCursor, listings: Listings) {
+        targetTop = (cursor.channel - fullRows / 2).coerceIn(0, maxOf(0, listings.total - fullRows))
+        snap()
     }
 
     /** The cursor's channel moved by so many rows because the list changed: nothing moves on screen. */

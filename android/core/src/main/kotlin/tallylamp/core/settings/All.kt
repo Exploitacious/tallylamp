@@ -80,6 +80,7 @@ object All {
 
     object Guide : Part(Group.GUIDE) {
         val ok = add("guide.ok", "OK on what is on", FirstOk.WINDOW, One(FirstOk.entries))
+        val left = add("guide.left", "Left, from what is on now", FromNow.GROUPS, One(FromNow.entries), "Held, it goes a day back either way.")
         val backToNow = add("guide.back-to-now", "Back goes to now first", true, Switch)
         val idle = add("guide.idle", "Full screen by itself after", 120, Number(listOf(0, 30, 60, 120, 180, 300), inSeconds))
         val hours = add("guide.hours", "Hours in sight", 3, Number(listOf(2, 3, 4, 6)) { "$it hours" })

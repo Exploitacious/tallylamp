@@ -74,22 +74,18 @@ class GuideCursor(
     // ---- up and down ----
 
     /** Rows per step while Down or Up is held: it gets faster, up to a page. */
-    fun stride(repeat: Int): Int = when {
-        repeat < 8 -> 1
-        repeat < 24 -> 2
-        repeat < 48 -> 4
-        else -> 8
-    }
+    fun stride(repeat: Int): Int = strideOf(repeat)
 
-    fun down(repeat: Int = 0): Move = rows(stride(repeat))
-    fun up(repeat: Int = 0): Move = rows(-stride(repeat))
+    /** [around]: from the last row on to the first, and back. Only with a press of its own: a key that is held stops at the end, or nobody would see that there is one. */
+    fun down(repeat: Int = 0, around: Boolean = false): Move = rows(stride(repeat), around && repeat == 0)
+    fun up(repeat: Int = 0, around: Boolean = false): Move = rows(-stride(repeat), around && repeat == 0)
 
-    /** Moves by rows, to the first or last one when there are not that many. */
-    fun rows(delta: Int): Move {
+    /** Moves by rows, to the first or last one when there are not that many, and from there [around] to the other end. */
+    fun rows(delta: Int, around: Boolean = false): Move {
         tick()
         val total = listings.total
         if (total == 0) return Move.NO_CHANNELS
-        val to = (channel + delta).coerceIn(0, total - 1)
+        val to = roundTo(channel, delta, total, around)
         if (to == channel) return if (delta < 0) Move.FIRST_ROW else Move.LAST_ROW
         place(to)
         return Move.MOVED

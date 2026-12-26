@@ -31,6 +31,7 @@ import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Standing
 import tallylamp.tv.box.Tv
 import tallylamp.tv.guide.GuidePage
+import tallylamp.tv.guide.KeepsGuide
 import tallylamp.tv.home.HomePage
 import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.LocalGallery
@@ -127,6 +128,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
 private fun PageOf(page: Page, hub: Hub?) {
     if (page == Page.Pairing || hub == null) return PairingPage()
     CompositionLocalProvider(LocalHub provides hub) {
+        KeepsGuide(hub)
         when (page) {
             Page.Watching -> WatchPage()
             Page.Guide -> GuidePage()

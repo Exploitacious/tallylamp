@@ -1,0 +1,120 @@
+package tallylamp.tv.guide
+
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import tallylamp.core.guide.Cell
+import tallylamp.core.guide.CellKind
+import tallylamp.core.guide.GuideRowBox
+import tallylamp.core.settings.All
+import tallylamp.core.settings.Settings
+import tallylamp.tv.kit.Icon
+import tallylamp.tv.look.Look
+
+/** The channel list over the picture: the group on top, and for every channel its number, its plate, its name and what is on now with how much of that is over. */
+class ChannelsPainter(look: Look, private val s: Settings, density: Density, private val texts: Texts, logos: Logos) : Density by density {
+    private val tones = look.tones
+    private val head = Texts.Kind(look.type.head)
+    private val small = Texts.Kind(look.type.small)
+    private val name = Texts.Kind(look.type.label)
+    private val on = Texts.Kind(look.type.small)
+    private val number = Texts.Kind(look.type.cell.copy(textAlign = TextAlign.End))
+    private val plot = Texts.Kind(look.type.small, 5)
+    private val round = CornerRadius(look.space.control.toPx())
+    private val rowHeight = 56.dp.toPx()
+    private val top = 48.dp.toPx()
+    private val edge = 8.dp.toPx()
+    private val ring = Stroke(1.6.dp.toPx())
+    private val star = Glyph(Icon.STAR_ON, 12.dp.toPx())
+    private val archive = Glyph(Icon.CLOCK, 12.dp.toPx())
+    private val plates = Plates(look, texts, logos, this, 52.dp, 5.dp)
+    private val about = if (s[All.Banner.listPlot]) 96.dp.toPx() else 0f
+    private val cell = Cell()
+
+    // Words that are put together, made once for each channel and each group.
+    private val numbers = HashMap<Int, String>()
+    private var countOf = -1
+    private var count = ""
+
+    fun DrawScope.paint(desk: GuideDesk, millis: Long, still: Boolean): Boolean {
+        val grid = desk.grid
+        val rows = size.height - top - about - edge
+        // Whole rows only: half a channel at the foot would look like one that can't be reached.
+        val full = maxOf(1, (rows / rowHeight).toInt())
+        grid.size(1000f, full * rowHeight, rowHeight, 1f)
+        val fast = desk.fast
+        texts.allow(if (fast) FEW else Int.MAX_VALUE)
+        val more = grid.step(millis, still)
+        val total = grid.listings.total
+        if (total != countOf) {
+            countOf = total
+            count = "%,d".format(java.util.Locale.US, total)
+        }
+        var end = size.width - 2 * edge
+        texts.get(desk.group, small, count, 200)?.let {
+            end -= it.size.width
+            words(it, end, 6.dp.toPx(), 34.dp.toPx(), tones.overInk2)
+        }
+        words(texts.get(desk.group, head, desk.group.name, (end - 3 * edge).toInt()), 2 * edge, 6.dp.toPx(), 34.dp.toPx(), tones.overInk)
+        val f = grid.frame
+        clipRect(0f, top, size.width, top + full * rowHeight) { for (i in 0 until f.rowCount) row(desk, f.rows[i], top + f.rows[i].y, !fast) }
+        if (about > 0f) {
+            val d = desk.detailHere()?.desc.orEmpty()
+            val p = grid.here.program
+            if (p != null && d.isNotEmpty()) words(texts.get(p, plot, d, (size.width - 4 * edge).toInt()), 2 * edge, size.height - about, about - edge, tones.overInk2)
+        }
+        return more || fast || texts.owes
+    }
+
+    private fun DrawScope.row(desk: GuideDesk, row: GuideRowBox, y: Float, ask: Boolean) {
+        val h = rowHeight - 2.dp.toPx()
+        val lit = row.focused && desk.on == On.GRID
+        if (lit) drawRoundRect(tones.focus, Offset(edge, y), Size(size.width - 2 * edge, h), round)
+        else if (row.focused) drawRoundRect(tones.glass3, Offset(edge, y), Size(size.width - 2 * edge, h), round)
+        val c = row.channel ?: return
+        val now = desk.now()
+        val ink = if (lit) tones.onFocus else tones.overInk
+        val quiet = if (lit) tones.onFocus else tones.overInk2
+        val middle = y + h / 2
+        // What is on is marked at the edge, where the eye goes down the list.
+        if (desk.marks.running(c.key)) drawCircle(tones.lamp, 4.dp.toPx(), Offset(edge + 9.dp.toPx(), middle), style = ring)
+        else if (desk.glass?.channel == c.key) drawCircle(tones.lamp, 4.dp.toPx(), Offset(edge + 9.dp.toPx(), middle))
+        var x = edge + 18.dp.toPx()
+        val room = 34.dp.toPx()
+        if (c.number > 0) texts.get(c, number, numbers.getOrPut(c.number) { "${c.number}" }, room.toInt())?.let { words(it, x + room - it.size.width, y, h, quiet) }
+        x += room + edge
+        with(plates) { plate(c, x, middle - height / 2, ask) }
+        x += plates.width + 1.5f * edge
+        var end = size.width - 2.5f * edge
+        if (c.favorite) {
+            end -= star.size
+            with(star) { at(end, y + 9.dp.toPx(), quiet) }
+            end -= 0.75f * edge
+        }
+        if (c.catchupDays > 0) {
+            end -= archive.size
+            with(archive) { at(end, y + 9.dp.toPx(), quiet) }
+            end -= 0.75f * edge
+        }
+        desk.grid.listings.cellAt(row.index, now, cell)
+        val p = cell.program
+        val wide = (size.width - 2.5f * edge - x).toInt()
+        words(texts.get(c, name, c.name, (end - x).toInt()), x, y + 5.dp.toPx(), 20.dp.toPx(), ink)
+        if (p == null) {
+            if (cell.kind != CellKind.LOADING) words(texts.get(c, on, "No listings", wide), x, y + 25.dp.toPx(), 16.dp.toPx(), quiet)
+            return
+        }
+        words(texts.get(p, on, p.title, wide), x, y + 25.dp.toPx(), 16.dp.toPx(), quiet)
+        val thick = 3.dp.toPx()
+        val line = y + h - 9.dp.toPx()
+        val passed = (now - cell.start).toFloat() / (cell.stop - cell.start)
+        drawRoundRect(if (lit) tones.onFocus else tones.track, Offset(x, line), Size(wide.toFloat(), thick), CornerRadius(thick / 2), alpha = if (lit) 0.25f else 1f)
+        drawRoundRect(if (lit) tones.onFocus else tones.bar(p.hue.ifEmpty { c.hue }).mark, Offset(x, line), Size(maxOf(thick, wide * passed.coerceIn(0f, 1f)), thick), CornerRadius(thick / 2))
+    }
+}

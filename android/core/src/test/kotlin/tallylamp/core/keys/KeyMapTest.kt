@@ -33,7 +33,7 @@ class KeyMapTest {
             Case(Place.PANEL, Key.OK, "select / options"),
             Case(Place.PANEL, Key.BACK, "back / -"),
             Case(Place.GUIDE, Key.OK, "select / options"),
-            Case(Place.GUIDE, Key.BACK, "back / time.now"),
+            Case(Place.GUIDE, Key.BACK, "back / player.return"),
             Case(Place.GUIDE, Key.LEFT, "time.earlier / time.day-back"),
             Case(Place.GUIDE, Key.RIGHT, "time.later / time.day-ahead"),
             Case(Place.GUIDE, Key.REWIND, "page.up / -"),
@@ -41,7 +41,7 @@ class KeyMapTest {
             Case(Place.GUIDE, Key.PAGE_DOWN, "page.down / -"),
             Case(Place.CHANNELS, Key.LEFT, "groups.over / -"),
             Case(Place.CHANNELS, Key.RIGHT, "schedule.over / -"),
-            Case(Place.GROUPS, Key.LEFT, "open.sections / -"),
+            Case(Place.GROUPS, Key.LEFT, "open.sections / move.first"),
             Case(Place.MULTIVIEW, Key.OK, "select / options"),
         ).forEach { assertEquals("${it.place.id} ${it.key.id}", it.does, map.ids(it.place, it.key)) }
     }
@@ -59,8 +59,8 @@ class KeyMapTest {
     fun `a change that would strand a place is not taken`() {
         data class Case(val place: Place, val key: Key, val press: Press, val to: Action?)
         listOf(
-            Case(Place.GUIDE, Key.BACK, Press.SHORT, Action.PAGE_UP),
-            Case(Place.GUIDE, Key.BACK, Press.SHORT, null),
+            Case(Place.CHANNELS, Key.BACK, Press.SHORT, Action.PAGE_UP),
+            Case(Place.CHANNELS, Key.BACK, Press.SHORT, null),
             Case(Place.PANEL, Key.BACK, Press.SHORT, Action.NOTHING),
             Case(Place.MULTIVIEW, Key.BACK, Press.SHORT, Action.MENU),
         ).forEach {
@@ -68,12 +68,12 @@ class KeyMapTest {
             assertEquals("$it", listOf(it.place), map.trying(it.place, it.key, it.press, it.to).stranded())
         }
         // Moving Back to another key first makes it a fair change.
-        val moved = map.with(Place.GUIDE, Key.PLAY_PAUSE, Press.SHORT, Action.BACK)!!
-            .with(Place.GUIDE, Key.BACK, Press.SHORT, Action.PAGE_UP)
+        val moved = map.with(Place.CHANNELS, Key.PLAY_PAUSE, Press.SHORT, Action.BACK)!!
+            .with(Place.CHANNELS, Key.BACK, Press.SHORT, Action.PAGE_UP)
         assertNotNull(moved)
         // And now the key that holds the way back cannot be put back by itself.
-        assertNull(moved!!.reset(Place.GUIDE, Key.PLAY_PAUSE))
-        assertNotNull(moved.reset(Place.GUIDE, Key.BACK))
+        assertNull(moved!!.reset(Place.CHANNELS, Key.PLAY_PAUSE))
+        assertNotNull(moved.reset(Place.CHANNELS, Key.BACK))
     }
 
     @Test
@@ -156,15 +156,15 @@ class KeyMapTest {
             Case("""{"changes": {"watching": 4}}""", 1),
             Case("""{"changes": {"watching": {"up": "channel.down"}}}""", 1),
             Case("""{"changes": {"watching": {"up": {"press": 7}}}}""", 1),
-            Case("""{"changes": {"guide": {"back": {"press": "page.up"}}}}""", 1), // would strand the guide
+            Case("""{"changes": {"channels": {"back": {"press": "page.up"}}}}""", 1), // would strand the channel list
         ).forEach {
             val loaded = KeyMap.read(it.text)
             assertEquals(it.text, it.problems, loaded.problems.size)
             assertEquals(it.text, KeyMap.DEFAULT, loaded.map)
         }
         // Only the place that was stranded loses its changes.
-        val some = KeyMap.read("""{"changes":{"guide":{"back":{"press":"page.up"}},"watching":{"up":{"press":"channel.down"}}}}""")
-        assertEquals("back / time.now", some.map.ids(Place.GUIDE, Key.BACK))
+        val some = KeyMap.read("""{"changes":{"channels":{"back":{"press":"page.up"}},"watching":{"up":{"press":"channel.down"}}}}""")
+        assertEquals("back / -", some.map.ids(Place.CHANNELS, Key.BACK))
         assertEquals("channel.down / -", some.map.ids(Place.WATCHING, Key.UP))
     }
 
@@ -172,7 +172,7 @@ class KeyMapTest {
     fun `the action ids are what saved changes are written with and stay as they are`() {
         assertEquals(
             """
-            move.up move.down move.left move.right select options back
+            move.up move.down move.left move.right move.first select options back
             channel.up channel.down channel.last channel.look-up channel.look-down channel.tune channel.favorite
             channel.number channel.versions
             show.banner show.controls show.banner-controls show.details show.menu show.recent show.history

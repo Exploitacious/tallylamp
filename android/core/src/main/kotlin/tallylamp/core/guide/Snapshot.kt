@@ -32,6 +32,8 @@ data class GuideSnapshot(
     val last: Long = 0,
     val pages: List<SnapshotPage> = emptyList(),
     val format: Int = 0,
+    /** What the house called it, when it was given whole (GuideSync.tag): asked with that again, it says whether it is still true. */
+    val tag: String = "",
 )
 
 /**

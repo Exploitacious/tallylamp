@@ -75,7 +75,7 @@ internal val DEFAULTS: Map<Place, Map<Key, Bound>> = mapOf(
     },
     Place.GUIDE to buildMap {
         on(Key.OK, SELECT, OPTIONS)
-        on(Key.BACK, BACK, NOW)
+        on(Key.BACK, BACK, RETURN)
         on(Key.UP, MOVE_UP)
         on(Key.DOWN, MOVE_DOWN)
         on(Key.LEFT, EARLIER, DAY_BACK)
@@ -114,7 +114,7 @@ internal val DEFAULTS: Map<Place, Map<Key, Bound>> = mapOf(
         on(Key.BACK, BACK)
         on(Key.UP, MOVE_UP)
         on(Key.DOWN, MOVE_DOWN)
-        on(Key.LEFT, SECTIONS)
+        on(Key.LEFT, SECTIONS, FIRST)
         on(Key.RIGHT, MOVE_RIGHT)
         on(Key.MENU, OPTIONS)
         on(Key.GUIDE, GUIDE_BESIDE)

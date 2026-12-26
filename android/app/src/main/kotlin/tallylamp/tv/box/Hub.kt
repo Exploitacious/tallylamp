@@ -29,6 +29,7 @@ import tallylamp.core.house.HouseClient
 import tallylamp.core.house.HouseEvent
 import tallylamp.core.house.Lineup
 import tallylamp.core.settings.All
+import tallylamp.core.settings.Order
 import tallylamp.core.tune.TuneSettings
 import tallylamp.core.tune.Tuner
 import tallylamp.core.wire.Boot
@@ -168,6 +169,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             recents = s[All.Banner.recents],
             still = s[All.ThisTv.still].takeIf { it >= 0 },
         )
+        val order = lists.value?.scope?.let(::sortOf) ?: return
+        if (order != sorted) scope.launch { list(tv.known.list, anew = true) }
     }
 
     /** Asks the house how this screen stands with it. */
@@ -260,12 +263,17 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         this.scope.launch { list(scope, anew = true) }
     }
 
+    /** As the guide shows that list (Settings, Channels): Up is the row above. */
+    private fun sortOf(scope: String) = tv.settings.now[All.Channels.order, scope].let { if (it == Order.NUMBER) "" else it.id }
+    private var sorted = ""
+
     private suspend fun list(name: String, anew: Boolean) {
         val had = lists.value?.takeUnless { anew }
         // Whoever has favorites goes through those. A new person has none, and goes through the lineup of the house.
         for (it in if (name.isEmpty()) listOf("fav", "mine") else listOf(name)) {
-            val copy = (client.guideSync(it, hours = 6, since = had?.tag.orEmpty()) as? Good)?.value ?: continue
+            val copy = (client.guideSync(it, hours = 6, sort = sortOf(it), since = had?.tag.orEmpty()) as? Good)?.value ?: continue
             if (copy.channels.isEmpty() || name != tv.known.list) continue
+            sorted = sortOf(it)
             Lineup(copy) { System.currentTimeMillis() / 1000 }.let { made ->
                 lists.value = made
                 tuner.ring = made
