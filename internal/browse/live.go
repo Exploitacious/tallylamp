@@ -3,6 +3,7 @@ package browse
 import (
 	"cmp"
 	"context"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -131,6 +132,59 @@ func (b *Browse) Scopes(ctx context.Context, who model.Viewer) ([]api.Scope, err
 		}
 	}
 	return append(out, rest...), nil
+}
+
+// ---- what somebody hid ----
+
+// Hidden names the channels and groups a person hid, so that they can be brought back. What
+// is beyond their reach is not named, as in the rail.
+func (b *Browse) Hidden(ctx context.Context, who model.Viewer) (*api.Hidden, error) {
+	v, err := b.view(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	saved, err := b.st.Hidden(ctx, who.Profile)
+	if err != nil {
+		return nil, err
+	}
+	out := &api.Hidden{Channels: []api.Card{}, Groups: []api.HiddenGroup{}}
+	for _, it := range saved {
+		if name, ok := strings.CutPrefix(it.Key, "group:"); ok {
+			// Kids have no groups (scope above), so their names are none of their business.
+			if v.p.reach == catalog.Kids {
+				continue
+			}
+			g := api.HiddenGroup{Key: it.Key, Name: name}
+			all, _ := v.s.Scope(it.Key)
+			for _, i := range all {
+				if v.s.Live.ChannelReach(int(i)) <= v.p.reach {
+					g.Count++
+				}
+			}
+			if g.Count > 0 || v.p.reach == catalog.Everyone {
+				out.Groups = append(out.Groups, g)
+			}
+			continue
+		}
+		if !strings.HasPrefix(it.Key, "c:") {
+			continue // shows that are set aside live in the same place (store.SetAside)
+		}
+		if i, ok := v.s.ChannelAt(v.s.Resolve(it.Key)); ok {
+			if v.s.Live.ChannelReach(i) <= v.p.reach {
+				card := v.channel(i)
+				card.Key = it.Key // what DELETE takes, also after a rename
+				out.Channels = append(out.Channels, card)
+			}
+		} else if v.p.reach == catalog.Everyone {
+			out.Channels = append(out.Channels, api.Card{Key: it.Key, Kind: "channel", Title: cmp.Or(it.Snap.Title, it.Key)})
+		}
+	}
+	// The ones the lists have lost have no number and come last.
+	slices.SortFunc(out.Channels, func(a, b api.Card) int {
+		return cmp.Or(cmp.Compare(cmp.Or(a.Number, math.MaxInt), cmp.Or(b.Number, math.MaxInt)), strings.Compare(a.Title, b.Title), strings.Compare(a.Key, b.Key))
+	})
+	slices.SortFunc(out.Groups, func(a, b api.HiddenGroup) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
 }
 
 // ---- the guide ----

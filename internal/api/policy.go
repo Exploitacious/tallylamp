@@ -109,6 +109,7 @@ var Routes = []Rule{
 	{"POST /api/lists", NeedProfile},
 	{"PUT /api/lists/{id}", NeedProfile},
 	{"DELETE /api/lists/{id}", NeedProfile},
+	{"GET /api/hidden", NeedProfile},
 	{"PUT /api/hidden/{key...}", NeedProfile},
 	{"DELETE /api/hidden/{key...}", NeedProfile},
 

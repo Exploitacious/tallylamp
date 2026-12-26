@@ -56,6 +56,7 @@
 | GET `/api/reminders` P | | []Reminder |
 | PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before} | 204 |
 | GET, POST `/api/lists`; PUT, DELETE `/api/lists/{id}` P | {name, keys} | Scope |
+| GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
 | PUT, DELETE `/api/hidden/{key}` P | channel or `group:<name>` | 204 |
 | GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |

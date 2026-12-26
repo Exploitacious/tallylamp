@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- What a person hid can be listed (`GET /api/hidden`), channels and groups with their names, so that any app can bring a hidden group back.
 - A screen keeps its own settings on the server (`/api/screens/{id}/config`): an app's keys and player settings survive another person, a sign-out and a new box, can be copied from one screen to another, and go into the export.
 - Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
   80 titles at most a night) and looks for subtitles burned into the picture. The title page says how it is known: "Korean, by the sound of it, with English subtitles in the picture". What is spoken in a

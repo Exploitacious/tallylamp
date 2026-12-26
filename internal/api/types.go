@@ -351,6 +351,19 @@ type Scope struct {
 	Keys  []string  `json:"keys,omitempty"` // a person's own lists, from /api/lists and /api/library: the channels in order
 }
 
+// Hidden is GET /api/hidden: what this person hid. DELETE /api/hidden/{key} brings one back.
+type Hidden struct {
+	Channels []Card        `json:"channels"` // by number; one the lists have lost has only its key and name
+	Groups   []HiddenGroup `json:"groups"`   // by name
+}
+
+// HiddenGroup is one of the provider's groups that somebody hid.
+type HiddenGroup struct {
+	Key   string `json:"key"` // "group:USA | NEWS"
+	Name  string `json:"name"`
+	Count int    `json:"count"` // channels the lists have in it now
+}
+
 // GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q. Rows[i]
 // belongs to Channels[i].
 type GuideWindow struct {

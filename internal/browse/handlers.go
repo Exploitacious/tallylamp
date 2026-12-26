@@ -22,6 +22,9 @@ func (b *Browse) Routes(s *api.Server) {
 	s.Handle("GET /api/scopes", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return answer(w, r)(b.Scopes(r.Context(), who.Viewer()))
 	})
+	s.Handle("GET /api/hidden", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
+		return answer(w, r)(b.Hidden(r.Context(), who.Viewer()))
+	})
 	s.Handle("GET /api/guide", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		q := params{r: r}
 		ask := GuideAsk{Scope: q.text("scope"), Offset: q.whole("offset"), Limit: q.whole("limit"), From: int64(q.whole("from")), Hours: q.number("hours"), Words: q.text("q")}

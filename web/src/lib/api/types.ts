@@ -384,6 +384,21 @@ export interface Scope {
   keys?: string[]; // a person's own lists, from /api/lists and /api/library: the channels in order
 }
 /**
+ * Hidden is GET /api/hidden: what this person hid. DELETE /api/hidden/{key} brings one back.
+ */
+export interface Hidden {
+  channels: Card[]; // by number; one the lists have lost has only its key and name
+  groups: HiddenGroup[]; // by name
+}
+/**
+ * HiddenGroup is one of the provider's groups that somebody hid.
+ */
+export interface HiddenGroup {
+  key: string; // "group:USA | NEWS"
+  name: string;
+  count: number /* int */; // channels the lists have in it now
+}
+/**
  * GuideWindow is GET /api/guide?scope&offset&limit&from&hours&q. Rows[i]
  * belongs to Channels[i].
  */

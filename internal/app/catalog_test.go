@@ -129,7 +129,7 @@ func (h *kidsHouse) do(method, path, who, body string) *httptest.ResponseRecorde
 
 // every asks each route this side answers for each thing there is.
 func every() []string {
-	out := []string{"/api/boot?with=home", "/api/home", "/api/scopes", "/api/library", "/api/history", "/api/shelves/films", "/api/shelves/shows",
+	out := []string{"/api/boot?with=home", "/api/home", "/api/scopes", "/api/hidden", "/api/library", "/api/history", "/api/shelves/films", "/api/shelves/shows",
 		"/api/browse/films?lang=any", "/api/browse/shows?lang=any", "/api/browse/films?genre=adult", "/api/browse/films?sort=title&q=lantern", "/api/tune?n=1", "/api/tune?n=2", "/api/tune?n=3"}
 	for _, when := range []string{"now", "today", "week", "undated"} {
 		out = append(out, "/api/events?when="+when)
@@ -157,6 +157,11 @@ func TestNothingOutOfReachIsNamed(t *testing.T) {
 	// A grown-up's leavings on a kid's profile: it was an adult's before.
 	for _, key := range []string{"c:us:forbidden-news", "c:us:harbor-toons"} {
 		if err := h.st.AddFavorite(ctx, h.ids["mila"], key, store.Snap{Title: key}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, key := range []string{"c:us:forbidden-news", "group:XXX | FOR ADULTS"} {
+		if err := h.st.Hide(ctx, h.ids["mila"], key, store.Snap{Title: "Forbidden"}); err != nil {
 			t.Fatal(err)
 		}
 	}
