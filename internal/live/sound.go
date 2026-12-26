@@ -163,8 +163,12 @@ func voiceArgs(v voice, from, samples int, stream bool) []string {
 	if stream {
 		format, look = "mpegts", "1000000" // it is all there already, and has to be recognized
 	}
-	return append(head(), "-threads", "1", "-copyts", "-probesize", look, "-analyzeduration", "0", "-fflags", "+nobuffer",
-		"-f", format, "-i", "pipe:0", "-map", "0:a:0", "-ac", strconv.Itoa(v.channels), "-af", filter,
+	args := append(head(), "-threads", "1", "-copyts", "-probesize", look, "-analyzeduration", "0")
+	if !stream {
+		// A transport stream can take the whole segment to probe. With nobuffer those packets are lost.
+		args = append(args, "-fflags", "+nobuffer")
+	}
+	return append(args, "-f", format, "-i", "pipe:0", "-map", "0:a:0", "-ac", strconv.Itoa(v.channels), "-af", filter,
 		"-c:a", "aac", "-b:a", strconv.Itoa(ff.Kbps(v.channels))+"k", "-flush_packets", "1", "-f", "adts", "pipe:1")
 }
 

@@ -335,8 +335,7 @@ func TestPiecesOfAnyLengthMeet(t *testing.T) {
 			piece = append(piece, u.Raw...)
 		}
 		at += n
-		piece = Even(piece, 0, 0x1000)
-		Renumber(piece, map[uint16]uint8{})
+		piece = Continuity{}.Join(piece, 0, 0x1000)
 		if out = append(out, piece...); at >= len(r.units) {
 			break
 		}

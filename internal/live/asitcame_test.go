@@ -664,6 +664,9 @@ func TestOldSound(t *testing.T) {
 				t.Errorf("paths %q and %q, gets %+v", tv.Path(), rd.Path(), rd.Gets())
 			}
 			sound := channelsOf(t, out, "mpegts")[0]
+			if level := tone(sound, 440); level < 0.04 {
+				t.Errorf("the 440 Hz tone is missing: level %.5f", level)
+			}
 			if worst, usual := seams(sound, 440); worst > 6*usual {
 				t.Errorf("there is a click: %.5f, usually %.5f", worst, usual)
 			}
@@ -1011,7 +1014,15 @@ func TestBeginningWithAnyPiece(t *testing.T) {
 		for _, n := range one.names {
 			tstest.Decodes(t, listing{names: []string{n}}.read(t, rd), name+" "+n)
 		}
-		if !slices.Equal(shown(t, one.read(t, rd)), shown(t, l.read(t, tv))) {
+		out := one.read(t, rd)
+		tstest.Decodes(t, out, name+" across original and converted pieces")
+		d := ts.NewDemuxer(&reading{fn: func(*ts.Program, *ts.Unit) {}})
+		d.Write(out)
+		d.Flush()
+		if _, lost := d.Damage(); lost != 0 {
+			t.Errorf("%s: %d holes in continuity counters", name, lost)
+		}
+		if !slices.Equal(shown(t, out), shown(t, l.read(t, tv))) {
 			t.Errorf("%s shows other pictures", name)
 		}
 		if rd.Path() != "as is" {

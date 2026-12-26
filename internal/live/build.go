@@ -42,6 +42,15 @@ func (p parts) takes(own *ts.Program, u *ts.Unit) bool {
 	return true
 }
 
+// note keeps the counters of tracks that may go out untouched next time. A converted voice
+// has its own counters throughout, even across silence where the original has no packets.
+func (p parts) note(cc ts.Continuity, u *ts.Unit) {
+	if u.Kind == ts.Clock || u.Kind == ts.Audio && p.sung != nil && !p.s.in.common() {
+		return
+	}
+	cc.Note(u)
+}
+
 // made says that the picture is a rendition.
 func (p parts) made() bool { return p.picture != "" && p.picture != p.s.path() }
 
@@ -71,33 +80,29 @@ func (v *sung) chunks(pid uint16) []chunk {
 
 // stream puts the parts into a transport stream like the one they came from, with its PIDs.
 func (p parts) stream() ([]byte, error) {
+	cc := ts.Continuity{}
 	var own *ts.Program
 	var beside []chunk // what is not in the file of the picture
 	var b []byte
 	var err error
 	if p.made() || p.picture == "" {
-		if own, beside, err = p.beside(); err != nil {
+		if own, beside, err = p.beside(cc); err != nil {
 			return nil, err
 		}
 	}
 	switch {
 	case p.picture != "":
-		if b, err = p.withPicture(own, beside); err != nil {
+		if b, err = p.withPicture(own, beside, cc); err != nil {
 			return nil, err
 		}
 	case own != nil:
 		prog := p.program(own)
 		b = soundOnly(p.sing(prog, beside), prog.Audio)
 	}
-	if len(b) == 0 {
+	if len(b) < 2*ts.PacketSize {
 		return nil, errors.New("live: a segment without anything in it")
 	}
-	// The next one begins where this one ends, as the format wants it within a stretch.
-	if len(b) >= 2*ts.PacketSize {
-		b = ts.Even(b, 0, ts.Packet(b[ts.PacketSize:]).PID())
-	}
-	ts.Renumber(b, map[uint16]uint8{})
-	return b, nil
+	return cc.Join(b, 0, ts.Packet(b[ts.PacketSize:]).PID()), nil
 }
 
 // program is what the tables of the parts say, made from those of the segment.
@@ -134,9 +139,10 @@ func (p parts) sing(prog *ts.Program, beside []chunk) []chunk {
 }
 
 // beside reads what a segment has beside its picture, as far as it is wanted.
-func (p parts) beside() (prog *ts.Program, out []chunk, err error) {
+func (p parts) beside(cc ts.Continuity) (prog *ts.Program, out []chunk, err error) {
 	lift, last := int64(ts.NoTime), int64(0)
 	err = units(p.s.path(), func(q *ts.Program, u *ts.Unit) {
+		p.note(cc, u)
 		prog = q
 		if lift == ts.NoTime && u.PTS != ts.NoTime {
 			lift = p.s.lifted(u.PTS)
@@ -153,7 +159,7 @@ func (p parts) beside() (prog *ts.Program, out []chunk, err error) {
 
 // withPicture deals out what is beside the picture among the pictures. own are the tables of the segment, nil
 // when the pictures come from its own file, which has them.
-func (p parts) withPicture(own *ts.Program, beside []chunk) ([]byte, error) {
+func (p parts) withPicture(own *ts.Program, beside []chunk, cc ts.Continuity) ([]byte, error) {
 	var b []byte
 	var prog *ts.Program
 	lift := int64(ts.NoTime) // from the times in this file to the stream's own
@@ -169,6 +175,8 @@ func (p parts) withPicture(own *ts.Program, beside []chunk) ([]byte, error) {
 		}
 		if p.made() {
 			ts.SetPID(u.Raw, prog.Video.PID) // there is nothing else in it
+		} else {
+			p.note(cc, u)
 		}
 		if b == nil {
 			b = append(make([]byte, 0, 4<<20), prog.Whole()...)
