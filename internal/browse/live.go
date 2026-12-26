@@ -377,6 +377,43 @@ func (b *Browse) Guide(ctx context.Context, who model.Viewer, q GuideAsk) (*api.
 	return out, nil
 }
 
+// What one copy of the guide may hold. It is for the lineup somebody zaps through, kept on a
+// small box: a few hundred channels for two days. Listings of thousands of channels would take
+// the box's memory and seconds of the server; the whole house is read a page at a time.
+const (
+	syncHours    = 24
+	syncChannels = 1000
+	syncCells    = 24_000 // channels times hours: 500 channels for two days
+)
+
+// Sync is a list and all its listings in a window.
+func (b *Browse) Sync(ctx context.Context, who model.Viewer, q GuideAsk) (*api.GuideSync, error) {
+	v, err := b.view(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	q.Scope = cmp.Or(q.Scope, "mine")
+	if q.Hours <= 0 {
+		q.Hours = syncHours
+	}
+	if q.Hours > guideLong {
+		return nil, tooMuch(fmt.Sprintf("A copy of the guide is for %d hours at most.", guideLong))
+	}
+	list, _, err := v.listed(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	if most := min(syncChannels, int(syncCells/q.Hours)); len(list) > most {
+		return nil, tooMuch(fmt.Sprintf("That list has %d channels, and a copy of the guide for so many hours holds %d at most. Take a smaller list or fewer hours.", len(list), most))
+	}
+	if q.From == 0 {
+		q.From = v.now - v.now%1800
+	}
+	out := &api.GuideSync{Scope: q.Scope, From: q.From, To: q.From + int64(q.Hours*3600)}
+	out.Channels, out.Rows = v.rows(list, out.From, out.To)
+	return out, nil
+}
+
 // rows are the guide's channels and what each shows in a window.
 func (v *view) rows(list []int32, from, to int64) ([]api.GuideChannel, [][]model.Program) {
 	channels := make([]api.GuideChannel, len(list))

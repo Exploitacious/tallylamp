@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"runtime"
@@ -140,6 +142,68 @@ func BenchmarkBigLineup(b *testing.B) {
 		}},
 	} {
 		b.Run(c.name, func(b *testing.B) { timed(b, h, c.name, c.path) })
+	}
+}
+
+// BenchmarkGuideCopy measures a screen taking the everyday lineup with a day of listings:
+// the bytes over the wire and plain, and the time, also when nothing changed.
+func BenchmarkGuideCopy(b *testing.B) {
+	if testing.Short() {
+		b.Skip("builds a house of 10,000 channels")
+	}
+	h, err := newBigLineup(b.TempDir())
+	if err != nil {
+		b.Fatal(err)
+	}
+	path := "/api/guide/sync?hours=24&scope=" + url.QueryEscape("group:"+everydayGroup)
+	ask := func(more string, gzipped bool) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path+more, nil)
+		r.RemoteAddr, r.Host = "192.168.1.20:5000", "tallylamp.local"
+		r.AddCookie(&http.Cookie{Name: auth.CookieName, Value: h.token})
+		if gzipped {
+			r.Header.Set("Accept-Encoding", "gzip")
+		}
+		rec := httptest.NewRecorder()
+		h.srv.ServeHTTP(rec, r)
+		return rec
+	}
+	plain := ask("", false)
+	var g api.GuideSync
+	if err := json.Unmarshal(plain.Body.Bytes(), &g); err != nil || plain.Code != http.StatusOK {
+		b.Fatalf("%d %v", plain.Code, err)
+	}
+	programs := 0
+	for _, row := range g.Rows {
+		programs += len(row)
+	}
+	if len(g.Channels) != everydayLot {
+		b.Fatalf("%d channels", len(g.Channels))
+	}
+	b.Logf("%d channels, %d programs, %d KB plain, %d KB gzipped", len(g.Channels), programs, plain.Body.Len()>>10, ask("", true).Body.Len()>>10)
+	for _, c := range []struct {
+		name, more string
+		status     int
+	}{{"whole", "", http.StatusOK}, {"unchanged", "&since=" + g.Tag, http.StatusNotModified}} {
+		b.Run(c.name, func(b *testing.B) {
+			runtime.LockOSThread()
+			defer runtime.UnlockOSThread()
+			var took, wall []time.Duration
+			size := 0
+			for b.Loop() {
+				at, busy := time.Now(), worked()
+				rec := ask(c.more, true)
+				took, wall = append(took, worked()-busy), append(wall, time.Since(at))
+				if rec.Code != c.status {
+					b.Fatalf("%d", rec.Code)
+				}
+				size += rec.Body.Len()
+			}
+			slices.Sort(took)
+			slices.Sort(wall)
+			b.ReportMetric(float64(took[len(took)/2].Microseconds())/1000, "cpu-p50-ms")
+			b.ReportMetric(float64(wall[len(wall)/2].Microseconds())/1000, "wall-p50-ms")
+			b.ReportMetric(float64(size)/float64(b.N)/1024, "KB")
+		})
 	}
 }
 

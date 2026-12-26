@@ -458,6 +458,10 @@ func gone(what string) error {
 	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " isn't here anymore."}
 }
 
+func tooMuch(message string) error {
+	return &api.Fail{Status: http.StatusUnprocessableEntity, Code: "too_large", Message: message}
+}
+
 func bad(message string) error {
 	return &api.Fail{Status: http.StatusBadRequest, Code: "bad_request", Message: message}
 }

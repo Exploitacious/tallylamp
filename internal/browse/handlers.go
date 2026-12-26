@@ -25,6 +25,19 @@ func (b *Browse) Routes(s *api.Server) {
 	s.Handle("GET /api/hidden", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return answer(w, r)(b.Hidden(r.Context(), who.Viewer()))
 	})
+	s.Handle("GET /api/guide/sync", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
+		q := params{r: r}
+		ask := GuideAsk{Scope: q.text("scope"), From: int64(q.whole("from")), Hours: q.number("hours"), Sort: q.text("sort"), All: q.yes("all")}
+		since := q.text("since")
+		if q.err != nil {
+			return q.err
+		}
+		g, err := b.Sync(r.Context(), who.Viewer(), ask)
+		if err != nil {
+			return err
+		}
+		return api.WriteSync(w, r, since, g)
+	})
 	s.Handle("GET /api/guide", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		q := params{r: r}
 		ask := GuideAsk{Scope: q.text("scope"), Offset: q.whole("offset"), Limit: q.whole("limit"), From: int64(q.whole("from")), Hours: q.number("hours"), Words: q.text("q"),

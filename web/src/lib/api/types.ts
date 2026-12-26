@@ -384,6 +384,21 @@ export interface Scope {
   keys?: string[]; // a person's own lists, from /api/lists and /api/library: the channels in order
 }
 /**
+ * GuideSync is GET /api/guide/sync?scope&from&hours&since: a whole list with its listings in
+ * one answer, for a screen to keep a copy of. Rows[i] belongs to Channels[i].
+ */
+export interface GuideSync {
+  /**
+   * Tag names what this answer says. Sent back as since=, an unchanged one is a 304.
+   */
+  tag: string;
+  scope: string;
+  from: number /* int64 */;
+  to: number /* int64 */;
+  channels: GuideChannel[];
+  rows: model.Program[][];
+}
+/**
  * Hidden is GET /api/hidden: what this person hid. DELETE /api/hidden/{key} brings one back.
  */
 export interface Hidden {

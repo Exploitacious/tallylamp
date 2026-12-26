@@ -21,6 +21,7 @@
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
 | GET `/api/guide` P | scope, offset, limit, from, hours, q, sort, all | GuideWindow |
+| GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | | ChannelDetail |
 | GET `/api/channels/{key}/program` P | start | ProgramDetail |
 | PUT, DELETE `/api/channels/{key}/first` A | FirstVariant | 204; the variant that is tried first |
@@ -152,6 +153,9 @@ Browsing, in detail:
 - The scope `all` is every channel of the house in number order, but for event slots and channels for adults. Like every list of the house's own (the lineup,
   genres, countries, the provider's groups), it leaves out what the person hid and, but for the groups, channels in languages they do not follow; `all=1`
   has them too, and `held` says how many are left out without it. Favorites, their lists, `hidden` and `other-languages` are as they are.
+- `/api/guide/sync` is the same lists and listings without pages, for a copy on a box: `scope` defaults to `mine`, `from` to the last half hour, `hours`
+  to 24. It holds 48 hours at most, 1,000 channels, and 500 of them for two days (channels times hours at most 24,000); more is 422 `too_large`. The answer's
+  `tag` names what it says: `since=<tag>` (or `If-None-Match`) gets 304 with no body while nothing in it changed. Descriptions are not in it.
 - `sort` is `number` (the default: the order the list has as it is, which for `all` is by number and for the lineup its own), `name`, `provider` (as the
   provider lists them), `added` (newest first, by when the provider added them) or `watched` (this person's watching in the last year, most first, the rest
   in the list's own order; up to ten minutes old). Favorites and their lists keep the order they were put in whatever `sort` says. Another word is 400.

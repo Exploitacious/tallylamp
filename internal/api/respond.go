@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -127,14 +128,45 @@ func etag(b []byte) string {
 	return hex.EncodeToString(h[:12])
 }
 
+// WriteSync answers with a copy of the guide and names it by what it says. Somebody who has
+// that one already (since, or If-None-Match) gets a 304 instead.
+func WriteSync(w http.ResponseWriter, r *http.Request, since string, g *GuideSync) error {
+	// The tag is left out of what it is made from: the field here hides the one of GuideSync.
+	b, err := json.Marshal(struct {
+		*GuideSync
+		Tag string `json:"tag,omitempty"`
+	}{GuideSync: g})
+	if err != nil {
+		return err
+	}
+	tag := etag(b)
+	if since == tag {
+		h := w.Header()
+		h.Set("ETag", `"`+tag+`"`)
+		h.Set("Cache-Control", "private, no-cache")
+		h.Add("Vary", "Accept-Encoding")
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	// b is an object with fields, so this puts the tag in front of them.
+	b = append([]byte(`{"tag":"`+tag+`",`), b[1:]...)
+	writeBody(w, r, http.StatusOK, "application/json; charset=utf-8", b, tag)
+	return nil
+}
+
 // WriteBody answers with bytes: compressed when it pays, with an ETag on reads.
 func WriteBody(w http.ResponseWriter, r *http.Request, status int, contentType string, body []byte) {
+	writeBody(w, r, status, contentType, body, "")
+}
+
+// writeBody is WriteBody for an answer that may be named already; "" names it by its bytes.
+func writeBody(w http.ResponseWriter, r *http.Request, status int, contentType string, body []byte, tag string) {
 	h := w.Header()
 	h.Set("Content-Type", contentType)
 	h.Add("Vary", "Accept-Encoding")
 	compress := len(body) >= compressMin && accepts(r, "gzip")
 	if status == http.StatusOK && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
-		tag := etag(body)
+		tag := cmp.Or(tag, etag(body))
 		if compress {
 			h.Set("ETag", `"`+tag+`-gz"`)
 		} else {

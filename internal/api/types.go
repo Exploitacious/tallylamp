@@ -351,6 +351,18 @@ type Scope struct {
 	Keys  []string  `json:"keys,omitempty"` // a person's own lists, from /api/lists and /api/library: the channels in order
 }
 
+// GuideSync is GET /api/guide/sync?scope&from&hours&since: a whole list with its listings in
+// one answer, for a screen to keep a copy of. Rows[i] belongs to Channels[i].
+type GuideSync struct {
+	// Tag names what this answer says. Sent back as since=, an unchanged one is a 304.
+	Tag      string            `json:"tag"`
+	Scope    string            `json:"scope"`
+	From     int64             `json:"from"`
+	To       int64             `json:"to"`
+	Channels []GuideChannel    `json:"channels"`
+	Rows     [][]model.Program `json:"rows"`
+}
+
 // Hidden is GET /api/hidden: what this person hid. DELETE /api/hidden/{key} brings one back.
 type Hidden struct {
 	Channels []Card        `json:"channels"` // by number; one the lists have lost has only its key and name

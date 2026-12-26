@@ -53,6 +53,7 @@ var Routes = []Rule{
 
 	{"GET /api/scopes", NeedProfile},
 	{"GET /api/guide", NeedProfile},
+	{"GET /api/guide/sync", NeedProfile},
 	{"GET /api/channels/{key}", NeedProfile},
 	{"GET /api/channels/{key}/program", NeedProfile},
 	{"POST /api/channels/regroup", NeedAdult},
