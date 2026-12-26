@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { api, data, invalidate, notices, type Card, type ChannelDetail } from '../lib/api';
+  import { data, invalidate, notices, type Card, type ChannelDetail } from '../lib/api';
   import { Button, EmptyState, Field, Plate, Sheet } from '../lib/ui';
   import { router } from '../router';
+  import { later } from '../lib/api/later';
 
   /** A correction: this channel is another one we did not recognize. Its rows move there. */
   interface Props {
@@ -34,7 +35,7 @@
     busy = true;
     try {
       for (const v of c.channel.variants)
-        await api.regroup('channels', { source: v.source, verb: 'join', key: to.key });
+        await later.regroup('channels', { source: v.source, verb: 'join', key: to.key });
       invalidate('channel', 'guide', 'scopes', 'home', 'library', 'search');
       notices.say(`${c.card.title} is now part of ${to.title}.`, { kind: 'good' });
       open = false;

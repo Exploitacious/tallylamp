@@ -7,11 +7,12 @@
   import { look } from '../../lib/look.svelte';
   import { KeyHint, Progress, Wordmark } from '../../lib/ui';
   import Item from './Item.svelte';
+  import { later } from '../../lib/api/later';
 
   let version = $state<string>();
   $effect(() => {
     // Only a name on a page: without it the build still says which one this is.
-    api.health().then(
+    later.health().then(
       (h) => (version = h.version),
       () => (version = undefined),
     );

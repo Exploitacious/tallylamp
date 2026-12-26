@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api, ApiError, session } from '../lib/api';
+  import { ApiError, session } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { place } from '../lib/format/time';
   import { screenKind } from '../lib/screen';
   import { Button, Qr } from '../lib/ui';
+  import { later } from '../lib/api/later';
 
   /**
    * A code this screen shows and somebody who is already in lets through from a phone. A code lives five minutes; while this
@@ -35,7 +36,7 @@
     spent = false;
     pair = undefined;
     try {
-      const p = await api.pair({ screen: name, kind: screenKind() });
+      const p = await later.pair({ screen: name, kind: screenKind() });
       if (!alive) return;
       pair = p;
       poll();
@@ -48,7 +49,7 @@
     timer = setTimeout(async () => {
       if (!alive || !pair) return;
       try {
-        const { state } = await api.pairState(pair.secret, { deadline: 8000 });
+        const { state } = await later.pairState(pair.secret, { deadline: 8000 });
         if (!alive) return;
         problem = undefined;
         if (state === 'approved') return void (await session.refresh());

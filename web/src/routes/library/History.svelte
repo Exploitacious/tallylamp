@@ -8,6 +8,7 @@
   import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton } from '../../lib/ui';
   import { byDay, lastWeek, weekIsShort } from './days';
   import Head from './Head.svelte';
+  import { later } from '../../lib/api/later';
 
   const newest = data.history();
   /** Everything older than the newest page. */
@@ -74,14 +75,14 @@
     marks.remove({
       id: `history/${h.id}`,
       say: `${h.card.title} is out of your history.`,
-      send: (o) => api.forgetHistory(h.id, o),
+      send: (o) => later.forgetHistory(h.id, o),
       stale: ['history'],
     });
   }
   async function clear() {
     sure = false;
     try {
-      await api.forgetHistory();
+      await later.forgetHistory();
       older = [];
       more = false;
       newest.patch(() => ({ items: [], more: false }));

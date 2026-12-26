@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
-  import { data, house, marks, session, type Home, type Row } from '../lib/api';
+  import { onMount, tick, untrack } from 'svelte';
+  import { data, house, marks, session, type Card, type Home, type Row } from '../lib/api';
   import { look, starHint } from '../lib/look.svelte';
   import { clock } from '../lib/clock.svelte';
   import { outrun } from '../lib/format/onair';
   import { ago, midway } from '../lib/format/time';
+  import { recover } from '../lib/focus';
   import { afterFrame } from '../lib/quiet';
   import { Button, CardShelf, EmptyState, Skeleton } from '../lib/ui';
   import Lead from './home/Lead.svelte';
-  import { leadOf, steady } from './home/settle';
+  import { current, leadOf, steady } from './home/settle';
   import { router } from '../router';
 
   const answer = data.home();
@@ -18,7 +19,10 @@
   let page = $state<HTMLElement>();
   let from = answer.peek();
 
-  const gone = (key: string) => marks.removed(key) || marks.hidden(key) || marks.taste({ key }) === 'less';
+  const less = (key: string) => marks.taste({ key }) === 'less';
+  const gone = (key: string) => marks.removed(key) || marks.hidden(key) || less(key);
+  /** A card somebody has taken away, or whose film or show they have said no to. */
+  const away = (c: Card) => gone(c.key) || (!!c.about && less(c.about));
   /** Something to join that is not on anymore. */
   const over = (h: Home) => h.lead?.action === 'Join' && house.line.card?.key !== h.lead.card.key;
 
@@ -26,7 +30,11 @@
     const fresh = answer.data;
     if (!fresh || fresh === from) return;
     from = fresh;
-    untrack(() => (shown = touched && shown ? steady(shown, fresh, over(shown)) : fresh));
+    untrack(() => {
+      // A card or a whole row may go from under the focus: see recover.
+      if (page?.contains(document.activeElement)) void tick().then(recover);
+      shown = touched && shown ? steady(shown, fresh, over(shown), clock.now(), away) : fresh;
+    });
   });
   // Who has the line decides what leads.
   let line: string | undefined;
@@ -46,6 +54,12 @@
       )
     )
       void answer.refresh();
+    untrack(() => {
+      const left = shown && current(shown, now);
+      if (left === shown) return;
+      if (page?.contains(document.activeElement)) void tick().then(recover);
+      shown = left;
+    });
   });
   onMount(() => {
     // On the page itself: a press on the small player or a key for search says nothing about the rows.
@@ -81,7 +95,7 @@
   /** What leads is not said twice in the row right under it. */
   const rows = $derived(
     (shown?.rows ?? []).flatMap((r): Row[] => {
-      const cards = r.cards.filter((c) => !gone(c.key) && !(r.id === 'continue' && c.key === lead?.card.key));
+      const cards = r.cards.filter((c) => !away(c) && !(r.id === 'continue' && c.key === lead?.card.key));
       return cards.length ? [{ ...r, cards }] : [];
     }),
   );

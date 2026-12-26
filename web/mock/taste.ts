@@ -1,5 +1,7 @@
+import type { Program } from '../src/lib/api/model';
 import type { Card, Facet, Row, Taste } from '../src/lib/api/types';
-import { allFilms, allShows, findTitle, titleCard, type Built } from './catalog.ts';
+import { allFilms, allShows, eventCard, findTitle, inScope, schedule, titleCard, type Built } from './catalog.ts';
+import { now } from './clock.ts';
 import { follows } from './languages.ts';
 import { FILMS_BY_HAND, GENRES, SHOWS_BY_HAND } from './names.ts';
 import { slug } from './rand.ts';
@@ -87,6 +89,51 @@ export function pickRows(r: Room): Row[] {
     ]),
     row('because-2', 'Because you watched The Quiet Harbor', like('Drama', films.slice(60, 120)).slice(0, 20)),
   ];
+}
+
+/** What is on for them now and in the next hours: a game, films and shows with why, one started over. */
+export function onForYou(r: Room): Row {
+  const t = now();
+  const games = r.events().filter((e) => e.home && e.begins > t - 3600 && e.begins < t + 5 * 3600);
+  const game = games.find((e) => e.follow) ?? games.find((e) => e.state === 'soon');
+  const cards: Card[] = game
+    ? [{ ...eventCard(game), why: game.follow ? 'Your team' : `You watch ${game.league}` }]
+    : [];
+  const why = ['You watch this', 'Like Cold Harbor', 'You like crime', 'On your watchlist', 'Like Ninth Floor'];
+  const seen = new Set<string>();
+  const films = (c: { model: { hue: string } }) => Number(c.model.hue === 'film');
+  for (const c of inScope('mine', r.favorites, new Map()).sort((a, b) => films(b) - films(a))) {
+    if (cards.length === 12) break;
+    if (['news', 'sport', 'kids', 'music'].includes(c.model.hue)) continue;
+    const missed = (x: Program) => x.h === 'film' && t - x.s > 20 * 60;
+    const fits = (x: Program) =>
+      (!missed(x) || c.model.catchup > 0) && x.e - t > 900 && !seen.has(x.t) && !/News|Paid/.test(x.t);
+    const p = schedule(c, t, t + 4 * 3600).find((x) => fits(x) && (cards.length % 2 === 1 || x.s > t));
+    if (!p) continue;
+    seen.add(p.t);
+    const late = missed(p);
+    const key = c.model.key;
+    cards.push({
+      key,
+      kind: 'program',
+      title: p.t,
+      sub: c.model.name,
+      starts: p.s,
+      ends: p.e,
+      hue: p.h ?? c.model.hue,
+      why: `${late ? 'From the start. ' : ''}${why[cards.length % why.length]}`,
+      ...(p.s <= t
+        ? { on: { title: p.t, start: p.s, stop: p.e }, play: late ? { key, start: p.s, stop: p.e } : { key } }
+        : {}),
+    });
+  }
+  const hour = new Date(t * 1000).getHours();
+  return {
+    id: 'on-for-you',
+    title: hour >= 5 && hour < 16 ? 'On for you today' : 'On for you tonight',
+    shape: 'event',
+    cards,
+  };
 }
 
 export const TASTE: Route[] = [

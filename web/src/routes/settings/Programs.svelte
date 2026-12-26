@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { api, ApiError, BASE, notices, type AccessToken } from '../../lib/api';
+  import { ApiError, BASE, notices, type AccessToken } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
   import { Button, Field, IconButton, Select, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
+  import { later } from '../../lib/api/later';
 
   /** Keys an adult gives to other programs of the house. A key is shown once, right after it was made. */
   let keys = $state.raw<AccessToken[]>();
@@ -11,14 +12,14 @@
   let name = $state('');
   let scope = $state('read');
   let busy = $state(false);
-  const read = () => api.tokens().then((k) => (keys = k), notices.fail);
+  const read = () => later.tokens().then((k) => (keys = k), notices.fail);
   $effect(() => void read());
 
   async function make(e: SubmitEvent) {
     e.preventDefault();
     busy = true;
     try {
-      made = await api.addToken(name.trim(), scope);
+      made = await later.addToken(name.trim(), scope);
       name = '';
       await read();
     } catch (err) {
@@ -38,7 +39,7 @@
   }
   async function drop(k: AccessToken) {
     try {
-      await api.removeToken(k.id);
+      await later.removeToken(k.id);
       if (made?.id === k.id) made = undefined;
       await read();
       notices.say(`${k.name} can't use its key anymore.`, { kind: 'good' });

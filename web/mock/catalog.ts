@@ -809,7 +809,7 @@ export function eventCard(e: EventCard): Card {
     title: e.title,
     sub: e.league,
     hue: e.hue,
-    ...(e.begins ? { starts: e.begins } : {}),
+    ...(e.begins ? { starts: e.begins, ends: e.ends } : {}),
     ...(e.state === 'live' ? { on: { title: e.title, start: e.begins, stop: e.ends } } : {}),
     play: { key: e.key },
   };

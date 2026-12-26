@@ -166,8 +166,9 @@ type picks struct {
 	index *taste.Index // everything that may be recommended
 	at    []int32      // and where each is, in Titles.All
 
-	mu   sync.Mutex
-	like map[string][]int32 // by title key
+	mu       sync.Mutex
+	like     map[string][]int32 // by title key
+	programs map[named]nameOf   // what titles in the guide stand for
 }
 
 // alike lists the titles most like one, for people of the same languages and
@@ -691,10 +692,10 @@ func (v *view) onTV(t *model.Title) []api.Card {
 	return v.airings(t.Name, tvShown, func(i int, p model.Program) bool { return fits(t.Kind, p, &v.s.Live.Channels[i]) && sameYear(t, p) })
 }
 
-// sameYear tells two films of one name apart where the guide says when one was made. A
-// show's year is the episode's in some guides, so it proves nothing.
+// sameYear tells two of one name apart where the guide says when one was made. A show's year is the episode's in
+// some guides, so of a show only a year from before it began proves anything.
 func sameYear(t *model.Title, p model.Program) bool {
-	return t.Kind != model.Film || t.Year == 0 || p.Year == 0 || max(t.Year-p.Year, p.Year-t.Year) <= 1
+	return t.Year == 0 || p.Year == 0 || p.Year >= t.Year-1 && (t.Kind != model.Film || p.Year <= t.Year+1)
 }
 
 // inLibrary finds the film or show a program is, by place in Titles.All.

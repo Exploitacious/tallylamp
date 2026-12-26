@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import PairCode from '../frame/PairCode.svelte';
-  import { api, ApiError, session } from '../lib/api';
+  import { ApiError, session } from '../lib/api';
   import { focusFirst, keys } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { screenKind, screenName } from '../lib/screen';
   import { Button, Field, Wordmark } from '../lib/ui';
   import NoticeHost from '../lib/ui/NoticeHost.svelte';
+  import { later } from '../lib/api/later';
 
   // Nobody types a password with four arrows if they can help it: a TV shows a code first, everything else asks.
   let way = $state<'password' | 'code'>(look.tv ? 'code' : 'password');
@@ -24,7 +25,7 @@
     busy = true;
     wrong = undefined;
     try {
-      session.apply(await api.signIn({ password, screen: name.trim() || screenName(), kind: screenKind() }));
+      session.apply(await later.signIn({ password, screen: name.trim() || screenName(), kind: screenKind() }));
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       wrong = err.message;

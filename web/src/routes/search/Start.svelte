@@ -27,7 +27,8 @@
 
   /** Things that work, taken from what this house really has. */
   const tries = $derived.by((): { q: string; say: string }[] => {
-    const game = row('tonight')[0];
+    // A followed team's game stands in the row of what is on for them, not among the others.
+    const game = [...row('on-for-you'), ...row('tonight')].find((c) => c.kind === 'event');
     const side = game && viewEvent(game).sides?.[0];
     const film = row('new-films').find((c) => c.title.split(' ').length > 2);
     const word = film?.title.split(/\s+/).slice(-1)[0]?.toLowerCase();

@@ -1,7 +1,8 @@
 <script lang="ts" module>
   import type { Card, EventCard } from '../api';
+  import { cardId } from '../format/onair';
 
-  /** An event from the Events page, or the smaller card a shelf carries. */
+  /** An event from the Events page, or the card a shelf carries: a game, or a program that is on beside the games. */
   export type EventLike = EventCard | Card;
   const full = (e: EventLike): e is EventCard => 'feeds' in e;
 
@@ -32,12 +33,12 @@
         follow: e.follow ?? false,
       };
     }
-    const sides = / (?:at|vs\.?|v) /i.test(e.title) ? e.title.split(/ (?:at|vs\.?|v) /i, 2) : null;
+    const [away, home] = e.kind === 'event' ? e.title.split(/ (?:at|vs\.?|v) /i, 2) : [];
     return {
-      key: e.key,
+      key: cardId(e),
       title: e.title,
       league: e.sub ?? '',
-      sides: sides && sides[0] && sides[1] ? [sides[0], sides[1]] : null,
+      sides: away && home ? [away, home] : null,
       begins: e.on?.start ?? e.starts ?? 0,
       ends: e.on?.stop ?? 0,
       hue: e.hue ?? 'sport',
@@ -49,10 +50,10 @@
 </script>
 
 <script lang="ts">
-  import { eventHref, eventMenu, eventPress } from '../actions';
+  import { cardHref, cardMenu, cardPress, eventHref, eventMenu, eventPress } from '../actions';
   import { marks, session } from '../api';
   import { clock } from '../clock.svelte';
-  import { around, clockTime, daysBetween, when } from '../format/time';
+  import { around, clockTime } from '../format/time';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import { contextMenu, menu as menus, type MenuItems } from './menu.svelte';
@@ -77,14 +78,10 @@
     if (!v.begins) return 'No time given';
     if (live) return `Started ${clockTime(v.begins, h24)}`;
     if (over) return 'Over';
-    return v.begins - now < 90 * 60
-      ? around(v.begins, now, h24)
-      : daysBetween(now, v.begins) === 0
-        ? clockTime(v.begins, h24)
-        : when(v.begins, now, h24);
+    return around(v.begins, now, h24);
   });
   const follow = $derived(v.team ? marks.followed(v.team, v.follow) : v.follow);
-  const items = () => menu?.() ?? eventMenu(v, live);
+  const items = () => menu?.() ?? (full(event) ? eventMenu(v, live) : cardMenu(event));
   /** Made when a mouse first comes near. */
   let near = $state(false);
   const reminded = $derived(marks.reminded(v.key, 'reminder' in event ? event.reminder : false));
@@ -98,8 +95,8 @@
 >
   <a
     class="tile art"
-    href={eventHref(v)}
-    onclick={(e) => (onpress ? onpress(e) : eventPress(v, live, e, full(event) ? undefined : event))}
+    href={full(event) ? eventHref(v) : cardHref(event)}
+    onclick={(e) => (onpress ? onpress(e) : full(event) ? eventPress(v, live, e) : cardPress(event, e))}
     data-item
     data-fk={v.key}
     {tabindex}
@@ -119,6 +116,7 @@
     {:else}
       <span class="sides t-head"><span class="cut-2">{v.title}</span></span>
     {/if}
+    {#if 'why' in event}<span class="t-small ink-2 cut">{event.why}</span>{/if}
   </a>
   {#if v.feeds.length > 1}
     <div class="choice">
@@ -200,6 +198,10 @@
   .sides {
     display: grid;
     min-width: 0;
+  }
+  /* On the reason why it is there, or at the bottom. */
+  .sides:not(:last-child) {
+    margin-top: auto;
   }
   /* The names stand on the feeds when there is a choice of them. */
   .wrap.feeds .tile {

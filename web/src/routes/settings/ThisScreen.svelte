@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { api, ApiError, house, notices, session } from '../../lib/api';
+  import { ApiError, house, notices, session } from '../../lib/api';
   import { look } from '../../lib/look.svelte';
   import { push, type Told } from '../../lib/push.svelte';
   import { Button, Field, Select, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
   import { trustOptions } from './trust';
+  import { later } from '../../lib/api/later';
 
   /** What belongs to this browser, whoever is looking at it. */
   const adult = $derived(!session.kid);
@@ -17,7 +18,7 @@
     if (!me) return;
     busy = true;
     try {
-      house.screens = await api.saveScreen(me.id, edit);
+      house.screens = await later.saveScreen(me.id, edit);
       name = undefined;
       if (edit.name) notices.say(`This screen is called ${edit.name} now.`, { kind: 'good' });
       if (edit.trust) await session.refresh(); // a kid's screen puts an adult off it

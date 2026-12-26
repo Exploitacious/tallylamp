@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { api, ApiError, notices, session, type SourceSettings } from '../../lib/api';
+  import { ApiError, notices, session, type SourceSettings } from '../../lib/api';
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Button, Field, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
+  import { later } from '../../lib/api/later';
 
   /**
    * Where everything comes from. Secrets are never sent back to the browser, so an empty box means "as it is". What the
@@ -33,7 +34,7 @@
   async function test() {
     busy = 'test';
     try {
-      const c = await api.setupTest(whole());
+      const c = await later.setupTest(whole());
       const counts = [
         [c.channels, 'channels'],
         [c.films, 'movies'],
@@ -62,7 +63,7 @@
   async function read() {
     busy = 'read';
     try {
-      await api.refreshCatalog();
+      await later.refreshCatalog();
       notices.say('Reading the lists again. You can go on watching.');
     } catch (err) {
       notices.fail(err);

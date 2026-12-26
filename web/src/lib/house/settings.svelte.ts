@@ -1,4 +1,5 @@
-import { api, ApiError, data, notices, type House } from '../api';
+import { ApiError, data, notices, type House } from '../api';
+import { later } from '../api/later';
 
 /**
  * The household's settings, changed one thing at a time: shown at once, sent, and taken back with a sentence when the server
@@ -23,7 +24,7 @@ class HouseSettings {
     this.#over = { ...this.#over, ...change };
     this.saving = true;
     try {
-      const saved = await api.saveHouse(change);
+      const saved = await later.saveHouse(change);
       if (turn === this.#turn) {
         this.answer.patch(() => saved);
         this.#over = {};

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { api, ApiError, invalidate, session } from '../lib/api';
+  import { ApiError, invalidate, session } from '../lib/api';
   import { Button, EmptyState, Field, Icon } from '../lib/ui';
   import { router } from '../router';
+  import { later } from '../lib/api/later';
 
   /** Where a code scanned off a new screen leads: an adult looks at both and lets it in. */
   const clean = (s: string) =>
@@ -21,7 +22,7 @@
     busy = true;
     wrong = undefined;
     try {
-      await api.pairApprove(code);
+      await later.pairApprove(code);
       done = true;
       invalidate('screens');
     } catch (err) {

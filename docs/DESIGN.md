@@ -93,7 +93,8 @@ Home and in the house sheet: "What is this TV?", with three usual answers, one's
 1. **The lead**, one, never a carousel. Desktop: a 21:9 stage, at most 420 px tall, wide art on the right two thirds, text on glass at the left: reason ("On in the living room"), title in `display`, one line of facts, two lines of plot, a primary button that says what will happen ("Join", "Resume, 41 min left", "Play S2 E5", "Watch KXYZ"), and one secondary. The primary button has focus on open; its ring shows from the first key on (on a TV at once), so a mouse sees none.
 2. **Channels you watch**: tiles 236 by 132. Logo plate, what is on, time left as a thin bar in the channel's bar color. A star on each: always there for a finger, under the pointer for a mouse. This row is first when the lead is not a channel.
 3. **Continue watching** (movies, episodes, recordings, a game left on the reel). Wide stills, progress, "S2 E4, 18 min left", a menu with Remove and Mark watched.
-4. **Tonight**: event tiles for followed teams and big leagues with start times, live ones first.
+4. **On for you tonight** (from five in the morning to four in the afternoon "today"): what is on TV for this person now and in the next hours, films, shows and games in one row of event tiles. Top left is the channel or the league, top right the hour, and under the title why it is there ("You watch this", "Like Survivor"). Pressing plays what is on; what is still to come opens its menu.
+   **Games tonight**: event tiles for followed teams and big leagues with start times, live ones first. A game is in one of the two rows, never in both.
 5. **In the house**: everything that plays without the line. Hidden when empty.
 6. **New movies**, **New episodes of your shows**, **From your watchlist**, then genre rows in the person's language.
 
@@ -113,7 +114,9 @@ from an old answer for longer than a second, and not at all when it is older tha
 
 **Keeping still.** The page opens on the last answer. The first new one may change it; from the moment somebody touches the page only words,
 progress and removals change, and anything new waits at the end of its row. The lead gives way only when it is no longer true, such as a
-channel to join that has stopped.
+channel to join that has stopped. "On for you" is dealt anew by every answer, so a card that a new deal leaves out stays until it is over,
+unless it was hidden or refused; one that was offered from the start goes with that offer. When what has the focus goes, the nearest thing
+takes it.
 
 ## Search
 

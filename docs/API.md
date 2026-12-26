@@ -165,8 +165,12 @@ Browsing, in detail:
 - `/api/search`: the group with the best answer comes first. `people` holds the titles of the best matching person, not people.
 - A `Card.progress` is there only when there is a place to go on from; the app does not judge it again.
 - `DELETE /api/progress/{key}` on an episode also stops offering the show's next one until more of it is watched.
-- `Prefs.homeRows` orders the rows of Home by id; `-tonight` takes one away; rows not named follow in the usual order. Row ids: `favorites`, `continue`, `tonight`,
+- `Prefs.homeRows` orders the rows of Home by id; `-tonight` takes one away; rows not named follow in the usual order. Row ids: `favorites`, `continue`, `on-for-you`, `tonight`,
   `in-house`, `picked`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `because-2`, `genre-<slug>`.
+- The row `on-for-you` has cards of kind `event` and `program`, in the shape `event`. All have `why`. The `key` of a program is that of its channel, and there may be two programs of one channel: tell them apart by `key` and `starts`.
+  `play` is there when it is on. When `play` has `start` and `stop`, pressing it starts the program over, and `why` begins with "From the start." A game in this row is not in `tonight`.
+  `ends` is when the card is over (events and programs): a screen keeps a card a newer answer leaves out until then. `about` on a program is the key of the film or show that is on, where the server knows it: what was said of
+  that title is said of the card.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
 - `House.ear` (read only) says in a sentence why the server cannot listen at night to films whose files name no language; empty when it can. What it found is in a copy's `facts.ear`: `heard` (a language), `sure`
   (at two places or more), `shown` (subtitles burned into the picture), `text` (other words there).
