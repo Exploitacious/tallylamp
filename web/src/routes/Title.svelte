@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { play } from '../lib/actions';
-  import { api, data, invalidate, marks, notices, session, type Card } from '../lib/api';
+  import { data, invalidate, marks, notices, session, type Card } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { beforeWords } from '../lib/format/before';
   import { around, left } from '../lib/format/time';
@@ -14,6 +14,7 @@
   import Episodes from './titles/Episodes.svelte';
   import HouseLine from './titles/HouseLine.svelte';
   import Stage from './titles/Stage.svelte';
+  import { later } from '../lib/api/later';
 
   /** A link to an episode opens its show. */
   const asked = () => (router.match?.params.key ?? '').split('/')[0]!;
@@ -91,7 +92,7 @@
   async function other(source: string) {
     if (!t) return;
     try {
-      await api.pickCopy(t.title.key, source);
+      await later.pickCopy(t.title.key, source);
       invalidate(`title/${t.title.key}`);
       start();
     } catch (err) {

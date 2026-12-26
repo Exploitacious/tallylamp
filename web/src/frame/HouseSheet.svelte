@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, house, notices, session, type Screen } from '../lib/api';
+  import { house, notices, session, type Screen } from '../lib/api';
   import { joinLine, play, watchHref } from '../lib/actions';
   import { router } from '../router';
   import { clock } from '../lib/clock.svelte';
@@ -9,6 +9,7 @@
   import NameDevice from './NameDevice.svelte';
   import Taken from './Taken.svelte';
   import { lampOf } from './words';
+  import { later } from '../lib/api/later';
 
   interface Props {
     open: boolean;
@@ -28,8 +29,8 @@
 
   const KIND: Record<string, IconName> = { tv: 'tv', phone: 'phone', tablet: 'tablet', desktop: 'desktop' };
   function control(s: Screen, at: Element) {
-    const send = (c: Parameters<typeof api.command>[1]) => () =>
-      void api.command(s.id, c).catch((e: unknown) => notices.fail(e));
+    const send = (c: Parameters<typeof later.command>[1]) => () =>
+      void later.command(s.id, c).catch((e: unknown) => notices.fail(e));
     menu.open(
       [
         s.playing && { label: 'Play or pause', icon: 'pause', run: send({ do: 'toggle' }) },

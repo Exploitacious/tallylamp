@@ -1,6 +1,5 @@
 import { play, playCard, startOver } from '../../lib/actions';
 import {
-  api,
   invalidate,
   marks,
   notices,
@@ -14,6 +13,7 @@ import { span } from '../../lib/format/time';
 import { ask } from '../../lib/series/ask';
 import type { MenuItems } from '../../lib/ui';
 import { batches, idOf } from './batches.svelte';
+import { later } from '../../lib/api/later';
 
 export { idOf, isGone } from './batches.svelte';
 
@@ -38,7 +38,7 @@ export function remove(r: Recording): void {
         : r.state === 'missed'
           ? `${what} is off the list.`
           : `The recording of ${what} is deleted.`,
-    send: (o) => api.removeRecording(r.id, o),
+    send: (o) => later.removeRecording(r.id, o),
     stale: STALE,
   });
 }
@@ -50,7 +50,7 @@ export function removeAll(list: Recording[], what: string): void {
     id,
     say: `${list.length === 1 ? 'One episode' : `${list.length} episodes`} of ${what} ${list.length === 1 ? 'is' : 'are'} deleted.`,
     send: async (o) => {
-      for (const r of list) await api.removeRecording(r.id, o);
+      for (const r of list) await later.removeRecording(r.id, o);
     },
     stale: STALE,
   });
@@ -68,14 +68,14 @@ export function endSeries(s: Series): void {
   marks.remove({
     id: `series/${s.id}`,
     say: `New episodes of ${s.title} are not recorded anymore. What is here stays.`,
-    send: (o) => api.endSeries(s.id, o),
+    send: (o) => later.endSeries(s.id, o),
     stale: STALE,
   });
 }
 
 async function change(r: Recording, what: Partial<RecordRequest>, say: string): Promise<void> {
   try {
-    await api.saveRecording(r.id, {
+    await later.saveRecording(r.id, {
       channel: r.channel,
       start: r.start,
       stop: r.stop,
@@ -94,7 +94,7 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
 }
 /** Ends it now, by the clock of the house. What there is so far is kept. */
 export function stopNow(r: Recording): void {
-  api.stopRecording(r.id).then(
+  later.stopRecording(r.id).then(
     ({ secs }) => {
       invalidate(...STALE);
       if (secs) notices.say(`Kept ${span(secs)} of ${r.card.title}.`, { kind: 'good' });

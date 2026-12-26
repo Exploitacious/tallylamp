@@ -71,7 +71,7 @@ func TestFiller(t *testing.T) {
 }
 
 // evenings is a house where a lot is on: films and shows that are in the library, on channels of its own.
-func evenings(t *testing.T) *world {
+func evenings(t *testing.T, more ...func(e *catalogtest.Engine)) *world {
 	return newWorld(t, func(e *catalogtest.Engine) {
 		for i, n := range []string{"HBO", "SHOWTIME", "STARZ", "AMC", "FX", "TNT", "TBS", "USA NETWORK", "BRAVO"} { // 9 to 17
 			e.Channel("USA | ENTERTAINMENT", "US - "+n+" HD", 0)
@@ -88,6 +88,9 @@ func evenings(t *testing.T) *world {
 		e.Entry(14, "Raft Island", "", evening.Add(30*time.Minute), evening.Add(150*time.Minute)) // a long one
 		e.Entry(15, "Paid Programming", "", evening.Add(-30*time.Minute), evening.Add(60*time.Minute))
 		e.Entry(16, "Something Nobody Knows", "", evening, evening.Add(60*time.Minute))
+		for _, add := range more {
+			add(e)
+		}
 	})
 }
 
@@ -139,6 +142,10 @@ func TestOnForYou(t *testing.T) {
 	if r.Title != "On for you tonight" || r.Cards[0].Title != "Raft Island" || r.Cards[0].Play != nil || r.Cards[0].Starts != evening.Add(30*time.Minute).Unix() {
 		t.Errorf("%s begins with %+v", r.Title, r.Cards[0])
 	}
+	// A card says when it is over, so that it can stay until then, and which title it is, so that a "no" to that takes it.
+	if c := r.Cards[0]; c.Ends != evening.Add(150*time.Minute).Unix() || c.About != "s:raft-island-2020" {
+		t.Errorf("it ends at %d and is about %q", c.Ends, c.About)
+	}
 
 	// The reel has the film that began a while ago.
 	w.h.reel["c:us:hbo"] = []model.Stretch{{From: evening.Add(-time.Hour), To: evening}}
@@ -148,6 +155,18 @@ func TestOnForYou(t *testing.T) {
 	}
 	if c := shelf(w.home(), onForYou).Cards[i]; !strings.HasPrefix(c.Why, "From the start. ") || c.Play == nil || c.Play.Start != evening.Add(-40*time.Minute).Unix() {
 		t.Errorf("it says %q and plays %+v", c.Why, c.Play)
+	}
+
+	// A scrap of its beginning is not the film: somebody passed the channel, and pressing would show those minutes and no more.
+	for name, s := range map[string]model.Stretch{
+		"two minutes of its start":        {From: evening.Add(-41 * time.Minute), To: evening.Add(-38 * time.Minute)},
+		"a reel that began after it did":  {From: evening.Add(-39 * time.Minute), To: evening},
+		"a reel that stopped a while ago": {From: evening.Add(-time.Hour), To: evening.Add(-time.Minute)},
+	} {
+		w.h.reel["c:us:hbo"] = []model.Stretch{s}
+		if got := told(w.home()); strings.Contains(got, "File 0 (") {
+			t.Errorf("with %s: %s", name, got)
+		}
 	}
 	clear(w.h.reel)
 
@@ -253,5 +272,160 @@ func TestOnForAKid(t *testing.T) {
 	const why = " (On your watchlist)"
 	if got, want := told(h), "*Puppy Town 0"+why+", Puppy Town 1"+why+", Puppy Town 2"+why+", Puppy Town 3"+why; got != want {
 		t.Errorf("a kid gets %s\nwant %s", got, want)
+	}
+}
+
+// What is under way is where it is gone on with, and not here a second time.
+func TestWhatIsUnderWayIsNotOffered(t *testing.T) {
+	w := evenings(t, func(e *catalogtest.Engine) {
+		e.Entry(12, "Raft Island", `<episode-num system="onscreen">S1 E2</episode-num>`, evening, evening.Add(60*time.Minute))
+	})
+	w.likesCrime()
+	for i := 1; i < 4; i++ {
+		w.ok(w.st.AddWatch(ctx, "sam", fmt.Sprintf("m:cold-case-file-%d-2015", i), store.Snap{Title: "x"}))
+	}
+	w.ok(w.st.AddWatch(ctx, "sam", "m:cold-case-file-6-2015", store.Snap{Title: "x"}))
+	w.ok(w.st.AddWatched(ctx, "sam", store.Watched{Key: "s:raft-island-2020/1/1", At: evening.Add(-24 * time.Hour).Unix(), Secs: 2400, Screen: "here"}))
+	w.watch("m:cold-case-file-1-2015", 0.4, 20*time.Hour) // leads the page
+	w.watch("m:cold-case-file-3-2015", 0.4, 30*time.Hour) // waits in Continue watching
+	w.watch("s:raft-island-2020/1/2", 0.4, 31*time.Hour)  // and so does an episode that is on tonight
+	h := w.home()
+	got := told(h)
+	if h.Lead.Card.Key != "m:cold-case-file-1-2015" || !slices.Contains(row(h, "continue"), "m:cold-case-file-3-2015") {
+		t.Fatalf("the lead is %s and Continue watching has %v", h.Lead.Card.Key, row(h, "continue"))
+	}
+	if !strings.Contains(got, "File 2 (") || strings.Contains(got, "File 1 (") || strings.Contains(got, "File 3 (") {
+		t.Errorf("the evening has %s", got)
+	}
+	// The show is still theirs: what is offered is another showing than the episode that waits.
+	r := shelf(h, onForYou)
+	if i := slices.IndexFunc(r.Cards, func(c api.Card) bool { return c.Title == "Raft Island" }); i < 0 || r.Cards[i].Key != "c:us:tnt" {
+		t.Errorf("Raft Island is on TNT: %s", got)
+	}
+}
+
+// A double episode is too long to be taken for its show by its length, and is that show all the same.
+func TestAShowStandsOnce(t *testing.T) {
+	islands := []string{"Rope Island", "Reef Island", "Sand Island"}
+	w := evenings(t, func(e *catalogtest.Engine) {
+		for _, n := range islands {
+			e.Show("SERIES | EN - REALITY", "EN - "+n, "Reality", 1)
+		}
+		e.Entry(12, "Raft Island", "", evening, evening.Add(60*time.Minute)) // an ordinary one, beside the long one
+	})
+	for _, n := range islands {
+		w.ok(w.st.AddWatch(ctx, "sam", "s:"+strings.ReplaceAll(strings.ToLower(n), " ", "-")+"-2020", store.Snap{Title: n}))
+	}
+	for i := range 3 {
+		w.ok(w.st.AddWatch(ctx, "sam", fmt.Sprintf("m:cold-case-file-%d-2015", i+1), store.Snap{Title: "x"}))
+	}
+	if got := told(w.home()); !strings.Contains(got, "Raft Island (Like ") {
+		t.Fatalf("the ordinary one is not there by taste: %s", got)
+	}
+	long := evening.Add(30 * time.Minute).Unix()
+	w.ok(w.st.SetReminder(ctx, store.Reminder{Profile: "sam", Key: fmt.Sprintf("c:us:tnt@%d", long), Channel: "c:us:tnt", Title: "Raft Island", Start: long}))
+	if got := told(w.home()); strings.Count(got, "Raft Island") != 1 || !strings.Contains(got, "Raft Island (You asked for a reminder)") {
+		t.Errorf("with a reminder on the long one: %s", got)
+	}
+}
+
+// What the guide dates from before a show began is another show of that name.
+func TestAnOlderShowIsAnother(t *testing.T) {
+	w := evenings(t, func(e *catalogtest.Engine) {
+		e.Entry(12, "Raft Island", `<date>1961</date>`, evening, evening.Add(60*time.Minute))                          // by its name
+		e.Entry(13, "The Ninth Floor", `<date>1961</date>`, evening.Add(-10*time.Minute), evening.Add(40*time.Minute)) // by the library's reading of it
+		e.Entry(16, "Harbor Lights", `<date>2024</date>`, evening.Add(60*time.Minute), evening.Add(120*time.Minute))   // an episode of this one
+	})
+	w.likesCrime()
+	for _, k := range []string{"s:raft-island-2020", "s:ninth-floor-2020", "s:harbor-lights-2020"} {
+		w.ok(w.st.AddWatched(ctx, "sam", store.Watched{Key: k + "/1/1", At: evening.Add(-24 * time.Hour).Unix(), Secs: 2400, Screen: "here"}))
+	}
+	for i := 1; i < 5; i++ {
+		w.ok(w.st.AddWatch(ctx, "sam", fmt.Sprintf("m:cold-case-file-%d-2015", i), store.Snap{Title: "x"}))
+	}
+	h := w.home()
+	got := told(h)
+	if strings.Contains(got, "Ninth Floor") || !strings.Contains(got, "Harbor Lights (You watch this)") {
+		t.Errorf("the evening has %s", got)
+	}
+	r := shelf(h, onForYou)
+	if i := slices.IndexFunc(r.Cards, func(c api.Card) bool { return c.Title == "Raft Island" }); i < 0 || r.Cards[i].Key != "c:us:tnt" {
+		t.Errorf("Raft Island of this century is on TNT: %s", got)
+	}
+}
+
+// A reminder set in the guide names the channel and the hour. Where a game is on there, it is a reminder for the game.
+func TestAGameAskedForInTheGuide(t *testing.T) {
+	start := evening.Add(time.Hour)
+	w := evenings(t, func(e *catalogtest.Engine) {
+		e.Entry(2, "NHL Hockey", `<sub-title>Boston Bruins at Buffalo Sabres</sub-title><category>Sports event</category><live/>`, start, start.Add(3*time.Hour))
+	})
+	w.likesCrime()
+	for i := 1; i < 5; i++ {
+		w.ok(w.st.AddWatch(ctx, "sam", fmt.Sprintf("m:cold-case-file-%d-2015", i), store.Snap{Title: "x"}))
+	}
+	const game = "e:20261223:bruins-sabres"
+	why := func() string {
+		for _, c := range shelf(w.home(), onForYou).Cards {
+			if c.Key == game {
+				return c.Why
+			}
+		}
+		return ""
+	}
+	if got := why(); got != "" {
+		t.Fatalf("before anybody asked: %s", got)
+	}
+	const on = "c:us:espn" // as the guide keeps it: the channel and the hour, not the game
+	w.ok(w.st.SetReminder(ctx, store.Reminder{Profile: "sam", Key: fmt.Sprintf("%s@%d", on, start.Unix()), Channel: on, Title: "NHL Hockey", Start: start.Unix()}))
+	if got := why(); got != "You asked for a reminder" {
+		t.Errorf("asked for on %s, the game says %q", on, got)
+	}
+}
+
+// What the taste may say for what it chose.
+func TestWhatCanBeSaid(t *testing.T) {
+	film := func(genres ...string) *model.Title { return &model.Title{Kind: model.Film, Genres: genres} }
+	liked := []string{"thriller", "science-fiction"}
+	for name, c := range map[string]struct {
+		t, like *model.Title
+		fits    float64
+		want    string
+	}{
+		"of one kind":                     {film("Action", "Crime"), film("Crime", "Drama"), 0.5, "like"},
+		"only drama in common":            {film("Drama", "Comedy"), film("Drama", "Crime"), 0.5, ""},
+		"classics, both":                  {film("Classic", "Western"), film("Classic", "Horror"), 0.5, ""},
+		"common only further down":        {film("Comedy", "Romance", "Crime"), film("Horror", "Crime"), 0.5, ""},
+		"further down in the liked one":   {film("Crime"), film("Comedy", "Romance", "Crime"), 0.5, ""},
+		"a show is not like a film":       {film("Crime"), &model.Title{Kind: model.Show, Genres: []string{"Crime"}}, 0.5, ""},
+		"then the kind of story":          {film("Drama", "Thriller"), film("Drama", "Horror"), 0.5, "thriller"},
+		"a comedy with a bit of the kind": {film("Comedy", "Science Fiction"), nil, 0.5, ""},
+		"too little for the kind alone":   {film("Thriller"), nil, fitsPlain - 0.05, ""},
+	} {
+		like, kind := because(c.t, c.like, c.fits, liked)
+		got := kind
+		if like != nil {
+			got = "like"
+		}
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// Half of everything is a drama: that two films are is no reason to name one for the other.
+func TestADramaIsLikeNoOther(t *testing.T) {
+	w := evenings(t, func(e *catalogtest.Engine) {
+		for i := range 4 {
+			e.Movie("VOD | EN - DRAMA", fmt.Sprintf("EN - Quiet Harbor %d - 2015", i), 2015, 8, evening.AddDate(0, -1, 0))
+		}
+		e.Entry(12, "Quiet Harbor 3", `<category>Movie</category>`, evening, evening.Add(80*time.Minute))
+	})
+	w.likesCrime()
+	for i := range 3 {
+		w.ok(w.st.AddWatch(ctx, "sam", fmt.Sprintf("m:quiet-harbor-%d-2015", i), store.Snap{Title: "x"}))
+	}
+	if got := told(w.home()); got == "no row" || strings.Contains(got, "Quiet Harbor 3 (") {
+		t.Errorf("the evening has %s", got)
 	}
 }

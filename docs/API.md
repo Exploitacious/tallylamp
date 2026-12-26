@@ -169,6 +169,8 @@ Browsing, in detail:
   `in-house`, `picked`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `because-2`, `genre-<slug>`.
 - The row `on-for-you` has cards of kind `event` and `program`, in the shape `event`. All have `why`. The `key` of a program is that of its channel, and there may be two programs of one channel: tell them apart by `key` and `starts`.
   `play` is there when it is on. When `play` has `start` and `stop`, pressing it starts the program over, and `why` begins with "From the start." A game in this row is not in `tonight`.
+  `ends` is when the card is over (events and programs): a screen keeps a card a newer answer leaves out until then. `about` on a program is the key of the film or show that is on, where the server knows it: what was said of
+  that title is said of the card.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.
 

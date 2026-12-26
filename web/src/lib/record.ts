@@ -1,6 +1,7 @@
 import { openSeries } from '../series/open';
 import { api, invalidate, notices, session, type Card, type Recording } from './api';
 import { clock } from './clock.svelte';
+import { later } from './api/later';
 
 /** Recording from a card: a program, every episode of it, or a game. */
 const STALE = ['recordings', 'series', 'library', 'program', 'events'];
@@ -30,7 +31,7 @@ export async function recordProgram(c: Card): Promise<void> {
 }
 async function unrecord(r: Recording): Promise<void> {
   try {
-    await api.removeRecording(r.id);
+    await later.removeRecording(r.id);
     invalidate(...STALE);
   } catch (err) {
     notices.fail(err);

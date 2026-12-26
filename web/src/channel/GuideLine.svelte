@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { api, data, invalidate, notices, session, type ChannelDetail, type GuideOption } from '../lib/api';
+  import { data, invalidate, notices, session, type ChannelDetail, type GuideOption } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { dayName, within } from '../lib/format/time';
   import { Button, EmptyState, Field, Sheet, Skeleton } from '../lib/ui';
+  import { later } from '../lib/api/later';
 
   /** Where a channel's listings come from beside the provider, and the way to say that it is wrong. */
   interface Props {
@@ -38,7 +39,7 @@
     if (busy) return;
     busy = true;
     try {
-      await api.chooseGuide(c.card.key, to && { guide: to.guide, id: to.id });
+      await later.chooseGuide(c.card.key, to && { guide: to.guide, id: to.id });
       notices.say(said, { kind: 'good' });
       open = false;
       // The server matches everything again; it is done in a moment.

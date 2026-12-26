@@ -46,7 +46,8 @@ now, a household with history, and video that really plays. The names and pictur
 | `src/routes.ts`                             | every page, its path and what it asks for ahead. A page is `routes/Name.svelte`, its own chunk |
 | `src/frame/`                                | bars, house sheet, person sheet, questions, the video element, the mini player                 |
 | `src/lib/ui/`                               | the kit; import from `lib/ui`                                                                  |
-| `src/lib/api/`                              | `api` (every route), `data` (cached answers), `session`, `house`, `notices`, `marks`, `events` |
+| `src/lib/api/`                              | `api` (routes), `data` (cached answers), `session`, `house`, `notices`, `marks`, `events`      |
+| `src/lib/api/later.ts`                      | the routes nothing on the first screen asks (settings, setup, one title), loaded with those    |
 | `src/lib/player/`                           | `player`, the one controller, its engines, and the arithmetic of bars, subtitles and timers    |
 | `src/watch/`                                | what lies over the picture, or under it on an upright phone; `stage` says what is shown        |
 | `src/lib/focus/`                            | arrows, the key map, remotes and gamepads                                                      |

@@ -1,6 +1,6 @@
 <script lang="ts" generics="T">
   import { flushSync, tick, type Snippet } from 'svelte';
-  import { navHost, focus, scrollMode, type Dir } from '../focus';
+  import { navHost, focus, recover, scrollMode, type Dir } from '../focus';
   import { look } from '../look.svelte';
   import { afterFrame } from '../quiet';
   import { router } from '../../router';
@@ -77,6 +77,11 @@
   const last = $derived(Math.max(span.last, Math.min(items.length, at + 1)));
   const uid = $props.id();
 
+  // What had the focus may be among what goes: a remote is not left with no ring.
+  $effect.pre(() => {
+    void items;
+    if (scroller?.contains(document.activeElement)) void tick().then(recover);
+  });
   $effect(() => {
     void look.frame;
     void tick().then(() => (px = rem()));

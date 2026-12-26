@@ -2,7 +2,8 @@ import { able } from './able';
 import type * as T from './types';
 
 /**
- * Every route in docs/API.md, typed. Nothing else in the app calls fetch.
+ * The routes in docs/API.md, typed. Nothing else in the app calls fetch. Those that nothing on the first screen asks are in
+ * later.ts, so that they load with what asks them.
  *
  * Every request can be aborted and has a deadline. A failure is an `ApiError` whose `message` is a sentence a person
  * can act on: the server's own when it sent one, ours when it could not be reached.
@@ -60,7 +61,7 @@ const key = (s: string) => s.split('/').map(encodeURIComponent).join('/');
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 export const aborted = (err: unknown): boolean => isAbort(err);
 
-async function call<R>(
+export async function call<R>(
   method: string,
   path: string,
   query: Values | undefined,
@@ -186,26 +187,8 @@ export interface Reminder {
 export const api = {
   /** `home`: with the answer the first screen shows, so that opening is one question. */
   boot: (home = false, o?: CallOptions) => get<T.Boot>('boot', home ? { with: 'home' } : undefined, o),
-  setupTest: (source: T.SourceSettings, token?: string, o: CallOptions = {}) =>
-    call<T.Catalog>(
-      'POST',
-      'setup/test',
-      undefined,
-      source,
-      { deadline: 40_000, ...o },
-      token ? { 'X-Setup-Token': token } : {},
-    ),
-  setup: (req: T.SetupRequest, o?: CallOptions) => post<T.Boot>('setup', req, { deadline: 40_000, ...o }),
-  signIn: (req: T.SignInRequest, o?: CallOptions) => post<T.Boot>('signin', req, o),
   signOut: (o?: CallOptions) => post<void>('signout', undefined, o),
-  pair: (req: Omit<T.SignInRequest, 'password'>, o?: CallOptions) => post<T.PairStart>('pair', req, o),
-  pairState: (secret: string, o?: CallOptions) => get<T.PairState>(`pair/${id(secret)}`, undefined, o),
-  pairApprove: (code: string, o?: CallOptions) => post<void>('pair/approve', { code }, o),
   chooseProfile: (req: T.SelectProfile, o?: CallOptions) => post<T.Boot>('profile', req, o),
-  addProfile: (p: T.ProfileRequest, o?: CallOptions) => post<T.Profile>('profiles', p, o),
-  saveProfile: (pid: string, p: T.ProfileRequest, o?: CallOptions) => put<T.Profile>(`profiles/${id(pid)}`, p, o),
-  removeProfile: (pid: string, o?: CallOptions) => del<void>(`profiles/${id(pid)}`, o),
-  prefs: (o?: CallOptions) => get<T.Prefs>('prefs', undefined, o),
   savePrefs: (p: T.Prefs, o?: CallOptions) => put<T.Prefs>('prefs', p, o),
 
   home: (o?: CallOptions) => get<T.Home>('home', undefined, o),
@@ -214,32 +197,18 @@ export const api = {
   channel: (k: string, o?: CallOptions) => get<T.ChannelDetail>(`channels/${key(k)}`, undefined, o),
   program: (k: string, start: number, o?: CallOptions) =>
     get<T.ProgramDetail>(`channels/${key(k)}/program`, { start }, o),
-  /** Which variant is tried first; without a source the picture decides again. */
-  setFirst: (k: string, source: string | undefined, o?: CallOptions) =>
-    source ? put<void>(`channels/${key(k)}/first`, { source }, o) : del<void>(`channels/${key(k)}/first`, o),
-  regroup: (what: 'titles' | 'channels', r: T.Regroup, o?: CallOptions) => post<void>(`${what}/regroup`, r, o),
   tune: (digits: string, o?: CallOptions) => get<T.Card[]>('tune', { n: digits }, o),
   events: (q: EventsQuery = {}, o?: CallOptions) => get<T.Events>('events', { ...q }, o),
   browse: (shelf: Shelf, q: BrowseQuery = {}, o?: CallOptions) => get<T.Browse>(`browse/${shelf}`, { ...q }, o),
   shelves: (shelf: Shelf, o?: CallOptions) => get<T.Row[]>(`shelves/${shelf}`, undefined, o),
   title: async (k: string, o?: CallOptions) =>
     get<T.TitlePage>(`titles/${key(k)}`, { on: await (await able()).capsWords() }, o),
-  /** The copy this person wants of a film or show; without one the choice is ours again. */
-  pickCopy: (k: string, source?: string) =>
-    source ? put<void>(`titles/${id(k)}/copy`, { source }) : del<void>(`titles/${id(k)}/copy`),
-  /** Brings a film or an episode into the house. The slashes of an episode's key are not part of the path here. */
-  fetchTitle: (k: string, source?: string, o?: CallOptions) =>
-    post<import('./model').FilmStatus>(`titles/${id(k)}/fetch`, { source }, o),
-  leaveTitle: (k: string, o?: CallOptions) => del<void>(`titles/${id(k)}/fetch`, o),
   search: (q: string, all = false, o?: CallOptions) => get<T.Results>('search', { q, all }, o),
   library: (o?: CallOptions) => get<T.Library>('library', undefined, o),
   history: (before?: number, o?: CallOptions) => get<T.History>('history', { before }, o),
-  forgetHistory: (entry?: number, o?: CallOptions) =>
-    del<void>(entry === undefined ? 'history' : `history/${entry}`, o),
 
   setFavorite: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`favorites/${key(k)}`, undefined, o) : del<void>(`favorites/${key(k)}`, o),
-  orderFavorites: (keys: string[], o?: CallOptions) => put<void>('favorites', { keys }, o),
   setWatchlist: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`watchlist/${key(k)}`, undefined, o) : del<void>(`watchlist/${key(k)}`, o),
   setSeen: (k: string, on: boolean, o?: CallOptions) =>
@@ -252,9 +221,6 @@ export const api = {
   push: (o?: CallOptions) => get<T.PushState>('push', undefined, o),
   savePush: (p: T.PushRequest, o?: CallOptions) => put<void>('push', p, o),
   dropPush: (o?: CallOptions) => del<void>('push', o),
-  tokens: (o?: CallOptions) => get<T.AccessToken[]>('tokens', undefined, o),
-  addToken: (name: string, scope: string, o?: CallOptions) => post<T.AccessToken>('tokens', { name, scope }, o),
-  removeToken: (tid: string, o?: CallOptions) => del<void>(`tokens/${id(tid)}`, o),
   reminders: (o?: CallOptions) => get<T.Reminder[]>('reminders', undefined, o),
   forgetReminder: (k: string, o?: CallOptions) => del<void>(`reminders/${key(k)}`, o),
   setHidden: (k: string, on: boolean, o?: CallOptions) =>
@@ -267,11 +233,7 @@ export const api = {
 
   recordings: (o?: CallOptions) => get<T.Recording[]>('recordings', undefined, o),
   record: (r: T.RecordRequest, o?: CallOptions) => post<T.Recording>('recordings', r, o),
-  saveRecording: (rid: number, r: T.RecordRequest, o?: CallOptions) => put<T.Recording>(`recordings/${rid}`, r, o),
-  stopRecording: (rid: number, o?: CallOptions) => post<T.Recording>(`recordings/${rid}/stop`, undefined, o),
-  removeRecording: (rid: number, o?: CallOptions) => del<void>(`recordings/${rid}`, o),
   series: (o?: CallOptions) => get<T.Series[]>('series', undefined, o),
-  endSeries: (sid: number, o?: CallOptions) => del<void>(`series/${sid}`, o),
 
   /**
    * Throws `ConflictError` when someone else has the line. The grant itself may take a few seconds. A screen has one session, so
@@ -287,48 +249,15 @@ export const api = {
   line: (o?: CallOptions) => get<T.Line>('line', undefined, o),
   /** `holder` is who had it when the button was drawn: somebody else by now is not stopped. */
   stopLine: (holder?: string, o?: CallOptions) => post<void>('line/stop', { holder }, o),
-  giveBack: (holder?: string, o?: CallOptions) => post<T.LineBack>('line/back', { holder: holder ?? '' }, o),
-  nameDevice: (addr: string, name: string, o?: CallOptions) => post<void>('house/device', { addr, name }, o),
-  changePassword: (c: T.PasswordChange, o?: CallOptions) => post<T.PasswordChanged>('house/password', c, o),
   answer: (prompt: string, option: string, o?: CallOptions) => post<void>(`prompts/${id(prompt)}`, { option }, o),
   screens: (o?: CallOptions) => get<T.Screen[]>('screens', undefined, o),
-  saveScreen: (screen: string, edit: T.ScreenEdit, o?: CallOptions) =>
-    put<T.Screen[]>(`screens/${id(screen)}`, edit, o),
-  removeScreen: (screen: string, o?: CallOptions) => del<T.Screen[]>(`screens/${id(screen)}`, o),
-  command: (screen: string, c: T.Command, o?: CallOptions) => post<void>(`screens/${id(screen)}/command`, c, o),
   house: (o?: CallOptions) => get<T.House>('house', undefined, o),
-  /** Send what changes; the rest stays as it is. */
-  saveHouse: (h: Partial<T.House>, o?: CallOptions) => put<T.House>('house', h, o),
-  refreshCatalog: (o?: CallOptions) => post<void>('house/refresh', undefined, o),
   guides: (o?: CallOptions) => get<T.Guides>('guides', undefined, o),
-  addGuide: (g: T.GuideRequest, o?: CallOptions) => post<T.Guides>('guides', g, o),
-  editGuide: (g: string, change: T.GuideRequest, o?: CallOptions) => put<T.Guides>(`guides/${id(g)}`, change, o),
-  removeGuide: (g: string, o?: CallOptions) => del<T.Guides>(`guides/${id(g)}`, o),
-  checkGuide: (g: string, o?: CallOptions) => post<T.Guides>(`guides/${id(g)}/check`, undefined, o),
   /** What of the guides a channel could follow; with words, what they find. */
   guideOptions: (k: string, words: string, o?: CallOptions) =>
     get<T.GuideOption[]>(`channels/${key(k)}/guide`, words ? { q: words } : undefined, o),
-  /** What it follows from now on; null is none, undefined lets the server find one again. */
-  chooseGuide: (k: string, c: T.GuideChoice | null | undefined, o?: CallOptions) =>
-    c === undefined
-      ? del<void>(`channels/${key(k)}/guide`, o)
-      : put<void>(`channels/${key(k)}/guide`, c ?? { guide: '', id: '' }, o),
   lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
-  clearLog: (o?: CallOptions) => del<void>('line/log', o),
-  health: (o?: CallOptions) => get<T.Health>('health', undefined, o),
-  /** Replaces everybody and what they saved. `file` is what `exportUrl` gave. */
-  importAll: (file: unknown, o?: CallOptions) => post<void>('import', file, { deadline: 120_000, ...o }),
 };
-/** A link that downloads what the household saved. */
-export const exportUrl = () => url('export');
-
-/** The last word of a page that is going away: saves the place, and with `end` gives the line back. */
-export function beacon(session: string, beat: T.Beat, end: boolean): boolean {
-  const path = end ? `play/${id(session)}` : `play/${id(session)}/beat`;
-  const body = new Blob([JSON.stringify(beat)], { type: 'application/json' });
-  return navigator.sendBeacon(url(path, end ? { end: 1 } : undefined), body);
-}
-
 /** Address of an image at the width it is shown. */
 export const WIDTHS = [96, 160, 240, 360, 500, 780, 1280] as const;
 export function image(imageId: string, width: number): string {

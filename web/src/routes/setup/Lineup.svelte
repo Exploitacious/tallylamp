@@ -3,6 +3,7 @@
   import { COMMON_COUNTRIES, COMMON_LANGS, countryName, langName } from '../../lib/format/langs';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Button, Picks, Skeleton, Switch } from '../../lib/ui';
+  import { later } from '../../lib/api/later';
 
   /** Step 2: what the household understands and whose channels it wants. Everything else stays one search away. */
   interface Props {
@@ -42,7 +43,7 @@
   async function addGuides() {
     try {
       const { offers } = await api.guides();
-      for (const o of offers) if (o.ours) await api.addGuide({ offer: o.id });
+      for (const o of offers) if (o.ours) await later.addGuide({ offer: o.id });
     } catch (err) {
       notices.fail(err);
     }

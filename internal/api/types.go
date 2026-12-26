@@ -238,6 +238,8 @@ type Card struct {
 	Badges   []string  `json:"badges,omitempty"` // "4K", "New", "Multi-sub"
 	On       *OnAir    `json:"on,omitempty"`
 	Starts   int64     `json:"starts,omitempty"`
+	Ends     int64     `json:"ends,omitempty"`  // events and programs: when it is over, by the guide or the usual length
+	About    string    `json:"about,omitempty"` // programs on Home: the film or show that is on, for what is said of it
 	Progress *Progress `json:"progress,omitempty"`
 	Fav      bool      `json:"fav,omitempty"`
 	Listed   bool      `json:"listed,omitempty"` // on the watchlist

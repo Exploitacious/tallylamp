@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { api, ApiError, data, notices } from '../../lib/api';
+  import { ApiError, data, notices } from '../../lib/api';
   import { Button, Field, Switch } from '../../lib/ui';
+  import { later } from '../../lib/api/later';
 
   /** The one password that lets a screen into the house. */
   const outside = $derived(data.house().data?.passwordSetBy);
@@ -20,7 +21,7 @@
     }
     busy = true;
     try {
-      const { signedOut, keys } = await api.changePassword({ old, new: next, signOut: out });
+      const { signedOut, keys } = await later.changePassword({ old, new: next, signOut: out });
       open = false;
       old = next = '';
       const say = ['The house has a new password.'];

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, ApiError, house, notices, session, type DeviceName, type Screen } from '../../lib/api';
+  import { ApiError, house, notices, session, type DeviceName, type Screen } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
   import { houseSettings } from '../../lib/house/settings.svelte';
@@ -8,6 +8,7 @@
   import Item from './Item.svelte';
   import Password from './Password.svelte';
   import { trustName, trustOptions } from './trust';
+  import { later } from '../../lib/api/later';
 
   /** Every browser that is signed in, and what to call the TV apps that share the line. */
   const KIND: Record<string, IconName> = { tv: 'tv', phone: 'phone', tablet: 'tablet', desktop: 'desktop' };
@@ -41,7 +42,7 @@
           label: o.label,
           note: o.note,
           checked: (s.trust ?? 'shared') === o.value,
-          run: () => void run(() => api.saveScreen(s.id, { trust: o.value })),
+          run: () => void run(() => later.saveScreen(s.id, { trust: o.value })),
         })),
         null,
         {
@@ -59,7 +60,7 @@
   async function remove(s: Screen) {
     out = undefined;
     if (s.this) return void session.signOut();
-    await run(() => api.removeScreen(s.id));
+    await run(() => later.removeScreen(s.id));
     notices.say(`${s.name} is signed out.`);
   }
 
@@ -87,7 +88,7 @@
               onsubmit={(e) => {
                 e.preventDefault();
                 if (name.trim())
-                  void run(() => api.saveScreen(s.id, { name: name.trim() })).then(() => (renaming = undefined));
+                  void run(() => later.saveScreen(s.id, { name: name.trim() })).then(() => (renaming = undefined));
               }}
             >
               <Field bind:value={name} label="Name" quiet maxlength={40} autofocus />

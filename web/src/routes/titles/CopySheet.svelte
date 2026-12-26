@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { api, data, invalidate, notices, session, type Card, type CopyLine, type TitlePage } from '../../lib/api';
+  import { data, invalidate, notices, session, type Card, type CopyLine, type TitlePage } from '../../lib/api';
   import { langName } from '../../lib/format/langs';
   import { facts } from '../../lib/format/words';
   import { Button, EmptyState, Field, Icon, IconButton, menu, Poster, Sheet } from '../../lib/ui';
   import { router } from '../../router';
+  import { later } from '../../lib/api/later';
 
   /**
    * Every copy the provider has of one title, side by side: what is in it, and whether this screen plays it as it is. The words are the
@@ -54,7 +55,7 @@
   async function choose(source: string | undefined, then?: () => void) {
     busy = true;
     try {
-      await api.pickCopy(key, source);
+      await later.pickCopy(key, source);
       invalidate(`title/${key}`);
       then?.();
     } catch (err) {
@@ -85,7 +86,7 @@
     }
   }
   const regroup = (c: CopyLine, verb: string, to?: string) =>
-    api.regroup('titles', { source: c.source, verb, ...(to ? { key: to } : {}) });
+    later.regroup('titles', { source: c.source, verb, ...(to ? { key: to } : {}) });
   async function join(to: Card) {
     await correct(
       () => Promise.all(page.copies.map((c) => regroup(c, 'join', to.key))),

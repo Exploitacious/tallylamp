@@ -119,6 +119,7 @@ export function onForYou(r: Room): Row {
       title: p.t,
       sub: c.model.name,
       starts: p.s,
+      ends: p.e,
       hue: p.h ?? c.model.hue,
       why: `${late ? 'From the start. ' : ''}${why[cards.length % why.length]}`,
       ...(p.s <= t

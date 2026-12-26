@@ -104,6 +104,8 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 		program model.Program
 		event   int32
 		why     string
+		name    string // of a program, as names are compared
+		about   string // the film or show of the library it is, where that is known
 	}
 	var all []showing
 	var from []source
@@ -134,7 +136,7 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 			continue
 		case v.follows(e):
 			s.fits, f.why = fitsAsked, "Your team"
-		case v.reminded(e.Key):
+		case v.reminded(e.Key) || v.remindedInGuide(e):
 			s.fits, f.why = fitsAsked, "You asked for a reminder"
 		case leagues[e.League] && e.Home != nil:
 			s.fits, f.why, s.like = fitsLeague+float64(traits[i].draw)/1000, "You watch "+e.League, e.League
@@ -181,6 +183,7 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 	}
 
 	// Programs, on the channels they have.
+	shows := map[string]string{} // names that were taken for a show of the library, and which
 	shelves := v.picked()
 	usual := map[int32]bool{}
 	list, _ := v.scope("mine")
@@ -214,23 +217,31 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 				continue
 			}
 			s := showing{channel: i, start: x.Start, stop: x.Stop, kind: aShow}
-			f := source{program: x, event: -1}
+			f := source{program: x, event: -1, name: name}
 			mine, isTheirs := byName[name]
-			if isTheirs && x.Flags&(model.FlagMovie|model.FlagSport) == 0 {
-				s.fits, f.why, s.what = mine.fits, mine.why, v.s.Titles.All[mine.at].Key
+			if isTheirs && x.Flags&(model.FlagMovie|model.FlagSport) == 0 && v.yearAllows(int(i), &x, mine.at) {
+				s.fits, f.why, f.about = mine.fits, mine.why, v.s.Titles.All[mine.at].Key
 			} else if at := v.madeIn(shelves, int(i), &x, lib); at >= 0 {
 				t := &v.s.Titles.All[at]
 				if t.Kind == model.Film {
+					if on[t.Key] {
+						continue // it leads the page, or waits there to be gone on with
+					}
 					s.kind = aFilm
 				}
+				f.about = t.Key
 				if j, ok := judge(at); ok {
-					s.fits, f.why, s.like, s.what = j.fits, j.why, j.like, t.Key
+					s.fits, f.why, s.like = j.fits, j.why, j.like
 				} else if v.unwanted(t) {
 					continue
 				}
 			}
-			if s.what == "" {
-				s.what = name
+			if season, episode, ok := strings.Cut(x.Code, " E"); ok && on[f.about+"/"+season[1:]+"/"+episode] {
+				continue // the very episode that leads the page, or waits to be gone on with
+			}
+			s.what = first(f.about, name)
+			if s.kind != aFilm && f.about != "" {
+				shows[name] = f.about
 			}
 			switch {
 			case len(v.p.reminders) > 0 && v.reminded(c.Key+"@"+strconv.FormatInt(x.Start, 10)):
@@ -253,6 +264,12 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 			put(s, f)
 		}
 	}
+	// A double or special episode is too long to be taken for its show, and is that show all the same.
+	for i := range all {
+		if key := shows[from[i].name]; key != "" && all[i].kind != aFilm {
+			all[i].what, from[i].about = key, key
+		}
+	}
 	var out []api.Card
 	for _, k := range dealEvening(v.now, all) {
 		s, f := &all[k], &from[k]
@@ -262,6 +279,7 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 			on[c.Key] = true
 		} else {
 			c = v.program(int(s.channel), f.program)
+			c.About = f.about
 			if c.On != nil && s.late(v.now) {
 				c.Play = &api.Target{Key: c.Key, Start: s.start, Stop: s.stop}
 				f.why = "From the start. " + f.why
@@ -290,6 +308,31 @@ type guess struct {
 // plain are kinds that say nothing: half of everything is a drama.
 var plain = []string{"drama", "classic", "tv-movie"}
 
+// stories are the slugs of the genres that say something, in their order.
+func stories(genres []string) []string {
+	var out []string
+	for _, g := range genres {
+		if s := text.Slug(text.Fold(g)); !slices.Contains(plain, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// because is what a card that the taste chose can say: the title they liked, when both are first or second a story of
+// one kind; else the kind of story it is before any other, when they like that; else nothing, and no card. The
+// likeness of the taste also counts shelves and years, which make no reason to somebody who reads it.
+func because(t, like *model.Title, fits float64, liked []string) (*model.Title, string) {
+	two := func(g []string) []string { return stories(g[:min(len(g), 2)]) }
+	if like != nil && like.Kind == t.Kind && slices.ContainsFunc(two(t.Genres), func(k string) bool { return slices.Contains(two(like.Genres), k) }) {
+		return like, ""
+	}
+	if k := stories(t.Genres); fits >= fitsPlain && len(k) > 0 && slices.Contains(liked, k[0]) {
+		return nil, k[0]
+	}
+	return nil, ""
+}
+
 func (v *view) guess(ctx context.Context, i int, p *taste.Profile, liked []string) guess {
 	t := &v.s.Titles.All[i]
 	w, _ := v.wall(t.Kind)
@@ -299,18 +342,10 @@ func (v *view) guess(ctx context.Context, i int, p *taste.Profile, liked []strin
 	if fits < fitsLeast || !fit(t, w.Fame[i-w.First], w.Good[i-w.First]) {
 		return g
 	}
-	if like != nil && like.Kind == t.Kind {
+	if like, kind := because(t, like, fits, liked); like != nil {
 		g.why, g.like = "Like "+like.Name, like.Key
-		return g
-	}
-	if fits < fitsPlain {
-		return g
-	}
-	for _, l := range liked {
-		if slices.ContainsFunc(t.Genres[:min(len(t.Genres), 2)], func(x string) bool { return text.Slug(text.Fold(x)) == l }) {
-			g.why, g.like = "You like "+strings.ToLower(first(genreNames[l], v.picked().names[l], l)), l
-			break
-		}
+	} else if kind != "" {
+		g.why, g.like = "You like "+strings.ToLower(first(genreNames[kind], v.picked().names[kind], kind)), kind
 	}
 	return g
 }
@@ -376,18 +411,16 @@ func (v *view) programOf(p *picks, channel int, x *model.Program) (name string, 
 	return n.fold, int(n.at), !n.nothing && x.Title != c.Name
 }
 
-// madeIn looks again at a film the name was found for, with the year, which lists of programs do not tell.
+// madeIn looks again at what the name was found for, with the year, which lists of programs do not tell.
 // What children's channels show are children's titles, whatever else goes by the name.
 func (v *view) madeIn(p *picks, channel int, x *model.Program, at int) int {
 	if at < 0 {
 		return -1
 	}
 	c := &v.s.Live.Channels[channel]
-	if v.s.Titles.All[at].Kind == model.Film {
-		if whole, ok := v.s.Guide.Program(v.s.EPG(channel), x.Start); ok && whole.Year != 0 {
-			if _, at, _ = v.programOf(p, channel, &whole); at < 0 {
-				return -1
-			}
+	if whole, ok := v.s.Guide.Program(v.s.EPG(channel), x.Start); ok && whole.Year != 0 {
+		if _, at, _ = v.programOf(p, channel, &whole); at < 0 {
+			return -1
 		}
 	}
 	if c.Hue == model.HueKids && !v.s.Allows(catalog.Kids, v.s.Titles.All[at].Key) {
@@ -396,13 +429,21 @@ func (v *view) madeIn(p *picks, channel int, x *model.Program, at int) int {
 	return at
 }
 
-// startsOver reports whether a program that is on can be played from its start.
+// yearAllows reports whether what a channel shows under the name of a title can be it, by the year the guide gives.
+func (v *view) yearAllows(channel int, x *model.Program, at int) bool {
+	whole, ok := v.s.Guide.Program(v.s.EPG(channel), x.Start)
+	return !ok || sameYear(&v.s.Titles.All[at], whole)
+}
+
+// startsOver reports whether a program that is on can be played from its start and on to now: from the catch-up, or
+// from the reel that is still running. A stretch that stopped gives what it has and no more (play's liveItem, whose
+// slack at both ends this is), and Home does not offer two minutes of a film as the film.
 func (v *view) startsOver(c *model.Channel, start int64) bool {
 	if v.now-start < int64(c.Catchup)*24*3600 {
 		return true
 	}
 	for _, s := range v.b.house.Reel(c.Key) {
-		if s.From.Unix() <= start+60 && s.To.Unix() > start+60 {
+		if s.From.Unix() <= start+10 && v.now-s.To.Unix() <= 30 {
 			return true
 		}
 	}
@@ -413,6 +454,24 @@ func (v *view) reminded(key string) bool {
 	for i := range v.p.reminders {
 		if v.p.reminders[i].Key == key {
 			return true
+		}
+	}
+	return false
+}
+
+// remindedInGuide reports whether they asked for a reminder of a game where it stands in the guide: what is
+// kept of that names a channel and an hour, not the game.
+func (v *view) remindedInGuide(e *model.Event) bool {
+	for i := range v.p.reminders {
+		r := &v.p.reminders[i]
+		key := v.s.Resolve(r.Channel)
+		if !slices.ContainsFunc(e.Feeds, func(f model.Feed) bool { return f.Channel == key }) {
+			continue
+		}
+		if c, ok := v.s.ChannelAt(key); ok {
+			if x, ok := v.s.Guide.Program(v.s.EPG(c), r.Start); ok && isGame(&x, e) {
+				return true
+			}
 		}
 	}
 	return false

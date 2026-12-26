@@ -263,6 +263,8 @@ export interface Card {
   badges?: string[]; // "4K", "New", "Multi-sub"
   on?: OnAir;
   starts?: number /* int64 */;
+  ends?: number /* int64 */; // events and programs: when it is over, by the guide or the usual length
+  about?: string; // programs on Home: the film or show that is on, for what is said of it
   progress?: Progress;
   fav?: boolean;
   listed?: boolean; // on the watchlist

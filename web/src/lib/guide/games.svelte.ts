@@ -5,6 +5,7 @@ import { clock } from '../clock.svelte';
 import { player } from '../player';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
+import { later } from '../api/later';
 
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
@@ -60,7 +61,7 @@ class Games {
       } else {
         const r = this.recordingOf(e);
         if (r) {
-          await api.removeRecording(r.id);
+          await later.removeRecording(r.id);
           data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
         }
       }

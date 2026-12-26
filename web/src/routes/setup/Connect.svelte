@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { api, ApiError, session, type Catalog, type SourceSettings } from '../../lib/api';
+  import { ApiError, session, type Catalog, type SourceSettings } from '../../lib/api';
   import { count } from '../../lib/format/words';
   import { Button, Field, Icon } from '../../lib/ui';
+  import { later } from '../../lib/api/later';
 
   /** Step 1: where the channels come from, proved by asking, and then a name and a password for the house. */
   interface Props {
@@ -72,13 +73,13 @@
     run(async () => {
       const what = asked;
       found = undefined;
-      found = await api.setupTest(clean(), token.trim());
+      found = await later.setupTest(clean(), token.trim());
       tested = what;
       requestAnimationFrame(() => foundBox?.querySelector('input')?.focus());
     });
   const finish = () =>
     run(async () => {
-      const boot = await api.setup({
+      const boot = await later.setup({
         token: token.trim(),
         password,
         profile: name.trim(),

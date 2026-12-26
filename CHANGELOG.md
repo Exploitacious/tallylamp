@@ -5,9 +5,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - Home has a row of what is on TV for each person, "On for you tonight" (by day "today"): films, shows and games that are on or start in the next hours, each with the reason it is there ("You watch this", "Like Survivor", "Your team",
-  "On your watchlist"). A film that began a while ago is offered only where it can be started over, and says so. Somebody the house knows nothing about does not get the row; `Prefs.homeRows` moves it or takes it away (`on-for-you`).
+  "On your watchlist"). A film that began a while ago is offered only where it can be started over from the catch-up or from a reel that is still running, and says so. A film, or an episode, that leads the page or waits in Continue watching is
+  not repeated there. Cards stay while somebody looks, until they are over. Somebody the house knows nothing about does not get the row; `Prefs.homeRows` moves it or takes it away (`on-for-you`).
 - The row of games on Home is called "Games tonight". A game that stands in "On for you" is not in it a second time.
-- Home asks again when a program or a game on it begins, not only when one ends.
+- Home asks again when a program or a game on it begins, not only when one ends. A program whose hour has come can be watched from its card before the answer is there.
+- A show the guide dates from before the library's show began is taken for another show of that name, on Home, on title pages and in program details.
+- When a card that has focus goes from a shelf, the one beside it takes the focus.
+- Search suggests a followed team's game also when it stands in "On for you".
+- The routes only settings, first run and title pages ask load with those, which leaves room in the first script.
 
 ## [0.1.0] - 2026-12-25
 

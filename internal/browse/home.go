@@ -173,7 +173,7 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 		if on[g.card.Key] || on[show] {
 			continue
 		}
-		on[show] = true
+		on[show], on[g.card.Key] = true, true
 		if g.fresh && v.isNew(ctx, g.card.Key, g.last) {
 			newEpisodes = append(newEpisodes, g.card)
 		} else {

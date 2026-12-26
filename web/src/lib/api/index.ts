@@ -6,7 +6,6 @@ export {
   image,
   imageFor,
   BASE,
-  exportUrl,
   type BrowseQuery,
   type EventsQuery,
   type GuideQuery,

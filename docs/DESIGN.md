@@ -114,7 +114,9 @@ from an old answer for longer than a second, and not at all when it is older tha
 
 **Keeping still.** The page opens on the last answer. The first new one may change it; from the moment somebody touches the page only words,
 progress and removals change, and anything new waits at the end of its row. The lead gives way only when it is no longer true, such as a
-channel to join that has stopped.
+channel to join that has stopped. "On for you" is dealt anew by every answer, so a card that a new deal leaves out stays until it is over,
+unless it was hidden or refused; one that was offered from the start goes with that offer. When what has the focus goes, the nearest thing
+takes it.
 
 ## Search
 

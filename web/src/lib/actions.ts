@@ -83,7 +83,7 @@ export function playCard(c: Card, from?: Card[]): void {
 
 /** On a press: opens the line in the same moment as the page, not after it. Leaves other kinds of clicks to the browser. */
 export function cardPress(c: Card, e: MouseEvent): void {
-  if (c.kind === 'program' && !c.play) return programPress(c, e);
+  if (c.kind === 'program' && !isOn(c)) return programPress(c, e);
   if (c.kind === 'event') return eventPress(eventOf(c), isOn(c), e, c);
   if (c.kind === 'film' || c.kind === 'show' || c.kind === 'person') return;
   pressPlay(c, e);
@@ -100,10 +100,9 @@ export function pageHref(c: Card): string {
   if (c.kind === 'recording') return router.href('library', { tab: 'recordings' });
   return cardHref(c);
 }
-/** Whether pressing play on it shows a picture now. */
+/** Whether pressing play on it shows a picture now. A game and a program go by the hour: the answer that says so may be late. */
 export function isOn(c: Card, now = clock.now()): boolean {
-  if (c.kind === 'program') return !!c.play;
-  if (c.kind === 'event') return !!c.on || (!!c.starts && c.starts <= now);
+  if (c.kind === 'event' || c.kind === 'program') return !!c.on || (!!c.starts && c.starts <= now);
   return c.kind === 'channel' || !!c.play;
 }
 export function pressPlay(c: Card, e: MouseEvent): void {
@@ -196,7 +195,7 @@ export function programMenu(c: Card): MenuItems {
   const id = reminderKey(c.key, begins);
   const reminded = marks.reminded(id);
   return [
-    c.play && { label: 'Watch', icon: 'play', run: () => playCard(c) },
+    isOn(c) && { label: 'Watch', icon: 'play', run: () => playCard(c) },
     coming && {
       label: reminded ? "Don't remind me" : 'Remind me',
       icon: reminded ? 'bellOn' : 'bell',

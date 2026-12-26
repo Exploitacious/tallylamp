@@ -1,4 +1,4 @@
-import { api, house, notices, session } from '../api';
+import { house, notices, session } from '../api';
 import { clock } from '../clock.svelte';
 import { keys } from '../focus';
 import { clockTime, midway, span, when } from '../format/time';
@@ -6,6 +6,7 @@ import { look } from '../look.svelte';
 import { player } from '../player';
 import type { IconName } from '../ui';
 import { router } from '../../router';
+import { later } from '../api/later';
 
 /** What can be typed after `>`. Everything here can also be reached with a pointer somewhere; this is the short way. */
 export interface Command {
@@ -175,7 +176,7 @@ function every(): Command[] {
       icon: 'refresh',
       words: 'reload update catalog',
       run: () =>
-        void api.refreshCatalog().then(
+        void later.refreshCatalog().then(
           () => notices.say('Asking the provider for its lists. This takes a minute or two.', { kind: 'good' }),
           (err: unknown) => notices.fail(err),
         ),

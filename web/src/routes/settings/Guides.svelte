@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { api, ApiError, data, events, notices, session, type Guides, type GuideSource } from '../../lib/api';
+  import { ApiError, data, events, notices, session, type Guides, type GuideSource } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { ago, dayName, when, within } from '../../lib/format/time';
   import { many } from '../../lib/format/words';
   import { Button, EmptyState, Field, IconButton, menu, Skeleton, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
+  import { later } from '../../lib/api/later';
 
   const answer = $derived(data.guides());
   const g = $derived(answer.data);
@@ -46,7 +47,7 @@
       return;
     }
     const change = { address: address.trim(), ...(name.trim() ? { name: name.trim() } : {}) };
-    if (await ask('own', () => api.addGuide(change), 'Added. Its listings come in now.')) address = name = '';
+    if (await ask('own', () => later.addGuide(change), 'Added. Its listings come in now.')) address = name = '';
   }
 
   function standing(s: GuideSource): string {
@@ -57,7 +58,7 @@
     return [found, s.channels && s.until ? `until ${within(dayName(s.until, now))}` : ''].filter(Boolean).join(', ');
   }
   const remove = (s: GuideSource) =>
-    void ask(s.id, () => api.removeGuide(s.id), `${s.name} is gone. The provider's own listings are back.`);
+    void ask(s.id, () => later.removeGuide(s.id), `${s.name} is gone. The provider's own listings are back.`);
 </script>
 
 {#if g}
@@ -79,7 +80,7 @@
                 checked={s.on}
                 label={s.name}
                 note={standing(s)}
-                onchange={(on) => void ask(s.id, () => api.editGuide(s.id, { on }))}
+                onchange={(on) => void ask(s.id, () => later.editGuide(s.id, { on }))}
               />
               <div class="more">
                 <p class="t-small ink-3">
@@ -95,7 +96,7 @@
                         {
                           label: 'Look for a newer one now',
                           icon: 'refresh',
-                          run: () => void ask(s.id, () => api.checkGuide(s.id), `${s.name} is being asked.`),
+                          run: () => void ask(s.id, () => later.checkGuide(s.id), `${s.name} is being asked.`),
                         },
                         null,
                         { label: 'Remove', icon: 'trash', run: () => remove(s) },
@@ -132,7 +133,7 @@
               size="s"
               busy={busy === o.id}
               aria-label={`Add ${o.name}`}
-              onclick={() => void ask(o.id, () => api.addGuide({ offer: o.id }), `${o.name} is coming in.`)}
+              onclick={() => void ask(o.id, () => later.addGuide({ offer: o.id }), `${o.name} is coming in.`)}
             >
               Add
             </Button>
