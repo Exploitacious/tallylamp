@@ -625,6 +625,91 @@ class BrowseTest {
         Hands.shot("search-10-stays")
     }
 
+    @Test
+    fun theDoorsOfMoviesLeadToWhatSomebodyKeepsAndWatched() {
+        val films = house.ask { browse("films", mapOf("sort" to "rating")) }.cards.take(2)
+        val show = house.ask { browse("shows", mapOf("sort" to "rating")) }.cards[0]
+        Hands.eventually("its episodes") { house.ask { title(show.key) }.seasons.isNotEmpty() }
+        house.watched(films[0].key, 20.0, secs = 42)
+        house.watched(house.ask { title(show.key) }.seasons.first { it.number > 0 }.episodes[2].key, 20.0, secs = 42)
+        page(Page.Movies, "Everything")
+        press(KEYCODE_DPAD_RIGHT)
+        on("Search")
+        ok()
+        Hands.until("search, for a movie first") { (top() as? Page.Search)?.titles == true }
+        press(KEYCODE_BACK)
+        on("Search")
+        Hands.walk(KEYCODE_DPAD_RIGHT, "Watched")
+        ok()
+        Hands.sees(films[0].title)
+        assertFalse("the show is not among the movies", show.title in Hands.words)
+        Hands.walk(KEYCODE_DPAD_UP, "Movies", most = 4)
+        ok()
+        on("Movies")
+        Hands.walk(KEYCODE_DPAD_UP, "Everything", most = 4)
+        ok()
+        Hands.sees(show.title)
+
+        // How far back, and all of it gone.
+        Hands.walk(KEYCODE_DPAD_UP, "Everything", most = 4)
+        press(KEYCODE_DPAD_RIGHT)
+        on("days")
+        ok()
+        on("days")
+        Hands.walk(KEYCODE_DPAD_DOWN, "30 days", most = 4)
+        ok()
+        Hands.until("thirty days") { tv.settings.now[All.Banner.historyDays] == 30 }
+        Hands.focusOn("30")
+        press(KEYCODE_DPAD_RIGHT)
+        Hands.focusOn("Without")
+        ok()
+        Hands.sees(show.title) // not on a channel this moment, so it stays
+        Hands.walk(KEYCODE_DPAD_RIGHT, "Clear", most = 2)
+        ok()
+        Hands.focusOn("Keep")
+        press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
+        Hands.eventually("nothing is left of it") { house.ask { history() }.items.isEmpty() }
+        Hands.sees("Nothing was watched yet")
+    }
+
+    @Test
+    fun whatWasBegunIsTakenOutOfContinueWatching() {
+        val films = house.ask { browse("films", mapOf("sort" to "rating")) }.cards.take(3)
+        for (c in films) house.watched(c.key, 40.0)
+        Hands.eventually("three are under way") { house.ask { library() }.`continue`.size == 3 }
+        page(Page.Home, "Resume")
+        val row = Hands.onMain { catalogue.home.value.value!! }.rows.first { it.id == "continue" }.cards
+        Hands.walk(KEYCODE_DPAD_DOWN, row[0].title, most = 5)
+        hold()
+        on("Resume")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Take out of Continue watching")
+        ok()
+        on(row[1].title)
+        Hands.eventually("and the house forgets the place", 15_000) { house.ask { library() }.`continue`.none { it.key == row[0].key } }
+    }
+
+    @Test
+    fun whatWasHeldBackIsShownWhenSomebodyAsksAndVoiceCanComeFirst() {
+        val words = listOf("noticias", "le ", "der", "canal", "arte", "la ").first { w -> house.ask { search(w.trim()) }.hidden > 0 }.trim()
+        page(Page.Search(words), "Clear")
+        Hands.until("the answers") { "held back" in Hands.words || "Coming up" in Hands.words || "Movies" in Hands.words }
+        Hands.walk(KEYCODE_DPAD_DOWN, "Show everything", most = 25)
+        Hands.shot("search-11-held-back")
+        val shown = house.ask { search(words) }.groups.sumOf { it.total }
+        ok()
+        Hands.until("all of it") { "held back" !in Hands.words }
+        assertTrue("the house has more to say", house.ask { search(words, all = true) }.groups.sumOf { it.total } > shown)
+
+        val ear = Somebody()
+        earOf = { ear }
+        Hands.shell("pm grant ${house.app.packageName} android.permission.RECORD_AUDIO")
+        Hands.onMain { tv.settings.choose(All.Searching.voice, true); tv.open(Page.Home); tv.open(Page.Movies) }
+        while (Hands.onMain { tv.pages.all.any { it is Page.Search } }) press(KEYCODE_BACK).also { Thread.sleep(300) }
+        Hands.onMain { tv.open(Page.Search()) }
+        Hands.until("it listens as it opens") { ear.on }
+        Hands.focusOn("Speak")
+    }
+
     // ---- the picture ----
 
     @Test

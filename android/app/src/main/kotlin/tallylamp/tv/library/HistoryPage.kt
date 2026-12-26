@@ -28,6 +28,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.Do
 import tallylamp.core.browse.Entry
@@ -110,7 +112,11 @@ private fun TheHistory(page: Page.History) {
             Row(Modifier.fillMaxWidth().padding(start = space.gutterX, end = space.gutterX, top = space.gutterY).height(100.dp), Arrangement.spacedBy(space.s24)) {
                 Column(Modifier.weight(1f)) {
                     Words("History", style = look.type.title)
-                    Row(Modifier.padding(top = space.s12).focusGroup(), Arrangement.spacedBy(space.s8)) {
+                    Row(
+                        // A line of the list is as wide as the page, so nothing stands over it: Up leads to the first of them.
+                        Modifier.padding(top = space.s12).focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) memory?.go("h/kind") } }.focusGroup(),
+                        Arrangement.spacedBy(space.s8),
+                    ) {
                         Button(KINDS.first { it.first == kind }.second, { pick(acts, "Show", KINDS, kind) { kind = it } }, Modifier.focusName("h/kind"), icon = Icon.FILTER)
                         Button(All.Banner.historyDays.kind.say(days), { pick(acts, "How far back", (All.Banner.historyDays.kind as tallylamp.core.settings.Kind.Number).offered.map { it to All.Banner.historyDays.kind.say(it) }, days) { tv.settings.choose(All.Banner.historyDays, it) } }, Modifier.focusName("h/days"), icon = Icon.CALENDAR)
                         Button("Without what is on now", { withoutNow = !withoutNow }, Modifier.focusName("h/now"), icon = if (withoutNow) Icon.CHECK else null)
