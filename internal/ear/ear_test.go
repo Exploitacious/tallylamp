@@ -93,7 +93,7 @@ func TestJudge(t *testing.T) {
 		"four words, one of them in two pictures":  {"ko", en, []string{"ko .9; you you you|you", "ko .9"}, "ko sure", true},
 		"other words":                              {"ko", en, []string{"ko .9; Wo bist du gewesen?", "ko .9"}, "ko sure text", true},
 		"a title card":                             {"ko", en, []string{"ko .9; EPISODE TEARS", "ko .9"}, "ko sure text", true},
-		"specks of noise":                          {"ko", en, []string{"ko .9; 8680 K ||= 4|rp", "ko .9; E' — BAS"}, "ko sure", true},
+		"specks of noise":                          {"ko", en, []string{"ko .9; 8680 K ||= 4|rp", "ko .9; E' - BAS"}, "ko sure", true},
 		"one window, something written":            {"ko", en, []string{"ko .9; tavern closed", "nn .5"}, "ko text", true},
 		"a household without English":              {"ko", []string{"de"}, []string{"ko .9", "nn .5"}, "ko", true},
 	} {
