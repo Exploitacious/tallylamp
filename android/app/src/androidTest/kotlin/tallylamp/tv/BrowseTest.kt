@@ -536,6 +536,95 @@ class BrowseTest {
         Hands.eventually("and out of the house", 15_000) { house.ask { history() }.items.none { it.card.key == films[1].key } }
     }
 
+    @Test
+    fun aSeasonAndAWholeShowAreMarkedInOnePress() {
+        val show = house.ask { browse("shows", mapOf("sort" to "rating")) }.cards[0]
+        Hands.eventually("its episodes") { house.ask { title(show.key) }.seasons.isNotEmpty() }
+        house.ask { seen(show.key, false) }
+        Hands.onMain { tv.open(Page.Title(show.key)) }
+        Hands.focusOn("Play")
+        Hands.walk(KEYCODE_DPAD_DOWN, "S1 E1", most = 2)
+        hold()
+        on("Play")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Mark season 1 as watched")
+        ok()
+        Hands.eventually("all of the season") { house.ask { title(show.key) }.seasons.first { it.number == 1 }.episodes.all { it.seen } }
+        Hands.sees("all watched")
+        Hands.focusOn("S1 E1")
+        hold()
+        on("Play")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Mark the whole show as")
+        ok()
+        Hands.eventually("and nothing of it") { house.ask { title(show.key) }.seasons.flatMap { it.episodes }.let { e -> e.none { it.seen } || e.all { it.seen } } }
+    }
+
+    @Test
+    fun aChannelIsKeptRecordedAndAskedWhatItHasLater() {
+        page(Page.Home, "Channels to start with")
+        press(KEYCODE_DPAD_DOWN)
+        val first = Hands.onMain { catalogue.home.value.value!!.rows.first { it.id == "favorites" }.cards[0] }
+        on(first.title)
+        hold()
+        on("Watch")
+        Hands.shot("channel-1-menu")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Record ")
+        ok()
+        Hands.eventually("the house records") { house.ask { recordings() }.any { it.channel == first.key && it.state in setOf("recording", "scheduled", "waiting") } }
+        Hands.sees("Undo")
+        press(KEYCODE_DPAD_DOWN)
+        on("Undo")
+        ok()
+        Hands.eventually("and does not any more") { house.ask { recordings() }.none { it.channel == first.key && it.state in setOf("recording", "scheduled", "waiting") } }
+        on(first.title)
+        hold()
+        on("Watch")
+        press(KEYCODE_DPAD_DOWN)
+        on("later")
+        ok()
+        Hands.sees("On now,")
+        Hands.shot("channel-2-later")
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
+        ok()
+        on("Remind me")
+        ok()
+        Hands.eventually("a reminder") { house.ask { reminders() }.any { it.channel == first.key } }
+        page(Page.MyList, "You'll be reminded of")
+        Hands.shot("list-4-reminded")
+    }
+
+    @Test
+    fun homeAsksWhatTheyLikeAndPicksByIt() {
+        Hands.onMain { tv.knows(tv.known.copy(hints = emptyMap())) }
+        page(Page.Home, "What do you like?")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Choose some")
+        ok()
+        Hands.sees("Press OK on what you like")
+        Thread.sleep(800)
+        ok()
+        press(KEYCODE_DPAD_RIGHT)
+        ok()
+        Hands.sees("2 chosen")
+        Hands.shot("home-4-likes")
+        Hands.eventually("the house knows both") { house.ask { taste() }.more.size == 2 }
+        press(KEYCODE_BACK)
+        Hands.until("home") { top() == Page.Home && !tv.sheets.any }
+    }
+
+    @Test
+    fun aNumberIsAChannelAndThePageStaysWhenSomebodyWantsThat() {
+        Hands.onMain { tv.settings.choose(All.Searching.stays, true) }
+        val c = house.channels().first { it.number in 1..99 }
+        page(Page.Search(), "Clear")
+        for (d in "${c.number}") press(android.view.KeyEvent.KEYCODE_0 + (d - '0')) // a remote with digits
+        Hands.until("its answer") { "Channel ${c.number}" in Hands.words }
+        for (i in 0 until 7) if (keyWithFocus() != null) press(KEYCODE_DPAD_RIGHT).also { Thread.sleep(150) } else break
+        on("Watch")
+        ok()
+        house.plays("the channel", c.key)
+        assertTrue("and the search is still there", top() is Page.Search)
+        Hands.shot("search-10-stays")
+    }
+
     // ---- the picture ----
 
     @Test
