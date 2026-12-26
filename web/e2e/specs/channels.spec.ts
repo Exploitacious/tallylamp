@@ -12,6 +12,8 @@ interface Rows {
 test('a household renames, moves, locks and unlocks a channel', async ({ app, otherScreen, panel }) => {
   const mine = 'Kitchen News 🌙';
   await app.addPerson('Theo', 'kid', 'family');
+  const { screen } = await app.api<{ screen: { id: string } }>('GET', 'boot');
+  await app.api('PUT', `screens/${screen.id}`, { trust: 'personal' }); // Sam's own: it asks for no PIN
   const tv = await otherScreen('Sofa', 'desktop', 'Theo');
   const lineup = () => app.api<Rows>('GET', 'guide?scope=mine&limit=100');
   const before = (await lineup()).channels;
@@ -30,6 +32,7 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
   // The other screen shows it by itself.
   await expect(tv.page.getByText(mine, { exact: true }).first()).toBeVisible();
   await app.sheet.getByRole('button', { name: 'Done' }).click();
+  await app.page.waitForTimeout(500); // the sheet's step in the browser's history is on its way out
 
   // A group for everybody, filled by choosing several.
   await app.page.goto(`${app.url}/settings/channels?at=groups-own`);
