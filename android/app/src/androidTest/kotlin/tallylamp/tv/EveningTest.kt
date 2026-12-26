@@ -184,6 +184,7 @@ class EveningTest {
         // ---- a film, and Back to where it was started from ----
         val film = runBlocking { (phone.browse("films", mapOf("sort" to "title")) as Good).value.cards.first { "4K" !in it.badges } }
         Hands.onMain { tv.open(Page.Title(film.key)) }
+        Hands.focusOn("Play") // a page of the house takes a moment, and nobody presses what is not there yet
         Hands.shot("13-title")
         Hands.press(KEYCODE_DPAD_CENTER)
         plays("the film", film.key)

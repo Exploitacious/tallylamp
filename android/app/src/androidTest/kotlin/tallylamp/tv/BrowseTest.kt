@@ -309,6 +309,19 @@ class BrowseTest {
     }
 
     @Test
+    fun aFilmPlaysFromItsPageAndItsPageSaysThatItPlays() {
+        val film = house.ask { browse("films", mapOf("sort" to "title")) }.cards.first { "4K" !in it.badges }
+        Hands.onMain { tv.open(Page.Title(film.key)) }
+        Hands.focusOn("Play")
+        ok()
+        house.plays("the film", film.key)
+        press(KEYCODE_BACK)
+        Hands.until("its page") { top() == Page.Title(film.key) }
+        Hands.focusOn("Full")
+        Hands.shot("title-9-playing")
+    }
+
+    @Test
     fun aTrailerIsOpenedByWhateverTheBoxHasForIt() {
         val film = house.ask { browse("films", mapOf("sort" to "rating")) }.cards.first { c -> house.ask { title(c.key) }.trailer.isNotEmpty() }
         Hands.onMain { tv.open(Page.Title(film.key)) }

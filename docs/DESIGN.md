@@ -118,6 +118,9 @@ channel to join that has stopped. "On for you" is dealt anew by every answer, so
 unless it was hidden or refused; one that was offered from the start goes with that offer. When what has the focus goes, the nearest thing
 takes it.
 
+**In the TV app** the lead is 300 of 540 high, and gives way to a head of one title, its facts and two lines of plot as soon as focus goes to the rows: the head always tells about what has focus, and has the small picture at its right end.
+The row with focus stands at the same height on every page, and a wall moves by one row with every press. The picture that is on takes the place of the lead's art while it plays.
+
 ## Search
 
 Over whatever page is open: `/`, Ctrl or Cmd K, the field in the bar, the icon on a phone, the search key of a remote. `/search?q=` is the same
@@ -135,7 +138,9 @@ thing as a page; opening a title from a search leaves its answers behind it, so 
   **What was held back** (other languages, other countries, empty event channels) is counted at the bottom with "Show everything".
 - **Before a word is typed**: channels you watch, what was looked for lately, four things to try taken from this house, and what is half watched.
 - **Commands** start with `>`: stop, sleep 45, guide 8pm, black, stats, refresh the lists, another person. Enter runs the first.
-- **TV**: letters in alphabetical order on the left, answers on the right. The first letter from a real keyboard puts them away for good.
+- **TV**: letters in alphabetical order on the left, answers on the right. The first letter from a real keyboard puts them away for good. In the TV app the letters stay, a microphone stands before the field where the box can listen, and Right
+  from the end of a line or Down from the last one leads to the best answer.
+- **What is over** and can still be played is a kind of its own, "From the archive", after what is to come.
 
 ## Library
 
