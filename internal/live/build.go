@@ -45,7 +45,7 @@ func (p parts) takes(own *ts.Program, u *ts.Unit) bool {
 // note keeps the counters of tracks that may go out untouched next time. A converted voice
 // has its own counters throughout, even across silence where the original has no packets.
 func (p parts) note(cc ts.Continuity, u *ts.Unit) {
-	if u.Kind == ts.Clock || u.Kind == ts.Audio && p.sung != nil && !p.s.in.common() {
+	if u.Kind == ts.Clock || u.Kind == ts.Audio && p.sung != nil && !p.sung.alone {
 		return
 	}
 	cc.Note(u)

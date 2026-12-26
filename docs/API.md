@@ -127,7 +127,7 @@ Playing, in detail:
 - `Caps.ts` asks for a channel (live, catch-up, recording) as it came: HLS whose segments are the provider's transport stream with every sound track, DVB subtitles, teletext and the ATSC caption service
   descriptor, never fragments of MP4. `interlaced`, `mpeg2`, `avc10`, `hevc`, `hevc10`, `hdr`, `ac3`, `eac3` and `mp2` say what the screen can do with it. A picture it lacks is converted, and sound it
   lacks is replaced when it is the main track; everything else still comes along. With `quality` 720, 480 or audio it gets the main sound only, like everybody else. `PlayRequest.safe` has the
-  picture and the main sound converted, for this screen alone, and for this source until the server starts again.
+  picture and the main sound converted, whatever they are (plain AAC becomes stereo AAC), for this screen alone, and for this source until the server starts again.
 - `index.m3u8?sound={id}`, with the `id` of a track in `comes.audio`, lists the same segments, at the same times, with that sound track alone beside the picture and the subtitles. It is for players that cannot choose
   among several in one stream: Media3's HLS source plays one sound track of a transport stream and picks it by its format, not by what is the main one. Asking for another language is loading the other playlist where the
   first one was; the picture is the same. A segment that lacks the track has the main sound.

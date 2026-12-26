@@ -633,6 +633,50 @@ func TestTroubleOfOneScreen(t *testing.T) {
 	}
 }
 
+// A screen says that a channel failed, and not whether the picture or the sound did. So both are made anew for it, also
+// the plainest sound: in stereo throughout, whatever the station changes to, and without a seam in between.
+func TestSoundThatFailed(t *testing.T) {
+	t.Parallel()
+	b := commercials(t, "aac", 12, func(sec float64) bool { return sec > 5 && sec < 8 })
+	r, p := once(t, b, nil)
+	defer r.Close()
+	for name, ask := range map[string]copies.Ask{"a browser": laptop, "a TV": television} {
+		plain := openFor(t, r, p, ask)
+		eventually(t, "the segments", 20*time.Second, func() bool { return length(playlist(t, plain)) > 9 })
+		l := playlist(t, plain)
+		if ask.Safe = true; plain.Gets().Channels != 0 {
+			t.Errorf("%s: %+v without any trouble", name, plain.Gets())
+		}
+		rd := openFor(t, r, p, ask)
+		out := l.read(t, rd)
+		if len(l.breaks) != 2 {
+			t.Fatalf("%s: breaks at %v", name, l.breaks)
+		}
+		for i, from := range append([]int{0}, l.breaks...) {
+			to := append(slices.Clone(l.breaks), len(l.names))[i]
+			steadyFrames(t, fmt.Sprintf("%s, stretch %d", name, i), listing{names: l.names[from:to]}.read(t, rd), aacTicks)
+		}
+		if a := tstest.Probe(t, out, "a"); a["channels"] != 2.0 || a["profile"] != "LC" || rd.Gets().Channels != 2 {
+			t.Errorf("%s: %v channels, %v, gets %+v", name, a["channels"], a["profile"], rd.Gets())
+		}
+		if got := hashes(t, out, "a"); slices.Equal(got, hashes(t, l.read(t, plain), "a")) {
+			t.Errorf("%s: the sound was not made anew", name)
+		}
+		if level := tone(channelsOf(t, out, "mpegts")[0], tstest.Tones[0]); level < 0.02 {
+			t.Errorf("%s hears nothing: %.5f", name, level)
+		}
+		d := ts.NewDemuxer(&reading{fn: func(*ts.Program, *ts.Unit) {}})
+		d.Write(out)
+		d.Flush()
+		if _, lost := d.Damage(); lost != 0 {
+			t.Errorf("%s: %d holes in continuity counters", name, lost)
+		}
+		tstest.Decodes(t, out, name)
+		rd.Close()
+		plain.Close()
+	}
+}
+
 // Sound that no browser plays is made into what it does play, without a seam, and stays as it came for a TV.
 func TestOldSound(t *testing.T) {
 	for name, codec := range map[string][]string{

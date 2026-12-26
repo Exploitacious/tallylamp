@@ -86,7 +86,16 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 		}
 	}
 	whole := w.rung == nil || w.rung == full // as large as it can be; whoever wants it small wants nothing that takes room beside it
-	if in.Sound != "" && !in.common() {
+	switch {
+	case in.Sound == "":
+	case in.common():
+		// It plays everywhere, and still something of this channel failed here. A screen cannot tell whether that was the
+		// picture or the sound: one that has another number of channels at every commercial, say. In stereo it is the
+		// same all along.
+		if a.Safe && can {
+			w.voice = &stereo
+		}
+	default:
 		hears := in.Sound != ts.AAC && a.Caps.Hears(in.Sound) || a.Caps.TS && in.Sound != ts.MP2 && !in.dolby()
 		// hls.js reads E-AC-3 from fragments only, and those need a picture.
 		fits := in.Sound != ts.EAC3 || a.Caps.NativeHLS || a.Caps.TS || whole && in.Video != "" && (first || fragments)

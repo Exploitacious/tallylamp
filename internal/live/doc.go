@@ -49,7 +49,7 @@
 // pictures of all segments together are those of the channel, each once and at its time, in whatever order they
 // are made. Captions come along in the picture. A piece that begins without a key picture needs the pieces
 // back to one. That a screen could not decode what it was sent (copies.Ask.Safe) is its own affair: it has the picture
-// converted, and the others do not.
+// and the sound converted, whatever they are, because it cannot tell which of them failed. The others do not.
 //
 // It costs time to make a segment, about half of what it plays on a busy machine from 2014. So a channel that most
 // browsers cannot show is cut into segments half as long, the first answer waits for a second of picture, and what comes

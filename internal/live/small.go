@@ -96,7 +96,7 @@ func (r *Reel) toMake(s *segment, w way) (picture, sound string) {
 	}
 	switch {
 	case s.in == nil:
-	case w.voice != nil && !s.in.common() && s.in.Sound != "":
+	case w.voice != nil && s.in.Sound != "":
 		sound = w.voice.name()
 	case s.mixed && s.in.common() && r.cfg.FFmpeg != "":
 		sound = mended

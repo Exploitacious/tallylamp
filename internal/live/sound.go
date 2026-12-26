@@ -366,6 +366,7 @@ type sung struct {
 	voice
 	from   float64 // when the first frame is due, in the stream's own time
 	frames [][]byte
+	alone  bool // it stands between segments whose sound goes out as it came
 }
 
 func (v *sung) due(i int) int64 { return int64(math.Round(v.from + float64(i)*v.frame())) }
@@ -428,7 +429,7 @@ func (r *Reel) mendVoice(ctx context.Context, q *rendition, s *segment) (*sung, 
 		return nil, err
 	}
 	defer leave()
-	out := &sung{voice: v, from: float64(s.heard[0])}
+	out := &sung{voice: v, from: float64(s.heard[0]), alone: true}
 	out.frames, err = r.speak(ctx, notes, v, out.from, int(math.Round(float64(s.heard[1]-s.heard[0])/v.frame())))
 	return out, err
 }
