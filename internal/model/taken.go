@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -11,6 +12,7 @@ type Taken struct {
 	From ExternalUse // what was stopped, as the engine listed it; of a screen here, what it showed
 	// Screen is the id of the screen here it was taken from, "" when it was another app.
 	Screen string
+	Others []Viewer // more screens that come first and watched the same, on other boxes
 	By     Viewer
 	At     time.Time
 	// Told: whoever is turned away is seen. A screen of ours always is; of an app the engine
@@ -33,7 +35,9 @@ func (t *Taken) Keeps(who Viewer) bool {
 	case t == nil || !who.First:
 		return false
 	case t.Screen != "":
-		return t.Screen == who.Screen || who.SameBox(t.From)
+		return t.Screen == who.Screen || who.SameBox(t.From) || slices.ContainsFunc(t.Others, func(v Viewer) bool {
+			return v.Screen == who.Screen || who.SameBox(ExternalUse{Addr: v.Addr})
+		})
 	}
 	return who.Addr == "" || t.From.Addr == "" || who.SameBox(t.From)
 }

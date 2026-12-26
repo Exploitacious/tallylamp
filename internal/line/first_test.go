@@ -456,3 +456,22 @@ func TestAFirstScreenAndAClosedLine(t *testing.T) {
 		}
 	})
 }
+
+// Two TVs watch one channel, and a grown-up takes the line from both. Neither gets it back by itself.
+func TestTakenFromTwoFirstScreens(t *testing.T) {
+	withDoor(t, func(t *testing.T, h *house, l *Line) {
+		up := bedroom
+		up.First = true
+		g := must(t, l, pressed(living, espn))
+		hold(t, h, l, g, espn)
+		l.Watching(espn, []model.Viewer{living, up})
+		time.Sleep(10 * time.Second)
+		stubborn(t, h, l, must(t, l, take(person(sam, cnn))), cnn)
+		time.Sleep(10 * time.Second)
+		for _, tv := range []model.Viewer{living, up} {
+			if b := refused(t, l, pressed(tv, dune)); !b.Kept {
+				t.Errorf("%s: %+v", tv.Where, b)
+			}
+		}
+	})
+}

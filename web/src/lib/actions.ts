@@ -42,13 +42,14 @@ export const playerLoaded = (m: typeof import('./player')): void => void (loaded
  * Starts playing. The player page opens over it. The player loads soon after the first screen; until then this waits for it.
  * `from` is the list it was pressed in, when up and down should go through that one.
  */
-export function play(target: Target, card?: Card, from?: Card[]): void {
+/** again: nobody pressed anything, so it takes the line from nobody. */
+export function play(target: Target, card?: Card, from?: Card[], again = false): void {
   marks.resumed(target.key);
   const since = performance.now();
   const start = ({ player }: NonNullable<typeof loaded>) => {
     starting.key = '';
     if (from) player.lineup = from;
-    void player.play(target, { card, since });
+    void player.play(target, { card, since, again });
   };
   const here = router.match?.name === 'watch';
   if (loaded) {

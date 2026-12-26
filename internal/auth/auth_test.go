@@ -366,6 +366,15 @@ func TestWhichScreensComeFirst(t *testing.T) {
 	if edit(store.TrustShared, nil) {
 		t.Error("it comes first again without a word")
 	}
+	// What is refused changes nothing: the grown-up who is on it stays.
+	if err := s.st.SetDeviceProfile(ctx, d.ID, sam.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.EditScreen(ctx, d.ID, "", store.TrustKid, &yes)
+	want(t, err, "kids_screen")
+	if now, err := s.st.Device(ctx, d.ID); err != nil || now.Profile != sam.ID || now.Trust != store.TrustShared {
+		t.Errorf("%+v, %v", now, err)
+	}
 }
 
 func TestPairingIsShortLivedAndSingleUse(t *testing.T) {
