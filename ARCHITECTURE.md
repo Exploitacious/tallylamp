@@ -179,6 +179,12 @@ the titles others are held against; a title's place is made of both, its quality
 fifth card something good of a kind they have not tried. The shelves that are about something else (new, a genre) keep their own order for the most part. Of titles made in a language they do not speak a shelf has a tenth,
 behind the first cards, and up to six tenths for somebody who watches them. Nothing leaves the house, and with fewer than three seeds nothing is picked.
 
+**What is on for somebody** (`internal/browse/onforyou.go`, the arithmetic in `evening.go`). "On for you" on Home reads the guide of their lineup, favorites and habits for the next five hours, but nothing that begins after one at night
+unless it is within two hours. What they chose themselves (a reminder, a team, a show they watch or record, the watchlist) counts more than 1; what the taste guesses counts its score, and only with a reason that can be named: a title it is
+like, or one of the three kinds of story they like best, drama not among them. A program that is nothing of the library is there only on a channel they usually watch at this hour. The score is taken down by the hour (what begins soon is best, then what has just
+begun) and, for a show that is on all evening, by how often it is on. Then the row is dealt: one showing of a thing, two from a channel, two of the news, three for one reason, films, shows and games by turns. The hour counts in
+steps of 15 minutes, so the order holds still in between. Fewer than four cards are no row. What a title in the guide stands for is kept with the shelves, and how well each title fits with the person, so the row takes about 3 ms on a guide of 180,000 programs.
+
 **How far a profile sees** is one ordered value per channel, game and title: kids, family, everyone. Kids is a list of what is allowed (kids'
 channels, titles filed under family or children, minus the genres and the cartoons that are not for them), so anything unknown stays out, and games
 are never on it. A kids' channel is open to a kid only while what is on is rated TV-PG or PG at most and is no cartoon for grown-ups; "family" stops

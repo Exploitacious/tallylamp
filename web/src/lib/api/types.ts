@@ -326,7 +326,7 @@ export interface Lead {
  * Row is a shelf.
  */
 export interface Row {
-  id: string; // "continue", "favorites", "tonight", "in-house", "new-films"...
+  id: string; // "continue", "favorites", "on-for-you", "tonight", "in-house", "new-films"...
   title: string;
   shape: string; // "poster", "wide", "channel", "event"
   cards: Card[];

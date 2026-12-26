@@ -1,4 +1,5 @@
 import type { Card, Home, Lead, Row } from '../../lib/api/types';
+import { cardId } from '../../lib/format/onair';
 
 /**
  * What Home shows when a new answer arrives. The first one after opening is taken as it is; after that somebody is looking, and a
@@ -16,9 +17,9 @@ export function leadOf(home: Home, gone: (key: string) => boolean): Lead | undef
 }
 
 function sameOrder(shown: readonly Card[], fresh: readonly Card[]): Card[] {
-  const next = new Map(fresh.map((c) => [c.key, c]));
-  const kept = shown.flatMap((c) => next.get(c.key) ?? []);
-  for (const c of kept) next.delete(c.key);
+  const next = new Map(fresh.map((c) => [cardId(c), c]));
+  const kept = shown.flatMap((c) => next.get(cardId(c)) ?? []);
+  for (const c of kept) next.delete(cardId(c));
   return [...kept, ...next.values()];
 }
 

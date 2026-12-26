@@ -166,8 +166,9 @@ type picks struct {
 	index *taste.Index // everything that may be recommended
 	at    []int32      // and where each is, in Titles.All
 
-	mu   sync.Mutex
-	like map[string][]int32 // by title key
+	mu       sync.Mutex
+	like     map[string][]int32 // by title key
+	programs map[named]nameOf   // what titles in the guide stand for
 }
 
 // alike lists the titles most like one, for people of the same languages and

@@ -358,10 +358,20 @@ func (p *Profile) score(h *thing) (fits float64, near int) {
 
 // Rank is Score for a title that need not be in the index.
 func (p *Profile) Rank(t *model.Title, good, fame float32) float64 {
+	s, _ := p.Fit(t, good, fame)
+	return s
+}
+
+// Fit is Rank with a reason: the title they liked that this one is most like, nil when none is near
+// enough to say so.
+func (p *Profile) Fit(t *model.Title, good, fame float32) (float64, *model.Title) {
 	h := p.x.read(t)
 	h.good, h.fame = float64(good), float64(fame)
-	s, _ := p.score(&h)
-	return s
+	s, near := p.score(&h)
+	if near < 0 {
+		return s, nil
+	}
+	return s, p.likes[near].t
 }
 
 // Pick is one recommendation.

@@ -295,7 +295,7 @@ type Lead struct {
 
 // Row is a shelf.
 type Row struct {
-	ID    string `json:"id"` // "continue", "favorites", "tonight", "in-house", "new-films"...
+	ID    string `json:"id"` // "continue", "favorites", "on-for-you", "tonight", "in-house", "new-films"...
 	Title string `json:"title"`
 	Shape string `json:"shape"` // "poster", "wide", "channel", "event"
 	Cards []Card `json:"cards"`

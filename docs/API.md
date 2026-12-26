@@ -165,8 +165,10 @@ Browsing, in detail:
 - `/api/search`: the group with the best answer comes first. `people` holds the titles of the best matching person, not people.
 - A `Card.progress` is there only when there is a place to go on from; the app does not judge it again.
 - `DELETE /api/progress/{key}` on an episode also stops offering the show's next one until more of it is watched.
-- `Prefs.homeRows` orders the rows of Home by id; `-tonight` takes one away; rows not named follow in the usual order. Row ids: `favorites`, `continue`, `tonight`,
+- `Prefs.homeRows` orders the rows of Home by id; `-tonight` takes one away; rows not named follow in the usual order. Row ids: `favorites`, `continue`, `on-for-you`, `tonight`,
   `in-house`, `picked`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `because-2`, `genre-<slug>`.
+- The row `on-for-you` has cards of kind `event` and `program`, in the shape `event`. All have `why`. The `key` of a program is that of its channel, and there may be two programs of one channel: tell them apart by `key` and `starts`.
+  `play` is there when it is on. When `play` has `start` and `stop`, pressing it starts the program over, and `why` begins with "From the start." A game in this row is not in `tonight`.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.
 

@@ -193,14 +193,22 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 		add("continue", "Continue watching", "wide", goOn, "/library/continue", 1)
 	}
 
+	name = "On for you tonight"
+	hour := v.at.In(v.zone()).Hour()
+	day := hour >= 5 && hour < 16
+	if day {
+		name = "On for you today"
+	}
+	add(onForYou, name, "event", v.onAir(ctx, on, hs), "", 1)
+
 	var tiles []api.Card
 	for _, i := range games {
 		if c := v.event(int(i)); !on[c.Key] && len(tiles) < homeGames {
 			tiles = append(tiles, c)
 		}
 	}
-	name = "Tonight"
-	if h := v.at.In(v.zone()).Hour(); h >= 5 && h < 16 {
+	name = "Games tonight"
+	if day {
 		name = "Games today"
 	}
 	add("tonight", name, "event", tiles, "/events/today", 1)
@@ -339,13 +347,14 @@ func (v *view) starters() []int32 {
 		}
 		piles[c.Hue] = append(piles[c.Hue], i)
 	}
-	silent := func(i int32) int { // a tile without a program is a poor invitation
+	silent := make(map[int32]int, len(mine)) // a tile without a program is a poor invitation
+	for _, i := range mine {
 		now, _ := v.s.OnNow(int(i), v.now)
-		return btoi(now == nil)
+		silent[i] = btoi(now == nil)
 	}
 	for h := range piles {
 		slices.SortStableFunc(piles[h], func(a, b int32) int {
-			return cmp.Or(silent(a)-silent(b), cmp.Compare(v.s.Live.Channels[b].Popular, v.s.Live.Channels[a].Popular))
+			return cmp.Or(silent[a]-silent[b], cmp.Compare(v.s.Live.Channels[b].Popular, v.s.Live.Channels[a].Popular))
 		})
 	}
 	for turn := range homeChannels {

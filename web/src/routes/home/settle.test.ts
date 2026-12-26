@@ -18,6 +18,12 @@ describe('rows somebody is looking at', () => {
     const fresh = [{ ...row('a'), cards: [card('1', 'film', { progress: { pos: 9, dur: 10, updated: 1 } })] }];
     expect(steadyRows(old, fresh)[0]?.cards[0]?.progress?.pos).toBe(9);
   });
+  it('keep two programs of one channel apart, and never swap one for the next', () => {
+    const at = (starts: number, why: string) => card('c:us:beacon', 'program', { starts, why });
+    const tv = (...cards: Card[]) => [{ ...row('on-for-you'), cards }];
+    const [r] = steadyRows(tv(at(8, 'a'), at(9, 'b')), tv(at(10, 'c'), at(9, 'b2')));
+    expect(r?.cards.map((c) => c.why)).toEqual(['b2', 'c']);
+  });
 });
 
 describe('the lead', () => {

@@ -4,6 +4,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Home has a row of what is on TV for each person, "On for you tonight" (by day "today"): films, shows and games that are on or start in the next hours, each with the reason it is there ("You watch this", "Like Survivor", "Your team",
+  "On your watchlist"). A film that began a while ago is offered only where it can be started over, and says so. Somebody the house knows nothing about does not get the row; `Prefs.homeRows` moves it or takes it away (`on-for-you`).
+- The row of games on Home is called "Games tonight". A game that stands in "On for you" is not in it a second time.
+- Home asks again when a program or a game on it begins, not only when one ends.
+
 ## [0.1.0] - 2026-12-25
 
 The first release, under the MIT License.
