@@ -22,6 +22,9 @@ type Error struct {
 type ErrorBody struct {
 	Code    string `json:"code"` // stable, snake_case
 	Message string `json:"message"`
+	// Key comes with "locked": what a grown-up's PIN is to be typed for (Unlock.Key). With that the same request
+	// is let through.
+	Key string `json:"key,omitempty"`
 }
 
 // ---- boot, sign-in, people ----
@@ -507,16 +510,19 @@ type Groups struct {
 }
 
 type Group struct {
-	ID     string   `json:"id"` // of the scope
-	Name   string   `json:"name"`
-	Was    string   `json:"was,omitempty"`   // its own name, when it goes by another
-	Named  bool     `json:"named,omitempty"` // somebody gave it that name; otherwise GroupRules did
-	Kind   string   `json:"kind"`
-	Count  int      `json:"count"`
-	Adult  bool     `json:"adult,omitempty"`
-	Locked bool     `json:"locked,omitempty"`
-	Hidden bool     `json:"hidden,omitempty"` // for whoever asks
-	Keys   []string `json:"keys,omitempty"`   // of a group of the house: its channels in order, those that are away too
+	ID     string `json:"id"` // of the scope
+	Name   string `json:"name"`
+	Was    string `json:"was,omitempty"`   // its own name, when it goes by another
+	Named  bool   `json:"named,omitempty"` // somebody gave it that name; otherwise GroupRules did
+	Kind   string `json:"kind"`
+	Count  int    `json:"count"`
+	Adult  bool   `json:"adult,omitempty"`
+	Locked bool   `json:"locked,omitempty"`
+	Hidden bool   `json:"hidden,omitempty"` // for whoever asks
+	// Gone: the provider lists no such group any more, and none that has its channels. What the house changed about it is still kept, and
+	// its lock holds for the Count channels of it that are elsewhere now, and for what was recorded of the others. DELETE takes it off.
+	Gone bool     `json:"gone,omitempty"`
+	Keys []string `json:"keys,omitempty"` // of a group of the house: its channels in order, those that are away too
 }
 
 // GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview.

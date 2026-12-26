@@ -30,11 +30,14 @@ type Fail struct {
 	Status  int
 	Code    string
 	Message string
+	Key     string // ErrorBody.Key
 }
 
 func (f *Fail) Error() string { return "api: " + f.Code }
 
-func fail(status int, code, message string) *Fail { return &Fail{status, code, message} }
+func fail(status int, code, message string) *Fail {
+	return &Fail{Status: status, Code: code, Message: message}
+}
 
 func badRequest(message string) *Fail {
 	return fail(http.StatusBadRequest, "bad_request", message)
@@ -231,7 +234,7 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, route 
 		log.Error("request failed", "route", route, "request", w.Header().Get("X-Request-Id"), "err", err)
 		f = fail(http.StatusInternalServerError, "internal", "Something went wrong on the server. Try again.")
 	}
-	b, merr := json.Marshal(Error{Error: ErrorBody{Code: f.Code, Message: f.Message}})
+	b, merr := json.Marshal(Error{Error: ErrorBody{Code: f.Code, Message: f.Message, Key: f.Key}})
 	if merr != nil {
 		log.Error("encode error answer", "err", merr)
 		b = []byte(`{"error":{"code":"internal","message":"Something went wrong on the server."}}`)

@@ -75,7 +75,7 @@ func (p *Playback) Routes(s *api.Server) {
 	s.Handle("POST /api/recordings", p.record)
 	s.Handle("PUT /api/recordings/{id}", p.editRecording)
 	s.Handle("POST /api/recordings/{id}/stop", p.stopRecording)
-	s.Handle("DELETE /api/recordings/{id}", p.byID(func(ctx context.Context, id int64) error { return p.keep.Remove(ctx, id) }))
+	s.Handle("DELETE /api/recordings/{id}", p.byID(p.keep.Remove))
 	p.seriesRoutes(s)
 
 	media := func(w http.ResponseWriter, r *http.Request, _ api.Who) error {
@@ -96,7 +96,7 @@ func said(err error) error {
 	if status == http.StatusInternalServerError {
 		return err
 	}
-	return &api.Fail{Status: status, Code: body.Code, Message: body.Message}
+	return &api.Fail{Status: status, Code: body.Code, Message: body.Message, Key: body.Key}
 }
 
 func played(w http.ResponseWriter, r *http.Request, s *api.Session, c *api.Conflict, err error) error {
@@ -254,13 +254,13 @@ func number(r *http.Request) (int64, error) {
 	return id, nil
 }
 
-func (p *Playback) byID(do func(context.Context, int64) error) api.Handler {
-	return func(w http.ResponseWriter, r *http.Request, _ api.Who) error {
+func (p *Playback) byID(do func(context.Context, model.Viewer, int64) error) api.Handler {
+	return func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		id, err := number(r)
 		if err != nil {
 			return err
 		}
-		if err := do(r.Context(), id); err != nil {
+		if err := do(r.Context(), who.Viewer(), id); err != nil {
 			return said(err)
 		}
 		api.NoContent(w)

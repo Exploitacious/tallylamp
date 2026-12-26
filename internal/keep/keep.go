@@ -5,6 +5,7 @@
 package keep
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -393,7 +394,9 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		if !ok || len(ev.Feeds) == 0 {
 			return api.Recording{}, errChannel
 		}
-		r.Channel, r.Event = ev.Feeds[0].Channel, ev.Key
+		// Of several channels it is on, the first that is not locked, as when somebody plays it.
+		open := slices.IndexFunc(ev.Feeds, func(f model.Feed) bool { return who.Opened == ev.Key || !k.shut(who, f.Channel) })
+		r.Channel, r.Event = ev.Feeds[max(open, 0)].Channel, ev.Key
 		if r.Title == "" {
 			r.Title = ev.Title
 		}
@@ -407,8 +410,8 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	if !k.d.Guide.Allowed(who.Profile, r.Channel) || (r.Event != "" && !k.d.Guide.Allowed(who.Profile, r.Event)) {
 		return api.Recording{}, errKids
 	}
-	if k.shut(who, r.Channel) {
-		return api.Recording{}, play.ErrShut
+	if k.closed(who, r) {
+		return api.Recording{}, play.Locked(cmp.Or(r.Event, r.Channel))
 	}
 	if q.Series && !who.Adult {
 		return api.Recording{}, errKids
@@ -462,7 +465,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 			if q.Series {
 				k.GuideChanged(ctx)
 			}
-			return k.Recording(ctx, o.ID)
+			return k.one(who, o.ID)
 		}
 	}
 	k.mu.Unlock()
@@ -471,7 +474,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	}
 
 	if !r.Stop.After(now) {
-		return k.keepPast(ctx, r)
+		return k.keepPast(ctx, who, r)
 	}
 	r, err := k.put(ctx, r)
 	if err != nil {
@@ -487,12 +490,12 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		k.GuideChanged(ctx)
 	}
 	k.nudge()
-	return k.Recording(ctx, r.ID)
+	return k.one(who, r.ID)
 }
 
 // keepPast is "keep this" after the fact: what the reel has, and the rest from
 // the archive when the channel has one.
-func (k *Keeper) keepPast(ctx context.Context, r Rec) (api.Recording, error) {
+func (k *Keeper) keepPast(ctx context.Context, who model.Viewer, r Rec) (api.Recording, error) {
 	var kept Kept
 	for _, s := range k.d.Reel.Span(r.Channel) {
 		if s.From.Before(r.Stop) && s.To.After(r.Start) {
@@ -519,7 +522,7 @@ func (k *Keeper) keepPast(ctx context.Context, r Rec) (api.Recording, error) {
 		k.close(ctx, r, "")
 	}
 	k.nudge()
-	return k.Recording(ctx, r.ID)
+	return k.one(who, r.ID)
 }
 
 func (k *Keeper) pin(ctx context.Context, r Rec) error {
@@ -570,7 +573,7 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 		}
 	}
 	k.nudge()
-	return k.Recording(ctx, id)
+	return k.one(who, id)
 }
 
 // Stop answers POST /api/recordings/{id}/stop: it ends now, which is this server's now,
@@ -618,7 +621,7 @@ func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Reco
 	if r.open() {
 		return api.Recording{}, errStuck // the disk did not answer; the recorder goes on trying
 	}
-	out := k.wire(r, slot{})
+	out := k.wire(who, r, slot{})
 	kept, err := k.d.Reel.Kept(ctx, id)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return api.Recording{}, fmt.Errorf("keep: looking at a recording: %w", err)
@@ -633,11 +636,19 @@ func (k *Keeper) Stop(ctx context.Context, who model.Viewer, id int64) (api.Reco
 
 // Remove answers DELETE /api/recordings/{id}: it cancels what has not been
 // recorded and deletes what has.
-func (k *Keeper) Remove(ctx context.Context, id int64) error {
+func (k *Keeper) Remove(ctx context.Context, who model.Viewer, id int64) error {
 	r, err := k.find(id)
 	if err != nil {
 		return err
 	}
+	if err := k.mayTouch(who, r); err != nil {
+		return err
+	}
+	return k.remove(ctx, r)
+}
+
+func (k *Keeper) remove(ctx context.Context, r Rec) error {
+	id := r.ID
 	k.end(ctx, id)
 	defer k.nudge()
 	if r.State != Scheduled {
@@ -734,10 +745,7 @@ func (k *Keeper) List(who model.Viewer) []api.Recording {
 	}
 	k.mu.Unlock()
 	slots := plan(all, k.fromArchive(all))
-	all = slices.DeleteFunc(all, func(r Rec) bool {
-		return !k.d.Guide.Allowed(who.Profile, r.Channel) || (r.Event != "" && !k.d.Guide.Allowed(who.Profile, r.Event)) ||
-			!k.d.Guide.Suits(who.Profile, model.Program{Title: r.Title, Sub: r.Sub, Age: r.Age})
-	})
+	all = slices.DeleteFunc(all, func(r Rec) bool { return !k.sees(who, r) })
 	slices.SortFunc(all, func(a, b Rec) int {
 		if ca, cb := a.open(), b.open(); ca != cb {
 			return either(ca)
@@ -748,8 +756,8 @@ func (k *Keeper) List(who model.Viewer) []api.Recording {
 	})
 	out := make([]api.Recording, 0, len(all))
 	for _, r := range all {
-		x := k.wire(r, slots[r.ID])
-		if k.shut(who, r.Channel) && who.Opened != keyOf(r.ID) {
+		x := k.wire(who, r, slots[r.ID])
+		if k.closed(who, r) {
 			x = veiled(x)
 		}
 		out = append(out, x)
@@ -763,12 +771,24 @@ func (k *Keeper) shut(who model.Viewer, channel string) bool {
 	return ok && who.Shut && w.Shut(who, channel)
 }
 
+// closed reports whether a recording is of a locked channel, and closed on this viewer's screen. On one that asks every
+// time a PIN opens what somebody pressed: the channel, but also the recording itself, or the game it is of.
+func (k *Keeper) closed(who model.Viewer, r Rec) bool {
+	return who.Opened != keyOf(r.ID) && (r.Event == "" || who.Opened != r.Event) && k.shut(who, r.Channel)
+}
+
+// sees reports whether a recording is one that this viewer may know of.
+func (k *Keeper) sees(who model.Viewer, r Rec) bool {
+	return k.d.Guide.Allowed(who.Profile, r.Channel) && (r.Event == "" || k.d.Guide.Allowed(who.Profile, r.Event)) &&
+		k.d.Guide.Suits(who.Profile, model.Program{Title: r.Title, Sub: r.Sub, Age: r.Age})
+}
+
 func (k *Keeper) mayTouch(who model.Viewer, r Rec) error {
 	switch {
 	case !k.d.Guide.Allowed(who.Profile, r.Channel):
 		return errKids
-	case k.shut(who, r.Channel):
-		return play.ErrShut
+	case k.closed(who, r):
+		return play.Locked(keyOf(r.ID))
 	}
 	return nil
 }
@@ -797,7 +817,9 @@ func (k *Keeper) ifBusy(r Rec) string {
 	return "If somebody has the line then, they are asked first. This channel has no archive to fetch it from later."
 }
 
-func (k *Keeper) wire(r Rec, s slot) api.Recording {
+// wire is a recording as one viewer may read it: the one that is in its way has a name only for somebody who may
+// hear of that one too.
+func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	name, logo, hue := "", "", model.HueGeneral
 	if ch, ok := k.d.Guide.Channel(r.Channel); ok {
 		name, logo, hue = ch.Name, ch.LogoID, ch.Hue
@@ -811,12 +833,15 @@ func (k *Keeper) wire(r Rec, s slot) api.Recording {
 		out.Card.Sub = r.Sub
 	}
 	if s.clash != nil {
-		over := noteClash(s.clash.Title, s.clash.Start.In(k.o.Zone()))
+		over, first := "Overlaps another recording", "the other one"
+		if k.sees(who, *s.clash) && !k.closed(who, *s.clash) {
+			over, first = noteClash(s.clash.Title, s.clash.Start.In(k.o.Zone())), s.clash.Title
+		}
 		if s.later {
 			out.Plan = over + ", so it is fetched from the archive afterwards."
 		} else {
 			out.Clash = over
-			out.Plan = "Only one of them can be recorded, and " + s.clash.Title + " comes first."
+			out.Plan = "Only one of them can be recorded, and " + first + " comes first."
 		}
 	} else if r.State == Scheduled {
 		out.Plan = k.ifBusy(r)
@@ -855,14 +880,20 @@ func (k *Keeper) wire(r Rec, s slot) api.Recording {
 	return out
 }
 
-// Recording is one of them. It is play.Recordings.
+// Recording is one of them. It is play.Recordings, which asks for nobody in particular and tells nobody what else wants
+// its hour.
 func (k *Keeper) Recording(_ context.Context, id int64) (api.Recording, error) {
+	return k.one(model.Viewer{}, id)
+}
+
+// one is the answer to somebody who has just done something to a recording.
+func (k *Keeper) one(who model.Viewer, id int64) (api.Recording, error) {
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, play.ErrNotFound
 	}
 	all := k.all()
-	return k.wire(r, plan(all, k.fromArchive(all))[id]), nil
+	return k.wire(who, r, plan(all, k.fromArchive(all))[id]), nil
 }
 
 // Open reads a recording from the disk.
@@ -884,7 +915,7 @@ func (k *Keeper) Running() (api.Recording, bool) {
 	if !on {
 		return api.Recording{}, false
 	}
-	return k.wire(r, slot{}), true
+	return k.wire(model.Viewer{}, r, slot{}), true
 }
 
 // Upcoming is the next one on the schedule.
@@ -900,5 +931,5 @@ func (k *Keeper) Upcoming() (api.Recording, bool) {
 	if next.ID == 0 {
 		return api.Recording{}, false
 	}
-	return k.wire(next, slot{}), true
+	return k.wire(model.Viewer{}, next, slot{}), true
 }

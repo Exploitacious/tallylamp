@@ -55,7 +55,7 @@ func (k *Keeper) ruleOf(who model.Viewer, q api.SeriesRule) (Rule, model.Channel
 		return fail(errKids)
 	}
 	if k.shut(who, ch.Key) {
-		return fail(play.ErrShut)
+		return fail(play.Locked(ch.Key))
 	}
 	r.Channel = ch.Key
 	for _, n := range q.Nights {
@@ -146,8 +146,10 @@ func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q a
 	if o, ok := k.sameRule(n); ok && o.ID != id {
 		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is being recorded already.")
 	}
-	if o, ok := k.rule(id); ok && k.shut(who, o.Channel) { // it was on another channel until now
-		return api.Series{}, play.ErrShut
+	// It was on another channel until now. Where that is locked as well, the PIN for the new one is good for both: a screen that
+	// asks every time opens one of them.
+	if o, ok := k.rule(id); ok && who.Opened != n.Channel && k.shut(who, o.Channel) {
+		return api.Series{}, play.Locked(o.Channel)
 	}
 	r, err := k.changeRule(ctx, id, func(r *Rule) {
 		n.ID, n.Created, n.Profile = r.ID, r.Created, r.Profile
@@ -256,11 +258,15 @@ func (k *Keeper) all() []Rec {
 }
 
 // RemoveRule ends a series. What was recorded stays; what was only scheduled goes.
-func (k *Keeper) RemoveRule(ctx context.Context, id int64) error {
+func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64) error {
 	k.following.Lock()
 	defer k.following.Unlock()
-	if _, ok := k.rule(id); !ok {
+	rule, ok := k.rule(id)
+	if !ok {
 		return errNoSeries
+	}
+	if err := k.mayTouchRule(who, rule); err != nil {
+		return err
 	}
 	if err := k.d.Store.DeleteRule(ctx, id); err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("keep: ending a series: %w", err)
@@ -282,6 +288,17 @@ func (k *Keeper) RemoveRule(ctx context.Context, id int64) error {
 	k.o.Changed()
 	k.nudge()
 	return errors.Join(errs...)
+}
+
+// mayTouchRule is mayTouch for a series, which goes by its channel.
+func (k *Keeper) mayTouchRule(who model.Viewer, r Rule) error {
+	switch {
+	case !k.d.Guide.Allowed(who.Profile, r.Channel):
+		return errKids
+	case k.shut(who, r.Channel):
+		return play.Locked(r.Channel)
+	}
+	return nil
 }
 
 // forget drops a recording that has nothing on the disk.
@@ -591,7 +608,7 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 	if !ok {
 		return api.Recording{}, errNoSeries
 	}
-	if err := k.mayTouch(who, Rec{Channel: rule.Channel}); err != nil {
+	if err := k.mayTouchRule(who, rule); err != nil {
 		return api.Recording{}, err
 	}
 	now := time.Now()
@@ -606,7 +623,7 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 				continue
 			}
 			if o.State != Skipped && o.State != Missed {
-				return k.Recording(ctx, o.ID)
+				return k.one(who, o.ID)
 			}
 			if err := k.forget(ctx, o.ID); err != nil {
 				return api.Recording{}, err
@@ -623,7 +640,7 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 			}
 		}
 		k.nudge()
-		return k.Recording(ctx, r.ID)
+		return k.one(who, r.ID)
 	}
 	return api.Recording{}, errNotThere
 }

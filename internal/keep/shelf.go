@@ -133,7 +133,11 @@ func (k *Keeper) tidy(ctx context.Context, now time.Time) {
 				goes[id] = s
 			}
 			for _, id := range gone {
-				if err := k.Remove(ctx, id); err != nil {
+				r, err := k.find(id)
+				if err == nil {
+					err = k.remove(ctx, r)
+				}
+				if err != nil {
 					k.log.Error("keep: an old episode could not be deleted", "id", id, "error", err)
 					continue
 				}
@@ -159,7 +163,7 @@ func (k *Keeper) Hold(ctx context.Context, who model.Viewer, id int64, yes bool)
 		return api.Recording{}, err
 	}
 	k.tidy(ctx, time.Now())
-	return k.Recording(ctx, id)
+	return k.one(who, id)
 }
 
 // Beside implements play.Shelf: the recordings of the same show before and after one. Without a later
