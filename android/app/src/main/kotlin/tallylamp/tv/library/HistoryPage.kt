@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -34,13 +33,13 @@ import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.Do
 import tallylamp.core.browse.Entry
 import tallylamp.core.browse.HistoryView
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.byDay
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.HistoryItem
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.Holder

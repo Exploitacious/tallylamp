@@ -21,9 +21,9 @@ import org.junit.Test
 import tallylamp.core.browse.Filters
 import tallylamp.core.browse.Kind
 import tallylamp.core.browse.Narrow
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.Sort
 import tallylamp.core.pages.Page
+import tallylamp.core.words.Say
 
 /** The wall with as many titles as a real provider has (app/evening.sh -c full): it is one list to whoever goes through it, and holds next to nothing of it. */
 class LongWallTest {

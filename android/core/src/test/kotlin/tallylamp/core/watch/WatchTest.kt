@@ -1,6 +1,5 @@
 package tallylamp.core.watch
 
-import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -138,22 +137,6 @@ class WatchTest {
         assertEquals(listOf("", "", "", "", ""), listOf("", "und", "qaa", "xq", "original").map(::languageOf))
         assertEquals("Spanish, says what is seen", soundName(Heard("aac", 2, "spa", role = "described"), 2))
         assertEquals("Sound 2", soundName(Heard("aac", 2), 2))
-    }
-
-    @Test
-    fun `times are said as people say them`() {
-        val t = Times(zone = TimeZone.getTimeZone("America/New_York"))
-        val eight = 1_766_624_400L // Wed Dec 24, 2025, 8:00 PM there
-        assertEquals("8:00 PM", t.clock(eight))
-        assertEquals("8:00 to 9:30 PM", t.range(eight, eight + 5400))
-        assertEquals("11:30 AM to 12:30 PM", t.range(eight - 30_600, eight - 27_000))
-        assertEquals("20:00 to 21:30", Times(true, TimeZone.getTimeZone("America/New_York")).range(eight, eight + 5400))
-        assertEquals("8:00:07 PM", t.exact(eight + 7))
-        assertEquals("Tomorrow 1:00 AM", t.moment(eight + 5 * 3600, eight))
-        assertEquals("Friday 8:00 PM", t.moment(eight + 2 * 86_400, eight))
-        assertEquals("Wed Dec 17 8:00 PM", t.moment(eight - 7 * 86_400, eight))
-        assertEquals(listOf("0:09", "4:18", "1:14:22"), listOf(9.0, 258.4, 4462.0).map(Times::span))
-        assertEquals(listOf("1 min left", "24 min left", "2 h left", "1 h 10 min left"), listOf(20.0, 1440.0, 7200.0, 4200.0).map(Times::left))
     }
 
     // ---- the buttons ----

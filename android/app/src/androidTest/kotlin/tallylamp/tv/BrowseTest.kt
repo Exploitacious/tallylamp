@@ -19,11 +19,11 @@ import org.junit.Test
 import tallylamp.core.browse.Filters
 import tallylamp.core.browse.Kind
 import tallylamp.core.browse.Narrow
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.Sort
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.search.Ear
 import tallylamp.tv.search.earOf

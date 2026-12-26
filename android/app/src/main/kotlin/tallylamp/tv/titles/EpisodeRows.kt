@@ -34,10 +34,10 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.Episodes
-import tallylamp.core.browse.Say
 import tallylamp.core.wire.EpisodeLine
 import tallylamp.core.wire.Season
 import tallylamp.core.wire.TitlePage
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.Badges
 import tallylamp.tv.cards.Form
@@ -46,7 +46,6 @@ import tallylamp.tv.cards.LocalActs
 import tallylamp.tv.cards.LocalMarked
 import tallylamp.tv.cards.LocalTileLook
 import tallylamp.tv.cards.SoftArt
-import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Art
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow

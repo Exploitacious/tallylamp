@@ -22,9 +22,7 @@ enum class Of(val what: String) {
 
     /** Taken out of Continue watching. */
     FORGOTTEN("progress"),
-    REMINDED("reminders"),
     FOLLOWED("follows"),
-    RECORDED("recordings"),
 }
 
 /**

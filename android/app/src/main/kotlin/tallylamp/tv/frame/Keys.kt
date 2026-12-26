@@ -46,6 +46,9 @@ class KeyDesk(private val tv: Tv) {
      */
     val first = ArrayList<(KeyEvent) -> Boolean>()
 
+    /** Whose keys they are now; null where they move focus. */
+    val place: Place? get() = takers.lastOrNull()?.place?.invoke()
+
     /** The last keys, for the panel. */
     val heard = mutableStateListOf<Heard>()
 
@@ -106,7 +109,7 @@ class KeyDesk(private val tv: Tv) {
         }
         val place = top?.place?.invoke()
         if (place == null) {
-            val taken = pass(e) || down && key in OUTWARD && tv.reminders.leads()
+            val taken = pass(e) || down && key in OUTWARD && tv.corner.enters()
             // Media keys work on every page. Volume, power and the like stay the system's.
             val then = if (!taken && down && e.repeatCount == 0) EVERYWHERE[key] else null
             note(e, key, if (then != null) then.label else if (taken) "moved focus" else "the system's")
@@ -203,7 +206,7 @@ class Deeds(private val tv: Tv) {
             Action.LIVE -> tuner?.toLive()
             Action.SEEK_BACK -> tuner?.skip(-(prefs?.skipBack ?: 10).toDouble())
             Action.SEEK_AHEAD -> tuner?.skip((prefs?.skipAhead ?: 30).toDouble())
-            Action.FAVORITE -> tuner?.state?.value?.card?.let { card -> tv.hub.value?.star(card.copy(fav = tv.hub.value?.lineup?.value?.get(card.key)?.fav ?: card.fav)) }
+            Action.FAVORITE -> tuner?.state?.value?.card?.let { card -> tv.hub.value?.star(card) }
             Action.GUIDE_BESIDE, Action.GUIDE_OVER -> tv.open(Page.Guide)
             Action.RETURN -> if (tv.running != Running.NOTHING) tv.open(Page.Watching)
             Action.BACK -> tv.back()

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +36,6 @@ import tallylamp.core.browse.Do
 import tallylamp.core.browse.Episodes
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Menus
-import tallylamp.core.browse.Say
 import tallylamp.core.house.Failed
 import tallylamp.core.pages.Page
 import tallylamp.core.tune.Phase
@@ -46,6 +44,7 @@ import tallylamp.core.wire.Card
 import tallylamp.core.wire.Row as Shelved
 import tallylamp.core.wire.Target
 import tallylamp.core.wire.TitlePage as Told
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.Blank
 import tallylamp.tv.cards.Browsing

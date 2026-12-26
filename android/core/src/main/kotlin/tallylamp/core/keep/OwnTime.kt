@@ -8,6 +8,7 @@ import tallylamp.core.wire.Program
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Series
 import tallylamp.core.wire.SeriesRule
+import tallylamp.core.words.Say
 
 /**
  * What a recording is changed to, or made with (docs/API.md, RecordRequest). Not the generated type, because there a zero is as good as nothing said, and "start no minute early" has to be
@@ -53,7 +54,7 @@ data class OwnTime(
     fun start(zone: ZoneId): Long = day.atStartOfDay().plusMinutes(from.toLong()).atZone(zone).toEpochSecond()
     fun stop(zone: ZoneId): Long = start(zone) + minutes * 60L
 
-    fun title(says: Says): String = name.trim().ifEmpty { "${channel?.title.orEmpty()} ${says.hour(from)}" }
+    fun title(says: Say): String = name.trim().ifEmpty { "${channel?.title.orEmpty()} ${says.ofDay(from)}" }
 
     /** Why it cannot be done like this, or null. */
     fun wrong(zone: ZoneId, now: Long): String? = when {
@@ -62,10 +63,10 @@ data class OwnTime(
         else -> null
     }
 
-    fun write(says: Says) = RecordWrite(channel!!.key, start(says.zone), stop(says.zone), title(says), before, after, must, if (recording == 0L) start(says.zone) < System.currentTimeMillis() / 1000 else null)
+    fun write(says: Say) = RecordWrite(channel!!.key, start(says.zone), stop(says.zone), title(says), before, after, must, if (recording == 0L) start(says.zone) < System.currentTimeMillis() / 1000 else null)
 
     /** Again and again it is a rule by the clock. */
-    fun rule(says: Says) = SeriesRule(
+    fun rule(says: Say) = SeriesRule(
         channel = channel!!.key, title = title(says), nights = nights.orEmpty().sorted(), at = "%02d:%02d".format(from / 60, from % 60), minutes = minutes, padStart = before, padStop = after, must = must,
     )
 
@@ -73,25 +74,25 @@ data class OwnTime(
         const val LONGEST = 12 * 60
 
         /** Steps of five minutes, from the next one on. */
-        fun empty(now: Long, says: Says, channel: Card? = null): OwnTime {
+        fun empty(now: Long, says: Say, channel: Card? = null): OwnTime {
             val next = (now / 300 + 1) * 300
             return OwnTime(channel, day = says.date(next), from = minuteOf(next, says))
         }
 
         /** Filled in from a program: somebody wants a little more of it, or it every week. */
-        fun of(channel: Card, p: Program, says: Says) = OwnTime(channel, p.t, says.date(p.s), minuteOf(p.s, says), ((p.e - p.s) / 60).toInt().coerceIn(5, LONGEST))
+        fun of(channel: Card, p: Program, says: Say) = OwnTime(channel, p.t, says.date(p.s), minuteOf(p.s, says), ((p.e - p.s) / 60).toInt().coerceIn(5, LONGEST))
 
-        fun of(r: Recording, says: Says) = OwnTime(
+        fun of(r: Recording, says: Say) = OwnTime(
             Card(r.channel, "channel", r.channelName, logo = r.card.logo, hue = r.card.hue), r.card.title, says.date(r.start), minuteOf(r.start, says), ((r.stop - r.start) / 60).toInt().coerceIn(5, LONGEST),
             before = r.padStart, after = r.padStop, must = r.must, recording = r.id, runs = r.state == "recording",
         )
 
-        fun of(s: Series, now: Long, says: Says): OwnTime {
+        fun of(s: Series, now: Long, says: Say): OwnTime {
             val (h, m) = s.rule.at.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: listOf(20, 0)
             return OwnTime(s.card, s.title, says.date(now), h * 60 + m, s.rule.minutes, s.rule.nights.toSet(), s.rule.padStart, s.rule.padStop, s.must, rule = s.id)
         }
 
-        private fun minuteOf(t: Long, says: Says) = java.time.Instant.ofEpochSecond(t).atZone(says.zone).let { it.hour * 60 + it.minute }
+        private fun minuteOf(t: Long, says: Say) = java.time.Instant.ofEpochSecond(t).atZone(says.zone).let { it.hour * 60 + it.minute }
     }
 }
 
@@ -102,8 +103,8 @@ data class Keeping(val keep: String, val n: Int) {
             keep == "last" && n == 1 -> "Only the newest"
             keep == "last" -> "The last $n"
             keep == "watched" && n == 0 -> "Until it is watched"
-            keep == "watched" && n % 7 == 0 -> "Until ${Says.many(n / 7, "week")} after it is watched"
-            keep == "watched" -> "Until ${Says.many(n, "day")} after it is watched"
+            keep == "watched" && n % 7 == 0 -> "Until ${Say.many(n / 7, "week")} after it is watched"
+            keep == "watched" -> "Until ${Say.many(n, "day")} after it is watched"
             else -> "All of them"
         }
 

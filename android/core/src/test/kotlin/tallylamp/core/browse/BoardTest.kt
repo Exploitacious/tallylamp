@@ -3,8 +3,11 @@ package tallylamp.core.browse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.core.words.ROOM
+import tallylamp.core.words.at
 import tallylamp.core.wire.EventCard
 import tallylamp.core.wire.Side
+import tallylamp.core.words.Say
 
 class BoardTest {
     private val say = Say(zone = ROOM)

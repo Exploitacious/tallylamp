@@ -62,7 +62,7 @@ fun GuidesSheet(at: Where) {
     }
     val boot = at.room.hub.boot.value
     val read = boot?.catalog?.guide ?: 0
-    fun said(t: Long) = "${words.day(t, now)}, ${words.time(t)}".removePrefix("Today, ")
+    fun said(t: Long) = "${words.day(t, now)}, ${words.clock(t)}".removePrefix("Today, ")
     SideSheet("Program guides", if (read > 0) "The provider's own was read ${said(read)}" else "") {
         ListRow(
             "Read them again now",

@@ -55,9 +55,9 @@ class RemindersOnTvTest {
         Hands.until("the card", 60_000) { tv.reminders.card != null }
         Hands.sees("The Harbor Game begins in")
         h.shot("m-00-over-the-picture")
-        assertFalse("it takes nothing by itself", tv.reminders.entered)
+        assertFalse("it takes nothing by itself", tv.corner.entered)
         h.ok() // may have been meant for something else
-        Hands.until("it leads to the card") { tv.reminders.entered }
+        Hands.until("it leads to the card") { tv.corner.entered }
         Hands.focusOn("Watch")
         h.shot("m-01-entered")
         assertEquals("and changes nothing", a.key, h.state.session?.key)
@@ -94,7 +94,7 @@ class RemindersOnTvTest {
         h.shot("m-04-on-a-page")
         assertTrue("focus stays where it was: ${Hands.focused}", "This TV" in Hands.focused)
         Hands.press(KEYCODE_DPAD_RIGHT)
-        assertFalse("into the choices first", tv.reminders.entered)
+        assertFalse("into the choices first", tv.corner.entered)
         h.goTo("Watch", KEYCODE_DPAD_RIGHT, 3)
         h.goTo("Not now", KEYCODE_DPAD_RIGHT, 3)
         h.ok()

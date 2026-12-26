@@ -2,19 +2,41 @@ package tallylamp.core.browse
 
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.EventCard
+import tallylamp.core.wire.Recording
+import tallylamp.core.words.Say
 
-/** Something that can be done with a card. What it is called for this card at this moment is in [Entry]. */
+/** Something that can be done with a thing, wherever it is met. What it is called for this one at this moment is in [Entry]. */
 enum class Do {
-    PLAY, RESTART, OPEN, EPISODES, LATER, STAR, HIDE, RECORD, RECORD_ALL, REMIND, ANYWAY, FEED, LIST, SEEN, FORGET, MORE, LESS, FOLLOW, SEARCH, FORGET_ENTRY,
+    // Of films, shows, games, people and what was watched.
+    PLAY, RESTART, OPEN, EPISODES, ANYWAY, FEED, LIST, SEEN, FORGET, MORE, LESS, FOLLOW, SEARCH, FORGET_ENTRY,
+
+    // Of a program.
+    REMIND, RECORD, RECORD_ALL, TIMES, IN_GUIDE, ABOUT,
+
+    // Of a channel.
+    STAR, PROGRAMS, LISTS, VERSIONS, LISTINGS, REMIND_AT, START, HIDE,
 }
 
 /** One line of the menu. [on]: it is so already, and pressing takes it back. [arg]: which feed, or which team. */
 data class Entry(val does: Do, val label: String, val note: String = "", val on: Boolean = false, val arg: String = "")
 
-/** What a person can do here: a child records nothing, and a house may have no room for recordings. */
-data class May(val record: Boolean = true)
+/** What a person can do here: a child records nothing and leaves the house as it is, and a house may have no room for recordings. */
+data class May(val record: Boolean = true, val grown: Boolean = true)
 
-/** Everything that holding OK offers, by what the card is. The first one is what OK alone does, or would do. */
+/** How things stand with a program on this TV. [kept]: it can be played from its start. [here]: it is on the glass, as it comes in. [title]: what the library has of it. */
+data class ProgramNow(
+    val name: String, val start: Long, val stop: Long, val kept: Boolean = false, val here: Boolean = false, val told: Boolean = false, val recording: Recording? = null, val title: Card? = null,
+    /** Minutes before its beginning at which somebody is told. */
+    val before: Int = 5,
+)
+
+/** How things stand with a channel. [starts]: the app opens on it. [hidden]: somebody looks at what is hidden. */
+data class ChannelNow(val favorite: Boolean, val keeps: Boolean = false, val starts: Boolean = false, val hidden: Boolean = false)
+
+/**
+ * Everything that holding OK offers, by what it is held on. The first one is what OK alone does, or would do. A program has the same menu in the guide, over the picture, on Home and in a search,
+ * and so has a channel: there is one list for each kind of thing, and it is here.
+ */
 object Menus {
     /** Whether pressing play shows a picture now. A game and a program go by the hour: the answer that says so may be late. */
     fun isOn(c: Card, now: Long): Boolean = when (c.kind) {
@@ -32,9 +54,16 @@ object Menus {
     /** The reminder of a program goes by its channel and its start, that of a game by the game. */
     fun reminder(c: Card): String = c.id
 
+    /** Of a film, a show, an episode, a recording, a person, and of a game nobody knows more of than its card. A channel has [channel], a program [program]. */
     fun of(c: Card, m: Marked, now: Long, may: May, reminded: Boolean = false): List<Entry> = when (c.kind) {
-        "channel" -> channel(c, m, now, may)
-        "event", "program" -> coming(c, m, now, may, reminded)
+        "event" -> isOn(c, now).let { on ->
+            listOfNotNull(
+                if (on) Entry(Do.PLAY, "Watch") else null,
+                if (!on && c.starts > now) remind(reminded) else null,
+                if (may.record) Entry(Do.RECORD, "Record") else null,
+                if (!on) Entry(Do.ANYWAY, "Tune anyway", "It may be dark until it starts") else null,
+            )
+        }
         "person" -> listOf(Entry(Do.SEARCH, "Movies and shows with them"))
         "recording" -> listOfNotNull(
             Entry(Do.PLAY, if (c.progress != null) "Resume" else "Play"),
@@ -44,28 +73,54 @@ object Menus {
         else -> title(c, m)
     }
 
-    private fun channel(c: Card, m: Marked, now: Long, may: May) = listOfNotNull(
-        Entry(Do.PLAY, "Watch"),
-        Entry(Do.LATER, "What's on later"),
-        if (m.star(c)) Entry(Do.STAR, "Take off favorites", on = true) else Entry(Do.STAR, "Add to favorites"),
-        c.on?.takeIf { it.stop > now && may.record }?.let { Entry(Do.RECORD, "Record ${it.title}") },
-        Entry(Do.HIDE, "Hide this channel", "It stays in search, under Show everything"),
+    private fun remind(told: Boolean, before: Int? = null) =
+        if (told) Entry(Do.REMIND, "Don't remind me", on = true) else Entry(Do.REMIND, "Remind me", when (before) { null -> ""; 0 -> "As it begins"; else -> "$before min before" })
+
+    /**
+     * A program, best first: watching it when it is on or over, a reminder when it is still to come, because that costs nothing. [inGuide]: somebody stands on it there already. [about]: not in the
+     * page about it.
+     */
+    fun program(p: ProgramNow, m: Marked, now: Long, may: May, inGuide: Boolean = true, about: Boolean = true): List<Entry> {
+        val past = p.stop <= now
+        val on = !past && p.start <= now
+        return buildList {
+            if (on) add(Entry(Do.PLAY, if (p.here) "Full screen" else "Watch"))
+            if (p.kept && !past) add(Entry(Do.RESTART, "Start over"))
+            if (p.kept && past) add(Entry(Do.RESTART, "Watch from the start"))
+            if (!past && !on) add(remind(p.told, p.before))
+            if (may.record) when {
+                // What is over is fetched from the archive of its channel, and stays when that lets it go.
+                past -> if (p.kept) add(Entry(Do.RECORD, "Keep it as a recording"))
+                p.recording != null -> add(Entry(Do.RECORD, if (p.recording.state == "recording") "Stop recording" else "Don't record", p.recording.clash, on = true))
+                else -> {
+                    add(Entry(Do.RECORD, "Record"))
+                    add(Entry(Do.RECORD_ALL, "Record every episode"))
+                    add(Entry(Do.TIMES, "Record with other times"))
+                }
+            }
+            p.title?.let { t ->
+                val named = if (t.title == p.name) "" else t.title
+                add(list(m.listed(t), named))
+                add(Entry(Do.OPEN, "In the library", listOf(t.title, if (t.year > 0) "${t.year}" else "").filter { it.isNotEmpty() }.joinToString(", ")))
+            }
+            if (!inGuide) add(Entry(Do.IN_GUIDE, "Show it in the guide"))
+            if (about) add(Entry(Do.ABOUT, "About this program"))
+        }
+    }
+
+    /** What can be done with a channel, whatever is on. */
+    fun channel(c: ChannelNow, may: May): List<Entry> = listOfNotNull(
+        if (c.favorite) Entry(Do.STAR, "Take off favorites", on = true) else Entry(Do.STAR, "Add to favorites"),
+        Entry(Do.PROGRAMS, "All its programs", if (c.keeps) "Also what was on before" else ""),
+        Entry(Do.LISTS, "Put it in a list"),
+        Entry(Do.VERSIONS, "Other versions"),
+        Entry(Do.LISTINGS, "Where its programs come from").takeIf { may.grown },
+        Entry(Do.REMIND_AT, "Remind me at a time"),
+        if (c.starts) Entry(Do.START, "Start with the last channel again", on = true) else Entry(Do.START, "Start with this channel"),
+        if (c.hidden) Entry(Do.HIDE, "Show it again", on = true) else Entry(Do.HIDE, "Hide this channel", "Search still finds it"),
     )
 
-    /** What is to come begins with Remind: that is what somebody wants who finds it hours before. */
-    private fun coming(c: Card, m: Marked, now: Long, may: May, reminded: Boolean): List<Entry> {
-        val on = isOn(c, now)
-        val past = isPast(c, now)
-        val told = m.has(Of.REMINDED, reminder(c), reminded)
-        return listOfNotNull(
-            if (past) Entry(Do.PLAY, "Play", "From the archive of its channel") else if (on) Entry(Do.PLAY, "Watch") else null,
-            if (!on && c.starts > now) Entry(Do.REMIND, if (told) "Don't remind me" else "Remind me", on = told) else null,
-            if (may.record && !past) Entry(Do.RECORD, "Record") else null,
-            if (may.record && c.kind == "program") Entry(Do.RECORD_ALL, "Record every episode") else null,
-            if (!on && c.kind == "event") Entry(Do.ANYWAY, "Tune anyway", "It may be dark until it starts") else null,
-            if (c.kind == "program") Entry(Do.LATER, if (c.sub.isNotEmpty()) "What's on ${c.sub}" else "What's on that channel") else null,
-        ) + if (c.about.isNotEmpty()) listOf(Entry(Do.OPEN, "About it")) + taste(c, m) else emptyList()
-    }
+    private fun list(on: Boolean, name: String = "") = if (on) Entry(Do.LIST, "Take off my list", name, on = true) else Entry(Do.LIST, "Add to my list", name)
 
     private fun title(c: Card, m: Marked): List<Entry> {
         val going = c.progress != null
@@ -73,7 +128,7 @@ object Menus {
             Entry(Do.PLAY, if (going) "Resume" else if (c.kind == "show") "Play the next episode" else "Play"),
             Entry(Do.RESTART, "Start over").takeIf { going },
             Entry(if (c.kind == "episode") Do.EPISODES else Do.OPEN, if (c.kind == "episode") "All episodes" else "About it"),
-            if (m.listed(c)) Entry(Do.LIST, "Take off my list", on = true) else Entry(Do.LIST, "Add to my list"),
+            list(m.listed(c)),
             seen(c, m),
             Entry(Do.FORGET, "Take out of Continue watching").takeIf { going },
         ) + taste(c, m)
@@ -82,7 +137,7 @@ object Menus {
     private fun seen(c: Card, m: Marked) = m.seen(c).let { Entry(Do.SEEN, if (it) "Mark as not watched" else "Mark as watched", on = it) }
 
     /** Choosing what was said takes it back. */
-    private fun taste(c: Card, m: Marked): List<Entry> = m.taste(c).let { is_ ->
+    fun taste(c: Card, m: Marked): List<Entry> = m.taste(c).let { is_ ->
         listOf(
             if (is_ == Marked.MORE) Entry(Do.MORE, "Take back “More like this”", on = true) else Entry(Do.MORE, "More like this"),
             if (is_ == Marked.LESS) Entry(Do.LESS, "Take back “Not for me”", on = true) else Entry(Do.LESS, "Not for me"),
@@ -92,12 +147,10 @@ object Menus {
     /** A game on the board, which knows its feeds and its two sides. [followed]: by the key of a team. */
     fun game(e: EventCard, m: Marked, now: Long, may: May, reminded: Boolean, records: Boolean, followed: (String) -> Boolean): List<Entry> {
         val live = Board.isLive(e, now)
-        val told = m.has(Of.REMINDED, e.key, reminded || e.reminder)
-        val rec = m.has(Of.RECORDED, e.key, records || e.record)
         return listOfNotNull(
             if (live) Entry(Do.PLAY, "Watch") else null,
-            if (!live && e.begins > now) Entry(Do.REMIND, if (told) "Don't remind me" else "Remind me", on = told) else null,
-            if (may.record) Entry(Do.RECORD, if (rec) "Don't record" else "Record", on = rec) else null,
+            if (!live && e.begins > now) remind(reminded) else null,
+            if (may.record) Entry(Do.RECORD, if (records) if (live) "Stop recording" else "Don't record" else "Record", on = records) else null,
             if (!live) Entry(Do.ANYWAY, "Tune anyway", "It may be dark until it starts") else null,
         ) + (if (e.feeds.size > 1) e.feeds.map { Entry(Do.FEED, "Watch ${it.label}", arg = it.source) } else emptyList()) +
             listOfNotNull(e.away, e.home).filter { it.key.isNotEmpty() }.map { s ->
@@ -113,12 +166,20 @@ object Menus {
         return when {
             c.kind == "person" -> Entry(Do.SEARCH, "See what they are in")
             isPast(c, now) -> Entry(Do.PLAY, "Play")
-            (c.kind == "event" || c.kind == "program") && !isOn(c, now) -> m.has(Of.REMINDED, reminder(c), reminded).let { Entry(Do.REMIND, if (it) "You'll get a reminder" else "Remind me", on = it) }
+            (c.kind == "event" || c.kind == "program") && !isOn(c, now) -> Entry(Do.REMIND, if (reminded) "You'll get a reminder" else "Remind me", on = reminded)
             c.kind == "show" && c.play == null -> Entry(Do.OPEN, "Open")
             c.kind in LIVE -> Entry(Do.PLAY, "Watch")
             else -> Entry(Do.PLAY, listOfNotNull(listOf(if (rest != null) "Resume" else "Play", episode).filter { it.isNotEmpty() }.joinToString(" "), rest).joinToString(", "))
         }
     }
 
+    /** And one more thing beside that button, which is mostly the page about it. Null when there is none; all the rest is in the menu. */
+    fun second(c: Card, m: Marked, now: Long, may: May, first: Do?, reminded: Boolean = false): Entry? = when (c.kind) {
+        "channel" -> Entry(Do.PROGRAMS, "All its programs")
+        "program" -> if (may.record && !isPast(c, now)) Entry(Do.RECORD, "Record") else Entry(Do.PROGRAMS, "All its programs")
+        else -> of(c, m, now, may, reminded).firstOrNull { it.does in SECOND && it.does != first }
+    }
+
+    private val SECOND = setOf(Do.RESTART, Do.EPISODES, Do.OPEN, Do.RECORD)
     private val LIVE = setOf("channel", "event", "program")
 }

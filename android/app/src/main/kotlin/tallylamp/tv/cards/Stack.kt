@@ -43,13 +43,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.browse.Filters
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.titleKey
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.browse.id
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Row as Shelved
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.MainRail

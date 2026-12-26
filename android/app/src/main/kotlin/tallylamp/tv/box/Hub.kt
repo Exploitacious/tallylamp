@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
+import tallylamp.core.browse.Marked
+import tallylamp.core.browse.Of
 import tallylamp.core.house.EventLink
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -354,22 +356,13 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         }
     }
 
-    /** Something was done here that other pages show too. */
-    fun changes(what: String) {
-        news.tryEmit(what)
-    }
+    /** Whether a channel has a star: what was said here a moment ago, else what the list of the arrows knows, else the card. */
+    fun isFavorite(card: Card): Boolean = catalogue.marks.all.value.star(lists.value?.get(card.key)?.let { card.copy(fav = it.fav) } ?: card)
 
-    /** The star of a channel, from wherever it is pressed. */
+    /** The star of a channel, from wherever it is pressed: there in the frame of the press, and taken back when the house says no. */
     fun star(card: Card) {
-        scope.launch {
-            when (val answer = client.favorite(card.key, !card.fav)) {
-                is Good -> {
-                    tv.notices.say(if (card.fav) "${card.title} is no favorite any more" else "${card.title} is a favorite", Notices.Kind.GOOD)
-                    news.tryEmit("favorites")
-                    list(tv.known.list, anew = false)
-                }
-                is Failed -> tv.notices.say(answer.say, Notices.Kind.WARN)
-            }
-        }
+        val on = !isFavorite(card)
+        catalogue.marks.set(Of.STAR, card.key, Marked.of(on)) { client.favorite(card.key, on) }
+        tv.notices.say(if (on) "${card.title} is a favorite." else "${card.title} is no longer a favorite.", Notices.Kind.GOOD)
     }
 }

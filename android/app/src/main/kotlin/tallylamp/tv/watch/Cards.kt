@@ -1,6 +1,5 @@
 package tallylamp.tv.watch
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,15 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.house.Good
@@ -37,15 +32,15 @@ import tallylamp.core.settings.All
 import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.After
 import tallylamp.core.watch.answersOf
-import tallylamp.core.watch.isStill
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Prompt
+import tallylamp.tv.frame.CornerCard
 import tallylamp.tv.frame.Layer
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.Ring
 import tallylamp.tv.frame.TakesKeys
 import tallylamp.tv.kit.Button
-import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Poster
 import tallylamp.tv.kit.Pressable
@@ -55,37 +50,10 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
-/** What lies in the corner over everything: glass of its own, so that it is read over a bright picture. */
+/** Runs down to the moment at which the house stops waiting: how much is left, from 1 to 0, and in seconds. */
 @Composable
-private fun CornerCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Box(
-    modifier.padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).widthIn(max = 380.dp).background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(look.space.s16),
-) { content() }
-
-/** What is left of the time, as a ring that runs down. The number in it says how many seconds. */
-@Composable
-private fun Ring(left: Float, seconds: Int) {
-    val tones = look.tones
-    Box(Modifier.size(40.dp), Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val pen = 3.dp.toPx()
-            val box = Size(size.width - pen, size.height - pen)
-            drawArc(tones.track, 0f, 360f, false, Offset(pen / 2, pen / 2), box, style = Stroke(pen))
-            drawArc(tones.ink1, -90f, -360f * left.coerceIn(0f, 1f), false, Offset(pen / 2, pen / 2), box, style = Stroke(pen))
-        }
-        Words("$seconds", style = look.type.label)
-    }
-}
-
-/**
- * What the house asks this screen, on every page: another person wants the line, a recording is due, nobody has pressed a key for hours. It lies in the corner and never takes the focus by itself:
- * over the picture OK or Down goes to it, and what stands first there is to leave everything as it is. So a press that was meant for something else gives nothing away. On a page it is reached with
- * the arrows like everything else.
- */
-@Composable
-fun BoxScope.HouseAsks(prompt: Prompt?) {
-    val tv = LocalTv.current
-    val desk = tv.watch
-    val p = prompt ?: return
+private fun rememberLeft(p: Prompt): Pair<Float, Int> {
+    val desk = LocalTv.current.watch
     val total = remember(p.id) { (p.deadline - desk.houseNow).coerceAtLeast(1.0) }
     var left by remember(p.id) { mutableFloatStateOf(1f) }
     LaunchedEffect(p.id) {
@@ -94,43 +62,41 @@ fun BoxScope.HouseAsks(prompt: Prompt?) {
             delay(200)
         }
     }
-    val seconds = (left * total).toInt().coerceAtLeast(0)
-    if (isStill(p)) return StillThere(p, left, seconds)
-    val full = tv.pages.top == Page.Watching
-    val entered = full && desk.entered
-    if (entered) {
-        TakesKeys(null, Layer.SHEET + 1) { false }
-        BackHandler { desk.leavesQuestion() }
-    }
-    // Beside a sheet at the right, and not under it.
-    CornerCard(Modifier.align(Alignment.BottomEnd).padding(end = if (tv.sheets.any) look.space.sheetWidth else 0.dp)) {
-        val body = @Composable {
-            Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Words(p.title, style = look.type.label, lines = 3)
-                        if (p.body.isNotEmpty()) Words(p.body, style = look.type.small, color = look.tones.ink2, lines = 2)
-                    }
-                    Ring(left, seconds)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
-                    answersOf(p).forEachIndexed { i, o ->
-                        // Until somebody has gone to it nothing in it looks as if OK would press it.
-                        Button(o.label, { desk.answers(o.id) }, Modifier.focusName("prompt/$i", begins = i == 0), if (entered && i == 0) Weight.PRIMARY else Weight.PLAIN)
-                    }
-                }
-                answersOf(p).firstOrNull { it.note.isNotEmpty() }?.let { Words("${it.label}: ${it.note}", style = look.type.small, color = look.tones.ink2) }
-                if (full) Words(if (entered) "Left and Right to choose, Back to leave it" else if (p.default == answersOf(p).first().id) "Down to answer. Otherwise nothing changes." else "Down to answer.", style = look.type.small, color = look.tones.ink2)
+    return left to (left * total).toInt().coerceAtLeast(0)
+}
+
+/**
+ * What the house asks this screen: another person wants the line, or a recording is due. How somebody gets to it is CornerDesk's; what stands first in it is to leave everything as it is, so a press that was
+ * meant for something else gives nothing away.
+ */
+@Composable
+internal fun PromptCard(p: Prompt) {
+    val tv = LocalTv.current
+    val desk = tv.watch
+    val (left, seconds) = rememberLeft(p)
+    val answers = answersOf(p)
+    Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Words(p.title, style = look.type.label, lines = 3)
+                if (p.body.isNotEmpty()) Words(p.body, style = look.type.small, color = look.tones.ink2, lines = 2)
             }
+            Ring(left, seconds)
         }
-        if (full) FocusArea(active = entered, closed = entered) { body() } else body()
+        Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
+            // Until somebody has gone to it nothing in it looks as if OK would press it.
+            answers.forEachIndexed { i, o -> Button(o.label, { desk.answers(o.id) }, Modifier.focusName("prompt/$i", begins = i == 0), if (tv.corner.entered && i == 0) Weight.PRIMARY else Weight.PLAIN) }
+        }
+        answers.firstOrNull { it.note.isNotEmpty() }?.let { Words("${it.label}: ${it.note}", style = look.type.small, color = look.tones.ink2) }
+        Words(if (tv.corner.entered) "Back leaves it be." else if (p.default == answers.first().id) "${tv.corner.way} Otherwise nothing changes." else tv.corner.way, style = look.type.small, color = look.tones.ink2)
     }
 }
 
 /** Nobody has touched anything for hours. Any key says that somebody is there, and does nothing else. */
 @Composable
-private fun BoxScope.StillThere(p: Prompt, left: Float, seconds: Int) {
+internal fun StillThere(p: Prompt) {
     val desk = LocalTv.current.watch
+    val (left, seconds) = rememberLeft(p)
     TakesKeys(Place.PANEL, Layer.SHEET + 1) { run ->
         if (run.repeat == 0) desk.answers(p.options.first().id)
         true
@@ -151,7 +117,7 @@ private fun BoxScope.StillThere(p: Prompt, left: Float, seconds: Int) {
 internal fun BoxScope.Dozes() {
     val desk = LocalTv.current.watch
     val it = desk.dozes ?: return
-    CornerCard(Modifier.align(Alignment.BottomEnd)) {
+    CornerCard(Modifier.align(Alignment.BottomEnd).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY)) {
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s16), verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Words("It stops in a moment", style = look.type.label)
@@ -167,7 +133,7 @@ internal fun BoxScope.Dozes() {
 internal fun BoxScope.NextUp(offer: After.Offer) {
     val tv = LocalTv.current
     val desk = tv.watch
-    CornerCard(Modifier.align(Alignment.BottomEnd)) {
+    CornerCard(Modifier.align(Alignment.BottomEnd).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY)) {
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s16), verticalAlignment = Alignment.CenterVertically) {
             Hidden(offer.next, 128.dp)
             Column(Modifier.width(196.dp), Arrangement.spacedBy(look.space.s4)) {

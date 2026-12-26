@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,7 +39,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
@@ -60,13 +57,13 @@ import tallylamp.core.browse.Filters
 import tallylamp.core.browse.Kind
 import tallylamp.core.browse.Mark
 import tallylamp.core.browse.Narrow
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.Sort
 import tallylamp.core.browse.WallWords
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
 import tallylamp.core.wire.Facet
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.HoldHint
 import tallylamp.tv.cards.Holder

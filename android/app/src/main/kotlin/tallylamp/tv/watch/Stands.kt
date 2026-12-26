@@ -23,8 +23,8 @@ import kotlinx.coroutines.delay
 import tallylamp.core.pages.Page
 import tallylamp.core.tune.Phase
 import tallylamp.core.tune.TunerState
-import tallylamp.core.watch.Times
 import tallylamp.core.wire.Card
+import tallylamp.core.words.Say
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
@@ -116,7 +116,7 @@ internal fun NothingOn(s: TunerState) = Box(Modifier.fillMaxSize().background(lo
 @Composable
 internal fun BoxScope.Mark(s: TunerState) {
     val behind = s.place.live != null && s.place.live?.ends == 0L && !s.place.newest && s.place.behind >= 1
-    val say = s.waiting ?: if (s.paused && s.tuning == null) if (behind) "Paused, ${Times.span(s.place.behind)} behind" else "Paused" else return
+    val say = s.waiting ?: if (s.paused && s.tuning == null) if (behind) "Paused, ${Say.place(s.place.behind)} behind" else "Paused" else return
     val tones = look.tones
     Row(
         Modifier.align(Alignment.BottomStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).background(tones.over, RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s12, vertical = look.space.s8),
@@ -135,6 +135,6 @@ internal fun OnlySound(s: TunerState, card: Card) = Box(Modifier.fillMaxSize().b
         Words(card.title, style = look.type.title)
         val said = saidOf(s, card)
         if (said.title.isNotEmpty()) Words(said.title, color = look.tones.ink2)
-        if (said.to > LocalNow.current) Words(Times.left((said.to - LocalNow.current).toDouble()), style = look.type.small, color = look.tones.ink2)
+        if (said.to > LocalNow.current) Words(Say.left((said.to - LocalNow.current).toDouble()), style = look.type.small, color = look.tones.ink2)
     }
 }

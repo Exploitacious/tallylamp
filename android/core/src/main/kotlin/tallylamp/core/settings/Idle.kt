@@ -5,16 +5,9 @@ package tallylamp.core.settings
  * fails when this list is not true any more, and says what to take out.
  */
 val IDLE: Set<String> = setOf(
-    "play.elsewhere",
-    "seek.bar-back", "seek.bar-ahead",
-    "guide.ok", "guide.back-to-now", "guide.idle", "guide.hours", "guide.rows", "guide.window", "guide.numbers", "guide.logos", "guide.names", "guide.two-line-names", "guide.two-line-titles",
-    "guide.stars", "guide.archive", "guide.now-line", "guide.passed-only", "guide.dim-past", "guide.wrap", "guide.stay-over",
-    "banner.on-change", "banner.on-program", "banner.look", "banner.edge", "banner.plot", "banner.group", "banner.clock", "banner.facts", "banner.size", "banner.rate",
-    "panel.seconds", "recent.names", "bar.guide", "bar.history", "history.days",
-    "list.form", "list.stays", "list.programs", "list.plot", "clock.show", "clock.at", "clock.size", "clock.see-through", "clock.date",
-    "channel.order", "channel.favorites-first", "channel.favorites-only", "group.counts", "group.prefixes", "channel.held",
-    "title.rows", "title.ratings", "title.marks", "title.stills", "search.voice", "search.history", "search.stays",
-    "menu.order", "menu.off", "group.order", "group.off", "lock.things", "history.private",
+    "play.elsewhere", // the session ends when this app is left, so another player would lose its address
+    "channel.favorites-first", "channel.favorites-only", "channel.held", "lock.things", // wait for the server (feat/channel-edits)
+    "history.private", // the house has no way to leave a session out of the history yet
 )
 
 val Setting<*>.isIdle: Boolean get() = id in IDLE

@@ -1,6 +1,7 @@
 package tallylamp.core.browse
 
 import tallylamp.core.wire.HistoryItem
+import tallylamp.core.words.Say
 
 /** One day of what was watched. [secs]: how long, all together. */
 data class Day(val name: String, val items: List<HistoryItem>) {

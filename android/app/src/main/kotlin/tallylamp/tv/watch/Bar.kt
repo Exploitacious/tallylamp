@@ -46,10 +46,10 @@ import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.BarRow
 import tallylamp.core.watch.SleepAt
 import tallylamp.core.watch.TimeLine
-import tallylamp.core.watch.Times
 import tallylamp.core.watch.lines
 import tallylamp.core.watch.rateOf
 import tallylamp.core.wire.Card
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Drawing
@@ -114,7 +114,7 @@ private fun LivePill(s: TunerState, focus: Boolean, can: Boolean) {
     val tones = look.tones
     // Of something from the past nobody asks how many hours it is behind.
     val past = (s.place.live?.ends ?: 0L) > 0
-    val say = if (!can) "Live" else if (past) "Back to live" else "${Times.span(s.place.behind)} behind"
+    val say = if (!can) "Live" else if (past) "Back to live" else "${Say.place(s.place.behind)} behind"
     Box(
         Modifier.has(focus, "Live").ring(focus, ROUND / 2).size(PILL, ROUND).background(if (focus) tones.glass3 else if (can) tones.glass2 else Color.Transparent, CircleShape), Alignment.Center,
     ) {
@@ -189,7 +189,7 @@ private fun TimeLineOf(s: TunerState, line: TimeLine?, at: Double, here: Boolean
     val passed = if (live) tones.bar(hue).mark else tones.ink1
     val edge = if (live && (s.place.live?.ends ?: 0L) == 0L) s.place.edge else null
     val parts = s.film?.parts.orEmpty()
-    val moment = if (live) times.clock(at.toLong()) else Times.span(at)
+    val moment = if (live) times.clock(at.toLong()) else Say.place(at)
     val name = line.part(at)?.name.orEmpty()
     Column(Modifier.has(here, listOf(moment, name, desk.limit).filter { it.isNotEmpty() }.joinToString(", "))) {
         // Over the knob, and never over the edge of the screen.
@@ -231,7 +231,7 @@ private fun TimeLineOf(s: TunerState, line: TimeLine?, at: Double, here: Boolean
         }
         Row(Modifier.fillMaxWidth().height(16.dp), Arrangement.SpaceBetween) {
             Words(if (live) times.clock(line.from.toLong()) else "0:00", style = type.small, color = tones.overInk2)
-            Words(if (live) times.clock(line.to.toLong()) else "${Times.span(line.to - at)} left", style = type.small, color = tones.overInk2)
+            Words(if (live) times.clock(line.to.toLong()) else "${Say.place(line.to - at)} left", style = type.small, color = tones.overInk2)
         }
     }
 }
@@ -379,7 +379,7 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
 
 internal fun sleepNow(at: SleepAt, now: Long): String = when (at) {
     SleepAt.Never -> "off"
-    is SleepAt.Time -> Times.left((at.until - now) / 1000.0)
+    is SleepAt.Time -> Say.left((at.until - now) / 1000.0)
     is SleepAt.End -> "when this is over"
 }
 

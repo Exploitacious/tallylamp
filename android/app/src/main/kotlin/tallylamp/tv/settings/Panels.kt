@@ -1,6 +1,5 @@
 package tallylamp.tv.settings
 
-import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,24 +18,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.keep.Says
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
+import tallylamp.core.settings.MenuButton
 import tallylamp.core.settings.Setting
 import tallylamp.core.settings.Settings
+import tallylamp.core.watch.ordered
 import tallylamp.core.wire.Hidden
 import tallylamp.core.wire.House
 import tallylamp.core.wire.ScreenEdit
 import tallylamp.core.wire.ScreenSetup
+import tallylamp.core.words.Say
 import tallylamp.tv.BuildConfig
-import tallylamp.tv.box.Hub
 import tallylamp.tv.box.InFront
 import tallylamp.tv.box.Tv
 import tallylamp.tv.box.Updates
 import tallylamp.tv.frame.LocalHub
-import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.UpdateSheet
+import tallylamp.tv.guide.GuideRoom
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
@@ -64,6 +64,7 @@ internal fun Panel(group: Group, s: Settings, desk: Desk, onKeys: () -> Unit): L
     Group.PEOPLE -> people(s, desk)
     Group.HOUSE -> house(desk)
     Group.CHANNELS -> channels(s, desk)
+    Group.BANNER -> banner(s, desk)
     Group.ABOUT -> about(s)
     else -> linesOf(group, s) + mineOf(group)
 }.ifEmpty { listOf(Line.Says("nothing", "There is nothing to choose here yet.")) }
@@ -213,7 +214,7 @@ private fun CopyFrom() {
                                 is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
                             }
                         }
-                    }, Modifier.focusName("copy/$i", begins = i == 0), "Changed ${Says.midway(says.ago(o.updated, System.currentTimeMillis() / 1000))}" + if (o.gone) ", signed out" else "", icon = Icon.TV)
+                    }, Modifier.focusName("copy/$i", begins = i == 0), "Changed ${Say.midway(says.ago(o.updated, System.currentTimeMillis() / 1000))}" + if (o.gone) ", signed out" else "", icon = Icon.TV)
                 }
             }
         }
@@ -249,14 +250,14 @@ private fun recordings(s: Settings): List<Line> {
     val (house, save) = rememberHouse()
     fun minutes(title: String, now: Int, of: List<Int>, how: (Int) -> House) = {
         tv.sheets.show("pad") {
-            SideSheet(title) { of.forEach { n -> ListRow(if (n == 0) "Not a minute" else Says.many(n, "minute"), { tv.sheets.close("pad"); save(how(n)) }, Modifier.focusName("pad/$n", begins = n == now), chosen = n == now) } }
+            SideSheet(title) { of.forEach { n -> ListRow(if (n == 0) "Not a minute" else Say.many(n, "minute"), { tv.sheets.close("pad"); save(how(n)) }, Modifier.focusName("pad/$n", begins = n == now), chosen = n == now) } }
         }
     }
     val own = linesOf(Group.RECORDINGS, s)
     val at = own.indexOfFirst { it is Line.Head && it.name == "Reminders" }.let { if (it < 0) own.size else it }
     val pads = if (house == null) emptyList() else listOf(
-        Line.Does("house/before", "Begin early", if (house.padStart == 0) "Not a minute" else Says.many(house.padStart, "minute"), about = "For everything that is recorded in the house from now on. One recording or one show can have its own.", onPress = minutes("Begin early", house.padStart, listOf(0, 1, 2, 5, 10, 15, 30)) { house.copy(padStart = it) }),
-        Line.Does("house/after", "Run over", if (house.padStop == 0) "Not a minute" else Says.many(house.padStop, "minute"), about = "After the end the guide gives, for the whole house. Late in the evening it is at least ten minutes, because programs run late then.", onPress = minutes("Run over", house.padStop, listOf(0, 1, 5, 10, 15, 30, 60)) { house.copy(padStop = it) }),
+        Line.Does("house/before", "Begin early", if (house.padStart == 0) "Not a minute" else Say.many(house.padStart, "minute"), about = "For everything that is recorded in the house from now on. One recording or one show can have its own.", onPress = minutes("Begin early", house.padStart, listOf(0, 1, 2, 5, 10, 15, 30)) { house.copy(padStart = it) }),
+        Line.Does("house/after", "Run over", if (house.padStop == 0) "Not a minute" else Say.many(house.padStop, "minute"), about = "After the end the guide gives, for the whole house. Late in the evening it is at least ten minutes, because programs run late then.", onPress = minutes("Run over", house.padStop, listOf(0, 1, 5, 10, 15, 30, 60)) { house.copy(padStop = it) }),
     )
     val at2 = Line.Does("remind/at", "Remind me at a time", about = "Of any channel, at any hour.", icon = Icon.BELL) { tv.keeping.remindAt() }
     return own.take(at) + pads + own.drop(at) + at2
@@ -273,12 +274,43 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
         hub.changed.collect { if (it == "hidden" || it == "all") asks() }
     }
     val n = hidden?.let { it.channels.size + it.groups.size }
-    return linesOf(Group.CHANNELS, s) + Line.Does(
+    val room = remember(hub) { GuideRoom.of(tv, hub) }
+    val groups = room.every
+    val out = s[All.Channels.groupsOff].toSet()
+    return linesOf(Group.CHANNELS, s, leaveOut = setOf(All.Channels.groups.id, All.Channels.groupsOff.id)) + Line.Does(
+        GROUPS, "Groups", "${groups.count { it.id !in out }} of ${groups.size}", about = "Which groups the guide and the channel list have on this TV, and in which order.", icon = Icon.CHANNELS,
+    ) {
+        desk.inside(GROUPS) {
+            val now by tv.settings.state.collectAsState()
+            Ordered("Groups", room.every.map { it.id to it.name }, { it !in now[All.Channels.groupsOff] }, { id -> tv.settings.choose(All.Channels.groupsOff, now[All.Channels.groupsOff].let { if (id in it) it - id else it + id }) }) { tv.settings.choose(All.Channels.groups, it) }
+        }
+    } + Line.Does(
         "channel/hidden", "Hidden channels and groups", n?.let { if (it == 0) "None" else "$it" }.orEmpty(), about = "What you have hidden from the guide and the lists. OK brings one back.", icon = Icon.CLOSE,
     ) { tv.sheets.show("hidden") { HiddenThings() } } + Line.Does(
         "channel/phone", "Many at once", about = "Names, numbers, logos, own groups and what is hidden: all of that goes faster with a finger. Scan this with a phone.", icon = Icon.PHONE, phone = "guide",
     ) { tv.sheets.show("phone") { OnPhone("Channels on your phone", "guide") } }
 }
+
+/** The bar, the banner and the lists over the picture. Its buttons stand in one list, with what is left out among them: two lines of names would be a riddle. */
+@Composable
+private fun banner(s: Settings, desk: Desk): List<Line> {
+    val tv = desk.tv
+    val all = ordered(s[All.Banner.buttons]).filter { it != MenuButton.MULTIVIEW } // ponytail: nothing shows several pictures yet, see WatchDesk.buttons
+    val own = linesOf(Group.BANNER, s, leaveOut = setOf(All.Banner.buttons.id, All.Banner.buttonsOff.id))
+    val at = own.indexOfFirst { it.id == All.Banner.listForm.id }.let { if (it < 0) own.size else it }
+    val buttons = Line.Does(BUTTONS, "Buttons in the bar", "${all.count { it.id !in s[All.Banner.buttonsOff] }} of ${all.size}", about = "Hold OK over the picture, or press Down in the bar, to get to them. Here they are taken in and out and put in order.", icon = Icon.MORE) {
+        desk.inside(BUTTONS) {
+            val now by tv.settings.state.collectAsState()
+            Ordered("Buttons in the bar", ordered(now[All.Banner.buttons]).filter { it != MenuButton.MULTIVIEW }.map { it.id to it.label }, { it !in now[All.Banner.buttonsOff] }, { id -> tv.settings.choose(All.Banner.buttonsOff, now[All.Banner.buttonsOff].let { if (id in it) it - id else it + id }) }) {
+                tv.settings.choose(All.Banner.buttons, it)
+            }
+        }
+    }
+    return own.take(at) + buttons + own.drop(at)
+}
+
+private const val BUTTONS = "banner/buttons"
+private const val GROUPS = "channel/groups"
 
 @Composable
 private fun HiddenThings() {
@@ -294,10 +326,10 @@ private fun HiddenThings() {
             back = if (on) back - key else back + key
             tv.scope.launch {
                 (hub.client.hidden(key, on) as? Failed)?.let { tv.notices.say(it.say, Notices.Kind.WARN) } ?: tv.notices.say(if (on) "$name is hidden." else "$name is back.", Notices.Kind.GOOD)
-                hub.changes("hidden")
+                hub.did("hidden")
             }
         }
-        val rows = f.groups.map { Triple(it.key, it.name, Says.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") }
+        val rows = f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") }
         rows.forEachIndexed { i, (key, name, sub) -> ListRow(name, { turn(key, name) }, Modifier.focusName("hidden/$key", begins = i == 0), sub, end = if (key in back) "Back" else "Hidden") }
     }
 }
@@ -311,7 +343,7 @@ private fun about(s: Settings): List<Line> {
     val c = boot?.catalog
     return listOf(
         Line.Does("about/app", "This app", BuildConfig.VERSION_NAME, about = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}, on ${Build.MODEL} with Android ${Build.VERSION.RELEASE}.", icon = Icon.TV) { tv.sheets.show("update") { UpdateSheet() } },
-        Line.Does("about/house", "The house", health.orEmpty(), about = "At ${hub.address.host}." + if (c != null) " ${Says.many(c.channels, "channel")}, ${Says.many(c.films, "movie")}, ${Says.many(c.shows, "show")}." else "", icon = Icon.HOUSE) { tv.sheets.show("phone") { OnPhone("The house on your phone", "settings/about") } },
+        Line.Does("about/house", "The house", health.orEmpty(), about = "At ${hub.address.host}." + if (c != null) " ${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}." else "", icon = Icon.HOUSE) { tv.sheets.show("phone") { OnPhone("The house on your phone", "settings/about") } },
     ) + linesOf(Group.ABOUT, s) + listOf(
         Line.Does("about/hints", "Show the hints again", about = "The small ones that say what holding a key does.", icon = Icon.HELP) {
             tv.knows(tv.known.copy(hints = emptyMap()))

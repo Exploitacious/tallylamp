@@ -9,12 +9,11 @@ import tallylamp.core.house.Answer as HouseSays
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Does
-import tallylamp.core.keep.Says
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.does
-import tallylamp.core.keep.isAhead
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Recording
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Answer
@@ -70,7 +69,7 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val tv = LocalTv.current
     val now = LocalNow.current
     val says = tv.keeping.says
-    SideSheet(r.card.title, listOf(r.channelName, says.whenIs(r.start, now)).filter { it.isNotEmpty() }.joinToString(", ")) {
+    SideSheet(r.card.title, listOf(r.channelName, says.time(r.start, now)).filter { it.isNotEmpty() }.joinToString(", ")) {
         for ((i, d) in does(r, tv.keeping.grown).withIndex()) ListRow(
             d.label(r), {
                 tv.sheets.close("recording")
@@ -87,20 +86,22 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     }
 }
 
-/** How much of what is on. The program is the first answer, because that is what is mostly meant. */
+/** How much of it. The program is the first answer, because that is what is mostly meant. */
 @Composable
 internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
     val tv = LocalTv.current
     val keeping = tv.keeping
+    val now = LocalNow.current
     fun act(what: () -> Unit) = {
         tv.sheets.close("record")
         what()
     }
+    val on = p == null || p.s <= now
     SideSheet("Record", channel.title) {
-        if (p != null) ListRow(p.t, act { keeping.record(channel, p) }, Modifier.focusName("record/this", begins = true), "Until ${keeping.says.clock(p.e)}, with what is here of it already", icon = Icon.RECORD, subLines = 2)
-        if (p != null && keeping.grown) ListRow("Every episode", act { keeping.record(channel, p, everyEpisode = true) }, Modifier.focusName("record/all"), "New ones, about this hour", icon = Icon.LOOP)
-        ListRow("Two hours from now", act { keeping.record(channel, p, twoHours = true) }, Modifier.focusName("record/two", begins = p == null), "Or until somebody stops it", icon = Icon.CLOCK)
-        ListRow("A time of my own", act { keeping.ownTime(if (p != null) tallylamp.core.keep.OwnTime.of(channel, p, keeping.says) else null) }, Modifier.focusName("record/own"), icon = Icon.EDIT)
+        if (p != null) ListRow(p.t, act { keeping.record(channel.key, p.s, p.e, p.t) }, Modifier.focusName("record/this", begins = true), if (on) "Until ${keeping.says.clock(p.e)}, with what is here of it already" else keeping.says.whenOf(p.s, p.e, now), icon = Icon.RECORD, subLines = 2)
+        if (p != null && keeping.grown) ListRow("Every episode", act { keeping.record(channel.key, p.s, p.e, p.t, everyEpisode = true) }, Modifier.focusName("record/all"), "New ones, about this hour", icon = Icon.LOOP)
+        if (on) ListRow("Two hours from now", act { keeping.twoHours(channel, p?.t ?: channel.title) }, Modifier.focusName("record/two", begins = p == null), "Or until somebody stops it", icon = Icon.CLOCK)
+        ListRow("Other times", act { keeping.ownTime(if (p != null) tallylamp.core.keep.OwnTime.of(channel, p, keeping.says) else tallylamp.core.keep.OwnTime.empty(now, keeping.says, channel)) }, Modifier.focusName("record/own"), "Begin, end and nights as you like", icon = Icon.EDIT)
     }
 }
 
@@ -136,17 +137,17 @@ internal fun ShowMenu(s: Show) {
             ListRow("Stop recording this show", act { keeping.end(of) }, Modifier.focusName("show/end"), "What is here stays", icon = Icon.CLOSE)
         }
         val done = s.episodes.filter { it.card.seen && !it.keep }
-        if (done.isNotEmpty()) ListRow("Delete ${Says.many(done.size, "watched episode")}", act { keeping.remove(done, "${Says.many(done.size, "episode")} of ${s.title} deleted.") }, Modifier.focusName("show/seen"), icon = Icon.TRASH)
-        if (s.episodes.size > done.size) ListRow("Delete all ${Says.many(s.episodes.size, "episode")}", act { keeping.remove(s.episodes, "${Says.many(s.episodes.size, "episode")} of ${s.title} deleted.") }, Modifier.focusName("show/all"), icon = Icon.TRASH)
+        if (done.isNotEmpty()) ListRow("Delete ${Say.many(done.size, "watched episode")}", act { keeping.remove(done, "${Say.many(done.size, "episode")} of ${s.title} deleted.") }, Modifier.focusName("show/seen"), icon = Icon.TRASH)
+        if (s.episodes.size > done.size) ListRow("Delete all ${Say.many(s.episodes.size, "episode")}", act { keeping.remove(s.episodes, "${Say.many(s.episodes.size, "episode")} of ${s.title} deleted.") }, Modifier.focusName("show/all"), icon = Icon.TRASH)
     }
 }
 
 /** "Resume Ada Park, 24 min left". With one episode its name says nothing. */
-internal fun playing(s: Show, r: Recording, says: Says, now: Long): String {
+internal fun playing(s: Show, r: Recording, says: Say, now: Long): String {
     val p = r.card.progress
-    val what = if (s.episodes.size > 1) " " + tallylamp.core.keep.episodeOf(r).ifEmpty { Says.midway(says.day(r.start, now)) } else ""
+    val what = if (s.episodes.size > 1) " " + tallylamp.core.keep.episodeOf(r).ifEmpty { Say.midway(says.day(r.start, now)) } else ""
     return when {
-        p != null && p.pos > 30 && !r.card.seen -> "Resume$what, ${Says.left((p.dur - p.pos).toLong())}"
+        p != null && p.pos > 30 && !r.card.seen -> "Resume$what, ${Say.left((p.dur - p.pos).toLong())}"
         r.card.seen -> "Watch$what again"
         else -> "Play$what"
     }
@@ -172,7 +173,7 @@ internal fun OtherShowings(r: Recording) {
             null -> Waiting("Looking in the guide")
             is Failed -> Words(f.say, style = look.type.body, color = look.tones.ink2, lines = 4)
             is Good -> if (f.value.isEmpty()) Words("The guide doesn't have it again.", color = look.tones.ink2, lines = 3) else f.value.take(12).forEachIndexed { i, c ->
-                ListRow(says.whenIs(c.starts, now), {
+                ListRow(says.time(c.starts, now), {
                     tv.sheets.close("again")
                     tv.keeping.record(c.key.substringBeforeLast('@'), c.starts, c.ends, c.title)
                 }, Modifier.focusName("again/$i", begins = i == 0), listOf(c.sub, "OK records it").filter { it.isNotEmpty() }.joinToString(". "), icon = Icon.RECORD)

@@ -22,6 +22,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +62,8 @@ fun Pressable(
             // Also after somebody has used a mouse or an air remote: Android then thinks of a touch screen, where buttons have no focus.
             .focusProperties { canFocus = area?.open != false }
             .combinedClickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onLongClick = onHold, onClick = onPress)
+            // The menu key does what holding OK does, for the remotes that have one.
+            .then(if (onHold == null) Modifier else Modifier.onKeyEvent { e -> (e.key == Key.Menu).also { if (it && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) onHold() } })
             .then(if (says != null) Modifier.semantics { contentDescription = says } else Modifier),
         align,
     ) { content(focused) }

@@ -16,6 +16,7 @@ import tallylamp.core.guide.GuidePage
 import tallylamp.core.guide.GuideStore
 import tallylamp.core.guide.Leftward
 import tallylamp.core.guide.ListRoll
+import tallylamp.core.guide.Marks
 import tallylamp.core.guide.Move
 import tallylamp.core.guide.OWN_LIST
 import tallylamp.core.guide.Ok
@@ -289,7 +290,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             Action.BACK -> back()
             Action.RETURN -> if (over) leave() else if (tv.running != Running.NOTHING) tv.open(Page.Watching)
             Action.DETAILS, Action.BANNER -> about()
-            Action.FAVORITE -> c?.let(deeds::star)
+            Action.FAVORITE -> c?.let { hub.star(it.card()) }
             Action.RECORD -> record()
             Action.REMIND -> remind()
             Action.VERSIONS -> c?.let { sheet("versions") { VersionsSheet(this, it) } }
@@ -406,25 +407,20 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     private fun about() {
         val c = channel ?: return
         val p = program ?: return tv.notices.say("Nobody says what is on there")
-        sheet("about") { AboutSheet(this, c, p) }
+        sheet("about") { ProgramSheet(this, c, p) }
     }
 
+    /** What is on, or whatever program somebody is on: as the record key does everywhere. */
     private fun record() {
         val c = channel ?: return
-        val p = program ?: return
-        val r = marks.recording(c.key, p.start, p.stop)
-        if (r != null) {
-            if (room.grownUp) deeds.unrecord(r) else tv.notices.say("Only grown-ups can take that back")
-        } else if (p.stop <= now()) tv.notices.say("${p.title} is over")
-        else if (s[All.Recordings.ask]) sheet("record") { RecordSheet(this, c, p) }
-        else deeds.record(c.key, p.title, p.start, p.stop)
+        tv.keeping.press(c.card(), program?.wire())
     }
 
     private fun remind() {
         val c = channel ?: return
         val p = program ?: return
-        if (marks.reminder(c.key, p.start) != null) deeds.forgetReminder(c.key, p.start)
-        else if (p.start <= now()) tv.notices.say("${p.title} has begun already") else deeds.remind(c.key, p.start, p.title)
+        val id = Marks.key(c.key, p.start)
+        if (tv.keeping.isTold(id)) tv.keeping.forgetReminder(id) else if (p.start <= now()) tv.notices.say("${p.title} has begun already.") else tv.keeping.remind(c.key, p.start, p.title)
     }
 
     // ---- back ----

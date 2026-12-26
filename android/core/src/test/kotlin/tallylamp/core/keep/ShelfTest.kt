@@ -17,6 +17,7 @@ import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Series
 import tallylamp.core.wire.SeriesRule
 import tallylamp.core.wire.Target
+import tallylamp.core.words.Say
 
 private const val DAY = 86_400L
 
@@ -110,34 +111,11 @@ class ShelfTest {
     }
 }
 
-class SaysTest {
+class OwnTimeTest {
     private val ny = ZoneId.of("America/New_York")
-    private val says = Says(zone = ny)
+    private val says = Say(zone = ny)
     private fun t(text: String) = ZonedDateTime.parse("${text}[America/New_York]").toEpochSecond()
     private val now = t("2026-12-26T12:00:00-05:00") // a Saturday
-
-    @Test
-    fun `times are said as people say them`() {
-        assertEquals("8:30 PM", says.clock(t("2026-12-26T20:30:00-05:00")))
-        assertEquals("12:05 AM", says.clock(t("2026-12-26T00:05:00-05:00")))
-        assertEquals("20:30", Says(h24 = true, ny).clock(t("2026-12-26T20:30:00-05:00")))
-        assertEquals("8:00 to 9:30 PM", says.range(t("2026-12-26T20:00:00-05:00"), t("2026-12-26T21:30:00-05:00")))
-        assertEquals("11:30 AM to 12:30 PM", says.range(t("2026-12-26T11:30:00-05:00"), t("2026-12-26T12:30:00-05:00")))
-        assertEquals("Tomorrow 7:00 AM", says.whenIs(t("2026-12-27T07:00:00-05:00"), now))
-        assertEquals("Friday 7:00 AM", says.whenIs(t("2027-01-01T07:00:00-05:00"), now))
-        assertEquals("Sat Jan 2 7:00 AM", says.whenIs(t("2027-01-02T07:00:00-05:00"), now))
-        assertEquals("tomorrow at 7:00 AM", says.at(t("2026-12-27T07:00:00-05:00"), now))
-        assertEquals("Yesterday", says.day(t("2026-12-25T23:59:00-05:00"), now))
-        assertEquals("Jan 9, 2027", says.full(t("2027-01-09T07:00:00-05:00")))
-        assertEquals("2 h ago", says.ago(now - 7200, now))
-        assertEquals("1 h 5 min", Says.span(3900))
-        assertEquals("4.2 GB" to "412 GB", Says.size(4_200_000_000) to Says.size(412_000_000_000))
-        assertEquals("Weekdays", Says.nights(listOf(5, 1, 2, 3, 4)))
-        assertEquals("Mon, Wed, Sun", Says.nights(listOf(0, 3, 1)))
-        assertEquals("Fridays", Says.nights(listOf(5)))
-        assertEquals("Every day", Says.nights(emptyList()))
-        assertEquals("1 episode, 1,200 movies", Says.many(1, "episode") + ", " + Says.many(1200, "movie"))
-    }
 
     @Test
     fun `a time of one's own is that hour of that day, also on the day the clock is changed`() {

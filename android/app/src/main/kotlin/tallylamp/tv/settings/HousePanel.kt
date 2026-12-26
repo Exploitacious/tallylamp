@@ -3,14 +3,10 @@ package tallylamp.tv.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -28,12 +23,12 @@ import kotlinx.coroutines.launch
 import tallylamp.core.house.Answer as HouseSays
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.keep.Says
 import tallylamp.core.wire.Disk
 import tallylamp.core.wire.Guides
 import tallylamp.core.wire.LineLog
 import tallylamp.core.wire.Screen
 import tallylamp.core.wire.ScreenEdit
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.lampOf
@@ -78,12 +73,12 @@ internal fun house(desk: Desk): List<Line> {
         )
         house?.expires?.takeIf { it > 0 }?.let { end ->
             val days = (end - now) / DAY
-            add(Line.Does("house/ends", "The subscription ends", says.full(end), sub = if (days in 0..14) "In ${Says.many(days.toInt(), "day")}" else if (days < 0) "It is over" else "", about = "As the provider's own account says.", icon = Icon.CALENDAR, phone = "settings/connection") { tv.sheets.show("phone") { OnPhone("Connection", "settings/connection") } })
+            add(Line.Does("house/ends", "The subscription ends", says.full(end), sub = if (days in 0..14) "In ${Say.many(days.toInt(), "day")}" else if (days < 0) "It is over" else "", about = "As the provider's own account says.", icon = Icon.CALENDAR, phone = "settings/connection") { tv.sheets.show("phone") { OnPhone("Connection", "settings/connection") } })
         }
         if (c != null) add(
             Line.Does(
                 "house/lists", "Channels and movies", if (c.updated > 0) says.ago(c.updated, now) else "", c.problem.ifEmpty { if (c.state == "stale") "The lists are old: the provider does not answer." else "" },
-                "${Says.many(c.channels, "channel")}, ${Says.many(c.films, "movie")}, ${Says.many(c.shows, "show")}. OK reads the lists and the guide again; you can go on watching.", Icon.REFRESH, phone = "settings/connection",
+                "${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}. OK reads the lists and the guide again; you can go on watching.", Icon.REFRESH, phone = "settings/connection",
             ) {
                 tv.scope.launch {
                     when (val a = hub.client.refresh()) {
@@ -95,23 +90,23 @@ internal fun house(desk: Desk): List<Line> {
         )
         guides?.let { g ->
             add(Line.Head("Program guides"))
-            if (g.own > 0) add(Line.Does("guide/own", "The provider's own", if (g.own > now) "Until ${Says.midway(says.day(g.own, now))}" else "Over", about = "${Says.many(g.ownChannels, "channel")} have listings from the provider.", icon = Icon.GUIDE, phone = "settings/guides") { tv.sheets.show("phone") { OnPhone("Program guides", "settings/guides") } })
+            if (g.own > 0) add(Line.Does("guide/own", "The provider's own", if (g.own > now) "Until ${Say.midway(says.day(g.own, now))}" else "Over", about = "${Say.many(g.ownChannels, "channel")} have listings from the provider.", icon = Icon.GUIDE, phone = "settings/guides") { tv.sheets.show("phone") { OnPhone("Program guides", "settings/guides") } })
             for (it in g.sources) add(
                 Line.Does(
-                    "guide/${it.id}", it.name, if (!it.on) "Off" else if (it.busy) "Being read" else if (it.until > 0) "Until ${Says.midway(says.day(it.until, now))}" else "", it.problem,
-                    "From ${it.host}. ${Says.many(it.channels, "channel")} follow it." + if (it.fetched > 0) " It was read ${Says.midway(says.ago(it.fetched, now))}." else "", Icon.GUIDE, phone = "settings/guides",
+                    "guide/${it.id}", it.name, if (!it.on) "Off" else if (it.busy) "Being read" else if (it.until > 0) "Until ${Say.midway(says.day(it.until, now))}" else "", it.problem,
+                    "From ${it.host}. ${Say.many(it.channels, "channel")} follow it." + if (it.fetched > 0) " It was read ${Say.midway(says.ago(it.fetched, now))}." else "", Icon.GUIDE, phone = "settings/guides",
                 ) { tv.sheets.show("phone") { OnPhone("Program guides", "settings/guides") } },
             )
             if (g.sources.isEmpty()) add(Line.Does("guide/add", "Add a guide", sub = "For listings further ahead", about = "There are free ones for many countries. Scan the code to choose one.", icon = Icon.PLUS, phone = "settings/guides") { tv.sheets.show("phone") { OnPhone("Program guides", "settings/guides") } })
         }
         house?.disk?.let { d ->
             add(Line.Head("Room on the disk"))
-            add(Line.Does("house/disk", "${Says.size(d.freeBytes)} free", sub = "Live TV ${Says.size(d.reelBytes)}, movies ${Says.size(d.filmBytes)}, recordings ${Says.size(d.keepBytes)}", about = "Live TV and movies make room by themselves when it gets tight. Recordings stay until somebody deletes them, or their rule does.", phone = "settings/storage", before = { Room(d) }) { tv.sheets.show("phone") { OnPhone("Storage and recording", "settings/storage") } })
+            add(Line.Does("house/disk", "${Say.size(d.freeBytes)} free", sub = "Live TV ${Say.size(d.reelBytes)}, movies ${Say.size(d.filmBytes)}, recordings ${Say.size(d.keepBytes)}", about = "Live TV and movies make room by themselves when it gets tight. Recordings stay until somebody deletes them, or their rule does.", phone = "settings/storage", before = { Room(d) }) { tv.sheets.show("phone") { OnPhone("Storage and recording", "settings/storage") } })
         }
         add(Line.Head("Screens"))
         for (it in screens) add(
             Line.Does(
-                "screen/${it.id}", it.name, if (it.first) "Comes first" else "", listOfNotNull(if (it.`this`) "This TV" else null, if (it.playing != null) "watching ${it.playing!!.title}" else if (it.online) "on" else if (it.lastSeen > 0) "last seen ${Says.midway(says.ago(it.lastSeen, now))}" else null).joinToString(", ").replaceFirstChar { c -> c.uppercase() },
+                "screen/${it.id}", it.name, if (it.first) "Comes first" else "", listOfNotNull(if (it.`this`) "This TV" else null, if (it.playing != null) "watching ${it.playing!!.title}" else if (it.online) "on" else if (it.lastSeen > 0) "last seen ${Say.midway(says.ago(it.lastSeen, now))}" else null).joinToString(", ").replaceFirstChar { c -> c.uppercase() },
                 "OK to name it, or to have it always come first. Signing a screen out is done on a phone.", iconOf(it.kind), phone = "settings/screens",
             ) { tv.sheets.show("screen") { ScreenSheet(it) } },
         )
@@ -173,7 +168,7 @@ private fun ScreenSheet(of: Screen) {
                 it = was
                 tv.notices.say(no.say, Notices.Kind.WARN)
             }
-            hub.changes("screens")
+            hub.did("screens")
             if (of.`this`) hub.greet()
         }
     }

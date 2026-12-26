@@ -1,6 +1,7 @@
 package tallylamp.core.guide
 
 import kotlinx.serialization.Serializable
+import tallylamp.core.words.Say
 
 /** All times in this package are unix seconds, unless a name says millis. */
 const val HALF_HOUR = 1_800L
@@ -67,3 +68,6 @@ fun interface GuideSource {
 fun interface Clock {
     fun now(): Long
 }
+
+/** What is known of an episode in one line: "New, S4 E66, The one with the boat". */
+val Program.facts: String get() = Say.facts(flags, code, sub)

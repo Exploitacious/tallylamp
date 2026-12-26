@@ -40,6 +40,7 @@ import tallylamp.core.wire.Command
 import tallylamp.core.wire.Target
 import tallylamp.player.Asked
 import tallylamp.player.TvPlayer
+import tallylamp.tv.frame.CornerDesk
 import tallylamp.tv.frame.KeyDesk
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.Sheets
@@ -81,6 +82,9 @@ class Tv(val app: Application) {
     /** What somebody does about recordings, and what this TV reminds of. */
     val keeping = Keeping(this)
     val reminders = RemindDesk(this)
+
+    /** What asks something by itself, whichever of them it is. */
+    val corner = CornerDesk(this).also { keys.first += it::takes }
 
     /** Where somebody is. */
     var pages by mutableStateOf(Pages(Page.Watching))

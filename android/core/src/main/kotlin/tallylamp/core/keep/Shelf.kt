@@ -4,6 +4,7 @@ import tallylamp.core.settings.RecordingOrder
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.RecordRequest
 import tallylamp.core.wire.Series
+import tallylamp.core.words.Say
 
 /** The recordings of one show, the ones still to be watched before the rest, and the newest first. */
 data class Show(
@@ -126,7 +127,7 @@ fun does(r: Recording, grown: Boolean): List<Does> = buildList {
 }
 
 /** How long it is, and of one that misses something how much is here: "18 min of 1 h". */
-fun lengthOf(r: Recording): String = Says.span(r.stop - r.start).let { all -> if (r.state == "partial" && r.secs > 0) "${Says.span(r.secs)} of $all" else all }
+fun lengthOf(r: Recording): String = Say.span(r.stop - r.start).let { all -> if (r.state == "partial" && r.secs > 0) "${Say.span(r.secs)} of $all" else all }
 
 /** The episode, where the guide names one. */
 fun episodeOf(r: Recording): String = r.card.sub.takeIf { it != r.channelName }.orEmpty()

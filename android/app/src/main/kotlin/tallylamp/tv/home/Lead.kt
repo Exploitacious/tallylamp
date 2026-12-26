@@ -27,12 +27,11 @@ import tallylamp.core.browse.Board
 import tallylamp.core.browse.Do
 import tallylamp.core.browse.Entry
 import tallylamp.core.browse.Menus
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.Settle
 import tallylamp.core.pages.Page
 import tallylamp.core.tune.Phase
-import tallylamp.core.wire.Card
 import tallylamp.core.wire.Lead
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Facts
 import tallylamp.tv.cards.LocalActs
 import tallylamp.tv.cards.LocalMarked
@@ -132,16 +131,15 @@ private fun Doing(lead: Lead, live: Boolean) {
     val marked = LocalMarked.current
     val now = LocalNow.current
     val c = lead.card
-    val told = acts.catalogue.reminders.now().orEmpty().any { it.key == Menus.reminder(c) }
+    val told = tv.keeping.isTold(Menus.reminder(c))
     val playing = hub.tuner.state.collectAsState().value.let { it.phase != Phase.IDLE && it.card?.key == (c.play?.key ?: c.key) }
-    val menu = Menus.of(c, marked, now, acts.may, told)
     val rest = c.progress?.takeIf { it.dur > it.pos }?.let { Say.left((it.dur - it.pos).toLong()) } ?: lead.left
     val first = when {
         playing -> null
-        c.kind == "event" && !live -> menu.firstOrNull { it.does == Do.REMIND }
+        c.kind == "event" && !live -> Menus.first(c, marked, now, told)
         else -> Entry(Do.PLAY, if (lead.action == "Resume" && rest.isNotEmpty()) "Resume, $rest" else lead.action)
     }
-    val second = menu.firstOrNull { it.does in setOf(Do.RESTART, Do.EPISODES, Do.OPEN, Do.LATER, Do.RECORD) && it.does != first?.does }
+    val second = Menus.second(c, marked, now, acts.may, first?.does, told)
     Row(Modifier.padding(top = look.space.s8), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
         if (first == null) Button("Full screen", { tv.open(Page.Watching) }, Modifier.focusName("lead", begins = true), Weight.PRIMARY, Icon.FULL, onHold = { acts.menu(c) })
         else Button(first.label, { acts.does(first, c) }, Modifier.focusName("lead", begins = true), Weight.PRIMARY, iconOf(first), onHold = { acts.menu(c) })

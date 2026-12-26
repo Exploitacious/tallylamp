@@ -58,7 +58,7 @@ class WatchCardsTest {
         Hands.until("the question") { state.prompt != null }
         // A finger that was on its way: the bar opens, and nothing is given away.
         Hands.press(KEYCODE_DPAD_CENTER)
-        assertFalse("nobody has gone to it", desk.entered)
+        assertFalse("nobody has gone to it", tv.corner.entered)
         assertEquals(Shows.BAR, desk.over.shows)
         Hands.press(KEYCODE_BACK)
         Hands.sees("wants to watch")
@@ -68,7 +68,7 @@ class WatchCardsTest {
         Hands.focusOn("Keep watching")
         Hands.shot("c02-gone-to-it")
         Hands.press(KEYCODE_BACK)
-        assertEquals("Back leaves it be", false to Page.Watching, desk.entered to tv.pages.top)
+        assertEquals("Back leaves it be", false to Page.Watching, tv.corner.entered to tv.pages.top)
         assertNotNull("and it is still asked", state.prompt)
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         asking.join()

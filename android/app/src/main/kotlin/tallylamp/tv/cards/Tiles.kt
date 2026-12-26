@@ -27,11 +27,10 @@ import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.Board
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Menus
-import tallylamp.core.browse.Of
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.Settle
 import tallylamp.core.settings.Setting
 import tallylamp.core.wire.Card
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Drawing
@@ -170,8 +169,7 @@ fun EventTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modifier: Mod
     val sides = if (card.kind == "event") Board.sides(card.title) else null
     val starts = card.on?.start ?: card.starts
     val ends = card.on?.stop ?: card.ends
-    val told = LocalActs.current.catalogue.reminders.now().orEmpty().any { it.key == Menus.reminder(card) }
-    val reminded = LocalMarked.current.has(Of.REMINDED, Menus.reminder(card), told)
+    val reminded = LocalTv.current.keeping.isTold(Menus.reminder(card))
     Pressable(onPress, modifier.width(Form.EVENT.width), onHold, radius = space.tube, lift = true, says = card.title) {
         Column(
             Modifier.size(Form.EVENT.width, 118.dp).clip(RoundedCornerShape(space.tube)).background(if (live) bar.wash else tones.glass1).border(0.5.dp, tones.line, RoundedCornerShape(space.tube)).padding(space.s12),
@@ -200,7 +198,6 @@ private fun AiringTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modi
     val space = look.space
     val now = LocalNow.current
     val live = Menus.isOn(card, now)
-    val told = LocalActs.current.catalogue.reminders.now().orEmpty().any { it.key == Menus.reminder(card) }
     Pressable(onPress, modifier.width(Form.AIRING.width), onHold, radius = space.tube, lift = true, says = card.title) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(space.tube)).background(if (live) tones.bar(card.hue).wash else tones.glass1).border(0.5.dp, tones.line, RoundedCornerShape(space.tube)).padding(space.s12),
@@ -211,7 +208,7 @@ private fun AiringTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modi
                 Words(card.sub, style = look.type.label)
                 Words(if (live) "On now, ${Say.left(card.ends - now)}" else LocalSay.current.time(card.starts, now), style = look.type.small, color = tones.ink2)
             }
-            if (LocalMarked.current.has(Of.REMINDED, Menus.reminder(card), told)) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
+            if (LocalTv.current.keeping.isTold(Menus.reminder(card))) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
         }
     }
 }

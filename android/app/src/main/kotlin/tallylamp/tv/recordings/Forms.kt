@@ -24,18 +24,16 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Keeping as Stays
 import tallylamp.core.keep.OwnTime
-import tallylamp.core.keep.Says
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.SeriesFind
 import tallylamp.core.wire.SeriesRule
 import tallylamp.core.wire.SeriesTry
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.ChoiceRow
@@ -94,13 +92,13 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
                     open { Pick("Day", (0L..13L).map { today.plusDays(it) }, form.day, { says.day(it, today) }, { if (says.day(it, today) == says.short(it)) "" else says.short(it) }) { form = form.copy(day = it) } }
                 }, Modifier.focusName("own/day", begins = form.channel != null))
             }
-            ChoiceRow(if (reminds) "At" else "From", says.hour(form.from), { open { Clock("From", form.from, { says.hour(it) }) { form = form.copy(from = it) } } }, Modifier.focusName("own/from", begins = form.nights != null))
+            ChoiceRow(if (reminds) "At" else "From", says.ofDay(form.from), { open { Clock("From", form.from, { says.ofDay(it) }) { form = form.copy(from = it) } } }, Modifier.focusName("own/from", begins = form.nights != null))
         }
         if (!reminds) {
-            ChoiceRow("How long", Says.span(form.minutes * 60L), {
+            ChoiceRow("How long", Say.span(form.minutes * 60L), {
                 open { Length(form.minutes, { "Until ${says.clock(form.copy(minutes = it).stop(says.zone))}" }) { form = form.copy(minutes = it) } }
             }, Modifier.focusName("own/long", begins = form.runs), "Until ${says.clock(form.stop(says.zone))}")
-            if (!fixed) ChoiceRow("Again", form.nights?.let(Says::nights) ?: "Never", { open { Nights(form.nights) { form = form.copy(nights = it) } } }, Modifier.focusName("own/again"))
+            if (!fixed) ChoiceRow("Again", form.nights?.let(Say::nights) ?: "Never", { open { Nights(form.nights) { form = form.copy(nights = it) } } }, Modifier.focusName("own/again"))
         }
         if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), "Name: ${form.copy(name = "").title(says)}")
         if (!reminds) {
@@ -109,13 +107,13 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
             if (keeping.grown) SwitchRow("Whoever is watching gives way", form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"))
         }
         val wrong = form.wrong(says.zone, now)
-        val when_ = if (form.nights != null) "${Says.nights(form.nights!!)}, ${says.hour(form.from)}" else "${says.day(form.start(says.zone), now)}, ${if (reminds) says.hour(form.from) else says.range(form.start(says.zone), form.stop(says.zone))}"
+        val when_ = if (form.nights != null) "${Say.nights(form.nights!!)}, ${says.ofDay(form.from)}" else "${says.day(form.start(says.zone), now)}, ${if (reminds) says.ofDay(form.from) else says.range(form.start(says.zone), form.stop(says.zone))}"
         Words(wrong ?: "${form.title(says)}. $when_.", Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 3)
         Button(
             if (reminds) "Remind me" else if (fixed || form.rule > 0) "Save" else "Record it", {
                 if (wrong != null) tv.notices.say("$wrong.")
                 else if (reminds) {
-                    keeping.remind(form.channel!!, form.start(says.zone), form.title(says))
+                    keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says))
                     tv.sheets.close("own-time")
                 } else keeping.save(form) { tv.sheets.close("own-time") }
             },
@@ -127,7 +125,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
 private fun early(n: Int?) = when (n) {
     null -> "As the house has it"
     0 -> "Not a minute"
-    else -> Says.many(n, "minute")
+    else -> Say.many(n, "minute")
 }
 
 /** Hours and minutes beside each other: Left and Right go between them, Up and Down turn them, OK is done. Nobody has to go through a hundred lines for a quarter past nine. */
@@ -204,11 +202,11 @@ internal fun Nights(at: Set<Int>?, once: Boolean = true, sheet: String = PICK, o
         now = n?.let { if (it.size == 7) emptySet() else it }
         onChange(now)
     }
-    SideSheet(if (once) "Again" else "Which nights", now?.let(Says::nights) ?: "Once") {
+    SideSheet(if (once) "Again" else "Which nights", now?.let(Say::nights) ?: "Once") {
         if (once) ListRow("Once", { to(null); tv.sheets.close(sheet) }, Modifier.focusName("night/once", begins = now == null), chosen = now == null)
         ListRow("Every day", { to(emptySet()); tv.sheets.close(sheet) }, Modifier.focusName("night/all", begins = now?.isEmpty() == true), chosen = now?.isEmpty() == true)
         ListRow("Weekdays", { to(setOf(1, 2, 3, 4, 5)); tv.sheets.close(sheet) }, Modifier.focusName("night/week"), chosen = now == setOf(1, 2, 3, 4, 5))
-        for (d in Says.NIGHTS) ListRow(Says.night(d), {
+        for (d in Say.NIGHTS) ListRow(Say.night(d), {
             val n = now.orEmpty()
             to((if (d in n) n - d else n + d).ifEmpty { null } ?: if (once) null else emptySet())
         }, Modifier.focusName("night/$d", begins = now?.singleOrNull() == d), chosen = now?.contains(d) == true)
@@ -264,7 +262,7 @@ internal fun FindShow() {
             ListRow(
                 s.title, { if (s.series > 0) tv.keeping.series.firstOrNull { it.id == s.series }?.let { tv.sheets.clear(); tv.open(tallylamp.core.pages.Page.Recorded("${it.id}")) } else on(s.title, s.channel, s.at, f.names) },
                 Modifier.focusName("find/$i"),
-                listOfNotNull(s.channel.title, if (s.series > 0) "recorded already" else s.next.takeIf { it > 0 }?.let { "next ${Says.midway(tv.keeping.says.whenIs(it, now))}" }).joinToString(", "),
+                listOfNotNull(s.channel.title, if (s.series > 0) "recorded already" else s.next.takeIf { it > 0 }?.let { "next ${Say.midway(tv.keeping.says.time(it, now))}" }).joinToString(", "),
                 before = { Plate(s.channel.title, s.channel.logo, s.channel.plate, s.channel.hue, 44.dp) },
             )
         }
@@ -300,13 +298,13 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
     }
     val exists = tried?.exists?.takeIf { it > 0 && it != id }
     SideSheet(rule.title, channel?.title.orEmpty()) {
-        ChoiceRow("Nights", if (rule.nights.isEmpty()) "Any" else Says.nights(rule.nights), {
+        ChoiceRow("Nights", if (rule.nights.isEmpty()) "Any" else Say.nights(rule.nights), {
             tv.sheets.show(PICK + "n") { Nights(rule.nights.toSet(), once = false, sheet = PICK + "n") { rule = rule.copy(nights = it.orEmpty().sorted()) } }
         }, Modifier.focusName("rule/nights", begins = true))
         val at = rule.at.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 }?.let { it[0] * 60 + it[1] }
         val usual = remember { at ?: (20 * 60) }
-        ChoiceRow("About when", at?.let(says::hour) ?: "At any hour", {
-            pick("About when", listOf(null) + (listOfNotNull(at, usual) + (0 until 24 * 60 step 30)).distinct().sorted(), at, { it?.let(says::hour) ?: "At any hour" }) { m -> rule = rule.copy(at = m?.let { "%02d:%02d".format(it / 60, it % 60) }.orEmpty()) }
+        ChoiceRow("About when", at?.let(says::ofDay) ?: "At any hour", {
+            pick("About when", listOf(null) + (listOfNotNull(at, usual) + (0 until 24 * 60 step 30)).distinct().sorted(), at, { it?.let(says::ofDay) ?: "At any hour" }) { m -> rule = rule.copy(at = m?.let { "%02d:%02d".format(it / 60, it % 60) }.orEmpty()) }
         }, Modifier.focusName("rule/at"))
         SwitchRow("Repeats too", rule.every, { rule = rule.copy(every = it) }, Modifier.focusName("rule/every"))
         val stays = Stays.of(rule)
@@ -321,7 +319,7 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
                 t == null -> Waiting()
                 else -> {
                     Words(if (exists != null) "This show is recorded from this channel already." else t.say, style = look.type.small, lines = 5)
-                    Words(t.coming.take(3).joinToString(". ") { says.whenIs(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { t.wait }, style = look.type.small, color = look.tones.ink2, lines = 4)
+                    Words(t.coming.take(3).joinToString(". ") { says.time(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { t.wait }, style = look.type.small, color = look.tones.ink2, lines = 4)
                 }
             }
         }

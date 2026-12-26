@@ -3,6 +3,7 @@ package tallylamp.core.guide
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
+import tallylamp.core.words.Say
 
 /** Cells the frame has room for before it grows. */
 private const val CELLS = 320

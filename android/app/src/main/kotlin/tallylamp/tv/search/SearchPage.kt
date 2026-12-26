@@ -32,9 +32,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -43,7 +41,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import tallylamp.core.browse.Answers
 import tallylamp.core.browse.Board
 import tallylamp.core.browse.Do
@@ -52,12 +49,12 @@ import tallylamp.core.browse.FinderHouse
 import tallylamp.core.browse.Letters
 import tallylamp.core.browse.Looked
 import tallylamp.core.browse.Menus
-import tallylamp.core.browse.Say
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
 import tallylamp.core.browse.id
 import tallylamp.core.wire.Card
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.CardTile
 import tallylamp.tv.cards.Facts
@@ -398,9 +395,9 @@ private fun Best(c: Card, press: (Card) -> Unit, used: () -> Unit) {
     val marked = LocalMarked.current
     val now = LocalNow.current
     val space = look.space
-    val told = acts.catalogue.reminders.now().orEmpty().any { it.key == Menus.reminder(c) }
+    val told = acts.tv.keeping.isTold(Menus.reminder(c))
     val first = Menus.first(c, marked, now, told)
-    val second = Menus.of(c, marked, now, acts.may, told).firstOrNull { it.does in setOf(Do.OPEN, Do.EPISODES, Do.LATER, Do.RECORD) && it.does != first.does }
+    val second = Menus.second(c, marked, now, acts.may, first.does, told)
     Row(
         Modifier.padding(start = space.s12, end = space.gutterX).fillMaxWidth().background(look.tones.bar(c.hue).wash, RoundedCornerShape(space.tubeLarge)).padding(space.s12),
         Arrangement.spacedBy(space.s16), Alignment.CenterVertically,

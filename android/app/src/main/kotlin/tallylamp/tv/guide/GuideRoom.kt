@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 import java.io.IOException
-import java.time.ZoneId
 import java.util.TimeZone
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +26,6 @@ import tallylamp.core.guide.GuideFile
 import tallylamp.core.guide.GuideSnapshot
 import tallylamp.core.guide.GuideSource
 import tallylamp.core.guide.GuideStore
-import tallylamp.core.guide.GuideWords
 import tallylamp.core.guide.Marks
 import tallylamp.core.guide.OWN_LIST
 import tallylamp.core.guide.OnGlass
@@ -45,9 +43,8 @@ import tallylamp.core.house.pageOf
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Order
 import tallylamp.core.wire.ProgramDetail
-import tallylamp.core.wire.Recording
-import tallylamp.core.wire.Reminder
 import tallylamp.core.wire.Scope
+import tallylamp.core.words.Say
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.SmallFile
 import tallylamp.tv.box.Standing
@@ -65,7 +62,7 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     val scope = CoroutineScope(tv.scope.coroutineContext + SupervisorJob(tv.scope.coroutineContext.job))
     val wall = WallClock(TimeZone.getDefault())
     val clock = Clock { System.currentTimeMillis() / 1000 }
-    val words get() = GuideWords(ZoneId.systemDefault(), hub.prefs?.clock24 == true)
+    val words get() = Say(hub.prefs?.clock24 == true)
     private val dir = File(tv.app.noBackupFilesDir, "tallylamp/guide").apply { mkdirs() }
 
     private var person = tv.known.person
@@ -74,12 +71,9 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     private var lately by mutableStateOf<List<Pair<String, String>>>(emptyList())
 
     /** What is marked in the grid, and what is on: read while drawing. */
-    var marks by mutableStateOf(Marks.NONE)
-        private set
+    val marks: Marks get() = tv.keeping.marks
     var glass by mutableStateOf<OnGlass?>(null)
         private set
-    private var recordings = emptyList<Recording>()
-    private var reminders = emptyList<Reminder>()
 
     var was: WasIn? = null
 
@@ -104,9 +98,6 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
         stores.clear()
         details.clear()
         all = emptyList()
-        marks = Marks.NONE
-        recordings = emptyList()
-        reminders = emptyList()
         was = null
         groupsFile = fileOfGroups()
         begin()
@@ -121,7 +112,6 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
 
     private fun refresh() {
         scope.launch { readGroups() }
-        scope.launch { readMarks() }
         copies()
     }
 
@@ -264,30 +254,6 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
         }
     }
 
-    // ---- marks ----
-
-    suspend fun readMarks() {
-        hub.client.recordings().orNull()?.let { recordings = it }
-        hub.client.reminders().orNull()?.let { reminders = it }
-        marks = Marks(recordings, reminders)
-        details.clear() // what can be done with a program has changed with it
-    }
-
-    /** Shown at once, before the house has answered. */
-    fun marked(recording: Recording? = null, reminder: Reminder? = null) {
-        if (recording != null) recordings = recordings.filter { it.id != recording.id } + recording
-        if (reminder != null) reminders = reminders.filter { it.key != reminder.key } + reminder
-        marks = Marks(recordings, reminders)
-        details.clear()
-    }
-
-    fun unmarked(recording: Long? = null, reminder: String? = null) {
-        recordings = recordings.filter { it.id != recording }
-        reminders = reminders.filter { it.key != reminder }
-        marks = Marks(recordings, reminders)
-        details.clear()
-    }
-
     // ---- one program ----
 
     private val details = object : LinkedHashMap<String, ProgramDetail>(32, 0.75f, true) {
@@ -314,7 +280,7 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
         scope.launch {
             hub.changed.collect { what ->
                 when (what) {
-                    "recordings", "series", "reminders" -> readMarks()
+                    "recordings", "series", "reminders" -> details.clear() // what can be done with a program has changed with it
                     "favorites", "lists", "hidden", "catalog", "channels", "prefs", "all" -> {
                         if (what == "all") logos = null
                         expire()

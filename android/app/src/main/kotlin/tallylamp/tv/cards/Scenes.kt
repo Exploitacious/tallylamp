@@ -25,8 +25,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.size.Precision
 import tallylamp.core.browse.Board
-import tallylamp.core.browse.Say
 import tallylamp.core.wire.Card
+import tallylamp.core.words.Say
 import tallylamp.tv.kit.Art
 import tallylamp.tv.kit.LocalGallery
 import tallylamp.tv.kit.Plate

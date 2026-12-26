@@ -30,11 +30,11 @@ import tallylamp.core.guide.CellKind
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.DAY
 import tallylamp.core.guide.Days
-import tallylamp.core.guide.GuideWords
 import tallylamp.core.guide.ListRoll
 import tallylamp.core.guide.Marks
 import tallylamp.core.guide.Ok
 import tallylamp.core.guide.Program
+import tallylamp.core.guide.facts
 import tallylamp.core.guide.okOn
 import tallylamp.core.guide.strideOf
 import tallylamp.core.house.Failed
@@ -44,6 +44,7 @@ import tallylamp.core.keys.Action
 import tallylamp.core.keys.KeyOutcome
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
+import tallylamp.core.words.Say
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.look.Look
@@ -110,8 +111,8 @@ class ProgramsDesk(private val desk: GuideDesk) {
             Action.NOW -> if (all != null) roll.to(all.at(room.clock.now()))
             Action.SELECT -> ok()
             Action.OPTIONS, Action.MENU -> withProgram { c, p -> desk.sheet("menu") { GuideMenu(desk, c, p) } }
-            Action.DETAILS -> withProgram { c, p -> desk.sheet("about") { AboutSheet(desk, c, p) } }
-            Action.FAVORITE -> of?.let(desk.deeds::star)
+            Action.DETAILS -> withProgram { c, p -> desk.sheet("about") { ProgramSheet(desk, c, p) } }
+            Action.FAVORITE -> of?.let { room.hub.star(it.card()) }
             else -> return false
         }
         drawn.again()
@@ -137,7 +138,7 @@ class ProgramsDesk(private val desk: GuideDesk) {
                 desk.chosen()
             }
             Ok.COMING -> desk.sheet("coming") { ComingSheet(desk, c, p) }
-            Ok.ABOUT -> desk.sheet("about") { AboutSheet(desk, c, p) }
+            Ok.ABOUT -> desk.sheet("about") { ProgramSheet(desk, c, p) }
             Ok.NOTHING -> Unit
         }
     }
@@ -146,7 +147,7 @@ class ProgramsDesk(private val desk: GuideDesk) {
 }
 
 /** Draws them: the days above, and under them a line for each program with its time, its name and its marks. */
-class ProgramsPainter(look: Look, s: Settings, density: Density, private val words: GuideWords, private val texts: Texts, over: Boolean) : Density by density {
+class ProgramsPainter(look: Look, s: Settings, density: Density, private val words: Say, private val texts: Texts, over: Boolean) : Density by density {
     private val tones = look.tones
     private val head = Texts.Kind(look.type.head)
     private val day = Texts.Kind(look.type.label)
@@ -243,7 +244,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         val faded = dim && past && !can
         val ink = if (lit) tones.onFocus else if (faded) tones.ink3 else tones.ink1
         val quiet = if (lit) tones.onFocus else if (faded) tones.ink3 else ink2
-        val s = said[p] ?: Said(words.time(p.start), GuideWords.facts(p)).also { said[p] = it }
+        val s = said[p] ?: Said(words.clock(p.start), p.facts).also { said[p] = it }
         words(texts.get(p, time, s.time, 90.dp.toPx().toInt()), edge * 2, y, h, quiet)
         var end = edge + wide - 12.dp.toPx()
         val marks = desk.marks.of(c.key, p.start, p.stop)
@@ -277,7 +278,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
 }
 
 @Composable
-internal fun ProgramsPanel(desk: GuideDesk, texts: Texts, words: GuideWords, settings: Settings, modifier: Modifier) {
+internal fun ProgramsPanel(desk: GuideDesk, texts: Texts, words: Say, settings: Settings, modifier: Modifier) {
     if (desk.programs.of == null || desk.on != On.PROGRAMS && !(desk.form == Form.LIST && settings[All.Banner.listPrograms])) return
     val density = LocalDensity.current
     val drawnWith = look

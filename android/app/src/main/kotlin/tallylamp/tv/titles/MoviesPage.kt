@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
@@ -20,10 +19,10 @@ import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.Filters
 import tallylamp.core.browse.Kind
 import tallylamp.core.browse.Narrow
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.Settle
 import tallylamp.core.pages.Page
 import tallylamp.core.wire.Row
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Blank
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.CardHead

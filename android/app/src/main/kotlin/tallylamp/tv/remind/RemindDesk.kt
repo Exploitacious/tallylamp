@@ -13,7 +13,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
-import android.view.KeyEvent
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tallylamp.core.house.Good
-import tallylamp.core.keep.Says
 import tallylamp.core.pages.Page
 import tallylamp.core.remind.Did
 import tallylamp.core.remind.Due
@@ -38,13 +36,13 @@ import tallylamp.core.remind.says
 import tallylamp.core.settings.All
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Notice
+import tallylamp.core.words.Say
 import tallylamp.tv.MainActivity
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.InFront
 import tallylamp.tv.box.TAG
 import tallylamp.tv.box.Tv
 import tallylamp.tv.box.tv
-import tallylamp.tv.kit.Notices
 
 private val Remembered.Kept.card get() = Card(channel, "channel", channelName.ifEmpty { title }, logo = logo, plate = plate, hue = hue)
 
@@ -64,10 +62,6 @@ class RemindDesk(private val tv: Tv) {
     var card by mutableStateOf<Shown?>(null)
         private set
 
-    /** Somebody has gone to it: the keys are its own. */
-    var entered by mutableStateOf(false)
-        internal set
-
     /** Over another app. */
     private val over = OverOthers(app) { tv.settings.now }
     private var leaves: Job? = null
@@ -82,7 +76,6 @@ class RemindDesk(private val tv: Tv) {
                 follows = hub?.let { launch { follow(it) } }
             }
         }
-        tv.keys.first += ::takes
         looksAgainNowAndThen(app)
     }
 
@@ -174,8 +167,8 @@ class RemindDesk(private val tv: Tv) {
     // ---- the card ----
 
     private fun shows(due: Due) {
-        entered = false
         card = Shown(due, now)
+        tv.corner.comes()
         leaves?.cancel()
         leaves = tv.scope.launch {
             delay((due.until * 1000 - System.currentTimeMillis()).coerceAtLeast(1000).milliseconds)
@@ -208,7 +201,7 @@ class RemindDesk(private val tv: Tv) {
     private fun gone() {
         leaves?.cancel()
         card = null
-        entered = false
+        tv.corner.leaves()
         over.goes()
     }
 
@@ -251,37 +244,9 @@ class RemindDesk(private val tv: Tv) {
         return has.list.any { it.channel == to && now >= it.at - 60 }
     }
 
-    // ---- keys ----
-
-    private val taken = HashSet<Int>()
-
-    /**
-     * Over the full picture the card never takes a press that was meant for something else: OK or Down goes to it, and the next OK is the answer. On a page it is where the arrows end ([leads]).
-     * Back sends it away before anything else, because it lies on top.
-     */
-    private fun takes(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_UP) return taken.remove(e.keyCode)
-        if (e.repeatCount > 0) return e.keyCode in taken
-        if (card == null || entered || !tv.isShown || tv.sheets.any) return false
-        when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_DOWN -> if (tv.pages.top == Page.Watching) entered = true else return false
-            KeyEvent.KEYCODE_BACK -> notNow()
-            else -> return false
-        }
-        taken += e.keyCode
-        return true
-    }
-
-    /** An arrow to the right or down that leads nowhere on a page any more leads to the card. */
-    internal fun leads(): Boolean {
-        if (card == null || entered || !tv.isShown) return false
-        entered = true
-        return true
-    }
-
     /** What the card says: "Harbor Derby begins in 5 min", and what will happen. */
     internal fun words(d: Due, at: Long): Pair<String, String> {
-        val clock = Says(tv.hub.value?.prefs?.clock24 == true)
+        val clock = Say(tv.hub.value?.prefs?.clock24 == true)
         val where = listOfNotNull(d.of.channelName.ifEmpty { null }, clock.clock(d.of.start)).joinToString(", ")
         val then = when {
             d.switches -> "The channel changes by itself."

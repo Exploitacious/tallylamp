@@ -11,14 +11,15 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import tallylamp.core.guide.CellKind
 import tallylamp.core.guide.ChannelRow
-import tallylamp.core.guide.GuideWords
 import tallylamp.core.guide.Marks
 import tallylamp.core.guide.Program
+import tallylamp.core.guide.facts
+import tallylamp.core.words.Say
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.look.Look
 
 /** What the program somebody is on is about: whose it is, its name, when, what is known of it, and three lines of description once the cursor rests. It is drawn, so that it goes along with a held key. */
-class HeadPainter(private val look: Look, density: Density, private val words: GuideWords, private val texts: Texts) : Density by density {
+class HeadPainter(private val look: Look, density: Density, private val words: Say, private val texts: Texts) : Density by density {
     private val tones = look.tones
     private val whose = Texts.Kind(look.type.small)
     private val title = Texts.Kind(look.type.title, 2)
@@ -59,8 +60,8 @@ class HeadPainter(private val look: Look, density: Density, private val words: G
             from = desk.group.name
             said = if (from.isEmpty()) c.name else "$from, ${c.name}"
             when_ = if (p != null) words.whenOf(cell.start, cell.stop, now) else ""
-            left = if (p != null) GuideWords.left(cell.start, cell.stop, now) else ""
-            known = p?.let(GuideWords::facts).orEmpty()
+            left = if (p != null) Say.left(cell.start, cell.stop, now) else ""
+            known = p?.facts.orEmpty()
         }
         val width = size.width.toInt()
         val s8 = 8.dp.toPx()
@@ -149,7 +150,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: G
         val now = desk.now()
         val marks = desk.marks.of(c.key, cell.start, cell.stop)
         return listOf(
-            desk.group.name, c.name + if (c.favorite) ", favorite" else "", p.title, words.whenOf(cell.start, cell.stop, now), GuideWords.left(cell.start, cell.stop, now), GuideWords.facts(p),
+            desk.group.name, c.name + if (c.favorite) ", favorite" else "", p.title, words.whenOf(cell.start, cell.stop, now), Say.left(cell.start, cell.stop, now), p.facts,
             if (marks and Marks.RUNNING != 0) "Recording" else if (marks and Marks.RECORD != 0) "Will be recorded" else "", if (marks and Marks.REMIND != 0) REMINDER else "", desk.detailHere()?.desc.orEmpty(),
         ).filter { it.isNotEmpty() }.joinToString(". ")
     }

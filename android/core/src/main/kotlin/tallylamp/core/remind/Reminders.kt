@@ -6,6 +6,7 @@ import tallylamp.core.settings.Settings
 import tallylamp.core.settings.Then
 import tallylamp.core.wire.Line
 import tallylamp.core.wire.Reminder
+import tallylamp.core.words.Say
 
 /** What somebody did about a reminder on this TV. The house does not know of it: it has the reminder until its program begins. */
 @Serializable
@@ -87,7 +88,7 @@ fun mayChange(line: Line?, screen: String, channel: String): Boolean = when {
 
 /** "Harbor Derby begins in 5 min". */
 fun says(title: String, start: Long, now: Long): String = when {
-    start - now >= 45 -> "$title begins in ${tallylamp.core.keep.Says.span(start - now)}"
+    start - now >= 45 -> "$title begins in ${Say.span(start - now)}"
     now - start < 60 -> "$title begins now"
     else -> "$title has begun"
 }

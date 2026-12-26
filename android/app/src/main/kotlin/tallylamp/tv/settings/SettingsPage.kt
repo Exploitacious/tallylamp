@@ -58,6 +58,7 @@ import tallylamp.core.settings.PersonSetting
 import tallylamp.core.settings.Setting
 import tallylamp.core.settings.Settings
 import tallylamp.core.wire.Prefs
+import tallylamp.core.words.Say
 import tallylamp.tv.box.Tv
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
@@ -66,7 +67,6 @@ import tallylamp.tv.frame.SmallPicture
 import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.FocusMemory
 import tallylamp.tv.kit.Icon
-import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Pressable
@@ -390,7 +390,7 @@ private fun About(l: Line, s: Settings) = Column(Modifier.padding(horizontal = l
             val about = aboutOf(l.of, s)
             if (about.isNotEmpty()) Words(about, style = look.type.small, color = quiet, lines = 6)
             val apart = s.entries.keys.count { it.startsWith(l.of.id + "@") }
-            if (apart > 0) Words("Chosen apart for ${tallylamp.core.keep.Says.many(apart, "channel or title", "channels and titles")}.", style = look.type.small, color = quiet, lines = 2)
+            if (apart > 0) Words("Chosen apart for ${Say.many(apart, "channel or title", "channels and titles")}.", style = look.type.small, color = quiet, lines = 2)
             if (l.of.id in s.entries || apart > 0) Words("Hold OK to put it back" + firstOf(l.of), style = look.type.small, color = look.tones.ink3, lines = 3)
         }
         is Line.Mine -> {

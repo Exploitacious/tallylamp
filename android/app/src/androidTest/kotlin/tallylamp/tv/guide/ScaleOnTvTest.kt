@@ -16,7 +16,6 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
-import java.time.ZoneId
 import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +29,6 @@ import tallylamp.core.guide.GuideGrid
 import tallylamp.core.guide.GuidePage
 import tallylamp.core.guide.GuideSource
 import tallylamp.core.guide.GuideStore
-import tallylamp.core.guide.GuideWords
 import tallylamp.core.guide.HALF_HOUR
 import tallylamp.core.guide.Marks
 import tallylamp.core.guide.OnGlass
@@ -39,6 +37,7 @@ import tallylamp.core.guide.Program
 import tallylamp.core.guide.WallClock
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
+import tallylamp.core.words.Say
 import tallylamp.tv.Hands
 import tallylamp.tv.look.Look
 
@@ -97,7 +96,7 @@ class ScaleOnTvTest {
             val wall = WallClock(TimeZone.getDefault())
             val density = Density(2f)
             val texts = Texts(TextMeasurer(createFontFamilyResolver(app), density, LayoutDirection.Ltr, 0))
-            val painter = GridPainter(Look.of(Settings()), Settings().with(All.Guide.numbers, true), density, GuideWords(ZoneId.systemDefault(), false), texts, Logos(app, null, 96) {})
+            val painter = GridPainter(Look.of(Settings()), Settings().with(All.Guide.numbers, true), density, Say(false), texts, Logos(app, null, 96) {})
             val facts = object : GridFacts {
                 override val marks = Marks.NONE
                 override val glass = OnGlass("c:x:3")

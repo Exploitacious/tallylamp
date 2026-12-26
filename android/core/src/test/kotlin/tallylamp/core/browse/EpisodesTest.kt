@@ -3,6 +3,9 @@ package tallylamp.core.browse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import tallylamp.core.words.ROOM
+import tallylamp.core.words.Say
+import tallylamp.core.words.at
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.EpisodeLine
 import tallylamp.core.wire.Progress

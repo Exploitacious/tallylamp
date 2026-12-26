@@ -2,7 +2,6 @@ package tallylamp.tv.watch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,11 +26,11 @@ import tallylamp.core.settings.Corner
 import tallylamp.core.settings.SeeThrough
 import tallylamp.core.settings.Size
 import tallylamp.core.tune.TunerState
-import tallylamp.core.watch.Times
 import tallylamp.core.watch.lines
 import tallylamp.core.watch.megabits
 import tallylamp.core.watch.rateOf
 import tallylamp.core.watch.soundOf
+import tallylamp.core.words.Say
 import tallylamp.player.PlayerState
 import tallylamp.player.Range
 import tallylamp.tv.frame.LocalHub
@@ -76,7 +75,7 @@ internal fun BoxScope.CornerClock() {
     val settings by tv.settings.state.collectAsState()
     if (!settings[All.Banner.corner]) return
     val prefs = LocalHub.current.boot.collectAsState().value?.prefs
-    val times = remember(prefs?.clock24) { Times(prefs?.clock24 == true) }
+    val times = remember(prefs?.clock24) { Say(prefs?.clock24 == true) }
     val now = LocalNow.current
     val at = settings[All.Banner.cornerAt]
     val typed = LocalHub.current.tuner.state.collectAsState().value.typed != null
@@ -107,7 +106,7 @@ internal fun BoxScope.CornerClock() {
     ) {
         // Without glass behind it, it is read by its shadow.
         val shadow = if (solid < 0.6f) Shadow(look.tones.plateDark, blurRadius = 10f) else null
-        if (settings[All.Banner.cornerDate]) Words(times.date(now), style = look.type.label.copy(shadow = shadow), color = look.tones.overInk2)
+        if (settings[All.Banner.cornerDate]) Words(times.shortDate(now), style = look.type.label.copy(shadow = shadow), color = look.tones.overInk2)
         Words(times.clock(now), style = style.copy(shadow = shadow), color = look.tones.overInk)
     }
 }

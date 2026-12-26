@@ -1,4 +1,4 @@
-package tallylamp.core.browse
+package tallylamp.core.words
 
 import java.time.DayOfWeek
 import java.time.Instant
@@ -10,19 +10,38 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import tallylamp.core.browse.Episodes
+import tallylamp.core.guide.HOUR
+import tallylamp.core.wire.FlagLive
+import tallylamp.core.wire.FlagNew
+import tallylamp.core.wire.FlagPremiere
+import tallylamp.core.wire.FlagRepeat
 
 /**
  * Times in words, the way docs/DESIGN.md writes them and the web app does too (web/src/lib/format/time.ts). All moments are unix seconds. The words are US English whatever the box is set to,
  * so nothing here asks for a format of the system.
+ *
+ * There is one of these for the whole app: a program is on at the same time in the guide, over the picture and among the recordings.
  */
-class Say(private val h24: Boolean = false, private val zone: ZoneId = ZoneId.systemDefault()) {
+class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefault()) {
     private fun at(t: Long) = Instant.ofEpochSecond(t).atZone(zone)
-    private fun date(t: Long): LocalDate = at(t).toLocalDate()
+
+    /** The day it is on the wall. */
+    fun date(t: Long): LocalDate = at(t).toLocalDate()
 
     /** "8:30 PM", or "20:30". */
-    fun clock(t: Long): String = at(t).let {
-        val m = "%02d".format(Locale.US, it.minute)
-        if (h24) "%02d:$m".format(Locale.US, it.hour) else "${(it.hour + 11) % 12 + 1}:$m ${if (it.hour < 12) "AM" else "PM"}"
+    fun clock(t: Long): String = at(t).let { clock(it.hour, it.minute) }
+
+    /** The same, [minutes] after midnight. */
+    fun ofDay(minutes: Int): String = clock(minutes / 60 % 24, minutes % 60)
+
+    // A guide says dozens of these in a frame, so there is no format in it that has to be read each time.
+    private fun clock(hour: Int, minute: Int): String = if (h24) "${two(hour)}:${two(minute)}" else "${(hour + 11) % 12 + 1}:${two(minute)} ${if (hour < 12) "AM" else "PM"}"
+
+    /** With seconds, for a moment somebody looks for: "8:30:15 PM". */
+    fun exact(t: Long): String = clock(t).let { c ->
+        val s = ":" + two(at(t).second)
+        if (h24) c + s else c.dropLast(3) + s + c.takeLast(3)
     }
 
     /** "8 PM", "8:30 PM": over a column, where the full hour needs no zeros. */
@@ -39,7 +58,11 @@ class Say(private val h24: Boolean = false, private val zone: ZoneId = ZoneId.sy
     fun weekday(t: Long): String = named(date(t).dayOfWeek)
 
     /** "Tue Dec 23". */
-    fun shortDate(t: Long): String = date(t).let { "${named(it.dayOfWeek).take(3)} ${MONTHS[it.monthValue - 1]} ${it.dayOfMonth}" }
+    fun shortDate(t: Long): String = short(date(t))
+    fun short(d: LocalDate): String = "${named(d.dayOfWeek).take(3)} ${MONTHS[d.monthValue - 1]} ${d.dayOfMonth}"
+
+    /** "Jan 9, 2027". */
+    fun full(t: Long): String = date(t).let { "${MONTHS[it.monthValue - 1]} ${it.dayOfMonth}, ${it.year}" }
 
     /** Whole days between two moments by the calendar on the wall, not by 24 hours. */
     fun days(from: Long, to: Long): Int = ChronoUnit.DAYS.between(date(from), date(to)).toInt()
@@ -51,16 +74,23 @@ class Say(private val h24: Boolean = false, private val zone: ZoneId = ZoneId.sy
     fun slot(t: Long): Long = at(t).let { it.truncatedTo(ChronoUnit.HOURS).plusHours(if (it.minute >= 55) 1 else 0).toEpochSecond() }
 
     /** "Today", "Tomorrow", "Yesterday", "Friday", or "Tue Dec 23". */
-    fun day(t: Long, now: Long): String = when (val d = days(now, t)) {
+    fun day(t: Long, now: Long): String = day(date(t), date(now))
+    fun day(d: LocalDate, today: LocalDate): String = when (val away = ChronoUnit.DAYS.between(today, d).toInt()) {
         0 -> "Today"
         1 -> "Tomorrow"
         -1 -> "Yesterday"
-        in 2..6 -> weekday(t)
-        else -> if (abs(d) < 300) shortDate(t) else "${shortDate(t)} ${date(t).year}"
+        in 2..6 -> named(d.dayOfWeek)
+        else -> if (abs(away) < 300) short(d) else "${short(d)} ${d.year}"
     }
 
     /** "7:30 PM", "Tomorrow 7:30 PM", "Friday 7:30 PM". */
     fun time(t: Long, now: Long): String = day(t, now).let { if (it == "Today") clock(t) else "$it ${clock(t)}" }
+
+    /** The same in a sentence: "today at 7:30 PM", "Friday at 7:30 PM". */
+    fun at(t: Long, now: Long): String = "${midway(day(t, now))} at ${clock(t)}"
+
+    /** "8:00 to 9:00 PM", with the day in front when it is not today. */
+    fun whenOf(start: Long, stop: Long, now: Long): String = day(start, now).let { if (it == "Today") range(start, stop) else "$it, ${range(start, stop)}" }
 
     /** Around now: "In 42 min", "Just started", "Started 25 min ago", else the time. */
     fun around(t: Long, now: Long): String {
@@ -88,6 +118,7 @@ class Say(private val h24: Boolean = false, private val zone: ZoneId = ZoneId.sy
 
     companion object {
         private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        private fun two(n: Int) = if (n < 10) "0$n" else "$n"
         private fun named(d: DayOfWeek) = d.name.lowercase().replaceFirstChar { it.uppercase() }
 
         /** "42 min", "1 h 5 min", "3 h". */
@@ -96,13 +127,23 @@ class Say(private val h24: Boolean = false, private val zone: ZoneId = ZoneId.sy
             return if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60} h ${m % 60} min"
         }
 
+        fun span(secs: Double): String = span(secs.roundToLong())
+
         /** "18 min left". */
         fun left(secs: Long) = "${span(secs)} left"
+        fun left(secs: Double) = left(secs.roundToLong())
+
+        /** How it stands with a program: "18 min left", "in 40 min"; nothing for what is over or a long way off. */
+        fun left(start: Long, stop: Long, now: Long): String = when {
+            now in start until stop -> left(stop - now)
+            start > now && start - now < 6 * HOUR -> "in ${span(start - now)}"
+            else -> ""
+        }
 
         /** "1:14:22", "4:18": a place in something that plays. */
         fun place(secs: Double): String {
-            val s = max(0, secs.toLong())
-            return if (s >= 3600) "%d:%02d:%02d".format(Locale.US, s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(Locale.US, s / 60, s % 60)
+            val s = max(0, secs.toLong()).toInt()
+            return if (s >= 3600) "${s / 3600}:${two(s % 3600 / 60)}:${two(s % 60)}" else "${s / 60}:${two(s % 60)}"
         }
 
         /** A calendar day as the guide writes it, "2019-12-04": "Dec 4, 2019". It is a day and not a moment, so no time zone moves it. */
@@ -115,7 +156,7 @@ class Say(private val h24: Boolean = false, private val zone: ZoneId = ZoneId.sy
         fun count(n: Int): String = "%,d".format(Locale.US, n)
 
         /** "26,502 movies", "1 movie". */
-        fun many(n: Int, one: String): String = "${count(n)} $one${if (n == 1) "" else "s"}"
+        fun many(n: Int, one: String, more: String = one + "s"): String = "${count(n)} ${if (n == 1) one else more}"
 
         /** "4.2 GB". */
         fun size(bytes: Long): String = (bytes / 1e9).let { gb ->
@@ -141,6 +182,30 @@ class Say(private val h24: Boolean = false, private val zone: ZoneId = ZoneId.sy
             val words = name.replace(Regex("[^\\p{L}\\p{N}\\s-]"), "").split(Regex("[\\s-]+")).filter { it.isNotEmpty() }
             if (words.isEmpty()) return name.take(3).uppercase()
             return (if (words.size == 1) words[0].take(3) else words.joinToString("") { it.take(1) }).take(4).uppercase()
+        }
+
+        /** The word beside a title: "Live", "Premiere", "New", "Repeat". */
+        fun flag(flags: Int): String = when {
+            flags and FlagLive != 0 -> "Live"
+            flags and FlagPremiere != 0 -> "Premiere"
+            flags and FlagNew != 0 -> "New"
+            flags and FlagRepeat != 0 -> "Repeat"
+            else -> ""
+        }
+
+        /** What is known of an episode in one line: "New, S4 E66, The one with the boat". */
+        fun facts(flags: Int, episode: String, name: String): String = listOf(flag(flags), episode, name).filter { it.isNotEmpty() }.joinToString(", ")
+
+        /** Zero is Sunday, as the server counts them. In the order a week is read. */
+        val NIGHTS = listOf(1, 2, 3, 4, 5, 6, 0)
+        fun night(d: Int): String = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")[d]
+
+        /** "Every day", "Weekdays", "Sat, Sun". */
+        fun nights(of: Collection<Int>): String = when (of.toSet()) {
+            emptySet<Int>(), NIGHTS.toSet() -> "Every day"
+            setOf(1, 2, 3, 4, 5) -> "Weekdays"
+            setOf(6, 0) -> "Weekends"
+            else -> NIGHTS.filter { it in of }.let { all -> if (all.size == 1) "${night(all[0])}s" else all.joinToString(", ") { night(it).take(3) } }
         }
     }
 }

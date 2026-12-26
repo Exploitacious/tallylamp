@@ -52,11 +52,10 @@ import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.MainRail
 import tallylamp.tv.frame.SmallPicture
 import tallylamp.tv.frame.TakesKeys
-import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.LocalFocusMemory
-import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.Words
 import tallylamp.tv.look.look
+import tallylamp.tv.watch.LineQuestion
 
 /** The guide's knowledge is there from the start, so that the first look at it does not wait for a file. */
 @Composable
@@ -258,13 +257,7 @@ internal fun LineAsks(tv: Tv, hub: Hub) {
     LaunchedEffect(asks) {
         if (!asks) tv.sheets.close(LINE).let { return@LaunchedEffect }
         tv.sheets.show(LINE, closed = { if (hub.tuner.state.value.question != null) hub.tuner.dismiss() }) {
-            val q = hub.tuner.state.collectAsState().value.question ?: return@show
-            val asking = q.askingUntil != null
-            QuestionSheet(
-                q.conflict.title, if (asking) "Asking them. It takes 20 seconds at most." else q.conflict.body,
-                if (asking) listOf(Answer("Never mind") { hub.tuner.dismiss() })
-                else q.conflict.options.map { o -> Answer(if (q.armed == o.id) o.confirm else o.label, o.note, o.primary) { hub.tuner.choose(o.id) } }.ifEmpty { listOf(Answer("OK") { hub.tuner.dismiss() }) },
-            )
+            LineQuestion(hub.tuner.state.collectAsState().value)
         }
     }
 }

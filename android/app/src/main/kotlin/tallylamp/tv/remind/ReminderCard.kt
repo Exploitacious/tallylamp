@@ -5,18 +5,12 @@ import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -27,9 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -40,14 +31,11 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.delay
-import tallylamp.core.pages.Page
 import tallylamp.core.remind.Due
 import tallylamp.core.settings.Settings
-import tallylamp.tv.box.Hub
-import tallylamp.tv.box.Tv
 import tallylamp.tv.box.tv
-import tallylamp.tv.frame.Layer
-import tallylamp.tv.frame.TakesKeys
+import tallylamp.tv.frame.CornerCard
+import tallylamp.tv.frame.Ring
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.LocalGallery
@@ -73,69 +61,34 @@ private fun rememberMillis(): Long {
 
 /** A reminder: what begins, where and when, and what somebody can say to it. [hint]: nobody has gone to it yet, so nothing in it looks as if OK would press it. */
 @Composable
-private fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
+internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
     val now = rememberMillis()
     val from = remember(due) { System.currentTimeMillis() }
     val left = (due.until * 1000 - now).coerceAtLeast(0)
     val (title, sub) = desk.words(due, now / 1000)
     val space = look.space
-    Column(Modifier.background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s16).width(380.dp), Arrangement.spacedBy(space.s12)) {
+    Column(Modifier.width(368.dp), Arrangement.spacedBy(space.s12)) {
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
             Plate(due.of.channelName.ifEmpty { due.of.title }, due.of.logo, due.of.plate, due.of.hue, 64.dp)
             Column(Modifier.weight(1f)) {
                 Words(title, style = look.type.label, lines = 2)
                 Words(sub, style = look.type.small, color = look.tones.ink2, lines = 2)
             }
-            RunsDown(left / (due.until * 1000f - from).coerceAtLeast(1f), ((left + 999) / 1000).toInt())
+            Ring(left / (due.until * 1000f - from).coerceAtLeast(1f), ((left + 999) / 1000).toInt())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
             Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint.isNotEmpty()) Weight.PLAIN else Weight.PRIMARY)
             if (due.of.start * 1000 - now > 20_000 && !due.switches) Button("When it begins", { desk.later() }, Modifier.focusName("remind/later"))
             Button("Not now", { desk.notNow() }, Modifier.focusName("remind/no"))
         }
-        if (hint.isNotEmpty()) Words(hint, style = look.type.small, color = look.tones.ink2)
-    }
-}
-
-@Composable
-private fun RunsDown(left: Float, seconds: Int) = Box(Modifier.size(40.dp), Alignment.Center) {
-    val tones = look.tones
-    Canvas(Modifier.fillMaxSize()) {
-        val pen = 3.dp.toPx()
-        val box = Size(size.width - pen, size.height - pen)
-        drawArc(tones.track, 0f, 360f, false, Offset(pen / 2, pen / 2), box, style = Stroke(pen))
-        drawArc(tones.ink1, -90f, -360f * left.coerceIn(0f, 1f), false, Offset(pen / 2, pen / 2), box, style = Stroke(pen))
-    }
-    Words("$seconds", style = look.type.label)
-}
-
-/** In the app, over whatever is there. A question about the line goes before it, because that has less time. */
-@Composable
-internal fun ReminderHost(tv: Tv, hub: Hub) {
-    val desk = tv.reminders
-    val due = desk.card?.due ?: return
-    val s by hub.tuner.state.collectAsState()
-    if (s.prompt != null || !tv.isShown) return
-    val full = tv.pages.top == Page.Watching && !tv.sheets.any
-    // The guide is led by keys and not by focus, so no arrow leads out of it. There it takes the keys itself, a moment after everybody has seen it.
-    LaunchedEffect(due, tv.pages.top) {
-        if (tv.pages.top != Page.Guide) return@LaunchedEffect
-        delay(1000)
-        desk.entered = true
-    }
-    if (desk.entered) {
-        TakesKeys(null, Layer.SHEET) { false }
-        BackHandler { desk.notNow() }
-    }
-    Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), if (tv.sheets.any) Alignment.BottomStart else Alignment.BottomEnd) {
-        FocusArea(active = desk.entered, closed = desk.entered) { ReminderCard(desk, due, if (desk.entered) "" else if (full) "OK or Down to answer, Back to close." else "Go right to answer, Back to close.") }
+        if (hint.isNotEmpty()) Words("$hint Back closes it.", style = look.type.small, color = look.tones.ink2)
     }
 }
 
 /** The same card in a window of its own, over another app. */
 @Composable
 internal fun ReminderOver(desk: RemindDesk, due: Due) = Box(Modifier.padding(horizontal = look.space.gutterX, vertical = look.space.gutterY)) {
-    FocusArea(closed = true) { ReminderCard(desk, due, "") }
+    FocusArea(closed = true) { CornerCard { ReminderCard(desk, due, "") } }
 }
 
 /**

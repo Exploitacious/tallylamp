@@ -25,7 +25,7 @@ abstract class Part(val group: Group) {
 object All {
     object ThisTv : Part(Group.THIS_TV) {
         val opens = add("start.opens", "The app opens", Opens.LAST, One(Opens.entries))
-        val channel = add("start.channel", "That channel", "", Kind.Text, "Hold OK on a channel and choose Start here.")
+        val channel = add("start.channel", "That channel", "", Kind.Text, "Hold OK on a channel and choose Start with this channel.")
         val asLeft = add("start.as-left-minutes", "As it was, when back within", 5, Number(listOf(0, 5, 15, 30, 60)) { if (it == 0) "Never" else minutes(it) })
         val resume = add("start.resume", "Go on with a movie that was left", true, Switch, "When a movie or a recording was on last. It waits for a press.")
         val boot = add("start.boot", "Open when the box starts", false, Switch, "The box has to allow the app to come to the front.")

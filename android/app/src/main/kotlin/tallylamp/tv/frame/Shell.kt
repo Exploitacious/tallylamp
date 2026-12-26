@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -13,7 +12,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -23,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import tallylamp.core.pages.Page
-import tallylamp.core.pages.Running
 import tallylamp.core.settings.All
 import tallylamp.core.tune.TunerState
 import tallylamp.player.PictureFrame
@@ -47,14 +44,12 @@ import tallylamp.tv.people.PairingPage
 import tallylamp.tv.people.PeoplePage
 import tallylamp.tv.recordings.RecordedPage
 import tallylamp.tv.recordings.RecordingsPage
-import tallylamp.tv.remind.ReminderHost
 import tallylamp.tv.search.SearchPage
 import tallylamp.tv.settings.SettingsPage
 import tallylamp.tv.titles.EventsPage
 import tallylamp.tv.titles.MoviesPage
 import tallylamp.tv.titles.ShowsPage
 import tallylamp.tv.titles.TitlePage
-import tallylamp.tv.watch.HouseAsks
 import tallylamp.tv.titles.WallPage
 import tallylamp.tv.watch.WatchPage
 
@@ -107,7 +102,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
     val updates by tv.updates.state.collectAsState()
     val standing = hub?.standing?.collectAsState()?.value
     val tooOld = standing == Standing.TooOld
-    val covered = tv.sheets.any || tooOld || tv.notices.held || tv.reminders.entered
+    val covered = tv.sheets.any || tooOld || tv.notices.held || tv.corner.entered
     BackHandler { tv.back() }
 
     // Every page keeps its place in its lists and what had focus, also while others lie over it; a page that is not on the way back any more keeps nothing.
@@ -125,12 +120,11 @@ private fun Everything(tv: Tv, hub: Hub?) {
     }
     // A sheet is opened by a page and has what a page has.
     CompositionLocalProvider(LocalSolid provides (top != Page.Watching)) {
-        if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.reminders.entered) } else SheetHost(tv.sheets, focused = !tooOld && !tv.reminders.entered)
+        if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered) } else SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered)
     }
     if (tv.sheets.any) TakesKeys(null, Layer.SHEET) { false }
-    if (hub != null && !tooOld) Box(Modifier.fillMaxSize()) { HouseAsks(hub.tuner.state.collectAsState().value.prompt) }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
-    if (hub != null) ReminderHost(tv, hub)
+    if (hub != null && !tooOld) Corner(tv, hub)
     NoticeHost(tv.notices, top = top == Page.Watching) // over the full picture the bottom is the banner's
     if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
     LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }

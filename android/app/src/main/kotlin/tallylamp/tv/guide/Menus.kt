@@ -1,6 +1,10 @@
 package tallylamp.tv.guide
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -11,88 +15,126 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import tallylamp.core.browse.ChannelNow
+import tallylamp.core.browse.Do
+import tallylamp.core.browse.Entry
+import tallylamp.core.browse.Marked
+import tallylamp.core.browse.May
+import tallylamp.core.browse.Menus
+import tallylamp.core.browse.ProgramNow
 import tallylamp.core.guide.ChannelRow
-import tallylamp.core.guide.GuideWords
+import tallylamp.core.guide.DAY
+import tallylamp.core.guide.Marks
 import tallylamp.core.guide.OWN_LIST
 import tallylamp.core.guide.PROVIDER_GROUP
 import tallylamp.core.guide.Program
 import tallylamp.core.guide.RECENT
+import tallylamp.core.guide.facts
+import tallylamp.core.house.Answer
+import tallylamp.core.house.Failed
+import tallylamp.core.house.Good
+import tallylamp.core.house.programOf
+import tallylamp.core.keep.OwnTime
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Opens
 import tallylamp.core.settings.Order
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.ChannelDetail
 import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
+import tallylamp.core.words.Say
+import tallylamp.tv.cards.Acts
+import tallylamp.tv.cards.iconOf
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
+import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
-/** One line of a menu. */
-internal class Doing(val id: String, val label: String, val icon: Icon, val note: String = "", val does: () -> Unit)
+/** The lines of a menu, as core has them (Menus): the same words and the same signs wherever the thing is met. */
+@Composable
+internal fun Entries(all: List<Entry>, begins: Boolean = false, onPress: (Entry) -> Unit) = all.forEachIndexed { i, e ->
+    ListRow(e.label, { onPress(e) }, Modifier.focusName("entry/${e.does}${e.arg}", begins = begins && i == 0), e.note, icon = iconOf(e))
+}
 
 @Composable
-private fun Entries(all: List<Doing>, first: Boolean = false) = all.forEachIndexed { i, e -> ListRow(e.label, e.does, Modifier.focusName(e.id, begins = first && i == 0), e.note, icon = e.icon) }
+internal fun Where.marked(): Marked = room.hub.catalogue.marks.all.collectAsState().value
+
+private val Where.may get() = May(record = room.grownUp && room.hub.boot.value?.features?.recording != false, grown = room.grownUp)
 
 /** What the house says about a program: from what is known already, and otherwise asked for while the menu is open. */
 @Composable
 internal fun detailOf(at: Where, c: ChannelRow, p: Program?): ProgramDetail? =
     produceState(p?.let { at.room.known(c.key, it.start) }, c.key, p?.start, at.room.marks) { if (p != null) value = at.room.detail(c.key, p.start) }.value
 
+/** Its channel can still play it from its start: by the days it keeps, or because the house says so, which has some of it on the reel. */
+internal fun Where.keeps(c: ChannelRow, p: Program, d: ProgramDetail?): Boolean {
+    val now = room.clock.now()
+    return p.start < now && (d?.actions?.any { it.id == "catchup" || it.id == "start-over" } == true || c.catchupDays > 0 && p.start > now - c.catchupDays * DAY)
+}
+
+private fun Where.isOn(c: ChannelRow) = room.glass?.let { it.channel == c.key && it.start == 0L } == true
+
 /**
- * What can be done with a program, best first. It is there at once from what the box knows; what only the house knows (a program that is still on the reel, a film that is in the library) comes with [d].
- * [asks]: for one that is still to come the reminder is first.
+ * What can be done with a program. It is there at once from what the box knows; what only the house knows (a program that is still on the reel, a film that is in the library) comes with [d].
  */
-internal fun programEntries(at: Where, c: ChannelRow, p: Program, d: ProgramDetail?, about: Boolean = true): List<Doing> {
-    val now = at.room.clock.now()
-    val past = p.stop <= now
-    val on = p.start <= now && !past
-    val said = d?.actions?.associateBy { it.id }.orEmpty()
-    val back = said.containsKey("catchup") || said.containsKey("start-over") || c.catchupDays > 0 && p.start > now - c.catchupDays * 86_400L && p.start < now
-    val recording = at.room.marks.recording(c.key, p.start, p.stop)
-    val told = at.room.marks.reminder(c.key, p.start)
-    val here = at.room.glass?.let { it.channel == c.key && it.start == 0L } == true
-    return buildList {
-        if (on) add(Doing("watch", if (here) "Full screen" else "Watch", Icon.PLAY) { at.closing { if (here) at.tv.open(Page.Watching) else at.deeds.watch(c, at.group.id, full = true, on = p) } })
-        if (back && !past) add(Doing("start-over", "Start over", Icon.RESTART) { at.closing { at.deeds.replay(c, p, full = true) } })
-        if (back && past) add(Doing("catchup", "Watch from the start", Icon.PLAY) { at.closing { at.deeds.replay(c, p, full = true) } })
-        if (!past && !on) {
-            if (told == null) add(Doing("remind", "Remind me", Icon.BELL, note = remindNote(at)) { at.closing { at.deeds.remind(c.key, p.start, p.title) } })
-            else add(Doing("remind", "Don't remind me", Icon.BELL_ON) { at.closing { at.deeds.forgetReminder(c.key, p.start) } })
-        }
-        if (!past && at.room.grownUp) {
-            if (recording != null) add(Doing("record", if (recording.state == "recording") "Stop recording" else "Don't record", Icon.STOP, recording.clash) { at.closing { at.deeds.unrecord(recording) } })
-            else {
-                add(Doing("record", "Record", Icon.RECORD, said["record"]?.note.orEmpty()) { at.closing { at.deeds.record(c.key, p.title, p.start, p.stop) } })
-                add(Doing("record-series", "Record every episode", Icon.LOOP) { at.closing { at.deeds.record(c.key, p.title, p.start, p.stop, series = true) } })
-                add(Doing("record-times", "Record with other times", Icon.CLOCK) { at.sheet("times") { TimesSheet(at, c, p) } })
-            }
-        }
-        d?.title?.let { t ->
-            add(Doing("listed", if (t.listed) "Take off my list" else "Add to my list", if (t.listed) Icon.CHECK else Icon.PLUS, if (t.title == p.title) "" else t.title) { at.closing { at.deeds.keepTitle(t, !t.listed) } })
-            add(Doing("title", "In the library", if (t.kind == "show") Icon.SHOWS else Icon.MOVIES, listOf(t.title, if (t.year > 0) "${t.year}" else "").filter { it.isNotEmpty() }.joinToString(", ")) { at.closing { at.tv.open(Page.Title(t.key)) } })
-        }
-        if (about) add(Doing("about", "About this program", Icon.INFO) { at.sheet("about") { AboutSheet(at, c, p) } })
+internal fun Where.entriesOf(c: ChannelRow, p: Program, d: ProgramDetail?, m: Marked, about: Boolean = true): List<Entry> = Menus.program(
+    ProgramNow(p.title, p.start, p.stop, keeps(c, p, d), isOn(c), tv.keeping.isTold(Marks.key(c.key, p.start)), room.marks.recording(c.key, p.start, p.stop), d?.title, tv.settings.now[All.Recordings.before]),
+    m, room.clock.now(), may, inGuide, about,
+)
+
+private fun Where.entriesOf(c: ChannelRow, m: Marked): List<Entry> {
+    val s = tv.settings.now
+    return Menus.channel(ChannelNow(m.star(c.card().copy(fav = c.favorite)), c.catchupDays > 0, s[All.ThisTv.opens] == Opens.CHANNEL && s[All.ThisTv.channel] == c.key, group?.id == "hidden"), may)
+}
+
+/** Does it. What asks for more lies over the menu, and everything else closes it first. */
+internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? = null) {
+    when (e.does) {
+        Do.PLAY -> closing { if (isOn(c)) tv.open(Page.Watching) else deeds.watch(c, group?.id, full = true, on = p) }
+        Do.RESTART -> closing { deeds.replay(c, p!!, full = true) }
+        Do.REMIND -> closing { if (e.on) tv.keeping.forgetReminder(Marks.key(c.key, p!!.start)) else tv.keeping.remind(c.key, p!!.start, p.title) }
+        Do.RECORD -> closing { if (p == null) tv.keeping.asksWhat(c.card(), null) else room.marks.recording(c.key, p.start, p.stop).let { r -> if (r != null) tv.keeping.unrecord(r) else tv.keeping.record(c.key, p.start, p.stop, p.title) } }
+        Do.RECORD_ALL -> closing { tv.keeping.record(c.key, p!!.start, p.stop, p.title, everyEpisode = true) }
+        Do.TIMES -> closing { tv.keeping.ownTime(OwnTime.of(c.card(), p!!.wire(), tv.keeping.says)) }
+        Do.LIST -> d?.title?.let { t -> closing { Acts(tv, room.hub).list(t) } }
+        Do.OPEN -> d?.title?.let { t -> closing { tv.open(Page.Title(t.key)) } }
+        Do.IN_GUIDE -> closing { goTo(c.key, p!!.start) }
+        Do.ABOUT -> sheet("about") { ProgramSheet(this, c, p) }
+        Do.STAR -> closing { tv.hub.value?.star(c.card()) }
+        Do.PROGRAMS -> closing { programs(c) }
+        Do.LISTS -> sheet("lists") { ListsSheet(this, c) }
+        Do.VERSIONS -> sheet("versions") { VersionsSheet(this, c) }
+        Do.LISTINGS -> sheet("listings") { ListingsSheet(this, c) }
+        Do.REMIND_AT -> closing { tv.keeping.remindAt(c.card()) }
+        Do.START -> closing { if (e.on) deeds.startAsBefore() else deeds.startWith(c) }
+        Do.HIDE -> closing { if (e.on) deeds.show(c.key, c.name) else deeds.hide(c) }
+        else -> Unit // of films and games: those have their own menu (Acts)
     }
 }
 
-private fun remindNote(at: Where) = at.tv.settings.now[All.Recordings.before].let { if (it == 0) "As it begins" else "${GuideWords.span(it * 60L)} before" }
-
-private fun channelEntries(at: Where, c: ChannelRow): List<Doing> = buildList {
-    add(Doing("favorite", if (c.favorite) "Not a favorite any more" else "Add to favorites", if (c.favorite) Icon.STAR_ON else Icon.STAR) { at.closing { at.deeds.star(c) } })
-    add(Doing("programs", "All its programs", Icon.CALENDAR, if (c.catchupDays > 0) "Also what was on before" else "") { at.closing { at.programs(c) } })
-    add(Doing("lists", "Put it in a list", Icon.PLUS) { at.sheet("lists") { ListsSheet(at, c) } })
-    add(Doing("versions", "Other versions", Icon.QUALITY) { at.sheet("versions") { VersionsSheet(at, c) } })
-    if (at.room.grownUp) add(Doing("listings", "Where its programs come from", Icon.GUIDE) { at.sheet("listings") { ListingsSheet(at, c) } })
-    val starts = at.tv.settings.now.let { it[All.ThisTv.opens] == Opens.CHANNEL && it[All.ThisTv.channel] == c.key }
-    add(Doing("start", if (starts) "Start with the last channel again" else "Start with this channel", Icon.TV) { at.closing { if (starts) at.deeds.startAsBefore() else at.deeds.startWith(c) } })
-    if (at.group.id == "hidden") add(Doing("hide", "Show it again", Icon.CHECK) { at.closing { at.deeds.show(c.key, c.name) } })
-    else add(Doing("hide", "Hide this channel", Icon.CLOSE) { at.closing { at.deeds.hide(c) {} } })
+/** OK on a program of a channel, wherever its programs are listed: what is on is watched, what is over is played from its start, and what is to come is asked about. */
+internal fun Where.press(c: ChannelRow, p: Program, d: ProgramDetail? = null) {
+    val now = room.clock.now()
+    when {
+        p.start > now -> sheet("coming") { ComingSheet(this, c, p) }
+        p.stop > now -> closing { if (isOn(c)) tv.open(Page.Watching) else deeds.watch(c, group?.id, full = true, on = p) }
+        keeps(c, p, d) -> closing { deeds.replay(c, p, full = true) }
+        else -> sheet("about") { ProgramSheet(this, c, p) }
+    }
 }
+
+/** One line about a group, which only the guide and the lists over the picture have. */
+private class Doing(val id: String, val label: String, val icon: Icon, val note: String = "", val does: () -> Unit)
+
+@Composable
+private fun Doings(all: List<Doing>, first: Boolean = false) = all.forEachIndexed { i, e -> ListRow(e.label, e.does, Modifier.focusName(e.id, begins = first && i == 0), e.note, icon = e.icon) }
 
 /** What can be changed about the list somebody is in. [here]: from the column of groups, where it can be moved among the others. */
 private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buildList {
@@ -116,14 +158,20 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
     add(Doing("new-list", "New list", Icon.PLUS) { at.sheet("name") { NameSheet("Name of the new list", "") { name -> at.closing { at.deeds.newList(name, emptyList()) } } } })
 }
 
-/** Held OK on a program: what can be done with it, with its channel, and with the group. */
+/**
+ * Held OK on a program or on its channel: what can be done with it, with the channel, and, where channels stand in groups, with the group. [taste]: a card that is there because the house thought somebody
+ * may like it, so they can say what they think of that.
+ */
 @Composable
-fun GuideMenu(at: Where, c: ChannelRow, p: Program?) {
+fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
     val d = detailOf(at, c, p)
+    val m = at.marked()
     val words = at.room.words
     SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else "No listings") {
-        if (p != null) Entries(programEntries(at, c, p, d), first = true)
-        else Entries(listOf(Doing("watch", "Watch", Icon.PLAY) { at.closing { at.deeds.watch(c, at.group.id, full = true) } }), first = true)
+        // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
+        val first = remember(d) { if (p != null) at.entriesOf(c, p, d, m) else listOf(Entry(Do.PLAY, "Watch"), Entry(Do.RECORD, "Record")).filter { it.does != Do.RECORD || at.room.grownUp } }
+        Entries(first, begins = true) { at.does(it, c, p, d) }
+        if (taste != null) Entries(remember { Menus.taste(taste, m) }) { e -> at.closing { Acts(at.tv, at.room.hub).does(e, taste) } }
         // The first part is what a press is mostly for. The others are further down, and there a frame later.
         var rest by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -132,43 +180,56 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?) {
         }
         if (rest) {
             MenuPart(c.name)
-            Entries(channelEntries(at, c))
-            MenuPart(at.group.name)
-            Entries(groupEntries(at, at.group, here = false))
+            Entries(remember { at.entriesOf(c, m) }) { at.does(it, c, p, d) }
+            at.group?.let { g ->
+                MenuPart(g.name)
+                Doings(groupEntries(at, g, here = false))
+            }
         }
     }
 }
 
-/** The same for a channel without a program in mind, as in the list over the picture. */
+/** The same for a group, from the column of groups. */
 @Composable
-fun GroupMenu(at: Where, g: Scope) = SideSheet(g.name, if (g.count == 1) "1 channel" else "${g.count} channels") { Entries(groupEntries(at, g, here = true), first = true) }
+fun GroupMenu(at: Where, g: Scope) = SideSheet(g.name, Say.many(g.count, "channel")) { Doings(groupEntries(at, g, here = true), first = true) }
 
 /** OK on what is still to come: a reminder first, because it costs nothing. */
 @Composable
 fun ComingSheet(at: Where, c: ChannelRow, p: Program) {
     val d = detailOf(at, c, p)
-    SideSheet(p.title, "${c.name}, ${at.room.words.whenOf(p.start, p.stop, at.room.clock.now())}") { Entries(programEntries(at, c, p, d), first = true) }
+    val m = at.marked()
+    SideSheet(p.title, "${c.name}, ${at.room.words.whenOf(p.start, p.stop, at.room.clock.now())}") { Entries(remember(d) { at.entriesOf(c, p, d, m) }, begins = true) { at.does(it, c, p, d) } }
 }
 
-/** All that is said about a program, what can be done with it, and when it is on again. */
+/** All programs of a channel, from any page: the days it keeps, what is on, and what is to come. It opens on what is on. */
 @Composable
-fun AboutSheet(at: Where, c: ChannelRow, p: Program) {
-    val d = detailOf(at, c, p)
+fun ProgramsSheet(at: Where, c: ChannelRow) {
+    val answer by produceState<Answer<ChannelDetail>?>(null, c.key) { value = at.room.hub.client.channel(c.key) }
     val words = at.room.words
     val now = at.room.clock.now()
-    SideSheet(p.title, "${c.name}, ${words.whenOf(p.start, p.stop, now)}") {
-        val facts = listOf(GuideWords.facts(p), if ((d?.year ?: 0) > 0) "${d?.year}" else "", d?.rating.orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")
-        val side = Modifier.padding(horizontal = look.space.s12)
-        if (facts.isNotEmpty()) Words(facts, side, look.type.small, look.tones.ink2, lines = 2)
-        if (d != null) Words(d.desc.ifEmpty { "Nobody says more about it." }, side.padding(top = look.space.s4, bottom = look.space.s12), color = look.tones.ink1, lines = 14)
-        Entries(programEntries(at, c, p, d, about = false), first = true)
-        val also = d?.also.orEmpty()
-        if (also.isNotEmpty()) {
-            MenuPart("On again")
-            for (a in also) ListRow(
-                a.sub.ifEmpty { a.title }, { at.closing { at.goTo(a.key, a.starts) } }, Modifier.focusName("also/${a.key}/${a.starts}"),
-                if (a.starts > 0) words.whenOf(a.starts, maxOf(a.ends, a.starts), now) else "",
-            )
+    SideSheet(c.name, "All its programs") {
+        when (val it = answer) {
+            null -> Waiting()
+            is Failed -> Words(it.say, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
+            is Good -> {
+                val row = c.copy(catchupDays = it.value.channel.catchup)
+                val all = remember(it) { it.value.schedule.filter { p -> p.e > now || row.catchupDays > 0 && p.s > now - row.catchupDays * DAY }.map(::programOf) }
+                val here = all.indexOfFirst { p -> p.stop > now }.coerceAtLeast(0)
+                if (all.isEmpty()) Words("The guide says nothing about this channel.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+                LazyColumn(Modifier.fillMaxWidth().height(430.dp), rememberLazyListState((here - 1).coerceAtLeast(0))) {
+                    items(all.size, { i -> all[i].start }) { i ->
+                        val p = all[i]
+                        val day = words.day(p.start, now)
+                        if (i == 0 || words.day(all[i - 1].start, now) != day) MenuPart(day)
+                        val on = p.start <= now && p.stop > now
+                        ListRow(
+                            p.title, { at.press(row, p) }, Modifier.focusName("p/${p.start}", begins = i == here),
+                            listOf(if (on) "On now, ${Say.left(p.stop - now)}" else words.range(p.start, p.stop), p.facts).filter { w -> w.isNotEmpty() }.joinToString(", "),
+                            { at.sheet("menu") { GuideMenu(at, row, p) } }, if (at.tv.keeping.isTold(Marks.key(c.key, p.start))) Icon.BELL_ON else if (at.room.marks.recording(c.key, p.start, p.stop) != null) Icon.RECORD else null,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -194,7 +255,7 @@ fun SortSheet(at: Where, g: Scope) {
 fun GroupsSheet(at: Where) {
     val settings by at.tv.settings.state.collectAsState()
     val hidden by produceState(emptyList<Pair<String, String>>(), at.room.every) {
-        value = at.room.hub.client.hiddenThings().let { it as? tallylamp.core.house.Good }?.value?.groups?.map { it.key to it.name }.orEmpty()
+        value = at.room.hub.client.hiddenThings().let { it as? Good }?.value?.groups?.map { it.key to it.name }.orEmpty()
     }
     val off = settings[All.Channels.groupsOff]
     val every = at.room.every

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import tallylamp.core.keep.Says
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.episodeOf
 import tallylamp.core.keep.isAhead
@@ -30,6 +28,7 @@ import tallylamp.core.keep.isHere
 import tallylamp.core.keep.lengthOf
 import tallylamp.core.pages.Page
 import tallylamp.core.wire.Recording
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Drawing
@@ -98,10 +97,10 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
     }
 }
 
-private fun aboutOf(r: Recording, says: Says, now: Long, own: Boolean): String = when {
+private fun aboutOf(r: Recording, says: Say, now: Long, own: Boolean): String = when {
     r.isAhead && !r.isHere -> listOf(if (own) "" else r.channelName, if (own) "" else episodeOf(r), r.code, r.clash.ifEmpty { r.note.trimEnd('.') })
-    r.state == "missed" -> listOf(if (own) "" else r.channelName, says.whenIs(r.start, now), r.note.ifEmpty { "It could not be recorded." })
-    else -> listOf(if (own) "" else r.channelName, if (own && episodeOf(r).isEmpty()) says.clock(r.start) else Says.midway(says.day(r.start, now)), r.code, lengthOf(r), if (r.bytes > 0) Says.size(r.bytes) else "")
+    r.state == "missed" -> listOf(if (own) "" else r.channelName, says.time(r.start, now), r.note.ifEmpty { "It could not be recorded." })
+    else -> listOf(if (own) "" else r.channelName, if (own && episodeOf(r).isEmpty()) says.clock(r.start) else Say.midway(says.day(r.start, now)), r.code, lengthOf(r), if (r.bytes > 0) Say.size(r.bytes) else "")
 }.filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() }
 
 /** It runs: the lamp, how far it is, and until when. */
@@ -122,7 +121,7 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
         }
         Column(Modifier.width(112.dp), horizontalAlignment = Alignment.End) {
             Words("Until ${says.clock(r.stop)}", style = look.type.label, color = ink)
-            Words(Says.left((r.stop - now).coerceAtLeast(0)), style = look.type.small, color = quiet)
+            Words(Say.left((r.stop - now).coerceAtLeast(0)), style = look.type.small, color = quiet)
         }
     }
 }
@@ -138,21 +137,21 @@ internal fun ShowRow(s: Show, rows: RowsOf) {
             Words(s.title, style = look.type.label, color = ink)
             Words(howFar(s, says, now), style = look.type.small, color = quiet)
         }
-        if (s.bytes > 0) Words(Says.size(s.bytes), style = look.type.small, color = quiet)
+        if (s.bytes > 0) Words(Say.size(s.bytes), style = look.type.small, color = quiet)
         Drawing(Icon.RIGHT, size = 14.dp, color = quiet)
     }
 }
 
 /** "3 episodes to watch, next tomorrow 8:00 PM". */
-internal fun howFar(s: Show, says: Says, now: Long): String {
+internal fun howFar(s: Show, says: Say, now: Long): String {
     val has = when {
         s.episodes.isEmpty() -> ""
-        s.unseen > 0 -> "${Says.many(s.unseen, "episode")} to watch"
-        else -> "${Says.many(s.episodes.size, "episode")}, all watched"
+        s.unseen > 0 -> "${Say.many(s.unseen, "episode")} to watch"
+        else -> "${Say.many(s.episodes.size, "episode")}, all watched"
     }
     val next = s.series?.next
     val then = when {
-        next != null -> "next ${Says.midway(says.whenIs(next.start, now))}"
+        next != null -> "next ${Say.midway(says.time(next.start, now))}"
         s.series != null && s.series!!.coming.isEmpty() -> "nothing on the schedule yet"
         else -> ""
     }

@@ -3,7 +3,6 @@ package tallylamp.tv.guide
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -15,12 +14,12 @@ import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.GuideCellBox
 import tallylamp.core.guide.GuideGrid
 import tallylamp.core.guide.GuideRowBox
-import tallylamp.core.guide.GuideWords
 import tallylamp.core.guide.HALF_HOUR
 import tallylamp.core.guide.Marks
 import tallylamp.core.guide.OnGlass
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
+import tallylamp.core.words.Say
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.look.Look
 
@@ -52,7 +51,7 @@ interface GridFacts {
  * Draws the grid: the hours, the channels, and the cells with what is on in color. It is made anew when a color, a size or a setting changes, and otherwise a frame draws what [GuideGrid.frame] says and asks
  * for no memory but for words that come into sight.
  */
-class GridPainter(private val look: Look, s: Settings, density: Density, private val words: GuideWords, private val texts: Texts, logos: Logos) : Density by density {
+class GridPainter(private val look: Look, s: Settings, density: Density, private val words: Say, private val texts: Texts, logos: Logos) : Density by density {
     private val tones = look.tones
     private val small = Texts.Kind(look.type.small)
     private val ruler = Texts.Kind(look.type.small)
@@ -137,7 +136,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
             todayAt = now / 30
             day0At = Long.MIN_VALUE
             // Where the column is only as wide as a logo the day has no room, and half a day says nothing.
-            today = if (channels - dotRoom < 130.dp.toPx()) words.time(now) else "${words.date(now)}, ${words.time(now)}"
+            today = if (channels - dotRoom < 130.dp.toPx()) words.clock(now) else "${words.shortDate(now)}, ${words.clock(now)}"
         }
         words(texts.get(HEAD, day, today, (channels - dotRoom).toInt()), dotRoom, 0f, rulerHeight, tones.ink1)
         // The day stands where the hours begin when it is another one than today, and at midnight where the next one does.
@@ -170,7 +169,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         val i = tickNext
         tickNext = (tickNext + 1) % tickTimes.size
         tickTimes[i] = t
-        tickWords[i] = if (words.day(t, now) != words.day(t - HALF_HOUR, now)) words.day(t, now) else words.time(t)
+        tickWords[i] = if (words.day(t, now) != words.day(t - HALF_HOUR, now)) words.day(t, now) else words.clock(t)
         return i
     }
 

@@ -76,7 +76,8 @@ class Notices {
 
     fun show(words: String, kind: Kind, action: String?, onAction: () -> Unit, gone: () -> Unit = {}) {
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
-        now = Notice(++ids, words, kind, action, onAction, gone)
+        // A whole sentence, as everywhere in the house, whoever wrote it.
+        now = Notice(++ids, if (words.isEmpty() || words.last() in ".!?") words else "$words.", kind, action, onAction, gone)
     }
 
     fun act() {

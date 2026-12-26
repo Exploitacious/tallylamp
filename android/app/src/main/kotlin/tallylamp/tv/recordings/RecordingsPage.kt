@@ -26,15 +26,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keep.Kept
-import tallylamp.core.keep.Says
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.isAhead
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.wire.Recording
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
@@ -45,7 +44,6 @@ import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Empty
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.LocalFocusMemory
-import tallylamp.tv.kit.Passed
 import tallylamp.tv.kit.Tabs
 import tallylamp.tv.kit.Trouble
 import tallylamp.tv.kit.Waiting
@@ -101,7 +99,7 @@ fun RecordingsPage() {
                     Button("A time of my own", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
                 }
                 when {
-                    kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.changes("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Asking what is recorded")
+                    kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Asking what is recorded")
                     kept.isEmpty -> Empty(
                         "Nothing recorded yet", "Press Record on anything in the guide, or name a show that is recorded every time it is on. It doesn't have to be on today.", icon = Icon.RECORD,
                         answer = Answer("Open the guide", icon = Icon.GUIDE) { tv.open(Page.Guide) },
@@ -133,7 +131,7 @@ private fun Part.has(k: Kept) = when (this) {
 }
 
 private fun room(k: Kept?, keeping: Keeping): String = listOfNotNull(
-    k?.bytes?.takeIf { it > 0 }?.let { "${Says.size(it)} of recordings" }, keeping.free?.let { "${Says.size(it)} free" },
+    k?.bytes?.takeIf { it > 0 }?.let { "${Say.size(it)} of recordings" }, keeping.free?.let { "${Say.size(it)} free" },
 ).joinToString(", ")
 
 /** What was taken away a moment ago has nothing more to say. */
@@ -292,7 +290,7 @@ private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
     val all = k?.let { it.coming + it.shows.flatMap { s -> s.episodes } + it.single + it.missed }.orEmpty().filter { it.id in ids }
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
         Words("${all.size} chosen", style = look.type.head)
-        Words(all.sumOf { it.bytes }.let { if (it > 0) Says.size(it) else "OK takes one in or out." }, style = look.type.small, color = look.tones.ink2)
+        Words(all.sumOf { it.bytes }.let { if (it > 0) Say.size(it) else "OK takes one in or out." }, style = look.type.small, color = look.tones.ink2)
         Button(
             "Delete ${all.size}", {
                 // This button goes with them, and focus back to the list, to the first one that stays.

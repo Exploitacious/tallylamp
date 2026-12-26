@@ -23,13 +23,13 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Of
-import tallylamp.core.browse.Say
 import tallylamp.core.browse.id
 import tallylamp.core.pages.Page
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Library
 import tallylamp.core.wire.Reminder
 import tallylamp.core.wire.Row
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.Blank
 import tallylamp.tv.cards.Browsing
@@ -72,7 +72,6 @@ private fun TheList() {
     val asked = acts.catalogue.library
     val library = asked.now()
     val no by asked.no.collectAsState()
-    val told = acts.catalogue.reminders.now()
     val lineup by hub.lineup.collectAsState()
     val head = remember { Head() }
     val memory = LocalFocusMemory.current
@@ -90,7 +89,7 @@ private fun TheList() {
             }
         }
     }
-    val rows = rowsOf(library, told.orEmpty(), marked, now) { key -> lineup?.get(key) }
+    val rows = rowsOf(library, tv.keeping.told, marked, now) { key -> lineup?.get(key) }
     val picks = ticked
     val doors = StackRow("doors", "door/0") {
         LazyRow(
@@ -146,7 +145,7 @@ private fun Tick(on: Boolean) {
 private fun rowsOf(l: Library, told: List<Reminder>, m: Marked, now: Long, channel: (String) -> Card?): List<Row> {
     fun row(id: String, title: String, shape: String, cards: List<Card>) = if (cards.isEmpty()) null else Row(id, title, shape, cards)
     val list = l.watchlist.filter(m::listed)
-    val coming = told.filter { it.start > now - 600 && m.has(Of.REMINDED, it.key, true) }.map { r ->
+    val coming = told.filter { it.start > now - 600 }.map { r ->
         // The key of a program is "<channel>@<start>", that of a game is the game's.
         val on = channel(r.channel)
         if (r.key.startsWith("e:")) Card(r.key, "event", r.title, starts = r.start) else Card(r.channel, "program", r.title, sub = on?.title.orEmpty(), hue = on?.hue ?: "general", logo = on?.logo.orEmpty(), plate = on?.plate.orEmpty(), starts = r.start)
@@ -170,10 +169,14 @@ private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
         when (row) {
             "list-films", "list-shows" -> Triple(Of.LISTED, c.key, suspend { client.watchlist(c.key, false) })
             "list-channels" -> Triple(Of.STAR, c.key, suspend { client.favorite(c.key, false) })
-            "list-told" -> Triple(Of.REMINDED, c.id, suspend { client.forgetReminder(c.id) })
             else -> null
         }
     }
+    val told = gone.filter { (row, _) -> row == "list-told" }.map { (_, c) -> c.id }
     all.forEach { (of, key, _) -> marks.show(of, key, Marked.NO) }
-    acts.tv.notices.undo("${Say.count(all.size)} taken off your list", { all.forEach { (of, key, _) -> marks.show(of, key, null) } }) { all.forEach { (of, key, send) -> marks.tell(of, key, null, send) } }
+    val back = acts.tv.keeping.hides(told)
+    acts.tv.notices.undo("${Say.count(all.size + told.size)} taken off your list", { all.forEach { (of, key, _) -> marks.show(of, key, null) }; back() }) {
+        all.forEach { (of, key, send) -> marks.tell(of, key, null, send) }
+        acts.tv.keeping.drops(told)
+    }
 }

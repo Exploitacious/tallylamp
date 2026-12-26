@@ -20,10 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import tallylamp.core.keep.OwnTime
-import tallylamp.core.keep.Says
 import tallylamp.core.pages.Page
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
@@ -62,7 +61,7 @@ fun RecordedPage(id: String) {
                     }
                     return@Column
                 }
-                Head(show.title, listOfNotNull(if (show.episodes.isEmpty()) null else Says.many(show.episodes.size, "episode"), if (show.bytes > 0) Says.size(show.bytes) else null).joinToString(", ")) {}
+                Head(show.title, listOfNotNull(if (show.episodes.isEmpty()) null else Say.many(show.episodes.size, "episode"), if (show.bytes > 0) Say.size(show.bytes) else null).joinToString(", ")) {}
                 Words(ruleOf(show), Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
                 Row(Modifier.padding(start = look.space.s8, top = look.space.s12, bottom = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
                     val next = show.next
@@ -87,7 +86,7 @@ fun RecordedPage(id: String) {
                             items(s.leftOut, { "o/${it.start}" }) { x ->
                                 ListRow(
                                     x.why.ifEmpty { "Left out" }, { if (keeping.grown) keeping.anyway(s.id, x.start, x.title) }, Modifier.focusName("o/${x.start}"),
-                                    listOf(says.whenIs(x.start, now), x.sub, x.code).filter { it.isNotEmpty() }.joinToString(", "), end = if (keeping.grown) "OK records it" else "",
+                                    listOf(says.time(x.start, now), x.sub, x.code).filter { it.isNotEmpty() }.joinToString(", "), end = if (keeping.grown) "OK records it" else "",
                                 )
                             }
                         }

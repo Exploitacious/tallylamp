@@ -29,11 +29,7 @@ import tallylamp.core.wire.Browse
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Events
 import tallylamp.core.wire.Home
-import tallylamp.core.wire.Library
-import tallylamp.core.wire.Recording
-import tallylamp.core.wire.Reminder
 import tallylamp.core.wire.Row
-import tallylamp.core.wire.Taste
 import tallylamp.core.wire.TitlePage
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.SmallFile
@@ -61,10 +57,6 @@ class Catalogue(private val tv: Tv, private val hub: Hub, private val scope: Cor
     var library = asks { client.library() }
         private set
     var taste = asks { client.taste() }
-        private set
-    var reminders = asks { client.reminders() }
-        private set
-    var recordings = asks { client.recordings() }
         private set
     private val titles = Few<String, Asked<TitlePage>>(24)
     private val events = Few<String, Asked<Events>>(6)
@@ -114,8 +106,6 @@ class Catalogue(private val tv: Tv, private val hub: Hub, private val scope: Cor
         shelves = shelvesOf()
         library = asks { client.library() }
         taste = asks { client.taste() }
-        reminders = asks { client.reminders() }
-        recordings = asks { client.recordings() }
         titles.clear()
         events.clear()
         walls.values.forEach { it.leave() }
@@ -143,8 +133,6 @@ class Catalogue(private val tv: Tv, private val hub: Hub, private val scope: Cor
         if (lists || what != "taste" && what != "guides") library.stale()
         if (lists || what in setOf("follows", "reminders", "recordings")) events.values.forEach { it.stale() }
         if (all || what == "taste") taste.stale()
-        if (all || what == "reminders") reminders.stale()
-        if (all || what == "recordings") recordings.stale()
     }
 
     fun shelves(kind: Kind): Asked<List<Row>> = shelves.getValue(kind)

@@ -47,10 +47,10 @@ import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.Board
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Of
-import tallylamp.core.browse.Say
 import tallylamp.core.pages.Page
 import tallylamp.core.tune.Phase
 import tallylamp.core.wire.EventCard
+import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.Browsing
 import tallylamp.tv.cards.HoldHint
@@ -61,6 +61,7 @@ import tallylamp.tv.cards.LocalSay
 import tallylamp.tv.cards.Still
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
+import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.MainRail
 import tallylamp.tv.frame.SmallPicture
 import tallylamp.tv.kit.Answer
@@ -283,7 +284,7 @@ private fun GameTile(g: Board.Game, c: Board.Column, byTime: Boolean, now: Long,
     val space = look.space
     val say = LocalSay.current
     val marked = LocalMarked.current
-    val told = LocalActs.current.catalogue.reminders.now().orEmpty().any { it.key == e.key }
+    val keeping = LocalTv.current.keeping
     val live = Board.isLive(e, now)
     val over = Board.isOver(e, now)
     val shape = RoundedCornerShape(space.tubeSmall)
@@ -317,8 +318,8 @@ private fun GameTile(g: Board.Game, c: Board.Column, byTime: Boolean, now: Long,
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(space.s4)) {
                     if (follow) Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
-                    if (marked.has(Of.REMINDED, e.key, told || e.reminder)) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
-                    if (marked.has(Of.RECORDED, e.key, e.record)) Drawing(Icon.RECORD, size = 12.dp, color = tones.lamp)
+                    if (keeping.isTold(e.key)) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
+                    if (keeping.of(e) != null) Drawing(Icon.RECORD, size = 12.dp, color = tones.lamp)
                 }
             }
         }

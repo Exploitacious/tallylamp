@@ -4,6 +4,7 @@ import tallylamp.core.wire.Card
 import tallylamp.core.wire.EventCard
 import tallylamp.core.wire.OnAir
 import tallylamp.core.wire.Target
+import tallylamp.core.words.Say
 
 /**
  * A night of games as somebody reads it who looks for one: what is on, then hour by hour, and in each hour league by league. The same shape serves the other tabs: what is on now by sport,

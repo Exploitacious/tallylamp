@@ -27,7 +27,6 @@ import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.Heard
 import tallylamp.core.watch.SLEEP_CHOICES
 import tallylamp.core.watch.SleepAt
-import tallylamp.core.watch.Times
 import tallylamp.core.watch.languageOf
 import tallylamp.core.watch.ordered
 import tallylamp.core.watch.roleOf
@@ -38,6 +37,7 @@ import tallylamp.core.wire.Command
 import tallylamp.core.wire.Screen
 import tallylamp.core.wire.Target
 import tallylamp.core.wire.TitlePage
+import tallylamp.core.words.Say
 import tallylamp.player.PlayerState
 import tallylamp.player.Track
 import tallylamp.tv.box.BoxClock
@@ -58,7 +58,7 @@ import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
 /** The sheets at the right of the running picture. What is chosen in them holds at once, and where trying makes sense they stay open for it. */
-internal enum class WatchSheet { ABOUT, RECORD, BUTTON, BUTTONS, EPISODES, SUBTITLES, SOUND, SPEED, PICTURE, VERSIONS, SLEEP, SCREENS }
+internal enum class WatchSheet { ABOUT, BUTTON, BUTTONS, EPISODES, SUBTITLES, SOUND, SPEED, PICTURE, VERSIONS, SLEEP, SCREENS }
 
 @Composable
 internal fun WatchSheetOf(of: WatchSheet) {
@@ -66,7 +66,6 @@ internal fun WatchSheetOf(of: WatchSheet) {
     val s by hub.tuner.state.collectAsState()
     when (of) {
         WatchSheet.ABOUT -> AboutSheet(s)
-        WatchSheet.RECORD -> RecordSheet(s)
         WatchSheet.BUTTON -> ButtonSheet(s)
         WatchSheet.BUTTONS -> ButtonsSheet()
         WatchSheet.EPISODES -> EpisodesSheet(s)
@@ -131,7 +130,7 @@ private fun SubtitlesSheet(s: TunerState) {
         val prefs = boot?.prefs
         if (prefs != null) {
             MenuPart("How they look")
-            NumberRow(Person.subtitleSize.label, prefs.subtitleSize, Person.subtitleSize.kind as Kind.Number, { v -> tv.watch.prefer { Person.subtitleSize.set(it, v) } }, Modifier.focusName("size"))
+            NumberRow(Person.subtitleSize.label, prefs.subtitleSize, Person.subtitleSize.kind as Kind.Number, { v -> hub.prefer { Person.subtitleSize.set(it, v) } }, Modifier.focusName("size"))
             Turns(Person.subtitleBack, prefs)
         }
         if (all.isNotEmpty()) NumberHere(All.Picture.wordsDelay, s.session?.key.orEmpty(), "For ${if (s.session?.kind == "episode") "this episode" else thisOne(s)} alone.")
@@ -141,10 +140,10 @@ private fun SubtitlesSheet(s: TunerState) {
 /** One of a few: every press takes the next. */
 @Composable
 private fun <T : Any> Turns(setting: PersonSetting<T>, prefs: tallylamp.core.wire.Prefs) where T : tallylamp.core.settings.Named {
-    val desk = LocalTv.current.watch
+    val hub = LocalHub.current
     val options = (setting.kind as Kind.One<T>).options
     val now = setting.get(prefs)
-    ListRow(setting.label, { options[(options.indexOf(now) + 1) % options.size].let { v -> desk.prefer { setting.set(it, v) } } }, Modifier.focusName(setting.id), end = now.label)
+    ListRow(setting.label, { options[(options.indexOf(now) + 1) % options.size].let { v -> hub.prefer { setting.set(it, v) } } }, Modifier.focusName(setting.id), end = now.label)
 }
 
 // ---- sound ----
@@ -291,7 +290,7 @@ private fun SleepSheet(s: TunerState) {
             if (live) "When this program is over" else if (s.session?.kind == "episode") "When this episode is over" else if (s.session?.kind == "film") "When this movie is over" else "When this is over",
             { does { desk.sleepsWithThis() } }, Modifier.focusName("end", begins = at is SleepAt.End), if (live) "${program!!.t}, at ${desk.times.clock(program.e)}" else "", chosen = at is SleepAt.End,
         )
-        for (m in SLEEP_CHOICES) ListRow("In ${Times.minutes(m * 60.0)}", { does { desk.sleepsIn(m) } }, Modifier.focusName("sleep/$m", begins = at is SleepAt.Time && at.minutes == m), "At ${desk.times.clock(LocalNow.current + m * 60)}", chosen = at is SleepAt.Time && at.minutes == m)
+        for (m in SLEEP_CHOICES) ListRow("In ${Say.span(m * 60.0)}", { does { desk.sleepsIn(m) } }, Modifier.focusName("sleep/$m", begins = at is SleepAt.Time && at.minutes == m), "At ${desk.times.clock(LocalNow.current + m * 60)}", chosen = at is SleepAt.Time && at.minutes == m)
     }
 }
 
@@ -380,28 +379,6 @@ private suspend fun bringHere(tv: Tv, x: Screen) {
     }
 }
 
-// ---- recording ----
-
-@Composable
-private fun RecordSheet(s: TunerState) {
-    val tv = LocalTv.current
-    val desk = tv.watch
-    val card = s.card
-    val p = s.program
-    val on = desk.records(card?.key)
-    fun does(what: () -> Unit) {
-        tv.sheets.close()
-        what()
-    }
-    if (card == null) return
-    SideSheet("Record", card.title) {
-        if (on != null) ListRow("Stop recording", { does { desk.endRecording(on) } }, Modifier.focusName("stop", begins = true), "${on.card.title}. What is there is kept.", icon = Icon.STOP)
-        if (p != null && on == null) ListRow("This program", { does { desk.records(card.key, p.s, p.e, p.t) } }, Modifier.focusName("this", begins = true), "${p.t}, until ${desk.times.clock(p.e)}", icon = Icon.RECORD)
-        if (p != null) ListRow("Every new episode", { does { desk.records(card.key, p.s, p.e, p.t, series = true) } }, Modifier.focusName("every"), p.t, icon = Icon.CALENDAR)
-        if (on == null) ListRow("From now on", { does { desk.records(card.key, 0, 0, p?.t ?: card.title) } }, Modifier.focusName("now", begins = p == null), "For two hours, or until somebody stops it", icon = Icon.CLOCK)
-    }
-}
-
 // ---- one button, and which there are ----
 
 @Composable
@@ -472,7 +449,7 @@ private fun EpisodesSheet(s: TunerState) {
                         tv.sheets.close()
                         if (e.key != key) hub.tuner.play(Target(e.key))
                     },
-                    Modifier.focusName("episode/${e.key}", begins = e.key == key), if (p != null && p.dur > 0 && !e.seen) Times.left(p.dur - p.pos) else "", end = if (e.seen) "Watched" else "", chosen = e.key == key,
+                    Modifier.focusName("episode/${e.key}", begins = e.key == key), if (p != null && p.dur > 0 && !e.seen) Say.left(p.dur - p.pos) else "", end = if (e.seen) "Watched" else "", chosen = e.key == key,
                 )
             }
         }

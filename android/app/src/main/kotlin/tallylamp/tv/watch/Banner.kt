@@ -29,9 +29,9 @@ import tallylamp.core.settings.When
 import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.Heard
 import tallylamp.core.watch.Shows
-import tallylamp.core.watch.Times
 import tallylamp.core.watch.factsOf
 import tallylamp.core.wire.Card
+import tallylamp.core.words.Say
 import tallylamp.player.PlayerState
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Tv
@@ -78,7 +78,7 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
     val tones = look.tones
     val type = look.type
     val space = look.space
-    val times = remember(boot?.prefs?.clock24) { Times(boot?.prefs?.clock24 == true) }
+    val times = remember(boot?.prefs?.clock24) { Say(boot?.prefs?.clock24 == true) }
     val said = saidOf(s, card)
     val here = !looks && s.passing == null
     // Behind now, the bar and the minutes left are those of the moment that is watched.
@@ -110,7 +110,7 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
                     val day = times.day(said.from, LocalNow.current).takeIf { here && it != "Today" && said.to < LocalNow.current }
                     Words(listOfNotNull(day, times.range(said.from, said.to)).joinToString(", "), style = type.body, color = tones.overInk)
                     Passed((at - said.from).toFloat() / (said.to - said.from), tones.bar(said.hue).mark, Modifier.width(200.dp), 4.dp)
-                    Words(if (at >= said.to) "Over" else Times.left((said.to - at).toDouble()), style = type.body, color = tones.overInk2)
+                    Words(if (at >= said.to) "Over" else Say.left((said.to - at).toDouble()), style = type.body, color = tones.overInk2)
                     if (said.sub.isNotEmpty()) Words(said.sub, Modifier.weight(1f, fill = false), type.body, tones.overInk2)
                 }
             }
@@ -144,7 +144,7 @@ private fun WayBack(s: TunerState, card: Card) {
 
 /** The clock, and under it the facts, each on a line of its own so that the eye finds it where it was. */
 @Composable
-internal fun AtTheRight(s: TunerState?, tv: Tv, times: Times, ends: String = "") {
+internal fun AtTheRight(s: TunerState?, tv: Tv, times: Say, ends: String = "") {
     val settings by tv.settings.state.collectAsState()
     val player by tv.player.state.collectAsState()
     val tones = look.tones
@@ -153,7 +153,7 @@ internal fun AtTheRight(s: TunerState?, tv: Tv, times: Times, ends: String = "")
         if (settings[All.Banner.clock]) Words(times.clock(LocalNow.current), style = type.title, color = tones.overInk)
         if (ends.isNotEmpty()) Words(ends, style = type.small, color = tones.overInk2)
         if (s != null && settings[All.Banner.facts]) for (f in bannerFacts(tv, s, player)) Words(f, style = type.small, color = tones.overInk2)
-        if (s != null && tv.watch.records(s.card?.key)?.state == "recording") Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
+        if (s != null && tv.keeping.runningOn(s.card?.key) != null) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
             Lamp(LampState.ON, size = 9.dp)
             Words("REC", style = type.small, color = tones.overInk)
         }
@@ -185,7 +185,7 @@ internal fun TitleBanner(s: TunerState, card: Card, modifier: Modifier = Modifie
     val hub = LocalHub.current
     val boot by hub.boot.collectAsState()
     val player by tv.player.state.collectAsState()
-    val times = remember(boot?.prefs?.clock24) { Times(boot?.prefs?.clock24 == true) }
+    val times = remember(boot?.prefs?.clock24) { Say(boot?.prefs?.clock24 == true) }
     val tones = look.tones
     val left = s.place.duration - s.place.at
     val ends = if (s.place.duration > 0 && left > 0) "Ends at ${times.clock(LocalNow.current + (left / player.speed.coerceAtLeast(0.1f)).toLong())}" else ""

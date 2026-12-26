@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -13,10 +12,8 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tallylamp.core.guide.ChannelRow
-import tallylamp.core.guide.Program
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.settings.All
 import tallylamp.core.settings.Kind
 import tallylamp.core.wire.ChannelDetail
 import tallylamp.core.wire.GuideChoice
@@ -27,47 +24,12 @@ import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Entry
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
-import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
-import tallylamp.tv.kit.NumberRow
 import tallylamp.tv.kit.SideSheet
-import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
-
-/** The record key on a program: what of it. */
-@Composable
-fun RecordSheet(at: Where, c: ChannelRow, p: Program) {
-    val now = at.room.clock.now()
-    SideSheet("Record", "${p.title}, ${at.room.words.whenOf(p.start, p.stop, now)}") {
-        ListRow("This program", { at.closing { at.deeds.record(c.key, p.title, p.start, p.stop) } }, Modifier.focusName("one", begins = true), if (p.start < now) "With what the house still has of its beginning" else "", icon = Icon.RECORD)
-        ListRow("Every new episode", { at.closing { at.deeds.record(c.key, p.title, p.start, p.stop, series = true) } }, Modifier.focusName("series"), "On this channel, about this hour", icon = Icon.LOOP)
-        if (p.start <= now) ListRow("Two hours from now", { at.closing { at.deeds.record(c.key, c.name, now, now + TWO_HOURS) } }, Modifier.focusName("hours"), "Whatever is on", icon = Icon.CLOCK)
-        ListRow("Other times", { at.sheet("times") { TimesSheet(at, c, p) } }, Modifier.focusName("times"), icon = Icon.EDIT)
-    }
-}
-
-private const val TWO_HOURS = 7_200L
-
-/** Begin and end by the clock. Left and Right move them by five minutes, and what that comes to stands beside it. */
-@Composable
-fun TimesSheet(at: Where, c: ChannelRow, p: Program) {
-    val words = at.room.words
-    val length = ((p.stop - p.start) / 60).toInt()
-    var from by remember { mutableIntStateOf(0) }
-    var to by remember { mutableIntStateOf(0) }
-    var must by remember { mutableStateOf(false) }
-    val begins = remember { Kind.Number((-120..maxOf(0, length - 5) step 5).toList()) { words.time(p.start + it * 60) } }
-    val ends = remember { Kind.Number((-(length - 5).coerceAtLeast(0)..240).filter { it % 5 == 0 }.ifEmpty { listOf(0) }) { words.time(p.stop + it * 60) } }
-    SideSheet("Record with other times", "${p.title} on ${c.name}") {
-        NumberRow("Begins", from, begins, { from = it }, Modifier.focusName("from", begins = true), if (from < 0) "${-from} min early" else if (from > 0) "$from min late" else "As the guide has it")
-        NumberRow("Ends", to, ends, { to = it }, Modifier.focusName("to"), if (to > 0) "$to min after the end" else if (to < 0) "${-to} min before the end" else "As the guide has it")
-        SwitchRow("It must not be missed", must, { must = it }, Modifier.focusName("must"), "It takes the line from whoever watches here then.")
-        ListRow("Record", { at.closing { at.deeds.record(c.key, p.title, p.start + from * 60, p.stop + to * 60, must = must) } }, Modifier.focusName("record"), icon = Icon.RECORD)
-    }
-}
 
 private fun sizeOf(q: Quality): String = if (q.height > 0) "${q.height}p" else ""
 
@@ -165,7 +127,7 @@ fun ListsSheet(at: Where, c: ChannelRow) {
 @Composable
 fun IntoListSheet(at: Where) {
     val lists = ownLists(at)
-    SideSheet("Put many in a list", at.group.name) {
+    SideSheet("Put many in a list", at.group?.name.orEmpty()) {
         ListRow(
             "New list", { at.sheet("name") { NameSheet("Name of the new list", "") { name -> at.closing { at.deeds.newList(name, emptyList()) { l -> at.inGuide { tickList(l) } } } } } },
             Modifier.focusName("new", begins = true), icon = Icon.PLUS,

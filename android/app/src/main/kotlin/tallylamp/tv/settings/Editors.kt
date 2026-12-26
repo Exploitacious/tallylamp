@@ -182,6 +182,44 @@ internal fun Languages(desk: Desk, onChange: (List<String>) -> Unit) {
     }
 }
 
+/** Things in an order of somebody's own, some of them left out. OK takes one in or out; with Right it is picked up, Up and Down carry it, and OK puts it down, as the languages do. */
+@Composable
+internal fun Ordered(title: String, all: List<Pair<String, String>>, on: (String) -> Boolean, onTurn: (String) -> Unit, onOrder: (List<String>) -> Unit) {
+    val memory = LocalFocusMemory.current
+    var carried by remember { mutableStateOf<String?>(null) }
+    InsideHead(title, "OK takes one in or out. Right picks it up, to move it.")
+    all.firstOrNull()?.let { Begins("in/${it.first}") }
+    val ids = all.map { it.first }
+    LaunchedEffect(ids) {
+        carried?.let { c -> // it moved under the finger, and focus goes with it
+            withFrameNanos { }
+            memory?.go("in/$c")
+        }
+    }
+    androidx.activity.compose.BackHandler(carried != null) { carried = null }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = look.space.gutterY)) {
+        itemsIndexed(all, { _, l -> l.first }) { i, (id, name) ->
+            ListRow(
+                name, { if (carried != null) carried = null else onTurn(id) },
+                Modifier.focusName("in/$id", begins = i == 0).onPreviewKeyEvent { e ->
+                    val down = e.type == KeyEventType.KeyDown
+                    when {
+                        carried == id && e.key in setOf(Key.DirectionUp, Key.DirectionDown) -> {
+                            val to = (i + if (e.key == Key.DirectionUp) -1 else 1).coerceIn(0, all.lastIndex)
+                            if (down && to != i) onOrder((ids - id).toMutableList().apply { add(to, id) })
+                            true
+                        }
+                        e.key == Key.DirectionRight -> true.also { if (down) carried = id }
+                        carried == id && e.key == Key.DirectionLeft -> true.also { if (down) carried = null }
+                        else -> false
+                    }
+                },
+                chosen = on(id), end = if (carried == id) "Up and Down move it" else "",
+            )
+        }
+    }
+}
+
 /** Which channel the app begins with, whatever was on last. */
 internal fun startChannel(tv: Tv) = tv.sheets.show("start-channel") {
     ChannelPicker(tv.settings.now[All.ThisTv.channel]) { c ->
