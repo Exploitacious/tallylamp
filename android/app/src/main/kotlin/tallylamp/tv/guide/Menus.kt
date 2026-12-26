@@ -13,9 +13,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.GuideWords
-import tallylamp.core.guide.Marks
 import tallylamp.core.guide.OWN_LIST
-import tallylamp.core.guide.OnGlass
 import tallylamp.core.guide.PROVIDER_GROUP
 import tallylamp.core.guide.Program
 import tallylamp.core.guide.RECENT
@@ -210,6 +208,3 @@ fun GroupsSheet(at: Where) {
         for ((id, name) in hidden) SwitchRow(name, false, { at.deeds.showGroup(id, name) }, Modifier.focusName("group/$id"))
     }
 }
-
-internal fun marksSaid(marks: Int): String = listOf(if (marks and Marks.RUNNING != 0) "Recording" else if (marks and Marks.RECORD != 0) "Will be recorded" else "", if (marks and Marks.REMIND != 0) "Reminder set" else "").filter { it.isNotEmpty() }.joinToString(", ")
-internal fun isOn(glass: OnGlass?, c: ChannelRow) = glass?.channel == c.key

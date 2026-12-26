@@ -642,11 +642,6 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         }
     }
 
-    /** Somebody left the channel list or a sheet with an hour to go to. */
-    fun toTime(t: Long) {
-        aside(grid.cursor.jump(t), if (t > grid.cursor.moment) 1 else -1)
-    }
-
     // ---- going through many ----
 
     /** Begins a mode over the whole of a list, all of which has to be here for that. */
