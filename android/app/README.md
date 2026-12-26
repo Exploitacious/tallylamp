@@ -47,6 +47,26 @@ What holds on every page:
   `core/settings/All.kt`, and its page, its place in the house and the merge of two changes come with it. Its `id` never changes.
 - **Time.** `LocalNow` is the time for bars and minutes; it moves every ten seconds. The tuner's times go by `BoxClock.now`.
 
+## The guide
+
+`tallylamp.tv.guide` draws by hand what a held key runs through: the grid, the details over it, the groups, the channels and the programs of one of them. Everything else in the package is made of the kit.
+
+| | |
+|---|---|
+| `GuideRoom` | what the guide knows of one house and one person: groups, lists, marks, details, logos, and the copy on the box. It is there from the start (`KeepsGuide`) and outlives the pages |
+| `GuideDesk` | where somebody is, and what a key does there (`take`). The same for the page, for the guide over the picture and for the channel list (`Form`) |
+| `GridPainter`, `HeadPainter`, `GroupsPainter`, `ChannelsPainter`, `ProgramsPainter` | how it looks. Made anew when a setting or a color changes, and otherwise only told to draw |
+| `GuideDeeds`, `Menus`, `MoreSheets`, `GuidesSheet` | what can be done with a program, a channel and a group, and the sheets that ask about it |
+| `ChannelsOver` | the lists over the picture: the page that shows the picture draws `ChannelsOver(ListAt.of(action), close)` over it, and has no keys while it is there |
+
+- **A key composes nothing.** It moves a cursor and says `Drawn.again()`; the next frame is drawn, and more of them only while something moves. `ScaleOnTvTest` holds that against 9,000 channels: no composition by a held key, nine
+  objects and about 130 drawings a frame at rest, and at most 24 words laid out in one frame while a key is held.
+- **State that is read while drawing** (marks, what is on, ticks) is Compose state and draws itself anew. State that is read by a page composes it, so a cursor is none.
+- **A new setting of the guide** is read in the painter's constructor or in `GuideDesk.adjust`.
+- **A new entry of a menu** is one `Doing` in `Menus.kt`: `programEntries`, `channelEntries` or `groupEntries`. It is then in the guide and over the picture alike.
+- **What was changed here** is said with `Hub.did("favorites")`: the house tells the other screens, and not the one it came from.
+- **Undo.** The first press down after something was taken away goes to Undo. A page that is not driven by focus sets `notices.reachable` and gives it focus with `notices.doing`.
+
 ## The picture
 
 There is one surface. `PictureSlot` says where it is and how large; without a slot the picture lies under the page's glass, and on `Page.Watching` it is all of the screen. It is never made anew, and never covered by a second
@@ -77,6 +97,7 @@ Whatever comes up by itself never takes a key that was meant for something else:
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest             # then, with an emulator or a box:
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.WatchZapTest   # one page alone: WatchZapTest, WatchBarTest, WatchCardsTest, WatchFilmTest
 app/evening.sh -s emulator-5554 -o /tmp/shots                          # a first evening against the real server and cmd/fakepanel, with pictures
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.guide.GuideOnTvTest tallylamp.tv.guide.ListsOnTvTest tallylamp.tv.guide.ScaleOnTvTest   # the guide and the lists
 adb shell am instrument -w -e class tallylamp.tv.KitOnTvTest io.github.exploitacious.tallylamp.test/androidx.test.runner.AndroidJUnitRunner
 ```
 

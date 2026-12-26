@@ -54,6 +54,7 @@ import tallylamp.core.wire.Recording
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
+import tallylamp.tv.guide.ListAt
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Notices
 
@@ -432,7 +433,7 @@ class WatchDesk(private val tv: Tv) {
             Action.CONTROLS, Action.BANNER_CONTROLS -> bar(BarRow.PLAY)
             Action.MENU -> bar(BarRow.BUTTONS)
             Action.DETAILS, Action.REMIND -> sheet(WatchSheet.ABOUT)
-            Action.CHANNELS_OVER, Action.CHANNELS_BESIDE, Action.GROUPS_OVER, Action.GROUPS_BESIDE, Action.SCHEDULE_OVER, Action.SCHEDULE_BESIDE -> {
+            Action.CHANNELS_OVER, Action.CHANNELS_BESIDE, Action.GROUPS_OVER, Action.GROUPS_BESIDE, Action.SCHEDULE_OVER, Action.SCHEDULE_BESIDE, Action.GUIDE_OVER -> {
                 gone()
                 list = ListAt.of(does)
             }

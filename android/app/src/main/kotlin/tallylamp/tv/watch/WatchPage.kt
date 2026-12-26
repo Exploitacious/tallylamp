@@ -45,6 +45,7 @@ import tallylamp.tv.box.BoxClock
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.TakesKeys
+import tallylamp.tv.guide.ChannelsOver
 import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.TuningCard

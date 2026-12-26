@@ -21,6 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.tv.look.look
@@ -37,6 +40,12 @@ class Notices {
     var now by mutableStateOf<Notice?>(null)
         private set
     private var ids = 0L
+
+    /** Gives focus to what can be done about it, for a page whose keys are not Compose's focus. */
+    val doing = FocusRequester()
+
+    /** False on such a page: Android gives focus to whatever can have it, and then a ring would stand on something the keys are not with. */
+    var reachable by mutableStateOf(true)
 
     fun say(words: String, kind: Kind = Kind.INFO) = show(words, kind, null, {}, {})
 
@@ -81,7 +90,7 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = f
             ) {
                 if (it.kind == Notices.Kind.WARN) Drawing(Icon.WARN, size = 18.dp, color = look.tones.warn)
                 Words(it.say, Modifier.weight(1f, fill = false).padding(vertical = space.s4), look.type.label, lines = 2)
-                if (it.action != null) Button(it.action, notices::act)
+                if (it.action != null) Button(it.action, notices::act, Modifier.focusProperties { canFocus = notices.reachable }.focusRequester(notices.doing))
             }
         }
     }

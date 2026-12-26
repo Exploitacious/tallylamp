@@ -66,9 +66,9 @@ fun SheetHost(sheets: Sheets, focused: Boolean = true) {
     }
 }
 
-/** A panel at the right, over the picture or the page: a menu, choices, facts. */
+/** A panel at the right, over the picture or the page: a menu, choices, facts. [solid]: over a page full of words, which would be read through it. */
 @Composable
-fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnScope.() -> Unit) {
+fun SideSheet(title: String = "", sub: String = "", solid: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val space = look.space
     val in_ = remember { Animatable(0f) }
     val move = look.move
@@ -79,7 +79,7 @@ fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnS
                 alpha = in_.value
                 translationX = (1 - in_.value) * 24.dp.toPx()
             }.fillMaxHeight().width(space.sheetWidth + space.gutterX - space.s24)
-                .background(look.tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
+                .background(if (solid) look.tones.glass1 else look.tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
             Arrangement.spacedBy(space.s12),
         ) {

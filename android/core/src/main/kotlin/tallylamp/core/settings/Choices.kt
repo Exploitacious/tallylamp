@@ -54,6 +54,11 @@ enum class FirstOk(override val id: String, override val label: String) : Named 
     FULL("full", "Goes to the full screen"),
 }
 
+enum class FromNow(override val id: String, override val label: String) : Named {
+    GROUPS("groups", "Opens the groups"),
+    PAST("past", "Goes back where the past can be played"),
+}
+
 enum class Order(override val id: String, override val label: String) : Named {
     NUMBER("number", "By number"),
     NAME("name", "By name"),

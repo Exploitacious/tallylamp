@@ -1,0 +1,163 @@
+package tallylamp.tv.guide
+
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import tallylamp.core.guide.CellKind
+import tallylamp.core.guide.ChannelRow
+import tallylamp.core.guide.GuideWords
+import tallylamp.core.guide.Marks
+import tallylamp.core.guide.Program
+import tallylamp.tv.kit.Icon
+import tallylamp.tv.look.Look
+
+/** What the program somebody is on is about: whose it is, its name, when, what is known of it, and three lines of description once the cursor rests. It is drawn, so that it goes along with a held key. */
+class HeadPainter(private val look: Look, density: Density, private val words: GuideWords, private val texts: Texts) : Density by density {
+    private val tones = look.tones
+    private val whose = Texts.Kind(look.type.small)
+    private val title = Texts.Kind(look.type.title, 2)
+    private val times = Texts.Kind(look.type.label)
+    private val facts = Texts.Kind(look.type.small)
+    private val plots = Array(3) { Texts.Kind(look.type.body, it + 1) }
+    private val plotLine = look.type.body.lineHeight.toPx()
+    private val star = Glyph(Icon.STAR_ON, 11.dp.toPx())
+    private val clock = Glyph(Icon.CLOCK, 11.dp.toPx())
+    private val bell = Glyph(Icon.BELL_ON, 13.dp.toPx())
+    private val ring = Stroke(1.6.dp.toPx())
+
+    // The words of what is shown: made when that changes, and not for every frame.
+    private var of: Any? = null
+    private var said = ""
+    private var when_ = ""
+    private var left = ""
+    private var known = ""
+    private var from = ""
+    private var minute = 0L
+
+    private fun DrawScope.line(it: TextLayoutResult?, x: Float, y: Float, color: Color): Float {
+        words(it, x, y, it?.size?.height?.toFloat() ?: 0f, color)
+        return it?.size?.width?.toFloat() ?: 0f
+    }
+
+    fun DrawScope.paint(desk: GuideDesk) {
+        val mode = desk.editing
+        if (mode != null) return paint(mode)
+        val c = desk.grid.channel ?: return line(texts.get(desk.group, title, desk.group.name, size.width.toInt()), 0f, 21.dp.toPx(), tones.ink1).let { }
+        val cell = desk.grid.here
+        val p = cell.program
+        val now = desk.now()
+        val subject: Any = p ?: c
+        if (of !== subject || minute != now / 30 || from != desk.group.name) {
+            of = subject
+            minute = now / 30
+            from = desk.group.name
+            said = if (from.isEmpty()) c.name else "$from, ${c.name}"
+            when_ = if (p != null) words.whenOf(cell.start, cell.stop, now) else ""
+            left = if (p != null) GuideWords.left(cell.start, cell.stop, now) else ""
+            known = p?.let(GuideWords::facts).orEmpty()
+        }
+        val width = size.width.toInt()
+        val s8 = 8.dp.toPx()
+        var y = 0f
+
+        var x = line(texts.get(c, whose, said, width - (4 * s8).toInt()), 0f, y, tones.ink2) + s8
+        val lineHeight = 16.dp.toPx()
+        if (c.favorite) {
+            with(star) { at(x, y + (lineHeight - size) / 2, tones.ink2) }
+            x += star.size + s8 * 0.75f
+        }
+        if (c.catchupDays > 0) with(clock) { at(x, y + (lineHeight - size) / 2, tones.ink3) }
+        y += lineHeight + 5.dp.toPx()
+
+        val name = p?.title ?: when (cell.kind) {
+            CellKind.NO_LISTINGS -> c.name
+            CellKind.GAP -> "Nothing in the guide"
+            else -> ""
+        }
+        val laid = texts.get(subject, title, name, width)
+        line(laid, 0f, y, tones.ink1)
+        y += (laid?.size?.height?.toFloat() ?: 0f) + 6.dp.toPx()
+        if (p == null) {
+            if (cell.kind == CellKind.NO_LISTINGS) line(texts.get(c, times, "Nobody has listings for this channel", width), 0f, y, tones.ink2)
+            return
+        }
+        x = line(texts.get(p, times, when_, width), 0f, y, tones.ink1)
+        val high = 19.dp.toPx()
+        if (left.isNotEmpty()) {
+            x += 12.dp.toPx()
+            if (now in cell.start until cell.stop) {
+                // How far it is, in the color of what it is.
+                val long = 96.dp.toPx()
+                val thick = 3.dp.toPx()
+                val bar = tones.bar(p.hue.ifEmpty { c.hue })
+                val top = y + (high - thick) / 2
+                drawRoundRect(tones.track, Offset(x, top), Size(long, thick), CornerRadius(thick / 2))
+                drawRoundRect(bar.mark, Offset(x, top), Size(maxOf(thick, long * (now - cell.start) / (cell.stop - cell.start)), thick), CornerRadius(thick / 2))
+                x += long + 10.dp.toPx()
+            }
+            x += line(texts.get(p, whose, left, width), x, y + (high - lineHeight) / 2, tones.ink2)
+        }
+        val marks = desk.marks.of(c.key, cell.start, cell.stop)
+        if (marks != 0) {
+            x += 14.dp.toPx()
+            if (marks and Marks.RECORD != 0) {
+                val r = 4.5.dp.toPx()
+                val running = marks and Marks.RUNNING != 0
+                if (running) drawCircle(tones.lamp, r, Offset(x + r, y + high / 2)) else drawCircle(tones.lamp, r - ring.width / 2, Offset(x + r, y + high / 2), style = ring)
+                x += 2 * r + 6.dp.toPx()
+                val word = if (running) "Recording" else "Will be recorded"
+                x += line(texts.get(word, whose, word, width), x, y + (high - lineHeight) / 2, tones.ink1) + 12.dp.toPx()
+            }
+            if (marks and Marks.REMIND != 0) {
+                with(bell) { at(x, y + (high - size) / 2, tones.ink1) }
+                x += bell.size + 6.dp.toPx()
+                line(texts.get(REMINDER, whose, REMINDER, width), x, y + (high - lineHeight) / 2, tones.ink1)
+            }
+        }
+        y += high + 4.dp.toPx()
+        if (known.isNotEmpty()) {
+            line(texts.get(p, facts, known, width), 0f, y, tones.ink2)
+            y += lineHeight + 6.dp.toPx()
+        } else y += 4.dp.toPx()
+        val about = desk.detailHere()?.desc.orEmpty()
+        if (about.isEmpty()) return
+        // Three lines, or as many as there is room for under a name that needed two itself.
+        val lines = ((size.height + 2 - y) / plotLine).toInt().coerceAtMost(3)
+        if (lines > 0) line(texts.get(p, plots[lines - 1], about, width), 0f, y, tones.ink2)
+    }
+
+    private fun DrawScope.paint(mode: Editing) {
+        val width = size.width.toInt()
+        line(texts.get(mode, title, mode.title, width), 0f, 0f, tones.ink1)
+        line(texts.get(mode, plots[2], mode.say, width), 0f, 40.dp.toPx(), tones.ink2)
+        if (mode is Ticking) line(texts.get(mode, times, if (mode.count == 1) "1 channel" else "${mode.count} channels", width), 0f, 112.dp.toPx(), tones.ink1)
+    }
+
+    /** The same for somebody who cannot see it. */
+    fun says(desk: GuideDesk): String {
+        val mode = desk.editing
+        if (mode != null) return "${mode.title}. ${mode.say}" + if (mode is Ticking) " ${mode.count} ticked." else ""
+        val c = desk.grid.channel ?: return desk.group.name
+        val cell = desk.grid.here
+        val p = cell.program ?: return "${c.name}. No listings."
+        val now = desk.now()
+        val marks = desk.marks.of(c.key, cell.start, cell.stop)
+        return listOf(
+            desk.group.name, c.name + if (c.favorite) ", favorite" else "", p.title, words.whenOf(cell.start, cell.stop, now), GuideWords.left(cell.start, cell.stop, now), GuideWords.facts(p),
+            if (marks and Marks.RUNNING != 0) "Recording" else if (marks and Marks.RECORD != 0) "Will be recorded" else "", if (marks and Marks.REMIND != 0) REMINDER else "", desk.detailHere()?.desc.orEmpty(),
+        ).filter { it.isNotEmpty() }.joinToString(". ")
+    }
+
+    private companion object {
+        const val REMINDER = "Reminder set"
+    }
+}
+
+/** A channel of the list with what is on, for the lists over the picture too. */
+internal fun saysOf(c: ChannelRow, p: Program?): String = if (p == null) c.name else "${c.name}, ${p.title}"

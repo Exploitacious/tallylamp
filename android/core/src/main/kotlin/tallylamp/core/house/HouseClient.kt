@@ -267,6 +267,13 @@ class HouseClient(
     /** Reads the provider's lists and guide anew. */
     suspend fun refresh(): Answer<Unit> = tell("POST", null, "house", "refresh")
     suspend fun guides(): Answer<Guides> = get(Guides.serializer(), "guides")
+
+    /** [GuideRequest.on] and [GuideRequest.name]: what is left out stays as it is. A new one, by its address or from the offers, is for a phone. */
+    suspend fun saveGuide(id: String, change: GuideRequest): Answer<Guides> = send(Guides.serializer(), "PUT", body(GuideRequest.serializer(), change), "guides", id)
+
+    /** Its server is asked now, at most every ten minutes. */
+    suspend fun checkGuide(id: String): Answer<Guides> = send(Guides.serializer(), "POST", null, "guides", id, "check")
+    suspend fun removeGuide(id: String): Answer<Unit> = tell("DELETE", null, "guides", id)
     suspend fun lineLog(before: Long = 0): Answer<LineLog> = get(LineLog.serializer(), "line", "log", query = mapOf("before" to before))
 
     // ---- addresses ----

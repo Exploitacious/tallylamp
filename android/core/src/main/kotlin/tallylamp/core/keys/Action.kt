@@ -33,6 +33,7 @@ enum class Action(
     MOVE_DOWN("move.down", "Down", repeats = true),
     MOVE_LEFT("move.left", "Left", repeats = true),
     MOVE_RIGHT("move.right", "Right", repeats = true),
+    FIRST("move.first", "To the first one"),
     SELECT("select", "Choose"),
     OPTIONS("options", "Options for what is chosen"),
     BACK("back", "Go back", back = true),

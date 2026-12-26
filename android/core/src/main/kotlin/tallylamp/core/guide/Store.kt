@@ -112,6 +112,9 @@ class GuideStore(
 
     var onChange: (() -> Unit)? = null
 
+    /** The list goes round: near one end the other one is asked for as well, so that it is there when somebody goes over. */
+    var around = false
+
     val pageCount: Int get() = held
     val asking: Int get() = flights.size
 
@@ -274,6 +277,8 @@ class GuideStore(
         if (dx < 0) add(row0, row1, t0 - wide, t0, 1)
         add(row0 - tall, row1 + tall, t0, t1, 2)
         add(row0, row1, t0 - wide / 2, t1 + wide, 2)
+        if (around && row0 < tall) add(total - tall, total, t0, t1, 3)
+        if (around && row1 + tall > total) add(0, tall, t0, t1, 3)
         return out
     }
 

@@ -108,7 +108,15 @@ class EveningTest {
         Hands.until("the guide") { tv.pages.top == Page.Guide }
         val small = Hands.shot("07-guide")
         assertTrue("the picture is in its corner", Hands.colors(small, 0.66, 0.08, 0.95, 0.34) > 25)
-        assertTrue("and nowhere else", Hands.colors(small, 0.05, 0.5, 0.95, 0.95) < 6)
+        val below = { b: android.graphics.Bitmap -> b.copy(android.graphics.Bitmap.Config.ARGB_8888, false).let { s -> (0 until 400).map { s.getPixel(s.width * (5 + it % 20 * 4) / 100, s.height * (50 + it / 20 * 2) / 100) } } }
+        // The grid comes with its logos, and then it stands still, which no part of a video does.
+        var last = below(small)
+        val still = (0 until 8).any {
+            Thread.sleep(700)
+            val now = below(Hands.shot("07-guide-a-moment-later"))
+            (last.zip(now).count { (x, y) -> x != y } < 20).also { last = now }
+        }
+        assertTrue("and nowhere else: the grid under it stands still", still)
         assertEquals("it never stopped", Phase.PLAYING, Hands.onMain { state.phase })
         val shownBefore = tv.player.state.value.picture.shown
         Thread.sleep(1000)

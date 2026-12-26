@@ -62,6 +62,15 @@ object Hands {
     fun find(what: Regex): String? = what.find(words)?.value
     fun focusOn(what: String, ms: Long = 5000) = wait({ "$what has focus, and not \"$focused\"" }, ms) { Regex("(^| )${Regex.escape(what)}( |$)").containsMatchIn(focused) }
 
+    /** Down through a menu until this has focus. */
+    fun walkTo(what: String, most: Int = 40) {
+        for (n in 0 until most) {
+            if (what in focused) return
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+        }
+        throw AssertionError("$what is nowhere in this menu, where \"$focused\" has focus")
+    }
+
     private fun wait(what: () -> String, ms: Long, ok: () -> Boolean) {
         val end = SystemClock.elapsedRealtime() + ms
         while (!ok()) {
@@ -94,6 +103,12 @@ object Hands {
         val it = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no picture of the screen" }
         File(shots, "$name.png").outputStream().use { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }
         return it
+    }
+
+    /** The same once the screen has stopped changing but for a video, which a slow emulator needs longer for than what moves on it. */
+    fun picture(name: String): Bitmap {
+        SystemClock.sleep(900)
+        return shot(name)
     }
 
     /** How many different colors a part of the screen has, in shares of it from 0 to 1: one for a flat page, many for a video. */
