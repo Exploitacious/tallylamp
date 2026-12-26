@@ -40,7 +40,7 @@ type Facts struct {
 // Ear is what listening and looking found. All empty: it could not tell.
 type Ear struct {
 	Heard string `json:"heard,omitempty"` // the language that is spoken
-	Sure  bool   `json:"sure,omitempty"`  // heard clearly at two places or more, whose pictures were seen too
+	Sure  bool   `json:"sure,omitempty"`  // heard clearly often enough to count, at places whose pictures were seen too
 	Shown string `json:"shown,omitempty"` // the language of subtitles burned into the picture
 	Text  bool   `json:"text,omitempty"`  // something else is written there, which may be subtitles
 	Bytes int64  `json:"bytes,omitempty"` // of the file that was listened to: another file, other findings

@@ -183,8 +183,8 @@ by ffmpeg over loopback, fetching only what they need; it is as modest as a glan
 middle. A viewer who comes meanwhile gets the line claimed anew in their own name. The line is given back before the recognizer runs (`internal/recognize`): `hear` names the language of the sound,
 tesseract reads what is bright in the pictures, both at the lowest priority. `internal/ear` judges: a language is heard when a place gives it 0.8 and no other gives the other side (theirs or not) 0.5;
 music and noise never decide; languages the model confuses count as one, and are theirs when any of them is; at least four very common English words in two pictures that do not say the same are
-subtitles burned in. While that is unclear it takes two more places, at 50% and 65%: also where a film made in another language was heard in theirs at one place only, and where something is written
-that is not yet subtitles they read. After four it stays unknown for half a year. What it found is kept in the copy's facts beside what the header says (`Facts.Ear`), and goes when the file changes.
+subtitles burned in. Two places are enough when they say that the household can follow it. Otherwise it takes two more, at 50% and 65%: a show that speaks two languages may have theirs only there. Another language counts
+against a film when at least three of the four heard it and none heard theirs. What stays unknown after four is left for half a year. What it found is kept in the copy's facts beside what the header says (`Facts.Ear`), and goes when the file changes.
 The recognizer failing three times in a row turns listening off until the next start, and so does a processor without AVX2 or a server without the programs; Settings says so.
 
 **What somebody likes** (`internal/taste`). Every film and show they watched, saved, marked or judged is one seed with a weight: a film to its end 1, one saved 0.8, "more like this" 1.5, "not for me" -2.
@@ -293,7 +293,7 @@ kind to a language, from Wikidata, renewed with `make origins`. Works that share
 
 `copies.Follow` puts together the label, that language and the facts, and says of a title whether somebody hears it in a language of theirs, can read it, is lost, or whether nobody knows. The header of a
 file beats every label, and where it names no language what the house heard and saw counts too: heard in theirs is heard, subtitles seen in the picture are readable, and lost needs another language heard
-clearly at two places or more with nothing written there, one sound track and a household that reads English, since only English can be read. The sentence says how it is known ("Korean, by the sound of it,
+clearly at three of four places with nothing written there, one sound track and a household that reads English, since only English can be read. The sentence says how it is known ("Korean, by the sound of it,
 with English subtitles in the picture"). The best copy counts, and what was made in their language is never lost. Which copy plays goes by the same (`copies.Order`), and a later episode of a show by what
 was heard in the first of its row. `catalog.Formats` keeps the answers for a wall as sets of places, and `Prefs.Follow` says which set the lists leave out. What is left out is counted and one press away,
 and nothing that a person saved, watched or marked is ever left out.

@@ -18,7 +18,8 @@ import (
 const (
 	Clear        = 0.8 // a window that gives a language this much heard it
 	Against      = 0.5 // one that gives the other side (theirs against not theirs) this much speaks against it
-	Twice        = 2   // windows that must hear the same language before it may count against a film
+	Twice        = 2   // windows that must hear a language of theirs in a film made in another: one may be a scene
+	Often        = 3   // windows of all Places that must hear another language before it may count against a film
 	Looked       = 10  // pictures of the fifteen or so of a window that make it looked at
 	Share        = 0.2 // of what its family of languages got: with less, the made one is not named for the family
 	CommonWords  = 4   // different very common English words,
@@ -93,8 +94,8 @@ func Enough(ws []Window, made string, theirs []string) bool {
 	case len(ws) < First:
 		return false
 	}
-	lang, times, sure := heard(ws, made, theirs)
-	shown, text := read(ws)
+	lang, times, _ := heard(ws, made, theirs)
+	shown, _ := read(ws)
 	switch {
 	case copies.Understood(shown, theirs): // they can follow it, whatever is spoken
 		return true
@@ -106,9 +107,8 @@ func Enough(ws []Window, made string, theirs []string) bool {
 	case !copies.Understood("en", theirs):
 		return true // only English is read, so the ear never says no to this household
 	}
-	// Another language: more places matter while it could still be all that is in the film, and
-	// while something is written that may turn out to be subtitles.
-	return sure && !text
+	// Another language: a film that speaks two may have English in the places not listened to yet.
+	return false
 }
 
 // members are the languages that count as one with a language, itself among them.
@@ -125,7 +125,8 @@ func members(code string) []string {
 func family(code string) string { return members(code)[0] }
 
 // heard is the language of the windows, "" when they do not agree or say nothing clear; how many
-// of them heard it clearly; and whether Twice of those were looked at too.
+// of them heard it clearly; and whether enough of those were looked at too: Twice for a
+// language of theirs, Often for another, which may hide the film from them.
 func heard(ws []Window, made string, theirs []string) (string, int, bool) {
 	sums := make([]map[string]float64, len(ws)) // by family
 	got := map[string]float64{}                 // by language, over all windows
@@ -187,9 +188,9 @@ func heard(ws []Window, made string, theirs []string) (string, int, bool) {
 		return false
 	}
 	type found struct {
-		family       string
-		times, twice int
-		sum          float64
+		family        string
+		times, looked int
+		sum           float64
 	}
 	by := map[string]*found{}
 	for i, w := range sums {
@@ -205,7 +206,7 @@ func heard(ws []Window, made string, theirs []string) (string, int, bool) {
 			x.times++
 			x.sum += p
 			if !ws[i].Dim && len(ws[i].Words) >= Looked {
-				x.twice++
+				x.looked++
 			}
 		}
 	}
@@ -230,7 +231,11 @@ func heard(ws []Window, made string, theirs []string) (string, int, bool) {
 	if best == nil {
 		return "", 0, false
 	}
-	return name(best.family), best.times, best.twice >= Twice
+	enough := Often
+	if mine(best.family) {
+		enough = Twice
+	}
+	return name(best.family), best.times, best.looked >= enough
 }
 
 // read says whether English subtitles are burned into the pictures, and otherwise whether

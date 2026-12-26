@@ -65,7 +65,14 @@ func TestJudge(t *testing.T) {
 		want   string
 		done   bool
 	}{
-		"two windows agree":                        {"ko", en, []string{"ko .97", "ko .91"}, "ko sure", true},
+		"two windows agree":                        {"ko", en, []string{"ko .97", "ko .91"}, "ko", false},
+		"all four agree":                           {"ko", en, []string{"ko .97", "ko .91", "ko .9", "ko .9"}, "ko sure", true},
+		"three of four":                            {"ko", en, []string{"ko .97", "ko .91", "nn .9", "ko .9"}, "ko sure", true},
+		"two of four":                              {"ko", en, []string{"ko .97", "ko .91", "nn .9", "la .9"}, "ko", true},
+		"three heard, two looked at":               {"ko", en, []string{"ko .9; -", "ko .9", "ko .9", "nn .9"}, "ko", true},
+		"a show in two languages, theirs later":    {"es", en, []string{"es .97", "es .84", "en .95", "es .9"}, "", true},
+		"and not clearly theirs":                   {"es", en, []string{"es .97", "es .84", "en .6", "es .9"}, "", true},
+		"their dub of a foreign film, twice":       {"ko", en, []string{"en .95", "en .9"}, "en sure", true},
 		"one says it, the other hears music":       {"ko", en, []string{"ko .97", "nn .4 la .3 en .1"}, "ko", false},
 		"four windows, one says it":                {"ko", en, []string{"ko .97", "nn .9", "jw .9", "haw .9"}, "ko", true},
 		"music never decides":                      {"ko", en, []string{"nn .99", "la .95"}, "", false},
@@ -80,36 +87,36 @@ func TestJudge(t *testing.T) {
 		"many small ones make the other side":      {"ko", en, []string{"en .9", "ko .2 ja .2 zh .2"}, "", false},
 		"two foreign languages are one side":       {"ko", en, []string{"ko .9", "ja .9"}, "ko", false},
 		"the made one wins among foreign ones":     {"ja", en, []string{"ko .9", "ja .9", "ko .9"}, "ja", false},
-		"Spanish with its neighbors":               {"es", en, []string{"es .5 gl .2 ca .15", "gl .9"}, "es sure", true},
-		"Catalan when it was made in it":           {"ca", en, []string{"es .5 ca .35", "ca .9"}, "ca sure", true},
-		"Galician heard in a French film":          {"fr", en, []string{"gl .85", "gl .9"}, "es sure", true},
-		"Serbo-Croatian":                           {"hr", en, []string{"sr .5 bs .4", "hr .5 sr .4"}, "hr sure", true},
-		"Danish with Norwegian":                    {"da", en, []string{"no .5 da .4", "da .9"}, "da sure", true},
+		"Spanish with its neighbors":               {"es", en, []string{"es .5 gl .2 ca .15", "gl .9"}, "es", false},
+		"Catalan when it was made in it":           {"ca", en, []string{"es .5 ca .35", "ca .9"}, "ca", false},
+		"Galician heard in a French film":          {"fr", en, []string{"gl .85", "gl .9"}, "es", false},
+		"Serbo-Croatian":                           {"hr", en, []string{"sr .5 bs .4", "hr .5 sr .4"}, "hr", false},
+		"Danish with Norwegian":                    {"da", en, []string{"no .5 da .4", "da .9"}, "da", false},
 		"Nynorsk says nothing":                     {"no", en, []string{"nn .9", "nn .9"}, "", false},
-		"Cantonese is Chinese":                     {"zh", en, []string{"yue .9", "zh .9"}, "zh sure", true},
+		"Cantonese is Chinese":                     {"zh", en, []string{"yue .9", "zh .9"}, "zh", false},
 		"theirs includes the family":               {"ko", []string{"sh"}, []string{"sr .9", "nn .9"}, "sr", false},
-		"Spanish in a Catalan film":                {"ca", en, []string{"es .99", "es .99"}, "es sure", true},
-		"Spanish in a Galician film":               {"gl", en, []string{"es .99", "es .99"}, "es sure", true},
+		"Spanish in a Catalan film":                {"ca", en, []string{"es .99", "es .99"}, "es", false},
+		"Spanish in a Galician film":               {"gl", en, []string{"es .99", "es .99"}, "es", false},
 		"a Catalan household hears its own":        {"ko", []string{"ca", "en"}, []string{"ca .97", "ca .9"}, "ca sure", true},
 		"a Galician household hears its own":       {"ko", []string{"gl", "en"}, []string{"gl .97", "gl .9"}, "gl sure", true},
 		"a Danish dub heard as Norwegian":          {"ko", []string{"da", "en"}, []string{"no .9 da .08", "no .9 da .08"}, "da sure", true},
 		"Urdu heard as Hindi":                      {"ko", []string{"ur", "en"}, []string{"hi .95 ur .03", "hi .9"}, "ur sure", true},
 		"Slovak heard as Czech":                    {"ko", []string{"sk", "en"}, []string{"cs .85 sk .12", "cs .9"}, "sk sure", true},
-		"a made language with no real share":       {"da", en, []string{"no .9 da .08", "no .9"}, "no sure", true},
+		"a made language with no real share":       {"da", en, []string{"no .9 da .08", "no .9"}, "no", false},
 		"not looked at":                            {"ko", en, []string{"ko .9; -", "ko .9"}, "ko", false},
 		"English subtitles":                        {"ko", en, []string{"ko .9; " + subs, "nn .9"}, "ko shown en", true},
 		"English subtitles and no language":        {"ko", en, []string{"nn .9; " + subs, "la .9"}, "shown en", true},
-		"words in one picture only":                {"ko", en, []string{"ko .9; What are you doing here", "ko .9"}, "ko sure text", false},
+		"words in one picture only":                {"ko", en, []string{"ko .9; What are you doing here", "ko .9"}, "ko text", false},
 		"one line at one of two places":            {"ko", en, []string{"ko .97; Where are we going?", "ko .4"}, "ko text", false},
 		"and the subtitles at the later ones":      {"ko", en, []string{"ko .97; Where are we going?", "ko .4", "ko .97; What did you do?|I don't know.", "ko .97; Are you sure about that?|We have to go."}, "ko sure shown en", true},
-		"a banner":                                 {"ko", en, []string{"ko .97; YOU CAN GET IT NOW|YOU CAN GET IT NOW", "ko .97; YOU CAN GET IT NOW"}, "ko sure text", false},
-		"a banner read in part":                    {"ko", en, []string{"ko .97; YOU CAN GET IT NOW|YOU CAN GET NOW", "ko .97; CAN GET IT"}, "ko sure text", false},
+		"a banner":                                 {"ko", en, []string{"ko .97; YOU CAN GET IT NOW|YOU CAN GET IT NOW", "ko .97; YOU CAN GET IT NOW"}, "ko text", false},
+		"a banner read in part":                    {"ko", en, []string{"ko .97; YOU CAN GET IT NOW|YOU CAN GET NOW", "ko .97; CAN GET IT"}, "ko text", false},
 		"English subtitles for who reads none":     {"ko", []string{"de"}, []string{"nn .7; What are you doing?|I don't know.", "la .4"}, "shown en", false},
 		"the dub is at the later places":           {"ko", []string{"de"}, []string{"nn .7; What are you doing?|I don't know.", "la .4", "de .97", "de .97"}, "de sure shown en", true},
-		"four words, one of them in two pictures":  {"ko", en, []string{"ko .9; you you you|you", "ko .9"}, "ko sure", true},
-		"other words":                              {"ko", en, []string{"ko .9; Wo bist du gewesen?", "ko .9"}, "ko sure text", false},
-		"a title card":                             {"ko", en, []string{"ko .9; EPISODE TEARS", "ko .9"}, "ko sure text", false},
-		"specks of noise":                          {"ko", en, []string{"ko .9; 8680 K ||= 4|rp", "ko .9; E' - BAS"}, "ko sure", true},
+		"four words, one of them in two pictures":  {"ko", en, []string{"ko .9; you you you|you", "ko .9"}, "ko", false},
+		"other words":                              {"ko", en, []string{"ko .9; Wo bist du gewesen?", "ko .9"}, "ko text", false},
+		"a title card":                             {"ko", en, []string{"ko .9; EPISODE TEARS", "ko .9"}, "ko text", false},
+		"specks of noise":                          {"ko", en, []string{"ko .9; 8680 K ||= 4|rp", "ko .9; E' - BAS"}, "ko", false},
 		"one window, something written":            {"ko", en, []string{"ko .9; tavern closed", "nn .5"}, "ko text", false},
 		"a household without English":              {"ko", []string{"de"}, []string{"ko .9", "nn .5"}, "ko", true},
 	} {
@@ -141,10 +148,10 @@ func TestUnsureWordsAndDimPictures(t *testing.T) {
 			ws[0].Words[i][k].Sure = Confidence
 		}
 	}
-	if got := words(Judge(ws, "ko", []string{"en"})); got != "ko sure" {
+	if got := words(Judge(ws, "ko", []string{"en"})); got != "ko" {
 		t.Errorf("unsure words: %q", got)
 	}
-	ws = windows(t, "ko .9", "ko .9")
+	ws = windows(t, "ko .9", "ko .9", "ko .9", "nn .9")
 	ws[1].Dim = true
 	if got := words(Judge(ws, "ko", []string{"en"})); got != "ko" {
 		t.Errorf("dim pictures: %q", got)

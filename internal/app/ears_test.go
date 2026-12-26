@@ -168,12 +168,12 @@ func TestListeningAtNight(t *testing.T) {
 	if e := h.ears[row(0)]; e.Heard != "ko" || !e.Sure || e.Bytes != 1000 {
 		t.Errorf("heard %+v", e)
 	}
-	if got := h.places[0]; !slices.Equal(got, ear.Places[:2]) {
-		t.Errorf("places %v", got)
+	if got := h.places[0]; !slices.Equal(got, ear.Places) {
+		t.Errorf("places %v: a film is not given up before all of them were heard", got)
 	}
 	// The next night goes on with those that were not heard.
 	h.night()
-	if len(h.listens) != 2*listenMost || len(h.places[0]) != 2 {
+	if len(h.listens) != 2*listenMost || len(h.places[0]) != 4 {
 		t.Errorf("%d listens after two nights", len(h.listens))
 	}
 }
@@ -200,7 +200,7 @@ func TestFourPlacesAtMost(t *testing.T) {
 	h := newHall(t, 3)
 	h.spoken = func(n, k int) string {
 		switch {
-		case n == 1 && k >= 2: // clear only at the later places
+		case n == 1 && k >= 1: // clear at all places but the first
 			return "ko"
 		case n == 2 && k == 0: // one clear window of a foreign language is not enough to say
 			return "ko"

@@ -114,7 +114,8 @@ Connection, under "What is in the files":
 
 Many files do not say which language is spoken in them. With "Learn more about movies and shows" on (Settings, Storage
 and recording), and unless movies are never brought in ahead, the server listens to those at night, from one to seven,
-when nobody watches: half a minute at two places of a movie, a few more while that is unclear, at most 80 movies a night.
+when nobody watches: half a minute at two places of a movie, at four before it says that you cannot follow it, at most 80 movies a
+night.
 It also looks at the lower part of the picture for subtitles that are burned in. Whoever wants to watch gets the line at
 once, and nothing that was fetched for it stays on the disk. Nothing leaves your house: the recognizers run on your server.
 

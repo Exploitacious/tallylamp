@@ -60,7 +60,7 @@ export interface Facts {
  */
 export interface Ear {
   heard?: string; // the language that is spoken
-  sure?: boolean; // heard clearly at two places or more, whose pictures were seen too
+  sure?: boolean; // heard clearly often enough to count, at places whose pictures were seen too
   shown?: string; // the language of subtitles burned into the picture
   text?: boolean; // something else is written there, which may be subtitles
   bytes?: number /* int64 */; // of the file that was listened to: another file, other findings

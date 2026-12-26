@@ -138,7 +138,7 @@ anybody.
 
 Background work asks for the line like everybody else and is refused outside the hours of `House.fetchFrom` and `fetchTo`, unless the TV rule is known to work.
 
-At night the house also opens films by itself: a glance reads the header of one, and a listen takes half a minute of sound and some pictures at two places of one whose sound has no
+At night the house also opens films by itself: a glance reads the header of one, and a listen takes half a minute of sound and some pictures at two or four places of one whose sound has no
 name. Both are background work of the lowest kind: they claim the line as a film brought in ahead does, are in no log, end at once when anybody wants the line or the film, and keep
 nothing. Who presses play on that very film gets the line claimed anew in their own name, so that they are asked about like anybody who watches. A listen gives the line back before the
 recognizer runs, and never holds it past seven.

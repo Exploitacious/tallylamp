@@ -15,7 +15,8 @@ import (
 // Listening. A header often names no language for a film's only sound, and then nobody can say
 // whether this household can follow it. So the night job also listens: it takes the sound and
 // pictures of two places of such a film, gives the line back, and only then asks the recognizer what
-// is spoken and what is written there; while that is unclear it does so with two more places
+// is spoken and what is written there. While that is unclear, and before another language may count
+// against the film, it does so with two more places
 // (internal/ear). It goes by the same switch as the glances, and only where the server has
 // the programs for it (internal/recognize).
 
