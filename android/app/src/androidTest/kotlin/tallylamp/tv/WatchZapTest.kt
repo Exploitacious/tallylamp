@@ -215,7 +215,7 @@ class WatchZapTest {
         Evening.alone()
         Hands.press(KEYCODE_DPAD_LEFT)
         Hands.until("the channel list") { desk.list != null }
-        Hands.focusOn(a.title)
+        Hands.until("on the channel that is on") { tallylamp.tv.guide.GuideDesk.now?.grid?.channel?.key == a.key }
         Hands.shot("z15-list")
         Hands.press(KEYCODE_BACK)
         assertNull(desk.list)

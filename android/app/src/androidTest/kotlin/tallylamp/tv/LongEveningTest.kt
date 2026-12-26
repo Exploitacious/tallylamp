@@ -208,8 +208,15 @@ class LongEveningTest {
         val p = Hands.onMain { guide.grid.here.program!! }
         menu()
         Hands.focusOn("Watch from the start")
-        Hands.sees("Keep it as a recording")
         Hands.shot("long-11-from-yesterday")
+        press(KEYCODE_DPAD_DOWN)
+        Hands.focusOn("Keep it as a recording")
+        ok()
+        Hands.sees("${p.title} ")
+        Hands.eventually("the house fetches it from the archive") { runBlocking { (Evening.phone.recordings() as Good).value }.any { it.channel == c.key && it.start <= p.start && it.stop >= p.stop } }
+        Hands.shot("long-11-kept")
+        menu()
+        Hands.focusOn("Watch from the start")
         ok()
         at(Page.Watching)
         Hands.until("it plays from its start", 60_000) { state.phase == Phase.PLAYING && state.session?.key == c.key && state.target?.start == p.start }
@@ -251,8 +258,9 @@ class LongEveningTest {
         back()
         Hands.until("the bar again") { !tv.sheets.any }
         Evening.alone()
-        Hands.onMain { hub.tuner.seek(600.0) }
-        Hands.until("further on", 60_000) { state.phase == Phase.PLAYING && state.place.at > 602 }
+        val there = Hands.onMain { state.place.duration } / 3
+        Hands.onMain { hub.tuner.seek(there) }
+        Hands.until("further on", 60_000) { state.phase == Phase.PLAYING && state.place.at > there + 2 }
         Thread.sleep(6500)
         Hands.shot("long-14-subtitles")
         assertEquals("a film leads back to its page", Running.TITLE, tv.running)
@@ -297,6 +305,13 @@ class LongEveningTest {
         Hands.shot("long-17-next")
         ok()
         Evening.plays("the button does the same", second)
+        // Up and Down skip too, for whoever wants that.
+        Hands.onMain { tv.settings.choose(All.Remote.upDown, true) }
+        Evening.alone()
+        val from = Hands.onMain { state.place.at }
+        press(KEYCODE_DPAD_UP)
+        Hands.until("Up skips ahead") { state.place.at > from + 15 }
+        Hands.onMain { tv.settings.choose(All.Remote.upDown, false) }
         Evening.alone()
         back()
         at(Page.Title(first.substringBefore('/')))
@@ -314,10 +329,10 @@ class LongEveningTest {
         Hands.onMain { tallylamp.tv.cards.Acts(tv, hub).menu(a.copy(on = hub.lineup.value!![a.key]!!.on)) }
         Hands.focusOn("Watch")
         val there = lines()
-        assertTrue("a channel can be kept, put in lists and started with from a search too: $there", listOf("All its programs", "Put it in a list", "Other versions", "Start with this channel", "Hide this channel").all { l -> there.any { l in it } })
+        assertTrue("a channel can be kept, put in lists and started with from a search too: $there", listOf("favorites", "Record", "All its programs", "Put it in a list", "Other versions", "Start with this channel", "Hide this channel").all { l -> there.any { l in it } })
         while ("All its programs" !in Hands.focused) press(KEYCODE_DPAD_UP)
         ok()
-        Hands.focusOn("On now")
+        Hands.until("what is on has the ring") { "On now," in Hands.focused }
         Hands.shot("long-20-all-its-programs")
         press(KEYCODE_DPAD_DOWN)
         ok()
@@ -412,6 +427,8 @@ class LongEveningTest {
         ok()
         Hands.sees("PIN")
         press(*"1357".map { android.view.KeyEvent.KEYCODE_0 + (it - '0') }.toIntArray())
+        Hands.focusOn("Done")
+        ok()
         Hands.until("Ada is here") { hub.boot.value?.profile?.name == "Ada" }
         Hands.until("with nothing of Sam's") { tv.keeping.told.isEmpty() }
         Hands.until("somewhere to be") { !tv.pages.top.gate }
@@ -423,5 +440,87 @@ class LongEveningTest {
         ok()
         Hands.until("and Sam again") { hub.boot.value?.profile?.name == sam }
         Hands.until("with what Sam wanted to be told") { tv.keeping.told.size == mine }
+    }
+
+    /** Switches of the settings page whose effect is on pages of others: each is turned and looked at. */
+    @Test
+    fun m_whatOtherPagesRead() {
+        Evening.begins()
+        val (a, b, c) = Evening.channels
+        Hands.onMain { tv.settings.change { it.with(All.Banner.recents, 3).with(All.Banner.recentAfter, 5) } }
+        for (x in listOf(a, b, c, Evening.channels[3], Evening.channels[4])) {
+            Evening.watch(x)
+            Hands.until("${x.title} counts") { state.recents.any { it.key == x.key } }
+        }
+        Evening.alone()
+        ok()
+        assertEquals("three of them", 3, Hands.onMain { tv.watch.recents(state).count { it is tallylamp.tv.watch.RecentTile.Of } })
+        Hands.shot("long-30-three-recents")
+        Evening.alone()
+        toGuide()
+        for (o in tallylamp.core.settings.Order.entries) {
+            Hands.onMain { tv.settings.choose(All.Channels.order, o) }
+            Hands.until("rows, ${o.label}") { guide.grid.listings.total > 20 && guide.grid.listings.channel(0) != null && guide.grid.listings.channel(5) != null }
+        }
+        Hands.onMain { tv.settings.change { it.with(All.Titles.rows, 2).with(All.Titles.ratings, false).with(All.Titles.marks, false) } }
+        Hands.onMain { tv.open(Page.Movies) }
+        at(Page.Movies)
+        Thread.sleep(1500)
+        Hands.shot("long-31-two-rows-of-posters")
+        Hands.onMain { tv.settings.change { tallylamp.core.settings.Settings().with(All.Look.text, tallylamp.core.settings.Size.LARGE).with(All.Look.over, tallylamp.core.settings.SeeThrough.MOST).with(All.Look.still, true) } }
+        for ((n, p) in listOf(Page.Home, Page.Movies, Page.Guide, Page.Recordings, Page.MyList).withIndex()) {
+            Hands.onMain { tv.open(p) }
+            Thread.sleep(1500)
+            Hands.shot("long-32-large-words-$n")
+        }
+        Evening.watch(a)
+        press(KEYCODE_DPAD_LEFT)
+        Thread.sleep(500)
+        Hands.shot("long-33-see-through")
+        back()
+        Hands.onMain { tv.settings.change { tallylamp.core.settings.Settings() } }
+    }
+
+    @Test
+    fun n_aChild() {
+        Evening.begins()
+        val pip = runBlocking {
+            Evening.phoneIs("Ada", "1357")
+            // Where a child watches, every grown-up has a PIN.
+            val all = (Evening.phone.boot() as Good).value.profiles
+            all.first { it.name == sam }.let { s -> check(Evening.phone.savePerson(s.id, tallylamp.core.wire.ProfileRequest(sam, "adult", s.color, pin = "2468")) is Good) }
+            all.firstOrNull { it.name == "Pip" } ?: (Evening.phone.addPerson(tallylamp.core.wire.ProfileRequest(name = "Pip", kind = "kid", color = "kids")) as Good).value
+        }
+        Hands.until("the house has said it") { hub.boot.value!!.profiles.any { it.id == pip.id } }
+        Hands.onMain { tv.open(Page.People) }
+        Hands.sees("Pip")
+        Hands.walk(KEYCODE_DPAD_RIGHT, "Pip", most = 4)
+        Hands.shot("long-34-three-faces")
+        ok()
+        Hands.until("Pip is here") { hub.boot.value?.profile?.name == "Pip" && !tv.pages.top.gate }
+        toGuide()
+        Thread.sleep(1500)
+        Hands.shot("long-35-the-guide-of-a-child")
+        menu()
+        val all = lines()
+        assertTrue("a child records nothing: $all", all.none { "ecord" in it })
+        assertTrue("and leaves the guides of the house alone: $all", all.none { "Where its programs come from" in it || "Program guides" in it })
+        Hands.shot("long-36-menu-of-a-child")
+        back()
+        press(KEYCODE_MEDIA_RECORD)
+        Hands.sees("grown-up")
+        Hands.onMain { tv.open(Page.Settings()) }
+        Hands.focusOn("This TV")
+        assertFalse("nor is there a House to settle", "House" in Hands.words.split(" | "))
+        Hands.shot("long-37-settings-of-a-child")
+        Hands.onMain { tv.open(Page.People) }
+        Hands.sees("Who's watching?")
+        Hands.walk(KEYCODE_DPAD_LEFT, sam, most = 4)
+        ok()
+        Hands.sees("PIN of Sam")
+        press(*"2468".map { android.view.KeyEvent.KEYCODE_0 + (it - '0') }.toIntArray())
+        Hands.focusOn("Done")
+        ok()
+        Hands.until("Sam again") { hub.boot.value?.profile?.name == sam }
     }
 }

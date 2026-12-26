@@ -112,7 +112,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
                 val running = marks and Marks.RUNNING != 0
                 if (running) drawCircle(tones.lamp, r, Offset(x + r, y + high / 2)) else drawCircle(tones.lamp, r - ring.width / 2, Offset(x + r, y + high / 2), style = ring)
                 x += 2 * r + 6.dp.toPx()
-                val word = if (running) "Recording" else "Will be recorded"
+                val word = if (running) "Recording" else ahead(desk)
                 x += line(texts.get(word, whose, word, width), x, y + (high - lineHeight) / 2, tones.ink1) + 12.dp.toPx()
             }
             if (marks and Marks.REMIND != 0) {
@@ -151,7 +151,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         val marks = desk.marks.of(c.key, cell.start, cell.stop)
         return listOf(
             desk.group.name, c.name + if (c.favorite) ", favorite" else "", p.title, words.whenOf(cell.start, cell.stop, now), Say.left(cell.start, cell.stop, now), p.facts,
-            if (marks and Marks.RUNNING != 0) "Recording" else if (marks and Marks.RECORD != 0) "Will be recorded" else "", if (marks and Marks.REMIND != 0) REMINDER else "", desk.detailHere()?.desc.orEmpty(),
+            if (marks and Marks.RUNNING != 0) "Recording" else if (marks and Marks.RECORD != 0) ahead(desk) else "", if (marks and Marks.REMIND != 0) REMINDER else "", desk.detailHere()?.desc.orEmpty(),
         ).filter { it.isNotEmpty() }.joinToString(". ")
     }
 
@@ -161,4 +161,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
 }
 
 /** A channel of the list with what is on, for the lists over the picture too. */
-internal fun saysOf(c: ChannelRow, p: Program?): String = if (p == null) c.name else "${c.name}, ${p.title}"
+internal fun saysOf(c: ChannelRow, p: Program?): String = if (p == null) c.name else "${c.name}, ${p.title
+    /** What is over already is fetched from the archive of its channel. */
+    private fun ahead(desk: GuideDesk) = if (desk.grid.here.stop <= desk.now()) "Will be kept" else "Will be recorded"
+}

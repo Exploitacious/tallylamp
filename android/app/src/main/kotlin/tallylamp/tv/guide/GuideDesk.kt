@@ -413,7 +413,9 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     /** What is on, or whatever program somebody is on: as the record key does everywhere. */
     private fun record() {
         val c = channel ?: return
-        tv.keeping.press(c.card(), program?.wire())
+        val p = program
+        // What is over is fetched from the archive of its channel, as long as that has it.
+        if (p != null && p.stop <= now() && room.grownUp && keeps(c, p, detailHere())) tv.keeping.record(c.key, p.start, p.stop, p.title) else tv.keeping.press(c.card(), p?.wire())
     }
 
     private fun remind() {

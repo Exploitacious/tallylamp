@@ -112,6 +112,7 @@ fun Entry(
 fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boolean = false) {
     var pin by remember(wrong, title) { mutableStateOf("") }
     val space = look.space
+    val memory = LocalFocusMemory.current
     fun digit(d: Char) {
         if (busy || pin.length >= 8) return
         pin += d
@@ -124,7 +125,10 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
                 in 144..153 -> '0' + (code - 144) // and those of a number pad
                 else -> return@onPreviewKeyEvent false
             }
-            if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) digit(d)
+            if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
+                digit(d)
+                if (pin.length >= 4) memory?.go("pin/>") // whoever has digits on the remote has only OK left to press
+            }
             true
         },
         Arrangement.spacedBy(space.s16), Alignment.CenterHorizontally,

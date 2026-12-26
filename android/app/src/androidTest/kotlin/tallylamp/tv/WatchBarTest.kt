@@ -186,7 +186,7 @@ class WatchBarTest {
         Hands.shot("b14-screens")
         Evening.shut()
 
-        opens("record", "From now on")
+        opens("record", "Two hours from now")
         Hands.shot("b15-record")
         Evening.shut()
 
@@ -232,8 +232,8 @@ class WatchBarTest {
 
     @Test
     fun g_recordingWhatIsOn() {
-        opens("record", "From now on")
-        Hands.focusOn("This program")
+        opens("record", "Two hours from now")
+        Hands.sees("with what is here of it already")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("it is recorded", 40_000) { desk.records(a.key)?.state == "recording" }
         Hands.until("the sheet has gone") { !tv.sheets.any }
@@ -242,8 +242,10 @@ class WatchBarTest {
         Hands.sees("REC")
         Hands.shot("b20-recording")
         Hands.press(KEYCODE_BACK)
+        // What runs is asked about, and the first answer lets it go on.
         opens("record", "Stop recording")
-        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.focusOn("Go on recording")
+        Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.until("and ended", 40_000) { desk.records(a.key) == null }
         assertEquals("the channel plays on", a.key to Phase.PLAYING, state.card?.key to state.phase)
     }

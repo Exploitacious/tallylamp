@@ -174,7 +174,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         tuner.settings = TuneSettings(
             quality = s[All.Picture.quality].id,
             countsAfter = s[All.Banner.recentAfter].seconds,
-            recents = s[All.Banner.recents],
+            recents = s[All.Banner.recents] + 1, // the one that is on is among them, and not in the row
             still = s[All.ThisTv.still].takeIf { it >= 0 },
         )
         val order = lists.value?.scope?.let(::sortOf) ?: return

@@ -47,6 +47,7 @@ import tallylamp.core.wire.Scope
 import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.iconOf
+import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
@@ -225,7 +226,11 @@ fun ProgramsSheet(at: Where, c: ChannelRow) {
                         ListRow(
                             p.title, { at.press(row, p) }, Modifier.focusName("p/${p.start}", begins = i == here),
                             listOf(if (on) "On now, ${Say.left(p.stop - now)}" else words.range(p.start, p.stop), p.facts).filter { w -> w.isNotEmpty() }.joinToString(", "),
-                            { at.sheet("menu") { GuideMenu(at, row, p) } }, if (at.tv.keeping.isTold(Marks.key(c.key, p.start))) Icon.BELL_ON else if (at.room.marks.recording(c.key, p.start, p.stop) != null) Icon.RECORD else null,
+                            { at.sheet("menu") { GuideMenu(at, row, p) } },
+                            after = { ink ->
+                                if (at.tv.keeping.isTold(Marks.key(c.key, p.start))) Drawing(Icon.BELL_ON, size = 14.dp, color = ink)
+                                if (at.room.marks.recording(c.key, p.start, p.stop) != null) Drawing(Icon.RECORD, size = 14.dp, color = ink)
+                            },
                         )
                     }
                 }

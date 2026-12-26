@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +48,7 @@ import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Entry
+import tallylamp.tv.kit.FocusMemory
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.LocalFocusMemory
@@ -129,6 +131,13 @@ internal fun Dial(title: String, kind: Kind.Number, value: (Settings) -> Int, fi
     Words("Left and Right change it, held they go faster. OK when it is right.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 2)
 }
 
+/** What is carried has moved under the finger, and focus goes with it. A list keeps the line at its top in place, which would hide what stands before that one now. */
+private suspend fun LazyListState.follows(memory: FocusMemory?, name: String, at: Int) {
+    if (at <= firstVisibleItemIndex) scrollToItem((at - 1).coerceAtLeast(0))
+    withFrameNanos { }
+    memory?.go("in/$name")
+}
+
 /**
  * What somebody understands, in the order of their liking. OK takes a language in or out; with Right it is picked up, Up and Down carry it, and OK puts it down.
  */
@@ -142,14 +151,10 @@ internal fun Languages(desk: Desk, onChange: (List<String>) -> Unit) {
     var carried by remember { mutableStateOf<String?>(null) }
     InsideHead("My languages", "The first is what sound begins with. Right picks one up, to move it.")
     Begins("in/${all.first()}")
-    LaunchedEffect(mine) {
-        carried?.let { c -> // it moved under the finger, and focus goes with it
-            withFrameNanos { }
-            memory?.go("in/$c")
-        }
-    }
+    val list = rememberLazyListState()
+    LaunchedEffect(mine) { carried?.let { c -> list.follows(memory, c, mine.indexOf(c)) } }
     androidx.activity.compose.BackHandler(carried != null) { carried = null }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = look.space.gutterY)) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = look.space.gutterY)) {
         itemsIndexed(all, { _, l -> l }) { i, l ->
             val on = l in mine
             ListRow(
@@ -190,14 +195,10 @@ internal fun Ordered(title: String, all: List<Pair<String, String>>, on: (String
     InsideHead(title, "OK takes one in or out. Right picks it up, to move it.")
     all.firstOrNull()?.let { Begins("in/${it.first}") }
     val ids = all.map { it.first }
-    LaunchedEffect(ids) {
-        carried?.let { c -> // it moved under the finger, and focus goes with it
-            withFrameNanos { }
-            memory?.go("in/$c")
-        }
-    }
+    val list = rememberLazyListState()
+    LaunchedEffect(ids) { carried?.let { c -> list.follows(memory, c, ids.indexOf(c)) } }
     androidx.activity.compose.BackHandler(carried != null) { carried = null }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = look.space.gutterY)) {
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = look.space.gutterY)) {
         itemsIndexed(all, { _, l -> l.first }) { i, (id, name) ->
             ListRow(
                 name, { if (carried != null) carried = null else onTurn(id) },

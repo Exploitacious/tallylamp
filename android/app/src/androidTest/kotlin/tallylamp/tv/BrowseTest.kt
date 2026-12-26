@@ -589,7 +589,7 @@ class BrowseTest {
         on("Watch")
         Hands.walk(KEYCODE_DPAD_DOWN, "All its programs")
         ok()
-        Hands.focusOn("On now")
+        Hands.until("what is on has the ring") { "On now," in Hands.focused }
         Hands.shot("channel-2-later")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         ok()

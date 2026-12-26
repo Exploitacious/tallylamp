@@ -247,15 +247,15 @@ class GuideOnTvTest {
         Hands.picture("guide-13-about")
         press(KEYCODE_BACK)
         press(KEYCODE_MEDIA_RECORD)
-        Hands.focusOn("This program")
-        Hands.sees("Every new episode")
-        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
-        Hands.focusOn("Begins")
-        press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
-        Hands.sees("5 min early")
-        Hands.sees("10 min after the end")
+        // The record key asks the same here as over the picture, and another time is the form of the page of recordings, filled in.
+        Hands.sees("Every episode")
+        Hands.walkTo("Other times")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Record a time of my own")
+        Hands.sees("How long")
+        Hands.sees(c.name)
         Hands.picture("guide-14-other-times")
-        press(KEYCODE_BACK, KEYCODE_BACK)
+        press(KEYCODE_BACK)
         until("nothing over it") { !tv.sheets.any }
     }
 
@@ -282,6 +282,8 @@ class GuideOnTvTest {
         assertEquals(Page.Guide, tv.pages.top)
         press(KEYCODE_DPAD_CENTER)
         e.at(Page.Watching)
+        press(KEYCODE_BACK)
+        until("Back leads from the past to what is on now first", 60_000) { e.state.phase == Phase.PLAYING && e.state.place.live?.ends == 0L }
         press(KEYCODE_BACK)
         e.at(Page.Guide)
 

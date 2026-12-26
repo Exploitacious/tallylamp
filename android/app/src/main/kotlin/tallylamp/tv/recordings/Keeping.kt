@@ -162,7 +162,8 @@ class Keeping(private val tv: Tv) {
         val now = System.currentTimeMillis() / 1000
         val r = if (p == null) runningOn(channel.key) else marks.recording(channel.key, p.s, p.e) ?: runningOn(channel.key)?.takeIf { p.s <= now && p.e > now }
         when {
-            r != null -> if (grown) unrecord(r) else tv.notices.say("Only grown-ups can take that back.")
+            !grown -> tv.notices.say("Recording is for grown-ups.")
+            r != null -> unrecord(r)
             p != null && p.e <= now -> tv.notices.say("${p.t} is over.")
             p == null || tv.settings.now[All.Recordings.ask] -> asksWhat(channel, p)
             else -> record(channel.key, p.s, p.e, p.t)
@@ -197,8 +198,8 @@ class Keeping(private val tv: Tv) {
         val what = when {
             everyEpisode -> "Every new episode of ${r.card.title} will be recorded."
             r.state == "done" || r.state == "partial" -> "${r.card.title} is kept."
-            r.state == "recording" -> "Recording ${r.card.title} until ${says.clock(r.stop)}."
             r.stop <= now -> "${r.card.title} will be kept."
+            r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.clock(r.stop)}."
             else -> "${r.card.title} will be recorded ${says.at(r.start, now)}."
         }
         return if (r.clash.isEmpty()) what else "$what ${r.clash}."

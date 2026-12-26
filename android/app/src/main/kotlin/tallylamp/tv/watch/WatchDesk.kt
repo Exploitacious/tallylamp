@@ -547,8 +547,8 @@ class WatchDesk(private val tv: Tv) {
     // ---- what is in the bar ----
 
     fun playKeys(s: TunerState): List<Pair<PlayKey, Boolean>> {
-        if (tv.running != Running.TITLE) return listOf(
-            PlayKey.LIVE to !s.place.newest, PlayKey.PLAY to true, PlayKey.BACK to true, PlayKey.AHEAD to !s.place.newest, PlayKey.RESTART to (s.program != null), PlayKey.RECORD to true,
+        if (tv.running != Running.TITLE) return listOfNotNull(
+            PlayKey.LIVE to !s.place.newest, PlayKey.PLAY to true, PlayKey.BACK to true, PlayKey.AHEAD to !s.place.newest, PlayKey.RESTART to (s.program != null), (PlayKey.RECORD to true).takeIf { tv.keeping.grown },
         )
         val session = s.session
         return listOfNotNull(
@@ -571,7 +571,8 @@ class WatchDesk(private val tv: Tv) {
             when (it) {
                 // ponytail: nothing shows several pictures yet; when a page does, its button comes back by taking out this line.
                 MenuButton.MULTIVIEW -> false
-                MenuButton.CHANNELS, MenuButton.FAVORITE, MenuButton.RECORD -> !title
+                MenuButton.CHANNELS, MenuButton.FAVORITE -> !title
+                MenuButton.RECORD -> !title && tv.keeping.grown
                 MenuButton.VERSIONS -> versions(s).size > 1
                 MenuButton.MOVIES, MenuButton.SHOWS -> settings[All.Titles.shown]
                 MenuButton.CORNER -> tv.player.glass?.canCorner == true
@@ -669,7 +670,7 @@ class WatchDesk(private val tv: Tv) {
 
     /** From a film to the channel that was on before it. */
     fun toTv() {
-        val channel = state.recents.firstOrNull() ?: state.previous ?: hub?.boot?.value?.recent?.firstOrNull() ?: hub?.lineup?.value?.first()
+        val channel = state.previous ?: state.recents.firstOrNull() ?: hub?.boot?.value?.recent?.firstOrNull() ?: hub?.lineup?.value?.first()
         if (channel != null) tune(channel) else tv.open(Page.Guide)
     }
 
