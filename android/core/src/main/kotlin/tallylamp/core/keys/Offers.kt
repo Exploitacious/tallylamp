@@ -33,7 +33,7 @@ val Action.offer: Offer
  */
 val IDLE_ACTIONS: Set<Action> = setOf(
     Action.LOOK_UP, Action.LOOK_DOWN, Action.TUNE, Action.VERSIONS, Action.SPEED, Action.ELSEWHERE, Action.CAPTIONS, Action.AUDIO, Action.AUDIO_DELAY, Action.PICTURE, Action.SLEEP, Action.MULTIVIEW,
-    Action.BANNER, Action.BANNER_CONTROLS, Action.DETAILS, Action.MENU, Action.RECENT, Action.CHANNELS_OVER, Action.CHANNELS_BESIDE, Action.GROUPS_OVER, Action.GROUPS_BESIDE, Action.SCHEDULE_OVER,
+    Action.BANNER, Action.CONTROLS, Action.REMIND, Action.BANNER_CONTROLS, Action.DETAILS, Action.MENU, Action.RECENT, Action.CHANNELS_OVER, Action.CHANNELS_BESIDE, Action.GROUPS_OVER, Action.GROUPS_BESIDE, Action.SCHEDULE_OVER,
     Action.SCHEDULE_BESIDE, Action.GUIDE_GROUPS_OVER, Action.GUIDE_GROUPS_BESIDE, Action.EARLIER, Action.LATER, Action.DAY_BACK, Action.DAY_AHEAD, Action.NOW, Action.PAGE_UP, Action.PAGE_DOWN,
     Action.GROUP_NEXT, Action.GROUP_BEFORE, Action.SECTIONS, Action.MOVE_UP, Action.MOVE_DOWN, Action.MOVE_LEFT, Action.MOVE_RIGHT, Action.OPTIONS,
 )

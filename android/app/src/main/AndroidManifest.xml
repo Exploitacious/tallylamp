@@ -6,6 +6,18 @@
     <!-- An update comes from the house's own server; the system asks before it is put in. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Coming to the front by itself, at the start of the box, as it wakes up and for a reminder: from Android 10 on only who may draw over other apps can. Somebody has to allow it by hand
+         (Settings, This TV). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Reminders, to the minute, and the screen on for one when somebody wants that. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- WakeWatch, which is there only while "Open when the box wakes up" is on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -33,5 +45,31 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name="tallylamp.tv.box.Starts"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- In a process of its own, which is a tenth of the app and may stay. -->
+        <service
+            android:name="tallylamp.tv.box.WakeWatch"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":wake">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Brings the TV app to the front when the box wakes up, because somebody has chosen that." />
+        </service>
+        <receiver
+            android:name="tallylamp.tv.remind.Rings"
+            android:exported="false" />
+        <service
+            android:name="tallylamp.tv.remind.LooksAgain"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

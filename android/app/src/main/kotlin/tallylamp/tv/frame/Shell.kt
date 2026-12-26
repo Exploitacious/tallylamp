@@ -34,6 +34,7 @@ import tallylamp.tv.guide.GuidePage
 import tallylamp.tv.home.HomePage
 import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.LocalGallery
+import tallylamp.tv.kit.LocalOnPage
 import tallylamp.tv.kit.NoticeHost
 import tallylamp.tv.kit.SheetHost
 import tallylamp.tv.library.MyListPage
@@ -41,7 +42,9 @@ import tallylamp.tv.look.WithLook
 import tallylamp.tv.look.look
 import tallylamp.tv.people.PairingPage
 import tallylamp.tv.people.PeoplePage
+import tallylamp.tv.recordings.RecordedPage
 import tallylamp.tv.recordings.RecordingsPage
+import tallylamp.tv.remind.ReminderHost
 import tallylamp.tv.search.SearchPage
 import tallylamp.tv.settings.SettingsPage
 import tallylamp.tv.titles.EventsPage
@@ -99,7 +102,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
     val updates by tv.updates.state.collectAsState()
     val standing = hub?.standing?.collectAsState()?.value
     val tooOld = standing == Standing.TooOld
-    val covered = tv.sheets.any || tooOld
+    val covered = tv.sheets.any || tooOld || tv.reminders.entered
     BackHandler { tv.back() }
 
     // Every page keeps its place in its lists and what had focus, also while others lie over it; a page that is not on the way back any more keeps nothing.
@@ -115,9 +118,10 @@ private fun Everything(tv: Tv, hub: Hub?) {
             FocusArea(Modifier.fillMaxSize(), active = !covered) { PageOf(top, hub) }
         }
     }
-    SheetHost(tv.sheets, focused = !tooOld)
+    CompositionLocalProvider(LocalOnPage provides (top != Page.Watching)) { SheetHost(tv.sheets, focused = !tooOld && !tv.reminders.entered) }
     if (tv.sheets.any) TakesKeys(null, Layer.SHEET) { false }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
+    if (hub != null) ReminderHost(tv, hub)
     NoticeHost(tv.notices)
     if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
     LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }
@@ -138,6 +142,7 @@ private fun PageOf(page: Page, hub: Hub?) {
             is Page.Search -> SearchPage(page.words)
             Page.MyList -> MyListPage()
             Page.Recordings -> RecordingsPage()
+            is Page.Recorded -> RecordedPage(page.show)
             is Page.Settings -> SettingsPage(page.group)
             Page.People -> PeoplePage()
             Page.Pairing -> Unit

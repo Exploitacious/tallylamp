@@ -89,6 +89,7 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
             now.value = State.Fetching(app, 0f)
             try {
                 val file = fetch(house, house.app, app)
+                context.tv.run { knows(known.copy(updating = app.versionCode)) }
                 now.value = State.Installing(app)
                 install(file)
             } catch (e: NotThatApp) {

@@ -1,0 +1,155 @@
+package tallylamp.tv
+
+import android.view.KeyEvent.*
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import tallylamp.core.house.Good
+import tallylamp.core.pages.Page
+import tallylamp.core.settings.All
+import tallylamp.core.settings.Settings
+import tallylamp.core.settings.Then
+import tallylamp.core.tune.Phase
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.ReminderRequest
+
+/** Reminders on the box: over what plays, over another app, out of sleep, and what the TV does by itself (app/evening.sh tallylamp.tv.RemindersOnTvTest). */
+class RemindersOnTvTest {
+    private val h = HouseHands.it
+    private val tv get() = h.tv
+    private val pack get() = h.app.packageName
+
+    @get:Rule
+    val sees = Hands.WhenItFails()
+
+    @Before
+    fun begin() {
+        Hands.shell("appops set $pack SYSTEM_ALERT_WINDOW allow")
+        h.begin()
+        Hands.onMain { tv.settings.change { Settings().with(All.Recordings.seconds, 20) } }
+        runBlocking { (h.phone.reminders() as Good).value.forEach { h.phone.forgetReminder(it.key) } }
+        Hands.onMain { tv.only(Page.Home) }
+    }
+
+    @After
+    fun end() = Hands.onMain { tv.settings.change { Settings() } }
+
+    /** Somebody adds it on a phone: it begins in [secs] seconds, and is told [before] minutes before that. */
+    private fun remind(c: Card, title: String, secs: Long, before: Int = 0): String {
+        val start = System.currentTimeMillis() / 1000 + secs
+        runBlocking { assertTrue(h.phone.remind("${c.key}@$start", ReminderRequest(c.key, start, title, before)) is Good) }
+        return "${c.key}@$start"
+    }
+
+    @Test
+    fun overWhatPlaysNothingIsTakenAndOneMorePressWatches() {
+        val (a, b) = h.channels
+        Hands.onMain { tv.watch(a) }
+        h.plays("a channel", a.key)
+        remind(b, "The Harbor Game", 90, before = 1)
+        Hands.until("the card", 60_000) { tv.reminders.card != null }
+        Hands.sees("The Harbor Game begins in")
+        h.shot("m-00-over-the-picture")
+        assertFalse("it takes nothing by itself", tv.reminders.entered)
+        h.ok() // may have been meant for something else
+        Hands.until("it leads to the card") { tv.reminders.entered }
+        Hands.focusOn("Watch")
+        h.shot("m-01-entered")
+        assertEquals("and changes nothing", a.key, h.state.session?.key)
+        h.goTo("When it begins", KEYCODE_DPAD_RIGHT)
+        h.ok()
+        Hands.until("gone for now") { tv.reminders.card == null }
+        Hands.until("and there again as it begins", 90_000) { tv.reminders.card != null }
+        Hands.sees("The Harbor Game begins now")
+        h.shot("m-02-begins")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        Hands.focusOn("Watch")
+        h.ok()
+        h.plays("the channel somebody was reminded of", b.key)
+        Thread.sleep(1500)
+        assertTrue("once", tv.reminders.card == null)
+    }
+
+    @Test
+    fun backSendsItAwayAndOnAPageTheArrowsLeadThere() {
+        val (a, b) = h.channels
+        Hands.onMain { tv.watch(a) }
+        h.plays("a channel", a.key)
+        remind(b, "A Very Long Name of a Documentary About the Lighthouses of the Northern Coast", 4)
+        Hands.until("the card", 30_000) { tv.reminders.card != null }
+        h.shot("m-03-long-name")
+        h.back()
+        Hands.until("Back closes it") { tv.reminders.card == null }
+        assertEquals("and nothing else", Page.Watching, tv.pages.top)
+        Hands.onMain { tv.open(Page.Settings()) }
+        Hands.focusOn("This TV")
+        remind(b, "Evening Song", 5)
+        Hands.until("another one", 30_000) { tv.reminders.card != null }
+        Hands.sees("Evening Song begins now")
+        h.shot("m-04-on-a-page")
+        assertTrue("focus stays where it was: ${Hands.focused}", "This TV" in Hands.focused)
+        for (i in 0 until 14) if (Hands.focused.trim() != "Watch" && "Not now" !in Hands.focused) Hands.press(KEYCODE_DPAD_DOWN)
+        h.goTo("Not now", KEYCODE_DPAD_RIGHT, 3)
+        h.ok()
+        Hands.until("gone") { tv.reminders.card == null }
+        assertEquals(a.key, h.state.session?.key)
+    }
+
+    @Test
+    fun byItselfTheChannelChangesAsItBegins() {
+        val (a, b) = h.channels
+        Hands.onMain { tv.settings.choose(All.Recordings.then, Then.SWITCH); tv.settings.choose(All.Recordings.seconds, 10) }
+        Hands.onMain { tv.watch(a) }
+        h.plays("a channel", a.key)
+        remind(b, "The Harbor Game", 5)
+        Hands.until("the card", 30_000) { tv.reminders.card != null }
+        Hands.sees("The channel changes by itself")
+        h.shot("m-05-by-itself")
+        h.plays("nobody said no", b.key)
+    }
+
+    @Test
+    fun overAnotherApp() {
+        val b = h.channels[1]
+        Hands.shell("am start -a android.settings.SETTINGS")
+        Hands.until("another app is in front") { !tv.isShown }
+        remind(b, "The Harbor Game", 8)
+        runBlocking { tv.reminders.looksAgain() } // what the box does every half hour
+        Hands.until("the card", 40_000) { tv.reminders.card != null }
+        Thread.sleep(1600) // for a moment the keys stay with the other app
+        h.shot("m-06-over-another-app")
+        assertFalse("the app stays behind", tv.isShown)
+        h.ok()
+        Hands.until("it comes to the front") { tv.isShown }
+        h.plays("on that channel", b.key)
+        assertEquals(Page.Watching, tv.pages.top)
+        h.shot("m-07-and-watch")
+    }
+
+    @Test
+    fun aSleepingBoxIsWokenOnlyWhenSomebodyWantsThat() {
+        val b = h.channels[1]
+        h.home()
+        Hands.shell("input keyevent $KEYCODE_SLEEP")
+        Hands.until("dark") { !h.app.getSystemService(android.os.PowerManager::class.java).isInteractive }
+        remind(b, "The Quiet One", 6)
+        runBlocking { tv.reminders.looksAgain() }
+        Thread.sleep(12_000)
+        assertFalse("it sleeps on", h.app.getSystemService(android.os.PowerManager::class.java).isInteractive)
+        Hands.onMain { tv.settings.choose(All.Recordings.wake, true) }
+        runBlocking { (h.phone.reminders() as Good).value.forEach { h.phone.forgetReminder(it.key) } }
+        Hands.onMain { tv.reminders.notNow() }
+        remind(b, "The Loud One", 8)
+        runBlocking { tv.reminders.looksAgain() }
+        Hands.until("awake", 40_000) { h.app.getSystemService(android.os.PowerManager::class.java).isInteractive }
+        Hands.until("and says why", 20_000) { tv.reminders.card != null }
+        h.shot("m-08-woken")
+        Hands.onMain { tv.reminders.notNow() }
+        assertTrue(h.state.phase != Phase.PLAYING)
+    }
+}

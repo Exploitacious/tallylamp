@@ -46,6 +46,8 @@ import tallylamp.tv.kit.Sheets
 import tallylamp.tv.play.BoxPlayer
 import tallylamp.tv.play.Modes
 import tallylamp.tv.play.Probe
+import tallylamp.tv.recordings.Keeping
+import tallylamp.tv.remind.RemindDesk
 
 /**
  * The one of everything, for as long as the process lives: what is on the box, the house, the player's owner, and where somebody is. The activity comes and goes and holds nothing. All of it is
@@ -71,6 +73,10 @@ class Tv(val app: Application) {
 
     private val hubs = MutableStateFlow<Hub?>(null)
     val hub: StateFlow<Hub?> = hubs.asStateFlow()
+
+    /** What somebody does about recordings, and what this TV reminds of. */
+    val keeping = Keeping(this)
+    val reminders = RemindDesk(this)
 
     /** Where somebody is. */
     var pages by mutableStateOf(Pages(Page.Watching))
@@ -98,6 +104,8 @@ class Tv(val app: Application) {
                 player.adjust()
                 hub.value?.tune()
                 keys.adjust()
+                WakeWatch.adjust(app, settings.now)
+                reminders.sets()
             }
         }
         app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
@@ -180,14 +188,25 @@ class Tv(val app: Application) {
         val hub = hub.value
         val left = files.left.takeIf { !began }?.read() ?: leftAt
         began = true
-        val start = Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots())
+        val title = hub?.tuner?.state?.value?.left?.let { it.kind !in CHANNELS } == true
+        var start = Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title)
+        // Somebody was reminded over another app and said yes, or this TV may do that by itself.
+        opensOn?.takeIf { !start.pages.top.gate }?.let { start = Start(Pages(Page.Watching), Start.Plays.Channel(it.key)) }
         asksWho = start.pages.top == Page.People && known.person.isNotEmpty()
         if (start.pages != pages) sheets.clear()
         pages = start.pages
         hub?.wakes()
-        plays(start.plays, attended)
+        opensOn.let { if (it != null && !start.pages.top.gate && attended) hub?.tuner?.run { appShown(true); play(it) } else plays(start.plays, attended) }
+        opensOn = null
         if (attended) slept = false
+        reminders.looks()
     }
+
+    /** When a PIN last opened the settings here, by [BoxClock]. Null since the app started: then it is asked for again. */
+    var opened: Long? = null
+
+    /** What the app opens with the next time it comes to the front, whatever it opens with otherwise. */
+    var opensOn: Card? = null
 
     private var began = false
     private var leftAt: LeftAt? = null
@@ -197,7 +216,7 @@ class Tv(val app: Application) {
         when (what) {
             Start.Plays.Nothing -> Unit
             Start.Plays.AsItWas -> tuner.appShown(attended)
-            Start.Plays.Last -> if (tuner.hasLast) tuner.openLast(attended) else hub.value?.boot?.value?.recent?.firstOrNull()?.let { tuner.openOn(it, attended) }
+            Start.Plays.Last -> if (tuner.hasLast) tuner.openLast(attended, titles = settings.now[All.ThisTv.resume]) else hub.value?.boot?.value?.recent?.firstOrNull()?.let { tuner.openOn(it, attended) }
             is Start.Plays.Channel -> tuner.openOn(Card(key = what.key, kind = "channel", title = ""), attended)
         }
     }
@@ -268,7 +287,7 @@ class Tv(val app: Application) {
     val running: Running get() = hub.value?.tuner?.state?.value.let { s ->
         when {
             s == null || s.card == null || s.phase == Phase.IDLE || s.phase == Phase.FAILED -> Running.NOTHING
-            s.card!!.kind in setOf("channel", "event", "program", "catchup") -> Running.CHANNEL
+            s.card!!.kind in CHANNELS -> Running.CHANNEL
             else -> Running.TITLE
         }
     }
@@ -276,6 +295,12 @@ class Tv(val app: Application) {
     fun open(page: Page) {
         sheets.clear()
         pages = pages.open(page)
+    }
+
+    /** There, with nothing to go back to: where a test begins. */
+    internal fun only(page: Page) {
+        sheets.clear()
+        pages = Pages(page)
     }
 
     /** One step back: a sheet, then the page. Out of the app only with a second press, unless somebody does not want that. */
@@ -324,6 +349,8 @@ class Tv(val app: Application) {
     }
 
     private companion object {
+        val CHANNELS = setOf("channel", "event", "program", "catchup")
+
         /** Milliseconds in which a second press of Back leaves. */
         const val TWICE = 2000
     }

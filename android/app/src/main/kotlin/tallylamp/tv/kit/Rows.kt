@@ -67,7 +67,7 @@ fun ListRow(
 /** On or off: OK turns it over. */
 @Composable
 fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, about: String = "") =
-    ListRow(label, { onChange(!on) }, modifier, about, subLines = 2, after = { SwitchMark(on) })
+    ListRow(label, { onChange(!on) }, modifier, about, subLines = 2, after = { ink -> SwitchMark(on, inFocus = ink == look.tones.onFocus) })
 
 /** One of several: it says which, and OK opens the list of them ([ChoiceSheet]). */
 @Composable

@@ -41,6 +41,11 @@ class KeyDesk(private val tv: Tv) {
     private val deeds = Deeds(tv)
     private var engine = engine()
 
+    /**
+     * Who sees every key before anything else does, and says true to what is theirs: a key that is being learned, a card that one press leads to. Whoever takes a press takes its release too.
+     */
+    val first = ArrayList<(KeyEvent) -> Boolean>()
+
     /** The last keys, for the panel. */
     val heard = mutableStateListOf<Heard>()
 
@@ -86,6 +91,10 @@ class KeyDesk(private val tv: Tv) {
         if (down) tv.touched()
         engine.pad = pad
         val key = Key.ofAndroid(e.keyCode)
+        if (first.toList().any { it(e) }) {
+            began.remove(e.keyCode)
+            return true.also { note(e, key, "taken") }
+        }
         val top = takers.lastOrNull()
         if (down && e.repeatCount == 0) began[e.keyCode] = top
         else {
@@ -206,6 +215,7 @@ class Deeds(private val tv: Tv) {
             Action.VOLUME_DOWN -> volume(AudioManager.ADJUST_LOWER)
             Action.MUTE -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
             Action.CORNER -> tv.player.glass?.corner()
+            Action.RECORD -> tv.keeping.press()
             Action.EXIT -> tv.leave()
             Action.NOTHING -> Unit
             else -> return false // a list, a bar or a sheet over the picture: those are the pages' own

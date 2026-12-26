@@ -104,4 +104,11 @@ object Hands {
         }
         return seen.size
     }
+
+    /** A rule: what stood on the screen when a test came to grief. */
+    class WhenItFails : org.junit.rules.TestWatcher() {
+        override fun failed(e: Throwable, d: org.junit.runner.Description) {
+            shot("fail-${d.methodName}")
+        }
+    }
 }

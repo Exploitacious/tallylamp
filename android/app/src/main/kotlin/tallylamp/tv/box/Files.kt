@@ -83,6 +83,8 @@ data class Known(
     val hints: Map<String, Int> = emptyMap(),
     /** The version of an update that somebody has put off. */
     val update: Long = 0,
+    /** The version somebody is putting in: the app that starts after that comes to the front again, as it was. */
+    val updating: Long = 0,
 )
 
 /**
@@ -96,6 +98,9 @@ class BoxFiles(private val dir: File, private val scope: CoroutineScope) {
 
     val known = SmallFile(File(dir, "house.json"), Known.serializer(), scope)
     val left = SmallFile(File(dir, "left.json"), LeftAt.serializer(), scope)
+
+    /** What this TV has to remind of, so that it does so also without the house. */
+    val reminders = SmallFile(File(dir, "reminders.json"), tallylamp.core.remind.Remembered.serializer(), scope)
 
     val settings = object : SettingsFile {
         private val file = SmallFile(File(dir, "settings.json"), Kept.serializer(), scope)

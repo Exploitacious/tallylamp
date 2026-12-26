@@ -84,13 +84,14 @@ fun IconButton(icon: Icon, name: String, onPress: () -> Unit, modifier: Modifier
     }
 }
 
-/** On or off, as it stands beside words. It has no focus of its own: the row it is in has. */
+/** On or off, as it stands beside words. It has no focus of its own: the row it is in has, and [inFocus] says so, because on that light an on that is light is not seen. */
 @Composable
-fun SwitchMark(on: Boolean, modifier: Modifier = Modifier) {
+fun SwitchMark(on: Boolean, modifier: Modifier = Modifier, inFocus: Boolean = false) {
     val tones = look.tones
-    Box(modifier.size(36.dp, 20.dp).background(if (on) tones.focus else tones.glass4, CircleShape).padding(3.dp)) {
+    val lit = if (inFocus) tones.onFocus else tones.focus
+    Box(modifier.size(36.dp, 20.dp).background(if (on) lit else if (inFocus) tones.onFocus.copy(alpha = 0.35f) else tones.glass4, CircleShape).padding(3.dp)) {
         Box(Modifier.fillMaxSize(), if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-            Box(Modifier.size(14.dp).background(if (on) tones.onFocus else tones.ink2, CircleShape))
+            Box(Modifier.size(14.dp).background(if (inFocus) tones.focus else if (on) tones.onFocus else tones.ink2, CircleShape))
         }
     }
 }

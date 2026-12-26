@@ -70,6 +70,12 @@ class FocusMemory(private val saved: MutableState<String?>) {
     /** False when nothing of that name is on the screen. */
     fun go(name: String): Boolean = here[name]?.requester?.requestFocus() ?: false
 
+    /** What had focus is gone for good, and this stands in its place: focus goes there, now or when the sheet over this page is closed. */
+    fun instead(name: String) {
+        saved.value = name
+        if (open) go(name) else parked = name
+    }
+
     internal fun park() {
         parked = last
     }
