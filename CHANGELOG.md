@@ -12,7 +12,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - A screen that jumps to another part of a channel, or leaves it, no longer interrupts somebody else whose picture is being converted: in a recording, in the past of the channel, or beside it.
 - However many parts of a channel are asked for at once, only as many are converted at the same time as the machine can do. The others wait their turn, first those of the screen that would stand still first, and a
   part that is not ready after 9 s is answered with `not_ready` and `Retry-After`.
-- Whoever listens to another language on a channel hears the main sound while the station does not send that track, instead of nothing, and the other language again when it is back. `BeatReply.sound` says which one is heard.
+- Whoever listens to another language on a channel hears the main sound while the station does not send that track, instead of nothing, and the other language again when it is back, without a break in the picture, whatever the picture
+  is like. `BeatReply.sound` says which one is heard.
 - A channel whose sender is broken can no longer fill the memory: everything that waits for its picture has a bound in bytes. What is left out is counted in the log.
 - A recording or a rewind that begins in the first moments after a channel came on, between two key pictures, no longer stays dark in a browser.
 - When a screen could not show a channel, the channel was converted for everybody from then on. Now it is converted for that screen, and its sound too, whatever it is: a screen cannot tell which of the two failed.

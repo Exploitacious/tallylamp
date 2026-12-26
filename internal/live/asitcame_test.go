@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -1116,46 +1117,77 @@ func TestOldSoundIsReadyAtTheEdge(t *testing.T) {
 	}
 }
 
-// twoVoices is a channel that names a second sound track in Spanish, in another format, and sends it only when sent says so,
-// and so much later than the rest. gop is how many pictures there are from one key picture to the next.
-func twoVoices(t testing.TB, sec float64, gop int, late float64, sent func(sec float64) bool) []byte {
+// twoVoices is a channel that names a second sound track in Spanish.
+type twoVoices struct {
+	sec     float64
+	lasts   float64                // about how much of it is cut into segments: until the last key picture
+	video   []string               // how ffmpeg makes the picture; none for radio
+	main    string                 // the codec of the main sound
+	other   []string               // how ffmpeg makes the other
+	late    float64                // by so much more than the main sound is the other sent behind the picture
+	sent    func(sec float64) bool // when it is sent at all
+	unnamed bool                   // and when it is not, the table does not name it
+}
+
+func (v twoVoices) make(t testing.TB) []byte {
 	t.Helper()
 	tstest.Need(t)
-	dur := fmt.Sprint(sec)
-	b := tstest.Run(t, nil, "-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d="+dur, "-f", "lavfi", "-i", "sine=f=440:r=48000:d="+dur, "-f", "lavfi", "-i", "sine=f=1500:r=48000:d="+dur,
-		"-map", "0:v", "-map", "1:a", "-map", "2:a", "-vf", "format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-g", strconv.Itoa(gop), "-keyint_min", strconv.Itoa(gop), "-bf", "2", "-sc_threshold", "0",
-		"-c:a", "aac", "-c:a:1", "mp2", "-ac", "2", "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=spa", "-f", "mpegts", "pipe:1")
+	dur := fmt.Sprint(v.sec)
+	args := []string{"-v", "error", "-nostdin", "-f", "lavfi", "-i", "sine=f=440:r=48000:d=" + dur, "-f", "lavfi", "-i", "sine=f=1500:r=48000:d=" + dur}
+	if v.video != nil {
+		args = append(args, "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d="+dur, "-map", "2:v", "-vf", "format=yuv420p")
+	}
+	args = append(append(args, "-map", "0:a", "-map", "1:a"), v.video...)
+	args = append(append(args, "-c:a", v.main, "-ac", "2"), v.other...)
+	b := tstest.Run(t, nil, append(args, "-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=spa", "-f", "mpegts", "pipe:1")...)
 	type sound struct {
 		at  int64
 		raw []byte
 	}
 	var out []byte
 	var other []sound
-	from := int64(ts.NoTime)
+	from, named := int64(ts.NoTime), true
 	d := ts.NewDemuxer(&reading{fn: func(p *ts.Program, u *ts.Unit) {
-		if from == ts.NoTime && u.Kind == ts.Video {
+		if from == ts.NoTime && (u.Kind == ts.Video || p.Video == nil && u.Kind == ts.Audio) {
 			from = u.PTS
+			if v.unnamed && p.More[0].Codec == ts.MP2 {
+				p.More[0].Type = 4 // MPEG audio goes by two numbers, and stations use either
+			}
 			out = p.Whole()
+		}
+		if v.unnamed && from != ts.NoTime && u.Kind == ts.Audio && v.sent(seconds(u.PTS-from)) != named {
+			q := *p
+			if named = !named; !named {
+				q.More = nil
+			}
+			out = append(out, q.Whole()...)
 		}
 		switch {
 		case from == ts.NoTime:
 			return
 		case u.Kind == ts.Extra:
-			if sent(seconds(u.PTS - from)) {
+			if v.sent(seconds(u.PTS - from)) {
 				other = append(other, sound{u.PTS, bytes.Clone(u.Raw)})
 			}
 			return
 		case u.Kind == ts.Audio: // the two are in step but for what is asked for
-			for len(other) > 0 && seconds(u.PTS-other[0].at) >= late {
+			for len(other) > 0 && seconds(u.PTS-other[0].at) >= v.late {
 				out, other = append(out, other[0].raw...), other[1:]
 			}
 		}
 		out = append(out, u.Raw...)
 	}})
+	d.Surround = true // the first is the main one, as for the reel
 	d.Write(b)
 	d.Flush()
 	ts.Renumber(out, map[uint16]uint8{})
 	return out
+}
+
+// keys are pictures in H.264 with so many from one key picture to the next.
+func keys(n int) []string {
+	gop := strconv.Itoa(n)
+	return []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", gop, "-keyint_min", gop, "-bf", "2", "-sc_threshold", "0"}
 }
 
 func soundList(t testing.TB, rd *Reader, pid int, skip bool) listing {
@@ -1167,36 +1199,87 @@ func soundList(t testing.TB, rd *Reader, pid int, skip bool) listing {
 	return parse(t, b.String())
 }
 
+// soundIn is the first sound track of our own segments, alone.
+func soundIn(b []byte) (out []byte) {
+	d := ts.NewDemuxer(&reading{fn: func(p *ts.Program, u *ts.Unit) {
+		if out == nil {
+			out = p.Tables(false, true)
+		}
+		if u.Kind == ts.Audio {
+			out = append(out, u.Raw...)
+		}
+	}})
+	d.Ours = true
+	d.Write(b)
+	d.Flush()
+	return out
+}
+
+// loudest is the channel in which there is most to hear.
+func loudest(all [][]float64) []float64 {
+	power := func(x []float64) (sum float64) {
+		for _, v := range x {
+			sum += v * v
+		}
+		return sum
+	}
+	return slices.MaxFunc(all, func(a, b []float64) int { return cmp.Compare(power(a), power(b)) })
+}
+
+// phase is where a tone is in its period at the time the stream counts from, in periods.
+func phase(t testing.TB, b []byte, x []float64, hz float64) float64 {
+	at := seconds(tstest.Packets(t, b, "a")[0].PTS)
+	var re, im float64
+	for i := 9600; i < 9600+24000; i++ {
+		s, c := math.Sincos(2 * math.Pi * hz * (at + float64(i)/48000))
+		re, im = re+x[i]*c, im+x[i]*s
+	}
+	return math.Atan2(re, im) / (2 * math.Pi)
+}
+
 // A table may name a sound track that the station does not send, or stops sending for a while. Whoever chose it hears
-// the main one instead, is told so, and has the choice honored again as soon as the track is back.
+// the main one instead and is told so, from the next segment on, whatever the pictures are like, and has the choice
+// honored again as soon as the track is back. The player notices nothing: one PID, one format, no break in the
+// list, and no hole that somebody would hear.
 func TestATrackThatIsNotSent(t *testing.T) {
 	const main, spanish = 0x100 + 1, 0x100 + 2
 	safe := television
 	safe.Safe = true
 	away := func(s float64) bool { return s < 9.3 || s > 16.4 }
+	within := func(s float64) bool { return s < 1.9 || s > 12.4 } // gone and back between two key pictures
+	mp2 := []string{"-c:a:1", "mp2"}
+	mpeg2 := []string{"-c:v", "mpeg2video", "-g", "150", "-bf", "2", "-b:v", "1M", "-sc_threshold", "1000000000"}
+	hevc := []string{"-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "keyint=150:min-keyint=150:scenecut=0:log-level=error"}
 	for name, tc := range map[string]struct {
-		sent   func(sec float64) bool
-		tracks []int // what is heard, stretch by stretch
-		gop    int
-		late   float64 // seconds
+		tracks []int  // what is heard, stretch by stretch
+		format string // of the Spanish track, all the time
+		twoVoices
 	}{
-		"always":                   {func(float64) bool { return true }, []int{spanish}, 25, 0},
-		"always, a little late":    {func(float64) bool { return true }, []int{spanish}, 25, 0.4},
-		"never":                    {func(float64) bool { return false }, []int{main}, 25, 0},
-		"not for a while":          {away, []int{spanish, main, spanish}, 25, 0},
-		"not for a while, late":    {away, []int{main, spanish, main, spanish}, 25, 0.8}, // the first piece is over before any of it is there
-		"later":                    {func(s float64) bool { return s > 7.5 }, []int{main, spanish}, 25, 0},
-		"before the next key":      {func(s float64) bool { return s > 1.1 }, []int{main, spanish}, 150, 0},
-		"gone before the next key": {func(s float64) bool { return s < 1.9 }, []int{spanish, main}, 150, 0},
-		"no more":                  {func(s float64) bool { return s < 12.2 }, []int{spanish, main}, 25, 0},
+		"always":                   {[]int{spanish}, "mp2 2 48000", twoVoices{24, 20, keys(25), "aac", mp2, 0, func(float64) bool { return true }, false}},
+		"always, a little late":    {[]int{spanish}, "mp2 2 48000", twoVoices{24, 20, keys(25), "aac", mp2, 0.4, func(float64) bool { return true }, false}},
+		"never":                    {[]int{main}, "mp2 2 48000", twoVoices{24, 20, keys(25), "aac", mp2, 0, func(float64) bool { return false }, false}},
+		"not for a while":          {[]int{spanish, main, spanish}, "mp2 2 48000", twoVoices{24, 20, keys(25), "aac", mp2, 0, away, false}},
+		"not for a while, late":    {[]int{main, spanish, main, spanish}, "mp2 2 48000", twoVoices{24, 20, keys(25), "aac", mp2, 0.8, away, false}}, // the first piece is over before any of it is there
+		"later":                    {[]int{main, spanish}, "mp2 2 48000", twoVoices{24, 20, keys(25), "aac", mp2, 0, func(s float64) bool { return s > 7.5 }, false}},
+		"before the next key":      {[]int{main, spanish}, "mp2 2 48000", twoVoices{24, 17, keys(150), "aac", mp2, 0, func(s float64) bool { return s > 1.1 }, false}},
+		"gone before the next key": {[]int{spanish, main}, "mp2 2 48000", twoVoices{24, 17, keys(150), "aac", mp2, 0, func(s float64) bool { return s < 1.9 }, false}},
+		"no more":                  {[]int{spanish, main}, "mp2 2 48000", twoVoices{24, 20, keys(25), "aac", mp2, 0, func(s float64) bool { return s < 12.2 }, false}},
+		"MPEG-2":                   {[]int{spanish, main, spanish}, "mp2 2 48000", twoVoices{24, 17, mpeg2, "aac", mp2, 0, within, false}},
+		"HEVC":                     {[]int{spanish, main, spanish}, "mp2 2 48000", twoVoices{24, 17, hevc, "aac", mp2, 0, within, false}},
+		"AC-3 beside AAC":          {[]int{spanish, main, spanish}, "ac3 2 48000", twoVoices{24, 20, keys(25), "aac", []string{"-c:a:1", "ac3"}, 0, away, false}},
+		"5.1 beside AAC":           {[]int{spanish, main, spanish}, "eac3 6 48000", twoVoices{24, 20, keys(25), "aac", []string{"-c:a:1", "eac3", "-ac:a:1", "6"}, 0, away, false}},
+		"AAC in mono beside Dolby": {[]int{spanish, main, spanish}, "aac 1 44100", twoVoices{24, 20, keys(25), "ac3", []string{"-c:a:1", "aac", "-ac:a:1", "1", "-ar:a:1", "44100"}, 0, away, false}},
+		"LATM beside Dolby":        {[]int{spanish, main, spanish}, "aac_latm 2 48000", twoVoices{24, 20, keys(25), "ac3", []string{"-c:a:1", "aac", "-mpegts_flags", "latm"}, 0, away, false}},
+		"not in the table either":  {[]int{spanish, main, spanish}, "mp2 2 24000", twoVoices{24, 20, keys(25), "aac", []string{"-c:a:1", "mp2", "-ar:a:1", "24000", "-b:a:1", "64k"}, 0, away, true}},
+		"MP2 at half the rate":     {[]int{spanish, main, spanish}, "mp2 2 24000", twoVoices{24, 20, keys(25), "aac", []string{"-c:a:1", "mp2", "-ar:a:1", "24000", "-b:a:1", "64k"}, 0, away, false}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			r, p := once(t, twoVoices(t, 24, tc.gop, tc.late, tc.sent), nil)
+			r, p := once(t, tc.make(t), nil)
 			defer r.Close()
 			tv := openFor(t, r, p, television)
 			defer tv.Close()
-			eventually(t, "the segments", 20*time.Second, func() bool { return length(playlist(t, tv)) > map[bool]float64{true: 20, false: 17}[tc.gop == 25] })
+			eventually(t, "the segments", 20*time.Second, func() bool { return length(playlist(t, tv)) > tc.lasts })
 			pin := r.Pin(channel, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 			defer pin.Release()
 			dir := filepath.Join(t.TempDir(), "kept")
@@ -1211,59 +1294,92 @@ func TestATrackThatIsNotSent(t *testing.T) {
 			defer kept.Close()
 			fragile := openFor(t, r, p, safe)
 			defer fragile.Close()
-			plain := playlist(t, tv)
+			plain := playlist(t, kept)
 			for who, rd := range map[string]*Reader{"as it came": tv, "a recording": kept, "converted": fragile} {
 				l := soundList(t, rd, spanish, false)
-				if len(l.names) != len(plain.names) || len(l.breaks) != len(tc.tracks)-1 {
-					t.Fatalf("%s: breaks at %v, want %d\n%s", who, l.breaks, len(tc.tracks)-1, l.text)
+				if len(l.names) < len(plain.names) || l.breaks != nil {
+					t.Fatalf("%s: breaks at %v\n%s", who, l.breaks, l.text)
 				}
-				at, last := 0.0, int64(ts.NoTime)
-				for i, from := range append([]int{0}, l.breaks...) {
-					to := append(slices.Clone(l.breaks), len(l.names))[i]
-					out := listing{names: l.names[from:to]}.read(t, rd)
-					codec, hz, other := "mp2", 1500, 440
-					if tc.tracks[i] == main {
-						codec, hz, other = "aac", 440, 1500
+				l.names, l.durs = l.names[:len(plain.names)], l.durs[:len(plain.names)] // it may have grown
+				out := l.read(t, rd)
+				list := tstest.Streams(t, out)
+				if len(list) != 2 || list[1]["id"] != "0x102" || fmt.Sprint(list[1]["codec_name"], " ", list[1]["channels"], " ", list[1]["sample_rate"]) != tc.format {
+					t.Fatalf("%s: %d streams, the second %v", who, len(list), list[1])
+				}
+				tstest.Decodes(t, out, who)
+				named := map[string]bool{} // in the tables of each segment
+				look := func(b []byte) (lost int64) {
+					d := ts.NewDemuxer(&reading{fn: func(p *ts.Program, _ *ts.Unit) {
+						named[fmt.Sprint(p.Audio.PID, p.Audio.Type, p.Audio.Codec)] = true
+					}})
+					d.Write(b)
+					d.Flush()
+					_, lost = d.Damage()
+					return lost
+				}
+				for i := range l.names {
+					look(listing{names: l.names[i : i+1]}.read(t, rd))
+				}
+				if lost := look(out); lost != 0 || len(named) != 1 {
+					t.Errorf("%s: %d holes in continuity counters, and the tables name %v", who, lost, slices.Collect(maps.Keys(named)))
+				}
+				// Of LATM the first frames may not say how to read them, and ffprobe finds no time for those.
+				packets, worst := slices.DeleteFunc(tstest.Packets(t, out, "a"), func(p tstest.Packet) bool { return p.PTS == 0 }), 0.0
+				for k := 1; k < len(packets); k++ {
+					d := seconds(packets[k].PTS - packets[k-1].PTS)
+					if worst = max(worst, d); d <= 0 {
+						t.Errorf("%s: at %.2f s it steps back by %.3f s", who, seconds(packets[k].PTS-packets[0].PTS), -d)
 					}
-					list := tstest.Streams(t, out)
-					if len(list) != 2 || list[1]["codec_name"] != codec {
-						t.Fatalf("%s, stretch %d: %d streams, the second %v, want %s", who, i, len(list), list[1]["codec_name"], codec)
+				}
+				if worst > 1.05+tc.late { // so much may be missing before the main sound stands in
+					t.Errorf("%s: a hole of %.2f s", who, worst)
+				}
+				t.Logf("%s: no hole longer than %.3f s", who, worst)
+
+				// Stretch by stretch: what is heard, and that the screen is told, wherever it is.
+				var tracks, begin []int
+				at := 0.0
+				for i, d := range l.durs {
+					got := rd.Sound(l.walls[0].Add(time.Duration((at + d/2) * float64(time.Second))))
+					if rd == kept && rd.RecordingSound(time.Duration((at+d/2)*float64(time.Second))) != got {
+						t.Errorf("%.1f s into the recording it is not %#x", at+d/2, got)
 					}
-					heard := channelsOf(t, out, "mpegts")[0]
+					if len(tracks) == 0 || tracks[len(tracks)-1] != got {
+						tracks, begin = append(tracks, got), append(begin, i)
+					}
+					at += d
+				}
+				if !slices.Equal(tracks, tc.tracks) {
+					t.Fatalf("%s: it is said to hear %#x from segments %v on, want %#x", who, tracks, begin, tc.tracks)
+				}
+				for i, from := range begin {
+					to := append(slices.Clone(begin), len(l.names))[i+1]
+					b := listing{names: l.names[from:to]}.read(t, rd)
+					b = soundIn(b) // the pictures may begin anywhere
+					heard := loudest(channelsOf(t, b, "mpegts"))
+					hz, other := 1500, 440
+					if tracks[i] == main {
+						hz, other = 440, 1500
+					}
 					if len(heard) > 48000 && (tone(heard, hz) < 0.04 || tone(heard, other) > 0.01) {
 						t.Errorf("%s, stretch %d: %.4f of what should be heard and %.4f of the other", who, i, tone(heard, hz), tone(heard, other))
 					}
-					// The sound goes on where that of the stretch before ended: no hole of more than a second, and what a late
-					// track had still to send, so less than a piece; and nothing twice.
-					packets := tstest.Packets(t, out, "a")
-					if first := packets[0].PTS; last != ts.NoTime && (seconds(first-last) > 1+tc.late || first-last < -second/5) {
-						t.Errorf("%s, stretch %d begins %.2f s after the sound before it", who, i, seconds(first-last))
+					if tracks[i] != main || len(heard) < 3*48000 {
+						continue
 					}
-					for k := 1; k < len(packets); k++ {
-						if d := packets[k].PTS - packets[k-1].PTS; d > second || d <= 0 {
-							t.Errorf("%s, stretch %d: a hole of %.2f s", who, i, seconds(d))
-						}
+					// What stands in is as steady as the sound it is made from, and in its place. Where the number of samples a
+					// second changes too, that is true to one sample.
+					if worst, usual := seams(heard, hz); worst > 6*usual+0.006 {
+						t.Errorf("%s, stretch %d: there is a click: %.5f, usually %.5f", who, i, worst, usual)
 					}
-					last = packets[len(packets)-1].PTS
-					if i > 0 {
-						tstest.Decodes(t, listing{names: l.names[from : from+1]}.read(t, rd), who+": where the sound changes")
-					}
-					// And the screen is told, wherever it is.
-					for _, d := range l.durs[from:to] {
-						if got := rd.Sound(l.walls[0].Add(time.Duration((at + d/2) * float64(time.Second)))); got != tc.tracks[i] {
-							t.Errorf("%s: at %.1f s it is said to hear %#x, not %#x", who, at+d/2, got, tc.tracks[i])
-						}
-						if rd == kept {
-							if got := rd.RecordingSound(time.Duration((at + d/2) * float64(time.Second))); got != tc.tracks[i] {
-								t.Errorf("%.1f s into the recording: track %#x, want %#x", at+d/2, got, tc.tracks[i])
-							}
-						}
-						at += d
+					was := soundIn(listing{names: plain.names[from:to]}.read(t, tv))
+					if d := phase(t, b, heard, 440) - phase(t, was, channelsOf(t, was, "mpegts")[0], 440); math.Abs(d-math.Round(d)) > 0.1 {
+						t.Errorf("%s, stretch %d: it is %.2f periods off", who, i, d-math.Round(d))
 					}
 				}
 			}
 
-			// Who asked for a small picture has the main sound alone, and nothing to begin anew for.
+			// Who asked for a small picture has the main sound alone.
 			less := television
 			less.Quality = "audio"
 			radio := openFor(t, r, p, less)
@@ -1271,29 +1387,20 @@ func TestATrackThatIsNotSent(t *testing.T) {
 			if l := soundList(t, radio, spanish, false); l.breaks != nil || radio.Sound(l.walls[0]) != main {
 				t.Errorf("sound only: hears %#x, breaks at %v", radio.Sound(l.walls[0]), l.breaks)
 			}
-
-			// The list loses its beginning and grows on: the breaks keep their numbers.
+			// The list loses its beginning, and nothing changes in what is left.
 			was := soundList(t, tv, spanish, false)
-			number := func(l listing) map[string]int {
-				out, disc := map[string]int{}, l.disc
-				for i, name := range l.names {
-					if slices.Contains(l.breaks, i) {
-						disc++
-					}
-					out[name] = disc
-				}
-				return out
-			}
+			last := listing{names: was.names[len(was.names)-1:]}
+			end := last.read(t, tv)
 			for range len(was.names) - 2 {
 				r.mu.Lock()
 				tv.sh.remove(0)
 				r.mu.Unlock()
-				is := soundList(t, tv, spanish, false)
-				for name, n := range number(is) {
-					if n != number(was)[name] {
-						t.Fatalf("%s comes after %d breaks, and before that it was %d\n%s", name, n, number(was)[name], is.text)
-					}
+				if is := soundList(t, tv, spanish, false); is.breaks != nil || is.disc != was.disc || !slices.Equal(is.names, was.names[len(was.names)-len(is.names):]) {
+					t.Fatalf("the list was\n%s and is\n%s", was.text, is.text)
 				}
+			}
+			if !bytes.Equal(last.read(t, tv), end) {
+				t.Error("the last segment has changed")
 			}
 			// Whoever did not choose hears the main one.
 			if got := kept.Sound(time.Time{}); got != tc.tracks[len(tc.tracks)-1] {
@@ -1304,5 +1411,25 @@ func TestATrackThatIsNotSent(t *testing.T) {
 				t.Errorf("without a choice it hears %#x", got)
 			}
 		})
+	}
+}
+
+// Without ffmpeg nothing can stand in for the track. The picture goes on in silence, and nobody is told otherwise.
+func TestATrackThatIsNotSentWithoutFFmpeg(t *testing.T) {
+	t.Parallel()
+	const spanish = 0x100 + 2
+	b := twoVoices{12, 9, keys(25), "aac", []string{"-c:a:1", "mp2"}, 0, func(s float64) bool { return s < 4.2 }, false}.make(t)
+	r, p := once(t, b, func(c *Config) { c.FFmpeg = "" })
+	defer r.Close()
+	tv := openFor(t, r, p, television)
+	defer tv.Close()
+	eventually(t, "the segments", 20*time.Second, func() bool { return length(playlist(t, tv)) > 9 })
+	l := soundList(t, tv, spanish, false)
+	out := l.read(t, tv)
+	tstest.Decodes(t, out, "without ffmpeg")
+	sameFrames(t, "picture", hashes(t, out, "v"), hashes(t, listing{names: playlist(t, tv).names[:len(l.names)]}.read(t, tv), "v"))
+	soundList(t, tv, spanish, false)
+	if got := tv.Sound(time.Time{}); got != spanish || l.breaks != nil || tv.Path() != "as is" {
+		t.Errorf("hears %#x, breaks at %v, path %q", got, l.breaks, tv.Path())
 	}
 }

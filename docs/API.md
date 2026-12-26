@@ -131,8 +131,8 @@ Playing, in detail:
 - `index.m3u8?sound={id}`, with the `id` of a track in `comes.audio`, lists the same segments, at the same times, with that sound track alone beside the picture and the subtitles. It is for players that cannot choose
   among several in one stream: Media3's HLS source plays one sound track of a transport stream and picks it by its format, not by what is the main one. Asking for another language is loading the other playlist where the
   first one was; the picture is the same. A station may name a track it does not send, or not all the time. Where more than a second of it is missing in a segment, that segment has the main sound
-  instead, and the choice is honored again from the next key picture after the track is back. Each change is a discontinuity in this list, because PID and format change. `BeatReply.sound` says which track is
-  heard at `Beat.pos`.
+  instead, and the next one that has the track has it again. A player notices nothing of either: the main sound comes under the PID of that track and in its format (codec, channels, sample rate), so the list has no
+  discontinuity for it. That takes ffmpeg; without it, and for a track in DTS or Opus, there is silence instead. `BeatReply.sound` says which track is heard at `Beat.pos`.
 - `comes.audio` and `comes.text` (and `Session.audio`, `Session.text`) name all tracks of a channel or recording. `id` is the PID of the stream a track is in, `role` whom it is for, `page` a teletext page or a
   caption service. The main sound is first and has `default`; a screen without `ts` gets that one alone. Text of kind "text" without a `url` is teletext or captions in the picture: names, for a player that reads
   them from the stream. The names come from the sender's tables, and `channels` from the sound itself.

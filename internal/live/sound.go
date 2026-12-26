@@ -2,6 +2,7 @@ package live
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -20,9 +21,10 @@ import (
 // Sound stays on the disk as it came. A screen that plays it gets it untouched. For the others
 // a voice is made of the main track: AAC with six channels or with two, one segment at a time and only when somebody
 // asks, kept beside the segment and shared by every screen that needs the same. The picture is not
-// copied for that; it is put together with the voice as a segment is sent (see parts).
+// copied for that; it is put together with the voice as a segment is sent (see parts). A voice in the format of another
+// track is what whoever chose that one hears where the station does not send it (track.voice).
 //
-// Voices are made apart and have to join without a seam. So the frames of all of them lie on one grid,
+// Voices are made apart and have to join without a seam. So the frames of all of one kind lie on one grid,
 // the stream's own time in steps of a frame, and each is made with a little of the sound before it,
 // which is thrown away. An encoder also has to hear what comes next, and at the live edge that has not
 // arrived: a voice therefore ends a little before the sound of its segment does, and the next begins
@@ -30,8 +32,8 @@ import (
 
 const (
 	aacTicks = ff.Frame * second / ff.Rate // one frame of a voice
-	// voiceLag is how much earlier than its segment's own sound a voice ends.
-	voiceLag = 3 * aacTicks
+	// voiceLag is how many frames earlier than its segment's own sound a voice ends.
+	voiceLag = 3
 	// warmUp is how many frames are made in front of a voice and thrown away, warmDecoder how much
 	// sound in front of those only the decoder gets.
 	warmUp      = 4
@@ -41,17 +43,84 @@ const (
 )
 
 // voice is what sound is made into.
-type voice struct{ channels, rate int }
+type voice struct {
+	codec          string
+	channels, rate int
+}
 
 var (
-	surround = voice{6, ff.Rate}
-	stereo   = voice{2, ff.Rate}
+	surround = voice{ts.AAC, 6, ff.Rate}
+	stereo   = voice{ts.AAC, 2, ff.Rate}
 )
 
-func (v voice) name() string { return "aac" + strconv.Itoa(v.channels) }
+func (v voice) name() string { return fmt.Sprintf("%s-%d-%d", v.codec, v.channels, v.rate) }
 
 // frame is how long one frame lasts, in ticks.
-func (v voice) frame() float64 { return ff.Frame * second / float64(v.rate) }
+func (v voice) frame() float64 { return float64(codings[v.codec].samples) * second / float64(v.rate) }
+
+// coding is how ffmpeg writes a codec.
+type coding struct {
+	encoder, format string
+	samples         int // in one frame
+	// ahead is how much silence the encoder puts in front of what it is given.
+	ahead int
+}
+
+var codings = map[string]coding{
+	ts.AAC:  {"aac", "adts", ff.Frame, ff.Frame},
+	ts.LATM: {"aac", "latm", ff.Frame, ff.Frame},
+	ts.MP2:  {"mp2", "mp2", 1152, 481},
+	ts.AC3:  {"ac3", "ac3", 1536, 256},
+	ts.EAC3: {"eac3", "eac3", 1536, 256},
+}
+
+// voice is the main sound in the format of another track, for where it stands in for that. A decoder that was set up for the
+// one goes on with the other and notices nothing. nil for a format that is not made here.
+//
+// ponytail: DTS and Opus beside the main sound of a channel are nowhere to be found, so whoever chooses such a track hears
+// nothing where it is missing. A line in codings, and how to tell their frames apart (ts.NextSound), would do.
+func (t track) voice() *voice {
+	v := voice{t.Codec, cmp.Or(t.Channels, 2), cmp.Or(t.Rate, ff.Rate)} // of one that was never heard nobody knows more
+	switch t.Codec {
+	case ts.AAC, ts.LATM:
+		if v.channels > 2 {
+			v.channels = 6
+		}
+	case ts.AC3, ts.EAC3:
+		if v.rate < 32000 { // which some decoders know, and no encoder
+			v.rate = ff.Rate
+		}
+	case ts.MP2:
+	default:
+		return nil
+	}
+	return &v
+}
+
+// kbps is what it takes.
+func (v voice) kbps() int {
+	if v.codec == ts.MP2 && v.rate < 32000 {
+		return min(ff.Kbps(v.channels), 160) // there is no more in that format
+	}
+	return ff.Kbps(v.channels)
+}
+
+// split takes apart what an encoder wrote. Frames of AAC lose their heads, which fragments of MP4 do without.
+func (v voice) split(b []byte) (out [][]byte, err error) {
+	if v.codec == ts.AAC {
+		return ff.Split(b)
+	}
+	for {
+		f, rest, ok := ts.NextSound(v.codec, b, true)
+		if !ok {
+			if len(rest) > 0 {
+				return nil, errors.New("live: the sound ends early")
+			}
+			return out, nil
+		}
+		out, b = append(out, f.Data), rest
+	}
+}
 
 // note is one frame of the sound that came in. Of sound that we do not take apart into frames (LATM and the
 // like) it is what one unit of the stream holds, in the packets it came in.
@@ -155,6 +224,7 @@ func voiceArgs(v voice, from, samples int, stream bool) []string {
 	if stream {
 		first *= streamLead
 	}
+	c := codings[v.codec]
 	filter := ff.Resample(v.rate, from, v.channels, first)
 	if samples > 0 {
 		filter += fmt.Sprintf(",apad,atrim=end_sample=%d", samples)
@@ -168,8 +238,12 @@ func voiceArgs(v voice, from, samples int, stream bool) []string {
 		// A transport stream can take the whole segment to probe. With nobuffer those packets are lost.
 		args = append(args, "-fflags", "+nobuffer")
 	}
-	return append(args, "-f", format, "-i", "pipe:0", "-map", "0:a:0", "-ac", strconv.Itoa(v.channels), "-af", filter,
-		"-c:a", "aac", "-b:a", strconv.Itoa(ff.Kbps(v.channels))+"k", "-flush_packets", "1", "-f", "adts", "pipe:1")
+	args = append(args, "-f", format, "-i", "pipe:0", "-map", "0:a:0", "-ac", strconv.Itoa(v.channels), "-af", filter,
+		"-c:a", c.encoder, "-b:a", strconv.Itoa(v.kbps())+"k", "-flush_packets", "1")
+	if v.codec == ts.LATM {
+		args = append(args, "-smc-interval", "1") // each frame says how to read it, so a decoder can begin with any
+	}
+	return append(args, "-f", c.format, "pipe:1")
 }
 
 // speak makes n frames of a voice out of notes, the first due at from. What the notes hold before that
@@ -178,6 +252,9 @@ func voiceArgs(v voice, from, samples int, stream bool) []string {
 // fiftieth of a second in which one fades into the other.
 func (r *Reel) speak(ctx context.Context, notes []note, v voice, from float64, n int) ([][]byte, error) {
 	out := make([][]byte, n)
+	c := codings[v.codec]
+	// The sound begins so much before the first frame that with the encoder's own silence it is whole frames.
+	fill := float64(c.samples-c.ahead) * second / float64(v.rate)
 	due := func(i int) float64 { return from + float64(i)*v.frame() }
 	first := func(at int64) int { // the first frame due at or after a moment
 		return min(max(int(math.Ceil((float64(at)-from)/v.frame()-1e-6)), 0), n)
@@ -203,22 +280,24 @@ func (r *Reel) speak(ctx context.Context, notes []note, v voice, from float64, n
 		if i >= end || run[0].track != nil && run[0].track.Audio.Codec == ts.LATM && run[0].Rate == 0 {
 			continue // the last is the beginning of a channel, before anything has said how to read it
 		}
-		in, err := wrapped(run, due(i-warmUp))
+		in, err := wrapped(run, due(i-warmUp)-fill)
 		if err != nil {
 			return nil, err
 		}
-		b, err := r.runOnce(ctx, voiceArgs(v, run[0].Channels, (warmUp+end-i+2)*ff.Frame, run[0].track != nil), in)
+		b, err := r.runOnce(ctx, voiceArgs(v, run[0].Channels, (warmUp+end-i+2)*c.samples, run[0].track != nil), in)
 		if err != nil {
 			return nil, err
 		}
-		got, err := ff.Split(b)
+		got, err := v.split(b)
 		if err != nil {
 			return nil, fmt.Errorf("live: what the converter sent: %w", err)
 		}
-		// The encoder puts one frame of its own in front.
-		copy(out[i:end], got[min(warmUp+1, len(got)):])
+		copy(out[i:end], got[min(warmUp+1, len(got)):]) // the first is that silence
 	}
 	for i := range out {
+		if v.codec != ts.AAC {
+			break // it stands in for a track, for a player that takes a hole in the sound as it is
+		}
 		if out[i] == nil {
 			out[i] = ff.Silent(v.channels)
 		}
@@ -272,19 +351,21 @@ func up(a, b int64) int64 {
 
 // frames says which frames of the grid make the voice of a segment. before is the segment before it, if
 // that is there. A stretch without any sound is given silence, or a player would wait for it.
-func (s *segment) frames(before *segment) (from, to int64) {
+func (s *segment) frames(before *segment, v voice) (from, to int64) {
+	lag := int64(voiceLag * v.frame())
+	due := func(at int64) int64 { return int64(math.Ceil(float64(at)/v.frame() - 1e-6)) } // the first frame that is not before that
 	begins, ends := s.heard[0], s.heard[1]
 	if ends == 0 {
-		begins, ends = s.start, s.start+s.dur+voiceLag
+		begins, ends = s.start, s.start+s.dur+lag
 	}
-	from = up(begins, aacTicks)
+	from = due(begins)
 	if b := before; b != nil && b.n == s.n-1 && b.disc == s.disc && b.heard[1] != 0 && abs(b.heard[1]-begins) < second/10 {
-		from = up(b.heard[1]-voiceLag, aacTicks)
+		from = due(b.heard[1] - lag)
 	}
 	if s.final {
-		return from, max(up(ends, aacTicks), from)
+		return from, max(due(ends), from)
 	}
-	return from, max(up(ends-voiceLag, aacTicks), from)
+	return from, max(due(ends-lag), from)
 }
 
 // lifted is what to add to the times in a file to get the stream's own time, which does not wrap.
@@ -373,8 +454,11 @@ func (v *sung) due(i int) int64 { return int64(math.Round(v.from + float64(i)*v.
 
 var aacRates = map[int]byte{96000: 0, 88200: 1, 64000: 2, 48000: 3, 44100: 4, 32000: 5, 24000: 6, 22050: 7, 16000: 8, 12000: 9, 11025: 10, 8000: 11}
 
-// head is what ADTS puts in front of a frame.
+// head is what ADTS puts in front of a frame, nothing for the codecs whose frames are kept whole.
 func (v voice) head(size int) []byte {
+	if v.codec != ts.AAC {
+		return nil
+	}
 	size += 7
 	ch := byte(v.channels)
 	if ch == 8 {
@@ -385,8 +469,8 @@ func (v voice) head(size int) []byte {
 
 // makeVoice is the sound of a segment for screens that cannot play what came.
 func (r *Reel) makeVoice(ctx context.Context, q *rendition, before, s *segment, v voice, tap *tap) (*sung, error) {
-	from, to := s.frames(before)
-	out := &sung{voice: v, from: float64(from * aacTicks)}
+	from, to := s.frames(before, v)
+	out := &sung{voice: v, from: float64(from) * v.frame()}
 	follows := before != nil && before.disc == s.disc && before.n == s.n-1
 	if lo, hi := s.spoken[0], s.spoken[1]; tap != nil && lo != 0 {
 		if follows && before.spoken[0] != 0 { // it begins with the end of that one's sound
@@ -399,7 +483,7 @@ func (r *Reel) makeVoice(ctx context.Context, q *rendition, before, s *segment, 
 	var notes []note
 	var err error
 	if follows {
-		if notes, err = notesOf(before, voiceLag+warmUp*aacTicks+int64(warmDecoder.Seconds()*second)); err != nil {
+		if notes, err = notesOf(before, int64((voiceLag+warmUp+1)*v.frame()+warmDecoder.Seconds()*second)); err != nil {
 			return nil, err
 		}
 	}
@@ -419,7 +503,7 @@ func (r *Reel) makeVoice(ctx context.Context, q *rendition, before, s *segment, 
 // mendVoice makes the sound of a segment anew that has other channels further in, all of it with
 // those of its beginning. A browser is told once how many there are, and gives up when it finds others.
 func (r *Reel) mendVoice(ctx context.Context, q *rendition, s *segment) (*sung, error) {
-	v := voice{s.in.Channels, s.in.Rate}
+	v := voice{ts.AAC, s.in.Channels, s.in.Rate}
 	notes, err := notesOf(s, 0)
 	if err != nil {
 		return nil, err

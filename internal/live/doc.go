@@ -14,8 +14,10 @@
 //
 // One of the sound tracks is the main one (ts.Stream.better): the first in the station's language, in 5.1
 // if there is one. It decides where a segment ends, it is the first in our tables, and it is what a player gets
-// that takes one track. It also stands in for another one that somebody chose and that the station names and does not send
-// (piece.lacks, shelf.plays): segment by segment, with a break in the list where they take turns.
+// that takes one track. It also stands in for another one that somebody chose and that the station does not send for a while
+// (piece.lacks, Reader.chosen). A player that has begun would need a key picture to take another PID or another format, and
+// there may be none for six seconds. So the main sound is made into the format of that track and goes out under its PID, from
+// the first segment on that lacks it, and the player notices nothing. Where they take turns a tenth of a second may be missing.
 //
 // # From the disk to a screen
 //
@@ -25,10 +27,10 @@
 // segments, and beside each what somebody has asked for:
 //
 //   - A voice: its main sound as AAC with six channels or with two, made once for everybody who needs that many
-//     (sound.go). While a channel is on, one ffmpeg for each voice in use makes it as the sound comes in
-//     (tap.go), so changing the channel does not wait for a program to start. Behind the edge, in
-//     recordings, and wherever that ffmpeg has nothing, a segment's voice is made from the disk. Both lie
-//     on one grid of frames and join without a seam.
+//     (sound.go), or in the format of the track it stands in for. While a channel is on, one ffmpeg for each voice of
+//     the first kind in use makes it as the sound comes in (tap.go), so changing the channel does not wait for a
+//     program to start. Behind the edge, in recordings, and wherever that ffmpeg has nothing, a segment's voice is made
+//     from the disk. Both lie on one grid of frames and join without a seam.
 //   - A picture: smaller for a slow connection, or progressive H.264 without HDR for a screen that cannot show
 //     what came (small.go). Fields become pictures at their own rate, 50 or 60 a second. When the machine is slow, it
 //     is made in a hurry, which costs some of its sharpness; when it is too slow even for that, the picture gets

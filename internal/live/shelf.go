@@ -87,13 +87,15 @@ type track struct {
 	Role     string `json:"r,omitempty"` // as in ts.Stream
 	Page     int    `json:"p,omitempty"` // as in ts.Text
 	Channels int    `json:"n,omitempty"`
+	Rate     int    `json:"h,omitempty"`
+	Type     uint8  `json:"y,omitempty"` // of a sound track, as in ts.Stream
 }
 
 // tracksOf lists what the tables name. knows is what the frames of the sound tracks say about themselves.
 func tracksOf(p *ts.Program, knows map[uint16]ts.AudioInfo) (out []track) {
 	for _, s := range append([]*ts.Stream{p.Audio}, p.More...) {
 		if s != nil && s.Sound() {
-			out = append(out, track{PID: s.PID, Codec: s.Codec, Lang: s.Lang, Role: s.Role, Channels: knows[s.PID].Channels})
+			out = append(out, track{PID: s.PID, Codec: s.Codec, Lang: s.Lang, Role: s.Role, Channels: knows[s.PID].Channels, Rate: knows[s.PID].Rate, Type: s.Type})
 		}
 	}
 	for _, s := range append([]*ts.Stream{p.Video}, p.More...) {
@@ -446,12 +448,30 @@ func (sh *shelf) shut() {
 	}
 }
 
-// mainSound is the PID of the main sound, 0 when there is none, or when an earlier version wrote the segment.
-func (s *segment) mainSound() uint16 {
+// mainSound is the main sound; its PID is 0 when there is none, or when an earlier version wrote the segment.
+func (s *segment) mainSound() track {
 	if s.in == nil || len(s.in.Tracks) == 0 || !s.in.Tracks[0].sound() {
-		return 0
+		return track{}
 	}
-	return s.in.Tracks[0].PID
+	return s.in.Tracks[0]
+}
+
+// named is the sound track on a PID as the table of the segment has it.
+func (s *segment) named(pid uint16) (t track, ok bool) {
+	if s.in == nil {
+		return t, false
+	}
+	i := slices.IndexFunc(s.in.Tracks, func(t track) bool { return t.PID == pid && t.sound() })
+	if i < 0 {
+		return t, false
+	}
+	return s.in.Tracks[i], true
+}
+
+// has says whether a sound track is there, in the format in which it is known, all along.
+func (s *segment) has(t track) bool {
+	is, ok := s.named(t.PID)
+	return ok && is.Codec == t.Codec && !slices.Contains(s.lacks, t.PID)
 }
 
 func (t track) sound() bool {
@@ -463,36 +483,6 @@ func (t track) sound() bool {
 }
 
 // ---- guarded by Reel.mu from here on ----
-
-// plays says whether a segment is played with a sound track that somebody chose, and not with the main one in its place: the
-// table names it and it is there all along. A decoder begins anew where that changes, for which it needs a key
-// picture. So before the next one a track does not begin again. One that ends does when the picture can be made
-// with one from there on (Reader.way), else it is silent until then, which is not long in the other formats.
-func (sh *shelf) plays(s *segment, pid uint16) bool {
-	if s.in == nil || !slices.ContainsFunc(s.in.Tracks, func(t track) bool { return t.PID == pid && t.sound() }) {
-		return false
-	}
-	there := !slices.Contains(s.lacks, pid)
-	before := sh.find(s.n - 1)
-	if s.key != ts.NotKey || before == nil || before.disc != s.disc {
-		return there
-	}
-	return sh.plays(before, pid) && (there || s.in.Video != ts.H264)
-}
-
-// ends says whether a sound track that somebody chose has ended since the last key picture before a segment.
-func (sh *shelf) ends(s *segment, pid uint16) bool {
-	for s.key == ts.NotKey && !sh.plays(s, pid) {
-		before := sh.find(s.n - 1)
-		if before == nil || before.disc != s.disc {
-			return false
-		}
-		if s = before; sh.plays(s, pid) {
-			return true
-		}
-	}
-	return false
-}
 
 // find returns a listed or just retired segment.
 func (sh *shelf) find(n int64) *segment {

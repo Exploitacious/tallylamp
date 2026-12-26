@@ -23,13 +23,16 @@ type way struct {
 	voice *voice // the sound is
 	mp4   bool   // it travels in fragments of MP4: some players take HEVC and E-AC-3 from nothing else
 	all   bool   // every track comes along; the others are given the main sound
+	only  track  // of the sound tracks this one alone; none for all there are. A voice then takes its place
 }
 
 // plain says that the picture and the main sound are sent as they lie on the disk.
 func (w way) plain() bool { return w.rung == nil && w.voice == nil && !w.mp4 }
 
 // file says that a segment goes out as the file it is.
-func (w way) file(s *segment) bool { return w.plain() && (w.all || s.in == nil || s.in.Beside == 0) }
+func (w way) file(s *segment) bool {
+	return w.plain() && (w.all && w.only.PID == 0 || s.in == nil || s.in.Beside == 0)
+}
 
 // decide picks the lightest way that works, by the same rules as for films (package copies). Whether it
 // comes in fragments is decided for the first segment a screen gets, and holds for all that follow.
