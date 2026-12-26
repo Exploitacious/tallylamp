@@ -54,9 +54,9 @@ func (g *grant) tookFrom(c model.Claim) *model.Taken {
 
 // elsewhere are the apps that would lose a picture somebody else is looking at. One on the box of
 // the screen that asks is not: whoever sits there has just left it for us. For a screen that woke up
-// by itself nobody has left anything.
+// by itself or a film retrying for more bytes nobody has left anything.
 func elsewhere(c model.Claim, uses []model.ExternalUse) []model.ExternalUse {
-	if !c.First && !c.Take {
+	if !c.Take && (!c.First || c.Pressed.IsZero()) {
 		return uses
 	}
 	return slices.DeleteFunc(slices.Clone(uses), c.Who.SameBox)

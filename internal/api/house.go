@@ -128,6 +128,11 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request, who Who) error 
 	// A child drives their own screen and other children's, nothing else.
 	if !who.Adult() {
 		if d.ID != who.Screen.ID {
+			// The TV stands for the room even when it was left on a child's profile.
+			// A command there could stop it or take the line on its behalf.
+			if d.First {
+				return errNeedAdult
+			}
 			p, err := s.st.Profile(r.Context(), d.Profile)
 			if err != nil && !errors.Is(err, store.ErrNotFound) {
 				return err

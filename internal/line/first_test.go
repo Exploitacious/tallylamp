@@ -412,6 +412,21 @@ func TestAnAppStillTakesItFromAFirstScreen(t *testing.T) {
 	})
 }
 
+// A film retries for missing bytes after two seconds, before a screen that left without a word
+// is known to be away. That retry is not a press to switch back from the other app.
+func TestFilmRetryLeavesTheOtherAppOnTheSameBoxAlone(t *testing.T) {
+	withDoor(t, func(t *testing.T, h *house, l *Line) {
+		stubborn(t, h, l, must(t, l, pressed(living, dune)), dune)
+		if !h.watchTV(cnn, "CNN") {
+			t.Fatal("the app was refused")
+		}
+		time.Sleep(3 * time.Second)
+		if b := refused(t, l, rest(living, dune)); b.Holder.External == nil || b.Holder.Source != cnn {
+			t.Errorf("the app lost its picture: %+v", b)
+		}
+	})
+}
+
 // A recording that a grown-up let have the line from another screen holds like what they take for themselves.
 func TestARecordingAGrownUpAgreedTo(t *testing.T) {
 	world(t, func(t *testing.T, h *house, l *Line) {

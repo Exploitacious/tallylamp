@@ -224,7 +224,7 @@ func act(ctx context.Context, t *testing.T, r *rand.Rand, who model.Viewer, h *h
 		}
 	}
 	c.Take = r.IntN(3) == 0
-	if c.Take && c.Who.Adult || c.First && c.Who.SameBox(model.ExternalUse{Addr: "192.0.2.9"}) {
+	if c.Take && c.Who.Adult || (c.Take || c.First && !c.Pressed.IsZero()) && c.Who.SameBox(model.ExternalUse{Addr: "192.0.2.9"}) {
 		h.with(func() { h.mayTake++ })
 		defer h.with(func() { h.mayTake, h.mightAt = h.mayTake-1, time.Now() })
 	}
@@ -250,7 +250,7 @@ func act(ctx context.Context, t *testing.T, r *rand.Rand, who model.Viewer, h *h
 				sum.kept.Add(1)
 			}
 			if u := b.Holder; c.First && c.Priority == model.PriPerson && !b.Kept && !b.Unknown && time.Since(began) < claimLimit &&
-				(u.External == nil || c.Who.SameBox(*u.External)) && u.Title != mustSee &&
+				(u.External == nil || !c.Pressed.IsZero() && c.Who.SameBox(*u.External)) && u.Title != mustSee &&
 				!slices.ContainsFunc(u.Viewers, func(v model.Viewer) bool { return v.First && v.Screen != c.Who.Screen }) {
 				t.Errorf("a screen that comes first was refused for %+v", u)
 			}

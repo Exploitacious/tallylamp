@@ -623,6 +623,17 @@ func TestARecordingIsDueWhileAFirstScreenWatches(t *testing.T) {
 		if q == nil || q.Title != "Jeopardy records at 12:10 but the living room TV has the line." || q.Options[0].Note != "Stops the living room TV" || q.Default != "skip" {
 			t.Fatalf("prompt %+v", q)
 		}
+		// The desk changes profile while the question is open. A child there cannot
+		// see it on reconnect or authorize stopping the TV with an old button.
+		kid := mila
+		kid.Screen = sam.Screen
+		h.p.StopScreen(sam.Screen)
+		if got := h.p.PromptsFor(kid); len(got) != 0 {
+			t.Errorf("adult question on the child's profile: %+v", got)
+		}
+		if err := h.p.Answer(kid, q.ID, "record"); err != errNoPrompt {
+			t.Errorf("child could stop the TV: %v", err)
+		}
 		_ = h.p.Answer(ada, q.ID, "record")
 		if v := <-out; v != Record {
 			t.Errorf("verdict %v", v)
@@ -635,9 +646,43 @@ func TestARecordingIsDueWhileAFirstScreenWatches(t *testing.T) {
 		if q == nil || q.Title != "Jeopardy records at 12:10 on ABC. You're watching ESPN." || q.Default != "switch" || h.open("desk") != nil {
 			t.Fatalf("prompt %+v", q)
 		}
+		kid := bed
+		kid.Screen = tv.Screen
+		h.p.StopScreen(tv.Screen)
+		if got := h.p.PromptsFor(kid); len(got) != 0 {
+			t.Errorf("the next profile saw the recording: %+v", got)
+		}
+		if err := h.p.Answer(kid, q.ID, "skip"); err != errNoPrompt {
+			t.Errorf("the next profile could answer: %v", err)
+		}
 		_ = h.p.Answer(tv, q.ID, "skip")
 		if v := <-out; v != Skip {
 			t.Errorf("verdict %v", v)
+		}
+	})
+	withTVs(t, func(h *home) {
+		// A must-have recording with catch-up now asks even on a child's profile.
+		h.hide(abc)
+		h.play(bed, espn)
+		d := due(true)
+		moved := make(chan []string, 1)
+		go func() {
+			v, by := h.p.AskAboutRecording(h.t.Context(), d)
+			if v != Record {
+				t.Errorf("verdict %v", v)
+			}
+			moved <- by
+		}()
+		synctest.Wait()
+		q := h.open(bed.Screen)
+		if q == nil || q.Default != "record" || strings.Contains(fmt.Sprint(q), d.Title) || strings.Contains(fmt.Sprint(q), d.On) {
+			t.Fatalf("a child must be asked without naming or switching to a hidden channel: %+v", q)
+		}
+		if err := h.p.Answer(bed, q.ID, "record"); err != nil {
+			t.Fatal(err)
+		}
+		if by := <-moved; len(by) != 0 {
+			t.Errorf("sent to a hidden channel: %v", by)
 		}
 	})
 }

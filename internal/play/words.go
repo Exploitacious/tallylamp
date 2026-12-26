@@ -369,6 +369,9 @@ func SayRecordingTookOver(what, channel string) string {
 }
 
 func sayRecordingDue(what, at, channel, watching string) string {
+	if channel == "" {
+		return "A recording starts at " + at + ". You're watching " + watching + "."
+	}
 	return what + " records at " + at + " on " + channel + ". You're watching " + watching + "."
 }
 

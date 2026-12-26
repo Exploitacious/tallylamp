@@ -27,8 +27,14 @@ var errNoPrompt = &Problem{http.StatusGone, "answered", "That question is no lon
 type prompt struct {
 	api.Prompt
 	screens []string
-	adults  bool // every grown-up's screen may answer it, also one that is opened later
+	adults  bool   // every grown-up's screen may answer it, also one that is opened later
+	profile string // a recording question for the person who was watching
 	answer  chan answer
+}
+
+// A shared screen can change hands in the ten minutes before a recording starts.
+func (pr *prompt) forViewer(who model.Viewer) bool {
+	return (!pr.adults || who.Adult) && (pr.profile == "" || pr.profile == who.Profile) && slices.Contains(pr.screens, who.Screen)
 }
 
 type answer struct {
@@ -104,7 +110,7 @@ func (p *Player) Answer(who model.Viewer, id, option string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	pr := p.prompts[id]
-	if pr == nil || !slices.Contains(pr.screens, who.Screen) {
+	if pr == nil || !pr.forViewer(who) {
 		return errNoPrompt
 	}
 	if !slices.ContainsFunc(pr.Options, func(o api.PromptOption) bool { return o.ID == option }) {
@@ -123,13 +129,17 @@ func (p *Player) Answer(who model.Viewer, id, option string) error {
 func (p *Player) PromptsFor(who model.Viewer) []api.Prompt {
 	spared := p.inTheWay(who)
 	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []api.Prompt
 	for _, pr := range p.prompts {
 		if pr.adults && who.Adult && !spared && !slices.Contains(pr.screens, who.Screen) {
 			pr.screens = append(slices.Clone(pr.screens), who.Screen)
 		}
+		if pr.forViewer(who) {
+			out = append(out, pr.Prompt)
+		}
 	}
-	p.mu.Unlock()
-	return p.Prompts(who.Screen)
+	return out
 }
 
 // Prompts are the questions a screen should be showing, for when it reconnects.
@@ -502,19 +512,32 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 			def = "switch"
 		}
 		h := p.hear(o, use)
+		q := api.Prompt{
+			Title: sayRecordingDue(d.Title, at, d.On, h.channel),
+			Options: []api.PromptOption{
+				{ID: "switch", Label: saySwitchAt(d.On, at)}, {ID: "skip", Label: saySkipRec},
+			},
+			Default: def,
+		}
+		// A child can give way without being told what records or sent to that channel.
+		if !o.Adult && !p.d.Catalog.Allowed(o.Profile, d.Channel) {
+			q.Title = sayRecordingDue("", at, "", h.channel)
+			q.Options[0] = api.PromptOption{ID: "record", Label: sayRecordIt}
+			if d.Must {
+				q.Default = "record"
+			}
+		}
 		p.spawn(func() {
-			answers <- p.ask(ctx, []string{o.Screen}, api.Prompt{
-				Title: sayRecordingDue(d.Title, at, d.On, h.channel),
-				Options: []api.PromptOption{
-					{ID: "switch", Label: saySwitchAt(d.On, at)}, {ID: "skip", Label: saySkipRec},
-				},
-				Default: def,
-			}, wait)
+			answers <- p.put(ctx, &prompt{Prompt: q, screens: []string{o.Screen}, profile: o.Profile}, wait)
 		})
 	}
 	// Everybody watching has to agree to switch; one of them can skip it.
 	for range asked {
 		a := <-answers
+		if a.option == "record" {
+			v = Record
+			continue // they agreed to give way, not to switch
+		}
 		if v = verdict(a.option, "switch"); v != Record {
 			return v, answeredBy(a)
 		}
