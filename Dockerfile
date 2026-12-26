@@ -75,9 +75,11 @@ LABEL org.opencontainers.image.source="https://github.com/Exploitacious/tallylam
       org.opencontainers.image.description="A house TV for a one-stream IPTV line"
 # What the server listens and looks with at night: tesseract reads words burned into the picture (Apache 2.0),
 # hear names the language spoken, with OpenAI's Whisper "base" model (MIT), about 60 MB.
+# The model's directory is made here: ADD would give one it makes the mode of the file.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && install -d -m 755 /usr/share/tallylamp
 ADD --checksum=sha256:422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898 --chmod=444 \
     https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin \
     /usr/share/tallylamp/ggml-base-q5_1.bin
