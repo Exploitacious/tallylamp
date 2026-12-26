@@ -46,7 +46,12 @@ const (
 // startLengths are how long the first pieces of a stretch become: as short as makes sense, so that a
 // picture is there soon. They need no key picture in between: waiting for the whole of the first group would
 // add a second or more before anybody sees anything.
+//
+// hls.js cannot begin with a piece that has no key picture, as when somebody goes back there. So where a browser
+// is waiting for a picture that it gets as it comes, a piece is cut without one only when none has come for soloLength.
 var startLengths = [...]int64{second / 2, second / 2, second, second}
+
+const soloLength = second
 
 // startLength is what the piece under way should become, 0 when it is no longer one of the first.
 func (c *cutter) startLength() int64 {
@@ -160,6 +165,9 @@ type cutter struct {
 	tap ear         // hears every unit of sound first; nil for nobody
 	nth int64       // the number of the last one
 	src *ts.Demuxer // where the parameters come from
+
+	// brisk says that whoever waits can begin with any piece of such a picture; nil for no.
+	brisk func(ts.VideoInfo) bool
 
 	prog  *ts.Program
 	video ts.VideoInfo // what the segments of this stretch were started with
@@ -379,7 +387,8 @@ func (c *cutter) early(u *ts.Unit) bool {
 	have := p.max + c.step - p.start
 	want := c.startLength()
 	return c.dropLead && want > 0 && have >= want &&
-		u.PTS > p.max && abs(have-int64(p.fields)*c.step/2) < c.step/2
+		u.PTS > p.max && abs(have-int64(p.fields)*c.step/2) < c.step/2 &&
+		(have >= soloLength || c.brisk != nil && c.brisk(p.video))
 }
 
 // changed reports whether a decoder set up for this stretch has to be set up

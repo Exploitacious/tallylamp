@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -285,7 +286,7 @@ func (r *Reel) OpenKept(dir string) (*Reader, error) {
 		r.kept[dir] = sh
 	}
 	sh.readers++
-	return &Reader{r: r, sh: sh, kept: true}, nil
+	return &Reader{r: r, sh: sh, kept: true, born: math.MaxInt64}, nil
 }
 
 // Past returns a reader for a stretch of a channel that is on the disk, from its
@@ -312,7 +313,7 @@ func (r *Reel) Past(channel string, from, to time.Time) (*Reader, error) {
 		return nil, ErrNotHere
 	}
 	sh.readers++
-	return &Reader{r: r, sh: sh, pin: r.pin(channel, from, to, sh)}, nil
+	return &Reader{r: r, sh: sh, pin: r.pin(channel, from, to, sh), born: math.MaxInt64}, nil
 }
 
 // holding finds the shelf to show a stretch from: the one that has its beginning,

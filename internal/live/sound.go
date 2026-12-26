@@ -53,7 +53,7 @@ func (v voice) name() string { return "aac" + strconv.Itoa(v.channels) }
 // frame is how long one frame lasts, in ticks.
 func (v voice) frame() float64 { return ff.Frame * second / float64(v.rate) }
 
-// note is one frame of the sound that came in. Of sound that we do not take apart into frames (MP2 and the
+// note is one frame of the sound that came in. Of sound that we do not take apart into frames (LATM and the
 // like) it is what one unit of the stream holds, in the packets it came in.
 type note struct {
 	at, dur int64
@@ -123,6 +123,8 @@ func (n note) matroska() (mkv.Sound, error) {
 		s.CodecID = "A_AC3"
 	case ts.EAC3:
 		s.CodecID = "A_EAC3"
+	case ts.MP2:
+		s.CodecID = "A_MPEG/L" + strconv.Itoa(4-int(n.Data[1]>>1&3))
 	case ts.AAC:
 		asc, err := mp4.ASC(n.Rate, n.Channels)
 		if err != nil {
@@ -297,7 +299,7 @@ func notesOf(s *segment, tail int64) ([]note, error) {
 			out = append(out, n)
 		}
 	}
-	whole := s.in != nil && !s.in.dolby() && !s.in.common() // units are kept as they are
+	whole := s.in != nil && !s.in.tapped() && !s.in.common() // units are kept as they are
 	var last note
 	err := units(s.path(), func(p *ts.Program, u *ts.Unit) {
 		if lift == ts.NoTime && u.PTS != ts.NoTime {

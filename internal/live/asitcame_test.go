@@ -974,3 +974,90 @@ func TestStoppedAndAskedForAgain(t *testing.T) {
 		t.Errorf("the second one is gone: %v", err)
 	}
 }
+
+// A TV has its first picture after half a second of the channel, so the next piece has no key picture. A browser
+// that comes later, or plays the recording, can still begin with any of them: hls.js gives up on such a piece.
+func TestBeginningWithAnyPiece(t *testing.T) {
+	t.Parallel()
+	b := tstest.Make(t, tstest.Clip{Seconds: 8, FPS: "50", GOP: 50, BFrames: 2})
+	r, p := once(t, b, nil)
+	defer r.Close()
+	tv := openFor(t, r, p, television)
+	defer tv.Close()
+	eventually(t, "the segments", 20*time.Second, func() bool { return length(playlist(t, tv)) > 4 })
+	l := playlist(t, tv)
+	pin := r.Pin(channel, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	defer pin.Release()
+	dir := filepath.Join(t.TempDir(), "kept")
+	if err := pin.Export(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := r.OpenKept(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept.For(laptop)
+	defer kept.Close()
+	later := openFor(t, r, p, laptop)
+	defer later.Close()
+	if tv.sh.segs[1].key != ts.NotKey || l.durs[0] > 0.6 {
+		t.Fatalf("pieces of %v", l.durs)
+	}
+	for name, rd := range map[string]*Reader{"later": later, "a recording": kept} {
+		one := playlist(t, rd)
+		if !strings.Contains(one.text, "#EXT-X-INDEPENDENT-SEGMENTS") {
+			t.Errorf("%s:\n%s", name, one.text)
+		}
+		for _, n := range one.names {
+			tstest.Decodes(t, listing{names: []string{n}}.read(t, rd), name+" "+n)
+		}
+		if !slices.Equal(shown(t, one.read(t, rd)), shown(t, l.read(t, tv))) {
+			t.Errorf("%s shows other pictures", name)
+		}
+		if rd.Path() != "as is" {
+			t.Errorf("%s: path %q", name, rd.Path())
+		}
+	}
+	if tv.Path() != "as is" || len(l.names) < 5 {
+		t.Errorf("path %q, %d segments", tv.Path(), len(l.names))
+	}
+}
+
+// With a browser waiting for a picture that it gets as it comes, a piece without a key picture is a last resort.
+func TestABrowserBeginsWithAKeyPicture(t *testing.T) {
+	t.Parallel()
+	r, p := once(t, tstest.Make(t, tstest.Clip{Seconds: 5, FPS: "50", GOP: 50}), nil)
+	defer r.Close()
+	tv, rd := openFor(t, r, p, television), openFor(t, r, p, laptop)
+	defer tv.Close()
+	defer rd.Close()
+	eventually(t, "the segments", 20*time.Second, func() bool { return len(playlist(t, rd).names) > 2 })
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, s := range rd.sh.segs {
+		if s.key != ts.ClosedKey {
+			t.Errorf("segment %d has no key picture", s.n)
+		}
+	}
+}
+
+// Old sound is made ready while it comes in too, so that nobody waits for a program to start with each segment.
+func TestOldSoundIsReadyAtTheEdge(t *testing.T) {
+	t.Parallel()
+	b := tstest.Make(t, tstest.Clip{Seconds: 20, GOP: 25, Audio: []string{"-c:a", "mp2", "-b:a", "192k"}})
+	p := &provider{serve: steady(stream{b: b, seconds: 20, burst: 12})}
+	bin, pids := counted(t, "")
+	r := newReel(t, p, func(c *Config) { c.FFmpeg = bin })
+	defer r.Close()
+	rd := openFor(t, r, p, edge) // it plays Dolby, which says nothing about this
+	defer rd.Close()
+	eventually(t, "the segments", 20*time.Second, func() bool { return length(playlist(t, rd)) > 10 })
+	out := playlist(t, rd).read(t, rd)
+	if n := len(pids()); n > 2 {
+		t.Errorf("ffmpeg ran %d times", n)
+	}
+	steadyFrames(t, "at the edge", out, aacTicks)
+	if worst, usual := seams(channelsOf(t, out, "mpegts")[0], 440); worst > 6*usual {
+		t.Errorf("there is a click: %.5f, usually %.5f", worst, usual)
+	}
+}

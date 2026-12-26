@@ -50,6 +50,7 @@ type Reader struct {
 
 	// Guarded by Reel.mu.
 	closed bool
+	born   int64    // the number of the first segment that was finished after it came
 	native bool     // played by the browser itself rather than by hls.js
 	target int      // never goes down: a player may rely on what it was told
 	open   bool     // a segment that does not decode alone was listed
@@ -679,8 +680,19 @@ func (rd *Reader) For(a copies.Ask) {
 	}
 }
 
-// way decides how a segment gets to this screen, once for each kind of content. The caller holds mu.
+// way decides how a segment gets to this screen. The caller holds mu.
 func (rd *Reader) way(s *segment) (way, error) {
+	w, err := rd.usual(s)
+	// A browser that comes to the beginning of a stretch later may want to start with a piece that has no key
+	// picture, and cannot. One that has watched since then has it already, and began before it.
+	if err == nil && s.key == ts.NotKey && s.n < rd.born && w.rung == nil && !w.mp4 && rd.asked && !rd.ask.Caps.TS && s.in != nil && s.in.Video != "" && rd.r.cfg.FFmpeg != "" {
+		w.rung = full
+	}
+	return w, err
+}
+
+// usual is the way of a kind of content to this screen, decided once. The caller holds mu.
+func (rd *Reader) usual(s *segment) (way, error) {
 	if !rd.asked {
 		return way{}, nil
 	}
@@ -702,10 +714,14 @@ func (rd *Reader) way(s *segment) (way, error) {
 	return w, nil
 }
 
-// voices are what this screen would need made of Dolby sound, for a head start: before the first segment
+// voices are what this screen would need made of Dolby sound, or of MP2, for a head start: before the first segment
 // is there. The caller holds mu.
-func (rd *Reader) voices() []voice {
-	if !rd.asked || rd.closed || rd.ask.Caps.AC3 && rd.ask.Caps.EAC3 && !rd.ask.Safe {
+func (rd *Reader) voices(mp2 bool) []voice {
+	hears := rd.ask.Caps.AC3 && rd.ask.Caps.EAC3
+	if mp2 {
+		hears = rd.ask.Caps.MP2
+	}
+	if !rd.asked || rd.closed || hears && !rd.ask.Safe {
 		return nil
 	}
 	n := len(rd.sh.segs)

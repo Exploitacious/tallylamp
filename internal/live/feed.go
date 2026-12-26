@@ -228,7 +228,7 @@ func (f *feed) take(n needs) {
 	switch {
 	case n == needs{}:
 		f.cut = newCutter(f.src, f.now, f.publish)
-		f.cut.tap = &f.in.taps
+		f.cut.tap, f.cut.brisk = &f.in.taps, f.in.brisk
 		f.cut.Program(f.prog)
 	case f.in.r.cfg.FFmpeg == "":
 		f.fail(ErrNoConverter)

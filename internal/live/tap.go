@@ -282,7 +282,7 @@ type taps struct {
 // its number.
 func (e *taps) hear(u *ts.Unit, nth int64) {
 	codec := u.Sound.Codec
-	if codec != ts.AC3 && codec != ts.EAC3 || e.in.r.cfg.FFmpeg == "" {
+	if codec != ts.AC3 && codec != ts.EAC3 && codec != ts.MP2 || e.in.r.cfg.FFmpeg == "" {
 		return
 	}
 	e.mu.Lock()
@@ -291,7 +291,7 @@ func (e *taps) hear(u *ts.Unit, nth int64) {
 		return
 	}
 	now := e.in.r.cfg.now()
-	for _, v := range e.in.voices() {
+	for _, v := range e.in.voices(codec) {
 		if e.on == nil {
 			e.on = map[voice]*tap{}
 		}

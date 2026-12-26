@@ -115,10 +115,14 @@ type SoundFrame struct {
 
 // NextSound takes the next frame off the front of an elementary stream. ok is false when what is
 // left is not a whole frame; rest is then what to put in front of what follows. end says that
-// nothing follows. Only AAC with ADTS headers, AC-3 and E-AC-3 are read.
+// nothing follows. Only AAC with ADTS headers, AC-3, E-AC-3 and MPEG audio are read.
 func NextSound(codec string, es []byte, end bool) (f SoundFrame, rest []byte, ok bool) {
 	size, info, head := adtsSize, adts, 7
-	if codec != AAC {
+	switch codec {
+	case AAC:
+	case MP2:
+		size, info, head = mpegSize, mpegAudio, 4
+	default:
 		size, head = dolbySize, 8
 		info = func(b []byte) (AudioInfo, bool) { return dolby(b, codec) }
 	}
@@ -175,6 +179,36 @@ func adtsSize(b []byte) (n, samples int, bad bool) {
 	}
 	n = int(b[3]&3)<<11 | int(b[4])<<3 | int(b[5])>>5
 	return n, 1024 * (int(b[6]&3) + 1), n < 8 || int(b[2]>>2&0xf) >= len(aacRates)
+}
+
+// Bit rates of MPEG audio: the first version by layer, then the second, whose layers II and III share theirs.
+var mpegKbps = [...][15]int{
+	{0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448},
+	{0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384},
+	{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320},
+	{0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256},
+	{0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160},
+	{0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160},
+}
+
+func mpegSize(b []byte) (n, samples int, bad bool) {
+	info, ok := mpegAudio(b[:4])
+	layer, rate := 4-int(b[1]>>1&3), int(b[2]>>4)
+	if !ok || b[0] != 0xff || b[1]&0xe0 != 0xe0 || rate == 0 || rate == 15 {
+		return 0, 0, true
+	}
+	table, first := layer-1, b[1]>>3&3 == 3
+	if !first {
+		table += 3
+	}
+	bits, pad := mpegKbps[table][rate]*1000, int(b[2]>>1&1)
+	switch {
+	case layer == 1:
+		return (12*bits/info.Rate + pad) * 4, 384, false
+	case layer == 3 && !first:
+		return 72*bits/info.Rate + pad, 576, false
+	}
+	return 144*bits/info.Rate + pad, 1152, false
 }
 
 var ac3Kbps = [...]int{32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576, 640}

@@ -115,6 +115,9 @@ func (in *inside) hdr() bool { return in.Transfer == 16 || in.Transfer == 18 }
 // dolby is sound that some browsers play as it is.
 func (in *inside) dolby() bool { return in.Sound == ts.AC3 || in.Sound == ts.EAC3 }
 
+// tapped is sound that a voice can be made of while it comes in (tap.go).
+func (in *inside) tapped() bool { return in.dolby() || in.Sound == ts.MP2 }
+
 // common is sound that every screen plays.
 func (in *inside) common() bool { return in.Sound == ts.AAC && in.Object == 0 && in.Channels > 0 }
 

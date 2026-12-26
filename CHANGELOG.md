@@ -7,7 +7,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - A channel is written as it comes: 1080i, MPEG-2 and 10 bit pictures, every sound track, subtitles as pictures, teletext, and what the sender says about them. A screen with a player of its own (`Caps.ts`) gets exactly that, and
   picks its language itself. For a browser the picture is made anew only when it needs that, for that browser alone: 1080i at 50 or 60 pictures a second as before, and nothing is converted while only a TV watches. Recordings
   and reels from before play on.
-- The first picture of a channel is there earlier, because the first piece of it is half as long: about 0.15 s for a channel that plays as it comes.
+- For a screen that takes the stream as it comes the first piece of a channel is half as long, so its picture is there 0.15 s earlier; one in 1080i, a second earlier. A picture that has to be made for a browser is there a fifth to a third sooner
+  than before, and does not stand still while the next one is made.
+- A recording or a rewind that begins in the first moments after a channel came on, between two key pictures, no longer stays dark in a browser.
 - When a screen could not show a channel, the channel was converted for everybody from then on. Now it is converted for that screen.
 - `Session.audio` and `comes.audio` name all sound tracks of a channel with their language, channels and whom they are for, `comes.text` the subtitles, teletext and caption services, and `rate` how many pictures a second
   really reach the screen: 59.94 for 1080i, not 29.97.

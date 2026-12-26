@@ -28,6 +28,10 @@ func TestSoundFrames(t *testing.T) {
 		"E-AC-3":                {ts.EAC3, []string{"-c:a", "eac3", "-b:a", "384k", "-ac", "6", "-f", "eac3"}, 48000, 6, 1536},
 		"E-AC-3 in short parts": {ts.EAC3, []string{"-c:a", "eac3", "-b:a", "3000k", "-ac", "6", "-f", "eac3"}, 48000, 6, 1536},
 		"AAC":                   {ts.AAC, []string{"-c:a", "aac", "-b:a", "128k", "-ac", "2", "-f", "adts"}, 48000, 2, 1024},
+		"MP2":                   {ts.MP2, []string{"-c:a", "mp2", "-b:a", "192k", "-ac", "2", "-f", "mp2"}, 48000, 2, 1152},
+		"MP2 at 44.1 kHz":       {ts.MP2, []string{"-c:a", "mp2", "-b:a", "224k", "-ac", "2", "-ar", "44100", "-f", "mp2"}, 44100, 2, 1152},
+		"MP2 at 22.05 kHz":      {ts.MP2, []string{"-c:a", "mp2", "-b:a", "64k", "-ac", "1", "-ar", "22050", "-f", "mp2"}, 22050, 1, 1152},
+		"MP3":                   {ts.MP2, []string{"-c:a", "libmp3lame", "-b:a", "128k", "-ac", "2", "-write_xing", "0", "-id3v2_version", "0", "-f", "mp3"}, 48000, 2, 1152},
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw := tstest.Run(t, nil, append([]string{"-v", "error", "-f", "lavfi", "-i", "sine=f=440:r=48000:d=2"}, append(c.args, "pipe:1")...)...)

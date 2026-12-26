@@ -90,12 +90,17 @@
 // channel therefore starts on its first picture and has the rest of the burst
 // as its buffer, about 11 s, which stays for as long as it plays.
 //
-// The first playlist request waits for the first segment. That is half a second of
+// The first playlist request waits for the first segment. That is one second of
 // media even when key pictures are ten seconds apart (see cutter), so with a burst
-// the segment is there about a fifth of a second after the first byte. The next ones are half a second, twice
-// one and then two seconds long: a player has to have something in hand before it can wait for a long one.
-// When a whole second was the first piece, the first picture in Chrome with hls.js followed the first byte by
-// 450 to 550 ms, and joining a channel that was on took 110 to 230 ms.
+// the segment is there about a third of a second after the first byte. In Chrome
+// with hls.js the first picture followed the first byte by 450 to 550 ms, and joining a
+// channel that was on took 110 to 230 ms.
+//
+// For a TV half a second is enough, and it is there after a fifth. Then the second piece has no key picture, and
+// hls.js cannot begin with such a piece: it asks for the one before it, again and again. So with a browser waiting for a
+// picture that it gets as it comes, that happens only when a second goes by without a key picture; and a browser that
+// comes later has those pieces made anew, with one (Reader.way). The next ones are one and then two seconds long,
+// because a player has to have something in hand before it can wait for a long one.
 //
 // For hls.js 1.7:
 //

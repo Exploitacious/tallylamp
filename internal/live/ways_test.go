@@ -145,7 +145,8 @@ func openFor(t testing.TB, r *Reel, p *provider, a copies.Ask) *Reader {
 // Dolby sound goes out as it came to a screen that plays it, and is made into 5.1 or stereo for the others,
 // all from one connection and one set of files.
 func TestDolbyForEveryScreen(t *testing.T) {
-	b := tstest.Make(t, tstest.Clip{Seconds: 16, FPS: "50", GOP: 100, BFrames: 2, Offset: 95436, Tones: true, Audio: []string{"-c:a", "ac3", "-b:a", "448k"}})
+	// A key picture a second, so that no piece is without: those are made anew for a browser that comes later.
+	b := tstest.Make(t, tstest.Clip{Seconds: 16, FPS: "50", GOP: 50, BFrames: 2, Offset: 95436, Tones: true, Audio: []string{"-c:a", "ac3", "-b:a", "448k"}})
 	p := &provider{serve: whole(b)}
 	bin, pids := counted(t, "")
 	r := newReel(t, p, func(c *Config) { c.FFmpeg = bin })

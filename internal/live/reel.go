@@ -367,7 +367,7 @@ func (r *Reel) attach(in *ingest) *Reader {
 		in.idle = nil
 	}
 	in.sh.readers++
-	rd := &Reader{r: r, sh: in.sh, in: in}
+	rd := &Reader{r: r, sh: in.sh, in: in, born: in.sh.next}
 	in.on = append(in.on, rd)
 	if p := in.past; p != nil {
 		rd.pin = r.pin(in.channel, p.start, p.to, in.sh)

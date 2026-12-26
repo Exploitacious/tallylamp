@@ -129,7 +129,7 @@ func (r *Reel) prepare(sh *shelf, s *segment, w way, waits bool) (picture, sound
 	case s.in == nil:
 	case w.voice != nil && !s.in.common() && s.in.Sound != "":
 		var t *tap
-		if sh.live != nil && s.in.dolby() {
+		if sh.live != nil && s.in.tapped() {
 			t = sh.live.of(*w.voice)
 		}
 		var near []*segment

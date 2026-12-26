@@ -833,8 +833,8 @@ func TestRestart(t *testing.T) {
 		rd = join(t, r, p)
 		defer rd.Close()
 		l := playlist(t, rd)
-		if l.seq != before.seq+2 { // the first is damaged, and the second has no key picture of its own
-			t.Errorf("the window starts at %d, want %d", l.seq, before.seq+2)
+		if l.seq != before.seq+1 {
+			t.Errorf("the window starts at %d, want %d", l.seq, before.seq+1)
 		}
 		if len(l.breaks) != 1 {
 			t.Errorf("breaks at %v, want one", l.breaks)
@@ -910,7 +910,7 @@ func TestEviction(t *testing.T) {
 				t.Errorf("window from %d, files %v", l.seq, have)
 			}
 			b, err := io.ReadAll(slow)
-			if err != nil || len(tstest.Packets(t, b, "v")) != 13 {
+			if err != nil || len(tstest.Packets(t, b, "v")) != 25 {
 				t.Errorf("the slow reader got %d bytes and %v", len(b), err)
 			}
 			slow.Close()

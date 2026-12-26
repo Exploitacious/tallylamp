@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Exploitacious/tallylamp/internal/media/ts"
 	"github.com/Exploitacious/tallylamp/internal/model"
 )
 
@@ -89,8 +90,8 @@ type ingest struct {
 	quality model.Quality
 	path    path
 
-	on     []*Reader               // everybody who watches it
-	needed atomic.Pointer[[]voice] // what they need made of Dolby sound
+	on     []*Reader                  // everybody who watches it
+	needed atomic.Pointer[[2][]voice] // what they need made of Dolby sound, and of MP2
 
 	taps taps
 
@@ -122,24 +123,41 @@ func (r *Reel) detach(in *ingest, rd *Reader) {
 	})
 }
 
+// brisk says whether everybody who waits for the first picture can begin with a piece that has no key picture: a TV
+// takes it, and a browser does when the picture is made for it.
+func (in *ingest) brisk(v ts.VideoInfo) bool {
+	in.r.mu.Lock()
+	defer in.r.mu.Unlock()
+	return len(in.on) > 0 && !slices.ContainsFunc(in.on, func(rd *Reader) bool {
+		made := rd.asked && in.r.cfg.FFmpeg != "" && !everybodys(v) && (v.Codec != ts.HEVC || !rd.ask.Caps.HEVC)
+		return !rd.ask.Caps.TS && !made
+	})
+}
+
 // gather collects which voices the readers need, for the taps. The caller holds mu.
 func (in *ingest) gather() {
-	var need []voice
+	var need [2][]voice
 	for _, rd := range in.on {
-		for _, v := range rd.voices() {
-			if !slices.Contains(need, v) {
-				need = append(need, v)
+		for i := range need {
+			for _, v := range rd.voices(i == 1) {
+				if !slices.Contains(need[i], v) {
+					need[i] = append(need[i], v)
+				}
 			}
 		}
 	}
 	in.needed.Store(&need)
 }
 
-func (in *ingest) voices() []voice {
-	if p := in.needed.Load(); p != nil {
-		return *p
+func (in *ingest) voices(codec string) []voice {
+	p := in.needed.Load()
+	switch {
+	case p == nil:
+		return nil
+	case codec == ts.MP2:
+		return p[1]
 	}
-	return nil
+	return p[0]
 }
 
 // halt ends an ingest from outside. The caller holds mu.

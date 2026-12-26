@@ -88,16 +88,16 @@ func TestSegmentsHoldEveryFrame(t *testing.T) {
 		clip tstest.Clip
 		want []float64 // lengths of the first segments
 	}{
-		"25 fps, 1 s":             {tstest.Clip{Seconds: 14}, []float64{0.52, 0.48, 1, 1, 2, 2, 2, 2, 3}},
-		"30 fps, 2 s, b-frames":   {tstest.Clip{Seconds: 20, FPS: "30", GOP: 60, BFrames: 3}, []float64{17 / 30.0, 16 / 30.0, 0.9, 2, 2, 2, 2, 2, 4, 4}},
+		"25 fps, 1 s":             {tstest.Clip{Seconds: 14}, []float64{1, 1, 1, 1, 2, 2, 2, 2, 2}},
+		"30 fps, 2 s, b-frames":   {tstest.Clip{Seconds: 20, FPS: "30", GOP: 60, BFrames: 3}, []float64{1.1, 0.9, 2, 2, 2, 2, 2, 2, 4, 2}},
 		"50 fps, 0.5 s":           {tstest.Clip{Seconds: 10, FPS: "50", GOP: 25}, []float64{0.5, 0.5, 1, 1, 2, 2, 2, 1}},
-		"60 fps, 3 s":             {tstest.Clip{Seconds: 18, FPS: "60", GOP: 180}, []float64{0.5, 0.5, 1, 1, 3, 3, 3, 3, 3}},
+		"60 fps, 3 s":             {tstest.Clip{Seconds: 18, FPS: "60", GOP: 180}, []float64{1, 1, 1, 3, 3, 3, 3, 3}},
 		"59.94 fps, 1.92 s":       {tstest.Clip{Seconds: 16, FPS: "60000/1001", GOP: 115, BFrames: 2}, nil},
 		"30 fps, open GOP":        {tstest.Clip{Seconds: 14, FPS: "30", GOP: 30, BFrames: 2, Open: true}, nil},
-		"long GOP":                {tstest.Clip{Seconds: 22, GOP: 250}, []float64{0.52, 0.52, 1, 1, 6.96, 10, 2}},
+		"long GOP":                {tstest.Clip{Seconds: 22, GOP: 250}, []float64{1, 1, 1, 1, 6, 10, 2}},
 		"timestamps wrap":         {tstest.Clip{Seconds: 14, Offset: 95436, BFrames: 2}, nil},
 		"sound far behind":        {tstest.Clip{Seconds: 10, Mux: []string{"-muxdelay", "0"}, Audio: []string{"-c:a", "aac", "-b:a", "32k"}}, nil},
-		"no sound":                {tstest.Clip{Seconds: 6, Audio: []string{}}, []float64{0.52, 0.48, 1, 1, 2, 1}},
+		"no sound":                {tstest.Clip{Seconds: 6, Audio: []string{}}, []float64{1, 1, 1, 1, 2}},
 		"clock on its own":        {tstest.Clip{Seconds: 6, Mux: []string{"-mpegts_flags", "+pat_pmt_at_frames"}}, nil},
 		"half a second per frame": {tstest.Clip{Seconds: 12, FPS: "2", GOP: 4}, nil},
 	} {
@@ -216,18 +216,9 @@ func TestNewTimelineIsABreak(t *testing.T) {
 	if w := tstest.Probe(t, cuts[len(cuts)-1].data, "v")["width"]; w != 640.0 {
 		t.Errorf("the last segment is %v wide", w)
 	}
-	for i := range cuts {
-		tstest.Decodes(t, joined(fromKey(cuts, i)), fmt.Sprintf("segment %d", i))
+	for i, k := range cuts {
+		tstest.Decodes(t, k.data, fmt.Sprintf("segment %d", i))
 	}
-}
-
-// fromKey is a segment and what a decoder needs before it: the first group of pictures is cut up.
-func fromKey(cuts []*cut, i int) []*cut {
-	from := i
-	for cuts[from].key == ts.NotKey {
-		from--
-	}
-	return cuts[from : i+1]
 }
 
 // A source that starts over and sends again what we have must not be seen to.
@@ -356,7 +347,7 @@ func TestLostStretchIsABreak(t *testing.T) {
 	}
 	for i, k := range cuts {
 		if i+1 < len(cuts) && !cuts[i+1].disc {
-			tstest.Decodes(t, joined(fromKey(cuts, i)), fmt.Sprintf("segment %d", i))
+			tstest.Decodes(t, k.data, fmt.Sprintf("segment %d", i))
 		}
 		if seconds(k.dur) > 5 {
 			t.Errorf("segment %d claims %.1f s, which includes the hole", i, seconds(k.dur))
@@ -418,4 +409,22 @@ func TestStreamWithoutKeysIsNoticed(t *testing.T) {
 	if !s.c.stuck {
 		t.Error("did not notice")
 	}
+}
+
+// Where whoever waits can begin with any piece, the first ones are half as long, whatever the key pictures do.
+func TestShorterForAScreenThatTakesIt(t *testing.T) {
+	src := tstest.Make(t, tstest.Clip{Seconds: 6, BFrames: 2, FPS: "50", GOP: 50})
+	s := newSlicer()
+	s.c.brisk = func(v ts.VideoInfo) bool { return v.Codec == ts.H264 }
+	s.feed(src)
+	cuts := s.end()
+	for i, want := range []float64{0.54, 0.46, 1, 1, 2} {
+		if d := seconds(cuts[i].dur); d < want-0.05 || d > want+0.05 {
+			t.Errorf("segment %d is %.2f s, want %.2f", i, d, want)
+		}
+	}
+	if cuts[1].key != ts.NotKey || cuts[2].key != ts.ClosedKey {
+		t.Errorf("begin with %v and %v", cuts[1].key, cuts[2].key)
+	}
+	sameFrames(t, "picture", hashes(t, joined(cuts), "v"), hashes(t, src, "v"))
 }
