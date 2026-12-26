@@ -280,14 +280,16 @@ func (a *avc) follow(nal []byte) {
 		}
 	}
 	a.refs = append(a.refs, num)
-	if !orders && len(a.refs) > a.sps.maxRefs {
+	if !orders && len(a.refs) > a.sps.maxRefs || len(a.refs) > 64 { // a decoder keeps 32 fields at the most
 		a.refs = a.refs[1:]
 	}
 }
 
 func parseAVCPPS(nal []byte) (id uint32, p avcPPS, ok bool) {
 	r := bits{b: unescape(nal[1:], 256)}
-	id = r.ue()
+	if id = r.ue(); id > 255 {
+		return id, p, false // there are no more
+	}
 	r.ue()
 	r.skip(1)
 	p.bottomOrder = r.flag()

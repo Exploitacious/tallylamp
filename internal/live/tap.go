@@ -91,6 +91,10 @@ func (t *tap) hear(n note) {
 	}
 	at := time.Duration(float64(n.at-t.run.base*aacTicks)/second*float64(time.Second)) + time.Second
 	t.mu.Lock()
+	if t.run.ended { // its ffmpeg is gone, and nothing would ever take away what is noted here
+		t.mu.Unlock()
+		return
+	}
 	t.run.fed = append(t.run.fed, fed{n.at, n.nth})
 	t.mu.Unlock()
 	select {

@@ -115,11 +115,14 @@ type SoundFrame struct {
 
 // NextSound takes the next frame off the front of an elementary stream. ok is false when what is
 // left is not a whole frame; rest is then what to put in front of what follows. end says that
-// nothing follows. Only AAC with ADTS headers, AC-3, E-AC-3 and MPEG audio are read.
+// nothing follows. Only AAC with ADTS headers or in LATM, AC-3, E-AC-3 and MPEG audio are read; of LATM only frames that say
+// how to read them.
 func NextSound(codec string, es []byte, end bool) (f SoundFrame, rest []byte, ok bool) {
 	size, info, head := adtsSize, adts, 7
 	switch codec {
 	case AAC:
+	case LATM:
+		size, info, head = latmSize, latm, 3
 	case MP2:
 		size, info, head = mpegSize, mpegAudio, 4
 	default:
@@ -158,6 +161,9 @@ func NextSound(codec string, es []byte, end bool) (f SoundFrame, rest []byte, ok
 // b came before the next frame could be seen.
 func eac3Rest(b []byte, n, samples int) (size, all int, whole bool) {
 	for len(b) >= n+8 {
+		if n > maxSound/4 {
+			return n, samples, true // seven others belong to a frame at the most, of 4 KB each
+		}
 		more, extra, bad := dolbySize(b[n:])
 		beside := b[n+2]>>6 == 1 || b[n+2]>>3&7 != 0
 		if bad || b[n+5]>>3 <= 10 || !beside && samples+extra > 1536 {
@@ -270,6 +276,10 @@ func parseAudio(codec string, es []byte) (AudioInfo, bool) {
 		return dts(es)
 	}
 	return AudioInfo{Codec: codec}, true
+}
+
+func latmSize(b []byte) (n, samples int, bad bool) {
+	return 3 + int(b[1]&0x1f)<<8 + int(b[2]), 1024, b[0] != 0x56 || b[1]&0xe0 != 0xe0
 }
 
 // latm reads what the first frame of AAC in LATM that says so holds. A frame may also say "as before".

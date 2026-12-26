@@ -14,7 +14,10 @@
 //
 // One of the sound tracks is the main one (ts.Stream.better): the first in the station's language, in 5.1
 // if there is one. It decides where a segment ends, it is the first in our tables, and it is what a player gets
-// that takes one track.
+// that takes one track. It also stands in for another one that somebody chose and that the station does not send for a while
+// (piece.lacks, Reader.chosen). A player that has begun would need a key picture to take another PID or another format, and
+// there may be none for six seconds. So the main sound is made into the format of that track and goes out under its PID, from
+// the first segment on that lacks it, and the player notices nothing. Where they take turns a tenth of a second may be missing.
 //
 // # From the disk to a screen
 //
@@ -24,10 +27,10 @@
 // segments, and beside each what somebody has asked for:
 //
 //   - A voice: its main sound as AAC with six channels or with two, made once for everybody who needs that many
-//     (sound.go). While a channel is on, one ffmpeg for each voice in use makes it as the sound comes in
-//     (tap.go), so changing the channel does not wait for a program to start. Behind the edge, in
-//     recordings, and wherever that ffmpeg has nothing, a segment's voice is made from the disk. Both lie
-//     on one grid of frames and join without a seam.
+//     (sound.go), or in the format of the track it stands in for. While a channel is on, one ffmpeg for each voice of
+//     the first kind in use makes it as the sound comes in (tap.go), so changing the channel does not wait for a
+//     program to start. Behind the edge, in recordings, and wherever that ffmpeg has nothing, a segment's voice is made
+//     from the disk. Both lie on one grid of frames and join without a seam.
 //   - A picture: smaller for a slow connection, or progressive H.264 without HDR for a screen that cannot show
 //     what came (small.go). Fields become pictures at their own rate, 50 or 60 a second. When the machine is slow, it
 //     is made in a hurry, which costs some of its sharpness; when it is too slow even for that, the picture gets
@@ -49,12 +52,16 @@
 // pictures of all segments together are those of the channel, each once and at its time, in whatever order they
 // are made. Captions come along in the picture. A piece that begins without a key picture needs the pieces
 // back to one. That a screen could not decode what it was sent (copies.Ask.Safe) is its own affair: it has the picture
-// converted, and the others do not.
+// and the sound converted, whatever they are, because it cannot tell which of them failed. The others do not.
 //
 // It costs time to make a segment, about half of what it plays on a busy machine from 2014. So a channel that most
-// browsers cannot show is cut into segments half as long, the first answer waits for a second of picture, what comes
-// next is made ahead (ahead), what somebody waits for goes first, and when the last screen leaves, the rest is dropped.
-// Pictures are kept for an hour, so going back in what one has watched waits for nothing.
+// browsers cannot show is cut into segments half as long, the first answer waits for a second of picture, and what comes
+// next is made ahead (ahead). Pictures are kept for an hour, so going back in what one has watched waits for nothing.
+//
+// Only so many conversions run at once (places.go), and the others stand in line. What somebody waits for goes first, and
+// of that first what is for the screen that has the least left to play. Work is given up when nobody waits for
+// it and no screen that needs it is near: what one screen does, going somewhere else or away, never costs another one, or
+// a recording, what it waits for.
 //
 // When an ingest ends, whether revoked, abandoned or given up, the connection is
 // closed first, the grant is released next, and only then are the last files
@@ -148,8 +155,12 @@
 //
 //   - A second connection, for probing or anything else.
 //   - A request that waits without end: the first playlist 45 s at the very most, the
-//     next one 8 s, a converted segment 9 s. A screen that is stopped while its request waits
-//     gets the end of the list, not an error.
+//     next one 8 s, a converted segment 9 s, in line or being made (ErrBehind). A screen that is stopped
+//     while its request waits gets the end of the list, not an error.
+//   - More programs at once than the machine can run, however much is asked for.
+//   - Memory that fills because a sender is broken. What waits for its picture, a piece being put together, a
+//     packet that does not end, the tables: each has a bound far above what a station sends (waiting.add,
+//     cutter.guard, ts.Demuxer). What is left out is counted and said in the log (feed.confess).
 //   - A file name made from provider text. Channel keys are reduced and hashed;
 //     segment names are parsed as numbers and looked up.
 //   - An ffmpeg that outlives us. See process.

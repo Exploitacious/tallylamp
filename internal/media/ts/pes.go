@@ -70,12 +70,28 @@ func Renumber(b []byte, last map[uint16]uint8) {
 	}
 }
 
-// Even adds packets to whole packets of any number of PIDs until there are sixteen of each, or a multiple, that
-// carry payload. A stream of such pieces, each renumbered on its own (Renumber), has no hole in its continuity
-// counters wherever it is cut and whichever pieces come first. Nothing is added to what they carry: the last packets
-// that have enough are taken apart into several with less in each. Tables stay as they are; the same ones come at
-// the front of every piece.
-func Even(b []byte, tables ...uint16) []byte {
+// Continuity records the counters just before and at the end of a segment, by PID.
+type Continuity map[uint16]struct{ before, end uint8 }
+
+// Note takes the next unit from the original segment. All its packets have one PID.
+func (c Continuity) Note(u *Unit) {
+	first := Packet(u.Raw)
+	pid := first.PID()
+	v, ok := c[pid]
+	if !ok {
+		v.before = first.CC()
+		if first.HasPayload() {
+			v.before = (v.before - 1) & 15
+		}
+	}
+	v.end = Packet(u.Raw[len(u.Raw)-PacketSize:]).CC()
+	c[pid] = v
+}
+
+// Join fits a rebuilt segment between its neighbors, which may go out as the original files.
+// Split a few packets without changing what they carry so both counters match. A new PID
+// starts and ends at zero. The tables at the front of each piece stay whole.
+func (c Continuity) Join(b []byte, tables ...uint16) []byte {
 	carry := map[uint16][]int{} // where the packets with payload are
 	for at := 0; at < len(b); at += PacketSize {
 		if p := Packet(b[at : at+PacketSize]); p.HasPayload() && !slices.Contains(tables, p.PID()) {
@@ -84,8 +100,9 @@ func Even(b []byte, tables ...uint16) []byte {
 	}
 	more := map[int]int{} // into how many more a packet is taken apart
 	var where []int
-	for _, list := range carry {
-		need := (16 - len(list)%16) % 16
+	for pid, list := range carry {
+		v := c[pid]
+		need := (int(v.end) - int(v.before) - len(list)) & 15
 		for i := len(list) - 1; i >= 0 && need > 0; i-- {
 			if n := min(need, Packet(b[list[i]:list[i]+PacketSize]).spare()); n > 0 {
 				more[list[i]], need = n, need-n
@@ -101,7 +118,13 @@ func Even(b []byte, tables ...uint16) []byte {
 		out = Packet(b[at:at+PacketSize]).apart(out, more[at])
 		from = at + PacketSize
 	}
-	return append(out, b[from:]...)
+	out = append(out, b[from:]...)
+	last := make(map[uint16]uint8, len(c))
+	for pid, v := range c {
+		last[pid] = v.before
+	}
+	Renumber(out, last)
+	return out
 }
 
 // spare is how many bytes a packet can do without. The head of a PES packet stays together: some readers want

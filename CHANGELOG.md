@@ -35,8 +35,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   and reels from before play on.
 - For a screen that takes the stream as it comes the first piece of a channel is half as long, so its picture is there 0.15 s earlier; one in 1080i, a second earlier. A picture that has to be made for a browser is there a fifth to a third sooner
   than before, and does not stand still while the next one is made.
+- A screen that jumps to another part of a channel, or leaves it, no longer interrupts somebody else whose picture is being converted: in a recording, in the past of the channel, or beside it.
+- However many parts of a channel are asked for at once, only as many are converted at the same time as the machine can do. The others wait their turn, first those of the screen that would stand still first, and a
+  part that is not ready after 9 s is answered with `not_ready` and `Retry-After`.
+- Whoever listens to another language on a channel hears the main sound while the station does not send that track, instead of nothing, and the other language again when it is back, without a break in the picture, whatever the picture
+  is like. `BeatReply.sound` says which one is heard.
+- A channel whose sender is broken can no longer fill the memory: everything that waits for its picture has a bound in bytes. What is left out is counted in the log.
 - A recording or a rewind that begins in the first moments after a channel came on, between two key pictures, no longer stays dark in a browser.
-- When a screen could not show a channel, the channel was converted for everybody from then on. Now it is converted for that screen.
+- When a screen could not show a channel, the channel was converted for everybody from then on. Now it is converted for that screen, and its sound too, whatever it is: a screen cannot tell which of the two failed.
 - `Session.audio` and `comes.audio` name all sound tracks of a channel with their language, channels and whom they are for, `comes.text` the subtitles, teletext and caption services, and `rate` how many pictures a second
   really reach the screen: 59.94 for 1080i, not 29.97.
 - A channel whose clock began anew in the very first picture of a segment lost two pictures there when it was converted.

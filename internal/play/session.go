@@ -83,6 +83,17 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	} else if it.way != wayKept {
 		reply.Live = p.liveInfo(reader, x.channel, x.days, it)
 	}
+	if screen, ok := reader.(model.LiveScreen); ok {
+		if it.way == wayKept {
+			reply.Sound = screen.RecordingSound(time.Duration(b.Pos * float64(time.Second)))
+		} else {
+			at := time.Time{}
+			if b.Pos > 0 {
+				at = time.UnixMicro(int64(b.Pos * 1e6))
+			}
+			reply.Sound = screen.Sound(at)
+		}
+	}
 	return reply, err
 }
 

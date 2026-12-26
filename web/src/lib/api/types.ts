@@ -1232,6 +1232,11 @@ export interface BeatReply {
    * opened again without somebody asking for it.
    */
   stopped?: Stopped;
+  /**
+   * Sound is the id of the sound track of a channel or recording (Comes.Audio) that is heard at Beat.Pos. It is the main one
+   * where the track that was asked for alone (index.m3u8?sound=) is not sent. 0 for films, and while nobody knows.
+   */
+  sound?: number /* int */;
 }
 /**
  * Conflict is 409 from POST /api/play. The words are final: the app shows them as they are.

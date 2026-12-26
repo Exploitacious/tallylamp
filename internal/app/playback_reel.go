@@ -71,9 +71,20 @@ func (f fitted) PlaylistFor(ctx context.Context, w io.Writer, msn int64, skip bo
 }
 
 func (f fitted) PlaylistWith(ctx context.Context, w io.Writer, sound int, msn int64, skip bool) error {
-	err := f.Reader.PlaylistWith(ctx, w, sound, msn, skip)
+	return refusal(f.Reader.PlaylistWith(ctx, w, sound, msn, skip))
+}
+
+func (f fitted) Segment(ctx context.Context, name string) (io.ReadSeekCloser, error) {
+	s, err := f.Reader.Segment(ctx, name)
+	return s, refusal(err)
+}
+
+func refusal(err error) error {
 	if no, ok := errors.AsType[*live.CannotShow](err); ok {
 		return &play.Problem{Status: http.StatusUnprocessableEntity, Code: play.CannotShow, Message: no.Say}
+	}
+	if errors.Is(err, live.ErrBehind) {
+		return play.ErrBehind
 	}
 	return err
 }

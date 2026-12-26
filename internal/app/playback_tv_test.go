@@ -69,11 +69,20 @@ func TestATelevisionTakesTheStream(t *testing.T) {
 		return out
 	}
 	whole := first(p.Session.URL)
+	heard := func() int {
+		return tv.beat(p.Session.ID, api.Beat{Pos: float64(time.Now().Unix()), State: "playing"}).Sound
+	}
+	if got := heard(); got != c.Audio[0].ID {
+		t.Errorf("before it has chosen, the TV is said to hear %d", got)
+	}
 	if got := strings.Join(langs(whole), ", "); got != "ac3 eng, aac spa, aac fra" || tstest.Probe(t, whole, "v")["field_order"] != "tt" {
 		t.Errorf("the TV gets %s", got)
 	}
 	if got := strings.Join(langs(first(p.Session.URL+"?sound="+strconv.Itoa(c.Audio[2].ID))), ", "); got != "aac fra" {
 		t.Errorf("asked for French, the TV gets %s", got)
+	}
+	if got := heard(); got != c.Audio[2].ID {
+		t.Errorf("asked for French, the TV is said to hear %d", got)
 	}
 
 	q := desk.play(found.Top.Key)

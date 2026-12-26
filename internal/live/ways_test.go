@@ -482,8 +482,10 @@ func TestWays(t *testing.T) {
 	uhd.Video, uhd.Depth, uhd.Height, uhd.Transfer = ts.HEVC, 10, 2160, 18
 	quiet := theater
 	quiet.Stereo = true
-	safe := edge
-	safe.Safe = true
+	safe, roomSafe, tvSafe := edge, theater, television
+	safe.Safe, roomSafe.Safe, tvSafe.Safe = true, true, true
+	loud := avc
+	loud.Channels = 6
 	away := laptop
 	away.Away, away.AwayKbps = true, 4000
 	small := edge
@@ -516,6 +518,9 @@ func TestWays(t *testing.T) {
 		"E-AC-3 through hls.js":           {edge, plus, way{mp4: true}},
 		"E-AC-3 on Apple":                 {ipad, plus, way{}},
 		"Dolby that failed before":        {safe, five, way{rung: full, voice: &stereo}},
+		"AAC that failed before":          {safe, avc, way{rung: full, voice: &stereo}},
+		"AAC in 5.1 that failed before":   {roomSafe, loud, way{rung: full, voice: &stereo}},
+		"AAC that failed on the TV":       {tvSafe, avc, way{rung: full, voice: &stereo, all: true}},
 		"HDR where it shows":              {ipad, uhd, way{mp4: true}},
 		"HDR for a laptop":                {laptop, uhd, way{rung: full, voice: &stereo}},
 		"away":                            {away, five, way{rung: rungs["720"], voice: &stereo}},

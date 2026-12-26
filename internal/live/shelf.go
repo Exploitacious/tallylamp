@@ -41,6 +41,7 @@ type segment struct {
 	heard [2]int64 // as in cut
 	mixed bool     // as in cut
 	final bool     // as in cut
+	lacks []uint16 // as in cut; an earlier version did not look
 
 	spoken [2]int64 // as in cut; zero too when an earlier run wrote it
 
@@ -86,13 +87,15 @@ type track struct {
 	Role     string `json:"r,omitempty"` // as in ts.Stream
 	Page     int    `json:"p,omitempty"` // as in ts.Text
 	Channels int    `json:"n,omitempty"`
+	Rate     int    `json:"h,omitempty"`
+	Type     uint8  `json:"y,omitempty"` // of a sound track, as in ts.Stream
 }
 
 // tracksOf lists what the tables name. knows is what the frames of the sound tracks say about themselves.
 func tracksOf(p *ts.Program, knows map[uint16]ts.AudioInfo) (out []track) {
 	for _, s := range append([]*ts.Stream{p.Audio}, p.More...) {
 		if s != nil && s.Sound() {
-			out = append(out, track{PID: s.PID, Codec: s.Codec, Lang: s.Lang, Role: s.Role, Channels: knows[s.PID].Channels})
+			out = append(out, track{PID: s.PID, Codec: s.Codec, Lang: s.Lang, Role: s.Role, Channels: knows[s.PID].Channels, Rate: knows[s.PID].Rate, Type: s.Type})
 		}
 	}
 	for _, s := range append([]*ts.Stream{p.Video}, p.More...) {
@@ -210,7 +213,7 @@ type shelf struct {
 	retired []*segment // no longer listed, deleted soon
 	next    int64
 	disc    int64
-	readers int
+	on      []*Reader // everybody who watches something of it, live or later
 	writers int
 	live    *taps     // of the ingest that writes here, or did last
 	used    time.Time // last read or written; the archive goes by it, live by its own time
@@ -238,6 +241,7 @@ type line struct {
 	Heard [2]int64 `json:"a,omitzero"`
 	Mixed bool     `json:"m,omitempty"`
 	Final bool     `json:"e,omitempty"`
+	Lacks []uint16 `json:"x,omitempty"`
 }
 
 const indexName = "index"
@@ -326,7 +330,7 @@ func loadShelf(dir string, tidy bool) (*shelf, error) {
 			in = l.Inside
 		case "segment":
 			s := &segment{home: sh, n: l.N, disc: l.Disc, wall: l.Wall, dur: l.Dur, lead: l.Lead, bytes: l.Bytes, key: l.Key, quality: q,
-				in: in, start: l.Start, heard: l.Heard, mixed: l.Mixed, final: l.Final}
+				in: in, start: l.Start, heard: l.Heard, mixed: l.Mixed, final: l.Final, lacks: l.Lacks}
 			sh.next, sh.disc = max(sh.next, s.n+1), max(sh.disc, s.disc)
 			if size, ok := sizes[s.file()]; !ok || size != s.bytes || s.dur <= 0 {
 				continue
@@ -399,7 +403,7 @@ func (sh *shelf) rewrite(segs []*segment, next, disc int64) error {
 
 func (s *segment) line() line {
 	return line{T: "segment", N: s.n, Disc: s.disc, Wall: s.wall, Dur: s.dur, Lead: s.lead, Bytes: s.bytes, Key: s.key,
-		Start: s.start, Heard: s.heard, Mixed: s.mixed, Final: s.final}
+		Start: s.start, Heard: s.heard, Mixed: s.mixed, Final: s.final, Lacks: s.lacks}
 }
 
 // note appends a segment to the index. The caller holds writing.
@@ -442,6 +446,40 @@ func (sh *shelf) shut() {
 		sh.index.Close() // every line was written with its own call; nothing is buffered
 		sh.index = nil
 	}
+}
+
+// mainSound is the main sound; its PID is 0 when there is none, or when an earlier version wrote the segment.
+func (s *segment) mainSound() track {
+	if s.in == nil || len(s.in.Tracks) == 0 || !s.in.Tracks[0].sound() {
+		return track{}
+	}
+	return s.in.Tracks[0]
+}
+
+// named is the sound track on a PID as the table of the segment has it.
+func (s *segment) named(pid uint16) (t track, ok bool) {
+	if s.in == nil {
+		return t, false
+	}
+	i := slices.IndexFunc(s.in.Tracks, func(t track) bool { return t.PID == pid && t.sound() })
+	if i < 0 {
+		return t, false
+	}
+	return s.in.Tracks[i], true
+}
+
+// has says whether a sound track is there, in the format in which it is known, all along.
+func (s *segment) has(t track) bool {
+	is, ok := s.named(t.PID)
+	return ok && is.Codec == t.Codec && !slices.Contains(s.lacks, t.PID)
+}
+
+func (t track) sound() bool {
+	switch t.Codec {
+	case ts.DVBSub, ts.Teletext, ts.CEA608, ts.CEA708:
+		return false
+	}
+	return true
 }
 
 // ---- guarded by Reel.mu from here on ----

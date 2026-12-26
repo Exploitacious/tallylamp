@@ -3,8 +3,10 @@ package live
 import (
 	"bytes"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -427,4 +429,248 @@ func TestShorterForAScreenThatTakesIt(t *testing.T) {
 		t.Errorf("begin with %v and %v", cuts[1].key, cuts[2].key)
 	}
 	sameFrames(t, "picture", hashes(t, joined(cuts), "v"), hashes(t, src, "v"))
+}
+
+// holds is how many bytes of a stream a cutter has in its hands.
+func holds(c *cutter) (n int) {
+	for _, list := range waits(c) {
+		for _, h := range list {
+			n += len(h.raw)
+		}
+	}
+	for _, h := range c.lastMore {
+		n += len(h.raw)
+	}
+	for _, p := range append(slices.Clone(c.closing), c.open) {
+		if p != nil {
+			for _, h := range p.units {
+				n += len(h.raw)
+			}
+		}
+	}
+	return n
+}
+
+// A sender that is broken sends whatever it likes for as long as it likes. None of it may pile up here: what waits for
+// a picture that does not come is let go of, the oldest first, and counted.
+func TestNoFloodFillsTheMemory(t *testing.T) {
+	const unit = 200 << 10
+	video, audio := &ts.Stream{PID: 0x100, Type: 0x1b, Codec: ts.H264}, &ts.Stream{PID: 0x101, Type: 0x0f, Codec: ts.AAC}
+	other, page := &ts.Stream{PID: 0x102, Type: 0x0f, Codec: ts.AAC}, &ts.Stream{PID: 0x103, Type: 6, Codec: ts.Teletext}
+	raw := func(s *ts.Stream, size int) []byte { return ts.AppendPES(nil, s.PID, 0, make([]byte, size)) }
+	const from = 100 * second
+	picture := func(at int64, size int) *ts.Unit {
+		return &ts.Unit{Kind: ts.Video, Raw: raw(video, size), PTS: at, DTS: at, PCR: ts.NoTime, Key: ts.ClosedKey, Params: true, Fields: 2}
+	}
+	sound := func(kind ts.Kind, s *ts.Stream, at int64) *ts.Unit {
+		return &ts.Unit{Kind: kind, Track: s, Raw: raw(s, unit), PTS: at, DTS: at, PCR: ts.NoTime}
+	}
+	clock := &ts.Unit{Kind: ts.Clock, Raw: ts.Marker(0x100, 0, false), PTS: ts.NoTime, DTS: ts.NoTime}
+	for name, tc := range map[string]struct {
+		send  func(i int64) *ts.Unit
+		n     int64
+		most  int  // megabytes
+		drops bool // some of it is nowhere in the end
+	}{
+		"another track far ahead":          {func(i int64) *ts.Unit { return sound(ts.Extra, other, from+5*second+i) }, 700, 17, true},
+		"another track from another time":  {func(i int64) *ts.Unit { return sound(ts.Extra, other, 5000*second+i) }, 700, 17, true},
+		"teletext far ahead":               {func(i int64) *ts.Unit { return sound(ts.Extra, page, from+5*second+i) }, 700, 17, true},
+		"the main sound far ahead":         {func(i int64) *ts.Unit { return sound(ts.Audio, audio, from+5*second+i) }, 700, 17, true},
+		"the main sound from another time": {func(i int64) *ts.Unit { return sound(ts.Audio, audio, 5000*second+i) }, 700, 17, true},
+		"teletext that says no time":       {func(int64) *ts.Unit { return sound(ts.Extra, page, ts.NoTime) }, 1200, 66, false},
+		"sound within a moment":            {func(i int64) *ts.Unit { return sound(ts.Audio, audio, from-3*second/25+i) }, 1200, 82, true},
+		"other sound of one moment":        {func(i int64) *ts.Unit { return sound(ts.Extra, other, from+i) }, 1200, 82, true},
+		"nothing but the clock":            {func(int64) *ts.Unit { return clock }, 600_000, 66, false},
+		"pictures of another time each":    {func(i int64) *ts.Unit { return picture(from-(i+1)*100*second-i*second, 2<<20) }, 100, 70, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSlicer()
+			s.c.Program(&ts.Program{Number: 1, PMT: 0x1000, PCR: 0x100, Video: video, Audio: audio, More: []*ts.Stream{other, page}})
+			for i := range int64(4) {
+				s.c.Unit(picture(from+(i-3)*second/25, 1000))
+			}
+			worst, sent := 0, int64(0)
+			for i := range tc.n {
+				u := tc.send(i)
+				sent += int64(len(u.Raw))
+				s.c.Unit(u)
+				if i%(tc.n/40) == 0 || i == tc.n-1 {
+					worst = max(worst, holds(s.c))
+					if s.cuts = nil; worst > 4*tc.most<<20 {
+						break
+					}
+				}
+			}
+			if worst > tc.most<<20 {
+				t.Errorf("%d MB of %d MB are held", worst>>20, sent>>20)
+			}
+			if s.c.spilled.units > 0 != tc.drops || s.c.spilled.bytes < int64(s.c.spilled.units) {
+				t.Errorf("%+v is said to be left out", s.c.spilled)
+			}
+		})
+	}
+}
+
+// waits are the lists of a cutter in which units wait for their picture.
+func waits(c *cutter) map[string][]held {
+	return map[string][]held{"sound": c.queue.units, "sound of another time": c.stray.units, "other tracks": c.more.units}
+}
+
+// Whichever way a unit gets into one of the lists that wait for a picture, it counts there. A source that starts over again and
+// again takes all of them: what came in the meantime joins the rest, and what a piece had goes back.
+func TestEveryWayInCounts(t *testing.T) {
+	const from, step = 100 * second, second / 25
+	video, audio := &ts.Stream{PID: 0x100, Type: 0x1b, Codec: ts.H264}, &ts.Stream{PID: 0x101, Type: 0x81, Codec: ts.AC3}
+	other := &ts.Stream{PID: 0x102, Type: 0x81, Codec: ts.AC3}
+	raw := ts.AppendPES(nil, audio.PID, 0, make([]byte, 60<<10))
+	picture := func(at int64, key ts.Key) *ts.Unit {
+		return &ts.Unit{Kind: ts.Video, Raw: raw[:ts.PacketSize], PTS: at, DTS: at, PCR: ts.NoTime, Key: key, Params: key == ts.ClosedKey, Fields: 2}
+	}
+	nth := int64(0)
+	sounds := func(n int64, at int64) (out []*ts.Unit) { // of both tracks, each a little later than the last
+		for range n {
+			nth++
+			out = append(out, &ts.Unit{Kind: ts.Audio, Raw: raw, PTS: at + nth, DTS: at + nth, PCR: ts.NoTime},
+				&ts.Unit{Kind: ts.Extra, Track: other, Raw: raw, PTS: at + nth, DTS: at + nth, PCR: ts.NoTime})
+		}
+		return out
+	}
+	nine := func(from int64) (out []*ts.Unit) {
+		for i := range int64(9) {
+			out = append(out, picture(from+i*step, map[bool]ts.Key{true: ts.ClosedKey, false: ts.NotKey}[i == 0]))
+		}
+		return out
+	}
+	back := picture(from-step, ts.NotKey) // the source starts over, a little before what it had sent
+	for name, tc := range map[string]struct {
+		send func(i int64) []*ts.Unit
+		n    int64
+	}{
+		"as it comes, ahead of its picture": {func(int64) []*ts.Unit { return sounds(1, from+5*second) }, 600},
+		"as it comes, from another time":    {func(int64) []*ts.Unit { return sounds(1, 5000*second) }, 600},
+		"while the source starts over": {func(int64) []*ts.Unit {
+			return append(append([]*ts.Unit{back}, sounds(2, from+5*second)...), nine(from)...)
+		}, 240},
+		"where the time breaks": {func(int64) []*ts.Unit { // what belongs to the new time may be in either list
+			return slices.Concat(sounds(200, from+5*second), sounds(200, from+12*second), nine(from+4*second))
+		}, 1},
+		"back from a piece that begins again": {func(int64) []*ts.Unit {
+			return slices.Concat(sounds(500, from+step), []*ts.Unit{back}, nine(from)[:1])
+		}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSlicer()
+			s.c.Program(&ts.Program{Number: 1, PMT: 0x1000, PCR: 0x100, Video: video, Audio: audio, More: []*ts.Stream{other}})
+			for _, u := range nine(from) {
+				s.c.Unit(u)
+			}
+			for i := range tc.n {
+				for _, u := range tc.send(i) {
+					s.c.Unit(u)
+					for list, units := range waits(s.c) {
+						size := 0
+						for _, h := range units {
+							size += len(h.raw)
+						}
+						if size > maxWaiting || len(units) > maxWaitingUnits {
+							t.Fatalf("round %d: %d MB of %s wait", i, size>>20, list)
+						}
+					}
+				}
+			}
+			if s.c.spilled.units == 0 {
+				t.Error("nothing was left out")
+			}
+		})
+	}
+}
+
+// What is left out of a channel is said in the log, with how much it was, and not over and over.
+func TestWhatIsLeftOutIsSaid(t *testing.T) {
+	var said bytes.Buffer
+	now := time.Now()
+	r := newReel(t, &provider{}, func(c *Config) { c.Log = slog.New(slog.NewTextHandler(&said, nil)) })
+	defer r.Close()
+	r.cfg.now = func() time.Time { return now }
+	f := newFeed(&ingest{r: r, src: src})
+	f.prog = &ts.Program{Number: 1, PMT: 0x1000, PCR: 0x100, Video: &ts.Stream{PID: 0x100, Codec: ts.H264}, More: []*ts.Stream{{PID: 0x102, Codec: ts.AAC}}}
+	f.cut = newCutter(f.src, f.now, func(*cut) {})
+	f.cut.Program(f.prog)
+	flood := func(n int) {
+		for i := range n {
+			f.cut.Unit(&ts.Unit{Kind: ts.Extra, Track: f.prog.More[0], Raw: make([]byte, 100*ts.PacketSize), PTS: int64(i), DTS: int64(i), PCR: ts.NoTime})
+		}
+	}
+	lines := func() int { return strings.Count(said.String(), "left out") }
+	if f.tick(); lines() != 0 {
+		t.Errorf("said without a reason: %s", said.String())
+	}
+	flood(1000)
+	f.tick()
+	first := said.String()
+	flood(1000)
+	f.tick()
+	if lines() != 1 || !strings.Contains(first, "source="+string(src)) || !strings.Contains(first, fmt.Sprintf("packets=%d bytes=%d", 447, 447*100*ts.PacketSize)) {
+		t.Errorf("said %d times: %s", lines(), said.String())
+	}
+	now = now.Add(2 * time.Minute)
+	if f.tick(); lines() != 2 {
+		t.Errorf("said %d times after a while: %s", lines(), said.String())
+	}
+	if f.tick(); lines() != 2 {
+		t.Errorf("said again without anything new")
+	}
+	flood(1000)
+	if f.close(); lines() != 3 {
+		t.Errorf("not said in the end: %s", said.String())
+	}
+}
+
+// The same for what is kept from one unit to the next: tracks that come under another number each time, the beginning of a
+// channel that waits for its sound to be converted, and the notes of a voice whose ffmpeg is gone.
+func TestNothingIsKeptForGood(t *testing.T) {
+	r := newReel(t, &provider{}, nil)
+	defer r.Close()
+	video, audio := &ts.Stream{PID: 0x100, Codec: ts.H264}, &ts.Stream{PID: 0x101, Codec: ts.AAC}
+	program := func(more ...*ts.Stream) *ts.Program {
+		return &ts.Program{Number: 1, PMT: 0x1000, PCR: 0x100, Video: video, Audio: audio, More: more}
+	}
+	big := make([]byte, 1000*ts.PacketSize)
+
+	s := newSlicer()
+	s.c.Program(program())
+	s.c.Unit(&ts.Unit{Kind: ts.Video, Raw: big[:ts.PacketSize], PTS: 0, DTS: 0, PCR: ts.NoTime, Key: ts.ClosedKey, Params: true, Fields: 2})
+	for i := range 100 {
+		page := &ts.Stream{PID: uint16(0x200 + i), Codec: ts.Teletext}
+		s.c.Program(program(page))
+		s.c.Unit(&ts.Unit{Kind: ts.Extra, Track: page, Raw: big, PTS: 0, DTS: 0, PCR: ts.NoTime})
+	}
+	if n := len(s.c.lastMore); n > 1 {
+		t.Errorf("the last unit of %d tracks is kept", n)
+	}
+
+	f := newFeed(&ingest{r: r, src: src})
+	f.prog = program()
+	c := &converter{f: f, in: make(chan []byte, 8192), skip: true, picture: ts.NoTime, sound: ts.NoTime}
+	for range 1000 {
+		c.send(&ts.Unit{Kind: ts.Video, Raw: big, PTS: second, DTS: second, PCR: ts.NoTime}, true)
+	}
+	n := int(c.size.Load())
+	for _, h := range c.held {
+		n += len(h.raw)
+	}
+	if n > queueLimit+len(big) {
+		t.Errorf("%d MB wait to be converted", n>>20)
+	}
+
+	v := newTap(r, stereo)
+	v.run = &tapRun{in: make(chan []byte, 2000), frames: map[int64]spoke{}, ended: true}
+	frame := ts.SoundFrame{AudioInfo: ts.AudioInfo{Codec: ts.AC3, Rate: 48000, Channels: 2}, Data: big[:100]}
+	v.last = note{at: -2880, dur: 2880, SoundFrame: frame}
+	for i := range 1000 {
+		v.hear(note{at: int64(i) * 2880, dur: 2880, SoundFrame: frame})
+	}
+	if n := len(v.run.fed); n > 0 {
+		t.Errorf("%d notes for an ffmpeg that is gone", n)
+	}
 }

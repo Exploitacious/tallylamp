@@ -71,7 +71,7 @@ func (s *Stream) As(codec string) *Stream {
 		return s
 	}
 	out := Stream{PID: s.PID, Codec: codec, Lang: s.Lang, Role: s.Role, Texts: s.Texts,
-		Type: map[string]uint8{AAC: 0x0f, AC3: 0x81, EAC3: 0x87, H264: 0x1b}[codec]}
+		Type: map[string]uint8{AAC: 0x0f, LATM: 0x11, MP2: 0x03, AC3: 0x81, EAC3: 0x87, H264: 0x1b}[codec]}
 	for d := s.desc; len(d) >= 2 && 2+int(d[1]) <= len(d); d = d[2+int(d[1]):] {
 		if d[0] == 0x0a || d[0] == 0x86 { // the language and the captions are still true, the rest was about the codec
 			out.desc = append(out.desc, d[:2+int(d[1])]...)
@@ -266,6 +266,10 @@ func (p *Program) take(s *Stream) {
 	}
 }
 
+// maxTracks is how many streams beside the picture are carried. The most a station sends is about a dozen; a table has
+// room for two hundred.
+const maxTracks = 48
+
 // listPMT reads a PMT section: the picture, and everything else we carry.
 func listPMT(sec []byte, pid uint16) *Program {
 	p := &Program{
@@ -296,7 +300,7 @@ func listPMT(sec []byte, pid uint16) *Program {
 				p.Video = s
 			}
 		default:
-			if !slices.ContainsFunc(p.More, func(m *Stream) bool { return m.PID == s.PID }) {
+			if len(p.More) < maxTracks && !slices.ContainsFunc(p.More, func(m *Stream) bool { return m.PID == s.PID }) {
 				p.More = append(p.More, s)
 			}
 		}

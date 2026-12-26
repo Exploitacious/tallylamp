@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -192,7 +191,7 @@ func (p *Pin) Export(ctx context.Context, dir string) error {
 				return err
 			}
 			k := &segment{home: out, n: int64(i), disc: breaks[i], wall: s.wall, dur: s.dur, lead: s.lead, bytes: s.bytes, key: s.key, quality: s.quality,
-				in: s.in, start: s.start, heard: s.heard, mixed: s.mixed, final: s.final}
+				in: s.in, start: s.start, heard: s.heard, mixed: s.mixed, final: s.final, lacks: s.lacks}
 			if err := linkOrCopy(s.path(), k.path()); err != nil {
 				return fmt.Errorf("live: keeping a segment: %w", err)
 			}
@@ -285,8 +284,9 @@ func (r *Reel) OpenKept(dir string) (*Reader, error) {
 	} else {
 		r.kept[dir] = sh
 	}
-	sh.readers++
-	return &Reader{r: r, sh: sh, kept: true, born: math.MaxInt64}, nil
+	rd := r.reader(sh)
+	rd.kept = true
+	return rd, nil
 }
 
 // Past returns a reader for a stretch of a channel that is on the disk, from its
@@ -312,8 +312,9 @@ func (r *Reel) Past(channel string, from, to time.Time) (*Reader, error) {
 	case sh == nil:
 		return nil, ErrNotHere
 	}
-	sh.readers++
-	return &Reader{r: r, sh: sh, pin: r.pin(channel, from, to, sh), born: math.MaxInt64}, nil
+	rd := r.reader(sh)
+	rd.pin = r.pin(channel, from, to, sh)
+	return rd, nil
 }
 
 // holding finds the shelf to show a stretch from: the one that has its beginning,

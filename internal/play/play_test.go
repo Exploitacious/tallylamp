@@ -291,6 +291,38 @@ func TestAMomentThatHasPassed(t *testing.T) {
 	})
 }
 
+type recordedTracks struct {
+	model.LiveReader
+	model.LiveScreen
+}
+
+func (recordedTracks) Sound(time.Time) int { return 0 }
+
+func (recordedTracks) RecordingSound(pos time.Duration) int {
+	if pos >= 10*time.Second {
+		return 258
+	}
+	return 257
+}
+
+func TestSoundInARecording(t *testing.T) {
+	inHome(t, func(h *home) {
+		h.under(func() {
+			h.recs.all = map[int64]api.Recording{4: {ID: 4, Channel: cnn, State: "done", Stop: 60}}
+		})
+		s := h.play(sam, "r:4")
+		session := h.p.of(sam, s.ID)
+		h.p.mu.Lock()
+		session.reader = recordedTracks{LiveReader: session.reader}
+		h.p.mu.Unlock()
+		for pos, want := range map[float64]int{0: 257, 9.9: 257, 10: 258, 15: 258} {
+			if got := h.beat(sam, s, api.Beat{Pos: pos, State: "playing"}).Sound; got != want {
+				t.Errorf("%.1f s into a recording: track %d, want %d", pos, got, want)
+			}
+		}
+	})
+}
+
 func TestWhatAProfileMayPlay(t *testing.T) {
 	inHome(t, func(h *home) {
 		h.under(func() {
@@ -408,6 +440,13 @@ func TestMedia(t *testing.T) {
 			if w := get(dir + name); w.Code != code || w.Header().Get("X-Content-Type-Options") != "nosniff" {
 				t.Errorf("%s: %d, want %d", name, w.Code, code)
 			}
+		}
+		// What this server has not converted yet is not the provider's fault, and worth asking for again.
+		if w := get(dir + "7.ts"); w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "1" || !strings.Contains(w.Body.String(), "converting") {
+			t.Errorf("a part that is not converted yet: %d %v %s", w.Code, w.Header(), w.Body)
+		}
+		if w := get(dir + "8.ts"); w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "" || !strings.Contains(w.Body.String(), sayDown) {
+			t.Errorf("a part that cannot be had: %d %v %s", w.Code, w.Header(), w.Body)
 		}
 		if w := get("/m/" + strings.Repeat("A", 32) + "/index.m3u8"); w.Code != http.StatusGone {
 			t.Errorf("a made-up token: %d", w.Code)
