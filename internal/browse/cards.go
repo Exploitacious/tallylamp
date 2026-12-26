@@ -147,7 +147,7 @@ func (v *view) tone(ids ...string) string {
 // program is a card for something in the guide.
 func (v *view) program(i int, p model.Program) api.Card {
 	c := &v.s.Live.Channels[i]
-	card := api.Card{Key: c.Key, Kind: "program", Title: p.Title, Sub: c.Name, Starts: p.Start, Hue: hueOf(p, c), Number: c.Number, Fav: v.p.fav[c.Key]}
+	card := api.Card{Key: c.Key, Kind: "program", Title: p.Title, Sub: c.Name, Starts: p.Start, Ends: p.Stop, Hue: hueOf(p, c), Number: c.Number, Fav: v.p.fav[c.Key]}
 	v.logo(&card, c)
 	if p.Start <= v.now && p.Stop > v.now {
 		card.On = &api.OnAir{Title: card.Title, Start: p.Start, Stop: p.Stop}
@@ -199,7 +199,7 @@ func (v *view) event(i int) api.Card {
 	e := &v.s.Live.Events[i]
 	card := api.Card{Key: e.Key, Kind: "event", Title: e.Title, Sub: leagueOf(e), Hue: e.Hue, Fav: v.follows(e), Play: &api.Target{Key: e.Key}}
 	if !e.Start.IsZero() {
-		card.Starts = e.Start.Unix()
+		card.Starts, card.Ends = e.Start.Unix(), e.Stop.Unix()
 		if stateOf(e, v.now) == live {
 			card.On = &api.OnAir{Title: e.Title, Start: card.Starts, Stop: e.Stop.Unix()}
 		}

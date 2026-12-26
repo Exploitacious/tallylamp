@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from '../api/types';
-import { onNow, outrun } from './onair';
+import { cardId, onNow, outrun } from './onair';
 
 const on = { title: 'Quiz Night', start: 1000, stop: 2800, next: 'Late News' };
 
@@ -23,4 +23,19 @@ it('asks again only for programs that ended while somebody looked', () => {
   expect(outrun([card], 2800)).toBe(true);
   expect(outrun([card], 2800 + 7 * 3600)).toBe(false);
   expect(outrun([{ ...card, kind: 'recording' }], 2800)).toBe(false);
+  expect(outrun([{ ...card, kind: 'program' }], 2800)).toBe(true);
+});
+
+it('asks again when something begins, for a card that cannot be pressed to play yet', () => {
+  const soon = { key: 'c:us:beacon', kind: 'program', title: 'Quiz Night', starts: 1000 } as Card;
+  expect(outrun([soon], 999)).toBe(false);
+  expect(outrun([soon], 1000)).toBe(true);
+  expect(outrun([{ ...soon, on }], 1000)).toBe(false);
+  expect(outrun([{ key: 'm:quay', kind: 'film', title: 'Quay' }], 1000)).toBe(false);
+});
+
+it('tells two programs of one channel apart', () => {
+  const card = { key: 'c:us:beacon', kind: 'program', title: 'Quiz Night', starts: 1000 } as Card;
+  expect(cardId(card)).toBe('c:us:beacon@1000');
+  expect(cardId({ ...card, kind: 'channel' })).toBe('c:us:beacon');
 });

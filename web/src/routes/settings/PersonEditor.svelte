@@ -1,7 +1,8 @@
 <script lang="ts">
   import Avatar from '../../frame/Avatar.svelte';
-  import { api, ApiError, invalidate, notices, session, type Profile, type ProfileRequest } from '../../lib/api';
+  import { ApiError, invalidate, notices, session, type Profile, type ProfileRequest } from '../../lib/api';
   import { Button, Chips, Field, PinPad, Sheet } from '../../lib/ui';
+  import { later } from '../../lib/api/later';
 
   /**
    * One person: name, color, grown-up or kid, PIN, and for a kid what they may see. A house with a kid in it needs a PIN on
@@ -83,7 +84,7 @@
       ...(pin !== undefined ? { pin } : {}),
       ...(kind === 'kid' ? { sees } : {}),
     };
-    if (await run(() => (person ? api.saveProfile(person.id, e) : api.addProfile(e)))) {
+    if (await run(() => (person ? later.saveProfile(person.id, e) : later.addProfile(e)))) {
       invalidate('home', 'guide', 'browse', 'shelves', 'search');
       notices.say(person ? `${e.name} is saved.` : `${e.name} can watch now.`, { kind: 'good' });
       open = false;
@@ -97,7 +98,7 @@
     }
     const who = setting;
     if (!who) return undefined;
-    if (!(await run(() => api.saveProfile(who.id, { name: who.name, kind: who.kind, color: who.color, pin: p }))))
+    if (!(await run(() => later.saveProfile(who.id, { name: who.name, kind: who.kind, color: who.color, pin: p }))))
       return wrong;
     setting = undefined;
     return undefined;
@@ -105,7 +106,7 @@
   async function remove() {
     if (!person) return;
     const gone = person;
-    if (await run(() => api.removeProfile(gone.id))) {
+    if (await run(() => later.removeProfile(gone.id))) {
       notices.say(`${gone.name} is gone, with everything they saved.`);
       open = false;
     }

@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { api, house, invalidate, notices, type model } from '../../lib/api';
+  import { house, invalidate, notices, type model } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { span } from '../../lib/format/time';
   import { Button, Icon, Progress } from '../../lib/ui';
+  import { later } from '../../lib/api/later';
 
   /** Where the bytes are: in the house, on their way, or still outside, and what the line means for pressing play. */
   interface Props {
@@ -48,7 +49,7 @@
   async function bring() {
     busy = true;
     try {
-      asked = await api.fetchTitle(key, source);
+      asked = await later.fetchTitle(key, source);
     } catch (err) {
       notices.fail(err);
     } finally {
@@ -58,7 +59,7 @@
   async function leave() {
     busy = true;
     try {
-      await api.leaveTitle(key);
+      await later.leaveTitle(key);
       asked = undefined;
       was = false;
       invalidate(`title/${title}`);

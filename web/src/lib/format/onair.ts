@@ -21,6 +21,12 @@ export function onNow(on: OnAir | undefined, now: number): NowOn | undefined {
   return on.next && now - on.stop < ROLL ? { title: on.next, start: on.stop, stop: 0 } : undefined;
 }
 
-/** A channel on screen tells of a program that has ended: time to ask again. */
+/** Something on screen has ended, or has begun: time to ask again. */
 export const outrun = (cards: readonly Card[], now: number): boolean =>
-  cards.some((c) => c.kind === 'channel' && !!c.on && c.on.stop <= now && now - c.on.stop < 6 * 3600);
+  cards.some(
+    (c) =>
+      c.kind !== 'recording' && (c.on ? c.on.stop <= now && now - c.on.stop < 6 * 3600 : !!c.starts && c.starts <= now),
+  );
+
+/** What a card is, on a shelf: its key, and for a program, which goes by the key of its channel, the hour too. Reminders say it so. */
+export const cardId = (c: Card): string => (c.kind === 'program' ? `${c.key}@${c.starts}` : c.key);

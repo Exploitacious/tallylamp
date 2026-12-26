@@ -3,6 +3,7 @@ import { clockTime, span as length } from '../lib/format/time';
 import { player } from '../lib/player';
 import type { MenuItems } from '../lib/ui';
 import { stage } from './stage.svelte';
+import { later } from '../lib/api/later';
 
 /** Recording from the player: what is on, every episode of it, or a part of what was. */
 export function running(list: Recording[] | undefined): Recording | undefined {
@@ -52,7 +53,7 @@ function program(series: boolean): void {
 }
 /** Ends it now, which is the house's now, and says what there is of it. */
 export function stopRecording(r: Recording): void {
-  api.stopRecording(r.id).then(
+  later.stopRecording(r.id).then(
     ({ secs }) => {
       invalidate('recordings', 'library');
       if (secs) notices.say(`Kept ${length(secs)} of ${r.card.title}. It's in your Library.`, { kind: 'good' });

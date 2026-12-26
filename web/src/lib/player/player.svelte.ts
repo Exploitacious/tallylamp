@@ -1,4 +1,5 @@
-import { aborted, api, ApiError, beacon, ConflictError } from '../api/client';
+import { aborted, api, ApiError, ConflictError } from '../api/client';
+import { beacon } from './beacon';
 import { events } from '../api/events.svelte';
 import { able } from '../api/able';
 import { invalidate } from '../api/cache.svelte';

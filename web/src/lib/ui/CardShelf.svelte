@@ -1,5 +1,6 @@
 <script lang="ts">
   import { marks, type Card, type Row } from '../api';
+  import { cardId } from '../format/onair';
   import { look } from '../look.svelte';
   import { router } from '../../router';
   import CardView, { SHAPES, type Shape } from './CardView.svelte';
@@ -38,7 +39,7 @@
   items={cards}
   {width}
   gap={shape.gap}
-  key={(c) => c.key}
+  key={cardId}
   name={row.id}
   {note}
   {height}

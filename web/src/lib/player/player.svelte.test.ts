@@ -20,15 +20,14 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../api/client', async (load) => {
   const real = await load<typeof import('../api/client')>();
-  return {
-    ...real,
-    api: { ...real.api, play: h.play, beat: h.beat, stop: h.stop },
-    beacon: (id: string, beat: Beat, end: boolean) => {
-      h.beacons.push({ id, beat, end });
-      return true;
-    },
-  };
+  return { ...real, api: { ...real.api, play: h.play, beat: h.beat, stop: h.stop } };
 });
+vi.mock('./beacon', () => ({
+  beacon: (id: string, beat: Beat, end: boolean) => {
+    h.beacons.push({ id, beat, end });
+    return true;
+  },
+}));
 vi.mock('../api/events.svelte', () => ({
   events: {
     on: (name: string, fn: (data: unknown) => void) => {

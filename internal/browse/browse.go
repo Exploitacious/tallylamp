@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -140,6 +141,9 @@ type person struct {
 	taste   *taste.Profile
 	tasteOf *taste.Index
 	kept    map[*catalog.Wall]catalog.Bits
+
+	guesses   map[int]guess // by place in Titles.All, of the taste guessesOf
+	guessesOf *taste.Profile
 }
 
 // Reach is how far a profile sees into the catalog.
@@ -195,6 +199,11 @@ func (b *Browse) person(ctx context.Context, id string) (*person, error) {
 		if err := read(); err != nil {
 			return nil, fmt.Errorf("browse: reading what a person saved: %w", err)
 		}
+	}
+	if old != nil && old.rev == rev && slices.EqualFunc(old.watched, p.watched, func(a, b store.Watched) bool { return a.ID == b.ID && a.Secs == b.Secs }) {
+		old.mu.Lock() // nothing they did since says anything new about what they like
+		p.taste, p.tasteOf, p.guesses, p.guessesOf = old.taste, old.tasteOf, maps.Clone(old.guesses), old.guessesOf
+		old.mu.Unlock()
 	}
 	p.verdicts, p.sat = map[string]bool{}, map[string]bool{}
 	for _, it := range p.judged {

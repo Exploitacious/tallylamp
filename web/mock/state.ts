@@ -42,7 +42,7 @@ import {
 } from './catalog.ts';
 import { now, nowMs } from './clock.ts';
 import { speech } from './languages.ts';
-import { onShelves, pickRows } from './taste.ts';
+import { onForYou, onShelves, pickRows } from './taste.ts';
 import { Rand } from './rand.ts';
 import { view } from './series.ts';
 
@@ -529,6 +529,8 @@ export class Room {
         Number(!!b.follow) - Number(!!a.follow) ||
         a.begins - b.begins,
     );
+    const tv = this.settings.fresh || this.settings.little ? [] : [onForYou(this)];
+    const games = tonight.filter((e) => !tv[0]?.cards.some((c) => c.key === e.key));
     return [
       row(
         'favorites',
@@ -545,7 +547,8 @@ export class Room {
         '/library/continue',
       ),
       ...picks.slice(0, 1),
-      row('tonight', 'Tonight', 'event', tonight.map(eventCard), '/events/today'),
+      ...tv,
+      row('tonight', 'Games tonight', 'event', games.map(eventCard), '/events/today'),
       row(
         'in-house',
         'In the house',

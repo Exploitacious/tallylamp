@@ -457,6 +457,7 @@ export const NETWORKS: Network[] = [
   {
     name: 'Marquee Action',
     hue: 'film',
+    catchup: 3,
     logo: { text: 'MARQUEE', small: 'ACTION', kind: 'dark', color: '#e4572e', mark: 'bar', face: 'mid' },
   },
   {

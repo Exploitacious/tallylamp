@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { api, ApiError, exportUrl, invalidate, notices, session } from '../../lib/api';
+  import { ApiError, invalidate, notices, session } from '../../lib/api';
   import { forgetAll } from '../../lib/api/persist';
   import { Button } from '../../lib/ui';
   import Item from './Item.svelte';
+  import { exportUrl, later } from '../../lib/api/later';
 
   let file = $state.raw<{ name: string; body: unknown; people: string[] }>();
   let wrong = $state<string>();
@@ -30,7 +31,7 @@
     if (!file) return;
     busy = true;
     try {
-      await api.importAll(file.body);
+      await later.importAll(file.body);
       file = undefined;
       await session.refresh(); // everybody is new: it asks who is watching
     } catch (err) {
@@ -43,7 +44,7 @@
   async function clear() {
     busy = true;
     try {
-      await api.forgetHistory();
+      await later.forgetHistory();
       invalidate('history', 'library', 'home');
       notices.say('Your history is empty.', { kind: 'good' });
       sure = false;

@@ -13,6 +13,7 @@
   import Head from './Head.svelte';
   import { around, moveTo, toTop } from './order';
   import Order from './Order.svelte';
+  import { later } from '../../lib/api/later';
 
   let { library }: { library: Library } = $props();
 
@@ -79,7 +80,7 @@
       favorites: [...l.favorites].sort((a, b) => (at.get(a.key) ?? 0) - (at.get(b.key) ?? 0)),
     }));
     try {
-      await api.orderFavorites(all);
+      await later.orderFavorites(all);
       invalidate('library', 'home', 'guide');
     } catch (err) {
       notices.fail(err);
@@ -110,7 +111,7 @@
           run: () => {
             // Back where they were, not at the end.
             void Promise.all(gone.map((k) => api.setFavorite(k, true)))
-              .then(() => api.orderFavorites(before))
+              .then(() => later.orderFavorites(before))
               .catch((err: unknown) => notices.fail(err))
               .finally(() => {
                 for (const k of gone) marks.forget('favorites', k);

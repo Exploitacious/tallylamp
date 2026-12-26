@@ -1,12 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { play } from '../../lib/actions';
-  import { api, invalidate, marks, notices, type Card, type EpisodeLine, type TitlePage } from '../../lib/api';
+  import { invalidate, marks, notices, type Card, type EpisodeLine, type TitlePage } from '../../lib/api';
   import { many } from '../../lib/format/words';
   import { Button, Icon, Skeleton, Tabs, type MenuItems } from '../../lib/ui';
   import { router } from '../../router';
   import EpisodeRow from './EpisodeRow.svelte';
   import { folded, inOrder, parts, seasonName, upTo } from './episodes';
+  import { later } from '../../lib/api/later';
 
   /** The seasons of a show. It opens on the one the person is in, with what they already watched folded into one line. */
   interface Props {
@@ -77,7 +78,7 @@
         label: 'Bring it into the house',
         icon: 'fetch',
         run: () =>
-          void api.fetchTitle(e.key).then(
+          void later.fetchTitle(e.key).then(
             () => {
               invalidate(`title/${page.title.key}`);
               notices.say(`${e.name || `Episode ${e.number}`} is coming in.`, { kind: 'good' });

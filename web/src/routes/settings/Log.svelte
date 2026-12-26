@@ -6,6 +6,7 @@
   import { Button, EmptyState, Skeleton } from '../../lib/ui';
   import { folded } from './log';
   import Item from './Item.svelte';
+  import { later } from '../../lib/api/later';
 
   /** Who had the line, by day. It settles arguments between grown-ups, and is no record of what a child does. */
   const log = data.lineLog();
@@ -41,7 +42,7 @@
   async function clear() {
     sure = false;
     try {
-      await api.clearLog();
+      await later.clearLog();
       older = [];
       from = undefined;
       invalidate('line/log');

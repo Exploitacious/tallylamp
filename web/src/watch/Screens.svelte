@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { api, house, notices, type Screen } from '../lib/api';
+  import { house, notices, type Screen } from '../lib/api';
   import { player } from '../lib/player';
   import { Button, EmptyState, Icon, Sheet, type IconName } from '../lib/ui';
   import { stage } from './stage.svelte';
+  import { later } from '../lib/api/later';
 
   /*
    * Moving what plays between screens: there and on from here, or theirs to this one. The screen that gives it up stops first, so the
@@ -23,7 +24,7 @@
     busy = s.id;
     try {
       player.pause();
-      await api.command(s.id, { do: 'play', target });
+      await later.command(s.id, { do: 'play', target });
       close();
       await player.stop();
       notices.say(`${card.title} goes on at ${s.name}.`, {
@@ -40,7 +41,7 @@
   }
   async function fetchBack(s: Pick<Screen, 'id' | 'playing'>, key: string) {
     try {
-      await api.command(s.id, { do: 'stop' });
+      await later.command(s.id, { do: 'stop' });
     } catch (err) {
       notices.fail(err);
       return;
@@ -54,7 +55,7 @@
     void fetchBack(s, s.playing.play?.key ?? s.playing.key);
   }
   const control = (s: Screen, what: 'toggle' | 'stop') =>
-    void api.command(s.id, { do: what }).catch((err: unknown) => notices.fail(err));
+    void later.command(s.id, { do: what }).catch((err: unknown) => notices.fail(err));
 </script>
 
 <Sheet bind:open={() => open, (v) => !v && close()} title="Other screens" over>

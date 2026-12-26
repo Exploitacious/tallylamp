@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, invalidate, notices, session, type ChannelDetail } from '../lib/api';
+  import { invalidate, notices, session, type ChannelDetail } from '../lib/api';
   import type { Variant } from '../lib/api/model';
   import { many } from '../lib/format/words';
   import { claimWords, pictureWords } from '../lib/guide/picture';
@@ -7,6 +7,7 @@
   import { play } from '../lib/actions';
   import { Button, IconButton, menu } from '../lib/ui';
   import SameAs from './SameAs.svelte';
+  import { later } from '../lib/api/later';
 
   /** The rows behind one channel: what each says it is, what it turned out to be, and which one to try first. */
   interface Props {
@@ -24,7 +25,7 @@
     const before = asked;
     asked = source ?? null;
     try {
-      await api.setFirst(c.card.key, source);
+      await later.setFirst(c.card.key, source);
       invalidate(`channel/${c.card.key}`);
     } catch (err) {
       asked = before;
@@ -35,13 +36,13 @@
   let same = $state(false);
   async function apart(v: Variant) {
     try {
-      await api.regroup('channels', { source: v.source, verb: 'apart' });
+      await later.regroup('channels', { source: v.source, verb: 'apart' });
       invalidate('channel', 'guide', 'scopes', 'home', 'search');
       notices.say(`${v.rawName} will stand on its own from now on.`, {
         action: {
           label: 'Undo',
           run: () =>
-            void api
+            void later
               .regroup('channels', { source: v.source, verb: 'join', key: c.card.key })
               .then(() => invalidate('channel', 'guide', 'scopes', 'home', 'search'))
               .catch((e: unknown) => notices.fail(e)),
