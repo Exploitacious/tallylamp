@@ -4,6 +4,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app has its recordings: what runs, what is to come and what stands in its way, shows with their rule, single ones and missed ones with the reason. OK plays, also from the start of what is still being recorded. A time of one's own, once or
+  on chosen days, a show by its name, changing, stopping, keeping and deleting several at once are all done with the remote, and what goes away can be taken back for six seconds.
+- The TV app reminds: a card over what plays, over another app where the box allows that, and out of sleep when somebody wants it. It can change the channel by itself as the program begins, never when that would stop somebody else.
+- The TV app has its settings, beside the running picture: every choice that something reads, languages in the order of one's liking, margins with four corners to look at, another TV to take after, people with PINs and children, a lock on
+  the settings, and for grown-ups the line, the lists, the guides, the disk, the screens and the backup in a line each, with a code for a phone where more is to be done.
+- What each key of the remote does can be chosen, pressed and held apart, by pressing the key one means, also one nobody has a name for. A change that would leave somebody without a way back is not taken.
+- The TV app comes to the front when the box starts or wakes up, if somebody wants that and the box allows it. No accessibility service is needed.
+- `Recording` says how many minutes early it begins and how long it runs over, and a change that leaves these out leaves them as they are. Turning "whoever is watching" on in the web app no longer takes them away.
 - An hour can be recorded by the clock, again and again: on chosen nights from a time on for so many minutes, whatever the guide has there (`SeriesRule.minutes`).
 - A PIN that an app sends is checked also when nobody asked for one, so that a TV can ask for it at its start and before its settings.
 - The TV app can be put on a box and watched with: it finds the house on the network, is let in by a phone, asks who is watching, and comes up on the last channel, full screen. Up and Down zap, Back shows the guide's page with the picture small,
