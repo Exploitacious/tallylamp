@@ -164,6 +164,10 @@ export const ENTRIES: Entry[] = [
   { id: 'skip', section: 'you', name: 'Skip buttons', words: 'back ahead forward rewind seconds jump' },
   { id: 'still', section: 'you', name: 'Still watching?', words: 'sleep idle ask timeout stop autoplay binge' },
   { id: 'spoilers', section: 'you', name: 'Show scores', words: 'spoilers results sports games' },
+  { id: 'favs-first', section: 'you', name: 'Favorites first in every list', words: 'sort order guide star' },
+  { id: 'groups-by', section: 'you', name: 'Order of the lists', words: 'groups rail sort guide categories' },
+  { id: 'watch-time', section: 'you', name: 'Start the watch time over', words: 'reset most watched sort history' },
+  { id: 'hidden-lists', section: 'you', name: 'Lists you hid', words: 'groups show again unhide bring back' },
   {
     id: 'picker',
     section: 'likes',
