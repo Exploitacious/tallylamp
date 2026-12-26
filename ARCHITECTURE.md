@@ -177,13 +177,15 @@ over the lists at their next reading, so the walls and the search know it too; g
 minutes, the house opens them one by one, the best known first, reads the header (`film.Store.Glance`) and lets go. It claims the line with the lowest priority, so whoever wants to watch takes it at once. 25 s lie between two, 400 is the most for a night, and five
 failures in a row end it for that night. `House.details` turns it off together with the job above.
 
-**What the file does not say** (`internal/app/ears.go`). About half of those the house looks into have one sound track that names no language and no subtitles for them. The same job listens to these, glances first
-where two are as well known, 80 a night and two minutes apart. `film.Store.Listen` takes 30 s of sound and 15 pictures of the lower two fifths at two places, 20% and 35% into the film, by ffmpeg over
-loopback, fetching only what they need; it is as modest as a glance, ends at once when somebody wants the line or the film, and keeps nothing. The line is given back before the recognizer runs (`internal/recognize`):
-`hear` names the language of the sound, tesseract reads what is bright in the pictures, both at the lowest priority. `internal/ear` judges: a language is heard when a place gives it 0.8 and no other gives the
-other side (theirs or not) 0.5; music and noise never decide; at least four very common English words over two pictures are subtitles burned in. While that is unclear it takes two more places, at 50% and
-65%; after four it stays unknown for half a year. What it found is kept in the copy's facts beside what the header says (`Facts.Ear`), and goes when the file changes. The recognizer failing three times in a
-row turns listening off until the next start, and so does a processor without AVX2 or a server without the programs; Settings says so.
+**What the file does not say** (`internal/app/ears.go`). About half of those the house looks into have one sound track that names no language and no subtitles for them. The same job listens to these,
+glances first where two are as well known, 80 a night and two minutes apart. `film.Store.Listen` takes 30 s of sound and 15 pictures of the lower two fifths at two places, 20% and 35% into the film,
+by ffmpeg over loopback, fetching only what they need; it is as modest as a glance, ends at once when somebody wants the line or the film, and keeps nothing, not even when the server is cut off in the
+middle. A viewer who comes meanwhile gets the line claimed anew in their own name. The line is given back before the recognizer runs (`internal/recognize`): `hear` names the language of the sound,
+tesseract reads what is bright in the pictures, both at the lowest priority. `internal/ear` judges: a language is heard when a place gives it 0.8 and no other gives the other side (theirs or not) 0.5;
+music and noise never decide; languages the model confuses count as one, and are theirs when any of them is; at least four very common English words in two pictures that do not say the same are
+subtitles burned in. While that is unclear it takes two more places, at 50% and 65%: also where a film made in another language was heard in theirs at one place only, and where something is written
+that is not yet subtitles they read. After four it stays unknown for half a year. What it found is kept in the copy's facts beside what the header says (`Facts.Ear`), and goes when the file changes.
+The recognizer failing three times in a row turns listening off until the next start, and so does a processor without AVX2 or a server without the programs; Settings says so.
 
 **What somebody likes** (`internal/taste`). Every film and show they watched, saved, marked or judged is one seed with a weight: a film to its end 1, one saved 0.8, "more like this" 1.5, "not for me" -2.
 A show counts 1.2 at most however long they sit in front of it, so a binge does not take over, and what was watched fades to a half every 90 days, down to a quarter. From the seeds come the genres they like and
@@ -281,11 +283,12 @@ says that it shows no HDR there; only one that cannot gets a converted picture.
 do carry them; one without any mark has a single sound track, the original one. So the language a title was made in decides (`model.Title.Orig`), and it comes from a table in the binary (`internal/origin`): name, year and
 kind to a language, from Wikidata, renewed with `make origins`. Works that share a name and a year and disagree have none.
 
-`copies.Follow` puts together the label, that language and the facts, and says of a title whether somebody hears it in a language of theirs, can read it, is lost, or whether nobody knows. The header of a file beats
-every label, and where it names no language what the house heard and saw counts too: heard in theirs is heard, subtitles seen in the picture are readable, and lost needs another language heard clearly at
-two places or more with nothing written there, one sound track and a household that reads English, since only English can be read. The sentence says how it is known ("Korean, by the sound of it, with
-English subtitles in the picture"). The best copy counts, and what was made in their language is never lost. `catalog.Formats` keeps the answers for a wall as sets of places, and `Prefs.Follow` says which set the lists leave out. What is
-left out is counted and one press away, and nothing that a person saved, watched or marked is ever left out.
+`copies.Follow` puts together the label, that language and the facts, and says of a title whether somebody hears it in a language of theirs, can read it, is lost, or whether nobody knows. The header of a
+file beats every label, and where it names no language what the house heard and saw counts too: heard in theirs is heard, subtitles seen in the picture are readable, and lost needs another language heard
+clearly at two places or more with nothing written there, one sound track and a household that reads English, since only English can be read. The sentence says how it is known ("Korean, by the sound of it,
+with English subtitles in the picture"). The best copy counts, and what was made in their language is never lost. Which copy plays goes by the same (`copies.Order`), and a later episode of a show by what
+was heard in the first of its row. `catalog.Formats` keeps the answers for a wall as sets of places, and `Prefs.Follow` says which set the lists leave out. What is left out is counted and one press away,
+and nothing that a person saved, watched or marked is ever left out.
 
 What is spoken on a channel (`model.Channel.Lang`) is data too: `internal/curate/rules/spoken.txt`, by name, code, group and country. Music and channels that change their language have none.
 

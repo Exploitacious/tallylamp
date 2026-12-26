@@ -112,6 +112,8 @@ if (inBundle.has('hls.js')) {
 const licensed = (file) => [block(read(root, 'scripts/licenses', file))];
 const earParts = [
   { name: 'whisper.cpp and ggml 1.9.6 (hear, which names the language spoken)', texts: licensed('whisper-cpp.txt') },
+  // ggml's CPU code carries this notice of its own (ggml/src/ggml-cpu/ops.cpp).
+  { name: 'YaRN, the rope scaling inside ggml (jquesnelle/yarn)', texts: licensed('yarn.txt') },
   { name: 'OpenAI Whisper, the weights of the base model (ggml-base-q5_1.bin)', texts: licensed('openai-whisper.txt') },
   { name: 'Tesseract OCR and its English data (the Debian packages)', texts: licensed('tesseract.txt') },
 ];
