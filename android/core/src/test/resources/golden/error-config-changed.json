@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "changed",
+    "message": "Somebody else changed these settings in the meantime. Load them again."
+  }
+}

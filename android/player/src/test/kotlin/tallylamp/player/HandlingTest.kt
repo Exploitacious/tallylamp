@@ -1,0 +1,123 @@
+package tallylamp.player
+
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.audio.AudioProcessor
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+class HandlingTest {
+    private val mb = 1024 * 1024
+
+    @Test
+    fun `a channel begins with less than its first piece`() {
+        val b = Buffering(512L * mb)
+        assertTrue(b.enough(350_000, false, 1f))
+        assertFalse(b.enough(300_000, false, 1f))
+        assertFalse("after it ran dry it waits for more", b.enough(1_000_000, true, 1f))
+        assertTrue(b.enough(1_500_000, true, 1f))
+        assertFalse("at twice the speed half as long", b.enough(600_000, false, 2f))
+    }
+
+    @Test
+    fun `memory has an end`() {
+        val b = Buffering(512L * mb)
+        assertTrue(b.more(63 * mb, 30_000_000))
+        assertFalse(b.more(64 * mb, 30_000_000))
+        assertTrue("a first second is always fetched", b.more(64 * mb, 900_000))
+        b.live = false
+        assertTrue(b.more(100 * mb, 30_000_000))
+        assertFalse(b.more(112 * mb, 30_000_000))
+        assertEquals("three small ones beside the main one", 20 * mb, Buffering(512L * mb, pane = true).most)
+        assertEquals("a box that gives little", 32 * mb, Buffering(80L * mb).apply { live = false }.most)
+    }
+
+    @Test
+    fun `the shapes of a picture`() {
+        val wide = 2.4f to (3840 to 1600)
+        fun size(shape: Shape, w: Int = 1920, h: Int = 1080, p: Pair<Float, Pair<Int, Int>> = wide) = fitted(w, h, p.first, p.second, shape, 1.15f)
+        assertEquals(1920 to 800, size(Shape.FIT))
+        assertEquals(2592 to 1080, size(Shape.FILL))
+        assertEquals(1920 to 1080, size(Shape.STRETCH))
+        assertEquals(2208 to 920, size(Shape.ZOOM))
+        val old = 4f / 3 to (720 to 576)
+        assertEquals(1440 to 1080, size(Shape.FIT, p = old))
+        assertEquals(1920 to 1440, size(Shape.FILL, p = old))
+        assertEquals("the dots of old channels are not square", 768 to 576, size(Shape.ONE_TO_ONE, p = old))
+        assertEquals("nobody knows yet", 1920 to 1080, size(Shape.FIT, p = 0f to (0 to 0)))
+    }
+
+    @Test
+    fun `the proportions of a picture are those the library will tell`() {
+        val old = Format.Builder().setWidth(720).setHeight(576).setPixelWidthHeightRatio(16f / 15).build()
+        assertEquals(Proportions(720, 576, 16f / 15), proportionsOf(old, null))
+        assertEquals(4f / 3, proportionsOf(old, null).ratio, 0.001f)
+        val upright = Format.Builder().setWidth(1920).setHeight(1080).setRotationDegrees(90).build()
+        assertEquals(Proportions(1080, 1920, 1f), proportionsOf(upright, null))
+        assertEquals("nobody knows yet", 0f, Proportions().ratio, 0f)
+    }
+
+    @Test
+    fun `louder does not break`() {
+        assertEquals(2000, louder(1000, 2f).toInt())
+        assertEquals(500, louder(1000, 0.5f).toInt())
+        assertTrue(louder(30000, 4f) in 26000..32767)
+        assertTrue("and never turns over", louder(-32768, 4f) < -26000)
+        assertTrue(louder(20000, 2f) > louder(18000, 2f))
+    }
+
+    @Test
+    fun `two loudspeakers get the voices from both`() {
+        val s = shares(6)
+        assertArrayEquals(floatArrayOf(.56f, 0f, 0f, .56f, .56f, .56f, 0f, 0f, .28f, 0f, 0f, .28f), s, 0f)
+        for (n in 3..8) for (side in 0..1) assertTrue("$n", (0 until n).sumOf { shares(n)[it * 2 + side].toDouble() } <= 1.7)
+    }
+
+    @Test
+    fun `nothing comes in now and then`() {
+        val knobs = Knobs()
+        val l = Loudness(knobs)
+        l.configure(AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT))
+        l.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        l.queueInput(AudioProcessor.EMPTY_BUFFER)
+        assertFalse(l.output.hasRemaining())
+        knobs.gainDb(6.02f)
+        l.queueInput(ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).putShort(1000).putShort(-1000).apply { flip() })
+        val out = l.output
+        assertEquals("6.02 dB are twice as loud", 2000.0, out.short.toDouble(), 2.0)
+        assertEquals(-2000.0, out.short.toDouble(), 2.0)
+    }
+
+    @Test
+    fun `only captions that say something are heard`() {
+        fun b(vararg x: Int) = ByteArray(x.size) { x[it].toByte() }
+        val filling = b(0xFC, 0x80, 0x80, 0xFD, 0x80, 0x80, 0xF8, 0, 0)
+        assertFalse(Heard.says(false, filling, 0, filling.size))
+        assertFalse(Heard.says(true, filling, 0, filling.size))
+        val old = b(0xFC, 0x94, 0x2C, 0xFA, 0, 0)
+        assertTrue(Heard.says(false, old, 0, old.size))
+        assertFalse("not the newer kind", Heard.says(true, old, 0, old.size))
+        val new = b(0xFC, 0x80, 0x80, 0xFF, 0x02, 0x21)
+        assertTrue(Heard.says(true, new, 0, new.size))
+        assertFalse(Heard.says(false, new, 0, new.size))
+    }
+
+    @Test
+    fun `how much is kept ready can be chosen, and never takes more than half of the app's memory`() {
+        val mb = 1024 * 1024
+        val b = Buffering(512L * mb)
+        b.ready = Ready.MUCH
+        assertEquals(112 * mb, b.most)
+        assertFalse("a network that stutters: longer once than again and again", b.enough(3_000_000, true, 1f))
+        assertTrue(b.enough(3_750_000, true, 1f))
+        assertTrue("the first picture comes as soon as ever", b.enough(350_000, false, 1f))
+        b.ready = Ready.LITTLE
+        assertEquals(32 * mb, b.most)
+        assertEquals(48 * mb, Buffering(96L * mb).apply { ready = Ready.MUCH }.most)
+    }
+}

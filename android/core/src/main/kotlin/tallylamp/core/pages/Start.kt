@@ -1,0 +1,50 @@
+package tallylamp.core.pages
+
+import tallylamp.core.settings.All
+import tallylamp.core.settings.Opens
+import tallylamp.core.settings.Settings
+
+/** What was open when the app was left, and when that was, in milliseconds of a clock that also counts sleep. */
+@kotlinx.serialization.Serializable
+data class LeftAt(val pages: Pages, val at: Long, /** Which start of the box that clock belongs to. */ val boot: Int = 0)
+
+/** How the app comes up. */
+data class Start(val pages: Pages, val plays: Plays) {
+    sealed interface Plays {
+        data object Nothing : Plays
+
+        /** What was on when the app was left a moment ago, and nothing when nothing was: Tuner.appShown. */
+        data object AsItWas : Plays
+
+        /** The last channel, or what a crash interrupted: Tuner.openLast. */
+        data object Last : Plays
+        data class Channel(val key: String) : Plays
+    }
+
+    companion object {
+        /**
+         * [known]: the house lets this screen in. [person]: somebody was chosen on it. [last]: a channel was on here before. [left] is null when that is unknown.
+         * The picture comes first: nothing here waits for an answer of the house.
+         */
+        fun of(settings: Settings, known: Boolean, person: Boolean, last: Boolean, left: LeftAt?, now: Long, boot: Int): Start {
+            if (!known) return Start(Pages(Page.Pairing), Plays.Nothing)
+            if (!person || settings[All.Locks.ask]) return Start(Pages(Page.People), Plays.Nothing)
+            val opens = settings[All.ThisTv.opens]
+            val within = settings[All.ThisTv.asLeft] * 60_000L
+            // The clock begins anew with the box, so what was left before that was left long ago.
+            val lately = left != null && left.boot == boot && now - left.at in 0 until within
+            val pages = left?.pages?.takeUnless { it.top.gate }
+            if (pages != null && lately) return Start(pages, Plays.AsItWas)
+            if (pages != null && opens == Opens.AS_LEFT) return Start(pages, if (last) Plays.Last else Plays.Nothing)
+            return when (opens) {
+                Opens.HOME -> Start(Pages(Page.Home), Plays.Nothing)
+                Opens.GUIDE -> Start(Pages(Page.Guide), if (last) Plays.Last else Plays.Nothing)
+                Opens.CHANNEL -> settings[All.ThisTv.channel].let { key -> if (key.isEmpty()) onLast(last) else Start(Pages(Page.Watching), Plays.Channel(key)) }
+                Opens.LAST, Opens.AS_LEFT -> onLast(last)
+            }
+        }
+
+        /** Where nothing was on yet, the guide is where one finds something. */
+        private fun onLast(last: Boolean) = if (last) Start(Pages(Page.Watching), Plays.Last) else Start(Pages(Page.Guide), Plays.Nothing)
+    }
+}

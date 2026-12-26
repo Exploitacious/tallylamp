@@ -1,0 +1,119 @@
+package tallylamp.core.pages
+
+import kotlin.random.Random
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import tallylamp.core.pages.Page.*
+import tallylamp.core.pages.Running.*
+import tallylamp.core.settings.All
+import tallylamp.core.settings.Opens
+import tallylamp.core.settings.Settings
+
+class PagesTest {
+    private fun Pages.backs(on: Running) = (back(on) as Back.To).pages
+
+    @Test
+    fun `from a page it goes to where they came from`() {
+        val there = Pages(Home).open(Movies).open(Title("m:a")).open(Title("m:b"))
+        assertEquals(Title("m:a"), there.backs(NOTHING).top)
+        assertEquals(Pages(Home), there.backs(NOTHING).backs(NOTHING).backs(NOTHING))
+        assertEquals(Back.Out, Pages(Home).back(NOTHING))
+    }
+
+    @Test
+    fun `from the full screen it goes to the guide, and from there back to the picture`() {
+        assertEquals(Pages(Guide), Pages(Watching).backs(CHANNEL))
+        assertEquals("a channel that was opened from Home too", Pages(Home, Guide), Pages(Home, Watching).backs(CHANNEL))
+        assertEquals(Pages(Home, Watching), Pages(Home, Guide).backs(CHANNEL))
+        assertEquals("the guide is not in the list twice", Pages(Home, Guide), Pages(Guide, Home, Watching).backs(CHANNEL))
+        assertEquals("with nothing on, the guide is a page like any other", Pages(Home), Pages(Home, Guide).backs(NOTHING))
+        assertEquals("a picture that stopped", Pages(Guide), Pages(Watching).backs(NOTHING))
+    }
+
+    @Test
+    fun `a film goes back to the page it was started from`() {
+        assertEquals(Pages(Movies, Title("m:a")), Pages(Movies, Title("m:a"), Watching).backs(TITLE))
+        assertEquals("one that the app came up with", Pages(Guide), Pages(Watching).backs(TITLE))
+    }
+
+    @Test
+    fun `opened again, a page comes to the top`() {
+        val there = Pages(Home).open(Movies).open(Search("harbor")).open(Home)
+        assertEquals(Pages(Movies, Search("harbor"), Home), there)
+        assertEquals("the same page, whatever it was opened with", Pages(Movies, Home, Search("lantern")), there.open(Search("lantern")))
+        assertEquals("pressed twice", there, there.open(Home))
+    }
+
+    @Test
+    fun `at the gate there is no way around, and behind it they go on where they were`() {
+        assertEquals("nobody is let in any more", Pages(Pairing), Pages(Home, Movies).open(Pairing))
+        assertEquals(Back.Out, Pages(Pairing).back(NOTHING))
+        assertEquals(Back.Out, Pages(People).back(CHANNEL))
+        assertEquals(Pages(Watching), Pages(Pairing).open(People).through(Watching))
+        assertEquals("another person was picked under way", Pages(Home), Pages(Home).open(People).through(Watching))
+        assertEquals("or not after all", Pages(Home), Pages(Home).open(People).backs(NOTHING))
+    }
+
+    @Test
+    fun `no press of Back leaves while something plays, whatever way somebody took`() {
+        val to = listOf(Watching, Guide, Home, Movies, Shows, Events, Title("m:a"), Title("m:b"), Search(), MyList, Recordings, Settings("GUIDE"))
+        val dice = Random(4)
+        repeat(20_000) {
+            var pages = Pages(to[dice.nextInt(to.size)])
+            repeat(dice.nextInt(40)) { pages = if (dice.nextInt(3) > 0) pages.open(to[dice.nextInt(to.size)]) else (pages.back(CHANNEL) as Back.To).pages }
+            assertEquals("each is there once", pages.all.size, pages.all.map { it.id }.toSet().size)
+            for (on in listOf(CHANNEL, TITLE)) assertTrue("$pages", pages.back(on) is Back.To)
+            // And with nothing on, they are out after as many presses as there are pages.
+            var n = 0
+            var at: Back = Back.To(pages)
+            while (at is Back.To) {
+                at = at.pages.back(NOTHING)
+                n++
+            }
+            assertTrue("$n presses from $pages", n <= pages.all.size + 1)
+        }
+        var deep = Pages(Home)
+        for (i in 0 until 500) deep = deep.open(Title("m:$i"))
+        assertTrue("nobody remembers 500 steps", deep.all.size < 30 && deep.all.first() == Home && deep.top == Title("m:499"))
+    }
+
+    // ---- coming up ----
+
+    private val none = Settings()
+    private fun start(s: Settings = none, known: Boolean = true, person: Boolean = true, last: Boolean = true, left: LeftAt? = null, now: Long = 1_000_000, boot: Int = 3) =
+        Start.of(s, known, person, last, left, now, boot)
+
+    @Test
+    fun `it comes up on the last channel, and a new box in the guide`() {
+        assertEquals(Start(Pages(Watching), Start.Plays.Last), start())
+        assertEquals(Start(Pages(Guide), Start.Plays.Nothing), start(last = false))
+        assertEquals(Start(Pages(Pairing), Start.Plays.Nothing), start(known = false))
+        assertEquals(Start(Pages(People), Start.Plays.Nothing), start(person = false))
+        assertEquals("asked every time", Start(Pages(People), Start.Plays.Nothing), start(none.with(All.Locks.ask, true)))
+    }
+
+    @Test
+    fun `what opens can be chosen`() {
+        fun opens(o: Opens) = none.with(All.ThisTv.opens, o)
+        assertEquals(Start(Pages(Home), Start.Plays.Nothing), start(opens(Opens.HOME)))
+        assertEquals(Start(Pages(Guide), Start.Plays.Last), start(opens(Opens.GUIDE)))
+        assertEquals(Start(Pages(Watching), Start.Plays.Channel("c:a")), start(opens(Opens.CHANNEL).with(All.ThisTv.channel, "c:a")))
+        assertEquals("none was named", Start(Pages(Watching), Start.Plays.Last), start(opens(Opens.CHANNEL)))
+    }
+
+    @Test
+    fun `back within a few minutes it is as it was`() {
+        val left = LeftAt(Pages(Home, Movies), at = 1_000_000 - 4 * 60_000, boot = 3)
+        assertEquals("what somebody stopped stays stopped", Start(left.pages, Start.Plays.AsItWas), start(left = left))
+        assertEquals("later it is not", Pages(Watching), start(left = left.copy(at = 1_000_000 - 6 * 60_000)).pages)
+        assertEquals("unless that is what they want", left.pages, start(none.with(All.ThisTv.opens, Opens.AS_LEFT), left = left.copy(at = 0)).pages)
+        assertEquals("the box was off in between, and its clock began anew", Pages(Watching), start(left = left.copy(boot = 2)).pages)
+        assertEquals("never", Pages(Watching), start(none.with(All.ThisTv.asLeft, 0), left = left).pages)
+        assertEquals("nobody goes back to a gate", Pages(Watching), start(left = left.copy(pages = Pages(People))).pages)
+        assertEquals("it can be written down", left, Json.decodeFromString(LeftAt.serializer(), Json.encodeToString(LeftAt.serializer(), left)))
+        val all = Pages(Watching, Guide, Home, Movies, Shows, Events, Title("m:a"), Search("x"), MyList, Recordings, Settings("GUIDE"), People, Pairing)
+        assertEquals(all, Json.decodeFromString(Pages.serializer(), Json.encodeToString(Pages.serializer(), all)))
+    }
+}

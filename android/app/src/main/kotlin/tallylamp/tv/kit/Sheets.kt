@@ -1,0 +1,123 @@
+package tallylamp.tv.kit
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import tallylamp.tv.look.look
+
+/** What lies over a page, the last one on top. Back closes it ([SheetHost]); focus goes back to where it was under it. */
+@Stable
+class Sheets {
+    /** [id]: opened twice it is there once. [closed] is told when it goes, whoever closed it. */
+    class Sheet(val id: String, val closed: () -> Unit, val content: @Composable () -> Unit)
+
+    private val open = mutableStateListOf<Sheet>()
+    val all: List<Sheet> get() = open
+    val any get() = open.isNotEmpty()
+
+    fun show(id: String, closed: () -> Unit = {}, content: @Composable () -> Unit) {
+        if (open.none { it.id == id }) open += Sheet(id, closed, content)
+    }
+
+    fun close(id: String? = open.lastOrNull()?.id): Boolean {
+        val it = open.firstOrNull { it.id == id } ?: return false
+        open.remove(it)
+        it.closed()
+        return true
+    }
+
+    fun clear() {
+        while (open.isNotEmpty()) close()
+    }
+}
+
+/** Draws them. [focused]: they have the keys, and not something that lies over them again. */
+@Composable
+fun SheetHost(sheets: Sheets, focused: Boolean = true) {
+    val all = sheets.all
+    all.forEachIndexed { i, sheet ->
+        key(sheet.id) { FocusArea(Modifier.fillMaxSize(), active = focused && i == all.lastIndex, closed = true) { sheet.content() } }
+    }
+}
+
+/** A panel at the right, over the picture or the page: a menu, choices, facts. */
+@Composable
+fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnScope.() -> Unit) {
+    val space = look.space
+    val in_ = remember { Animatable(0f) }
+    val move = look.move
+    LaunchedEffect(Unit) { in_.animateTo(1f, move.calm()) }
+    Box(Modifier.fillMaxSize(), Alignment.CenterEnd) {
+        Column(
+            Modifier.graphicsLayer {
+                alpha = in_.value
+                translationX = (1 - in_.value) * 24.dp.toPx()
+            }.fillMaxHeight().width(space.sheetWidth + space.gutterX - space.s24)
+                .background(look.tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
+                .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
+            Arrangement.spacedBy(space.s12),
+        ) {
+            if (title.isNotEmpty()) Column(Modifier.padding(horizontal = space.s12)) {
+                Words(title, style = look.type.head, lines = 2)
+                if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = look.tones.ink2, lines = 2)
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+        }
+    }
+}
+
+/** A line between the parts of a menu, with the name of the part. */
+@Composable
+fun MenuPart(name: String) = Words(name, Modifier.padding(start = look.space.s12, top = look.space.s12, bottom = look.space.s4), look.type.small, look.tones.ink3)
+
+/** One answer to a question. [stops]: it ends what somebody else watches. */
+class Answer(val label: String, val note: String = "", val primary: Boolean = false, val icon: Icon? = null, val onPress: () -> Unit)
+
+/** A question in the middle of the screen: one sentence, what it means, and the answers, the first one in focus. */
+@Composable
+fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, extra: @Composable ColumnScope.() -> Unit = {}) {
+    val space = look.space
+    Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 460.dp).background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s24),
+            Arrangement.spacedBy(space.s16),
+        ) {
+            Words(title, style = look.type.title.copy(fontSize = look.type.head.fontSize * 1.15f), lines = 3)
+            if (body.isNotEmpty()) Words(body, color = look.tones.ink2, lines = 6)
+            extra()
+            val few = answers.size <= 2 && answers.all { it.note.isEmpty() }
+            val buttons = @Composable {
+                answers.forEachIndexed { i, a ->
+                    Button(
+                        a.label, a.onPress, Modifier.focusName("answer/$i", begins = i == 0),
+                        if (a.primary) Weight.PRIMARY else Weight.PLAIN, a.icon, a.note, wide = !few,
+                    )
+                }
+            }
+            if (few) Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) { buttons() } else Column(verticalArrangement = Arrangement.spacedBy(space.s12)) { buttons() }
+        }
+    }
+}

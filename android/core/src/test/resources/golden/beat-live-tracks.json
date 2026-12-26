@@ -1,0 +1,55 @@
+{
+  "live": {
+    "comes": {
+      "audio": [
+        {
+          "channels": 6,
+          "codec": "ac3",
+          "default": true,
+          "id": 257,
+          "kind": "audio",
+          "lang": "eng"
+        },
+        {
+          "channels": 2,
+          "codec": "aac",
+          "id": 258,
+          "kind": "audio",
+          "lang": "spa"
+        },
+        {
+          "channels": 2,
+          "codec": "aac",
+          "id": 259,
+          "kind": "audio",
+          "lang": "fra"
+        }
+      ],
+      "line": "1080i",
+      "path": "as is",
+      "quality": {
+        "audio": "ac3",
+        "depth": 8,
+        "fps": 30,
+        "height": 720,
+        "interlace": true,
+        "kbps": 2100,
+        "measured": true,
+        "video": "h264",
+        "width": 1280
+      },
+      "rate": 60
+    },
+    "edge": 1931130000,
+    "programs": [
+      {
+        "e": 1931130000,
+        "s": 1931130000,
+        "t": "A Program"
+      }
+    ],
+    "windowStart": 1931130000
+  },
+  "ok": true,
+  "sound": 257
+}

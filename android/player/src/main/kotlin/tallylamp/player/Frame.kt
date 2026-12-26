@@ -1,0 +1,173 @@
+package tallylamp.player
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.SurfaceView
+import android.view.View
+import android.widget.FrameLayout
+import androidx.annotation.OptIn
+import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.SubtitleView
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+
+/**
+ * The picture and the words over it. There is one for as long as the activity lives: it moves between the
+ * whole screen and a corner of the guide, and is never made anew, because a new surface is a black one.
+ */
+@SuppressLint("ViewConstructor")
+@OptIn(UnstableApi::class)
+class PictureFrame internal constructor(context: Context) : FrameLayout(context) {
+    internal val surface = SurfaceView(context)
+    private val words = SubtitleView(context)
+    private val cover = View(context)
+    private var shape = Shape.FIT
+    private var zoom = 1f
+
+    /** What the picture was last fitted into, and its proportions. The player's own thread looks at them before it shows a picture. */
+    @Volatile
+    private var room = Room(0, 0, Shape.FIT, 1f)
+
+    @Volatile
+    private var has = Proportions()
+
+    init {
+        addView(surface)
+        addView(cover, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(words)
+        cover.setBackgroundColor(Color.BLACK)
+        cover.visibility = GONE
+        words.setApplyEmbeddedFontSizes(false)
+        isFocusable = false
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+        look(WordLook())
+    }
+
+    /** A picture like [next] is there. */
+    internal fun picture(next: Proportions) {
+        if (next == has) return
+        has = next
+        requestLayout()
+    }
+
+    /**
+     * On the player's own thread, before a picture like [next] is let go to the screen for [dueNs]. When it has another shape than the last one it waits
+     * here for the round of the screen in which the frame is laid out for it, and both are seen for the first time in the same refresh.
+     * A frame that follows its picture is a round late, and the picture is squeezed until then; a picture that waits until its
+     * frame is drawn leaves the last one squeezed in it for just as long.
+     */
+    internal fun await(next: Proportions, dueNs: Long) {
+        if (!isAttachedToWindow || room.let { it.size(next) == it.size(has) }) return
+        val turn = CountDownLatch(1)
+        postOnAnimation(object : Runnable {
+            override fun run() {
+                // A picture in the middle of something is let go a little ahead of its time, and the ones before it are still to be seen.
+                if (dueNs - System.nanoTime() > ROUND_NS) return postOnAnimation(this)
+                picture(next)
+                turn.countDown()
+            }
+        })
+        turn.await(LATE_MS, TimeUnit.MILLISECONDS) // more than that is a main thread that is busy, and late is worse than squeezed
+    }
+
+    internal fun shape(s: Shape, by: Float) {
+        shape = s
+        zoom = by
+        requestLayout()
+    }
+
+    internal fun cover(on: Boolean) {
+        cover.visibility = if (on) VISIBLE else GONE
+    }
+
+    /** The words on the screen; empty for subtitles that are pictures. */
+    @Volatile
+    var saying: List<String> = emptyList()
+        private set
+
+    /** How many subtitles that are pictures are on the screen. */
+    @Volatile
+    internal var drawn = 0
+        private set
+
+    internal fun say(cues: List<Cue>) {
+        drawn = cues.count { it.bitmap != null }
+        saying = cues.mapNotNull { it.text?.toString() }
+        words.setCues(cues)
+    }
+
+    internal fun look(l: WordLook) {
+        words.setFractionalTextSize(TEXT * l.percent.coerceIn(50, 250) / 100f)
+        val back = when (l.back) {
+            WordLook.Back.BOX -> 0xB8000000.toInt()
+            WordLook.Back.SOLID -> Color.BLACK
+            WordLook.Back.NONE -> Color.TRANSPARENT
+        }
+        words.setStyle(
+            CaptionStyleCompat(
+                Color.WHITE, back, Color.TRANSPARENT,
+                if (l.back == WordLook.Back.NONE) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_NONE,
+                Color.BLACK, Typeface.DEFAULT,
+            ),
+        )
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val h = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(w, h)
+        cover.measure(exactly(w), exactly(h))
+        // A surface is not cut off at the edge of what holds it. It may reach over the edge of the screen, but in a
+        // corner of the guide it would lie over the guide, so there all of the picture is shown.
+        val whole = w >= rootView.width && h >= rootView.height
+        room = Room(w, h, if (whole || shape == Shape.STRETCH) shape else Shape.FIT, zoom)
+        val s = room.size(has)
+        surface.measure(exactly(s.first), exactly(s.second))
+        // Words belong into the picture where it is narrower than the frame, and may use the bars above and below.
+        words.measure(exactly(minOf(w, s.first)), exactly(h))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        for (v in listOf(surface, cover, words)) {
+            val x = (r - l - v.measuredWidth) / 2
+            val y = (b - t - v.measuredHeight) / 2
+            v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
+        }
+    }
+
+    private fun exactly(size: Int) = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
+
+    private companion object {
+        const val TEXT = 0.054f
+        const val ROUND_NS = 25_000_000L
+        const val LATE_MS = 100L
+    }
+}
+
+/** The dots of a picture, and how much wider than high one of them is, which for old channels is not 1. */
+internal data class Proportions(val width: Int = 0, val height: Int = 0, val dot: Float = 1f) {
+    val ratio: Float get() = if (height > 0) width * dot / height else 0f
+}
+
+private data class Room(val w: Int, val h: Int, val shape: Shape, val zoom: Float) {
+    fun size(p: Proportions) = fitted(w, h, p.ratio, p.width to p.height, shape, zoom)
+}
+
+/** How large the picture is drawn in a frame of [w] by [h]. [ratio] 0: nobody knows its shape yet, so it fills the frame. */
+internal fun fitted(w: Int, h: Int, ratio: Float, dots: Pair<Int, Int>, shape: Shape, zoom: Float): Pair<Int, Int> {
+    if (ratio <= 0f || w <= 0 || h <= 0) return w to h
+    val wider = ratio > w.toFloat() / h
+    val fit = if (wider) w to (w / ratio).roundToInt() else (h * ratio).roundToInt() to h
+    return when (shape) {
+        Shape.STRETCH -> w to h
+        Shape.FIT -> fit
+        Shape.ZOOM -> (fit.first * zoom).roundToInt() to (fit.second * zoom).roundToInt()
+        Shape.FILL -> if (wider) (h * ratio).roundToInt() to h else w to (w / ratio).roundToInt()
+        Shape.ONE_TO_ONE -> if (dots.second <= 0) fit else (dots.second * ratio).roundToInt() to dots.second
+    }
+}

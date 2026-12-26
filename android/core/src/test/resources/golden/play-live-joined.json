@@ -1,0 +1,161 @@
+{
+  "actions": [
+    {
+      "id": "record",
+      "label": "Record it",
+      "note": "A Program",
+      "target": {
+        "key": "c:us:lumen",
+        "start": 1931130000,
+        "stop": 1931130000
+      }
+    }
+  ],
+  "audio": [
+    {
+      "channels": 2,
+      "codec": "aac",
+      "default": true,
+      "id": 257,
+      "kind": "audio"
+    }
+  ],
+  "card": {
+    "hue": "general",
+    "key": "c:us:lumen",
+    "kind": "channel",
+    "logo": "0123456789abcdef01234567",
+    "number": 1,
+    "on": {
+      "next": "The Next Program",
+      "start": 1931130000,
+      "stop": 1931130000,
+      "title": "A Program"
+    },
+    "play": {
+      "key": "c:us:lumen"
+    },
+    "title": "Lumen"
+  },
+  "id": "some-id",
+  "joined": true,
+  "key": "c:us:lumen",
+  "kind": "channel",
+  "line": "720p50, stereo",
+  "live": {
+    "catchup": 2,
+    "comes": {
+      "audio": [
+        {
+          "channels": 2,
+          "codec": "aac",
+          "default": true,
+          "id": 257,
+          "kind": "audio"
+        }
+      ],
+      "line": "720p50, stereo",
+      "path": "as is",
+      "quality": {
+        "audio": "aac",
+        "channels": 2,
+        "depth": 8,
+        "fps": 50,
+        "height": 720,
+        "kbps": 2100,
+        "measured": true,
+        "video": "h264",
+        "width": 1280
+      },
+      "rate": 50
+    },
+    "edge": 1931130000,
+    "programs": [
+      {
+        "e": 1931130000,
+        "s": 1931130000,
+        "t": "A Program"
+      }
+    ],
+    "windowStart": 1931130000
+  },
+  "mode": "hls",
+  "next": {
+    "hue": "general",
+    "key": "c:us:marigold",
+    "kind": "channel",
+    "logo": "0123456789abcdef01234567",
+    "number": 2,
+    "on": {
+      "next": "The Next Program",
+      "start": 1931130000,
+      "stop": 1931130000,
+      "title": "A Program"
+    },
+    "play": {
+      "key": "c:us:marigold"
+    },
+    "title": "Marigold"
+  },
+  "path": "as is",
+  "prev": {
+    "hue": "docs",
+    "key": "c:us:terra-verde",
+    "kind": "channel",
+    "logo": "0123456789abcdef01234567",
+    "number": 77,
+    "on": {
+      "next": "The Next Program",
+      "start": 1931130000,
+      "stop": 1931130000,
+      "title": "A Program"
+    },
+    "play": {
+      "key": "c:us:terra-verde"
+    },
+    "title": "Terra Verde"
+  },
+  "quality": {
+    "audio": "aac",
+    "channels": 2,
+    "depth": 8,
+    "fps": 50,
+    "height": 720,
+    "kbps": 2100,
+    "measured": true,
+    "video": "h264",
+    "width": 1280
+  },
+  "rate": 50,
+  "source": "live:1031",
+  "start": 0,
+  "url": "/m/token/index.m3u8",
+  "variants": [
+    {
+      "best": true,
+      "label": "UHD+",
+      "rawName": "US - LUMEN UHD+ ◉",
+      "source": "live:1031",
+      "spec": "720p50"
+    },
+    {
+      "label": "UHD",
+      "rawName": "US - LUMEN UHD ◉",
+      "source": "live:1032"
+    },
+    {
+      "label": "HD",
+      "rawName": "US - LUMEN HD ◉",
+      "source": "live:1033"
+    }
+  ],
+  "with": [
+    {
+      "adult": true,
+      "name": "Sam",
+      "profile": "sam",
+      "screen": "living-room-tv",
+      "where": "Living room TV"
+    }
+  ]
+}

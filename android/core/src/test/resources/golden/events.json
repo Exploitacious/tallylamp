@@ -1,0 +1,73 @@
+{
+  "counts": {
+    "now": 1,
+    "today": 2,
+    "undated": 0,
+    "week": 2
+  },
+  "events": [
+    {
+      "away": {
+        "key": "t:newport-gulls",
+        "name": "Newport Gulls"
+      },
+      "begins": 1931122800,
+      "ends": 1931133600,
+      "feeds": [
+        {
+          "channel": "c:us:event-1",
+          "label": "Event 1",
+          "source": "live:6"
+        }
+      ],
+      "home": {
+        "key": "t:salem-otters",
+        "name": "Salem Otters"
+      },
+      "hue": "sport",
+      "key": "e:20310312:newport-gulls-salem-otters",
+      "start": "2031-03-12T23:00:00Z",
+      "state": "live",
+      "stop": "2031-03-13T02:00:00Z",
+      "title": "Newport Gulls at Salem Otters"
+    },
+    {
+      "away": {
+        "key": "t:wrens",
+        "name": "Wrens"
+      },
+      "begins": 1931131800,
+      "ends": 1931141700,
+      "feeds": [
+        {
+          "channel": "c:us:event-2",
+          "label": "Event 2",
+          "source": "live:7"
+        }
+      ],
+      "home": {
+        "key": "t:larks",
+        "name": "Larks"
+      },
+      "hue": "sport",
+      "key": "e:20310312:larks-wrens",
+      "sport": "hockey",
+      "start": "2031-03-13T01:30:00Z",
+      "state": "later",
+      "stop": "2031-03-13T04:15:00Z",
+      "title": "Wrens at Larks"
+    }
+  ],
+  "sports": [
+    {
+      "count": 1,
+      "id": "hockey",
+      "name": "Hockey"
+    },
+    {
+      "count": 1,
+      "id": "other",
+      "name": "Other"
+    }
+  ]
+}

@@ -85,6 +85,11 @@ func TestATelevisionTakesTheStream(t *testing.T) {
 		t.Errorf("asked for French, the TV is said to hear %d", got)
 	}
 
+	// The TV app asks for it like this before it knows what a channel sends: no track has the number 1.
+	if got := strings.Join(langs(first(p.Session.URL+"?sound=1")), ", "); got != "ac3 eng" {
+		t.Errorf("asked for the main sound, the TV gets %s", got)
+	}
+
 	q := desk.play(found.Top.Key)
 	desk.toFirst(q)
 	r := desk.beat(q.Session.ID, api.Beat{Pos: float64(time.Now().Unix()), State: "playing"})

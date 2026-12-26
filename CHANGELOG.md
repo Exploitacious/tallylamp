@@ -4,6 +4,18 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app can be put on a box and watched with: it finds the house on the network, is let in by a phone, asks who is watching, and comes up on the last channel, full screen. Up and Down zap, Back shows the guide's page with the picture small,
+  and leaving, sleep and a lost network do what the tuner promises. Its look, its keys, the pieces its pages are made of and a hundred settings are there; the settings of a TV are kept by the house, and what two people change at once is put
+  together. Most pages are still empty ([android/app/README.md](android/app/README.md)).
+- The TV app updates itself from the house: it offers the newer version, checks what it fetched against the hash, and the box asks once before it is put in.
+- A place is kept that a screen could not tell when it was there: a film that played on from memory while the server was away, or was started again, goes on where it really was, and not where the server last heard of it
+  (`Beat.late`). A pause that is told after more than a day no longer takes the place from what was watched elsewhere in between, and a beat that is held up no longer keeps the next session of the same screen from saving.
+- The TV app loses no place to a crash, a cut of the power, a lost network, sleep or another person on the same screen: what the house has not heard is written down on the box, for each person, and told before the title is asked for again.
+  A pause while the house is away holds when it comes back, a question stays open whatever becomes of the picture under it, and the channel of yesterday comes back also when the provider had a hiccup.
+- The TV app has its core: signing in with a code, the client and its event stream, and the state machine from a key on the remote to the last word to the server, which keeps places, gives the line back when the app is
+  left, comes back by itself after a lost network, and never takes a busy line for an empty room. No screens yet ([android/README.md](android/README.md)).
+- The contract with the server is also there in Kotlin, for the TV app: `make types` writes both languages from the same Go files, `make quick` fails when that was forgotten, and what the server really answers is kept as golden
+  files that the Go tests write and compare and the Kotlin tests read.
 - A screen can ask where a channel is in a list of the guide (`GET /api/guide/place`, by key or by number), to jump there in a list of thousands without reading up to it.
 - The guide no longer shows a channel twice and leaves another out when the list changes while it is scrolled, as when it is sorted by most watched and something is saved on a phone: the answer's `version` now changes with the list, and the screen reads it again.
 - A provider login that is set only in part (`TALLYLAMP_PROVIDER_*`) no longer keeps the server from connecting. The log says which setting is missing.
@@ -47,6 +59,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   really reach the screen: 59.94 for 1080i, not 29.97.
 - A channel whose clock began anew in the very first picture of a segment lost two pictures there when it was converted.
 - Where a station sends Dolby sound without saying more about it and AAC in another language, the station's own language is played.
+- The TV app has the logic of its guide, remote keys and display mode matching: the guide keeps reaching ahead and moving with the clock while it is left open for days (nothing to see yet).
+- The TV app has its player. The old picture runs on until the new channel is there, captions and picture subtitles show, Dolby and DTS go to the receiver untouched when it takes them, sound and subtitles can be shifted, the screen
+  can take over a film's rate and has its own again for what follows, and films play as files with all their tracks. When a decoder dies or the receiver goes away for a moment it goes on where it was, with the sound, the
+  subtitles and the speed somebody picked. A pause said to the box, or another app that takes the sound, counts like a press on the remote. A picture of another shape comes together with its frame. A probe, in builds for testing only, measures a real box: channel changes, screen modes, decoders, and how a guide of 9,000 rows scrolls
+  ([android/player/README.md](android/player/README.md)).
 - Where a file does not say which language is spoken, the house now listens. At night, when nobody watches, it takes half a minute of sound at two places of such a movie or show (at four before it says that nobody here can follow it,
   80 titles at most a night) and looks for subtitles burned into the picture. The title page says how it is known: "Korean, by the sound of it, with English subtitles in the picture". What is spoken in a
   language of yours plays as heard, what has no sound or subtitles you can follow leaves the lists, and what it cannot tell stays as before. Only English words can be read in the picture.

@@ -1,0 +1,516 @@
+package tallylamp.core.house
+
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Dispatcher
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import tallylamp.core.settings.SettingsHouse
+import tallylamp.core.tune.TuneHouse
+import tallylamp.core.wire.*
+import tallylamp.core.wire.Error
+
+/**
+ * The server at one address: the routes of docs/API.md that a TV asks, typed. Nothing else in the app speaks HTTP to it, except
+ * for pictures and media, which go through [http] so that they have the same sign-in and connections.
+ *
+ * Every question has a deadline and ends when its coroutine is cancelled. All of it is safe to call from the main thread: answers
+ * are read and parsed on the network's own threads.
+ */
+class HouseClient(
+    /** With a path when the house is served under one. */
+    address: HttpUrl,
+    cookies: CookieStore,
+    base: OkHttpClient = OkHttpClient(),
+) : TuneHouse, PairHouse, EventWire, SettingsHouse {
+    val address: HttpUrl = if (address.pathSegments.last().isEmpty()) address else address.newBuilder().addPathSegment("").build()
+    private val jar = HouseCookies(this.address, cookies)
+
+    /** For pictures and media. Give media a read timeout of its own: the server holds a first playlist for up to 43 s. */
+    val http: OkHttpClient = base.newBuilder().cookieJar(jar).build()
+
+    // Each question has a deadline of its own, and the server may think about one for 20 s before its first byte. They do not
+    // queue with the pictures: a press on a channel must not wait for posters.
+    private val questions = http.newBuilder().readTimeout(0, TimeUnit.SECONDS).connectTimeout(5, TimeUnit.SECONDS)
+        .dispatcher(Dispatcher().apply { maxRequestsPerHost = 32 }).build()
+
+    /** What a browser says in Origin: without it the server takes a change for another site's doing (docs/API.md). */
+    private val origin = this.address.newBuilder().encodedPath("/").query(null).fragment(null).build().toString().removeSuffix("/")
+
+    // ---- signing in ----
+
+    suspend fun health(): Answer<Health> = get(Health.serializer(), "health", deadline = 5.seconds)
+
+    /** [home]: with what the first screen shows, so that opening the app is one question. */
+    override suspend fun boot(home: Boolean): Answer<Boot> =
+        get(Boot.serializer(), "boot", query = if (home) mapOf("with" to "home") else emptyMap())
+
+    suspend fun signIn(password: String, screen: String, kind: String = "tv"): Answer<Boot> =
+        send(Boot.serializer(), "POST", body(SignInRequest.serializer(), SignInRequest(password, screen, kind)), "signin")
+
+    suspend fun signOut(): Answer<Unit> = tell("POST", null, "signout").also { if (it is Good) forget() }
+
+    /** Forgets the sign-in on this side: another person's evening starts from nothing. */
+    fun forget() {
+        jar.clear()
+        synchronized(kept) { kept.clear() }
+    }
+
+    override suspend fun pair(screen: String, kind: String): Answer<PairStart> =
+        send(PairStart.serializer(), "POST", body(SignInRequest.serializer(), SignInRequest("", screen, kind)), "pair")
+
+    override suspend fun paired(secret: String): Answer<PairState> = get(PairState.serializer(), "pair", secret, deadline = 8.seconds)
+
+    /** For a screen that is signed in already, such as a test's phone. [first]: what is let in always comes first (docs/LINE.md). */
+    suspend fun approve(code: String, first: Boolean = false): Answer<Unit> =
+        tell("POST", body(PairApprove.serializer(), PairApprove(code, first)), "pair", "approve")
+
+    /** Codes that ask for more: `pin_needed`, `wrong_pin`, `pin_locked`. */
+    suspend fun choose(profile: String, pin: String = ""): Answer<Boot> =
+        send(Boot.serializer(), "POST", body(SelectProfile.serializer(), SelectProfile(profile, pin)), "profile")
+
+    suspend fun prefs(): Answer<Prefs> = get(Prefs.serializer(), "prefs")
+    suspend fun savePrefs(prefs: Prefs): Answer<Prefs> = send(Prefs.serializer(), "PUT", body(Prefs.serializer(), prefs), "prefs")
+
+    // ---- live ----
+
+    suspend fun home(): Answer<Home> = get(Home.serializer(), "home")
+    suspend fun scopes(): Answer<List<Scope>> = get(ListSerializer(Scope.serializer()), "scopes")
+
+    /**
+     * Rows of the guide: 100 channels and 48 hours at most. [sort]: number, name, provider, added or watched; without one the list as it is.
+     * [all] has also what this person hid and what is in no language of theirs.
+     */
+    suspend fun guide(
+        scope: String, offset: Int = 0, limit: Int = 0, from: Long = 0, hours: Double = 0.0, words: String = "", sort: String = "", all: Boolean = false,
+    ): Answer<GuideWindow> = get(
+        GuideWindow.serializer(), "guide",
+        query = mapOf("scope" to scope, "offset" to offset, "limit" to limit, "from" to from, "hours" to hours, "q" to words, "sort" to sort, "all" to all),
+    )
+
+    /** Which row of that list a channel is on, by its key or by its number. Refused with 404 when it is on none. */
+    suspend fun place(scope: String, channel: String = "", number: Int = 0, sort: String = "", all: Boolean = false): Answer<GuidePlace> =
+        get(GuidePlace.serializer(), "guide", "place", query = mapOf("scope" to scope, "channel" to channel, "number" to number, "sort" to sort, "all" to all))
+
+    /**
+     * A whole list with its listings, for a copy on the box: 48 hours and 1,000 channels at most (422 `too_large`). [since] is the [GuideSync.tag] of the
+     * copy there is; null is the answer that it is still true. It is not kept here: whoever asks keeps it.
+     */
+    suspend fun guideSync(scope: String, from: Long = 0, hours: Int = 0, sort: String = "", all: Boolean = false, since: String = ""): Answer<GuideSync?> {
+        val url = url("guide", "sync", query = mapOf("scope" to scope, "from" to from, "hours" to hours, "sort" to sort, "all" to all, "since" to since))
+        val request = Request.Builder().url(url).header("Accept", "application/json").build()
+        return twice { ask<GuideSync?>(request, 30.seconds) { if (it.code == 304) Good(null, same = true) else understand(GuideSync.serializer(), it) } }
+    }
+
+    /** What this person hid, with names. [hidden] brings one back. */
+    suspend fun hiddenThings(): Answer<Hidden> = get(Hidden.serializer(), "hidden")
+
+    suspend fun channel(key: String): Answer<ChannelDetail> = get(ChannelDetail.serializer(), "channels", key)
+    suspend fun program(channel: String, start: Long): Answer<ProgramDetail> =
+        get(ProgramDetail.serializer(), "channels", channel, "program", query = mapOf("start" to start))
+
+    /** Grown-ups: which feed of a channel is tried first; null leaves it to the house again. */
+    suspend fun firstFeed(channel: String, source: SourceID?): Answer<Unit> =
+        if (source == null) tell("DELETE", null, "channels", channel, "first") else tell("PUT", body(FirstVariant.serializer(), FirstVariant(source)), "channels", channel, "first")
+
+    /** Grown-ups: guides this channel could follow, and which it does. */
+    suspend fun listingsFor(channel: String, words: String = ""): Answer<List<GuideOption>> =
+        get(ListSerializer(GuideOption.serializer()), "channels", channel, "guide", query = mapOf("q" to words))
+    suspend fun follow(channel: String, listings: GuideChoice?): Answer<Unit> =
+        if (listings == null) tell("DELETE", null, "channels", channel, "guide") else tell("PUT", body(GuideChoice.serializer(), listings), "channels", channel, "guide")
+
+    /** What a typed number means, best first. */
+    override suspend fun numbers(digits: String): Answer<List<Card>> = get(cards, "tune", query = mapOf("n" to digits), deadline = 5.seconds)
+
+    /** [on]: now, today, week or undated. */
+    suspend fun games(on: String = "", sport: String = "", words: String = ""): Answer<Events> =
+        get(Events.serializer(), "events", query = mapOf("when" to on, "sport" to sport, "q" to words))
+
+    // ---- films and shows; `shelf` is "films" or "shows" ----
+
+    /** The names in [filters] are those of docs/API.md: sort, genre, decade, rating, lang, uhd, hdr, surround, subs, unseen, house, collection, q. */
+    suspend fun browse(shelf: String, filters: Map<String, Any> = emptyMap(), offset: Int = 0, limit: Int = 0): Answer<Browse> =
+        get(Browse.serializer(), "browse", shelf, query = filters + mapOf("offset" to offset, "limit" to limit))
+
+    suspend fun shelves(shelf: String): Answer<List<Row>> = get(ListSerializer(Row.serializer()), "shelves", shelf)
+
+    /** [caps]: what this screen can do, so that the page says how each copy plays here. */
+    suspend fun title(key: String, caps: Caps? = null): Answer<TitlePage> =
+        get(TitlePage.serializer(), "titles", key, query = mapOf("on" to caps?.words().orEmpty()))
+
+    suspend fun search(words: String, all: Boolean = false): Answer<Results> = get(Results.serializer(), "search", query = mapOf("q" to words, "all" to all))
+
+    /** Without a source the choice is the server's again. */
+    suspend fun pickCopy(title: String, source: SourceID?): Answer<Unit> =
+        if (source == null) tell("DELETE", null, "titles", title, "copy") else tell("PUT", body(CopyChoice.serializer(), CopyChoice(source)), "titles", title, "copy")
+
+    /** Brings a film or an episode into the house. */
+    suspend fun bringIn(title: String): Answer<FilmStatus> = send(FilmStatus.serializer(), "POST", null, "titles", title, "fetch")
+    suspend fun stopBringingIn(title: String): Answer<Unit> = tell("DELETE", null, "titles", title, "fetch")
+
+    // ---- what somebody keeps ----
+
+    suspend fun library(): Answer<Library> = get(Library.serializer(), "library")
+    suspend fun history(before: Long = 0): Answer<History> = get(History.serializer(), "history", query = mapOf("before" to before))
+    suspend fun taste(): Answer<Taste> = get(Taste.serializer(), "taste")
+    suspend fun lists(): Answer<List<Scope>> = get(ListSerializer(Scope.serializer()), "lists")
+    suspend fun reminders(): Answer<List<Reminder>> = get(ListSerializer(Reminder.serializer()), "reminders")
+
+    suspend fun favorite(key: String, on: Boolean): Answer<Unit> = mark("favorites", key, on)
+    suspend fun orderFavorites(keys: List<String>): Answer<Unit> = tell("PUT", body(KeyOrder.serializer(), KeyOrder(keys)), "favorites")
+    suspend fun watchlist(key: String, on: Boolean): Answer<Unit> = mark("watchlist", key, on)
+    suspend fun seen(key: String, on: Boolean): Answer<Unit> = mark("seen", key, on)
+    suspend fun seen(keys: List<String>, on: Boolean): Answer<Unit> = tell("PUT", body(SeenRequest.serializer(), SeenRequest(keys, on)), "seen")
+    suspend fun hidden(key: String, on: Boolean): Answer<Unit> = mark("hidden", key, on)
+    suspend fun follow(team: String, on: Boolean): Answer<Unit> = mark("follows", team, on)
+
+    /** [verdict]: "more", "less", or null to take it back. */
+    suspend fun judge(key: String, verdict: String?): Answer<Unit> =
+        if (verdict == null) mark("taste", key, false) else tell("PUT", body(TasteChoice.serializer(), TasteChoice(verdict)), "taste", key)
+
+    /** Takes it out of Continue watching. */
+    suspend fun forgetPlace(key: String): Answer<Unit> = tell("DELETE", null, "progress", key)
+    suspend fun forgetHistory(entry: Long): Answer<Unit> = tell("DELETE", null, "history", entry.toString())
+    suspend fun forgetAllHistory(): Answer<Unit> = tell("DELETE", null, "history")
+    suspend fun remind(key: String, reminder: ReminderRequest): Answer<Unit> = tell("PUT", body(ReminderRequest.serializer(), reminder), "reminders", key)
+    suspend fun forgetReminder(key: String): Answer<Unit> = tell("DELETE", null, "reminders", key)
+
+    suspend fun addList(name: String, keys: List<String>): Answer<Scope> = send(Scope.serializer(), "POST", body(ListRequest.serializer(), ListRequest(name, keys)), "lists")
+    suspend fun saveList(id: String, name: String, keys: List<String>): Answer<Scope> = send(Scope.serializer(), "PUT", body(ListRequest.serializer(), ListRequest(name, keys)), "lists", id)
+    suspend fun removeList(id: String): Answer<Unit> = tell("DELETE", null, "lists", id)
+
+    // ---- recordings ----
+
+    suspend fun recordings(): Answer<List<Recording>> = get(ListSerializer(Recording.serializer()), "recordings")
+    suspend fun record(request: RecordRequest): Answer<Recording> = send(Recording.serializer(), "POST", body(RecordRequest.serializer(), request), "recordings")
+    suspend fun stopRecording(id: Long): Answer<Recording> = send(Recording.serializer(), "POST", null, "recordings", id.toString(), "stop")
+    suspend fun keepRecording(id: Long, keep: Boolean): Answer<Recording> = send(Recording.serializer(), "PUT", body(KeepRequest.serializer(), KeepRequest(keep)), "recordings", id.toString(), "keep")
+    suspend fun removeRecording(id: Long): Answer<Unit> = tell("DELETE", null, "recordings", id.toString())
+    suspend fun series(): Answer<List<Series>> = get(ListSerializer(Series.serializer()), "series")
+    suspend fun trySeries(rule: SeriesRule): Answer<SeriesTry> = send(SeriesTry.serializer(), "POST", body(SeriesRule.serializer(), rule), "series", "try")
+    suspend fun addSeries(rule: SeriesRule): Answer<Series> = send(Series.serializer(), "POST", body(SeriesRule.serializer(), rule), "series")
+    suspend fun saveSeries(id: Long, rule: SeriesRule): Answer<Series> = send(Series.serializer(), "PUT", body(SeriesRule.serializer(), rule), "series", id.toString())
+    suspend fun endSeries(id: Long): Answer<Unit> = tell("DELETE", null, "series", id.toString())
+    suspend fun findSeries(words: String): Answer<SeriesFind> = get(SeriesFind.serializer(), "series", "find", query = mapOf("q" to words))
+
+    /** One that the rule leaves out, all the same. */
+    suspend fun recordShowing(series: Long, start: Long): Answer<Recording> =
+        send(Recording.serializer(), "POST", body(SeriesRecord.serializer(), SeriesRecord(start)), "series", series.toString(), "record")
+
+    // ---- playing and the line ----
+
+    override suspend fun play(request: PlayRequest, deadline: Duration): PlayAnswer = opens(body(PlayRequest.serializer(), request), deadline, "play")
+
+    override suspend fun seek(session: String, request: SeekRequest, deadline: Duration): PlayAnswer =
+        opens(body(SeekRequest.serializer(), request), deadline, "play", session, "seek")
+
+    override suspend fun beat(session: String, beat: Beat): Answer<BeatReply> =
+        send(BeatReply.serializer(), "POST", body(Beat.serializer(), beat), "play", session, "beat", deadline = 8.seconds)
+
+    /** Ends a session with its last beat, so that the place is saved with it. */
+    override suspend fun end(session: String, last: Beat?): Answer<Unit> =
+        tell("POST", last?.let { body(Beat.serializer(), it) }, "play", session, query = mapOf("end" to 1), deadline = 8.seconds)
+
+    override suspend fun now(): Answer<Long> = get(Boot.serializer(), "boot", deadline = 6.seconds).map { it.now }
+
+    override suspend fun line(): Answer<Line> = get(Line.serializer(), "line", deadline = 6.seconds)
+
+    /** [holder] is Line.holder as it was shown: somebody else by now is not stopped. */
+    suspend fun stopLine(holder: String): Answer<Unit> = tell("POST", body(LineStop.serializer(), LineStop(holder)), "line", "stop")
+    suspend fun giveBack(holder: String): Answer<LineBack> = send(LineBack.serializer(), "POST", body(LineStop.serializer(), LineStop(holder)), "line", "back")
+    override suspend fun reply(prompt: String, option: String): Answer<Unit> = tell("POST", body(PromptAnswer.serializer(), PromptAnswer(option)), "prompts", prompt)
+
+    suspend fun screens(): Answer<List<Screen>> = get(ListSerializer(Screen.serializer()), "screens")
+    suspend fun editScreen(screen: String, edit: ScreenEdit): Answer<Unit> = tell("PUT", body(ScreenEdit.serializer(), edit), "screens", screen)
+    suspend fun command(screen: String, command: Command): Answer<Unit> = tell("POST", body(Command.serializer(), command), "screens", screen, "command")
+
+    // ---- what this app keeps for its screen (docs/API.md, "A screen's own settings") ----
+
+    /** [ScreenConfig.rev] is 0 when nothing is kept yet. */
+    override suspend fun config(screen: String): Answer<ScreenConfig> = get(ScreenConfig.serializer(), "screens", screen, "config")
+
+    /** Refused with [CHANGED] when somebody else has written since [ScreenConfigWrite.rev]: read them again, and put the two together. */
+    override suspend fun saveConfig(screen: String, write: ScreenConfigWrite): Answer<ScreenConfig> =
+        send(ScreenConfig.serializer(), "PUT", body(ScreenConfigWrite.serializer(), write), "screens", screen, "config")
+
+    /** Grown-ups: the screens whose settings can be copied. */
+    suspend fun configs(): Answer<List<ScreenSetup>> = get(ListSerializer(ScreenSetup.serializer()), "screens", "configs")
+
+    // ---- the house, for grown-ups ----
+
+    suspend fun houseSettings(): Answer<House> = get(House.serializer(), "house")
+    suspend fun saveHouse(house: House): Answer<House> = send(House.serializer(), "PUT", body(House.serializer(), house), "house")
+
+    /** Reads the provider's lists and guide anew. */
+    suspend fun refresh(): Answer<Unit> = tell("POST", null, "house", "refresh")
+    suspend fun guides(): Answer<Guides> = get(Guides.serializer(), "guides")
+    suspend fun lineLog(before: Long = 0): Answer<LineLog> = get(LineLog.serializer(), "line", "log", query = mapOf("before" to before))
+
+    // ---- addresses ----
+
+    /** The TV app this house has to give (Boot.app). It takes no sign-in, because one that is too old has to update before it can. */
+    val app: HttpUrl get() = url("app", "tallylamp.apk")
+
+    /** A page of the web app, for a QR code: what is a chore on a TV is done on a phone. */
+    fun page(path: String): HttpUrl = requireNotNull(address.resolve(path.trimStart('/'))) { "no page of this house: $path" }
+
+    /** Where an address in an answer leads, such as [Session.url]. */
+    fun media(url: String): HttpUrl = requireNotNull(address.resolve(url)) { "the server sent an address that is none" }
+
+    /** A picture at the size it is shown at, one of the sizes the server makes. */
+    fun image(id: String, pixels: Int): HttpUrl =
+        address.newBuilder().addPathSegment("img").addPathSegment(id).addPathSegment((widths.firstOrNull { it >= pixels } ?: widths.last()).toString()).build()
+
+    /** Where a phone lets this screen in: what the QR code beside the code says. */
+    override fun approveAt(code: String): HttpUrl = address.newBuilder().addPathSegment("pair").addQueryParameter("code", code).build()
+
+    // ---- the event stream ----
+
+    private val listening = http.newBuilder().readTimeout(0, TimeUnit.SECONDS).connectTimeout(5, TimeUnit.SECONDS).build()
+
+    override fun lines(last: String?): Flow<String> = callbackFlow {
+        val request = Request.Builder().url(url("stream")).header("Accept", "text/event-stream")
+        if (last != null) request.header("Last-Event-ID", last)
+        val call = listening.newCall(request.build())
+        launch(Dispatchers.IO) {
+            try {
+                call.execute().use { response ->
+                    if (!response.isSuccessful) throw NotLetIn(refusal(response))
+                    val source = response.body.source()
+                    while (true) send(source.readUtf8Line() ?: break)
+                }
+                close()
+            } catch (e: IOException) {
+                close(e)
+            }
+        }
+        awaitClose { call.cancel() }
+    }
+
+    // ---- how it is asked ----
+
+    private val cards = ListSerializer(Card.serializer())
+
+    /** Answers by address, with the tag the server gave them: asked again, it says "the same" instead of sending them. */
+    private class Had(val tag: String, val value: Any?)
+    private val kept = object : LinkedHashMap<String, Had>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<String, Had>) = size > KEPT
+    }
+
+    private fun url(vararg path: String, query: Map<String, Any?> = emptyMap()): HttpUrl {
+        val to = address.newBuilder().addPathSegment("api")
+        for (part in path) to.addPathSegment(part) // the slashes in an episode's key are not the path's
+        for ((name, value) in query) when (value) {
+            null, "", 0, 0L, 0.0, false -> Unit
+            true -> to.addQueryParameter(name, "1")
+            else -> to.addQueryParameter(name, value.toString())
+        }
+        return to.build()
+    }
+
+    private fun <T> body(type: KSerializer<T>, value: T): ByteArray = WireJson.encodeToString(type, value).encodeToByteArray()
+
+    private suspend fun <T> get(type: DeserializationStrategy<T>, vararg path: String, query: Map<String, Any?> = emptyMap(), deadline: Duration = DEADLINE): Answer<T> {
+        val url = url(*path, query = query)
+        val name = url.toString()
+        val had = synchronized(kept) { kept[name] }
+        val request = Request.Builder().url(url).header("Accept", "application/json")
+        if (had != null) request.header("If-None-Match", had.tag)
+        return twice {
+            ask(request.build(), deadline) { response ->
+                if (had != null && response.code == 304) {
+                    @Suppress("UNCHECKED_CAST") // it was read from this address, with this type
+                    Good(had.value as T, same = true)
+                } else {
+                    val answer = understand(type, response)
+                    val tag = response.header("ETag")
+                    if (answer is Good && tag != null) synchronized(kept) { kept[name] = Had(tag, answer.value) }
+                    answer
+                }
+            }
+        }
+    }
+
+    private fun change(method: String, body: ByteArray?, url: HttpUrl): Request =
+        // Changing requests carry JSON even when there is nothing to say: a form on another site cannot send that.
+        Request.Builder().url(url).header("Accept", "application/json").header("Origin", origin).method(method, (body ?: EMPTY).toRequestBody(JSON)).build()
+
+    private suspend fun <T> send(type: DeserializationStrategy<T>, method: String, body: ByteArray?, vararg path: String, deadline: Duration = DEADLINE): Answer<T> {
+        val request = change(method, body, url(*path))
+        return if (method == "PUT") twice { ask(request, deadline) { understand(type, it) } } else ask(request, deadline) { understand(type, it) }
+    }
+
+    private suspend fun tell(method: String, body: ByteArray?, vararg path: String, query: Map<String, Any?> = emptyMap(), deadline: Duration = DEADLINE): Answer<Unit> {
+        val request = change(method, body, url(*path, query = query))
+        val read = { r: Response -> if (r.isSuccessful) Good(Unit) else refusal(r) }
+        return if (method == "POST") ask(request, deadline, read = read) else twice { ask(request, deadline, read = read) }
+    }
+
+    private suspend fun mark(shelf: String, key: String, on: Boolean) = tell(if (on) "PUT" else "DELETE", null, shelf, key)
+
+    /** A screen has one session, so asking twice opens one thing. */
+    private suspend fun opens(body: ByteArray, deadline: Duration, vararg path: String): PlayAnswer {
+        val request = change("POST", body, url(*path))
+        val answer = twice {
+            ask<PlayAnswer>(request, deadline, dropped = ::endUnseen) { r ->
+                if (r.code == 409) understand(Conflict.serializer(), r, 409).map { PlayAnswer.Asked(it) }
+                else understand(Session.serializer(), r).map { PlayAnswer.Playing(it) }
+            }
+        }
+        return when (answer) {
+            is Good -> answer.value
+            is Failed -> PlayAnswer.Not(answer)
+        }
+    }
+
+    /** The answer crossed with the press that took the question back. Nobody will hear of that session, and it would hold the line. */
+    private fun endUnseen(answer: Answer<PlayAnswer>) {
+        val session = ((answer as? Good)?.value as? PlayAnswer.Playing)?.session ?: return
+        questions.newCall(change("POST", null, url("play", session.id, query = mapOf("end" to 1)))).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = Unit // the server ends it by itself after 30 s
+            override fun onResponse(call: Call, response: Response) = response.close()
+        })
+    }
+
+    /** A box that has just woken up fails once and then works. What was only late is not asked again: it had its time. */
+    private suspend fun <T> twice(ask: suspend () -> Answer<T>): Answer<T> {
+        val first = ask()
+        if (first !is Failed.Unreachable || first.late) return first
+        delay(300.milliseconds)
+        return ask()
+    }
+
+    private suspend fun <T> ask(request: Request, deadline: Duration, dropped: (Answer<T>) -> Unit = {}, read: (Response) -> Answer<T>): Answer<T> =
+        suspendCancellableCoroutine { waiting ->
+            val call = questions.newCall(request)
+            call.timeout().timeout(deadline.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+            waiting.invokeOnCancellation { call.cancel() }
+            call.enqueue(Reading(waiting, dropped, read))
+        }
+
+    private class Reading<T>(
+        private val waiting: CancellableContinuation<Answer<T>>,
+        private val dropped: (Answer<T>) -> Unit,
+        private val read: (Response) -> Answer<T>,
+    ) : Callback {
+        override fun onFailure(call: Call, e: IOException) = say(if (e is InterruptedIOException) TOO_LATE else NOBODY)
+        override fun onResponse(call: Call, response: Response) = say(
+            try {
+                response.use(read)
+            } catch (e: IOException) { // it broke off in the middle
+                if (e is InterruptedIOException) TOO_LATE else NOBODY
+            },
+        )
+
+        private fun say(answer: Answer<T>) = waiting.resume(answer) { _, value, _ -> dropped(value) }
+    }
+
+    private fun <T> understand(type: DeserializationStrategy<T>, response: Response, good: Int = 0): Answer<T> {
+        if (!response.isSuccessful && response.code != good) return refusal(response)
+        val text = response.body.string()
+        return try {
+            Good(WireJson.decodeFromString(type, text))
+        } catch (_: SerializationException) {
+            // Which of the two it is, only the first letter tells: a page of somebody else's, or an answer from another time.
+            if (text.trimStart().firstOrNull() in listOf('{', '[')) Failed.Garbled(response.code, "not_understood", "This app and the house don't understand each other. One of them needs an update.")
+            else Failed.Garbled(response.code, "not_json", STRANGER)
+        }
+    }
+
+    private fun refusal(response: Response): Failed {
+        val text = response.body.string()
+        val said = try {
+            WireJson.decodeFromString(Error.serializer(), text).error
+        } catch (_: SerializationException) {
+            return Failed.Garbled(response.code, "not_json", STRANGER)
+        }
+        return Failed.Refused(response.code, said.code, said.message, response.header("Retry-After")?.toLongOrNull()?.seconds)
+    }
+
+    companion object {
+        /** The widths the server makes pictures in (docs/API.md). */
+        val widths = listOf(96, 160, 240, 360, 500, 780, 1280)
+
+        /** The code of a refusal: somebody else wrote these settings since they were read. */
+        const val CHANGED = "changed"
+
+        private const val KEPT = 64
+        private val DEADLINE = 15.seconds
+        private val JSON = "application/json".toMediaType()
+        private val EMPTY = "{}".encodeToByteArray()
+        private const val STRANGER = "Something between here and Tallylamp answered instead of it. Check the address."
+        private val NOBODY = Failed.Unreachable(Failed.GONE, "Can't reach Tallylamp. Check that it's running and that this TV is on the house network.")
+        private val TOO_LATE = Failed.Unreachable(Failed.LATE, "Tallylamp is taking too long to answer. Trying again may help.")
+
+        /**
+         * What somebody typed as the address of the house: "192.168.1.5", "tallylamp.local:9292" or a whole URL. In the order in
+         * which they are worth trying; empty when it is no address.
+         */
+        fun addresses(typed: String): List<HttpUrl> {
+            val text = typed.trim().trimEnd('/')
+            val scheme = text.substringBefore("://", "")
+            val rest = text.substringAfter("://")
+            fun at(scheme: String, port: Int? = null): HttpUrl? =
+                "$scheme://$rest/".toHttpUrlOrNull()?.let { if (port == null) it else it.newBuilder().port(port).build() }
+            val ported = Regex(""":\d+$""").containsMatchIn(rest.substringBefore('/'))
+            return when {
+                rest.isEmpty() -> emptyList()
+                scheme.isNotEmpty() -> listOf(at(scheme))
+                ported -> listOf(at("http"), at("https"))
+                else -> listOf(at("http", PORT), at("http"), at("https"))
+            }.filterNotNull()
+        }
+
+        /** Where the server listens when nobody said otherwise. */
+        const val PORT = 9292
+    }
+}
+
+/** The same as words, for [HouseClient.title] (docs/API.md, `on`). */
+internal fun Caps.words(): String = buildList {
+    if (mse) add("mse")
+    if (nativeHls) add("hls")
+    if (hevc) add("hevc")
+    if (hevc10) add("hevc10")
+    if (av1) add("av1")
+    if (ac3) add("ac3")
+    if (eac3) add("eac3")
+    if (hdr) add("hdr")
+    if (mapsHdr) add("maps")
+    if (dv) add("dv")
+    if (mkv) add("mkv")
+    if (ts) add("ts")
+    if (dts) add("dts")
+    if (truehd) add("truehd")
+    if (mp2) add("mp2")
+    if (pictures) add("pictures")
+    if (interlaced) add("interlaced")
+    if (avc10) add("avc10")
+    addAll(codecs)
+    if (channels > 0) add("c$channels")
+    if (maxHeight > 0) add("h$maxHeight")
+    if (tallest > 0) add("t$tallest")
+}.joinToString(".")

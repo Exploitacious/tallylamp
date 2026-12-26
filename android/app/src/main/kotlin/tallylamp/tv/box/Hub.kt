@@ -1,0 +1,334 @@
+package tallylamp.tv.box
+
+import coil3.ImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+import tallylamp.core.house.EventLink
+import tallylamp.core.house.Failed
+import tallylamp.core.house.Good
+import tallylamp.core.house.HouseClient
+import tallylamp.core.house.HouseEvent
+import tallylamp.core.house.Lineup
+import tallylamp.core.settings.All
+import tallylamp.core.tune.TuneSettings
+import tallylamp.core.tune.Tuner
+import tallylamp.core.wire.Boot
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.Line
+import tallylamp.core.wire.Prefs
+import tallylamp.tv.kit.Gallery
+import tallylamp.tv.kit.Notices
+import tallylamp.tv.play.soundOut
+
+/** How this screen stands with its house. */
+sealed interface Standing {
+    /** Nobody has answered yet. What is on the box is shown, and a channel comes on all the same. */
+    data object Asking : Standing
+
+    /** The server is new, and nobody has set it up. */
+    data object NotSetUp : Standing
+
+    /** This screen has to be let in. */
+    data object SignedOut : Standing
+
+    /** It is in, and somebody has to say who is watching. */
+    data object NoPerson : Standing
+    data object In : Standing
+
+    /** This app is too old for the house, and there is a newer one or not. */
+    data object TooOld : Standing
+}
+
+/**
+ * The house at one address, for as long as this app belongs to it: everything that talks to it, and what it said last. Pages read from here and ask [client] for what is theirs; what plays is
+ * [tuner]'s. It outlives the activity, because the last word about a place is said when that is gone already.
+ */
+class Hub(private val tv: Tv, val address: HttpUrl) {
+    private val scope = CoroutineScope(tv.scope.coroutineContext + SupervisorJob(tv.scope.coroutineContext.job))
+    val client = HouseClient(address, tv.files.cookies, tv.http)
+    val link = EventLink(client)
+    val tuner = Tuner(scope, client, tv.player, link.events, tv.files.memory, BoxClock, who = tv.known.person) { tv.probe.caps(soundOut(tv.settings.now)) }
+
+    private val booted = MutableStateFlow<Boot?>(null)
+
+    /** What the house said as the app came up: who is here, what this screen is called, what can be done. */
+    val boot: StateFlow<Boot?> = booted.asStateFlow()
+    val prefs: Prefs? get() = booted.value?.prefs
+
+    private val stands = MutableStateFlow<Standing>(Standing.Asking)
+    val standing: StateFlow<Standing> = stands.asStateFlow()
+
+    /** Why nobody answers, when that is so for longer than a moment. */
+    private val silent = MutableStateFlow<Failed?>(null)
+    val away: StateFlow<Failed?> = silent.asStateFlow()
+
+    private val lineIs = MutableStateFlow<Line?>(null)
+    val line: StateFlow<Line?> = lineIs.asStateFlow()
+
+    private val news = MutableSharedFlow<String>(extraBufferCapacity = 32)
+
+    /**
+     * What somebody keeps was changed, here or on another screen: "favorites", "recordings" and so on (Changed.what), "catalog" when the lists are new, "all" when something may have
+     * been missed. A page asks again for what it shows.
+     */
+    val changed: SharedFlow<String> = news.asSharedFlow()
+
+    private val asks = Channel<Unit>(Channel.CONFLATED)
+    private var listening: Job? = null
+    private var awake = false
+
+    val gallery = Gallery(
+        ImageLoader.Builder(tv.app).components { add(OkHttpNetworkFetcherFactory(callFactory = { client.http })) }.build(),
+    ) { id, pixels -> client.image(id, pixels).toString() }
+
+    private val lists = MutableStateFlow<Lineup?>(null)
+
+    /** The channels Up and Down go through, with what is on them. Null until the house has given it; then the tuner goes by the neighbours the server names. */
+    val lineup: StateFlow<Lineup?> = lists.asStateFlow()
+
+    init {
+        tune()
+        scope.launch { link.events.collect(::heard) }
+        scope.launch { link.link.collect { if ((it.refused as? Failed.Refused)?.signedOut == true) greet() } }
+        scope.launch { for (it in asks) askUntilAnswered() }
+        scope.launch { tuner.state.collect { s -> s.session?.let(tv.player::comes) } }
+        scope.launch { tuner.state.map { it.said }.distinctUntilChangedBy { it?.id }.drop(1).collect { s -> s?.let { say(it.say, it.kind) } } }
+        scope.launch {
+            while (true) { // the listings of the copy run out, and what is on changes on the hour
+                delay(20.minutes)
+                if (listening != null) list(tv.known.list, anew = false)
+            }
+        }
+    }
+
+    /** The app is on the screen: the house is asked who is here, and listened to. */
+    fun wakes() {
+        awake = true
+        listen()
+        greet()
+    }
+
+    fun rests() {
+        awake = false
+        listen()
+    }
+
+    /** Only a screen that is let in is told anything: another one would ask in vain, again and again. Until the house has answered, the sign-in on the box counts. */
+    private fun listen() {
+        val may = awake && tv.files.signedIn && stands.value !in setOf(Standing.SignedOut, Standing.NotSetUp)
+        if (may && listening == null) listening = scope.launch { link.run() }
+        if (!may) {
+            listening?.cancel()
+            listening = null
+        }
+    }
+
+    fun networkBack() {
+        link.networkBack()
+        tuner.networkBack()
+        if (silent.value != null || booted.value == null) greet()
+    }
+
+    /** Another address, or none any more. */
+    fun close() {
+        tuner.stop()
+        rests()
+        tv.settings.leaves()
+        scope.launch {
+            delay(3.seconds) // the last word is on its way
+            scope.cancel()
+        }
+    }
+
+    /** What this screen has chosen that the tuner has to know. */
+    fun tune() {
+        val s = tv.settings.now
+        tuner.settings = TuneSettings(
+            quality = s[All.Picture.quality].id,
+            countsAfter = s[All.Banner.recentAfter].seconds,
+            recents = s[All.Banner.recents],
+            still = s[All.ThisTv.still].takeIf { it >= 0 },
+        )
+    }
+
+    /** Asks the house how this screen stands with it. */
+    fun greet() {
+        asks.trySend(Unit)
+    }
+
+    private suspend fun askUntilAnswered() {
+        var wait = 1.seconds
+        while (true) {
+            when (val answer = client.boot(home = true)) {
+                is Good -> return came(answer.value)
+                is Failed -> silent.value = answer
+            }
+            if (!awake) return // it is asked again when the app is back
+            delay(wait)
+            wait = minOf(wait * 2, 15.seconds)
+        }
+    }
+
+    /** The answer to that, also when it came another way: somebody was let in, or chosen. */
+    fun came(boot: Boot) {
+        silent.value = null
+        booted.value = boot
+        lineIs.value = boot.line ?: lineIs.value
+        tv.updates.hears(boot, client)
+        stands.value = when {
+            tv.updates.tooOld -> Standing.TooOld
+            boot.state == "setup" -> Standing.NotSetUp
+            boot.state == "signed-out" -> Standing.SignedOut
+            boot.state == "ready" && boot.profile != null -> Standing.In
+            else -> Standing.NoPerson
+        }
+        when (stands.value) {
+            Standing.In -> {
+                val who = boot.profile!!.id
+                tuner.person(who) // nothing when it is who it was
+                tv.knows(tv.known.copy(person = who))
+                boot.screen?.let { tv.settings.meets(client, it.id) }
+                tv.player.adjust()
+                if (lists.value == null) scope.launch { list(tv.known.list, anew = true) }
+            }
+            Standing.SignedOut -> {
+                client.forget()
+                tv.settings.leaves()
+                tv.knows(tv.known.copy(person = ""))
+            }
+            else -> Unit
+        }
+        listen()
+        tv.stands(stands.value)
+    }
+
+    /**
+     * Somebody says who they are. Null when they are in, else the house's words for why not: a wrong PIN, for one. When the answer is lost the house is asked who is here, because it may
+     * have done it all the same.
+     */
+    suspend fun choose(profile: String, pin: String = ""): Failed? {
+        var no: Failed? = null
+        var there: Boot? = null
+        tuner.change {
+            val boot = when (val answer = client.choose(profile, pin)) {
+                is Good -> answer.value
+                is Failed.Refused -> null.also { no = answer }
+                is Failed -> stillThere().also { if (it.profile?.id != profile) no = answer }
+            }
+            there = boot?.takeIf { it.state == "ready" }
+            there?.profile?.id
+        }
+        there?.let {
+            lists.value = null // what the last one zapped through may not be for this one
+            came(it)
+        }
+        return no
+    }
+
+    private suspend fun stillThere(): Boot {
+        while (true) {
+            (client.boot() as? Good)?.let { return it.value }
+            delay(2.seconds)
+        }
+    }
+
+    // ---- the list the arrows go through ----
+
+    /** Up and Down go through this list of the guide from now on, also after the app was closed: the group a channel was picked from. */
+    fun zapThrough(scope: String) {
+        if (scope == tv.known.list && lists.value != null) return
+        tv.knows(tv.known.copy(list = scope))
+        this.scope.launch { list(scope, anew = true) }
+    }
+
+    private suspend fun list(name: String, anew: Boolean) {
+        val had = lists.value?.takeUnless { anew }
+        // Whoever has favorites goes through those. A new person has none, and goes through the lineup of the house.
+        for (it in if (name.isEmpty()) listOf("fav", "mine") else listOf(name)) {
+            val copy = (client.guideSync(it, hours = 6, since = had?.tag.orEmpty()) as? Good)?.value ?: continue
+            if (copy.channels.isEmpty() || name != tv.known.list) continue
+            Lineup(copy) { System.currentTimeMillis() / 1000 }.let { made ->
+                lists.value = made
+                tuner.ring = made
+            }
+            return
+        }
+    }
+
+    // ---- what the house tells ----
+
+    private fun heard(e: HouseEvent) {
+        when (e) {
+            is HouseEvent.Greeting -> if (e.again) {
+                tv.settings.again()
+                greet()
+                news.tryEmit("all")
+            }
+            is HouseEvent.LineIs -> lineIs.value = e.line
+            is HouseEvent.Says -> {
+                val to = e.notice.action?.target
+                tv.notices.show(e.notice.say, kindOf(e.notice.kind), if (to != null) e.notice.action?.label else null, { if (to != null) tv.watch(to) })
+            }
+            is HouseEvent.CatalogIs -> {
+                booted.value = booted.value?.copy(catalog = e.catalog)
+                scope.launch { list(tv.known.list, anew = false) }
+                news.tryEmit("catalog")
+            }
+            is HouseEvent.Changes -> when (val what = e.changed.what) {
+                "config" -> tv.settings.again()
+                "prefs", "profiles", "screens" -> {
+                    greet()
+                    news.tryEmit(what)
+                }
+                else -> {
+                    if (what in setOf("favorites", "lists", "hidden", "all")) scope.launch { list(tv.known.list, anew = false) }
+                    news.tryEmit(what)
+                }
+            }
+            is HouseEvent.TitleCame -> news.tryEmit("title:${e.key}")
+            is HouseEvent.Told -> tv.commanded(e.command)
+            else -> Unit // the tuner's, or from a newer house
+        }
+    }
+
+    private fun say(words: String, kind: String) = tv.notices.say(words, kindOf(kind))
+
+    private fun kindOf(word: String) = when (word) {
+        "warn" -> Notices.Kind.WARN
+        "good" -> Notices.Kind.GOOD
+        else -> Notices.Kind.INFO
+    }
+
+    /** The star of a channel, from wherever it is pressed. */
+    fun star(card: Card) {
+        scope.launch {
+            when (val answer = client.favorite(card.key, !card.fav)) {
+                is Good -> {
+                    tv.notices.say(if (card.fav) "${card.title} is no favorite any more" else "${card.title} is a favorite", Notices.Kind.GOOD)
+                    news.tryEmit("favorites")
+                    list(tv.known.list, anew = false)
+                }
+                is Failed -> tv.notices.say(answer.say, Notices.Kind.WARN)
+            }
+        }
+    }
+}

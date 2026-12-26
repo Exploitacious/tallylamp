@@ -1,0 +1,38 @@
+[
+  {
+    "archive": true,
+    "card": {
+      "hue": "general",
+      "key": "c:us:marigold",
+      "kind": "channel",
+      "logo": "0123456789abcdef01234567",
+      "number": 2,
+      "on": {
+        "next": "The Next Program",
+        "start": 1931130000,
+        "stop": 1931130000,
+        "title": "A Program"
+      },
+      "play": {
+        "key": "c:us:marigold"
+      },
+      "title": "Marigold"
+    },
+    "channel": "c:us:marigold",
+    "channelName": "Marigold",
+    "coming": [],
+    "id": 1,
+    "kept": 0,
+    "leftOut": [],
+    "rule": {
+      "at": "8:00 PM",
+      "channel": "c:us:marigold",
+      "padStart": 1,
+      "padStop": 5,
+      "title": "The Lamp"
+    },
+    "say": "The Lamp, every night about 8 PM on Marigold, new episodes, keeps them all.",
+    "title": "The Lamp",
+    "wait": "Nothing on the schedule yet. The guide reaches Monday."
+  }
+]

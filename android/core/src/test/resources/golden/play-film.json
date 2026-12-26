@@ -1,0 +1,116 @@
+{
+  "audio": [
+    {
+      "channels": 6,
+      "codec": "aac",
+      "id": 2,
+      "kind": "audio",
+      "lang": "en"
+    }
+  ],
+  "card": {
+    "hue": "film",
+    "inHouse": true,
+    "key": "m:the-snow-orchard-2030",
+    "kind": "film",
+    "play": {
+      "key": "m:the-snow-orchard-2030"
+    },
+    "poster": "0123456789abcdef01234567",
+    "rating": 7.9,
+    "title": "The Snow Orchard",
+    "year": 2030
+  },
+  "duration": 64.021,
+  "id": "some-id",
+  "key": "m:the-snow-orchard-2030",
+  "kind": "film",
+  "line": "1080p, 5.1, English subtitles",
+  "mode": "hls",
+  "path": "repackaged",
+  "quality": {
+    "audio": "aac",
+    "channels": 6,
+    "depth": 8,
+    "fps": 12,
+    "height": 720,
+    "kbps": 2100,
+    "measured": true,
+    "range": "sdr",
+    "video": "h264",
+    "width": 1280
+  },
+  "source": "movie:1001",
+  "start": 0,
+  "text": [
+    {
+      "codec": "srt",
+      "default": true,
+      "id": 3,
+      "kind": "text",
+      "lang": "de"
+    },
+    {
+      "codec": "srt",
+      "id": 4,
+      "kind": "text",
+      "lang": "en"
+    },
+    {
+      "codec": "srt",
+      "id": 5,
+      "kind": "text",
+      "lang": "fr"
+    }
+  ],
+  "url": "/m/token/index.m3u8",
+  "variants": [
+    {
+      "best": true,
+      "facts": {
+        "audio": [
+          {
+            "channels": 6,
+            "codec": "aac",
+            "lang": "en"
+          }
+        ],
+        "bytes": 48000000,
+        "depth": 8,
+        "fps": 12,
+        "from": "file",
+        "height": 720,
+        "kbps": 2100,
+        "range": "sdr",
+        "seconds": 64,
+        "text": [
+          {
+            "lang": "de"
+          },
+          {
+            "lang": "en"
+          },
+          {
+            "lang": "fr"
+          }
+        ],
+        "video": "h264",
+        "width": 1280
+      },
+      "here": "Plays as it is here",
+      "inHouse": true,
+      "label": "English, Dubbed",
+      "lang": "en",
+      "line": "1080p, 5.1, English subtitles",
+      "picture": "1080p, 1920 by 1080, H.264",
+      "rawName": "EN - The Snow Orchard - 2030 [Dubbed]",
+      "size": "17 MB, 3 min, 854 kbps",
+      "sound": "5.1 AAC in English",
+      "source": "movie:1001",
+      "spec": "1080p",
+      "way": "as-is",
+      "why": "It is the only copy.",
+      "words": "English, German, French"
+    }
+  ]
+}

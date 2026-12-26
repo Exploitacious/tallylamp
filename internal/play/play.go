@@ -157,6 +157,7 @@ type session struct {
 	run      watching
 	kept     float64 // the last place that was saved
 	keptAt   time.Time
+	placeAt  time.Time
 	hadPlace bool // a place to go on from existed, or has been saved
 
 	// Whose place it is: see place.go.

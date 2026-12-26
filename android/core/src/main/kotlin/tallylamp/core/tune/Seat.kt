@@ -1,0 +1,122 @@
+package tallylamp.core.tune
+
+import kotlin.math.floor
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.Target
+
+/**
+ * What this screen is at: what is on, what is on its way, and what stands in between. The [Tuner] changes it, and the parts of it share it.
+ * What can be told from it alone is here too: where they are, and what comes back when the app is left at this moment.
+ */
+internal class Seat(private val clock: TuneClock, private val time: HouseTime, private val player: TunePlayer, private val been: Been) {
+    var on: On? = null
+    var opening: Opening? = null
+    var question: Question? = null
+
+    /** What the question is about. */
+    var asked: Want? = null
+    var failure: Failure? = null
+    var lost: Lost? = null
+
+    /** The channel under the finger in a run of presses. */
+    var passing: Card? = null
+
+    /** What was on when the app was left, and waits. */
+    var left: Left? = null
+
+    /** Somebody else is being chosen: what is said now could be taken for theirs. */
+    var muted = false
+
+    /** What is on its way: asked for, or waiting for a house that does not answer. */
+    fun coming(): Want? = opening?.want ?: lost?.takeUnless { it.answered }?.want
+
+    /** Whether that is what is on already, and not something else: what somebody does meanwhile is about the picture they see. */
+    fun same(want: Want, o: On) = want.renews || o.live == null && want.target.key == o.key
+
+    /** They are on their way to something else, or being asked: what becomes of what is on waits for that. */
+    fun busy() = opening != null || passing != null || question != null || muted
+
+    /** Where they are, as something to play. */
+    fun here(): Target? {
+        val o = on ?: return null
+        val t = o.want.target
+        val at = placeOf(o)
+        return when {
+            !o.pictured && !o.over -> t
+            o.live == null -> t.copy(key = o.key, at = at) // 0 is the start, and nothing said would be where they were
+            // Also when the picture has stood still for a while and is behind for that reason alone.
+            o.growing && (o.following || atEdge(o)) -> Target(channelOf(o), source = t.source)
+            else -> t.copy(key = channelOf(o), start = floor(at).toLong())
+        }
+    }
+
+    /** A channel or a game, for what is live and for programs from the past. */
+    fun channelOf(o: On) = o.key
+
+    fun edge(o: On): Double = (o.live ?: return 0.0).edge + if (o.growing) (clock.now - o.edgeSince) / 1000.0 else 0.0
+
+    fun atEdge(o: On) = o.growing && edge(o) - (o.aim ?: o.seen.at) < o.lag + 10
+
+    /** Where they are now, or where they are going. */
+    fun placeOf(o: On): Double {
+        if (o.pictured) where()?.let { o.seen = it.copy(at = o.aim ?: it.at) }
+        return o.aim ?: o.seen.at
+    }
+
+    /** What the player says, when it knows: before the beginning of everything is nowhere, and nobody is taken there. */
+    fun where(): PlayerPlace? = player.place()?.takeIf { it.at > 0 || it.at == 0.0 && on?.live == null }
+
+    /** What comes back with the app when it is left now: what is on, or on its way. Not what somebody stopped, and not what was over. */
+    fun goesOn(): Left? {
+        failure?.let { return it.back }
+        val o = on
+        val want = (coming() ?: asked?.takeIf { o == null || o.over })?.takeUnless { it.renews && o != null }
+        return when {
+            want != null -> leftOf(want)
+            o == null || o.stopped || o.finished && !o.growing -> null
+            else -> leftOf(o)
+        }
+    }
+
+    fun leftOf(want: Want): Left {
+        want.from?.let { return it.copy(paused = want.paused, acted = want.acted?.let(time::date) ?: it.acted) }
+        val card = want.card ?: bare(want.target.key)
+        return Left(want.target, card, live = isChannel(card) && (want.target.start == 0L || want.runsOn), paused = want.paused, acted = want.acted?.let(time::date), at = time.date(clock.now))
+    }
+
+    fun leftOf(o: On): Left {
+        // A film goes on where the server has the place by then: somebody may have watched on in another room.
+        val target = when {
+            o.live == null -> o.want.target.copy(key = o.key, at = null)
+            o.growing -> Target(channelOf(o), source = o.want.target.source, start = if (atNow(o)) 0 else floor(o.aim ?: o.seen.at).toLong())
+            else -> o.want.target.copy(key = channelOf(o), start = floor(o.aim ?: o.seen.at).toLong())
+        }
+        return Left(target, o.card, live = o.growing, paused = o.paused, acted = o.acted?.let(time::date), at = time.date(clock.now))
+    }
+
+    /** Whether they would miss nothing if the channel came back at now. The server counts a moment as a place from a minute on, too. */
+    fun atNow(o: On) = o.following || edge(o) - (o.aim ?: o.seen.at) < BEHIND
+
+    fun lastChannel(): Left? = been.last?.let { Left(Target(it.key), it, live = true, at = time.date(clock.now)) }
+
+    private companion object {
+        /** Seconds behind the edge from which on a channel is a place to come back to. */
+        const val BEHIND = 60.0
+    }
+}
+
+/** A card to go on with, wherever it is pressed: with the moment, where the key alone would mean something else. */
+internal fun Card.at(target: Target): Card = if (target == Target(key)) this else copy(play = target)
+
+/** For what a phone put on, before the house has said what it is. */
+private fun bare(key: String) = Card(
+    key = key,
+    kind = when (key.substringBefore(':')) {
+        "c" -> "channel"
+        "e" -> "event"
+        "s" -> "episode"
+        "r" -> "recording"
+        else -> "film"
+    },
+    title = "",
+)

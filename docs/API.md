@@ -124,6 +124,10 @@ Playing, in detail:
   counts (ARCHITECTURE.md, "Whose place it is"). What the player does by itself (a reconnect, a pause by the browser, the next episode after the countdown) has no `act`, and
   opening something without a press says `PlayRequest.again`, with `ago` for the last time somebody did something on this screen. The last beat of the session that is replaced travels in `PlayRequest.last` and `SeekRequest.last`, so it cannot
   arrive too late.
+- A film plays on from a screen's memory while the server cannot be reached, and by the time it can the session is over. A beat for such a session counts only for its `act`, unless it has
+  `late`: how many seconds ago it was taken, more than 0. Then it also counts when nobody did anything, `ago` says when somebody last did something about the place on that screen, answered or not, and the
+  server sorts it in by both: what was heard from that screen later, or done elsewhere since, stays. A screen that keeps such a beat until it was answered, also over a crash, loses no place. It has to say it before
+  it asks for the same title again, and never after somebody else was chosen on that screen: a beat counts for whoever is there when it arrives.
 - `Session.before` and `TitlePage.before` are where this person was before their place was moved a long way. `Session.nextNote` names episodes the library lacks.
 - A beat with `ok: false` means the session is over. Asking for media keeps a session alive too, so a browser that throttles timers does not lose it.
 - A prompt whose `deadline` has passed is to be taken away. When an option with `play` is chosen, or is the default at the deadline, the app plays it.
@@ -150,7 +154,8 @@ Playing, in detail:
   among several in one stream: Media3's HLS source plays one sound track of a transport stream and picks it by its format, not by what is the main one. Asking for another language is loading the other playlist where the
   first one was; the picture is the same. A station may name a track it does not send, or not all the time. Where more than a second of it is missing in a segment, that segment has the main sound
   instead, and the next one that has the track has it again. A player notices nothing of either: the main sound comes under the PID of that track and in its format (codec, channels, sample rate), so the list has no
-  discontinuity for it. That takes ffmpeg; without it, and for a track in DTS or Opus, there is silence instead. `BeatReply.sound` says which track is heard at `Beat.pos`.
+  discontinuity for it. That takes ffmpeg; without it, and for a track in DTS or Opus, there is silence instead. `BeatReply.sound` says which track is heard at `Beat.pos`. No track ever has the
+  number 1, so `sound=1` is the main sound alone, whichever that is and before anything is known about the channel.
 - `comes.audio` and `comes.text` (and `Session.audio`, `Session.text`) name all tracks of a channel or recording. `id` is the PID of the stream a track is in, `role` whom it is for, `page` a teletext page or a
   caption service. The main sound is first and has `default`; a screen without `ts` gets that one alone. Text of kind "text" without a `url` is teletext or captions in the picture: names, for a player that reads
   them from the stream. The names come from the sender's tables, and `channels` from the sound itself.

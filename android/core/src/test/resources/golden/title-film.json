@@ -1,0 +1,114 @@
+{
+  "card": {
+    "hue": "film",
+    "key": "m:the-lantern-1978",
+    "kind": "film",
+    "play": {
+      "key": "m:the-lantern-1978"
+    },
+    "poster": "7438e175dd5d2627e52479a0",
+    "progress": {
+      "dur": 6900,
+      "pos": 1260,
+      "updated": 1931130000,
+      "where": "Living room TV"
+    },
+    "rating": 8,
+    "title": "The Lantern",
+    "year": 1978
+  },
+  "copies": [
+    {
+      "best": true,
+      "label": "English",
+      "lang": "en",
+      "picture": "Not looked at yet",
+      "rawName": "EN - The Lantern - 1978",
+      "sound": "Not looked at yet",
+      "source": "movie:1",
+      "way": "as-is",
+      "why": "It is in a language you understand.",
+      "words": "Known once the file was opened"
+    },
+    {
+      "label": "French",
+      "lang": "fr",
+      "picture": "Not looked at yet",
+      "rawName": "FR - The Lantern - 1978",
+      "sound": "Not looked at yet",
+      "source": "movie:3",
+      "way": "as-is",
+      "words": "Known once the file was opened"
+    }
+  ],
+  "onTv": [
+    {
+      "ends": 1931128200,
+      "hue": "film",
+      "key": "c:us:lantern-movies",
+      "kind": "program",
+      "number": 3,
+      "on": {
+        "start": 1931121000,
+        "stop": 1931128200,
+        "title": "The Lantern"
+      },
+      "play": {
+        "key": "c:us:lantern-movies"
+      },
+      "starts": 1931121000,
+      "sub": "Lantern Movies",
+      "title": "The Lantern"
+    }
+  ],
+  "resume": {
+    "hue": "film",
+    "key": "m:the-lantern-1978",
+    "kind": "film",
+    "play": {
+      "key": "m:the-lantern-1978"
+    },
+    "poster": "7438e175dd5d2627e52479a0",
+    "progress": {
+      "dur": 6900,
+      "pos": 1260,
+      "updated": 1931130000,
+      "where": "Living room TV"
+    },
+    "rating": 8,
+    "title": "The Lantern",
+    "year": 1978
+  },
+  "title": {
+    "added": "2031-03-03T19:30:00-04:00",
+    "copies": [
+      {
+        "ext": "mkv",
+        "lang": "en",
+        "rank": 0,
+        "rawName": "EN - The Lantern - 1978",
+        "source": "movie:1"
+      },
+      {
+        "ext": "mkv",
+        "lang": "fr",
+        "rank": 1,
+        "rawName": "FR - The Lantern - 1978",
+        "source": "movie:3"
+      }
+    ],
+    "genres": [
+      "Drama"
+    ],
+    "key": "m:the-lantern-1978",
+    "kind": "film",
+    "langs": [
+      "en",
+      "fr"
+    ],
+    "name": "The Lantern",
+    "posterId": "7438e175dd5d2627e52479a0",
+    "rating": 8,
+    "year": 1978
+  }
+}

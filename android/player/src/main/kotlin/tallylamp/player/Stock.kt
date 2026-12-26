@@ -1,0 +1,30 @@
+package tallylamp.player
+
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.TrackGroupArray
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.Allocator
+import androidx.media3.exoplayer.upstream.DefaultAllocator
+
+/** The library's questions about memory, answered by [Buffering]. */
+@OptIn(UnstableApi::class)
+internal class Stock(private val rule: Buffering) : LoadControl {
+    private val memory = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+    val bytes get() = memory.totalBytesAllocated
+
+    override fun onPrepared(playerId: PlayerId) = Unit
+    override fun onTracksSelected(p: LoadControl.Parameters, groups: TrackGroupArray, selections: Array<ExoTrackSelection?>) =
+        memory.setTargetBufferSize(rule.most)
+
+    override fun onStopped(playerId: PlayerId) = memory.reset()
+    override fun onReleased(playerId: PlayerId) = memory.reset()
+    override fun getAllocator(playerId: PlayerId): Allocator = memory
+    override fun getBackBufferDurationUs(playerId: PlayerId) = 0L
+    override fun retainBackBufferFromKeyframe(playerId: PlayerId) = false
+    override fun shouldContinueLoading(p: LoadControl.Parameters) = rule.more(memory.totalBytesAllocated, p.bufferedDurationUs)
+    override fun shouldStartPlayback(p: LoadControl.Parameters) = rule.enough(p.bufferedDurationUs, p.rebuffering, p.playbackSpeed)
+}

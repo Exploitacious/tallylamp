@@ -1,0 +1,185 @@
+{
+  "card": {
+    "hue": "film",
+    "key": "s:harbor-lights-2020",
+    "kind": "show",
+    "poster": "3d5ef4c1642c49f2f1706914",
+    "rating": 8,
+    "title": "Harbor Lights",
+    "wide": "d69f6d38b01436dabd2c957d",
+    "year": 2020
+  },
+  "copies": [
+    {
+      "best": true,
+      "label": "English",
+      "lang": "en",
+      "picture": "Not looked at yet",
+      "rawName": "EN - Harbor Lights",
+      "sound": "Not looked at yet",
+      "source": "series:1",
+      "way": "as-is",
+      "why": "It is the only copy.",
+      "words": "Known once the file was opened"
+    }
+  ],
+  "resume": {
+    "hue": "film",
+    "key": "s:harbor-lights-2020/1/2",
+    "kind": "episode",
+    "play": {
+      "key": "s:harbor-lights-2020/1/2"
+    },
+    "poster": "3d5ef4c1642c49f2f1706914",
+    "progress": {
+      "dur": 2700,
+      "pos": 640,
+      "updated": 1931130000,
+      "where": "Living room TV"
+    },
+    "sub": "Part 2 of 1",
+    "title": "Harbor Lights",
+    "wide": "d69f6d38b01436dabd2c957d"
+  },
+  "seasons": [
+    {
+      "episodes": [
+        {
+          "added": "0001-01-01T00:00:00Z",
+          "copies": [
+            {
+              "ext": "mkv",
+              "lang": "en",
+              "rank": 0,
+              "rawName": "Part 1 of 1",
+              "source": "episode:10001"
+            }
+          ],
+          "key": "s:harbor-lights-2020/1/1",
+          "name": "Part 1 of 1",
+          "number": 1,
+          "runtimeMin": 45,
+          "season": 1,
+          "seen": true
+        },
+        {
+          "added": "0001-01-01T00:00:00Z",
+          "copies": [
+            {
+              "ext": "mkv",
+              "lang": "en",
+              "rank": 0,
+              "rawName": "Part 2 of 1",
+              "source": "episode:10002"
+            }
+          ],
+          "key": "s:harbor-lights-2020/1/2",
+          "name": "Part 2 of 1",
+          "number": 2,
+          "progress": {
+            "dur": 2700,
+            "pos": 640,
+            "updated": 1931130000,
+            "where": "Living room TV"
+          },
+          "runtimeMin": 45,
+          "season": 1,
+          "seen": false
+        },
+        {
+          "added": "0001-01-01T00:00:00Z",
+          "copies": [
+            {
+              "ext": "mkv",
+              "lang": "en",
+              "rank": 0,
+              "rawName": "Part 3 of 1",
+              "source": "episode:10003"
+            }
+          ],
+          "key": "s:harbor-lights-2020/1/3",
+          "name": "Part 3 of 1",
+          "number": 3,
+          "runtimeMin": 45,
+          "season": 1,
+          "seen": false
+        }
+      ],
+      "name": "Season 1",
+      "number": 1
+    },
+    {
+      "episodes": [
+        {
+          "added": "0001-01-01T00:00:00Z",
+          "copies": [
+            {
+              "ext": "mkv",
+              "lang": "en",
+              "rank": 0,
+              "rawName": "Part 1 of 2",
+              "source": "episode:10101"
+            }
+          ],
+          "key": "s:harbor-lights-2020/2/1",
+          "name": "Part 1 of 2",
+          "number": 1,
+          "runtimeMin": 45,
+          "season": 2,
+          "seen": false
+        },
+        {
+          "added": "0001-01-01T00:00:00Z",
+          "copies": [
+            {
+              "ext": "mkv",
+              "lang": "en",
+              "rank": 0,
+              "rawName": "Part 2 of 2",
+              "source": "episode:10102"
+            }
+          ],
+          "key": "s:harbor-lights-2020/2/2",
+          "name": "Part 2 of 2",
+          "number": 2,
+          "runtimeMin": 45,
+          "season": 2,
+          "seen": false
+        }
+      ],
+      "name": "Season 2",
+      "number": 2
+    }
+  ],
+  "title": {
+    "added": "2031-03-12T17:00:00Z",
+    "backdropId": "d69f6d38b01436dabd2c957d",
+    "cast": [
+      "Ada Marlow",
+      "Milo Quill"
+    ],
+    "copies": [
+      {
+        "lang": "en",
+        "rank": 0,
+        "rawName": "EN - Harbor Lights",
+        "source": "series:1"
+      }
+    ],
+    "director": "Nora Birch",
+    "genres": [
+      "Drama"
+    ],
+    "key": "s:harbor-lights-2020",
+    "kind": "show",
+    "langs": [
+      "en"
+    ],
+    "name": "Harbor Lights",
+    "plot": "What EN - Harbor Lights is about.",
+    "posterId": "3d5ef4c1642c49f2f1706914",
+    "rating": 8,
+    "runtimeMin": 45,
+    "year": 2020
+  }
+}

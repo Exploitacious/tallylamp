@@ -1,0 +1,128 @@
+package tallylamp.tv.box
+
+import android.os.SystemClock
+import android.util.Log
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import tallylamp.core.house.CookieStore
+import tallylamp.core.pages.LeftAt
+import tallylamp.core.settings.Kept
+import tallylamp.core.settings.SettingsFile
+import tallylamp.core.tune.Remembered
+import tallylamp.core.tune.TuneClock
+import tallylamp.core.tune.TuneMemory
+
+const val TAG = "Tallylamp"
+
+/** What the box remembers is written so that an older app can still read what a newer one wrote, and the other way round. */
+private val json = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
+
+/** All of a file or none of it: the power of a box is cut whenever somebody pulls the plug. */
+internal fun writeWhole(file: File, text: String) {
+    val part = File(file.path + ".part")
+    FileOutputStream(part).use {
+        it.write(text.encodeToByteArray())
+        it.fd.sync()
+    }
+    if (!part.renameTo(file)) throw IOException("${file.name} cannot be put in its place")
+}
+
+/**
+ * One small thing in a file of its own. Reading is done once, as the app starts; a write does not hold up whoever asks for it, and of several that wait only the newest is done. A file
+ * that cannot be read is as if there was none: the app starts, and says so in the log.
+ */
+class SmallFile<T : Any>(private val file: File, private val type: KSerializer<T>, scope: CoroutineScope) {
+    private val next = Channel<T>(Channel.CONFLATED)
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            for (it in next) try {
+                writeWhole(file, json.encodeToString(type, it))
+            } catch (e: IOException) {
+                Log.w(TAG, "${file.name} is not written", e) // a full disk. What is in memory holds, and the next change tries again
+            }
+        }
+    }
+
+    fun read(): T? = try {
+        if (file.exists()) json.decodeFromString(type, file.readText()) else null
+    } catch (e: IOException) {
+        Log.w(TAG, "${file.name} cannot be read", e)
+        null
+    } catch (e: SerializationException) {
+        Log.w(TAG, "${file.name} is damaged", e)
+        null
+    }
+
+    fun write(it: T) {
+        next.trySend(it)
+    }
+}
+
+/** Which house this app belongs to, and who was on this screen last, so that it can start before the house has answered. */
+@Serializable
+data class Known(
+    val address: String = "",
+    /** The profile that is on this screen, "" when nobody was chosen. */
+    val person: String = "",
+    /** The list the arrows go through: a scope of the guide. */
+    val list: String = "",
+    /** How often each hint was shown. */
+    val hints: Map<String, Int> = emptyMap(),
+    /** The version of an update that somebody has put off. */
+    val update: Long = 0,
+)
+
+/**
+ * Everything the app keeps on the box, in a directory that no backup takes along: the sign-in is as good as the household's password on this screen, and a copy of it has no business in
+ * somebody's cloud. What a person chose is in the house besides.
+ */
+class BoxFiles(private val dir: File, private val scope: CoroutineScope) {
+    init {
+        dir.mkdirs()
+    }
+
+    val known = SmallFile(File(dir, "house.json"), Known.serializer(), scope)
+    val left = SmallFile(File(dir, "left.json"), LeftAt.serializer(), scope)
+
+    val settings = object : SettingsFile {
+        private val file = SmallFile(File(dir, "settings.json"), Kept.serializer(), scope)
+        override fun read() = file.read()
+        override fun write(it: Kept) = file.write(it)
+    }
+
+    /** Written at once and on the thread that has it: a sign-in that is lost is a TV that has to be let in again. */
+    val cookies = object : CookieStore {
+        private val file = File(dir, "sign-in")
+        override fun read(): String? = if (file.exists()) file.readText() else null
+        override fun write(text: String) = writeWhole(file, text)
+    }
+
+    val signedIn: Boolean get() = !cookies.read().isNullOrEmpty()
+
+    /** One file for each person. */
+    val memory = object : TuneMemory {
+        private val files = HashMap<String, SmallFile<Remembered>>()
+        private fun of(who: String) = files.getOrPut(who) { SmallFile(File(dir, "been-${who.filter { it.isLetterOrDigit() || it == '-' || it == '_' }}.json"), Remembered.serializer(), scope) }
+        override fun read(who: String) = of(who).read()
+        override fun write(who: String, it: Remembered) = of(who).write(it)
+    }
+}
+
+/** The clocks of the box. */
+object BoxClock : TuneClock {
+    override val now get() = SystemClock.elapsedRealtime()
+    override val wall get() = System.currentTimeMillis()
+}

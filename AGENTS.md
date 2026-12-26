@@ -6,7 +6,8 @@
 ## Before you change something
 
 - Read ARCHITECTURE.md "Rules that hold everywhere". They are the reasons most changes get sent back.
-- `internal/model` and `internal/api/types.go` are contracts. Changing a field means changing both sides and running `make types`.
+- `internal/model` and `internal/api/types.go` are contracts. Changing a field means changing both sides and running `make types`, which writes the types of the web app and of the TV app; `make quick` fails when that was
+  forgotten. A TV app that is already installed meets the new server: what it reads is written down in `android/core/src/test/resources/golden` by `go test ./internal/app -run Golden -update`. Look at that difference before you commit it.
 - This is a public repo. No real provider names, addresses, credentials, catalog dumps, channel logos or posters. Tests and demos use `cmd/fakepanel`.
 
 ## Run it

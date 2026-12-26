@@ -1,0 +1,103 @@
+{
+  "api": 1,
+  "app": {
+    "sha256": "c73c0ee37d932298f8bcf885f6ad2e4e9a23ec3d48a619e85ad03ca59eb61216",
+    "size": 683,
+    "versionCode": 7,
+    "versionName": "1.2.3-test"
+  },
+  "away": false,
+  "build": "test",
+  "catalog": {
+    "channels": 5,
+    "details": {
+      "known": 0,
+      "most": 1500,
+      "of": 0,
+      "state": "waiting",
+      "today": 0
+    },
+    "events": 2,
+    "films": 5,
+    "guide": 1931124600,
+    "rawRows": 16,
+    "shows": 2,
+    "state": "ready",
+    "updated": 1931124600,
+    "work": {
+      "dividers": 0,
+      "emptySlots": 0,
+      "filmRows": 6,
+      "liveRows": 8,
+      "loops": 1,
+      "showRows": 2
+    }
+  },
+  "features": {
+    "catchup": true,
+    "gpu": false,
+    "recording": true,
+    "transcode": true
+  },
+  "line": {
+    "say": "Can't see other apps on the line",
+    "state": "unknown"
+  },
+  "name": "Tallylamp",
+  "now": 1931130000,
+  "oldestApp": 1,
+  "prefs": {
+    "autoNext": true,
+    "clock24": false,
+    "density": "auto",
+    "follow": "read",
+    "languages": [
+      "en"
+    ],
+    "picture": "best",
+    "resumeLive": false,
+    "skipAhead": 30,
+    "skipBack": 10,
+    "sound": "surround",
+    "spoilers": false,
+    "stillHours": 4,
+    "subtitleBack": "box",
+    "subtitleSize": 100,
+    "subtitles": "auto",
+    "subtitlesWhen": "always",
+    "theme": "dark"
+  },
+  "profile": {
+    "color": "news",
+    "hasPin": true,
+    "id": "sam",
+    "kind": "adult",
+    "name": "Sam"
+  },
+  "profiles": [
+    {
+      "color": "news",
+      "hasPin": true,
+      "id": "sam",
+      "kind": "adult",
+      "name": "Sam"
+    },
+    {
+      "color": "kids",
+      "hasPin": false,
+      "id": "mila",
+      "kind": "kid",
+      "name": "Mila",
+      "sees": "family"
+    }
+  ],
+  "screen": {
+    "first": true,
+    "id": "tv",
+    "kind": "tv",
+    "name": "Living room TV",
+    "this": true,
+    "trust": "shared"
+  },
+  "state": "ready"
+}

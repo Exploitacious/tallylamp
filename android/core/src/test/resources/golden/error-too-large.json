@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "too_large",
+    "message": "A copy of the guide is for 48 hours at most."
+  }
+}
