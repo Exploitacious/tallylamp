@@ -98,7 +98,7 @@ internal fun WhatToRecord(channel: Card, p: tallylamp.core.wire.Program?) {
     }
     val on = p == null || p.s <= now
     SideSheet("Record", channel.title) {
-        if (p != null) ListRow(p.t, act { keeping.record(channel.key, p.s, p.e, p.t) }, Modifier.focusName("record/this", begins = true), if (on) "Until ${keeping.says.clock(p.e)}, with what is here of it already" else keeping.says.whenOf(p.s, p.e, now), icon = Icon.RECORD, subLines = 2)
+        if (p != null) ListRow(p.t, act { keeping.record(channel.key, p.s, p.e, p.t) }, Modifier.focusName("record/this", begins = true), if (p.e <= now) "It is over. What there is of it is kept" else if (on) "Until ${keeping.says.clock(p.e)}, with what is here of it already" else keeping.says.whenOf(p.s, p.e, now), icon = Icon.RECORD, subLines = 2)
         if (p != null && keeping.grown) ListRow("Every episode", act { keeping.record(channel.key, p.s, p.e, p.t, everyEpisode = true) }, Modifier.focusName("record/all"), "New ones, about this hour", icon = Icon.LOOP)
         if (on) ListRow("Two hours from now", act { keeping.twoHours(channel, p?.t ?: channel.title) }, Modifier.focusName("record/two", begins = p == null), "Or until somebody stops it", icon = Icon.CLOCK)
         ListRow("Other times", act { keeping.ownTime(if (p != null) tallylamp.core.keep.OwnTime.of(channel, p, keeping.says) else tallylamp.core.keep.OwnTime.empty(now, keeping.says, channel)) }, Modifier.focusName("record/own"), "Begin, end and nights as you like", icon = Icon.EDIT)

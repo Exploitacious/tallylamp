@@ -154,17 +154,18 @@ class Keeping(private val tv: Tv) {
     fun press() {
         val s = hub?.tuner?.state?.value ?: return
         val c = s.card?.takeIf { it.kind in setOf("channel", "event") } ?: return
-        press(c, s.program)
+        press(c, s.program, watched = true)
     }
 
     /** The same for any program of any channel, such as the one somebody is on in the guide. */
-    fun press(channel: Card, p: Program?) {
+    fun press(channel: Card, p: Program?, watched: Boolean = false) {
         val now = System.currentTimeMillis() / 1000
         val r = if (p == null) runningOn(channel.key) else marks.recording(channel.key, p.s, p.e) ?: runningOn(channel.key)?.takeIf { p.s <= now && p.e > now }
         when {
             !grown -> tv.notices.say("Recording is for grown-ups.")
             r != null -> unrecord(r)
-            p != null && p.e <= now -> tv.notices.say("${p.t} is over.")
+            // The picture is some seconds behind the clock, or a day: what somebody watches can be kept, also when it is over by now.
+            p != null && p.e <= now && !watched -> tv.notices.say("${p.t} is over.")
             p == null || tv.settings.now[All.Recordings.ask] -> asksWhat(channel, p)
             else -> record(channel.key, p.s, p.e, p.t)
         }
@@ -180,8 +181,10 @@ class Keeping(private val tv: Tv) {
      * goes on for half an hour after the end that is expected.
      */
     fun record(channel: String, start: Long, stop: Long, title: String, everyEpisode: Boolean = false, game: String = "") = does { hub ->
-        val here = start <= System.currentTimeMillis() / 1000
-        val it = RecordRequest(channel = channel, start = start, stop = stop, title = title, fromReel = here, series = everyEpisode)
+        val now = System.currentTimeMillis() / 1000
+        // Of what is on, the house takes what it has. By its beginning it would find the part that somebody has recorded and stopped before, and nothing would go on.
+        val it = if (start <= now && stop > now && game.isEmpty()) recordHere(channel, title, stop, everyEpisode)
+        else RecordRequest(channel = channel, start = start, stop = stop, title = title, fromReel = start <= now, series = everyEpisode)
         hub.client.record(if (game.isEmpty()) it else it.copy(padStart = 2, padStop = 30, event = game)).or { r -> knows(r, everyEpisode) }
     }
 

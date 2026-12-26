@@ -179,7 +179,7 @@ class LongEveningTest {
         val a = Evening.channels[2]
         Evening.begin(a)
         press(KEYCODE_MEDIA_RECORD)
-        Hands.sees("with what is here of it already")
+        Hands.sees("Two hours from now")
         ok()
         Hands.until("it runs", 40_000) { tv.keeping.runningOn(a.key) != null }
         press(android.view.KeyEvent.KEYCODE_INFO)
@@ -194,6 +194,13 @@ class LongEveningTest {
         ok()
         Hands.until("stopped", 40_000) { tv.keeping.runningOn(a.key) == null }
         Hands.until("the keys are the picture's") { !tv.sheets.any }
+        // Whoever stops one by mistake presses the key again, and the rest of the program is recorded.
+        press(KEYCODE_MEDIA_RECORD)
+        Hands.sees("Two hours from now")
+        ok()
+        Hands.until("it goes on", 40_000) { tv.keeping.runningOn(a.key) != null }
+        Hands.onMain { tv.keeping.stop(tv.keeping.runningOn(a.key)!!) }
+        Hands.until("and is stopped", 40_000) { tv.keeping.runningOn(a.key) == null }
     }
 
     @Test
@@ -336,7 +343,7 @@ class LongEveningTest {
         Hands.shot("long-20-all-its-programs")
         press(KEYCODE_DPAD_DOWN)
         ok()
-        Hands.focusOn("Remind me")
+        Hands.until("what is to come begins with the reminder") { "emind me" in Hands.focused } // set already, when it is the one of an hour ago
         press(KEYCODE_BACK, KEYCODE_BACK)
         Hands.until("back in the search") { !tv.sheets.any && tv.pages.top is Page.Search }
     }
