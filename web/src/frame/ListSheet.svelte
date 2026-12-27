@@ -46,9 +46,14 @@
     e.preventDefault();
     const called = name.trim();
     const list = naming;
-    if (!called || !list) return;
-    lists.naming = undefined;
-    if (called !== list.name) await saveList(list, list.keys ?? [], called);
+    if (!called || !list || busy) return;
+    if (called !== list.name) {
+      busy = true;
+      const done = await saveList(list, list.keys ?? [], called);
+      busy = false;
+      if (!done) return; // the sheet stays, with the name that was typed
+    }
+    if (lists.naming === list) lists.naming = undefined;
   }
 </script>
 

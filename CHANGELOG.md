@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- What the server refused is now said and nothing closes over it: renaming a screen or a list, recording by time, merging two movies, "Lock again now", signing a screen out, taking a gone program off the watchlist, and Trakt, online services, program keys and subtitles that did not load.
 - Every result of "Find a setting" now opens its page, shows the setting and puts the focus on it, also on a TV and while the page is already open. Eight settings are found by their own names again ("24-hour clock", "Still watching?"), and a child is no longer offered ones only a grown-up has.
 - Settings, About names the skip keys with your own seconds, as the list of keys over the player already did.
 - Subtitle size has the same five steps (75 to 220 %) in Settings and in the player. A size set elsewhere shows as the nearest step and stays as it is until you press.

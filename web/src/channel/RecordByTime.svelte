@@ -61,9 +61,9 @@
     if (wrong || busy) return;
     busy = true;
     const name = title.trim() || `${on.name}, ${clockTime(start, session.prefs.clock24)}`;
-    await programs().record(on, { s: start, e: stop, t: name });
+    const done = await programs().record(on, { s: start, e: stop, t: name });
     busy = false;
-    open = false;
+    if (done) open = false; // else the day, the times and the name stay as they were typed
   }
 </script>
 
