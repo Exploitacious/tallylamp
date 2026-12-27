@@ -125,6 +125,8 @@ export interface PlayOptions {
   choice?: string;
   /** Ours: an engine gave up, the page was loaded again, the next episode began by itself. Nobody pressed anything. */
   again?: boolean;
+  /** The house or another screen sent it here (a command). The end of what is on is then no answer to it. */
+  sent?: boolean;
   how?: Opening;
   /** Words for a `still`: "Switching to 720p". */
   say?: string;
@@ -294,6 +296,7 @@ class Player {
   #engine: Engine | undefined;
   #run = 0;
   #posting = false; // the next session is asked for and has no id yet: steps that name an unknown one are its
+  #sent = false; // what is asked for was sent here by the house or another screen
   #asking: AbortController | undefined;
   #zap: ReturnType<typeof setTimeout> | undefined;
   #deadline: ReturnType<typeof setTimeout> | undefined;
@@ -371,6 +374,7 @@ class Player {
     this.target = target;
     this.failure = undefined;
     this.#posting = true;
+    this.#sent = !!opts.sent;
     this.#wanted = !opts.paused;
     if (!opts.again) this.#revivedAt = -Infinity;
     if (!same && !opts.again && !sameShow(before.target?.key, target.key)) this.setRate(1);
@@ -691,7 +695,7 @@ class Player {
       // Whose doing it is, is asked, not guessed. The house knows how far it has come, when it can be reached.
       const r: Partial<BeatReply> | undefined = s ? await api.beat(s.id, this.#report()).catch(() => undefined) : {};
       if (run !== this.#run || !this.tune) return;
-      if (r?.stopped) return this.#stopped(r.stopped);
+      if (r?.stopped && this.#stopped(r.stopped)) return; // a stop that is let be leaves the wait with its end
       if (r?.live || r?.fetch) this.tune = { ...this.tune, stage: 'picture' };
       const { stage } = this.tune;
       const left = UNTIL[stage] - (performance.now() - since);
@@ -1584,14 +1588,17 @@ class Player {
       usual,
     };
   }
-  #stopped(e: Stopped): void {
-    if (e.session !== this.session?.id || this.#gone) return;
-    // Something else is being asked for in its place: the end of what is being left is no answer to that. A screen that
-    // agrees to go over to a recording is told to play it, and only then that its picture was taken; halting there threw
-    // the answer away, and the screen stood on a card while the server held the line for it.
-    if (this.#posting && this.target?.key !== this.session.key) return;
+  /** Says whether it ended here what is on. */
+  #stopped(e: Stopped): boolean {
+    if (e.session !== this.session?.id || this.#gone) return false;
+    // One thing is asked for through the end of what is on: what was sent here. A screen that agrees to go over to a
+    // recording is sent to its channel, and only then hears that its picture was taken; halting there threw the answer
+    // away, and the screen stood on a card while the server held the line for it. What somebody here pressed halts like
+    // anything else: "A grown-up locked this" or "Sam turned it off" must not be lost to a press that was on its way.
+    if (this.#posting && this.#sent && this.target?.key !== this.session.key) return false;
     const say = e.title.replace(/([^.])$/, '$1.');
     this.#halt('stopped', e.saved && !/saved/.test(say) ? `${say} Your place is saved.` : say, e.resume, e.options);
+    return true;
   }
 
   #moved(to: Status): void {
@@ -1773,7 +1780,11 @@ class Player {
       const r = await api.beat(s.id, b);
       if (run !== this.#run) return;
       if (this.#act === act) this.#act = undefined; // heard; until then it is told again, with how long ago it was
-      if (!r.ok) return r.stopped ? this.#stopped(r.stopped) : this.#revive('gone');
+      if (!r.ok) {
+        if (r.stopped) this.#stopped(r.stopped);
+        else this.#revive('gone');
+        return;
+      }
       if (r.live) {
         this.live = r.live;
         this.#edgeAt = performance.now();
