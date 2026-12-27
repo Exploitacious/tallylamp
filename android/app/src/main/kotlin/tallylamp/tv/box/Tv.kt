@@ -87,8 +87,9 @@ class Tv(val app: Application) {
     val keeping = Keeping(this)
     val reminders = RemindDesk(this)
 
-    /** What this app has on the box's own home screen. Nobody needs it as the app starts, unless it is started from there. */
-    val launcher by lazy { LauncherDesk(this) }
+    /** What this app has on the box's own home screen. Nobody needs it as the app starts, unless it is started from there: it reads what it knows from a file, and the first picture does not wait for that. */
+    private val desk = lazy { LauncherDesk(this) }
+    val launcher by desk
 
     /** What asks something by itself, whichever of them it is. */
     val corner = CornerDesk(this).also { keys.first += it::takes }
@@ -267,7 +268,7 @@ class Tv(val app: Application) {
         } else plays(Start.Plays.Channel(on.key), attended = false)
         if (attended) slept = false
         reminders.looks()
-        launcher.shown()
+        if (desk.isInitialized()) launcher.shown() // nothing is being made otherwise
     }
 
     /**
