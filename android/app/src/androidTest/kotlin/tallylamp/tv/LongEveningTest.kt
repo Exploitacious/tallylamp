@@ -239,7 +239,13 @@ class LongEveningTest {
         Hands.until("on that channel") { guide.grid.channel?.key == c.key }
     }
 
-    private fun film(): Card = runBlocking { (Evening.phone.browse("films", mapOf("sort" to "title")) as Good).value.cards.first { "4K" !in it.badges } }
+    /** A movie with subtitles in its file, whatever its label says: once it has come in the house has looked. */
+    private fun film(): Card = runBlocking {
+        (Evening.phone.browse("films", mapOf("sort" to "title")) as Good).value.cards.filter { "4K" !in it.badges }.take(16).first { f ->
+            for (i in 0 until 75) if ((Evening.phone.bringIn(f.key) as? Good)?.value?.complete != false) break else Thread.sleep(400)
+            (Evening.phone.title(f.key) as? Good)?.value?.copies?.firstOrNull { it.best }?.facts?.text?.isNotEmpty() == true
+        }
+    }
 
     @Test
     fun f_aFilmWithSubtitlesAndItsPlace() {
@@ -260,6 +266,7 @@ class LongEveningTest {
         ok()
         Hands.focusOn("Off")
         press(KEYCODE_DPAD_DOWN)
+        Hands.shot("long-13-its-subtitles")
         ok()
         Hands.until("subtitles") { tallylamp.tv.watch.wordsOf(tv.player.state.value).any { it.chosen } }
         back()

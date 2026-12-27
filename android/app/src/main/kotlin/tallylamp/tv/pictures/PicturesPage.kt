@@ -189,6 +189,7 @@ private fun BoxScope.Coming(s: TunerState, name: String, logo: String, plate: St
         Plate(name, logo, plate, hue, 96.dp)
         SevenBars(rememberBars(tuning) { BoxClock.now })
     }
+    if (s.shut != null) return // the pad over it says so
     val say = s.waiting ?: s.trouble?.say ?: s.question?.conflict?.title ?: if (s.paused && tuning == null) "Paused" else if (s.phase == Phase.ENDED) "It is over" else return
     Row(Modifier.align(Alignment.BottomStart).padding(look.space.s8).background(tones.over, RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s8, vertical = look.space.s4), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
         if (s.paused && s.waiting == null) Drawing(Icon.PAUSE, size = 12.dp, color = tones.overInk)
@@ -254,7 +255,7 @@ internal fun BoxScope.SmallOver() {
                 Lamp(LampState.ON, size = 9.dp)
                 Drawing(Icon.VOLUME, size = 13.dp, color = tones.overInk)
             }
-            val stands = s.waiting != null || s.paused && s.tuning == null
+            val stands = s.waiting != null || s.trouble != null && s.shut == null || s.paused && s.tuning == null
             if ((desk.entered || fresh) && !stands || hint) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(tones.over, RoundedCornerShape(bottomStart = look.space.tube, bottomEnd = look.space.tube)).padding(horizontal = look.space.s8, vertical = look.space.s4)) {
                 Words(name, style = look.type.small, color = tones.overInk)
                 if (hint) Words("Arrows move it, OK swaps, hold OK for more", style = look.type.small, color = tones.overInk2, lines = 2)

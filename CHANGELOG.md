@@ -33,12 +33,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   that does not load no longer stops the film.
 - `cmd/fakepanel` has channels whose words can be read along: captions of both kinds with and without a table that names them, DVB subtitles and teletext. Its account says when the subscription ends and how many connections it allows
   (`-expires`, `-connections`).
-- The TV app has "Buttons as in TiviMate" beside its own, in Settings under Remote: one press shows what would change, and another changes it. Play held goes back to live, and a short press of Play still answers as the key goes down.
+- The TV app has "Buttons as in TiviMate" beside its own, in Settings under Remote: one press shows what would change, and another changes it, up to Play held in the guide, which opens what is under the ring in another app. Play held
+  over the picture goes back to live, and a short press of Play still answers as the key goes down.
+- In the TV app a locked channel can stand beside another picture and play in another app like any other: the same pad asks. A recording has one menu, on its own page as on Home and in a search, and an episode and the page of a title have the
+  lines for a second picture and another app too.
 - In the TV app a box that slept with a movie on the screen shows it again where it was, standing, whatever became of its session meanwhile (the house started anew, the address expired), and one press goes on. A movie that waits longer lies on
   its own picture with Resume and Back to TV. It takes no line that somebody has.
 - In the TV app the first picture of a channel stands a moment longer where the sender is slower than it plays in its first seconds, and then goes on without another stop. Ten seconds back are there at once, because what was just played stays in
   memory, and a far jump in a large movie ends at the nearest whole picture instead of fetching up to ten seconds of it for one frame.
-- In the TV app the list of groups can begin with the provider's, right after Favorites, Recent and All (Settings, Channels).
 - An app of ours that was ended, or replaced by another one, on the same box is not asked about any more ("Sam is watching ESPN on the old app"): its session ends after the first beat that does not come.
 - In the TV app "Black" and "Its last picture stands" between two channels begin with the press and not when the house has answered. Settings, House says how many hours live TV goes back, and changes it. Radio names its program once. The
   last row of a page of rows stands where the others do, with nothing of the row before left above it.
