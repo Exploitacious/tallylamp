@@ -312,6 +312,10 @@ class ThumbTest {
         Thread.sleep(1500)
         Hands.shot("thumb-k-settings")
         cut += Hands.cut
+        Hands.onMain { tv.open(Page.Recordings) }
+        Thread.sleep(1500)
+        Hands.shot("thumb-k-recordings")
+        cut += Hands.cut
         Hands.onMain { tv.settings.choose(tallylamp.core.settings.All.Look.text, tallylamp.core.settings.All.Look.text.default) }
         val names = Hands.onMain { Evening.hub.lineup.value!!.let { l -> generateSequence(l.first()) { l.beside(it.key, 1) }.take(l.size).flatMap { listOf(it.title, it.on?.title.orEmpty()) }.toSet() } }
         assertTrue("cut: ${cut.filter { it !in names }}", cut.none { it !in names })

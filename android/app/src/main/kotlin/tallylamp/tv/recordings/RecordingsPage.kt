@@ -104,7 +104,10 @@ fun RecordingsPage() {
                 Head("Recordings", room(kept, keeping)) {
                     if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Order: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, Modifier.focusName("do/order"), named = false)
                     if (keeping.grown) Button("Record a show", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
-                    Button("A time of my own", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
+                    val own = Modifier.focusName("do/own", begins = begins == null && !keeping.grown)
+                    // With large words the name of the page would have no room beside both: this one is a clock then, and says its name to whoever cannot see it.
+                    if (tv.settings.state.collectAsState().value[All.Look.text] == tallylamp.core.settings.Size.LARGE) IconButton(Icon.CLOCK, "A time of my own", { keeping.ownTime() }, own, named = false)
+                    else Button("A time of my own", { keeping.ownTime() }, own, icon = Icon.CLOCK)
                 }
                 when {
                     kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Asking what is recorded")

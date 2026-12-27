@@ -144,12 +144,20 @@ class LocksOnTvTest {
         assertEquals(Page.Guide, tv.pages.top)
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("${c.title} is locked")
-        types("1111")
+        // With the arrows alone, as on a remote without digits: four of them are enough, and what comes next is said.
+        press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_CENTER, KEYCODE_DPAD_CENTER, KEYCODE_DPAD_CENTER)
+        Hands.sees("press the tick")
+        Hands.picture("lock-04-then-the-tick")
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.sees("isn't right")
+        Hands.focusOn("1") // and the ring is where the next one begins
         Hands.picture("lock-05-wrong")
         assertTrue("the house says how many are left: ${Hands.words}", Regex("\\d|one|two|three|four").containsMatchIn(tv.locks.wrong))
         types("2468")
         e.plays("one PIN and no second OK", c.key)
+        // While it plays here it is no secret here: the guide says what is on, and not that OK asks for a PIN.
+        until("its row has programs") { desk.grid.channel?.key == c.key && desk.grid.channel?.shut == false && desk.grid.here.program != null }
+        Hands.picture("lock-05-it-plays")
     }
 
     @Test
