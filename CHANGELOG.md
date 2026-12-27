@@ -4,6 +4,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Everything the server says is in plain US English, in the same words as the apps: the provider connection and streams instead of "the line", your server and the household instead of "the house", versions and feeds instead of copies, devices,
+  adults and children. The sheets that ask before something is stopped, the lamp, recordings, errors and notifications say what happens and what to do. A test keeps the old words from coming back.
+- Times in the server's sentences say AM or PM, or follow your 24-hour clock, in the household's time zone: recording questions and notifications (each person by their own clock), "Stopped at 7:20 PM", overlaps and what comes back later.
+  Lengths read "46 minutes" and "1 hour 46 minutes".
+- Fixed: a live event without a schedule opened twice could break the web player, because the server sent an empty list as nothing. Every list in every answer is now a list.
 - Settings, About names the skip keys with your own seconds, as the list of keys over the player already did.
 - Subtitle size has the same five steps (75 to 220 %) in Settings and in the player. A size set elsewhere shows as the nearest step and stays as it is until you press.
 - Who else is watching is shown as a list; its rows no longer look like something to press.

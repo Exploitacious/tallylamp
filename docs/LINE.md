@@ -251,4 +251,4 @@ of random households, most of them with such screens, through all of them: `go t
 ## The house log
 
 Every change of hands is kept for 30 days (who, what, when, how it ended) and shown in Settings, Activity log, to grown-ups, who can clear it. It settles arguments between them and is no
-record of what a child does: every child goes by "Child", nothing is counted, and what somebody was refused is not written down.
+record of what a child does: every child goes by "Children", nothing is counted, and what somebody was refused is not written down.
