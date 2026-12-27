@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -90,7 +91,8 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
         if (r.series > 0 && r.isAhead && !rows.own) Mark(Icon.LOOP, "Part of a series", quiet)
         if (r.keep) Mark(Icon.LOCK, "Protected from auto-delete", quiet)
         if (r.card.seen) Mark(Icon.CHECK, "Watched", quiet)
-        if (r.isAhead) Column(Modifier.width(112.dp), horizontalAlignment = Alignment.End) {
+        // As wide as its words: a range that runs over noon or midnight says both halves of the day.
+        if (r.isAhead) Column(Modifier.widthIn(min = 112.dp), horizontalAlignment = Alignment.End) {
             Words(if (r.state == "waiting") "Waiting" else says.day(r.start, now), style = look.type.label, color = ink)
             Words(says.range(r.start, r.stop), style = look.type.small, color = quiet)
         }
@@ -119,7 +121,7 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
             Words((if (r.since > 0) "Recording from " else "Waiting for video from ") + r.channelName, style = look.type.small, color = quiet)
             Passed(((now - r.start).toFloat() / (r.stop - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
         }
-        Column(Modifier.width(112.dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.widthIn(min = 112.dp), horizontalAlignment = Alignment.End) {
             Words("Until ${says.clock(r.stop)}", style = look.type.label, color = ink)
             Words(Say.left((r.stop - now).coerceAtLeast(0)), style = look.type.small, color = quiet)
         }

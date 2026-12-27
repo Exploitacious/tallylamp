@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -17,6 +17,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.house.Good
@@ -30,8 +32,8 @@ import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.Heard
 import tallylamp.core.watch.Shows
 import tallylamp.core.watch.factsOf
-import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.LockShut
 import tallylamp.core.words.Say
 import tallylamp.player.PlayerState
 import tallylamp.tv.box.BoxClock
@@ -49,8 +51,6 @@ import tallylamp.tv.kit.SevenBars
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.rememberBars
 import tallylamp.tv.look.look
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 
 /** What a banner says of a channel, wherever that is known from: the list in memory names it with the press, and the house tells the rest. */
 internal class Said(val card: Card, val title: String, val from: Long, val to: Long, val next: String, val hue: String, val sub: String = "")
@@ -97,7 +97,7 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
             if (card.number > 0) Words("${card.number}", style = type.label, color = tones.overInk2)
         }
         Column(Modifier.weight(1f)) {
-            Row(Modifier.height(20.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = 20.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
                 if (said.title.isNotEmpty()) Words(if (card.kind == "event") feedOf(s, card) else card.title, Modifier.weight(1f, fill = false), type.label, tones.overInk2)
                 if (desk.isFavorite(card)) Drawing(Icon.STAR_ON, size = 13.dp, color = tones.overInk2)
                 if (settings[All.Banner.groupName]) GroupName(hub.lineup.collectAsState().value?.scope.orEmpty())
@@ -224,7 +224,7 @@ internal fun TitleBanner(s: TunerState, card: Card, modifier: Modifier = Modifie
     val ends = if (s.place.duration > 0 && left > 0) "Ends at ${times.clock(LocalNow.current + (left / player.speed.coerceAtLeast(0.1f)).toLong())}" else ""
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(look.space.s16), Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
-            Row(Modifier.height(20.dp), Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = 20.dp), Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically) {
                 Words(card.sub.ifEmpty { Say.year(card.year) }, Modifier.weight(1f, fill = false), look.type.label, tones.overInk2)
                 s.tuning?.let { SevenBars(rememberBars(it) { BoxClock.now }) }
             }

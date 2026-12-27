@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -149,7 +151,7 @@ private fun TheWall(page: Page.Wall) {
                     Words(WallWords.heading(kind, total.takeIf { it >= 0 }, f, genres, mine), style = look.type.title)
                     val held = facts?.held ?: 0
                     val quiet = WallWords.known(kind, facts, f).ifEmpty { if (held > 0 && f[Narrow.LANG] == null) WallWords.held(held, prefs?.follow.orEmpty(), prefs?.languages.orEmpty()) else "" }
-                    Row(Modifier.height(18.dp), Arrangement.spacedBy(space.s12)) {
+                    Row(Modifier.heightIn(min = 18.dp), Arrangement.spacedBy(space.s12)) {
                         if (total > 0) Words("${Say.count(at + 1)} of ${Say.count(total)}", style = look.type.small, color = look.tones.ink2)
                         // Six across, long names do not fit under their posters: the one with focus is said whole here.
                         val c = wall[at].takeIf { inWall }
@@ -161,6 +163,11 @@ private fun TheWall(page: Page.Wall) {
                 if (s.card != null && s.phase != Phase.IDLE) SmallPicture(Modifier.size(PICTURE * 16 / 9, PICTURE))
             }
             when {
+                // With no filter on, there is none to remove: what is left to try is the other languages.
+                total == 0 && f.active.isEmpty() -> Empty(
+                    "Nothing in your languages", "Other languages may have more.", Modifier.padding(start = space.s8, top = space.s24), Icon.FILTER,
+                    Answer("Show all languages") { acts.tv.open(Page.Wall(kind.id, f.with(Narrow.LANG, "any"))) },
+                )
                 total == 0 -> Empty(
                     "Nothing matches", "Remove a filter, or show all languages.", Modifier.padding(start = space.s8, top = space.s24), Icon.FILTER,
                     Answer("Clear filters") { acts.tv.open(Page.Wall(kind.id, f.cleared)) },
@@ -295,7 +302,11 @@ private fun FilterRow(kind: Kind, f: Filters, genres: List<Facet>, decades: List
         listOf(Triple<String?, String, String>(null, none, "")) + all.map { Triple(it.id, label(it), Say.count(it.count)) }
 
     val formats = Narrow.FORMATS.filter(f::has)
-    LazyRow(Modifier.fillMaxWidth().padding(top = space.s8).focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 0.dp, end = space.s8, top = 5.dp, bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(space.s8)) {
+    LazyRow(
+        // Reaching out by the room of a ring, so that the first button stands in line with the heading and keeps all of its ring.
+        Modifier.fillMaxWidth().padding(top = space.s8).offset(x = -space.ringRoom).focusRestorer().focusGroup(),
+        contentPadding = PaddingValues(start = space.ringRoom, end = space.s8, top = space.ringRoom, bottom = space.ringRoom), horizontalArrangement = Arrangement.spacedBy(space.s8),
+    ) {
         item("sort") { Choice("sort", f.sort.label, Icon.SORT, false) { pick("Sort by", f.sort, Sort.entries.map { Triple(it, it.label, "") }) { to(f.with(it)) } } }
         item("genre") { Choice("genre", f[Narrow.GENRE]?.let { Filters.word(Narrow.GENRE, it, genres) } ?: "Genre", null, f.has(Narrow.GENRE)) { pick("Genre", f[Narrow.GENRE], counted(genres, "All genres")) { to(f.with(Narrow.GENRE, it)) } } }
         item("decade") { Choice("decade", f[Narrow.DECADE]?.let { "${it}s" } ?: "Years", null, f.has(Narrow.DECADE)) { pick("Years", f[Narrow.DECADE], counted(decades, "All years")) { to(f.with(Narrow.DECADE, it)) } } }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -147,7 +148,7 @@ fun OnTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modifier: Modifi
     val star = LocalMarked.current.star(card)
     Pressable(onPress, modifier.width(Form.CHANNEL.width), onHold, radius = space.tube, lift = true, says = card.title) {
         Column(Modifier.clip(RoundedCornerShape(space.tube)).background(bar.wash).fillMaxWidth().padding(space.s12), Arrangement.spacedBy(space.s8)) {
-            Row(Modifier.height(34.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = 34.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
                 Plate(card.title, card.logo, card.plate, card.hue, 54.dp)
                 Words(card.title, Modifier.weight(1f), look.type.cell, tones.ink1, lines = 2)
                 if (star) Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
@@ -187,7 +188,7 @@ fun EventTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modifier: Mod
                 Words(if (live) "On now" else say.time(starts, now), style = look.type.small, color = if (live) tones.ink1 else tones.ink2)
             }
             if (sides != null) Column { Words(sides.first, style = look.type.label); Words(sides.second, style = look.type.label) } else Words(card.title, style = look.type.label, lines = 2)
-            Row(Modifier.fillMaxWidth().height(16.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 16.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
                 if (card.why.isNotEmpty()) Words(card.why, Modifier.weight(1f), look.type.small, tones.ink2)
                 if (live && ends > starts) Passed((now - starts).toFloat() / (ends - starts), bar.mark, if (card.why.isEmpty()) Modifier.weight(1f) else Modifier.width(56.dp))
             }

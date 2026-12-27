@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
@@ -41,7 +42,13 @@ fun Tabs(names: List<String>, at: Int, onChange: (Int) -> Unit, modifier: Modifi
     val chosen = remember { FocusRequester() } // coming in from above or below leads to the one that is shown, and changes nothing
     val state = rememberLazyListState()
     LaunchedEffect(at) { if (state.layoutInfo.visibleItemsInfo.none { it.index == at && it.offset + it.size <= state.layoutInfo.viewportEndOffset }) state.scrollToItem(at) }
-    LazyRow(modifier.fades(state).focusRestorer(chosen).focusGroup(), state, contentPadding = PaddingValues(horizontal = side, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(look.space.s4)) {
+    // The ring of the first and of the last needs room at the ends; where the page gives none the row reaches that far out, so that its first word stays in line with what is above it.
+    val room = look.space.ringRoom
+    val edge = maxOf(side, room)
+    LazyRow(
+        modifier.offset(x = side - edge).fades(state).focusRestorer(chosen).focusGroup(), state,
+        contentPadding = PaddingValues(horizontal = edge, vertical = room), horizontalArrangement = Arrangement.spacedBy(look.space.s4),
+    ) {
         itemsIndexed(names) { i, name ->
             Pressable({ onChange(i) }, (if (i == at) Modifier.focusRequester(chosen) else Modifier).onFocusChanged { if (it.isFocused && i != at) onChange(i) }, onHold = onHold?.let { { it(i) } }) { focused ->
                 Column(Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), horizontalAlignment = Alignment.CenterHorizontally) {
