@@ -14,6 +14,8 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- A trailer is opened by whatever the box has for it. -->
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+        <!-- Another app that plays videos, such as VLC. -->
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="http" android:mimeType="video/*" /></intent>
     </queries>
 
     <!-- Coming to the front by itself, at the start of the box, as it wakes up and for a reminder: from Android 10 on only who may draw over other apps can. Somebody has to allow it by hand

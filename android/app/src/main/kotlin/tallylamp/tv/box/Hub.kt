@@ -199,10 +199,34 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             quality = s[All.Picture.quality].id,
             countsAfter = s[All.Banner.recentAfter].seconds,
             recents = s[All.Banner.recents] + 1, // the one that is on is among them, and not in the row
-            still = s[All.ThisTv.still].takeIf { it >= 0 },
+            still = s[All.ThisTv.still].takeIf { it in 0..12 },
+            stillMinutes = s[All.ThisTv.still].takeIf { it >= 15 },
+            private = isPrivate,
         )
+        tv.pictures.adjust()
         val order = lists.value?.scope?.let { sortOf(it) + favsOf(it) } ?: return
         if (order != sorted) scope.launch { list(tv.known.list, anew = true) }
+    }
+
+    /** Somebody watches privately here: nothing of it is written down, in the house or on this box, until they turn it off or the app is opened again. */
+    val isPrivate: Boolean get() = booted.value?.screen?.private == true
+
+    /**
+     * The house has the switch, because it is what writes things down. So it is on when the house says so and not before: nobody believes they are unseen while they are not. [quietly]: nobody has pressed anything.
+     */
+    suspend fun privately(on: Boolean, quietly: Boolean = false): Boolean = when (val a = client.private(on)) {
+        is Good -> {
+            booted.value = booted.value?.let { b -> b.copy(screen = b.screen?.copy(private = on)) }
+            tv.knows(tv.known.copy(private = on))
+            tune()
+            if (!quietly) tv.notices.say(if (on) "You watch privately now. It goes into no history, and others read only that something is on" else "What you watch from here on is remembered again", Notices.Kind.GOOD)
+            true
+        }
+        is Failed -> false.also { if (!quietly) tv.notices.say(a.say, Notices.Kind.WARN) }
+    }
+
+    fun togglePrivate() {
+        scope.launch { privately(!isPrivate) }
     }
 
     /** Asks the house how this screen stands with it. */
@@ -254,6 +278,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
                 }
                 boot.screen?.let { tv.settings.meets(client, it.id) }
                 bringsLocks(boot)
+                tv.knows(tv.known.copy(private = isPrivate))
+                tune()
                 tv.player.adjust()
                 if (lists.value == null) scope.launch { list(tv.known.list, anew = true) }
             }

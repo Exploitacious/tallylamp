@@ -153,7 +153,8 @@ class Catalogue(private val tv: Tv, private val hub: Hub, private val scope: Cor
 
     fun card(key: String): Card? = cards[key]
 
-    fun looksFor(words: String) = keep(searched.value.with(words))
+    /** Not while somebody watches privately. */
+    fun looksFor(words: String) = if (hub.isPrivate) Unit else keep(searched.value.with(words))
     fun forgets(words: String) = keep(searched.value.without(words))
     fun forgetsAll() = keep(Looked())
     private fun keep(it: Looked) {

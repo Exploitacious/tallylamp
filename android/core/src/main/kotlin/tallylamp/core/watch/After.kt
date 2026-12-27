@@ -33,4 +33,4 @@ fun afterOf(s: TunerState, byItself: Boolean, refused: String? = null): After {
 }
 
 /** Seconds after which the next one begins by itself. */
-const val COUNTS = 10
+const val COUNTS = 12

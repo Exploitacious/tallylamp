@@ -42,7 +42,7 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
         session = mine?.session,
         passing = passing,
         typed = typed,
-        tuning = if (phase == Phase.TUNING || phase == Phase.LOST) next?.tuning ?: o?.tuning else null,
+        tuning = if (phase == Phase.TUNING || phase == Phase.LOST) (next?.tuning ?: o?.tuning)?.takeUnless { it.quiet } else null,
         paused = (coming() ?: gone?.want)?.paused ?: o?.paused ?: false,
         place = mine?.let { place(it) } ?: Place(),
         film = mine?.film,
@@ -68,6 +68,7 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
         recents = been.recents,
         left = left?.takeIf { phase == Phase.IDLE }?.let { it.card.at(it.target) },
         away = gone != null || unheard > 1,
+        private = coming?.private ?: mine?.private ?: false,
     )
 }
 

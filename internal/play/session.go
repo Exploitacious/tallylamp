@@ -61,6 +61,9 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 		s.touchAt = now
 	}
 	s.there = s.there || b.Touch || b.Act != ""
+	if b.Front && s.guest {
+		p.fronts(s)
+	}
 	s.gave = s.gave && b.Act == ""
 	settled := s.state != b.State || b.Act != "" // pausing, resuming, going somewhere and ending are worth keeping at once
 	s.state = b.State
@@ -278,7 +281,7 @@ func (p *Player) finish(s *session, why string) {
 	if w.live && w.beaten {
 		card.Play.Start = int64(w.pos)
 	}
-	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: true, Resume: &card, Lost: s.dropped}
+	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: !private, Resume: &card, Lost: s.dropped}
 	if s.lostTo != nil {
 		out.Options = p.afterTheTV(p.asNow(s.who), *s.lostTo, card.Play)
 	}

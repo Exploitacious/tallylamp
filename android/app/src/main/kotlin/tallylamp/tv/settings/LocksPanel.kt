@@ -73,7 +73,7 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
         add(Line.Does("lock/start", "A PIN when the app opens", on = l.start, about = "Nothing of the house is seen before it. Back within a few minutes it is not asked for again (This TV, As it was).", icon = Icon.TV) { needsPin(tv, rules.start) { save(rules.copy(start = !l.start)) } })
         add(Line.Does("lock/settings", "A PIN for the settings", on = l.settings, about = "And for everything a grown-up changes about the house from this TV: names, numbers and locks among it.", icon = Icon.SETTINGS) { needsPin(tv, rules.settings) { save(rules.copy(settings = !l.settings)) } })
         // Only where somebody else would find the settings open, because the PIN was given for a channel a moment ago.
-        val again = linesOf(Group.PEOPLE, s)
+        val again = linesOf(Group.PEOPLE, s, leaveOut = setOf(All.Locks.privateStays.id)) // it stands under "Watching privately"
         if (l.settings && l.minutes != 0) addAll(again.filter { it.id == All.Locks.channelsOnly.id })
         addAll(again.filter { it.id != All.Locks.channelsOnly.id })
         if (!l.pin) add(Line.Says("lock/no-pin", "No grown-up here has a PIN yet. The first lock asks for one."))

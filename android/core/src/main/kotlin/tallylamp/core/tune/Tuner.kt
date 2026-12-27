@@ -25,6 +25,7 @@ import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.HouseEvent
 import tallylamp.core.house.PlayAnswer
+import tallylamp.core.wire.Beat
 import tallylamp.core.wire.BeatReply
 import tallylamp.core.wire.Caps
 import tallylamp.core.wire.Card
@@ -61,6 +62,8 @@ class Tuner(
     private val random: Random = Random.Default,
     /** The profile that is on this screen (Boot.profile). When that changes: [change] and [person]. */
     private var who: String = "",
+    /** It is a picture beside the one the screen is on: it takes the line from nobody, and what this box cannot decode is not converted for it (docs/LINE.md, "A second picture"). */
+    private val second: Boolean = false,
     private val caps: suspend () -> Caps,
 ) {
     private val shown = MutableStateFlow(TunerState())
@@ -69,6 +72,20 @@ class Tuner(
     /** The list the arrows go through. The guide sets it to the group a channel was picked from. */
     var ring: Ring = NOWHERE
     var settings = TuneSettings()
+        set(new) {
+            val was = field
+            field = new
+            if (new.private != was.private) act(person = false) {
+                if (new.private) on?.private = true // the house says the same of what plays when the switch is turned on. Turned off, that stays as it is
+                remember()
+            }
+        }
+
+    /** The session of another picture of this screen, when there is one: empty when this one is alone. */
+    var beside: () -> String = { "" }
+
+    /** After a program from the past it goes on by itself ([onward]). Not when somebody wants to sleep at its end. */
+    var goesOn = true
 
     /** Somebody is asked who they are. Until they have said it, nobody else puts something on here: it would play behind the question, for whoever answers it. */
     var asks = false
@@ -80,7 +97,7 @@ class Tuner(
     private val time = HouseTime(clock)
     private val been = Been(desk, { settings }, ::remember)
     private val numbers = Numbers(desk, house, tune = { card -> toNumber?.invoke(card) ?: tuneTo(card, By.PICK) }, say = { say(it, "warn") })
-    private val prompts = Prompts(desk, time) { open(Want(it, null, again = true, acted = on?.acted, since = clock.now)) }
+    private val prompts = Prompts(desk, time) { open(Want(it, null, again = true, acted = on?.acted, private = settings.private, since = clock.now)) }
     private lateinit var words: LastWords
 
     private val seat = Seat(clock, time, player, been)
@@ -94,9 +111,13 @@ class Tuner(
     private var passing by seat::passing
     private var left by seat::left
     private var muted by seat::muted
-    private val telling = Telling(desk, house, seat, { words }, ::remember, ::replied)
+    private val telling = Telling(desk, house, seat, { words }, ::remember, ::leads, ::replied)
     private var said: Said? = null
     private var written: Remembered? = null
+
+    /** What stands on the box while somebody watches privately: how things were before. Null while nobody does. */
+    private var before: Remembered? = null
+    private var ahead: Ahead? = null
     private var hidden = false
     private var slept = false
     private var tries = 0 // to get something back, since it last played for a while
@@ -135,6 +156,7 @@ class Tuner(
             while (true) {
                 delay(BEAT)
                 telling.beat()
+                waitsBeside()
                 remember()
             }
         }
@@ -274,10 +296,110 @@ class Tuner(
         val o = on ?: return@act
         val to = o.session.next ?: return@act
         if (taken) did(o, Act.NEXT)
-        open(Want(to.play ?: Target(to.key), to, again = !taken, acted = o.acted, since = clock.now))
+        open(Want(to.play ?: Target(to.key), to, again = !taken, acted = o.acted, private = settings.private || !taken && o.private, since = clock.now))
     }
 
     fun before() = act { on?.session?.prev?.let { open(want(it.play ?: Target(it.key), it)) } }
+
+    /**
+     * On with what follows a stretch of the past, across programs and up to live. It was opened beside this one a little before its end, where the house could do that, and otherwise is asked for now.
+     */
+    fun onward() = act(person = false) { on?.let(::rollsOn) }
+
+    /**
+     * Another app of this box plays it from here on. What is on ends with its last word, and the address in the answer is good only while that app fetches from it (docs/API.md, "Another app plays it"): no beat is
+     * sent for it, and nothing ends it but the next play. What was on waits here, a movie standing still: how far they came over there nobody can say.
+     */
+    suspend fun handOut(target: Target, card: Card?): PlayAnswer {
+        val o = on?.takeUnless { it.over }
+        var last: Ledger.Told? = null
+        act {
+            takeBack()
+            last = o?.let { telling.tell(it, last = true) }
+        }
+        val answer = house.play(
+            PlayRequest(target, caps(), "original", replace = o?.session?.id.orEmpty(), last = last?.beat, private = settings.private, external = true, still = settings.still, stillMinutes = settings.stillMinutes),
+            ANSWERS,
+        )
+        act(person = false) {
+            if (o != null && last != null) telling.heardOrNot(o, last!!, answer)
+            if (answer !is PlayAnswer.Playing || on !== o) return@act
+            val was = o?.let(seat::leftOf) ?: left
+            o?.over = true // over there already
+            clear()
+            left = was?.copy(paused = was.paused || !was.live)
+            remember()
+        }
+        return answer
+    }
+
+    // ================ from one picture of the screen to another ================
+
+    /** Whether [lifts] would find something: a picture is there, and nothing else is on its way. */
+    val canLift: Boolean get() = on.let { it != null && !it.over && it.pictured } && !seat.busy() && lost == null
+
+    /**
+     * What is on, taken out as it stands to go on in another picture of this screen ([puts] of its tuner). The session is the same, so nobody is told that anything has ended. This one has nothing then; its player runs
+     * on with the old picture until something else is put there, or it is stopped.
+     */
+    fun lifts(): Lifted? {
+        val o = on?.takeIf { canLift } ?: return null
+        act(person = false) {
+            seat.placeOf(o)
+            telling.watched(o)
+            dropAhead()
+            settle()
+            been.stopCounting()
+            on = null
+        }
+        return Lifted(o)
+    }
+
+    /** Nobody sees it for now, such as one of several while another has the whole screen: it stands still, and that is nobody's doing. */
+    fun rests() = act(person = false) {
+        val o = on?.takeIf { it.pictured && !it.paused && !it.over && !it.finished } ?: return@act
+        stands(o)
+        o.byItself = true
+        player.pause()
+        telling.beat()
+    }
+
+    /** It is seen again and goes on where it stood; a channel that was live is live. Not when somebody has paused it. */
+    fun wakesUp() = act(person = false) {
+        val o = on?.takeIf { it.paused && it.byItself } ?: return@act
+        val live = o.growing && !o.archive
+        if (o.over || live) {
+            o.byItself = false
+            o.paused = false
+            if (o.over) seat.here()?.let { open(renewal(o, if (live) Target(seat.channelOf(o), source = it.source) else it)) } else live(o)
+        } else wentOn(o, person = false).also { player.play() }
+    }
+
+    /** Goes on here with what another picture had. [instead]: what was here until now, as far as going back to a channel is concerned. */
+    fun puts(it: Lifted, instead: Lifted? = null) = act(person = false) {
+        val o = it.on
+        takeBack()
+        endLoss()
+        question = null
+        asked = null
+        failure = null
+        left = null
+        val at = seat.placeOf(o, player = false)
+        o.media = ++medias
+        o.want = o.want.copy(target = if (o.live == null) o.want.target.copy(key = o.key, at = at) else o.want.target, since = clock.now, choice = "", conflict = "")
+        o.tuning = Tuning(stage = "picture", since = clock.now, again = true, quiet = true)
+        o.trip = false
+        o.held = false
+        o.aim = null
+        o.starving = null
+        o.broken = null
+        if (instead != null && instead.card.key != o.card.key) been.leaves(instead.card, stood = true, By.PICK)
+        been.on(o.card)
+        on = o
+        player.open(Media(o.media, o.session, at, play = !o.paused))
+        remember()
+        guard(o)
+    }
 
     /** Another copy of the film, or another feed of the channel, at the same place. */
     fun useSource(source: String) = act {
@@ -309,10 +431,10 @@ class Tuner(
             if (q.askingUntil != null) return@act
             val target = o.target ?: q.target
             val card = if (target.key == q.target.key) q.card else (q.conflict.holder.card ?: q.conflict.free.firstOrNull { it.key == target.key })
-            open(Want(target, card, choice = o.id, conflict = q.conflict.id, since = clock.now), asking = q.takeIf { o.id == ASK })
+            open(Want(target, card, choice = o.id, conflict = q.conflict.id, private = settings.private || asked?.private == true, since = clock.now), asking = q.takeIf { o.id == ASK })
         } else {
             val target = o.target ?: f?.resume?.target ?: return@act
-            open(Want(target, f?.resume?.card?.takeIf { it.key == target.key }, choice = o.id, since = clock.now))
+            open(Want(target, f?.resume?.card?.takeIf { it.key == target.key }, choice = o.id, private = settings.private || f?.resume?.private == true, since = clock.now))
         }
     }
 
@@ -483,6 +605,7 @@ class Tuner(
         left = was
         remember()
 
+        before = null
         who = id
         ring = NOWHERE // it may lead to what is not for them
         said = null
@@ -509,7 +632,7 @@ class Tuner(
 
     // ================ opening ================
 
-    private fun want(target: Target, card: Card?, by: By = By.PICK) = Want(target, card, by, since = clock.now)
+    private fun want(target: Target, card: Card?, by: By = By.PICK) = Want(target, card, by, private = settings.private, since = clock.now)
 
     private fun tuneTo(card: Card, by: By) {
         val o = on
@@ -551,6 +674,7 @@ class Tuner(
         passing = null
         numbers.clear()
         takeBack()
+        dropAhead()
         val o = on?.takeUnless { it.over }
         val last = o?.let { telling.tell(it, last = true) } // where they were going counts
         endTrip()
@@ -583,6 +707,8 @@ class Tuner(
         val want = next.want
         // The house could not take it in: then the place travels with what is asked for.
         val untold = words.about(want.target.key)?.takeIf { want.target.at == null }
+        val takes = if (next.last != null) replaces?.session?.id.orEmpty() else ""
+        val other = beside()
         return house.play(
             PlayRequest(
                 target = if (untold != null) want.target.copy(at = untold.pos) else want.target,
@@ -590,12 +716,17 @@ class Tuner(
                 quality = settings.quality,
                 choice = want.choice,
                 conflict = want.conflict,
-                replace = if (next.last != null) replaces?.session?.id.orEmpty() else "",
+                replace = takes,
+                // Whoever takes the place of the large picture is the large one, with all that belongs to it. Only when there is none to take the place of, the others have to be named, or they would end.
+                beside = if (second || takes.isEmpty()) other else "",
+                front = !second && other.isNotEmpty(),
                 last = next.last?.beat,
                 again = want.again,
                 ago = if (want.again) acted(want)?.let { ago(clock.now - it) } ?: 0.0 else 0.0,
                 safe = safe != null && safe == want.target.key,
                 still = settings.still,
+                stillMinutes = settings.stillMinutes,
+                private = want.private,
             ),
             deadline = if (asks) ANSWERS + ASK_TIME else ANSWERS,
         )
@@ -629,11 +760,13 @@ class Tuner(
 
     /** The server has it. What was on before is over there now. */
     private fun took(o: Opening, session: Session) {
-        val old = on
+        dropAhead()
+        var old = on
         val card = session.card
         question = null
         asked = null
         if (!o.want.quietly) failure = null
+        if (inTheOpen(o.want, session)) old = null
         if (old != null && old.card.key != card.key) been.leaves(old.card, old.pictured && old.want.by != By.PASSING, o.want.by)
         been.on(card)
         val stood = old?.takeIf { o.want.renews && it.pictured }?.let(seat::placeOf)
@@ -784,10 +917,11 @@ class Tuner(
             if (isChannel(o.card) && o.pictured && t.resume != null && t.resume.key != o.card.key) been.previous = o.card // it never got to a picture: one press leads back
         }
         val resume = t.resume?.at(back.target)
-        standsUnder(Failure(t.copy(resume = resume), Want(back.target, resume, runsOn = back.live, since = 0), if (never) seat.lastChannel() else back))
+        standsUnder(Failure(t.copy(resume = resume), Want(back.target, resume, runsOn = back.live, private = want.private || settings.private, since = 0), if (never) seat.lastChannel() else back))
     }
 
     private fun standsUnder(f: Failure?) {
+        dropAhead()
         settle()
         endLoss()
         been.stopCounting()
@@ -851,17 +985,39 @@ class Tuner(
         val fresh = lately(was)
         val place = !was.live || was.target.start > 0 && fresh
         if (place && (!attended || !fresh)) return
-        val want = Want(was.target, was.card, again = true, quietly = !attended, runsOn = was.live, since = clock.now)
+        val want = Want(was.target, was.card, again = true, quietly = !attended, runsOn = was.live, private = settings.private, since = clock.now)
         open(if (place) want.copy(from = was, paused = was.paused) else want.copy(target = was.target.copy(start = 0, stop = 0), acted = was.acted?.let(time::then)))
     }
 
     /** Written with everything that changes it, so that a crash or a cut of the power loses nothing. */
     private fun remember() {
         val unheard = words.all + listOfNotNull(on?.takeUnless { it.over }?.unheard)
-        val now = Remembered(seat.goesOn() ?: left, been.last, been.previous, been.recents, unheard)
+        if (secret) {
+            if (before == null) before = written ?: Remembered()
+        } else if (before != null) {
+            before?.let(been::read) // what was on meanwhile is in no row of this box, and neither is it what the app comes up on
+            if (left != null) left = before?.left
+            before = null
+        }
+        // Of what is watched privately nothing is written, and what was there before it stays there.
+        val now = before?.copy(unheard = unheard) ?: Remembered(seat.goesOn() ?: left, been.last, been.previous, been.recents, unheard)
         if (written?.let { it.says(now) } == true) return
         written = now
         memory.write(who, now)
+    }
+
+    /** Something is watched privately, or about to be. */
+    private val secret: Boolean get() = settings.private || on?.private == true || opening?.want?.private == true || lost?.want?.private == true
+
+    /** The first thing that anybody may know of after something private: from here on it is as it was before that. */
+    private fun inTheOpen(next: Want, session: Session): Boolean {
+        val was = before?.takeIf { !settings.private && !next.private && !session.private } ?: return false
+        been.stopCounting()
+        been.read(was)
+        // The last channel before all that is the one before this.
+        was.last?.takeIf { it.key != session.card.key }?.let { been.leaves(it, stood = true, By.PICK) }
+        before = null
+        return true
     }
 
     /** The same but for its times, which move with every look. Now and then they are worth a write too: by them it is decided what comes back. */
@@ -927,7 +1083,8 @@ class Tuner(
                 lose(again)
             }
             Broken.PICTURE ->
-                if (safe != target.key) {
+                // The house has better things to do than to convert a second picture, and could make the first one stutter with it.
+                if (safe != target.key && !second) {
                     safe = target.key
                     open(again)
                 } else {
@@ -938,7 +1095,7 @@ class Tuner(
     }
 
     private fun renewal(o: On, target: Target) =
-        Want(target, o.card, o.want.by, again = true, renews = true, runsOn = o.growing, paused = o.paused, acted = o.acted, say = "Reconnecting", since = clock.now)
+        Want(target, o.card, o.want.by, again = true, renews = true, runsOn = o.growing, paused = o.paused, acted = o.acted, say = "Reconnecting", private = o.private, since = clock.now)
 
     // ================ moving around in it ================
 
@@ -1095,11 +1252,14 @@ class Tuner(
         if (!o.paused) player.play()
     }
 
-    private fun far(o: On, to: Double) {
+    private fun far(o: On, wish: Double) {
         if (on !== o || opening != null || o.over || muted) return
+        // The house gives what it has when only some seconds of it are missing at the beginning. Asked for a moment just before this stretch it would give this very stretch again, and nobody would ever get back over the border.
+        val border = o.live?.takeIf { it.before != null }?.windowStart?.toDouble()
+        val to = if (border != null && wish < border && border - wish < OVER_THE_BORDER) border - OVER_THE_BORDER else wish
         val told = telling.tell(o, last = true)
         val say = if (to < o.seen.at) "Going back" else "Going there"
-        val want = Want(o.want.target.copy(key = seat.channelOf(o), start = floor(to).toLong()), o.card, o.want.by, runsOn = o.growing, paused = o.paused, acted = o.acted, say = say, since = clock.now)
+        val want = Want(o.want.target.copy(key = seat.channelOf(o), start = floor(to).toLong()), o.card, o.want.by, runsOn = o.growing, paused = o.paused, acted = o.acted, say = say, private = o.private, since = clock.now)
         val next = Opening(want, Tuning(stage = "opening", say = want.say, since = want.since), told, trip = true)
         opening = next
         next.job = scope.launch {
@@ -1257,6 +1417,7 @@ class Tuner(
     private fun tick() = act(person = false) {
         val o = on ?: return@act
         if (!o.pictured) return@act
+        nears(o)
         o.steady = if (o.moves && lost == null) o.steady + 1 else 0
         if (o.steady >= SETTLED) tries = 0 // what was wrong before is over
         seat.where()?.let { o.seen = it.copy(at = o.aim ?: it.at) }
@@ -1283,8 +1444,92 @@ class Tuner(
         if (!o.archive || o.ranOut || seat.busy() || lost != null || o.over || !all && seat.edge(o) - o.seen.at > NOT_YET) return false
         o.ranOut = true
         say("That is all the archive has so far. On with what is live.", "info")
-        open(Want(Target(seat.channelOf(o), source = o.want.target.source), o.card, o.want.by, again = true, retried = true, acted = o.acted, since = clock.now))
+        open(Want(Target(seat.channelOf(o), source = o.want.target.source), o.card, o.want.by, again = true, retried = true, acted = o.acted, private = o.private, since = clock.now))
         return true
+    }
+
+    // ================ on through the archive ================
+
+    /** Other pictures stand beside this one, and it is what the screen is on. */
+    private fun leads() = !second && beside().isNotEmpty()
+
+    /** The end of a stretch of the past comes near: what follows it is opened beside it, so that nobody waits at the border. */
+    private fun nears(o: On) {
+        val live = o.live ?: return
+        val after = live.after ?: return
+        val left = live.ends - o.seen.at
+        val had = ahead?.takeIf { it.of === o }
+        // Whoever stands still, or has gone back, may be a long time there, and what was opened would come in meanwhile, for hours.
+        if (live.ends == 0L || !goesOn || o.paused || left > LONG_BEFORE) return dropAhead()
+        if (o.finished || o.aim != null || o.held || o.over || seat.busy() || lost != null) return
+        if (had == null) {
+            if (left > SOON) return
+            val want = Want(after.target, o.card, o.want.by, again = true, acted = o.acted, private = o.private, since = clock.now)
+            val next = Ahead(o, want)
+            ahead = next
+            next.job = scope.launch {
+                val answer = house.play(
+                    PlayRequest(
+                        want.target, caps(), settings.quality, beside = o.session.id, again = true, ago = o.acted?.let { ago(clock.now - it) } ?: 0.0, safe = safe != null && safe == want.target.key,
+                        still = settings.still, stillMinutes = settings.stillMinutes, private = o.private,
+                    ),
+                    ANSWERS,
+                )
+                act(person = false) {
+                    val session = (answer as? PlayAnswer.Playing)?.session
+                    if (ahead !== next) session?.let { ends(it) } else if (session == null) next.no = true else next.session = session
+                }
+            }
+        } else if (had.session != null && left < JUST_BEFORE && had.leaving == null) {
+            // The player fetches the first piece while the last seconds of this one still run.
+            had.leaving = desk.later((left - LEAD).coerceAtLeast(0.0).let { (it * 1000).toLong().milliseconds }) {
+                had.leaving = null
+                if (ahead === had && on === o && o.moves && o.aim == null && !seat.busy() && lost == null) rollsOn(o)
+            }
+        }
+    }
+
+    private fun rollsOn(o: On) {
+        val ready = ahead?.takeIf { it.of === o && it.session != null }
+        val after = o.live?.after
+        when {
+            ready != null -> {
+                ahead = null
+                ready.leaving?.cancel()
+                val last = telling.tell(o, last = true)
+                val gone = o.session.id
+                scope.launch { house.end(gone, last.beat) } // it was opened beside this one, and not in its place
+                o.over = true
+                took(Opening(ready.want.copy(since = clock.now), Tuning(stage = "picture", since = clock.now, again = true, quiet = true)), ready.session!!)
+            }
+            after != null -> open(Want(after.target, o.card, o.want.by, again = true, acted = o.acted, private = o.private, since = clock.now))
+            o.session.next != null -> o.session.next!!.let { open(Want(it.play ?: Target(it.key), it, again = true, acted = o.acted, private = o.private, since = clock.now)) }
+            else -> live(o)
+        }
+    }
+
+    /** Somebody went elsewhere, or back: what was opened for the end of this is not wanted. */
+    private fun dropAhead() {
+        val a = ahead ?: return
+        ahead = null
+        a.leaving?.cancel()
+        a.session?.let { ends(it) } // when its answer is still to come, that ends it
+    }
+
+    private fun ends(s: Session) {
+        scope.launch { house.end(s.id, null) }
+    }
+
+    /** Nobody sees it yet, and it is held for the end of what is on: it says so, or it would be let go of while somebody has paused there. */
+    private fun waitsBeside() {
+        val a = ahead ?: return
+        val s = a.session ?: return
+        scope.launch {
+            val answer = house.beat(s.id, Beat(++a.beats, a.of.live?.ends?.toDouble() ?: 0.0, "buffering", 0.0, 0.0, 0, key = s.key))
+            if ((answer as? Good)?.value?.ok != false) return@launch
+            a.session = null // it is over there, and is asked for in the ordinary way when the time has come
+            a.no = true
+        }
     }
 
     // ================ what the house says ================
@@ -1370,11 +1615,11 @@ class Tuner(
             return
         }
         val title = if (s.title.endsWith(".")) s.title else s.title + "."
-        if (s.lost && question == null && o.growing) return fail(Trouble("provider", title, o.card), Want(was.target, o.card, runsOn = true, since = 0))
+        if (s.lost && question == null && o.growing) return fail(Trouble("provider", title, o.card), Want(was.target, o.card, runsOn = true, private = o.private, since = 0))
         val card = s.resume ?: o.card.at(was.target)
         val t = Trouble("stopped", if (s.saved && !title.contains("saved")) "$title Your place is saved." else title, card, s.options)
         // Under a question it stays open: the answer decides what comes on.
-        standsUnder(if (question != null) null else Failure(t, Want(card.play ?: was.target, card, since = 0), back = null))
+        standsUnder(if (question != null) null else Failure(t, Want(card.play ?: was.target, card, private = o.private, since = 0), back = null))
         left = null
         remember()
     }
@@ -1439,6 +1684,7 @@ class Tuner(
     }
 
     private fun clear() {
+        dropAhead()
         settle()
         endLoss()
         been.stopCounting()
@@ -1530,6 +1776,17 @@ class Tuner(
 
         /** An archive that has sent nothing for so long has sent all it has for now: it comes in many times faster than it plays. */
         val GIVEN = 3.seconds
+
+        /** Seconds before the end of a stretch of the past at which what follows it is asked for: longer than an archive takes to begin. */
+        const val SOON = 20.0
+        const val LONG_BEFORE = 60.0
+
+        /** Seconds before the beginning of a stretch, from which on the house looks for what was before it (docs/API.md: more than 10 s). */
+        const val OVER_THE_BORDER = 12.0
+
+        /** Seconds before it, from which on the moment is waited for in which the player is given the next one, and how much earlier that is than the end: about as long as it takes to fetch its first piece. */
+        const val JUST_BEFORE = 1.6
+        const val LEAD = 0.3
 
         /** Presses this close to each other belong together. */
         val TAPS = 2.seconds

@@ -85,6 +85,8 @@ data class Known(
     val kid: Boolean = false,
     val locked: Boolean = false,
     val closed: Boolean = false,
+    /** Somebody watches privately on this screen, as the house said last. Not what. */
+    val private: Boolean = false,
     /** How often each hint was shown. */
     val hints: Map<String, Int> = emptyMap(),
     /** The version of an update that somebody has put off. */

@@ -18,6 +18,8 @@ internal class Telling(
     private val words: () -> LastWords,
     /** Writes down what the box remembers, [On.unheard] with it. */
     private val remember: () -> Unit,
+    /** Others stand beside this one, and it is the one the screen is on (Beat.front). */
+    private val leads: () -> Boolean,
     /** What the house said to a beat about what is still on. The last thing says that it did not answer before, and does again. */
     private val answered: (On, Answer<BeatReply>, Boolean) -> Unit,
 ) {
@@ -47,7 +49,7 @@ internal class Telling(
             o.paused -> "paused"
             else -> "playing"
         }
-        return o.ledger.tell(o.key, state, o.seen.copy(at = seat.placeOf(o)), o.acted, last)
+        return o.ledger.tell(o.key, state, o.seen.copy(at = seat.placeOf(o)), o.acted, last, leads())
     }
 
     /** One at a time, or a later one could overtake what an earlier one carried. Returns the one that is on its way. */
@@ -113,14 +115,14 @@ internal class Telling(
 
     /** Nobody heard this beat, or it is not known yet. If the box goes out now, it is what there is to be told. */
     private fun note(o: On, told: Ledger.Told) {
-        if (o.live != null || !o.pictured) return // a channel is on at now, and the place in a program from the past is ours to remember
+        if (o.live != null || !o.pictured || o.private) return // a channel is on at now, and the place in a program from the past is ours to remember
         o.unheard = words().write(o.session.id, told.beat, told.acted)
         remember()
     }
 
     /** Writes down the last word about a film, to be said by [LastWords]. */
     fun keepWord(o: On) {
-        if (o.live != null || !o.pictured) return
+        if (o.live != null || !o.pictured || o.private) return
         val told = tell(o, last = true)
         o.unheard = null
         words().add(o.session.id, told.beat, told.acted)
@@ -128,7 +130,7 @@ internal class Telling(
 
     /** Ends it at the server, with the last word about where they were. */
     fun end(o: On) {
-        if (o.live == null && o.pictured) {
+        if (o.live == null && o.pictured && !o.private) {
             keepWord(o)
             words().insist()
         } else {

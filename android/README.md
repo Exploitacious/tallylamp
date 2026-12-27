@@ -23,6 +23,7 @@
 | `tallylamp.core.browse` | what the pages of films, games and search go by, as rules without a screen: what the menu of every kind of thing offers (`Menus`, also for the guide), what keeps still, the next episode, a wall's filters, sentence and dial, a night of games as a board, and search from letter to letter |
 | `tallylamp.core.words` | times, days, lengths and amounts in words (`Say`), as the web app writes them |
 | `tallylamp.core.keep` | recordings: how they are shelved, what can be done with each, and times of one's own |
+| `tallylamp.core.pictures` | several pictures without their players: where they stand and what an arrow leads to (`Tiles`), what each menu offers, what can stand beside what is on, when this box cannot keep up (`Strain`), and the last set |
 | `tallylamp.core.remind`, `locks` | when a reminder's card is due and whether the channel may change by itself; what stands before the settings, by what the house says of its locks |
 | `tallylamp.core.guide` | the guide without its drawing: the cursor, what is in sight, the pages that are here and those that are asked for (`GuideGrid` puts them together), groups, marks, what OK and Left come to, the copy on the box |
 | `tallylamp.core.keys`, `display` | what a key means, which mode a television should be in |
@@ -116,6 +117,12 @@ What it takes care of, each with a test of that name in `core/src/test/kotlin/ta
 - **Numbers.** `toNumber` sends a typed number somewhere else than to its channel, as the guide does. All of number entry is `digit`, `take`, `eraseDigit` and `state.typed`, which shows what the digits can become. Whoever reads the keys only says which digit was pressed.
 - **The channel before, and recent ones.** A channel counts after half a minute. One that was picked, and not passed, is worth going back to at once. The way back never
   leads to where they are: after a look at the next channel it is the one before both.
+- **On through the archive.** What follows a stretch of the past (`LiveInfo.after`) is opened beside it 20 s before its end and taken over just before, so nobody waits at the border (`onward`). Whoever pauses or goes back there does not want it, and
+  it is let go of.
+- **Privately.** While `TuneSettings.private` is on, or what plays is private, the box's memory stays as it was before; afterwards the previous channel, the recent ones and the last are those again. A reconnect stays private.
+- **Beside others.** With `beside` a tuner is one of several of a screen: it says whose neighbor it is, and which one the screen is on (`PlayRequest.front`). `lifts` and `puts` move a running session from one to another, with its place, its count of beats and
+  what somebody did; the house hears nothing of it.
+- **Another app.** `handOut` ends what is on with its last word and gives the session with the address for the other one; no beat is sent for that.
 - **Being stopped, and other people.** What somebody stopped stays stopped. A question lies over what is on, which goes on. Ending the picture of somebody
   who cannot be asked takes two presses.
 - **A network that goes.** It is said, tried again by itself, and a channel comes back live. No picture stands still without a pause or a word. What somebody does meanwhile (pause, go somewhere) holds when it is back.

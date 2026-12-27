@@ -63,9 +63,9 @@ internal class Ledger(private val clock: TuneClock) {
     /**
      * [last]: the last word about this session, which has to count also when the server has long let go of it (Beat.late). It says then
      * when somebody last did something here, [acted], although that was heard. And it carries what the beat before it did, when that has no
-     * answer yet: there is nobody who could say it again.
+     * answer yet: there is nobody who could say it again. [front]: of several pictures of the screen it is the large one.
      */
-    fun tell(key: String, state: String, place: PlayerPlace, acted: Long?, last: Boolean = false): Told {
+    fun tell(key: String, state: String, place: PlayerPlace, acted: Long?, last: Boolean = false, front: Boolean = false): Told {
         if (last) sent?.lost()
         val since = did?.at ?: acted
         val beat = Beat(
@@ -81,6 +81,7 @@ internal class Ledger(private val clock: TuneClock) {
             late = if (last) ago(0) else 0.0,
             key = key,
             chose = chose,
+            front = front,
         )
         watched = 0.0
         touched = false

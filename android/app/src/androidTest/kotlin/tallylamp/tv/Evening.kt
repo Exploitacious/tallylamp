@@ -90,6 +90,22 @@ object Evening {
         android.os.SystemClock.sleep(200) // the keys are the picture's again with the next frame, which on a busy machine is a while
     }
 
+    /** Presses a round button over the picture, as somebody does who looks where the ring is after each press: on a busy machine a press takes a while. */
+    fun button(id: String) {
+        alone()
+        Hands.hold(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+        Hands.until("the buttons") { tv.watch.over.row == tallylamp.core.watch.BarRow.BUTTONS && tv.watch.over.shows == tallylamp.core.watch.Shows.BAR }
+        val at = Hands.onMain { tv.watch.buttons(state).indexOfFirst { it.id == id } }
+        assertTrue("$id is there", at >= 0)
+        for (n in 0..at) {
+            val here = Hands.onMain { tv.watch.over.at() }
+            if (here == at) break
+            Hands.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+            Hands.until("the next button") { tv.watch.over.at() != here }
+        }
+        Hands.press(KEYCODE_DPAD_CENTER)
+    }
+
     /** The picture alone, without waiting for the banner to leave. */
     fun alone() = Hands.onMain { tv.watch.gone() }
 

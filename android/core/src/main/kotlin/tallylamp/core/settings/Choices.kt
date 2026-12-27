@@ -49,6 +49,12 @@ enum class Elsewhere(override val id: String, override val label: String) : Name
     ALWAYS("always", "For everything"),
 }
 
+/** Which of several pictures is heard. */
+enum class SoundGoes(override val id: String, override val label: String) : Named {
+    WITH_RING("ring", "From the one that has the ring"),
+    STAYS("stays", "From the one it was given to"),
+}
+
 enum class FirstOk(override val id: String, override val label: String) : Named {
     WINDOW("window", "Plays it in the small picture, again for the full screen"),
     FULL("full", "Goes to the full screen"),
@@ -155,6 +161,9 @@ enum class MenuButton(override val id: String, override val label: String) : Nam
     SLEEP("sleep", "Sleep timer"),
     MULTIVIEW("multiview", "Several pictures"),
     CORNER("corner", "Corner picture"),
+    OVER_APPS("over-apps", "Keep it over other apps"),
+    ELSEWHERE("elsewhere", "Play in another app"),
+    PRIVATE("private", "Watch privately"),
     SCREENS("screens", "Screens"),
     FACTS("facts", "Facts"),
     RECORDINGS("recordings", "Recordings"),

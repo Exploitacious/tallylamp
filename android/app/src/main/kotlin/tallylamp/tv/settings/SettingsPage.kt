@@ -320,7 +320,7 @@ private fun <T : Any> opens(of: Setting<T>, desk: Desk) {
         }
         is Kind.Number -> {
             @Suppress("UNCHECKED_CAST") val it = of as Setting<Int>
-            if (k.offered.size <= 8) desk.inside(of.id) { Choose(it.label, k.offered, { s -> s[it] }, k::say, desk, stays) { n -> tv.settings.choose(it, n) } }
+            if (k.offered.size <= 8 || !k.isScale) desk.inside(of.id) { Choose(it.label, k.offered, { s -> s[it] }, k::say, desk, stays) { n -> tv.settings.choose(it, n) } }
             else desk.inside(of.id) { Dial(it.label, k, { s -> s[it] }, it.default, desk) { n -> tv.settings.choose(it, n) } }
         }
         else -> if (of.id == All.ThisTv.channel.id) startChannel(tv)

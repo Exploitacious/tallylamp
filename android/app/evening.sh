@@ -10,11 +10,12 @@
 #   app/evening.sh -l                                           the lock on the settings, over a process that is ended while it stands there, with a network and without one
 #   app/evening.sh -m 60 tallylamp.tv.HourTest                  an hour of going around, with the memory of the app in the log (tag Hour)
 #   app/evening.sh -m 30 -S 7 tallylamp.tv.RandomKeysTest      any key at any moment for half an hour, and the same ones again with the same seed; the log has them (tag Keys)
+#   app/evening.sh -w tallylamp.tv.AfterPrivateTest tallylamp.tv.WatchPrivatelyTest   and one more after them, in a process of its own: what the last ones left on the box is there
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" seed="" adult=""
-while getopts s:o:p:u:b:c:m:S:rla o; do case $o in a) adult=-adult-groups ;; l) locks=1 ;; S) seed=$OPTARG ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" seed="" adult="" next=""
+while getopts s:o:p:u:b:c:m:S:w:rla o; do case $o in w) next=$OPTARG ;; a) adult=-adult-groups ;; l) locks=1 ;; S) seed=$OPTARG ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -58,6 +59,7 @@ morning=""
 [ -z "$locks" ] || tests=tallylamp.tv.DoorTest#a_locks
 [ -n "$tests" ] || { tests=tallylamp.tv.EveningTest; morning=tallylamp.tv.MorningTest; }
 run() { "${adb[@]}" shell am instrument -w -e class "${tests// /,}" -e house "http://10.0.2.2:$port" -e minutes "$minutes" ${seed:+-e seed "$seed"} $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/said"; }
+[ -z "$next" ] || morning=$next
 run
 if [ -n "$morning" ]; then # each run is a process of its own, and what the last one left on the box is there
 	grep -q '^OK (' "$work/said"

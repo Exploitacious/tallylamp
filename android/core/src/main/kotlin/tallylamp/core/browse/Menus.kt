@@ -15,13 +15,22 @@ enum class Do {
 
     // Of a channel.
     STAR, NAME, NUMBER, LOGO, SHIFT, LOCK, MOVE, PROGRAMS, LISTS, VERSIONS, LISTINGS, REMIND_AT, START, HIDE,
+
+    // Of whatever plays: beside what is on, and in another app of the box.
+    BESIDE, ELSEWHERE,
 }
 
 /** One line of the menu. [on]: it is so already, and pressing takes it back. [arg]: which feed, or which team. */
 data class Entry(val does: Do, val label: String, val note: String = "", val on: Boolean = false, val arg: String = "")
 
 /** What a person can do here: a child records nothing and leaves the house as it is, and a house may have no room for recordings. */
-data class May(val record: Boolean = true, val grown: Boolean = true)
+data class May(
+    val record: Boolean = true, val grown: Boolean = true,
+    /** Something is on, and this can stand beside it as things are (tallylamp.core.pictures.standsBeside). */
+    val beside: Boolean = false,
+    /** The box has another app that plays, and somebody wants it in the menus. */
+    val elsewhere: Boolean = false,
+)
 
 /** How things stand with a program on this TV. [kept]: it can be played from its start. [here]: it is on the glass, as it comes in. [title]: what the library has of it. */
 data class ProgramNow(
@@ -62,16 +71,22 @@ object Menus {
                 if (!on && c.starts > now) remind(reminded) else null,
                 if (may.record) Entry(Do.RECORD, "Record") else null,
                 if (!on) Entry(Do.ANYWAY, "Tune anyway", "It may be dark until it starts") else null,
-            )
+            ) + (if (on) other(may) else emptyList())
         }
         "person" -> listOf(Entry(Do.SEARCH, "Movies and shows with them"))
         "recording" -> listOfNotNull(
             Entry(Do.PLAY, if (c.progress != null) "Resume" else "Play"),
             Entry(Do.RESTART, "Start over").takeIf { c.progress != null },
             seen(c, m),
-        )
-        else -> title(c, m)
+        ) + other(may)
+        else -> title(c, m, may)
     }
+
+    /** What else can be done with something that plays now. */
+    fun other(may: May): List<Entry> = listOfNotNull(
+        Entry(Do.BESIDE, "Put it beside what is on", "As a second picture").takeIf { may.beside },
+        Entry(Do.ELSEWHERE, "Play in another app").takeIf { may.elsewhere },
+    )
 
     private fun remind(told: Boolean, before: Int? = null) =
         if (told) Entry(Do.REMIND, "Don't remind me", on = true) else Entry(Do.REMIND, "Remind me", when (before) { null -> ""; 0 -> "As it begins"; else -> "$before min before" })
@@ -103,6 +118,7 @@ object Menus {
                 add(list(m.listed(t), named))
                 add(Entry(Do.OPEN, "In the library", listOf(t.title, if (t.year > 0) "${t.year}" else "").filter { it.isNotEmpty() }.joinToString(", ")))
             }
+            if (on || p.kept) addAll(other(may))
             if (!inGuide) add(Entry(Do.IN_GUIDE, "Show it in the guide"))
             if (about) add(Entry(Do.ABOUT, "About this program"))
         }
@@ -128,7 +144,7 @@ object Menus {
 
     private fun list(on: Boolean, name: String = "") = if (on) Entry(Do.LIST, "Take off my list", name, on = true) else Entry(Do.LIST, "Add to my list", name)
 
-    private fun title(c: Card, m: Marked): List<Entry> {
+    private fun title(c: Card, m: Marked, may: May): List<Entry> {
         val going = c.progress != null
         return listOfNotNull(
             Entry(Do.PLAY, if (going) "Resume" else if (c.kind == "show") "Play the next episode" else "Play"),
@@ -137,7 +153,7 @@ object Menus {
             list(m.listed(c)),
             seen(c, m),
             Entry(Do.FORGET, "Take out of Continue watching").takeIf { going },
-        ) + taste(c, m)
+        ) + other(may) + taste(c, m)
     }
 
     private fun seen(c: Card, m: Marked) = m.seen(c).let { Entry(Do.SEEN, if (it) "Mark as not watched" else "Mark as watched", on = it) }

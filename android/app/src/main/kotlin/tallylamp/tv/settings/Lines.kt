@@ -13,6 +13,7 @@ import tallylamp.core.settings.Setting
 import tallylamp.core.settings.Settings
 import tallylamp.core.settings.Then
 import tallylamp.core.wire.Prefs
+import tallylamp.core.settings.OWN
 import tallylamp.core.settings.isIdle
 import tallylamp.tv.kit.Icon
 
@@ -68,7 +69,7 @@ private val NEEDS: Map<String, (Settings) -> Boolean> = mapOf(
 /** Where a list of this screen's settings begins something new, by the first one under each name. */
 private val HEADS = mapOf(
     All.ThisTv.opens.id to "Start", All.ThisTv.twice.id to "Leaving", All.ThisTv.updates.id to "Updates and hints",
-    All.Picture.shape.id to "Picture", All.Picture.matchFilms.id to "Match the television", All.Picture.soundWay.id to "Sound", All.Picture.captions.id to "Subtitles", All.Picture.memory.id to "Playing",
+    All.Picture.shape.id to "Picture", All.Picture.matchFilms.id to "Match the television", All.Picture.soundWay.id to "Sound", All.Picture.captions.id to "Subtitles", All.Picture.memory.id to "Playing", All.Picture.besideSound.id to "Several pictures",
     All.Remote.upIsNext.id to "Channels", All.Remote.hold.id to "Keys", All.Remote.sides.id to "Skipping",
     All.Banner.onChange.id to "Banner", All.Banner.panel.id to "Bar and recent channels", All.Banner.listForm.id to "Channel list", All.Banner.corner.id to "Clock",
     All.Recordings.ask.id to "Recordings", All.Recordings.before.id to "Reminders",
@@ -76,7 +77,7 @@ private val HEADS = mapOf(
 
 /** What a page has of [group] from the model, in its order: what something reads, and what means something now. */
 internal fun linesOf(group: Group, s: Settings, leaveOut: Set<String> = emptySet()): List<Line> = buildList {
-    for (it in All.screen.filter { it.group == group && !it.isIdle }) {
+    for (it in All.screen.filter { it.group == group && !it.isIdle && it.id !in OWN }) {
         HEADS[it.id]?.let { name -> add(Line.Head(name)) }
         if (it.id !in leaveOut && NEEDS[it.id]?.invoke(s) != false) add(Line.Screen(it))
     }

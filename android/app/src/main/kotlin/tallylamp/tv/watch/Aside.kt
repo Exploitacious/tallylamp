@@ -104,6 +104,7 @@ internal fun BoxScope.CornerClock() {
         Modifier.align(side).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).background(look.tones.over.copy(alpha = solid), RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s12, vertical = look.space.s4),
         Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically,
     ) {
+        PrivateMark()
         // Without glass behind it, it is read by its shadow.
         val shadow = if (solid < 0.6f) Shadow(look.tones.plateDark, blurRadius = 10f) else null
         if (settings[All.Banner.cornerDate]) Words(times.shortDate(now), style = look.type.label.copy(shadow = shadow), color = look.tones.overInk2)

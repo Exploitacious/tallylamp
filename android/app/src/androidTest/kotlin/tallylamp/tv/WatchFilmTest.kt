@@ -156,7 +156,7 @@ class WatchFilmTest {
 
         Hands.onMain { Evening.hub.tuner.seek(state.session!!.credits - 1) }
         Hands.until("the card again") { desk.after is After.Offer }
-        Hands.until("and after ten seconds the next one begins", 25_000) { state.session?.key != second && state.session?.kind == "episode" }
+        Hands.until("and after twelve seconds the next one begins", 25_000) { state.session?.key != second && state.session?.kind == "episode" }
     }
 
     @Test

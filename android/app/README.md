@@ -16,6 +16,8 @@
 | `locks` | whatever waits for a grown-up's PIN: the one pad (`LockDesk`, `tv.locks`), a locked channel in passing, and the page before a TV that asks for a PIN when the app opens |
 | `change` | what a grown-up changes about channels and groups with the remote: one small sheet for each thing, many at once, and `Changes`, which tells the house and knows the way back |
 | `remind` | reminders: the box's alarms, the card, the same card over another app |
+| `pictures` | the pictures beside the large one: small in a corner, or up to four on a page |
+| `outside` | other apps of the box that play |
 | `watch`, `guide`, `home`, `titles`, `search`, `library`, `recordings`, `settings`, `people` | the pages, each in a package of its own |
 
 `MainActivity` has the window and the surface and nothing that has to outlive them.
@@ -108,6 +110,28 @@ one. A slot goes with its page.
 `watch/WatchDesk` holds everything that lies over the picture and says what each key does there; there is one for as long as the process lives (`tv.watch`), and the page only draws it. Its rules without Android are
 in `core/watch`. The bar has a focus of its own and not Compose's: a press is a new value of `Over`, so it is answered before anything is drawn, and can be tried on the JVM.
 
+## Several pictures
+
+`tv.pictures` (`pictures/PicturesDesk`) has all pictures of the screen. The first is always the app's own: `hub.tuner` and `tv.player`, which the bar, the guide, a phone and the box's media keys are about. Each other one
+(`SecondPicture`) has a `Tuner`, a `BoxPlayer` and a `TvPlayer(pane = true)` of its own, and a surface over the large one's.
+
+- **One session is never two.** When a small one becomes the large one, the sessions change tuners (`Tuner.lifts`, `puts`) and nothing is asked of the house: the app's own player takes over first, while the other still plays, so nothing is dark. A
+  test that swaps has to wait for both.
+- **What nobody sees stands still** (`Tuner.rests`, `wakesUp`), holds its place, and goes after five minutes. `PicturesDesk.settles` says who is seen; it is asked with every change of page.
+- **What can be added is what the house names** (`GET /api/play/{id}/beside`): `tv.pictures.can(card)` is null for everything else, and then no menu has the line for it. `tv.pictures.add(card)` puts it there.
+- **A second one that does not keep up goes** (`core/pictures/Strain`), and so does one that makes the first one stutter. An emulator decodes without a chip: tests turn that off with `desk.strict = false`.
+- **The set is kept** in this screen's settings (`beside.last`) unless something of it was private.
+
+## Privately
+
+`hub.isPrivate` is the house's word and never a guess: the mark is there when the house has said yes. `TunerState.private` says it of what is on, which stays private when the switch is turned off meanwhile. **Whoever writes down what somebody watches,
+on the box or in the box's own lists, asks one of the two first.** The tuner keeps its memory as it was before (`Tuner.remember`), the box's media session has no title, and `left.json` is not written.
+
+## Another app plays it
+
+`tv.outside.asks(target, card)` lists the apps that take a video from the network and says what is left behind; `takes` is asked before anything is played, for whoever wants some things there always. The app of the device tests has a player for this
+in its own package (`androidTest/java`), which fetches what it is given with nothing but the address.
+
 ## One way to do one thing
 
 What can be done with something is written once, so that it is called the same and does the same wherever it is met:
@@ -191,6 +215,9 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.BrowseTest  # home, m
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LongWallTest      # a wall as long as a real provider's, with frame times and memory in the log (tag LongWall)
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.RecordingsOnTvTest,tallylamp.tv.SettingsOnTvTest,tallylamp.tv.RemindersOnTvTest,tallylamp.tv.LifeTest
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.pictures.PicturesOnTvTest,tallylamp.tv.outside.OutsideOnTvTest,tallylamp.tv.OnAndOnTest   # several pictures, another app, the archive across programs, over other apps
+app/evening.sh -s emulator-5554 -w tallylamp.tv.AfterPrivateTest tallylamp.tv.WatchPrivatelyTest   # privately, and what a new start knows of it
+app/evening.sh -s emulator-5554 tallylamp.tv.StillThereTest            # a quarter of an hour without a key, in real time
 app/evening.sh -s emulator-5554 tallylamp.tv.HoldsTest                 # the gate, the windows, Undo and the line, whatever else happens on the box
 app/evening.sh -s emulator-5554 tallylamp.tv.ChildTest                 # a child and a grown-up on one TV; alone, because it leaves a child in the house
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LargeGroupTest    # the arrows in a group of thousands

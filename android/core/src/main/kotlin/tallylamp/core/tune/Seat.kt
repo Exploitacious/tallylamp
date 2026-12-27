@@ -70,9 +70,9 @@ internal class Seat(private val clock: TuneClock, private val time: HouseTime, p
 
     fun atEdge(o: On) = o.growing && edge(o) - (o.aim ?: o.seen.at) < o.lag + 10
 
-    /** Where they are now, or where they are going. */
-    fun placeOf(o: On): Double {
-        if (o.pictured) where()?.let { o.seen = it.copy(at = o.aim ?: it.at) }
+    /** Where they are now, or where they are going. Without the [player] it is what was seen of it last: it may have something else by now. */
+    fun placeOf(o: On, player: Boolean = true): Double {
+        if (o.pictured && player) where()?.let { o.seen = it.copy(at = o.aim ?: it.at) }
         return o.aim ?: o.seen.at
     }
 

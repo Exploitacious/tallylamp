@@ -411,8 +411,7 @@ private fun ButtonsSheet() {
     val settings by tv.settings.state.collectAsState()
     val off = settings[All.Banner.buttonsOff]
     SideSheet("Buttons in the bar", "Those that are off are left out.") {
-        // ponytail: the button for several pictures is not offered until there is a page for them (WatchDesk.buttons).
-        ordered(settings[All.Banner.buttons]).filter { it != MenuButton.MULTIVIEW }.forEachIndexed { i, b ->
+        ordered(settings[All.Banner.buttons]).forEachIndexed { i, b ->
             SwitchRow(b.label, b.id !in off, { on -> tv.settings.choose(All.Banner.buttonsOff, if (on) off - b.id else off + b.id) }, Modifier.focusName("button/${b.id}", begins = i == 0))
         }
     }

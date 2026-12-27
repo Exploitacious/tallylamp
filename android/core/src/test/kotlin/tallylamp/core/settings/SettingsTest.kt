@@ -153,4 +153,16 @@ class SettingsTest {
     }
 
     private fun <T : Any> same(p: PersonSetting<T>, prefs: tallylamp.core.wire.Prefs) = assertEquals("$p changes something by being shown", prefs, p.set(prefs, p.get(prefs)))
+
+    @Test
+    fun `fifteen minutes stand between never and one hour, and no number means something nobody offered`() {
+        val k = All.ThisTv.still.kind as Kind.Number
+        assertEquals("After 15 minutes", k.say(15))
+        assertEquals("After 1 hour", k.say(1))
+        assertEquals("one step on from half an hour", 1, k.beside(30, 1))
+        assertEquals("and back", 30, k.beside(1, -1))
+        assertEquals(8, k.beside(8, 1))
+        assertNull(k.read(JsonPrimitive(12)))
+        assertEquals("steps of a scale take what lies between them", 7, (All.Banner.seconds.kind as Kind.Number).read(JsonPrimitive(7)))
+    }
 }

@@ -181,7 +181,7 @@ class KeyMapTest {
             time.earlier time.later time.day-back time.day-ahead time.now page.up page.down group.next group.before
             player.return
             play.toggle play.stop play.restart play.live play.back play.ahead play.speed play.elsewhere
-            captions.toggle audio.tracks audio.delay picture.shape picture.corner stats.toggle sleep.timer
+            captions.toggle audio.tracks audio.delay picture.shape picture.corner picture.over-apps play.private stats.toggle sleep.timer
             multiview.open record.toggle remind.toggle
             volume.up volume.down volume.mute
             open.search open.home open.sections open.settings open.recordings open.movies open.shows app.exit nothing

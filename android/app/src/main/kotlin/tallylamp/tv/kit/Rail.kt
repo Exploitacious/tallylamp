@@ -42,7 +42,7 @@ class Place(val id: String, val name: String, val icon: Icon, val onPress: () ->
  * beside it moves.
  */
 @Composable
-fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person: Profile? = null, onPerson: () -> Unit = {}, lamp: LampState = LampState.UNKNOWN, lampSays: String = "", onLamp: () -> Unit = {}, /** Back, for a page that has more beside the menu than focus. */ onBack: (() -> Unit)? = null, /** OK on the page they are on, the same. */ onHere: (() -> Unit)? = null) {
+fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person: Profile? = null, onPerson: () -> Unit = {}, lamp: LampState = LampState.UNKNOWN, lampSays: String = "", onLamp: () -> Unit = {}, /** Back, for a page that has more beside the menu than focus. */ onBack: (() -> Unit)? = null, /** OK on the page they are on, the same. */ onHere: (() -> Unit)? = null, /** Something that holds on every page while it does, over the lamp: its sign, its words and what OK does. */ holds: Place? = null) {
     val space = look.space
     val tones = look.tones
     var open by remember { mutableStateOf(false) }
@@ -73,6 +73,7 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
         if (person != null) RailRow(person.name, open, onPerson, "person", at == "people", if (at == "people") here else null) { Face(person, 26.dp) }
         for (p in places) RailRow(p.name, open, if (p.id == at) ({ onHere?.invoke() ?: leaves() }) else p.onPress, p.id, p.id == at, if (p.id == at) here else null) { ink -> Drawing(p.icon, size = 20.dp, color = ink) }
         Box(Modifier.weight(1f))
+        if (holds != null) RailRow(holds.name, open, holds.onPress, holds.id, false, null, lines = 2) { ink -> Drawing(holds.icon, size = 18.dp, color = ink) }
         if (lampSays.isNotEmpty() || lamp != LampState.UNKNOWN) RailRow(lampSays.ifEmpty { if (lamp == LampState.FREE) "The line is free" else "" }, open, onLamp, "lamp", false, null, lines = 2) { Lamp(lamp) }
     }
 }

@@ -33,6 +33,8 @@ internal data class Want(
     /** When somebody last did something about its place on this screen, by [TuneClock.now]: a press is that itself. Null: see [from], or nobody knows. */
     val acted: Long? = null,
     val say: String = "",
+    /** Nothing of it is written down, here or in the house (PlayRequest.private). */
+    val private: Boolean = false,
     val since: Long,
 ) {
     /** The same once more, by itself. */
@@ -45,7 +47,7 @@ internal class Opening(var want: Want, var tuning: Tuning, val last: Ledger.Told
 }
 
 /** What the server has given us, and the player has. */
-internal class On(val media: Long, var session: Session, val want: Want, clock: TuneClock, var tuning: Tuning?) {
+internal class On(var media: Long, var session: Session, var want: Want, clock: TuneClock, var tuning: Tuning?) {
     val ledger = Ledger(clock)
     val key = session.key.ifEmpty { want.target.key }
     val card = session.card
@@ -55,6 +57,9 @@ internal class On(val media: Long, var session: Session, val want: Want, clock: 
     var dry = false // and since then it has said that there was nothing
     var film: FilmStatus? = null
     val growing get() = live.let { it != null && it.ends == 0L }
+
+    /** What somebody watches privately leaves nothing on this box either. It stays so when they turn that off meanwhile. */
+    var private = session.private || want.private
 
     /** It comes out of the provider's archive, although the program is still on. The newest picture is not in it, however far it has come in. */
     val archive get() = growing && live!!.now > 0
@@ -110,6 +115,25 @@ internal class On(val media: Long, var session: Session, val want: Want, clock: 
         /** Where it begins, in the server's time. */
         fun goal(s: Session): Double = s.live?.let { it.edge - s.start } ?: s.start
     }
+}
+
+/**
+ * What comes after a stretch of the past, opened a little before that one is over, beside it (PlayRequest.beside): then nobody waits at the border. [session] is there once the house has answered; [no]: it said no,
+ * and is asked in the ordinary way when the time has come.
+ */
+internal class Ahead(val of: On, val want: Want) {
+    var job: Job? = null
+    var session: Session? = null
+    var no = false
+    var beats = 0
+    var leaving: Job? = null
+}
+
+/** What is on, taken out of one picture of the screen to go on in another ([Tuner.lifts], [Tuner.puts]). */
+class Lifted internal constructor(internal val on: On) {
+    val card: Card get() = on.card
+    val session: Session get() = on.session
+    val paused: Boolean get() = on.paused
 }
 
 /** Nobody answers. [answered]: they do again, and the rest is an ordinary tune. */

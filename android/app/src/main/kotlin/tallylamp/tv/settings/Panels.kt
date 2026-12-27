@@ -311,13 +311,13 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
 @Composable
 private fun banner(s: Settings, desk: Desk): List<Line> {
     val tv = desk.tv
-    val all = ordered(s[All.Banner.buttons]).filter { it != MenuButton.MULTIVIEW } // ponytail: nothing shows several pictures yet, see WatchDesk.buttons
+    val all = ordered(s[All.Banner.buttons])
     val own = linesOf(Group.BANNER, s, leaveOut = setOf(All.Banner.buttons.id, All.Banner.buttonsOff.id))
     val at = own.indexOfFirst { it.id == All.Banner.listForm.id }.let { if (it < 0) own.size else it }
     val buttons = Line.Does(BUTTONS, "Buttons in the bar", "${all.count { it.id !in s[All.Banner.buttonsOff] }} of ${all.size}", about = "Hold OK over the picture, or press Down in the bar, to get to them. Here they are taken in and out and put in order.", icon = Icon.MORE) {
         desk.inside(BUTTONS) {
             val now by tv.settings.state.collectAsState()
-            Ordered("Buttons in the bar", ordered(now[All.Banner.buttons]).filter { it != MenuButton.MULTIVIEW }.map { it.id to it.label }, { it !in now[All.Banner.buttonsOff] }, { id -> tv.settings.choose(All.Banner.buttonsOff, now[All.Banner.buttonsOff].let { if (id in it) it - id else it + id }) }) {
+            Ordered("Buttons in the bar", ordered(now[All.Banner.buttons]).map { it.id to it.label }, { it !in now[All.Banner.buttonsOff] }, { id -> tv.settings.choose(All.Banner.buttonsOff, now[All.Banner.buttonsOff].let { if (id in it) it - id else it + id }) }) {
                 tv.settings.choose(All.Banner.buttons, it)
             }
         }

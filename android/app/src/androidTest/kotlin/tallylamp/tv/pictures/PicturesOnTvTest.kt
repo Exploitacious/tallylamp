@@ -1,0 +1,345 @@
+package tallylamp.tv.pictures
+
+import android.view.KeyEvent.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runners.MethodSorters
+import tallylamp.core.house.Good
+import tallylamp.core.pages.Page
+import tallylamp.core.settings.All
+import tallylamp.core.settings.Corner
+import tallylamp.core.tune.Phase
+import tallylamp.core.watch.BarRow
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.Target
+import tallylamp.tv.Evening
+import tallylamp.tv.Hands
+
+/** A second picture with the remote: small in a corner, changed with the large one, and up to four beside each other (app/evening.sh tallylamp.tv.pictures.PicturesOnTvTest). */
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class PicturesOnTvTest {
+    private val tv = Evening.tv
+    private val desk get() = tv.pictures
+    private val state get() = Evening.state
+    private val a by lazy { Evening.channels[0] }
+    private val b by lazy { Evening.channels[1] }
+
+    @get:Rule
+    val sees = Hands.WhenItFails()
+
+    @Before
+    fun begins() {
+        Evening.begins()
+        Hands.onMain {
+            desk.strict = false // no emulator has a chip for this
+            desk.closes()
+        }
+        films // before anything has the line
+    }
+
+    private fun line(): String? = (runBlocking { Evening.phone.line() } as Good).value.card?.key
+
+    private fun plays(p: Picture) = p.state.phase == Phase.PLAYING && p.player.state.value.picture.shown > 5
+
+    /** What the ring is around says so first, and more after it. */
+    private fun ringOn(what: String) = Hands.eventually("the ring on $what, and not on \"${Hands.focused}\"", 5000) { Hands.focused.startsWith(what) }
+
+    private fun button(id: String) {
+        if (Hands.onMain { desk.entered }) Hands.press(KEYCODE_BACK)
+        Evening.button(id)
+    }
+
+    /** The movies of the demo are three minutes long, and on a busy machine one may be over by now. */
+    private fun stands(p: Picture) = p.state.paused || p.state.phase == Phase.ENDED
+
+    private fun small(film: Card = films[0]) {
+        Evening.watch(a)
+        Hands.until("the house has said what can stand beside") { desk.can(film) != null }
+        Hands.onMain { desk.add(film) }
+        Hands.until("the small one plays") { desk.small?.let(::plays) == true }
+    }
+
+    @Test
+    fun a_aSmallPictureFromTheButtons() {
+        Evening.watch(a)
+        button("corner")
+        Hands.sees("Movies and episodes")
+        Hands.sees(films[0].title)
+        Hands.shot("p01-what-can-stand-beside")
+        Hands.walk(KEYCODE_DPAD_DOWN, films[0].title)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the small one plays, and the large one goes on") { desk.small?.let(::plays) == true && state.phase == Phase.PLAYING && state.card?.key == a.key }
+        Hands.shot("p02-small-picture")
+        assertEquals("the line is the channel's", a.key, line())
+        assertTrue("the large one is heard", tv.player.glass!!.loud && !desk.small!!.glass.loud)
+        Thread.sleep(4500)
+        Hands.shot("p03-small-picture-alone")
+
+        // The arrows are the large one's: none of them gets into it by accident.
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.shot("p04-under-the-bar")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        assertEquals(BarRow.BUTTONS, tv.watch.over.row)
+        assertFalse(desk.entered)
+        Hands.press(KEYCODE_DPAD_DOWN)
+        Hands.until("Down once more") { desk.entered }
+        Hands.focusOn("Small picture:")
+        Hands.shot("p05-the-ring-is-on-it")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        Hands.until("an arrow moves it") { tv.settings.now[All.Picture.besideAt] == Corner.BOTTOM_RIGHT }
+        Hands.press(KEYCODE_DPAD_LEFT)
+        Hands.until("and another") { tv.settings.now[All.Picture.besideAt] == Corner.BOTTOM_LEFT }
+        Hands.shot("p06-another-corner")
+        Hands.press(KEYCODE_BACK)
+        Hands.until("Back lets go of it") { !desk.entered }
+        assertEquals("and of nothing else", Page.Watching, tv.pages.top)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.shot("p07-above-the-bar")
+        Evening.alone()
+        Hands.press(KEYCODE_INFO)
+        Hands.shot("p08-above-the-banner")
+        Evening.alone()
+    }
+
+    @Test
+    fun b_theyChangePlaces() {
+        small()
+        val large = state.session!!.id
+        val film = desk.small!!.state.session!!.id
+        val at = Hands.onMain { desk.small!!.state.place.at }
+        val since = android.os.SystemClock.elapsedRealtime()
+        button("corner")
+        Hands.until("the button leads to the one that is there") { desk.entered }
+        val calls = Hands.onMain { desk.seconds.size }
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the movie is large") { state.session?.id == film && state.phase == Phase.PLAYING }
+        Hands.until("and the channel small, live as it was") { desk.small?.let { it.state.session?.id == large && plays(it) } == true }
+        Hands.shot("p10-changed-places")
+        assertEquals(calls, Hands.onMain { desk.seconds.size })
+        assertTrue("where it was: ${state.place.at}, and it was at $at", state.place.at in at - 2..at + 3 + (android.os.SystemClock.elapsedRealtime() - since) / 1000)
+        assertEquals("the channel still comes in", a.key, line())
+        assertTrue("the large one is heard", tv.player.glass!!.loud && !desk.small!!.glass.loud)
+        // The house knows which one the screen is on.
+        Hands.eventually("others read what is large") { (runBlocking { Evening.phone.screens() } as Good).value.any { it.playing?.key == films[0].key } }
+
+        button("corner")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees("Swap it with the large one")
+        Hands.shot("p11-its-menu")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Sound from this one")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the small one is heard, and only that") { desk.small!!.glass.loud && !tv.player.glass!!.loud }
+        Hands.shot("p12-the-small-one-is-heard")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
+        Hands.walk(KEYCODE_DPAD_DOWN, "Larger")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("larger") { tv.settings.now[All.Picture.besideLarge] }
+        Hands.shot("p13-larger")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
+        Hands.walk(KEYCODE_DPAD_DOWN, "Only this one")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the channel alone, full") { !desk.several && state.session?.id == large && state.phase == Phase.PLAYING }
+        assertTrue("and it is heard", tv.player.glass!!.loud)
+        Hands.eventually("the movie is over in the house") { (runBlocking { Evening.phone.screens() } as Good).value.any { it.playing?.key == a.key } }
+        Hands.shot("p14-only-this-one")
+    }
+
+    @Test
+    fun c_severalBesideEachOther() {
+        Evening.watch(a)
+        button("multiview")
+        Hands.sees("Add a picture")
+        Hands.shot("p20-one-and-a-place")
+        Hands.sees(films[0].title)
+        Hands.walk(KEYCODE_DPAD_DOWN, films[0].title)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("two") { desk.all.size == 2 && desk.all.all(::plays) }
+        Hands.shot("p21-two")
+        ringOn(films[0].title)
+        Hands.until("the sound is where the ring is") { desk.seconds[0].glass.loud && !tv.player.glass!!.loud }
+        Hands.press(KEYCODE_DPAD_LEFT)
+        ringOn(a.title)
+        Hands.until("and goes along with it") { !desk.seconds[0].glass.loud && tv.player.glass!!.loud }
+        Hands.press(KEYCODE_DPAD_DOWN)
+        ringOn("Add a picture")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.sees(films[1].title)
+        Hands.until("what is on already is not offered") { desk.offers!!.rows.first { it.id == "films" }.cards.map { it.key }.let { films[0].key !in it && films[1].key in it } }
+        Hands.walk(KEYCODE_DPAD_DOWN, films[1].title)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("three") { desk.all.size == 3 && desk.all.all(::plays) }
+        Hands.shot("p22-three")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees("Full screen")
+        Hands.shot("p23-menu-of-one")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Larger")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("one large, the others beside it") { desk.large === desk.all[2] }
+        Hands.shot("p24-one-large")
+
+        // One of them full, in the frame of the press, and back to all of them.
+        val third = desk.all[2].state.session!!.id
+        Hands.press(KEYCODE_DPAD_CENTER)
+        assertEquals(Page.Watching, tv.pages.top)
+        Hands.shot("p25-full-at-once")
+        Hands.until("it is what the app is about now") { state.session?.id == third && state.phase == Phase.PLAYING && desk.covers == null }
+        Hands.until("what nobody sees stands still") { desk.seconds.size == 2 && desk.seconds.all(::stands) }
+        Hands.shot("p26-full")
+        Evening.alone()
+        Hands.press(KEYCODE_BACK)
+        Hands.until("Back leads to the others") { tv.pages.top == Page.Pictures }
+        Hands.until("and they go on, each where it stood") { desk.all.all { it.state.phase in setOf(Phase.PLAYING, Phase.ENDED) } && desk.all[2].state.session?.id == third && desk.all[2].main }
+        Hands.shot("p27-back-to-all")
+
+        Hands.press(KEYCODE_BACK)
+        Hands.until("Back again: that one alone") { tv.pages.top == Page.Watching && !desk.several && state.session?.id == third }
+        Hands.sees("The other pictures are closed")
+        Hands.shot("p28-one-again")
+        Hands.eventually("the house has let them go, and the line with them") { line() == null }
+    }
+
+    @Test
+    fun d_asLastTime() {
+        small()
+        Hands.onMain { desk.add(films[1]) }
+        Hands.until("a third one opens the page of all") { tv.pages.top == Page.Pictures && desk.all.size == 3 && desk.all.all(::plays) }
+        Hands.until("the last set is known") { tv.settings.now[All.Picture.besideLast].size == 3 }
+        Hands.onMain { desk.closes() }
+        Evening.watch(b)
+        button("multiview")
+        Hands.sees("As last time")
+        Hands.shot("p30-as-last-time")
+        Hands.press(KEYCODE_DPAD_DOWN)
+        ringOn("As last time")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("all of them", 90_000) { desk.all.size == 3 && desk.all.all(::plays) }
+        assertEquals(a.key, state.session?.key)
+        Hands.until("the ring and the sound are on the first") { desk.ring == Ringed.On(0) && tv.player.glass!!.loud && desk.seconds.none { it.glass.loud } }
+        Hands.shot("p31-they-are-back")
+        // Somebody leaves the app: nothing goes on without them, and the line is free.
+        Hands.shell("input keyevent $KEYCODE_HOME")
+        Hands.until("left") { !tv.isShown }
+        assertEquals(1, desk.all.size)
+        Hands.eventually("the line is free") { line() == null }
+    }
+
+    @Test
+    fun e_fromAMenuAndWhatWouldBeRefused() {
+        Evening.watch(a)
+        Hands.until("the house has said what can stand beside") { desk.can(films[0]) != null }
+        assertNull("another channel needs the line, which this one has", Hands.onMain { desk.can(b) })
+        Hands.onMain { tv.open(Page.Title(films[0].key)) }
+        Hands.sees(films[0].title)
+        Hands.onMain { tallylamp.tv.cards.Acts(tv, Evening.hub).menu(films[0]) }
+        Hands.sees("Put it beside what is on")
+        Hands.shot("p40-in-the-menu")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Put it beside what is on")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("small, over what is on") { tv.pages.top == Page.Watching && desk.small?.let(::plays) == true }
+        // The other way round: a movie is on, nobody has the line, and a channel can come in beside it.
+        Hands.onMain { desk.closes() }
+        Hands.onMain { tv.watch(films[0]) }
+        Evening.plays("the movie", films[0].key)
+        Hands.eventually("nobody has the line") { line() == null }
+        Hands.until("a channel may come in") { desk.offers?.free == true && desk.can(b) != null }
+        button("corner")
+        Hands.sees("Channels")
+        Hands.sees("one channel can come in")
+        Hands.shot("p41-a-channel-may-come-in")
+        Hands.onMain {
+            tv.sheets.clear()
+            desk.add(b)
+        }
+        Hands.until("live in the corner of a movie") { desk.small?.let(::plays) == true && state.card?.key == films[0].key }
+        Hands.shot("p42-live-in-the-corner")
+        assertEquals(b.key, line())
+        // Then the large one wants a channel of its own, and the house has one line.
+        Hands.onMain { tv.watch(a) }
+        Evening.plays("the large one gets it", a.key)
+        Thread.sleep(6000)
+        Hands.shot("p43-the-small-one-plays-what-is-here")
+        assertEquals(a.key, line())
+    }
+
+    @Test
+    fun f_whatThisBoxCannotKeepUpWithGoes() {
+        small()
+        val p = desk.small!!
+        Hands.onMain { desk.close(p, "This box can't play both without stuttering, so the second picture is gone.") }
+        Hands.sees("so the second picture is gone")
+        Hands.shot("p50-it-says-so-and-goes")
+        assertEquals(Phase.PLAYING, state.phase)
+        assertNull(desk.small)
+        // On another page nobody sees it: it stands still there, and goes on when somebody is back.
+        small()
+        Hands.press(KEYCODE_BACK)
+        Hands.until("the guide") { tv.pages.top == Page.Guide }
+        Hands.until("it stands") { desk.seconds[0].state.paused }
+        Hands.shot("p51-the-guide-has-one-picture")
+        Hands.press(KEYCODE_BACK)
+        Hands.until("it goes on") { tv.pages.top == Page.Watching && desk.small?.state?.phase == Phase.PLAYING }
+        Hands.press(KEYCODE_MEDIA_STOP)
+        Hands.until("Stop is for the screen") { !desk.several && state.phase == Phase.IDLE }
+        Hands.eventually("and gives the line back") { line() == null }
+    }
+
+    @Test
+    fun g_somethingElseInItsPlaceAndPause() {
+        small()
+        val large = state.session!!.id
+        button("corner")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
+        Hands.walk(KEYCODE_DPAD_DOWN, "Show something else here")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Show here instead")
+        Hands.sees(films[1].title)
+        Hands.shot("p60-something-else")
+        Hands.walk(KEYCODE_DPAD_DOWN, films[1].title)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the other movie, in the same place") { desk.all.size == 2 && desk.small?.let { plays(it) && it.state.session?.key == films[1].key } == true }
+        assertEquals("the large one has not noticed", large, state.session?.id)
+        Hands.onMain { desk.beside() }
+        Hands.until("both beside each other") { tv.pages.top == Page.Pictures && desk.all.all(::plays) }
+        ringOn(films[1].title)
+        Hands.until("and the sound is where the ring is") { desk.seconds[0].glass.loud && !tv.player.glass!!.loud }
+        Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
+        Hands.until("the one with the ring stands, and the other goes on") { desk.seconds[0].state.paused && !state.paused }
+        Hands.shot("p61-one-is-paused")
+        Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
+        Hands.until("and on") { !desk.seconds[0].state.paused }
+    }
+
+    companion object {
+        /** Two movies that are all here. The provider's are small, and come in within seconds. */
+        val films: List<Card> by lazy {
+            runBlocking {
+                val all = (Evening.phone.browse("films", mapOf("sort" to "title")) as Good).value.cards.filter { "4K" !in it.badges }.take(8)
+                val here = ArrayList<Card>()
+                for (f in all) {
+                    for (i in 0 until 150) {
+                        val s = (Evening.phone.bringIn(f.key) as? Good)?.value ?: break
+                        if (s.complete) {
+                            here += f.copy(play = Target(f.key))
+                            break
+                        }
+                        delay(400)
+                    }
+                    if (here.size == 2) break
+                }
+                check(here.size == 2) { "two movies in the house, and there are ${here.map { it.title }}" }
+                here
+            }
+        }
+    }
+}
