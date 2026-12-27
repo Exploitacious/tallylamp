@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A preference changed twice keeps the later choice, also when a reload sends the two saves beside each other and the older one reaches the server last.
 - With Data saver, or with 720p or 480p chosen, a converted movie never takes more than its original. One just over 3.5 Mbps could be sent at up to 4.5.
 - The web app's tests of the PIN pad and of Home no longer ask anything of localhost:3000.
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
