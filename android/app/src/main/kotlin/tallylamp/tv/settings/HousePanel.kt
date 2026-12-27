@@ -37,6 +37,7 @@ import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.lampOf
 import tallylamp.tv.kit.ChoiceList
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.iconOf
 import tallylamp.tv.kit.Lamp
 import tallylamp.tv.kit.ListRow
@@ -190,7 +191,7 @@ private fun WhoHadIt() {
             null -> Waiting()
             is Failed -> Unavailable(l.say) { again++ }
             is Good -> {
-                if (l.value.entries.isEmpty()) Words("No streaming activity yet.", Modifier.padding(look.space.s12), color = look.tones.ink2)
+                if (l.value.entries.isEmpty()) NothingHere("No streaming activity yet.") { tv.sheets.close() }
                 l.value.entries.take(60).forEachIndexed { i, e ->
                     val time = says.day(e.at, now) + " " + if (e.until > 0) says.range(e.at, e.until) else "since ${says.clock(e.at)}"
                     val said = entrySays(time, e)

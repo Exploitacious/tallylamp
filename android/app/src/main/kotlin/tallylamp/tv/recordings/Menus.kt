@@ -21,6 +21,7 @@ import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Waiting
@@ -190,8 +191,8 @@ internal fun OtherShowings(r: Recording) {
     SideSheet("Other airings", r.card.title) {
         when (val f = found) {
             null -> Waiting("Searching the guide")
-            is Failed -> Words(f.say, style = look.type.body, color = look.tones.ink2, lines = 4)
-            is Good -> if (f.value.isEmpty()) Words("No other airings in the guide.", color = look.tones.ink2, lines = 3) else f.value.take(12).forEachIndexed { i, c ->
+            is Failed -> NothingHere(f.say) { tv.sheets.close("again") }
+            is Good -> if (f.value.isEmpty()) NothingHere("No other airings in the guide.") { tv.sheets.close("again") } else f.value.take(12).forEachIndexed { i, c ->
                 ListRow(says.time(c.starts, now), {
                     tv.sheets.close("again")
                     tv.keeping.record(c.key.substringBeforeLast('@'), c.starts, c.ends, c.title)

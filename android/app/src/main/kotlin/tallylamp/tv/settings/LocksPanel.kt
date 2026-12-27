@@ -29,6 +29,7 @@ import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
@@ -145,7 +146,7 @@ private fun LockedThings() {
     SideSheet(LOCKED_THINGS, "Press OK to unlock one, and again to lock it.") {
         val it = all ?: return@SideSheet Waiting()
         if (why.isNotEmpty()) Unavailable(why) { again++ }
-        else if (it.isEmpty()) Words("Nothing is locked. Long press OK on a channel or a group and choose Lock.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+        else if (it.isEmpty()) NothingHere("Nothing is locked. Long press OK on a channel or a group and choose Lock.") { tv.sheets.close() }
         fun turn(x: Locked) {
             val on = x.key in off
             off = if (on) off - x.key else off + x.key

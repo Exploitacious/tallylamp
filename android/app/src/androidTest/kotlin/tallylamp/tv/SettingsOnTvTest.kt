@@ -1,6 +1,7 @@
 package tallylamp.tv
 
 import android.view.KeyEvent.*
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import tallylamp.core.house.Good
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.KeyMap
@@ -481,4 +483,18 @@ class SettingsOnTvTest {
         Hands.until("Ada watches") { h.hub.boot.value?.profile?.name == "Ada" }
         h.begin() // and Sam again, for the next test
     }
+
+    /** A sheet with nothing in it to choose still has the ring somewhere, or the remote seems to have died. */
+    @Test
+    fun aSheetWithNothingToChooseCanStillBeClosed() {
+        for (x in runBlocking { (h.phone.hiddenThings() as Good).value }.let { it.groups.map { g -> g.key } + it.channels.map { c -> c.key } }) runBlocking { h.phone.hidden(x, false) }
+        open(Group.CHANNELS)
+        into(tallylamp.tv.settings.HIDDEN)
+        h.ok()
+        Hands.sees("Nothing is hidden")
+        Hands.focusOn("Close")
+        h.ok()
+        Hands.until("the sheet is gone") { !tv.sheets.any }
+    }
+
 }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.each
 import tallylamp.core.browse.ChannelNow
 import tallylamp.core.browse.Do
@@ -266,12 +267,12 @@ fun ProgramsSheet(at: Where, c: ChannelRow) {
     SideSheet(c.name, Menus.SCHEDULE) {
         when (val it = answer) {
             null -> Waiting()
-            is Failed -> Words(it.say, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
+            is Failed -> NothingHere(it.say) { at.tv.sheets.close() }
             is Good -> {
                 val row = c.copy(catchupDays = it.value.channel.catchup)
                 val all = remember(it) { it.value.schedule.filter { p -> p.e > now || row.catchupDays > 0 && p.s > now - row.catchupDays * DAY }.map(::programOf) }
                 val here = all.indexOfFirst { p -> p.stop > now }.coerceAtLeast(0)
-                if (all.isEmpty()) Words("No program information for this channel.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+                if (all.isEmpty()) NothingHere("No program information for this channel.") { at.tv.sheets.close() }
                 LazyColumn(Modifier.fillMaxWidth().height(430.dp), rememberLazyListState((here - 1).coerceAtLeast(0))) {
                     each(all, { "${it.start}" }) { i, p ->
                         val day = words.day(p.start, now)

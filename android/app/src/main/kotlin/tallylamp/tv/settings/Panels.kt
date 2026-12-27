@@ -45,6 +45,7 @@ import tallylamp.tv.guide.GuideRoom
 import tallylamp.tv.guide.OnPage
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.QuestionSheet
@@ -247,7 +248,7 @@ private fun CopyFrom() {
             is Failed -> Unavailable(f.say) { again++ }
             is Good -> {
                 val others = f.value.filter { !it.`this` }
-                if (others.isEmpty()) Words("No other TV has saved settings to copy.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+                if (others.isEmpty()) NothingHere("No other TV has saved settings to copy.") { tv.sheets.close("copy") }
                 others.forEachIndexed { i, o ->
                     ListRow(o.name, {
                         tv.scope.launch {
@@ -434,7 +435,7 @@ private fun HiddenThings() {
             is Failed -> return@SideSheet Unavailable(it.say) { again++ }
             is Good -> it.value
         }
-        if (f.groups.isEmpty() && f.channels.isEmpty()) Words("Nothing is hidden. Long press OK on a channel to hide it.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+        if (f.groups.isEmpty() && f.channels.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
         fun turn(key: String, name: String) {
             val was = shown
             val hide = key in was

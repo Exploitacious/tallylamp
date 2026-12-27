@@ -145,3 +145,10 @@ fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, /** W
         }
     }
 }
+
+/** What a sheet says that has nothing to choose, with a way out under the ring: a sheet without a place for the ring looks as if the remote had died. */
+@Composable
+fun NothingHere(say: String, close: () -> Unit) {
+    Words(say, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
+    ListRow("Close", close, Modifier.focusName("close", begins = true))
+}
