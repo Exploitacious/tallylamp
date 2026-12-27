@@ -55,7 +55,7 @@
 </script>
 
 <section>
-  <Item id="keys-programs">
+  <Item id="keys-programs" title="API access">
     <p class="t-body ink-2">
       Home Assistant and scripts can check what is playing and what is scheduled; with control access they can also
       play, stop and record. The address is <code>{address}</code>, and docs/INTEGRATIONS.md has examples.

@@ -13,18 +13,16 @@
     note?: string | undefined;
     /** Nothing in it to press. A remote still needs somewhere to stand, or it could not be read to its end. */
     read?: boolean;
-    /** Settings that have no row of their own just now and are looked for here, separated by spaces. */
-    also?: string;
     children: Snippet;
   }
-  let { id, title, note, read = false, also = '', children }: Props = $props();
+  let { id, title, note, read = false, children }: Props = $props();
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   class="item"
   data-setting={id}
-  {@attach landing(`${id} ${also}`)}
+  {@attach landing(id)}
   tabindex={read && look.tv ? -1 : undefined}
   data-item={read && look.tv ? '' : undefined}
 >

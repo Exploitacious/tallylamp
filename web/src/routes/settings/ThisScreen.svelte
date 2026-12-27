@@ -3,7 +3,8 @@
   import { stillChoices } from '../../lib/format/choices';
   import { look } from '../../lib/look.svelte';
   import { push, type Told } from '../../lib/push.svelte';
-  import { Button, Field, Select, Switch } from '../../lib/ui';
+  import { Button, Field, Row, Select, Switch } from '../../lib/ui';
+  import { shows } from './facts.svelte';
   import Item from './Item.svelte';
   import ScreenLocks from './ScreenLocks.svelte';
   import { first, trustOptions } from './trust';
@@ -89,7 +90,7 @@
         onchange={(trust) => void save({ trust })}
       />
     </Item>
-    {#if me?.trust !== 'kid'}
+    {#if shows('first')}
       <Item id="first">
         <Switch
           label={first.label}
@@ -101,11 +102,13 @@
       </Item>
     {/if}
   {:else}
-    <Item id="name"><p class="t-body">This is {me?.name ?? 'a device'}. An adult can rename this device.</p></Item>
+    <Item id="name">
+      <Row label="Device name" note="{me?.name ?? 'This device'}. An adult can rename it." />
+    </Item>
   {/if}
 </section>
 
-{#if adult && push.state && push.state !== 'kid'}
+{#if shows('closed') && push.state}
   <section>
     <h2 class="t-head">Notifications</h2>
     <Item id="closed">
@@ -122,7 +125,7 @@
 {#if adult}
   <section>
     <h2 class="t-head">Playback on this device</h2>
-    {#if me?.trust !== 'kid'}
+    {#if shows('private')}
       <Item id="private">
         <Switch
           label="Private viewing"
@@ -150,7 +153,7 @@
   <Item id="tv">
     <Select
       label="TV mode"
-      note="Larger text, and everything by the arrows and OK of a remote."
+      note="Use larger text and navigate with the arrow and OK buttons on your remote."
       value={way(look.choice.tv)}
       options={[
         {
@@ -165,6 +168,7 @@
     />
   </Item>
   <Item id="lean">
+    <!-- What it is doing now is its own doing only while nobody has chosen. -->
     <Select
       label="Visual effects"
       note="Reduce shadows and animation if the app feels slow."
@@ -173,7 +177,7 @@
         {
           value: 'auto',
           label: 'Automatic',
-          note: look.lean ? 'Now reduced, because this device is slow.' : 'Now full.',
+          note: `Adjusts visual effects to suit this device.${look.choice.lean === undefined ? ` Now ${look.lean ? 'reduced' : 'full'}.` : ''}`,
         },
         { value: 'off', label: 'Full' },
         { value: 'on', label: 'Reduced', note: 'Faster on older TVs and tablets.' },

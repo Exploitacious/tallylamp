@@ -5,6 +5,7 @@
   import { later, laterData } from '../../lib/api/later';
   import { many } from '../../lib/format/words';
   import { Button, Row, Select, Switch } from '../../lib/ui';
+  import { shows } from './facts.svelte';
   import Item from './Item.svelte';
 
   /** How the lists of the guide are for this person: their order, favorites in front, and what they took out of them. */
@@ -36,7 +37,7 @@
       onchange={(on) => set({ favsFirst: on })}
     />
   </Item>
-  <Item id="groups-by" also={hidden.data && !hidden.data.groups.length ? 'hidden-lists' : ''}>
+  <Item id="groups-by">
     <Select
       label="Channel group order"
       value={p.groupsBy ?? ''}
@@ -51,11 +52,14 @@
     />
   </Item>
   <Item id="watch-time">
-    <Row label="Reset channel watch time" note="Restarts the Most watched order. Your viewing history stays.">
+    <Row
+      label="Reset channel watch time"
+      note="Most watched will rank channels using only the time you watch from now on. Your viewing history stays."
+    >
       <Button onclick={() => void count()}>Reset</Button>
     </Row>
   </Item>
-  {#if hidden.data?.groups.length}
+  {#if shows('hidden-lists') && hidden.data}
     <Item id="hidden-lists" title="Hidden groups">
       <ul data-nav="list">
         {#each hidden.data.groups as g (g.key)}

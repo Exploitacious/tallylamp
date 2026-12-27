@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The web app's settings search offers a setting only where its row is: no more Hidden groups with none hidden, Reset feedback with nothing to reset, or Trakt switches without an account, and both switches of a connected account are found. The list of sections on a phone says what that profile and screen have, and several descriptions are plainer.
+- Settings, Channels keeps the open tab and the chosen list in the address, so a reload shows what was on screen.
 - In the web app the repeating rule of the Library is called "Set a weekly schedule", says that it repeats before anything is entered, and saves with "Save schedule"; on a phone a sheet's main button has twice the room of Cancel.
 - A page of the web app says that there is nothing only after the server has said so: not from what the device kept from before, not for a list still on its way, and not for one sport or one language alone. It offers the other channels, languages or sports instead.
 - Movies or shows too few for a shelf are shown all the same, in the web app and the TV app, where the page said there were none.

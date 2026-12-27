@@ -4,6 +4,7 @@
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
   import { stillChoices } from '../../lib/format/choices';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
+  import { shows } from './facts.svelte';
   import GuideLists from './GuideLists.svelte';
   import Item from './Item.svelte';
   import ThemePicker from './ThemePicker.svelte';
@@ -109,7 +110,7 @@
   <Item id="subtitles">
     <Select
       label="Subtitles"
-      note="Automatic turns on your first preferred language when the audio is in none of yours."
+      note="If the audio is in a language you haven’t selected, Automatic shows subtitles in your first preferred language when available."
       value={p.subtitles}
       options={[
         { value: 'off', label: 'Off', note: 'Videos start without subtitles.' },
@@ -119,12 +120,12 @@
       onchange={(subtitles) => set({ subtitles })}
     />
   </Item>
-  {#if p.subtitles !== 'off' && p.subtitles !== 'auto'}
+  {#if shows('subtitles-when')}
     <div class="under">
       <Item id="subtitles-when">
         <Select
           label="Show subtitles"
-          note="With all audio, or only when it is in a language you did not choose."
+          note="Show subtitles every time or only when the audio language isn’t on your preferred list."
           value={p.subtitlesWhen}
           options={[
             { value: 'always', label: 'Always' },

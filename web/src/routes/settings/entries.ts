@@ -3,16 +3,49 @@
  * with nothing to import, so that the browser test that presses every hit reads the same list.
  */
 
+/**
+ * What a setting's row depends on. The search, the pages and the summaries in the list of sections all ask these, so that
+ * none offers what another leaves out: facts.svelte.ts says which hold. A row that is there with nothing in it says why,
+ * and needs none.
+ */
+export type Need =
+  /** Not a child's profile. */
+  | 'adult'
+  /** Keys to press: not a screen that is only touched. */
+  | 'keyboard'
+  /** Not a child's device. */
+  | 'ownScreen'
+  /** Subtitles in a language of their choosing, not Off or Automatic. */
+  | 'ownSubtitles'
+  | 'hiddenGroups'
+  /** Titles to choose from, genres to leave out, ratings to clear. */
+  | 'picks'
+  | 'genres'
+  | 'ratings'
+  /** This device can be locked. */
+  | 'locks'
+  /** The browser has been asked about notifications, and this screen may have them. */
+  | 'push'
+  /** A Trakt account is connected. */
+  | 'trakt'
+  /** Somebody in the household is a child. */
+  | 'child'
+  /** The server knows where the details of files come from. */
+  | 'files'
+  /** Title details are being fetched. */
+  | 'learned';
+
+/** Which needs hold. What is not known yet is absent. */
+export type Facts = Partial<Record<Need, boolean | undefined>>;
+
 /** One setting: where it is, what it is called there, and the other words people use for it. */
 export interface Entry {
   id: string;
   section: string;
   name: string;
   words?: string;
-  /** Only a grown-up has its control, on a page that a child has too. */
-  adult?: boolean;
-  /** About keys, which a screen that is only touched does not list. */
-  keyboard?: boolean;
+  /** All of them hold, or it has no row. */
+  needs?: Need[];
 }
 export const ENTRIES: Entry[] = [
   {
@@ -20,6 +53,20 @@ export const ENTRIES: Entry[] = [
     section: 'trakt',
     name: 'Connect your Trakt account',
     words: 'scrobble history watched watchlist sync',
+  },
+  {
+    id: 'trakt-playing',
+    section: 'trakt',
+    name: 'Share current playback',
+    words: 'scrobble now playing pause live status trakt',
+    needs: ['trakt'],
+  },
+  {
+    id: 'trakt-watchlist',
+    section: 'trakt',
+    name: 'Import my Trakt watchlist',
+    words: 'bring in sync saved titles trakt',
+    needs: ['trakt'],
   },
   {
     id: 'opensubtitles',
@@ -55,6 +102,7 @@ export const ENTRIES: Entry[] = [
     section: 'you',
     name: 'Show subtitles',
     words: 'captions always foreign language when subtitles are on',
+    needs: ['ownSubtitles'],
   },
   {
     id: 'picture',
@@ -106,12 +154,14 @@ export const ENTRIES: Entry[] = [
     section: 'you',
     name: 'Hidden groups',
     words: 'groups show again unhide bring back lists you hid',
+    needs: ['hiddenGroups'],
   },
   {
     id: 'picker',
     section: 'likes',
     name: 'Choose titles you like',
     words: 'picks recommendations suggestions taste movies shows what do you like',
+    needs: ['picks'],
   },
   {
     id: 'watched-genres',
@@ -124,6 +174,7 @@ export const ENTRIES: Entry[] = [
     section: 'likes',
     name: 'Hide genres from recommendations',
     words: 'hide genre horror skip block picks genres to leave out',
+    needs: ['genres'],
   },
   {
     id: 'said',
@@ -136,36 +187,37 @@ export const ENTRIES: Entry[] = [
     section: 'likes',
     name: 'Reset feedback',
     words: 'forget reset picks recommendations start over',
+    needs: ['ratings'],
   },
   { id: 'name', section: 'screen', name: 'Device name', words: "rename device browser this screen's name" },
   {
     id: 'trust',
     section: 'screen',
-    adult: true,
     name: 'Who uses this device?',
     words: 'personal shared kid trust pin whose screen this is',
+    needs: ['adult'],
   },
   {
     id: 'first',
     section: 'screen',
-    adult: true,
     name: 'Give this device priority',
     words: 'line priority living room tv this screen always comes first',
+    needs: ['adult', 'ownScreen'],
   },
   { id: 'tv', section: 'screen', name: 'TV mode', words: 'remote ten foot large arrows' },
   {
     id: 'still-screen',
     section: 'screen',
-    adult: true,
     name: 'Inactivity timer on this device',
     words: 'sleep idle ask timeout still watching on this screen',
+    needs: ['adult'],
   },
   {
     id: 'private',
     section: 'screen',
-    adult: true,
     name: 'Private viewing',
     words: 'incognito history hide secret watch privately',
+    needs: ['adult', 'ownScreen'],
   },
   {
     id: 'lean',
@@ -177,13 +229,14 @@ export const ENTRIES: Entry[] = [
     id: 'people',
     section: 'people',
     name: 'Add or edit a profile',
-    words: 'profile user pin kid child adult color change a person people',
+    words: 'profile user pin kid child adult color change a person people parental controls restrict',
   },
   {
     id: 'reach',
     section: 'people',
     name: 'Allowed content',
     words: 'parental control child lock restrict what a kid may see',
+    needs: ['child'],
   },
   {
     id: 'screens',
@@ -201,8 +254,8 @@ export const ENTRIES: Entry[] = [
   {
     id: 'apps',
     section: 'screens',
-    name: 'Names for other TV apps',
-    words: 'tivimate device living room shield address ip line',
+    name: 'Other TV apps using this connection',
+    words: 'names tivimate device living room shield address ip line',
   },
   {
     id: 'many',
@@ -226,23 +279,23 @@ export const ENTRIES: Entry[] = [
   {
     id: 'pin-time',
     section: 'screen',
-    adult: true,
     name: 'Remember PIN for',
     words: 'lock parental unlock always ask how long a pin is good for',
+    needs: ['adult', 'locks'],
   },
   {
     id: 'pin-start',
     section: 'screen',
-    adult: true,
     name: 'Require a PIN at startup',
     words: 'lock parental start ask before tallylamp opens',
+    needs: ['adult', 'locks'],
   },
   {
     id: 'pin-settings',
     section: 'screen',
-    adult: true,
     name: 'Require a PIN for household settings',
     words: 'lock parental ask before the house settings',
+    needs: ['adult', 'locks'],
   },
   { id: 'numbers', section: 'lineup', name: 'Channel numbers', words: 'provider playlist own' },
   {
@@ -289,6 +342,7 @@ export const ENTRIES: Entry[] = [
     section: 'connection',
     name: 'Media details',
     words: 'copies details picture sound 4k provider login probe what is in the files',
+    needs: ['files'],
   },
   {
     id: 'refresh',
@@ -325,9 +379,9 @@ export const ENTRIES: Entry[] = [
   {
     id: 'closed',
     section: 'screen',
-    adult: true,
     name: 'Allow background notifications',
     words: 'push notify reminder alert background phone notifications when tallylamp is closed',
+    needs: ['adult', 'push'],
   },
   {
     id: 'keys-programs',
@@ -340,6 +394,7 @@ export const ENTRIES: Entry[] = [
     section: 'about',
     name: 'Title details',
     words: 'details progress cast plot background learning about movies and shows',
+    needs: ['learned'],
   },
   {
     id: 'padding',
@@ -366,8 +421,14 @@ export const ENTRIES: Entry[] = [
     words: 'remote bandwidth upload mobile kbps quality away from home',
   },
   { id: 'log', section: 'log', name: 'Streaming activity', words: 'history activity fight who had the line house log' },
-  { id: 'export', section: 'data', adult: true, name: 'Export data', words: 'backup save download json export' },
-  { id: 'import', section: 'data', adult: true, name: 'Restore from backup', words: 'restore backup upload import' },
+  { id: 'export', section: 'data', name: 'Export data', words: 'backup save download json export', needs: ['adult'] },
+  {
+    id: 'import',
+    section: 'data',
+    name: 'Restore from backup',
+    words: 'restore backup upload import',
+    needs: ['adult'],
+  },
   {
     id: 'clear',
     section: 'data',
@@ -387,6 +448,6 @@ export const ENTRIES: Entry[] = [
     name: 'Catalog summary',
     words: 'curator counts channels duplicates what was tidied up',
   },
-  { id: 'keys', section: 'about', keyboard: true, name: 'Keyboard shortcuts', words: 'keys hotkeys help' },
+  { id: 'keys', section: 'about', name: 'Keyboard shortcuts', words: 'keys hotkeys help', needs: ['keyboard'] },
   { id: 'licenses', section: 'about', name: 'Open-source licenses', words: 'open source font credits' },
 ];

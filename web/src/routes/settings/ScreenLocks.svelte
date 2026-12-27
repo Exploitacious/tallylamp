@@ -5,6 +5,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { Button, Select, Switch } from '../../lib/ui';
   import { router } from '../../router';
+  import { shows } from './facts.svelte';
   import Item from './Item.svelte';
 
   /** Where this device asks for an adult's PIN, and how long one is remembered. */
@@ -40,7 +41,7 @@
   }
 </script>
 
-{#if l}
+{#if shows('pin-time') && l}
   <section>
     <h2 class="t-head">Adult PIN</h2>
     {#if !l.pin}
@@ -61,8 +62,10 @@
         onchange={(v) => void set({ minutes: Number(v) })}
       />
     </Item>
+    <!-- Without a PIN to ask for they could only be refused, and the sentence above says what is missing. -->
     <Item id="pin-start">
       <Switch
+        disabled={!l.pin && !l.start}
         checked={l.start}
         label="Require a PIN at startup"
         note="Asks for an adult PIN before Tallylamp opens on this device."
@@ -71,9 +74,10 @@
     </Item>
     <Item id="pin-settings">
       <Switch
+        disabled={!l.pin && !l.settings}
         checked={l.settings}
         label="Require a PIN for household settings"
-        note="Asks for an adult PIN before the settings under Household open on this device."
+        note="This device asks for an adult PIN to open or change protected settings. Some pages, including Profiles, can still be viewed."
         onchange={(on) => void set({ settings: on })}
       />
     </Item>

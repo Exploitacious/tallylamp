@@ -15,11 +15,19 @@ const TIMES = 3;
 
 class Push {
   state = $state<Told>();
+  /** Looking failed, so there is no answer to wait for. */
+  lost = $state(false);
   #key = '';
 
   /** Where things stand. Asks nobody for anything. */
   async look(): Promise<Told> {
-    this.state = await this.#find();
+    try {
+      this.state = await this.#find();
+    } catch (err) {
+      this.lost = true;
+      throw err;
+    }
+    this.lost = false;
     return this.state;
   }
   async #find(): Promise<Told> {

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { tick, type Component } from 'svelte';
-  import { house, session } from '../lib/api';
+  import { session } from '../lib/api';
   import { saving } from '../lib/api/saving.svelte';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
+  import { push } from '../lib/push.svelte';
   import { Button, EmptyState, Field, Icon, Skeleton } from '../lib/ui';
   import { router } from '../router';
-  import { find, SECTIONS, type Section } from './settings';
+  import { find, SECTIONS, unsettled, type Section } from './settings';
+  import { facts } from './settings/facts.svelte';
 
   /**
    * Settings: places on the left and one of them open, or the places alone on a phone. One field searches every setting and
@@ -26,20 +28,17 @@
     if (router.match?.name === 'settings') router.title = open ? open.name : 'Settings';
   });
 
-  /** What a page leaves out just now because of another setting: the search does not offer it either. */
-  const hidden = $derived(
-    new Set([
-      ...(session.prefs.subtitles === 'off' || session.prefs.subtitles === 'auto' ? ['subtitles-when'] : []),
-      ...((house.screens.find((s) => s.this) ?? session.screen)?.trust === 'kid' ? ['first', 'private'] : []),
-    ]),
-  );
   const SCOPE = {
     profile: 'These settings follow your profile to every device.',
     device: 'These settings are for this device only.',
     household: 'These settings are for the whole household.',
   };
   let q = $state('');
-  const found = $derived(find(q, adult, !look.touch || look.tv, hidden));
+  const found = $derived(find(q, facts));
+  // Whether notifications can be had is asked of the browser, which This device does too.
+  $effect(() => {
+    if (q.trim() && adult) void push.look().catch((err: unknown) => console.warn('notifications', err));
+  });
   const nameOf = (id: string) => SECTIONS.find((s) => s.id === id)?.name ?? '';
   const groups = $derived(
     (
@@ -112,12 +111,17 @@
     <Field bind:value={q} label="Find a setting" quiet icon="search" placeholder="Find a setting" clear />
   </div>
   {#if q.trim()}
-    <ul data-nav="list" class="found">
+    <ul data-nav="list" class="found" aria-busy={unsettled(q, facts)}>
       {#each found as e (e.id)}
         {@render hit(e.name, nameOf(e.section), router.href('settings', { section: e.section }, { at: e.id }))}
       {:else}
         <li>
-          <EmptyState small title="No matching settings" say="Try a shorter word, such as theme, subtitles or PIN." />
+          {#if unsettled(q, facts)}<Skeleton w="60%" />
+          {:else}<EmptyState
+              small
+              title="No matching settings"
+              say="Try a shorter word, such as theme, subtitles or PIN."
+            />{/if}
         </li>
       {/each}
     </ul>
@@ -136,7 +140,9 @@
             >
               <Icon name={s.icon} size={1.375} />
               <span class="words">
-                <span class="cut-2">{s.name}</span>{#if phone}<span class="t-small ink-2 cut-2">{s.about}</span>{/if}
+                <span class="cut-2">{s.name}</span>{#if phone}<span class="t-small ink-2 cut-2">
+                    {typeof s.about === 'string' ? s.about : s.about(facts)}
+                  </span>{/if}
               </span>
               {#if phone}<span class="ink-3"><Icon name="right" size={1.125} /></span>{/if}
             </a>
