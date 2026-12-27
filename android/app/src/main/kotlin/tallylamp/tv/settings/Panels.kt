@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -19,7 +20,10 @@ import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.settings.All
+import tallylamp.core.settings.Edits
 import tallylamp.core.settings.Group
+import tallylamp.core.settings.Holds
+import tallylamp.core.settings.Known
 import tallylamp.core.settings.MenuButton
 import tallylamp.core.settings.Setting
 import tallylamp.core.settings.Settings
@@ -33,14 +37,13 @@ import tallylamp.tv.BuildConfig
 import tallylamp.tv.box.InFront
 import tallylamp.tv.box.Tv
 import tallylamp.tv.box.Updates
+import tallylamp.tv.change.GroupsBySheet
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.UpdateSheet
-import tallylamp.tv.change.GroupsBySheet
 import tallylamp.tv.guide.GuideRoom
 import tallylamp.tv.guide.OnPage
 import tallylamp.tv.kit.Answer
-import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
@@ -55,45 +58,61 @@ import tallylamp.tv.look.look
 @Composable
 internal fun Panel(group: Group, s: Settings, desk: Desk, onKeys: () -> Unit): List<Line> = when (group) {
     Group.THIS_TV -> thisTv(s, desk)
-    Group.PICTURE -> linesOf(group, s).let { all ->
+    Group.AUDIO -> {
         // What somebody understands comes before how it is sent to the television: it is what most come here for.
-        listOf(Line.Head("What you understand")) + mineOf(group, LocalHub.current.boot.collectAsState().value?.prefs) + all
+        listOf(Line.Head("Your languages")) + mineOf(group, LocalHub.current.boot.collectAsState().value?.prefs) + linesOf(group, s)
     }
     Group.REMOTE -> listOf(
-        Line.Does("keys", "What each key does", icon = Icon.KEYBOARD, about = "Pressed and held, while watching, in the guide and in the lists. Press a key, and choose. Nobody can lock themselves out: one key always leads back.", onPress = onKeys),
+        Line.Does("keys", "Customize remote buttons", about = "Choose what a short or long press does while watching, in the guide and in lists. One button always leads back.", holds = Holds.TV, onPress = onKeys),
     ) + presets(LocalTv.current, s.keys) + linesOf(group, s) + mineOf(group)
     Group.RECORDINGS -> recordings(s)
     Group.PEOPLE -> people(s, desk)
     Group.HOUSE -> house(desk)
     Group.CHANNELS -> channels(s, desk)
     Group.BANNER -> banner(s, desk)
-    Group.TITLES -> linesOf(group, s) + listOf("films" to "Kinds of movies that are shown", "shows" to "Kinds of shows that are shown").map { (shelf, name) ->
-        Line.Does("title/$shelf", name, about = "What is off is in none of your lists, on any screen. Search still finds it.", icon = if (shelf == "films") Icon.MOVIES else Icon.SHOWS) { desk.tv.sheets.show("kinds") { KindsSheet(shelf) } }
-    } + mineOf(group)
+    Group.TITLES -> browsing(s, desk)
     Group.ABOUT -> about(s)
     else -> linesOf(group, s) + mineOf(group)
-}.ifEmpty { listOf(Line.Says("nothing", "There is nothing to choose here yet.")) }
+}.ifEmpty { listOf(Line.Says("nothing", "There are no settings for this profile here.")) }
 
-/** What only grown-ups can ask. Null until it is here, and for a child. */
+internal const val MOVIE_GENRES = "Movie genres"
+internal const val SHOW_GENRES = "TV show genres"
+
+/** Movies and shows first, with what goes with the person, and search after them. */
 @Composable
-internal fun rememberHouse(): Pair<House?, (House) -> Unit> {
+private fun browsing(s: Settings, desk: Desk): List<Line> {
+    val kinds = listOf("films" to MOVIE_GENRES, "shows" to SHOW_GENRES).map { (shelf, name) ->
+        Line.Does("title/$shelf", name, about = "Genres you turn off are hidden from your browse lists on every device. Search still finds them.", holds = Holds.PROFILE) { desk.tv.sheets.show("kinds") { KindsSheet(shelf) } }
+    }
+    val own = linesOf(Group.TITLES, s)
+    val search = own.indexOfFirst { it is Line.Head && it.name == SEARCHING }.let { if (it < 0) own.size else it }
+    return own.take(search) + kinds + mineOf(Group.TITLES) + own.drop(search)
+}
+
+/** What the house keeps about itself ([Edits]): for grown-ups. */
+internal class HouseSettings(val known: Known<House>, private val tv: Tv, private val edits: Edits<House>) {
+    val house get() = known.value
+
+    fun change(how: (House) -> House) {
+        tv.scope.launch { edits.change(how)?.let { tv.notices.say(it.say, Notices.Kind.WARN) } }
+    }
+
+    fun again() {
+        tv.scope.launch { edits.asks() }
+    }
+
+    /** One line that says that it could not be had, and asks again. */
+    fun missing(id: String, what: String): Line.Does = Line.Does(id, "$what unavailable", sub = known.why, about = "Press OK to try again.", opens = false, onPress = ::again)
+}
+
+@Composable
+internal fun rememberHouse(): HouseSettings {
     val tv = LocalTv.current
     val hub = LocalHub.current
-    var now by remember { mutableStateOf<House?>(null) }
-    LaunchedEffect(hub) { (hub.client.houseSettings() as? Good)?.let { now = it.value } }
-    return now to { next ->
-        val was = now
-        now = next // it is seen at once, and put back when the house does not take it
-        tv.scope.launch {
-            when (val a = hub.client.saveHouse(next)) {
-                is Good -> now = a.value
-                is Failed -> {
-                    now = was
-                    tv.notices.say(a.say, Notices.Kind.WARN)
-                }
-            }
-        }
-    }
+    val edits = remember(hub) { Edits<House>({ hub.client.houseSettings() }, { hub.client.saveHouse(it) }) }
+    val known by edits.state.collectAsState()
+    LaunchedEffect(edits) { edits.asks() }
+    return HouseSettings(known, tv, edits)
 }
 
 // ---- this TV ----
@@ -118,37 +137,49 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
     }
     val all = linesOf(Group.THIS_TV, s, leaveOut = setOf(All.ThisTv.sides.id, All.ThisTv.ends.id))
     return buildList {
-        if (screen != null) add(Line.Does("tv/name", "Name", screen.name, about = "What other screens call this TV: \"${screen.name} is watching\".", icon = Icon.TV) {
-            if (grown) typeName(tv, "What is this TV called?", screen.name, "Living room TV") { edit(ScreenEdit(name = it), "This TV is called $it.") } else asksGrownUp(tv)
+        if (screen != null) add(Line.Does("tv/name", "Device name", screen.name, about = "Others see this name when this TV plays something: \"${screen.name} is watching\".", holds = Holds.TV) {
+            if (grown) typeName(tv, "Name this TV", screen.name, "Living room TV") { edit(ScreenEdit(name = it), "This TV is now called $it.") } else asksGrownUp(tv)
         })
         if (screen != null && grown) add(
             Line.Does(
-                "tv/first", "Always comes first", on = screen.first,
-                about = "What somebody turns on here starts at once and without a question. Whoever has the line then keeps their place, is told, and can watch along or, as a grown-up, take it back.",
-            ) { edit(ScreenEdit(first = !screen.first), if (screen.first) "This TV asks for the line like every other screen." else "This TV always comes first.") },
+                "tv/first", FIRST, sub = FIRST_WARNS, on = screen.first, about = FIRST_SAYS, holds = Holds.TV,
+            ) { edit(ScreenEdit(first = !screen.first), if (screen.first) "Priority off. This TV asks before it stops another stream." else "Priority on. This TV can stop other streams.") },
         )
         for (l in all) {
             add(l)
-            if (l is Line.Screen && l.of == All.ThisTv.wake && (s[All.ThisTv.wake] || s[All.ThisTv.boot]) && !may) {
-                add(Line.Does("tv/allow", "This TV does not allow it yet", sub = "OK shows how", icon = Icon.WARN) { allowed(tv, null) {} })
-            }
+            if (l is Line.Screen && l.of == All.ThisTv.wake && (s[All.ThisTv.wake] || s[All.ThisTv.boot]) && !may) add(permission(tv))
         }
-        add(Line.Head("Screen"))
-        add(Line.Does("tv/margins", "Margins", "${s[All.ThisTv.sides]} % and ${s[All.ThisTv.ends]} %", about = "For a television that cuts off the edges. Four corners show where the app ends.", icon = Icon.EXPAND) { tv.sheets.show("margins") { Margins() } })
-        add(Line.Head("More"))
         val news = when (val u = updates) {
-            is Updates.State.Offered -> "Version ${u.app.versionName} is here"
+            is Updates.State.Offered -> "Version ${u.app.versionName} available"
             Updates.State.None -> BuildConfig.VERSION_NAME
-            else -> "On its way"
+            else -> "Updating"
         }
-        add(Line.Does("tv/version", "Version", news, about = "New versions come from your house, and are put in with one press.", icon = Icon.REFRESH) {
+        add(Line.Does("tv/version", "TV app version", news, about = "Updates come from your server and install in one step. Press OK to check.", holds = Holds.TV) {
             hub.greet()
             tv.sheets.show("update") { UpdateSheet() }
         })
-        if (grown) add(Line.Does("tv/copy", "Make it like another TV", about = "Takes over everything that was chosen on another screen with this app: keys, picture, lists and looks. What was chosen here goes.", icon = Icon.COPY) { tv.sheets.show("copy") { CopyFrom() } })
-        if (grown) add(Line.Does("tv/out", "Sign this TV out", about = "Takes everything about your house off this box. To watch again it has to be let in anew with a phone.", icon = Icon.SIGN_OUT) { tv.sheets.show("out") { SignOut() } })
+        add(Line.Head("Screen"))
+        add(
+            Line.Does("tv/margins", "Screen margins", "Sides ${All.ThisTv.sides.kind.say(s[All.ThisTv.sides])}, top and bottom ${All.ThisTv.ends.kind.say(s[All.ThisTv.ends])}", about = "Move the edges inward if your TV cuts them off. Four corners show what is visible.", holds = Holds.TV) {
+                tv.sheets.show("margins") { Margins() }
+            },
+        )
+        if (grown) {
+            add(Line.Head("Setup"))
+            add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replaces this TV's buttons, picture, guide and appearance settings with those of another TV.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
+            add(Line.Does("tv/out", "Sign out of this TV", about = "You pair this TV again to watch. Recordings, favorites and saved settings stay on your server.", holds = Holds.TV) { tv.sheets.show("out") { SignOut() } })
+        }
     }
 }
+
+internal const val FIRST = "Give this device priority"
+private const val FIRST_WARNS = "Can stop what another device is playing"
+internal const val FIRST_SAYS = "Starting a stream here can stop playback on another device without asking. Its viewer gets a message and keeps their place."
+
+/** The line that says that a choice waits for Android's leave. */
+private fun permission(tv: Tv) = Line.Does("tv/allow", PERMISSION, sub = "Tallylamp can't open by itself yet. Press OK to allow it.") { allowed(tv, null) {} }
+
+internal const val PERMISSION = "Permission required"
 
 /** Whether the box lets the app come to the front by itself, looked at again whenever somebody is back from the box's own page. */
 @Composable
@@ -164,32 +195,35 @@ internal fun rememberMay(tv: Tv): Boolean {
 }
 
 /**
- * Something that needs the box's leave to lie over other apps: it is chosen at once where that is there, and otherwise once somebody has given it. [of]: what it is for; null when they only want to know
- * how.
+ * Something that needs the box's leave to lie over other apps: it is chosen once that is there, and not before, because a switch that is on and does nothing is worse than none. [of]: what it is
+ * for; null when they only want to know how.
  */
 internal fun allowed(tv: Tv, of: Setting<Boolean>?, choose: () -> Unit) {
     if (of != null && InFront.may(tv.app)) return choose()
-    choose() // it holds as soon as the box allows it, and until then the page says that it does not
-    tv.sheets.show("allow") { Allow() }
+    tv.sheets.show("allow") { Allow(choose.takeIf { of != null }) }
 }
 
-/** The one thing this app cannot do for itself, step by step. */
+/** The one thing this app cannot do for itself, step by step. [then]: what waits for it. */
 @Composable
-private fun Allow() {
+private fun Allow(then: (() -> Unit)?) {
     val tv = LocalTv.current
     val may = rememberMay(tv)
     var noPage by remember { mutableStateOf(false) }
-    if (may) return QuestionSheet("This TV allows it", "Tallylamp can come to the front by itself now.", listOf(Answer("Good", primary = true) { tv.sheets.close("allow") }))
+    if (may) {
+        LaunchedEffect(Unit) { then?.invoke() }
+        return QuestionSheet("Permission granted", "Tallylamp can now appear over other apps.", listOf(Answer("Done", primary = true) { tv.sheets.close("allow") }))
+    }
     if (noPage) return QuestionSheet(
-        "This TV has no page for it", "A computer in the same network can allow it once, with adb and this line. It holds until the app is taken off.",
+        "Permission settings unavailable", "This TV has no page for it. From a computer on the same network, this command grants the permission:",
         listOf(Answer("Close", primary = true) { tv.sheets.close("allow") }),
     ) { Words(InFront.COMMAND, style = look.type.cell, lines = 3) }
     QuestionSheet(
-        "This TV has to allow it first",
-        "Android lets an app come to the front by itself only when it may draw over other apps.\n1. Open that list.\n2. Turn Tallylamp on in it.\n3. Come back with Back.",
+        PERMISSION,
+        "Android lets an app open by itself only with permission to appear over other apps.\n1. Open Android settings.\n2. Turn on Tallylamp.\n3. Press Back to return." +
+            if (then != null) " The setting turns on once the permission is there." else "",
         listOf(
-            Answer("Open that list", primary = true) { noPage = !InFront.ask(tv.app) },
-            Answer("Not now") { tv.sheets.close("allow") },
+            Answer("Open Android settings", primary = true) { noPage = !InFront.ask(tv.app) },
+            Answer("Cancel") { tv.sheets.close("allow") },
         ),
     )
 }
@@ -199,14 +233,18 @@ private fun CopyFrom() {
     val tv = LocalTv.current
     val hub = LocalTv.current.hub.value ?: return
     val says = tv.keeping.says
-    val found by produceState<tallylamp.core.house.Answer<List<ScreenSetup>>?>(null) { value = hub.client.configs() }
-    SideSheet("Make it like another TV", "What was chosen here gives way.") {
+    var again by remember { mutableIntStateOf(0) }
+    val found by produceState<tallylamp.core.house.Answer<List<ScreenSetup>>?>(null, again) {
+        value = null
+        value = hub.client.configs()
+    }
+    SideSheet("Copy settings from another TV", "Replaces this TV's settings.") {
         when (val f = found) {
-            null -> Waiting("Asking which there are")
-            is Failed -> Words(f.say, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
+            null -> Waiting("Loading TVs…")
+            is Failed -> Unavailable(f.say) { again++ }
             is Good -> {
                 val others = f.value.filter { !it.`this` }
-                if (others.isEmpty()) Words("No other screen with this app has chosen anything yet.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+                if (others.isEmpty()) Words("No other TV has saved settings to copy.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
                 others.forEachIndexed { i, o ->
                     ListRow(o.name, {
                         tv.scope.launch {
@@ -214,16 +252,23 @@ private fun CopyFrom() {
                             when (val a = tv.settings.copyFrom(o.id)) {
                                 is Good -> {
                                     tv.sheets.close("copy")
-                                    tv.notices.undo("This TV is like ${o.name} now.", back = { tv.settings.change { had } }, gone = {})
+                                    tv.notices.undo("Copied the settings of ${o.name}.", back = { tv.settings.change { had } }, gone = {})
                                 }
                                 is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
                             }
                         }
-                    }, Modifier.focusName("copy/$i", begins = i == 0), "Changed ${Say.midway(says.ago(o.updated, System.currentTimeMillis() / 1000))}" + if (o.gone) ", signed out" else "", icon = Icon.TV)
+                    }, Modifier.focusName("copy/$i", begins = i == 0), "Changed ${Say.midway(says.ago(o.updated, System.currentTimeMillis() / 1000))}" + if (o.gone) ", signed out" else "")
                 }
             }
         }
     }
+}
+
+/** In a sheet: what the house said when it could not say, and a line that asks again. */
+@Composable
+internal fun Unavailable(why: String, again: () -> Unit) {
+    Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
+    ListRow("Try again", again, Modifier.focusName("again", begins = true))
 }
 
 @Composable
@@ -231,8 +276,8 @@ private fun SignOut() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     QuestionSheet(
-        "Sign this TV out?", "It forgets your house. Recordings, favorites and what was chosen for this TV stay there.",
-        listOf(Answer("Stay", primary = true) { tv.sheets.close("out") }, Answer("Sign out", icon = Icon.SIGN_OUT) {
+        "Sign out of this TV?", "Recordings, favorites and saved settings stay on your server. Pair this TV again to watch.",
+        listOf(Answer("Cancel", primary = true) { tv.sheets.close("out") }, Answer("Sign out") {
             tv.sheets.close("out")
             tv.scope.launch {
                 hub.tuner.stop()
@@ -245,40 +290,47 @@ private fun SignOut() {
     )
 }
 
-internal fun asksGrownUp(tv: Tv) = tv.notices.say("A grown-up can change that.")
+internal fun asksGrownUp(tv: Tv) = tv.notices.say("Switch to an adult profile to change this.")
 
 // ---- recordings, channels, about ----
+
+private fun minutesSay(n: Int) = if (n == 0) "None" else Say.many(n, "minute")
+private fun daysSay(n: Int) = if (n == 0) "Never" else "After ${Say.many(n, "day")}"
 
 @Composable
 private fun recordings(s: Settings): List<Line> {
     val tv = LocalTv.current
-    val (house, save) = rememberHouse()
-    fun minutes(title: String, now: Int, of: List<Int>, how: (Int) -> House) = {
-        tv.sheets.show("pad") {
-            SideSheet(title) { of.forEach { n -> ListRow(if (n == 0) "Not a minute" else Say.many(n, "minute"), { tv.sheets.close("pad"); save(how(n)) }, Modifier.focusName("pad/$n", begins = n == now), chosen = n == now) } }
+    val house = rememberHouse()
+    val may = rememberMay(tv)
+    /** What the house has chosen among what a TV offers: one that was chosen elsewhere is among them too. */
+    fun picks(id: String, title: String, now: Int, of: List<Int>, say: (Int) -> String, sub: String = "", how: (House, Int) -> House) = {
+        tv.sheets.show(id) {
+            SideSheet(title, sub) { (of + now).distinct().sorted().forEach { n -> ListRow(say(n), { tv.sheets.close(id); house.change { how(it, n) } }, Modifier.focusName("$id/$n", begins = n == now), chosen = n == now) } }
         }
     }
+    val h = house.house
+    val shared = when {
+        h != null -> listOf(
+            Line.Does("house/before", START_EARLY, minutesSay(h.padStart), about = "Added before each new recording. One recording or series can have its own.", holds = Holds.EVERYONE, onPress = picks("pad", START_EARLY, h.padStart, listOf(0, 1, 2, 5, 10, 15, 30), ::minutesSay) { it, n -> it.copy(padStart = n) }),
+            Line.Does("house/after", END_LATE, minutesSay(h.padStop), about = "Added after the end the guide gives. A series that starts from 10 PM to before 5 AM gets at least 10 minutes unless you set it.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
+            Line.Does(
+                "house/goes", GOES, daysSay(h.recordDays), about = "For single recordings; a series has its own rule, and one recording can have another number of days: hold OK on it. One you're in the middle of stays.", holds = Holds.EVERYONE,
+                onPress = picks("goes", GOES, h.recordDays, listOf(0, 7, 14, 30, 60, 90, 180), ::daysSay, "Nothing is deleted right away: the days count from today.") { it, n -> it.copy(recordDays = n) },
+            ),
+        )
+        house.known.why.isNotEmpty() -> listOf(house.missing("house/missing", "Recording defaults"))
+        else -> listOf(Line.Says("house/waiting", "Loading recording defaults…"))
+    }
     val own = linesOf(Group.RECORDINGS, s)
-    val at = own.indexOfFirst { it is Line.Head && it.name == "Reminders" }.let { if (it < 0) own.size else it }
-    val pads = if (house == null) emptyList() else listOf(
-        Line.Does("house/before", "Begin early", if (house.padStart == 0) "Not a minute" else Say.many(house.padStart, "minute"), about = "For everything that is recorded in the house from now on. One recording or one show can have its own.", onPress = minutes("Begin early", house.padStart, listOf(0, 1, 2, 5, 10, 15, 30)) { house.copy(padStart = it) }),
-        Line.Does("house/after", "Run over", if (house.padStop == 0) "Not a minute" else Say.many(house.padStop, "minute"), about = "After the end the guide gives, for the whole house. Late in the evening it is at least ten minutes, because programs run late then.", onPress = minutes("Run over", house.padStop, listOf(0, 1, 5, 10, 15, 30, 60)) { house.copy(padStop = it) }),
-    )
-    val goes = if (house == null) emptyList() else listOf(
-        Line.Does(
-            "house/goes", "Delete single recordings", if (house.recordDays == 0) "Never by itself" else "After ${Say.many(house.recordDays, "day")}", icon = null,
-            about = "Of the whole house. A show has a rule of its own, and one recording can have another number of days: hold OK on it. What somebody is in the middle of stays.",
-        ) {
-            tv.sheets.show("goes") {
-                SideSheet("Delete single recordings", "Counted from today on, so nothing goes at once.") {
-                    for (n in listOf(0, 7, 14, 30, 60, 90, 180)) ListRow(if (n == 0) "Never by itself" else "After ${Say.many(n, "day")}", { tv.sheets.close("goes"); save(house.copy(recordDays = n)) }, Modifier.focusName("goes/$n", begins = n == house.recordDays), chosen = n == house.recordDays)
-                }
-            }
-        },
-    )
-    val at2 = Line.Does("remind/at", "Remind me at a time", about = "Of any channel, at any hour.", icon = Icon.BELL) { tv.keeping.remindAt() }
-    return own.take(at) + pads + goes + own.drop(at) + at2
+    val at = own.indexOfFirst { it is Line.Head && it.name == REMINDERS }.let { if (it < 0) own.size else it }
+    val needs = if (s[All.Recordings.wake] && !may) listOf(permission(tv)) else emptyList()
+    val timed = Line.Does("remind/at", "Set a custom reminder", about = "Pick a channel and a time.", holds = Holds.PROFILE) { tv.keeping.remindAt() }
+    return own.take(at) + shared + own.drop(at) + needs + timed
 }
+
+internal const val START_EARLY = "Start early"
+internal const val END_LATE = "End late"
+internal const val GOES = "Delete single recordings"
 
 @Composable
 private fun channels(s: Settings, desk: Desk): List<Line> {
@@ -294,30 +346,48 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
     val room = remember(hub) { GuideRoom.of(tv, hub) }
     val groups = room.every
     val out = s[All.Channels.groupsOff].toSet()
-    val (house, saveHouse) = rememberHouse()
-    val phone = "settings/channels"
-    return linesOf(Group.CHANNELS, s, leaveOut = setOf(All.Channels.groups.id, All.Channels.groupsOff.id, All.Channels.groupsBy.id, All.Channels.favoritesOnly.id)) + listOfNotNull(house?.let { h ->
-        Line.Does("channel/numbers", "Numbers as the provider has them", on = h.numbers == "provider", about = "Otherwise channels are numbered as this house lists them. For everybody here. A number somebody gave a channel by hand stays. Two channels of the provider can have the same one.") {
-            saveHouse(h.copy(numbers = if (h.numbers == "provider") "" else "provider"))
-            hub.stale()
-        }
-    }) + Line.Does(
-        "group/by", All.Channels.groupsBy.label, if (s[All.Channels.groups].isNotEmpty()) "By hand" else s[All.Channels.groupsBy].label, about = "Whoever finds channels by the provider's groups has them right behind Favorites, Recent and All. Hold OK on a group in the guide to move it by hand.", icon = Icon.SORT,
-    ) { tv.sheets.show("by") { GroupsBySheet(OnPage(tv, hub), null) } } + Line.Does(
-        GROUPS, "Groups", "${groups.count { it.id !in out }} of ${groups.size}", about = "Which groups the guide and the channel list have on this TV, and in which order.", icon = Icon.CHANNELS,
-    ) {
-        desk.inside(GROUPS) {
-            val now by tv.settings.state.collectAsState()
-            Ordered("Groups", room.every.map { it.id to it.name }, { it !in now[All.Channels.groupsOff] }, { id -> tv.settings.choose(All.Channels.groupsOff, now[All.Channels.groupsOff].let { if (id in it) it - id else it + id }) }) { tv.settings.choose(All.Channels.groups, it) }
-        }
-    } + Line.Does(
-        "channel/hidden", "Hidden channels and groups", n?.let { if (it == 0) "None" else "$it" }.orEmpty(), about = "What you have hidden from the guide and the lists. OK brings one back.", icon = Icon.CLOSE,
-    ) { tv.sheets.show("hidden") { HiddenThings() } } + Line.Does(
-        "channel/phone", "Many at once", about = "Names, numbers, logos, own groups and what is hidden: all of that goes faster with a finger. Scan this with a phone.", icon = Icon.PHONE, phone = phone,
-    ) { tv.sheets.show("phone") { OnPhone("Channels on your phone", phone) } } + Line.Does(
-        "channel/bring", "Bring favorites from another app", about = "Send its backup, a playlist or a list of names from a phone. The house finds each channel, and shows what it is not sure of before anything is saved.", icon = Icon.FETCH, phone = "$phone?at=bring",
-    ) { tv.sheets.show("phone") { OnPhone("Bring favorites from another app", "$phone?at=bring") } }
+    val house = rememberHouse()
+    val phone = "settings/channels?at=many"
+    return buildList {
+        addAll(linesOf(Group.CHANNELS, s, leaveOut = setOf(All.Channels.groups.id, All.Channels.groupsOff.id, All.Channels.groupsBy.id, All.Channels.favoritesOnly.id)))
+        val h = house.house
+        if (h != null) add(
+            Line.Does("channel/numbers", "Use the provider's channel numbers", on = h.numbers == "provider", about = "When off, your server numbers channels in its own order. Numbers you set yourself stay. Two channels of a provider can share a number.", holds = Holds.EVERYONE) {
+                house.change { it.copy(numbers = if (it.numbers == "provider") "" else "provider") }
+                hub.stale()
+            },
+        ) else if (house.known.why.isNotEmpty()) add(house.missing("house/missing", "Channel numbering"))
+        add(
+            Line.Does("group/by", All.Channels.groupsBy.label, if (s[All.Channels.groups].isNotEmpty()) "Your order" else s[All.Channels.groupsBy].label, about = All.Channels.groupsBy.about, holds = Holds.TV) {
+                tv.sheets.show("by") { GroupsBySheet(OnPage(tv, hub), null) }
+            },
+        )
+        add(
+            Line.Does(GROUPS, GROUPS_NAME, "${groups.count { it.id !in out }} of ${groups.size}", about = "Choose which groups the guide and the channel list show on this TV, and their order.", holds = Holds.TV) {
+                desk.inside(GROUPS) {
+                    val now by tv.settings.state.collectAsState()
+                    Ordered(GROUPS_NAME, room.every.map { it.id to it.name }, { it !in now[All.Channels.groupsOff] }, { id -> tv.settings.choose(All.Channels.groupsOff, now[All.Channels.groupsOff].let { if (id in it) it - id else it + id }) }) { tv.settings.choose(All.Channels.groups, it) }
+                }
+            },
+        )
+        add(Line.Does("channel/hidden", HIDDEN, n?.let { if (it == 0) "None" else "$it" }.orEmpty(), about = "What you hid from the guide and the lists. Press OK on one to show it again.", holds = Holds.PROFILE) { tv.sheets.show("hidden") { HiddenThings() } })
+        add(
+            Line.Does("channel/phone", "Edit multiple channels", about = "Change names, numbers, logos and groups, or hide many channels at once, in the web app. Scan this code with a phone.", phone = phone, holds = Holds.EVERYONE) {
+                tv.sheets.show("phone") { OnPhone("Edit channels on your phone", phone) }
+            },
+        )
+        add(
+            Line.Does("channel/bring", BRING, about = "Send that app's backup, a playlist or a list of names from a phone. You check what your server found before anything is saved.", phone = BRING_AT, holds = Holds.PROFILE) {
+                tv.sheets.show("phone") { OnPhone(BRING, BRING_AT) }
+            },
+        )
+    }
 }
+
+internal const val GROUPS_NAME = "Channel groups"
+internal const val HIDDEN = "Hidden channels and groups"
+private const val BRING = "Import favorites from another app"
+private const val BRING_AT = "settings/channels?at=bring"
 
 /** The bar, the banner and the lists over the picture. Its buttons stand in one list, with what is left out among them: two lines of names would be a riddle. */
 @Composable
@@ -325,11 +395,11 @@ private fun banner(s: Settings, desk: Desk): List<Line> {
     val tv = desk.tv
     val all = ordered(s[All.Banner.buttons])
     val own = linesOf(Group.BANNER, s, leaveOut = setOf(All.Banner.buttons.id, All.Banner.buttonsOff.id))
-    val at = own.indexOfFirst { it.id == All.Banner.listForm.id }.let { if (it < 0) own.size else it }
-    val buttons = Line.Does(BUTTONS, "Buttons in the bar", "${all.count { it.id !in s[All.Banner.buttonsOff] }} of ${all.size}", about = "Hold OK over the picture, or press Down in the bar, to get to them. Here they are taken in and out and put in order.", icon = Icon.MORE) {
+    val at = own.indexOfFirst { it is Line.Head && it.name == CHANNEL_LIST }.let { if (it < 0) own.size else it }
+    val buttons = Line.Does(BUTTONS, BUTTONS_NAME, "${all.count { it.id !in s[All.Banner.buttonsOff] }} of ${all.size}", about = "Choose and reorder the player controls. Hold OK while watching, or press Down in the controls, to use them.", holds = Holds.TV) {
         desk.inside(BUTTONS) {
             val now by tv.settings.state.collectAsState()
-            Ordered("Buttons in the bar", ordered(now[All.Banner.buttons]).map { it.id to it.label }, { it !in now[All.Banner.buttonsOff] }, { id -> tv.settings.choose(All.Banner.buttonsOff, now[All.Banner.buttonsOff].let { if (id in it) it - id else it + id }) }) {
+            Ordered(BUTTONS_NAME, ordered(now[All.Banner.buttons]).map { it.id to it.label }, { it !in now[All.Banner.buttonsOff] }, { id -> tv.settings.choose(All.Banner.buttonsOff, now[All.Banner.buttonsOff].let { if (id in it) it - id else it + id }) }) {
                 tv.settings.choose(All.Banner.buttons, it)
             }
         }
@@ -338,27 +408,42 @@ private fun banner(s: Settings, desk: Desk): List<Line> {
 }
 
 private const val BUTTONS = "banner/buttons"
+internal const val BUTTONS_NAME = "Customize player controls"
 private const val GROUPS = "channel/groups"
 
+/** What somebody hid: being asked, not to be had, nothing, or each with what a press does. */
 @Composable
 private fun HiddenThings() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    var back by remember { mutableStateOf(emptySet<String>()) }
-    val found by produceState<Hidden?>(null) { value = (hub.client.hiddenThings() as? Good)?.value }
-    SideSheet("Hidden channels and groups", "OK brings one back.") {
-        val f = found ?: return@SideSheet Waiting()
+    var shown by remember { mutableStateOf(emptySet<String>()) }
+    var again by remember { mutableIntStateOf(0) }
+    val found by produceState<tallylamp.core.house.Answer<Hidden>?>(null, again) {
+        value = null
+        value = hub.client.hiddenThings()
+    }
+    SideSheet(HIDDEN, "Press OK to show one again.") {
+        val f = when (val it = found) {
+            null -> return@SideSheet Waiting()
+            is Failed -> return@SideSheet Unavailable(it.say) { again++ }
+            is Good -> it.value
+        }
         if (f.groups.isEmpty() && f.channels.isEmpty()) Words("Nothing is hidden. Hold OK on a channel to hide it.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
         fun turn(key: String, name: String) {
-            val on = key in back
-            back = if (on) back - key else back + key
+            val was = shown
+            val hide = key in was
+            shown = if (hide) was - key else was + key
             tv.scope.launch {
-                (hub.client.hidden(key, on) as? Failed)?.let { tv.notices.say(it.say, Notices.Kind.WARN) } ?: tv.notices.say(if (on) "$name is hidden." else "$name is back.", Notices.Kind.GOOD)
+                val no = hub.client.hidden(key, hide) as? Failed
+                if (no != null) {
+                    shown = was
+                    tv.notices.say(no.say, Notices.Kind.WARN)
+                } else tv.notices.say(if (hide) "$name is hidden." else "$name is shown again.", Notices.Kind.GOOD)
                 hub.did("hidden")
             }
         }
         val rows = f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") }
-        rows.forEachIndexed { i, (key, name, sub) -> ListRow(name, { turn(key, name) }, Modifier.focusName("hidden/$key", begins = i == 0), sub, end = if (key in back) "Back" else "Hidden") }
+        rows.forEachIndexed { i, (key, name, sub) -> ListRow(name, { turn(key, name) }, Modifier.focusName("hidden/$key", begins = i == 0), sub, end = if (key in shown) "Shown" else "Hidden") }
     }
 }
 
@@ -367,38 +452,45 @@ private fun about(s: Settings): List<Line> {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val boot by hub.boot.collectAsState()
-    val health by produceState<String?>(null) { value = (hub.client.health() as? Good)?.value?.version }
+    val health by produceState<String?>(null) { value = (hub.client.health() as? Good)?.value?.version ?: "Unavailable" }
     val c = boot?.catalog
     return listOf(
-        Line.Does("about/app", "This app", BuildConfig.VERSION_NAME, about = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}, on ${Build.MODEL} with Android ${Build.VERSION.RELEASE}.", icon = Icon.TV) { tv.sheets.show("update") { UpdateSheet() } },
-        Line.Does("about/house", "The house", health.orEmpty(), about = "At ${hub.address.host}." + if (c != null) " ${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}." else "", icon = Icon.HOUSE) { tv.sheets.show("phone") { OnPhone("The house on your phone", "settings/about") } },
+        Line.Does("about/app", "TV app version", BuildConfig.VERSION_NAME, about = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}, on ${Build.MODEL} with Android ${Build.VERSION.RELEASE}. Press OK to check for updates.") { tv.sheets.show("update") { UpdateSheet() } },
+        Line.Does("about/house", "Server version", health.orEmpty(), about = "Your server at ${hub.address.host}." + if (c != null) " ${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}." else "") {
+            tv.sheets.show("phone") { OnPhone("Your server on a phone", "settings/about") }
+        },
     ) + linesOf(Group.ABOUT, s) + listOf(
-        Line.Does("about/hints", "Show the hints again", about = "The small ones that say what holding a key does.", icon = Icon.HELP) {
+        Line.Does("about/hints", "Reset remote tips", about = "Shows each tip up to three more times.", opens = false) {
             tv.knows(tv.known.copy(hints = emptyMap()))
-            tv.notices.say("Each hint is shown three times more.", Notices.Kind.GOOD)
+            tv.notices.say("Remote tips reset.", Notices.Kind.GOOD)
         },
         tallylamp.tv.logs.leaveLogLine(tv),
-        Line.Does("about/licenses", "Licenses", about = "What Tallylamp is made with, and under which terms, in full.", icon = Icon.INFO) { tv.sheets.show("licenses") { tallylamp.tv.licenses.LicensesSheet() } },
+        Line.Does("about/licenses", "Licenses", about = "What Tallylamp is built with, and each license in full.") { tv.sheets.show("licenses") { tallylamp.tv.licenses.LicensesSheet() } },
     )
 }
 
 // ---- a phone ----
 
-/** A page of the web app as a code for a phone's camera. */
+/** A page of the web app as a code for a phone's camera, with the address in words under it. */
 @Composable
 internal fun PhoneCode(page: String) {
     val hub = LocalTv.current.hub.value ?: return
-    QrCode(hub.client.page(page).toString(), 132.dp, "Code for a phone: ${hub.client.page(page)}")
+    val at = hub.client.page(page).toString()
+    Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
+        QrCode(at, 128.dp, "Code for a phone: $at")
+        Words(at.substringAfter("://"), style = look.type.small, color = look.tones.ink2, lines = 3)
+    }
 }
 
 @Composable
 internal fun OnPhone(title: String, page: String) {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    QuestionSheet(title, "Scan this with a phone that watches here too.", listOf(Answer("Close", primary = true) { tv.sheets.close("phone") })) {
+    val at = hub.client.page(page).toString()
+    QuestionSheet(title, "Scan with a phone that is signed in to Tallylamp, or open the address below.", listOf(Answer("Close", primary = true) { tv.sheets.close("phone") })) {
         Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
-            QrCode(hub.client.page(page).toString(), 196.dp, "Code for a phone: ${hub.client.page(page)}")
-            Words(hub.client.page(page).toString(), style = look.type.small, color = look.tones.ink2, lines = 2)
+            QrCode(at, 196.dp, "Code for a phone: $at")
+            Words(at, style = look.type.small, color = look.tones.ink2, lines = 2)
         }
     }
 }

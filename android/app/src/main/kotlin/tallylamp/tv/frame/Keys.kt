@@ -128,7 +128,7 @@ class KeyDesk(private val tv: Tv) {
     private fun act(e: KeyEvent?, key: Key, out: KeyOutcome, top: Taker?): Boolean? {
         when (out) {
             is KeyOutcome.Run -> {
-                note(e, key, out.action.label + if (out.press == Press.HOLD) ", held" else "")
+                note(e, key, out.action.label + if (out.press == Press.HOLD) ", long press" else "")
                 if (top?.take?.invoke(out) != true) deeds.run(out.action, out.repeat, key)
             }
             is KeyOutcome.Digit -> {
@@ -234,7 +234,7 @@ class Deeds(private val tv: Tv) {
             Action.MULTIVIEW -> tv.pictures.beside()
             Action.OVER_APPS -> tv.player.glass?.corner()
             Action.ELSEWHERE -> tv.outside.asksHere()
-            Action.PRIVATE -> if (tv.isKid) tv.notices.say("A grown-up can change that.") else tv.hub.value?.togglePrivate()
+            Action.PRIVATE -> if (tv.isKid) tv.notices.say("Switch to an adult profile to change this.") else tv.hub.value?.togglePrivate()
             Action.RECORD -> tv.keeping.press()
             Action.EXIT -> tv.leave()
             Action.NOTHING -> Unit

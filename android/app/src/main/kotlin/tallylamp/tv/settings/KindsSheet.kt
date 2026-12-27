@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,7 +31,9 @@ internal fun KindsSheet(shelf: String) {
     val hub = tv.hub.value ?: return
     var all by remember { mutableStateOf<List<Triple<String, String, Boolean>>?>(null) }
     var why by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(again) {
+        why = ""
         val off = hub.client.hiddenThings().orNull()?.groups.orEmpty().filter { it.key.startsWith("$shelf:") }
         when (val it = hub.client.browse(shelf, limit = 1)) {
             is Good -> all = (it.value.genres.map { g -> Triple("$shelf:${g.id}", g.name, true) }.filter { g -> off.none { o -> o.key == g.first } } + off.map { o -> Triple(o.key, o.name, false) }).sortedBy { g -> g.second.lowercase() }
@@ -48,8 +51,8 @@ internal fun KindsSheet(shelf: String) {
             hub.did("hidden")
         }
     }
-    SideSheet(if (shelf == "films") "Kinds of movies" else "Kinds of shows", "What is off is in none of your lists") {
-        if (why.isNotEmpty()) return@SideSheet Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+    SideSheet(if (shelf == "films") MOVIE_GENRES else SHOW_GENRES, "Genres you turn off are hidden from your browse lists.") {
+        if (why.isNotEmpty()) return@SideSheet Unavailable(why) { again++ }
         val it = all ?: return@SideSheet Waiting()
         ListRow("Show all", { set(it.filter { k -> !k.third }.map { k -> k.first }, true) }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
         ListRow("Hide all", { set(it.filter { k -> k.third }.map { k -> k.first }, false) }, Modifier.focusName("none"), icon = Icon.CLOSE)

@@ -354,10 +354,10 @@ class LongEveningTest {
         Evening.begins()
         Evening.watch(Evening.channels[0])
         Hands.onMain { tv.open(Page.Settings(tallylamp.core.settings.Group.LOOK.name)) }
-        Hands.focusOn("Look")
+        Hands.focusOn(tallylamp.core.settings.Group.LOOK.label)
         val was = Hands.shot("long-21-settings")
         press(KEYCODE_DPAD_RIGHT)
-        while ("Glass" !in Hands.focused) press(KEYCODE_DPAD_DOWN)
+        while (All.Look.glass.label !in Hands.focused) press(KEYCODE_DPAD_DOWN)
         ok()
         while (Glass.entries.last().label !in Hands.focused) press(KEYCODE_DPAD_DOWN)
         ok()
@@ -368,9 +368,9 @@ class LongEveningTest {
         press(KEYCODE_BACK, KEYCODE_BACK)
         // The buttons of the bar, in an order of somebody's own.
         Hands.onMain { tv.open(Page.Settings(tallylamp.core.settings.Group.BANNER.name)) }
-        Hands.focusOn("Banner and lists")
+        Hands.focusOn(tallylamp.core.settings.Group.BANNER.label)
         press(KEYCODE_DPAD_RIGHT)
-        while ("Buttons in the bar" !in Hands.focused) press(KEYCODE_DPAD_DOWN)
+        while (tallylamp.tv.settings.BUTTONS_NAME !in Hands.focused) press(KEYCODE_DPAD_DOWN)
         ok()
         Hands.sees("OK takes one in or out")
         val first = Hands.focused.trim()
@@ -394,7 +394,7 @@ class LongEveningTest {
         val start = now() + 6
         runBlocking { Evening.phoneIs(sam); check(Evening.phone.remind("${b.key}@$start", ReminderRequest(b.key, start, "The Harbor Game", 0)) is Good) }
         Hands.until("the card", 40_000) { tv.reminders.card != null }
-        Hands.sees("OK to answer")
+        Hands.sees("Press OK to answer")
         Hands.shot("long-25-a-reminder-in-the-guide")
         val row = guide.grid.cursor.channel
         Thread.sleep(900)
@@ -518,8 +518,9 @@ class LongEveningTest {
         press(KEYCODE_MEDIA_RECORD)
         Hands.sees("grown-up")
         Hands.onMain { tv.open(Page.Settings()) }
-        Hands.focusOn("Picture and sound") // what goes with a child, and not how this TV works for everybody
-        for (of in listOf("House", "This TV", "Guide", "Channels")) assertFalse("nor is there a $of to settle", of in Hands.words.split(" | "))
+        Hands.focusOn(tallylamp.core.settings.Group.AUDIO.label) // what goes with a child, and not how this TV works for everybody
+        for (of in listOf(tallylamp.core.settings.Group.HOUSE, tallylamp.core.settings.Group.THIS_TV, tallylamp.core.settings.Group.CHANNELS)) assertFalse("nor is there a ${of.label} to settle", of.label in Hands.words.split(" | "))
+        assertEquals("the guide is in the menu at the side and nowhere else", 1, Hands.words.split(" | ").count { it == tallylamp.core.settings.Group.GUIDE.label })
         Hands.shot("long-37-settings-of-a-child")
         Hands.onMain { tv.open(Page.People) }
         Hands.sees("Who's watching?")

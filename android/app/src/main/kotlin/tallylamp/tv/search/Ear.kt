@@ -48,7 +48,7 @@ private class BoxEar(private val context: Context) : Ear {
                 when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> NOTHING
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> "Voice search can't connect. Use the letters instead."
-                    SpeechRecognizer.ERROR_AUDIO -> "No sound from the microphone. Use the letters instead."
+                    SpeechRecognizer.ERROR_AUDIO -> "No audio from the microphone. Use the letters instead."
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> MAY_NOT
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The microphone is busy. Try again in a moment."
                     else -> "Voice search didn't work. Use the letters instead."

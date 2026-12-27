@@ -50,14 +50,14 @@ class ChildTest {
             becomes(nia.id)
             assertTrue("a child has a list of their own, and not that of Sam", Hands.onMain { h.hub.lineup.value!!.scope } != group.id)
             Hands.onMain { tv.only(Page.Home); tv.open(Page.Settings()) }
-            Hands.sees("My languages")
+            Hands.sees(tallylamp.core.settings.Person.languages.label)
             Thread.sleep(700)
             Hands.shot("k-1-settings-of-a-child")
-            for (of in listOf("What this TV", "The app opens", "Up is the next channel", "Remote", "House")) assertFalse("$of is not for a child: ${Hands.words}", of in Hands.words && of != "Remote")
+            for (of in listOf(All.ThisTv.opens.label, All.Remote.upIsNext.label, tallylamp.core.settings.Group.HOUSE.label)) assertFalse("$of is not for a child: ${Hands.words}", of in Hands.words)
             Hands.onMain { assertFalse("nor by any other way", tv.settings.choose(All.Remote.upIsNext, false)) }
             assertTrue(tv.settings.now[All.Remote.upIsNext])
             Hands.onMain { assertTrue("how one channel fills the screen is", tv.settings.choose(All.Picture.shape, PictureShape.ZOOM, last.key)) }
-            Hands.sees("A grown-up can change that")
+            Hands.sees("Switch to an adult profile to change this")
             Hands.onMain { tv.open(Page.People) }
             Hands.sees("Who's watching?")
             Hands.shot("k-2-faces")

@@ -106,7 +106,7 @@ class SettingsKeeper(scope: CoroutineScope, private val file: SettingsFile, priv
 
     /** Makes this screen like another one. What was chosen here gives way, all of it: that is what was asked for. */
     suspend fun copyFrom(other: String): Answer<Unit> {
-        val house = house ?: return Failed.Unreachable(Failed.GONE, "This TV isn't connected to the house.")
+        val house = house ?: return Failed.Unreachable(Failed.GONE, "This TV isn't connected to your server.")
         val rev = when (val there = house.config(kept.screen)) {
             is Good -> there.value.rev
             is Failed -> return there

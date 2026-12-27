@@ -35,6 +35,9 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
+/** Whom somebody meant to switch to as they opened this page (Settings, Profiles). */
+internal var meant: String? = null
+
 /** Who is watching: faces, and a pad for a PIN only where somebody has one. */
 @Composable
 fun PeoplePage() {
@@ -61,6 +64,11 @@ fun PeoplePage() {
             }
         }
     }
+    androidx.compose.runtime.LaunchedEffect(people) {
+        val them = people.firstOrNull { it.id == meant } ?: return@LaunchedEffect
+        meant = null
+        if (them.hasPin) asks = them else choose(them)
+    }
     androidx.activity.compose.BackHandler(asks != null) {
         asks = null
         wrong = ""
@@ -68,8 +76,8 @@ fun PeoplePage() {
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         val who = asks
         when {
-            who != null -> PinPad("PIN of ${who.name}", { choose(who, it) }, wrong, busy)
-            people.isEmpty() -> Waiting(away?.say ?: "Asking who lives here")
+            who != null -> PinPad("Enter ${who.name}'s PIN", { choose(who, it) }, wrong, busy)
+            people.isEmpty() -> Waiting(away?.say ?: "Loading profiles")
             else -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(look.space.s32)) {
                 Words("Who's watching?", style = look.type.display)
                 Row(horizontalArrangement = Arrangement.spacedBy(look.space.s32)) {

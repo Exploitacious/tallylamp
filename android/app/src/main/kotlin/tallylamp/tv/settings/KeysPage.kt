@@ -52,6 +52,7 @@ import tallylamp.core.keys.Place
 import tallylamp.core.keys.Press
 import tallylamp.core.keys.offers
 import tallylamp.core.pages.Page
+import tallylamp.core.words.Say
 import tallylamp.tv.box.Tv
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.MainRail
@@ -72,6 +73,14 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
+internal const val IDENTIFY = "Identify button"
+internal const val PRESS_A_BUTTON = "Press a remote button"
+internal const val RESET_ALL = "Reset all buttons"
+internal const val SHORT = "Short press"
+internal const val LONG = "Long press"
+internal const val SAME = "Same as short press"
+internal const val ANDROIDS = "Use Android default"
+
 /** Places with a table of their own, as far as there is something to press in them. */
 private val PLACES = listOf(Place.WATCHING, Place.GUIDE, Place.CHANNELS, Place.GROUPS, Place.PANEL)
 
@@ -88,7 +97,7 @@ private val MORE = listOf(
  * would leave somebody without a way back, or without a way to these settings, is not taken.
  */
 @Composable
-internal fun KeysPage(onClose: () -> Unit) {
+internal fun KeysPage() {
     val tv = LocalTv.current
     val memory = LocalFocusMemory.current
     val map = tv.settings.state.collectAsState().value.keys
@@ -113,18 +122,18 @@ internal fun KeysPage(onClose: () -> Unit) {
             Column(Modifier.weight(1f).fillMaxHeight().padding(top = look.space.gutterY)) {
                 Row(Modifier.fillMaxWidth().padding(bottom = look.space.s8), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(start = look.space.s12)) {
-                        Words("What each key does", style = look.type.title)
-                        Words("Press a key and choose, or go to it in the list.", style = look.type.small, color = look.tones.ink2)
+                        Words("Remote buttons", style = look.type.title)
+                        Words("Press a button on the remote, or choose one from the list.", style = look.type.body, color = look.tones.ink2, lines = 2)
                     }
-                    Button("Press a key", { learns = true }, Modifier.focusName("keys/learn", begins = true), Weight.PRIMARY, Icon.KEYBOARD)
+                    Button(IDENTIFY, { learns = true }, Modifier.focusName("keys/learn", begins = true), Weight.PRIMARY, Icon.KEYBOARD)
                 }
                 Tabs(PLACES.map { it.label }, part, { part = it })
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(top = look.space.s4, bottom = look.space.gutterY)) {
                     each(Key.SHIELD, { it.id }) { _, it -> KeyRow(it, place, map, { lit = it }) { open(it) } }
-                    item("more") { Words("On remotes that have more", Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.small, look.tones.ink3) }
+                    item("more") { Words("Additional remote buttons", Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.head, look.tones.ink2) }
                     each(others, { it.id }) { _, it -> KeyRow(it, place, map, { lit = it }) { open(it) } }
                     item("reset") {
-                        ListRow("Put all keys back", { tv.sheets.show("reset") { ResetQuestion() } }, Modifier.padding(top = look.space.s12).focusName("keys/reset"), "As they were out of the box, in every place", icon = Icon.RESTART)
+                        ListRow(RESET_ALL, { tv.sheets.show("reset") { ResetQuestion() } }, Modifier.padding(top = look.space.s12).focusName("keys/reset"), "Restores every button, in every section", icon = Icon.RESTART)
                     }
                 }
             }
@@ -164,12 +173,12 @@ private fun KeyRow(key: Key, place: Place, map: KeyMap, onLook: () -> Unit, onPr
 
 @Composable
 private fun Does(a: Action?, key: Key, modifier: Modifier, ink: Color, held: Boolean = false) =
-    Words(sayOf(a, key, held), modifier.semantics { contentDescription = "${if (held) "Held" else "Pressed"}: ${sayOf(a, key, held)}" }, look.type.small, ink, lines = 2)
+    Words(sayOf(a, key, held), modifier.semantics { contentDescription = "${if (held) LONG else SHORT}: ${sayOf(a, key, held)}" }, look.type.small, ink, lines = 3)
 
 private fun sayOf(a: Action?, key: Key, held: Boolean): String = when {
-    a != null -> (if (held) "Held: " else "") + a.label
+    a != null -> (if (held) "$LONG: " else "") + a.label
     held -> ""
-    key in LOUDNESS -> "The receiver's"
+    key in LOUDNESS -> "TV or receiver volume"
     else -> "Nothing"
 }
 
@@ -178,18 +187,18 @@ private fun sayOf(a: Action?, key: Key, held: Boolean): String = when {
 private fun KeySheet(place: Place, key: Key) {
     val tv = LocalTv.current
     val map = tv.settings.state.collectAsState().value.keys
-    SideSheet(key.label, "${place.label}. OK chooses something else.") {
+    SideSheet(key.label, "${place.label}. Press OK to choose another action.") {
         for (press in Press.entries) {
             val now = map.action(place, key, press)
-            ChoiceRow(if (press == Press.SHORT) "Pressed" else "Held", sayOf(now, key, false).let { if (now == null && press == Press.HOLD) "The same" else it }, {
+            ChoiceRow(if (press == Press.SHORT) SHORT else LONG, sayOf(now, key, false).let { if (now == null && press == Press.HOLD) SAME else it }, {
                 tv.sheets.show("action") { ActionList(place, key, press) }
             }, Modifier.focusName("press/$press", begins = press == Press.SHORT))
         }
-        if (map.isChanged(place, key)) ListRow("As it was", {
+        if (map.isChanged(place, key)) ListRow("Reset this button", {
             val back = map.reset(place, key)
-            if (back == null) tv.notices.say("Another key relies on this one. Put all keys back instead.", Notices.Kind.WARN) else tv.settings.change { it.with(back) }
+            if (back == null) tv.notices.say("This button can't be reset by itself. Reset all buttons instead.", Notices.Kind.WARN) else tv.settings.change { it.with(back) }
         }, Modifier.focusName("press/back"), icon = Icon.RESTART)
-        if (key in LOUDNESS) Words("These go to the television and the receiver. Given something else here, they do that instead for as long as this app is in front.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 4)
+        if (key in LOUDNESS) Words("These control the volume of the TV or receiver. With another action, they do that instead while Tallylamp is in front.", Modifier.padding(look.space.s12), look.type.body, look.tones.ink2, lines = 6)
     }
 }
 
@@ -209,12 +218,12 @@ private fun ActionList(place: Place, key: Key, press: Press) {
         // Nobody locks themselves out: it says what would be missing, and leaves everything as it is.
         val cut = map.trying(place, key, press, a).stranded().first()
         tv.notices.say(
-            if (cut == Place.WATCHING) "Then no key would lead to the settings any more. Give that to another key first." else "Then no key would lead back from \"${cut.label}\". Give that to another key first.",
+            if (cut == Place.WATCHING) "Assign Settings to another button first." else "Assign Back for ${cut.label.lowercase()} to another button first.",
             Notices.Kind.WARN,
         )
     }
-    SideSheet(if (press == Press.SHORT) "${key.label}, pressed" else "${key.label}, held", place.label) {
-        ListRow(if (press == Press.HOLD) "The same as pressed" else "Nothing of ours", { give(null) }, Modifier.focusName("action/none", begins = first == null), if (press == Press.HOLD) "" else "The box does with it what it wants", chosen = now == null)
+    SideSheet("${key.label}, ${(if (press == Press.SHORT) SHORT else LONG).lowercase()}", place.label) {
+        ListRow(if (press == Press.HOLD) SAME else ANDROIDS, { give(null) }, Modifier.focusName("action/none", begins = first == null), if (press == Press.HOLD) "" else "Android handles this button", chosen = now == null)
         for ((part, all) in offers(place, key, first)) {
             MenuPart(part.label)
             for (a in all) ListRow(a.label, { give(a) }, Modifier.focusName("action/${a.id}", begins = a == first), chosen = a == now)
@@ -225,11 +234,11 @@ private fun ActionList(place: Place, key: Key, press: Press) {
 @Composable
 private fun ResetQuestion() {
     val tv = LocalTv.current
-    QuestionSheet("Put all keys back?", "What you gave to keys goes, in every place.", listOf(Answer("Leave them", primary = true) { tv.sheets.close("reset") }, Answer("Put them back", icon = Icon.RESTART) {
+    QuestionSheet("Reset all buttons?", "Your button assignments are removed in every section.", listOf(Answer("Cancel", primary = true) { tv.sheets.close("reset") }, Answer(RESET_ALL, icon = Icon.RESTART) {
         val had = tv.settings.now
         tv.sheets.close("reset")
         tv.settings.change { it.with(KeyMap.DEFAULT) }
-        tv.notices.undo("All keys are as they were.", back = { tv.settings.change { s -> s.with(had.keys) } }, gone = {})
+        tv.notices.undo("Remote buttons reset.", back = { tv.settings.change { s -> s.with(had.keys) } }, gone = {})
     }))
 }
 
@@ -256,8 +265,8 @@ private fun Learns(tv: Tv, onKey: (Key?) -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
         Column(Modifier.background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(look.space.s24).width(360.dp), Arrangement.spacedBy(look.space.s12)) {
-            Words(heard?.label ?: "Press the key you mean", style = look.type.title, lines = 2)
-            Words(if (heard != null) "" else "Any key, Back too. It does nothing now but tell its name. Over in $left s.", color = look.tones.ink2, lines = 3)
+            Words(heard?.label ?: PRESS_A_BUTTON, style = look.type.title, lines = 2)
+            Words(if (heard != null) "" else "Any button, including Back. Nothing happens but its name is shown. Closes in ${Say.many(left, "second")}.", color = look.tones.ink2, lines = 3)
         }
     }
 }
@@ -293,7 +302,7 @@ private fun Remote(lit: Key) {
     val tones = look.tones
     val slim = lit in Key.SHIELD
     val colors = mapOf(Key.RED to tones.lamp, Key.GREEN to tones.bar("sport").mark, Key.YELLOW to tones.bar("kids").mark, Key.BLUE to tones.bar("news").mark)
-    Canvas(Modifier.size(if (slim) 84.dp else 132.dp, 400.dp).semantics { contentDescription = "The remote, ${lit.label} is lit" }) {
+    Canvas(Modifier.size(if (slim) 84.dp else 132.dp, 400.dp).semantics { contentDescription = "Remote drawing with ${lit.label} highlighted" }) {
         val corner = CornerRadius(size.width * (if (slim) 0.3f else 0.16f))
         drawRoundRect(tones.glass2, cornerRadius = corner)
         drawRoundRect(tones.lineStrong, cornerRadius = corner, style = Stroke(1.dp.toPx()))

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import java.util.Locale
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
+import tallylamp.core.settings.Holds
 import tallylamp.core.settings.Kind
 import tallylamp.core.settings.Opens
 import tallylamp.core.settings.Person
@@ -16,6 +17,11 @@ import tallylamp.core.wire.Prefs
 import tallylamp.core.settings.OWN
 import tallylamp.core.settings.isIdle
 import tallylamp.tv.kit.Icon
+
+/** The headings that other lines are put before. */
+internal const val REMINDERS = "Reminders"
+internal const val SEARCHING = "Search"
+internal const val CHANNEL_LIST = "Channel list"
 
 /** One line of a part of the settings. [id] is what focus and the words at the right know it by. */
 internal sealed interface Line {
@@ -43,6 +49,7 @@ internal sealed interface Line {
         val sub: String = "",
         /** What stands at the right while it has focus. */
         val about: String = "",
+        /** The sign of a [thing]. */
         val icon: Icon? = null,
         /** On or off, where it is a switch. */
         val on: Boolean? = null,
@@ -50,6 +57,14 @@ internal sealed interface Line {
         val phone: String? = null,
         val before: (@Composable () -> Unit)? = null,
         val onHold: (() -> Unit)? = null,
+        /** One of a list of things, such as a profile, a device or a guide: only those have a sign before their name, so that the names of all plain lines begin in one column. */
+        val thing: Boolean = false,
+        /** What says at its end how it stands, such as a lamp or a bar. */
+        val trail: (@Composable () -> Unit)? = null,
+        /** OK leads somewhere or asks for more, which the small arrow says; false for a line that does its thing at once. */
+        val opens: Boolean = true,
+        /** Whom it holds for, where it changes something. */
+        val holds: Holds? = null,
         val onPress: () -> Unit,
     ) : Line
 
@@ -60,19 +75,30 @@ internal sealed interface Line {
 /** Settings that mean something only while another one is as it is. */
 private val NEEDS: Map<String, (Settings) -> Boolean> = mapOf(
     All.ThisTv.channel.id to { it[All.ThisTv.opens] == Opens.CHANNEL },
+    All.ThisTv.resume.id to { it[All.ThisTv.opens] != Opens.HOME }, // whoever begins at Home never lands in a picture (core/pages/Start)
     All.Picture.zoom.id to { it[All.Picture.shape] == PictureShape.ZOOM },
     All.Picture.matchAfter.id to { it[All.Picture.matchLive] },
     All.Picture.matchSize.id to { it[All.Picture.matchFilms] || it[All.Picture.matchLive] },
     All.Picture.matchOnly.id to { it[All.Picture.matchFilms] || it[All.Picture.matchLive] },
+    All.Guide.ok.id to { it[All.Guide.window] }, // without the preview OK fills the screen (All.Guide.fills)
+    All.Guide.twoLineNames.id to { it[All.Guide.names] },
+    All.Banner.size.id to { it[All.Banner.facts] },
+    All.Banner.rate.id to { it[All.Banner.facts] },
+    All.Banner.cornerAt.id to { it[All.Banner.corner] },
+    All.Banner.cornerSize.id to { it[All.Banner.corner] },
+    All.Banner.cornerGlass.id to { it[All.Banner.corner] },
+    All.Banner.cornerDate.id to { it[All.Banner.corner] },
 )
 
 /** Where a list of this screen's settings begins something new, by the first one under each name. */
 private val HEADS = mapOf(
-    All.ThisTv.opens.id to "Start", All.ThisTv.twice.id to "Leaving", All.ThisTv.watchNext.id to "TV home screen", All.ThisTv.updates.id to "Updates and hints",
-    All.Picture.shape.id to "Picture", All.Picture.matchFilms.id to "Match the television", All.Picture.soundWay.id to "Sound", All.Picture.captions.id to "Subtitles", All.Picture.memory.id to "Playing", All.Picture.besideSound.id to "Several pictures",
-    All.Remote.upIsNext.id to "Channels", All.Remote.hold.id to "Keys", All.Remote.sides.id to "Skipping",
-    All.Banner.onChange.id to "Banner", All.Banner.panel.id to "Bar and recent channels", All.Banner.listForm.id to "Channel list", All.Banner.corner.id to "Clock",
-    All.Recordings.ask.id to "Recordings", All.Recordings.before.id to "Reminders",
+    All.ThisTv.opens.id to "Startup", All.ThisTv.twice.id to "Exit and inactivity", All.ThisTv.watchNext.id to "TV home screen", All.ThisTv.updates.id to "Updates and tips",
+    All.Picture.shape.id to "Picture", All.Picture.matchFilms.id to "Refresh rate and resolution", All.Picture.between.id to "Playback", All.Picture.besideAt.id to "Multiview",
+    All.Picture.soundWay.id to "Audio on this TV", All.Picture.captions.id to "Subtitles on this TV", All.Picture.besideSound.id to "Multiview",
+    All.Remote.upIsNext.id to "Channels", All.Remote.hold.id to "Buttons", All.Remote.sides.id to "Skipping",
+    All.Banner.onChange.id to "Info banner", All.Banner.panel.id to "Player controls and recent channels", All.Banner.listForm.id to CHANNEL_LIST, All.Banner.clock.id to "Clock",
+    All.Recordings.ask.id to "Recordings", All.Recordings.before.id to REMINDERS,
+    All.Titles.shown.id to "Movies and shows", All.Searching.voice.id to SEARCHING,
 )
 
 /** What a page has of [group] from the model, in its order: what something reads, and what means something now. */
@@ -93,18 +119,18 @@ internal fun <T : Any> Setting<T>.valueIn(s: Settings): String = if (kind == Kin
 /** "English", out of "en" or "eng". */
 internal fun languageOf(code: String): String = Locale.forLanguageTag(code).getDisplayLanguage(Locale.US).ifEmpty { code }
 
-/** The ones people here may want, before anybody has said what they speak. The house says which its own films and channels have (House.languagesFound). */
+/** The ones that are offered before anybody has chosen. The house says which its own films and channels have (House.languagesFound). */
 internal val LANGUAGES = listOf("en", "es", "fr", "de", "it", "pt", "nl", "pl", "uk", "ru", "tr", "ar", "hi", "ur", "zh", "ja", "ko", "vi", "tl", "sv", "no", "da", "fi", "el", "he", "ro", "hu", "cs", "sr", "hr", "sq", "fa")
 
 /** "off", "auto" or a language, in words. */
 internal fun subtitlesSay(word: String) = when (word) {
     "off" -> "Off"
-    "auto" -> "When I don't follow what is spoken"
+    "auto" -> "Automatic"
     else -> languageOf(word)
 }
 
 /** A sentence about a setting that depends on another one. */
 internal fun aboutOf(it: Setting<*>, s: Settings): String = when (it.id) {
-    All.Recordings.then.id -> if (s[All.Recordings.then] == Then.SWITCH) "It changes as the program begins, and there is time to say no. It never changes when that would stop somebody else." else it.about
+    All.Recordings.then.id -> if (s[All.Recordings.then] == Then.SWITCH) "The channel changes as the program begins, with time to cancel. It never does when that would interrupt someone else." else it.about
     else -> it.about
 }

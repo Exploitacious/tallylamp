@@ -117,7 +117,7 @@ internal class Listing(private val app: Context) {
                 put(Channels.COLUMN_INTERNAL_PROVIDER_ID, NAME)
                 put(Channels.COLUMN_APP_LINK_INTENT_URI, Intent(app, MainActivity::class.java).toUri(Intent.URI_INTENT_SCHEME))
             },
-        )?.let(ContentUris::parseId) ?: throw IllegalStateException("the box made no row")
+        )?.let(ContentUris::parseId) ?: throw IllegalStateException("this TV made no row")
         logo(made)
         // The first row of an app is shown without anybody being asked, and where a launcher does ask, it asks once.
         TvContract.requestChannelBrowsable(app, made)

@@ -79,10 +79,10 @@ class CornerDesk(private val tv: Tv) {
     /** How somebody gets to it from where they are, in words that stand in it. */
     internal val way: String get() = when {
         entered -> ""
-        tv.keys.place == null -> "Go right to answer."
-        tv.pages.top == Page.Watching && tv.watch.over.shows == Shows.BAR -> "Down to answer."
-        tv.pages.top == Page.Watching && tv.watch.list == null -> "OK or Down to answer."
-        else -> "OK to answer."
+        tv.keys.place == null -> "Press Right to answer."
+        tv.pages.top == Page.Watching && tv.watch.over.shows == Shows.BAR -> "Press Down to answer."
+        tv.pages.top == Page.Watching && tv.watch.list == null -> "Press OK or Down to answer."
+        else -> "Press OK to answer."
     }
 
     private val taken = HashSet<Int>()

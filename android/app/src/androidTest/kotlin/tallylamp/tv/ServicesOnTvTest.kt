@@ -146,13 +146,13 @@ class ServicesOnTvTest {
     @Test
     fun c_signsOutAndIsLetInAgain() {
         open(Group.THIS_TV)
-        h.goTo("Sign this TV out")
+        h.goTo("Sign out of this TV")
         h.ok()
         Hands.focusOn("Stay")
         h.shot("s14-sign-out")
         Hands.press(KEYCODE_DPAD_RIGHT)
         h.ok()
-        Hands.sees("Let this TV in", 40_000)
+        Hands.sees("Pair this TV", 40_000)
         h.shot("s15-out")
         val code = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
         assertTrue(runBlocking { h.phone.approve(code.replace(" ", "")) } is Good)

@@ -267,7 +267,7 @@ class GroupsOnTvTest {
         Hands.onMain { tv.open(Page.Settings(Group.TITLES.name)) }
         Hands.focusOn(Group.TITLES.label)
         press(KEYCODE_DPAD_RIGHT)
-        Hands.walkTo("Kinds of movies that are shown")
+        Hands.walkTo(tallylamp.tv.settings.MOVIE_GENRES)
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Hide all")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
