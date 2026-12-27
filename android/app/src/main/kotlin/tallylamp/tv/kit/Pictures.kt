@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
+import coil3.toBitmap
+import tallylamp.core.guide.Glass
 import tallylamp.core.wire.Card
 import tallylamp.tv.look.look
 
@@ -45,7 +47,7 @@ val LocalGallery = staticCompositionLocalOf<Gallery?> { null }
 
 /** A picture of the house by its id, at the size it is shown at. [instead] stands there when there is none, or while it is not here yet. */
 @Composable
-fun Art(id: String, width: Dp, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, /** There is none behind this id, or nobody can read it. */ onNone: () -> Unit = {}, instead: @Composable () -> Unit = {}) {
+fun Art(id: String, width: Dp, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, /** There is none behind this id, or nobody can read it. */ onNone: () -> Unit = {}, /** The picture itself, for whoever goes by what is on it. */ onCame: ((android.graphics.Bitmap) -> Unit)? = null, instead: @Composable () -> Unit = {}) {
     val from = LocalGallery.current
     var here by remember(id) { mutableStateOf(false) }
     Box(modifier) {
@@ -54,20 +56,37 @@ fun Art(id: String, width: Dp, modifier: Modifier = Modifier, scale: ContentScal
             val pixels = with(LocalDensity.current) { width.roundToPx() }
             AsyncImage(
                 remember(id, pixels, from) { from.at(id, pixels) }, null, from.loader, Modifier.fillMaxSize(),
-                onSuccess = { here = true }, onError = { here = false; onNone() }, contentScale = scale,
+                onSuccess = { here = true; onCame?.invoke(it.result.image.toBitmap()) }, onError = { here = false; onNone() }, contentScale = scale,
             )
         }
     }
+}
+
+/** What is known here of logos the house has not looked at ([Glass]). Worked out once for each, from a picture that is on the screen anyway. */
+internal object LogoGlass {
+    private val known = android.util.LruCache<String, String>(1000)
+    fun known(id: String): String = known.get(id).orEmpty()
+    fun of(id: String, picture: android.graphics.Bitmap): String = known.get(id) ?: run {
+        val soft = if (picture.config == android.graphics.Bitmap.Config.HARDWARE) picture.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else picture
+        val small = android.graphics.Bitmap.createScaledBitmap(soft, WIDE, HIGH, true)
+        val all = IntArray(WIDE * HIGH).also { small.getPixels(it, 0, WIDE, 0, 0, WIDE, HIGH) }
+        Glass.of(all).also { known.put(id, it) }
+    }
+
+    private const val WIDE = 32
+    private const val HIGH = 20
 }
 
 /** The plate behind a channel's logo, light glass for a dark one. Without a logo the name stands there, wide on the wash of its bar. */
 @Composable
 fun Plate(name: String, logo: String, plate: String, hue: String, width: Dp, modifier: Modifier = Modifier) {
     val tones = look.tones
+    var seen by remember(logo) { mutableStateOf(LogoGlass.known(logo)) }
+    val plate = plate.ifEmpty { seen }
     val shape = RoundedCornerShape(if (width < 80.dp) 4.dp else look.space.tubeSmall)
     val back = if (logo.isEmpty()) tones.bar(hue).lit else if (plate == "light") tones.plateLight else tones.plateDark
     Box(modifier.size(width, width * 10 / 16).clip(shape).background(back).border(0.5.dp, tones.line, shape), Alignment.Center) {
-        Art(logo, width, Modifier.fillMaxSize().padding(if (logo.isEmpty()) width * 0.05f else width * 0.12f), ContentScale.Fit) {
+        Art(logo, width, Modifier.fillMaxSize().padding(if (logo.isEmpty()) width * 0.05f else width * 0.12f), ContentScale.Fit, onCame = { if (plate.isEmpty()) seen = LogoGlass.of(logo, it) }) {
             val short = remember(name) { shortName(name) }
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 // Drawn like a logo and sized to its plate, not to be read like text.

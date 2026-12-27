@@ -46,9 +46,11 @@ import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.NotYet
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
 
 /** The lines of one part. What belongs to this screen comes from the model; what the house or the box has to say stands beside it. */
@@ -345,9 +347,9 @@ private fun HiddenThings() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     var back by remember { mutableStateOf(emptySet<String>()) }
-    val found by produceState<Hidden?>(null) { value = (hub.client.hiddenThings() as? Good)?.value }
+    val found = rememberRead { hub.client.hiddenThings() }
     SideSheet("Hidden channels and groups", "OK brings one back.") {
-        val f = found ?: return@SideSheet Waiting()
+        val f = found.value ?: return@SideSheet NotYet(found)
         if (f.groups.isEmpty() && f.channels.isEmpty()) Words("Nothing is hidden. Hold OK on a channel to hide it.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
         fun turn(key: String, name: String) {
             val on = key in back
@@ -358,6 +360,18 @@ private fun HiddenThings() {
             }
         }
         val rows = f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") }
+        val rest = rows.map { it.first } - back
+        // One at a time is a long way for whoever has hidden a whole list. It can be had back as it was, too.
+        if (rest.size > 1) ListRow("Show all of them", {
+            fun all(on: Boolean, then: () -> Unit) = tv.scope.launch {
+                (hub.client.hidden(rest, !on) as? Failed)?.let { tv.notices.say(it.say, Notices.Kind.WARN) } ?: then()
+                hub.did("hidden")
+            }
+            all(true) {
+                back = back + rest
+                tv.notices.undo("${Say.many(rest.size, "of them", "of them")} ${if (rest.size == 1) "is" else "are"} back.", back = { all(false) { back = back - rest.toSet() } }, gone = {})
+            }
+        }, Modifier.focusName("hidden/all"), icon = Icon.CHECK)
         rows.forEachIndexed { i, (key, name, sub) -> ListRow(name, { turn(key, name) }, Modifier.focusName("hidden/$key", begins = i == 0), sub, end = if (key in back) "Back" else "Hidden") }
     }
 }

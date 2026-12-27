@@ -145,9 +145,9 @@ fun ListsSheet(at: Where, c: ChannelRow) {
 /** While ticks are set, hold OK has what a remote has no key of its own for. */
 @Composable
 internal fun TicksSheet(desk: GuideDesk, mode: Ticking) = SideSheet(mode.title, "${mode.count} of ${mode.list.total}") {
-    ListRow("Tick all", { desk.closing { mode.all(true); desk.again() } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
-    ListRow("Tick none", { desk.closing { mode.all(false); desk.again() } }, Modifier.focusName("none"), icon = Icon.CLOSE)
-    ListRow("The others instead", { desk.closing { mode.invert(); desk.again() } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
+    ListRow("Tick all", { desk.closing { desk.ticksMany(mode) { all(true) } } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
+    ListRow("Tick none", { desk.closing { desk.ticksMany(mode) { all(false) } } }, Modifier.focusName("none"), icon = Icon.CLOSE)
+    ListRow("The others instead", { desk.closing { desk.ticksMany(mode) { invert() } } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
 }
 
 /** Which list many channels of a group are to go into: then they are ticked in the guide. */

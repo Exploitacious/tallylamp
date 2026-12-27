@@ -61,11 +61,13 @@ class RemindDesk(private val tv: Tv) {
     var card by mutableStateOf<Shown?>(null)
         private set
 
-    /** Nobody has said yet who is watching. */
-    internal val quiet get() = tv.isShown && tv.pages.top.gate
+    /** Nobody has given the PIN this TV asks for before it opens: it stands there, or would as soon as somebody opens the app. */
+    internal val closed get() = if (tv.isShown) tv.pages.top == Page.Closed else tv.known.closed
 
-    /** Nobody has given the PIN this TV asks for before it opens. */
-    internal val closed get() = tv.pages.top == Page.Closed
+    /** Nobody has said yet who is watching, or whoever sits there has no PIN. Then nothing says what it is that begins, also not over another app. */
+    internal val quiet get() = closed || tv.isShown && tv.pages.top.gate
+
+    internal val away get() = !tv.isShown
 
     /** Over another app. */
     private val over = OverOthers(app) { tv.settings.now }
@@ -184,7 +186,7 @@ class RemindDesk(private val tv: Tv) {
 
     private fun overOthers(due: Due) {
         if (!InFront.may(app)) {
-            Toast.makeText(app, says(due.of.title, due.of.start, now) + due.of.channelName.let { if (it.isEmpty()) "" else " on $it" }, Toast.LENGTH_LONG).show()
+            Toast.makeText(app, if (quiet) SOMETHING else says(due.of.title, due.of.start, now) + due.of.channelName.let { if (it.isEmpty()) "" else " on $it" }, Toast.LENGTH_LONG).show()
             return note(has.did(due.of.key, due.then))
         }
         shows(due)

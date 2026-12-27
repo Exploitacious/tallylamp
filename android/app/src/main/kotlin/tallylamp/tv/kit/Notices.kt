@@ -129,12 +129,12 @@ class Notices(private val scope: CoroutineScope) {
 fun Modifier.leadsToUndo(notices: Notices): Modifier = onPreviewKeyEvent { e -> e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && notices.offers() }
 
 @Composable
-fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = false) {
+fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = false, /** A sheet stands at the right, and what is said in passing beside it: on its title neither could be read. */ aside: Boolean = false) {
     val n = notices.now
     var last by remember { mutableStateOf(n) }
     if (n != null) last = n
     val space = look.space
-    Box(modifier.fillMaxSize().padding(horizontal = space.gutterX, vertical = space.gutterY), if (top) Alignment.TopCenter else Alignment.BottomCenter) {
+    Box(modifier.fillMaxSize().padding(end = if (aside) space.sheetWidth + space.gutterX - space.s24 else 0.dp).padding(horizontal = space.gutterX, vertical = space.gutterY), if (top) Alignment.TopCenter else Alignment.BottomCenter) {
         AnimatedVisibility(n != null, enter = fadeIn(tween(if (look.move.still) 0 else 120)), exit = fadeOut(tween(if (look.move.still) 0 else 200))) {
             val it = last ?: return@AnimatedVisibility
             Row(

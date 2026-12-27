@@ -98,7 +98,7 @@ class Catalogue(private val tv: Tv, private val hub: Hub, private val scope: Cor
         lookedFile = tv.files.looked(who).also { f -> searched.value = f.read() ?: Looked() }
         val file = homeFile
         val asked = home
-        scope.launch { asked.value.collect { h -> if (h != null && homeFile === file && asked === home) file?.write(h) } }
+        scope.launch { asked.value.collect { h -> if (h != null && homeFile === file && asked === home && !hub.unveiled) file?.write(h) } }
     }
 
     private fun forget() {

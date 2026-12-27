@@ -24,9 +24,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +76,7 @@ import tallylamp.tv.kit.Trouble
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.keepsInSight
 import tallylamp.tv.look.look
 
 /** What was watched on every screen of the house, day by day, newest first. What the page leaves out is only not shown. */
@@ -103,6 +106,23 @@ private fun TheHistory(page: Page.History) {
     val state = rememberLazyListState()
     val s by hub.tuner.state.collectAsState()
 
+    // Opened anew it begins on its first line, and that is the newest there is: what was watched since the last visit comes a moment after the page, and stands above the line that was first until then. On the way back from
+    // what was opened here it is where it was. Whoever has gone somewhere already stays there, in sight.
+    val before = remember { list.answers }
+    var anew by rememberSaveable { mutableStateOf(true) }
+    var mine by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(shown.firstOrNull()?.id, list.answers) {
+        val first = shown.firstOrNull()?.let { "h/${it.id}" } ?: return@LaunchedEffect
+        if (anew && (mine == null || memory?.last == mine)) {
+            mine = first
+            state.scrollToItem(0)
+            for (n in 0 until 20) {
+                withFrameNanos { }
+                if (memory?.go(first) == true) break
+            }
+        } else memory?.last?.takeIf { it.removePrefix("h/").toLongOrNull() != null }?.let { state.keepsInSight(it.removePrefix("h")) }
+        if (list.answers > before) anew = false
+    }
     // The house does not say that something was watched on this very screen, so who opens the page asks.
     LaunchedEffect(list) {
         list.again()

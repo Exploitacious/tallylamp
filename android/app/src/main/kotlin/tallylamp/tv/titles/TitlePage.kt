@@ -199,7 +199,8 @@ private fun Buttons(key: String, page: Told?) {
     val main = Episodes.primary(page) { k, was -> marked.seen(k, was) }
     val it = main?.let { m -> if (page.isShow) page.resume?.takeIf { r -> r.key == m.episode } ?: page.seasons.flatMap { s -> s.episodes }.firstOrNull { e -> e.key == m.episode }?.let { e -> Episodes.card(page, e) } ?: c else c }
     fun play(at: Double? = main?.target?.at) = main?.let { m -> tv.watch((it ?: c).copy(play = m.target.copy(at = at))) }
-    val here = main != null && s.phase != Phase.IDLE && s.phase != Phase.FAILED && s.target?.key == main.target.key
+    // What is over is not gone on with: it stands at its end, and would begin anew.
+    val here = main != null && s.phase != Phase.IDLE && s.phase != Phase.FAILED && s.phase != Phase.ENDED && s.target?.key == main.target.key
     val hold = { menu(acts, page) }
     LazyRow(Modifier.fillMaxWidth().focusRestorer().focusGroup(), contentPadding = PaddingValues(horizontal = space.gutterX, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
         item("play") {

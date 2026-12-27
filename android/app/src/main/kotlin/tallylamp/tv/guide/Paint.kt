@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import tallylamp.core.guide.ChannelRow
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.LogoGlass
 import tallylamp.tv.kit.shortName
 import tallylamp.tv.look.Look
 
@@ -68,11 +70,11 @@ class Plates(look: Look, private val texts: Texts, private val logos: Logos, den
     fun DrawScope.plate(c: ChannelRow, x: Float, y: Float, ask: Boolean) {
         val at = Offset(x, y)
         val all = Size(width, this@Plates.height)
-        val light = c.plate == "light"
+        val logo = logos.get(c.logo, ask)
+        val light = c.plate.ifEmpty { logo?.let { LogoGlass.of(c.logo, it.asAndroidBitmap()) } } == "light"
         val back = if (c.logo.isEmpty()) tones.bar(c.hue).lit else if (light) tones.plateLight else tones.plateDark
         drawRoundRect(back, at, all, round)
         drawRoundRect(tones.line, at, all, round, hair)
-        val logo = logos.get(c.logo, ask)
         if (logo != null) return image(logo, x, y)
         val name = names[c.name] ?: shortName(c.name).also { names[c.name] = it }
         val laid = texts.get(c, short[minOf(name.length, short.lastIndex)], name, width.toInt()) ?: return

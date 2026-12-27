@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
@@ -26,6 +27,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.look.look
 
@@ -91,14 +93,15 @@ fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnS
                 Words(title, style = look.type.head, lines = 2)
                 if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = look.tones.ink2, lines = 2)
             }
-            Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+            val ways = remember { MenuWays() }
+            CompositionLocalProvider(LocalMenuWays provides ways) { Column(Modifier.goesAround(ways).verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content) }
         }
     }
 }
 
 /** A line between the parts of a menu, with the name of the part. */
 @Composable
-fun MenuPart(name: String) = Words(name, Modifier.padding(start = look.space.s12, top = look.space.s12, bottom = look.space.s4), look.type.small, look.tones.ink3)
+fun MenuPart(name: String) = Words(name, (LocalMenuWays.current?.let { ways -> Modifier.onPlaced { ways.parts[name] = it } } ?: Modifier).padding(start = look.space.s12, top = look.space.s12, bottom = look.space.s4), look.type.small, look.tones.ink3)
 
 /** One answer to a question. [stops]: it ends what somebody else watches. */
 class Answer(val label: String, val note: String = "", val primary: Boolean = false, val icon: Icon? = null, val onPress: () -> Unit)

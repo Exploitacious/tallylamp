@@ -271,7 +271,7 @@ private fun GroupRow(g: Group, here: Boolean, begins: Boolean, onFocus: (press: 
             Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically,
         ) {
             Drawing(g.icon(), size = 17.dp, color = if (focused) tones.onFocus else tones.ink2)
-            Words(g.label, style = look.type.cell.copy(fontSize = look.type.label.fontSize, lineHeight = look.type.label.lineHeight), color = if (focused) tones.onFocus else tones.ink1)
+            Words(g.label, style = look.type.cell.copy(fontSize = look.type.label.fontSize, lineHeight = look.type.label.lineHeight), color = if (focused) tones.onFocus else tones.ink1, lines = 2)
         }
     }
 }

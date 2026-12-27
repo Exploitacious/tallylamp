@@ -23,6 +23,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 
 /**
  * Which thing of a page has focus, by a name of its own, so that it has it again when somebody comes back to the page, also after the page was away and is drawn anew. There is one for
@@ -30,7 +33,16 @@ import androidx.compose.ui.focus.onFocusChanged
  */
 @Stable
 class FocusMemory(private val saved: MutableState<String?>) {
-    private class Thing(val requester: FocusRequester, val begins: Boolean)
+    private class Thing(val requester: FocusRequester, val begins: Boolean) {
+        var place: LayoutCoordinates? = null
+    }
+
+    internal fun stands(name: String, requester: FocusRequester, at: LayoutCoordinates) {
+        here[name]?.takeIf { it.requester === requester }?.place = at
+    }
+
+    /** Everything that can have the focus, from the top to the bottom, with how far down it is. */
+    internal fun placed(): List<Pair<String, Float>> = here.entries.mapNotNull { (name, it) -> it.place?.takeIf { p -> p.isAttached }?.let { p -> name to p.positionInRoot().y } }.sortedBy { it.second }
 
     private val here = LinkedHashMap<String, Thing>()
 
@@ -101,6 +113,13 @@ class FocusMemory(private val saved: MutableState<String?>) {
         if (open) go(name) else parked = name
     }
 
+    /** Said as a page is drawn again: not what had the focus as it was left has it now, but this. */
+    fun returnsTo(name: String) {
+        saved.value = name
+        page = name
+        parked = name
+    }
+
     internal fun park() {
         parked = last
     }
@@ -140,7 +159,7 @@ fun Modifier.focusName(name: String, begins: Boolean = false): Modifier = compos
         memory.comes(name, requester, begins)
         onDispose { memory.goes(name, requester) }
     }
-    focusRequester(requester).onFocusChanged { if (it.hasFocus) memory.has(name) }
+    onPlaced { memory.stands(name, requester, it) }.focusRequester(requester).onFocusChanged { if (it.hasFocus) memory.has(name) }
 }
 
 /**

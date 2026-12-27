@@ -28,7 +28,7 @@ class Ends(private val app: Application, private val dir: File) {
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             try {
                 dir.mkdirs()
-                left.writeText("A failure in ${t.name} at ${LocalDateTime.now().format(Diary.TIME)}\nversion ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${Told.trace(e)}")
+                left.writeText("A failure in ${Told.thread(t.name)} at ${LocalDateTime.now().format(Diary.TIME)}\nversion ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${Told.trace(e)}")
             } catch (no: Throwable) {
                 Log.w(TAG, "how it ended is not written", no) // whatever comes of this, the app ends as it would have
             }

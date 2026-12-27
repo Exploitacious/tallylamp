@@ -32,6 +32,7 @@ import tallylamp.tv.kit.SevenBars
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.rememberBars
 import tallylamp.tv.box.BoxClock
+import tallylamp.core.words.Say
 import tallylamp.tv.look.look
 import tallylamp.tv.play.isOnlyHeard
 
@@ -97,7 +98,8 @@ fun SmallPicture(modifier: Modifier = Modifier, around: androidx.compose.ui.grap
     PictureSlot(modifier, around = around) {
         val tuning = s.tuning
         if (heard && tuning == null) s.card?.let { c -> Box(Modifier.fillMaxSize().background(look.tones.glass1), Alignment.Center) { Plate(c.title, c.logo, c.plate, c.hue, 96.dp) } } // a radio has nothing to show but its name
-        val name = (s.passing ?: s.card)?.title.orEmpty()
+        // Of an episode the number first: there is room for a few words, and all of them have the same show.
+        val name = (s.passing ?: s.card)?.let { c -> listOf(Say.episode(c.key), c.title).filter { it.isNotEmpty() }.joinToString("  ") }.orEmpty()
         val say = s.waiting ?: s.trouble?.say ?: if (s.paused && tuning == null) "Paused" else null
         if (tuning != null || s.passing != null || say != null) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(look.tones.over).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {
             Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8), verticalAlignment = Alignment.CenterVertically) {

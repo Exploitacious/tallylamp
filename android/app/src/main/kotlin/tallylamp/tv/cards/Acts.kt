@@ -182,7 +182,7 @@ class Acts(val tv: Tv, val hub: Hub) {
             Do.ELSEWHERE -> tv.outside.asks(c.play ?: Target(c.key), c)
             Do.FEED, Do.FOLLOW, Do.FORGET_ENTRY -> Unit // a game's and the history's: they have what it takes
             // A channel's and a program's, which the lead of Home and the best answer of a search offer too.
-            Do.SAVE, Do.RECORD_AT, Do.RECORD_ALL, Do.TIMES, Do.IN_GUIDE, Do.ABOUT, Do.STAR, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK, Do.MOVE, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE ->
+            Do.SAVE, Do.RECORD_AT, Do.RECORD_ALL, Do.TIMES, Do.IN_GUIDE, Do.ABOUT, Do.STAR, Do.CHANGE, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK, Do.MOVE, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE ->
                 OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
         }
     }
@@ -312,6 +312,8 @@ class Acts(val tv: Tv, val hub: Hub) {
         tv.app.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
         tv.notices.say("There is no app on this TV that plays trailers", Notices.Kind.WARN)
+    } catch (_: SecurityException) { // one that is there lets only its own in
+        tv.notices.say("The app for trailers on this TV did not open", Notices.Kind.WARN)
     }
 }
 
@@ -335,7 +337,7 @@ fun iconOf(e: Entry): Icon = when (e.does) {
     Do.PROGRAMS -> Icon.CALENDAR
     Do.IN_GUIDE, Do.LISTINGS -> Icon.GUIDE
     Do.STAR, Do.FOLLOW -> if (e.on) Icon.STAR_ON else Icon.STAR
-    Do.NAME -> Icon.EDIT
+    Do.NAME, Do.CHANGE -> Icon.EDIT
     Do.NUMBER -> Icon.KEYBOARD
     Do.LOGO -> Icon.SHAPE
     Do.SHIFT -> Icon.CLOCK

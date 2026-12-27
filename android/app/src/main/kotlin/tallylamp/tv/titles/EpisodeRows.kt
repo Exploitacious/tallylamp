@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,6 +36,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.kit.each
 import tallylamp.core.browse.Episodes
+import tallylamp.core.tune.Phase
 import tallylamp.core.wire.EpisodeLine
 import tallylamp.core.wire.Season
 import tallylamp.core.wire.TitlePage
@@ -47,9 +49,11 @@ import tallylamp.tv.cards.LocalActs
 import tallylamp.tv.cards.LocalMarked
 import tallylamp.tv.cards.LocalTileLook
 import tallylamp.tv.cards.SoftArt
+import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.kit.Art
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Passed
 import tallylamp.tv.kit.Pressable
 import tallylamp.tv.kit.SideSheet
@@ -71,6 +75,14 @@ internal fun EpisodeRows(page: TitlePage, next: String?, head: Head) {
     if (seasons.isEmpty()) return Words(if (page.pending) "Its episodes are on their way" else "The provider lists this show without any episodes.", Modifier.padding(start = space.gutterX), color = look.tones.ink2)
     // Where they were as the page opened: a mark that is made later sends nobody to another season.
     var at by rememberSaveable { mutableIntStateOf(Episodes.opensAt(seasons, next)) }
+    // Whoever comes back from the picture is at the episode they have just seen, however many came by themselves or with a key after the one they had pressed.
+    val memory = LocalFocusMemory.current
+    val hub = LocalHub.current
+    val from = remember {
+        val on = hub.tuner.state.value.takeIf { it.phase != Phase.IDLE }?.let { it.session?.key ?: it.target?.key }
+        on?.takeIf { k -> memory?.last.let { it == "season" || it?.startsWith("${page.card.key}/") == true } && seasons.any { s -> s.episodes.any { it.key == k } } }
+    }
+    remember(from) { if (from != null) at = seasons.indexOfFirst { s -> s.episodes.any { it.key == from } } }
     val season = seasons[at.coerceIn(0, seasons.lastIndex)]
     val seen = season.episodes.count { marked.seen(it.key, it.seen) }
     Column(verticalArrangement = Arrangement.spacedBy(space.s4)) {
@@ -86,9 +98,18 @@ internal fun EpisodeRows(page: TitlePage, next: String?, head: Head) {
             val first = season.episodes.indexOfFirst { it.key == next }.coerceAtLeast(0)
             val state = rememberSaveable(saver = LazyListState.Saver) { LazyListState(first) }
             val begin = remember { FocusRequester() }
+            fun nameOf(i: Int) = if (seasons.size == 1 && i == first) "season" else episodes[i].key
+            val back = episodes.indexOfFirst { it.key == from }
+            DisposableEffect(from) {
+                if (back >= 0) {
+                    memory?.returnsTo(nameOf(back))
+                    state.requestScrollToItem(back)
+                }
+                onDispose { }
+            }
             LazyRow(Modifier.fillMaxWidth().focusRestorer(begin).focusGroup(), state, PaddingValues(horizontal = space.gutterX, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s16)) {
                 each(episodes, { it.key }) { i, e ->
-                    val m = (if (i == first) Modifier.focusRequester(begin) else Modifier).focusName(if (seasons.size == 1 && i == first) "season" else e.key).onFocusChanged {
+                    val m = (if (i == first) Modifier.focusRequester(begin) else Modifier).focusName(nameOf(i)).onFocusChanged {
                         if (it.hasFocus) head.has(Episodes.card(page, e), "${i + 1} of ${season.episodes.size}", told(page, e, marked.seen(e.key, e.seen)))
                     }
                     EpisodeTile(page, e, e.key == next, { acts.play(Episodes.card(page, e)) }, { episodeMenu(acts, page, seasons, e) }, m)

@@ -85,7 +85,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         line(laid, 0f, y, tones.ink1)
         y += (laid?.size?.height?.toFloat() ?: 0f) + 6.dp.toPx()
         if (p == null) {
-            if (c.shut) line(texts.get(c, times, "Locked. OK asks for the PIN.", width), 0f, y, tones.ink2)
+            if (c.shut) line(texts.get(c, times, if (desk.glass?.channel == c.key) "Locked, and open here for as long as it plays." else "Locked. OK asks for the PIN.", width), 0f, y, tones.ink2)
             else if (cell.kind == CellKind.NO_LISTINGS) line(texts.get(c, times, "Nobody has listings for this channel", width), 0f, y, tones.ink2)
             return
         }

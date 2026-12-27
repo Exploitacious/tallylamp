@@ -33,6 +33,7 @@ import tallylamp.core.watch.factsOf
 import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Card
 import tallylamp.core.words.Say
+import tallylamp.core.keep.episodeOf
 import tallylamp.player.PlayerState
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Tv
@@ -176,11 +177,15 @@ internal fun AtTheRight(s: TunerState?, tv: Tv, times: Say, ends: String = "") {
     }
 }
 
+/** Whether the switch is on: what is put on from here goes into no history. That is what its button is about, whatever is on still. */
+@Composable
+internal fun privateIsOn(): Boolean = LocalHub.current.boot.collectAsState().value?.screen?.private == true
+
 /** Whether what is on goes into no history: this screen is private, or what plays was begun while it was. */
 @Composable
 internal fun isPrivate(): Boolean {
     val hub = LocalHub.current
-    return hub.boot.collectAsState().value?.screen?.private == true || hub.tuner.state.collectAsState().value.private
+    return privateIsOn() || hub.tuner.state.collectAsState().value.private
 }
 
 /** The small mark beside the clock, wherever that stands: a closed eye and the word, since a sign alone would be a riddle. */
@@ -211,6 +216,12 @@ private fun GroupName(scope: String) {
     if (name.isNotEmpty()) Words(name, style = look.type.small, color = look.tones.overInk2)
 }
 
+/** Which episode of a show it is, by its number and its name; of a recording that is in its entry, and not on its card. */
+internal fun partOf(tv: Tv, card: Card): String = when (card.kind) {
+    "recording" -> tv.keeping.all?.firstOrNull { it.card.key == card.key }?.let { r -> listOf(r.code, episodeOf(r)).filter { it.isNotEmpty() }.joinToString("  ") }.orEmpty().ifEmpty { card.sub }
+    else -> Say.part(card)
+}
+
 /** A film, an episode or a recording: what it is called, large, and over that what it is part of. */
 @Composable
 internal fun TitleBanner(s: TunerState, card: Card, modifier: Modifier = Modifier) {
@@ -225,7 +236,7 @@ internal fun TitleBanner(s: TunerState, card: Card, modifier: Modifier = Modifie
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(look.space.s16), Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Row(Modifier.height(20.dp), Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically) {
-                Words(card.sub.ifEmpty { Say.year(card.year) }, Modifier.weight(1f, fill = false), look.type.label, tones.overInk2)
+                Words(partOf(tv, card).ifEmpty { Say.year(card.year) }, Modifier.weight(1f, fill = false), look.type.label, tones.overInk2)
                 s.tuning?.let { SevenBars(rememberBars(it) { BoxClock.now }) }
             }
             Words(card.title, style = look.type.display, color = tones.overInk)

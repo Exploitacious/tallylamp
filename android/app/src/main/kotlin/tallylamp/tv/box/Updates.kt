@@ -216,6 +216,9 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
     } catch (e: android.content.ActivityNotFoundException) {
         Log.w(TAG, "nothing here opens ${i.action}", e)
         false
+    } catch (e: SecurityException) {
+        Log.w(TAG, "what opens ${i.action} here does not do so for this app", e)
+        false
     }
 
     private companion object {

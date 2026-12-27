@@ -59,6 +59,9 @@ private fun rememberMillis(): Long {
     return now
 }
 
+/** All that is said of a reminder to somebody who may be anybody. */
+internal const val SOMETHING = "Something you wanted to see begins"
+
 /** A reminder: what begins, where and when, and what somebody can say to it. [hint]: nobody has gone to it yet, so nothing in it looks as if OK would press it. */
 @Composable
 internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
@@ -67,7 +70,7 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
     val left = (due.until * 1000 - now).coerceAtLeast(0)
     // While it is asked who is watching, it says no more than that there is something: whose it is and what is not for everybody who sits there.
     val quiet = desk.quiet
-    val (title, sub) = if (quiet) "Something you wanted to see begins" to if (desk.closed) "Give the PIN to find it." else "Say who is watching to find it." else desk.words(due, now / 1000)
+    val (title, sub) = if (quiet) SOMETHING to if (desk.closed) "Give the PIN to find it." else "Say who is watching to find it." else desk.words(due, now / 1000)
     val space = look.space
     Column(Modifier.width(368.dp), Arrangement.spacedBy(space.s12)) {
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
@@ -82,6 +85,7 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
             if (!quiet) Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint.isNotEmpty()) Weight.PLAIN else Weight.PRIMARY)
             if (!quiet && due.of.start * 1000 - now > 20_000 && !due.switches) Button("When it begins", { desk.later() }, Modifier.focusName("remind/later"))
             Button(if (quiet) "OK" else "Not now", { desk.notNow() }, Modifier.focusName("remind/no", begins = quiet))
+            if (quiet && desk.away) Button("Open Tallylamp", desk::watch, Modifier.focusName("remind/open")) // the pad comes first, and after it the channel
         }
         if (hint.isNotEmpty()) Words("$hint Back closes it.", style = look.type.small, color = look.tones.ink2)
     }

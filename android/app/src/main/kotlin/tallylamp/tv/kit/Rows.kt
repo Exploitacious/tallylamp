@@ -37,6 +37,8 @@ fun ListRow(
     /** What stands at the end, in quiet words. */
     end: String = "",
     subLines: Int = 1,
+    /** Of the words themselves: with large letters a line of a menu may need two, and one that is cut says nothing. */
+    lines: Int = 1,
     /** Both are given the color of quiet words, which is another one while the row has focus. */
     before: @Composable (RowScope.(Color) -> Unit)? = null,
     after: @Composable (RowScope.(Color) -> Unit)? = null,
@@ -54,7 +56,7 @@ fun ListRow(
             before?.invoke(this, quiet)
             if (icon != null) Drawing(icon, size = 18.dp, color = ink)
             Column(Modifier.weight(1f)) {
-                Words(title, style = look.type.label, color = ink)
+                Words(title, style = look.type.label, color = ink, lines = lines)
                 if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = quiet, lines = subLines)
             }
             if (end.isNotEmpty()) Words(end, style = look.type.small, color = quiet)

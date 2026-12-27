@@ -208,12 +208,28 @@ private fun TheSearch(page: Page.Search) {
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().padding(start = space.s8)) {
                     val a = found.answers
+                    // The button goes with the press, and what had the ring must not leave it to the letters at the other side: the next OK would type one. It waits on the row above, and when all is here on what is found.
+                    var opens by remember { mutableStateOf(false) }
+                    fun names(r: Answers?) = r?.of(only).orEmpty().flatMap { row -> row.cards.map { c -> "${row.id}/${c.id}" } }
+                    fun everything() {
+                        names(a).lastOrNull()?.let { last -> memory?.instead(names(a).first { it.substringBefore('/') == last.substringBefore('/') }) }
+                        opens = true
+                        finder.everything()
+                    }
+                    LaunchedEffect(a) {
+                        if (!opens || !found.all || a == null) return@LaunchedEffect
+                        opens = false
+                        repeat(20) { // a list needs some frames until it is there
+                            withFrameNanos { }
+                            if (memory?.alive == true && memory.last in names(a) || memory?.go("top") == true || names(a).firstOrNull()?.let { memory?.go(it) } == true) return@LaunchedEffect
+                        }
+                    }
                     when {
                         words.isBlank() -> Before(remembers) { set(it) }
                         a == null && found.no != null -> Trouble(found.no!!.say, listOf(Answer("Try again", icon = Icon.REFRESH) { finder.again() }), Modifier.padding(space.s24), "The search didn't work")
                         a == null -> Waiting()
-                        found.empty -> None(found.hidden) { finder.everything() }
-                        else -> Found(a, found, only, { only = it }, ::used) { finder.everything() }
+                        found.empty -> None(found.hidden, ::everything)
+                        else -> Found(a, found, only, { only = it }, ::used, ::everything)
                     }
                 }
             }
@@ -302,7 +318,7 @@ private fun Before(remembers: Boolean, ask: (String) -> Unit) {
         each(tries, { "try/${it.first}" }) { _, (w, why) -> ListRow(w, { ask(w) }, Modifier.focusName(if (list.isEmpty() && w == tries[0].first) "first" else "try/$w"), why, icon = Icon.SEARCH) }
         if (channels.isNotEmpty()) item("channels") {
             Column(Modifier.padding(top = space.s16), Arrangement.spacedBy(space.s8)) {
-                Words("Channels you watch", Modifier.padding(start = space.s12), look.type.head)
+                Words(home?.rows?.firstOrNull { it.id == "favorites" }?.title.orEmpty().ifEmpty { "Channels" }, Modifier.padding(start = space.s12), look.type.head) // as Home calls them: nobody has watched those of a new house
                 Shelf("s-channels", "", channels, {}, side = space.s12) { c, m -> CardTile(c, Form.CHANNEL, { acts.play(c) }, { acts.menu(c) }, m) }
             }
         }

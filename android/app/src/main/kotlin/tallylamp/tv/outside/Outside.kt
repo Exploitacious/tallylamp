@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -19,6 +20,7 @@ import tallylamp.core.settings.Elsewhere
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Session
 import tallylamp.core.wire.Target
+import tallylamp.tv.box.TAG
 import tallylamp.tv.box.Tv
 import tallylamp.tv.cards.nameOf
 import tallylamp.tv.frame.LocalTv
@@ -58,9 +60,12 @@ class Outside(private val tv: Tv) {
         val films = Intent(Intent.ACTION_VIEW).setDataAndType("http://house.home.arpa/film.mkv".toUri(), FILM)
         return packs.queryIntentActivities(films, PackageManager.MATCH_DEFAULT_ONLY)
             // A box without any has a placeholder of Google's own there, which only says so. It stands behind everything else.
-            .filter { it.priority >= 0 && it.activityInfo.exported && it.activityInfo.packageName != tv.app.packageName }.distinctBy { it.activityInfo.packageName }
+            // Nor one that only lets in whoever has a permission of its own: it would not open for us.
+            .filter { it.priority >= 0 && it.activityInfo.exported && opensFor(it.activityInfo.permission) && it.activityInfo.packageName != tv.app.packageName }.distinctBy { it.activityInfo.packageName }
             .map { r -> OtherApp(r.activityInfo.packageName, r.activityInfo.name, r.activityInfo.applicationInfo.loadLabel(packs).toString().takeIf { it != r.activityInfo.packageName } ?: r.loadLabel(packs).toString()) }.sortedBy { it.name.lowercase() }
     }
+
+    private fun opensFor(permission: String?) = permission.isNullOrEmpty() || tv.app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     /** The one that was taken last. */
     private val last: OtherApp? get() = tv.settings.now[All.Picture.elsewhereApp].let { id -> apps.firstOrNull { it.pack == id } }
@@ -122,7 +127,7 @@ class Outside(private val tv: Tv) {
         val at = ((target.at ?: s.start.takeIf { s.live == null } ?: 0.0) * 1000).toLong()
         val intent = Intent(Intent.ACTION_VIEW).setComponent(ComponentName(app.pack, app.activity)).setDataAndType(s.url.toUri(), if (list) LIST else FILM).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // Not what is watched privately: other apps keep lists too.
-        if (!s.private) intent.putExtra("title", if (s.card.sub.isEmpty()) s.card.title else "${s.card.title}, ${s.card.sub}")
+        if (!s.private) intent.putExtra("title", listOf(s.card.title, tallylamp.core.words.Say.part(s.card)).filter { it.isNotEmpty() }.joinToString(", "))
         // Both of the well known ones take a place in milliseconds under this name, one as a long number and the other as a short one.
         if (at > 0 && s.live == null) if (app.pack.startsWith("org.videolan")) intent.putExtra("position", at) else intent.putExtra("position", at.toInt())
         for (type in listOf(intent.type, FILM)) try {
@@ -131,6 +136,8 @@ class Outside(private val tv: Tv) {
             return true
         } catch (_: ActivityNotFoundException) {
             continue // it knows no lists by that name: as any other video it may
+        } catch (e: SecurityException) { // it has changed its mind since it was looked for
+            return false.also { Log.i(TAG, "${app.pack} does not open for this app", e) }
         }
         return false
     }
