@@ -130,7 +130,7 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
     when (e.does) {
         Do.PLAY -> closing { if (isOn(c)) tv.open(Page.Watching) else deeds.watch(c, group?.id, full = true, on = p) }
         Do.RESTART -> closing { deeds.replay(c, p!!, full = true) }
-        Do.REMIND -> closing { if (e.on) tv.keeping.forgetReminder(Marks.key(c.key, p!!.start)) else tv.keeping.remind(c.key, p!!.start, p.title) }
+        Do.REMIND -> closing { Acts(tv, room.hub).remind(Marks.key(c.key, p!!.start), c.key, p.title, p.start, !e.on) }
         Do.RECORD -> closing { if (p == null) tv.keeping.asksWhat(c.card(), null) else room.marks.recording(c.key, p.start, p.stop).let { r -> if (r != null) tv.keeping.unrecord(r) else tv.keeping.record(c.key, p.start, p.stop, p.title) } }
         Do.RECORD_ALL -> closing { tv.keeping.record(c.key, p!!.start, p.stop, p.title, everyEpisode = true) }
         Do.TIMES -> closing { tv.keeping.ownTime(OwnTime.of(c.card(), p!!.wire(), tv.keeping.says)) }

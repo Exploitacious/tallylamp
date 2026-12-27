@@ -112,8 +112,14 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     /** The grid is on its way to somewhere: cells change their width with every frame, and words are not set anew for that. */
     private var moves = false
 
-    /** Tells the grid how much room its cells have. */
-    fun size(grid: GuideGrid, size: Size, rows: Int) = grid.size(size.width - channels, size.height - rulerHeight, (size.height - rulerHeight) / rows, 14.dp.toPx())
+    /** A row is at least as high as the lines of words in it, with a little air. */
+    private val least = maxOf(name.lines, title.lines) * look.type.cell.lineHeight.toPx() + gap + 2.dp.toPx()
+
+    /** Tells the grid how much room its cells have: as many rows as were asked for where their words fit, and otherwise as many as do, so that two lines of large words are never cut into each other. */
+    fun size(grid: GuideGrid, size: Size, rows: Int) {
+        val room = size.height - rulerHeight
+        grid.size(size.width - channels, room, room / rows.coerceAtMost((room / least).toInt()).coerceAtLeast(1), 14.dp.toPx())
+    }
 
     /** [fast]: rows run past, so logos are not asked for. True when some words are still to come. */
     fun DrawScope.paint(grid: GuideGrid, facts: GridFacts, fast: Boolean, moves: Boolean) {

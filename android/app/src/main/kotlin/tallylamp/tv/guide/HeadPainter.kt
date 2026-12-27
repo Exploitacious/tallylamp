@@ -163,7 +163,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
     private fun ahead(desk: GuideDesk) = if (desk.grid.here.stop <= desk.now()) "Will be saved" else "Will be recorded"
 
     private companion object {
-        const val REMINDER = "Reminder set"
+        const val REMINDER = tallylamp.tv.cards.REMINDER_SET
     }
 }
 

@@ -1,5 +1,6 @@
 package tallylamp.tv.guide
 
+import android.graphics.Bitmap
 import tallylamp.core.browse.Menus
 import android.view.KeyEvent.*
 import kotlin.time.Duration.Companion.seconds
@@ -360,38 +361,66 @@ class GuideOnTvTest {
         e.plays("Up is the row below it in that order", next.key)
     }
 
+    /**
+     * Each setting is seen where it shows. The picture in its window moves all the time, and would make any two screens differ: so only what is under it is compared, and two looks at the same guide
+     * are held against each other first.
+     */
     @Test
     fun everySettingOfTheGuideIsSeen() {
         e.begin()
         e.guide()
         press(KEYCODE_DPAD_CENTER)
         e.plays("something")
-        val plain = Hands.picture("guide-20-out-of-the-box")
-        fun with(name: String, how: (Settings) -> Settings) {
+
+        fun points(b: Bitmap, from: Double, to: Double): IntArray {
+            val soft = b.copy(Bitmap.Config.ARGB_8888, false)
+            val left = (soft.width * from).toInt()
+            val top = (soft.height * 0.42).toInt()
+            val wide = (soft.width * to).toInt() - left
+            return IntArray(wide * (soft.height - top)).also { soft.getPixels(it, 0, wide, left, top, wide, soft.height - top) }
+        }
+        fun apart(a: IntArray, b: IntArray) = a.indices.count { a[it] != b[it] }
+        // The column of channels stands still; the programs beside it have the line of now, which moves.
+        fun column(b: Bitmap) = points(b, 0.0, 0.26)
+        fun programs(b: Bitmap) = points(b, 0.30, 1.0)
+        fun lamp(b: Bitmap) = programs(b).count { p -> p shr 16 and 0xFF > 180 && p shr 8 and 0xFF < 110 && p and 0xFF < 110 }
+
+        lateinit var plain: Bitmap
+        fun with(name: String, how: (Settings) -> Settings): Bitmap {
+            Hands.onMain { tv.settings.change { Settings() } }
+            plain = Hands.picture("guide-20-out-of-the-box")
+            assertEquals("the channels stand still", 0, apart(column(plain), column(Hands.shot("guide-20-again"))))
             Hands.onMain { tv.settings.change { how(Settings()) } }
             Thread.sleep(400)
-            val b = Hands.picture("guide-21-$name")
-            assertFalse("$name makes a difference", b.sameAs(plain))
+            return Hands.picture("guide-21-$name")
         }
-        with("five-rows") { it.with(All.Guide.rows, 5).with(All.Guide.twoLineTitles, true).with(All.Guide.twoLineNames, true).with(All.Guide.numbers, true) }
+        fun channels(name: String, how: (Settings) -> Settings) = with(name, how).let { b -> apart(column(plain), column(b)).let { assertTrue("$name is seen beside the channels: $it", it > 200) } }
+        fun grid(name: String, how: (Settings) -> Settings) = with(name, how).let { b -> apart(programs(plain), programs(b)).let { assertTrue("$name is seen among the programs: $it", it > 20_000) } }
+
+        channels("five-rows") { it.with(All.Guide.rows, 5).with(All.Guide.twoLineTitles, true).with(All.Guide.twoLineNames, true).with(All.Guide.numbers, true) }
         assertEquals(5, desk.grid.viewport.fullRows)
-        with("nine-rows") { it.with(All.Guide.rows, 9).with(All.Guide.hours, 6) }
+        channels("nine-rows") { it.with(All.Guide.rows, 9).with(All.Guide.hours, 6) }
         assertEquals(9, desk.grid.viewport.fullRows)
         assertEquals(6 * HOUR, desk.grid.viewport.span)
-        with("two-hours") { it.with(All.Guide.hours, 2) }
-        with("no-names") { it.with(All.Guide.names, false) }
-        with("no-logos") { it.with(All.Guide.logos, false) }
-        with("no-window") { it.with(All.Guide.window, false) }
-        with("no-clock") { it.with(All.Guide.archive, false) }
-        with("passed-only") { it.with(All.Guide.passedOnly, true) }
-        with("no-line") { it.with(All.Guide.nowLine, false) }
-        with("black-and-large") { it.with(All.Look.theme, tallylamp.core.settings.Theme.BLACK).with(All.Look.text, tallylamp.core.settings.Size.LARGE).with(All.Guide.numbers, true).with(All.ThisTv.sides, 3).with(All.ThisTv.ends, 3) }
+        // Two lines of large words do not fit nine times over: there are fewer rows then, and each is whole.
+        channels("nine-rows-of-two-large-lines") { it.with(All.Guide.rows, 9).with(All.Guide.twoLineTitles, true).with(All.Guide.twoLineNames, true).with(All.Look.text, tallylamp.core.settings.Size.LARGE) }
+        assertTrue("${desk.grid.viewport.fullRows} rows", desk.grid.viewport.fullRows in 4..8)
+        grid("two-hours") { it.with(All.Guide.hours, 2) }
+        channels("no-names") { it.with(All.Guide.names, false) }
+        channels("no-logos") { it.with(All.Guide.logos, false) }
+        channels("no-window") { it.with(All.Guide.window, false) }
+        channels("no-clock") { it.with(All.Guide.archive, false) }
+        grid("passed-only") { it.with(All.Guide.passedOnly, true) }
+        val unlined = with("no-line") { it.with(All.Guide.nowLine, false) }
+        assertTrue("the line of now is there: ${lamp(plain)}, and then it is not: ${lamp(unlined)}", lamp(plain) > 1000 && lamp(unlined) < lamp(plain) / 3)
+        channels("black-and-large") { it.with(All.Look.theme, tallylamp.core.settings.Theme.BLACK).with(All.Look.text, tallylamp.core.settings.Size.LARGE).with(All.Guide.numbers, true).with(All.ThisTv.sides, 3).with(All.ThisTv.ends, 3) }
         // What is over is faded or not, where there is something that is over and gone.
         Hands.onMain { tv.settings.change { Settings() } }
         e.hold(KEYCODE_DPAD_LEFT)
         val faded = Hands.picture("guide-22-yesterday")
         Hands.onMain { tv.settings.choose(All.Guide.dimPast, false) }
-        assertFalse("nothing is faded", Hands.picture("guide-22-yesterday-unfaded").sameAs(faded))
+        val unfaded = Hands.picture("guide-22-yesterday-unfaded")
+        apart(programs(faded), programs(unfaded)).let { assertTrue("nothing is faded: $it", it > 20_000) }
         assertNotEquals(0, desk.grid.listings.total)
         assertNull("and nothing is asked", e.state.question)
     }

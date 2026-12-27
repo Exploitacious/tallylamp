@@ -217,6 +217,15 @@ private fun AiringTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modi
     }
 }
 
+/** A reminder stands: said where the button beside it cancels it, so that its words are not taken for the state. */
+@Composable
+fun ReminderSet() = Row(horizontalArrangement = Arrangement.spacedBy(look.space.s4), verticalAlignment = Alignment.CenterVertically) {
+    Drawing(Icon.BELL_ON, size = 14.dp, color = look.tones.ink2)
+    Words(REMINDER_SET, style = look.type.label, color = look.tones.ink2)
+}
+
+const val REMINDER_SET = "Reminder set"
+
 /** The last tile of a shelf that is only the beginning of a wall. */
 @Composable
 fun MoreTile(form: Form, onPress: () -> Unit, modifier: Modifier = Modifier, label: String = "See all", width: Dp = form.width) {

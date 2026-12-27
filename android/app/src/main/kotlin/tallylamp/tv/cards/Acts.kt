@@ -284,8 +284,13 @@ class Acts(val tv: Tv, val hub: Hub) {
 
     // ---- what is to come ----
 
-    /** [id]: of a game its key, of a program its channel and its hour (Menus.reminder). */
-    fun remind(id: String, channel: String, title: String, start: Long, on: Boolean) = if (on) tv.keeping.remind(channel, start, title, id = id) else tv.keeping.forgetReminder(id)
+    /** [id]: of a game its key, of a program its channel and its hour (Menus.reminder). A canceled one can be taken back while its sentence stands there, and the house hears of it after that. */
+    fun remind(id: String, channel: String, title: String, start: Long, on: Boolean) {
+        if (on) return tv.keeping.remind(channel, start, title, id = id)
+        val had = tv.keeping.told.firstOrNull { it.key == id } ?: return
+        val back = tv.keeping.hides(listOf(id))
+        tv.notices.undo("Reminder for ${had.title} canceled", back) { tv.keeping.drops(listOf(id)) }
+    }
 
     private fun recordGame(key: String, title: String, begins: Long, ends: Long, feed: String? = null) {
         val start = if (begins > 0) begins else now

@@ -48,6 +48,7 @@ import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
 import tallylamp.core.wire.ScopeChoice
 import tallylamp.tv.box.Tv
+import tallylamp.tv.cards.Acts
 import tallylamp.tv.change.ManySheet
 import tallylamp.tv.kit.Notices
 
@@ -446,7 +447,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         val c = channel ?: return
         val p = program ?: return
         val id = Marks.key(c.key, p.start)
-        if (tv.keeping.isTold(id)) tv.keeping.forgetReminder(id) else if (p.start <= now()) tv.notices.say("${p.title} has already started.") else tv.keeping.remind(c.key, p.start, p.title)
+        val told = tv.keeping.isTold(id)
+        if (!told && p.start <= now()) tv.notices.say("${p.title} has already started.") else Acts(tv, room.hub).remind(id, c.key, p.title, p.start, !told)
     }
 
     // ---- back ----

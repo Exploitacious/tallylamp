@@ -54,8 +54,13 @@ class ListsOnTvTest {
         assertTrue("it goes along", name(Hands.shot("list-22-it-goes-along")) != stands)
         Thread.sleep(9000)
         assertEquals("once, and then it stands as before", stands, name(Hands.shot("list-22-it-stands")))
-        // Up and down pass over channels nobody has listings of; the row says so, and OK watches them all the same.
-        assertTrue(Hands.onMain { desk.grid.here.let { it.kind == tallylamp.core.guide.CellKind.NO_LISTINGS || it.program != null } })
+        // A channel nobody has listings of says so in its row, and OK watches it all the same.
+        val bare = runBlocking { e.ok(e.phone.guide("mine", 0, 100, hours = 1.0, bare = true)) }.channels.first()
+        Hands.onMain { desk.goTo(bare.key, null) }
+        until("on ${bare.name}, which has no listings") { desk.grid.channel?.key == bare.key && desk.grid.here.kind == tallylamp.core.guide.CellKind.NO_LISTINGS }
+        Hands.sees("${bare.name}. No program information")
+        press(KEYCODE_DPAD_CENTER)
+        e.plays(bare.name, bare.key)
     }
 
     @Test

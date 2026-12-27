@@ -64,6 +64,7 @@ import tallylamp.tv.cards.LocalActs
 import tallylamp.tv.cards.MoreTile
 import tallylamp.tv.cards.LocalMarked
 import tallylamp.tv.cards.PosterTile
+import tallylamp.tv.cards.ReminderSet
 import tallylamp.tv.cards.chosen
 import tallylamp.tv.cards.iconOf
 import tallylamp.tv.cards.rememberFor
@@ -420,7 +421,10 @@ private fun Best(c: Card, press: (Card) -> Unit, used: () -> Unit) {
         else if (c.kind in LIVE) Plate(if (c.kind == "program") c.sub.ifEmpty { c.title } else c.title, c.logo, c.plate, c.hue, 104.dp) else Poster(c.copy(progress = null), 74.dp)
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
             Words(nameOf(c), style = look.type.head, lines = 2)
-            Facts(c)
+            Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
+                Facts(c)
+                if (told && first.does == Do.REMIND) ReminderSet()
+            }
             Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s8)) {
                 Button(first.label, { if (first.does == Do.PLAY && c.kind in LIVE) press(c) else { used(); acts.does(first, c) } }, Modifier.focusName("top"), Weight.PRIMARY, iconOf(first), onHold = { acts.menu(c) })
                 if (second != null) Button(second.label, { used(); acts.does(second, c) }, Modifier.focusName("top/2"), icon = iconOf(second), onHold = { acts.menu(c) })

@@ -286,7 +286,8 @@ class BrowseTest {
 
     @Test
     fun aFilmSaysWhichCopyPlaysWhoIsInItAndWhatIsLikeIt() {
-        val film = house.ask { browse("films", mapOf("sort" to "rating")) }.cards.first()
+        // One of which there are several versions, so that the button for them has to be there.
+        val film = house.ask { browse("films", mapOf("sort" to "rating")) }.cards.take(12).first { c -> house.ask { title(c.key) }.copies.size > 1 }
         Hands.onMain { tv.open(Page.Title(film.key)) }
         Hands.focusOn("Play")
         Hands.until("who is in it", 30_000) { catalogue.title(film.key).value.value?.title?.cast.orEmpty().isNotEmpty() }
@@ -295,14 +296,13 @@ class BrowseTest {
         Hands.focusOn("Play") // what came later has taken nothing away
         assertTrue(page.line, page.line.isEmpty() || page.line in Hands.words)
         Hands.shot("title-5-film")
-        for (i in 0 until 6) if ("copies" !in Hands.focused) press(KEYCODE_DPAD_RIGHT).also { Thread.sleep(200) } else break
-        if ("copies" in Hands.focused) {
-            ok()
-            Hands.sees("Pressing one plays it")
-            Hands.shot("title-6-copies")
-            press(KEYCODE_BACK)
-            Hands.focusOn("copies")
-        }
+        for (i in 0 until 6) if ("versions" !in Hands.focused) press(KEYCODE_DPAD_RIGHT).also { Thread.sleep(200) } else break
+        assertTrue("the button for the versions: ${Hands.focused}", "versions" in Hands.focused)
+        ok()
+        Hands.sees("Versions")
+        Hands.shot("title-6-copies")
+        press(KEYCODE_BACK)
+        Hands.focusOn("versions")
         press(KEYCODE_DPAD_DOWN)
         Thread.sleep(500)
         ok()
