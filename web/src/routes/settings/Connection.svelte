@@ -122,7 +122,7 @@
   >
     <section>
       <h2 class="t-head">Server</h2>
-      <Item id="source">
+      <Item id="source" also={saved.files ? '' : 'files'}>
         <div class="fields">
           <Field value={v.url ?? ''} oninput={set('url')} disabled={fixed('url')} label="Address" inputmode="url" />
           <div class="two">

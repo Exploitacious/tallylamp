@@ -26,7 +26,7 @@
   });
 
   let q = $state('');
-  const found = $derived(find(q, adult));
+  const found = $derived(find(q, adult, !look.touch || look.tv));
   const nameOf = (id: string) => SECTIONS.find((s) => s.id === id)?.name ?? '';
   const groups = $derived(
     (
@@ -61,7 +61,9 @@
     e.preventDefault();
     // Side by side the places are tabs of one page: Back leaves Settings. On a phone they are pages.
     router.go(href, { replace: !phone });
-    if (look.tv) void tick().then(() => setTimeout(() => content && focusFirst(content), 60));
+    // A hit of the search says where the focus goes itself (landing.ts).
+    if (look.tv && !new URL(href, document.baseURI).searchParams.has('at'))
+      void tick().then(() => setTimeout(() => content && focusFirst(content), 60));
   }
 </script>
 

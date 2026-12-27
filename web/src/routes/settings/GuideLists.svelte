@@ -38,7 +38,7 @@
       onchange={(on) => void set({ favsFirst: on })}
     />
   </Item>
-  <Item id="groups-by">
+  <Item id="groups-by" also={hidden.data && !hidden.data.groups.length ? 'hidden-lists' : ''}>
     <Select
       label="Order of the lists"
       value={p.groupsBy ?? ''}

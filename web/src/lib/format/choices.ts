@@ -50,4 +50,3 @@ export const subtitleStep = (percent: number): number =>
     (best, s, i) => (Math.abs(s.percent - percent) < Math.abs(subtitleSizes[best]!.percent - percent) ? i : best),
     0,
   );
-
