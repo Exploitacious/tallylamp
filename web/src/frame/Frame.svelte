@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { menusLater } from '../lib/actions';
+  import { again } from '../lib/again';
   import { house, invalidate, notices, session, wire, events, type Command } from '../lib/api';
   import { currentFocusKey, settleFocus, watchFocus } from '../lib/focus/engine';
   import { keys } from '../lib/focus';
@@ -34,12 +35,19 @@
     letters: () => import('../routes/search/LetterPad.svelte'),
   };
   let wanted = $state<Record<string, boolean>>({});
+  /** Said for a part that did not come, with the way out for a browser that will not ask for it again. */
+  function missed() {
+    notices.say('The connection dropped, or a new version just arrived.', {
+      kind: 'warn',
+      action: { label: 'Load it again', run: () => void loadLatest() },
+    });
+  }
   /**
    * A part for the screen. One that does not come is let go of, so that the next press asks for it again, and that it did
    * not come is said: held on to, what was pressed did nothing until the page was reloaded.
    */
   function come<M>(name: keyof typeof parts, load: () => Promise<M>): Promise<M> {
-    return load().catch((err: unknown) => {
+    return again(load).catch((err: unknown) => {
       console.warn(name, err);
       wanted[name] = false;
       if (sheet === name) sheet = undefined;
@@ -48,12 +56,7 @@
         menu.asked = false;
       }
       if (name === 'player' && early) early = { digits: '', commands: [] }; // what was typed then is stale later
-      // A hint that did not come is no loss.
-      if (name !== 'tips')
-        notices.say('The connection dropped, or a new version just arrived.', {
-          kind: 'warn',
-          action: { label: 'Load it again', run: () => void loadLatest() },
-        });
+      if (name !== 'tips') missed(); // a hint that did not come is no loss
       return new Promise<never>(() => {}); // its block is gone with `wanted`
     });
   }
@@ -197,7 +200,7 @@
 {#if wanted.prompt}{#await come('prompt', parts.prompt) then m}<m.default />{/await}{/if}
 {#if wanted.lists}{#await come('lists', parts.lists) then m}<m.default />{/await}{/if}
 {#if wanted.menu}{#await come('menu', parts.menu) then m}<m.default />{/await}{/if}
-<SearchLayer />
+<SearchLayer {missed} />
 <NoticeHost />
 {#if wanted.tips}{#await come('tips', parts.tips) then m}<m.default />{/await}{/if}
 

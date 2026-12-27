@@ -193,6 +193,38 @@ test('a part whose code did not come can be loaded again from what says so', asy
   await expect(app.page.getByRole('dialog', { name: words.house.sheet })).toBeVisible();
 });
 
+test('what a blink of the network drops is asked for once more: the search is not left blank', async ({ app }) => {
+  await app.page.reload(); // nothing of the search is here yet
+  await expect(app.page.getByRole('main')).toBeVisible();
+  let asked = 0;
+  await app.page.route(/\/assets\/SearchPanel-[^/]*\.css$/, (route) =>
+    asked++ ? route.continue() : route.abort('connectionreset'),
+  );
+  await app.search(news.name);
+  await expect(app.best(news.name)).toBeVisible();
+  expect(asked, 'its styles were asked for again').toBeGreaterThan(1);
+});
+
+test('a search that cannot come closes and says so', async ({ app }) => {
+  await app.page.reload();
+  await expect(app.page.getByRole('main')).toBeVisible();
+  await app.page.route(/\/assets\/SearchPanel-[^/]*\.css$/, (route) => route.abort('connectionrefused'));
+  await app.page.keyboard.press('/');
+  await expect(app.page.getByRole('status').getByRole('group').getByRole('button').first()).toBeVisible();
+  await expect(app.searchPanel).toHaveCount(0);
+});
+
+test('a first screen whose code did not come says so, and loads again', async ({ page, server }) => {
+  const part = /\/assets\/SignIn-[^/]*\.js$/;
+  await page.route(part, (route) => route.abort('connectionrefused'));
+  await page.goto(server.url);
+  const way = page.getByRole('button');
+  await expect(way).toHaveCount(1);
+  await page.unroute(part);
+  await Promise.all([page.waitForEvent('load'), way.click()]);
+  await expect(page.locator('input[type="password"]')).toBeVisible();
+});
+
 test('a page that breaks leaves the rest of the app working', async ({ app, mistakes }) => {
   // An answer no server of ours gives: a list with nothing where a recording should be.
   const nothing = { sports: [], counts: { now: 0, today: 0, week: 0, undated: 0 }, events: [null] };

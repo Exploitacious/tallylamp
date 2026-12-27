@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync, tick, untrack } from 'svelte';
+  import { again } from '../lib/again';
   import { keyboard } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { finder } from '../lib/search/finder.svelte';
@@ -13,6 +14,15 @@
    */
   const panel = () => import('../routes/search/SearchPanel.svelte');
   const pad = () => import('../routes/search/LetterPad.svelte');
+  let { missed }: { missed: () => void } = $props();
+  /** A part that does not come closes the search and says so: an empty sheet told nobody anything. */
+  const come = <M,>(load: () => Promise<M>): Promise<M> =>
+    again(load).catch((err: unknown) => {
+      console.warn('search', err);
+      finder.hide();
+      missed();
+      return new Promise<never>(() => {}); // its block is gone with the search
+    });
 
   let box = $state<HTMLDialogElement>();
   let field = $state<HTMLInputElement>();
@@ -77,7 +87,7 @@
   >
     <div class="in">
       {#if letters && !system}
-        {#await pad() then m}
+        {#await come(pad) then m}
           <m.default
             onsystem={() => {
               system = true;
@@ -95,7 +105,7 @@
       {/if}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="body" ontouchmove={() => field?.blur()}>
-        {#await panel() then m}<m.default />{/await}
+        {#await come(panel) then m}<m.default />{/await}
       </div>
     </div>
   </dialog>
