@@ -39,11 +39,11 @@ private fun byProvider(s: Scope): Int = when {
 }
 
 /** How the groups are put in order where nobody has done that by hand. */
-fun usual(all: List<Scope>, by: GroupsBy): List<Scope> = when (by) {
+private fun usual(all: List<Scope>, by: GroupsBy, names: Map<String, String>): List<Scope> = when (by) {
     GroupsBy.OURS -> all.sortedWith(compareBy(::rank))
     GroupsBy.PROVIDER -> all.sortedWith(compareBy(::byProvider, { it.place }))
-    // What is somebody's own is no name among names: it stays where the thumb expects it.
-    GroupsBy.NAME -> all.sortedWith(compareBy({ rank(it).let { r -> if (r < 2) r else if (it.id == "hidden") 11 else 2 } }, { if (rank(it) < 2) "" else it.name.lowercase() }))
+    // By the names as they stand there, without the country before them. What is somebody's own is no name among names: it stays where the thumb expects it.
+    GroupsBy.NAME -> all.sortedWith(compareBy({ rank(it).let { r -> if (r < 2) r else if (it.id == "hidden") 11 else 2 } }, { if (rank(it) < 2) "" else names.getValue(it.id).lowercase() }))
 }
 
 /**
@@ -55,7 +55,7 @@ fun groupsOf(
     all: List<Scope>, order: List<String> = emptyList(), off: Collection<String> = emptySet(), recent: Int = 0, prefixes: Boolean = false, by: GroupsBy = GroupsBy.OURS, adult: Boolean = true,
 ): List<Scope> {
     val known = (if (recent > 0 && all.none { it.id == RECENT }) all + Scope(RECENT, "Recent", "personal", recent) else all).filter { adult || !it.adult }
-    val usual = usual(known, by)
+    val usual = usual(known, by, (if (prefixes) known else named(known)).associate { it.id to it.name })
     val out = ArrayList<Scope>(usual.size)
     val byId = known.associateBy { it.id }
     order.mapNotNullTo(out) { byId[it] }

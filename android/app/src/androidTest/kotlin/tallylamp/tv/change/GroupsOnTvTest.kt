@@ -171,7 +171,7 @@ class GroupsOnTvTest {
         Hands.walkTo("Channels without a guide")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Every channel of My channels has listings") // the demo's everyday lineup has them all
-        Hands.walkTo("Also those that are not in My channels")
+        Hands.walkTo("All channels of the house")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Channel ")
         Hands.picture("guides-04-without")
@@ -179,7 +179,8 @@ class GroupsOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Where its programs come from")
         Hands.picture("guides-05-choose")
-        press(KEYCODE_BACK, KEYCODE_BACK, KEYCODE_BACK)
+        press(KEYCODE_BACK, KEYCODE_BACK, KEYCODE_BACK, KEYCODE_BACK)
+        until("one step for each sheet") { !tv.sheets.any }
         // A channel follows another guide, then the provider's alone, then whatever the house finds by itself.
         val c = row(1)
         Hands.onMain { desk.goToRow(1) }

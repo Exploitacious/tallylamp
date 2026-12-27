@@ -177,7 +177,7 @@ internal fun BareSheet(at: Where) {
         all = out
     }
     SideSheet("Channels without a guide", if (all == null) "" else if (total == 0) "None" else "${Say.many(total, "channel")}. OK looks for a guide for one.") {
-        SwitchRow("Also those that are not in My channels", every, { every = it }, Modifier.focusName("every", begins = true))
+        SwitchRow("All channels of the house", every, { every = it }, Modifier.focusName("every", begins = true))
         val it = all ?: return@SideSheet Waiting()
         if (why.isNotEmpty()) Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
         else if (it.isEmpty()) Words("Every channel ${if (every) "" else "of My channels "}has listings.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)

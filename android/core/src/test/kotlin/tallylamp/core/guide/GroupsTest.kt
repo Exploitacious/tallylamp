@@ -57,6 +57,8 @@ class GroupsTest {
             groupsOf(all, recent = 2, by = GroupsBy.PROVIDER).let { g -> g.take(4).joinToString(" ") { it.id } + " " + g.drop(4).take(5).joinToString("; ") { it.id } },
         )
         assertEquals("by name, with what is their own in front", listOf("fav", "recent", "all"), groupsOf(all, recent = 2, by = GroupsBy.NAME).take(3).map { it.id })
+        val named = groupsOf(listOf(p("USA | ARENA", 1), p("CA | BALLET", 2), p("24/7", 3)), by = GroupsBy.NAME).map { it.name }
+        assertEquals("by the names that are read, and not by the country that was before them", listOf("24/7", "ARENA", "BALLET"), named)
         // One that came to the lists since somebody put them in order stands where the provider has it.
         val order = groupsOf(all, by = GroupsBy.PROVIDER).map { it.id } - "group:EU | FILM"
         val now = groupsOf(all, order, by = GroupsBy.PROVIDER).map { it.id }
