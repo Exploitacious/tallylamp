@@ -31,7 +31,7 @@ function land(node: HTMLElement, at: string): void {
   };
   node.dataset.found = at;
   node.dataset.lit = '';
-  void tick().then(() => {
+  const arrive = () => {
     if (over || !node.isConnected) return;
     const to = control(node);
     if (to) return stand(to);
@@ -48,6 +48,13 @@ function land(node: HTMLElement, at: string): void {
       stand(late);
     });
     watch.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
+  };
+  void tick().then(() => {
+    // The pad for a PIN that opened this page may still be on its way out: nothing behind it can take the focus, and it
+    // hands the focus back to the hit as it goes. So come once it is gone.
+    const sheet = document.querySelector('dialog[open]');
+    if (sheet && !sheet.contains(node)) sheet.addEventListener('close', () => setTimeout(arrive), { once: true });
+    else arrive();
   });
   const timer = setTimeout(() => {
     watch?.disconnect();

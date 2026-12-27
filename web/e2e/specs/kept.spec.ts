@@ -256,4 +256,19 @@ test('household settings ask for the PIN before they are shown', async ({ app })
     .click()
     .catch(() => undefined);
   expect((await saved).suggestedFilename()).toMatch(/^tallylamp-\d{4}-\d{2}-\d{2}\.json$/);
+
+  // A hit of the settings search on a locked page lands on its setting once the PIN is in, not back on the hit.
+  await app.api('DELETE', 'unlock');
+  await app.visit('settings/screen');
+  await app.page.getByPlaceholder('Find a setting').fill('password');
+  await app.page.locator('a.hit', { hasText: 'Household password' }).click();
+  await expect(pad).toBeVisible();
+  for (const d of '2468') await pad.getByRole('button', { name: d, exact: true }).click();
+  await pad
+    .getByRole('button', { name: /^(OK|Unlock)$/ })
+    .click()
+    .catch(() => undefined);
+  await expect(pad).toHaveCount(0);
+  const onIt = () => app.page.evaluate(() => !!document.activeElement?.closest('[data-found]'));
+  await expect.poll(onIt, { message: 'the focus is on the setting', timeout: 5_000 }).toBe(true);
 });
