@@ -22,7 +22,7 @@ import tallylamp.core.wire.*
 import tallylamp.tv.box.tv
 import tallylamp.tv.locks.LockDesk
 
-// What a review has shown to be wrong, 2026-12-27, each as it was met then. The run with -w is a process of its own, as a new start of the app is:
+// What was shown to be wrong on 2026-12-27, each as it was met then. The run with -w is a process of its own, as a new start of the app is:
 //   app/evening.sh -w tallylamp.tv.LeftOpenNextTest tallylamp.tv.LeftOpenTest           a lock that was open is closed, and the copy of the guide says nothing
 //   app/evening.sh -w tallylamp.tv.OpenUntilStartTest tallylamp.tv.OpenUntilStartTest    the channel the app opens on is that one, and it asks
 //   app/evening.sh -w tallylamp.tv.LateRuleNextTest tallylamp.tv.LateRuleTest            a phone has set a PIN for the start meanwhile

@@ -23,7 +23,7 @@ import tallylamp.core.watch.Shows
 import tallylamp.tv.guide.GuideDesk
 import tallylamp.tv.guide.On
 
-/** What a review by thumb has found, 2026-12-27: what somebody trips over who presses a key they know from elsewhere. app/evening.sh -o shots tallylamp.tv.ThumbTest */
+/** Found by thumb on 2026-12-27: what somebody trips over who presses a key they know from elsewhere. app/evening.sh -o shots tallylamp.tv.ThumbTest */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class ThumbTest {
     @get:Rule val fails = Hands.WhenItFails()
