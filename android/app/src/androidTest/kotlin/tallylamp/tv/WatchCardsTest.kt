@@ -31,6 +31,9 @@ import tallylamp.tv.box.BoxClock
 /** What comes up by itself over the picture: other people, a phone that is a remote, the sleep timer, "Still watching?". None of it may take a key that was meant for something else. */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class WatchCardsTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val tv = Evening.tv
     private val desk get() = tv.watch
     private val state get() = Evening.state

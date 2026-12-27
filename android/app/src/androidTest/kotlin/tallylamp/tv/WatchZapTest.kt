@@ -21,6 +21,9 @@ import tallylamp.core.watch.Shows
 /** Going through the channels as somebody does it every evening: the banner, the way back, the row of recent ones, a number. */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class WatchZapTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val tv = Evening.tv
     private val desk get() = tv.watch
     private val state get() = Evening.state

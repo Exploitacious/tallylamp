@@ -15,6 +15,9 @@ import tallylamp.core.wire.GuideChannel
  * The arrows in a group of thousands, which the house does not give as a whole. Needs a provider with such a list: app/evening.sh -c full tallylamp.tv.LargeGroupTest.
  */
 class LargeGroupTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val h = HouseHands.it
     private val tv get() = h.tv
     private fun card(c: GuideChannel) = Card(c.key, "channel", c.name, number = c.number)

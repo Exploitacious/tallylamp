@@ -15,6 +15,9 @@ import org.junit.Test
  * (`-Ptests=probe`, `app/evening.sh -b probe`). It is let in, somebody is chosen, and what the house answers is understood.
  */
 class SmokeTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val app = InstrumentationRegistry.getInstrumentation().targetContext
     private val house = checkNotNull(InstrumentationRegistry.getArguments().getString("house")) { "run it with app/evening.sh" }
     private var cookie = ""

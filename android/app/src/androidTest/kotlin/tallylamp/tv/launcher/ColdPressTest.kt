@@ -16,6 +16,9 @@ import tallylamp.tv.House
  * own each time.
  */
 class ColdPressTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     @Test
     fun leavesTiles() {
         val house = House()

@@ -27,6 +27,9 @@ import tallylamp.core.words.Say
 
 /** The wall with as many titles as a real provider has (app/evening.sh -c full): it is one list to whoever goes through it, and holds next to nothing of it. */
 class LongWallTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val house = House()
     private val tv = house.tv
 

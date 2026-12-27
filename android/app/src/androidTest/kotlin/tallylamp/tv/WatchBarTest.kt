@@ -24,6 +24,9 @@ import tallylamp.core.keys.Press
 /** The line of time on a live channel, the round buttons, and the sheets they open, with the picture running under them. */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class WatchBarTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val tv = Evening.tv
     private val desk get() = tv.watch
     private val state get() = Evening.state

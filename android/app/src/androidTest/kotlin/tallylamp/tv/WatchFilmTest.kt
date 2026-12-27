@@ -23,6 +23,9 @@ import tallylamp.core.wire.Target
 /** A film and an episode with the remote: the arrows skip, OK brings the time bar, the next episode comes, and at the end nobody sits before a black screen. */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class WatchFilmTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val tv = Evening.tv
     private val desk get() = tv.watch
     private val state get() = Evening.state

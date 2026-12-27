@@ -21,6 +21,9 @@ import tallylamp.tv.Hands
 
 /** The lists over the picture, and everything that is changed about lists: favorites, order, what is hidden, lists of one's own. */
 class ListsOnTvTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val e = Evening()
     private val tv get() = e.tv
     private val desk get() = checkNotNull(e.desk) { "no list and no guide on the screen" }

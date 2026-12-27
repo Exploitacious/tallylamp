@@ -12,6 +12,9 @@ import tallylamp.tv.box.tv
 
 /** The house has a newer app (app/evening.sh -u): it is offered, fetched, checked and handed to the system, whose question ends what a test can press. */
 class UpdateTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val runner = InstrumentationRegistry.getInstrumentation()
     private val app: Context = runner.targetContext
 

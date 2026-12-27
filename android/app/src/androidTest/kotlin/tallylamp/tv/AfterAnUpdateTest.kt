@@ -6,6 +6,9 @@ import tallylamp.core.settings.All
 
 /** The box has put the newer version in (app/evening.sh -u): it is that version, and it knows its house and what was chosen. */
 class AfterAnUpdateTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     @Test
     fun nothingIsLost() {
         val h = HouseHands.it

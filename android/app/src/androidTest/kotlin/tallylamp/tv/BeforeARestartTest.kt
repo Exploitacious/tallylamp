@@ -6,6 +6,9 @@ import tallylamp.core.settings.All
 
 /** Somebody wants the app to be there when the box has started. app/evening.sh -r starts the box anew after this, and looks. */
 class BeforeARestartTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     @Test
     fun itIsChosen() {
         val h = HouseHands.it

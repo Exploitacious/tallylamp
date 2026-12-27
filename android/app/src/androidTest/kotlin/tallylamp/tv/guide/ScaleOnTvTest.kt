@@ -88,6 +88,9 @@ private class Counting(b: Bitmap) : android.graphics.Canvas(b) {
 
 /** What the guide costs with nine thousand channels. An emulator's frame times say little about a box, so the work is counted: words laid out, things drawn, objects made, and what is composed. */
 class ScaleOnTvTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     @Test
     fun aFrameDrawsLittleAndMakesNothing() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext

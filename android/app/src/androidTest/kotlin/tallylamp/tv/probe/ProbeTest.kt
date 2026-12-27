@@ -17,6 +17,9 @@ import java.io.File
  *       io.github.exploitacious.tallylamp.test/androidx.test.runner.AndroidJUnitRunner
  */
 class ProbeTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val runner = InstrumentationRegistry.getInstrumentation()
 
     @Test

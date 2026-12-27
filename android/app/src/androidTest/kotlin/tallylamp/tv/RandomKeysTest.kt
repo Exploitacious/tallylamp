@@ -18,6 +18,9 @@ import tallylamp.core.settings.Group
  * app/evening.sh -m 30 -S 7 tallylamp.tv.RandomKeysTest presses the same keys as the last time with that seed. The log has the tag Keys: when the app ends, its last lines are how.
  */
 class RandomKeysTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val tv = Evening.tv
     private val given = InstrumentationRegistry.getArguments()
     private val minutes = given.getString("minutes")?.toIntOrNull() ?: 3

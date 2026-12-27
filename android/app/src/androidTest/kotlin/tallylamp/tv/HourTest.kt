@@ -22,6 +22,9 @@ import tallylamp.core.tune.Phase
  * app/evening.sh -b probe -m 60 tallylamp.tv.HourTest; the log has the tag Hour. What is kept has to have an end: after the first rounds, in which caches fill, it does not grow any more.
  */
 class HourTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val tv = Evening.tv
     private val minutes = InstrumentationRegistry.getArguments().getString("minutes")?.toIntOrNull() ?: 3
     private class Used(val all: Int, val java: Int, val native: Int, val graphics: Int)

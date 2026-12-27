@@ -15,6 +15,9 @@ import tallylamp.tv.box.tv
 
 /** The morning after [EveningTest], in a process that has just begun (app/evening.sh starts it anew): the last channel is on before anybody has pressed anything. */
 class MorningTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     @Test
     fun itComesUpOnTheLastChannel() {
         val app: Context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -34,6 +34,9 @@ import tallylamp.tv.Hands
 
 /** The guide with the keys of a remote, against the real server: app/evening.sh -o shots tallylamp.tv.guide.GuideOnTvTest */
 class GuideOnTvTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val e = Evening()
     private val tv get() = e.tv
     private val desk get() = checkNotNull(e.desk) { "the guide is not on the screen" }

@@ -19,6 +19,9 @@ import tallylamp.core.launcher.Face
 
 /** Every kind of tile there is, on one sheet to look at, with pictures that are hard on words: bright ones, narrow ones and none. It needs no house. */
 class SheetTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val app = InstrumentationRegistry.getInstrumentation().targetContext
     @Suppress("DEPRECATION") private val shots = File(app.externalMediaDirs.first(), "shots").apply { mkdirs() }
 

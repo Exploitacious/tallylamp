@@ -26,6 +26,9 @@ import tallylamp.tv.kit.focusName
 
 /** A first evening with the app, against the real server (app/evening.sh starts both): from a box that knows nothing to the next morning. */
 class EveningTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val runner = InstrumentationRegistry.getInstrumentation()
     private val app: Context = runner.targetContext
     private val house = checkNotNull(InstrumentationRegistry.getArguments().getString("house")) { "run it with app/evening.sh" }
