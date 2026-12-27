@@ -93,6 +93,8 @@ type Player struct {
 	paceRead sync.Once
 	// replacing: a file is being put in place of everything people decided (replace.go).
 	replacing bool
+	epoch     int          // how often a file has replaced the household
+	writing   sync.RWMutex // held for reading around every write of what a session saw (mayWrite)
 	kept      keeping
 	closed    bool
 }
@@ -206,7 +208,7 @@ type session struct {
 	fetched  time.Time    // when media last went out to the other app
 	checked  time.Time    // when it was last looked whether whoever asked is still there
 	offered  []api.Target // what it was told comes before and after (stretch.go)
-	void     bool         // a file replaces the household it belongs to: nothing of it is written (replace.go)
+	epoch    int          // of the household it was asked for in: once a file has replaced that, nothing of it is written
 }
 
 // playing needs Player.mu. It is the source the session settled on.
@@ -228,6 +230,12 @@ var errOver = errors.New("play: the session is over")
 // which is a *Problem when it has words for the person. With the choice "ask" it
 // waits for the other person, up to askFor.
 func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.PlayRequest) (*api.Session, *api.Conflict, error) {
+	return p.play(ctx, p.household(), who, away, req)
+}
+
+// play is Play for somebody of the household of epoch. It can wait a long time, for the engine or for another person,
+// and a file may replace that household meanwhile (replace.go): then it starts, takes, stops and promises nothing.
+func (p *Player) play(ctx context.Context, epoch int, who model.Viewer, away bool, req api.PlayRequest) (*api.Session, *api.Conflict, error) {
 	now := time.Now()
 	if req.Private && !who.Adult {
 		return nil, nil, errKidPrivate
@@ -261,6 +269,9 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	if err := p.opened(ctx, who, it, req, now); err != nil {
 		return nil, nil, err
 	}
+	if p.household() != epoch {
+		return nil, nil, ErrSuperseded
+	}
 	p.mu.Lock()
 	p.views[who.Screen] = View{Caps: req.Caps}
 	p.mu.Unlock()
@@ -275,7 +286,7 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 		c, err := p.after(ctx, who, it, req)
 		return nil, c, err
 	case "ask":
-		if c, err := p.askHolder(ctx, who, it); c != nil || err != nil {
+		if c, err := p.askHolder(ctx, epoch, who, it); c != nil || err != nil {
 			return nil, c, err
 		}
 	case "switch", "start-now":
@@ -295,11 +306,12 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	if !req.Again {
 		it.pressed = now
 	}
-	return p.start(ctx, who, it, view, take, req)
+	return p.start(ctx, epoch, who, it, view, take, req)
 }
 
 // Seek answers POST /api/play/{id}/seek: a live moment outside the window.
 func (p *Player) Seek(ctx context.Context, who model.Viewer, id string, start int64, last *api.Beat) (*api.Session, *api.Conflict, error) {
+	epoch := p.household()
 	p.lastWord(ctx, who, id, last)
 	s := p.of(who, id)
 	if s == nil {
@@ -314,7 +326,7 @@ func (p *Player) Seek(ctx context.Context, who model.Viewer, id string, start in
 	away := s.view.Away
 	p.mu.Unlock()
 	req.Target = t
-	return p.Play(ctx, who, away, req)
+	return p.play(ctx, epoch, who, away, req)
 }
 
 // Stop answers DELETE /api/play/{id}. Stopping what has already ended is fine.
@@ -485,7 +497,7 @@ func (p *Player) stillAfter(ctx context.Context, profile string, hours, minutes 
 
 // start opens it and answers as soon as the answer is known: at once for things in
 // the house, after the grant and a moment for a quick refusal otherwise.
-func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view View, take bool, req api.PlayRequest) (*api.Session, *api.Conflict, error) {
+func (p *Player) start(ctx context.Context, epoch int, who model.Viewer, it *item, view View, take bool, req api.PlayRequest) (*api.Session, *api.Conflict, error) {
 	still, err := p.stillAfter(ctx, who.Profile, view.Still, view.StillMinutes)
 	if err != nil {
 		return nil, nil, err
@@ -499,7 +511,7 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 		got: make(chan struct{}), opened: make(chan struct{}), pressed: it.pressed, there: !it.pressed.IsZero(),
 		seenAt: now, touchAt: now, beatAt: now, state: "opening", still: still,
 		run:   watching{live: it.way == wayLive || it.way == wayReel || it.way == wayCatchup, dur: it.dur, pos: it.at},
-		guest: req.Beside != "", private: who.Private, external: req.External,
+		guest: req.Beside != "", private: who.Private, external: req.External, epoch: epoch,
 	}
 	s.begins(it)
 	if !s.private {
@@ -508,7 +520,12 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	s.ctx, s.cancel = context.WithCancel(p.ctx)
 
 	p.mu.Lock()
-	s.void = p.replacing
+	// Looked at where the session goes in: one that goes in later than the file would not be ended with the others.
+	if epoch != p.epoch {
+		p.mu.Unlock()
+		s.cancel()
+		return nil, nil, ErrSuperseded
+	}
 	stays := p.stays(s, req.Beside, req.Replace)
 	// What takes the small picture's place is the small one, whether or not it says what it stands beside.
 	if o := p.sessions[req.Replace]; o != nil && o.who.Screen == who.Screen && o.guest && len(stays) > 0 {
@@ -579,6 +596,9 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	trouble, err := s.trouble, s.err
 	if err == nil {
 		err = ctx.Err()
+	}
+	if epoch != p.epoch {
+		trouble, err = nil, ErrSuperseded // the file ended it while it was opening
 	}
 	s.replied = trouble == nil && err == nil
 	for _, o := range goes {

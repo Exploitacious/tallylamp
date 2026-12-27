@@ -385,6 +385,17 @@ type fakeStore struct {
 	settings map[string]string
 	picked   model.SourceID // for everything
 	screens  []string       // "screen channel", as they were kept
+	// meet, when set, is called by name before some reads and writes, for a test that holds one up or counts them.
+	meet func(call string)
+}
+
+func (s *fakeStore) at(call string) {
+	s.mu.Lock()
+	meet := s.meet
+	s.mu.Unlock()
+	if meet != nil {
+		meet(call)
+	}
 }
 
 func (s *fakeStore) Setting(_ context.Context, name string, v any) (bool, error) {
@@ -423,6 +434,7 @@ func (s *fakeStore) Tracks(_ context.Context, profile, key string) (api.TracksCh
 }
 
 func (s *fakeStore) SaveTracks(_ context.Context, profile, key string, c api.TracksChoice) error {
+	s.at("tracks")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tracks[profile+key] = c
@@ -435,14 +447,19 @@ func (s *fakeStore) SaveScreenChannel(_ context.Context, screen, channel string,
 	s.screens = append(s.screens, screen+" "+channel)
 	return nil
 }
-func (s *fakeStore) Prefs(context.Context, string) (api.Prefs, error) { return s.prefs, nil }
+func (s *fakeStore) Prefs(context.Context, string) (api.Prefs, error) {
+	s.at("prefs")
+	return s.prefs, nil
+}
 func (s *fakeStore) Place(_ context.Context, profile, key string) (Place, bool, error) {
+	s.at("read place")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.places[profile+key]
 	return p, ok, nil
 }
 func (s *fakeStore) SavePlace(_ context.Context, profile string, p Place) (bool, error) {
+	s.at("place")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.places[profile+p.Key] = p
@@ -454,6 +471,7 @@ func (s *fakeStore) Before(context.Context, string, string) (Spot, bool, error) 
 	return Spot{}, false, nil
 }
 func (s *fakeStore) SaveSitting(_ context.Context, _ string, x Sitting) error {
+	s.at("history")
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sittings[x.ID] = x
@@ -806,6 +824,8 @@ func (r *reader) Close() {
 
 // fakeFilms fetches as long as it has the line and asks again while it doesn't.
 type fakeFilms struct {
+	closing func() // called as a film is closed, when set
+	opening func() // and as one is being opened
 	mu      sync.Mutex
 	status  map[model.SourceID]model.FilmStatus
 	ahead   map[model.SourceID]float64
@@ -852,11 +872,15 @@ func (f *fakeFilms) Unfetch(model.SourceID) error { return nil }
 func (f *fakeFilms) Open(ctx context.Context, ask FilmAsk) (Film, error) {
 	f.mu.Lock()
 	f.opened = append(f.opened, ask.Source)
+	opening := f.opening
 	f.mu.Unlock()
+	if opening != nil {
+		opening()
+	}
 	if err := f.bad[ask.Source]; err != nil {
 		return nil, err
 	}
-	film := &fakeFilm{over: make(chan struct{}), credits: f.credits, from: ask.From, speaks: []string{"en"}, remade: f.remade[ask.Source]}
+	film := &fakeFilm{over: make(chan struct{}), credits: f.credits, from: ask.From, speaks: []string{"en"}, remade: f.remade[ask.Source], closing: f.closing}
 	if l, ok := f.speak[ask.Source]; ok {
 		film.speaks = l
 	}
@@ -895,6 +919,7 @@ func (f *fakeFilms) Open(ctx context.Context, ask FilmAsk) (Film, error) {
 }
 
 type fakeFilm struct {
+	closing func()
 	over    chan struct{}
 	once    sync.Once
 	credits float64
@@ -922,7 +947,12 @@ func (f *fakeFilm) Text() []api.TextTrack {
 }
 func (f *fakeFilm) Credits() float64 { return f.credits }
 func (f *fakeFilm) Rest(bool)        {}
-func (f *fakeFilm) Close()           { f.once.Do(func() { close(f.over) }) }
+func (f *fakeFilm) Close() {
+	if f.closing != nil {
+		f.closing()
+	}
+	f.once.Do(func() { close(f.over) })
+}
 func (f *fakeFilm) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ServeFile(w, r, "mp4", strings.NewReader("film at "+r.URL.Path))
 }

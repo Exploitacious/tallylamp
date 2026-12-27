@@ -6,7 +6,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 - Web: when something stops what plays while you are on another page (the sleep timer, somebody else), a channel or film that was still opening is given up too. The server could open it all the same and hold the line for it for half a minute or more.
 - Who is watching is up to date at once, in the web app and in the TV app: the server now says when a screen joins what is already on, leaves it or goes on to something else.
-- "Replace everything" counts at once. The recordings and series of the file are there without a restart, recording padding and the other settings are the file's, and nothing of the household before is written over them. What plays ends, and a
+- "Replace everything" counts at once. The recordings and series of the file are there without a restart, recording padding and the other settings are the file's, and nothing of the household before is written over them. What plays ends, a press that is still being answered (somebody is being asked to switch) starts nothing afterwards, and a
   file is refused, with a sentence, while something is being recorded.
 - A part of the app that a blink of the network drops is asked for once more. The search could stay blank, a button (the lamp, a menu) could do nothing until the page was reloaded, and the sign-in page could stay white. What does not come the second time either is said, with a way to load it again.
 - A screen's log or the subtitles the house keeps for a film are given up after 15 seconds when they do not arrive. The log's sheet could say "Reading it..." for as long as the page was open.
