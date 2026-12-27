@@ -147,3 +147,13 @@ export const house = {
   stop: 'Stop',
   move: /^Move /,
 };
+
+/** Reminders, a game's sheet, and the ways out when something is wrong. */
+export const notices = {
+  /** The button on a reminder that has come. */
+  watch: 'Watch',
+  remindMe: 'Remind me',
+  reminderSet: 'Reminder set',
+  willRecord: 'Will record',
+  lost: /Can't reach Tallylamp/,
+};
