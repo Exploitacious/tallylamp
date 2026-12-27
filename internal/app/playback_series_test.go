@@ -72,9 +72,9 @@ func TestASeriesAndTheTV(t *testing.T) {
 		if len(c) == 1 {
 			said = c[0].Note
 		}
-		return len(c) == 1 && c[0].State == "waiting" && strings.Contains(said, "fetched from")
+		return len(c) == 1 && c[0].State == "waiting" && strings.Contains(said, "saved from catch-up")
 	})
-	if !strings.HasPrefix(said, "The TV has the line. ") {
+	if !strings.HasPrefix(said, "The TV is streaming. ") {
 		t.Errorf("it says %q", said) // unless the box is so slow that nothing of the program had come in
 	}
 	time.Sleep(8 * time.Second)

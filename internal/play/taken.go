@@ -179,7 +179,7 @@ func (p *Player) askTaken(st model.LineStatus, what string, screens []string) {
 		a := p.ask(ctx, screens, api.Prompt{
 			Title: sayTimeIsUp(what, t.From.Client, waits),
 			Options: []api.PromptOption{
-				{ID: "back", Label: sayGiveBack, Note: "Your place is kept"}, {ID: "keep", Label: sayKeep},
+				{ID: "back", Label: sayGiveBack, Note: "Your place is saved"}, {ID: "keep", Label: sayKeep},
 			},
 			Default: "back",
 		}, askTaken)
@@ -205,7 +205,7 @@ func (p *Player) askTaken(st model.LineStatus, what string, screens []string) {
 	})
 }
 
-var errNotKept = &Problem{http.StatusConflict, "line_changed", "The line isn't kept from anybody any more."}
+var errNotKept = &Problem{http.StatusConflict, "line_changed", "The connection has already been released."}
 
 // GiveBack answers POST /api/line/back: the line goes to the app it was taken from. A grown-up
 // may do that, and whoever is watching.

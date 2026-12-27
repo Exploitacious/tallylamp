@@ -37,7 +37,7 @@ func (p *Playback) private(w http.ResponseWriter, r *http.Request, who api.Who) 
 	}
 	err := p.c.Store.SetDevicePrivate(r.Context(), who.Screen.ID, in.On)
 	if errors.Is(err, store.ErrNotFound) {
-		return &api.Fail{Status: http.StatusForbidden, Code: "kid_screen", Message: "A kid's screen can't watch privately."}
+		return &api.Fail{Status: http.StatusForbidden, Code: "kid_screen", Message: "Private viewing isn't available on a child's device."}
 	}
 	if err != nil {
 		return err

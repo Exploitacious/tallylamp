@@ -197,7 +197,7 @@ func TestPrivateAddresses(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "g.xml.gz")
-	if _, err := fetch(ctx, u, false, "x", "", "", path); err == nil || !strings.Contains(say(err), "own network") {
+	if _, err := fetch(ctx, u, false, "x", "", "", path); err == nil || !strings.Contains(say(err), "on your network") {
 		t.Errorf("a stranger's name that leads here: %v", err)
 	}
 	other := httptest.NewServer(http.RedirectHandler(h.URL, http.StatusFound))

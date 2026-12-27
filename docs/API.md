@@ -1,7 +1,8 @@
 # API routes
 
 > Every route, in one table. Types are in [internal/api/types.go](../internal/api/types.go). All under the base path (default `/`).
-> JSON unless noted. Everything except boot, setup, sign-in, pairing and the app's own download needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; S needs an adult too, and
+> JSON unless noted. A list with nothing in it is `[]`, never `null`. Sentences for people are final: an app shows them as they are, and the times of day in
+> them are by the clock of whoever reads them (`Prefs.clock24`), in the household's time zone. Everything except boot, setup, sign-in, pairing and the app's own download needs a signed-in screen; routes marked P need a chosen profile; A needs an adult; S needs an adult too, and
 > a grown-up's PIN before where the screen asks for one at its settings (below, "Locks and the PIN"); T needs the key of another
 > program as `Authorization: Bearer lamp_...` and takes nothing else ([INTEGRATIONS.md](INTEGRATIONS.md)).
 
@@ -82,7 +83,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | PUT, DELETE `/api/follows/{team}` P | | 204 |
 | GET `/api/push` P | | PushState: whether this screen is told things while the app is closed, and the key to subscribe with |
 | PUT `/api/push` A; DELETE `/api/push` A | PushRequest | 204 |
-| GET, POST `/api/tokens` S; DELETE `/api/tokens/{id}` S | {name, scope} | []AccessToken; the new one with its secret, once |
+| GET, POST `/api/tokens` S; DELETE `/api/tokens/{id}` S | {name, scope} | []AccessToken; the new one with its secret, once. DELETE revokes at once and cannot be undone, so an app says before it what stops working |
 | GET `/api/state` T | | HouseState, for other programs |
 | POST `/api/do` T | Do | what the app's own route answers |
 | GET `/api/reminders` P | | []Reminder |
@@ -278,7 +279,7 @@ Browsing, in detail:
   provider's own listings were held against it, `agree` percent had the same titles.
 - `/api/guides` never sends an address back, only its host: an address can hold a password. An address inside the house is fetched only when an adult typed
   exactly that one. `busy` guides are being fetched or matched; a `changed` event with `guides` says when to ask again.
-- To somebody who is too young for a program it is "For grown-ups", without a description, and it is in no search. `POST /api/play` then answers 403 with
+- To somebody who is too young for a program it is "Adults only", without a description, and it is in no search. `POST /api/play` then answers 403 with
   a sentence that says when there is something for them.
 - `/api/tune`: the exact number first, then the household's own stations known by it ("7" is WSVN 7), then numbers that begin with the digits.
 - `/api/events`: a day ends at five in the morning. Followed teams come first, then what is on, then by the half hour. Studio shows are the sport `shows`.
@@ -289,7 +290,7 @@ Browsing, in detail:
   watched or marked. A film that was made in another language and whose label promises nothing stays too, because every third of them has English after all, but it is on no shelf until its file was read. The page of a title is always there. `held` in `/api/browse/*` counts what the wall left out; `lang=any` has it, and so has a language by its name, which means copies labelled with it and what
   was made in it. The search counts it in `hidden`, and `all=1` has it.
 - `Card.speech` is the language that is spoken in a film or show when it is not one of theirs ("Korean"); dubbed ones have none. `TitlePage.speech` is a sentence: "Korean with English subtitles", "Japanese, dubbed
-  in English", "Turkish. No English sound or subtitles in it", "Thai. Nobody says whether it has English sound or subtitles".
+  in English", "Turkish. No English audio or subtitles", "Thai. It's not known whether it has English audio or subtitles".
 - Channels in a language that is not theirs are in none of the scopes of the lineup, genres and countries, unless `follow` is `all`. Favorites, their own lists and the provider's groups keep them, and the scope
   `other-languages` lists them; `/api/scopes` names it when there is something in it. `Channel.lang` is empty when nobody can say, and such a channel stays where it is.
 - `on` in `/api/titles/{key}` is what the screen can do, words joined by dots: `mse`, `hls`, `hevc`, `hevc10`, `av1`, `ac3`, `eac3`, `hdr`, `maps` (no HDR, but it fits HDR to itself), `dv`, `c6` (channels of sound),
@@ -309,7 +310,7 @@ Browsing, in detail:
 - `Prefs.homeRows` orders the rows of Home by id; `-tonight` takes one away; rows not named follow in the usual order. Row ids: `favorites`, `continue`, `on-for-you`, `tonight`,
   `in-house`, `picked`, `new-films`, `new-episodes`, `watchlist`, `new-shows`, `because`, `because-2`, `genre-<slug>`.
 - The row `on-for-you` has cards of kind `event` and `program`, in the shape `event`. All have `why`. The `key` of a program is that of its channel, and there may be two programs of one channel: tell them apart by `key` and `starts`.
-  `play` is there when it is on. When `play` has `start` and `stop`, pressing it starts the program over, and `why` begins with "From the start." A game in this row is not in `tonight`.
+  `play` is there when it is on. When `play` has `start` and `stop`, pressing it starts the program over, and `why` begins with "From the beginning." A game in this row is not in `tonight`.
   `ends` is when the card is over (events and programs): a screen keeps a card a newer answer leaves out until then. `about` on a program is the key of the film or show that is on, where the server knows it: what was said of
   that title is said of the card.
 - `Catalog.details` in `/api/boot` is how the job that learns about titles while nobody watches is doing (`House.details` turns it off).
@@ -344,7 +345,8 @@ What a household changes, in detail. It is kept by the key of a channel and laid
   provider's groups keep their channels: copy them to a group of the house. When the provider words a group another way, its name here and its lock go along: it is known by its channels. When it cannot be told which group it is
   now, `Groups` still has it, with `gone`: its lock is on each of the `count` channels of it that are in other groups by then, and DELETE (or `locked: false`) takes it off.
 - **`sort`** left out of `/api/guide` is what this person chose for that list. `hand` is the order they made: what is new stands behind it. `favs=first`, `only` or `mixed` says it for one question.
-  The scope `recent` has the channels they watched last. `Prefs.watchedFrom` starts the count for `watched` over.
+  The scope `recent` has the channels they watched last. `Prefs.watchedFrom` starts the count for `watched` over. Nothing is deleted, so Undo is writing the former
+  value back, 0 as `0`: what a PUT leaves out stays as it is.
 - **Events.** Every change of the house is `changed` with `what: "channels"`, to all screens: names, numbers, logos, locks and lists are to be read again, and with them recordings, series, reminders, history, games and searches: hardly an answer has no channel in it. What is one person's comes as before (`hidden`, `lists`,
   `favorites`), and as `channels` for the order of their groups and lists. `GuideWindow.version` changes with all of it. A search finds a channel by its new name a few seconds later, and always by the old one.
 - **Bringing over.** `POST /api/bring/match` takes names or the provider's numbers one a line, an M3U playlist (every `group-title` is a list, one called favorites is that), or JSON: names, numbers, or objects with
@@ -388,7 +390,7 @@ My list, history and recordings, in detail:
 - **A recording's age** is what keeps it from a child. What the guide says counts as soon as any of it can be played, and each new guide is held against everything that is recorded or being recorded, the minutes in front and behind included: a rating that comes later raises the age, and nothing lowers it.
 - **Single recordings can go by themselves.** `House.recordDays` for all of them (0, the default: never), `PUT /api/recordings/{id}/goes` `{days}` for one (0 as the house, -1 never). The days count from the end of
   the recording, or from the choice when that was later, so nothing goes the moment somebody chooses. Never: an episode of a series (its `keep` rules), one marked to keep, one somebody is in the middle of (for as
-  long as it is in Continue watching), one on a screen, and nothing within a day of being watched to its end. `Recording.goes` says when ("Deleted on January 9"), `goAfter` what was chosen for this one. When it
+  long as it is in Continue watching), one on a screen, and nothing within a day of being watched to its end. `Recording.goes` says when ("Deletes on January 9"), `goAfter` what was chosen for this one. When it
   cannot be told who has seen what, nothing is deleted.
 
 A screen's log (`/api/screens/{id}/logs`): the app sends what it wrote down about itself, with its own screen id from `Boot.screen.id`. The server takes addresses, host names, mail and network addresses, logins,
@@ -404,7 +406,7 @@ Series, in detail. A series is a wish for a show on a channel; the matching is `
   description. A number or a text that is there night after night tells nothing. Where the guide tells nothing at all, the first showing about the
   right hour is the new one. An episode that is here already is not recorded again. In doubt it is recorded.
 - **`leftOut`** are the showings of the coming eight days that somebody might expect, each with its `why`: "A repeat from December 7", "The same episode
-  again", "Recorded already, on December 7", "The guide doesn't mark it as new", "The guide doesn't name Jon Stewart", "Taken off the schedule".
+  again", "Already recorded on December 7", "The guide doesn't mark it as new", "The guide doesn't name Jon Stewart", "Removed from the schedule".
   `POST /api/series/{id}/record` takes one in all the same, and the series leaves it alone from then on.
 - **A guide that moves.** What is on the schedule follows its program, also while it is being recorded, where it can only become longer. It goes when the guide says that
   something else is on at that hour. What the guide is silent about stays, so one that reaches half a day after one that reached a week changes nothing.
@@ -438,7 +440,7 @@ A screen can have up to four sessions that stand beside each other ([LINE.md](LI
 - **"Still watching?" sooner than an hour.** `PlayRequest.stillMinutes` (15 or 30) counts before `still`, `Prefs.stillMinutes` before `stillHours`. Choosing hours in an app that knows no minutes sets `stillMinutes` back to 0. The question is asked once for a
   screen, whatever it has on.
 - **On through the archive.** `Session.live` (and `BeatReply.live`) of catch-up and of a stretch of the reel have `before` and `after`, a live channel `before` only: `{target, at, live}`. `after.target` begins where this stretch ends (`at`), for up to 6
-  hours and never past now; send it as it was offered, a moment old is fine. `Session.next` is only ever a program that has begun; a `start` more than a minute ahead is refused (422 `not_yet`, "That hasn't been on yet."). `live` says that what follows is the channel as it is now. `before.target` ends where this one begins (`at`): go to that moment in it. It reaches back as far as the disk does, else ten minutes, because the archive is sent from the start of a
+  hours and never past now; send it as it was offered, a moment old is fine. `Session.next` is only ever a program that has begun; a `start` more than a minute ahead is refused (422 `not_yet`, "This program hasn't aired yet."). `live` says that what follows is the channel as it is now. `before.target` ends where this one begins (`at`): go to that moment in it. It reaches back as far as the disk does, else ten minutes, because the archive is sent from the start of a
   stretch. For no gap, ask for it with `beside` set to the current session a little before the end, switch when it has a picture, and DELETE the old one; asked like that the new one may take over the old one's connection, and the old one plays out what it has.
 - `Session.live.room` or `BeatReply.live.room` says once that the disk is so full that live TV can't be wound back as far as usual; grown-ups read the same with the storage (`House.disk.short`).
 

@@ -53,7 +53,7 @@ func (b *Browse) ToSave(ctx context.Context, who model.Viewer, channel string, s
 		return no, gone("That program")
 	}
 	if !v.savable(i, p) {
-		return no, &api.Fail{Status: http.StatusConflict, Code: "over", Message: "That was on already, and it can't be played back."}
+		return no, &api.Fail{Status: http.StatusConflict, Code: "over", Message: "This program already aired and can't be played."}
 	}
 	snap := store.Snap{Kind: "program", Title: p.Title, Sub: c.Name, Logo: c.LogoID, Hue: hueOf(p, c)}
 	for _, x := range c.Variants {
@@ -108,7 +108,7 @@ func (v *view) savedProgram(x *store.SavedProgram) (api.SavedProgram, bool) {
 		}
 	}
 	if out.State == lost && x.Lost != 0 {
-		out.Goes = "Leaves the list " + time.Unix(x.Lost, 0).Add(goneStays).In(v.zone()).Format("January 2")
+		out.Goes = "Will be removed on " + time.Unix(x.Lost, 0).Add(goneStays).In(v.zone()).Format("January 2")
 	}
 	if v.shutKey(key) { // the channel is no secret, what is on is
 		card.Title, card.Lock, card.On = api.SayLocked, api.LockShut, nil

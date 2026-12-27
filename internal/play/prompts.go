@@ -22,7 +22,7 @@ const (
 	waitAtMost = 6 * time.Hour
 )
 
-var errNoPrompt = &Problem{http.StatusGone, "answered", "That question is no longer open."}
+var errNoPrompt = &Problem{http.StatusGone, "answered", "This request has ended."}
 
 type prompt struct {
 	api.Prompt
@@ -34,13 +34,26 @@ type prompt struct {
 	about string            // the channel its title names something on
 	plain string            // and the title for a screen that may not hear of that, "" when there is no such thing
 	read  map[string]string // the title each screen has; needs Player.mu
+	// timed writes the title, and the plain one, with a time of day the way its reader reads a clock. Nil when
+	// the title names no time.
+	timed func(h24 bool) (title, plain string)
+}
+
+// titles are the two titles as one person writes their times.
+func (p *Player) titles(pr *prompt, who model.Viewer) (title, plain string) {
+	if pr.timed == nil {
+		return pr.Title, pr.plain
+	}
+	return pr.timed(p.clock24(who))
 }
 
 // titled is a question as a viewer may read it.
 func (p *Player) titled(pr *prompt, who model.Viewer) api.Prompt {
 	q := pr.Prompt
-	if pr.plain != "" && !p.may(who, pr.about) {
-		q.Title = pr.plain
+	title, plain := p.titles(pr, who)
+	q.Title = title
+	if plain != "" && !p.may(who, pr.about) {
+		q.Title = plain
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -83,11 +96,14 @@ func (p *Player) askAdults(ctx context.Context, pr *prompt, told string, wait ti
 	}
 	away := 0
 	if c, ok := p.d.Hub.(Caller); ok {
-		title := pr.Title
-		if pr.plain != "" && p.shut(model.Viewer{Adult: true, Shut: true}, pr.about) {
-			title = pr.plain
-		}
-		away = c.CallAdults(ctx, title, told, time.Now().Add(wait))
+		hidden := pr.plain != "" && p.shut(model.Viewer{Adult: true, Shut: true}, pr.about)
+		away = c.CallAdults(ctx, func(profile string) (string, string) {
+			title, plain := p.titles(pr, model.Viewer{Profile: profile, Adult: true})
+			if hidden {
+				title = plain
+			}
+			return title, told
+		}, time.Now().Add(wait))
 	}
 	if len(on)+away == 0 {
 		return answer{}
@@ -148,7 +164,7 @@ func (p *Player) Answer(who model.Viewer, id, option string) error {
 		return errNoPrompt
 	}
 	if !slices.ContainsFunc(pr.Options, func(o api.PromptOption) bool { return o.ID == option }) {
-		return &Problem{http.StatusBadRequest, "no_such_option", "That isn't one of the answers."}
+		return &Problem{http.StatusBadRequest, "no_such_option", "Choose one of the available options."}
 	}
 	select {
 	case pr.answer <- answer{option, who.Screen}:
@@ -528,20 +544,21 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 	if use.Use == model.UseExternal || tv != nil && !d.Must {
 		// One question for all adults: the first answer counts. A screen that comes first is asked itself about a
 		// must-have one only; whoever sits there wants to watch.
-		h24, where := false, appOf(use.Viewers)
+		where := appOf(use.Viewers)
 		if use.Use != model.UseExternal {
 			where = tv.Where
-		}
-		for _, o := range p.d.Hub.Online() {
-			h24 = h24 || o.Adult && p.clock24(o)
 		}
 		note := "Stops " + text.InSentence(where)
 		if p.forKids(use.Key) {
 			note = sayStopsKids(where)
 		}
-		at := Clock(d.Start.In(p.o.Zone()), h24)
-		a := p.askAdults(ctx, &prompt{about: d.Channel, plain: sayRecordingDueApp("", at, where), Prompt: api.Prompt{
-			Title: sayRecordingDueApp(d.Title, at, where),
+		say := func(h24 bool) (string, string) {
+			at := Clock(d.Start.In(p.o.Zone()), h24)
+			return sayRecordingDueApp(d.Title, at, where), sayRecordingDueApp("", at, where)
+		}
+		title, plain := say(false)
+		a := p.askAdults(ctx, &prompt{about: d.Channel, plain: plain, timed: say, Prompt: api.Prompt{
+			Title: title,
 			Options: []api.PromptOption{
 				{ID: "record", Label: sayRecordIt, Note: note}, {ID: "skip", Label: saySkip},
 			},

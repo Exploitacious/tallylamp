@@ -31,8 +31,8 @@
       "padStop": 5,
       "title": "The Lamp"
     },
-    "say": "The Lamp, every night about 8 PM on Marigold, new episodes, keeps them all.",
+    "say": "The Lamp, every night around 8 PM on Marigold, new episodes, keeps all episodes.",
     "title": "The Lamp",
-    "wait": "Nothing on the schedule yet. The guide reaches Monday."
+    "wait": "No upcoming recordings. The guide goes up to Monday."
   }
 ]

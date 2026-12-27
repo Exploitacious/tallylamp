@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"log/slog"
@@ -24,6 +25,13 @@ import (
 
 // Handlers return errors; these helpers turn answers and errors into the wire
 // shapes.
+
+// encode writes what a screen is sent, and nothing else does: a list with nothing in it is [] and never
+// null, so that no app breaks on counting it (the web player did, on a channel without listings). All else is
+// written as encoding/json writes it. wire_test.go walks every type an app is sent.
+func encode(v any) ([]byte, error) {
+	return jsonv2.Marshal(v, json.DefaultOptionsV1(), jsonv2.FormatNilSliceAsNull(false))
+}
 
 // Fail is a refusal with a stable code and a sentence a person can act on.
 type Fail struct {
@@ -90,7 +98,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) error 
 
 // WriteJSON answers with v. GET answers carry an ETag and may be a 304.
 func WriteJSON(w http.ResponseWriter, r *http.Request, status int, v any) error {
-	b, err := json.Marshal(v)
+	b, err := encode(v)
 	if err != nil {
 		return err
 	}
@@ -146,7 +154,7 @@ func etag(b []byte) string {
 // that one already (since, or If-None-Match) gets a 304 instead.
 func WriteSync(w http.ResponseWriter, r *http.Request, since string, g *GuideSync) error {
 	// The tag is left out of what it is made from: the field here hides the one of GuideSync.
-	b, err := json.Marshal(struct {
+	b, err := encode(struct {
 		*GuideSync
 		Tag string `json:"tag,omitempty"`
 	}{GuideSync: g})
@@ -229,7 +237,7 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, route 
 			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(a.RetryAfter.Seconds()))))
 		}
 	case errors.Is(err, store.ErrNotFound):
-		f = fail(http.StatusNotFound, "not_found", "That isn't here anymore.")
+		f = fail(http.StatusNotFound, "not_found", "This is no longer available.")
 	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
 		return // nobody is listening
 	case errors.Is(err, context.DeadlineExceeded):
@@ -239,7 +247,7 @@ func writeError(w http.ResponseWriter, r *http.Request, log *slog.Logger, route 
 		log.Error("request failed", "route", route, "request", w.Header().Get("X-Request-Id"), "err", err)
 		f = fail(http.StatusInternalServerError, "internal", "Something went wrong on the server. Try again.")
 	}
-	b, merr := json.Marshal(Error{Error: ErrorBody{Code: f.Code, Message: f.Message, Key: f.Key}})
+	b, merr := encode(Error{Error: ErrorBody{Code: f.Code, Message: f.Message, Key: f.Key}})
 	if merr != nil {
 		log.Error("encode error answer", "err", merr)
 		b = []byte(`{"error":{"code":"internal","message":"Something went wrong on the server."}}`)

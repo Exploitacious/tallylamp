@@ -67,11 +67,11 @@ func OnWhere(name string, ours bool) string {
 }
 
 // WhereOn says where a picture is on: "in the living room" when the name tells the room,
-// else "on Mila's phone" or "on the TV".
+// else "on Mila's phone" or "on the TV", and "on another app" for one nobody has named.
 func WhereOn(name string) string {
 	inside := InSentence(name)
 	if inside == "the other app" {
-		return "in the house"
+		return "on another app"
 	}
 	words := strings.Fields(inside)
 	last := strings.ToLower(words[len(words)-1])

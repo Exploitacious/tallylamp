@@ -70,13 +70,13 @@ type State struct {
 
 // Sentences for the person, in State.Problem.
 const (
-	sayRevoked = "Trakt no longer knows this sign-in. Disconnect and connect again."
-	sayKey     = "Trakt refuses the house's app. A grown-up can check its client ID under Settings, Online services."
-	sayFull    = "This Trakt account has no room for more. Trakt's own limits say what it takes."
-	sayLocked  = "Trakt has locked this account. Trakt's support can unlock it."
-	sayAway    = "Trakt can't be reached. What you watch waits here and goes later."
-	sayDenied  = "The sign-in was refused at Trakt."
-	sayExpired = "The code ran out before it was typed. Try again."
+	sayRevoked = "Trakt ended this sign-in. Disconnect, then connect again."
+	sayKey     = "Trakt rejected the household's app. An adult can check its client ID in Settings under Online services."
+	sayFull    = "This Trakt account is full. See Trakt's account limits."
+	sayLocked  = "Trakt locked this account. Contact Trakt support to unlock it."
+	sayAway    = "Can't reach Trakt. Your viewing history will be sent later."
+	sayDenied  = "Trakt refused the sign-in."
+	sayExpired = "The code expired before it was entered. Try again."
 )
 
 var (
@@ -307,7 +307,7 @@ func (s *Service) await(ctx context.Context, profile string, app App, g *signing
 		}
 		if err := s.signedIn(ctx, profile, app, g, t); err != nil {
 			s.log.Error("trakt: keeping a new sign-in", "err", err)
-			end("The sign-in could not be kept. Try again.")
+			end("The sign-in couldn't be saved. Try again.")
 		}
 		return
 	}

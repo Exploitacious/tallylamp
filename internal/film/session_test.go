@@ -171,7 +171,7 @@ func TestConverterFailures(t *testing.T) {
 		if w.Code != http.StatusBadGateway || strings.Contains(w.Body.String(), "127.0.0.1") {
 			t.Errorf("%d %s", w.Code, w.Body)
 		}
-		if p.conv.err == nil || strings.Contains(p.conv.err.Error(), "127.0.0.1") || !strings.Contains(p.conv.err.Error(), "the house copy") {
+		if p.conv.err == nil || strings.Contains(p.conv.err.Error(), "127.0.0.1") || !strings.Contains(p.conv.err.Error(), "the server's file") {
 			t.Errorf("the reason: %v", p.conv.err)
 		}
 	})

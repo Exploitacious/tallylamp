@@ -1018,7 +1018,7 @@ export interface CopyLine {
    * Films and episodes only.
    */
   lang?: string; // what is spoken, as far as anybody knows
-  labelled?: string; // "Labelled English", when that is not what is spoken
+  labelled?: string; // "Labeled English", when that is not what is spoken
   facts?: model.Facts; // absent: nobody has looked yet
   line?: string; // "4K HDR, 5.1, English subtitles"
   picture?: string;

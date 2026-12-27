@@ -92,7 +92,7 @@ func (p *Player) serveHouseText(w http.ResponseWriter, r *http.Request, s *sessi
 		body, err = p.d.Subtitles.Text(r.Context(), key, id)
 	}
 	if err != nil || body == nil {
-		mediaError(w, http.StatusNotFound, "not_found", "Those subtitles aren't here anymore.")
+		mediaError(w, http.StatusNotFound, "not_found", "Those subtitles are no longer available.")
 		return true
 	}
 	w.Header().Set("Content-Type", mediaTypes[".vtt"])

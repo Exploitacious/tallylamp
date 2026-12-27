@@ -90,7 +90,7 @@ type aTitle struct {
 	t               model.Title
 }
 
-var errNoTitle = &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "That isn't here anymore."}
+var errNoTitle = &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "This is no longer available."}
 
 // titleOf reads the key of a film or an episode.
 func (s *services) titleOf(key string) (aTitle, bool) {
@@ -225,7 +225,7 @@ func (s *services) keep(ctx context.Context, at aTitle, v store.Subtitle, cues [
 	id, err := s.st.AddSubtitle(ctx, v, body, s.snapOf(at.key, at.root))
 	if errors.Is(err, store.ErrSubtitlesFull) {
 		return v, &api.Fail{Status: http.StatusConflict, Code: "subtitles_full",
-			Message: "The house keeps as many subtitles as it has room for. Remove some first."}
+			Message: "Subtitle storage is full. Remove some subtitles first."}
 	}
 	if err != nil {
 		return v, err
@@ -277,7 +277,7 @@ func (s *services) addSubtitle(w http.ResponseWriter, r *http.Request, who api.W
 	}
 	data, err := base64.StdEncoding.DecodeString(in.Data)
 	if err != nil {
-		return bad("The file did not arrive whole. Try again.")
+		return bad("The upload didn't finish. Try again.")
 	}
 	name := named(in.Name)
 	// What somebody said, else what the file's name says, else the language they watch in first, else unknown.
@@ -296,9 +296,9 @@ func (s *services) addSubtitle(w http.ResponseWriter, r *http.Request, who api.W
 	file, err := subs.Parse(data, lang)
 	switch {
 	case errors.Is(err, subs.ErrBig):
-		return &api.Fail{Status: http.StatusRequestEntityTooLarge, Code: "too_big", Message: "That file is too large for subtitles. 5 MB is the most."}
+		return &api.Fail{Status: http.StatusRequestEntityTooLarge, Code: "too_big", Message: "Subtitle files can be up to 5 MB."}
 	case errors.Is(err, subs.ErrNone):
-		return &api.Fail{Status: http.StatusUnprocessableEntity, Code: "no_subtitles", Message: "There are no subtitles in that file. It takes .srt, .vtt, .ass or .ssa."}
+		return &api.Fail{Status: http.StatusUnprocessableEntity, Code: "no_subtitles", Message: "No subtitles found in that file. Use .srt, .vtt, .ass or .ssa."}
 	case err != nil:
 		return err
 	}
@@ -375,7 +375,7 @@ func (s *services) editSubtitle(w http.ResponseWriter, r *http.Request, who api.
 	if in.Shift != nil {
 		d := time.Duration(*in.Shift) * time.Millisecond
 		if d < -shiftMost || d > shiftMost {
-			return bad("Subtitles can be moved by an hour at most.")
+			return bad("Subtitles can be moved by up to 1 hour.")
 		}
 		v.Shift = d
 	}
@@ -520,7 +520,7 @@ func (s *services) findSubtitles(w http.ResponseWriter, r *http.Request, who api
 		languages = nil
 	case l != "":
 		if text.Lang(l) == "" {
-			return bad("That is no language.")
+			return bad("Choose a language.")
 		}
 		languages = []string{text.Lang(l)}
 	}
@@ -575,7 +575,7 @@ func (s *services) fetchSubtitle(w http.ResponseWriter, r *http.Request, who api
 	s.mu.Unlock()
 	// A search clears out old offers, but there may have been none since.
 	if !ok || time.Since(o.at) > offersKept {
-		return &api.Fail{Status: http.StatusConflict, Code: "search_again", Message: "That list is old. Search again."}
+		return &api.Fail{Status: http.StatusConflict, Code: "search_again", Message: "These results are out of date. Search again."}
 	}
 	v, err := s.fetch(r.Context(), at, o.Result)
 	if err != nil {
@@ -609,7 +609,7 @@ func (s *services) fetch(ctx context.Context, at aTitle, x opensubtitles.Result)
 	data, err := s.online.Download(ctx, a, x.File)
 	s.noteOnline(err)
 	if errors.Is(err, subs.ErrBig) {
-		return store.Subtitle{}, &api.Fail{Status: http.StatusBadGateway, Code: "no_subtitles", Message: "That file is far too large to be subtitles. Choose another."}
+		return store.Subtitle{}, &api.Fail{Status: http.StatusBadGateway, Code: "no_subtitles", Message: "That file is too large for subtitles. Choose another."}
 	}
 	if err != nil {
 		return store.Subtitle{}, onlineFail(err, s.online.Quota())
@@ -618,7 +618,7 @@ func (s *services) fetch(ctx context.Context, at aTitle, x opensubtitles.Result)
 	file, err := subs.Parse(data, lang)
 	if err != nil {
 		s.a.cfg.Log.Warn("subtitles: a downloaded file could not be read", "err", err)
-		return store.Subtitle{}, &api.Fail{Status: http.StatusBadGateway, Code: "no_subtitles", Message: "What OpenSubtitles sent has no subtitles in it. Choose another."}
+		return store.Subtitle{}, &api.Fail{Status: http.StatusBadGateway, Code: "no_subtitles", Message: "The OpenSubtitles file has no subtitles. Choose another."}
 	}
 	return s.keep(ctx, at, store.Subtitle{Lang: lang, Name: named(x.Release), Hearing: x.Hearing, Machine: x.Machine || x.AI, Origin: originOnline, Ref: ref}, file.Cues)
 }

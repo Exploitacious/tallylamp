@@ -255,7 +255,7 @@ type Recordings interface {
 // Caller may be implemented by a Hub: it tells the grown-ups something on screens where
 // Tallylamp is closed, and says how many it reached. The message is of no use after until.
 type Caller interface {
-	CallAdults(ctx context.Context, title, body string, until time.Time) int
+	CallAdults(ctx context.Context, say func(profile string) (title, body string), until time.Time) int
 }
 
 // Hub delivers server-sent events.

@@ -40,7 +40,7 @@ func samples(t testing.TB, path, stream string) []float64 {
 func TestConvertedSoundHasNoSeams(t *testing.T) {
 	r, _ := openFilm(t, "ac3.mkv", "mkv")
 	p := play(t, r, everything)
-	if p.d.Path != "sound converted" || len(p.sound) != 2 || p.mixed {
+	if p.d.Path != "audio converted" || len(p.sound) != 2 || p.mixed {
 		t.Fatalf("decision %+v with %d sound tracks", p.d, len(p.sound))
 	}
 	for i, v := range p.sound {

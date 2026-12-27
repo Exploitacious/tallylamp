@@ -156,7 +156,7 @@ func (k *Keeper) record(ctx context.Context, id int64, j *job) {
 				if why == "" || why == noteDown { // now it is known why it broke off
 					why = noteLost(who)
 				}
-				k.mark(ctx, id, func(r *Rec) { r.State, r.Note = Waiting, noteRest(who+" has the line.") })
+				k.mark(ctx, id, func(r *Rec) { r.State, r.Note = Waiting, noteRest(noteBusy(who)) })
 			default:
 				k.mark(ctx, id, func(r *Rec) { r.State, r.Archive, r.Note = Waiting, true, play.NoteCatchup })
 				return
@@ -456,7 +456,7 @@ func nameOf(v model.Viewer) string {
 	if v.Where != "" {
 		return v.Where
 	}
-	return "Somebody"
+	return "Someone"
 }
 
 func sleep(ctx context.Context, d time.Duration) {

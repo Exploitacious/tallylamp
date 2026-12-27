@@ -54,14 +54,14 @@ func (s *Server) putPush(w http.ResponseWriter, r *http.Request, who Who) error 
 		return err
 	}
 	if s.parts.Push == nil {
-		return fail(http.StatusNotImplemented, "not_built", "This build of Tallylamp can't do that yet.")
+		return fail(http.StatusNotImplemented, "not_built", "This version of Tallylamp can't do that yet.")
 	}
 	err := s.parts.Push.Keep(r.Context(), store.Push{Screen: who.Screen.ID, Profile: who.Profile.ID, Endpoint: in.Endpoint, Key: in.Key, Auth: in.Auth})
 	switch {
 	case errors.Is(err, push.ErrAddress):
-		return badRequest("This browser's notifications come from a service Tallylamp doesn't know.")
+		return badRequest("Tallylamp doesn't support this browser's notification service.")
 	case errors.Is(err, push.ErrKid):
-		return fail(http.StatusForbidden, "kid_screen", "A kid's screen doesn't get notifications.")
+		return fail(http.StatusForbidden, "kid_screen", "Notifications are off on a child's device.")
 	case err != nil:
 		return err
 	}
@@ -111,16 +111,16 @@ func (s *Server) postToken(w http.ResponseWriter, r *http.Request, who Who) erro
 	in.Name = strings.TrimSpace(in.Name)
 	switch {
 	case in.Name == "" || utf8.RuneCountInString(in.Name) > 40:
-		return badRequest("Give the key a name, such as Home Assistant.")
+		return badRequest("Enter a name for the API key, such as Home Assistant.")
 	case in.Scope != "read" && in.Scope != "control":
-		return badRequest("A key can either look, or look and act.")
+		return badRequest("Choose Read only or Read and control.")
 	}
 	had, err := s.st.Tokens(r.Context())
 	if err != nil {
 		return err
 	}
 	if len(had) >= mostTokens {
-		return badRequest("That is enough keys. Take one back first.")
+		return badRequest("API key limit reached. Revoke a key first.")
 	}
 	raw := make([]byte, 40)
 	rand.Read(raw) // never fails; see crypto/rand
@@ -179,7 +179,7 @@ func (t *tokens) take(id string, now time.Time) (ok, note bool) {
 	return u.n <= aMinute, note
 }
 
-var errNeedToken = fail(http.StatusUnauthorized, "token_needed", "This needs a key. An adult makes one in Settings, under Other programs.")
+var errNeedToken = fail(http.StatusUnauthorized, "token_needed", "This needs an API key. An adult can create one in Settings under Integrations.")
 
 // identifyProgram reads the key of another program. A session cookie counts for nothing
 // here, so no web page can use one that a browser happens to have.
@@ -202,7 +202,7 @@ func (s *Server) identifyProgram(r *http.Request, who Who) (Who, error) {
 	}
 	ok, note := s.tokens.take(t.ID, s.now())
 	if !ok {
-		return who, fail(http.StatusTooManyRequests, "too_many", "This key asks too often. Twice a second is the most.")
+		return who, fail(http.StatusTooManyRequests, "too_many", "Too many requests with this API key. Send at most 2 a second.")
 	}
 	if note {
 		if err := s.st.TokenUsed(r.Context(), t.ID); err != nil {
@@ -272,7 +272,7 @@ func stateCard(c *Card) *StateCard {
 // record. It goes through the same handlers as the app's own buttons.
 func (s *Server) postDo(w http.ResponseWriter, r *http.Request, who Who) error {
 	if who.Token == nil || who.Token.Scope != "control" {
-		return fail(http.StatusForbidden, "read_only", "This key can only look. Make one that can also act.")
+		return fail(http.StatusForbidden, "read_only", "This API key is read only. Create one with Read and control.")
 	}
 	var in Do
 	if err := ReadJSON(w, r, &in); err != nil {
@@ -283,7 +283,7 @@ func (s *Server) postDo(w http.ResponseWriter, r *http.Request, who Who) error {
 	if key == "" && in.Find != "" && s.parts.Find != nil {
 		var ok bool
 		if key, ok = s.parts.Find(r.Context(), who, in.Find); !ok {
-			return fail(http.StatusNotFound, "not_found", "Nothing here is called that.")
+			return fail(http.StatusNotFound, "not_found", "Nothing by that name was found.")
 		}
 	}
 	switch in.Do {
@@ -296,13 +296,13 @@ func (s *Server) postDo(w http.ResponseWriter, r *http.Request, who Who) error {
 		if in.Do == "play" && key != "" {
 			c.Target = &Target{Key: key, Start: in.Start}
 		} else if in.Do == "play" {
-			return badRequest("Say what to play: key, or find.")
+			return badRequest("Send key or find to choose what to play.")
 		}
 		r.SetPathValue("id", screen)
 		return s.pass(w, r, who, "POST /api/screens/{id}/command", c)
 	case "record":
 		if key == "" {
-			return badRequest("Say which channel to record: key, or find.")
+			return badRequest("Send key or find to choose the channel to record.")
 		}
 		req := RecordRequest{Channel: key, Start: in.Start, Stop: in.Stop, Title: in.Title}
 		if s.parts.OnNow != nil && (req.Stop == 0 || req.Title == "") {
@@ -312,20 +312,20 @@ func (s *Server) postDo(w http.ResponseWriter, r *http.Request, who Who) error {
 			}
 			title, start, stop, ok := s.parts.OnNow(key, at)
 			if !ok {
-				return badRequest("The guide doesn't say what is on there. Give start, stop and title.")
+				return badRequest("The guide has no program there. Send start, stop and title.")
 			}
 			req = RecordRequest{Channel: key, Start: start, Stop: stop, Title: title, FromReel: true}
 		}
 		return s.pass(w, r, who, "POST /api/recordings", req)
 	}
-	return badRequest("It can play, pause, stop or record.")
+	return badRequest("Choose play, pause, stop or record.")
 }
 
 // pass hands a request on to one of the app's own handlers.
 func (s *Server) pass(w http.ResponseWriter, r *http.Request, who Who, pattern string, body any) error {
 	h := s.handlers[pattern]
 	if h == nil {
-		return fail(http.StatusNotImplemented, "not_built", "This build of Tallylamp can't do that yet.")
+		return fail(http.StatusNotImplemented, "not_built", "This version of Tallylamp can't do that yet.")
 	}
 	b, err := json.Marshal(body)
 	if err != nil {
@@ -354,7 +354,7 @@ func (s *Server) screenCalled(ctx context.Context, name string) (string, error) 
 		}
 	}
 	if found == "" {
-		return "", fail(http.StatusNotFound, "no_screen", "There is no screen called that.")
+		return "", fail(http.StatusNotFound, "no_screen", "No device has that name.")
 	}
 	return found, nil
 }

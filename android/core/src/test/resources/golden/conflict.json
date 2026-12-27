@@ -63,7 +63,7 @@
   "options": [
     {
       "id": "join",
-      "label": "Watch it too",
+      "label": "Join stream",
       "primary": true,
       "target": {
         "key": "c:us:marigold"

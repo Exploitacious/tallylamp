@@ -25,10 +25,10 @@ func (p *Preset) url() string { return presetBase + p.file + ".xml.gz" }
 
 var presets = []Preset{
 	{"us", "United States", "US", "Cable and national channels", 7, "US2"},
-	{"us-local", "United States, local stations", "US", "Every station by its call sign", 55, "US_LOCALS1"},
+	{"us-local", "United States, local stations", "US", "All stations, listed by call sign", 55, "US_LOCALS1"},
 	{"us-teams", "United States, team channels", "US", "Games by team: NFL, NBA, NHL, MLB, MLS", 1, "US_SPORTS1"},
 	{"uk", "United Kingdom", "UK", "Freeview, Sky and more", 3, "UK1"},
-	{"ie", "Ireland", "IE", "Irish channels, and Sky with the games named", 3, "IE1"},
+	{"ie", "Ireland", "IE", "Irish channels, plus Sky with game names", 3, "IE1"},
 	{"ca", "Canada", "CA", "English and French channels", 7, "CA2"},
 	{"au", "Australia", "AU", "National and local channels", 4, "AU1"},
 	{"nz", "New Zealand", "NZ", "National channels", 1, "NZ1"},

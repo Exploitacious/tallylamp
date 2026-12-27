@@ -43,8 +43,8 @@ func (h *home) openedFilms() (out []model.SourceID) {
 }
 
 func TestOnlyCopiesInALanguageTheyUnderstandPlayByThemselves(t *testing.T) {
-	const title, body = "Heat isn't coming through in English right now.", "Three more copies, in French, Albanian and Bulgarian."
-	offers := []string{"again|Try again", "copy-1|Play it in French", "copy-2|Play it in Albanian", "copy-3|Play it in Bulgarian"}
+	const title, body = "Heat is temporarily unavailable in English.", "Three other versions, in French, Albanian and Bulgarian."
+	offers := []string{"again|Try again", "copy-1|Play in French", "copy-2|Play in Albanian", "copy-3|Play in Bulgarian"}
 	t.Run("the next one in their language", func(t *testing.T) {
 		inHome(t, func(h *home) {
 			manyCopies(h)
@@ -102,7 +102,7 @@ func TestOnlyCopiesInALanguageTheyUnderstandPlayByThemselves(t *testing.T) {
 			h.cat.titles[heat].Copies[4].Lang = "bg"
 			h.cat.facts = nil
 			gone(h, "movie:uhd", "movie:hd")
-			expect(t, h.sheet(sam, heat), title, "Three more copies, in Albanian and Bulgarian.", "again|Try again", "copy-1|Play it in Albanian", "copy-2|Play it in Bulgarian")
+			expect(t, h.sheet(sam, heat), title, "Three other versions, in Albanian and Bulgarian.", "again|Try again", "copy-1|Play in Albanian", "copy-2|Play in Bulgarian")
 		})
 	})
 	t.Run("the one they picked", func(t *testing.T) {
@@ -110,8 +110,8 @@ func TestOnlyCopiesInALanguageTheyUnderstandPlayByThemselves(t *testing.T) {
 			manyCopies(h)
 			gone(h, "movie:uhd")
 			c := h.sheet(sam, heat, func(r *api.PlayRequest) { r.Target.Source = "movie:uhd" })
-			expect(t, c, "Heat isn't coming through right now.", "Four more copies, in English, French, Albanian and Bulgarian.",
-				"again|Try again", "copy-1|Play another one in English", "copy-2|Play it in French", "copy-3|Play it in Albanian")
+			expect(t, c, "Heat is temporarily unavailable.", "Four other versions, in English, French, Albanian and Bulgarian.",
+				"again|Try again", "copy-1|Play another version in English", "copy-2|Play in French", "copy-3|Play in Albanian")
 		})
 	})
 	t.Run("one they picked in another language, and it is gone", func(t *testing.T) {
@@ -124,8 +124,8 @@ func TestOnlyCopiesInALanguageTheyUnderstandPlayByThemselves(t *testing.T) {
 			}
 			gone(h, "movie:de2")
 			for range 2 { // the second time it is known to have failed
-				expect(t, h.sheet(sam, heat), "Heat isn't coming through in German right now.", "Two more copies, in English and French.",
-					"again|Try again", "copy-1|Play it in English", "copy-2|Play it in French")
+				expect(t, h.sheet(sam, heat), "Heat is temporarily unavailable in German.", "Two other versions, in English and French.",
+					"again|Try again", "copy-1|Play in English", "copy-2|Play in French")
 			}
 			if seen := h.openedFilms(); slices.Contains(seen, "movie:en") {
 				t.Errorf("tried %v", seen)
@@ -138,7 +138,7 @@ func TestOnlyCopiesInALanguageTheyUnderstandPlayByThemselves(t *testing.T) {
 			for _, x := range h.cat.titles[heat].Copies {
 				h.films.bad[x.Source] = errors.Join(model.ErrUnavailable)
 			}
-			expect(t, h.sheet(sam, heat), "The provider isn't answering.", "", "again|Try again")
+			expect(t, h.sheet(sam, heat), "Can't reach the provider. Try again in a moment.", "", "again|Try again")
 		})
 	})
 	t.Run("an episode", func(t *testing.T) {
@@ -147,7 +147,7 @@ func TestOnlyCopiesInALanguageTheyUnderstandPlayByThemselves(t *testing.T) {
 			ep := &h.cat.episodes[lamp][1]
 			ep.Copies = append(ep.Copies, model.Copy{Source: "episode:fr", Lang: "fr", Ext: "mkv", Rank: 1})
 			gone(h, ep.Copies[0].Source)
-			expect(t, h.sheet(sam, ep.Key), "The Lamp isn't coming through in English right now.", "One more copy, in French.", "again|Try again", "copy-1|Play it in French")
+			expect(t, h.sheet(sam, ep.Key), "The Lamp is temporarily unavailable in English.", "One other version, in French.", "again|Try again", "copy-1|Play in French")
 		})
 	})
 	t.Run("a page from before the lists were read again", func(t *testing.T) {
@@ -180,8 +180,8 @@ func seen(height int, lang string) *model.Facts {
 // Seen in a review: a film with nothing in the person's language. The French copy failed, stood behind
 // the Bulgarian one from then on, and "Try again" played Bulgarian.
 func TestTryAgainKeepsTheLanguageTheyStartedIn(t *testing.T) {
-	const title, body = "Heat isn't coming through in French right now.", "One more copy, in Bulgarian."
-	offers := []string{"again|Try again", "copy-1|Play it in Bulgarian"}
+	const title, body = "Heat is temporarily unavailable in French.", "One other version, in Bulgarian."
+	offers := []string{"again|Try again", "copy-1|Play in Bulgarian"}
 	for name, c := range map[string]struct {
 		before func(h *home)
 		title  string
@@ -194,7 +194,7 @@ func TestTryAgainKeepsTheLanguageTheyStartedIn(t *testing.T) {
 		}},
 		"the other one is found to be better meanwhile": {before: func(h *home) { copiesOf(h, "movie:fr fr", "movie:bg bg") },
 			learnt: func(h *home) { h.cat.facts["movie:fr"], h.cat.facts["movie:bg"] = seen(360, "fr"), seen(1080, "bg") }},
-		"it is found to be French meanwhile": {before: func(h *home) { copiesOf(h, "movie:fr en", "movie:bg bg") }, title: "Heat isn't coming through in English right now.",
+		"it is found to be French meanwhile": {before: func(h *home) { copiesOf(h, "movie:fr en", "movie:bg bg") }, title: "Heat is temporarily unavailable in English.",
 			learnt: func(h *home) { h.cat.facts["movie:fr"] = seen(1080, "fr") }},
 		"it has another number meanwhile": {before: func(h *home) { copiesOf(h, "movie:fr fr", "movie:bg bg") },
 			learnt: func(h *home) {
@@ -286,7 +286,7 @@ func TestAHeaderInAnotherLanguage(t *testing.T) {
 			for _, v := range s.Variants {
 				labels = append(labels, v.Label)
 			}
-			if want := []string{"English", "English", "French, labelled English", "Bulgarian"}; !slices.Equal(labels, want) {
+			if want := []string{"English", "English", "French, labeled English", "Bulgarian"}; !slices.Equal(labels, want) {
 				h.t.Errorf("the copies are %q", labels)
 			}
 			if h.p.failed("movie:2") {
@@ -297,7 +297,7 @@ func TestAHeaderInAnotherLanguage(t *testing.T) {
 			copiesOf(h, "movie:1 en", "movie:2 en", "movie:3 bg")
 			french(h, "movie:1", "movie:2")
 			c := h.sheet(sam, heat)
-			expect(h.t, c, "Heat is labelled English, but its sound is French.", "One more copy, in Bulgarian.", "copy-1|Play it in French", "copy-2|Play it in Bulgarian")
+			expect(h.t, c, "Heat is labeled English, but its audio is French.", "One other version, in Bulgarian.", "copy-1|Play in French", "copy-2|Play in Bulgarian")
 			opened(h, "movie:1", "movie:2")
 			plays(h, "movie:1", choose("copy-1"), func(r *api.PlayRequest) { r.Target = *c.Options[0].Target })
 		},
@@ -305,24 +305,24 @@ func TestAHeaderInAnotherLanguage(t *testing.T) {
 			copiesOf(h, "movie:1 en", "movie:2 en")
 			french(h, "movie:1")
 			h.films.speak["movie:2"] = []string{"de", "it"}
-			expect(h.t, h.sheet(sam, heat), "Heat is labelled English, but its sound is French or German.", "", "copy-1|Play it in French", "copy-2|Play it in German")
+			expect(h.t, h.sheet(sam, heat), "Heat is labeled English, but its audio is French or German.", "", "copy-1|Play in French", "copy-2|Play in German")
 		},
 		"beside one that fails": func(h *home) {
 			copiesOf(h, "movie:1 en", "movie:2 en")
 			gone(h, "movie:2")
 			french(h, "movie:1")
-			expect(h.t, h.sheet(sam, heat), "Heat isn't coming through in English right now.", "One more copy, in French.", "again|Try again", "copy-1|Play it in French")
+			expect(h.t, h.sheet(sam, heat), "Heat is temporarily unavailable in English.", "One other version, in French.", "again|Try again", "copy-1|Play in French")
 		},
 		"after one that said nothing": func(h *home) {
 			copiesOf(h, "movie:1 en", "movie:2 en")
 			h.films.bad["movie:1"] = model.ErrUnavailable // the provider is there: it has just sent the other one
 			french(h, "movie:2")
-			expect(h.t, h.sheet(sam, heat), "Heat isn't coming through in English right now.", "One more copy, in French.", "again|Try again", "copy-1|Play it in French")
+			expect(h.t, h.sheet(sam, heat), "Heat is temporarily unavailable in English.", "One other version, in French.", "again|Try again", "copy-1|Play in French")
 		},
 		"a label that says nothing": func(h *home) {
 			copiesOf(h, "movie:1", "movie:2 bg")
 			french(h, "movie:1")
-			expect(h.t, h.sheet(sam, heat), "Heat is in French.", "One more copy, in Bulgarian.", "copy-1|Play it in French", "copy-2|Play it in Bulgarian")
+			expect(h.t, h.sheet(sam, heat), "Heat is in French.", "One other version, in Bulgarian.", "copy-1|Play in French", "copy-2|Play in Bulgarian")
 		},
 		"the only copy plays": func(h *home) {
 			copiesOf(h, "movie:1 en")

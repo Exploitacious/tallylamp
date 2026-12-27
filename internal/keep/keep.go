@@ -47,6 +47,8 @@ type Options struct {
 	// Age is what the house chose for single recordings: after how many days they go, and since when
 	// that holds. No days, or nil: never.
 	Age func() (days int, since time.Time)
+	// Clock24 says whether a profile reads a 24-hour clock. Nil: nobody does.
+	Clock24 func(profile string) bool
 }
 
 // Keeper is the recorder. There is one per server.
@@ -352,15 +354,15 @@ func problem(status int, code, message string) error {
 }
 
 var (
-	errUnknown = problem(http.StatusNotFound, "gone", "That recording isn't there any more.")
-	errTimes   = problem(http.StatusBadRequest, "bad_times", "The end has to be after the start, twelve hours at most.")
-	errChannel = problem(http.StatusNotFound, "no_channel", "That channel isn't in the list any more.")
-	errOver    = problem(http.StatusConflict, "over", "That has already been recorded.")
-	errEnough  = problem(http.StatusConflict, "enough", "Three recordings are on the way for you already. Ask a grown-up for more.")
-	errKids    = problem(http.StatusForbidden, "not_allowed", "Ask a grown-up to record this.")
-	errPast    = problem(http.StatusConflict, "part_gone", "That part isn't here any more.")
+	errUnknown = problem(http.StatusNotFound, "gone", "This recording no longer exists.")
+	errTimes   = problem(http.StatusBadRequest, "bad_times", "The end must be after the start, within 12 hours.")
+	errChannel = problem(http.StatusNotFound, "no_channel", "This channel is no longer available.")
+	errOver    = problem(http.StatusConflict, "over", "This has already been recorded.")
+	errEnough  = problem(http.StatusConflict, "enough", "You already have 3 recordings scheduled. Ask an adult for more.")
+	errKids    = problem(http.StatusForbidden, "not_allowed", "Ask an adult to record this.")
+	errPast    = problem(http.StatusConflict, "part_gone", "This part of the video is no longer available.")
 	errNotYet  = problem(http.StatusConflict, "not_yet", "This recording hasn't started.")
-	errStuck   = problem(http.StatusServiceUnavailable, "not_stopped", "It would not stop. Try again in a moment.")
+	errStuck   = problem(http.StatusServiceUnavailable, "not_stopped", "The recording didn't stop. Try again in a moment.")
 )
 
 const (
@@ -827,11 +829,11 @@ func keyOf(id int64) string { return "r:" + strconv.FormatInt(id, 10) }
 func (k *Keeper) ifBusy(r Rec) string {
 	switch {
 	case k.archived(r, r.Stop):
-		return "If somebody has the line then, it is fetched from the archive afterwards."
+		return "If something else is streaming then, this is saved from catch-up later."
 	case r.Must:
-		return "It takes the line from whoever is watching here. Before it stops the TV, it asks."
+		return "Takes priority over live viewing here. It asks before stopping the TV."
 	}
-	return "If somebody has the line then, they are asked first. This channel has no archive to fetch it from later."
+	return "If something else is streaming then, viewers are asked first. This channel doesn't have catch-up."
 }
 
 // wire is a recording as one viewer may read it: the one that is in its way has a name only for somebody who may
@@ -841,8 +843,13 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	if ch, ok := k.d.Guide.Channel(r.Channel); ok {
 		name, logo, hue = ch.Name, ch.LogoID, ch.Hue
 	}
+	note, h24 := r.Note, false
+	if s.clash != nil || strings.Contains(note, mark) {
+		h24 = k.clock24(who)
+		note = written(note, h24, k.o.Zone())
+	}
 	out := api.Recording{
-		ID: r.ID, Channel: r.Channel, Name: name, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: r.Note,
+		ID: r.ID, Channel: r.Channel, Name: name, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: note,
 		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held,
 		Card: api.Card{Key: keyOf(r.ID), Kind: "recording", Title: r.Title, Sub: name, Logo: logo, Hue: hue, Starts: r.Start.Unix()},
 	}
@@ -855,13 +862,13 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	if s.clash != nil {
 		over, first := "Overlaps another recording", "the other one"
 		if k.sees(who, *s.clash) && !k.closed(who, *s.clash) {
-			over, first = noteClash(s.clash.Title, s.clash.Start.In(k.o.Zone())), s.clash.Title
+			over, first = noteClash(s.clash.Title, s.clash.Start.In(k.o.Zone()), h24), s.clash.Title
 		}
 		if s.later {
-			out.Plan = over + ", so it is fetched from the archive afterwards."
+			out.Plan = over + ", so it is saved from catch-up later."
 		} else {
 			out.Clash = over
-			out.Plan = "Only one of them can be recorded, and " + first + " comes first."
+			out.Plan = "Only one can be recorded, and " + first + " has priority."
 		}
 	} else if r.State == Scheduled {
 		out.Plan = k.ifBusy(r)

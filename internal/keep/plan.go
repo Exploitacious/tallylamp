@@ -194,14 +194,14 @@ func missing(r Rec, k Kept) (from, to time.Time, ok bool) {
 // ---- words of the recorder's own ----
 
 const (
-	noteNothing  = "Nothing came in."
-	noteFull     = "The disk is full."
-	noteOff      = "Tallylamp was off at the time."
+	noteNothing  = "No video was received."
+	noteFull     = "Server storage is full."
+	noteOff      = "Tallylamp wasn't running then."
 	noteSkipped  = "Skipped."
-	noteExpired  = "It left the archive before the line was free."
-	noteNoSource = "The channel isn't in the list any more."
-	noteDown     = "The provider isn't answering."
-	noteNoHelp   = "The archive doesn't have it either."
+	noteExpired  = "It expired from catch-up before it could be saved."
+	noteNoSource = "This channel is no longer available."
+	noteDown     = "Couldn't reach the provider."
+	noteNoHelp   = "Catch-up doesn't have it either."
 )
 
 func noteLate(d time.Duration) string  { return "Starts " + about(d) + " late." }
@@ -213,18 +213,27 @@ func noteGap(d, at time.Duration) string {
 	return "Misses " + about(d) + " after " + about(at) + "."
 }
 func noteWaiting(who string) string   { return "Waiting for " + who + " to finish" }
-func noteLost(who string) string      { return who + " had the line." }
-func noteStopped(at time.Time) string { return "Stopped at " + play.Clock(at, false) + "." }
+func noteLost(who string) string      { return capital(who) + " was streaming." }
+func noteBusy(who string) string      { return capital(who) + " is streaming." }
+func noteStopped(at time.Time) string { return "Stopped at " + stamp(at) + "." }
 func noteTaken(at time.Time, who string) string {
-	return who + " took the line at " + play.Clock(at, false) + "."
+	return capital(who) + " started streaming at " + stamp(at) + "."
 }
 
 // noteRest is on a recording that was interrupted and whose channel has an archive.
 func noteRest(why string) string {
-	return strings.TrimSpace(why + " What is missing is fetched from the archive afterwards.")
+	return strings.TrimSpace(why + " The rest is saved from catch-up later.")
 }
-func noteClash(title string, at time.Time) string {
-	return "Overlaps " + title + " at " + play.Clock(at, false)
+func noteClash(title string, at time.Time, h24 bool) string {
+	return "Overlaps " + title + " at " + play.Clock(at, h24)
+}
+
+// capital begins a sentence: "something else" may.
+func capital(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 func about(d time.Duration) string { return play.Minutes(d) }

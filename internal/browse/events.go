@@ -237,7 +237,7 @@ func (b *Browse) Events(ctx context.Context, who model.Viewer, when, sport, q st
 		when = "today"
 	}
 	if !slices.Contains([]string{"now", "today", "week", "undated"}, when) {
-		return nil, bad("Events are on now, today, this week or undated.")
+		return nil, bad("Choose now, today, this week or no time given.")
 	}
 	words := strings.Fields(text.Fold(q))
 	end := v.dayEnd()

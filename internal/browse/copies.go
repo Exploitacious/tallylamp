@@ -73,7 +73,7 @@ func note(order []copies.Choice) *api.CopyNote {
 	if name == "" {
 		return nil
 	}
-	return &api.CopyNote{Say: "There is a " + name + " copy too. This screen can't show it as it is, so it would be converted.", Source: src}
+	return &api.CopyNote{Say: "A " + name + " version is also available. It would be converted for this device.", Source: src}
 }
 
 // say puts what the episodes hold on a season: once when they are alike, and on each
@@ -132,7 +132,7 @@ func (b *Browse) Pick(ctx context.Context, who model.Viewer, key string, src mod
 	}
 	src = b.cat.Kept(src) // the page may be older than the lists
 	if src != "" && !slices.ContainsFunc(t.Copies, func(x model.Copy) bool { return x.Source == src }) {
-		return bad("That copy doesn't belong to this title.")
+		return bad("This version belongs to another title. Choose a different version.")
 	}
 	return b.st.SavePicked(ctx, who.Profile, root, src)
 }

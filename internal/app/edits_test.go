@@ -205,7 +205,7 @@ func TestOneRouteForAllOfAChannel(t *testing.T) {
 
 	var out api.ChannelsChanged
 	h.want(200, "PUT", "/api/channels/"+news, "sam", fmt.Sprintf(`{"name":"  Night   News 🌙 ","number":%d,"shift":-30,"logo":%q,"hidden":true}`, other, toons), &out)
-	if len(out.Moved) != 1 || out.Moved[0].Key != toons || out.Moved[0].To != was || !strings.Contains(out.Say, fmt.Sprintf("had number %d. It has %d now", other, was)) {
+	if len(out.Moved) != 1 || out.Moved[0].Key != toons || out.Moved[0].To != was || !strings.Contains(out.Say, fmt.Sprintf("was number %d. It is now %d", other, was)) {
 		t.Errorf("what happened to the other one: %+v", out)
 	}
 	c, _ := h.c.Playable().Channel(news)

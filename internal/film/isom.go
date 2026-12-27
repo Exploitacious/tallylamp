@@ -91,9 +91,9 @@ func openMP4(src source, size int64) (*media, error) {
 	switch {
 	case m.demux == nil:
 	case x.Fragmented:
-		m.demux, m.index, m.why = nil, nil, "the file has no index of its frames"
+		m.demux, m.index, m.why = nil, nil, "the file has no frame index"
 	case d.pic == nil:
-		m.demux, m.index, m.why = nil, nil, "there is no picture this server can take out of the file"
+		m.demux, m.index, m.why = nil, nil, "there is no video this server can read"
 	default:
 		// A file tagged hev1 may keep its parameter sets among the pictures.
 		// A bright picture may say only there how it was made.

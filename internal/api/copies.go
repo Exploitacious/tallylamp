@@ -29,7 +29,7 @@ func CopyOf(c *copies.Choice, w copies.Wish) CopyLine {
 	f := c.Facts
 	labelled := ""
 	if l := c.Labelled(); l != "" {
-		labelled = "Labelled " + name(l)
+		labelled = "Labeled " + name(l)
 	}
 	seen := copies.AsSeen(f, c.Way) // for the words about subtitles: what this screen shows of them
 	out := CopyLine{Source: c.Source, Label: labelOf(c, labelled), Labelled: labelled, InHouse: c.InHouse, Lang: c.Lang, Facts: f, Why: c.Why,
@@ -52,7 +52,7 @@ func CopyOf(c *copies.Choice, w copies.Wish) CopyLine {
 
 // labelOf names a copy by what is spoken in it and by what its name promises besides.
 func labelOf(c *copies.Choice, labelled string) string {
-	parts := []string{"Language not given"}
+	parts := []string{"Unknown language"}
 	if c.Lang != "" {
 		parts[0] = text.LangName(c.Lang)
 	}
@@ -61,7 +61,7 @@ func labelOf(c *copies.Choice, labelled string) string {
 	}
 	for _, t := range c.Tags {
 		if t == copies.TagCAM {
-			t = "filmed in a cinema"
+			t = "recorded in a theater"
 		}
 		parts = append(parts, t)
 	}

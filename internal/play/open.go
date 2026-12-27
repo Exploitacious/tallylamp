@@ -602,7 +602,7 @@ func (p *Player) answer(s *session) *api.Session {
 			out.Variants = append(out.Variants, line)
 			if t.src == x.src {
 				out.Line = line.Line
-				if line.Way == "changed" || c.Way.Path == "sound converted" || c.Facts.HDR() && !s.view.Caps.HDR {
+				if line.Way == "changed" || c.Way.Path == "audio converted" || c.Facts.HDR() && !s.view.Caps.HDR {
 					out.Here = line.Here
 				}
 			}

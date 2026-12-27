@@ -327,7 +327,7 @@ type LiveScreen interface {
 	// Main is the first playlist for a player that has to be told beforehand what it gets; it
 	// names the other one "live.m3u8". nil when there is only one.
 	Main() []byte
-	// Path is what happens to the stream: "as is", "repackaged", "sound converted", "converted",
+	// Path is what happens to the stream: "as is", "repackaged", "audio converted", "converted",
 	// "converted (GPU)".
 	Path() string
 	// Tracks are the sound tracks, subtitles and captions that came, the main sound first. Every screen but one

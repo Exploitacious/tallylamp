@@ -280,7 +280,7 @@ func TestATitlePageKeepsItsWordOnEveryScreen(t *testing.T) {
 				t.Errorf("%s, %s: the page says %q %q, and it plays %q", c.s.name, l.Label, l.Way, l.Here, p.Session.Path)
 			}
 			switch {
-			case c.s == tv && (p.Session.Mode != "file" || lines[i].Here != "Plays as it is here"):
+			case c.s == tv && (p.Session.Mode != "file" || lines[i].Here != "Plays without conversion"):
 				t.Errorf("the TV gets %s as %s, %s, and the page says %q", lines[i].Label, p.Session.Mode, p.Session.Path, lines[i].Here)
 			case made:
 				changed++

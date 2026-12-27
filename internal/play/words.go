@@ -16,80 +16,90 @@ import (
 )
 
 // Every sentence about the line lives here and is tested against docs/LINE.md.
-// The recorder uses the exported ones.
+// The recorder uses the exported ones. To people the line is "the provider connection"
+// and what plays on it "a stream": words_test.go and internal/words hold that.
 
 // ---- somebody has it ----
 
 const (
-	sayOnlyOne     = "Only one thing can come in at a time."
-	sayLittleOne   = "A little one may be watching."
+	sayOnlyOne     = "Your provider allows one stream at a time."
+	sayLittleOne   = "A child may be watching."
 	sayAsk         = "Ask to switch"
 	saySwitchNow   = "Switch now"
-	sayWatchIt     = "Watch it too"
-	sayTellFree    = "Tell me when it's free"
-	sayLetThem     = "Let them"
+	sayWatchIt     = "Join stream"
+	sayTellFree    = "Notify me when available"
+	sayLetThem     = "Allow switch"
 	sayKeep        = "Keep watching"
 	sayStartNow    = "Start now"
-	sayWhenIn      = "Start when it's in"
-	sayBringLater  = "Bring it in later"
+	sayWhenIn      = "Start after saving"
+	sayBringLater  = "Save to server later"
 	sayRemind      = "Remind me"
-	sayFromStart   = "Watch it from the start"
-	sayLive        = "Watch it live"
+	sayFromStart   = "Watch from beginning"
+	sayLive        = "Watch live"
 	sayStopRec     = "Stop recording"
-	sayTellDone    = "Tell me when it's done"
+	sayTellDone    = "Notify me when it ends"
 	sayAgain       = "Try again"
-	sayUnseen      = "Something else is using the provider, but it can't be seen from here."
-	sayDown        = "The provider isn't answering."
+	sayUnseen      = "The provider connection is busy. Tallylamp can't identify the other stream."
+	sayDown        = "Can't reach the provider. Try again in a moment."
 	sayStill       = "Still watching?"
 	sayYes         = "Yes"
-	sayKeepIt      = "Keep it"
+	sayKeepIt      = "Keep watching"
 	saySkip        = "Skip"
 	saySkipRec     = "Skip the recording"
-	sayRecordIt    = "Record it"
+	sayRecordIt    = "Start recording"
 	sayNotNow      = "Not now"
-	sayBlind       = "Can't see other apps on the line"
-	sayFree        = "Free"
+	sayBlind       = "Other apps' streaming activity unavailable"
+	sayFree        = "Available"
 	sayPlaceHeld   = "Your place is saved."
 	something      = "something"      // what somebody is not to know: "Noor is watching something"
 	somethingElse  = "something else" // the same after another thing: "Noor switched to something else"
 	anotherApp     = text.AnotherApp
 	sayOpening     = "Opening"
 	sayWaiting     = "Waiting for the provider"
-	sayChanging    = "Changing over"
-	sayFirstBytes  = "First bytes"
-	sayPicture     = "Picture"
-	sayNoPicture   = "No picture came."
-	sayOtherSource = "Trying another copy"
+	sayChanging    = "Switching streams"
+	sayFirstBytes  = "Data received"
+	sayPicture     = "Video started"
+	sayNoPicture   = "No video received."
+	sayOtherSource = "Trying another version"
 	sayBackup      = "Trying the backup feed"
-	sayOtherFeed   = "Another feed of it"
+	sayOtherFeed   = "Try another feed"
 	sayOnceMore    = "Trying once more"
 	// Said while nothing has come yet, the first two after longer than this house's engine
 	// usually takes.
 	slowProvider    = "The provider is slower than usual"
-	sayWaking       = "The TV server has only just started, so this takes longer"
-	sayStillNothing = "Still nothing from the provider. A few seconds more"
-	sayTakeBack     = "Take it back"
+	sayWaking       = "The provider just started, so this may take longer"
+	sayStillNothing = "Still waiting for the provider…"
+	sayTakeBack     = "Switch back"
 
 	sayOpenToDecide     = "Open Tallylamp to decide."
-	sayRecordingNeedsIt = "A recording has the line now. " + sayPlaceHeld
+	sayRecordingNeedsIt = "A recording is using the provider connection. " + sayPlaceHeld
+)
+
+// ---- what ends a picture that is on ----
+
+const (
+	sayAnotherProfile = "Another profile is using this device."
+	sayLockedNow      = "An adult locked this."
+	sayForAdults      = "This title requires an adult profile."
+	sayNextForAdults  = "The next program requires an adult profile."
 )
 
 // ---- a second picture, and the disk ----
 
 const (
-	sayNeedsLine     = "Only one thing can come in at a time, and this isn't in the house yet."
-	sayFourPictures  = "Four pictures are on this screen already."
-	sayOneConversion = "This server can't convert two pictures at once, so pick one that plays as it is."
-	sayNoRoom        = "The disk of the server is nearly full, so live TV can't be wound back as far as usual."
+	sayNeedsLine     = "The provider connection is busy. Choose a video already saved on the server."
+	sayFourPictures  = "This device can play up to four videos. Close one to add another."
+	sayOneConversion = "The server is already converting a video. Choose one that plays without conversion."
+	sayNoRoom        = "Server storage is almost full. You can rewind less live TV than usual."
 )
 
 // sayFeedGone is for a picture that lived off what another picture of its screen had, which has gone to something else.
 func sayFeedGone(what string) string {
-	return what + " isn't coming in any more. This picture plays what is here."
+	return "The live stream for " + what + " ended. Playback stops when the live TV buffer runs out."
 }
 
 // NoteCatchup is on a recording that is waiting for the provider's archive.
-const NoteCatchup = "Will be fetched from catch-up when nobody is watching"
+const NoteCatchup = "Will be saved from catch-up when nothing is streaming"
 
 // sayJoined names the screen or the other app somebody shares the picture with.
 func sayJoined(v model.Viewer, what string) string {
@@ -105,7 +115,7 @@ func sayIsOn(what, where string) string {
 	}
 	return what + " is on " + text.InSentence(where)
 }
-func sayWinding(at string) string         { return "Going to " + at }
+func sayWinding(at string) string         { return "Skipping to " + at }
 func sayTaking(where string) string       { return "Taking over from " + text.InSentence(where) }
 func sayAppHas(where, what string) string { return where + " is watching " + what }
 func sayWatchToo(what string) string      { return "Watch " + what + " too" }
@@ -117,9 +127,9 @@ func sayStillWatching(name string) string { return name + " is still watching." 
 // sayNoStands is why there is no way to ask again yet.
 func sayNoStands(name string, said bool) string {
 	if said {
-		return name + " said not now."
+		return name + " declined the switch."
 	}
-	return name + " didn't answer a moment ago."
+	return name + " didn't respond. Wait before asking again."
 }
 func saySwitched(name, what string) string {
 	return name + " switched to " + what + ". " + sayPlaceHeld
@@ -134,9 +144,9 @@ func sayRestWaits(what, other string) string {
 }
 func sayStopsKids(where string) string {
 	if where == "" || where == anotherApp {
-		return "Stops the kids' show in the other app"
+		return "Stops the children's show in the other app"
 	}
-	return "Stops the kids' show on " + text.InSentence(where)
+	return "Stops the children's show on " + text.InSentence(where)
 }
 
 // sayPauses is the price of bringing a movie in while a channel is on. What it is paused
@@ -154,7 +164,7 @@ func sayPauses(what string, who model.Viewer, use model.LineUse) string {
 }
 
 // sayGoesOnLater is on the button of a screen that comes first, over a recording that gives way to it.
-const sayGoesOnLater = "The recording goes on when you're done"
+const sayGoesOnLater = "Recording will resume when you stop watching"
 
 func sayMayPause(who model.Viewer, use model.LineUse, noun string) string {
 	here, _ := company(who, use.Viewers)
@@ -169,7 +179,7 @@ func sayMayPause(who model.Viewer, use model.LineUse, noun string) string {
 	return capital(possessive(here[0])) + " " + noun + " may pause"
 }
 
-func sayStillThere(what string) string { return "Still there? " + what + " stops in 1 minute." }
+func sayStillThere(what string) string { return "Still watching? " + what + " stops in 1 minute." }
 func sayRecordingUntil(what, at string) string {
 	return "Recording " + what + " until " + at
 }
@@ -178,7 +188,7 @@ func sayComingIn(what string, who model.Viewer, use model.LineUse, left time.Dur
 	if what == something {
 		what = capital(what) // it begins the sentence
 	}
-	s := what + " is still coming in"
+	s := what + " is still saving to the server"
 	if here, _ := company(who, use.Viewers); len(here) > 0 {
 		s += " for " + list(here)
 	}
@@ -190,9 +200,9 @@ func sayComingIn(what string, who model.Viewer, use model.LineUse, left time.Dur
 
 func sayNeeds(what string, takes time.Duration) string {
 	if takes <= 0 {
-		return what + " needs a few minutes to come in."
+		return what + " needs a few minutes to save to the server."
 	}
-	return what + " needs about " + Minutes(takes) + " to come in."
+	return what + " needs about " + Minutes(takes) + " to save to the server."
 }
 
 // sayStops names what somebody is about to stop. Other apps' screens read as things in
@@ -272,9 +282,9 @@ func sayWatching(who model.Viewer, use model.LineUse, what string) string {
 // ---- taken from the TV ----
 
 const (
-	sayGiveBack    = "Give it back"
-	sayHasNotAsked = "It hasn't asked for the line since."
-	sayCantTell    = "Whether it wants the line back can't be seen from here."
+	sayGiveBack    = "Return connection"
+	sayHasNotAsked = "No new requests from that device."
+	sayCantTell    = "Tallylamp can't tell whether the other device is still waiting."
 )
 
 // appName is an app's device at the beginning of a sentence.
@@ -283,35 +293,37 @@ func appName(where string) string { return cmp.Or(where, anotherApp) }
 // sayWantsThere is about a press on a screen of ours, which is a person for sure.
 func sayWantsThere(what string) string {
 	if what == "" {
-		return "Somebody there wants the line."
+		return "Someone on that device wants to start a stream."
 	}
-	return "Somebody there wants to watch " + what + "."
+	return "Someone on that device wants to watch " + what + "."
 }
 
 // sayTakenHere is told to the TV itself, where what it asks for is kept from it. until is the
 // program it was taken for, "" when nobody knows which.
 func sayTakenHere(until string) string {
 	if until == "" {
-		return "The line was taken from this screen for a while."
+		return "Another device is temporarily using this connection."
 	}
-	return "The line was taken from this screen until " + until + " is over."
+	return "Another device is using this connection until " + until + " ends."
 }
 
 func sayWaits(where string) string        { return appName(where) + " is waiting" }
-func sayWaitsForLine(where string) string { return sayWaits(where) + " for the line." }
-func sayTakenFrom(where string) string    { return "Taken from " + text.InSentence(where) }
-func sayAsked(at string) string           { return "It last asked for the line at " + at + "." }
+func sayWaitsForLine(where string) string { return sayWaits(where) + " to stream." }
+func sayTakenFrom(where string) string {
+	return "Playback on " + text.InSentence(where) + " was interrupted."
+}
+func sayAsked(at string) string { return "Last request at " + at + "." }
 
 func sayAsksFor(what string) string {
 	if what == "" {
-		return "It keeps asking for the line and is turned away."
+		return "It keeps trying to stream while the connection is busy."
 	}
-	return "It keeps asking for " + what + " and is turned away."
+	return "It keeps trying to play " + what + " while the connection is busy."
 }
 
 // sayTimeIsUp asks whoever took the line whether they still watch.
 func sayTimeIsUp(what, where string, waits bool) string {
-	s := "The line was taken from " + text.InSentence(where) + "."
+	s := sayTakenFrom(where)
 	if waits {
 		s = sayWaitsForLine(where)
 	}
@@ -322,40 +334,40 @@ func sayTimeIsUp(what, where string, waits bool) string {
 }
 
 func sayGaveBack(name, where string) string {
-	return name + " gave the line back to " + text.InSentence(where) + ". " + sayPlaceHeld
+	return name + " returned the connection to " + text.InSentence(where) + ". " + sayPlaceHeld
 }
 
 // sayYours is for the TV when it gets the line back.
 func sayYours(name, what string) string {
-	return name + " gave the line back. " + what + " can start now."
+	return name + " released the connection. " + what + " can start now."
 }
 
-func sayGetsItNow(where string) string { return appName(where) + " can have the line again." }
+func sayGetsItNow(where string) string { return appName(where) + " can stream again." }
 func sayGetsItLater(where, what string) string {
-	return appName(where) + " gets the line when it asks. " + what + " plays on from what is here."
+	return appName(where) + " has priority again. " + what + " will continue from the buffer."
 }
 
-func sayNotComing(what string) string { return what + " isn't coming through right now." }
-func sayWillTell(what string) string  { return "We'll tell you when " + what + " is done." }
+func sayNotComing(what string) string { return what + " is temporarily unavailable." }
+func sayWillTell(what string) string  { return "We'll notify you when " + what + " ends." }
 func sayWillBring(what string) string {
-	return what + " comes in when nobody is watching. We'll tell you when it's here."
+	return what + " will save to the server when nothing is streaming. We'll notify you when it's ready."
 }
 
 func sayWillStart(what, after string, left time.Duration) string {
 	if left <= 0 {
-		return what + " starts when " + after + " is in."
+		return what + " will start when " + after + " finishes saving."
 	}
-	return what + " starts when " + after + " is in, about " + Minutes(left) + "."
+	return what + " will start when " + after + " finishes saving, in about " + Minutes(left) + "."
 }
 
 func sayNowFree(what, before string) string {
 	return capital(before) + " is done. " + what + " can start now."
 }
-func sayIsIn(what string) string { return what + " is in the house." }
+func sayIsIn(what string) string { return what + " is saved on the server." }
 func sayNextStarts(what, before string) string {
-	return capital(before) + " is in the house. " + what + " starts in 20 seconds."
+	return capital(before) + " is saved on the server. " + what + " starts in 20 seconds."
 }
-func sayRestComes(what string) string { return "The rest of " + what + " is coming in." }
+func sayRestComes(what string) string { return "Saving the rest of " + what + " to the server." }
 
 // ---- the lamp ----
 
@@ -365,10 +377,9 @@ func sayLamp(where, what string) string {
 }
 
 func sayBringing(what string, left time.Duration) string {
-	s := "Bringing in " + cmp.Or(strings.TrimSpace(what), something)
+	s := "Saving " + cmp.Or(strings.TrimSpace(what), something) + " to server"
 	if left > 0 {
-		s += ", " + strings.TrimSuffix(Minutes(left), "utes")
-		s = strings.TrimSuffix(s, "ute")
+		s += ", " + Minutes(left) + " left"
 	}
 	return s
 }
@@ -394,9 +405,9 @@ func sayRecordingDue(what, at, channel, watching string) string {
 
 func sayRecordingDueApp(what, at, where string) string {
 	if what == "" {
-		return "A recording starts at " + at + " but " + text.InSentence(where) + " has the line."
+		return "A recording starts at " + at + ", but " + text.InSentence(where) + " is streaming."
 	}
-	return what + " records at " + at + " but " + text.InSentence(where) + " has the line."
+	return what + " records at " + at + ", but " + text.InSentence(where) + " is streaming."
 }
 
 func saySwitchAt(channel, at string) string { return "Switch to " + channel + " at " + at }
@@ -404,7 +415,7 @@ func saySwitchAt(channel, at string) string { return "Switch to " + channel + " 
 // ---- copies of a film ----
 
 func sayNotComingIn(what, lang string) string {
-	return what + " isn't coming through in " + lang + " right now."
+	return what + " is temporarily unavailable in " + lang + "."
 }
 
 // sayOtherCopies: "Two more copies, in French and Bulgarian." Empty when there are none.
@@ -412,9 +423,9 @@ func sayOtherCopies(n int, langs []string) string {
 	if n == 0 {
 		return ""
 	}
-	s := "One more copy"
+	s := "One other version"
 	if n > 1 {
-		s = countOf(n) + " more copies"
+		s = countOf(n) + " other versions"
 	}
 	langs = slices.DeleteFunc(slices.Clone(langs), func(l string) bool { return l == "" })
 	switch len(langs) {
@@ -432,17 +443,17 @@ func saySpeaks(what, label string, langs []string) string {
 	if label == "" {
 		return what + " is in " + either(langs) + "."
 	}
-	return what + " is labelled " + label + ", but its sound is " + either(langs) + "."
+	return what + " is labeled " + label + ", but its audio is " + either(langs) + "."
 }
 
 func sayPlayIn(lang string, another bool) string {
 	switch {
 	case lang == "":
-		return "Play another copy"
+		return "Play another version"
 	case another:
-		return "Play another one in " + lang
+		return "Play another version in " + lang
 	}
-	return "Play it in " + lang
+	return "Play in " + lang
 }
 
 func countOf(n int) string {
@@ -464,12 +475,13 @@ func Minutes(d time.Duration) string {
 	return fmt.Sprint(n, " minutes")
 }
 
-// Clock is a time of day as people here say it, "7:00" or "19:00".
+// Clock is a time of day as the person has it, "7:00 PM" or "19:00". Without the PM a time that
+// is written into a sentence cannot be told from the morning one.
 func Clock(t time.Time, h24 bool) string {
 	if h24 {
 		return t.Format("15:04")
 	}
-	return t.Format("3:04")
+	return t.Format("3:04 PM")
 }
 
 func possessive(name string) string {

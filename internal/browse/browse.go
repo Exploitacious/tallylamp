@@ -474,7 +474,7 @@ func (v *view) keyOf(src model.SourceID) (string, bool) {
 // ---- answers that are refusals ----
 
 func gone(what string) error {
-	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " isn't here anymore."}
+	return &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: what + " no longer exists."}
 }
 
 func tooMuch(message string) error {
@@ -483,7 +483,7 @@ func tooMuch(message string) error {
 
 // shutAt refuses something on a channel that is locked, with the key a PIN is to be typed for.
 func shutAt(key string) error {
-	return &api.Fail{Status: http.StatusForbidden, Code: "locked", Message: "This is locked. A grown-up's PIN opens it.", Key: key}
+	return &api.Fail{Status: http.StatusForbidden, Code: "locked", Message: "Enter an adult PIN to unlock this.", Key: key}
 }
 
 func bad(message string) error {

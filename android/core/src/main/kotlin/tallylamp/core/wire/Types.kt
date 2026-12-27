@@ -1266,7 +1266,7 @@ data class CopyLine(
      * what is spoken, as far as anybody knows
      */
     val lang: String = "",
-    /** "Labelled English", when that is not what is spoken */
+    /** "Labeled English", when that is not what is spoken */
     val labelled: String = "",
     /** absent: nobody has looked yet */
     val facts: Facts? = null,

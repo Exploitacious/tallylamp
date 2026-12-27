@@ -238,7 +238,7 @@ func person(ctx context.Context, h *house, s *screen, r *rand.Rand, count *talli
 
 // sentence takes the names out of a title so that the same sheets count together.
 func sentence(title string) string {
-	for _, w := range []string{" is watching ", " still coming in", "Recording ", "isn't coming through", "isn't answering", "can't be seen", "needs ", "You're watching", "are watching", "is still watching", "We'll tell you", "starts when", "comes in when"} {
+	for _, w := range []string{" is watching ", " still saving", "Recording ", "is temporarily unavailable", "Can't reach the provider", "can't identify", "needs ", "You're watching", "are watching", "is still watching", "We'll notify you", "will start when", "will save to the server"} {
 		if strings.Contains(title, w) {
 			return strings.TrimSpace(w)
 		}

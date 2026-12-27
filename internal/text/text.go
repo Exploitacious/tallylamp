@@ -5,6 +5,7 @@ package text
 
 import (
 	_ "embed"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -243,3 +244,22 @@ var articles = map[string]bool{
 
 // Article reports whether a folded word carries no weight in a name.
 func Article(w string) bool { return articles[w] }
+
+// Length is how long something is, in the words people read, rounded to nothing below a
+// minute: "46 minutes", "2 hours", "1 hour 46 minutes".
+func Length(minutes int) string {
+	h, m := minutes/60, minutes%60
+	unit := func(n int, what string) string {
+		if n == 1 {
+			return "1 " + what
+		}
+		return strconv.Itoa(n) + " " + what + "s"
+	}
+	switch {
+	case h == 0:
+		return unit(m, "minute")
+	case m == 0:
+		return unit(h, "hour")
+	}
+	return unit(h, "hour") + " " + unit(m, "minute")
+}

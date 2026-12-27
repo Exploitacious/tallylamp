@@ -14,6 +14,7 @@ import (
 	"github.com/Exploitacious/tallylamp/internal/curate"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/store"
+	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
 // This file is the one place cards are made. A poster, a channel tile or a game
@@ -188,7 +189,7 @@ func hueOf(p model.Program, c *model.Channel) model.Hue {
 
 // grownUps stands where a program is that a kid is too young for. The hour is no secret,
 // what is on is.
-const grownUps = "For grown-ups"
+const grownUps = "Adults only"
 
 func (v *view) veil(p model.Program) model.Program {
 	if catalog.Suits(v.p.reach, &p) {
@@ -403,18 +404,13 @@ func code(key string) string {
 	return "S" + parts[1] + " E" + parts[2]
 }
 
-// minutes words how much is left: "41 min left", "1 h 12 min left".
+// minutes words how much is left: "41 minutes left", "1 hour 12 minutes left".
 func minutes(secs float64) string {
 	m := int(math.Ceil(secs / 60))
-	switch {
-	case m <= 0:
+	if m <= 0 {
 		return ""
-	case m < 60:
-		return strconv.Itoa(m) + " min left"
-	case m%60 == 0:
-		return strconv.Itoa(m/60) + " h left"
 	}
-	return fmt.Sprintf("%d h %d min left", m/60, m%60)
+	return text.Length(m) + " left"
 }
 
 // spec is a measured picture in short: "1080p60". Labels are never used for it.

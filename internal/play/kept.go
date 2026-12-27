@@ -11,7 +11,7 @@ import (
 // This file is what is special about playing a recording. It begins a little before its program and
 // goes on after it, and a person who presses play means the program.
 
-const sayRunsOn = "The program was to end here. It may run on."
+const sayRunsOn = "Scheduled end time reached. The program may still be on."
 
 const worthNaming = 15.0 // seconds in front of or behind a program that the bar shows as a part of their own
 

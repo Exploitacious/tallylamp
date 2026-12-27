@@ -68,7 +68,7 @@ func openMKV(src, lasting, lurk source, size int64, early bool) (*media, error) 
 	m.keepOne(pic)
 	if d.pic == nil {
 		m.demux, m.index = nil, nil
-		m.why = "there is no picture this server can take out of the file"
+		m.why = "there is no video this server can read"
 	} else if err := d.firstFrames(src, m); err != nil {
 		return nil, err
 	}

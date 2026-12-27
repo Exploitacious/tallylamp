@@ -282,7 +282,7 @@ func TestTheTVIsNeverLeftHanging(t *testing.T) {
 		if c.mine != film.Key { // a film goes on from what is here
 			h.until(3*time.Second, "the screen to be told", func() bool { return len(heard[api.Stopped](sam, "stopped")) > before })
 			st := heard[api.Stopped](sam, "stopped")[before]
-			if !strings.HasPrefix(st.Title, "The TV switched to ") || len(st.Options) == 0 || st.Options[len(st.Options)-1].Label != "Take it back" {
+			if !strings.HasPrefix(st.Title, "The TV switched to ") || len(st.Options) == 0 || st.Options[len(st.Options)-1].Label != "Switch back" {
 				t.Errorf("%s: told %+v", c.name, st)
 			}
 		}
@@ -465,7 +465,7 @@ func TestProviderTrouble(t *testing.T) {
 		if err := h.panel.SetFault("*", panel.Fault{Mode: "404"}); err != nil {
 			t.Fatal(err)
 		}
-		if c := sam.sheet(h.cat.plain(t, 9, nil)[8].Key); !strings.HasSuffix(c.Title, "isn't coming through right now.") {
+		if c := sam.sheet(h.cat.plain(t, 9, nil)[8].Key); !strings.HasSuffix(c.Title, "is temporarily unavailable.") {
 			t.Errorf("sheet %+v", c)
 		}
 	})

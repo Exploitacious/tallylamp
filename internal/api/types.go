@@ -906,7 +906,7 @@ type CopyLine struct {
 
 	// Films and episodes only.
 	Lang     string       `json:"lang,omitempty"`     // what is spoken, as far as anybody knows
-	Labelled string       `json:"labelled,omitempty"` // "Labelled English", when that is not what is spoken
+	Labelled string       `json:"labelled,omitempty"` // "Labeled English", when that is not what is spoken
 	Facts    *model.Facts `json:"facts,omitempty"`    // absent: nobody has looked yet
 	Line     string       `json:"line,omitempty"`     // "4K HDR, 5.1, English subtitles"
 	Picture  string       `json:"picture,omitempty"`

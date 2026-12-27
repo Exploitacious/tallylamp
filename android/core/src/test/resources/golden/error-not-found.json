@@ -1,6 +1,6 @@
 {
   "error": {
     "code": "not_found",
-    "message": "That channel isn't here anymore."
+    "message": "That channel no longer exists."
   }
 }

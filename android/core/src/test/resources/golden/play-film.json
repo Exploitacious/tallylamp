@@ -97,7 +97,7 @@
         "video": "h264",
         "width": 1280
       },
-      "here": "Plays as it is here",
+      "here": "Plays without conversion",
       "inHouse": true,
       "label": "English, Dubbed",
       "lang": "en",
@@ -109,7 +109,7 @@
       "source": "movie:1001",
       "spec": "1080p",
       "way": "as-is",
-      "why": "It is the only copy.",
+      "why": "Only version available.",
       "words": "English, German, French"
     }
   ]

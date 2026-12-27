@@ -214,7 +214,7 @@ func (s *Service) CheckSetupToken(addr netip.Addr, token string) error {
 	s.mu.Unlock()
 	if want == "" || subtle.ConstantTimeCompare([]byte(normalizeCode(token)), []byte(want)) != 1 {
 		release(wrong)
-		return refuse(http.StatusUnauthorized, "bad_token", "That setup token isn't right. It is printed in the server's log when it starts.")
+		return refuse(http.StatusUnauthorized, "bad_token", "That setup token isn't right. Check it in the server's startup log.")
 	}
 	release(right)
 	return nil
@@ -222,7 +222,7 @@ func (s *Service) CheckSetupToken(addr netip.Addr, token string) error {
 
 func checkPassword(p string) error {
 	if len(p) < config.MinPassword || len(p) > 200 {
-		return refuse(http.StatusBadRequest, "weak_password", fmt.Sprintf("Choose a password of %d characters or more.", config.MinPassword))
+		return refuse(http.StatusBadRequest, "weak_password", fmt.Sprintf("Choose a password with at least %d characters.", config.MinPassword))
 	}
 	return nil
 }
@@ -277,7 +277,7 @@ func (s *Service) SetPassword(ctx context.Context, password string) error {
 	if done, err := s.SetUp(ctx); err != nil {
 		return err
 	} else if !done {
-		return refuse(http.StatusConflict, "not_set_up", "This Tallylamp isn't set up yet.")
+		return refuse(http.StatusConflict, "not_set_up", "Finish setting up Tallylamp first.")
 	}
 	_, err := s.UsePassword(ctx, password)
 	return err
@@ -383,7 +383,7 @@ func (s *Service) knows(ctx context.Context, addr netip.Addr, password string) e
 		return err
 	}
 	if !ok {
-		return refuse(http.StatusConflict, "not_set_up", "This Tallylamp isn't set up yet.")
+		return refuse(http.StatusConflict, "not_set_up", "Finish setting up Tallylamp before signing in.")
 	}
 	release, err := s.throttle.begin(addr)
 	if err != nil {
@@ -399,7 +399,7 @@ func (s *Service) knows(ctx context.Context, addr netip.Addr, password string) e
 		return err
 	case !good:
 		release(wrong)
-		return refuse(http.StatusUnauthorized, "bad_password", "That password isn't right.")
+		return refuse(http.StatusUnauthorized, "bad_password", "That household password isn't right. Try again.")
 	}
 	release(right)
 	return nil

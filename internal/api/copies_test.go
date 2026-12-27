@@ -24,18 +24,18 @@ func TestWhatTheCopiesSheetSaysAboutTheFirst(t *testing.T) {
 		copies []copies.Copy
 		want   string
 	}{
-		{"labelled English and heard in French, beside a Bulgarian one", []copies.Copy{{Lang: "en", Facts: speaks(model.FromProvider, "fr")}, {Lang: "bg"}},
-			"French, labelled English | Plays now. None is known to be in a language you understand, but this one is labelled with one."},
+		{"labeled English and heard in French, beside a Bulgarian one", []copies.Copy{{Lang: "en", Facts: speaks(model.FromProvider, "fr")}, {Lang: "bg"}},
+			"French, labeled English | Plays now. None is confirmed in your languages, but this version is labeled with one."},
 		{"no language, beside a French one", []copies.Copy{{}, {Lang: "fr"}},
-			"Language not given | Plays now. Its language isn't given, and the other one is in a language you don't understand."},
+			"Unknown language | Plays now. Language unknown. The other version doesn't match your preferred languages."},
 		{"no language, beside two others", []copies.Copy{{}, {Lang: "fr"}, {Lang: "bg"}},
-			"Language not given | Plays now. Its language isn't given, and the others are in languages you don't understand."},
+			"Unknown language | Plays now. Language unknown. The other versions don't match your preferred languages."},
 		{"English, beside one without a language", []copies.Copy{{}, {Lang: "en"}},
-			"English | Plays now. It is in a language you understand."},
+			"English | Plays now. Matches a preferred language."},
 		{"one of two tracks doesn't say: the label does", []copies.Copy{{Lang: "bg"}, {Lang: "en", Facts: speaks(model.FromFile, "fr", "")}},
-			"English | Plays now. It is in a language you understand."},
+			"English | Plays now. Matches a preferred language."},
 		{"English comes before German for them", []copies.Copy{{Lang: "de"}, {Lang: "en"}},
-			"English | Plays now. It is in the language you prefer."},
+			"English | Plays now. Matches your first preferred language."},
 	} {
 		w := copies.Wish{Languages: []string{"en", "de"}}
 		if !strings.Contains(c.name, "German") {
@@ -69,9 +69,9 @@ func TestTheWordsOfAPlayerThatOpensFiles(t *testing.T) {
 		Audio: []model.Sound{{Codec: "dts", Channels: 6, Lang: "en"}}, Text: []model.Words{{Lang: "en", Pictures: true}}}
 	w := copies.Wish{Languages: []string{"en"}}
 	for screen, want := range map[string][3]string{
-		"mkv.dts.pictures.ch8": {"1080p, 5.1, English subtitles", "English", "Plays as it is here"},
-		"mkv.dts.ch8":          {"1080p, 5.1, English subtitles stored as pictures", "English, stored as pictures, which cannot be shown here", "Plays as it is here"},
-		"mse.ch8":              {"1080p, 5.1, English subtitles stored as pictures", "English, stored as pictures, which cannot be shown here", "The picture as it is, the sound is converted and stays 5.1"},
+		"mkv.dts.pictures.ch8": {"1080p, 5.1, English subtitles", "English", "Plays without conversion"},
+		"mkv.dts.ch8":          {"1080p, 5.1, English image subtitles", "English, image subtitles this device can't show", "Plays without conversion"},
+		"mse.ch8":              {"1080p, 5.1, English image subtitles", "English, image subtitles this device can't show", "Original video, audio converted to 5.1 surround"},
 	} {
 		o := copies.Order([]copies.Copy{{Source: "a", Lang: "en", Ext: "mkv", Facts: facts}}, w, AskOf(ReadCaps(screen), "auto", false, 0, false), "", 0)
 		line := CopyOf(&o[0], w)

@@ -1,5 +1,5 @@
 {
-  "body": "Only one thing can come in at a time.",
+  "body": "Your provider allows one stream at a time.",
   "free": [
     {
       "hue": "film",
@@ -78,7 +78,7 @@
     },
     {
       "id": "notify",
-      "label": "Tell me when it's free"
+      "label": "Notify me when available"
     }
   ],
   "title": "The TV is watching Lumen"

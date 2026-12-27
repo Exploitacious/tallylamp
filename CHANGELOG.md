@@ -12,6 +12,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - The web app's text has one set of sizes on a computer, a phone and in TV mode, where it now matches the TV app. Nothing is set under 13 px, small text is no longer narrowed, links inside sentences are underlined, a button that cannot be pressed yet steps back, settings stand in one kind of row with the control beside the name (below it on a phone), and everything pressed with a finger is at least 44 px high.
 - What the server refused is now said and nothing closes over it: renaming a screen or a list, recording by time, merging two movies, "Lock again now", signing a screen out, taking a gone program off the watchlist, and Trakt, online services, program keys and subtitles that did not load.
 - Every result of "Find a setting" now opens its page, shows the setting and puts the focus on it, also on a TV and while the page is already open. Eight settings are found by their own names again ("24-hour clock", "Still watching?"), and a child is no longer offered ones only a grown-up has.
+- Everything the server says is in plain US English, in the same words as the apps: the provider connection and streams instead of "the line", your server and the household instead of "the house", versions and feeds instead of copies, devices,
+  adults and children. The sheets that ask before something is stopped, the lamp, recordings, errors and notifications say what happens and what to do. A test keeps the old words from coming back.
+- Times in the server's sentences say AM or PM, or follow your 24-hour clock, in the household's time zone: recording questions and notifications (each person by their own clock), "Stopped at 7:20 PM", overlaps and what comes back later.
+  Lengths read "46 minutes" and "1 hour 46 minutes".
+- Fixed: a live event without a schedule opened twice could break the web player, because the server sent an empty list as nothing. Every list in every answer is now a list.
 - Settings, About names the skip keys with your own seconds, as the list of keys over the player already did.
 - Subtitle size has the same five steps (75 to 220 %) in Settings and in the player. A size set elsewhere shows as the nearest step and stays as it is until you press.
 - Who else is watching is shown as a list; its rows no longer look like something to press.

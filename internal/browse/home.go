@@ -220,7 +220,7 @@ func (v *view) homeRows(ctx context.Context, on shown, list []going, hs []habit,
 			here = append(here, c)
 		}
 	}
-	add("in-house", "In the house", "wide", here, "/library/house", 1)
+	add("in-house", "Saved on server", "wide", here, "/library/house", 1)
 
 	p := v.picked()
 	films, _ := v.wall(model.Film)

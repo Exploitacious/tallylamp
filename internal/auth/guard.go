@@ -44,7 +44,7 @@ func bucket(a netip.Addr) netip.Prefix {
 }
 
 func slow(wait time.Duration) *Error {
-	e := refuse(http.StatusTooManyRequests, "slow_down", "Too many tries. Wait a moment and try again.")
+	e := refuse(http.StatusTooManyRequests, "slow_down", "Too many attempts. Wait a moment and try again.")
 	e.RetryAfter = time.Duration(math.Ceil(wait.Seconds())) * time.Second
 	return e
 }

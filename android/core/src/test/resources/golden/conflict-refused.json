@@ -63,7 +63,7 @@
   "options": [
     {
       "id": "join",
-      "label": "Watch it too",
+      "label": "Join stream",
       "primary": true,
       "target": {
         "key": "c:us:marigold"
@@ -77,7 +77,7 @@
     },
     {
       "id": "notify",
-      "label": "Tell me when it's free"
+      "label": "Notify me when available"
     }
   ],
   "title": "Ada is still watching."

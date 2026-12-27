@@ -21,10 +21,10 @@ func (s *Server) lockRoutes() {
 }
 
 var (
-	errClosed = fail(http.StatusForbidden, "app_locked", "This screen asks for a grown-up's PIN before it opens.")
+	errClosed = fail(http.StatusForbidden, "app_locked", "This device asks for an adult PIN before it opens.")
 	// ErrDoor asks for the PIN before something is changed that a child on a shared screen must not
 	// change: the settings, where the screen asks for one, and everywhere what would open a lock.
-	ErrDoor = fail(http.StatusForbidden, "settings_locked", "This needs a grown-up's PIN on this screen.")
+	ErrDoor = fail(http.StatusForbidden, "settings_locked", "Enter an adult PIN on this device to do this.")
 )
 
 // known fills in what a PIN has opened on the screen of whoever asks. An app that waits for one has
@@ -130,7 +130,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, who Who) error {
 	}
 	switch {
 	case !slices.Contains([]string{auth.OpenChannels, auth.OpenSettings, auth.OpenApp}, in.What):
-		return badRequest("A PIN opens channels, the settings or the app.")
+		return badRequest("Choose what to unlock: channels, settings or the app.")
 	case who.Closed && in.What != auth.OpenApp:
 		return errClosed
 	case in.Key != "":
@@ -138,7 +138,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, who Who) error {
 			return err
 		}
 	case in.What == auth.OpenChannels && who.Screen.Locks.Minutes == 0:
-		return badRequest("This screen asks every time. Say what to open.")
+		return badRequest("This device asks every time. Choose what to open.")
 	}
 	d, err := s.auth.Unlock(r.Context(), who.Screen.ID, in.What, s.st.Resolve(in.Key), in.PIN)
 	if err != nil {
