@@ -233,7 +233,8 @@ internal class TeletextReader(private val pages: List<TextPage>) : ElementaryStr
     }
 
     companion object {
-        const val TELETEXT = "application/x-teletext"
+        /** The library lets only what it takes for words into a track of words. */
+        const val TELETEXT = "text/x-teletext"
         private const val LINE = 44
 
         /** The packets inside what a stream sends at once. They travel with their bits the other way round. */

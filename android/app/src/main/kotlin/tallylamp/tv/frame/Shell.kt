@@ -122,7 +122,8 @@ private fun Everything(tv: Tv, hub: Hub?) {
     CompositionLocalProvider(LocalSolid provides (top != Page.Watching)) {
         if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered) } else SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered)
     }
-    if (tv.sheets.any) TakesKeys(null, Layer.SHEET) { false }
+    // Each of them by itself: a menu that is opened by holding OK in another sheet must not take the release of that OK either.
+    tv.sheets.all.lastOrNull()?.let { key(it.id) { TakesKeys(null, Layer.SHEET) { false } } }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
     if (hub != null && !tooOld) Corner(tv, hub)
     NoticeHost(tv.notices, top = top == Page.Watching) // over the full picture the bottom is the banner's

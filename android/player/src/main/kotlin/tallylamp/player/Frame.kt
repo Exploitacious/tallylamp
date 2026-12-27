@@ -95,7 +95,28 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
     internal var drawn = 0
         private set
 
+    /** So much at the right of the frame, in dots, lies under something: words stand beside that and not under it, and somebody who tries which ones are right sees all of them. */
+    var aside = 0
+        set(dots) {
+            if (field == dots) return
+            field = dots
+            requestLayout()
+        }
+
+    /** And so much at its lower edge, such as the banner: words rise above it. */
+    var under = 0
+        set(dots) {
+            if (field == dots) return
+            field = dots
+            requestLayout()
+        }
+
+    /** Subtitles that are pictures have their place in the whole picture, and would be pulled out of shape in a part of it. */
+    private val moved get() = if (drawn == 0) aside else 0
+    private val lifted get() = if (drawn == 0) under else 0
+
     internal fun say(cues: List<Cue>) {
+        if (aside + under > 0 && (drawn > 0) != cues.any { it.bitmap != null }) requestLayout()
         drawn = cues.count { it.bitmap != null }
         saying = cues.mapNotNull { it.text?.toString() }
         words.setCues(cues)
@@ -129,13 +150,13 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
         val s = room.size(has)
         surface.measure(exactly(s.first), exactly(s.second))
         // Words belong into the picture where it is narrower than the frame, and may use the bars above and below.
-        words.measure(exactly(minOf(w, s.first)), exactly(h))
+        words.measure(exactly((minOf(w, s.first) - moved).coerceAtLeast(w / 3)), exactly((h - lifted).coerceAtLeast(h / 3)))
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         for (v in listOf(surface, cover, words)) {
-            val x = (r - l - v.measuredWidth) / 2
-            val y = (b - t - v.measuredHeight) / 2
+            val x = if (v === words && moved > 0) maxOf(0, (r - l - surface.measuredWidth) / 2) else (r - l - v.measuredWidth) / 2
+            val y = if (v === words && lifted > 0) 0 else (b - t - v.measuredHeight) / 2
             v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
         }
     }

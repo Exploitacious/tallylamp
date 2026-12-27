@@ -80,6 +80,9 @@ class Tv(val app: Application) {
     /** What somebody does over the full picture, and what goes on by itself there. It outlives the page: a sleep timer runs on in the guide. */
     val watch = WatchDesk(this)
 
+    /** The subtitles the house keeps for what is on. */
+    val words = tallylamp.tv.words.WordsDesk(this)
+
     /** What somebody does about recordings, and what this TV reminds of. */
     val keeping = Keeping(this)
     val reminders = RemindDesk(this)

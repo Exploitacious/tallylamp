@@ -33,6 +33,20 @@ import tallylamp.core.settings.SettingsHouse
 import tallylamp.core.tune.TuneHouse
 import tallylamp.core.wire.*
 import tallylamp.core.wire.Error
+import tallylamp.core.wire.GoesRequest
+import tallylamp.core.wire.ScreenLog
+import tallylamp.core.wire.ScreenLogRequest
+import tallylamp.core.wire.Services
+import tallylamp.core.wire.Subtitle
+import tallylamp.core.wire.SubtitleFetch
+import tallylamp.core.wire.SubtitleOffers
+import tallylamp.core.wire.SubtitleServiceEdit
+import tallylamp.core.wire.SubtitleUpload
+import tallylamp.core.wire.Subtitles
+import tallylamp.core.wire.Trakt
+import tallylamp.core.wire.TraktEdit
+import tallylamp.core.wire.TraktGone
+import tallylamp.core.wire.WatchlistEmptied
 
 /**
  * The server at one address: the routes of docs/API.md that a TV asks, typed. Nothing else in the app speaks HTTP to it, except
@@ -171,6 +185,10 @@ class HouseClient(
 
     suspend fun search(words: String, all: Boolean = false): Answer<Results> = get(Results.serializer(), "search", query = mapOf("q" to words, "all" to all))
 
+    /** Every one of a kind that a search finds, a page at a time: [kind] is channels, films or shows, and the answer has one group. */
+    suspend fun searchAll(kind: String, words: String, offset: Int = 0, limit: Int = 0, all: Boolean = false): Answer<Results> =
+        get(Results.serializer(), "search", query = mapOf("q" to words, "kind" to kind, "offset" to offset, "limit" to limit, "all" to all))
+
     /** Without a source the choice is the server's again. */
     suspend fun pickCopy(title: String, source: SourceID?): Answer<Unit> =
         if (source == null) tell("DELETE", null, "titles", title, "copy") else tell("PUT", body(CopyChoice.serializer(), CopyChoice(source)), "titles", title, "copy")
@@ -179,17 +197,39 @@ class HouseClient(
     suspend fun bringIn(title: String): Answer<FilmStatus> = send(FilmStatus.serializer(), "POST", null, "titles", title, "fetch")
     suspend fun stopBringingIn(title: String): Answer<Unit> = tell("DELETE", null, "titles", title, "fetch")
 
+    // ---- subtitles the house keeps beside a film or an episode ----
+
+    suspend fun subtitles(title: String): Answer<Subtitles> = get(Subtitles.serializer(), "titles", title, "subtitles")
+
+    /** Grown-ups, as all that changes them. It is larger than any other question, and a phone may be in the same network. */
+    suspend fun addSubtitles(title: String, file: SubtitleUpload): Answer<Subtitle> = send(Subtitle.serializer(), "POST", body(SubtitleUpload.serializer(), file), "titles", title, "subtitles", deadline = 60.seconds)
+
+    /** Asks the service on the internet. [lang]: two letters, "all", or "" for those of the person. [source]: the copy that plays, which an offer may be made for. */
+    suspend fun findSubtitles(title: String, lang: String = "", source: SourceID = ""): Answer<SubtitleOffers> =
+        get(SubtitleOffers.serializer(), "titles", title, "subtitles", "find", query = mapOf("lang" to lang, "source" to source), deadline = 30.seconds)
+    suspend fun fetchSubtitles(title: String, offer: String): Answer<Subtitle> = send(Subtitle.serializer(), "POST", body(SubtitleFetch.serializer(), SubtitleFetch(offer)), "titles", title, "subtitles", "find", deadline = 30.seconds)
+    suspend fun removeSubtitles(id: Long): Answer<Unit> = tell("DELETE", null, "subtitles", id.toString())
+
     // ---- what somebody keeps ----
 
     suspend fun library(): Answer<Library> = get(Library.serializer(), "library")
-    suspend fun history(before: Long = 0): Answer<History> = get(History.serializer(), "history", query = mapOf("before" to before))
+
+    /** [playable]: only what can still be played, or all of it; null is as the person has it (Prefs.historyPlayable). */
+    suspend fun history(before: Long = 0, playable: Boolean? = null): Answer<History> =
+        get(History.serializer(), "history", query = mapOf("before" to before, "playable" to playable?.let { if (it) "1" else "0" }))
     suspend fun taste(): Answer<Taste> = get(Taste.serializer(), "taste")
     suspend fun lists(): Answer<List<Scope>> = get(ListSerializer(Scope.serializer()), "lists")
     suspend fun reminders(): Answer<List<Reminder>> = get(ListSerializer(Reminder.serializer()), "reminders")
 
     suspend fun favorite(key: String, on: Boolean): Answer<Unit> = mark("favorites", key, on)
     suspend fun orderFavorites(keys: List<String>): Answer<Unit> = tell("PUT", body(KeyOrder.serializer(), KeyOrder(keys)), "favorites")
+
+    /** A film, a show, or a program as "<channel>@<start>". */
     suspend fun watchlist(key: String, on: Boolean): Answer<Unit> = mark("watchlist", key, on)
+
+    /** Everything of a kind at once: films, shows, programs or all. The house keeps for a day what that took. */
+    suspend fun emptyWatchlist(kind: String): Answer<WatchlistEmptied> = send(WatchlistEmptied.serializer(), "DELETE", null, "watchlist", query = mapOf("kind" to kind))
+    suspend fun restoreWatchlist(kind: String): Answer<WatchlistEmptied> = send(WatchlistEmptied.serializer(), "POST", null, "watchlist", "restore", query = mapOf("kind" to kind))
     suspend fun seen(key: String, on: Boolean): Answer<Unit> = mark("seen", key, on)
     suspend fun seen(keys: List<String>, on: Boolean): Answer<Unit> = tell("PUT", body(SeenRequest.serializer(), SeenRequest(keys, on)), "seen")
     suspend fun hidden(key: String, on: Boolean): Answer<Unit> = mark("hidden", key, on)
@@ -219,6 +259,8 @@ class HouseClient(
     suspend fun saveRecording(id: Long, write: RecordWrite): Answer<Recording> = send(Recording.serializer(), "PUT", body(RecordWrite.serializer(), write), "recordings", id.toString())
     suspend fun stopRecording(id: Long): Answer<Recording> = send(Recording.serializer(), "POST", null, "recordings", id.toString(), "stop")
     suspend fun keepRecording(id: Long, keep: Boolean): Answer<Recording> = send(Recording.serializer(), "PUT", body(KeepRequest.serializer(), KeepRequest(keep)), "recordings", id.toString(), "keep")
+    /** After how many days a single one goes by itself: 0 as the house has it, -1 never. */
+    suspend fun recordingGoes(id: Long, days: Int): Answer<Recording> = send(Recording.serializer(), "PUT", body(GoesRequest.serializer(), GoesRequest(days)), "recordings", id.toString(), "goes")
     suspend fun removeRecording(id: Long): Answer<Unit> = tell("DELETE", null, "recordings", id.toString())
     suspend fun series(): Answer<List<Series>> = get(ListSerializer(Series.serializer()), "series")
     suspend fun trySeries(rule: SeriesRule): Answer<SeriesTry> = send(SeriesTry.serializer(), "POST", body(SeriesRule.serializer(), rule), "series", "try")
@@ -255,6 +297,9 @@ class HouseClient(
     override suspend fun reply(prompt: String, option: String): Answer<Unit> = tell("POST", body(PromptAnswer.serializer(), PromptAnswer(option)), "prompts", prompt)
 
     suspend fun screens(): Answer<List<Screen>> = get(ListSerializer(Screen.serializer()), "screens")
+    /** What this app wrote down about itself, for whoever looks after the house. Only a screen's own log is taken. */
+    suspend fun leaveLog(screen: String, about: String, text: String): Answer<ScreenLog> =
+        send(ScreenLog.serializer(), "POST", body(ScreenLogRequest.serializer(), ScreenLogRequest(about, text)), "screens", screen, "logs", deadline = 30.seconds)
     suspend fun editScreen(screen: String, edit: ScreenEdit): Answer<Unit> = tell("PUT", body(ScreenEdit.serializer(), edit), "screens", screen)
     suspend fun command(screen: String, command: Command): Answer<Unit> = tell("POST", body(Command.serializer(), command), "screens", screen, "command")
 
@@ -286,6 +331,22 @@ class HouseClient(
     suspend fun checkGuide(id: String): Answer<Guides> = send(Guides.serializer(), "POST", null, "guides", id, "check")
     suspend fun removeGuide(id: String): Answer<Unit> = tell("DELETE", null, "guides", id)
     suspend fun lineLog(before: Long = 0): Answer<LineLog> = get(LineLog.serializer(), "line", "log", query = mapOf("before" to before))
+
+    // ---- services on the internet; a grown-up's own account, and the house's ----
+
+    suspend fun services(): Answer<Services> = get(Services.serializer(), "services")
+
+    /** The key itself is typed on a phone; here it is only turned on and off what the house does with it. */
+    suspend fun saveSubtitleService(edit: SubtitleServiceEdit): Answer<Services> = send(Services.serializer(), "PUT", body(SubtitleServiceEdit.serializer(), edit), "services", "opensubtitles", deadline = 30.seconds)
+    suspend fun removeSubtitleService(): Answer<Unit> = tell("DELETE", null, "services", "opensubtitles")
+    suspend fun trakt(): Answer<Trakt> = get(Trakt.serializer(), "trakt")
+    suspend fun connectTrakt(): Answer<Trakt> = send(Trakt.serializer(), "POST", null, "trakt", "connect", deadline = 30.seconds)
+
+    /** Nobody waits for the code any more. */
+    suspend fun forgetTraktCode(): Answer<Unit> = tell("DELETE", null, "trakt", "connect")
+    suspend fun saveTrakt(edit: TraktEdit): Answer<Trakt> = send(Trakt.serializer(), "PUT", body(TraktEdit.serializer(), edit), "trakt")
+    suspend fun syncTrakt(): Answer<Unit> = tell("POST", null, "trakt", "sync")
+    suspend fun leaveTrakt(): Answer<TraktGone> = send(TraktGone.serializer(), "DELETE", null, "trakt", deadline = 30.seconds)
 
     // ---- addresses ----
 
@@ -376,8 +437,8 @@ class HouseClient(
         // Changing requests carry JSON even when there is nothing to say: a form on another site cannot send that.
         Request.Builder().url(url).header("Accept", "application/json").header("Origin", origin).method(method, (body ?: EMPTY).toRequestBody(JSON)).build()
 
-    private suspend fun <T> send(type: DeserializationStrategy<T>, method: String, body: ByteArray?, vararg path: String, deadline: Duration = DEADLINE): Answer<T> {
-        val request = change(method, body, url(*path))
+    private suspend fun <T> send(type: DeserializationStrategy<T>, method: String, body: ByteArray?, vararg path: String, query: Map<String, Any?> = emptyMap(), deadline: Duration = DEADLINE): Answer<T> {
+        val request = change(method, body, url(*path, query = query))
         return if (method == "PUT") twice { ask(request, deadline) { understand(type, it) } } else ask(request, deadline) { understand(type, it) }
     }
 
