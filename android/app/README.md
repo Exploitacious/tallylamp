@@ -84,7 +84,7 @@ What holds on every page:
 
 ## A page of rows
 
-Home, Movies, Shows, a title's page and My list are a `Stack`: at the top a stage (something large, such as the lead) or the head, which says what has focus and has the small picture, and under it rows. The row with
+Home, Movies, Shows, a title's page and the watchlist are a `Stack`: at the top a stage (something large, such as the lead) or the head, which says what has focus and has the small picture, and under it rows. The row with
 focus always stands at the same height; the page moves by whole rows, and only by a key.
 
 ```kotlin
