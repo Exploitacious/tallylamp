@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.os.Process
 import android.util.Log
 import java.util.concurrent.LinkedBlockingQueue
@@ -225,6 +226,7 @@ class LauncherDesk(private val tv: Tv) {
     private suspend fun asksAndPuts(): Duration? {
         val whose = whose() ?: return null.also { adjust() }
         val mine = given
+        val by = network()
         val there = one.withLock { looks() } ?: return null // a box without such a list
         val house = (tv.hub.value ?: whose.address.toHttpUrlOrNull()?.let(tv::belongsTo) ?: return null).client
         val answer = house.boot(home = true)
@@ -250,9 +252,12 @@ class LauncherDesk(private val tv: Tv) {
         times++
         if (tiles != null) madeAt = BoxClock.now
         Log.i(TAG, "launcher: ${kept.tiles.next.size} in Watch Next, ${kept.tiles.row.size} in the row${if (tiles == null) ", and the house does not answer" else ""}")
+        // The screen comes on a moment before the network does. Who had none to ask by, or has another one by now, asks again as soon as there is one, which the box waits for.
+        if (tiles == null && (by == null || network() != by)) return Duration.ZERO
         return (if (tiles == null) Tiles.SOONEST else kept.tiles.nextLook(now)).seconds + 5.seconds
     }
 
+    private fun network() = app.getSystemService(ConnectivityManager::class.java).activeNetwork
     private fun seconds() = System.currentTimeMillis() / 1000
     private val Kept.names get() = pictures.values.map { it.name }.toSet()
 

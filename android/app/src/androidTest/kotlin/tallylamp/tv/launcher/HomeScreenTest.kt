@@ -699,6 +699,24 @@ class HomeScreenTest {
         }
     }
 
+    @Test
+    fun aNetworkThatComesAMomentAfterTheScreenIsNotWaitedForTenMinutes() {
+        val films = anEvening()
+        leaves()
+        house.ask { watchlist(films[12].key, true) }
+        val was = desk.times
+        try {
+            Hands.shell("cmd connectivity airplane-mode enable")
+            Thread.sleep(3000)
+            Hands.onMain { desk.madeAt = null; desk.awake() }
+            Hands.until("the house does not answer") { desk.times > was }
+        } finally {
+            Hands.shell("cmd connectivity airplane-mode disable")
+        }
+        Hands.until("it is made anew as there is a network", 60_000) { desk.madeAt != null }
+        assertTrue("with what was added on a phone", row().any { it.id == films[12].key })
+    }
+
     private fun inACorner() = Hands.onMain { listOf(Stage.RESUMED, Stage.PAUSED, Stage.STOPPED).flatMap(ActivityLifecycleMonitorRegistry.getInstance()::getActivitiesInStage).any { it is MainActivity && it.isInPictureInPictureMode } }
 
     @Test
