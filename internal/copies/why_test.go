@@ -31,7 +31,10 @@ var claims = map[string]func(first, next *Choice, all []Choice, w Wish, s Screen
 	"Another copy was filmed in a cinema.": func(first, next *Choice, _ []Choice, _ Wish, _ Screen) bool {
 		return slices.Contains(next.Tags, TagCAM) && !slices.Contains(first.Tags, TagCAM)
 	},
-	"This screen can't play it.":           func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return first.Way.Mode == "" },
+	"This screen can't play it.": func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return first.Way.Mode == "" },
+	"It is converted for this screen, and still sharper than the next copy.": func(first, next *Choice, _ []Choice, _ Wish, s Screen) bool {
+		return first.Way.Convert && !next.Way.Convert && shown(first.Copy, first.Way, s) > shown(next.Copy, next.Way, s)
+	},
 	"It can be converted for this screen.": func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return first.Way.Convert },
 	"It should play on this screen as it is.": func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool {
 		return first.Way.Mode != "" && !first.Way.Convert
