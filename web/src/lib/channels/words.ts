@@ -1,5 +1,5 @@
 import type { ChannelEdit, ChannelWas, Locks } from '../api/types';
-import { duration } from '../format/time';
+import { duration, span } from '../format/time';
 
 /** How far listings are moved, the way people say it. */
 export function moved(minutes: number): string {
@@ -27,6 +27,16 @@ export const LOCK_TIMES = [
   { value: '120', label: '2 hours' },
   { value: '-1', label: 'Until the app restarts' },
 ];
+
+/** What a PIN holds open on this device, and for how long yet: channels and household settings have their own time. */
+export function openFor(l: Locks, now: number): string[] {
+  const say = (what: string, until: number | undefined) =>
+    until ? `${what} lock again in ${span(until - now)}.` : `${what} are open until the app restarts.`;
+  return [
+    ...(l.open ? [say('Locked channels', l.until)] : []),
+    ...(l.settings && l.door ? [say('Household settings', l.doorUntil)] : []),
+  ];
+}
 
 /** When what a PIN has opened closes: a moment to look again, or nothing to wait for. */
 export function closesIn(l: Locks | undefined, now: number): number | undefined {

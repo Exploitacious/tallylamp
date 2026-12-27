@@ -3,7 +3,7 @@ import type { BringMatch } from '../api/types';
 import { keyOf, question } from '../pin';
 import { amount, open, result, rowId } from './bring';
 import { Choice } from './choice.svelte';
-import { changes, closesIn, moved } from './words';
+import { changes, closesIn, moved, openFor } from './words';
 
 describe('words for what the house changed', () => {
   it('says how far listings are moved', () => {
@@ -22,6 +22,17 @@ describe('words for what the house changed', () => {
       'locked',
     ]);
     expect(changes(undefined, undefined)).toEqual([]);
+  });
+  it('says what a PIN holds open and for how long, channels and settings apart', () => {
+    const l = { minutes: 0, start: false, settings: true, asks: true, pin: true };
+    expect(openFor({ ...l, door: true, doorUntil: 700 }, 100)).toEqual([
+      'Household settings lock again in 10 minutes.',
+    ]);
+    expect(openFor({ ...l, open: true, until: 3700, door: true }, 100)).toEqual([
+      'Locked channels lock again in 1 hour.',
+      'Household settings are open until the app restarts.',
+    ]);
+    expect(openFor(l, 100)).toEqual([]);
   });
   it('knows when the time of a PIN is over', () => {
     const l = { minutes: 30, start: false, settings: false, asks: true, pin: true };

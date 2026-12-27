@@ -372,7 +372,7 @@ Locks and the PIN, in detail:
   (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat. Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
 - **`Boot.locks`** says it all for this screen. An app says `start=1` with the first boot after it began, and only then: that ends "until the app starts again", and where `LockRules.start` is set the answer is `state: "closed"`
   with nobody on the screen, and everything but `POST /api/unlock` with `what: "app"` is refused (403 `app_locked`).
-- **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. The same answer comes on every screen where locked things are shut, for what
+- **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. `Boot.locks.until` says when the channels a PIN opened lock again and `doorUntil` when the settings do: each has its own time, and an app shows it beside Lock now. The same answer comes on every screen where locked things are shut, for what
   would open them another way: taking a lock off, a new PIN, another trust for a screen, a grown-up more or a child made one, what a child sees, taking a person away, other countries, export and import. A lock can only be set while some grown-up has a PIN, and the last PIN cannot go while something is locked.
 - Locking a channel that a shared screen is showing stops it there within a few seconds.
 

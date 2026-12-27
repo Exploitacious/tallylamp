@@ -95,6 +95,9 @@ func (s *Server) lockState(ctx context.Context, who Who) (*Locks, error) {
 	if l.Asks && !who.Shut {
 		l.Open, l.Until = true, max(d.Open.Until, 0)
 	}
+	if d.Locks.Settings && who.Door {
+		l.DoorUntil = max(d.Open.Door, 0)
+	}
 	return l, nil
 }
 

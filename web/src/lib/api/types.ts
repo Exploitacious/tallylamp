@@ -442,7 +442,7 @@ export interface Lead {
   reason: string; // "On in the living room", "Continue", "Next episode"
   action: string; // the button: "Resume", "Join", "Play next"
   plot?: string;
-  left?: string; // "41 min left"
+  left?: string; // "41 minutes left"
 }
 /**
  * Row is a shelf.
@@ -644,6 +644,7 @@ export interface Locks extends LockRules {
   open?: boolean; // and one has opened it
   until?: number /* int64 */; // until then; left out while it is open until the app starts again
   door?: boolean; // the settings are open
+  doorUntil?: number /* int64 */; // and until then; left out where no lock holds them, or until the app starts again
   pin: boolean; // a grown-up of the house has a PIN; without one nothing can be locked
   any?: boolean; // the house has locked something
   closed?: boolean; // the app itself waits for one: Boot.State "closed"

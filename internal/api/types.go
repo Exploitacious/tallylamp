@@ -386,7 +386,7 @@ type Lead struct {
 	Reason string `json:"reason"` // "On in the living room", "Continue", "Next episode"
 	Action string `json:"action"` // the button: "Resume", "Join", "Play next"
 	Plot   string `json:"plot,omitempty"`
-	Left   string `json:"left,omitempty"` // "41 min left"
+	Left   string `json:"left,omitempty"` // "41 minutes left"
 }
 
 // Row is a shelf.
@@ -568,13 +568,14 @@ type HideRequest struct {
 // kid's screen, and a kid anywhere, needs one for what the house locked; a grown-up's own screen does not.
 type Locks struct {
 	LockRules `tstype:",extends"`
-	Asks      bool  `json:"asks"`             // what is locked needs a PIN here
-	Open      bool  `json:"open,omitempty"`   // and one has opened it
-	Until     int64 `json:"until,omitempty"`  // until then; left out while it is open until the app starts again
-	Door      bool  `json:"door,omitempty"`   // the settings are open
-	PIN       bool  `json:"pin"`              // a grown-up of the house has a PIN; without one nothing can be locked
-	Any       bool  `json:"any,omitempty"`    // the house has locked something
-	Closed    bool  `json:"closed,omitempty"` // the app itself waits for one: Boot.State "closed"
+	Asks      bool  `json:"asks"`                // what is locked needs a PIN here
+	Open      bool  `json:"open,omitempty"`      // and one has opened it
+	Until     int64 `json:"until,omitempty"`     // until then; left out while it is open until the app starts again
+	Door      bool  `json:"door,omitempty"`      // the settings are open
+	DoorUntil int64 `json:"doorUntil,omitempty"` // and until then; left out where no lock holds them, or until the app starts again
+	PIN       bool  `json:"pin"`                 // a grown-up of the house has a PIN; without one nothing can be locked
+	Any       bool  `json:"any,omitempty"`       // the house has locked something
+	Closed    bool  `json:"closed,omitempty"`    // the app itself waits for one: Boot.State "closed"
 }
 
 // LockRules is PUT /api/screens/{id}/locks (adults).

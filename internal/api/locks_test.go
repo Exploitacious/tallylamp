@@ -1,9 +1,11 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/store"
 )
@@ -15,8 +17,17 @@ func TestAnotherScreenSetsTheSettingsLock(t *testing.T) {
 	tv, d := w.screen(w.sam.ID)
 	want(t, w.do("PUT", "/api/screens/"+d.ID+"/locks", phone, LockRules{Settings: true}), 200, "")
 	want(t, w.do("GET", "/api/screens/configs", tv, nil), 403, "settings_locked")
-	want(t, w.do("POST", "/api/unlock", tv, Unlock{What: "settings", PIN: "1234"}), 200, "")
+	unlocked := w.do("POST", "/api/unlock", tv, Unlock{What: "settings", PIN: "1234"})
+	want(t, unlocked, 200, "")
 	want(t, w.do("GET", "/api/screens/configs", tv, nil), 200, "")
+	// An app can say how long the settings stay open: with "ask every time" that is ten minutes, not one channel.
+	var l Locks
+	if err := json.Unmarshal(unlocked.Body.Bytes(), &l); err != nil {
+		t.Fatal(err)
+	}
+	if left := time.Until(time.Unix(l.DoorUntil, 0)); !l.Door || left <= 9*time.Minute || left > 10*time.Minute+time.Second {
+		t.Errorf("the settings are open for %v: %+v", left, l)
+	}
 }
 
 func TestAClosedAppWaitsForItsPINBeforeReadingScreenData(t *testing.T) {

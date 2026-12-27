@@ -1,13 +1,22 @@
 <script lang="ts">
   import { ApiError, notices, session, type LockRules } from '../../lib/api';
   import { later } from '../../lib/api/later';
-  import { LOCK_TIMES } from '../../lib/channels/words';
+  import { LOCK_TIMES, openFor } from '../../lib/channels/words';
+  import { clock } from '../../lib/clock.svelte';
   import { Button, Select, Switch } from '../../lib/ui';
   import { router } from '../../router';
   import Item from './Item.svelte';
 
   /** Where this device asks for an adult's PIN, and how long one is remembered. */
   const l = $derived(session.boot?.locks);
+  const open = $derived(l ? openFor(l, clock.minute) : []);
+  // What closes by itself is read again when it does, so that the page does not go on offering to close it.
+  $effect(() => {
+    const times = [l?.until, l?.doorUntil].filter((t): t is number => !!t);
+    if (!times.length) return;
+    const wait = setTimeout(() => void session.refresh(), Math.max(0, Math.min(...times) - clock.now()) * 1000 + 1000);
+    return () => clearTimeout(wait);
+  });
   async function set(r: Partial<LockRules>) {
     const me = session.screen?.id;
     if (!me) return;
@@ -45,7 +54,7 @@
     <Item id="pin-time">
       <Select
         label="Remember PIN for"
-        note="With Ask every time, household settings still stay open for 10 minutes."
+        note="With Ask every time, a PIN opens one channel. Household settings still stay open for 10 minutes."
         value={String(l.minutes)}
         options={LOCK_TIMES}
         onchange={(v) => void set({ minutes: Number(v) })}
@@ -67,7 +76,8 @@
         onchange={(on) => void set({ settings: on })}
       />
     </Item>
-    {#if l.open || (l.settings && l.door)}
+    {#if open.length}
+      {#each open as line (line)}<p class="t-body ink-2">{line}</p>{/each}
       <Button onclick={() => void relock()}>Lock now</Button>
     {/if}
   </section>
