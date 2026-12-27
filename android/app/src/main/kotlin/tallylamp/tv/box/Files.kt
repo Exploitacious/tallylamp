@@ -79,15 +79,20 @@ data class Known(
     val address: String = "",
     /** The profile that is on this screen, "" when nobody was chosen. */
     val person: String = "",
-    /** The list the arrows go through: a scope of the guide. */
-    val list: String = "",
+    /** The list the arrows go through, of each person: a scope of the guide. */
+    val lists: Map<String, String> = emptyMap(),
+    /** The person is a child, and somebody who lives here has a PIN: what the house said last, for as long as it has not answered. */
+    val kid: Boolean = false,
+    val pins: Boolean = false,
     /** How often each hint was shown. */
     val hints: Map<String, Int> = emptyMap(),
     /** The version of an update that somebody has put off. */
     val update: Long = 0,
     /** The version somebody is putting in: the app that starts after that comes to the front again, as it was. */
     val updating: Long = 0,
-)
+) {
+    val list: String get() = lists[person].orEmpty()
+}
 
 /**
  * Everything the app keeps on the box, in a directory that no backup takes along: the sign-in is as good as the household's password on this screen, and a copy of it has no business in
@@ -113,11 +118,29 @@ class BoxFiles(private val dir: File, private val scope: CoroutineScope) {
     /** Written at once and on the thread that has it: a sign-in that is lost is a TV that has to be let in again. */
     val cookies = object : CookieStore {
         private val file = File(dir, "sign-in")
-        override fun read(): String? = if (file.exists()) file.readText() else null
-        override fun write(text: String) = writeWhole(file, text)
+
+        /** What holds, also when it could not be written: a full disk is no reason to ask for a code again before the app starts anew. */
+        @Volatile private var here: String? = null
+        override fun read(): String? = here ?: if (file.exists()) file.readText() else null
+        override fun write(text: String) {
+            here = text
+            try {
+                writeWhole(file, text)
+            } catch (e: IOException) {
+                Log.w(TAG, "the sign-in is not written", e)
+                throw e // the client keeps it for whoever has words for that (HouseClient.unkept)
+            }
+        }
     }
 
     val signedIn: Boolean get() = !cookies.read().isNullOrEmpty()
+
+    /** Another house: nothing of the last one goes along. */
+    fun forgetSignIn() = try {
+        cookies.write("")
+    } catch (e: IOException) {
+        Unit // it is in the log, and what is in memory holds
+    }
 
     /** Home as it was, and what was looked for: of each person. */
     fun home(who: String) = SmallFile(File(dir, "home-${plain(who)}.json"), Home.serializer(), scope)

@@ -83,7 +83,7 @@ private fun UpdateQuestion(s: Updates.State, updates: Updates, later: (() -> Uni
             "Turn Tallylamp on in the list of apps that may install others. The TV may close the app when you do: open it again after that.",
             answers(Answer("Open that list", primary = true) { updates.allow() }, Answer("I did", onPress = updates::start)),
         )
-        is Updates.State.Installing -> QuestionSheet("Ready to install", "This TV asks whether to put it in: go to Install there and press OK. Tallylamp starts anew after that. If it doesn't by itself, open it again.", answers())
+        is Updates.State.Installing -> QuestionSheet("Ready to install", "This TV asks whether to put it in: go to Install there and press OK. Tallylamp starts anew after that. If it doesn't by itself, open it again.", answers(Answer("Ask again", onPress = updates::start)))
         is Updates.State.Failed -> QuestionSheet("The update did not work", s.say, answers(Answer("Try again", primary = true, onPress = updates::start)))
     }
 }
@@ -93,6 +93,6 @@ private fun UpdateQuestion(s: Updates.State, updates: Updates, later: (() -> Uni
 internal fun KeyPanel(keys: List<Heard>, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize(), Alignment.TopStart) {
     Column(Modifier.widthIn(min = 260.dp).background(look.tones.over, RoundedCornerShape(look.space.control)).padding(look.space.s12), Arrangement.spacedBy(2.dp)) {
         Words("Press a key", style = look.type.small, color = look.tones.ink3)
-        for (k in keys.takeLast(8)) Words("${k.key.label}${if (k.repeat > 0) " (${k.repeat})" else ""}, ${k.name.removePrefix("KEYCODE_")} ${k.code}: ${k.became}", style = look.type.small)
+        for (k in keys.takeLast(8)) Words(if (k.secret) "A digit of a PIN: ${k.became}" else "${k.key.label}${if (k.repeat > 0) " (${k.repeat})" else ""}, ${k.name.removePrefix("KEYCODE_")} ${k.code}: ${k.became}", style = look.type.small)
     }
 }

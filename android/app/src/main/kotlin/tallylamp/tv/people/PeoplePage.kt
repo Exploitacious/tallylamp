@@ -1,11 +1,15 @@
 package tallylamp.tv.people
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,11 +77,12 @@ fun PeoplePage() {
                     for ((i, p) in people.withIndex()) {
                         val begins = p.id == now || i == 0 && people.none { it.id == now }
                         Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
-                            Pressable({ if (p.hasPin) asks = p else choose(p) }, Modifier.focusName("person/${p.id}", begins), radius = 48.dp, lift = true, says = p.name) { Face(p, 96.dp) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(look.space.s4), verticalAlignment = Alignment.CenterVertically) {
-                                Words(p.name, style = look.type.head, align = TextAlign.Center)
-                                if (p.hasPin) Drawing(Icon.LOCK, size = 14.dp, color = look.tones.ink3)
+                            Pressable({ if (p.hasPin) asks = p else choose(p) }, Modifier.focusName("person/${p.id}", begins), radius = 48.dp, lift = true, says = p.name) {
+                                Face(p, 96.dp)
+                                // On the face, where a long name cannot push it away.
+                                if (p.hasPin) Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(24.dp).background(look.tones.glass3, CircleShape), Alignment.Center) { Drawing(Icon.LOCK, size = 14.dp, color = look.tones.ink1) }
                             }
+                            Words(p.name, style = if (p.name.length > 9) look.type.label else look.type.head, lines = 2, align = TextAlign.Center)
                         }
                     }
                 }

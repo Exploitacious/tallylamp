@@ -12,6 +12,7 @@ import tallylamp.core.settings.PictureShape
 import tallylamp.core.settings.Setting
 import tallylamp.core.settings.Settings
 import tallylamp.core.settings.Then
+import tallylamp.core.wire.Prefs
 import tallylamp.core.settings.isIdle
 import tallylamp.tv.kit.Icon
 
@@ -71,6 +72,7 @@ private val HEADS = mapOf(
     All.ThisTv.opens.id to "Start", All.ThisTv.twice.id to "Leaving", All.ThisTv.updates.id to "Updates and hints",
     All.Picture.shape.id to "Picture", All.Picture.matchFilms.id to "Match the television", All.Picture.soundWay.id to "Sound", All.Picture.captions.id to "Subtitles", All.Picture.memory.id to "Playing",
     All.Remote.upIsNext.id to "Channels", All.Remote.hold.id to "Keys", All.Remote.sides.id to "Skipping",
+    All.Banner.onChange.id to "Banner", All.Banner.panel.id to "Bar and recent channels", All.Banner.listForm.id to "Channel list", All.Banner.corner.id to "Clock",
     All.Recordings.ask.id to "Recordings", All.Recordings.before.id to "Reminders",
 )
 
@@ -82,7 +84,9 @@ internal fun linesOf(group: Group, s: Settings, leaveOut: Set<String> = emptySet
     }
 }
 
-internal fun mineOf(group: Group): List<Line> = Person.all.filter { it.group == group }.map(Line::Mine)
+/** What goes with the person. When subtitles in one language are shown is a question only where a language was chosen: off is off, and the other choice says itself when. */
+internal fun mineOf(group: Group, prefs: Prefs? = null): List<Line> =
+    Person.all.filter { it.group == group && (it.id != Person.subtitlesWhen.id || prefs != null && prefs.subtitles !in setOf("", "off", "auto")) }.map(Line::Mine)
 
 /** What stands at the end of a line. */
 internal fun <T : Any> Setting<T>.valueIn(s: Settings): String = if (kind == Kind.Switch) "" else kind.say(s[this])

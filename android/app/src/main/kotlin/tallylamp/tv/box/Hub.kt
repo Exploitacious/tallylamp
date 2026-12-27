@@ -3,6 +3,7 @@ package tallylamp.tv.box
 import coil3.ImageLoader
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import android.util.Log
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +18,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -31,8 +34,10 @@ import tallylamp.core.house.Good
 import tallylamp.core.house.HouseClient
 import tallylamp.core.house.HouseEvent
 import tallylamp.core.house.Lineup
+import tallylamp.core.house.around
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Order
+import tallylamp.core.tune.Ring
 import tallylamp.core.tune.TuneSettings
 import tallylamp.core.tune.Tuner
 import tallylamp.core.wire.Boot
@@ -98,6 +103,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     val changed: SharedFlow<String> = news.asSharedFlow()
 
     private val asks = Channel<Unit>(Channel.CONFLATED)
+    private var unkeptSaid = false
     private var listening: Job? = null
     private var awake = false
 
@@ -120,6 +126,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         scope.launch { link.link.collect { if ((it.refused as? Failed.Refused)?.signedOut == true) greet() } }
         scope.launch { for (it in asks) askUntilAnswered() }
         scope.launch { tuner.state.collect { s -> s.session?.let(tv.player::comes) } }
+        scope.launch { tuner.state.map { at() }.distinctUntilChanged().collectLatest { it?.let { key -> goesAlong(key) } } }
         scope.launch { tuner.state.map { it.said }.distinctUntilChangedBy { it?.id }.drop(1).collect { s -> s?.let { say(it.say, it.kind) } } }
         scope.launch {
             while (true) { // the listings of the copy run out, and what is on changes on the hour
@@ -216,7 +223,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             Standing.In -> {
                 val who = boot.profile!!.id
                 tuner.person(who) // nothing when it is who it was
-                tv.knows(tv.known.copy(person = who))
+                if (tv.known.person != who) tv.opened = null // whoever gave their PIN has gone
+                tv.knows(tv.known.copy(person = who, kid = boot.profile!!.kind == "kid", pins = boot.profiles.any { it.kind != "kid" && it.hasPin }))
+                if (client.unkept != null && !unkeptSaid) {
+                    unkeptSaid = true
+                    tv.notices.say("This box has no room to remember that it was let in. It asks for a code again after the next start.", Notices.Kind.WARN)
+                }
                 boot.screen?.let { tv.settings.meets(client, it.id) }
                 tv.player.adjust()
                 if (lists.value == null) scope.launch { list(tv.known.list, anew = true) }
@@ -249,7 +261,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             there?.profile?.id
         }
         there?.let {
-            lists.value = null // what the last one zapped through may not be for this one
+            nothing() // what the last one zapped through may not be for this one
             came(it)
         }
         return no
@@ -267,8 +279,14 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** Up and Down go through this list of the guide from now on, also after the app was closed: the group a channel was picked from. */
     fun zapThrough(scope: String) {
         if (scope == tv.known.list && lists.value != null) return
-        tv.knows(tv.known.copy(list = scope))
+        tv.knows(tv.known.copy(lists = tv.known.lists + (tv.known.person to scope)))
+        if (lists.value?.scope != scope) nothing() // until the other one is here the arrows go by the neighbours the house names, and not through a group nobody is in any more
         this.scope.launch { list(scope, anew = true) }
+    }
+
+    private fun nothing() {
+        lists.value = null
+        tuner.ring = Ring { _, _ -> null }
     }
 
     /** As the guide shows that list (Settings, Channels): Up is the row above. */
@@ -279,15 +297,66 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         val had = lists.value?.takeUnless { anew }
         // Whoever has favorites goes through those. A new person has none, and goes through the lineup of the house.
         for (it in if (name.isEmpty()) listOf("fav", "mine") else listOf(name)) {
-            val copy = (client.guideSync(it, hours = 6, sort = sortOf(it), since = had?.tag.orEmpty()) as? Good)?.value ?: continue
-            if (copy.channels.isEmpty() || name != tv.known.list) continue
-            sorted = sortOf(it)
-            Lineup(copy) { System.currentTimeMillis() / 1000 }.let { made ->
-                lists.value = made
-                tuner.ring = made
-            }
+            val sort = sortOf(it)
+            val answer = client.guideSync(it, hours = 6, sort = sort, since = had?.tag.orEmpty())
+            val made = when {
+                answer is Good -> answer.value?.takeIf { copy -> copy.channels.isNotEmpty() }?.let { copy -> Lineup(copy, ::seconds) }
+                (answer as? Failed.Refused)?.code == "too_large" -> part(it, sort, at() ?: "")
+                else -> null
+            } ?: continue
+            if (name != tv.known.list) continue
+            sorted = sort
+            lists.value = made
+            tuner.ring = made
             return
         }
+        // Nobody answered, or there is nothing in it. Without a list the arrows go by what the house names beside a channel, one at a time, so it is asked for again.
+        if (lists.value == null && awake && name == tv.known.list) {
+            delay(4.seconds)
+            if (lists.value == null && name == tv.known.list) list(name, anew)
+        }
+    }
+
+    private fun seconds() = System.currentTimeMillis() / 1000
+
+    /** The channel somebody is at, whether or not it has come. */
+    private fun at(): String? = tuner.state.value.let { s -> (s.passing ?: s.card?.takeIf { it.kind == "channel" } ?: s.last)?.key }
+
+    /** Of a list of thousands, which the house does not give as a whole: the channels around this one. */
+    private suspend fun part(scope: String, sort: String, key: String): Lineup? {
+        val place = if (key.isEmpty()) null else client.place(scope, channel = key, sort = sort)
+        if (place is Failed && (place as? Failed.Refused)?.status != 404) return null.also { Log.i(TAG, "where a channel is in $scope: ${place.code}") }
+        // A channel that is not in this list has no neighbours in it. The list begins at its beginning then.
+        val total = (place as? Good)?.value?.total ?: (client.guide(scope, 0, 1, hours = 1.0, sort = sort) as? Good)?.value?.total ?: return null
+        val parts = around((place as? Good)?.value?.index ?: 0, AROUND, total).flatMap { (from, n) -> (from until from + n step AT_ONCE).map { it to minOf(AT_ONCE, from + n - it) } }.map { (from, n) -> (client.guide(scope, from, n, hours = 3.0, sort = sort) as? Good)?.value ?: return null.also { Log.i(TAG, "a part of $scope did not come") } }
+        return if (parts.all { it.channels.isEmpty() }) null else Lineup.partOf(scope, parts, ::seconds)
+    }
+
+    /** Somebody runs toward the end of the part that is here: the next one is asked for before they are there. */
+    private suspend fun goesAlong(key: String) {
+        while (true) {
+            val had = lists.value ?: return
+            if (!had.ends(key, NEAR_THE_END)) return
+            val made = part(had.scope, sorted, key)
+            if (lists.value !== had) return
+            if (made == null) { // nobody answered: asked again, until they are somewhere else
+                delay(2.seconds)
+                continue
+            }
+            if (key !in made) return // it is no channel of this list, and the arrows go on from the last one that was
+            lists.value = made
+            tuner.ring = made
+            return
+        }
+    }
+
+    private companion object {
+        /** Channels on each side of somebody, in a list of thousands. A key that is held passes twenty a second. */
+        const val AROUND = 150
+        const val NEAR_THE_END = 80
+
+        /** The house gives no more rows of the guide in one answer. */
+        const val AT_ONCE = 100
     }
 
     // ---- what the house tells ----

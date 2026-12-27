@@ -71,7 +71,9 @@ fun Plate(name: String, logo: String, plate: String, hue: String, width: Dp, mod
             val short = remember(name) { shortName(name) }
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 // Drawn like a logo and sized to its plate, not to be read like text.
-                val letters = with(LocalDensity.current) { minOf(width * 0.29f, width * 1.36f / maxOf(3, short.length)).toSp() }
+                // A name that stands in for a picture that has not come has the narrower room of that picture.
+                val room = width * if (logo.isEmpty()) 0.9f else 0.76f
+                val letters = with(LocalDensity.current) { minOf(width * 0.29f, room * 1.5f / maxOf(3, short.length)).toSp() }
                 Words(short, style = look.type.head.copy(fontSize = letters, lineHeight = letters), color = if (logo.isEmpty()) tones.ink1 else if (plate == "light") tones.plateLightInk else tones.plateDarkInk)
             }
         }

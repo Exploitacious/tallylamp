@@ -141,7 +141,7 @@ private fun Doing(lead: Lead, live: Boolean) {
     }
     val second = Menus.second(c, marked, now, acts.may, first?.does, told)
     Row(Modifier.padding(top = look.space.s8), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
-        if (first == null) Button("Full screen", { tv.open(Page.Watching) }, Modifier.focusName("lead", begins = true), Weight.PRIMARY, Icon.FULL, onHold = { acts.menu(c) })
+        if (first == null) LocalHub.current.tuner.state.collectAsState().value.paused.let { paused -> Button(if (paused) "Resume" else "Full screen", tv::goOn, Modifier.focusName("lead", begins = true), Weight.PRIMARY, if (paused) Icon.PLAY else Icon.FULL, onHold = { acts.menu(c) }) }
         else Button(first.label, { acts.does(first, c) }, Modifier.focusName("lead", begins = true), Weight.PRIMARY, iconOf(first), onHold = { acts.menu(c) })
         if (second != null) Button(second.label, { acts.does(second, c) }, Modifier.focusName("lead/2"), icon = iconOf(second), onHold = { acts.menu(c) })
         IconButton(Icon.MORE, "More", { acts.menu(c) }, Modifier.focusName("lead/more"), named = false)

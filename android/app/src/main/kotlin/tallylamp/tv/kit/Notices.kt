@@ -30,7 +30,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import tallylamp.tv.look.look
 
 /**
@@ -38,7 +41,7 @@ import tallylamp.tv.look.look
  * itself.
  */
 @Stable
-class Notices {
+class Notices(private val scope: CoroutineScope) {
     class Notice(val id: Long, val say: String, val kind: Kind, val action: String?, val onAction: () -> Unit, /** What it stands for is done when nobody took it back. */ val gone: () -> Unit)
     enum class Kind { INFO, GOOD, WARN }
 
@@ -47,8 +50,9 @@ class Notices {
 
     /** The button of the notice has focus. The page has none meanwhile, and gets it back where it was. */
     var held by mutableStateOf(false)
-        internal set
+        private set
     private var offered = 0L
+    private var leaving: Job? = null
     internal val button = FocusRequester()
 
     /**
@@ -59,12 +63,14 @@ class Notices {
         val n = now?.takeIf { it.action == UNDO && it.id != offered } ?: return false
         offered = n.id
         held = true
+        waits()
         return true
     }
 
     /** The keys are the page's again. */
     internal fun lets() {
         held = false
+        waits()
     }
 
     private var ids = 0L
@@ -78,6 +84,22 @@ class Notices {
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
         // A whole sentence, as everywhere in the house, whoever wrote it.
         now = Notice(++ids, if (words.isEmpty() || words.last() in ".!?") words else "$words.", kind, action, onAction, gone)
+        waits()
+    }
+
+    /** Its time runs here and not in what draws it: what was taken away goes for good also when nobody looks any more. */
+    private fun waits() {
+        leaving?.cancel()
+        val n = now?.takeUnless { held } ?: return // nobody is hurried who has a thumb on it
+        leaving = scope.launch {
+            delay(if (n.action != null) 6000L else 2500L + n.say.length * 45L)
+            leave(n.id)
+        }
+    }
+
+    /** The app is left. Nobody can take anything back any more, so it is done now: the process may not be there in six seconds. */
+    fun finish() {
+        now?.let { leave(it.id) }
     }
 
     fun act() {
@@ -87,7 +109,7 @@ class Notices {
         n.onAction()
     }
 
-    internal fun leave(id: Long) {
+    private fun leave(id: Long) {
         val n = now?.takeIf { it.id == id } ?: return
         now = null
         held = false
@@ -110,11 +132,6 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = f
     val n = notices.now
     var last by remember { mutableStateOf(n) }
     if (n != null) last = n
-    LaunchedEffect(n?.id, notices.held) {
-        if (n == null || notices.held) return@LaunchedEffect // nobody is hurried who has a thumb on it
-        delay(if (n.action != null) 6000L else 2500L + n.say.length * 45L)
-        notices.leave(n.id)
-    }
     val space = look.space
     Box(modifier.fillMaxSize().padding(horizontal = space.gutterX, vertical = space.gutterY), if (top) Alignment.TopCenter else Alignment.BottomCenter) {
         AnimatedVisibility(n != null, enter = fadeIn(tween(if (look.move.still) 0 else 120)), exit = fadeOut(tween(if (look.move.still) 0 else 200))) {

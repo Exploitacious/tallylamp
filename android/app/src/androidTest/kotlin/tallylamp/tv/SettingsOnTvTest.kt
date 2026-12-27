@@ -119,7 +119,7 @@ class SettingsOnTvTest {
         h.ok()
         Hands.until("as it was") { s[All.Picture.zoom] == 115 }
         Hands.focusOn("How much larger")
-        h.goTo("Follow the rate of movies")
+        h.goTo("Match the frame rate of movies")
         h.ok()
         assertFalse("a switch turns with OK", s[All.Picture.matchFilms])
     }

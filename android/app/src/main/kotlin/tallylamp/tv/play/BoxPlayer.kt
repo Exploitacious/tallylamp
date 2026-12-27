@@ -66,6 +66,7 @@ class BoxPlayer(
     private class Picked(val key: String, var sound: String? = null, var words: String? = null, var wordsOff: Boolean = false, var speed: Float = 1f)
 
     fun attach(player: TvPlayer) {
+        val was = shown.value
         glass = player
         following?.cancel()
         following = scope.launch {
@@ -74,6 +75,11 @@ class BoxPlayer(
                 reading.sees(it)
                 picksAgain(it)
             }
+        }
+        // Another window has taken the place of the one that showed it, and nobody has left meanwhile: it goes on there, where it was.
+        media?.let { m ->
+            adjust()
+            show(m.session, was.at.takeIf { it >= 0 && was.tag == m.id.toString() }, run = was.wanted || was.tag != m.id.toString() && m.play)
         }
     }
 

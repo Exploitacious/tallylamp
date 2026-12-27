@@ -1,5 +1,6 @@
 package tallylamp.tv.kit
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -28,6 +29,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import tallylamp.core.wire.Profile
 import tallylamp.tv.look.look
@@ -40,12 +42,18 @@ class Place(val id: String, val name: String, val icon: Icon, val onPress: () ->
  * beside it moves.
  */
 @Composable
-fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person: Profile? = null, onPerson: () -> Unit = {}, lamp: LampState = LampState.UNKNOWN, lampSays: String = "", onLamp: () -> Unit = {}) {
+fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person: Profile? = null, onPerson: () -> Unit = {}, lamp: LampState = LampState.UNKNOWN, lampSays: String = "", onLamp: () -> Unit = {}, /** Back, for a page that has more beside the menu than focus. */ onBack: (() -> Unit)? = null, /** OK on the page they are on, the same. */ onHere: (() -> Unit)? = null) {
     val space = look.space
     val tones = look.tones
     var open by remember { mutableStateOf(false) }
     val memory = LocalFocusMemory.current
     val here = remember { FocusRequester() }
+    val focus = LocalFocusManager.current
+    // Out of the menu and onto the page it lies beside, where they were on it.
+    fun leaves() {
+        if (memory?.beside() != true) focus.moveFocus(FocusDirection.Right)
+    }
+    BackHandler(open) { onBack?.invoke() ?: leaves() }
     val inside = space.gutterX - space.s32 // the margin somebody set
     val wide by animateDpAsState((if (open) space.railWide else space.rail) + inside, look.move.calm(), label = "rail")
     Column(
@@ -63,7 +71,7 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
         Arrangement.spacedBy(space.s4),
     ) {
         if (person != null) RailRow(person.name, open, onPerson, "person", at == "people", if (at == "people") here else null) { Face(person, 26.dp) }
-        for (p in places) RailRow(p.name, open, p.onPress, p.id, p.id == at, if (p.id == at) here else null) { ink -> Drawing(p.icon, size = 20.dp, color = ink) }
+        for (p in places) RailRow(p.name, open, if (p.id == at) ({ onHere?.invoke() ?: leaves() }) else p.onPress, p.id, p.id == at, if (p.id == at) here else null) { ink -> Drawing(p.icon, size = 20.dp, color = ink) }
         Box(Modifier.weight(1f))
         if (lampSays.isNotEmpty() || lamp != LampState.UNKNOWN) RailRow(lampSays.ifEmpty { if (lamp == LampState.FREE) "The line is free" else "" }, open, onLamp, "lamp", false, null, lines = 2) { Lamp(lamp) }
     }
@@ -72,7 +80,7 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
 @Composable
 private fun RailRow(name: String, open: Boolean, onPress: () -> Unit, id: String, here: Boolean, entry: FocusRequester?, lines: Int = 1, mark: @Composable (androidx.compose.ui.graphics.Color) -> Unit) {
     val tones = look.tones
-    Pressable(onPress, Modifier.fillMaxWidth().focusName("rail/$id").then(if (entry != null) Modifier.focusRequester(entry) else Modifier), ring = false, says = name) { focused ->
+    Pressable(onPress, Modifier.fillMaxWidth().focusName("rail/$id", begins = here).then(if (entry != null) Modifier.focusRequester(entry) else Modifier), ring = false, says = name) { focused ->
         Row(
             Modifier.fillMaxWidth().height(36.dp).background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)),
             verticalAlignment = Alignment.CenterVertically,

@@ -1,6 +1,5 @@
 package tallylamp.tv
 
-import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
@@ -22,6 +21,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var box: Tv
     private lateinit var player: TvPlayer
 
+    private val leaves: () -> Unit = { finish() }
+    private val presses: (Int) -> Unit = ::press
+
     /** The picture is alone, in a corner over another app. */
     private var corner by mutableStateOf(false)
 
@@ -29,42 +31,34 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         box = tv
         player = box.playerFor(this)
-        box.leave = { finish() }
-        box.remote = ::press
+        box.leave = leaves
+        box.remote = presses
         setContent { Shell(box, player.frame, corner) }
     }
 
     override fun onStart() {
         super.onStart()
-        intent?.getStringExtra(OPEN_ON)?.let { box.opensOn = tallylamp.core.wire.Card(it, "channel", intent.getStringExtra(OPEN_NAME).orEmpty()) }
-        intent?.removeExtra(OPEN_ON)
-        // By itself: it was started by the box and not by somebody, so a line that is in use stays whose it is.
-        if (intent?.getBooleanExtra(BY_ITSELF, false) == true) box.shown(attended = false) else box.shown()
-        intent?.removeExtra(BY_ITSELF)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
+        // Nothing is read from the intent: any app on the box can send one, with whatever in it. What this app has to say to itself is in Tv.comes.
+        box.shown(this)
     }
 
     override fun onResume() {
         super.onResume()
-        // It was in front already, and an answer to a card over it brought it here again.
-        intent?.getStringExtra(OPEN_ON)?.let { box.watch(tallylamp.core.wire.Card(it, "channel", intent.getStringExtra(OPEN_NAME).orEmpty())) }
-        intent?.removeExtra(OPEN_ON)
+        box.resumed()
     }
 
     override fun onStop() {
         // In a corner it goes on, and is stopped for good when that is closed.
-        if (!isInPictureInPictureMode) box.hidden()
+        if (!isInPictureInPictureMode) box.hidden(this)
         super.onStop()
     }
 
     override fun onDestroy() {
+        box.hidden(this) // in a corner it was not stopped before
         box.player.detach(player)
-        box.leave = {}
-        box.remote = null
+        // Another window may be there already, and these are its own then.
+        if (box.leave === leaves) box.leave = {}
+        if (box.remote === presses) box.remote = null
         super.onDestroy()
     }
 
@@ -78,7 +72,7 @@ class MainActivity : ComponentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         corner = isInPictureInPictureMode
         // Somebody closed the corner: the window was stopped long ago, and nothing else says that it is over.
-        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) box.hidden()
+        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) box.hidden(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -91,14 +85,5 @@ class MainActivity : ComponentActivity() {
     private fun press(code: Int) {
         val at = SystemClock.uptimeMillis()
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) dispatchKeyEvent(KeyEvent(at, SystemClock.uptimeMillis(), action, code, 0))
-    }
-
-    companion object {
-        /** An extra of whatever starts the app without anybody pressing something. */
-        const val BY_ITSELF = "tallylamp.tv.BY_ITSELF"
-
-        /** The key of a channel to begin with, and what it is called. */
-        const val OPEN_ON = "tallylamp.tv.OPEN_ON"
-        const val OPEN_NAME = "tallylamp.tv.OPEN_NAME"
     }
 }

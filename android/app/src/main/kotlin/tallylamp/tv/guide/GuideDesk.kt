@@ -137,7 +137,9 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     fun enter() {
         now = this
         touched()
-        val playing = room.glass?.channel ?: hub.tuner.state.value.card?.takeIf { it.kind == "channel" }?.key
+        // While a game or a movie is on, and where nothing is, it is the last channel: that is where they are in the lists.
+        val state = hub.tuner.state.value
+        val playing = (state.card?.takeIf { it.kind == "channel" } ?: state.last)?.key
         val was = room.was?.takeIf { form != Form.LIST }?.takeIf { SystemClock.elapsedRealtime() - it.at < BACK_WITHIN && it.playing == playing }
         room.was = null
         val goal = room.goal?.also { room.goal = null }
@@ -149,7 +151,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             was != null -> {
                 open(was.group, was.channel)
                 was.moment?.let { grid.cursor.jump(it) }
-                grid.moved(sideways = true)
+                grid.moved(sideways = true, pressed = false)
             }
             else -> open(room.home(), playing, elsewhere = true)
         }
@@ -173,7 +175,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         if (form != Form.LIST) hub.tuner.toNumber = null
         room.drawnAgain = {}
         val c = channel
-        if (c != null && form != Form.LIST) room.was = WasIn(group.id, c.key, grid.cursor.moment.takeUnless { grid.cursor.onNow }, room.glass?.channel, SystemClock.elapsedRealtime())
+        if (c != null && form != Form.LIST) room.was = WasIn(group.id, c.key, grid.cursor.moment.takeUnless { grid.cursor.onNow }, hub.tuner.state.value.let { s -> (s.card?.takeIf { it.kind == "channel" } ?: s.last)?.key }, SystemClock.elapsedRealtime())
         room.keep(group.id)
         listOf(resting, preview, finding, sliding, hint).forEach { it?.cancel() }
         (grid.listings as? GuideStore)?.let {
@@ -549,7 +551,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         if (to.id == group.id) return
         channel?.let { spots[group.id] = it.key }
         room.keep(group.id)
-        open(to.id, spots[to.id] ?: room.glass?.channel)
+        open(to.id, spots[to.id] ?: hub.tuner.state.value.let { s -> s.card?.takeIf { it.kind == "channel" } ?: s.last }?.key)
     }
 
     private fun beside(by: Int) {
@@ -626,7 +628,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 grid.found(key, row)
                 if (at != null) {
                     grid.cursor.jump(at)
-                    grid.moved(sideways = true)
+                    grid.moved(sideways = true, pressed = false)
                 }
                 moved(sideways = at != null, key = false)
                 return@launch

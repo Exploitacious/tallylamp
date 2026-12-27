@@ -1,6 +1,7 @@
 package tallylamp.tv.people
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import android.net.ConnectivityManager
 import android.os.Build
 import android.provider.Settings.Global
@@ -56,6 +57,8 @@ fun PairingPage() {
     var another by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), Alignment.Center) {
         val house = hub
+        // Whoever pressed "Another address" by mistake finds the code again.
+        BackHandler(house != null && another) { another = false }
         if (house == null || another) FindHouse { address ->
             another = false
             tv.belongsTo(address)
@@ -81,7 +84,7 @@ private fun FindHouse(onHouse: (HttpUrl) -> Unit) {
     fun go(text: String) {
         typed = text
         val tries = HouseClient.addresses(text)
-        say = if (tries.isEmpty()) "That is no address. It looks like 192.168.1.5 or tallylamp.local." else "Knocking"
+        say = if (tries.isEmpty()) "That is no address. It looks like 192.168.1.5 or tallylamp.local." else "Knocking. This can take a quarter of a minute."
         scope.launch {
             for (address in tries) isHouse(address)?.let { return@launch onHouse(it.address) }
             if (tries.isNotEmpty()) say = "No Tallylamp answers there. Check the address, and that this TV is on the house network."

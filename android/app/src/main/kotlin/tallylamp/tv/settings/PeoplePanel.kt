@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,9 +78,13 @@ internal fun locks(tv: Tv, it: Setting<Boolean>) {
     val me = tv.hub.value?.boot?.value?.profile
     if (it == All.Locks.ask && tv.hub.value?.boot?.value?.profiles.orEmpty().none { p -> p.hasPin }) {
         // Then it only asks who is there, which is fine and locks nothing.
-        return tv.settings.choose(it, true)
+        tv.settings.choose(it, true)
+        return
     }
-    if (it == All.Locks.ask || Door.mayLock(me)) return tv.settings.choose(it, true)
+    if (it == All.Locks.ask || Door.mayLock(me)) {
+        tv.settings.choose(it, true)
+        return
+    }
     if (me == null || me.kind == "kid") return asksGrownUp(tv)
     tv.sheets.show("needs-pin") {
         QuestionSheet(
@@ -94,17 +99,25 @@ internal fun locks(tv: Tv, it: Setting<Boolean>) {
 
 /** What stands before the settings of this TV, where somebody has chosen that. The house checks the PIN and counts wrong ones. */
 @Composable
-internal fun Guarded(content: @Composable () -> Unit) {
+internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val boot by hub.boot.collectAsState()
     // It is decided as the page opens, and not again while somebody is in it: the time a PIN counts must not run out under their thumb.
-    var open by remember { mutableStateOf(false) }
-    val door = remember(boot?.profile?.id, open) { if (open) Door.Open else Door.of(tv.settings.now, boot?.profile, boot?.profiles.orEmpty(), tv.opened, BoxClock.now) }
+    // It is of whoever is here, and not of the page: when somebody else is, or the house says only now who it is, it is asked again.
+    var open by remember(boot?.profile?.id) { mutableStateOf(false) }
+    val door = remember(boot?.profile?.id, boot == null, open) { if (open) Door.Open else Door.of(tv.settings.now, boot?.profile, boot?.profiles, tv.opened, BoxClock.now, Door.Knew(tv.known.pins, tv.known.kid)) }
     when (door) {
         Door.Open -> {
-            open = true
-            content()
+            if (boot != null) SideEffect { open = true }
+            content(false)
+        }
+        Door.Own -> content(true)
+        Door.Wait -> Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                Empty("Settings are locked on this TV", "Your house checks the PIN, and it isn't answering.", icon = Icon.LOCK, answer = Answer("Look again", icon = Icon.REFRESH) { hub.greet() })
+            }
+            MainRail(Page.Settings())
         }
         is Door.Pin -> Box(Modifier.fillMaxSize(), Alignment.Center) {
             var wrong by remember { mutableStateOf("") }
@@ -115,7 +128,7 @@ internal fun Guarded(content: @Composable () -> Unit) {
                     val no = hub.choose(door.of.id, pin)
                     busy = false
                     if (no == null) {
-                        tv.opened = BoxClock.now
+                        tv.opened = Door.Opened(door.of.id, BoxClock.now)
                         open = true
                     } else wrong = no.say
                 }

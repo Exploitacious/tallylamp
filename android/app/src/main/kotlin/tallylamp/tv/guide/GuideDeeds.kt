@@ -68,13 +68,11 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
 
     /** The app opens on this channel from now on. */
     fun startWith(c: ChannelRow) {
-        tv.settings.change { it.with(All.ThisTv.channel, c.key).with(All.ThisTv.opens, Opens.CHANNEL) }
-        say("The app opens on ${c.name} from now on.", Notices.Kind.GOOD)
+        if (tv.settings.change { it.with(All.ThisTv.channel, c.key).with(All.ThisTv.opens, Opens.CHANNEL) }) say("The app opens on ${c.name} from now on.", Notices.Kind.GOOD)
     }
 
     fun startAsBefore() {
-        tv.settings.change { it.without(All.ThisTv.channel).without(All.ThisTv.opens) }
-        say("The app opens on the last channel again.", Notices.Kind.GOOD)
+        if (tv.settings.change { it.without(All.ThisTv.channel).without(All.ThisTv.opens) }) say("The app opens on the last channel again.", Notices.Kind.GOOD)
     }
 
     // ---- a channel ----
@@ -133,7 +131,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     fun removeList(id: String, name: String) {
         val off = tv.settings.now[All.Channels.groupsOff]
         tv.settings.choose(All.Channels.groupsOff, off + id)
-        val back = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
+        val back: () -> Unit = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
         tv.notices.undo("$name is gone.", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } })
     }
 
@@ -143,9 +141,11 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     fun hideGroup(s: Scope) {
         if (s.id.startsWith(PROVIDER_GROUP)) return ask({ hub.client.hidden(s.id, true) }, did = "hidden") { tv.notices.undo("${s.name} is hidden.", back = { ask({ hub.client.hidden(s.id, false) }, did = "hidden") }, gone = {}) }
         val off = tv.settings.now[All.Channels.groupsOff]
-        tv.settings.choose(All.Channels.groupsOff, off + s.id)
+        if (!tv.settings.choose(All.Channels.groupsOff, off + s.id)) return
         tv.notices.undo("${s.name} is hidden on this TV.", back = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - s.id) }, gone = {})
     }
 
-    fun showGroup(id: String, name: String) = if (id.startsWith(PROVIDER_GROUP)) show(id, name) else tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id)
+    fun showGroup(id: String, name: String) {
+        if (id.startsWith(PROVIDER_GROUP)) show(id, name) else tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id)
+    }
 }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import tallylamp.core.locks.Door
 import tallylamp.core.pages.Back
 import tallylamp.core.pages.LeftAt
 import tallylamp.core.pages.Page
@@ -69,7 +70,7 @@ class Tv(val app: Application) {
     val probe = Probe(app)
     val updates = Updates(app, scope)
     val sheets = Sheets()
-    val notices = Notices()
+    val notices = Notices(scope)
     val player = BoxPlayer(scope, { hub.value?.client?.media(it)?.toString() ?: it }, { settings.now }, { hub.value?.prefs })
     val keys = KeyDesk(this)
 
@@ -96,9 +97,11 @@ class Tv(val app: Application) {
     /** Presses a key as if the remote had sent it, for a phone that is used as one. */
     var remote: ((code: Int) -> Unit)? = null
 
+    /** The window that is there. For a moment there can be two of them, when somebody leaves and is back before the box has put the first one away: then the later one counts. */
+    private var window: Any? = null
+
     /** The app is in front, or its picture is in a corner. */
-    var isShown = false
-        private set
+    val isShown get() = window != null
     private var slept = false
     private var backAt = 0L
 
@@ -106,6 +109,9 @@ class Tv(val app: Application) {
     private var asksWho = false
 
     init {
+        settings.may = { was, next ->
+            (!isKid || Door.childMay(was, next)).also { if (!it) notices.say("A grown-up can change that.") }
+        }
         // A choice holds at once, wherever it was made.
         scope.launch {
             settings.state.drop(1).collect {
@@ -141,11 +147,12 @@ class Tv(val app: Application) {
     fun belongsTo(address: HttpUrl): Hub {
         hub.value?.let { if (it.address == address) return it else it.close() }
         if (known.address != address.toString()) {
-            files.cookies.write("")
+            files.forgetSignIn()
             knows(Known(address = address.toString(), hints = known.hints))
         }
         return Hub(this, address).also {
             hubs.value = it
+            goes(pages)
             if (isShown) it.wakes()
         }
     }
@@ -164,8 +171,17 @@ class Tv(val app: Application) {
         asksWho = false
         if (pages.top == page) return
         sheets.clear()
-        pages = if (page == Page.People) Pages(page) else pages.open(page)
+        goes(if (page == Page.People) Pages(page) else pages.open(page))
     }
+
+    /** Where they are from now on. While they are asked who they are, a phone can put nothing on here: it would be on behind the question. */
+    private fun goes(to: Pages) {
+        pages = to
+        hub.value?.tuner?.asks = to.top.gate
+    }
+
+    /** Whether a child is watching. Before the house has answered it is whoever was here last. */
+    val isKid: Boolean get() = hub.value?.boot?.value?.profile?.let { it.kind == "kid" } ?: known.kid
 
     /** Somebody was let in, or has said who they are: on to what the app begins with, or back to where they were. */
     private fun begins() {
@@ -174,8 +190,9 @@ class Tv(val app: Application) {
         val start = Start.of(settings.now.with(All.Locks.ask, false), known = true, person = true, last = tuner.hasLast || last != null, left = null, now = BoxClock.now, boot = 0)
         // Behind somebody who came from the picture there is none any more: it was the last one's.
         val were = pages.through(start.pages.top).let { if (it.top == Page.Watching) start.pages else it }
-        pages = were
-        if (were == start.pages) plays(start.plays, attended = true)
+        goes(were)
+        val on = waits.also { waits = null }
+        if (on != null) watch(on) else if (were == start.pages) plays(start.plays, attended = true)
     }
 
     /** Somebody has answered the question who is watching. */
@@ -188,34 +205,64 @@ class Tv(val app: Application) {
 
     /**
      * The app is in front. [attended]: somebody did that, and not the box by itself. It comes up as it was when it was away for a moment, and otherwise as the settings say; the picture does not
-     * wait for the house to say hello.
+     * wait for the house to say hello. [by]: the window that is there.
      */
-    fun shown(attended: Boolean = !slept) {
-        if (isShown) return
-        isShown = true
+    fun shown(by: Any) {
+        val came = came()
+        val attended = came?.attended ?: !slept
+        val again = isShown
+        window = by
+        if (again) return came?.on?.let(::watch) ?: Unit // one window takes the place of another, and for whoever sits in front of it nothing has changed
         if (hub.value == null) known.address.toHttpUrlOrNull()?.let(::belongsTo)
         val hub = hub.value
         val left = files.left.takeIf { !began }?.read() ?: leftAt
         began = true
         val title = hub?.tuner?.state?.value?.left?.let { it.kind !in CHANNELS } == true
-        var start = Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title)
-        // Somebody was reminded over another app and said yes, or this TV may do that by itself.
-        opensOn?.takeIf { !start.pages.top.gate }?.let { start = Start(Pages(Page.Watching), Start.Plays.Channel(it.key)) }
+        val start = Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title)
         asksWho = start.pages.top == Page.People && known.person.isNotEmpty()
-        if (start.pages != pages) sheets.clear()
-        pages = start.pages
+        // Somebody was reminded over another app and said yes, or this TV may do that by itself. Whoever has to say first who they are gets it after that.
+        val on = came?.on
+        val gate = start.pages.top.gate
+        val to = if (on != null && !gate) Pages(Page.Watching) else start.pages
+        waits = on.takeIf { gate && attended }
+        if (to != pages) sheets.clear()
+        goes(to)
         hub?.wakes()
-        opensOn.let { if (it != null && !start.pages.top.gate && attended) hub?.tuner?.run { appShown(true); play(it) } else plays(start.plays, attended) }
-        opensOn = null
+        // Whatever comes on now or in an hour: it ends when the app is left.
+        hub?.tuner?.inFront(attended)
+        updates.inFront()
+        if (on == null || gate) plays(start.plays, attended)
+        else if (attended) hub?.tuner?.run {
+            appShown(true)
+            play(on)
+        } else plays(Start.Plays.Channel(on.key), attended = false)
         if (attended) slept = false
         reminders.looks()
     }
 
-    /** When a PIN last opened the settings here, by [BoxClock]. Null since the app started: then it is asked for again. */
-    var opened: Long? = null
+    /** The app is about to come to the front, and nobody has pressed its tile: [attended] is whether somebody wanted that, and [on] the channel it is for. */
+    private class Comes(val attended: Boolean, val on: Card?, val at: Long)
 
-    /** What the app opens with the next time it comes to the front, whatever it opens with otherwise. */
-    var opensOn: Card? = null
+    private var comes: Comes? = null
+
+    /** What the app does when it comes to the front next is said here and not in an intent: every app on the box can start this one, and none of them has a say in what plays. */
+    internal fun comes(attended: Boolean, on: Card? = null) {
+        comes = Comes(attended, on, BoxClock.now)
+    }
+
+    /** When the box did not let it come, what it was for is over. */
+    private fun came(): Comes? = comes?.takeIf { BoxClock.now - it.at < COMES }.also { comes = null }
+
+    /** The window was in front already, and an answer to a card over it brought it here again. */
+    internal fun resumed() {
+        came()?.on?.let(::watch)
+    }
+
+    /** What somebody wanted to watch, for when they have said who they are. */
+    private var waits: Card? = null
+
+    /** A PIN has opened the settings here. Null since the app started, and when somebody else is there: then it is asked for again. */
+    var opened: Door.Opened? = null
 
     private var began = false
     private var leftAt: LeftAt? = null
@@ -230,10 +277,11 @@ class Tv(val app: Application) {
         }
     }
 
-    /** Another app is in front, and no picture stays in a corner. The line goes back at once. */
-    fun hidden() {
-        if (!isShown) return
-        isShown = false
+    /** Another app is in front, and no picture stays in a corner. The line goes back at once. [by]: the window that has gone; when another one has taken its place, nobody has left. */
+    fun hidden(by: Any) {
+        if (window !== by) return
+        window = null
+        notices.finish() // what somebody took away is gone: nobody can press Undo any more
         leftAt = LeftAt(pages, BoxClock.now, boots()).also(files.left::write)
         val tuner = hub.value?.tuner
         // The screen goes dark a moment before or after the app is told to stop.
@@ -251,7 +299,7 @@ class Tv(val app: Application) {
 
     /** Some boxes put the screen out without telling the app to stop. */
     private fun awake() {
-        if (isShown) hub.value?.tuner?.appShown(attended = false)
+        if (isShown && !pages.top.gate) hub.value?.tuner?.appShown(attended = false)
     }
 
     /** A key: somebody is there. */
@@ -266,7 +314,7 @@ class Tv(val app: Application) {
 
     /** Everything the player asks of whoever owns it: media keys that came through the system, a voice, another app that wants the sound. */
     val asked = object : Asked {
-        override fun play() = hub.value?.tuner?.resume() ?: Unit
+        override fun play() = if (pages.top.gate) Unit else hub.value?.tuner?.resume() ?: Unit
         override fun pause() = if (player.runs) hub.value?.tuner?.pause() ?: Unit else player.stood()
         override fun seek(at: Double) = hub.value?.tuner?.seek(at) ?: Unit
         override fun next() = beside(1)
@@ -274,7 +322,7 @@ class Tv(val app: Application) {
     }
 
     private fun beside(by: Int) {
-        val tuner = hub.value?.tuner ?: return
+        val tuner = hub.value?.tuner?.takeIf { !pages.top.gate } ?: return
         when (running) {
             Running.CHANNEL -> tuner.zap(by)
             Running.TITLE -> if (by > 0) tuner.next(taken = true) else tuner.before()
@@ -301,24 +349,34 @@ class Tv(val app: Application) {
         }
     }
 
+    /** Goes to a page. While they are asked who is watching nothing leads past that but the answer, whatever asks for it: a key, a phone, a reminder. */
     fun open(page: Page) {
+        if (pages.top.gate && !page.gate) return
         // Whoever opens the faces by hand is asked although the house knows, and a word of the house about something else does not take the page away.
         if (page == Page.People) asksWho = true
         sheets.clear()
-        pages = pages.open(page)
+        goes(pages.open(page))
     }
 
     /** There, with nothing to go back to: where a test begins. */
     internal fun only(page: Page) {
         sheets.clear()
-        pages = Pages(page)
+        goes(Pages(page))
     }
 
     /** One step back: a sheet, then the page. Out of the app only with a second press, unless somebody does not want that. */
     fun back() {
         if (sheets.close()) return
         when (val to = pages.back(running)) {
-            is Back.To -> pages = to.pages
+            is Back.To -> {
+                // Whoever leaves a movie does not want to miss any of it, nor to hear it on every page: it waits, with its place, until they go on with it.
+                if (pages.top == Page.Watching && running == Running.TITLE && hub.value?.tuner?.state?.value?.paused == false) hub.value?.tuner?.pause()
+                goes(to.pages)
+            }
+            Back.Tv -> {
+                goes(Pages(pages.all + Page.Watching))
+                watch.toTv()
+            }
             Back.Out -> if (!settings.now[All.ThisTv.twice] || BoxClock.now - backAt < TWICE) leave() else {
                 backAt = BoxClock.now
                 notices.say("Press Back again to leave")
@@ -328,12 +386,20 @@ class Tv(val app: Application) {
 
     /** Plays something and shows it, full. */
     fun watch(card: Card) {
+        if (pages.top.gate) return
         hub.value?.tuner?.play(card)
         open(Page.Watching)
     }
 
     fun watch(target: Target) {
+        if (pages.top.gate) return
         hub.value?.tuner?.play(target)
+        open(Page.Watching)
+    }
+
+    /** To what is on, full. A movie that somebody has left goes on. */
+    fun goOn() {
+        if (hub.value?.tuner?.state?.value?.paused == true) hub.value?.tuner?.resume()
         open(Page.Watching)
     }
 
@@ -361,6 +427,9 @@ class Tv(val app: Application) {
 
     private companion object {
         val CHANNELS = setOf("channel", "event", "program", "catchup")
+
+        /** Milliseconds in which the box brings an app to the front, or does not. */
+        const val COMES = 15_000
 
         /** Milliseconds in which a second press of Back leaves. */
         const val TWICE = 2000

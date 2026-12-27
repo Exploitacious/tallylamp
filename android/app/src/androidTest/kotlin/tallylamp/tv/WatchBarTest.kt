@@ -161,7 +161,7 @@ class WatchBarTest {
         Hands.focusOn("Picture: A little larger") // back in the bar, on the button it came from
         Evening.shut()
 
-        opens("sound", "Sound later or earlier")
+        opens("sound", "Audio delay")
         Hands.shot("b11-sound")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT)
         assertEquals("a number moves under Left and Right", 50, tv.settings.now[All.Picture.soundDelay, a.key])

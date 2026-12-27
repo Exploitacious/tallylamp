@@ -15,10 +15,12 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import tallylamp.core.settings.All
+import tallylamp.core.wire.Card
 import tallylamp.tv.BuildConfig
 import tallylamp.tv.MainActivity
 import tallylamp.tv.R
@@ -41,11 +43,17 @@ object InFront {
 
     const val COMMAND = "adb shell appops set ${BuildConfig.APPLICATION_ID} SYSTEM_ALERT_WINDOW allow"
 
-    /** [itself]: nobody is there, so nothing is taken from anybody. */
-    fun come(context: Context, itself: Boolean = true, how: Intent.() -> Unit = {}) {
+    /** [itself]: nobody is there, so nothing is taken from anybody. [on]: the channel it is for. Called in the process of the app, which has to know that. */
+    fun come(context: Context, itself: Boolean = true, on: Card? = null) {
         if (!may(context)) return
-        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.BY_ITSELF, itself).apply(how))
+        context.tv.comes(attended = !itself, on)
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
+}
+
+/** The word of [WakeWatch], which is a process of its own, that the box has woken up. No other app can send it. */
+class Wakes : BroadcastReceiver() {
+    override fun onReceive(context: Context, i: Intent) = InFront.come(context)
 }
 
 /** The box has started, or a new version of this app has just been put in. */
@@ -73,7 +81,7 @@ class WakeWatch : Service() {
     private val on = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             // The box puts up its own home first. Coming a moment later is coming last.
-            Handler(Looper.getMainLooper()).postDelayed({ InFront.come(c) }, SETTLES)
+            Handler(Looper.getMainLooper()).postDelayed({ c.sendBroadcast(Intent(c, Wakes::class.java).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)) }, SETTLES)
         }
     }
 
@@ -81,12 +89,18 @@ class WakeWatch : Service() {
         super.onCreate()
         val channel = NotificationChannel(CHANNEL, getString(R.string.waits_for_the_box), NotificationManager.IMPORTANCE_MIN)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        val says = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.banner).setContentTitle(getString(R.string.waits_for_the_box)).build()
-        ServiceCompat.startForeground(this, 1, says, if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         registerReceiver(on, IntentFilter(Intent.ACTION_SCREEN_ON))
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+    /** Every start has to be answered with this, also one that only says that it is not wanted any more. */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val says = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.banner).setContentTitle(getString(R.string.waits_for_the_box)).build()
+        ServiceCompat.startForeground(this, 1, says, if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+        if (intent?.action != ENDS) return START_STICKY
+        stopSelf(startId)
+        return START_NOT_STICKY
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
@@ -97,13 +111,23 @@ class WakeWatch : Service() {
     companion object {
         private const val CHANNEL = "wakes"
         private const val SETTLES = 400L
+        private const val ENDS = "tallylamp.tv.ENDS"
+
+        /** Milliseconds in which it is surely there after it was asked for. */
+        private const val COMES_UP = 20_000
+
+        /** When it was asked for last. */
+        private var asked = Long.MIN_VALUE / 2
 
         /** There while it is wanted and allowed, and gone otherwise. */
         fun adjust(context: Context, s: tallylamp.core.settings.Settings) {
             val it = Intent(context, WakeWatch::class.java)
-            if (!s[All.ThisTv.wake] || !InFront.may(context)) context.stopService(it)
+            val wanted = s[All.ThisTv.wake] && InFront.may(context)
+            // Android ends a process whose service is stopped before it was up, and that takes a second or two. So then it is told to end itself.
+            if (!wanted && SystemClock.elapsedRealtime() - asked > COMES_UP) context.stopService(it)
             else try {
-                context.startForegroundService(it)
+                context.startForegroundService(if (wanted) it else it.setAction(ENDS))
+                if (wanted) asked = SystemClock.elapsedRealtime()
             } catch (e: IllegalStateException) {
                 // From Android 12 on nothing of the kind is started from behind. It is, the next time the app is in front.
                 Log.w(TAG, "the wait for the box to wake up cannot begin now", e)

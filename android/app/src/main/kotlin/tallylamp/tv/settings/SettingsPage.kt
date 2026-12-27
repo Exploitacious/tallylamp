@@ -117,23 +117,24 @@ const val KEYS = "KEYS"
  * and so does Back; no arrow ever changes anything here.
  */
 @Composable
-fun SettingsPage(group: String) = Guarded {
+fun SettingsPage(group: String) = Guarded { own ->
     var keys by rememberSaveable(group) { mutableStateOf(group == KEYS) }
     BackHandler(keys && !LocalTv.current.sheets.any) { keys = false }
     var were by remember { mutableStateOf(false) }
-    if (keys) KeysPage { keys = false }.also { were = true } else Groups(group, if (were) "keys" else null) { keys = true }
+    if (keys && !own) KeysPage { keys = false }.also { were = true } else Groups(group, if (were) "keys" else null, own) { keys = true }
 }
 
 @Composable
-private fun Groups(group: String, from: String?, onKeys: () -> Unit) {
+private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Unit) {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val s by tv.settings.state.collectAsState()
     val boot by hub.boot.collectAsState()
     val grown = boot?.profile?.kind != "kid"
     // A part in which nothing can be chosen yet is not there: some hold only what the model has.
-    val groups = Group.entries.filter { g -> (g != Group.HOUSE || grown) && (g !in setOf(Group.GUIDE, Group.BANNER, Group.TITLES, Group.SEARCH) || linesOf(g, s).isNotEmpty() || mineOf(g).isNotEmpty()) }
-    val begins = Group.entries.firstOrNull { it.name == group } ?: Group.THIS_TV
+    // A child has what goes with them, who is watching, and what this app is. How this TV is for everybody is not theirs to change.
+    val groups = if (own) Group.entries.filter { it == Group.PEOPLE || it == Group.ABOUT || mineOf(it).isNotEmpty() } else Group.entries.filter { g -> (g != Group.HOUSE || grown) && (g !in setOf(Group.GUIDE, Group.BANNER, Group.TITLES, Group.SEARCH) || linesOf(g, s).isNotEmpty() || mineOf(g).isNotEmpty()) }
+    val begins = groups.firstOrNull { it.name == group } ?: groups.first()
     var at by rememberSaveable(group) { mutableStateOf(begins) }
     var focus by remember(group) { mutableStateOf(at) }
     var inside by remember { mutableStateOf<Inside?>(null) }
@@ -162,7 +163,7 @@ private fun Groups(group: String, from: String?, onKeys: () -> Unit) {
         at = focus
         said = null
     }
-    val lines = Panel(at, s, desk, onKeys)
+    val lines = Panel(at, s, desk, onKeys).let { all -> if (own) all.filter { it is Line.Mine || at == Group.PEOPLE || it is Line.Does && it.id.startsWith("about/") } + asksForGrownUp(at, tv) else all }
     val presses by rememberUpdatedState(lines.filter { it is Line.Screen || it is Line.Mine || it is Line.Does })
     fun toGroups() = memory?.go("group/$at")
     var inChoices by remember { mutableStateOf(false) }
@@ -221,6 +222,11 @@ private fun Groups(group: String, from: String?, onKeys: () -> Unit) {
         MainRail(Page.Settings())
     }
 }
+
+/** The rest is for grown-ups, and they get to it as themselves. */
+private fun asksForGrownUp(at: Group, tv: Tv): List<Line> = if (at == Group.ABOUT || at == Group.PEOPLE) emptyList() else listOf(
+    Line.Does("own/more", "The rest is for grown-ups", about = "How this TV works for everybody is a grown-up's to change. They say that it is them who is watching, and find it here.", icon = Icon.LOCK) { tv.open(Page.People) },
+)
 
 /** Something that is just being drawn has focus as soon as it is there, which mostly is the next frame: a key that comes after the one that opened it finds it already. */
 internal suspend fun FocusMemory.goSoon(name: String) {

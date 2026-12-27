@@ -65,11 +65,13 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
     val now = rememberMillis()
     val from = remember(due) { System.currentTimeMillis() }
     val left = (due.until * 1000 - now).coerceAtLeast(0)
-    val (title, sub) = desk.words(due, now / 1000)
+    // While it is asked who is watching, it says no more than that there is something: whose it is and what is not for everybody who sits there.
+    val quiet = desk.quiet
+    val (title, sub) = if (quiet) "Something you wanted to see begins" to "Say who is watching to find it." else desk.words(due, now / 1000)
     val space = look.space
     Column(Modifier.width(368.dp), Arrangement.spacedBy(space.s12)) {
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
-            Plate(due.of.channelName.ifEmpty { due.of.title }, due.of.logo, due.of.plate, due.of.hue, 64.dp)
+            if (!quiet) Plate(due.of.channelName.ifEmpty { due.of.title }, due.of.logo, due.of.plate, due.of.hue, 64.dp)
             Column(Modifier.weight(1f)) {
                 Words(title, style = look.type.label, lines = 2)
                 Words(sub, style = look.type.small, color = look.tones.ink2, lines = 2)
@@ -77,9 +79,9 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
             Ring(left / (due.until * 1000f - from).coerceAtLeast(1f), ((left + 999) / 1000).toInt())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-            Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint.isNotEmpty()) Weight.PLAIN else Weight.PRIMARY)
-            if (due.of.start * 1000 - now > 20_000 && !due.switches) Button("When it begins", { desk.later() }, Modifier.focusName("remind/later"))
-            Button("Not now", { desk.notNow() }, Modifier.focusName("remind/no"))
+            if (!quiet) Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint.isNotEmpty()) Weight.PLAIN else Weight.PRIMARY)
+            if (!quiet && due.of.start * 1000 - now > 20_000 && !due.switches) Button("When it begins", { desk.later() }, Modifier.focusName("remind/later"))
+            Button(if (quiet) "OK" else "Not now", { desk.notNow() }, Modifier.focusName("remind/no", begins = quiet))
         }
         if (hint.isNotEmpty()) Words("$hint Back closes it.", style = look.type.small, color = look.tones.ink2)
     }

@@ -42,7 +42,7 @@ fun Empty(title: String, say: String, modifier: Modifier = Modifier, icon: Icon?
 
 /** It did not work: what happened in one sentence, and at most two buttons, the first in focus. Red is the lamp's, so this is no red box. */
 @Composable
-fun Trouble(say: String, answers: List<Answer>, modifier: Modifier = Modifier, title: String = "") {
+fun Trouble(say: String, answers: List<Answer>, modifier: Modifier = Modifier, title: String = "", /** What else can be done, by keys that need no button. */ hint: String = "") {
     require(answers.size <= 2) { "nobody chooses between ${answers.size} things to do about a trouble" }
     Column(modifier.widthIn(max = 460.dp), Arrangement.spacedBy(look.space.s16)) {
         if (title.isNotEmpty()) Words(title, style = look.type.head, lines = 2)
@@ -50,6 +50,7 @@ fun Trouble(say: String, answers: List<Answer>, modifier: Modifier = Modifier, t
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
             answers.forEachIndexed { i, a -> Button(a.label, a.onPress, Modifier.focusName("trouble/$i", begins = i == 0), if (i == 0) Weight.PRIMARY else Weight.PLAIN, a.icon) }
         }
+        if (hint.isNotEmpty()) Words(hint, style = look.type.small, color = look.tones.ink2, lines = 2)
     }
 }
 

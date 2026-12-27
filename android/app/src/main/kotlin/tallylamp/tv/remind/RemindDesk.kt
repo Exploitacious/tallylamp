@@ -37,7 +37,6 @@ import tallylamp.core.settings.All
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Notice
 import tallylamp.core.words.Say
-import tallylamp.tv.MainActivity
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.InFront
 import tallylamp.tv.box.TAG
@@ -61,6 +60,9 @@ class RemindDesk(private val tv: Tv) {
 
     var card by mutableStateOf<Shown?>(null)
         private set
+
+    /** Nobody has said yet who is watching. */
+    internal val quiet get() = tv.isShown && tv.pages.top.gate
 
     /** Over another app. */
     private val over = OverOthers(app) { tv.settings.now }
@@ -216,8 +218,9 @@ class RemindDesk(private val tv: Tv) {
     /** The channel changes by itself, unless that takes the picture from somebody. */
     private fun switches(r: Remembered.Kept) {
         val hub = tv.hub.value ?: return
-        if (!tv.isShown) return InFront.come(app) { putExtra(MainActivity.OPEN_ON, r.channel).putExtra(MainActivity.OPEN_NAME, r.channelName) }
+        if (!tv.isShown) return InFront.come(app, on = r.card)
         if (hub.tuner.state.value.card?.key == r.channel) return tv.open(Page.Watching)
+        if (quiet) return // it would change behind the question
         if (mayChange(hub.line.value, hub.boot.value?.screen?.id.orEmpty(), r.channel)) return tv.watch(r.card)
         tv.notices.say("${says(r.title, r.start, now)}. ${hub.line.value?.say?.ifEmpty { null } ?: "Somebody else has the line"}, so the channel stays.")
     }
@@ -227,7 +230,7 @@ class RemindDesk(private val tv: Tv) {
     fun watch() {
         val r = card?.due?.of ?: return
         answered(r, Did.DONE)
-        if (tv.isShown) tv.watch(r.card) else InFront.come(app, itself = false) { putExtra(MainActivity.OPEN_ON, r.channel).putExtra(MainActivity.OPEN_NAME, r.channelName) }
+        if (tv.isShown) tv.watch(r.card) else InFront.come(app, itself = false, on = r.card)
     }
 
     fun later() = card?.due?.of?.let { answered(it, Did.AGAIN) }

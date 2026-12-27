@@ -3,14 +3,16 @@
 #   app/evening.sh [-s emulator-5554] [-o shots] [test ...]     from android/, after ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 #   app/evening.sh -b probe tallylamp.tv.SmokeTest              the app as it is given out, after ./gradlew -Ptests=probe :app:assembleProbe :app:assembleProbeAndroidTest
 #   app/evening.sh -u newer.apk tallylamp.tv.UpdateTest         the house has a newer app to give: one built with -PversionCode=2. The box's own Install is pressed, and what comes up after it looked at
+#   app/evening.sh -u newer.apk tallylamp.tv.UpdateLeftTest     the same, and somebody presses Home at the box's question
 #   app/evening.sh -r tallylamp.tv.BeforeARestartTest           the box is started anew after that, and the app has to be in front by itself
 #   app/evening.sh -c full tallylamp.tv.LongWallTest            a provider with 157,000 movie rows, for what has to hold with the lists of a real one
+#   app/evening.sh -l                                           the lock on the settings, over a process that is ended while it stands there, with a network and without one
 #   app/evening.sh -m 60 tallylamp.tv.HourTest                  an hour of going around, with the memory of the app in the log (tag Hour)
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3
-while getopts s:o:p:u:b:c:m:r o; do case $o in m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks=""
+while getopts s:o:p:u:b:c:m:rl o; do case $o in l) locks=1 ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -19,7 +21,7 @@ work=$(mktemp -d)
 mkdir -p "$work/data/app"
 [ -z "$newer" ] || cp "$newer" "$work/data/app/tallylamp.apk"
 pids=()
-trap 'for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; rm -rf "$work"' EXIT
+trap '[ -z "$locks" ] || net disable || true; for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; rm -rf "$work"' EXIT
 
 (cd .. && go build -o "$work/fakepanel" ./cmd/fakepanel && go build -o "$work/tallylamp" ./cmd/tallylamp)
 "$work/fakepanel" -listen 127.0.0.1:$((port + 1)) -scale "$lists" -fast -admin-key test-admin-key -share-live -limit-outside -release 0s >"$work/panel.log" 2>&1 &
@@ -51,6 +53,7 @@ ask -o /dev/null -d '{"name":"Ada","kind":"adult","color":"docs","pin":"1357"}' 
 "${adb[@]}" shell appops set $app REQUEST_INSTALL_PACKAGES default
 tests=$*
 morning=""
+[ -z "$locks" ] || tests=tallylamp.tv.DoorTest#a_locks
 [ -n "$tests" ] || { tests=tallylamp.tv.EveningTest; morning=tallylamp.tv.MorningTest; }
 run() { "${adb[@]}" shell am instrument -w -e class "${tests// /,}" -e house "http://10.0.2.2:$port" -e minutes "$minutes" $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/said"; }
 run
@@ -59,12 +62,25 @@ if [ -n "$morning" ]; then # each run is a process of its own, and what the last
 	tests=$morning
 	run
 fi
+if [ -n "$locks" ]; then
+	net() { "${adb[@]}" shell cmd connectivity airplane-mode "$1" >/dev/null; }
+	for step in "b_comesBack disable" "c_comesBackWithoutANetwork enable"; do
+		grep -q '^OK (' "$work/said"
+		"${adb[@]}" shell am force-stop $app
+		net "${step#* }"
+		sleep 6
+		tests="tallylamp.tv.DoorTest#${step% *}"
+		run
+	done
+	net disable
+fi
 if [ -n "$newer" ]; then # and again once it may put in others, for which Android 11 ends the app
 	grep -q '^OK (' "$work/said"
 	"${adb[@]}" shell appops set $app REQUEST_INSTALL_PACKAGES allow
 	"${adb[@]}" shell appops set $app SYSTEM_ALERT_WINDOW allow # with this it comes to the front again by itself
 	run
 	grep -q '^OK (' "$work/said"
+	case $tests in *UpdateTest*) ;; *) exit 0 ;; esac
 	# The question is the box's, and a test of the app is gone with the app: so it is answered from here, with the remote's own keys.
 	version() { "${adb[@]}" shell dumpsys package $app | grep -o 'versionCode=[0-9]*' | head -1; }
 	front() { "${adb[@]}" shell dumpsys activity activities | grep -m1 'mResumedActivity'; }

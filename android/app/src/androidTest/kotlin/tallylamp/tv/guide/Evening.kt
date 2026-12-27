@@ -57,7 +57,7 @@ class Evening {
             tv.notices.say("Another evening") // and nothing of the last one is offered back
             tv.settings.change { settings }
             hub.tuner.stop()
-            tv.knows(tv.known.copy(list = ""))
+            tv.knows(tv.known.copy(lists = emptyMap()))
             tv.open(Page.Home)
         }
         frames(3)

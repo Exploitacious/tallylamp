@@ -24,7 +24,7 @@ import tallylamp.tv.box.Tv
 import tallylamp.tv.box.tv
 
 /** What a remote sent and what was made of it, for the panel that shows it. */
-data class Heard(val key: Key, val code: Int, val name: String, val repeat: Int, val became: String)
+data class Heard(val key: Key, val code: Int, val name: String, val repeat: Int, val became: String, /** A digit of a PIN: which one is nobody's business. */ val secret: Boolean = false)
 
 /**
  * Every key comes through here. Where somebody watches or is in the guide a key means an action, by the table that a person can change ([TakesKeys]); on all other pages and in every sheet it
@@ -33,7 +33,7 @@ data class Heard(val key: Key, val code: Int, val name: String, val repeat: Int,
  * A press belongs to what was on top when it began. A menu that opens while OK is held must not take the release of that OK for a press on its first entry.
  */
 class KeyDesk(private val tv: Tv) {
-    internal class Taker(val layer: Int, val place: () -> Place?, val take: (KeyOutcome.Run) -> Boolean)
+    internal class Taker(val layer: Int, val place: () -> Place?, val leaves: () -> Set<Key>, val take: (KeyOutcome.Run) -> Boolean)
 
     private val takers = ArrayList<Taker>()
     private val began = HashMap<Int, Taker?>()
@@ -48,6 +48,9 @@ class KeyDesk(private val tv: Tv) {
 
     /** Whose keys they are now; null where they move focus. */
     val place: Place? get() = takers.lastOrNull()?.place?.invoke()
+
+    /** How many places are on the screen where digits are a secret: the panel does not say them. */
+    internal var secrets = 0
 
     /** The last keys, for the panel. */
     val heard = mutableStateListOf<Heard>()
@@ -107,7 +110,7 @@ class KeyDesk(private val tv: Tv) {
                 return true.also { note(e, key, "was for something else") }
             }
         }
-        val place = top?.place?.invoke()
+        val place = top?.place?.invoke()?.takeUnless { key in top.leaves() }
         if (place == null) {
             val taken = pass(e) || down && key in OUTWARD && tv.corner.enters()
             // Media keys work on every page. Volume, power and the like stay the system's.
@@ -166,7 +169,8 @@ class KeyDesk(private val tv: Tv) {
 
     private fun note(e: KeyEvent?, key: Key, became: String) {
         if (e != null && e.action == KeyEvent.ACTION_UP && became == "moved focus") return
-        heard.add(Heard(key, e?.keyCode ?: 0, e?.let { KeyEvent.keyCodeToString(it.keyCode) }.orEmpty(), e?.repeatCount ?: 0, became))
+        val hides = secrets > 0 && e != null && (e.keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 || e.keyCode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9)
+        heard.add(if (hides) Heard(Key(""), 0, "", 0, became, secret = true) else Heard(key, e?.keyCode ?: 0, e?.let { KeyEvent.keyCodeToString(it.keyCode) }.orEmpty(), e?.repeatCount ?: 0, became))
         if (heard.size > 8) heard.removeAt(0)
     }
 
@@ -195,6 +199,8 @@ class Deeds(private val tv: Tv) {
         val tuner = tv.hub.value?.tuner
         val s = tv.settings.now
         val prefs = tv.hub.value?.prefs
+        // Nobody has said who they are: a key of the remote leads past that question as little as an arrow does.
+        if (tv.pages.top.gate && action !in AT_THE_GATE) return true
         val up = if (s[All.Remote.upIsNext]) 1 else -1
         when (action) {
             Action.CHANNEL_UP -> tuner?.zap(up, repeat > 0)
@@ -230,6 +236,10 @@ class Deeds(private val tv: Tv) {
         return true
     }
 
+    private companion object {
+        val AT_THE_GATE = setOf(Action.BACK, Action.EXIT, Action.VOLUME_UP, Action.VOLUME_DOWN, Action.MUTE, Action.NOTHING)
+    }
+
     private fun volume(how: Int) = tv.app.getSystemService(AudioManager::class.java).adjustSuggestedStreamVolume(how, AudioManager.STREAM_MUSIC, AudioManager.FLAG_SHOW_UI)
 }
 
@@ -242,15 +252,16 @@ object Layer {
 
 /**
  * While this is on the screen, keys are actions at [place]. [take] is told each and returns true when it did something about it; what it leaves is done as everywhere ([Deeds]). A [place] of
- * null leaves the keys to focus, as for a list with things to press.
+ * null leaves the keys to focus, as for a list with things to press, and [leaves] are those that focus has all the same: OK, for a button that stands over the picture while the arrows change the channel.
  */
 @Composable
-fun TakesKeys(place: Place?, layer: Int = Layer.PAGE, take: (KeyOutcome.Run) -> Boolean) {
+fun TakesKeys(place: Place?, layer: Int = Layer.PAGE, leaves: Set<Key> = emptySet(), take: (KeyOutcome.Run) -> Boolean) {
     val desk = androidx.compose.ui.platform.LocalContext.current.tv.keys
     val where by rememberUpdatedState(place)
     val does by rememberUpdatedState(take)
+    val kept by rememberUpdatedState(leaves)
     DisposableEffect(desk, layer) {
-        val t = KeyDesk.Taker(layer, { where }, { does(it) })
+        val t = KeyDesk.Taker(layer, { where }, { kept }, { does(it) })
         desk.comes(t)
         onDispose { desk.goes(t) }
     }

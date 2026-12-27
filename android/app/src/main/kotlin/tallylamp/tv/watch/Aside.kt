@@ -130,7 +130,8 @@ internal fun BoxScope.Facts(s: TunerState) {
     }
     val tones = look.tones
     Column(
-        Modifier.align(Alignment.TopStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).widthIn(max = 420.dp).background(tones.over, RoundedCornerShape(look.space.control)).padding(look.space.s12),
+        // A list lies at the left: then these stand at the right, where nothing has to be read.
+        Modifier.align(if (tv.watch.list != null) Alignment.TopEnd else Alignment.TopStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).widthIn(max = 420.dp).background(tones.over, RoundedCornerShape(look.space.control)).padding(look.space.s12),
         Arrangement.spacedBy(3.dp),
     ) {
         for ((name, value) in factLines(s, p, drops)) Row {

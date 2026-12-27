@@ -204,9 +204,9 @@ private fun Buttons(key: String, page: Told?) {
     LazyRow(Modifier.fillMaxWidth().focusRestorer().focusGroup(), contentPadding = PaddingValues(horizontal = space.gutterX, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
         item("play") {
             BigButton(
-                if (here) "Full screen" else main?.label ?: if (page.pending) "Finding the episodes" else "There are no episodes",
-                if (here) Icon.FULL else if (main != null) Icon.PLAY else Icon.SHOWS, main != null, hold,
-            ) { if (here) tv.open(Page.Watching) else play() }
+                if (here) if (s.paused) "Resume" else "Full screen" else main?.label ?: if (page.pending) "Finding the episodes" else "There are no episodes",
+                if (here && !s.paused) Icon.FULL else if (main != null) Icon.PLAY else Icon.SHOWS, main != null, hold,
+            ) { if (here) tv.goOn() else play() }
         }
         if (main?.resumes == true) item("over") { Button("Start over", { play(0.0) }, Modifier.focusName("over"), icon = Icon.RESTART) }
         val before = page.before

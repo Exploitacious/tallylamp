@@ -84,7 +84,7 @@ private fun Picker() {
     val marked = LocalMarked.current
     val taste = acts.catalogue.taste.now()
     // What was chosen leaves the offer of the next answer; here it stays where it was pressed.
-    val offer = remember(taste != null) { taste?.offer.orEmpty() }
+    val offer = remember(taste != null) { taste?.offer.orEmpty().distinctBy { it.key } }
     val space = look.space
     Column(Modifier.fillMaxSize().background(look.tones.glass0).padding(start = space.gutterX + space.s48, end = space.gutterX + space.s48, top = space.gutterY), Arrangement.spacedBy(space.s12)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

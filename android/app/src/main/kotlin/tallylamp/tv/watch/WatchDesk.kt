@@ -228,7 +228,19 @@ class WatchDesk(private val tv: Tv) {
             tv.corner.comes()
         }
         comes(afterOf(s, hub?.prefs?.autoNext == true && sleep !is SleepAt.End, refused))
-        if (over.shows == Shows.BAR) over = over.settled(rows(s))
+        if (over.shows == Shows.BAR) over = over.settled(rows(s)).let { now ->
+            // The row changes when a channel comes or counts. What is under the ring stays under it: somebody is about to press it.
+            val to = if (now.row == BarRow.RECENTS) recents(s).indexOfFirst { nameOf(it) == ringed } else -1
+            if (to >= 0 && to != now.at()) now.bar(BarRow.RECENTS, to) else now
+        }
+        rings(s)
+    }
+
+    /** The recent channel that has the ring. */
+    private var ringed: String? = null
+    private fun nameOf(it: RecentTile?) = (it as? RecentTile.Of)?.card?.key ?: it?.toString()
+    private fun rings(s: TunerState) {
+        ringed = if (over.shows == Shows.BAR && over.row == BarRow.RECENTS) nameOf(recents(s).getOrNull(over.at())) else null
     }
 
     /** What the banner says about a program that is only a line in the list is fetched ahead for the channels one press away. */
@@ -281,6 +293,7 @@ class WatchDesk(private val tv: Tv) {
         val rows = rows(state)
         if (row == BarRow.RECENTS || over.shows != Shows.BAR) refresh()
         over = over.bar(row, at ?: rows[row]?.first ?: 0).settled(rows)
+        rings(state)
         stays()
     }
 
@@ -458,6 +471,7 @@ class WatchDesk(private val tv: Tv) {
     private fun move(way: Way, s: TunerState) {
         val was = over.row
         over = over.moved(way, rows(s))
+        rings(s)
         if (over.row != was) {
             limit = ""
             byLine = over.row == BarRow.TIME
@@ -513,6 +527,7 @@ class WatchDesk(private val tv: Tv) {
             held = Run(s.place.at, step, BoxClock.now)
             limit = if (by > 0 && s.place.newest) "This is live" else limitOf(line, s.place.at + step)
             if (by < 0 || !s.place.newest) tuner?.skip(step)
+            if (state.place.short) limit = TOO_YOUNG
             return
         }
         if (by > 0 && s.place.newest) return
@@ -525,6 +540,7 @@ class WatchDesk(private val tv: Tv) {
             delay(LET_GO)
             runs?.let { tuner?.seek(it) }
             stopRun()
+            if (state.place.short) limit = TOO_YOUNG
         }
     }
 
@@ -613,6 +629,7 @@ class WatchDesk(private val tv: Tv) {
                 tuner?.forgetRecent(it.card.key)
                 tv.notices.say("${it.card.title} is out of the row")
                 over = over.settled(rows(state))
+                rings(state)
             }
             BarRow.BUTTONS -> buttons(s).getOrNull(over.at())?.let { sheet(WatchSheet.BUTTON) }
         }
@@ -827,6 +844,9 @@ class WatchDesk(private val tv: Tv) {
     private companion object {
         /** A held key comes every 50 ms. */
         const val LET_GO = 250L
+
+        /** They pressed back on a channel that has just come on. */
+        const val TOO_YOUNG = "What was before has no archive yet"
         const val COUNT_TICK = 100L
     }
 }

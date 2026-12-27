@@ -35,7 +35,17 @@ class FocusMemory(private val saved: MutableState<String?>) {
     private val here = LinkedHashMap<String, Thing>()
 
     /** What a page begins with: what says so, or else what came first. The menu at the side is on every page, and none begins with it while anything else may still come. */
-    private val first: String? get() = (here.entries.firstOrNull { it.value.begins } ?: here.entries.firstOrNull { !it.key.startsWith(MENU) } ?: here.entries.firstOrNull())?.key
+    private val first: String? get() {
+        val (menu, page) = here.entries.partition { it.key.startsWith(MENU) }
+        // Where there is nothing but the menu, it is the entry of the page they are on, and not whoever stands at its top.
+        return (page.firstOrNull { it.value.begins } ?: page.firstOrNull() ?: menu.firstOrNull { it.value.begins } ?: menu.firstOrNull())?.key
+    }
+
+    /** What of the page itself had focus last, for whoever comes out of the menu. */
+    private var page: String? = saved.value?.takeUnless { it.startsWith(MENU) }
+
+    /** From the menu to the page beside it. False when there is nothing of it that had focus. */
+    internal fun beside(): Boolean = page?.let(::go) == true || here.keys.firstOrNull { !it.startsWith(MENU) } != null && first?.let(::go) == true
 
     /** What had focus before a sheet lay over it, or before the page was away: whatever gets focus by itself in between does not count. */
     private var parked: String? = saved.value
@@ -65,6 +75,7 @@ class FocusMemory(private val saved: MutableState<String?>) {
 
     internal fun has(name: String) {
         saved.value = name
+        if (!name.startsWith(MENU)) page = name
     }
 
     /** Focus is on its way to something by its name. Whatever else it gets into then was not what somebody wanted ([Rail]). */

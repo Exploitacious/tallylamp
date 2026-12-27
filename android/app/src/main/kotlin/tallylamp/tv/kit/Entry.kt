@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +39,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.drop
+import tallylamp.tv.box.tv
 import tallylamp.tv.look.look
 
 /**
@@ -112,6 +115,11 @@ fun Entry(
 @Composable
 fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boolean = false) {
     var pin by remember(wrong, title) { mutableStateOf("") }
+    val keys = LocalContext.current.tv.keys
+    DisposableEffect(keys) {
+        keys.secrets++ // the panel that shows what the remote sends stands beside this one
+        onDispose { keys.secrets-- }
+    }
     val space = look.space
     val memory = LocalFocusMemory.current
     fun digit(d: Char) {

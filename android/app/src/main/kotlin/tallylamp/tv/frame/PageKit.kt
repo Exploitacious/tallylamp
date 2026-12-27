@@ -32,7 +32,7 @@ import tallylamp.tv.look.look
 
 /** The menu at the side, with where it leads. Every page but the full picture has it. */
 @Composable
-fun MainRail(at: Page, modifier: Modifier = Modifier) {
+fun MainRail(at: Page, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, onHere: (() -> Unit)? = null) {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val boot by hub.boot.collectAsState()
@@ -50,7 +50,7 @@ fun MainRail(at: Page, modifier: Modifier = Modifier) {
         Place("my-list", "My list", Icon.LIBRARY) { tv.open(Page.MyList) },
         Place("settings", "Settings", Icon.SETTINGS) { tv.open(Page.Settings()) },
     )
-    Rail(places, at.id, modifier, boot?.profile, { tv.open(Page.People) }, lampOf(line), line?.say.orEmpty(), onLamp = { line?.let { if (it.say.isNotEmpty()) tv.notices.say(it.say) } })
+    Rail(places, at.id, modifier, boot?.profile, { tv.open(Page.People) }, lampOf(line), line?.say.orEmpty(), onLamp = { line?.let { if (it.say.isNotEmpty()) tv.notices.say(it.say) } }, onBack = onBack, onHere = onHere)
 }
 
 fun lampOf(line: Line?): LampState = when {
@@ -89,7 +89,7 @@ fun SmallPicture(modifier: Modifier = Modifier, around: androidx.compose.ui.grap
     PictureSlot(modifier, around = around) {
         val tuning = s.tuning
         val name = (s.passing ?: s.card)?.title.orEmpty()
-        val say = s.waiting ?: s.trouble?.say
+        val say = s.waiting ?: s.trouble?.say ?: if (s.paused && tuning == null) "Paused" else null
         if (tuning != null || s.passing != null || say != null) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(look.tones.over).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {
             Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8), verticalAlignment = Alignment.CenterVertically) {
                 Words(name, Modifier.weight(1f, fill = false), look.type.small, look.tones.overInk)

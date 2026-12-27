@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import tallylamp.core.keys.Key
 import tallylamp.core.pages.Running
 import tallylamp.core.settings.All
 import tallylamp.core.settings.BannerLook
@@ -63,8 +64,12 @@ fun WatchPage() {
     val desk = tv.watch
     val s by hub.tuner.state.collectAsState()
     val end = desk.after as? After.Over
-    val asks = s.question != null || s.trouble != null || s.card == null || end != null
-    TakesKeys(if (asks) null else desk.place(s)) { run -> desk.takes(run) }
+    // Where a channel does not come, and where nothing is on, somebody goes on from there as from any other: OK is for the button, and the arrows, the digits and the list are what they always are.
+    val open = end == null && s.question == null && (s.card == null || s.trouble?.let { isChannel(it.resume?.kind) } == true)
+    val asks = !open && (s.question != null || s.trouble != null || end != null)
+    // Two answers stand beside each other, and then Left and Right are for those.
+    val keeps = if (!open || s.typed != null) emptySet() else if ((s.trouble?.options?.size ?: 0) > 1) setOf(Key.OK, Key.BACK, Key.LEFT, Key.RIGHT) else setOf(Key.OK, Key.BACK)
+    TakesKeys(if (asks) null else desk.place(s), leaves = keeps) { run -> desk.takes(run) }
     BackHandler(s.question != null || s.trouble != null) {
         hub.tuner.dismiss()
         if (hub.tuner.state.value.card == null) tv.back()
@@ -73,11 +78,14 @@ fun WatchPage() {
     Box(Modifier.fillMaxSize()) {
         when {
             s.question != null -> Asked("question") { LineQuestion(s) }
+            // Under a list there is only the last picture, dimmed: half of a card would be a riddle.
+            s.trouble != null && desk.list != null -> Box(Modifier.fillMaxSize().background(look.tones.veil))
             s.trouble != null -> Asked("trouble") { TroubleOf(s) }
-            s.card == null -> Asked("nothing") { NothingOn(s) }
+            s.card == null -> Asked("nothing", desk.list == null) { NothingOn(s) }
             end != null -> Asked("end") { TheEnd(s, end) }
             else -> OverPicture(s, s.card!!)
         }
+        if (s.question == null && end == null) desk.list?.let { ChannelsOver(it, desk::closeList) }
         Digits(s)
         Facts(s)
     }
@@ -88,10 +96,12 @@ fun WatchPage() {
  * presses OK into nothing.
  */
 @Composable
-private fun Asked(name: String, content: @Composable BoxScope.() -> Unit) {
+private fun Asked(name: String, free: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     val page = LocalFocusMemory.current
-    key(name) { FocusArea(Modifier.fillMaxSize(), active = page?.open != false, content = content) }
+    key(name) { FocusArea(Modifier.fillMaxSize(), active = free && page?.open != false, content = content) }
 }
+
+private fun isChannel(kind: String?) = kind == "channel" || kind == "event"
 
 @Composable
 private fun BoxScope.OverPicture(s: TunerState, on: Card) {
@@ -111,7 +121,7 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
     }
     val heardOnly = !player.old && player.tracks.any { it.kind == Track.Kind.SOUND } && player.tracks.none { it.kind == Track.Kind.PICTURE }
     if (heardOnly) OnlySound(s, lineup?.get(on.key) ?: on)
-    if (tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(on.title, tuning, { BoxClock.now }, sub = (lineup?.get(on.key) ?: on).on?.title.orEmpty())
+    if (tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(on.title, if (tuning.at > 0) tuning.copy(say = "Going to ${desk.times.clock(tuning.at)}") else tuning, { BoxClock.now }, sub = (lineup?.get(on.key) ?: on).on?.title.orEmpty())
 
     val card = desk.looks ?: s.passing ?: on
     val shows = desk.over.shows
@@ -131,7 +141,6 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
         if (desk.dozes != null) Dozes() else (desk.after as? After.Offer)?.let { NextUp(it) }
     }
     if (shows != Shows.BANNER) CornerClock()
-    desk.list?.let { ChannelsOver(it, desk::closeList) }
 }
 
 /** What the banner lies on: a soft ramp across the picture, or a card of its own. */

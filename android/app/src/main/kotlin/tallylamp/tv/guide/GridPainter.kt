@@ -313,14 +313,15 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         }
         val color = hue(c, row)
         val marked = c.progress < 0 && !lit && !faded(c) && color.isNotEmpty() && color != "general"
-        val before = if (marked) square + 6.dp.toPx() else 0f
+        // In a narrow cell every letter counts more than the square, whose color says what kind of thing it is: programs of a quarter of an hour would be nothing but one letter each.
+        val before = if (marked && c.fullEnd - c.fullStart >= 96.dp.toPx()) square + 6.dp.toPx() else 0f
         room -= before
         if (room < 12.dp.toPx() || c.width < 16.dp.toPx()) return
         // It begins where its cell does, or at the edge while that is out of sight, so that a name can always be read from its beginning.
         val at = channels + maxOf(c.fullStart, 0f) + pad + before
         val seen = c.x + c.width - gap - pad - (at - channels) - (c.fullEnd - c.fullStart - 2 * pad - before - room)
         if (seen < 8.dp.toPx()) return
-        if (marked) drawRect(tones.bar(color).mark, Offset(at - before, y + (h - square) / 2), Size(square, square))
+        if (before > 0f) drawRect(tones.bar(color).mark, Offset(at - before, y + (h - square) / 2), Size(square, square))
         val laid = if (seen >= room - 1) texts.get(p, title, p.title, room.toInt()) else {
             val whole = if (moves) texts.get(p, title, p.title, room.toInt()) else texts.had(p, title)
             if (whole != null && whole.size.width <= seen) whole else if (!moves) texts.get(p, part, p.title, seen.toInt()) else {

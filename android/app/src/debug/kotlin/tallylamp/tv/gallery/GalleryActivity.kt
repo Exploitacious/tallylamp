@@ -23,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -170,7 +171,8 @@ private fun Shelves() = Column(Modifier.fillMaxWidth().verticalScroll(rememberSc
 
 @Composable
 private fun CodesAndNotices() = Row(Modifier.padding(horizontal = look.space.gutterX, vertical = look.space.s24), Arrangement.spacedBy(look.space.s32)) {
-    val notices = remember { Notices().apply { undo("Otter Kids is no favorite any more", {}, {}) } }
+    val scope = rememberCoroutineScope()
+    val notices = remember { Notices(scope).apply { undo("Otter Kids is no favorite any more", {}, {}) } }
     QrCode("http://192.168.1.5:9292/pair?code=KFRMPT", 184.dp, "a code")
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s16)) {
         Button("Something else", {}, Modifier.focusName("other", begins = true))

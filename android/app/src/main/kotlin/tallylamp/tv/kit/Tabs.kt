@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,10 +18,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.look.look
@@ -32,7 +41,7 @@ fun Tabs(names: List<String>, at: Int, onChange: (Int) -> Unit, modifier: Modifi
     val chosen = remember { FocusRequester() } // coming in from above or below leads to the one that is shown, and changes nothing
     val state = rememberLazyListState()
     LaunchedEffect(at) { if (state.layoutInfo.visibleItemsInfo.none { it.index == at && it.offset + it.size <= state.layoutInfo.viewportEndOffset }) state.scrollToItem(at) }
-    LazyRow(modifier.focusRestorer(chosen).focusGroup(), state, contentPadding = PaddingValues(horizontal = side, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(look.space.s4)) {
+    LazyRow(modifier.fades(state).focusRestorer(chosen).focusGroup(), state, contentPadding = PaddingValues(horizontal = side, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(look.space.s4)) {
         itemsIndexed(names) { i, name ->
             Pressable({ onChange(i) }, (if (i == at) Modifier.focusRequester(chosen) else Modifier).onFocusChanged { if (it.isFocused && i != at) onChange(i) }, onHold = onHold?.let { { it(i) } }) { focused ->
                 Column(Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -42,4 +51,12 @@ fun Tabs(names: List<String>, at: Int, onChange: (Int) -> Unit, modifier: Modifi
             }
         }
     }
+}
+
+/** Where a row goes on beyond its edge it fades there: a name that ends in the middle of a letter looks broken. */
+private fun Modifier.fades(state: LazyListState) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val wide = 40.dp.toPx()
+    if (state.canScrollForward) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - wide, size.width), Offset(size.width - wide, 0f), Size(wide, size.height), blendMode = BlendMode.DstIn)
+    if (state.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, wide), size = Size(wide, size.height), blendMode = BlendMode.DstIn)
 }

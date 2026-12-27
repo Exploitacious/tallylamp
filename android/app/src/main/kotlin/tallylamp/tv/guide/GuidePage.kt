@@ -133,8 +133,12 @@ private fun Guide(desk: GuideDesk) {
         // ---- the grid ----
         val rows = settings[All.Guide.rows]
         val painter = remember(texts, words, settings) { GridPainter(drawn, settings, density, words, texts, desk.room.logos()) }
+        // The groups come in at the left of the channels, as they do over the picture: whoever goes through the groups looks for a channel by its name. The hours give the room.
+        val aside = desk.on == On.GROUPS || desk.on == On.MENU
+        val groupsAt = if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else left - 4.dp
+        val gridAt = if (aside) groupsAt + GROUPS_WIDE + 6.dp else left
         Box(
-            Modifier.fillMaxSize().padding(start = left, end = space.gutterX, top = gridTop, bottom = space.gutterY).graphicsLayer().drawn(desk.cells, { gridSays(desk) }) { millis ->
+            Modifier.fillMaxSize().padding(start = gridAt, end = space.gutterX, top = gridTop, bottom = space.gutterY).graphicsLayer().drawn(desk.cells, { gridSays(desk) }) { millis ->
                 painter.size(desk.grid, size, rows)
                 val fast = desk.fast
                 texts.allow(if (fast) FEW else Int.MAX_VALUE)
@@ -144,7 +148,7 @@ private fun Guide(desk: GuideDesk) {
             },
         )
         Nothing(desk, Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp))
-        if (desk.on == On.GROUPS || desk.on == On.MENU) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else left - 4.dp, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp))
+        if (aside) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(groupsAt, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp))
         ProgramsPanel(desk, texts, words, settings, Modifier.align(Alignment.TopEnd).padding(top = gridTop, end = space.gutterX, bottom = space.gutterY - 6.dp))
         Aside(desk)
         Typed(desk)
@@ -206,8 +210,9 @@ internal fun BoxScope.Aside(desk: GuideDesk) {
             if (e.key != Key.DirectionRight) return@onPreviewKeyEvent false
             if (e.type == KeyEventType.KeyDown) desk.fromMenu()
             true
-        }) { MainRail(Page.Guide) }
-        LaunchedEffect(Unit) { for (n in 0 until 30) if (memory?.go("rail/${Page.Guide.id}") == true) break else withFrameNanos { } }
+        }) { MainRail(Page.Guide, onBack = desk::fromMenu, onHere = desk::toGrid) }
+        // Until it has it, and not only until somebody took it: as the menu comes, Android may give focus to whoever stands at its top.
+        LaunchedEffect(Unit) { for (n in 0 until 30) if (memory?.last == GUIDE_ENTRY && memory.alive) break else { memory?.go(GUIDE_ENTRY); withFrameNanos { } } }
     }
     if (desk.on == On.NOTICE) {
         // The ring says where OK leads, and is drawn by what has focus (NoticeHost); the keys stay with the grid, so that the next arrow goes on in it.
@@ -245,7 +250,8 @@ internal fun LeavesByItself(desk: GuideDesk, after: Int) = LaunchedEffect(after,
     while (true) {
         delay((after * 1000L - desk.idle).coerceAtLeast(200))
         if (desk.idle < after * 1000L) continue
-        if (desk.tv.running == Running.NOTHING) desk.touched() else return@LaunchedEffect if (desk.over) desk.back() else desk.tv.open(Page.Watching)
+        // A movie that waits has nothing to show anybody.
+        if (desk.tv.running == Running.NOTHING || desk.room.hub.tuner.state.value.paused) desk.touched() else return@LaunchedEffect if (desk.over) desk.back() else desk.tv.open(Page.Watching)
     }
 }
 
@@ -263,4 +269,5 @@ internal fun LineAsks(tv: Tv, hub: Hub) {
 }
 
 private const val LINE = "line"
+private val GUIDE_ENTRY = "rail/${Page.Guide.id}"
 internal val GROUPS_WIDE = 236.dp

@@ -55,7 +55,7 @@ internal fun Panel(group: Group, s: Settings, desk: Desk, onKeys: () -> Unit): L
     Group.THIS_TV -> thisTv(s, desk)
     Group.PICTURE -> linesOf(group, s).let { all ->
         // What somebody understands comes before how it is sent to the television: it is what most come here for.
-        listOf(Line.Head("What you understand")) + mineOf(group) + all
+        listOf(Line.Head("What you understand")) + mineOf(group, LocalHub.current.boot.collectAsState().value?.prefs) + all
     }
     Group.REMOTE -> listOf(
         Line.Does("keys", "What each key does", icon = Icon.KEYBOARD, about = "Pressed and held, while watching, in the guide and in the lists. Press a key, and choose. Nobody can lock themselves out: one key always leads back.", onPress = onKeys),

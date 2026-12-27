@@ -95,7 +95,7 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
         }
         Column(Modifier.weight(1f)) {
             Row(Modifier.height(20.dp), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
-                if (said.title.isNotEmpty()) Words(card.title, Modifier.weight(1f, fill = false), type.label, tones.overInk2)
+                if (said.title.isNotEmpty()) Words(if (card.kind == "event") feedOf(s, card) else card.title, Modifier.weight(1f, fill = false), type.label, tones.overInk2)
                 if (desk.isFavorite(card)) Drawing(Icon.STAR_ON, size = 13.dp, color = tones.overInk2)
                 if (settings[All.Banner.groupName]) GroupName(hub.lineup.collectAsState().value?.scope.orEmpty())
                 val tuning = s.tuning
@@ -103,7 +103,8 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
                 if (looks) Words("OK to watch, Back to stay", Modifier.padding(start = space.s4), type.small, tones.overInk2)
             }
             // Without listings the channel itself is what is on, and that nobody knows more is said quietly.
-            Words(said.title.ifEmpty { card.title }, style = type.display, color = tones.overInk)
+            val name = said.title.ifEmpty { card.title }
+            Words(name, style = if (name.length > LONG) type.title else type.display, color = tones.overInk, lines = if (name.length > LONG) 2 else 1)
             if (said.title.isEmpty() && card.kind != "event") Words("No listings", Modifier.padding(top = space.s4), type.body, tones.overInk2)
             if (said.to > said.from) {
                 Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
@@ -129,6 +130,12 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
         }
     }
 }
+
+/** Letters of a title that is too long for the large ones. */
+private const val LONG = 34
+
+/** Which channel carries a game, because its name is the title already. */
+private fun feedOf(s: TunerState, card: Card): String = s.session?.takeIf { it.key == card.key }?.let { on -> on.variants.firstOrNull { it.source == on.source } ?: on.variants.firstOrNull() }?.label?.ifEmpty { null } ?: card.sub
 
 /** After a change: which channel one key leads back to, for as long as the banner is there. */
 @Composable

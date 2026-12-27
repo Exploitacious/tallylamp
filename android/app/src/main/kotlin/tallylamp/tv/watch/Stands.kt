@@ -81,7 +81,10 @@ private fun Free(cards: List<Card>) {
     }
 }
 
-/** It does not play: the last picture dims, one sentence, and at most two buttons. When somebody took the line, those are to watch along and to take it back. */
+/**
+ * It does not play: the last picture dims, one sentence, and at most two buttons. When somebody took the line, those are to watch along and to take it back. A channel that does not come is one among others, so
+ * the arrows go on from it, and what they do stands under the button.
+ */
 @Composable
 internal fun TroubleOf(s: TunerState) {
     val tv = LocalTv.current
@@ -92,7 +95,13 @@ internal fun TroubleOf(s: TunerState) {
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
         // On glass, because the picture under it may be a bright one.
         Box(Modifier.background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(look.space.s24)) {
-            Trouble(t.say, (first + Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) }).take(2), title = t.resume?.title.orEmpty())
+            val channel = t.resume?.kind.let { it == "channel" || it == "event" }
+            val hint = when {
+                !channel || first.size > 1 -> ""
+                t.again -> "It is tried again by itself. Up and Down go on to other channels."
+                else -> "Up and Down go on to other channels."
+            }
+            Trouble(t.say, (if (channel && first.isNotEmpty()) first else first + Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) }).take(2), title = t.resume?.title.orEmpty(), hint = hint)
         }
     }
 }

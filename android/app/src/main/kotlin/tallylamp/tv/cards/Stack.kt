@@ -108,7 +108,8 @@ object StackSpace {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Stack(page: Page, rows: List<StackRow>, stage: (@Composable () -> Unit)? = null, state: LazyListState = rememberLazyListState(), head: @Composable () -> Unit) {
+fun Stack(page: Page, named: List<StackRow>, stage: (@Composable () -> Unit)? = null, state: LazyListState = rememberLazyListState(), head: @Composable () -> Unit) {
+    val rows = named.distinctBy { it.id } // two of one name would end the app, and a house may give them
     val space = look.space
     val memory = LocalFocusMemory.current
     val density = LocalDensity.current

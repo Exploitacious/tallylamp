@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import tallylamp.core.house.AppNews
+import tallylamp.core.house.Good
 import tallylamp.core.house.HouseClient
 import tallylamp.core.house.NotThatApp
 import tallylamp.core.house.fetchApp
@@ -64,7 +65,8 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
         if (work?.isActive == true) return
         // The house says the same with every hello. What somebody is in the middle of with that version goes on.
         val s = now.value
-        if (news is AppNews.Newer && s !is State.None && s !is State.Offered && app?.versionCode == news.app.versionCode) return
+        // The same offer, and not only the same version: when the file was put in anew it has another hash, and what is fetched by the old one is refused for ever.
+        if (news is AppNews.Newer && s !is State.None && s !is State.Offered && app == news.app) return
         now.value = if (news is AppNews.Newer) State.Offered(news.app, news.must) else State.None
     }
 
@@ -85,21 +87,58 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
             now.value = State.NotAllowed(app)
             return
         }
-        work = scope.launch {
-            now.value = State.Fetching(app, 0f)
-            try {
-                val file = fetch(house, house.app, app)
-                context.tv.run { knows(known.copy(updating = app.versionCode)) }
-                now.value = State.Installing(app)
-                install(file)
-            } catch (e: NotThatApp) {
-                Log.w(TAG, "the app the house gave is not what it said: ${e.message}")
-                now.value = State.Failed(app, "What came was not the whole app. Try again.")
-            } catch (e: IOException) {
-                Log.w(TAG, "the update did not come", e)
-                now.value = State.Failed(app, "The update could not be fetched. Try again in a moment.")
-            }
+        forgetAsked()
+        work = scope.launch { brings(house, app, again = true) }
+    }
+
+    /** [again]: when what came is not what was offered, the house is asked once what it offers by now. */
+    private suspend fun brings(house: HouseClient, app: AppOffer, again: Boolean) {
+        now.value = State.Fetching(app, 0f)
+        try {
+            val file = fetch(house, house.app, app)
+            context.tv.run { knows(known.copy(updating = app.versionCode)) }
+            now.value = State.Installing(app)
+            install(file)
+        } catch (e: NotThatApp) {
+            Log.w(TAG, "the app the house gave is not what it said: ${e.message}")
+            val other = if (again) ((house.boot() as? Good)?.value?.let { AppNews.of(it, BuildConfig.VERSION_CODE.toLong()) } as? AppNews.Newer)?.app?.takeIf { it != app } else null
+            if (other != null) return brings(house, other, again = false)
+            now.value = State.Failed(app, "What came was not the whole app. Try again.")
+        } catch (e: IOException) {
+            Log.w(TAG, "the update did not come", e)
+            now.value = State.Failed(app, "The update could not be fetched. Try again in a moment.")
+        } catch (e: IllegalStateException) { // too many are begun already, or the box has let go of this one
+            refused(app, e)
+        } catch (e: SecurityException) { // whoever runs this box does not want apps put in
+            refused(app, e)
         }
+    }
+
+    private fun refused(app: AppOffer, e: Exception) {
+        Log.w(TAG, "the box did not take the update", e)
+        now.value = State.Failed(app, "This box did not take it. Try again.")
+    }
+
+    /** The one the box asks about, or asked about. */
+    private var asked: Int? = null
+
+    /** What the box was given before is not wanted any more, whatever became of its question. */
+    private fun forgetAsked() {
+        val id = asked ?: return
+        asked = null
+        try {
+            context.packageManager.packageInstaller.abandonSession(id)
+        } catch (e: SecurityException) {
+            Log.i(TAG, "the last update is gone already", e)
+        }
+    }
+
+    /** Somebody is back in the app, and the box had asked whether to put it in: they pressed Home there, and nobody will ever answer. So it is offered again. */
+    internal fun inFront() {
+        val s = now.value as? State.Installing ?: return
+        if (work?.isActive == true) return
+        forgetAsked()
+        now.value = State.Offered(s.app, tooOld)
     }
 
     /** Where the box is told that this app may put in others. False when the box has no page for that. */
@@ -121,10 +160,16 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
+        withContext(Dispatchers.Main) { asked = id } // from here on it is there, and goes when it comes to nothing
         installer.openSession(id).use { session ->
-            session.openWrite("app", 0, file.length()).use { out ->
-                file.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
+            try {
+                session.openWrite("app", 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+            } catch (e: IOException) { // a full disk: half an app stays there for days otherwise
+                session.abandon()
+                throw e
             }
             val done = PendingIntent.getBroadcast(
                 context, id, Intent(DONE).setPackage(context.packageName),
@@ -141,7 +186,7 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
     }
 
     private fun came(i: Intent) {
-        val app = app ?: return
+        val app = (now.value as? State.Installing)?.app ?: return // of one that was given up, nobody wants to hear
         when (val status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val asks = IntentCompat.getParcelableExtra(i, Intent.EXTRA_INTENT, Intent::class.java)
