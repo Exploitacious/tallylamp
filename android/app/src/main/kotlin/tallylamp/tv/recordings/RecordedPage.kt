@@ -1,5 +1,7 @@
 package tallylamp.tv.recordings
 
+import tallylamp.tv.kit.Answer
+import tallylamp.tv.cards.Holder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,8 +60,11 @@ fun RecordedPage(id: String) {
         Row(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX - look.space.s32 + look.space.s12, end = look.space.gutterX), Arrangement.spacedBy(look.space.s24)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (show == null) {
-                    if (keeping.all == null) Waiting() else {
-                        Empty("Series not found", "It is no longer recorded, and no episodes are saved.", icon = Icon.LOOP)
+                    if (keeping.all == null) {
+                        Holder()
+                        Waiting()
+                    } else {
+                        Empty("Series not found", "It is no longer recorded, and no episodes are saved.", icon = Icon.LOOP, answer = Answer("Recordings", icon = Icon.RECORD) { tv.open(Page.Recordings) })
                         LaunchedEffect(Unit) { looked = null }
                     }
                     return@Column

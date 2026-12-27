@@ -83,8 +83,14 @@ class ProgramsDesk(private val desk: GuideDesk) {
                     days = all
                     roll.size(all.all.size, roll.full)
                     roll.open(all.at(room.clock.now()))
+                    // With nothing to choose among, the ring stays on the channel.
+                    if (all.all.isEmpty() && desk.on == On.PROGRAMS) desk.fromPrograms()
                 }
-                is Failed -> desk.tv.notices.say(it.say, Notices.Kind.WARN)
+                is Failed -> {
+                    desk.tv.notices.say(it.say, Notices.Kind.WARN)
+                    had = null // and they are asked for again the next time
+                    if (desk.on == On.PROGRAMS) desk.fromPrograms()
+                }
             }
             drawn.again()
         }

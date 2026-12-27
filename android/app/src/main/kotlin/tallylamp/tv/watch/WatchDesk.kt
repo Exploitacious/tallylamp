@@ -717,7 +717,12 @@ class WatchDesk(private val tv: Tv) {
             MenuButton.ELSEWHERE -> tv.outside.asksHere()
             MenuButton.PRIVATE -> hub?.togglePrivate()
             MenuButton.SCREENS -> sheet(WatchSheet.SCREENS)
-            MenuButton.FACTS -> tv.settings.choose(All.About.facts, !settings[All.About.facts])
+            // They hide while the bar is up, so turning them on takes the bar away: what was asked for is seen at once.
+            MenuButton.FACTS -> {
+                val on = !settings[All.About.facts]
+                tv.settings.choose(All.About.facts, on)
+                if (on) gone()
+            }
             MenuButton.RECORDINGS -> tv.open(Page.Recordings)
             MenuButton.MOVIES -> tv.open(Page.Movies)
             MenuButton.SHOWS -> tv.open(Page.Shows)
