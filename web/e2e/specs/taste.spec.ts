@@ -50,7 +50,7 @@ test('a wall says what it left out, and “Show all languages” brings it', asy
   await main.getByRole('button', { name: 'Show all languages' }).first().click();
   await expect(ferry).toBeVisible();
   await expect(main.getByText('Nothing is left out here.')).toBeVisible();
-  await main.getByRole('button', { name: 'Preferred audio only' }).click();
+  await main.getByRole('button', { name: 'Only spoken in my languages' }).click();
   await expect(main.getByText('1 left out: not spoken in English')).toBeVisible();
   await expect(ferry).toHaveCount(0);
 });
