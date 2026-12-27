@@ -20,7 +20,7 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	s := p.of(who, id)
 	if s == nil {
 		p.mu.Lock()
-		quiet := p.hush(id)
+		quiet := p.hush(id) || p.replacing
 		p.mu.Unlock()
 		reply := api.BeatReply{Stopped: p.whyStopped(who.Screen, id)}
 		if quiet || who.Private {
@@ -65,7 +65,7 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	settled := s.state != b.State || b.Act != "" // pausing, resuming, going somewhere and ending are worth keeping at once
 	s.state = b.State
 	it, x := s.item, s.playing()
-	reader, src, let, private := s.reader, s.src, s.entitled(), s.private
+	reader, src, let, private := s.reader, s.src, s.entitled(), s.private || s.void
 	p.mu.Unlock()
 
 	// The evening's cartoons end, and a small child is still sitting there.
@@ -137,7 +137,7 @@ func (p *Player) heardOf(s *session, sent bool) {
 // save (place.go). now says a change just happened that must not be lost.
 func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 	p.mu.Lock()
-	if s.private {
+	if s.private || s.void {
 		p.mu.Unlock()
 		return nil
 	}
@@ -228,7 +228,7 @@ func (p *Player) finish(s *session, why string) {
 	s.ended = true
 	delete(p.sessions, s.id)
 	delete(p.tokens, s.token)
-	w, it, open, private := s.run, s.item, s.open && s.err == nil && s.trouble == nil, s.private
+	w, it, open, private := s.run, s.item, s.open && s.err == nil && s.trouble == nil, s.private || s.void
 	if private {
 		p.hushed[s.id] = time.Now()
 	}

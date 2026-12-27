@@ -89,8 +89,10 @@ type Player struct {
 	toldRoom map[string]bool               // screens that have read that the disk is nearly full
 	stills   map[string]context.CancelFunc // the "Still watching?" that is open on a screen
 	paceRead sync.Once
-	kept     keeping
-	closed   bool
+	// replacing: a file is being put in place of everything people decided (replace.go).
+	replacing bool
+	kept      keeping
+	closed    bool
 }
 
 // New makes a player. Run has to be running for it to notice anything by itself.
@@ -202,6 +204,7 @@ type session struct {
 	fetched  time.Time    // when media last went out to the other app
 	checked  time.Time    // when it was last looked whether whoever asked is still there
 	offered  []api.Target // what it was told comes before and after (stretch.go)
+	void     bool         // a file replaces the household it belongs to: nothing of it is written (replace.go)
 }
 
 // playing needs Player.mu. It is the source the session settled on.
@@ -477,6 +480,7 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	s.ctx, s.cancel = context.WithCancel(p.ctx)
 
 	p.mu.Lock()
+	s.void = p.replacing
 	stays := p.stays(s, req.Beside, req.Replace)
 	// What takes the small picture's place is the small one, whether or not it says what it stands beside.
 	if o := p.sessions[req.Replace]; o != nil && o.who.Screen == who.Screen && o.guest && len(stays) > 0 {
