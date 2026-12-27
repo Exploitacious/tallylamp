@@ -39,22 +39,13 @@ export const mustSays =
   'Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording.';
 
 /**
- * The sizes the player offers by name, in percent of the normal one. Settings, here and in the TV app, steps from 50 to 250 by 25.
+ * The size of subtitles, in percent of the normal one: one stepper in Settings and in the player, with the steps of the TV app
+ * (android settings/All.kt). A size set elsewhere, in between, is shown as it is and moves to a step only when it is pressed.
  */
-export const subtitleSizes = [
-  { percent: 75, name: 'Small' },
-  { percent: 100, name: 'Normal' },
-  { percent: 130, name: 'Large' },
-  { percent: 170, name: 'Larger' },
-  { percent: 220, name: 'Huge' },
-] as const;
-
-/**
- * Which of them the player marks for a size: the nearest. Settings or another app may have set one in between; it is drawn
- * as it is and stays so until somebody presses, so looking at it changes nothing.
- */
-export const subtitleStep = (percent: number): number =>
-  subtitleSizes.reduce(
-    (best, s, i) => (Math.abs(s.percent - percent) < Math.abs(subtitleSizes[best]!.percent - percent) ? i : best),
-    0,
-  );
+export const subtitleSizeStepper = {
+  label: 'Subtitle size',
+  min: 50,
+  max: 250,
+  step: 25,
+  words: (percent: number) => `${percent}%`,
+};

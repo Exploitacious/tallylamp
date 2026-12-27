@@ -1,5 +1,5 @@
 /**
- * A robot walks the app. It opens every route and every page of Settings on a desk, a phone and a TV, as a grown-up and as a
+ * A robot walks the app. It opens every route and every page of Settings on a desk, a phone, a tablet and a TV, as a grown-up and as a
  * child, in both themes; then it presses around at random. lib/walk.ts has what it looks for.
  *
  *   WALK_SEED=3,4 WALK_SECONDS=120 npx playwright test specs/walk.spec.ts -g random
@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import { root } from '../lib/paths.ts';
+import { waitForPicture } from '../lib/picture.ts';
 import { accounts } from '../lib/stack.ts';
 import {
   type House,
@@ -142,31 +143,6 @@ test('the robot sees what it is looking for', async ({ browser }) => {
   await context.close();
 });
 
-test('the robot lets the panel of picture facts lie over a page on a phone, and nothing else', async ({ browser }) => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const button = (name: string, left: number, top: number) =>
-    `<button style="position:absolute;left:${left}px;top:${top}px;width:100px;height:40px">${name}</button>`;
-  // What comes later lies on top: the panel over a button of the page, and a button of the page over the panel.
-  await page.setContent(`<main>
-    ${button('Title', 0, 0)}<div class="facts">${button('Panel on top', 50, 20)}</div>
-    <div class="facts">${button('Panel below', 0, 200)}</div>${button('Over it', 50, 220)}
-  </main>`);
-  const found = async (width: number) => {
-    await page.setViewportSize({ width, height: 600 });
-    const watch = new Watch(page, width);
-    await watch.layout();
-    return [...watch.problems].sort();
-  };
-  const onPhone = await found(400);
-  expect(onPhone).toHaveLength(1);
-  expect(onPhone[0]).toContain('Panel below');
-  const onDesk = await found(1440);
-  expect(onDesk).toHaveLength(2);
-  expect(onDesk.join(' ')).toContain('Panel on top');
-  await context.close();
-});
-
 /** Opens one page and looks at all of it, a window at a time. */
 async function look(screen: Screen, url: string) {
   const { page, watch } = screen;
@@ -212,6 +188,27 @@ for (const size of Object.keys(SIZES) as Size[])
       expect(problems).toEqual([]);
     });
 
+// The player with its statistics open is at no address of its own, so the walk above never measures it.
+for (const size of ['phone', 'tablet'] as const)
+  test(`playback statistics have a place of their own on a ${size} held upright`, async ({ browser, house }) => {
+    const screen = await openScreen(browser, house, size, accounts.profile, 'dark');
+    const { page, watch } = screen;
+    try {
+      await page.goto(`${house.server.url}/watch/${encodeURIComponent(house.channel)}`);
+      const stats = page.locator('aside:has(dl)');
+      await waitForPicture(page);
+      await page.keyboard.press('i');
+      await expect(stats).toBeVisible();
+      await watch.all();
+      expect([...watch.problems]).toEqual([]);
+      // The title leads to the channel, and Quality opens: a press gets to each.
+      await page.locator('a.titles').click({ trial: true, timeout: 5_000 });
+      await page.getByRole('button', { name: /quality/i }).click({ trial: true, timeout: 5_000 });
+    } finally {
+      await screen.close();
+    }
+  });
+
 test('the door: signing in and saying who is watching, on every size', async ({ browser, house }) => {
   test.setTimeout(300_000);
   const problems: string[] = [];
@@ -242,8 +239,9 @@ const seconds = Number(process.env.WALK_SECONDS ?? 60);
 for (const seed of seeds)
   test(`presses at random, seed ${seed}`, async ({ browser }, testInfo) => {
     test.setTimeout((seconds + 600) * 1_000);
-    const size = (['desk', 'phone', 'tv'] as const)[seed % 3]!;
-    const who = seed % 4 === 0 ? KID : accounts.profile;
+    // Seeds 1 to 3, which CI walks, are a phone, a TV and a desk; 4 to 7 are the same sizes again for the child.
+    const size = (['tablet', 'phone', 'tv', 'desk'] as const)[seed % 4]!;
+    const who = Math.floor(seed / 4) % 2 ? KID : accounts.profile;
     const theme = seed % 5 === 0 ? 'light' : 'dark';
     const steps = testInfo.outputPath('steps.jsonl');
     await appendFile(steps, `${JSON.stringify({ seed, size, who, theme })}\n`);

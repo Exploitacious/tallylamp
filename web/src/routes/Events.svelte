@@ -50,7 +50,9 @@
     ...(given?.sports ?? []).map((s) => ({ value: s.id, label: s.name, count: s.count })),
   ]);
 
-  // Columns as wide as a team's name needs, as many as there is room for.
+  // Columns as wide as a team's name needs, as many as there is room for. A name has two lines: with long ones among
+  // those shown a column is wider, and there are fewer of them.
+  const long = $derived(events.some((e) => Math.max(e.home?.name.length ?? 0, e.away?.name.length ?? 0) > 24));
   let width = $state(0);
   onMount(() => {
     const el = document.querySelector('main');
@@ -59,7 +61,8 @@
     watch.observe(el);
     return () => watch.disconnect();
   });
-  const most = $derived(Math.max(1, Math.floor((width - 3) / (look.tv ? 17 : 15))));
+  const least = $derived(look.tv ? (long ? 20 : 17) : long ? 16 : 15); // rem
+  const most = $derived(Math.max(1, Math.floor((width - 3) / least)));
   const wide = $derived(most >= 2);
   const fresh = $derived(when === 'undated' ? events.filter((e) => !e.stale) : events);
   const old = $derived(when === 'undated' ? events.filter((e) => e.stale) : []);

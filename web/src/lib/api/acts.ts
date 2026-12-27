@@ -127,7 +127,8 @@ export function removeList(list: T.Scope): void {
 /**
  * Preferences are saved one after another for each profile, and only what was chosen, which the server lays over the rest.
  * So an answer can never put back an older choice: what is chosen while a save is on its way goes with the next one, and
- * stays on screen over whatever any answer says until the server has it.
+ * stays on screen over whatever any answer says until the server has it. Only a page that is left sends two beside each other
+ * (`leaving`): each save says which press it came from, so that the server can tell the older one whichever gets there first.
  */
 interface Queue {
   /** Chosen and not yet sent. */
@@ -136,9 +137,15 @@ interface Queue {
   sent: Partial<T.Prefs>;
   /** What the server has for everything above: where a refused choice goes back to. */
   had: Partial<T.Prefs>;
+  /** The number of the latest press among what was chosen. */
+  press: number;
   done: Promise<boolean>;
 }
 const queues = new Map<string, Queue>();
+
+/** Ever growing on this device, also from one load of the page to the next and from tab to tab: the time, never twice. */
+let lastPress = 0;
+const nextPress = () => (lastPress = Math.max(Date.now(), lastPress + 1));
 
 /** Whose lists and pages change with which preference. How things look changes none of them. */
 const PAGES = /lang|follow|without|home|pict|sound|subtitles\b|When/i;
@@ -148,10 +155,11 @@ const GUIDE = /favsFirst|groups|watchedFrom/;
 export function setPrefs(change: Partial<T.Prefs>): Promise<boolean> {
   const who = session.profile?.id ?? '';
   const waiting = queues.get(who);
-  const q = waiting ?? { unsent: {}, sent: {}, had: {}, done: Promise.resolve(true) };
+  const q = waiting ?? { unsent: {}, sent: {}, had: {}, press: 0, done: Promise.resolve(true) };
   for (const k of Object.keys(change) as (keyof T.Prefs)[])
     if (!(k in q.had)) Object.assign(q.had, { [k]: session.prefs[k] });
   Object.assign(q.unsent, change);
+  q.press = nextPress();
   show({ ...session.prefs, ...change });
   if (!waiting) {
     queues.set(who, q);
@@ -186,7 +194,8 @@ async function drain(who: string, q: Queue): Promise<boolean> {
     q.unsent = {};
     const keys = Object.keys(q.sent) as (keyof T.Prefs)[];
     try {
-      const saved = await later.savePrefs(q.sent, { keepalive: true });
+      const body = { ...q.sent, press: q.press };
+      const saved = await later.savePrefs(body, { keepalive: true });
       q.sent = {};
       for (const k of keys)
         if (k in q.unsent) Object.assign(q.had, { [k]: saved[k] });
@@ -226,7 +235,8 @@ export async function prefsSaved(): Promise<void> {
 function leaving(): void {
   const q = queues.get(session.profile?.id ?? '');
   if (!q || !Object.keys(q.unsent).length) return;
-  later.savePrefs(q.unsent, { keepalive: true }).catch((err: unknown) => notices.fail(err));
+  const body = { ...q.unsent, press: q.press };
+  later.savePrefs(body, { keepalive: true }).catch((err: unknown) => notices.fail(err));
   q.sent = { ...q.sent, ...q.unsent };
   q.unsent = {};
 }

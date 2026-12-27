@@ -17,19 +17,22 @@
   const uid = $props.id();
   /** To the next whole step, so a value from elsewhere falls into line. */
   function by(dir: 1 | -1) {
+    // The button that is off can still be pressed: a value past an end does not come back by it.
+    if (dir > 0 ? value >= max : value <= min) return;
     const next = dir > 0 ? Math.floor(value / step + 1) * step : Math.ceil(value / step - 1) * step;
     const to = Math.min(max, Math.max(min, next));
     if (to !== value) onchange?.(to);
   }
 </script>
 
+<!-- At an end a button says that it is off and keeps the focus: one that is disabled drops it, and a remote is nowhere. -->
 <Row {label} {note} {uid}>
   <span class="stepper" role="group" aria-labelledby="{uid}-l" aria-describedby={note ? `${uid}-n` : undefined}>
-    <button type="button" aria-label="Less: {label}" disabled={value <= min} onclick={() => by(-1)}>
+    <button type="button" aria-label="Less: {label}" aria-disabled={value <= min} onclick={() => by(-1)}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
     </button>
     <output class="t-value num" aria-live="polite">{words(value)}</output>
-    <button type="button" aria-label="More: {label}" disabled={value >= max} onclick={() => by(1)}>
+    <button type="button" aria-label="More: {label}" aria-disabled={value >= max} onclick={() => by(1)}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg>
     </button>
   </span>
@@ -52,7 +55,7 @@
     border-radius: var(--round);
     background: var(--glass-2);
   }
-  button:disabled {
+  button[aria-disabled='true'] {
     opacity: 0.4;
     cursor: default;
   }
@@ -72,7 +75,7 @@
     overflow-wrap: anywhere;
   }
   @media (hover: hover) {
-    button:not(:disabled):hover {
+    button:not([aria-disabled='true']):hover {
       background: var(--glass-3);
     }
   }

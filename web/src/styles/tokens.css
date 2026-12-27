@@ -380,6 +380,9 @@
 @media (max-width: 959px) {
   [data-tv] {
     font-size: 1rem;
+    --gutter: var(--s16);
+    /* The places take a line of their own there (frame/Bar.svelte), and what stands still below the bar has to know. */
+    --bar: 6.5rem;
   }
 }
 

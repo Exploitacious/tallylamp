@@ -19,6 +19,16 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - In the web app the repeating rule of the Library is called "Set a weekly schedule", says that it repeats before anything is entered, and saves with "Save schedule"; on a phone a sheet's main button has twice the room of Cancel.
 - A page of the web app says that there is nothing only after the server has said so: not from what the device kept from before, not for a list still on its way, and not for one sport or one language alone. It offers the other channels, languages or sports instead.
 - Movies or shows too few for a shelf are shown all the same, in the web app and the TV app, where the page said there were none.
+- A value that is past an end of a stepper stays as it is when the button that is off is pressed.
+- The design notes say where the playback statistics stand on an upright screen and how the events board treats long names.
+- The browser test of the playback statistics says what lies over the title within seconds, where it ran into its time limit.
+- TV mode in a window as narrow as a phone keeps its top bar within the window: the places take a line of their own.
+- Events: a long team name takes a second line on the board instead of being cut, and a TV with long names among those shown has wider columns and fewer of them.
+- On a phone or a tablet held upright the playback statistics stand under the player's buttons, where they lay over the program's title and the buttons. The walking robot of the browser tests walks a tablet too.
+- Subtitle size is a percentage from 50 to 250 in steps of 25 in the player too, with the same stepper as in Settings (the player offered five fixed sizes). A size set elsewhere is shown as it is until you change it, and at either end the button keeps the focus.
+- A preference changed twice keeps the later choice, also when a reload sends the two saves beside each other and the older one reaches the server last.
+- With Data saver, or with 720p or 480p chosen, a converted movie never takes more than its original. One just over 3.5 Mbps could be sent at up to 4.5.
+- The web app's tests of the PIN pad and of Home no longer ask anything of localhost:3000.
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
 - A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.
