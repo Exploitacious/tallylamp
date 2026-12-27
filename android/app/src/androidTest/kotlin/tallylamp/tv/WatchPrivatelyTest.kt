@@ -78,7 +78,7 @@ class WatchPrivatelyTest {
         Evening.watch(b)
         assertTrue(state.private)
         Hands.onMain { tv.open(Page.Settings("PEOPLE")) }
-        Hands.focusOn("People and locks")
+        Hands.focusOn(tallylamp.core.settings.Group.PEOPLE.label)
         Hands.press(KEYCODE_DPAD_RIGHT)
         Hands.walk(KEYCODE_DPAD_DOWN, "Watch privately", 20)
         Hands.shot("q05-in-the-settings")

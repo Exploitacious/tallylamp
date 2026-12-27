@@ -193,7 +193,7 @@ class GroupsOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.eventually("the house has it") { phone { channel(c.key) }.guide?.why == "chosen" }
         menu("Program guide source")
-        Hands.sees("as somebody chose")
+        Hands.sees("chosen by hand")
         Hands.walkTo("Provider's guide only")
         press(KEYCODE_DPAD_CENTER)
         Hands.eventually("none beside it") { phone { channel(c.key) }.guide.let { it == null || it.guide.isEmpty() } }
@@ -205,7 +205,7 @@ class GroupsOnTvTest {
         panel("fail?source=guide&mode=refuse")
         menu("Program guides")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("reads its lists and guides again")
+        Hands.sees("Refreshing channels and guides")
         panel("fail?source=guide&mode=off")
     }
 
@@ -230,13 +230,13 @@ class GroupsOnTvTest {
         Hands.focusOn(Group.CHANNELS.label)
         press(KEYCODE_DPAD_RIGHT)
         Hands.picture("groups-07-settings")
-        Hands.walkTo("Numbers as the provider has them")
+        Hands.walkTo("Use the provider's channel numbers")
         press(KEYCODE_DPAD_CENTER)
         Hands.eventually("the house has the provider's numbers") { phone { houseSettings() }.numbers == "provider" }
         Hands.picture("groups-08-numbers")
         press(KEYCODE_DPAD_CENTER)
         Hands.eventually("and its own again") { phone { houseSettings() }.numbers.isEmpty() }
-        Hands.walkTo("Bring favorites from another app")
+        Hands.walkTo("Import favorites from another app")
         Hands.sees("Code for a phone")
         Hands.picture("groups-09-bring")
         press(KEYCODE_DPAD_CENTER)

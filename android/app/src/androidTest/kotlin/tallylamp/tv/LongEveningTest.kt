@@ -215,7 +215,7 @@ class LongEveningTest {
         Hands.until("a day back") { guide.grid.cursor.moment < now() - 20 * HOUR }
         val p = Hands.onMain { guide.grid.here.program!! }
         menu()
-        Hands.focusOn("Watch from the start")
+        Hands.focusOn("Watch from beginning")
         Hands.shot("long-11-from-yesterday")
         press(KEYCODE_DPAD_DOWN)
         Hands.focusOn("Save as a recording")
@@ -224,7 +224,7 @@ class LongEveningTest {
         Hands.eventually("the house fetches it from the archive") { runBlocking { (Evening.phone.recordings() as Good).value }.any { it.channel == c.key && it.start <= p.start && it.stop >= p.stop } }
         Hands.shot("long-11-kept")
         menu()
-        Hands.focusOn("Watch from the start")
+        Hands.focusOn("Watch from beginning")
         ok()
         at(Page.Watching)
         Hands.until("it plays from its start", 60_000) { state.phase == Phase.PLAYING && state.session?.key == c.key && state.target?.start == p.start }
@@ -347,7 +347,7 @@ class LongEveningTest {
         Hands.onMain { tallylamp.tv.cards.Acts(tv, hub).menu(a.copy(on = hub.lineup.value!![a.key]!!.on)) }
         Hands.focusOn("Watch")
         val there = lines()
-        assertTrue("a channel can be kept, put in lists and started with from a search too: $there", listOf("favorites", "Record", Menus.SCHEDULE, "Add to list", "Channel feeds", "Set as startup channel", "Hide this channel").all { l -> there.any { l in it } })
+        assertTrue("a channel can be kept, put in lists and started with from a search too: $there", listOf("favorites", "Record", Menus.SCHEDULE, "Add to list", "Channel feeds", "Set as startup channel", "Hide channel").all { l -> there.any { l in it } })
         while (Menus.SCHEDULE !in Hands.focused) press(KEYCODE_DPAD_UP)
         ok()
         Hands.until("what is on has the ring") { "On now," in Hands.focused }

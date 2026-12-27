@@ -100,7 +100,7 @@ class WordsOnTvTest {
         walkTo("Off", KEYCODE_DPAD_UP)
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("off") { said.isEmpty() }
-        walkTo("Always show captions")
+        walkTo(tallylamp.core.settings.All.Picture.captions.label)
         Hands.press(KEYCODE_DPAD_CENTER)
         Evening.shut()
         assertEquals("a word about this channel holds for it", "", said)

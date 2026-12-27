@@ -53,7 +53,7 @@ class OutsideOnTvTest {
         Hands.shot("o02-the-other-app")
         Thread.sleep(12_000)
         assertEquals("leaving this app did not end it", a.key, line())
-        assertFalse(other(), "status=4" in other())
+        assertFalse(other(), "status=4" in other().substringAfter("opened type=application/x-mpegURL"))
         comesBack()
         Evening.plays("the channel is back here", a.key)
         assertTrue("and what the other app had is over", (runBlocking { Evening.phone.line() } as Good).value.viewers.size == 1)

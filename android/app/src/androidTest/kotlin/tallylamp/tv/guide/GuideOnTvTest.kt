@@ -265,7 +265,7 @@ class GuideOnTvTest {
         press(KEYCODE_MEDIA_RECORD)
         // The record key asks the same here as over the picture, and another time is the form of the page of recordings, filled in.
         Hands.sees("Record series")
-        Hands.walkTo("Other times")
+        Hands.walkTo("Custom schedule")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Schedule a recording")
         Hands.sees("Duration")

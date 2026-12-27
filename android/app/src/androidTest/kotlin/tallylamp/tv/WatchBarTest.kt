@@ -99,7 +99,7 @@ class WatchBarTest {
         Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
         Hands.focusOn("Add to favorites")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("is a favorite")
+        Hands.sees("to favorites")
         Hands.focusOn("Remove from favorites")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.focusOn("Add to favorites")

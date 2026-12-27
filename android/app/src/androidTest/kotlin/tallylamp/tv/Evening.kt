@@ -1,5 +1,6 @@
 package tallylamp.tv
 
+import tallylamp.core.pages.Page
 import android.content.Context
 import android.content.Intent
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
@@ -43,10 +44,14 @@ object Evening {
         Hands.until("the app is in front") { tv.isShown }
         Hands.onMain { if (tv.hub.value?.address != address) tv.belongsTo(address) } // the app knows the usual port, and several evenings can go on at once
         if (Hands.onMain { tv.hub.value?.boot?.value?.profile } == null) {
-            Hands.sees("Pair this TV")
-            val code = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
-            runBlocking { phone.approve(code.replace(" ", "")).let { assertTrue("$code: $it, on ${Hands.words}", it is Good) } }
+            // A test that failed here has left the TV let in with nobody on it, and the next one goes on from there.
+            if (!Hands.onMain { tv.pages.top == Page.People }) {
+                Hands.sees("Pair this TV")
+                val code = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
+                runBlocking { phone.approve(code.replace(" ", "")).let { assertTrue("$code: $it, on ${Hands.words}", it is Good) } }
+            }
             Hands.sees("Who's watching?")
+            Hands.focusOn("Sam")
             Hands.press(KEYCODE_DPAD_CENTER)
         }
         Hands.until("somebody is here, and the list the arrows go through") { hub.boot.value?.profile != null && hub.lineup.value != null }

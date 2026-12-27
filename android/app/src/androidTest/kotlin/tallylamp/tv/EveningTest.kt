@@ -68,6 +68,7 @@ class EveningTest {
         seen("Pair this TV")
         Hands.shot("02-code")
         // OK by mistake leads to another address, and Back to a code again.
+        Hands.focusOn("Change server")
         Hands.press(KEYCODE_DPAD_CENTER)
         seen("Connect to your Tallylamp server")
         Hands.press(KEYCODE_BACK)

@@ -169,7 +169,7 @@ class TogetherTest {
         Hands.onMain { tv.open(Page.Settings(Group.HOUSE.name)) }
         Hands.sees("Settings are locked")
         types("1357")
-        Hands.sees("The line")
+        Hands.sees("Provider connection")
         Hands.press(KEYCODE_DPAD_RIGHT)
         Hands.walkTo("OpenSubtitles")
         runBlocking { Evening.hub.client.lockAgain() } // as after ten minutes

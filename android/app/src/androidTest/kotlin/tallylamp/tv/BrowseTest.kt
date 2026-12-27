@@ -754,12 +754,12 @@ class BrowseTest {
     fun whatWasHeldBackIsShownWhenSomebodyAsksAndVoiceCanComeFirst() {
         val words = listOf("noticias", "le ", "der", "canal", "arte", "la ").first { w -> house.ask { search(w.trim()) }.hidden > 0 }.trim()
         page(Page.Search(words), "Clear")
-        Hands.until("the answers") { "held back" in Hands.words || "Coming up" in Hands.words || "Movies" in Hands.words }
+        Hands.until("the answers") { "hidden: other languages" in Hands.words || "Coming up" in Hands.words || "Movies" in Hands.words }
         Hands.walk(KEYCODE_DPAD_DOWN, "Show all results", most = 25)
         Hands.shot("search-11-held-back")
         val shown = house.ask { search(words) }.groups.sumOf { it.total }
         ok()
-        Hands.until("all of it") { "held back" !in Hands.words }
+        Hands.until("all of it") { "hidden: other languages" !in Hands.words }
         assertTrue("the house has more to say", house.ask { search(words, all = true) }.groups.sumOf { it.total } > shown)
 
         val ear = Somebody()

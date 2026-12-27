@@ -203,7 +203,7 @@ class PicturesOnTvTest {
 
         Hands.press(KEYCODE_BACK)
         Hands.until("Back again: that one alone") { tv.pages.top == Page.Watching && !desk.several && state.session?.id == third }
-        Hands.sees("The other pictures are closed")
+        Hands.sees("Closed the other pictures")
         Hands.shot("p28-one-again")
         Hands.eventually("the house has let them go, and the line with them") { line() == null }
     }
@@ -220,7 +220,7 @@ class PicturesOnTvTest {
         Hands.sees("Same as last time")
         Hands.shot("p30-as-last-time")
         Hands.press(KEYCODE_DPAD_DOWN)
-        ringOn("As last time")
+        ringOn("Same as last time")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("all of them", 90_000) { desk.all.size == 3 && desk.all.all(::plays) }
         assertEquals(a.key, state.session?.key)
@@ -241,9 +241,9 @@ class PicturesOnTvTest {
         Hands.onMain { tv.open(Page.Title(films[0].key)) }
         Hands.sees(films[0].title)
         Hands.onMain { tallylamp.tv.cards.Acts(tv, Evening.hub).menu(films[0]) }
-        Hands.sees("Put it beside what is on")
+        Hands.sees("Add to multiview")
         Hands.shot("p40-in-the-menu")
-        Hands.walk(KEYCODE_DPAD_DOWN, "Put it beside what is on")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Add to multiview")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("small, over what is on") { tv.pages.top == Page.Watching && desk.small?.let(::plays) == true }
         // The other way round: a movie is on, nobody has the line, and a channel can come in beside it.
@@ -254,7 +254,7 @@ class PicturesOnTvTest {
         Hands.until("a channel may come in") { desk.offers?.free == true && desk.can(b) != null }
         button("corner")
         Hands.sees("Channels")
-        Hands.sees("one channel can come in")
+        Hands.sees("You can add one more live channel.")
         Hands.shot("p41-a-channel-may-come-in")
         Hands.onMain {
             tv.sheets.clear()
