@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Nothing is read from the intent: any app on the box can send one, with whatever in it. What this app has to say to itself is in Tv.comes.
+        // Nothing is read from the intent: any app on the box can send one, with whatever in it. What this app has to say to itself is in Tv.comes; what a tile on the box's home screen says is read by OpensActivity.
         box.shown(this)
     }
 

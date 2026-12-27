@@ -28,6 +28,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <!-- Watch Next and a row of our own on the box's home screen. The name is Android's: it is the right to write into the box's list of programs, of which an app sees and changes only its own lines. -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+
     <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -55,6 +58,36 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- A tile on the box's home screen starts this, and so can any app: see there. It has a place of its own among the recent apps, and is in no list of them. -->
+        <activity
+            android:name="tallylamp.tv.launcher.OpensActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity="tallylamp.tv.opens"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <!-- The pictures of those tiles. The launcher is another app, and which one is not known, so whoever knows the name of a picture may have it. -->
+        <provider
+            android:name="tallylamp.tv.launcher.TilePictures"
+            android:authorities="${applicationId}.tiles"
+            android:exported="true" />
+        <receiver
+            android:name="tallylamp.tv.launcher.LauncherAsks"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.tv.action.INITIALIZE_PROGRAMS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.media.tv.action.WATCH_NEXT_PROGRAM_BROWSABLE_DISABLED" />
+                <action android:name="android.media.tv.action.PREVIEW_PROGRAM_BROWSABLE_DISABLED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name="tallylamp.tv.launcher.MakesAgain"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <receiver
             android:name="tallylamp.tv.box.Starts"
