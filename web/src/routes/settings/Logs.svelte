@@ -1,5 +1,6 @@
 <script lang="ts">
   import { marks, notices, ApiError } from '../../lib/api';
+  import { textFile } from '../../lib/api/file';
   import { later, laterData, logUrl } from '../../lib/api/later';
   import type { ScreenLog } from '../../lib/api/types';
   import { clock } from '../../lib/clock.svelte';
@@ -21,13 +22,12 @@
     text = '';
     open = true;
     try {
-      const res = await fetch(logUrl(l.id), { credentials: 'same-origin' });
-      if (!res.ok) throw new ApiError(res.status, 'log', "That log didn't open. Try again in a moment.");
-      const got = await res.text();
+      const got = await textFile(logUrl(l.id));
       if (reading?.id === l.id) text = got;
     } catch (err) {
+      console.warn('screen log', err);
       open = false;
-      notices.fail(err);
+      notices.fail(new ApiError(0, 'log', "That log didn't open. Try again in a moment."));
     }
   }
   const remove = (l: ScreenLog) =>

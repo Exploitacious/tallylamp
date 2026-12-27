@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A screen's log or the subtitles the house keeps for a film are given up after 15 seconds when they do not arrive. The log's sheet could say "Reading it..." for as long as the page was open.
 - The web player no longer breaks on a channel that has no listings (a team's channel, a game): the controls stopped answering.
 - On a phone the search page is no wider than the screen, and the words of the card that shows while a channel opens are at least 12 px, as are the smallest subtitles. Small drawn covers no longer set words too small to read.
 - TV mode switched on from a phone keeps words at their usual size. They were a few pixels high, and the switch to turn it off again could not be read.
