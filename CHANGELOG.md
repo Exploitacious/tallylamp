@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app a long name in the guide's list of channel lists takes a second line, so "All provider groups" is read whole.
 - In the web app the command search offers Keyboard shortcuts only where there are keys, the community guides say plainly that listings may be wrong or stop, and a weekly schedule no longer suggests a show title as its name.
 - A preference changed just before a reload of the web app shows its new value at once, also while the save is still on its way.
 - On narrow phones no button in the web app has its words cut off: a long one takes a second line, "Mark all as watched" has a line of its own, and the next-episode card makes room for "Play now".

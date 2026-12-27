@@ -438,6 +438,11 @@ function measure(width: number): [string, string][] {
     for (let n = inside.nextNode(); n && !why; n = inside.nextNode()) {
       const parent = n.parentElement!;
       if (!n.textContent?.trim() || parent.closest('svg') || !shown(parent)) continue;
+      // Words that are there for a screen reader alone, beside a drawing that says it, are not cut: they are not shown.
+      let unseen = false;
+      for (let p: Element | null = parent; p && p !== action && !unseen; p = p.parentElement)
+        unseen = getComputedStyle(p).clipPath === 'inset(50%)';
+      if (unseen) continue;
       for (let p: Element | null = parent; p && action.contains(p) && !why; p = p.parentElement) {
         const s = getComputedStyle(p);
         if (s.textOverflow === 'ellipsis' && p.scrollWidth > p.clientWidth + 1) why = 'ends in an ellipsis';

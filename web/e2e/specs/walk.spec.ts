@@ -118,6 +118,7 @@ test('the robot sees what it is looking for', async ({ browser }) => {
             <button class="t-label" style="width:80px;height:40px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Mark all as watched</button>
             <button class="button" style="width:120px"><span style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden">Save the weekly schedule</span></button>
             <button class="chip" style="width:40px;overflow-wrap:anywhere">Documentary</button>
+            <button class="button" style="width:40px;height:40px"><span style="position:absolute;width:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)">Words for a reader alone</span></button>
             <script>fetch('/api/no'); fetch('/api/overtaken'); setTimeout(() => missing.thing)</script>
           </main>`,
           }),
@@ -134,6 +135,8 @@ test('the robot sees what it is looking for', async ({ browser }) => {
   expect(actions).toContain('ellipsis');
   expect(actions).toContain('last lines');
   expect(actions).toContain('in two');
+  // Words that only a screen reader gets, beside a drawing, are not cut off: they are not shown.
+  expect(actions).not.toContain('reader alone');
   // What the page itself overtook needs no sentence.
   expect([...watch.problems].filter((p) => p.startsWith('unsaid') && p.includes('/api/overtaken'))).toEqual([]);
   await context.close();
