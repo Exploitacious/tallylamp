@@ -130,7 +130,7 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
     when (e.does) {
         Do.PLAY -> closing { if (isOn(c)) tv.open(Page.Watching) else deeds.watch(c, group?.id, full = true, on = p) }
         Do.RESTART -> closing { deeds.replay(c, p!!, full = true) }
-        Do.REMIND -> closing { if (e.on) tv.keeping.forgetReminder(Marks.key(c.key, p!!.start)) else tv.keeping.remind(c.key, p!!.start, p.title) }
+        Do.REMIND -> closing { Acts(tv, room.hub).remind(Marks.key(c.key, p!!.start), c.key, p.title, p.start, !e.on) }
         Do.RECORD -> closing { if (p == null) tv.keeping.asksWhat(c.card(), null) else room.marks.recording(c.key, p.start, p.stop).let { r -> if (r != null) tv.keeping.unrecord(r) else tv.keeping.record(c.key, p.start, p.stop, p.title) } }
         Do.RECORD_ALL -> closing { tv.keeping.record(c.key, p!!.start, p.stop, p.title, everyEpisode = true) }
         Do.TIMES -> closing { tv.keeping.ownTime(OwnTime.of(c.card(), p!!.wire(), tv.keeping.says)) }
@@ -172,6 +172,8 @@ internal fun Where.press(c: ChannelRow, p: Program, d: ProgramDetail? = null) {
 }
 
 /** One line about a group, which only the guide and the lists over the picture have. */
+private const val SORT_CHANNELS = "Sort channels"
+
 private class Doing(val id: String, val label: String, val icon: Icon, val note: String = "", val does: () -> Unit)
 
 @Composable
@@ -187,29 +189,29 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
     val own = g.id.startsWith(OWN_LIST)
     val personal = g.id in setOf("fav", RECENT, "hidden", "other-languages")
     val open = desk == null || desk.group.id == g.id
-    if (own || grown && !personal) add(Doing("rename", if (own) "Rename this list" else "Rename this group", Icon.EDIT, if (g.was.isNotEmpty()) "It came as ${g.was}" else "") { at.sheet("name") { RenameGroupSheet(at, g) } })
+    if (own || grown && !personal) add(Doing("rename", if (own) "Rename this list" else "Rename this group", Icon.EDIT, if (g.was.isNotEmpty()) "Originally ${g.was}" else "") { at.sheet("name") { RenameGroupSheet(at, g) } })
     if (!ownOrder(g.id) && g.id != "hidden") {
         val by = at.tv.settings.now[All.Channels.order, g.id]
-        add(Doing("sort", "Sort the channels", Icon.SORT, by.label) { at.sheet("sort") { SortSheet(at, g) } })
+        add(Doing("sort", SORT_CHANNELS, Icon.SORT, by.label) { at.sheet("sort") { SortSheet(at, g) } })
     }
-    if (open && (g.id == "fav" || own)) add(Doing("order", "Put them in order", Icon.GRIP) { at.closing { at.inGuide { order(carry = !here) } } })
+    if (open && (g.id == "fav" || own)) add(Doing("order", "Reorder channels", Icon.GRIP) { at.closing { at.inGuide { order(carry = !here) } } })
     if (grown && !personal) {
-        add(Doing("shift", "Time offset", Icon.CLOCK, "When its programs are listed too early or too late") { at.sheet("shift") { ShiftGroupSheet(at, g) } })
+        add(Doing("shift", Menus.SHIFT_TIMES, Icon.CLOCK, Menus.SHIFT_WHY) { at.sheet("shift") { ShiftGroupSheet(at, g) } })
         val locked = g.lock.isNotEmpty()
-        if (!own) add(Doing("lock", if (locked) "Take the lock off this group" else "Lock this group", Icon.LOCK, if (locked) "" else "Everything in it asks for a PIN") { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
+        if (!own) add(Doing("lock", if (locked) "Remove group lock" else "Lock this group", Icon.LOCK, if (locked) "" else "A PIN is needed for its channels") { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
     }
     if (own) add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name) } })
-    else if (g.kind == "house" && grown) add(Doing("remove", "Delete this group", Icon.TRASH, "For everybody here") { at.closing { Changes(at).removeGroup(g) } })
+    else if (g.kind == "house" && grown) add(Doing("remove", "Delete this group", Icon.TRASH, "For the whole household") { at.closing { Changes(at).removeGroup(g) } })
     if (!own && g.id != "hidden") add(Doing("hide-group", "Hide this group", Icon.CLOSE, if (g.id.startsWith(PROVIDER_GROUP)) "" else "On this TV") { at.closing { at.deeds.hideGroup(g) } })
     if (here && desk != null) add(Doing("move", "Move this group", Icon.GRIP) { at.closing { desk.carry(g.id) } })
-    add(Doing("by", "Order of the groups", Icon.CHANNELS) { at.sheet("by") { GroupsBySheet(at, g.takeIf { here }) } })
+    add(Doing("by", "Group order", Icon.CHANNELS) { at.sheet("by") { GroupsBySheet(at, g.takeIf { here }) } })
     add(Doing("new-list", "New group", Icon.PLUS) { at.sheet("new-group") { NewGroupSheet(at, emptyList()) } })
-    add(Doing("groups", "Choose which groups are shown", Icon.CHECK) { at.sheet("groups") { GroupsSheet(at) } })
-    if (open && g.id != "fav" && g.id != "hidden") add(Doing("tick", "Choose favorites", Icon.STAR) { at.closing { at.inGuide { tickFavorites() } } })
-    if (open && g.id != "fav" && g.id != "hidden" && g.id != RECENT && !own) add(Doing("shown", "Choose which channels are shown", Icon.CHECK) { at.closing { at.inGuide { tickShown() } } })
-    if (open && g.id != "hidden") add(Doing("into", "Put many in a list", Icon.PLUS) { at.sheet("into") { IntoListSheet(at) } })
-    if (open && grown && g.id != RECENT) add(Doing("many", "Change many at once", Icon.EDIT, "Lock, hide, move their programs, put them in a group") { at.closing { at.inGuide { mark() } } })
-    if (grown && !here) add(Doing("guides", "Program guides of the house", Icon.GUIDE) { at.sheet("guides") { GuidesSheet(at) } })
+    add(Doing("groups", "Show or hide groups", Icon.CHECK) { at.sheet("groups") { GroupsSheet(at) } })
+    if (open && g.id != "fav" && g.id != "hidden") add(Doing("tick", "Edit favorites", Icon.STAR) { at.closing { at.inGuide { tickFavorites() } } })
+    if (open && g.id != "fav" && g.id != "hidden" && g.id != RECENT && !own) add(Doing("shown", "Show or hide channels", Icon.CHECK) { at.closing { at.inGuide { tickShown() } } })
+    if (open && g.id != "hidden") add(Doing("into", "Add channels to a list", Icon.PLUS) { at.sheet("into") { IntoListSheet(at) } })
+    if (open && grown && g.id != RECENT) add(Doing("many", "Edit multiple channels", Icon.EDIT, "Lock, hide, group, or adjust their listing times") { at.closing { at.inGuide { mark() } } })
+    if (grown && !here) add(Doing("guides", "Program guides", Icon.GUIDE) { at.sheet("guides") { GuidesSheet(at) } })
 }
 
 /**
@@ -221,7 +223,7 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
     val d = detailOf(at, c, p)
     val m = at.marked()
     val words = at.room.words
-    SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else if (c.shut) "Locked" else "No listings") {
+    SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else if (c.shut) "Locked" else "No program information") {
         // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
         val first = remember(d) { if (p != null) at.entriesOf(c, p, d, m) else listOf(Entry(Do.PLAY, "Watch"), Entry(Do.RECORD, "Record")).filter { it.does != Do.RECORD || at.room.grownUp } + Menus.other(at.may.with(at, c.card())) }
         Entries(first, begins = true) { at.does(it, c, p, d) }
@@ -261,7 +263,7 @@ fun ProgramsSheet(at: Where, c: ChannelRow) {
     val answer by produceState<Answer<ChannelDetail>?>(null, c.key) { value = at.room.hub.client.channel(c.key) }
     val words = at.room.words
     val now = at.room.clock.now()
-    SideSheet(c.name, "All its programs") {
+    SideSheet(c.name, Menus.SCHEDULE) {
         when (val it = answer) {
             null -> Waiting()
             is Failed -> Words(it.say, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
@@ -269,7 +271,7 @@ fun ProgramsSheet(at: Where, c: ChannelRow) {
                 val row = c.copy(catchupDays = it.value.channel.catchup)
                 val all = remember(it) { it.value.schedule.filter { p -> p.e > now || row.catchupDays > 0 && p.s > now - row.catchupDays * DAY }.map(::programOf) }
                 val here = all.indexOfFirst { p -> p.stop > now }.coerceAtLeast(0)
-                if (all.isEmpty()) Words("The guide says nothing about this channel.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+                if (all.isEmpty()) Words("No program information for this channel.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
                 LazyColumn(Modifier.fillMaxWidth().height(430.dp), rememberLazyListState((here - 1).coerceAtLeast(0))) {
                     each(all, { "${it.start}" }) { i, p ->
                         val day = words.day(p.start, now)
@@ -307,25 +309,25 @@ fun SortSheet(at: Where, g: Scope) {
             at.room.hub.did("lists")
         }
     }
-    SideSheet("Sort the channels", g.name) {
+    SideSheet(SORT_CHANNELS, g.name) {
         for (o in Order.entries) ListRow(
-            o.label, { choose(o) }, Modifier.focusName("order/${o.id}", begins = o == now), if (o == Order.HAND) if (now == o) "OK goes on with it" else "Picks up the channel you are on" else "", chosen = o == now,
+            o.label, { choose(o) }, Modifier.focusName("order/${o.id}", begins = o == now), if (o == Order.HAND) if (now == o) "Press OK to keep arranging" else "Picks up the current channel" else "", chosen = o == now,
         )
-        if (now == Order.WATCHED && prefs != null) ListRow("Start counting anew", {
+        if (now == Order.WATCHED && prefs != null) ListRow("Reset watch counts", {
             val was = prefs.watchedFrom
             at.room.hub.prefer { it.copy(watchedFrom = at.room.clock.now()) }
-            at.tv.notices.undo("What was watched until now does not count any more.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {})
+            at.tv.notices.undo("Watch counts were reset.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {})
         }, Modifier.focusName("order/anew"), icon = Icon.RESTART)
         if (g.id != "all" || at.room.grownUp) {
             MenuPart("Favorites")
-            SwitchRow("In front", settings[All.Channels.favoritesFirst, g.id], { at.tv.settings.choose(All.Channels.favoritesFirst, it, g.id) }, Modifier.focusName("favs/first"))
-            SwitchRow("Only those", settings[All.Channels.favoritesOnly, g.id], { at.tv.settings.choose(All.Channels.favoritesOnly, it, g.id) }, Modifier.focusName("favs/only"))
+            SwitchRow("Favorites first", settings[All.Channels.favoritesFirst, g.id], { at.tv.settings.choose(All.Channels.favoritesFirst, it, g.id) }, Modifier.focusName("favs/first"))
+            SwitchRow("Favorites only", settings[All.Channels.favoritesOnly, g.id], { at.tv.settings.choose(All.Channels.favoritesOnly, it, g.id) }, Modifier.focusName("favs/only"))
         }
         if (now != Order.HAND) {
             MenuPart("All groups")
             ListRow(
-                "Sort all of them like this", { at.tv.settings.change { s -> s.without(All.Channels.order).with(All.Channels.order, now) } }, Modifier.focusName("order/all"),
-                if (own == null) "This one goes with the rest: ${settings[All.Channels.order].label.lowercase()}" else "The rest: ${settings[All.Channels.order].label.lowercase()}", subLines = 2,
+                "Use this order for all groups", { at.tv.settings.change { s -> s.without(All.Channels.order).with(All.Channels.order, now) } }, Modifier.focusName("order/all"),
+                if (own == null) "Same as other groups: ${settings[All.Channels.order].label.lowercase()}" else "Other groups: ${settings[All.Channels.order].label.lowercase()}", subLines = 2,
             )
         }
     }
@@ -340,15 +342,15 @@ fun GroupsSheet(at: Where) {
     }
     val off = settings[All.Channels.groupsOff]
     val every = at.room.every
-    SideSheet("Groups that are shown") {
+    SideSheet("Visible groups") {
         ListRow("Show all", { at.tv.settings.choose(All.Channels.groupsOff, emptyList()); hidden.forEach { (id, name) -> at.deeds.showGroup(id, name) } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
-        ListRow("Hide all but favorites", { at.tv.settings.choose(All.Channels.groupsOff, every.map { it.id } - "fav") }, Modifier.focusName("none"), icon = Icon.CLOSE)
-        if (at.room.grownUp && at.room.scopes.any { it.adult }) SwitchRow("Groups for adults", settings[All.Channels.adult], { at.tv.settings.choose(All.Channels.adult, it) }, Modifier.focusName("adult"), "Out of sight until this is on")
+        ListRow("Show favorites only", { at.tv.settings.choose(All.Channels.groupsOff, every.map { it.id } - "fav") }, Modifier.focusName("none"), icon = Icon.CLOSE)
+        if (at.room.grownUp && at.room.scopes.any { it.adult }) SwitchRow("Show adult groups", settings[All.Channels.adult], { at.tv.settings.choose(All.Channels.adult, it) }, Modifier.focusName("adult"))
         for (g in every) {
             val on = g.id !in off
             SwitchRow(g.name, on, { if (it) at.deeds.showGroup(g.id, g.name) else at.tv.settings.choose(All.Channels.groupsOff, off + g.id) }, Modifier.focusName("group/${g.id}"))
         }
-        if (hidden.isNotEmpty()) MenuPart("Hidden groups of the provider")
+        if (hidden.isNotEmpty()) MenuPart("Hidden provider groups")
         for ((id, name) in hidden) SwitchRow(name, false, { at.deeds.showGroup(id, name) }, Modifier.focusName("group/$id"))
     }
 }

@@ -221,7 +221,7 @@ class EveningTest {
         for (i in 0 until 12) if (tv.pages.all.size > 1) Hands.press(KEYCODE_BACK)
         Hands.press(KEYCODE_BACK)
         assertTrue("one press more says how to leave", tv.isShown)
-        seen("Press Back again to leave")
+        seen("Press Back again to exit")
         Hands.press(KEYCODE_BACK)
         Hands.until("two leave") { !tv.isShown }
     }

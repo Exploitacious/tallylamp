@@ -21,8 +21,8 @@ object Saved {
         why = when (p.state) {
             "coming", "on" -> "" // when it is stands on it, and so does that it is on
             "recorded" -> "Recorded"
-            "archive" -> if (p.until > now) "There until ${Say.midway(say.day(p.until, now))}" else "Still in the house"
-            else -> p.goes.ifEmpty { "Not to be had any more" }
+            "archive" -> if (p.until > now) "Available until ${Say.midway(say.day(p.until, now))}" else "Still available"
+            else -> p.goes.ifEmpty { "No longer available" }
         },
     )
 

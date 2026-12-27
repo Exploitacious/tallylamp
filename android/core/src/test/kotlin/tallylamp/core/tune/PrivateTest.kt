@@ -50,6 +50,27 @@ class PrivateTest {
         assertTrue("a place that the house does not keep is not kept for it either", memory.now!!.unheard.isEmpty())
     }
 
+    /** What the box's own home screen is made from, where somebody has no favorites. */
+    @Test
+    fun `the recent channels that others may see have none of the private ones, also while somebody watches`() = evening {
+        watching(1, long = 1.minutes)
+        assertEquals(listOf("c:us:1"), tuner.openRecents.map { it.key })
+        privately(true)
+        tuner.play(channel(2))
+        settle()
+        gives(live(channel(2)).quietly())
+        pass(2.minutes)
+        assertTrue("on this TV it is one press back", state.recents.any { it.key == "c:us:2" })
+        assertEquals(listOf("c:us:1"), tuner.openRecents.map { it.key })
+        privately(false)
+        assertEquals("and not once it is turned off, while the same is on", listOf("c:us:1"), tuner.openRecents.map { it.key })
+        tuner.play(channel(3))
+        settle()
+        gives(live(channel(3)))
+        pass(2.minutes)
+        assertEquals(listOf("c:us:3", "c:us:1"), tuner.openRecents.map { it.key })
+    }
+
     @Test
     fun `afterwards nothing on this TV knows of it`() = evening {
         watching(1, long = 5.seconds) // too short to be one of the recent ones, and the way back leads there all the same

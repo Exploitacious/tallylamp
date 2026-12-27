@@ -79,10 +79,10 @@ internal fun Landing(kind: Kind) {
         listOfNotNull(
             Way("all", "Everything", null, Page.Wall(kind.id)),
             Way("search", "Search", Icon.SEARCH, Page.Search(titles = true)),
-            Way("listed", "My list", Icon.LIBRARY, Page.MyList),
+            Way("listed", "Watchlist", Icon.LIBRARY, Page.MyList),
             Way("history", "Watched", Icon.CLOCK, Page.History(if (kind == Kind.FILMS) "film" else "show")),
-            Way("unseen", "Not watched", null, Page.Wall(kind.id, Filters(mapOf("unseen" to "1")))),
-            Way("house", "In the house", Icon.IN_HOUSE, Page.Wall(kind.id, Filters(mapOf("house" to "1")))),
+            Way("unseen", "Unwatched", null, Page.Wall(kind.id, Filters(mapOf("unseen" to "1")))),
+            Way("house", "Saved on server", Icon.IN_HOUSE, Page.Wall(kind.id, Filters(mapOf("house" to "1")))),
             if (kind == Kind.FILMS) Way("uhd", "4K", null, Page.Wall(kind.id, Filters(mapOf(Narrow.UHD.id to "1")))) else null,
         ) + wall.head?.genres.orEmpty().map { Way(it.id, it.name, null, Page.Wall(kind.id, Filters(mapOf(Narrow.GENRE.id to it.id)))) }
     }
@@ -109,9 +109,9 @@ internal fun Landing(kind: Kind) {
             val loading = hub.boot.collectAsState().value?.catalog?.state == "loading"
             Empty(
                 "No ${kind.label.lowercase()} yet",
-                if (loading) "The lists are still coming in. They show up here as they arrive." else "Nothing in your languages came with the lists. Any language may have more.",
+                if (loading) "Still loading from your provider. Titles appear here as they arrive." else "Your provider has nothing in your languages. Other languages may have more.",
                 icon = if (kind == Kind.FILMS) Icon.MOVIES else Icon.SHOWS,
-                answer = Answer("Look in every language") { tv.open(Page.Wall(kind.id, Filters(mapOf("lang" to "any")))) },
+                answer = Answer("Show all languages") { tv.open(Page.Wall(kind.id, Filters(mapOf("lang" to "any")))) },
             )
         }) else emptyList()
         Stack(page, listOf(doors) + stackOf(rows, head, begins = false) + none) { CardHead(head, kind.label, total?.let { Say.many(it, kind.one) }.orEmpty()) }

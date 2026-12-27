@@ -69,11 +69,11 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
 
     /** The app opens on this channel from now on. */
     fun startWith(c: ChannelRow) {
-        if (tv.settings.change { it.with(All.ThisTv.channel, c.key).with(All.ThisTv.opens, Opens.CHANNEL) }) say("The app opens on ${c.name} from now on.", Notices.Kind.GOOD)
+        if (tv.settings.change { it.with(All.ThisTv.channel, c.key).with(All.ThisTv.opens, Opens.CHANNEL) }) say("${c.name} is now the startup channel.", Notices.Kind.GOOD)
     }
 
     fun startAsBefore() {
-        if (tv.settings.change { it.without(All.ThisTv.channel).without(All.ThisTv.opens) }) say("The app opens on the last channel again.", Notices.Kind.GOOD)
+        if (tv.settings.change { it.without(All.ThisTv.channel).without(All.ThisTv.opens) }) say("Tallylamp will open on Home.", Notices.Kind.GOOD)
     }
 
     // ---- a channel ----
@@ -90,9 +90,9 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         }
     }
 
-    fun show(key: String, name: String) = ask({ hub.client.hidden(key, false) }, did = "hidden") { say("$name is back.", Notices.Kind.GOOD) }
+    fun show(key: String, name: String) = ask({ hub.client.hidden(key, false) }, did = "hidden") { say("$name is shown again.", Notices.Kind.GOOD) }
 
-    fun tryFirst(c: ChannelRow, source: String?) = ask({ hub.client.firstFeed(c.key, source) }) { say(if (source == null) "The house chooses again which version comes first." else "This version of ${c.name} is tried first from now on.", Notices.Kind.GOOD) }
+    fun tryFirst(c: ChannelRow, source: String?) = ask({ hub.client.firstFeed(c.key, source) }) { say(if (source == null) "The feed is chosen automatically again." else "This feed of ${c.name} is tried first from now on.", Notices.Kind.GOOD) }
 
     fun useVersion(c: ChannelRow, source: String) {
         hub.tuner.play(Target(c.key, source = source), c.card())
@@ -103,7 +103,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     fun inList(list: Scope, c: ChannelRow, on: Boolean, done: () -> Unit) {
         val keys = if (on) list.keys + c.key else list.keys - c.key
         ask({ hub.client.saveList(list.id, list.name, keys) }, did = "lists") {
-            say(if (on) "${c.name} is in ${list.name}." else "${c.name} is no longer in ${list.name}.", Notices.Kind.GOOD)
+            say(if (on) "Added ${c.name} to ${list.name}." else "Removed ${c.name} from ${list.name}.", Notices.Kind.GOOD)
             done()
         }
     }
@@ -112,7 +112,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         room.scope.launch {
             when (val it = hub.client.addList(name, keys)) {
                 is Good -> {
-                    say("$name is there.", Notices.Kind.GOOD)
+                    say("Created $name.", Notices.Kind.GOOD)
                     hub.did("lists")
                     done(it.value)
                 }
@@ -123,8 +123,8 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
 
     fun renameList(id: String, name: String) {
         room.scope.launch {
-            val list = room.lists().firstOrNull { it.id == id } ?: return@launch say("That list isn't there any more.", Notices.Kind.WARN)
-            ask({ hub.client.saveList(id, name, list.keys) }, did = "lists") { say("The list is called $name now.", Notices.Kind.GOOD) }
+            val list = room.lists().firstOrNull { it.id == id } ?: return@launch say("That list doesn't exist anymore.", Notices.Kind.WARN)
+            ask({ hub.client.saveList(id, name, list.keys) }, did = "lists") { say("Renamed the list to $name.", Notices.Kind.GOOD) }
         }
     }
 
@@ -133,7 +133,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         val off = tv.settings.now[All.Channels.groupsOff]
         tv.settings.choose(All.Channels.groupsOff, off + id)
         val back: () -> Unit = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
-        tv.notices.undo("$name is gone.", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } })
+        tv.notices.undo("Deleted $name.", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } })
     }
 
     // ---- groups ----

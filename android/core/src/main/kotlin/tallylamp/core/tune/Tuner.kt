@@ -527,6 +527,12 @@ class Tuner(
     /** What the app would come up with: something that was on, or a channel from before. */
     val hasLast: Boolean get() = left != null || seat.lastChannel() != null
 
+    /** The recent channels as anybody may know them, the last first: what is watched privately is in none of them. */
+    val openRecents: List<Card> get() = before?.recents ?: if (secret) written?.recents.orEmpty() else been.recents
+
+    /** The house has not heard yet where somebody stopped in a movie or a recording. */
+    val owes: Boolean get() = words.all.isNotEmpty()
+
     /** The box is on a network again: whatever waits for the next try stops waiting. */
     fun networkBack() = act(person = false) {
         atOnce()

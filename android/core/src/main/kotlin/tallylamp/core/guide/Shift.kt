@@ -14,7 +14,7 @@ object Shift {
 
     /** "2 h 30 min later". */
     fun say(minutes: Int): String {
-        if (minutes == 0) return "As they came"
+        if (minutes == 0) return "No change"
         val h = abs(minutes) / 60
         val m = abs(minutes) % 60
         return listOf(if (h > 0) "$h h" else "", if (m > 0) "$m min" else "").filter { it.isNotEmpty() }.joinToString(" ") + if (minutes > 0) " later" else " earlier"

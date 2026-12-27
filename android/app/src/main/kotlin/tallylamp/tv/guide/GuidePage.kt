@@ -3,11 +3,8 @@ package tallylamp.tv.guide
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,6 +52,7 @@ import tallylamp.tv.frame.TakesKeys
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Words
 import tallylamp.tv.look.look
+import tallylamp.tv.watch.Digits
 import tallylamp.tv.watch.LineQuestion
 
 /** The guide's knowledge is there from the start, so that the first look at it does not wait for a file. */
@@ -136,7 +134,7 @@ private fun Guide(desk: GuideDesk) {
         // The groups come in at the left of the channels, as they do over the picture: whoever goes through the groups looks for a channel by its name. The hours give the room.
         val aside = desk.on == On.GROUPS || desk.on == On.MENU
         SideEffect { desk.narrows(aside) }
-        val groupsAt = if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else left - 4.dp
+        val groupsAt = left - 4.dp
         val gridAt = if (aside) groupsAt + GROUPS_WIDE + 6.dp else left
         Box(
             Modifier.fillMaxSize().padding(start = gridAt, end = space.gutterX, top = gridTop, bottom = space.gutterY).graphicsLayer().drawn(desk.cells, { gridSays(desk) }) { millis ->
@@ -152,7 +150,8 @@ private fun Guide(desk: GuideDesk) {
         if (aside) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(groupsAt, gridTop).padding(bottom = gridTop + space.gutterY - 6.dp))
         ProgramsPanel(desk, texts, words, settings, Modifier.align(Alignment.TopEnd).padding(top = gridTop, end = space.gutterX, bottom = space.gutterY - 6.dp))
         Aside(desk)
-        Typed(desk)
+        // Over the picture the page that shows it has these already.
+        if (!desk.over) Digits(desk.room.hub.tuner.state.collectAsState().value)
     }
 
     // The line of now and the minutes left go on while nobody presses anything, and at last the picture has the screen again.
@@ -183,7 +182,7 @@ private fun Window(desk: GuideDesk, modifier: Modifier) {
     val s by LocalHub.current.tuner.state.collectAsState()
     if (s.card != null && s.phase != Phase.IDLE) return SmallPicture(modifier)
     val shape = RoundedCornerShape(look.space.tubeLarge)
-    Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { if (desk.editing == null && desk.empty == null) Words("OK watches what is on", color = look.tones.ink3) }
+    Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { if (desk.editing == null && desk.empty == null) Words("Press OK to watch", color = look.tones.ink3) }
 }
 
 @Composable
@@ -200,13 +199,17 @@ internal fun Groups(desk: GuideDesk, texts: Texts, counts: Boolean, still: Boole
     )
 }
 
-/** The menu of the app beside the groups, and Undo at the foot of the page: these two have focus as everywhere, and give the keys back to the grid. */
+/**
+ * The menu of the app over the groups, and Undo at the foot of the page: these two have focus as everywhere, and give the keys back to the grid. The menu lies over what is there on a shade, and moves
+ * nothing aside: with the groups and the menu both beside it the grid had room for three letters of a name.
+ */
 @Composable
 internal fun BoxScope.Aside(desk: GuideDesk) {
     val memory = LocalFocusMemory.current
     val notices = desk.tv.notices
     val focus = LocalFocusManager.current
     if (desk.on == On.MENU) {
+        Box(Modifier.fillMaxSize().background(look.tones.veil))
         Box(Modifier.fillMaxHeight().onPreviewKeyEvent { e ->
             if (e.key != Key.DirectionRight) return@onPreviewKeyEvent false
             if (e.type == KeyEventType.KeyDown) desk.fromMenu()
@@ -219,27 +222,6 @@ internal fun BoxScope.Aside(desk: GuideDesk) {
         // The ring says where OK leads, and is drawn by what has focus (NoticeHost); the keys stay with the grid, so that the next arrow goes on in it.
         DisposableEffect(Unit) { onDispose { focus.clearFocus(force = true) } }
         LaunchedEffect(notices.held) { if (!notices.held) desk.fromNotice() }
-    }
-}
-
-/** A number as it is typed, large, with what it can become. */
-@Composable
-private fun BoxScope.Typed(desk: GuideDesk) {
-    val s by desk.room.hub.tuner.state.collectAsState()
-    val typed = s.typed ?: return
-    val tones = look.tones
-    Column(
-        Modifier.align(Alignment.TopEnd).padding(look.space.gutterX, look.space.gutterY).width(look.space.pictureWidth).background(tones.over, RoundedCornerShape(look.space.sheet)).padding(look.space.s16),
-        Arrangement.spacedBy(look.space.s4),
-    ) {
-        Words(typed.digits, style = look.type.digits, color = tones.overInk)
-        if (typed.none) Words("No channel has this number", color = tones.overInk2)
-        typed.matches.take(4).forEachIndexed { i, m ->
-            Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
-                Words("${m.number}", Modifier.width(44.dp), look.type.label, if (i == 0) tones.overInk else tones.overInk2)
-                Words(m.title, style = look.type.label, color = if (i == 0) tones.overInk else tones.overInk2)
-            }
-        }
     }
 }
 

@@ -92,7 +92,7 @@ private val NEEDS: Map<String, (Settings) -> Boolean> = mapOf(
 
 /** Where a list of this screen's settings begins something new, by the first one under each name. */
 private val HEADS = mapOf(
-    All.ThisTv.opens.id to "Startup", All.ThisTv.twice.id to "Exit and inactivity", All.ThisTv.updates.id to "Updates and tips",
+    All.ThisTv.opens.id to "Startup", All.ThisTv.twice.id to "Exit and inactivity", All.ThisTv.watchNext.id to "TV home screen", All.ThisTv.updates.id to "Updates and tips",
     All.Picture.shape.id to "Picture", All.Picture.matchFilms.id to "Refresh rate and resolution", All.Picture.between.id to "Playback", All.Picture.besideAt.id to "Multiview",
     All.Picture.soundWay.id to "Audio on this TV", All.Picture.captions.id to "Subtitles on this TV", All.Picture.besideSound.id to "Multiview",
     All.Remote.upIsNext.id to "Channels", All.Remote.hold.id to "Buttons", All.Remote.sides.id to "Skipping",

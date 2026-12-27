@@ -133,7 +133,7 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
         /** How much of a movie is in the house, and how long the rest takes by [eta], the moment as the house writes it (RFC 3339). It says nothing of a moment that is not known or has passed. */
         fun coming(have: Long, total: Long, eta: String, now: Long): String {
             val rest = runCatching { Instant.parse(eta).epochSecond }.recoverCatching { OffsetDateTime.parse(eta).toEpochSecond() }.getOrNull()?.minus(now)
-            return "Coming into the house, ${100 * have / total}%" + if (rest != null && rest > 5) ", about ${span(rest)} more" else ""
+            return "Saving to server, ${100 * have / total}%" + if (rest != null && rest > 5) ", about ${span(rest)} left" else ""
         }
 
         /** "18 min left". */

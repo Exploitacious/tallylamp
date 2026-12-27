@@ -36,6 +36,7 @@ import tallylamp.tv.cards.Facts
 import tallylamp.tv.cards.LocalActs
 import tallylamp.tv.cards.LocalMarked
 import tallylamp.tv.cards.LocalSay
+import tallylamp.tv.cards.ReminderSet
 import tallylamp.tv.cards.Scene
 import tallylamp.tv.cards.StagePicture
 import tallylamp.tv.cards.WideArt
@@ -100,6 +101,7 @@ internal fun LeadStage(lead: Lead) {
             Row(horizontalArrangement = Arrangement.spacedBy(space.s8), verticalAlignment = Alignment.CenterVertically) {
                 if (live) Lamp(LampState.ON, size = 10.dp)
                 Words(lead.reason, style = look.type.label, color = tones.ink2)
+                if (!live && LocalTv.current.keeping.isTold(Menus.reminder(c))) ReminderSet()
             }
             val sides = if (c.kind == "event") Board.sides(c.title) else null
             if (sides != null) Column { Words(sides.first, style = look.type.display); Words(sides.second, style = look.type.display) }

@@ -78,15 +78,15 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
 
         val name = p?.title ?: if (c.shut) c.name else when (cell.kind) {
             CellKind.NO_LISTINGS -> c.name
-            CellKind.GAP -> "Nothing in the guide"
+            CellKind.GAP -> "No program information"
             else -> ""
         }
         val laid = texts.get(subject, title, name, width)
         line(laid, 0f, y, tones.ink1)
         y += (laid?.size?.height?.toFloat() ?: 0f) + 6.dp.toPx()
         if (p == null) {
-            if (c.shut) line(texts.get(c, times, "Locked. OK asks for the PIN.", width), 0f, y, tones.ink2)
-            else if (cell.kind == CellKind.NO_LISTINGS) line(texts.get(c, times, "Nobody has listings for this channel", width), 0f, y, tones.ink2)
+            if (c.shut) line(texts.get(c, times, "Locked. Press OK to enter the PIN.", width), 0f, y, tones.ink2)
+            else if (cell.kind == CellKind.NO_LISTINGS) line(texts.get(c, times, "No program information for this channel", width), 0f, y, tones.ink2)
             return
         }
         x = line(texts.get(p, times, when_, width), 0f, y, tones.ink1)
@@ -140,17 +140,17 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         line(texts.get(mode, plots[2], mode.say, width), 0f, 40.dp.toPx(), tones.ink2)
         val typed = (mode as? Ordering)?.hand?.typed.orEmpty()
         val n = (mode as? Ticks)?.count
-        val foot = if (n != null) if (n == 1) "1 channel" else "$n channels" else if (typed.isNotEmpty()) "To place $typed" else ""
+        val foot = if (n != null) if (n == 1) "1 channel" else "$n channels" else if (typed.isNotEmpty()) "Move to position $typed" else ""
         line(texts.get(mode, times, foot, width), 0f, 112.dp.toPx(), tones.ink1)
     }
 
     /** The same for somebody who cannot see it. */
     fun says(desk: GuideDesk): String {
         val mode = desk.editing
-        if (mode != null) return "${mode.title}. ${mode.say}" + ((mode as? Ticks)?.let { " ${it.count} ticked." } ?: (mode as? Ordering)?.hand?.typed?.takeIf { it.isNotEmpty() }?.let { " To place $it." }.orEmpty())
+        if (mode != null) return "${mode.title}. ${mode.say}" + ((mode as? Ticks)?.let { " ${it.count} selected." } ?: (mode as? Ordering)?.hand?.typed?.takeIf { it.isNotEmpty() }?.let { " Move to position $it." }.orEmpty())
         val c = desk.grid.channel ?: return desk.group.name
         val cell = desk.grid.here
-        val p = cell.program ?: return "${c.name}. ${if (c.shut) "Locked" else "No listings"}."
+        val p = cell.program ?: return "${c.name}. ${if (c.shut) "Locked" else "No program information"}."
         val now = desk.now()
         val marks = desk.marks.of(c.key, cell.start, cell.stop)
         return listOf(
@@ -160,10 +160,10 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
     }
 
     /** What is over already is fetched from the archive of its channel. */
-    private fun ahead(desk: GuideDesk) = if (desk.grid.here.stop <= desk.now()) "Will be kept" else "Will be recorded"
+    private fun ahead(desk: GuideDesk) = if (desk.grid.here.stop <= desk.now()) "Will be saved" else "Will be recorded"
 
     private companion object {
-        const val REMINDER = "Reminder set"
+        const val REMINDER = tallylamp.tv.cards.REMINDER_SET
     }
 }
 

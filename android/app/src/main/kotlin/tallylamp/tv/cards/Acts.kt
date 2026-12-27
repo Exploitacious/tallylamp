@@ -221,20 +221,20 @@ class Acts(val tv: Tv, val hub: Hub) {
     fun list(c: Card) {
         val on = !marked.listed(c)
         marks.set(Of.LISTED, c.titleKey, Marked.of(on)) { client.watchlist(c.titleKey, on) }
-        tv.notices.say(if (on) "${nameOf(c)} is on your list" else "${nameOf(c)} is off your list", Notices.Kind.GOOD)
+        tv.notices.say(listed(nameOf(c), on), Notices.Kind.GOOD)
     }
 
     /** A program of TV, by its channel and its hour (Saved.key). */
     fun save(key: String, name: String, on: Boolean) {
         marks.set(Of.LISTED, key, Marked.of(on)) { client.watchlist(key, on) }
-        tv.notices.say(if (on) "$name is on your list" else "$name is off your list", Notices.Kind.GOOD)
+        tv.notices.say(listed(name, on), Notices.Kind.GOOD)
     }
 
     /** Of a film, an episode, a season ("<show>/<n>") or a show. */
     fun seen(key: String, name: String, on: Boolean, was: Boolean) {
         fun set(to: Boolean) = marks.set(Of.SEEN, key, Marked.of(to)) { client.seen(key, to) }
         set(on)
-        tv.notices.show("$name is marked as ${if (on) "watched" else "not watched"}", Notices.Kind.GOOD, if (was != on) "Undo" else null, { set(!on) })
+        tv.notices.show("Marked $name as ${if (on) "watched" else "unwatched"}", Notices.Kind.GOOD, if (was != on) "Undo" else null, { set(!on) })
     }
 
     /** Many at once, such as everything up to this episode. */
@@ -257,9 +257,9 @@ class Acts(val tv: Tv, val hub: Hub) {
         fun tell(v: String, before: String?) = marks.tell(Of.TASTE, key, before) { client.judge(key, v.ifEmpty { null }) }
         marks.show(Of.TASTE, key, verdict)
         when (verdict) {
-            Marked.LESS -> tv.notices.undo("${nameOf(c)} is off your shelves", { marks.show(Of.TASTE, key, was) }, { tell(verdict, was) })
+            Marked.LESS -> tv.notices.undo("${nameOf(c)} won't be suggested anymore", { marks.show(Of.TASTE, key, was) }, { tell(verdict, was) })
             Marked.MORE -> tell(verdict, was).also { tv.notices.say("You'll see more like ${nameOf(c)}", Notices.Kind.GOOD) }
-            else -> tell("", was).also { tv.notices.say("Taken back: ${nameOf(c)}") }
+            else -> tell("", was).also { tv.notices.say("Rating removed: ${nameOf(c)}") }
         }
     }
 
@@ -274,18 +274,23 @@ class Acts(val tv: Tv, val hub: Hub) {
     private fun forget(c: Card) {
         val key = c.play?.key ?: c.key
         marks.show(Of.FORGOTTEN, key, Marked.YES)
-        tv.notices.undo("${nameOf(c)} is out of Continue watching", { marks.show(Of.FORGOTTEN, key, null) }) { marks.tell(Of.FORGOTTEN, key, null) { client.forgetPlace(key) } }
+        tv.notices.undo("Removed ${nameOf(c)} from Continue watching", { marks.show(Of.FORGOTTEN, key, null) }) { marks.tell(Of.FORGOTTEN, key, null) { client.forgetPlace(key) } }
     }
 
     fun follow(team: String, name: String, on: Boolean) {
         marks.set(Of.FOLLOWED, team, Marked.of(on)) { client.follow(team, on) }
-        tv.notices.say(if (on) "You follow $name. Their games come first" else "You don't follow $name any more", Notices.Kind.GOOD)
+        tv.notices.say(if (on) "You follow $name, and their games come first" else "You don't follow $name anymore", Notices.Kind.GOOD)
     }
 
     // ---- what is to come ----
 
-    /** [id]: of a game its key, of a program its channel and its hour (Menus.reminder). */
-    fun remind(id: String, channel: String, title: String, start: Long, on: Boolean) = if (on) tv.keeping.remind(channel, start, title, id = id) else tv.keeping.forgetReminder(id)
+    /** [id]: of a game its key, of a program its channel and its hour (Menus.reminder). A canceled one can be taken back while its sentence stands there, and the house hears of it after that. */
+    fun remind(id: String, channel: String, title: String, start: Long, on: Boolean) {
+        if (on) return tv.keeping.remind(channel, start, title, id = id)
+        val had = tv.keeping.told.firstOrNull { it.key == id } ?: return
+        val back = tv.keeping.hides(listOf(id))
+        tv.notices.undo("Reminder for ${had.title} canceled", back) { tv.keeping.drops(listOf(id)) }
+    }
 
     private fun recordGame(key: String, title: String, begins: Long, ends: Long, feed: String? = null) {
         val start = if (begins > 0) begins else now
@@ -311,9 +316,11 @@ class Acts(val tv: Tv, val hub: Hub) {
     fun trailer(url: String) = try {
         tv.app.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
-        tv.notices.say("There is no app on this TV that plays trailers", Notices.Kind.WARN)
+        tv.notices.say("No app on this TV can play trailers", Notices.Kind.WARN)
     }
 }
+
+private fun listed(name: String, on: Boolean) = if (on) "Added $name to your watchlist" else "Removed $name from your watchlist"
 
 /** An episode by its show, because that is what it is called on a shelf. */
 fun nameOf(c: Card): String = if (c.kind == "episode") listOf(c.title, Say.episode(c.key)).filter { it.isNotEmpty() }.joinToString(" ") else c.title

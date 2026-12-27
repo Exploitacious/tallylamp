@@ -149,7 +149,7 @@ private fun TheBoard() {
                         Arrangement.spacedBy(space.s8), Alignment.CenterVertically,
                     ) {
                         Tabs(tabs, parts.indexOf(on), { tab = parts[it].ordinal }, Modifier.offset(x = -space.s12).weight(1f, fill = false).focusName("when").onFocusChanged { if (it.hasFocus) head = null })
-                        Button(answer?.sports?.firstOrNull { it.id == sport }?.name ?: "Every sport", { sports(acts, answer?.sports.orEmpty().map { Triple(it.id, it.name, it.count) }, sport) { sport = it } }, Modifier.focusName("sport"), icon = Icon.FILTER)
+                        Button(answer?.sports?.firstOrNull { it.id == sport }?.name ?: "All sports", { sports(acts, answer?.sports.orEmpty().map { Triple(it.id, it.name, it.count) }, sport) { sport = it } }, Modifier.focusName("sport"), icon = Icon.FILTER)
                         Button("Teams", { teams(acts) }, Modifier.focusName("teams"), icon = if (teams.isEmpty()) Icon.STAR else Icon.STAR_ON)
                     }
                 }
@@ -204,7 +204,7 @@ private fun press(acts: Acts, g: Board.Game, among: List<Board.Column>) {
 /** A tournament opens to its mats. */
 private fun parts(acts: Acts, g: Board.Game) = acts.tv.sheets.show("parts") {
     acts.Around {
-        SideSheet(g.e.title, "${g.parts.size} at once") {
+        SideSheet(g.e.title, "${g.parts.size} events") {
             g.parts.forEachIndexed { i, e -> ListRow(e.note.ifEmpty { "Feed ${i + 1}" }, { acts.tv.sheets.close("parts"); acts.playGame(e, g.parts) }, Modifier.focusName("part/$i", begins = i == 0), onHold = { acts.game(e, g.parts) }) }
         }
     }
@@ -212,7 +212,7 @@ private fun parts(acts: Acts, g: Board.Game) = acts.tv.sheets.show("parts") {
 
 private fun sports(acts: Acts, all: List<Triple<String, String, Int>>, now: String, choose: (String) -> Unit) = acts.tv.sheets.show("sport") {
     SideSheet("Sport") {
-        val list = listOf(Triple("", "Every sport", all.sumOf { it.third })) + all
+        val list = listOf(Triple("", "All sports", all.sumOf { it.third })) + all
         for ((id, name, n) in list) ListRow(name, { acts.tv.sheets.close("sport"); choose(id) }, Modifier.focusName("sport/$id", begins = id == now), chosen = id == now, end = Say.count(n))
     }
 }
@@ -224,16 +224,16 @@ private fun teams(acts: Acts) = acts.tv.sheets.show("teams") {
         val say = LocalSay.current
         val now = LocalNow.current
         val all = acts.catalogue.library.now()?.teams.orEmpty()
-        SideSheet("Your teams", if (all.isEmpty()) "" else "OK follows or stops following. Their games come first here and on Home.") {
+        SideSheet("Your teams", if (all.isEmpty()) "" else "Press OK to follow or unfollow. Their games come first here and on Home.") {
             if (all.isEmpty()) {
-                Words("Hold OK on a game and choose a team to follow. Its games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
+                Words("Hold OK on a game to follow one of its teams. Their games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
                 ListRow("OK", { acts.tv.sheets.close("teams") }, Modifier.focusName("team/none", begins = true)) // a sheet without a place for the ring looks as if the remote had died
             }
             all.forEachIndexed { i, t ->
                 val on = marked.has(Of.FOLLOWED, t.key, true)
                 val next = t.next
                 ListRow(
-                    t.name, { acts.follow(t.key, t.name, !on) }, Modifier.focusName("team/${t.key}", begins = i == 0), if (next == null) "No game in the lists" else "${next.title}, ${Say.midway(say.around(next.on?.start ?: next.starts, now))}",
+                    t.name, { acts.follow(t.key, t.name, !on) }, Modifier.focusName("team/${t.key}", begins = i == 0), if (next == null) "No upcoming game" else "${next.title}, ${Say.midway(say.around(next.on?.start ?: next.starts, now))}",
                     onHold = next?.let { { acts.tv.sheets.close("teams"); acts.menu(it) } }, icon = if (on) Icon.STAR_ON else Icon.STAR, subLines = 2,
                 )
             }
@@ -246,10 +246,10 @@ private fun space() = look.space
 
 @Composable
 private fun Nothing(on: Board.When, narrowed: Boolean, all: () -> Unit, week: () -> Unit) = when {
-    narrowed -> Empty("None of that sport", "Look at every sport, or at another day.", Modifier.padding(start = look.space.s8), Icon.EVENTS, answer = Answer("Every sport", onPress = all))
-    on == Board.When.NOW -> Empty("No games right now", "Look at what is coming up this week.", Modifier.padding(start = look.space.s8), Icon.EVENTS, answer = Answer("This week", onPress = week))
-    on == Board.When.UNDATED -> Empty("Every game has a time", "Nothing here needs guessing.", Modifier.padding(start = look.space.s8), Icon.EVENTS, answer = Answer("This week", onPress = week))
-    else -> Empty("No games in the lists", "They come with the provider's lists, mostly on the day itself.", Modifier.padding(start = look.space.s8), Icon.EVENTS, answer = Answer("This week", onPress = week))
+    narrowed -> Empty("No games in this sport", "Try all sports, or another day.", Modifier.padding(start = look.space.s8), Icon.EVENTS, answer = Answer("All sports", onPress = all))
+    on == Board.When.NOW -> Empty("No games right now", "Try This week for upcoming games.", Modifier.padding(start = look.space.s8), Icon.EVENTS, answer = Answer("This week", onPress = week))
+    on == Board.When.UNDATED -> Empty("Every game has a start time", "", Modifier.padding(start = look.space.s8), Icon.EVENTS, answer = Answer("This week", onPress = week))
+    else -> Empty("No games yet", "Your provider adds games, mostly on the day they are played.", Modifier.padding(start = look.space.s8), Icon.EVENTS, answer = Answer("This week", onPress = week))
 }
 
 @Composable
@@ -294,13 +294,13 @@ private fun GameTile(g: Board.Game, c: Board.Column, byTime: Boolean, now: Long,
     val shape = RoundedCornerShape(space.tubeSmall)
     val state = when {
         live -> if (now - e.begins < 120) "Just started" else "${Say.span(now - e.begins)} in"
-        over -> "Over"
+        over -> "Ended"
         e.begins == 0L || byTime -> ""
         c.at > 0 && e.begins == c.at -> ""
         c.at > 0 -> say.clock(e.begins)
         else -> say.time(e.begins, now)
     }
-    val small = listOf(if (byTime || c.id == "mine") Board.league(e) else "", if (g.parts.isNotEmpty()) "${g.parts.size} at once" else e.note, if (g.parts.isEmpty() && e.feeds.size > 1) "${e.feeds.size} feeds" else "").filter { it.isNotEmpty() }.joinToString(", ")
+    val small = listOf(if (byTime || c.id == "mine") Board.league(e) else "", if (g.parts.isNotEmpty()) "${g.parts.size} events" else e.note, if (g.parts.isEmpty() && e.feeds.size > 1) "${e.feeds.size} feeds" else "").filter { it.isNotEmpty() }.joinToString(", ")
     Pressable(onPress, modifier.fillMaxWidth(), onHold, radius = space.tubeSmall, says = e.title) { focused ->
         Row(
             Modifier.fillMaxWidth().clip(shape).background(if (live) tones.bar(e.hue).wash else if (focused) tones.glass3 else tones.glass1).border(0.5.dp, tones.line, shape).padding(horizontal = space.s12, vertical = space.s8),

@@ -100,6 +100,21 @@ class PagesTest {
         assertTrue("nobody remembers 500 steps", deep.all.size < 30 && deep.all.first() == Home && deep.top == Title("m:499"))
     }
 
+    @Test
+    fun `what was opened from the box's home screen goes home first, and from there it is as everywhere`() {
+        val there = Pages(listOf(Home, Watching), outside = true)
+        assertEquals("a channel too, and not to the guide", Pages(Home), there.backs(CHANNEL))
+        assertEquals(Pages(Home), there.backs(TITLE))
+        assertEquals("also when it did not come", Pages(Home), there.backs(NOTHING))
+        assertEquals("the picture goes on, small, and one more press leads back to it", Pages(Home, Watching), there.backs(CHANNEL).backs(CHANNEL))
+        assertEquals("then it is like any other", Pages(Home, Guide), there.backs(CHANNEL).backs(CHANNEL).backs(CHANNEL))
+        assertEquals("a page", Pages(Home), Pages(Home, Title("m:a")).backs(NOTHING))
+        assertEquals("whoever has gone somewhere from there comes back as everywhere", Pages(Home, Guide), there.open(Movies).backs(CHANNEL).backs(CHANNEL))
+        assertEquals("asking for what is there already is going nowhere", there, there.open(Watching))
+        assertEquals("it can be written down", there, Json.decodeFromString(Pages.serializer(), Json.encodeToString(Pages.serializer(), there)))
+        assertEquals("and an app that was there before wrote nothing about it", Pages(Home), Json.decodeFromString(Pages.serializer(), """{"all":[{"type":"home"}]}"""))
+    }
+
     // ---- coming up ----
 
     /** As a TV box does it: up on the last channel. Out of the box ours begins at Home, which has tests of its own. */

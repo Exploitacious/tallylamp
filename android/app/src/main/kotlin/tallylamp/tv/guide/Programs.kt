@@ -129,12 +129,12 @@ class ProgramsDesk(private val desk: GuideDesk) {
         val kept = room.known(c.key, p.start)?.actions?.any { it.id == "catchup" } == true
         when (okOn(cell, c, room.clock.now(), room.glass, kept)) {
             Ok.WATCH -> {
-                desk.deeds.watch(c, desk.group.id, full = false, on = p)
+                desk.deeds.watch(c, desk.group.id, full = desk.blind, on = p)
                 desk.chosen()
             }
             Ok.FULL -> desk.full()
             Ok.REPLAY -> {
-                desk.deeds.replay(c, p, full = false)
+                desk.deeds.replay(c, p, full = desk.blind)
                 desk.chosen()
             }
             Ok.COMING -> desk.sheet("coming") { ComingSheet(desk, c, p) }
@@ -143,7 +143,7 @@ class ProgramsDesk(private val desk: GuideDesk) {
         }
     }
 
-    fun says(): String = "Programs of ${of?.name.orEmpty()}, " + (program?.let { "${it.title}, ${room.words.whenOf(it.start, it.stop, room.clock.now())}" } ?: if (days == null) "on their way" else "none")
+    fun says(): String = "Schedule for ${of?.name.orEmpty()}, " + (program?.let { "${it.title}, ${room.words.whenOf(it.start, it.stop, room.clock.now())}" } ?: if (days == null) "loading" else "none")
 }
 
 /** Draws them: the days above, and under them a line for each program with its time, its name and its marks. */
@@ -178,7 +178,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         words(texts.get(c, head, c.name, (size.width - 4 * edge).toInt()), 2.5f * edge, 8.dp.toPx(), 30.dp.toPx(), tones.ink1)
         val days = it.days ?: return false
         if (days.all.isEmpty()) {
-            words(texts.get(NONE, sub, if (c.shut) "Locked. OK on the channel asks for the PIN." else NONE, size.width.toInt()), 2.5f * edge, top, rowHeight, ink2)
+            words(texts.get(NONE, sub, if (c.shut) "Locked. Press OK on the channel to enter the PIN." else NONE, size.width.toInt()), 2.5f * edge, top, rowHeight, ink2)
             return false
         }
         if (dayNamesOf !== days) {
@@ -273,7 +273,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
     }
 
     private companion object {
-        const val NONE = "Nobody has listings for this channel"
+        const val NONE = "No program information for this channel"
     }
 }
 

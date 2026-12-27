@@ -107,9 +107,9 @@ private fun NothingYet(home: Home?, no: String?, again: () -> Unit) {
             }
             lists?.state == "loading" -> {
                 Holder()
-                Empty("The channels are coming in", lists.problem.ifEmpty { "This page fills itself as channels and movies arrive from the provider." }, Modifier.offset(x = (-24).dp), Icon.HOME)
+                Empty("Loading channels", lists.problem.ifEmpty { "Channels and movies appear here as your provider sends them." }, Modifier.offset(x = (-24).dp), Icon.HOME)
             }
-            else -> Empty("Nothing to show yet", "This page fills itself as channels and movies arrive from the provider.", Modifier.offset(x = (-24).dp), Icon.HOME, answer = Answer("Look again", icon = Icon.REFRESH, onPress = again))
+            else -> Empty("Nothing to show yet", "Channels and movies appear here as your provider sends them.", Modifier.offset(x = (-24).dp), Icon.HOME, answer = Answer("Refresh", icon = Icon.REFRESH, onPress = again))
         }
     }
 }

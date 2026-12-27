@@ -28,8 +28,8 @@ class SavedTest {
     @Test
     fun `each says what can be done with it`() {
         fun why(p: SavedProgram) = Saved.card(p, say, now).why
-        assertEquals("There until ${Say.midway(say.day(now + 3 * 86_400, now))}", why(one("archive", now - 9000, true, until = now + 3 * 86_400)))
-        assertEquals("Still in the house", why(one("archive", now - 9000, true)))
+        assertEquals("Available until ${Say.midway(say.day(now + 3 * 86_400, now))}", why(one("archive", now - 9000, true, until = now + 3 * 86_400)))
+        assertEquals("Still available", why(one("archive", now - 9000, true)))
         assertEquals("Recorded", why(one("recorded", now - 9000, true)))
         assertEquals("", why(one("coming", now + 9000)))
         assertEquals("Leaves the list January 9", why(one("gone", now - 9000, goes = "Leaves the list January 9")))
@@ -42,9 +42,9 @@ class SavedTest {
         fun of(p: ProgramNow) = Menus.program(p, Marked(), now, May()).firstOrNull { it.does == Do.SAVE }
         val later = ProgramNow("Quiz", now + 600, now + 4200)
         assertEquals("what the house cannot keep is not offered", null, of(later))
-        assertEquals("Save for later", of(later.copy(savable = true))?.label)
-        assertEquals("Take off my list", of(later.copy(savable = true, saved = true))?.label)
+        assertEquals(Menus.LIST, of(later.copy(savable = true))?.label)
+        assertEquals(Menus.UNLIST, of(later.copy(savable = true, saved = true))?.label)
         val film = later.copy(savable = true, title = Card("m:quiz", "film", "Quiz"))
-        assertEquals("two lists would be a riddle", listOf("Save for later", "Add the movie to my list"), Menus.program(film, Marked(), now, May()).filter { it.does == Do.SAVE || it.does == Do.LIST }.map { it.label })
+        assertEquals("two lists would be a riddle", listOf(Menus.LIST, "Add the movie to watchlist"), Menus.program(film, Marked(), now, May()).filter { it.does == Do.SAVE || it.does == Do.LIST }.map { it.label })
     }
 }

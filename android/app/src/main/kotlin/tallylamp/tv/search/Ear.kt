@@ -47,11 +47,11 @@ private class BoxEar(private val context: Context) : Ear {
             override fun onError(error: Int) = no(
                 when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> NOTHING
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> "The speech service of this box can't be reached. The letters work."
-                    SpeechRecognizer.ERROR_AUDIO -> "This box gives no sound from a microphone. The letters work."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> "Voice search can't connect. Use the letters instead."
+                    SpeechRecognizer.ERROR_AUDIO -> "No audio from the microphone. Use the letters instead."
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> MAY_NOT
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The microphone is busy. Try again in a moment."
-                    else -> "The speech service of this box didn't work. The letters do."
+                    else -> "Voice search didn't work. Use the letters instead."
                 },
             )
             override fun onBeginningOfSpeech() = Unit
@@ -74,8 +74,8 @@ private class BoxEar(private val context: Context) : Ear {
     }
 }
 
-private const val NOTHING = "Nothing was heard. Press the microphone and speak."
-private const val MAY_NOT = "Tallylamp may not use the microphone. The TV's settings, under Apps, allow it."
+private const val NOTHING = "Didn't hear anything. Press the microphone and speak."
+private const val MAY_NOT = "Tallylamp can't use the microphone. Allow it in the TV's settings, under Apps."
 
 /** Listening as the page draws it. */
 @Stable

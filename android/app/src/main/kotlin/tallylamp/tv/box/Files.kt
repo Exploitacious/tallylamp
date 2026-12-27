@@ -71,6 +71,15 @@ class SmallFile<T : Any>(private val file: File, private val type: KSerializer<T
     fun write(it: T) {
         next.trySend(it)
     }
+
+    /** At once and on this thread, for what has to be on the disk before anything else is done. False when it is not. A file is written in one of the two ways, never in both. */
+    fun writeNow(it: T): Boolean = try {
+        writeWhole(file, json.encodeToString(type, it))
+        true
+    } catch (e: IOException) {
+        Log.w(TAG, "${file.name} is not written", e)
+        false
+    }
 }
 
 /** Which house this app belongs to, and who was on this screen last, so that it can start before the house has answered. */
@@ -111,6 +120,10 @@ class BoxFiles(private val dir: File, private val scope: CoroutineScope) {
 
     /** What this TV has to remind of, so that it does so also without the house. */
     val reminders = SmallFile(File(dir, "reminders.json"), tallylamp.core.remind.Remembered.serializer(), scope)
+
+    /** What stands on the box's home screen, and what is known about the things there. */
+    val launcher = SmallFile(File(dir, "launcher.json"), tallylamp.core.launcher.Kept.serializer(), scope)
+    val launcherFacts = SmallFile(File(dir, "launcher-facts.json"), tallylamp.core.launcher.Facts.serializer(), scope)
 
     val settings = object : SettingsFile {
         private val file = SmallFile(File(dir, "settings.json"), Kept.serializer(), scope)

@@ -69,10 +69,10 @@ internal fun AskRow(head: Head) {
     ) {
         Drawing(Icon.THUMB, size = 24.dp, color = look.tones.ink2)
         Column(Modifier.weight(1f)) {
-            Words("What do you like?", style = look.type.label)
-            Words("Choose a few titles, and Home picks for you.", style = look.type.small, color = look.tones.ink2)
+            Words("Choose titles you like", style = look.type.label)
+            Words("Home then suggests more like them.", style = look.type.small, color = look.tones.ink2)
         }
-        Button("Choose some", { acts.tv.sheets.show("ask") { acts.Around { Picker() } } }, Modifier.focusName("ask/choose"))
+        Button("Choose titles", { acts.tv.sheets.show("ask") { acts.Around { Picker() } } }, Modifier.focusName("ask/choose"))
         Button("Not now", { acts.tv.knows(acts.tv.known.let { k -> k.copy(hints = k.hints + (hint(acts) to 1)) }); acts.catalogue.taste.stale() }, Modifier.focusName("ask/no"), Weight.QUIET)
     }
 }
@@ -89,8 +89,8 @@ private fun Picker() {
     Column(Modifier.fillMaxSize().background(look.tones.glass0).padding(start = space.gutterX + space.s48, end = space.gutterX + space.s48, top = space.gutterY), Arrangement.spacedBy(space.s12)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Column {
-                Words("What do you like?", style = look.type.title)
-                Words(offer.count { marked.taste(it) == Marked.MORE }.let { if (it == 0) "Press OK on what you like. Back when you are done." else "$it chosen. Back when you are done." }, color = look.tones.ink2)
+                Words("Choose titles you like", style = look.type.title)
+                Words(offer.count { marked.taste(it) == Marked.MORE }.let { if (it == 0) "Press OK on titles you like. Press Back when done." else "$it chosen. Press Back when done." }, color = look.tones.ink2)
             }
             Button("Done", { acts.tv.sheets.close("ask") }, Modifier.focusName("ask/done"), Weight.PRIMARY)
         }

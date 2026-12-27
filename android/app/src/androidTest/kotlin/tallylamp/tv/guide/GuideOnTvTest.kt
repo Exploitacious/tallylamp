@@ -1,5 +1,8 @@
 package tallylamp.tv.guide
 
+import android.graphics.Bitmap
+import tallylamp.tv.frame.GUIDE_NAME
+import tallylamp.core.browse.Menus
 import android.view.KeyEvent.*
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
@@ -163,7 +166,7 @@ class GuideOnTvTest {
         Hands.picture("guide-06-news")
         // On to the menu of the app, and back.
         press(KEYCODE_DPAD_LEFT)
-        Hands.focusOn("TV")
+        Hands.focusOn(GUIDE_NAME)
         Hands.picture("guide-07-menu")
         press(KEYCODE_DPAD_RIGHT)
         until("back in the groups") { desk.on == On.GROUPS }
@@ -177,7 +180,7 @@ class GuideOnTvTest {
         assertEquals("and nobody left the page", Page.Guide, tv.pages.top)
         // In the menu another page is one press away.
         press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
-        Hands.focusOn("TV")
+        Hands.focusOn(GUIDE_NAME)
         press(KEYCODE_DPAD_UP, KEYCODE_DPAD_CENTER)
         e.at(Page.Home)
         press(KEYCODE_BACK)
@@ -198,7 +201,7 @@ class GuideOnTvTest {
         val p = program()!!
         press(KEYCODE_DPAD_CENTER)
         Hands.focusOn("Remind me")
-        Hands.sees("Record every episode")
+        Hands.sees("Record series")
         Hands.picture("guide-08-coming")
         press(KEYCODE_DPAD_CENTER)
         until("a bell on it") { desk.marks.reminder(c.key, p.start) != null }
@@ -207,7 +210,7 @@ class GuideOnTvTest {
         Hands.picture("guide-09-reminder")
         // The same menu takes it back.
         press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("Don't remind me")
+        Hands.focusOn(Menus.CANCEL_REMINDER)
         press(KEYCODE_DPAD_DOWN)
         Hands.focusOn("Record")
         press(KEYCODE_DPAD_CENTER)
@@ -215,20 +218,28 @@ class GuideOnTvTest {
         Hands.sees("Will be recorded")
         Hands.picture("guide-10-both-marks")
         press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("Don't remind me")
+        Hands.focusOn(Menus.CANCEL_REMINDER)
         press(KEYCODE_DPAD_CENTER)
         until("no bell any more") { desk.marks.reminder(c.key, p.start) == null }
+        // Canceled by mistake, it is back with the first press down, and the house never heard of it.
+        Hands.sees("Reminder for ${p.title} canceled")
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        until("the bell is back") { desk.marks.reminder(c.key, p.start) != null }
+        press(KEYCODE_DPAD_CENTER)
+        Hands.focusOn(Menus.CANCEL_REMINDER)
+        press(KEYCODE_DPAD_CENTER)
+        until("and canceled for good") { desk.marks.reminder(c.key, p.start) == null }
         // Held OK: the program, the channel, the group.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.sees("Don't record")
+        Hands.sees("Cancel recording")
         Hands.picture("guide-11-menu-of-three-parts")
         Hands.walkTo("Add to favorites")
-        Hands.walkTo("Sort the channels")
-        Hands.walkTo("Choose which groups are shown")
+        Hands.walkTo("Sort channels")
+        Hands.walkTo("Show or hide groups")
         Hands.picture("guide-11-menu-further-down")
         press(KEYCODE_BACK)
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Don't record")
+        Hands.walkTo("Cancel recording")
         press(KEYCODE_DPAD_CENTER)
         until("off the list") { desk.marks.recording(c.key, p.start, p.stop) == null }
         Hands.sees("won't be recorded")
@@ -248,7 +259,7 @@ class GuideOnTvTest {
         until("the house has taken it off", 30_000) { runBlocking { e.ok(e.phone.recordings()) }.none { it.channel == c.key && it.state == "scheduled" } }
         // All that is known of a program, with the info key.
         press(KEYCODE_INFO)
-        Hands.sees("Record with other times")
+        Hands.sees("Record with custom times")
         Hands.picture("guide-13-about")
         press(KEYCODE_BACK)
         press(KEYCODE_MEDIA_RECORD)
@@ -297,7 +308,7 @@ class GuideOnTvTest {
         until("at now") { cursor.onNow }
         while (channel().catchupDays > 0 && cursor.channel < total - 1) press(KEYCODE_DPAD_DOWN)
         e.hold(KEYCODE_DPAD_LEFT)
-        Hands.sees("keeps nothing from before")
+        Hands.sees("has no catch-up")
         assertTrue(Hands.onMain { cursor.onNow })
 
         // For whoever wants it, Left goes back from now by itself.
@@ -342,9 +353,9 @@ class GuideOnTvTest {
         e.begin()
         e.guide()
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Sort the channels")
+        Hands.walkTo("Sort channels")
         press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("As the house lists them")
+        Hands.focusOn(Order.NUMBER.label)
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         Hands.picture("guide-17-sort")
         press(KEYCODE_BACK, KEYCODE_BACK)
@@ -359,40 +370,76 @@ class GuideOnTvTest {
         e.plays("Up is the row below it in that order", next.key)
     }
 
+    /**
+     * Each setting is seen where it shows. The picture in its window moves all the time, and would make any two screens differ: so only what is under it is compared, and two looks at the same guide
+     * are held against each other first.
+     */
     @Test
     fun everySettingOfTheGuideIsSeen() {
         e.begin()
         e.guide()
         press(KEYCODE_DPAD_CENTER)
         e.plays("something")
-        val plain = Hands.picture("guide-20-out-of-the-box")
-        fun with(name: String, how: (Settings) -> Settings) {
+
+        fun points(b: Bitmap, from: Double, to: Double): IntArray {
+            val soft = b.copy(Bitmap.Config.ARGB_8888, false)
+            val left = (soft.width * from).toInt()
+            val top = (soft.height * 0.42).toInt()
+            val wide = (soft.width * to).toInt() - left
+            return IntArray(wide * (soft.height - top)).also { soft.getPixels(it, 0, wide, left, top, wide, soft.height - top) }
+        }
+        fun apart(a: IntArray, b: IntArray) = a.indices.count { a[it] != b[it] }
+        // The column of channels stands still; the programs beside it have the line of now, which moves.
+        fun column(b: Bitmap) = points(b, 0.0, 0.26)
+        fun programs(b: Bitmap) = points(b, 0.30, 1.0)
+        fun lamp(b: Bitmap) = programs(b).count { p -> p shr 16 and 0xFF > 180 && p shr 8 and 0xFF < 110 && p and 0xFF < 110 }
+
+        lateinit var plain: Bitmap
+        fun with(name: String, how: (Settings) -> Settings): Bitmap {
+            Hands.onMain { tv.settings.change { Settings() } }
+            plain = Hands.picture("guide-20-out-of-the-box")
+            apart(column(plain), column(Hands.shot("guide-20-again"))).let { assertTrue("the channels stand still, or nothing here proves anything: $it", it < 100) }
             Hands.onMain { tv.settings.change { how(Settings()) } }
             Thread.sleep(400)
-            val b = Hands.picture("guide-21-$name")
-            assertFalse("$name makes a difference", b.sameAs(plain))
+            return Hands.picture("guide-21-$name")
         }
-        with("five-rows") { it.with(All.Guide.rows, 5).with(All.Guide.twoLineTitles, true).with(All.Guide.twoLineNames, true).with(All.Guide.numbers, true) }
+        fun channels(name: String, how: (Settings) -> Settings) = with(name, how).let { b -> apart(column(plain), column(b)).let { assertTrue("$name is seen beside the channels: $it", it > 200) } }
+        fun grid(name: String, how: (Settings) -> Settings) = with(name, how).let { b -> apart(programs(plain), programs(b)).let { assertTrue("$name is seen among the programs: $it", it > 8_000) } }
+
+        channels("five-rows") { it.with(All.Guide.rows, 5).with(All.Guide.twoLineTitles, true).with(All.Guide.twoLineNames, true).with(All.Guide.numbers, true) }
         assertEquals(5, desk.grid.viewport.fullRows)
-        with("nine-rows") { it.with(All.Guide.rows, 9).with(All.Guide.hours, 6) }
+        channels("nine-rows") { it.with(All.Guide.rows, 9).with(All.Guide.hours, 6) }
         assertEquals(9, desk.grid.viewport.fullRows)
         assertEquals(6 * HOUR, desk.grid.viewport.span)
-        with("two-hours") { it.with(All.Guide.hours, 2) }
-        with("no-names") { it.with(All.Guide.names, false) }
-        with("no-logos") { it.with(All.Guide.logos, false) }
-        with("no-window") { it.with(All.Guide.window, false) }
-        with("no-clock") { it.with(All.Guide.archive, false) }
-        with("passed-only") { it.with(All.Guide.passedOnly, true) }
-        with("no-line") { it.with(All.Guide.nowLine, false) }
-        with("black-and-large") { it.with(All.Look.theme, tallylamp.core.settings.Theme.BLACK).with(All.Look.text, tallylamp.core.settings.Size.LARGE).with(All.Guide.numbers, true).with(All.ThisTv.sides, 3).with(All.ThisTv.ends, 3) }
+        // Two lines of large words do not fit nine times over: there are fewer rows then, and each is whole.
+        channels("nine-rows-of-two-large-lines") { it.with(All.Guide.rows, 9).with(All.Guide.twoLineTitles, true).with(All.Guide.twoLineNames, true).with(All.Look.text, tallylamp.core.settings.Size.LARGE) }
+        assertTrue("${desk.grid.viewport.fullRows} rows", desk.grid.viewport.fullRows in 4..8)
+        grid("two-hours") { it.with(All.Guide.hours, 2) }
+        channels("no-names") { it.with(All.Guide.names, false) }
+        channels("no-logos") { it.with(All.Guide.logos, false) }
+        channels("no-window") { it.with(All.Guide.window, false) }
+        channels("no-clock") { it.with(All.Guide.archive, false) }
+        grid("passed-only") { it.with(All.Guide.passedOnly, true) }
+        val unlined = with("no-line") { it.with(All.Guide.nowLine, false) }
+        assertTrue("the line of now is there: ${lamp(plain)}, and then it is not: ${lamp(unlined)}", lamp(plain) > 1000 && lamp(unlined) < lamp(plain) / 3)
+        channels("black-and-large") { it.with(All.Look.theme, tallylamp.core.settings.Theme.BLACK).with(All.Look.text, tallylamp.core.settings.Size.LARGE).with(All.Guide.numbers, true).with(All.ThisTv.sides, 3).with(All.ThisTv.ends, 3) }
         // What is over is faded or not, where there is something that is over and gone.
         Hands.onMain { tv.settings.change { Settings() } }
         e.hold(KEYCODE_DPAD_LEFT)
         val faded = Hands.picture("guide-22-yesterday")
         Hands.onMain { tv.settings.choose(All.Guide.dimPast, false) }
-        assertFalse("nothing is faded", Hands.picture("guide-22-yesterday-unfaded").sameAs(faded))
+        val unfaded = Hands.picture("guide-22-yesterday-unfaded")
+        apart(programs(faded), programs(unfaded)).let { assertTrue("nothing is faded: $it", it > 20_000) }
         assertNotEquals(0, desk.grid.listings.total)
         assertNull("and nothing is asked", e.state.question)
+    }
+
+    @Test
+    fun withNoSmallPictureTheFirstOkGoesToTheWholeScreen() {
+        e.begin(Settings().with(All.Guide.window, false))
+        e.guide()
+        press(KEYCODE_DPAD_CENTER)
+        until("on the whole screen") { tv.pages.top == Page.Watching }
     }
 
     @Test
@@ -424,10 +471,10 @@ class GuideOnTvTest {
         e.guide()
         until("no favorites") { desk.groups.firstOrNull { it.id == "fav" }?.count == 0 }
         Hands.onMain { desk.choose(desk.groups.first { it.id == "fav" }) }
-        Hands.sees("Hold OK on a channel and add it to your favorites")
+        Hands.sees("Hold OK on a channel and choose Add to favorites")
         Hands.picture("guide-24-no-favorites")
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Choose which groups are shown")
+        Hands.walkTo("Show or hide groups")
         press(KEYCODE_BACK, KEYCODE_DPAD_LEFT)
         until("the way out is where it always is") { desk.on == On.GROUPS }
     }

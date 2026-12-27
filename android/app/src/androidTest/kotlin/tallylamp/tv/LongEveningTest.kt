@@ -1,5 +1,6 @@
 package tallylamp.tv
 
+import tallylamp.core.browse.Menus
 import android.view.KeyEvent.KEYCODE_BACK
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
@@ -107,7 +108,7 @@ class LongEveningTest {
         // The star of the bar is the star of the list.
         Hands.until("somebody can press") { tv.watch.place(state) == tallylamp.core.keys.Place.WATCHING }
         press(android.view.KeyEvent.KEYCODE_BOOKMARK)
-        Hands.sees("${b.title} is a favorite.")
+        Hands.sees("${b.title} to favorites.")
         press(KEYCODE_DPAD_LEFT)
         Hands.until("with its star") { GuideDesk.now?.grid?.channel?.let { it.key == b.key && it.favorite } == true }
         Hands.shot("long-03-a-star")
@@ -142,25 +143,25 @@ class LongEveningTest {
 
         // The same program in the list of its channel, from Home, has the same menu as in the guide.
         menu()
-        Hands.focusOn("Don't remind me")
+        Hands.focusOn(Menus.CANCEL_REMINDER)
         val here = lines()
         Hands.shot("long-06-menu-in-the-guide")
         back()
         Hands.onMain { tv.open(Page.Search(p.title)) }
         Hands.until("the page about it is one press from anywhere") { tv.pages.top is Page.Search }
         Hands.onMain { tallylamp.tv.cards.Acts(tv, hub).menu(Card(b.key, "program", p.title, b.title, starts = p.start, ends = p.stop, logo = b.logo, plate = b.plate, hue = b.hue)) }
-        Hands.focusOn("Don't remind me")
+        Hands.focusOn(Menus.CANCEL_REMINDER)
         val there = lines()
         Hands.shot("long-07-menu-on-a-page")
-        assertEquals("what can be done with a program is the same everywhere", here.takeWhile { "Take off favorites" !in it && "Add to favorites" !in it }, there.takeWhile { "Take off favorites" !in it && "Add to favorites" !in it } - "Show it in the guide")
+        assertEquals("what can be done with a program is the same everywhere", here.takeWhile { "Remove from favorites" !in it && "Add to favorites" !in it }, there.takeWhile { "Remove from favorites" !in it && "Add to favorites" !in it } - "Show in guide")
         // And there is a way to where it stands.
-        while ("Show it in the guide" !in Hands.focused) press(KEYCODE_DPAD_UP)
+        while ("Show in guide" !in Hands.focused) press(KEYCODE_DPAD_UP)
         ok()
         at(Page.Guide)
         Hands.until("on that program") { guide.grid.channel?.key == b.key && guide.grid.here.program?.start == p.start }
         // Taken back in one place, it is gone in all of them.
         menu()
-        Hands.walkTo("Don't record")
+        Hands.walkTo("Cancel recording")
         ok()
         Hands.sees("won't be recorded.")
         assertTrue(Hands.onMain { guide.marks.recording(b.key, p.start, p.stop) == null })
@@ -217,7 +218,7 @@ class LongEveningTest {
         Hands.focusOn("Watch from the start")
         Hands.shot("long-11-from-yesterday")
         press(KEYCODE_DPAD_DOWN)
-        Hands.focusOn("Keep it as a recording")
+        Hands.focusOn("Save as a recording")
         ok()
         Hands.sees("${p.title} ")
         Hands.eventually("the house fetches it from the archive") { runBlocking { (Evening.phone.recordings() as Good).value }.any { it.channel == c.key && it.start <= p.start && it.stop >= p.stop } }
@@ -336,8 +337,8 @@ class LongEveningTest {
         Hands.onMain { tallylamp.tv.cards.Acts(tv, hub).menu(a.copy(on = hub.lineup.value!![a.key]!!.on)) }
         Hands.focusOn("Watch")
         val there = lines()
-        assertTrue("a channel can be kept, put in lists and started with from a search too: $there", listOf("favorites", "Record", "All its programs", "Put it in a list", "Other versions", "Start with this channel", "Hide this channel").all { l -> there.any { l in it } })
-        while ("All its programs" !in Hands.focused) press(KEYCODE_DPAD_UP)
+        assertTrue("a channel can be kept, put in lists and started with from a search too: $there", listOf("favorites", "Record", Menus.SCHEDULE, "Add to list", "Channel feeds", "Set as startup channel", "Hide this channel").all { l -> there.any { l in it } })
+        while (Menus.SCHEDULE !in Hands.focused) press(KEYCODE_DPAD_UP)
         ok()
         Hands.until("what is on has the ring") { "On now," in Hands.focused }
         Hands.shot("long-20-all-its-programs")
@@ -511,7 +512,7 @@ class LongEveningTest {
         menu()
         val all = lines()
         assertTrue("a child records nothing: $all", all.none { "ecord" in it })
-        assertTrue("and leaves the guides of the house alone: $all", all.none { "Where its programs come from" in it || "Program guides" in it })
+        assertTrue("and leaves the guides of the house alone: $all", all.none { "Program guide source" in it || "Program guides" in it })
         Hands.shot("long-36-menu-of-a-child")
         back()
         press(KEYCODE_MEDIA_RECORD)

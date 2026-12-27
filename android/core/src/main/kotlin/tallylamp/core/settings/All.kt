@@ -52,6 +52,8 @@ object All {
         }, "Asks if you're still watching after this long without a button press. Playback stops if nobody answers within 2 minutes.")
         val sides = add("margin.sides", "Side margins", 0, Number((0..8).toList(), percent), "Moves the left and right edges inward, for a TV that cuts them off.")
         val ends = add("margin.ends", "Top and bottom margins", 0, Number((0..8).toList(), percent), "Moves the top and bottom edges inward, for a TV that cuts them off.")
+        val watchNext = add("launcher.watch-next", "Show in Watch Next", true, Switch, "What you are partway through shows in Watch Next on the TV's home screen.")
+        val row = add("launcher.row", "Tallylamp row on the home screen", true, Switch, "A row with what is on for you, new recordings, and suggestions.")
         val updates = add("update.look", "Notify me about app updates", true, Switch, "Asks when your server has a newer version of this app.")
         val hints = add("hints", "Show remote tips", true, Switch, "Short tips on what holding a button does. Each one appears up to three times.")
     }

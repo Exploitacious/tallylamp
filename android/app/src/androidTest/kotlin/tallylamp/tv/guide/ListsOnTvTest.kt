@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.tv.frame.GUIDE_NAME
 import tallylamp.core.guide.GuideFile
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
@@ -54,8 +55,13 @@ class ListsOnTvTest {
         assertTrue("it goes along", name(Hands.shot("list-22-it-goes-along")) != stands)
         Thread.sleep(9000)
         assertEquals("once, and then it stands as before", stands, name(Hands.shot("list-22-it-stands")))
-        // Up and down pass over channels nobody has listings of; the row says so, and OK watches them all the same.
-        assertTrue(Hands.onMain { desk.grid.here.let { it.kind == tallylamp.core.guide.CellKind.NO_LISTINGS || it.program != null } })
+        // A channel nobody has listings of says so in its row, and OK watches it all the same.
+        val bare = runBlocking { e.ok(e.phone.guide("mine", 0, 100, hours = 1.0, bare = true)) }.channels.first()
+        Hands.onMain { desk.goTo(bare.key, null) }
+        until("on ${bare.name}, which has no listings") { desk.grid.channel?.key == bare.key && desk.grid.here.kind == tallylamp.core.guide.CellKind.NO_LISTINGS }
+        Hands.sees("${bare.name}. No program information")
+        press(KEYCODE_DPAD_CENTER)
+        e.plays(bare.name, bare.key)
     }
 
     @Test
@@ -63,11 +69,11 @@ class ListsOnTvTest {
         e.begin()
         e.guide()
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Program guides of the house")
+        Hands.walkTo("Program guides")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Read them again now")
-        Hands.sees("The provider's own was read")
-        Hands.walkTo("Forget what is saved on this box")
+        Hands.sees("Refresh now")
+        Hands.sees("Provider's guide updated")
+        Hands.walkTo("Clear saved guide data")
         Hands.picture("list-23-guides")
         press(KEYCODE_DPAD_CENTER)
         until("no sheet") { !tv.sheets.any }
@@ -144,7 +150,7 @@ class ListsOnTvTest {
         Hands.picture("list-05-menu")
         press(KEYCODE_BACK)
         press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
-        Hands.focusOn("TV")
+        Hands.focusOn(GUIDE_NAME)
         Hands.picture("list-06-app-menu")
         press(KEYCODE_BACK, KEYCODE_BACK)
         gone()
@@ -171,6 +177,8 @@ class ListsOnTvTest {
         e.hold(KEYCODE_DPAD_LEFT)
         list()
         Hands.picture("list-08-beside").let { assertTrue("the picture is there, smaller", Hands.colors(it, 0.5, 0.1, 0.94, 0.5) > 25) }
+        // What is on stands under the picture, with its name and its time, and not alone under the channels.
+        Hands.onMain { "${desk.group.name}. ${desk.grid.channel!!.name}" }.let { Hands.sees(it) }
         press(KEYCODE_BACK)
         gone()
     }
@@ -211,12 +219,12 @@ class ListsOnTvTest {
         until("the group") { desk.groups.firstOrNull { it.id == "fav" }?.count == 1 }
         // Several by ticking.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Choose favorites")
+        Hands.walkTo("Edit favorites")
         press(KEYCODE_DPAD_CENTER)
         until("ticks") { desk.editing is Ticking }
         assertTrue("the first has one", Hands.onMain { (desk.editing as Ticking).on(row(0)) })
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
-        Hands.sees("3 ticked")
+        Hands.sees("3 selected")
         Hands.picture("list-10-ticks")
         press(KEYCODE_BACK)
         until("the guide again, with their stars") { desk.editing == null && desk.grid.listings.channel(2)?.favorite == true }
@@ -231,7 +239,7 @@ class ListsOnTvTest {
         val before = favorites()
         Hands.onMain { desk.goToRow(2) }
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Put them in order")
+        Hands.walkTo("Reorder channels")
         press(KEYCODE_DPAD_CENTER)
         until("one is picked up") { (desk.editing as? Ordering)?.carries == true && cursor.channel == 2 }
         press(KEYCODE_DPAD_UP)
@@ -253,7 +261,7 @@ class ListsOnTvTest {
         e.guide()
         val c = row(0)
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Hide this channel")
+        Hands.walkTo("Hide channel")
         press(KEYCODE_DPAD_CENTER)
         until("gone") { desk.grid.listings.let { it.total > 0 && it.channel(0)?.key?.let { k -> k != c.key } == true } }
         Hands.sees("${c.name} is hidden")
@@ -297,7 +305,7 @@ class ListsOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         // The page where they are switched on again.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Choose which groups are shown")
+        Hands.walkTo("Show or hide groups")
         press(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Kids")
         Hands.picture("list-16-groups-shown")
@@ -316,7 +324,7 @@ class ListsOnTvTest {
         runBlocking { e.ok(e.phone.addList("Mornings", listOf(row(5).key))) }
         until("the list is in the groups") { desk.groups.any { it.name == "Mornings" } }
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Put it in a list")
+        Hands.walkTo("Add to list")
         press(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Mornings")
         press(KEYCODE_DPAD_CENTER)
@@ -327,19 +335,19 @@ class ListsOnTvTest {
         press(KEYCODE_BACK, KEYCODE_BACK)
         // The other sheets of a channel.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Other versions")
+        Hands.walkTo("Channel feeds")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Hold OK on one")
         Hands.picture("list-18-versions")
         press(KEYCODE_BACK)
-        Hands.walkTo("Where its programs come from")
+        Hands.walkTo("Program guide source")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Only the provider's own")
+        Hands.sees("Provider's guide only")
         Hands.picture("list-19-listings")
         press(KEYCODE_BACK, KEYCODE_BACK)
         // A name is typed on the box's keyboard, or as here on a real one.
-        Hands.onMain { desk.sheet("name") { NameSheet("Name of the new list", "") { name -> desk.closing { desk.deeds.newList(name, listOf(c.key)) } } } }
-        Hands.focusOn("OK opens the keyboard")
+        Hands.onMain { desk.sheet("name") { NameSheet("List name", "") { name -> desk.closing { desk.deeds.newList(name, listOf(c.key)) } } } }
+        Hands.focusOn("Press OK to type")
         press(KEYCODE_DPAD_CENTER)
         Hands.shell("input text weekend")
         Hands.picture("list-20-name")

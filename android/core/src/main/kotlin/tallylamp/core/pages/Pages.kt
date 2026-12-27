@@ -77,11 +77,12 @@ sealed interface Back {
  * 4. Where nothing is left to go back to, it goes to the channel that is on, and from a film that waits to the last channel. It never leads into a film that somebody has left, or they would go round for ever.
  *    So no press leaves the app while something plays.
  * 5. When nothing plays either, it leaves the app, after a second press.
+ * 6. What was opened from outside of the app has no page it was started from. Whatever it is, a channel too, it goes to the page under it, and from there it is as everywhere.
  *
  * A page is in the list once. Opened again it comes to the top, so nobody goes back through the same page twice.
  */
 @Serializable
-data class Pages(val all: List<Page>) {
+data class Pages(val all: List<Page>, /** What is on was put on from the box's home screen, and nobody has gone anywhere since. */ val outside: Boolean = false) {
     init {
         require(all.isNotEmpty()) { "somebody is always somewhere" }
     }
@@ -102,6 +103,7 @@ data class Pages(val all: List<Page>) {
     fun back(on: Running): Back {
         val below = all.dropLast(1)
         return when {
+            outside && below.isNotEmpty() -> Back.To(Pages(below))
             // One of several has the whole screen: the others wait where they were.
             top == Page.Watching && below.lastOrNull() == Page.Pictures -> Back.To(Pages(below))
             top == Page.Watching && (on == Running.CHANNEL || below.isEmpty()) -> Back.To(Pages(below.filter { it != Page.Guide } + Page.Guide))

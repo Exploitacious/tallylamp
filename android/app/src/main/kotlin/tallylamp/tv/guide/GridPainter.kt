@@ -113,8 +113,14 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     /** The grid is on its way to somewhere: cells change their width with every frame, and words are not set anew for that. */
     private var moves = false
 
-    /** Tells the grid how much room its cells have. */
-    fun size(grid: GuideGrid, size: Size, rows: Int) = grid.size(size.width - channels, size.height - rulerHeight, (size.height - rulerHeight) / rows, 14.dp.toPx())
+    /** A row is at least as high as the lines of words in it, with a little air. */
+    private val least = maxOf(name.lines, title.lines) * look.type.cell.lineHeight.toPx() + gap + 2.dp.toPx()
+
+    /** Tells the grid how much room its cells have: as many rows as were asked for where their words fit, and otherwise as many as do, so that two lines of large words are never cut into each other. */
+    fun size(grid: GuideGrid, size: Size, rows: Int) {
+        val room = size.height - rulerHeight
+        grid.size(size.width - channels, room, room / rows.coerceAtMost((room / least).toInt()).coerceAtLeast(1), 14.dp.toPx())
+    }
 
     /** [fast]: rows run past, so logos are not asked for. True when some words are still to come. */
     fun DrawScope.paint(grid: GuideGrid, facts: GridFacts, fast: Boolean, moves: Boolean) {
@@ -306,7 +312,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
                 val ink = if (lit) tones.onFocus else tones.ink3
                 with(lock) { at(x + pad, y + (h - size) / 2, ink) }
                 words(texts.get(SHUT, title, "Locked", 300), x + pad + lock.size + 6.dp.toPx(), y, h, ink)
-            } else if (c.kind == CellKind.NO_LISTINGS) words(texts.get(NONE, title, "No listings", 300), x + pad, y, h, if (lit) tones.onFocus else tones.ink3)
+            } else if (c.kind == CellKind.NO_LISTINGS) words(texts.get(NONE, title, "No program information", 300), x + pad, y, h, if (lit) tones.onFocus else tones.ink3)
             return
         }
         val ink = if (lit) tones.onFocus else if (faded(c)) tones.ink3 else tones.ink1

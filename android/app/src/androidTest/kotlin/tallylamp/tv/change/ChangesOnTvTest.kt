@@ -1,5 +1,6 @@
 package tallylamp.tv.change
 
+import tallylamp.core.browse.Menus
 import android.view.KeyEvent.*
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -73,7 +74,7 @@ class ChangesOnTvTest {
     fun a_aChannelGetsAnotherName() {
         val was = row(0)
         menu("Rename")
-        Hands.sees("It is called ${was.name} now")
+        Hands.sees("Current name: ${was.name}")
         Hands.picture("change-01-rename") // the keyboard is there at once
         repeat(was.name.length + 2) { Hands.press(KEYCODE_DEL) }
         Hands.shell("input text Morning")
@@ -82,7 +83,7 @@ class ChangesOnTvTest {
         Hands.picture("change-02-typed")
         press(KEYCODE_DPAD_CENTER)
         until("in the guide") { row(0).name == "Morning" }
-        Hands.sees("${was.name} is called Morning now")
+        Hands.sees("Renamed ${was.name} to Morning")
         Hands.picture("change-03-renamed")
         undo()
         until("and back") { row(0).name == was.name }
@@ -90,7 +91,7 @@ class ChangesOnTvTest {
         phone { changeChannel(was.key, ChannelChange(name = "Evening")) }
         until("another name from a phone") { row(0).name == "Evening" }
         menu("Rename")
-        Hands.walkTo("As it came")
+        Hands.walkTo("Use original")
         Hands.sees(was.name)
         press(KEYCODE_DPAD_CENTER)
         until("its own name") { row(0).name == was.name }
@@ -101,16 +102,16 @@ class ChangesOnTvTest {
         Hands.onMain { tv.settings.choose(All.Guide.numbers, true) }
         val c = row(0)
         val other = row(3)
-        menu("Number")
+        menu("Channel number")
         Hands.sees("${c.name} has ${c.number} now")
         digits(other.number)
-        Hands.sees("That is ${other.name} now. It gets another one.")
+        Hands.sees("${other.name} has this number now. It will get another one.")
         Hands.picture("change-04-number-taken")
         repeat(5) { press(KEYCODE_DEL) }
         digits(4321)
         press(KEYCODE_DPAD_CENTER) // whoever types with the remote has only OK left to press
         until("the new number") { phone { channel(c.key) }.card.number == 4321 }
-        Hands.sees("is number 4321 now")
+        Hands.sees("is now channel 4321")
         until("in its row") { desk.grid.listings.let { l -> l.indexOfKey(c.key, 0).let { i -> i >= 0 && l.channel(i)!!.number == 4321 } } }
         Hands.picture("change-05-number")
         undo()
@@ -121,8 +122,8 @@ class ChangesOnTvTest {
     fun c_anotherLogo() {
         val c = row(0)
         menu("Logo")
-        Hands.sees("As it came")
-        Hands.walk(KEYCODE_DPAD_DOWN, "Look for another channel")
+        Hands.sees("Use original")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Search other channels")
         press(KEYCODE_DPAD_CENTER)
         Hands.shell("input text harbor")
         press(KEYCODE_ENTER)
@@ -145,15 +146,15 @@ class ChangesOnTvTest {
     fun d_programsThatComeTooEarly() {
         val c = row(1)
         Hands.onMain { desk.goToRow(1) }
-        menu("Time offset")
-        Hands.sees("Left and Right by half hours")
+        menu(Menus.SHIFT_TIMES)
+        Hands.sees("Left and Right change by 30 minutes")
         val before = Hands.words
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
         Hands.sees("1 h 30 min later")
         assertTrue("what would be on is another program, or at another time", Hands.words != before)
         Hands.picture("change-08-offset")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("The programs of ${c.name} are listed 1 h 30 min later")
+        Hands.sees("Listings for ${c.name} now show 1 h 30 min later")
         Hands.eventually("the house has it") { phone { channel(c.key) }.edit?.shift == 90 }
         undo()
         Hands.eventually("and not any more") { (phone { channel(c.key) }.edit?.shift ?: 0) == 0 }
@@ -165,8 +166,8 @@ class ChangesOnTvTest {
         val was = rows(6)
         val names = (0 until 6).map { row(it).name }
         Hands.onMain { desk.goToRow(3) }
-        menu("Sort the channels")
-        Hands.walkTo("By hand")
+        menu("Sort channels")
+        Hands.walkTo("Custom order")
         Hands.picture("change-09-sort")
         press(KEYCODE_DPAD_CENTER)
         until("the row is up") { (desk.editing as? Ordering)?.carries == true && desk.grid.cursor.channel == 3 }
@@ -197,8 +198,8 @@ class ChangesOnTvTest {
         press(KEYCODE_BACK, KEYCODE_BACK)
         until("the guide") { desk.editing == null }
         assertEquals(names[3], row(0).name)
-        menu("Sort the channels")
-        Hands.walk(KEYCODE_DPAD_UP, "As the house lists them")
+        menu("Sort channels")
+        Hands.walk(KEYCODE_DPAD_UP, Order.NUMBER.label)
         press(KEYCODE_DPAD_CENTER, KEYCODE_BACK)
         until("as before") { desk.grid.listings.channel(0)?.key == was[0] }
     }
@@ -209,8 +210,8 @@ class ChangesOnTvTest {
         val c = row(4)
         phone { favorite(c.key, true) }
         until("a star") { desk.grid.listings.channel(4)?.favorite == true }
-        menu("Sort the channels")
-        Hands.walkTo("In front")
+        menu("Sort channels")
+        Hands.walkTo("Favorites first")
         press(KEYCODE_DPAD_CENTER)
         Hands.picture("change-13-favorites-first")
         press(KEYCODE_BACK, KEYCODE_BACK)
@@ -218,8 +219,8 @@ class ChangesOnTvTest {
         // The arrows go through it as it stands there.
         Hands.onMain { e.hub.zapThrough("news") }
         until("the list of the arrows") { e.hub.lineup.value?.let { it.scope == "news" && it.first()?.key == c.key } == true }
-        menu("Sort the channels")
-        Hands.walkTo("Only those")
+        menu("Sort channels")
+        Hands.walkTo("Favorites only")
         press(KEYCODE_DPAD_CENTER, KEYCODE_BACK, KEYCODE_BACK)
         until("alone") { desk.grid.listings.total == 1 }
         Hands.picture("change-14-favorites-only")
@@ -243,17 +244,17 @@ class ChangesOnTvTest {
         until("in the column") { desk.groups.first { it.id == "kids" }.name == "Milas" }
         Hands.picture("change-16-group-renamed")
         menu("Rename this group")
-        Hands.walkTo("As it came")
+        Hands.walkTo("Use original")
         Hands.sees("Kids")
         press(KEYCODE_DPAD_CENTER)
         until("its own name") { desk.groups.first { it.id == "kids" }.name == "Kids" }
-        menu("Time offset")
-        Hands.sees("This would be on")
+        menu(Menus.SHIFT_TIMES)
+        Hands.sees("with this change")
         press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
         Hands.sees("1 h earlier")
         Hands.picture("change-17-group-offset")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("are listed 1 h earlier")
+        Hands.sees("now show 1 h earlier")
         val some = phone { guide("kids", limit = 3) }.channels.map { it.key }
         Hands.eventually("every one of them") { some.all { phone { channel(it) }.edit?.shift == -60 } }
         undo()
@@ -262,29 +263,29 @@ class ChangesOnTvTest {
         press(KEYCODE_DPAD_LEFT)
         until("the groups again") { desk.on == On.GROUPS }
         menu("New group")
-        Hands.sees("For everybody here")
+        Hands.sees("For the household")
         Thread.sleep(1200)
         Hands.shell("input text Breakfast")
         press(KEYCODE_BACK)
-        Hands.walkTo("For everybody here")
+        Hands.walkTo("For the household")
         Hands.picture("change-18-new-group")
         press(KEYCODE_DPAD_CENTER)
         until("there it is") { desk.groups.any { it.name == "Breakfast" && it.kind == "house" } }
         press(KEYCODE_BACK)
         until("the grid") { desk.on == On.GRID }
         val c = row(0)
-        menu("Put it in a list")
+        menu("Add to list")
         Hands.walkTo("Breakfast")
         press(KEYCODE_DPAD_CENTER)
         until("in it") { desk.groups.first { it.name == "Breakfast" }.count == 1 }
         press(KEYCODE_BACK, KEYCODE_BACK)
         phone { addList("Mine alone", emptyList()) }
         group(desk.groups.first { it.name == "Breakfast" }.id)
-        menu("Put it in a list")
+        menu("Add to list")
         Hands.walkTo("To Mine alone")
         Hands.picture("change-19-move")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("is in Mine alone now, and not in Breakfast")
+        Hands.sees("from Breakfast to Mine alone")
         Hands.eventually("moved") { phone { lists() }.first { it.name == "Mine alone" }.keys == listOf(c.key) && phone { groups() }.groups.first { it.name == "Breakfast" }.keys.isEmpty() }
     }
 
@@ -293,13 +294,13 @@ class ChangesOnTvTest {
         group("kids")
         val total = desk.grid.listings.total
         val all = rows(minOf(5, total))
-        menu("Change many at once")
+        menu("Edit multiple channels")
         until("ticks") { desk.editing is Marking }
         press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
-        Hands.sees("2 ticked")
+        Hands.sees("2 selected")
         Hands.picture("change-20-many")
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.sees("With 2 channels")
+        Hands.sees("2 channels selected")
         Hands.focusOn("Lock")
         Hands.picture("change-21-many-menu")
         press(KEYCODE_DPAD_CENTER)
@@ -316,24 +317,24 @@ class ChangesOnTvTest {
         runBlocking { for (k in all.take(2)) e.phone.restoreChannel(k) }
         until("open") { !row(0).shut }
         // The others instead, and their programs all by the same.
-        menu("Change many at once")
+        menu("Edit multiple channels")
         until("ticks") { desk.editing is Marking }
         press(KEYCODE_DPAD_CENTER)
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("The others instead")
+        Hands.walkTo("Invert selection")
         press(KEYCODE_DPAD_CENTER)
         until("all but one") { (desk.editing as Marking).count == total - 1 }
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Time offset")
+        Hands.walkTo(Menus.SHIFT_TIMES)
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Left and Right by half hours")
+        Hands.sees("Left and Right change by 30 minutes")
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.sees("listed 30 min later")
         Hands.eventually("the house has them") { phone { changedChannels() }.count { it.edit.shift == 30 } == total - 1 }
         undo()
         Hands.eventually("and lets go of them") { phone { changedChannels() }.none { it.edit.shift != 0 } }
         // Hidden and shown again with Undo.
-        menu("Change many at once")
+        menu("Edit multiple channels")
         until("ticks") { desk.editing is Marking }
         press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         e.hold(KEYCODE_DPAD_CENTER)

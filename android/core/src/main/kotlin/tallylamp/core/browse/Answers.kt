@@ -17,7 +17,7 @@ data class Answers(val top: Card?, val rows: List<Found>) {
         TV("On TV", setOf("on-now", "upcoming", "past", "events")),
         MOVIES("Movies", setOf("films")),
         SHOWS("Shows", setOf("shows")),
-        PEOPLE("People", setOf("people")),
+        PEOPLE("Cast and crew", setOf("people")),
     }
 
     fun of(only: Only): List<Found> = if (only == Only.ALL) rows else rows.filter { it.id in only.rows }

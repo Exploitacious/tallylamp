@@ -48,6 +48,7 @@ import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
 import tallylamp.core.wire.ScopeChoice
 import tallylamp.tv.box.Tv
+import tallylamp.tv.cards.Acts
 import tallylamp.tv.change.ManySheet
 import tallylamp.tv.kit.Notices
 
@@ -171,7 +172,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         // What a held OK does is nowhere to be seen, so it is said the first three times.
         if (form == Form.PAGE) hint = room.scope.launch {
             delay(1500)
-            if (!tv.sheets.any && tv.notices.now == null && tv.hints("hold-ok")) tv.notices.say("Hold OK for everything else")
+            if (!tv.sheets.any && tv.notices.now == null && tv.hints("hold-ok")) tv.notices.say("Hold OK for more options")
         }
     }
 
@@ -256,14 +257,14 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         val store = grid.listings as? GuideStore ?: return null
         if (store.total > 0) return null
         // A house that was set up a minute ago, or whose provider sent nothing: then no list is to blame.
-        if (hub.boot.value?.catalog?.channels == 0) return "There are no channels yet. They come with the provider's lists."
-        store.problem?.let { return (it as? NoGuide)?.why?.say ?: "The guide isn't answering. It is asked again." }
+        if (hub.boot.value?.catalog?.channels == 0) return "No channels yet. They come from your provider."
+        store.problem?.let { return (it as? NoGuide)?.why?.say ?: "The guide isn't responding. Trying again." }
         return if (!store.ready) null else when {
-            group.id == "fav" -> "Hold OK on a channel and add it to your favorites to find it here."
-            group.id == RECENT -> "Channels that were on for a while are here."
-            group.id.startsWith(OWN_LIST) -> "Hold OK on a channel and put it in this list to find it here."
-            room.favsOf(group.id) == "only" -> "None of the channels in here is a favorite. Hold OK, Sort the channels, shows all of them again."
-            else -> "There are no channels in this group now."
+            group.id == "fav" -> "Hold OK on a channel and choose Add to favorites to see it here."
+            group.id == RECENT -> "Channels you watched recently appear here."
+            group.id.startsWith(OWN_LIST) -> "Hold OK on a channel and choose Add to list to see it here."
+            room.favsOf(group.id) == "only" -> "No favorites in this group. Hold OK and choose Sort channels to show all of them."
+            else -> "No channels in this group."
         }
     }
 
@@ -333,10 +334,10 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     private fun aside(it: Move, dx: Int) {
         if (it != Move.GUIDE_END || dx > 0) when (it) {
-            Move.NO_CATCHUP -> tv.notices.say("${channel?.name ?: "This channel"} keeps nothing from before")
-            Move.ARCHIVE_START -> tv.notices.say("${channel?.name ?: "This channel"} goes back no further")
-            Move.GUIDE_START -> tv.notices.say("The guide goes back no further")
-            Move.GUIDE_END -> tv.notices.say("The guide goes no further than this yet")
+            Move.NO_CATCHUP -> tv.notices.say("${channel?.name ?: "This channel"} has no catch-up")
+            Move.ARCHIVE_START -> tv.notices.say("No earlier catch-up for ${channel?.name ?: "this channel"}")
+            Move.GUIDE_START -> tv.notices.say("The guide doesn't go back further")
+            Move.GUIDE_END -> tv.notices.say("No later listings yet")
             else -> Unit
         }
         moved(sideways = true, dx = dx)
@@ -394,25 +395,27 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     // ---- ok ----
 
+    /** The guide has no small picture, so what is chosen can't be looked at beside it: it has the whole screen at once, whatever the first OK does otherwise. */
+    internal val blind: Boolean get() = !over && !s[All.Guide.window]
+
     private fun ok() {
         val c = channel ?: return
         val p = program
         val kept = detailHere()?.actions?.any { it.id == "catchup" } == true
-        // Without the preview the small picture is nowhere to be seen, so OK does not play into it first.
-        val whole = s[All.Guide.ok] == FirstOk.FULL || !s[All.Guide.window]
+        val whole = blind || s[All.Guide.ok] == FirstOk.FULL && !over
         when (okOn(grid.here, c, now(), room.glass, kept)) {
             Ok.WATCH -> {
-                deeds.watch(c, group.id, whole && !over, p)
+                deeds.watch(c, group.id, whole, p)
                 chosen()
             }
             Ok.FULL -> full()
             Ok.REPLAY -> {
-                deeds.replay(c, p!!, whole && !over)
+                deeds.replay(c, p!!, whole)
                 chosen()
             }
             Ok.COMING -> sheet("coming") { ComingSheet(this, c, p!!) }
             Ok.ABOUT -> about()
-            Ok.NOTHING -> if (grid.here.kind == CellKind.GAP) tv.notices.say("The guide has nothing for that hour")
+            Ok.NOTHING -> if (grid.here.kind == CellKind.GAP) tv.notices.say("No listings for this time")
         }
     }
 
@@ -431,7 +434,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     private fun about() {
         val c = channel ?: return
-        val p = program ?: return tv.notices.say(if (c.shut) "${c.name} is locked. OK asks for the PIN." else "Nobody says what is on there")
+        val p = program ?: return tv.notices.say(if (c.shut) "${c.name} is locked. Press OK to enter the PIN." else "No program information available")
         sheet("about") { ProgramSheet(this, c, p) }
     }
 
@@ -447,7 +450,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         val c = channel ?: return
         val p = program ?: return
         val id = Marks.key(c.key, p.start)
-        if (tv.keeping.isTold(id)) tv.keeping.forgetReminder(id) else if (p.start <= now()) tv.notices.say("${p.title} has begun already.") else tv.keeping.remind(c.key, p.start, p.title)
+        val told = tv.keeping.isTold(id)
+        if (!told && p.start <= now()) tv.notices.say("${p.title} has already started.") else Acts(tv, room.hub).remind(id, c.key, p.title, p.start, !told)
     }
 
     // ---- back ----
@@ -660,7 +664,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 moved(sideways = at != null, key = false)
                 return@launch
             }
-            tv.notices.say("That channel isn't in the guide of this person", Notices.Kind.WARN)
+            tv.notices.say("That channel isn't in your guide", Notices.Kind.WARN)
         }
     }
 
@@ -684,7 +688,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                     on = On.GRID
                     moved(sideways = false, key = false)
                 }
-                is Failed -> tv.notices.say(if (it.code == "too_large") "${group.name} is too long to go through at once. Take a smaller group." else it.say, Notices.Kind.WARN)
+                is Failed -> tv.notices.say(if (it.code == "too_large") "${group.name} has too many channels to edit at once. Choose a smaller group." else it.say, Notices.Kind.WARN)
             }
         }
     }
@@ -705,7 +709,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 val rows = page.channels.indices.filter { i -> page.channels[i].key.let { it in hidden || it in seen } }
                 val part = page.copy(channels = rows.map { page.channels[it] }, rows = rows.map { page.rows[it] }, total = rows.size)
                 val from = copyFrom(now())
-                Ticking("Channels that are shown", WholeList(part, from, from + DAY / 3), { it.key !in hidden }, room.scope, { c, on -> told(hub.client.hidden(c.key, !on)) }) { hub.did("hidden") }
+                Ticking("Visible channels", WholeList(part, from, from + DAY / 3), { it.key !in hidden }, room.scope, { c, on -> told(hub.client.hidden(c.key, !on)) }) { hub.did("hidden") }
             }
         }
     }
@@ -722,7 +726,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     }
 
     /** Ticks for whatever is to be done with many: lock, hide, put into a group, move their programs. */
-    fun mark() = through(group.id) { _, list -> Marking("Change many in ${group.name}", list) }
+    fun mark() = through(group.id) { _, list -> Marking("Edit channels in ${group.name}", list) }
 
     /** What was to be done with those that were ticked is done. */
     internal fun marked() {
