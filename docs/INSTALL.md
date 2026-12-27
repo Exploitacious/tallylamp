@@ -255,8 +255,8 @@ The file replaces the household and the server goes by it at once; nothing has t
 
 - While something is being recorded the file is refused, with the recording's name. Stop the recording, or bring the file in when it is over.
 - What plays on any screen ends, and writes nothing: places and history are the file's. Every screen asks who is watching.
-- Recordings are the file's list. A recording that the file does not have leaves the list, and what was recorded of it stays in `media/keep`. A file from another server can give a number that is in use here to another recording; what
-  was recorded here is then moved to `media/keep/aside`, is neither shown nor played, and comes back with a file that lists it. Delete that folder when you want the room.
+- Recordings are the file's list. A recording that the file does not have leaves the list, and what was recorded of it is not deleted: it is moved to `media/keep/aside`, is neither shown nor played, and comes back with a file that
+  lists it. The same happens where a file from another server gives a number that is in use here to another recording. Delete that folder when you want the room.
 - The file's rules about how long recordings stay (the house's number of days, and those of a series) apply at once, and delete what has had its time by them.
 
 ### Everything

@@ -16,7 +16,7 @@ import (
 )
 
 // What is on the disk goes by the number of its recording, and a number is only good within one house: an imported file
-// can give it to another one. What was recorded here is then neither played as that nor deleted. It is put aside, in
+// can give it to another one. What no recording in the list is of is neither played nor deleted. It is put aside, in
 // keep/aside, and comes back with a list that has it (docs/INSTALL.md).
 
 var asideNote = regexp.MustCompile(`^([0-9]{1,18})\.-?[0-9]+\.-?[0-9]+\.json$`)
@@ -77,8 +77,10 @@ func belongs(r keep.Rec, p *pinned, same func(a, b string) bool, now time.Time) 
 	return same(r.Channel, p.Channel) && 2*to.Sub(from) > shorter
 }
 
-// Belong implements keep.Reel.
-func (r *reel) Belong(ctx context.Context, recs []keep.Rec, same func(a, b string) bool) error {
+// Belong implements keep.Reel. What goes wrong with one recording is its own: it is logged and the rest goes on, so
+// that neither a file that is brought in nor a start of the server fails on one folder. What could not be moved away
+// is not served under its number.
+func (r *reel) Belong(ctx context.Context, recs []keep.Rec, same func(a, b string) bool) {
 	d := r.kept
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -89,45 +91,52 @@ func (r *reel) Belong(ctx context.Context, recs []keep.Rec, same func(a, b strin
 	now := time.Now()
 	for id, p := range d.pins {
 		rec, on := listed[id]
-		if on && belongs(rec, p, same, now) {
-			if made := rec.Created.Unix(); p.Made != made {
-				note := *p
-				note.Made = made
-				if err := d.save(id, &note); err != nil {
-					return err
-				}
-				p.Made = made
+		if p.other = !on || !belongs(rec, p, same, now); p.other {
+			// Also when no list has the number: the recorder of a database made anew gives it out again.
+			if err := r.free(ctx, id); err != nil {
+				r.log.Error("app: what was recorded under a number could not be put aside, and is not played", "id", id, "error", err)
 			}
 			continue
 		}
-		if !p.Done {
-			// It holds a stretch of the reel for what is on no list any more, or for what is another recording now.
-			if have, _ := p.pin.Have(); len(have) == 0 {
-				if err := os.Remove(d.file(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-					return fmt.Errorf("app: letting go of a recording: %w", err)
-				}
-				p.pin.Release()
-				delete(d.pins, id)
+		if made := rec.Created.Unix(); p.Made != made {
+			note := *p
+			note.Made = made
+			if err := d.save(id, &note); err != nil {
+				r.log.Error("app: noting which recording this is", "id", id, "error", err) // by its channel and time it still is
 				continue
 			}
-			if err := r.finish(ctx, id); err != nil {
-				return fmt.Errorf("app: putting a recording away: %w", err)
-			}
-		}
-		if on { // on no list, it stays where it is: nothing asks for its number
-			if err := d.putAside(id); err != nil {
-				return err
-			}
+			p.Made = made
 		}
 	}
 	for name, p := range d.aside {
 		if rec, on := listed[p.id]; on && d.pins[p.id] == nil && belongs(rec, p, same, now) {
 			if err := d.bringBack(name); err != nil {
-				return err
+				r.log.Error("app: a recording could not be brought back", "id", p.id, "error", err)
 			}
 		}
 	}
-	return nil
+}
+
+// free moves what is under a number, which is not of the recording that has the number, out of its way. Nothing of it
+// is lost: what is not finished yet is finished first, and only what holds nothing is let go of. It needs d.mu.
+func (r *reel) free(ctx context.Context, id int64) error {
+	d := r.kept
+	p := d.pins[id]
+	if !p.Done {
+		// It holds a stretch of the reel for what is on no list any more, or for what is another recording now.
+		if have, _ := p.pin.Have(); len(have) == 0 {
+			if err := os.Remove(d.file(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("app: letting go of a recording: %w", err)
+			}
+			p.pin.Release()
+			delete(d.pins, id)
+			return nil
+		}
+		if err := r.finish(ctx, id); err != nil {
+			return fmt.Errorf("app: putting a recording away: %w", err)
+		}
+	}
+	return d.putAside(id)
 }
 
 // The segments are moved before the note, both ways: with the note where it was, a move that broke off is made again.
@@ -159,6 +168,7 @@ func (d *drawer) bringBack(name string) error {
 		return fmt.Errorf("app: bringing a recording back: %w", err)
 	}
 	delete(d.aside, name)
+	p.other = false // it is back because it is the recording that has the number
 	d.pins[p.id] = p
 	return nil
 }

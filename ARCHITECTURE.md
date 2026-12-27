@@ -396,7 +396,7 @@ behind it. A stop closes the provider's connection first, saves every place, tel
 - `/media/reel`, `/media/film`: the house copies. A byte budget each, least recently watched goes first. Not worth backing up. The reel leaves 1 GB of the
   disk free and movies 1.5 GB, so that a movie gives way first; one that is larger than what is free comes in as it is watched (`film/pull.go`, `look`).
 - `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so, single recordings only when somebody chose a number of days for them (`internal/keep/age.go`). They go by the number
-  of their recording, which is only good within one house: what an imported file gives to another one is put in `keep/aside`, not deleted (`internal/app/playback_aside.go`).
+  of their recording, which is only good within one house: what no recording in the list is of (an imported file leaves it out, or gives its number to another one) is put in `keep/aside`, not deleted (`internal/app/playback_aside.go`).
 
 ## Security
 

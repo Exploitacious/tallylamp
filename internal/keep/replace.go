@@ -44,9 +44,7 @@ func (k *Keeper) Replacing(ctx context.Context) (done func(ctx context.Context, 
 	if err != nil {
 		return nil, fmt.Errorf("keep: reading recordings: %w", err)
 	}
-	if err := k.belong(ctx, rows); err != nil {
-		return nil, err
-	}
+	k.belong(ctx, rows)
 	// What is left to stop waits for the line or fetches from the archive. It goes on afterwards, if it is still on the list.
 	k.mu.Lock()
 	jobs := slices.Collect(maps.Values(k.jobs))
@@ -100,9 +98,7 @@ func (k *Keeper) read(ctx context.Context) error {
 		return fmt.Errorf("keep: reading series: %w", err)
 	}
 	// Before anything can ask for one of them: a number may still hold what another household recorded.
-	if err := k.belong(ctx, recs); err != nil {
-		return err
-	}
+	k.belong(ctx, recs)
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	for _, r := range recs {
@@ -114,7 +110,7 @@ func (k *Keeper) read(ctx context.Context) error {
 	return nil
 }
 
-func (k *Keeper) belong(ctx context.Context, recs []Rec) error {
+func (k *Keeper) belong(ctx context.Context, recs []Rec) {
 	// A channel that was renamed goes by either of its keys.
 	now := func(key string) string {
 		if ch, ok := k.d.Guide.Channel(key); ok {
@@ -122,10 +118,7 @@ func (k *Keeper) belong(ctx context.Context, recs []Rec) error {
 		}
 		return key
 	}
-	if err := k.d.Reel.Belong(ctx, recs, func(a, b string) bool { return now(a) == now(b) }); err != nil {
-		return fmt.Errorf("keep: matching the recordings with the disk: %w", err)
-	}
-	return nil
+	k.d.Reel.Belong(ctx, recs, func(a, b string) bool { return now(a) == now(b) })
 }
 
 // replacements is how often the schedule was replaced.

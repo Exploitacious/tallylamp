@@ -115,9 +115,10 @@ type Reel interface {
 	// Room is how many bytes recordings may still take.
 	Room() (int64, error)
 	// Belong is told which recordings there are. Numbers are only good within one house, and a file can bring another
-	// one's: what is held under a number for something else is put aside, not deleted, and comes back with a list that
-	// has it. same says whether two keys are one channel.
-	Belong(ctx context.Context, recs []Rec, same func(a, b string) bool) error
+	// one's: what is held under a number for none of these is put aside, not deleted, and comes back with a list that
+	// has it. same says whether two keys are one channel. Trouble with one recording is the reel's to report and no
+	// reason to stop: what it cannot sort out it does not serve under that number.
+	Belong(ctx context.Context, recs []Rec, same func(a, b string) bool)
 }
 
 // Guide answers from the current snapshot. Keys go through the aliases.

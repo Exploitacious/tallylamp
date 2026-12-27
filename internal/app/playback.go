@@ -152,7 +152,7 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 	if err != nil {
 		return err
 	}
-	p.reel = &reel{Reel: lv, kept: kept, away: func() int { return p.house.Load().AwayKbps }}
+	p.reel = &reel{Reel: lv, kept: kept, away: func() int { return p.house.Load().AwayKbps }, log: p.log}
 	p.reel.hold()
 	if p.film, err = film.New(film.Options{
 		Dir: filepath.Join(p.c.Media, "film"), Budget: int64(h.FilmGB) * GB, Upstream: gate, Background: p.fetchGrant,

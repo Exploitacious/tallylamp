@@ -1156,7 +1156,7 @@ func (f *fakeReel) Kept(_ context.Context, id int64) (Kept, error) {
 
 func (f *fakeReel) Finish(context.Context, int64) error { return nil }
 
-func (f *fakeReel) Belong(context.Context, []Rec, func(a, b string) bool) error { return nil }
+func (f *fakeReel) Belong(context.Context, []Rec, func(a, b string) bool) {}
 
 func (f *fakeReel) Unpin(_ context.Context, id int64) error {
 	f.mu.Lock()
