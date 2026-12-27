@@ -78,6 +78,37 @@ func TestDecide(t *testing.T) {
 	}
 }
 
+// A conversion that was meant to save something does not make the film larger than it was.
+func TestNeverMoreThanTheOriginal(t *testing.T) {
+	chrome := Screen{MSE: true, HDR: true, MaxHeight: 2160}
+	film := func(video string, kbps int) File {
+		return File{Container: "mkv", Video: video, Depth: 8, Chroma: 1, Height: 1080, Kbps: kbps, Packable: true, CanConvert: true,
+			Sound: []FileSound{{"aac", true, true, 2, "", false, false}}}
+	}
+	for _, c := range []struct {
+		name string
+		f    File
+		ask  Ask
+		kbps int // the cap on the converted picture
+	}{
+		{"data saver just over its limit", film("h264", 3600), Ask{Caps: chrome, Save: true}, 3408},
+		{"data saver under the cap of 720p", film("h264", 4400), Ask{Caps: chrome, Save: true}, 4208},
+		{"data saver on a large file", film("h264", 12000), Ask{Caps: chrome, Save: true}, 4500},
+		{"data saver, a codec the screen lacks", film("hevc", 2000), Ask{Caps: chrome, Save: true}, 1808},
+		{"data saver, hardly any rate", film("hevc", 300), Ask{Caps: chrome, Save: true}, 150},
+		{"data saver, a rate nobody knows", film("hevc", 0), Ask{Caps: chrome, Save: true}, 4500},
+		{"720 asked of a small file", film("h264", 3000), Ask{Caps: chrome, Quality: "720"}, 2808},
+		{"480 asked of a small file", film("h264", 1500), Ask{Caps: chrome, Quality: "480"}, 1308},
+		{"data saver away from home", film("h264", 3600), Ask{Caps: chrome, Save: true, Away: true, AwayKbps: 2000}, 1808},
+		{"nothing saved: HEVC made into H.264 keeps its room", film("hevc", 2000), Ask{Caps: chrome}, 8000},
+	} {
+		d := Decide(c.f, c.ask)
+		if !d.Convert || d.Kbps != c.kbps {
+			t.Errorf("%s: converted %v at %d kbit/s, want %d", c.name, d.Convert, d.Kbps, c.kbps)
+		}
+	}
+}
+
 func TestHowAChannelReachesAScreen(t *testing.T) {
 	channel := func(height int, shine string, channels int) *model.Facts {
 		return &model.Facts{Width: height * 16 / 9, Height: height, Range: shine, Audio: []model.Sound{{Codec: "ac3", Channels: channels}}}
