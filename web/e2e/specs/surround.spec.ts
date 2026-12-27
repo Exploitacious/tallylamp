@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../lib/test.ts';
-import { waitForPicture } from '../lib/picture.ts';
+import type { App } from '../lib/app.ts';
+import { beacon, behindLive, waitForPicture } from '../lib/picture.ts';
 import { studio } from '../lib/catalog.ts';
 
 /** What came out of the player for a while: how loud each channel was, and the longest silence. */
@@ -85,16 +86,40 @@ async function listen(page: Page, seconds: number): Promise<Heard> {
   );
 }
 
+/** Where the panel's sound is in its turn at a moment of its own clock: 5.1 for the first 12 of 24 s, then stereo. */
+const turn = (unix: number) => (unix % (2 ** 33 / 90_000)) % 24;
+
 /**
  * Waits for a program in 5.1 to have just begun. On a machine with two loudspeakers Chrome settles for good on as many
- * channels as it meets first, so whatever comes after commercials would be measured in stereo.
+ * channels as it meets first, so whatever comes after commercials would be measured in stereo. `later` puts the moment
+ * off by that many seconds.
  */
-async function programBegins(page: Page) {
+async function programBegins(page: Page, later = 0) {
   const burst = 6; // the panel sends this much of the past at once
   await expect
-    .poll(() => ((Date.now() / 1000 - burst) % (2 ** 33 / 90_000)) % 24, { timeout: 30_000, intervals: [200] })
+    .poll(() => turn(Date.now() / 1000 - burst - later), { timeout: 30_000, intervals: [200] })
     .toBeLessThan(2);
   await page.bringToFront();
+}
+
+/**
+ * Puts a screen on a channel that another screen has already, so that the first sound it meets is 5.1. The first viewer
+ * begins where the ingest began; a later one begins some seconds behind the edge, and how many depends on the stream and
+ * the machine. So where it began is read off the picture, and when that was not in a program it is loaded anew at a
+ * moment chosen by what was read. Waiting for the same moment as the first viewer failed about every second time.
+ */
+async function joinsInSurround(screen: App, name: string) {
+  let later = 0;
+  for (let attempt = 1; ; attempt++) {
+    await programBegins(screen.page, later);
+    await screen.watch(name);
+    const began = turn(Date.now() / 1000 - behindLive(await beacon(screen.page)));
+    if (began > 1 && began < 10) return;
+    expect(attempt, `it began at ${began.toFixed(1)} s of 24, in or next to the commercials`).toBeLessThan(4);
+    later = (later + 4 - began + 24) % 24;
+    await screen.close();
+    await screen.page.reload();
+  }
 }
 
 /** Seconds of 5.1 and of stereo among what was heard. */
@@ -123,13 +148,13 @@ for (const [codec, name] of [
 }
 
 test('two screens get the sound they need from one connection', async ({ app, otherScreen, panel }) => {
+  test.setTimeout(180_000); // the second screen may have to wait for its moment more than once
   await app.watch(studio.dolby);
   const second = await otherScreen('Theater');
   const { prefs } = await second.api<{ prefs: object }>('GET', 'boot');
   await second.api('PUT', 'prefs', { ...prefs, sound: 'always' });
   await second.page.reload();
-  await programBegins(second.page);
-  await second.watch(studio.dolby);
+  await joinsInSurround(second, studio.dolby);
   const both = await Promise.all([listen(app.page, 14), listen(second.page, 14)]);
   expect(all(both[1]), 'the theater has 5.1').toBeGreaterThan(1);
   expect(all(both[0]), 'the desk has two channels').toBe(0);
