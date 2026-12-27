@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -131,17 +132,18 @@ internal fun BesideTheWords() {
 internal fun wordsClearOf(high: Int, low: Boolean, soft: Dp): (Int) -> Unit {
     val frame = LocalTv.current.player.glass?.frame ?: return {}
     val free = with(LocalDensity.current) { soft.roundToPx() }
-    val clears = { dots: Int ->
-        val room = maxOf(0, dots - free)
-        frame.under = if (low) room else 0
-        frame.over = if (low) 0 else room
+    // Read as they are when called: the call is handed to the layout of the banner and may come later, while the edge changes as the bar opens.
+    val lowNow by rememberUpdatedState(low)
+    val freeNow by rememberUpdatedState(free)
+    val clears = remember(frame) {
+        { dots: Int ->
+            val room = maxOf(0, dots - freeNow)
+            frame.clear(top = if (lowNow) 0 else room, bottom = if (lowNow) room else 0)
+        }
     }
     DisposableEffect(frame, high, low, free) {
         clears(high)
-        onDispose {
-            frame.under = 0
-            frame.over = 0
-        }
+        onDispose { frame.clear(0, 0) }
     }
     return clears
 }

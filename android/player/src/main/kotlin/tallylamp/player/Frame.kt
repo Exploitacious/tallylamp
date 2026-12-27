@@ -119,6 +119,19 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
             requestLayout()
         }
 
+    /**
+     * So much at the top and at the bottom is covered, and the words are laid out for it now and not in the next pass: what says it is in the middle of laying itself out, and would otherwise be drawn
+     * once over the words.
+     */
+    fun clear(top: Int, bottom: Int) {
+        if (top == over && bottom == under) return
+        over = top
+        under = bottom
+        if (!isLaidOut) return
+        measure(exactly(width), exactly(height))
+        layout(left, this.top, right, this.bottom)
+    }
+
     /** Subtitles that are pictures have their place in the whole picture: a sheet beside them leaves them where they are. */
     private val moved get() = if (drawn == 0) aside else 0
 
