@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A reminder in the TV app is seen with the picture in the box's corner too: it stands over the other app, and OK on it brings the channel to the whole screen. It says "Remind at start" and "Dismiss".
 - Recordings in the TV app are worded plainly ("Record a series", "Schedule a recording", "Start early", "End late"). The page keeps the tab that was chosen when others come and go, "Show all upcoming" keeps what is being recorded in view, and a start, an end or a number of days that was set on another device is among the choices.
 - The TV app names what a remote button does in plain words ("Preview next channel", "Audio delay", "Playback statistics"), so each still reads whole in the list of them.
 - The TV app has locks: a channel, a group or many of them are locked from their menus and in Settings, and ask for a grown-up's PIN, on one pad for everything. After it the same request goes out again by itself, so one press leads to the picture. For the arrows a locked channel

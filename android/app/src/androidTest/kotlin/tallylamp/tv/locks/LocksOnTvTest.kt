@@ -326,7 +326,7 @@ class LocksOnTvTest {
         Hands.onMain { tv.watch(three[2]) }
         assertEquals("nor does a phone", Page.Closed, tv.pages.top)
         // What is due meanwhile says that something is, and not what.
-        Hands.sees("Something you wanted to see begins", 60_000)
+        Hands.sees("Scheduled reminder", 60_000)
         Hands.picture("lock-18-closed-reminded")
         assertFalse(Hands.words, "Secret Evening" in Hands.words)
         press(KEYCODE_BACK)

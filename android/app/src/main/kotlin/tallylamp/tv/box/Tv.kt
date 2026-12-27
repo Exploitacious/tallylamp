@@ -119,6 +119,9 @@ class Tv(val app: Application) {
 
     /** The app is in front, or its picture is in a corner. */
     val isShown get() = window != null
+
+    /** Its picture is in a corner over another app, where nothing that is drawn in our window can be read. */
+    val inCorner get() = (window as? android.app.Activity)?.isInPictureInPictureMode == true
     private var slept = false
     private var backAt = 0L
 

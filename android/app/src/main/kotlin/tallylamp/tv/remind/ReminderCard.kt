@@ -67,7 +67,7 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
     val left = (due.until * 1000 - now).coerceAtLeast(0)
     // While it is asked who is watching, it says no more than that there is something: whose it is and what is not for everybody who sits there.
     val quiet = desk.quiet
-    val (title, sub) = if (quiet) "Something you wanted to see begins" to if (desk.closed) "Give the PIN to find it." else "Say who is watching to find it." else desk.words(due, now / 1000)
+    val (title, sub) = if (quiet) "Scheduled reminder" to if (desk.closed) "Enter the PIN to see it." else "Choose who's watching to see it." else desk.words(due, now / 1000)
     val space = look.space
     Column(Modifier.width(368.dp), Arrangement.spacedBy(space.s12)) {
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
@@ -80,10 +80,10 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
             if (!quiet) Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint.isNotEmpty()) Weight.PLAIN else Weight.PRIMARY)
-            if (!quiet && due.of.start * 1000 - now > 20_000 && !due.switches) Button("When it begins", { desk.later() }, Modifier.focusName("remind/later"))
-            Button(if (quiet) "OK" else "Not now", { desk.notNow() }, Modifier.focusName("remind/no", begins = quiet))
+            if (!quiet && due.of.start * 1000 - now > 20_000 && !due.switches) Button("Remind at start", { desk.later() }, Modifier.focusName("remind/later"))
+            Button("Dismiss", { desk.notNow() }, Modifier.focusName("remind/no", begins = quiet))
         }
-        if (hint.isNotEmpty()) Words("$hint Back closes it.", style = look.type.small, color = look.tones.ink2)
+        if (hint.isNotEmpty()) Words("$hint Back dismisses it.", style = look.type.small, color = look.tones.ink2, lines = 2)
     }
 }
 
@@ -99,6 +99,9 @@ internal fun ReminderOver(desk: RemindDesk, due: Due) = Box(Modifier.padding(hor
 internal class OverOthers(private val app: Application, private val settings: () -> Settings) {
     private val windows get() = app.getSystemService(WindowManager::class.java)
     private var window: Window? = null
+
+    /** A card stands over another app. */
+    val up get() = window != null
 
     private class Owner : LifecycleOwner, SavedStateRegistryOwner {
         val life = LifecycleRegistry(this)

@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         corner = isInPictureInPictureMode
         if (corner) box.pictures.closes() // a corner of the television has room for one
+        box.reminders.looks() // a card that stands in the window moves over the other app with the picture, and back
         // Somebody closed the corner: the window was stopped long ago, and nothing else says that it is over.
         if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) box.hidden(this)
     }
