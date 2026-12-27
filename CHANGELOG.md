@@ -5,6 +5,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - Versions says which one is selected by default, where it said "Playing now" over a title nobody had started, and marks a recording made in a movie theater again. The server says it in a field of its own.
+- With the 24-hour clock on, the download schedule reads "02:00" where it read "02", and the recording and scheduling hints and the question of who gets the connection say their times the same way.
+- Names are the same in every place: "Start early" and "End late", "Use device theme", "Sign out of this device", "TV app username", and in first run "Languages and regions", "Default languages" and "Channel regions".
+- Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
 
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".

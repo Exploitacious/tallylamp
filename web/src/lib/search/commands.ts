@@ -92,7 +92,7 @@ function every(): Command[] {
     ['dark', 'Dark theme', 'moon', 'dark night'],
     ['light', 'Light theme', 'sun', 'light day bright'],
     ['black', 'Black theme', 'moon', 'oled dark'],
-    ['auto', 'Match device theme', 'desktop', 'auto system'],
+    ['auto', 'Use device theme', 'desktop', 'auto system'],
   ] as const;
   const places = [
     ['Recordings', 'record', router.href('library', { tab: 'recordings' }), 'dvr'],

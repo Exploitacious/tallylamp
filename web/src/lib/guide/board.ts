@@ -1,5 +1,5 @@
 import type { EventCard } from '../api/types';
-import { clockTime, dayName, span } from '../format/time';
+import { dayName, hourTime, span } from '../format/time';
 import { midnight } from './axis';
 
 /**
@@ -94,7 +94,7 @@ export function columnsOf(
   now: number,
   o: { h24: boolean; follows: (e: EventCard) => boolean; sportName: (id: string) => string },
 ): Column[] {
-  const hour = (t: number) => (o.h24 ? clockTime(t, true) : clockTime(t).replace(':00', ''));
+  const hour = (t: number) => hourTime(t, o.h24);
   const byLeague = (list: readonly EventCard[]) =>
     bunch(list, leagueOf, o.follows)
       .sort((a, z) => Number(z.follow) - Number(a.follow) || weight(a.b.label) - weight(z.b.label))

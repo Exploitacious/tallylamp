@@ -42,7 +42,7 @@
     <Switch
       checked={p.clock24}
       label="24-hour clock"
-      note="20:30 instead of 8:30 PM"
+      note="20:30 instead of 8:30 PM."
       onchange={(clock24) => set({ clock24 })}
     />
   </Item>

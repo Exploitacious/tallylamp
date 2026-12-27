@@ -46,6 +46,18 @@ const OUT: [RegExp, string][] = [
   ],
   [/\blabelled\b|\bgrey\b|\bany more\b|\d %|\buser name\b/i, 'US spelling'],
   [/\btimeout\b|\boffset\b|\bgain\b|\bdebugger\b|\btransition\b/i, 'plain words'],
+  [/\bcinema\b/i, 'movie theater'],
+  // A number, or what stands in its place in a template, and a short unit after it.
+  [/[0-9\u2026] (?:s|sec|secs|min|mins|h|hr|hrs)\b/, 'seconds, minutes, hours'],
+  [/\bstart recording early\b|\bstop recording late\b/i, 'Start early, End late'],
+  [/\bmatch device\b/i, 'Use device theme'],
+  [/\bsign out this\b/i, 'Sign out of this device'],
+  [/\bTV app's (?:username|password)$/i, 'TV app username, TV app password'],
+  // The headings of one choice; a sentence may still speak of languages and countries.
+  [
+    /^(?:languages and countries|channel countries|languages you watch)$/i,
+    'Languages and regions, Default languages, Channel regions',
+  ],
 ];
 
 /** Whether a literal is a text somebody could read, and not an id, a path, a class or a style. */
@@ -135,6 +147,17 @@ describe('the words that are out', () => {
         "console.warn('the line was lost'); new Error('no such house'); const c = { words: 'the reel' };",
       ),
     ).toEqual([]);
+  });
+
+  // A setting's description is a sentence, and ends like one: the rows stand under each other, and one that stops short
+  // looks cut off.
+  it('end every description of a setting', { timeout: 60_000 }, () => {
+    const short = files.flatMap(([name, code]) =>
+      [...code.matchAll(/<(?:Switch|Select|Stepper)\b[^>]*?\snote="([^"{]*)"/gs)]
+        .filter((m) => !/[.?]$/.test(m[1]!))
+        .map((m) => `${name}: ${JSON.stringify(m[1])}`),
+    );
+    expect(short).toEqual([]);
   });
 
   // Reading every file takes a while on a busy machine.

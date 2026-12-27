@@ -322,7 +322,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 ## Words
 
-Plain US English that a person on a sofa understands without help. Sentence case, no exclamation marks, no em dashes, no invented terms, no jargon ("timeout", "offset", "gain", "debugger", "transition" are out). Units are written the same everywhere: "30 seconds", "5 minutes", "2 hours", "100%".
+Plain US English that a person on a sofa understands without help. Sentence case, no exclamation marks, no em dashes, no invented terms, no jargon ("timeout", "offset", "gain", "debugger", "transition" are out). Units are written the same everywhere: "30 seconds", "5 minutes", "2 hours", "100%". A time of day follows the person's clock, also inside a sentence or a list of choices: "5 AM" or "05:00", never "05". A setting's description ends like a sentence, and a status that follows a name in a list goes on in small letters ("Ada, on for 1 minute").
 
 | Out | In |
 |---|---|
@@ -345,7 +345,7 @@ Plain US English that a person on a sofa understands without help. Sentence case
 | Evening, Daylight, Black | "Dark", "Light", "Black" with "For OLED screens" |
 | Glass: Tube and the others | "Background color": Slate, Midnight, Plum, Warm wood, Stone |
 | And then, it goes away | "When the program starts": "Dismiss the reminder" or "Switch to the channel" |
-| Begin early, Run over, Go on after the end; Not a minute | "Start early", "End late"; "None" |
+| Begin early, Start recording early, Run over, Stop recording late, Go on after the end; Not a minute | "Start early", "End late"; "None" |
 | Whoever is watching gives way | "Record even if someone is watching", with who and what stops |
 | a time of my own, record a show | "Schedule a recording", "Record a series" |
 | My list | "Watchlist" for titles; a person's own channel lists are "channel lists", the provider's are "groups" |
@@ -355,6 +355,11 @@ Plain US English that a person on a sofa understands without help. Sentence case
 | Go on | "Resume" (a place) or "Continue" (a step) |
 | Come in, Let this TV in | "Sign in", "Pair this TV" |
 | labelled, Grey, any more, 100 %, User name | labeled, Gray, anymore, 100%, Username |
+| cinema | "movie theater" |
+| s, min, h after a number | "seconds", "minutes", "hours" |
+| Match device; Sign out this device | "Use device theme"; "Sign out of this device" |
+| TV app's username, TV app's password (the name of a field) | "TV app username", "TV app password" |
+| Languages and countries, Languages you watch, Channel countries | "Languages and regions", "Default languages", "Channel regions" |
 
 These stay: Favorites, Watchlist, Sleep timer, and "Catch-up" for watching what was already on (people who come from other IPTV apps know it), always explained once where it is set: "Watch programs that already aired". The old words stay as search aliases in the web app's settings search, and nowhere else. A test in each app fails when one comes back in a visible text (`web/src/words.test.ts`).
 
