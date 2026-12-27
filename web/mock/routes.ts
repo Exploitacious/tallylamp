@@ -640,10 +640,13 @@ function record(c: Call, series?: number): Recording {
       o.start < rec.stop &&
       rec.start < o.stop,
   );
-  let say = rec.state === 'recording' ? `${b.title} is being recorded.` : `${b.title} will be recorded.`;
+  const clock = (s: number) => new Date(s * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  let say =
+    rec.state === 'recording'
+      ? `${b.title} is being recorded until ${clock(rec.stop)}.`
+      : `${b.title} will be recorded.`;
   if (first) {
-    const at = new Date(first.start * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    rec.clash = `Overlaps ${first.card.title} at ${at}`;
+    rec.clash = `Overlaps ${first.card.title} at ${clock(first.start)}`;
     rec.plan = `Only one can be recorded, and ${first.card.title} has priority.`;
     say = `Recording conflict for ${b.title}. ${rec.clash}. ${rec.plan}`;
   }

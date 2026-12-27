@@ -120,7 +120,7 @@ test('record what is on, stop, keep a part of the reel, and play it back', async
   await app.watch(news.name);
   await app.key('r');
   await app.page.getByRole('menuitem', { name: /^record (?!series)/i }).click();
-  await expect(app.says(/^Recording .* until/)).toBeVisible();
+  await expect(app.says(/is being recorded until \d/)).toBeVisible();
   await app.page.waitForTimeout(5_000);
   await app.key('r');
   await app.page.getByRole('menuitem', { name: /^stop recording/i }).click();

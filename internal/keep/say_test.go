@@ -71,8 +71,8 @@ func TestWhatIsOnWhileSomethingElseStreamsIsNotCalledRecording(t *testing.T) {
 	}{
 		"nobody can tell when":  {"c:abc", false, true, "Something else is streaming, so Jeopardy isn't being recorded yet. Viewers are asked first."},
 		"the archive has it":    {"c:arc", false, false, "Something else is streaming, so Jeopardy will be saved from catch-up later."},
-		"it takes priority":     {"c:abc", true, true, "Jeopardy is being recorded. It takes priority over what was streaming here."},
-		"the channel that's on": {"c:espn", false, false, "Jeopardy is being recorded."},
+		"it takes priority":     {"c:abc", true, true, "Jeopardy is being recorded until 12:40 AM. It takes priority over what was streaming here."},
+		"the channel that's on": {"c:espn", false, false, "Jeopardy is being recorded until 12:40 AM."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			inDen(t, func(d *den) {

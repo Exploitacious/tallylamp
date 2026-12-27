@@ -366,7 +366,7 @@ Undo, in detail. A mark on a show clears the marks and places of every episode u
 - Send a press that asks for an id once, without retrying it by itself: sent twice, the second one's "what was there before" is the first one's doing.
 - What an app offers to undo it offers after the answer, never before: a refused press has changed nothing.
 
-What a recording will do. `POST /api/recordings`, `PUT /api/recordings/{id}` and `POST /api/series/{id}/record` answer with `say`, a sentence or three of what will really happen, as the recorder decides it: it will be recorded; something
+What a recording will do. `POST /api/recordings`, `PUT /api/recordings/{id}` and `POST /api/series/{id}/record` answer with `say`, a sentence or three of what will really happen, as the recorder decides it: it will be recorded, or is being recorded until a time; something
 else has that hour and which one has priority; it is saved from catch-up later; something is streaming now, so it isn't being recorded yet. An app shows it as it is, in place of a sentence of its own. `warn` is set when it is not simply
 what was asked for. `had` says that it was there before this press, so there is nothing to undo. `POST` and `PUT /api/series` answer with the rule in `say`, `wait` when nothing is on the schedule, and `warn` when something of it has no room.
 
