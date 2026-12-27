@@ -380,6 +380,7 @@ class LocksOnTvTest {
             val n = tv.locks.tries
             types("111$i")
             until("answer $i") { tv.locks.tries > n && !tv.locks.busy }
+            Hands.sees("0 digits") // the pad is drawn anew a frame after the answer, and a test types faster than that
         }
         types("2468")
         Thread.sleep(1500)
