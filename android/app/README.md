@@ -145,7 +145,10 @@ decided in `tallylamp.core.launcher` out of three answers of the house (`/api/bo
 | `TilePictures` | hands the pictures to the launcher, by names nobody can guess, to be read and nothing else |
 | `OpensActivity` | what a press on a tile starts |
 
-- **The permission** `com.android.providers.tv.permission.WRITE_EPG_DATA` is the right to write into that list. Android grants it without a question, and an app sees and changes only its own lines there. The app reads no listings of others.
+- **The permission** `com.android.providers.tv.permission.WRITE_EPG_DATA` is the right to write into that list. Android grants it without a question, and with it an app sees and changes only its own lines there. The app reads no listings of others.
+- **Who else can read our lines**: an app that somebody has given Android's right to read TV listings (`READ_TV_LISTINGS`), as launchers ask for, and TV guides too. It sees the titles of what this person is watching, and the words that open them. That is
+  how it has to be: with `searchable` at 0 only the system could read them, and a launcher somebody has put in themselves would have no row. The pictures it gets only when it can see this app at all, which since Android 11 it has to declare, and
+  which a launcher does because it lists the apps.
 - **An intent says nothing.** Any app on the box can start ours, with whatever in it. So a tile has only a random word, and what it means stands in a file of the app, for one person of one house. Any other word is an ordinary start.
   `OpensActivity` tells `Tv.comes` what the app is wanted for and starts it with an empty intent, so nothing is opened a second time by a rotation, a crash or the list of recent apps.
 - **Whose it is.** The person who is chosen on this screen. Where the app asks at every start, where nobody is chosen and where it is signed out there is nothing: no tile, no word, no picture (`Whose`).

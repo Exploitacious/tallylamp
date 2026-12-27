@@ -28,7 +28,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- Watch Next and a row of our own on the box's home screen. The name is Android's: it is the right to write into the box's list of programs, of which an app sees and changes only its own lines. -->
+    <!-- Watch Next and a row of our own on the box's home screen. The name is Android's: it is the right to write into the box's list of programs, of which an app sees and changes only its own lines.
+         Whoever has the right to read all of it (READ_TV_LISTINGS, which launchers and TV guides ask for) reads ours too: the titles, and the words that open them. -->
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
 
     <uses-feature android:name="android.software.leanback" android:required="true" />
