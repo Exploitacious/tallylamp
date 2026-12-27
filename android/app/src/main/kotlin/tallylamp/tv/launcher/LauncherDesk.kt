@@ -123,8 +123,8 @@ class LauncherDesk(private val tv: Tv) {
 
     /** Whose tiles there are to be. Nobody's while the house wants to know first who is there. */
     private fun whose(): Whose? = tv.known.let { k ->
-        val gate = tv.hub.value?.standing?.value.let { it == Standing.NoPerson || it == Standing.SignedOut || it == Standing.NotSetUp }
-        Whose.of(k.address, k.person, tv.files.signedIn && !gate, tv.settings.now)
+        val gate = tv.hub.value?.standing?.value.let { it == Standing.NoPerson || it == Standing.SignedOut || it == Standing.NotSetUp || it == Standing.Closed }
+        Whose.of(k.address, k.person, tv.files.signedIn && !gate, tv.settings.now, k.closed)
     }
 
     // ---- when ----
@@ -303,15 +303,17 @@ class LauncherDesk(private val tv: Tv) {
     private suspend fun said(house: HouseClient, boot: Boot): Said? = coroutineScope {
         val library = async { house.library().orNull() }
         val hidden = async { house.hiddenThings().orNull() }
-        val been = tv.hub.value?.tuner?.state?.value?.recents.orEmpty().map { it.key }
-        Said(boot, library.await() ?: return@coroutineScope null, hidden.await() ?: return@coroutineScope null, been)
+        // A game says nothing of its channels, and one of them may be locked. When nobody answers, no game stands there.
+        val feeds = async { if (boot.locks?.any != true) emptyMap() else house.games(on = "now").orNull()?.events.orEmpty().associate { e -> e.key to e.feeds.map { it.channel } } }
+        val been = tv.hub.value?.tuner?.openRecents.orEmpty().map { it.key }
+        Said(boot, library.await() ?: return@coroutineScope null, hidden.await() ?: return@coroutineScope null, been, feeds.await())
     }
 
     /** What stands there, with what had to be asked for it: about each thing once, and then it is known here for weeks. */
     private suspend fun chosen(house: HouseClient, said: Said, had: Kept, off: (Tile) -> Boolean): Tiles? {
         val file = tv.files.launcherFacts
         val before = facts ?: withContext(Dispatchers.IO) { file.read() } ?: Facts()
-        var known = before.of(checkNotNull(had.whose))
+        var known = before.of(checkNotNull(had.whose)).let { if (said.boot.locks?.any == true) it.withoutChannels() else it }
         fun choose(asking: Boolean) = Choosing(said, known, Say(said.boot.prefs?.clock24 == true), tv.settings.now[All.Titles.stills], off, asking)
         /** A few at a time: a house has other things to do than to paint a launcher. */
         suspend fun ask(keys: Collection<String>): Boolean {
@@ -345,7 +347,7 @@ class LauncherDesk(private val tv: Tv) {
 
     /** Null when the house does not answer. */
     private suspend fun fact(house: HouseClient, key: String, now: Long): Fact? {
-        val it: Answer<Fact> = if (key.startsWith("c:")) house.channel(key).map { Fact.of(it.channel, now) } else house.title(key.substringBefore('/')).map { Fact.of(key, it, now) }
+        val it: Answer<Fact> = if (key.startsWith("c:")) house.channel(key).map { Fact.of(it, now) } else house.title(key.substringBefore('/')).map { Fact.of(key, it, now) }
         return when (it) {
             is Good -> it.value
             is Failed.Refused -> if (it.status == 403 || it.status == 404) Fact.none(now) else null

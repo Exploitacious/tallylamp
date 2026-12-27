@@ -5,15 +5,15 @@ import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
 
 /**
- * Whose tiles stand on the box's home screen, and in which places. The launcher shows no more than the app itself shows to whoever picks up the remote, so where the app would ask who is watching
- * there is nobody ([of] is null), and there are no tiles.
+ * Whose tiles stand on the box's home screen, and in which places. The launcher shows no more than the app itself shows to whoever picks up the remote, so where the app would ask who is watching,
+ * or for a PIN before it opens ([closed]), there is nobody ([of] is null), and there are no tiles.
  */
 @Serializable
 data class Whose(val address: String, val person: String, val places: Set<Place>) {
     companion object {
-        fun of(address: String, person: String, signedIn: Boolean, s: Settings): Whose? {
+        fun of(address: String, person: String, signedIn: Boolean, s: Settings, closed: Boolean = false): Whose? {
             val places = setOfNotNull(Place.NEXT.takeIf { s[All.ThisTv.watchNext] }, Place.ROW.takeIf { s[All.ThisTv.row] })
-            return if (address.isEmpty() || person.isEmpty() || !signedIn || s[All.Locks.ask] || places.isEmpty()) null else Whose(address, person, places)
+            return if (address.isEmpty() || person.isEmpty() || !signedIn || s[All.Locks.ask] || closed || places.isEmpty()) null else Whose(address, person, places)
         }
     }
 }

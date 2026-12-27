@@ -31,6 +31,8 @@ import tallylamp.core.settings.All
 import tallylamp.core.settings.Opens
 import tallylamp.core.tune.Phase
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.ChannelChange
+import tallylamp.core.wire.LockRules
 import tallylamp.core.wire.ProfileRequest
 import tallylamp.tv.Hands
 import tallylamp.tv.House
@@ -696,6 +698,75 @@ class HomeScreenTest {
             Hands.until("both have been", 60_000) { desk.times >= was + 2 && job.isCompleted }
             Thread.sleep(500)
             eachHasItsPicture("round $round")
+        }
+    }
+
+    /** A home screen is seen by whoever walks past: what a grown-up locked is nowhere on it, also while a PIN holds it open here, and nothing of an evening in private gets there. */
+    @Test
+    fun whatIsLockedOrWatchedPrivatelyStandsNowhere() {
+        anEvening()
+        val channels = house.channels()
+        val (kept, taped) = channels
+        val other = channels[2]
+        val screen = tv.hub.value!!.boot.value!!.screen!!.id
+        val rec = house.ask { record(recordHere(taped.key, "The Locked Report", 0)) }
+        Hands.eventually("something of it is there") { house.ask { recordings() }.any { it.id == rec.id && it.since > 0 } }
+        Thread.sleep(8000)
+        house.ask { stopRecording(rec.id) }
+        Hands.eventually("it is kept") { house.ask { recordings() }.any { it.id == rec.id && it.isHere } }
+        leaves()
+        assertTrue("before the lock: ${row()}", row().any { it.id == kept.key } && row().any { it.id == "r:${rec.id}" })
+        try {
+            for (key in listOf(kept.key, taped.key)) house.ask { changeChannel(key, ChannelChange(locked = true)) }
+            fun none(why: String) {
+                make()
+                val there = next() + row()
+                assertEquals("$why: $there", emptyList<String>(), there.map { it.id }.filter { it == kept.key || it == taped.key || it == "r:${rec.id}" || it.startsWith("${kept.key}@") || it.startsWith("${taped.key}@") })
+                assertTrue("$why: what is not locked is there: $there", there.any { it.id == other.key })
+            }
+            none("shut")
+            // A grown-up types the PIN, and for half an hour nothing is shut here.
+            house.ask { saveLocks(screen, LockRules(30, start = false, settings = false)) }
+            assertTrue(runBlocking { tv.hub.value!!.client.unlock("1357", "channels") } is tallylamp.core.house.Good)
+            none("open")
+
+            // Where the app asks for a PIN before it opens, there is nothing at all.
+            house.ask { saveLocks(screen, LockRules(30, start = true, settings = false)) }
+            nothingIsThere("a PIN before the app opens")
+        } finally {
+            house.ask { saveLocks(screen, LockRules(0, start = false, settings = false)) }
+            runBlocking { house.phone.unlock("1357", "settings") }
+            for (key in listOf(kept.key, taped.key)) house.ask { restoreChannel(key) }
+        }
+        Hands.until("there again once nothing is asked", 30_000) { !tv.known.closed }
+
+        // Privately: with no favorites the row has the channels they were on themselves.
+        for (c in channels.take(3)) house.ask { favorite(c.key, false) }
+        val (a, b) = channels[4] to channels[5]
+        house.open()
+        Hands.onMain { tv.settings.choose(All.Banner.recentAfter, 5) }
+        for (c in listOf(a, b)) {
+            Hands.onMain { tv.watch(c) }
+            Hands.until("${c.title} counts") { house.state.recents.firstOrNull()?.key == c.key }
+        }
+        fun mine() = row().map { it.id }.filter { it == a.key || it == b.key }
+        leaves()
+        assertEquals("the last one first", listOf(b.key, a.key), mine())
+        house.open()
+        assertTrue(runBlocking(kotlinx.coroutines.Dispatchers.Main) { tv.hub.value!!.privately(true) })
+        try {
+            Hands.onMain { tv.watch(a) }
+            Hands.until("watched privately") { house.state.private && house.state.recents.firstOrNull()?.key == a.key }
+            val film = films()[1]
+            Hands.onMain { tv.watch(film) }
+            Hands.until("a movie, privately") { house.state.session?.key == film.key && house.state.phase == Phase.PLAYING && house.state.private }
+            Thread.sleep(35_000) // the house keeps a place from half a minute in, and this one is not to be kept
+            leaves()
+            assertEquals("as it was before", listOf(b.key, a.key), mine())
+            assertTrue("${next()}", next().none { it.id == film.key })
+        } finally {
+            house.open()
+            runBlocking(kotlinx.coroutines.Dispatchers.Main) { tv.hub.value!!.privately(false) }
         }
     }
 

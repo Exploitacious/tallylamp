@@ -204,7 +204,7 @@ which has the house count first, and `Ordering` carries one row (`Hand` in core:
 ## The box's home screen
 
 Android keeps one list of what apps have to show there (`TvContract`), and every launcher draws from it: "Watch Next" with the entries of all apps, and a row for each app. `tallylamp.tv.launcher` writes ours. What stands there is
-decided in `tallylamp.core.launcher` out of three answers of the house (`/api/boot?with=home`, `/api/library`, `/api/hidden`), with a test on the JVM for each rule.
+decided in `tallylamp.core.launcher` out of three answers of the house (`/api/boot?with=home`, `/api/library`, `/api/hidden`), and where the house has locked something also the games that are on (`/api/events`), with a test on the JVM for each rule.
 
 | | |
 |---|---|
@@ -220,10 +220,13 @@ decided in `tallylamp.core.launcher` out of three answers of the house (`/api/bo
   which a launcher does because it lists the apps.
 - **An intent says nothing.** Any app on the box can start ours, with whatever in it. So a tile has only a random word, and what it means stands in a file of the app, for one person of one house. Any other word is an ordinary start.
   `OpensActivity` tells `Tv.comes` what the app is wanted for and starts it with an empty intent, so nothing is opened a second time by a rotation, a crash or the list of recent apps.
-- **Whose it is.** The person who is chosen on this screen. Where the app asks at every start, where nobody is chosen and where it is signed out there is nothing: no tile, no word, no picture (`Whose`).
-  Without favorites the row has the channels they were on themselves, by what this box remembers of each person: `Boot.recent` is what the screen was on, whoever sat in front of it.
+- **Whose it is.** The person who is chosen on this screen. Where the app asks at every start or for a PIN before it opens, where nobody is chosen and where it is signed out there is nothing: no tile, no word, no picture (`Whose`).
+  Without favorites the row has the channels they were on themselves, by what this box remembers of each person: `Boot.recent` is what the screen was on, whoever sat in front of it. What is watched privately is not among them, also while
+  it lasts (`Tuner.openRecents`).
 - **For adults, hidden.** Home's rows have none of that. Favorites, the watchlist, recordings and Continue watching may, because somebody asked for those by name, and a launcher asks nobody. So each channel and title from there is looked up
-  once (`Fact`, kept for three weeks), and what cannot be told stays out. Whoever builds locks for channels leaves those out in `Choosing` too.
+  once (`Fact`, kept for three weeks), and what cannot be told stays out.
+- **Locked.** What the house locked stands there for nobody, also where a PIN holds it open just now or a grown-up on a screen of their own needs none. A channel card says that it is locked; a program, a game and a recording do not
+  where nothing is shut, so where anything is locked (`Boot.locks.any`) their channels are asked about again every time, and a game whose channels nobody can tell is left out.
 - **Taken off** in the launcher, an entry of Watch Next stays off until they watch more of it, here or on another screen, however long that is, and a tile of the row for a month. It is each person's own, and noted before another one's tiles take its place. What somebody adds to Watch Next by hand stays until they take it off or it is over.
 - **What is taken away waits for nothing.** Our file is written first and the box's list after it, so that no tile ever has a word that means nothing. When the file cannot be written (a full disk) nothing new is put there, but what is not
   wanted any more goes all the same. When the power goes between the two, the next start puts it right.

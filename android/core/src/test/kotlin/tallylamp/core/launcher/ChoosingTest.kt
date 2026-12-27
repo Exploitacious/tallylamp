@@ -13,6 +13,9 @@ import tallylamp.core.wire.HiddenGroup
 import tallylamp.core.wire.Home
 import tallylamp.core.wire.Lead
 import tallylamp.core.wire.Library
+import tallylamp.core.wire.LockOpen
+import tallylamp.core.wire.LockShut
+import tallylamp.core.wire.Locks
 import tallylamp.core.wire.OnAir
 import tallylamp.core.wire.Progress
 import tallylamp.core.wire.Recording
@@ -244,6 +247,56 @@ class ChoosingTest {
         val it = choose(Said(golden("boot-ready-home", Boot.serializer()), library, golden("hidden", Hidden.serializer())))
         assertEquals(listOf("s:harbor-lights-2020", "m:the-lantern-1978"), it.next.ids)
         assertTrue("${it.row.ids}", "m:the-glass-harbor-2030" in it.row.ids)
+    }
+
+    // ---- locks ----
+
+    /** A screen in a house that has locked something: [asks] as on a shared screen without a PIN, and not on a grown-up's own one, where nothing is shut. */
+    private fun locked(said: Said, any: Boolean = true) = Said(said.boot.copy(locks = Locks(minutes = 30, start = false, settings = false, asks = false, pin = true, any = any)), said.library, said.hidden, said.been, said.feeds)
+
+    private val keeps = mapOf("c:us:kept" to Fact(locked = true, until = Long.MAX_VALUE))
+
+    @Test
+    fun `what the house locked stands nowhere, neither shut nor open`() {
+        val taped = recording(1, place = Progress(300.0, 1800.0, now), channel = "c:us:kept")
+        val veiled = recording(2, place = Progress(300.0, 1800.0, now)).let { it.copy(card = it.card.copy(lock = LockShut)) }
+        val rows = listOf(
+            row("tonight", game("kept"), game("half"), game("unknown"), game("shut").copy(lock = LockShut)),
+            row("on-for-you", program("kept"), program("free")),
+        )
+        val library = Library(
+            `continue` = listOf(taped.card, veiled.card, film(1, now)), recordings = listOf(taped, veiled, recording(3, channel = "c:us:kept"), recording(4)),
+            favorites = listOf(channel("a").copy(lock = LockShut, on = null), channel("b").copy(lock = LockOpen), channel("kept"), channel("c")),
+        )
+        val said = house(rows, library = library)
+        val feeds = mapOf("e:game-kept" to listOf("c:us:kept", "c:us:kept"), "e:game-half" to listOf("c:us:kept", "c:us:other"), "e:game-shut" to listOf("c:us:other"))
+        val with = locked(Said(said.boot, said.library, said.hidden, said.been, feeds))
+        val it = choose(with, keeps)
+        assertEquals("nothing of a locked channel in Watch Next", listOf("m:film-1"), it.next.ids)
+        assertEquals(listOf("e:game-half", "c:us:free@${now - 600}", "c:us:c", "r:4"), it.row.ids)
+        assertEquals("without what is known of its channel a game stays out", listOf("c:us:free@${now - 600}"), choose(locked(said), keeps).row.ids.filter { it.startsWith("e:") || "@" in it })
+        assertTrue("its channels are asked about", "c:us:kept" in Choosing(with, Facts(), say).asks)
+
+        val open = choose(locked(with, any = false), keeps)
+        assertEquals("once nothing is locked any more, what was known of a lock counts for nothing", listOf("r:1", "m:film-1"), open.next.ids)
+        assertTrue("${open.row.ids}", open.row.ids.containsAll(listOf("e:game-kept", "c:us:kept@${now - 600}")))
+    }
+
+    @Test
+    fun `a locked channel that was watched here is in no row`() {
+        val screens = listOf(channel("x").copy(lock = LockShut, on = null), channel("y"))
+        assertEquals(listOf("c:us:y"), choose(locked(house(recent = screens))).row.ids)
+    }
+
+    @Test
+    fun `what is known of channels is asked anew where something is locked`() {
+        val known = Facts().with("c:us:a", Fact(until = Long.MAX_VALUE)).with("m:film-1", Fact(until = Long.MAX_VALUE))
+        assertEquals(setOf("m:film-1"), known.withoutChannels().all.keys)
+        val channel = golden("channel", tallylamp.core.wire.ChannelDetail.serializer()).let { it.copy(card = it.card.copy(lock = ""), lockedBy = emptyList()) }
+        assertFalse(Fact.of(channel, now).locked)
+        assertTrue(Fact.of(channel.copy(card = channel.card.copy(lock = LockShut)), now).locked)
+        assertTrue("open just now is locked all the same", Fact.of(channel.copy(card = channel.card.copy(lock = LockOpen)), now).locked)
+        assertTrue("and so is one in a locked group", Fact.of(channel.copy(lockedBy = listOf("News")), now).locked)
     }
 
     // ---- when to look again ----

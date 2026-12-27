@@ -1,7 +1,7 @@
 package tallylamp.core.launcher
 
 import kotlinx.serialization.Serializable
-import tallylamp.core.wire.Channel
+import tallylamp.core.wire.ChannelDetail
 import tallylamp.core.wire.TitlePage
 
 /**
@@ -22,6 +22,8 @@ data class Fact(
     val secs: Long = 0,
     /** Of a channel: the provider's groups it is in, for whoever has hidden those. */
     val groups: List<String> = emptyList(),
+    /** Of a channel: the house has locked it, or a group it is in. It can be locked and unlocked at any time, so where anything is locked this is asked anew every time. */
+    val locked: Boolean = false,
     /** The rest of it is on its way to the house, and here in a moment. */
     val half: Boolean = false,
     /** Asked again after this moment. */
@@ -43,7 +45,7 @@ data class Fact(
             )
         }
 
-        fun of(c: Channel, now: Long) = Fact(c.adult, groups = c.groups, until = now + KEEPS)
+        fun of(c: ChannelDetail, now: Long) = Fact(c.channel.adult, groups = c.channel.groups, locked = c.card.lock.isNotEmpty() || c.lockedBy.isNotEmpty(), until = now + KEEPS)
 
         fun none(now: Long) = Fact(no = true, refused = true, until = now + 24 * 3600)
     }
@@ -60,6 +62,8 @@ data class Facts(val all: Map<String, Fact> = emptyMap(), val address: String = 
     }
 
     operator fun get(key: String, now: Long): Fact? = all[key]?.takeIf { it.until > now }
+    /** Without what was known of channels, which is to be asked again. */
+    fun withoutChannels() = copy(all = all.filterKeys { !it.startsWith("c:") })
     fun with(key: String, it: Fact) = copy(all = (all - key) + (key to it))
 
     /** What is looked at stays, and of the rest the newest. */

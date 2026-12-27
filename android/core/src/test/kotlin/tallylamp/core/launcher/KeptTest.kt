@@ -29,6 +29,7 @@ class KeptTest {
         val s = Settings()
         assertEquals("both are on out of the box", sam, Whose.of(house, "sam", true, s))
         assertNull("asked at every start", Whose.of(house, "sam", true, s.with(All.Locks.ask, true)))
+        assertNull("a PIN is asked for before the app opens", Whose.of(house, "sam", true, s, closed = true))
         assertNull("nobody was chosen", Whose.of(house, "", true, s))
         assertNull("signed out", Whose.of(house, "sam", false, s))
         assertNull(Whose.of("", "sam", true, s))

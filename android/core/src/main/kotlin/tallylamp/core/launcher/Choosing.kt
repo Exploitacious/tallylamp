@@ -15,9 +15,10 @@ import tallylamp.core.words.Say
 
 /**
  * What the house said about one person at one moment: who is on this screen, with Home, and what that person keeps. [been]: the channels this person was on here, the last first, as this box remembers
- * them. The house knows only which ones this screen was on ([Boot.recent]), whoever sat in front of it.
+ * them. The house knows only which ones this screen was on ([Boot.recent]), whoever sat in front of it. [feeds]: of each game that is on, the channels it is on, which is asked for where the house
+ * has locked something.
  */
-class Said(val boot: Boot, val library: Library, val hidden: Hidden = Hidden(), val been: List<String> = emptyList()) {
+class Said(val boot: Boot, val library: Library, val hidden: Hidden = Hidden(), val been: List<String> = emptyList(), val feeds: Map<String, List<String>> = emptyMap()) {
     val now get() = boot.now
     internal fun row(id: String): List<Card> = boot.home?.rows?.firstOrNull { it.id == id }?.cards.orEmpty()
 }
@@ -27,7 +28,8 @@ class Said(val boot: Boot, val library: Library, val hidden: Hidden = Hidden(), 
  * comes from somewhere else (Continue watching, favorites, the watchlist, recordings) is there for whoever asks for it by name, and may be any of that. The home screen of a box asks nobody, so each
  * of those is looked at first ([asks]), and what nobody can tell about is left out.
  *
- * Nothing can be locked in this app yet (setting "lock.things"). Whoever builds that has to leave the locked ones out here.
+ * What the house has locked stands here for nobody, also not where it is open just now, or where a grown-up on a screen of their own needs no PIN: a home screen is seen by whoever walks past. A card
+ * of a channel says that it is locked. A program, a game and a recording of one do not where nothing is shut, so their channels are asked about too.
  */
 class Choosing(
     private val said: Said,
@@ -52,6 +54,7 @@ class Choosing(
 
     private val hiddenChannels = said.hidden.channels.map { it.key }.toSet()
     private val hiddenGroups = said.hidden.groups.map { it.key.removePrefix("group:") }.toSet()
+    private val locks = said.boot.locks?.any == true
 
     private fun fact(key: String): Fact? {
         used += key
@@ -61,12 +64,18 @@ class Choosing(
     /** It is known not to be for adults. While somebody can still be asked, what is not known yet has its place already, or too much would be asked for. */
     private fun clean(key: String): Boolean = fact(key)?.let { !it.no } ?: asking
 
-    /** The same, and nobody has hidden it, alone or with all of its groups. */
+    /** The same, not locked, and nobody has hidden it, alone or with all of its groups. */
     private fun fine(channel: String): Boolean {
-        if (channel in hiddenChannels || !clean(channel)) return false
+        if (channel in hiddenChannels || !clean(channel) || locks && facts[channel, now]?.locked == true) return false
         val groups = facts[channel, now]?.groups.orEmpty()
         return groups.isEmpty() || hiddenGroups.isEmpty() || !hiddenGroups.containsAll(groups)
     }
+
+    /** What is on a channel that may stand here. A game is kept out when every channel it is on is, or when nobody knows which those are. */
+    private fun open(c: Card): Boolean = c.lock.isEmpty() && (!locks || if (c.kind == "event") said.feeds[c.key].orEmpty().any(::fine) else fine(c.key))
+
+    /** A recording of a channel that may stand here. */
+    private fun open(r: Recording) = r.card.lock.isEmpty() && fine(r.channel)
 
     // ---- Watch Next ----
 
@@ -76,7 +85,7 @@ class Choosing(
         when (c.kind) {
             "film" -> if (c.progress != null && clean(c.key)) film(Place.NEXT, c) else null
             "episode" -> if (Episodes.parts(c.key) != null && clean(c.key)) episode(c) else null
-            "recording" -> recordings[c.key]?.takeIf { c.progress != null && fine(it.channel) }?.let { recording(Place.NEXT, it.copy(card = c)) }
+            "recording" -> recordings[c.key]?.takeIf { c.progress != null && c.lock.isEmpty() && open(it) }?.let { recording(Place.NEXT, it.copy(card = c)) }
             else -> null // a channel that was left on the reel goes on being on: the row below has what is on
         }
     }.distinctBy { it.id }.filterNot(off)
@@ -106,20 +115,20 @@ class Choosing(
         val leads = said.boot.home?.lead
         val lead = leads?.card
         val games = listOfNotNull(lead) + said.row("tonight") // the game of their team leads Home, and is in no row of it then
-        some(2, games.asSequence().filter { it.kind == "event" && it.live() }.map(::game))
-        some(2, said.row("on-for-you").asSequence().filter { it.play != null && it.live() && !(it.about.startsWith("m:") && it.about in taken) }.map { if (it.kind == "event") game(it) else program(it) })
+        some(2, games.asSequence().filter { it.kind == "event" && it.live() && open(it) }.map(::game))
+        some(2, said.row("on-for-you").asSequence().filter { it.play != null && it.live() && !(it.about.startsWith("m:") && it.about in taken) && open(it) }.map { if (it.kind == "event") game(it) else program(it) })
         // A program for them may be on a channel that is a favorite too. That channel is there already.
         val there = map { it.card.key }.toSet()
         val favorites = said.library.favorites.filter { it.kind == "channel" }
         val screens = said.boot.recent.filter { it.kind == "channel" }.associateBy { it.key }
-        val theirs = favorites.ifEmpty { said.been.mapNotNull(screens::get) }.filter { it.key !in there && it.play != null }.map { it.copy(on = Settle.on(it.on, now)) }
+        val theirs = favorites.ifEmpty { said.been.mapNotNull(screens::get) }.filter { it.key !in there && it.play != null && it.lock.isEmpty() }.map { it.copy(on = Settle.on(it.on, now)) }
         // One that says what is on is worth more here than one that has no listings, however dear.
         some(6 - size, theirs.sortedBy { it.on == null }.asSequence().filter { it.on?.title != GROWN_UPS && fine(it.key) }.map(::channel))
         // What is about the same film or show is no second tile of it.
         taken += filter { it.card.about.isNotEmpty() }.map { it.card.about }
 
         some(4, said.library.recordings.asSequence().filter { (it.state == "done" || it.state == "partial") && !it.card.seen && it.card.progress == null }.sortedByDescending { it.start }
-            .filter { fine(it.channel) }.map { recording(Place.ROW, it) })
+            .filter(::open).map { recording(Place.ROW, it) })
         some(6, said.row("picked").asSequence().filter(::worth).map { title(it, it.why) })
         some(4, said.library.watchlist.asSequence().filter { worth(it) && clean(it.key) }.map { title(it, "On your watchlist") })
         val fresh = listOfNotNull(lead?.takeIf { leads.reason.startsWith("New") }) + turns(said.row("new-films"), said.row("new-shows"))

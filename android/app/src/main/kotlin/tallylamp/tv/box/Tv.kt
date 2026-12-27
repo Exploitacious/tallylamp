@@ -176,10 +176,10 @@ class Tv(val app: Application) {
 
     fun knows(it: Known) {
         if (it == known) return
-        val who = known.address to known.person
+        val who = Triple(known.address, known.person, known.closed)
         known = it
         files.known.write(it)
-        if (who != it.address to it.person) launcher.adjust()
+        if (who != Triple(it.address, it.person, it.closed)) launcher.adjust()
     }
 
     /** This app belongs to the house at [address] from now on. What another one had let in is forgotten. */
@@ -212,7 +212,7 @@ class Tv(val app: Application) {
             }
             Standing.Asking, Standing.TooOld -> Unit
         }
-        if (it == Standing.SignedOut || it == Standing.NotSetUp || it == Standing.NoPerson) launcher.adjust()
+        if (it == Standing.SignedOut || it == Standing.NotSetUp || it == Standing.NoPerson || it == Standing.Closed) launcher.adjust()
     }
 
     private fun gate(page: Page) {
