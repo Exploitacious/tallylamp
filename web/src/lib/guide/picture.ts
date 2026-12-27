@@ -21,5 +21,5 @@ export function pictureWords(v: Pick<Variant, 'label' | 'claimed'>, measured: st
   const is = Number(/^\d+/.exec(measured)?.[0] ?? 0);
   if (!claims || !is) return measured;
   // Pictures are cut to odd heights: 1088 and 1072 lines are both Full HD.
-  return Math.abs(is - claims) <= claims * 0.06 ? measured : `Labeled ${says}, really ${measured}`;
+  return Math.abs(is - claims) <= claims * 0.06 ? measured : `Labeled ${says}, actually ${measured}`;
 }
