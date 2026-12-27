@@ -200,7 +200,7 @@ class SettingsOnTvTest {
         Hands.focusOn("Held")
         h.ok()
         Hands.focusOn("The same as pressed")
-        h.goTo("Last watched channel")
+        h.goTo("Last channel watched")
         h.shot("s-33-actions")
         h.ok()
         Hands.until("held it is the last channel") { s.keys.action(Place.WATCHING, Key.REWIND, Press.HOLD) == Action.CHANNEL_LAST }
@@ -222,7 +222,7 @@ class SettingsOnTvTest {
             tv.settings.change { it.with(held) }
         }
         h.back()
-        h.goTo("Watching", KEYCODE_DPAD_UP) // the places
+        h.goTo("Full screen", KEYCODE_DPAD_UP) // the places
         Hands.press(KEYCODE_DPAD_RIGHT)
         Hands.until("the keys of the guide") { "Earlier" in Hands.words }
         h.goTo("Back")

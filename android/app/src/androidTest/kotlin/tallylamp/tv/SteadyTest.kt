@@ -59,7 +59,7 @@ class SteadyTest {
 
     private fun preset(name: String) {
         Hands.onMain { tv.open(Page.Settings(Group.REMOTE.name)) }
-        Hands.sees("Buttons as we suggest")
+        Hands.sees("Default buttons")
         Thread.sleep(400)
         // The page comes back where somebody was in it.
         if (Hands.focused.trim() == Group.REMOTE.label) Hands.press(KEYCODE_DPAD_RIGHT)
@@ -138,7 +138,7 @@ class SteadyTest {
         Hands.until("Back held stops it") { state.phase == Phase.IDLE }
         Hands.shot("st-07-stopped")
 
-        preset("Buttons as we suggest")
+        preset("Default buttons")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.focusOn("Change them")
         Hands.press(KEYCODE_DPAD_CENTER)

@@ -4,9 +4,9 @@ package tallylamp.core.keys
 enum class Offer(val label: String) {
     CHANNELS("Channels"),
     PLAYBACK("Playback"),
-    OVER("Over the picture"),
-    LISTS("Lists and the guide"),
-    TIME("Moving in the guide"),
+    OVER("Over video"),
+    LISTS("Lists and guide"),
+    TIME("Guide navigation"),
     PAGES("Pages"),
     GENERAL("General"),
 }

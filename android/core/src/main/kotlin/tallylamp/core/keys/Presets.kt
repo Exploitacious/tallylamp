@@ -5,11 +5,11 @@ data class KeyChange(val place: Place, val key: Key, val press: Press, val was: 
 
 /** All keys at once, for somebody who does not want to go through the table one by one. */
 enum class KeyPreset(val id: String, val label: String, val about: String, private val gives: List<Gives> = emptyList()) {
-    OURS("ours", "Buttons as we suggest", "As they are out of the box."),
+    OURS("ours", "Default buttons", "The remote buttons as Tallylamp sets them up."),
 
     /** For a thumb that has held a remote with TiviMate for years. Only what differs from ours stands here. */
     TIVIMATE(
-        "tivimate", "Buttons as in TiviMate", "For a thumb that has used it for years.",
+        "tivimate", "Buttons as in TiviMate", "For anyone used to the TiviMate remote layout.",
         listOf(
             Gives(Place.WATCHING, Key.UP, Press.HOLD, Action.HISTORY),
             Gives(Place.WATCHING, Key.DOWN, Press.HOLD, Action.SEARCH),
