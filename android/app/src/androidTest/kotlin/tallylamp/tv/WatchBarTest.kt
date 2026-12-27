@@ -293,7 +293,7 @@ class WatchBarTest {
         Hands.until("nothing is on") { state.card == null }
         Hands.until("and no sheet is left to hold the keys") { !tv.sheets.any }
         Hands.sees("Nothing playing")
-        Hands.focusOn("Guide")
+        Hands.focusOn("Watch ${a.title}") // what they had, one press away
     }
 
     /** Last: it signs the others out. A sheet with no place for the ring looks as if the remote had died. */
