@@ -75,6 +75,7 @@ export const people = {
 export const pin = {
   /** A digit button is named by its digit; only these two are words. */
   lockAgain: 'Lock again now',
+  askStart: /^Ask before Tallylamp opens here/,
   askSettings: /^Ask before the house's settings/,
 };
 
@@ -108,4 +109,15 @@ export const connection = {
   tvUsername: "TV app's username",
   tvPassword: "TV app's password",
   key: 'Dispatcharr API key',
+};
+
+/** The first run. Its steps and their choices are found by their order. */
+export const setup = {
+  token: 'Setup token',
+  address: /^Address of your/,
+  username: 'Username',
+  password: 'Password',
+  yourName: 'Your name',
+  newPassword: 'A password for the house',
+  skip: 'Skip the rest',
 };
