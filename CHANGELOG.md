@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- TV mode in a window as narrow as a phone keeps its top bar within the window: the places take a line of their own.
 - Events: a long team name takes a second line on the board instead of being cut, and a TV with long names among those shown has wider columns and fewer of them.
 - On a phone or a tablet held upright the playback statistics stand under the player's buttons, where they lay over the program's title and the buttons. The walking robot of the browser tests walks a tablet too.
 - Subtitle size is a percentage from 50 to 250 in steps of 25 in the player too, with the same stepper as in Settings (the player offered five fixed sizes). A size set elsewhere is shown as it is until you change it, and at either end the button keeps the focus.
