@@ -61,6 +61,30 @@ func uploaded(name, lang, data string) api.SubtitleUpload {
 	return api.SubtitleUpload{Name: name, Lang: lang, Data: base64.StdEncoding.EncodeToString([]byte(data))}
 }
 
+func TestSubtitleEventsRespectTheTitleAudience(t *testing.T) {
+	h, _ := servicedHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	kid := h.signIn("Room", h.mila)
+	for _, key := range someFilms(h, sam) {
+		if h.app.Catalog.Browse.Allowed(t.Context(), h.mila.ID, key) {
+			continue
+		}
+		path := "/api/titles/" + key + "/subtitles"
+		kid.do("GET", path, nil, nil, 404)
+		sam.do("POST", path, uploaded("Film.srt", "en", upload), nil, 201)
+		// Wait until the child's stream has passed the upload.
+		h.app.hub.Broadcast("after-upload", true)
+		h.until(5*time.Second, "the subtitle change", func() bool {
+			return slices.Contains(heard[titleArrived](sam, "title"), titleArrived{key}) && len(heard[bool](kid, "after-upload")) > 0
+		})
+		if slices.Contains(heard[titleArrived](kid, "title"), titleArrived{key}) {
+			t.Fatal("a subtitle change named a restricted title to a child")
+		}
+		return
+	}
+	t.Fatal("no restricted film")
+}
+
 func TestSubtitlesFromAFileAndFromOpenSubtitles(t *testing.T) {
 	h, f := servicedHouse(t)
 	sam := h.signIn("Desk", h.sam)
@@ -287,6 +311,38 @@ func tmdbOf(h *house, key string) int {
 		h.t.Fatalf("%s has no number", key)
 	}
 	return it.TMDB
+}
+
+func TestInvalidTraktAppEditLeavesAccountsConnected(t *testing.T) {
+	h, f := servicedHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	setUpServices(sam)
+	connect(h, f, sam)
+	secret := "first line\nsecond line"
+	sam.do("PUT", "/api/services/trakt", api.TraktHouseEdit{ClientID: "another-app", ClientSecret: &secret}, nil, 400)
+	var account api.Trakt
+	sam.do("GET", "/api/trakt", nil, &account, 200)
+	if !account.Connected || f.trakt.State().Revoked != 0 {
+		t.Fatal("a rejected settings edit disconnected the account")
+	}
+}
+
+func TestPrivateViewingTakesBackAnEarlyTraktStart(t *testing.T) {
+	h, f := servicedHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	setUpServices(sam)
+	connect(h, f, sam)
+	on := true
+	sam.do("PUT", "/api/trakt", api.TraktEdit{Playing: &on}, nil, 200)
+	p := sam.play(someFilms(h, sam)[0])
+	sam.beat(p.Session.ID, api.Beat{Seq: 1, State: "playing"})
+	h.until(5*time.Second, "the start", func() bool { return len(f.trakt.State().Scrobbles) == 1 })
+	sam.do("PUT", "/api/private", api.PrivateRequest{On: true}, nil, 204)
+	h.until(5*time.Second, "Trakt to take back the start", func() bool {
+		got := f.trakt.State().Scrobbles
+		return len(got) == 2 && got[0].Action == "start" && got[1].Action == "pause" && got[0].TMDB == got[1].TMDB
+	})
+	sam.stop(p.Session.ID)
 }
 
 func TestTraktTellsAndAsks(t *testing.T) {

@@ -322,12 +322,19 @@ func (c *Client) get(ctx context.Context, a App, access, path string, out any) (
 	return res.Header, read(res, out)
 }
 
+const watchedShows = "/sync/watched/shows"
+
 // pages reads a list to its end: page by page where the service says there are several.
 func pages[T any](c *Client, ctx context.Context, a App, access, path string) ([]T, error) {
+	query := "?limit=250&page="
+	if path == watchedShows {
+		// Trakt omits seasons by default and caps pages with episode progress at 100 shows.
+		query = "?extended=progress&limit=100&page="
+	}
 	var all []T
 	for page := 1; page <= 400; page++ {
 		var some []T
-		h, err := c.get(ctx, a, access, path+"?page="+strconv.Itoa(page)+"&limit=250", &some)
+		h, err := c.get(ctx, a, access, path+query+strconv.Itoa(page), &some)
 		if err != nil {
 			return nil, err
 		}
@@ -411,7 +418,7 @@ func (c *Client) WatchedEpisodes(ctx context.Context, a App, access string) ([]P
 				Last   string `json:"last_watched_at"`
 			} `json:"episodes"`
 		} `json:"seasons"`
-	}](c, ctx, a, access, "/sync/watched/shows")
+	}](c, ctx, a, access, watchedShows)
 	if err != nil {
 		return nil, err
 	}

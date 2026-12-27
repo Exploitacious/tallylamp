@@ -317,6 +317,10 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		out := []any{}
 		for id, seasons := range shows {
+			if r.URL.Query().Get("extended") != "progress" {
+				out = append(out, obj{"show": obj{"ids": ids{id}}})
+				continue
+			}
 			var list []any
 			for n, eps := range seasons {
 				var es []any

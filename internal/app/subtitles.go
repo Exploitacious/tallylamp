@@ -234,9 +234,8 @@ func (s *services) keep(ctx context.Context, at aTitle, v store.Subtitle, cues [
 	return s.st.Subtitle(ctx, id)
 }
 
-// tell has every screen read a title's subtitles again. The name of the event is the one a title
-// page already reads anew at.
-func (s *services) tell(root string) { s.a.hub.Broadcast("title", titleArrived{root}) }
+// The key names the title, so subtitle changes have the same audience as its details.
+func (s *services) tell(root string) { s.a.Catalog.detailed(root) }
 
 // ---- routes ----
 

@@ -701,7 +701,8 @@ func (s *Service) nowPlaying(ctx context.Context, p playing) {
 	s.mu.Lock()
 	said := s.told[p.profile]
 	s.mu.Unlock()
-	if said == action+" "+p.key || action == "pause" && (said != "start "+p.key || p.percent < 1) {
+	// Switching to private viewing takes back a start even in the first seconds.
+	if said == action+" "+p.key || action == "pause" && said != "start "+p.key {
 		return // said already, or nothing was said to be playing
 	}
 	s.working.Lock()
