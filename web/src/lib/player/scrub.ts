@@ -157,3 +157,19 @@ export function joined(a: readonly (readonly [number, number])[], slack = 0.01):
 /** Everything in `a` that is also between `from` and `to`. */
 export const within = (a: readonly (readonly [number, number])[], s: Span): [number, number][] =>
   a.map(([x, y]): [number, number] => [Math.max(x, s.from), Math.min(y, s.to)]).filter(([x, y]) => y > x);
+
+/**
+ * Where the words about where the buffer begins stand over the bar, kept inside it; nothing when the time on the knob is
+ * there already, because two times printed over each other say neither.
+ */
+export function beginsAt(
+  start: number,
+  wide: number,
+  bar: number,
+  knob: { at: number; wide: number } | undefined,
+): number | undefined {
+  const at = Math.max(0, Math.min(bar - wide, start));
+  const room = 8;
+  if (knob && at < knob.at + knob.wide / 2 + room && knob.at - knob.wide / 2 < at + wide + room) return undefined;
+  return at;
+}

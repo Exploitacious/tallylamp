@@ -55,7 +55,9 @@
           <Button kind="primary" size="s" icon="play" data-autofocus onclick={() => upNext.now()}>Play now</Button>
           {#if upNext.counts}<span class="time"><i style:transform="scaleX({upNext.part})"></i></span>{/if}
         </span>
-        {#if upNext.counts}<span class="t-small two num" role="timer" aria-live="off">in {upNext.left} s</span>{/if}
+        {#if upNext.counts}<span class="t-small two num" role="timer" aria-live="off">
+            in {upNext.left === 1 ? '1 second' : `${upNext.left} seconds`}
+          </span>{/if}
       </div>
     </div>
     <span class="no">

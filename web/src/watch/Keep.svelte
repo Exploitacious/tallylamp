@@ -190,13 +190,19 @@
   <div class="row foot">
     <div class="from" data-nav="row">
       <span class="t-label num">{exact(a)}</span>
-      <Button kind="over" size="s" aria-label="Start 5 seconds earlier" onclick={() => set('a', a - 5)}>− 5 s</Button>
-      <Button kind="over" size="s" aria-label="Start 5 seconds later" onclick={() => set('a', a + 5)}>+ 5 s</Button>
+      <Button kind="over" size="s" aria-label="Start 5 seconds earlier" onclick={() => set('a', a - 5)}>
+        − 5 seconds
+      </Button>
+      <Button kind="over" size="s" aria-label="Start 5 seconds later" onclick={() => set('a', a + 5)}>
+        + 5 seconds
+      </Button>
     </div>
     <div class="name"><Field bind:value={name} label="Clip title" quiet placeholder="Clip title" /></div>
     <div class="from" data-nav="row">
-      <Button kind="over" size="s" aria-label="End 5 seconds earlier" onclick={() => set('b', b - 5)}>− 5 s</Button>
-      <Button kind="over" size="s" aria-label="End 5 seconds later" onclick={() => set('b', b + 5)}>+ 5 s</Button>
+      <Button kind="over" size="s" aria-label="End 5 seconds earlier" onclick={() => set('b', b - 5)}>
+        − 5 seconds
+      </Button>
+      <Button kind="over" size="s" aria-label="End 5 seconds later" onclick={() => set('b', b + 5)}>+ 5 seconds</Button>
       <span class="t-label num">{exact(b)}</span>
     </div>
     <Button kind="primary" icon="reel" {busy} onclick={() => void save()}>Save clip</Button>

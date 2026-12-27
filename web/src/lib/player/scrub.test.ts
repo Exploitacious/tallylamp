@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  beginsAt,
   chapterPieces,
   Drag,
   Hold,
@@ -152,5 +153,17 @@ describe('the ends of the bar of live television', () => {
   it('begin with the program that is on where the provider keeps the past', () => {
     const on = { t: 'News', s: 9000, e: 14_000 };
     expect(reelSpan({ ...live, catchup: 3, programs: [on] }, 10_060, true).from).toBe(9000);
+  });
+});
+
+describe('the words about where the buffer begins', () => {
+  it('stand where it begins, and never past the end of the bar', () => {
+    expect(beginsAt(100, 120, 800, undefined)).toBe(100);
+    expect(beginsAt(760, 120, 800, undefined)).toBe(680);
+  });
+  it('give way to the time on the knob', () => {
+    expect(beginsAt(760, 120, 800, { at: 700, wide: 60 })).toBeUndefined();
+    expect(beginsAt(100, 120, 800, { at: 260, wide: 60 })).toBe(100);
+    expect(beginsAt(400, 120, 800, { at: 100, wide: 60 })).toBe(400);
   });
 });

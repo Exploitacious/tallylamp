@@ -4,6 +4,7 @@
   import { clockTime, place, placeSpoken } from '../lib/format/time';
   import { player } from '../lib/player';
   import {
+    beginsAt,
     chapterPieces,
     Drag,
     joined,
@@ -111,6 +112,17 @@
   let nowWide = $state(0);
   /** Over the knob, and never past an end of the bar. */
   const over = $derived(Math.min(width - nowWide / 2, Math.max(nowWide / 2, partOf(span, at) * width)));
+  let backWide = $state(0);
+  const backAt = $derived(
+    live
+      ? beginsAt(
+          partOf(span, live.windowStart) * width,
+          backWide,
+          width,
+          player.atEdge ? undefined : { at: over, wide: nowWide },
+        )
+      : undefined,
+  );
   /** Over the place it speaks of, and never past an end of the bar. */
   const tip = $derived(
     look === undefined ? 0 : Math.min(width - peek / 2, Math.max(peek / 2, partOf(span, look) * width)),
@@ -148,7 +160,14 @@
     <span class="head" style:transform="translateX({partOf(span, at) * width}px)"><i></i></span>
   </div>
   {#if back && look === undefined && live && !stage.stacked}
-    <span class="back t-small num" style:left={pct(live.windowStart)}>{back}</span>
+    <span
+      bind:clientWidth={backWide}
+      class="back t-small num"
+      style:left="{backAt ?? 0}px"
+      style:visibility={backAt === undefined ? 'hidden' : null}
+    >
+      {back}
+    </span>
   {/if}
   <!-- Behind live, the time of what is on screen rides on the knob: the two ends of the bar say where it begins and ends. -->
   {#if look === undefined && live && !player.atEdge}
