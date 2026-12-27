@@ -18,6 +18,20 @@
                 <data android:mimeType="application/x-mpegURL" />
             </intent-filter>
         </activity>
+        <!-- The same behind a permission nobody else has: it is there, and opens for none. -->
+        <activity-alias
+            android:name="tallylamp.other.Guarded"
+            android:exported="true"
+            android:label="Guarded player"
+            android:permission="android.permission.DUMP"
+            android:targetActivity="tallylamp.other.OtherPlayer">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="http" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
         <!-- An app that chooses files, which a television mostly has none of. -->
         <activity
             android:name="tallylamp.tv.files.Picks"

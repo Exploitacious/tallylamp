@@ -212,6 +212,9 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
         /** "S2 E4" out of the key of an episode, "" when it is none. */
         fun episode(key: String): String = Episodes.parts(key)?.let { "S${it.season} E${it.number}" }.orEmpty()
 
+        /** What something is beside its name: "S2 E4  What the River Took" for an episode, whose show has the name, and for everything else what the house says of it. */
+        fun part(c: tallylamp.core.wire.Card): String = if (c.kind == "episode") listOf(episode(c.key), c.sub).filter { it.isNotEmpty() }.joinToString("  ") else c.sub
+
         /** The letters a scoreboard has for a team: "Lumberjacks" is LUM, "Marlow United" is MU. */
         fun team(name: String): String {
             val words = name.replace(Regex("[^\\p{L}\\p{N}\\s-]"), "").split(Regex("[\\s-]+")).filter { it.isNotEmpty() }

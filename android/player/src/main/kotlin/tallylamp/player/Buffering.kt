@@ -4,13 +4,18 @@ package tallylamp.player
  * How much to keep in memory. A box has a gigabyte free at best, and the pieces live in the app's own heap,
  * so channels are held at 64 MB. They seldom get there: there is only as much as has been on air. A film
  * is counted in bytes alone, because a minute of one can be ten times the size of a minute of another.
+ *
+ * Several pictures share what there is: half of the heap for all of them, whatever somebody has chosen, because the guide, the pages and their posters live in the other half. [panes]: small ones there
+ * are beside the main one now. Those have a fixed size, and the main one gives way for them.
  */
-internal class Buffering(private val heap: Long, private val pane: Boolean = false) {
+internal class Buffering(private val heap: Long, private val pane: Boolean = false, private val panes: () -> Int = { 0 }) {
     var live = true
     var ready = Ready.NORMAL
 
-    // However much somebody wants to have ready, it never takes more than half of what the app may use.
-    val most: Int get() = ((if (pane) 20L * MB else if (live) 64L * MB else (heap / 3).coerceIn(32L * MB, 112L * MB)) * ready.memory).toLong().coerceAtMost(maxOf(20L * MB, heap / 2)).toInt()
+    // However much somebody wants to have ready, it never takes more than half of what the app may use. A small one has what it needs to go on, and no more of it for who likes a lot.
+    val most: Int
+        get() = if (pane) (SMALL * minOf(1.0, ready.memory)).toInt()
+        else ((if (live) 64L * MB else (heap / 3).coerceIn(32L * MB, 112L * MB)) * ready.memory).toLong().coerceAtMost(maxOf(SMALL, heap / 2 - panes() * SMALL)).toInt()
 
     private var held = 0
     private var ahead = 0L
@@ -37,6 +42,7 @@ internal class Buffering(private val heap: Long, private val pane: Boolean = fal
 
     private companion object {
         const val MB = 1024 * 1024
+        const val SMALL = 20L * MB
         const val BACK_US = 30_000_000L
 
         /** This much is always fetched, or a picture of enormous size would never begin. */

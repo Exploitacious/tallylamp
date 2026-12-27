@@ -255,6 +255,8 @@ type PlayingSide interface {
 	Recordings(who model.Viewer) []api.Recording
 	Measured(src model.SourceID) (model.Quality, bool)
 	Limits() (awayKbps int, speed int64)
+	// OpenHere is the key of what plays on their screen, when it is locked and a PIN let it in there.
+	OpenHere(who model.Viewer) string
 }
 
 // Meet joins the two halves: what plays, what is in the house and what was

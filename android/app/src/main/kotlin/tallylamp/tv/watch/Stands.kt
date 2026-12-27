@@ -80,7 +80,7 @@ private fun Free(cards: List<Card>) {
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
         Words("Available without interrupting anyone", style = look.type.small, color = look.tones.ink2)
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
-            for (c in cards.take(3)) Pressable({ hub.tuner.play(c) }, Modifier.focusName("free/${c.key}"), says = c.title) {
+            for (c in cards.take(3)) Pressable({ hub.tuner.play(c) }, Modifier.focusName("free/${c.key}"), says = tallylamp.tv.cards.nameOf(c)) {
                 Column(Modifier.background(look.tones.glass2, RoundedCornerShape(look.space.control)).width(128.dp).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {
                     Box(Modifier.height(THUMB), Alignment.CenterStart) {
                         when {
@@ -89,7 +89,11 @@ private fun Free(cards: List<Card>) {
                             else -> Drawing(Icon.MOVIES, size = 24.dp, color = look.tones.ink2)
                         }
                     }
-                    Box(Modifier.height(line + line)) { Words(c.title, style = look.type.label, lines = 2) }
+                    // Two episodes of one show would be two buttons with the same words.
+                    Column(Modifier.height(line + line)) {
+                        Words(c.title, style = look.type.label, lines = if (c.kind == "episode") 1 else 2)
+                        if (c.kind == "episode") Words(Say.part(c), style = look.type.small, color = look.tones.ink2)
+                    }
                 }
             }
         }
@@ -135,7 +139,12 @@ internal fun NothingOn(s: TunerState) = Box(Modifier.fillMaxSize().background(lo
     if (slept == null && left != null) return@Box GoOnWith(s, left)
     when {
         slept != null -> Empty("Sleep timer stopped ${slept.title}", "Nothing is streaming on this TV.", icon = Icon.MOON, answer = Answer("Resume", icon = Icon.PLAY) { hub.tuner.play(slept) })
-        else -> Empty("Nothing playing", "Choose a channel in the guide.", icon = Icon.TV, answer = Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) })
+        else -> {
+            // What somebody most likely wants is what they had, one press away. The arrows and the list lead to every other channel from here as from any picture.
+            val last = tv.watch.lastOn()
+            if (last == null) Empty("Nothing playing", "Choose a channel in the guide.", icon = Icon.TV, answer = Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) })
+            else Empty("Nothing playing", "Press Up or Down for other channels, or see all of them in the guide.", icon = Icon.TV, answer = Answer("Watch ${last.title}", icon = Icon.PLAY) { tv.watch.again() })
+        }
     }
 }
 

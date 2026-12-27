@@ -3,6 +3,7 @@ package tallylamp.core.launcher
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.house.WireJson
@@ -48,16 +49,19 @@ class ChoosingTest {
         Recording(id, Card("r:$id", "recording", "Taped $id", sub = "Lumen", seen = seen, progress = place), channel, "Lumen", start, start + 1800, state, code = code, about = "About it.")
 
     /** Everybody was asked, and nothing is for adults. */
-    private fun choose(said: Said, facts: Map<String, Fact> = emptyMap(), stills: Boolean = true, say: tallylamp.core.words.Say = this.say, off: (Tile) -> Boolean = { false }): Tiles {
+    private fun choose(said: Said, facts: Map<String, Fact> = emptyMap(), stills: Boolean = true, say: tallylamp.core.words.Say = this.say, off: (Tile) -> Boolean = { false }): Tiles =
+        asked(said, facts, stills, say, off).tiles
+
+    private fun asked(said: Said, facts: Map<String, Fact>, stills: Boolean = true, say: tallylamp.core.words.Say = this.say, off: (Tile) -> Boolean = { false }, byHand: List<Tile> = emptyList()): Choosing {
         var known = Facts(facts)
-        var it = Choosing(said, known, say, stills, off)
+        var it = Choosing(said, known, say, stills, off, byHand = byHand)
         var rounds = 0
         while (it.asks.isNotEmpty()) {
             assertTrue("it comes to an end", rounds++ < 6)
             for (key in it.asks) known = known.with(key, Fact(until = Long.MAX_VALUE))
-            it = Choosing(said, known, say, stills, off)
+            it = Choosing(said, known, say, stills, off, byHand = byHand)
         }
-        return it.tiles
+        return it
     }
 
     private fun no(vararg keys: String) = keys.associateWith { Fact(no = true, until = Long.MAX_VALUE) }
@@ -297,6 +301,34 @@ class ChoosingTest {
         assertTrue(Fact.of(channel.copy(card = channel.card.copy(lock = LockShut)), now).locked)
         assertTrue("open just now is locked all the same", Fact.of(channel.copy(card = channel.card.copy(lock = LockOpen)), now).locked)
         assertTrue("and so is one in a locked group", Fact.of(channel.copy(lockedBy = listOf("News")), now).locked)
+    }
+
+    @Test
+    fun `a copy that was put into watch next by hand goes when it may stand for nobody`() {
+        val sam = Whose("http://tv.example/", "sam", setOf(Place.NEXT, Place.ROW))
+        var n = 0
+        val token = { "token-${n++}" }
+        val said = house(
+            rows = listOf(row("picked", film("late"), film("fine")), row("tonight", game("g")), row("on-for-you", program("prog"))),
+            library = Library(favorites = listOf(channel("kept", on = null), channel("away", on = null), channel("open", on = null)), recordings = listOf(recording(1, channel = "c:us:kept"), recording(2))),
+        )
+        val before = choose(said)
+        val first = Kept().with(sam, before, token = token)
+        val hand = before.row.map { it.key }
+        assertEquals(listOf("e:game-g", "c:us:prog@${now - 600}", "c:us:kept", "c:us:away", "c:us:open", "r:1", "r:2", "m:film-late", "m:film-fine"), before.row.ids)
+
+        // Meanwhile a channel was locked, with what is on it, one was hidden, and a film turned out to be for adults.
+        val after = locked(Said(said.boot, said.library, Hidden(listOf(Card("c:us:away", "channel", "Away"))), said.been, mapOf("e:game-g" to listOf("c:us:kept"))))
+        val it = asked(after, keeps + ("c:us:prog" to Fact(locked = true, until = Long.MAX_VALUE)) + no("m:film-late"), byHand = before.row)
+        assertEquals(setOf("row/e:game-g", "row/c:us:prog@${now - 600}", "row/c:us:kept", "row/c:us:away", "row/r:1", "row/m:film-late"), it.refused)
+
+        val kept = first.with(sam, it.tiles, hand, now = now + 60, refused = it.refused, token = token)
+        assertEquals("what is still anybody's stays", listOf("c:us:open", "r:2", "m:film-fine"), kept.added.map { t -> t.id })
+        assertNull("and the word of a locked one opens nothing", kept.means(first.tokens.getValue("row/c:us:kept"), sam))
+        assertEquals("nothing of it is kept", emptyList<String>(), kept.all.map { t -> t.title }.filter { title -> title == "Channel kept" })
+
+        val open = asked(Said(said.boot, said.library), emptyMap(), byHand = before.row)
+        assertEquals("where nothing is locked, hidden or for adults every copy stays", emptySet<String>(), open.refused)
     }
 
     // ---- when to look again ----

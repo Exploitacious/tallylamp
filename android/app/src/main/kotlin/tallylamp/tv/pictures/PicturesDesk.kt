@@ -32,6 +32,7 @@ import tallylamp.core.pictures.moved
 import tallylamp.core.pictures.standsBeside
 import tallylamp.core.settings.All
 import tallylamp.core.settings.SoundGoes
+import tallylamp.core.tune.Lifted
 import tallylamp.core.tune.Phase
 import tallylamp.core.tune.Shut
 import tallylamp.core.tune.TunerState
@@ -109,6 +110,9 @@ class PicturesDesk(private val tv: Tv) {
     private val main: Picture? get() = list.firstOrNull { it.main }
     private var ids = 0
     private var changing: Job? = null
+
+    /** What was on the large one, while the small one that is to have it still shows its own: no tuner has it, so whoever ends all of this ends it too. */
+    private var lifted: Lifted? = null
 
     /** One of them has nothing for a moment, because it is being given to another. */
     private var handing = false
@@ -266,6 +270,8 @@ class PicturesDesk(private val tv: Tv) {
     fun closes(stays: Boolean = false) {
         changing?.cancel()
         changing = null
+        lifted?.let { main?.tuner?.drops(it) }
+        lifted = null
         val had = seconds
         list.removeAll(had)
         small = null
@@ -332,6 +338,7 @@ class PicturesDesk(private val tv: Tv) {
         if (!p.tuner.canLift) return say("That picture is still loading")
         handing = true
         val old = if (mine.tuner.canLift) mine.tuner.lifts() else null
+        lifted = old
         if (old == null) mine.tuner.stop()
         val name = mine.card
         val theirs = p.tuner.lifts()!!
@@ -351,7 +358,8 @@ class PicturesDesk(private val tv: Tv) {
                 list[b] = mine
                 if (large === p) large = mine else if (large === mine) large = p
             }
-            if (old != null) p.tuner.puts(old)
+            if (old != null) if (p in list) p.tuner.puts(old) else mine.tuner.drops(old) // it was closed meanwhile
+            lifted = null
             if (alone || old == null) {
                 changing = null
                 close(p)

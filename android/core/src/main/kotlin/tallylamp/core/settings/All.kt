@@ -34,7 +34,7 @@ object All {
         val channel = add("start.channel", "Startup channel", "", Kind.Text, "The channel to watch when Tallylamp starts. You can also long press OK on a channel and choose Set as startup channel.")
         val asLeft = add(
             "start.as-left-minutes", "Restore the last screen within", 5, Number(listOf(0, 5, 15, 30, 60)) { if (it == 0) "Never" else minutes(it) },
-            "Come back within this time and you are where you left off. With Home as the start screen, a video that filled the screen doesn't come back.",
+            "Come back within this time and you're where you left off.",
         )
         val resume = add("start.resume", "Resume unfinished videos", true, Switch, "When a movie or recording you hadn't finished was the last thing on, it opens again where you stopped.")
         val boot = add("start.boot", "Open at startup", false, Switch, "Tallylamp opens by itself when this TV turns on. Android asks for a permission first.")
@@ -92,7 +92,7 @@ object All {
             "Passthrough sends audio to your receiver or soundbar unchanged, so volume adjustment doesn't work with it.", under = Group.AUDIO,
         )
         val soundDelay = add("sound.delay", "Audio delay", 0, Number((-2000..2000 step 50).toList()) { signed(it, "ms") }, "A positive value plays audio later, a negative one earlier.", Apart.PLAYING, Group.AUDIO)
-        val gain = add("sound.gain", "Volume adjustment", 0, Number((-12..12).toList()) { signed(it, "dB") }, "Makes one channel louder or quieter than the others. Not available with passthrough.", Apart.PLAYING, Group.AUDIO)
+        val gain = add("sound.gain", "Volume adjustment", 0, Number((-12..12).toList()) { signed(it, "dB") }, "Makes audio louder or quieter. A channel can have its own, set while watching. Not available with passthrough.", Apart.PLAYING, Group.AUDIO)
         val described = add("sound.described", "Audio description", false, Switch, "Plays the narrated description of what is on screen, where there is one.", under = Group.AUDIO)
         val captions = add("words.captions", "Prefer closed captions", false, Switch, "Shows captions when a channel has them, with sound effects and speaker names.", under = Group.AUDIO)
         val wordsDelay = add("words.delay", "Subtitle delay", 0, Number((-10_000..10_000 step 250).toList()) { signed(it, "ms") }, "A positive value shows subtitles later, a negative one earlier.", Apart.PLAYING, Group.AUDIO)

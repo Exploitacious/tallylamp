@@ -3,6 +3,7 @@ package tallylamp.core.pages
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.pages.Page.*
@@ -138,6 +139,12 @@ class PagesTest {
         val left = LeftAt(Pages(Home, Movies), at = 1_000_000 - 4 * 60_000, boot = 3)
         assertEquals("back from a moment away is no start", left.pages, start(left = left, closed = true).pages)
         assertEquals("and after an hour it is", Pages(Closed), start(left = left.copy(at = 0), now = 3_600_000, closed = true).pages)
+        for (minutes in listOf(1, 600)) assertEquals(
+            "whoever left the pad unanswered has not been let in by that, with a house that answers or without", Pages(Closed),
+            start(left = LeftAt(Pages(Closed), at = 1_000_000 - minutes * 60_000L, boot = 3), closed = true).pages,
+        )
+        assertTrue("also on the way back from another app", Start.asksFirst(none, LeftAt(Pages(Closed), at = 999_000, boot = 3), 1_000_000, 3, closed = true))
+        assertFalse("the house asks for none any more", Start.asksFirst(none, LeftAt(Pages(Closed), at = 999_000, boot = 3), 1_000_000, 3, closed = false))
         assertTrue(Closed.gate)
         assertEquals("through it to where they begin", Pages(Watching), Pages(Closed).through(Watching))
     }

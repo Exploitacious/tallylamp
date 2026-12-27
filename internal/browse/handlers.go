@@ -56,7 +56,12 @@ func (b *Browse) Routes(s *api.Server) {
 		return answer(w, r)(b.Place(r.Context(), who.Viewer(), ask, key, number))
 	})
 	s.Handle("GET /api/channels/{key}", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
-		return answer(w, r)(b.Channel(r.Context(), who.Viewer(), r.PathValue("key")))
+		q := params{r: r}
+		back := q.whole("back")
+		if q.err != nil {
+			return q.err
+		}
+		return answer(w, r)(b.Channel(r.Context(), who.Viewer(), r.PathValue("key"), back))
 	})
 	s.Handle("GET /api/channels/{key}/program", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		q := params{r: r}

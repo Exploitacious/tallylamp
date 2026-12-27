@@ -65,9 +65,10 @@ const (
 	sayOtherFeed   = "Try another feed"
 	sayOnceMore    = "Trying once more"
 	// Said while nothing has come yet, the first two after longer than this house's engine
-	// usually takes.
+	// usually takes. The second is when the engine, which is the server's own part, has only
+	// now come back: the provider has nothing to do with that.
 	slowProvider    = "The provider is slower than usual"
-	sayWaking       = "The provider just started, so this may take longer"
+	sayWaking       = "Your server has only just started, so this may take longer"
 	sayStillNothing = "Still waiting for the provider…"
 	sayTakeBack     = "Switch back"
 
@@ -183,6 +184,9 @@ func sayStillThere(what string) string { return "Still watching? " + what + " st
 func sayRecordingUntil(what, at string) string {
 	return "Recording " + what + " until " + at
 }
+
+// sayHasToWait is under that: whoever pressed for another channel reads why it does not come.
+func sayHasToWait(what string) string { return capital(what) + " has to wait until then." }
 
 func sayComingIn(what string, who model.Viewer, use model.LineUse, left time.Duration) string {
 	if what == something {

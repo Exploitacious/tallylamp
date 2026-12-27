@@ -20,6 +20,7 @@ public class Shelf extends ContentProvider {
 
     @Override
     public Cursor query(Uri uri, String[] columns, String where, String[] args, String order) {
+        if (uri.getPath().endsWith("9")) throw new SecurityException("Permission Denial: reading this needs a permission"); // it reaches whoever asked
         MatrixCursor c = new MatrixCursor(new String[] {"_display_name"});
         c.addRow(new Object[] {"The Film.en.srt"});
         return c;
@@ -27,6 +28,7 @@ public class Shelf extends ContentProvider {
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws java.io.FileNotFoundException {
+        if (uri.getPath().endsWith("9")) throw new IllegalStateException("this app has fallen over");
         return openPipeHelper(uri, "text/plain", null, null, (to, at, type, options, nothing) -> {
             try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(to)) {
                 for (int i = 0; i < 38; i++) {

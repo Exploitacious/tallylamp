@@ -50,6 +50,7 @@ import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.iconOf
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.NumberRow
 import tallylamp.tv.kit.SideSheet
@@ -298,7 +299,8 @@ private fun ScreensSheet(s: TunerState) {
     val scope = rememberCoroutineScope()
     var all by remember { mutableStateOf<List<Screen>?>(null) }
     var trouble by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(again) {
         while (true) {
             when (val it = hub.client.screens()) {
                 is Good -> all = it.value.filter { x -> !x.`this` }
@@ -309,9 +311,13 @@ private fun ScreensSheet(s: TunerState) {
     }
     val here = s.card
     val there = all.orEmpty().filter { it.online }
-    SideSheet("Devices", if (all != null && there.isEmpty()) "No other devices are online." else "") {
-        if (all == null) return@SideSheet if (trouble.isEmpty()) SheetWaiting { tv.sheets.close() } else NothingHere(trouble) { tv.sheets.close() }
-        val play = there.filter { it.playing != null }
+    val away = all.orEmpty().filter { !it.online }
+    val play = there.filter { it.playing != null }
+    // Nothing to choose: nobody else is there, or they are and there is nothing to send them or to bring here. It still has a place for the ring, or the remote looks as if it had died.
+    val nothing = all != null && play.isEmpty() && away.isEmpty() && (here == null || there.isEmpty())
+    SideSheet("Devices", if (all != null && !nothing && there.isEmpty()) "No other devices are online." else "") {
+        if (all == null) return@SideSheet if (trouble.isEmpty()) SheetWaiting { tv.sheets.close() } else Unavailable(trouble, { tv.sheets.close() }) { trouble = ""; again++ }
+        if (nothing) return@SideSheet NothingHere(if (there.isEmpty()) "No other devices are online." else "Nothing is playing on your other devices.") { tv.sheets.close() }
         if (play.isNotEmpty()) {
             MenuPart("Play here")
             play.forEachIndexed { i, x -> ListRow(x.playing!!.title, { scope.launch { bringHere(tv, x) } }, Modifier.focusName("from/${x.id}", begins = i == 0), "Playing on ${x.name}", icon = iconOf(x.kind)) }
@@ -320,9 +326,6 @@ private fun ScreensSheet(s: TunerState) {
             MenuPart("Send ${here.title} to")
             there.forEachIndexed { i, x -> ListRow(x.name, { scope.launch { sendTo(tv, x, s, here) } }, Modifier.focusName("to/${x.id}", begins = i == 0 && play.isEmpty()), x.playing?.let { "Playing ${it.title}" }.orEmpty(), icon = iconOf(x.kind)) }
         }
-        val away = all.orEmpty().filter { !it.online }
-        // No device to choose, only the sentence that says so.
-        if (play.isEmpty() && away.isEmpty() && (here == null || there.isEmpty())) ListRow("Close", { tv.sheets.close() }, Modifier.focusName("ok", begins = true))
         if (away.isNotEmpty()) {
             MenuPart("Offline devices")
             for (x in away) ListRow(x.name, { tv.notices.say("Open Tallylamp on ${x.name} first") }, Modifier.focusName("away/${x.id}", begins = there.isEmpty() && x == away.first()), icon = iconOf(x.kind))

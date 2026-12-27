@@ -17,15 +17,30 @@ internal class Stock(private val rule: Buffering, private val beginning: Beginni
     val bytes get() = memory.totalBytesAllocated
 
     override fun onPrepared(playerId: PlayerId) = Unit
-    override fun onTracksSelected(p: LoadControl.Parameters, groups: TrackGroupArray, selections: Array<ExoTrackSelection?>) =
-        memory.setTargetBufferSize(rule.most)
+    override fun onTracksSelected(p: LoadControl.Parameters, groups: TrackGroupArray, selections: Array<ExoTrackSelection?>) = fits()
 
-    override fun onStopped(playerId: PlayerId) = memory.reset()
-    override fun onReleased(playerId: PlayerId) = memory.reset()
+    /** What is freed goes back to the app beyond this. It is less from the moment on in which another picture stands beside this one. */
+    private var target = 0
+    private fun fits() {
+        val now = rule.most
+        if (now == target) return
+        target = now
+        memory.setTargetBufferSize(now)
+    }
+
+    override fun onStopped(playerId: PlayerId) = empties()
+    override fun onReleased(playerId: PlayerId) = empties()
+    private fun empties() {
+        memory.reset() // which sets it to nothing, so it has to be said again for what comes next
+        target = 0
+    }
     override fun getAllocator(playerId: PlayerId): Allocator = memory
     override fun getBackBufferDurationUs(playerId: PlayerId) = 0L
     override fun retainBackBufferFromKeyframe(playerId: PlayerId) = false
-    override fun shouldContinueLoading(p: LoadControl.Parameters) = rule.more(memory.totalBytesAllocated, p.bufferedDurationUs)
+    override fun shouldContinueLoading(p: LoadControl.Parameters): Boolean {
+        fits()
+        return rule.more(memory.totalBytesAllocated, p.bufferedDurationUs)
+    }
     override fun shouldStartPlayback(p: LoadControl.Parameters) =
         rule.enough(p.bufferedDurationUs, p.rebuffering, p.playbackSpeed) && (p.rebuffering || beginning.enough(p.bufferedDurationUs))
 }

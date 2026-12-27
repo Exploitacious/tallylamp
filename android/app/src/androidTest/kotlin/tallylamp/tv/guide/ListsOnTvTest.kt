@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.tv.frame.GUIDE_NAME
+import tallylamp.core.browse.Menus
 import tallylamp.core.guide.GuideFile
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
@@ -348,11 +349,15 @@ class ListsOnTvTest {
         Hands.sees("Long press OK on a feed")
         Hands.picture("list-18-versions")
         press(KEYCODE_BACK)
-        Hands.walkTo("Program guide source")
+        Hands.walkTo(Menus.EDIT_CHANNEL)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees(Menus.FOR_HOUSEHOLD)
+        Hands.picture("list-19-change")
+        Hands.walkTo(Menus.GUIDE_SOURCE)
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Provider's guide only")
         Hands.picture("list-19-listings")
-        press(KEYCODE_BACK, KEYCODE_BACK)
+        press(KEYCODE_BACK, KEYCODE_BACK, KEYCODE_BACK)
         // A name is typed on the box's keyboard, or as here on a real one.
         Hands.onMain {
             val there = desk // the sheet is drawn anew also when the guide has gone from under it
@@ -411,11 +416,18 @@ class ListsOnTvTest {
         val total = desk.grid.listings.total
         Hands.onMain { desk.tickFavorites() }
         until("ticks") { desk.editing is Ticking }
-        press(KEYCODE_DPAD_RIGHT)
-        until("Right: all of them") { (desk.editing as Ticking).count == total && favorites() == total }
-        press(KEYCODE_DPAD_LEFT)
-        until("Left: none") { (desk.editing as Ticking).count == 0 && favorites() == 0 }
+        press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_LEFT)
+        until("the arrows tick nothing") { (desk.editing as Ticking).count == 0 && favorites() == 0 }
+        // All and none are in the menu, where nobody comes by accident.
+        for ((line, n) in listOf("Select all" to total, "Clear selection" to 0)) {
+            e.hold(KEYCODE_DPAD_CENTER)
+            Hands.walkTo(line)
+            press(KEYCODE_DPAD_CENTER)
+            until("$line: $n") { (desk.editing as Ticking).count == n }
+            Hands.eventually("the house has $n") { favorites() == n }
+        }
         press(KEYCODE_BACK)
+        until("nothing is offered back any more, or the next Down would go there") { e.tv.notices.now == null }
         // Into a list of one's own, whose name has more than letters in it.
         until("the list") { desk.groups.any { it.name.startsWith("Movie night") } }
         fun list() = runBlocking { e.ok(e.phone.lists()) }.first { "night" in it.name }

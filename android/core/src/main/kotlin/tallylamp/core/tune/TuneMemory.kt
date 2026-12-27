@@ -28,7 +28,13 @@ data class Remembered(
     val recents: List<Card> = emptyList(),
     /** What was said about places and nobody heard, oldest first. */
     val unheard: List<Unheard> = emptyList(),
-)
+) {
+    /** As it is written down. A channel that a PIN has opened says what is on; the box comes up before the house can say that it is locked again, and by then it says nothing. */
+    internal fun plain(): Remembered {
+        fun Card.plain() = if (lock.isEmpty() || on == null) this else copy(on = null)
+        return copy(left = left?.let { it.copy(card = it.card.plain()) }, last = last?.plain(), previous = previous?.plain(), recents = recents.map { it.plain() })
+    }
+}
 
 /** What was on when the app was left, went to sleep, or was ended by the system. */
 @Serializable

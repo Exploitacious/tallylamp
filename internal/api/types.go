@@ -200,7 +200,7 @@ type Screen struct {
 	Kind     string `json:"kind"`              // "desktop", "phone", "tablet", "tv"
 	Trust    string `json:"trust,omitempty"`   // "personal", "shared", "kid"
 	First    bool   `json:"first,omitempty"`   // it always comes first: it gets the line without a question (docs/LINE.md)
-	Private  bool   `json:"private,omitempty"` // nothing watched on it is written down; told only to the screen itself
+	Private  bool   `json:"private,omitempty"` // nothing watched on it is written down; told only to a grown-up on the screen itself
 	LastSeen int64  `json:"lastSeen,omitempty"`
 	Online   bool   `json:"online,omitempty"`
 	Playing  *Card  `json:"playing,omitempty"`

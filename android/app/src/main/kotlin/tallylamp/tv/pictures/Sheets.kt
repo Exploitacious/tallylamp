@@ -19,7 +19,7 @@ import tallylamp.core.pictures.PictureMenu
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Target
-import tallylamp.tv.cards.nameOf
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Icon
@@ -57,7 +57,7 @@ internal fun BesideSheet(desk: PicturesDesk) {
     val any = offers?.free == true || brings
     val last = if (of == null) desk.lastTime else emptyList()
     val say = if (any) "You can add one more live channel." else "Only one channel can stream at a time. Everything listed here can play beside it."
-    SideSheet(if (of == null) "Add a picture" else "Replace this picture", if (offers != null && offers.full.isEmpty()) say else "") {
+    SideSheet(if (of == null) "Add a picture" else "Replace this picture", if (offers != null && offers.full.isEmpty() && (any || offers.rows.any { it.cards.isNotEmpty() })) say else "") {
         when {
             offers == null && !asked -> return@SideSheet Waiting("Looking for options")
             offers == null -> return@SideSheet Nothing(no.ifEmpty { "Play something first, then add a picture." })
@@ -79,8 +79,8 @@ internal fun BesideSheet(desk: PicturesDesk) {
             val names = once(r.cards) { "${r.id}/${it.id}/${it.play?.start ?: 0}" }
             r.cards.forEachIndexed { i, c ->
                 ListRow(
-                    nameOf(c), { desk.chosen(c, c.play ?: Target(c.key)) }, Modifier.focusName(names[i], begins = first && i == 0), subOf(c),
-                    before = { Box(Modifier.width(56.dp), Alignment.Center) { if (c.kind == "channel") Plate(c.title, c.logo, c.plate, c.hue, 52.dp) else Wide(c, 56.dp) } },
+                    c.title, { desk.chosen(c, c.play ?: Target(c.key)) }, Modifier.focusName(names[i], begins = first && i == 0), subOf(c),
+                    before = { Box(Modifier.width(56.dp), Alignment.Center) { if (c.kind == "channel" || c.wide.isEmpty() && c.poster.isEmpty()) Plate(c.title, c.logo, c.plate, c.hue, 52.dp) else Wide(c, 56.dp) } },
                 )
             }
             first = false
@@ -95,7 +95,7 @@ private fun Nothing(say: String) {
     ListRow("Close", { tv.sheets.close("beside") }, Modifier.focusName("ok", begins = true))
 }
 
-private fun subOf(c: Card) = if (c.lock == LockShut) "Locked" else listOf(c.on?.title.orEmpty(), c.sub, if (c.kind == "film" && c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.distinct().joinToString(", ")
+private fun subOf(c: Card) = if (c.lock == LockShut) "Locked" else listOf(c.on?.title.orEmpty(), Say.part(c), if (c.kind == "film" && c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.distinct().joinToString(", ")
 
 /** Where somebody was lately first, and then the list the arrows go through. */
 @Composable
@@ -115,7 +115,7 @@ internal fun PictureSheet(desk: PicturesDesk, p: Picture) {
     val card = p.state.card ?: p.card
     // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
     val entries = remember { desk.now(p).let { if (p === desk.small) PictureMenu.corner(it) else PictureMenu.tile(it) } }
-    SideSheet(card?.title.orEmpty(), p.state.program?.t ?: card?.sub.orEmpty()) {
+    SideSheet(card?.title.orEmpty(), p.state.program?.t ?: card?.let(Say::part).orEmpty()) {
         entries.forEachIndexed { i, e ->
             ListRow(e.label, {
                 tv.sheets.close("picture")

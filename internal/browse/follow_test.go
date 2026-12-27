@@ -210,7 +210,7 @@ func TestChannelsInOtherLanguagesStandApart(t *testing.T) {
 	if key, _ := w.b.Called(ctx, w.sam, "univision"); key != univision {
 		t.Errorf("asked for by its name it is %q", key)
 	}
-	if _, err := w.b.Channel(ctx, w.sam, univision); err != nil {
+	if _, err := w.b.Channel(ctx, w.sam, univision, 0); err != nil {
 		t.Errorf("its page: %v", err)
 	}
 

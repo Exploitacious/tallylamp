@@ -355,6 +355,12 @@ class Tuner(
         return Lifted(o)
     }
 
+    /** What was taken out goes on nowhere after all: the screen was left before another picture had it. It ends where it was, and the line is given back. */
+    fun drops(it: Lifted) = act(person = false) {
+        it.on.aim = seat.placeOf(it.on, player = false) // this player shows something else by now, and is not to be asked
+        telling.end(it.on)
+    }
+
     /** Nobody sees it for now, such as one of several while another has the whole screen: it stands still, and that is nobody's doing. */
     fun rests() = act(person = false) {
         val o = on?.takeIf { it.pictured && !it.paused && !it.over && !it.finished } ?: return@act
@@ -1016,11 +1022,18 @@ class Tuner(
         val now = before?.copy(unheard = unheard) ?: Remembered(seat.goesOn() ?: left, been.last, been.previous, been.recents, unheard)
         if (written?.let { it.says(now) } == true) return
         written = now
-        memory.write(who, now)
+        memory.write(who, now.plain())
     }
 
-    /** Something is watched privately, or about to be. */
-    private val secret: Boolean get() = settings.private || on?.private == true || opening?.want?.private == true || lost?.want?.private == true
+    /**
+     * Something is watched privately, or about to be, or stands on the screen in the words for why it does not come. It is what somebody left as much as if it played, and none of that is written down when they
+     * turn the switch off under it.
+     */
+    private val secret: Boolean
+        get() = settings.private || on?.private == true || opening?.want?.private == true || lost?.want?.private == true || asked?.private == true || failure?.resume?.private == true || shut?.second?.private == true
+
+    /** What is on, or stands here in words, is nobody's business: whoever writes down where somebody is on this box leaves that out as well. */
+    val hides: Boolean get() = secret
 
     /** The first thing that anybody may know of after something private: from here on it is as it was before that. */
     private fun inTheOpen(next: Want, session: Session): Boolean {

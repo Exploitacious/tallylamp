@@ -1,6 +1,7 @@
 package tallylamp.tv.recordings
 
 import tallylamp.tv.settings.Unavailable
+import java.time.ZoneId
 import androidx.compose.runtime.mutableIntStateOf
 import tallylamp.core.house.Failed
 import androidx.compose.foundation.background
@@ -113,8 +114,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
     val comes = if (next != null) "${Say.nights(form.nights!!)}, ${says.ofDay(form.from)}. Next: ${says.whenOf(next, next + form.minutes * 60L, now)}" +
         (if (home.rules != says.zone.rules) ". Repeats follow your household's clock (${Say.zoneName(home)})" else "")
     else "${says.day(form.start(says.zone), now)}, ${if (reminds) says.ofDay(form.from) else says.times(form.start(says.zone), form.stop(says.zone))}"
-    // The household's late evening is what the server's rule goes by, for a repeat and for nothing else.
-    val late = !reminds && form.nights != null && isLate(RuleClock.there(Wall(form.from, form.nights!!), says.zone, home, now).at)
+    val late = !reminds && lateRepeat(form, says.zone, home, now)
     val save = @Composable {
         Words(wrong ?: "${form.title(says)}. $comes.", Modifier.padding(horizontal = look.space.s12), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 4)
         Button(
@@ -153,7 +153,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
         if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), "Name: ${form.copy(name = "").title(says)}")
         if (!reminds) {
             ChoiceRow("Start early", early(form.before), { open { Pick("Start early", paddingChoices(BEFORE, form.before), form.before, ::early, { sharedSays(it, shared?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
-            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { sharedSays(it, shared?.padStop, if (late) LATE_TOO else "") }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")
+            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { afterSays(it, shared?.padStop, late) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")
             if (keeping.grown) SwitchRow(MUST, form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"), OwnTime.MUST_ABOUT)
         }
     }
@@ -166,12 +166,18 @@ private fun early(n: Int?) = when (n) {
 }
 
 /** Under "Default" in the list: what the household's setting comes to now. */
-private fun sharedSays(chosen: Int?, shared: Int?, more: String = ""): String =
-    if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.many(shared, "minute")}$more"
+private fun sharedSays(chosen: Int?, shared: Int?): String =
+    if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.many(shared, "minute")}"
+
+/** The same under "End late", in the list: what starts late in the evening and repeats gets ten minutes whatever the household has. */
+internal fun afterSays(chosen: Int?, shared: Int?, late: Boolean): String = sharedSays(chosen, shared).let { if (it.isEmpty() || !late) it else "$it. $LATE_ABOUT" }
+
+/** Only what repeats is given the ten minutes (internal/keep, lateStop), and late is what the household's clock says is late, not this TV's: one recording ends as the household has it. */
+internal fun lateRepeat(form: OwnTime, screen: ZoneId, home: ZoneId, now: Long): Boolean =
+    form.nights?.let { isLate(RuleClock.there(Wall(form.from, it), screen, home, now).at) } == true
 
 /** The server's rule for a series that starts late in the evening (internal/keep/rule.go, lateStop): it gets ten minutes whatever is chosen for the household. */
-private const val LATE_ABOUT = "Late-night series get at least 10 extra minutes by default."
-private const val LATE_TOO = ". $LATE_ABOUT"
+internal const val LATE_ABOUT = "Late-night series get at least 10 extra minutes by default."
 private fun isLate(householdMinutes: Int) = householdMinutes >= 22 * 60 || householdMinutes < 5 * 60
 
 private const val ENDS_ELSEWHERE = "To end this series, use Stop recording this series."

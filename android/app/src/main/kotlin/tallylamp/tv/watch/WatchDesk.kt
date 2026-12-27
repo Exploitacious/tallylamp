@@ -130,6 +130,11 @@ class WatchDesk(private val tv: Tv) {
     private val tuner get() = hub?.tuner
     private val state: TunerState get() = tuner?.state?.value ?: TunerState()
 
+    /**
+     * Something of its own fills the screen, with its own buttons: nothing is on, it does not come, or somebody is asked. No bar and no banner is drawn over that, so none is open either: one that nobody sees would have the arrows.
+     */
+    private val bare: Boolean get() = state.let { it.card == null || it.trouble != null || it.question != null }
+
     /** The house's own clock is what its deadlines go by. In seconds, ahead of the box's. */
     private var ahead = 0L
     val houseNow: Double get() = System.currentTimeMillis() / 1000.0 + ahead
@@ -308,11 +313,13 @@ class WatchDesk(private val tv: Tv) {
     // ---- what lies over the picture comes and goes ----
 
     private fun banner(asked: Boolean = false) {
+        if (bare) return
         over = over.banner(asked)
         stays()
     }
 
     fun bar(row: BarRow, at: Int? = null) {
+        if (bare) return
         val rows = rows(state)
         if (row == BarRow.RECENTS || over.shows != Shows.BAR) refresh()
         over = over.bar(row, at ?: rows[row]?.first ?: 0).settled(rows)
@@ -454,10 +461,10 @@ class WatchDesk(private val tv: Tv) {
                 looks = null
                 tuner?.previousChannel()
             }
-            Action.RECENT, Action.SELECT -> looks?.takeIf { it.key != s.card?.key }?.let(::tune) ?: bar(if (tv.running == Running.TITLE) BarRow.PLAY else BarRow.RECENTS)
+            Action.RECENT, Action.SELECT -> looks?.takeIf { it.key != s.card?.key }?.let(::tune) ?: if (bare) tv.open(Page.History()) else bar(if (tv.running == Running.TITLE) BarRow.PLAY else BarRow.RECENTS)
             Action.BANNER -> if (over.asked) gone() else banner(asked = tv.running != Running.TITLE)
             Action.CONTROLS, Action.BANNER_CONTROLS -> bar(BarRow.PLAY)
-            Action.MENU -> bar(BarRow.BUTTONS)
+            Action.MENU -> if (bare) tv.open(Page.Guide) else bar(BarRow.BUTTONS)
             Action.DETAILS, Action.REMIND -> sheet(WatchSheet.ABOUT)
             Action.CHANNELS_OVER, Action.CHANNELS_BESIDE, Action.GROUPS_OVER, Action.GROUPS_BESIDE, Action.SCHEDULE_OVER, Action.SCHEDULE_BESIDE, Action.GUIDE_OVER -> {
                 gone()
@@ -520,14 +527,25 @@ class WatchDesk(private val tv: Tv) {
 
     private fun toggle() {
         val stood = state.paused
+        if (state.card == null && state.left == null) return again()
         tuner?.toggle()
         if (over.shows != Shows.BAR) bar(BarRow.PLAY)
         stays(if (stood) 2 else null) // it goes on: nobody has to look at the bar any more
     }
 
+    /** What Play puts on where nothing is: what the sleep timer has stopped, or else the channel that was on last. */
+    fun lastOn(): Card? = slept ?: state.last ?: hub?.boot?.value?.recent?.firstOrNull()
+
+    /** Play, where nothing is on: a remote that has that key says with it "go on". */
+    fun again() {
+        lastOn()?.let { tuner?.play(now(it, System.currentTimeMillis() / 1000)) } ?: tv.open(Page.Guide)
+    }
+
     // ---- other channels in the banner ----
 
     private fun look(by: Int) {
+        // There is no picture that somebody would want to keep while they look at others, and no banner over it: these keys go there at once.
+        if (bare) return tuner?.zap(by) ?: Unit
         val from = looks ?: state.let { it.passing ?: it.card } ?: return
         val next = hub?.lineup?.value?.beside(from.key, by) ?: return
         looks = next
@@ -549,6 +567,7 @@ class WatchDesk(private val tv: Tv) {
     }
 
     private fun seek(by: Int, repeat: Int, s: TunerState) {
+        if (bare) return // there is nothing to go through
         if (over.shows != Shows.BAR || over.row != BarRow.TIME) {
             byLine = false
             over = over.bar(BarRow.TIME)

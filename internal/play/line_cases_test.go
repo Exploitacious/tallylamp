@@ -557,7 +557,7 @@ func TestFilmWhileSomebodyWatchesLive(t *testing.T) {
 func TestRecordingIsRunning(t *testing.T) {
 	inHome(t, func(h *home) {
 		stop := h.record(abc, "Jeopardy", time.Date(2000, 1, 1, 7, 32, 0, 0, time.UTC))
-		expect(t, h.sheet(sam, cnn), "Recording Jeopardy until 7:32 AM", "", "from-start|Watch from beginning",
+		expect(t, h.sheet(sam, cnn), "Recording Jeopardy until 7:32 AM", "CNN has to wait until then.", "from-start|Watch from beginning",
 			"live|Watch live", "stop-recording|Stop recording", "notify|Notify me when it ends")
 		if c := h.sheet(mila, cnn); slices.Contains(options(c), "stop-recording|Stop recording") {
 			t.Error("a kid was offered to stop a recording")
@@ -825,8 +825,13 @@ func TestSlowEngine(t *testing.T) {
 			if d, n := tune(h); n != 1 {
 				t.Errorf("%v, %d sources", d, n)
 			}
-			if st := got[api.Stage](h.hub, "desk"); !slices.ContainsFunc(st, func(s api.Stage) bool { return s.Say == sayWaking }) {
+			st := got[api.Stage](h.hub, "desk")
+			if !slices.ContainsFunc(st, func(s api.Stage) bool { return s.Say == sayWaking }) {
 				t.Error("nobody said why")
+			}
+			// It is the server's engine that was away. Naming the provider sends somebody to the wrong one.
+			if !strings.HasPrefix(sayWaking, "Your server ") {
+				t.Errorf("who has only just started: %q", sayWaking)
 			}
 		})
 	})

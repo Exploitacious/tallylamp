@@ -263,7 +263,7 @@ data class Screen(
     val trust: String = "",
     /** it always comes first: it gets the line without a question (docs/LINE.md) */
     val first: Boolean = false,
-    /** nothing watched on it is written down; told only to the screen itself */
+    /** nothing watched on it is written down; told only to a grown-up on the screen itself */
     val private: Boolean = false,
     val lastSeen: Long = 0L,
     val online: Boolean = false,

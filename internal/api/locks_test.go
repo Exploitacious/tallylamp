@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/store"
 )
 
@@ -54,10 +55,20 @@ func TestTheSettingsAloneAreClosedAgain(t *testing.T) {
 }
 
 func TestAClosedAppWaitsForItsPINBeforeReadingScreenData(t *testing.T) {
-	w := newWorld(t, false)
+	var ended []string
+	w := newWorld(t, false, func(c *Config, _ *auth.Options) {
+		c.Parts.ScreenGone = func(screen string) { ended = append(ended, screen) }
+	})
 	token, d := w.screen(w.sam.ID)
+	want(t, w.do("GET", "/api/boot?start=1", token, nil), 200, "")
+	if len(ended) != 0 {
+		t.Error("an app that begins without a PIN ends what it has just put on")
+	}
 	want(t, w.do("PUT", "/api/screens/"+d.ID+"/locks", token, LockRules{Start: true}), 200, "")
 	want(t, w.do("GET", "/api/boot?start=1", token, nil), 200, "")
+	if len(ended) != 1 || ended[0] != d.ID {
+		t.Errorf("what the app had tuned to before it heard of the PIN goes on behind the pad: %q", ended)
+	}
 	for _, path := range []string{"/api/screens/" + d.ID + "/config", "/api/stream"} {
 		want(t, w.do("GET", path, token, nil), 403, "app_locked")
 	}

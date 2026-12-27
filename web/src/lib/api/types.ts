@@ -239,7 +239,7 @@ export interface Screen {
   kind: string; // "desktop", "phone", "tablet", "tv"
   trust?: string; // "personal", "shared", "kid"
   first?: boolean; // it always comes first: it gets the line without a question (docs/LINE.md)
-  private?: boolean; // nothing watched on it is written down; told only to the screen itself
+  private?: boolean; // nothing watched on it is written down; told only to a grown-up on the screen itself
   lastSeen?: number /* int64 */;
   online?: boolean;
   playing?: Card;

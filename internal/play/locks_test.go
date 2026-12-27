@@ -38,6 +38,32 @@ func TestALockedChannelNeedsThePIN(t *testing.T) {
 	})
 }
 
+// What a PIN let in plays on when its time is over, and for as long names itself to whoever watches it, and to nobody else.
+func TestWhatPlaysHereMayBeRead(t *testing.T) {
+	inHome(t, func(h *home) {
+		h.cat.locked["c:us:espn"] = true
+		room := model.Viewer{Profile: sam.Profile, Name: "Sam", Screen: "tv", Where: "TV", Adult: true, Shut: true}
+		if key := h.p.OpenHere(room); key != "" {
+			t.Errorf("nothing is on: %q", key)
+		}
+		with := room
+		with.Opened = "c:us:espn"
+		s := h.play(with, "c:us:espn")
+		if key := h.p.OpenHere(room); key != "c:us:espn" {
+			t.Errorf("it plays: %q", key)
+		}
+		other, child := room, room
+		other.Screen, child.Profile = "bed", mila.Profile
+		if a, b := h.p.OpenHere(other), h.p.OpenHere(child); a+b != "" {
+			t.Errorf("on another screen %q, for a child who is chosen there %q", a, b)
+		}
+		h.p.Stop(room, s.ID)
+		if key := h.p.OpenHere(room); key != "" {
+			t.Errorf("it is over: %q", key)
+		}
+	})
+}
+
 // Whoever may not see a locked channel hears that something is on, and not what.
 func TestTheLineSaysNothingAboutALockedChannel(t *testing.T) {
 	inHome(t, func(h *home) {

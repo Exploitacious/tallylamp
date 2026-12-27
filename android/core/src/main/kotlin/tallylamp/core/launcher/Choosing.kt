@@ -41,6 +41,8 @@ class Choosing(
     private val off: (Tile) -> Boolean = { false },
     /** False once nobody is asked any more: then what is not known is left out. */
     private val asking: Boolean = true,
+    /** The tiles of the row that somebody has put into Watch Next by hand: copies that stay there when the row has them no more, so each is looked at as if it were new ([refused]). */
+    byHand: List<Tile> = emptyList(),
 ) {
     private val now = said.now
     private val questions = LinkedHashSet<String>()
@@ -138,6 +140,18 @@ class Choosing(
     private fun worth(c: Card) = (c.kind == "film" || c.kind == "show") && !c.seen && c.taste != "less" && c.progress == null
 
     val tiles: Tiles = Tiles(watchNext, row.take(MOST))
+
+    // ---- what was put there by hand ----
+
+    /** By [Tile.key]: of [byHand], what may stand here for nobody any more, because it is locked, hidden or for adults by now, or nobody can tell. */
+    val refused: Set<String> = byHand.filter(::refuses).map { it.key }.toSet()
+
+    private fun refuses(t: Tile): Boolean = when (t.kind) {
+        Kind.CHANNEL, Kind.PROGRAM -> !fine(t.card.key)
+        Kind.GAME -> locks && said.feeds[t.card.key].orEmpty().none(::fine)
+        Kind.RECORDING -> said.library.recordings.firstOrNull { it.card.key == t.card.key }.let { r -> if (r == null) locks else !open(r) }
+        Kind.FILM, Kind.SHOW, Kind.EPISODE -> !clean(t.card.key)
+    }
 
     // ---- tiles ----
 

@@ -334,12 +334,12 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 		// An ordinary one gives way to a screen that comes first, as soon as somebody presses there.
 		opts = append(opts, when(b.Gives, api.ConflictOption{ID: "switch", Label: saySwitchTo(it.title), Note: sayGoesOnLater, Stops: true})...)
 		opts = append(opts, api.ConflictOption{ID: "notify", Label: sayTellDone})
-		title, timed := SayRecording(h.what), ""
+		title, body, timed := SayRecording(h.what), "", ""
 		if !use.Until.IsZero() {
-			title = sayRecordingUntil(h.what, Clock(use.Until.In(zone), p.clock24(who)))
+			title, body = sayRecordingUntil(h.what, Clock(use.Until.In(zone), p.clock24(who))), sayHasToWait(it.title)
 			timed = sayRecordingUntil(h.what, Stamp(use.Until))
 		}
-		sheet := p.sheet(who, title, "", opts...)
+		sheet := p.sheet(who, title, body, opts...)
 		sheet.TitleTimed = timed
 		return sheet
 

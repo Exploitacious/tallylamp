@@ -81,8 +81,8 @@ fun VersionsSheet(at: Where, c: ChannelRow) {
 fun ListingsSheet(at: Where, c: ChannelRow) {
     var text by remember { mutableStateOf("") }
     var words by remember { mutableStateOf("") }
-    val (found, again) = rememberRead(words) { at.room.hub.client.past { at.room.hub.client.listingsFor(c.key, words) } }
-    val options = (found as? Good)?.value
+    val found = rememberRead(words) { at.room.hub.client.past { at.room.hub.client.listingsFor(c.key, words) } }
+    val options = found.value
     val now by produceState<ChannelDetail?>(null) { value = (at.room.hub.client.channel(c.key) as? Good)?.value }
     fun follow(choice: GuideChoice?, say: String) = at.closing {
         at.room.scope.launch {
@@ -102,7 +102,7 @@ fun ListingsSheet(at: Where, c: ChannelRow) {
         ListRow("Match automatically", { follow(null, "Matching a program guide for ${c.name}") }, Modifier.focusName("auto", begins = true), icon = Icon.REFRESH, chosen = g != null && g.why != "chosen")
         ListRow("Provider's guide only", { follow(GuideChoice("", ""), "${c.name} now uses the provider's guide") }, Modifier.focusName("own"), icon = Icon.CLOSE)
         Entry(text, { text = it }, { text = it; words = it }, Modifier.focusName("words").padding(vertical = look.space.s8), hint = "Search for a channel", icon = Icon.SEARCH)
-        if (found is Failed) Unavailable(found.say, { at.tv.sheets.close() }, again)
+        found.no?.let { Unavailable(it.say, { at.tv.sheets.close() }, found.again) }
         val all = options
         if (all != null && all.isEmpty()) Words(if (words.isEmpty()) "No other guide has a matching channel." else "Nothing found for $words.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         all?.take(MOST)?.forEach { o ->
@@ -119,9 +119,9 @@ private const val MOST = 60
 /** Null while they are on their way, and where they could not be had, which a row under them says with a way to try again. */
 @Composable
 private fun ownLists(at: Where): List<Scope>? {
-    val (answer, again) = rememberRead(at.room.every) { at.room.hub.client.lists().map { all -> all.map { if (it.id.startsWith(OWN_LIST)) it else it.copy(id = OWN_LIST + it.id) } } }
-    if (answer is Failed) ListRow("Try again", again, Modifier.focusName("again"), answer.say, icon = Icon.REFRESH, subLines = 4)
-    return (answer as? Good)?.value
+    val answer = rememberRead(at.room.every) { at.room.hub.client.lists().map { all -> all.map { if (it.id.startsWith(OWN_LIST)) it else it.copy(id = OWN_LIST + it.id) } } }
+    answer.no?.let { ListRow("Try again", answer.again, Modifier.focusName("again"), it.say, icon = Icon.REFRESH, subLines = 4) }
+    return answer.value
 }
 
 /** Somebody's own lists and the groups of the house, with a tick where this channel is in. From one of them it can move to another in one step. */
@@ -154,9 +154,9 @@ fun ListsSheet(at: Where, c: ChannelRow) {
 /** While ticks are set, hold OK has what a remote has no key of its own for. */
 @Composable
 internal fun TicksSheet(desk: GuideDesk, mode: Ticking) = SideSheet(mode.title, "${mode.count} of ${mode.list.total}") {
-    ListRow("Select all", { desk.closing { mode.all(true); desk.again() } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
-    ListRow("Clear selection", { desk.closing { mode.all(false); desk.again() } }, Modifier.focusName("none"), icon = Icon.CLOSE)
-    ListRow("Invert selection", { desk.closing { mode.invert(); desk.again() } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
+    ListRow("Select all", { desk.closing { desk.ticksMany(mode) { all(true) } } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
+    ListRow("Clear selection", { desk.closing { desk.ticksMany(mode) { all(false) } } }, Modifier.focusName("none"), icon = Icon.CLOSE)
+    ListRow("Invert selection", { desk.closing { desk.ticksMany(mode) { invert() } } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
 }
 
 /** Which list many channels of a group are to go into: then they are ticked in the guide. */

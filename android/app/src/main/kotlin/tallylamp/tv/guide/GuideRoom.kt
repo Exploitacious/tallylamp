@@ -36,6 +36,7 @@ import tallylamp.core.guide.favsOf
 import tallylamp.core.guide.groupsOf
 import tallylamp.core.guide.snapshotOf
 import tallylamp.core.guide.sortOf
+import tallylamp.core.guide.veiled
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.HouseGuide
@@ -230,7 +231,8 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
 
     private suspend fun write(file: File, it: GuideSnapshot) = withContext(Dispatchers.IO) {
         try {
-            GuideFile.write(file, it)
+            // A grown-up's own screen has nothing closed. Everywhere else a lock may be open just now, and will not be when this is read.
+            GuideFile.write(file, if (hub.boot.value?.locks?.asks == false) it else it.veiled())
         } catch (e: IOException) {
             Log.w(TAG, "the guide is not kept", e) // a full disk: it is there from the network all the same
         }

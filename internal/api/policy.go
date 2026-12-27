@@ -178,7 +178,7 @@ var Routes = []Rule{
 	{"DELETE /api/play/{id}", NeedProfile},
 	{"POST /api/play/{id}", NeedProfile}, // ?end=1, for sendBeacon
 	{"GET /api/play/{id}/beside", NeedProfile},
-	{"PUT /api/private", NeedAdult}, // this screen's switch
+	{"PUT /api/private", NeedProfile}, // this screen's switch; on is for grown-ups, off for whoever is there (second.go)
 	{"GET /api/line", NeedProfile},
 	{"POST /api/line/stop", NeedAdult},
 	{"POST /api/line/back", NeedProfile}, // whoever watches, and adults

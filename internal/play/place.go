@@ -52,8 +52,10 @@ func (s *session) did(act string, at time.Time) {
 		s.later = false // the place is this screen's again
 	}
 	s.acts, s.meant = s.acts+1, true
-	if act == "next" {
-		s.run.done, s.run.again = true, 0 // they have seen enough of it to go on
+	// They have seen enough of it to go on. Not whoever goes through a season with that key to find
+	// their episode: what they passed after a few seconds is as unseen as before.
+	if act == "next" && s.run.started() {
+		s.run.done, s.run.again = true, 0
 	}
 }
 

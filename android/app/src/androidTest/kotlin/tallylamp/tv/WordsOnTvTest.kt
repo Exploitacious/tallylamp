@@ -119,7 +119,7 @@ class WordsOnTvTest {
         Hands.shot("w05-pictures-and-teletext-there-are")
         val words = tallylamp.tv.watch.wordsOf(tv.player.state.value)
         fun choose(t: Track) {
-            Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_UP, KEYCODE_DPAD_UP, KEYCODE_DPAD_UP)
+            Hands.walk(KEYCODE_DPAD_UP, "Off") // from there on, and not further: a long sheet goes round
             repeat(words.indexOf(t) + 1) { Hands.press(KEYCODE_DPAD_DOWN) }
             Hands.press(KEYCODE_DPAD_CENTER)
             Hands.until("it is chosen") { tv.player.state.value.tracks.first { it.id == t.id }.chosen }

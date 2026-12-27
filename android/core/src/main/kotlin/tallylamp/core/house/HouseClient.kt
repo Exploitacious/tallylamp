@@ -79,6 +79,15 @@ class HouseClient(
         }
     }
 
+    /**
+     * What the house has to hear before anything is asked to play: that the app has just begun, for one, which closes what a PIN had opened until then. Asked for beside that word, a locked channel could still come in on the
+     * old PIN. Null: it was heard, or there is nothing to say; else why it was not, and then nothing is asked to play.
+     */
+    var first: (suspend () -> Failed?)? = null
+
+    /** The house refused something with this code: an answer to anything at all may say that this screen has to do something first ([Failed.APP_LOCKED]). It comes on a thread of the network. */
+    var refused: (String) -> Unit = {}
+
     /** [what]: "channels", "settings" or "app". [key]: as the refusal has it. Refused with `wrong_pin` or `pin_locked`, whose words have the tries that are left, and with `no_pin`. */
     suspend fun unlock(pin: String, what: String, key: String = ""): Answer<Locks> = send(Locks.serializer(), "POST", body(Unlock.serializer(), Unlock(pin, what, key)), "unlock")
 
@@ -165,7 +174,8 @@ class HouseClient(
     /** What this person hid, with names. [hidden] brings one back. */
     suspend fun hiddenThings(): Answer<Hidden> = get(Hidden.serializer(), "hidden")
 
-    suspend fun channel(key: String): Answer<ChannelDetail> = get(ChannelDetail.serializer(), "channels", key)
+    /** Its schedule begins where its archive does. [back]: so many hours before now in any case, for whoever moves it and has to see what was on. */
+    suspend fun channel(key: String, back: Int = 0): Answer<ChannelDetail> = get(ChannelDetail.serializer(), "channels", key, query = mapOf("back" to back))
     suspend fun program(channel: String, start: Long): Answer<ProgramDetail> =
         get(ProgramDetail.serializer(), "channels", channel, "program", query = mapOf("start" to start))
 
@@ -202,7 +212,8 @@ class HouseClient(
 
     /** Every list that is the house's and not one person's, also what whoever asks has hidden. */
     suspend fun groups(): Answer<Groups> = get(Groups.serializer(), "groups")
-    suspend fun addGroup(name: String, keys: List<String>): Answer<Group> = change(Group.serializer(), "POST", body(GroupChange.serializer(), GroupChange(name, keys = keys)), "groups")
+    suspend fun addGroup(name: String, keys: List<String>, locked: Boolean = false): Answer<Group> =
+        change(Group.serializer(), "POST", body(GroupChange.serializer(), GroupChange(name, locked.takeIf { it }, keys)), "groups")
     suspend fun saveGroup(id: String, how: GroupChange): Answer<Group> = change(Group.serializer(), "PUT", body(GroupChange.serializer(), how), "groups", id)
 
     /** A group of the house is gone after this; any other has its own name again, and no lock. */
@@ -333,7 +344,8 @@ class HouseClient(
 
     // ---- playing and the line ----
 
-    override suspend fun play(request: PlayRequest, deadline: Duration): PlayAnswer = opens(body(PlayRequest.serializer(), request), deadline, "play")
+    override suspend fun play(request: PlayRequest, deadline: Duration): PlayAnswer =
+        first?.invoke()?.let { PlayAnswer.Not(it) } ?: opens(body(PlayRequest.serializer(), request), deadline, "play")
 
     override suspend fun seek(session: String, request: SeekRequest, deadline: Duration): PlayAnswer =
         opens(body(SeekRequest.serializer(), request), deadline, "play", session, "seek")
@@ -420,8 +432,8 @@ class HouseClient(
     /** A page of the web app, for a QR code: what is a chore on a TV is done on a phone. */
     fun page(path: String): HttpUrl = requireNotNull(address.resolve(path.trimStart('/'))) { "no page of this house: $path" }
 
-    /** Where an address in an answer leads, such as [Session.url]. */
-    fun media(url: String): HttpUrl = requireNotNull(address.resolve(url)) { "the server sent an address that is none" }
+    /** Where an address in an answer leads, such as [Session.url]. Null for one that is none, or none for the web: whoever plays it says so in a sentence, as of any other that brings nothing. */
+    fun media(url: String): HttpUrl? = address.resolve(url)
 
     /** A picture at the size it is shown at, one of the sizes the server makes. */
     fun image(id: String, pixels: Int): HttpUrl =
@@ -574,9 +586,17 @@ class HouseClient(
         private fun say(answer: Answer<T>) = waiting.resume(answer) { _, value, _ -> dropped(value) }
     }
 
+    /** What was answered, as text. Null when it goes on for longer than any answer of the house: something else answers at this address, and all the memory of a box would not hold it. */
+    private fun textOf(response: Response): String? {
+        val body = response.body
+        val source = body.source()
+        if (source.request(LONGEST + 1)) return null
+        return source.readString(body.contentType()?.charset() ?: Charsets.UTF_8)
+    }
+
     private fun <T> understand(type: DeserializationStrategy<T>, response: Response, good: Int = 0): Answer<T> {
         if (!response.isSuccessful && response.code != good) return refusal(response)
-        val text = response.body.string()
+        val text = textOf(response) ?: return Failed.Garbled(response.code, "not_json", STRANGER)
         return try {
             Good(WireJson.decodeFromString(type, text))
         } catch (_: SerializationException) {
@@ -587,12 +607,13 @@ class HouseClient(
     }
 
     private fun refusal(response: Response): Failed {
-        val text = response.body.string()
+        val text = textOf(response) ?: return Failed.Garbled(response.code, "not_json", STRANGER)
         val said = try {
             WireJson.decodeFromString(Error.serializer(), text).error
         } catch (_: SerializationException) {
             return Failed.Garbled(response.code, "not_json", STRANGER)
         }
+        refused(said.code)
         return Failed.Refused(response.code, said.code, said.message, response.header("Retry-After")?.toLongOrNull()?.seconds, said.key)
     }
 
@@ -604,6 +625,9 @@ class HouseClient(
         const val CHANGED = "changed"
 
         private const val KEPT = 64
+
+        /** Bytes. The longest answer there is, a thousand channels with two days of listings, is a few million. */
+        private const val LONGEST = 32L shl 20
         private val DEADLINE = 15.seconds
         private val JSON = "application/json".toMediaType()
         private val EMPTY = "{}".encodeToByteArray()

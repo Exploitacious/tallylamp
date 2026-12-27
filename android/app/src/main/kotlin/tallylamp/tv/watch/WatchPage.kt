@@ -71,7 +71,8 @@ fun WatchPage() {
     val open = end == null && s.question == null && (s.card == null || s.trouble?.let { isChannel(it.resume?.kind) } == true)
     val asks = !open && (s.question != null || s.trouble != null || end != null)
     // Two answers stand beside each other, and then Left and Right are for those.
-    val keeps = if (!open || s.typed != null) emptySet() else if ((s.trouble?.options?.size ?: 0) > 1) setOf(Key.OK, Key.BACK, Key.LEFT, Key.RIGHT) else setOf(Key.OK, Key.BACK)
+    val two = (s.trouble?.options?.size ?: 0) > 1 || s.card == null && desk.slept == null && s.left != null
+    val keeps = if (!open || s.typed != null) emptySet() else if (two) setOf(Key.OK, Key.BACK, Key.LEFT, Key.RIGHT) else setOf(Key.OK, Key.BACK)
     TakesKeys(if (asks) null else desk.place(s), leaves = keeps) { run -> desk.takes(run) }
     BackHandler(s.question != null || s.trouble != null) {
         val missed = s.trouble?.let { isChannel(it.resume?.kind) } == true // before that is taken away
@@ -92,7 +93,7 @@ fun WatchPage() {
         }
         if (s.question == null && end == null) desk.list?.let { ChannelsOver(it, desk::closeList) }
         Digits(s)
-        Facts(s)
+        if (desk.list == null) Facts(s) // they would lie over its words
     }
 }
 

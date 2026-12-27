@@ -216,11 +216,12 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
                     }
                 }
             }
-            Column(Modifier.width(SIDE).fillMaxHeight().padding(top = space.gutterY), Arrangement.spacedBy(space.s16)) {
+            // It ends where the page does, also below: with margins set, what runs on past them is what this TV cuts off.
+            Column(Modifier.width(SIDE).fillMaxHeight().padding(top = space.gutterY, bottom = space.gutterY), Arrangement.spacedBy(space.s16)) {
                 // A line that is drawn anew says what it says now, such as how many are hidden.
                 val of = said?.takeIf { l -> inChoices || inside != null && l.id == inside?.from }?.let { l -> lines.firstOrNull { it.id == l.id } ?: l }
-                // A code for a phone takes the room of the picture: with large words both would not fit, and the address under the code would be cut off.
-                if ((of as? Line.Does)?.phone == null) SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
+                // A code for a phone, and the order in which the app decides what it opens with, take the room of the picture: with large words and margins not all of it would fit.
+                if ((of as? Line.Does)?.phone == null && (of as? Line.Screen)?.of?.id !in OF_THE_START) SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
                 if (of != null) About(of, s) else Words(aboutOf(at), Modifier.padding(horizontal = space.s4), look.type.body, look.tones.ink2, lines = 8)
             }
         }
@@ -429,7 +430,7 @@ private fun About(l: Line, s: Settings) = Column(Modifier.padding(horizontal = l
         is Line.Screen -> {
             Name(l.of.label)
             Says(aboutOf(l.of, s))
-            if (l.of.id in setOf(All.ThisTv.opens.id, All.ThisTv.asLeft.id, All.ThisTv.resume.id, All.ThisTv.channel.id)) Steps(s)
+            if (l.of.id in OF_THE_START) Steps(s)
             val apart = s.entries.keys.count { it.startsWith(l.of.id + "@") }
             if (apart > 0) Words("Changed for ${Say.many(apart, "channel or title", "channels and titles")}.", style = look.type.small, color = quiet, lines = 2)
             Note(Holds.TV.says)
@@ -449,6 +450,9 @@ private fun About(l: Line, s: Settings) = Column(Modifier.padding(horizontal = l
         else -> Unit
     }
 }
+
+/** The settings that go into what the app opens with: the help of each says the whole order under it ([Steps]). */
+private val OF_THE_START = setOf(All.ThisTv.opens.id, All.ThisTv.asLeft.id, All.ThisTv.resume.id, All.ThisTv.channel.id)
 
 /** The order in which the app decides what it opens with, since "Start screen" alone is not all of it. */
 @Composable

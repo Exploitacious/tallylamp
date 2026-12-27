@@ -88,14 +88,15 @@ class MenusTest {
     @Test
     fun aChannelHasTheSameMenuEverywhere() {
         assertEquals(
-            listOf(Do.STAR, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.RECORD_AT, Do.START, Do.HIDE),
+            listOf(Do.STAR, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.REMIND_AT, Do.RECORD_AT, Do.CHANGE, Do.LOCK, Do.START, Do.HIDE),
             Menus.channel(ChannelNow(false), May()).map { it.does },
         )
+        assertEquals("and what is done once in years is behind one line", listOf(Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LISTINGS), Menus.changes(ChannelNow(false)).map { it.does })
         assertEquals("where a list is sorted by hand", 1, Menus.channel(ChannelNow(false, moves = true), May()).count { it.does == Do.MOVE })
         // A lock is the household's, so the line says whom it is about before it is pressed.
         assertEquals("Remove lock for everyone", Menus.channel(ChannelNow(false, locked = true), May()).single { it.does == Do.LOCK }.label)
         assertEquals("Applies to everyone. Shared TVs ask for an adult's PIN.", Menus.channel(ChannelNow(false), May()).single { it.does == Do.LOCK }.note)
-        assertTrue("a child leaves the guides of the house alone", Menus.channel(ChannelNow(false), May(record = false, grown = false)).none { it.does in setOf(Do.LISTINGS, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK) })
+        assertTrue("a child leaves the guides of the house alone", Menus.channel(ChannelNow(false), May(record = false, grown = false)).none { it.does in setOf(Do.CHANGE, Do.LOCK) })
         assertEquals(listOf("Remove from favorites", "Reset start screen to Home", "Show channel"), Menus.channel(ChannelNow(favorite = true, starts = true, hidden = true), May()).filter { it.on }.map { it.label })
     }
 

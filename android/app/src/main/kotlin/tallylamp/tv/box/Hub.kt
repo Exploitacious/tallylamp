@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Of
@@ -47,6 +49,7 @@ import tallylamp.core.tune.Tuner
 import tallylamp.core.wire.Boot
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Line
+import tallylamp.core.wire.LockOpen
 import tallylamp.core.wire.LockRules
 import tallylamp.core.wire.Locks
 import tallylamp.core.wire.Prefs
@@ -137,6 +140,15 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     /** The app has begun, and the house has not been told yet: what a PIN had opened until then is over with it. */
     private var begins = false
+
+    /** Watching privately is over with this start, and the house has not been told yet. It is over here already: nothing on the screen says otherwise, and nothing plays before the house has heard it. */
+    private var unhides = false
+
+    /** One conversation at a time about who is here, so that whatever waits for it to be heard waits for the right one. */
+    private val says = Mutex()
+
+    /** How often somebody was chosen here: an answer that was asked for before that is about whoever was there then. */
+    private var chosen = 0
     private var openUntil: Job? = null
 
     /** Seconds by which the clock of the house is ahead of the one on this box. */
@@ -144,6 +156,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     init {
         client.door = tv.locks.at(this)
+        client.first = ::beforeItPlays
+        client.refused = { code -> if (code == Failed.APP_LOCKED) scope.launch { if (stands.value != Standing.Closed) greet() } }
         tune()
         scope.launch { link.events.collect(::heard) }
         scope.launch { link.link.collect { if ((it.refused as? Failed.Refused)?.signedOut == true) greet() } }
@@ -155,6 +169,17 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             }
         }
         scope.launch { tuner.state.map { at() }.distinctUntilChanged().collectLatest { it?.let { key -> goesAlong(key) } } }
+        // A locked channel names what is on for as long as somebody watches it here. When they have gone on it says nothing any more.
+        scope.launch {
+            var had: String? = null
+            tuner.state.map { it.session?.key }.distinctUntilChanged().collect { key ->
+                if (had != null && key != had && lists.value?.get(had!!)?.lock == LockOpen && booted.value?.locks?.let { it.asks && !it.open } == true && closes?.isActive != true) {
+                    delay(1.seconds) // until the house has heard that it is over
+                    stale()
+                }
+                had = key
+            }
+        }
         scope.launch { tuner.state.map { it.said }.distinctUntilChangedBy { it?.id }.drop(1).collect { s -> s?.let { say(it.say, it.kind) } } }
         scope.launch {
             while (true) { // the listings of the copy run out, and what is on changes on the hour
@@ -164,10 +189,15 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         }
     }
 
-    /** The app is on the screen: the house is asked who is here, and listened to. [begins]: it was opened, and has not only come back from a moment away. */
-    fun wakes(begins: Boolean) {
+    /** The app is on the screen: the house is asked who is here, and listened to. [begins]: it was opened, and has not only come back from a moment away. [unhides]: whoever watched privately does not any more. */
+    fun wakes(begins: Boolean, unhides: Boolean = false) {
         awake = true
         if (begins) this.begins = true
+        if (unhides) {
+            this.unhides = true
+            booted.value = booted.value?.let { b -> b.copy(screen = b.screen?.copy(private = false)) }
+            tune()
+        }
         listen()
         greet()
     }
@@ -228,10 +258,11 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
      */
     suspend fun privately(on: Boolean, quietly: Boolean = false): Boolean = when (val a = client.private(on)) {
         is Good -> {
+            unhides = false // this is the newer word
             booted.value = booted.value?.let { b -> b.copy(screen = b.screen?.copy(private = on)) }
             tv.knows(tv.known.copy(private = on))
             tune()
-            if (!quietly) tv.notices.say(if (on) "Watching privately: nothing is saved to history, and others only see that something is playing" else "Private watching is off. What you watch is saved to history again", Notices.Kind.GOOD)
+            if (!quietly) tv.notices.say(if (on) "Watching privately: nothing is saved to history, and others only see that something is playing" else if (tuner.hides) "Private watching is off, but what is playing stays private. What you play next is saved to history" else "Private watching is off. What you watch is saved to history again", Notices.Kind.GOOD)
             true
         }
         is Failed -> false.also { if (!quietly) tv.notices.say(a.say, Notices.Kind.WARN) }
@@ -246,17 +277,45 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         asks.trySend(Unit)
     }
 
-    private suspend fun askUntilAnswered() {
-        var wait = 1.seconds
+    /** Tells it what is over with this start, and hears who is here. Null when it has answered. */
+    private suspend fun asks(): Failed? {
         while (true) {
+            if (unhides) when (val answer = client.private(false)) {
+                is Good, is Failed.Refused -> { // a house that lets nobody in has nobody who watches privately
+                    unhides = false
+                    tv.knows(tv.known.copy(private = false))
+                }
+                is Failed -> return answer
+            }
             val first = begins
+            val before = chosen
+            val with = tv.files.cookies.read()
             when (val answer = client.boot(home = true, start = first)) {
                 is Good -> {
                     if (first) begins = false
-                    return came(answer.value)
+                    if (chosen != before) continue // somebody was let in or chosen meanwhile, and this may still be about the last one
+                    // It was asked for before a phone has let this screen in. Taken for the truth it would throw away the new sign-in.
+                    if (answer.value.state == "signed-out" && tv.files.signedIn && tv.files.cookies.read() != with) continue
+                    return null.also { takes(answer.value) }
                 }
-                is Failed -> silent.value = answer
+                is Failed -> return answer
             }
+        }
+    }
+
+    /**
+     * A locked channel that a PIN had opened "until the app starts again" is closed only when the house has heard of the start, and a private evening is over only then. What is played waits for that, and where neither was so it waits
+     * for nothing.
+     */
+    private suspend fun beforeItPlays(): Failed? {
+        fun waits() = begins && tv.known.opened || unhides
+        return if (!waits()) null else says.withLock { if (waits()) asks() else null }
+    }
+
+    private suspend fun askUntilAnswered() {
+        var wait = 1.seconds
+        while (true) {
+            silent.value = says.withLock { asks() } ?: return
             if (!awake) return // it is asked again when the app is back
             delay(wait)
             wait = minOf(wait * 2, 15.seconds)
@@ -264,7 +323,15 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     }
 
     /** The answer to that, also when it came another way: somebody was let in, or chosen. */
-    fun came(boot: Boot) {
+    fun came(said: Boot) {
+        chosen++ // whatever was asked for before this is older
+        takes(said)
+    }
+
+    private fun takes(said: Boot) {
+        // A child never watches privately, whatever a grown-up has left on: the house would refuse everything they press for.
+        val kid = said.profile?.kind == "kid"
+        val boot = if (kid || unhides) said.copy(screen = said.screen?.copy(private = false)) else said
         silent.value = null
         // Another person's preferences are another matter; what is still on its way stands over the house's answer.
         if (booted.value?.profile?.id != boot.profile?.id) saves.forget()
@@ -280,6 +347,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             else -> Standing.NoPerson
         }
         ahead = boot.now - seconds()
+        val wasOpen = tv.known.opened
         boot.locks?.let(::locksAre)
         when (stands.value) {
             Standing.In -> {
@@ -292,7 +360,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
                 }
                 boot.screen?.let { tv.settings.meets(client, it.id) }
                 bringsLocks(boot)
-                tv.knows(tv.known.copy(private = isPrivate))
+                if (!kid) tv.knows(tv.known.copy(private = isPrivate || unhides)) // what a child finds here is not theirs to end, and with the next start it is over
                 tune()
                 tv.player.adjust()
                 if (lists.value == null) scope.launch { list(tv.known.list, anew = true) }
@@ -306,6 +374,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         }
         listen()
         tv.stands(stands.value)
+        // What a PIN had opened is closed, and what is on the screen or in the lists was read while it was not.
+        if (wasOpen && !tv.known.opened && stands.value == Standing.In) stale()
     }
 
     /**
@@ -315,6 +385,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     suspend fun choose(profile: String, pin: String = ""): Failed? {
         var no: Failed? = null
         var there: Boot? = null
+        chosen++ // from here on nobody knows about whom an answer is, until this one is there
         tuner.change {
             val boot = when (val answer = client.choose(profile, pin)) {
                 is Good -> answer.value
@@ -324,6 +395,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             there = boot?.takeIf { it.state == "ready" }
             there?.profile?.id
         }
+        chosen++
         there?.let {
             nothing() // what the last one zapped through may not be for this one
             came(it)
@@ -342,7 +414,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     /** What is remembered of it stands before the settings and before the app until the house answers the next time. */
     private fun locksAre(l: Locks) {
-        tv.knows(tv.known.copy(locked = l.settings && l.pin, closed = l.start && l.pin))
+        tv.knows(tv.known.copy(locked = l.settings && l.pin, closed = l.start && l.pin, opened = l.asks && l.open && l.until == 0L))
         openUntil?.cancel()
         // The time of the PIN is over: what is on the screen was read with it, and is read again without.
         // By the clock of the house: that of a box may be hours off.
@@ -356,9 +428,27 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** A PIN was given here. For one thing at a time nothing else on the screen has changed; otherwise all that is locked is open now, and says what is on. */
     fun unlocked(l: Locks, what: String) {
         booted.value = booted.value?.copy(locks = l)
+        openedAt = BoxClock.now
         locksAre(l)
-        if (what == LockDesk.CHANNELS && l.open) stale()
+        if (what != LockDesk.CHANNELS) return
+        // The one channel it was for has a row with programs now, and the lists say so for as long as it plays (docs/API.md). Two minutes later that may be over.
+        stale()
+        closes?.cancel()
+        if (!l.open) closes = scope.launch {
+            delay(ONE_CHANNEL)
+            stale()
+        }
     }
+
+    private var closes: Job? = null
+
+    private var openedAt: Long? = null
+
+    /**
+     * What the house answers now may name what is on a locked channel, because somebody gave a PIN: for as long as that is good, or for the one channel it was for, which the house keeps open for two minutes. None of it is
+     * written down on this box, which comes up tomorrow before the house has said that it is locked.
+     */
+    val unveiled: Boolean get() = booted.value?.locks?.let { l -> l.asks && (l.open || openedAt?.let { BoxClock.now - it < ONE_CHANNEL } == true) } != false
 
     /** The settings are left, where a PIN is good only until then. */
     fun closesSettings() {
@@ -481,6 +571,9 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden", "recordings", "series", "prefs", "lists", "history", "profiles", "screens", "guides", "channels", "locks", "config",
             "taste", "all",
         )
+
+        /** Milliseconds in which the house keeps the one channel open that a PIN was for, and a moment more. */
+        const val ONE_CHANNEL = 122_000L
 
         /** Channels on each side of somebody, in a list of thousands. A key that is held passes twenty a second. */
         const val AROUND = 150

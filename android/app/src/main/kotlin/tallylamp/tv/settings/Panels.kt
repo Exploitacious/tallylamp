@@ -47,14 +47,18 @@ import tallylamp.tv.frame.UpdateSheet
 import tallylamp.tv.guide.GuideRoom
 import tallylamp.tv.guide.OnPage
 import tallylamp.tv.kit.Answer
+import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.NotYet
+import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
 
 /** The lines of one part. What belongs to this screen comes from the model; what the house or the box has to say stands beside it. */
@@ -155,7 +159,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
         if (screen != null && grown) add(
             Line.Does(
                 "tv/first", FIRST, sub = FIRST_WARNS, on = screen.first, about = FIRST_SAYS, holds = Holds.TV,
-            ) { edit(ScreenEdit(first = !screen.first), if (screen.first) "Priority off. This TV asks before it stops another stream." else "Priority on. This TV can stop other streams.") },
+            ) { edit(ScreenEdit(first = !screen.first), if (screen.first) "Priority off. This TV asks before it stops another stream." else "Priority on. This TV can stop other streams and recordings.") },
         )
         for (l in all) {
             add(l)
@@ -185,8 +189,9 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
 }
 
 internal const val FIRST = "Give this device priority"
-private const val FIRST_WARNS = "Can stop what another device is playing"
-internal const val FIRST_SAYS = "Starting a stream here can stop playback on another device without asking. Its viewer gets a message and keeps their place."
+// A recording gives way too (internal/line/gate.go), and without catch-up what it misses is gone; one that must be had is not touched.
+private const val FIRST_WARNS = "Can stop streams and recordings"
+internal const val FIRST_SAYS = "Starting a stream here can stop another device or a recording without asking. Viewers keep their place, but a recording may lose that part without catch-up. Recordings set to record even if someone is watching aren't stopped."
 
 /** The line that says that a choice waits for Android's leave. */
 private fun permission(tv: Tv) = Line.Does("tv/allow", PERMISSION, sub = "Tallylamp can't open by itself yet. Press OK to allow it.") { allowed(tv, null) {} }
@@ -250,7 +255,7 @@ private fun CopyFrom() {
         value = null
         value = hub.client.configs()
     }
-    SideSheet("Copy settings from another TV", "Replaces this TV's settings.") {
+    SideSheet("Copy settings from another TV", "Replaces all of this TV's settings, including start screen and audio.") {
         when (val f = found) {
             null -> SheetWaiting("Loading TVs…") { tv.sheets.close("copy") }
             is Failed -> Unavailable(f.say, { tv.sheets.close("copy") }) { again++ }
@@ -437,17 +442,9 @@ private fun HiddenThings() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     var shown by remember { mutableStateOf(emptySet<String>()) }
-    var again by remember { mutableIntStateOf(0) }
-    val found by produceState<tallylamp.core.house.Answer<Hidden>?>(null, again) {
-        value = null
-        value = hub.client.hiddenThings()
-    }
+    val found = rememberRead { hub.client.hiddenThings() }
     SideSheet(HIDDEN, "Press OK to show one again.") {
-        val f = when (val it = found) {
-            null -> return@SideSheet SheetWaiting { tv.sheets.close() }
-            is Failed -> return@SideSheet Unavailable(it.say, { tv.sheets.close() }) { again++ }
-            is Good -> it.value
-        }
+        val f = found.value ?: return@SideSheet NotYet(found)
         if (f.groups.isEmpty() && f.channels.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
         fun turn(key: String, name: String) {
             val hide = key in shown
@@ -463,6 +460,18 @@ private fun HiddenThings() {
             }
         }
         val rows = f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") }
+        val rest = rows.map { it.first } - shown
+        // One at a time is a long way for whoever has hidden a whole list. It can be had back as it was, too.
+        if (rest.size > 1) ListRow("Show all", {
+            fun all(on: Boolean, then: () -> Unit) = tv.scope.launch {
+                (hub.client.hidden(rest, !on) as? Failed)?.let { tv.notices.say(it.say, Notices.Kind.WARN) } ?: then()
+                hub.did("hidden")
+            }
+            all(true) {
+                shown = shown + rest
+                tv.notices.undo("Showing ${Say.many(rest.size, "item")} again.", back = { all(false) { shown = shown - rest.toSet() } }, gone = {})
+            }
+        }, Modifier.focusName("hidden/all"), icon = Icon.CHECK)
         rows.forEachIndexed { i, (key, name, sub) -> ListRow(name, { turn(key, name) }, Modifier.focusName("hidden/$key", begins = i == 0), sub, end = if (key in shown) "Shown" else "Hidden") }
     }
 }

@@ -26,6 +26,10 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
     var no: Failed? = null
         private set
 
+    /** How often the newest were asked for and the house has answered, or not. */
+    var answers by mutableIntStateOf(0)
+        private set
+
     /** The first answer was here. */
     var asked = false
         private set
@@ -73,6 +77,7 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
                 }
                 is Failed -> no = it
             }
+            if (before == 0L) answers++
             version++
         }
     }

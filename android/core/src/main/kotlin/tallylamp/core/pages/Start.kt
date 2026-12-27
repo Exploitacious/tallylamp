@@ -29,7 +29,7 @@ data class Start(val pages: Pages, val plays: Plays) {
          */
         fun of(settings: Settings, known: Boolean, person: Boolean, last: Boolean, left: LeftAt?, now: Long, boot: Int, title: Boolean = false, closed: Boolean = false): Start {
             if (!known) return Start(Pages(Page.Pairing), Plays.Nothing)
-            if (closed && begins(settings, left, now, boot)) return Start(Pages(Page.Closed), Plays.Nothing)
+            if (asksFirst(settings, left, now, boot, closed)) return Start(Pages(Page.Closed), Plays.Nothing)
             if (!person || settings[All.Locks.ask]) return Start(Pages(Page.People), Plays.Nothing)
             val opens = settings[All.ThisTv.opens]
             val lately = !begins(settings, left, now, boot)
@@ -54,6 +54,12 @@ data class Start(val pages: Pages, val plays: Plays) {
          * now. The clock begins anew with the box, so what was left before that was left long ago.
          */
         fun begins(settings: Settings, left: LeftAt?, now: Long, boot: Int): Boolean = left == null || left.boot != boot || now - left.at !in 0 until settings[All.ThisTv.asLeft] * 60_000L
+
+        /**
+         * Whether the PIN of a TV that asks for one before it opens is asked for now. Whoever left the pad unanswered finds it there again, however soon they are back: a moment away has let nobody in. Then no word of the
+         * house is needed for it either, which may not come: somebody has pulled its cable.
+         */
+        fun asksFirst(settings: Settings, left: LeftAt?, now: Long, boot: Int, closed: Boolean): Boolean = closed && (begins(settings, left, now, boot) || left?.pages?.top == Page.Closed)
 
         /** Where nothing was on yet, the guide is where one finds something. */
         private fun onLast(last: Boolean) = if (last) Start(Pages(Page.Watching), Plays.Last) else Start(Pages(Page.Guide), Plays.Nothing)

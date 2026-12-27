@@ -201,6 +201,9 @@ func (s *Server) started(ctx context.Context, who *Who) error {
 	if err != nil || d.Open == who.Screen.Open {
 		return err
 	}
+	if d.Open.Closed && s.parts.ScreenGone != nil {
+		s.parts.ScreenGone(who.Screen.ID) // it tuned before it heard of the PIN. Nothing plays behind that, and no line is held for it
+	}
 	return s.again(ctx, who, d)
 }
 

@@ -61,4 +61,15 @@ class CopyTest {
     @Test
     fun `a channel that is away keeps its place while the others are put in order`() =
         assertEquals(listOf("d", "gone", "a", "b"), reordered(listOf("a", "gone", "b", "d"), listOf("d", "a", "b")))
+
+    @Test
+    fun `what a PIN has opened is not written down`() {
+        val page = whole(3).let { it.copy(channels = it.channels.mapIndexed { i, c -> if (i == 1) c.copy(lock = "open") else c }) }
+        val copy = snapshotOf(page, "fav", from, to, now, "tag-1")
+        assertTrue("it is on the screen now", copy.pages.any { it.programs[1].isNotEmpty() })
+        val written = copy.veiled()
+        assertTrue(written.pages.all { it.channels[1].shut && it.programs[1].isEmpty() })
+        assertEquals("the rest is as it was", copy.pages.map { it.programs[0] to it.programs[2] }, written.pages.map { it.programs[0] to it.programs[2] })
+        assertEquals("tag-1", written.tag)
+    }
 }

@@ -19,10 +19,14 @@ import tallylamp.core.keys.Press
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
+import tallylamp.core.settings.Opens
 import tallylamp.core.settings.Person
 import tallylamp.core.settings.PictureShape
 import tallylamp.core.settings.Settings
+import tallylamp.core.settings.Size
 import tallylamp.core.settings.Theme
+import tallylamp.tv.frame.GUIDE_NAME
+import tallylamp.tv.frame.WATCHLIST_NAME
 import tallylamp.tv.kit.Clipped
 import tallylamp.tv.settings.AGAIN
 import tallylamp.tv.settings.ANDROIDS
@@ -141,6 +145,32 @@ class SettingsOnTvTest {
             Clipped.hears = null
         }
         assertEquals("no words are cut through", emptyList<String>(), cut.toList())
+    }
+
+    /**
+     * The help beside a setting of the start is the longest there is, with the order in which the app decides under it. It does not scroll, so with large words and margins all of it has to stand
+     * there, down to what a long press does. The menu at the side does not scroll either: its last entry was squeezed to a sliver under the lamp.
+     */
+    @Test
+    fun theHelpOfTheStartReadsWholeWithLargeWordsAndMargins() {
+        Hands.onMain { tv.watch(h.channels[0]) }
+        h.plays("a channel")
+        val cut = LinkedHashSet<String>()
+        for ((opens, margin) in listOf(Opens.HOME to 4, Opens.LAST to 4, Opens.LAST to 8)) {
+            Hands.onMain { tv.settings.change { Settings().with(All.Look.text, Size.LARGE).with(All.ThisTv.sides, margin).with(All.ThisTv.ends, margin).with(All.ThisTv.opens, opens) } }
+            open(Group.THIS_TV)
+            val menu = Hands.heights("Search", "Home", GUIDE_NAME, "Events", "Movies", "Shows", "Recordings", WATCHLIST_NAME, "Settings")
+            assertEquals("the menu at the side, with margin $margin", 9, menu.size)
+            assertEquals("no entry of it is squeezed", emptyMap<String, Int>(), menu.filterValues { it < 26 * tv.app.resources.displayMetrics.density })
+            Hands.press(KEYCODE_DPAD_RIGHT)
+            for (of in listOfNotNull(All.ThisTv.opens, All.ThisTv.asLeft, All.ThisTv.resume.takeIf { opens != Opens.HOME })) {
+                h.goTo(of.label)
+                Thread.sleep(500) // the help comes a moment after the ring
+                h.shot("s-50-start-${opens.name.lowercase()}-$margin-${of.id}")
+                cut += Hands.cut.map { "$opens, margin $margin, ${of.id}: ${it.take(70)}" }
+            }
+        }
+        assertEquals("no words are cut", emptyList<String>(), cut.toList())
     }
 
     @Test
