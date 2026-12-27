@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Of
+import tallylamp.core.guide.favsOf
+import tallylamp.core.guide.sortOf
 import tallylamp.core.house.EventLink
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -35,17 +37,20 @@ import tallylamp.core.house.HouseClient
 import tallylamp.core.house.HouseEvent
 import tallylamp.core.house.Lineup
 import tallylamp.core.house.around
+import tallylamp.core.locks.Door
 import tallylamp.core.settings.All
-import tallylamp.core.settings.Order
 import tallylamp.core.tune.Ring
 import tallylamp.core.tune.TuneSettings
 import tallylamp.core.tune.Tuner
 import tallylamp.core.wire.Boot
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Line
+import tallylamp.core.wire.LockRules
+import tallylamp.core.wire.Locks
 import tallylamp.core.wire.Prefs
 import tallylamp.tv.kit.Gallery
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.locks.LockDesk
 import tallylamp.tv.cards.Catalogue
 import tallylamp.tv.play.soundOut
 
@@ -59,6 +64,9 @@ sealed interface Standing {
 
     /** This screen has to be let in. */
     data object SignedOut : Standing
+
+    /** It is in, and wants a grown-up's PIN before anything of the house is seen. */
+    data object Closed : Standing
 
     /** It is in, and somebody has to say who is watching. */
     data object NoPerson : Standing
@@ -120,7 +128,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** What the pages about films, games and what somebody keeps have asked, and what was said on them. */
     val catalogue by lazy { Catalogue(tv, this, scope) }
 
+    /** The app has begun, and the house has not been told yet: what a PIN had opened until then is over with it. */
+    private var begins = false
+    private var openUntil: Job? = null
+
     init {
+        client.door = tv.locks.at(this)
         tune()
         scope.launch { link.events.collect(::heard) }
         scope.launch { link.link.collect { if ((it.refused as? Failed.Refused)?.signedOut == true) greet() } }
@@ -136,9 +149,10 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         }
     }
 
-    /** The app is on the screen: the house is asked who is here, and listened to. */
-    fun wakes() {
+    /** The app is on the screen: the house is asked who is here, and listened to. [begins]: it was opened, and has not only come back from a moment away. */
+    fun wakes(begins: Boolean) {
         awake = true
+        if (begins) this.begins = true
         listen()
         greet()
     }
@@ -150,7 +164,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     /** Only a screen that is let in is told anything: another one would ask in vain, again and again. Until the house has answered, the sign-in on the box counts. */
     private fun listen() {
-        val may = awake && tv.files.signedIn && stands.value !in setOf(Standing.SignedOut, Standing.NotSetUp)
+        val may = awake && tv.files.signedIn && stands.value !in setOf(Standing.SignedOut, Standing.NotSetUp, Standing.Closed)
         if (may && listening == null) listening = scope.launch { link.run() }
         if (!may) {
             listening?.cancel()
@@ -184,7 +198,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             recents = s[All.Banner.recents] + 1, // the one that is on is among them, and not in the row
             still = s[All.ThisTv.still].takeIf { it >= 0 },
         )
-        val order = lists.value?.scope?.let(::sortOf) ?: return
+        val order = lists.value?.scope?.let { sortOf(it) + favsOf(it) } ?: return
         if (order != sorted) scope.launch { list(tv.known.list, anew = true) }
     }
 
@@ -196,8 +210,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private suspend fun askUntilAnswered() {
         var wait = 1.seconds
         while (true) {
-            when (val answer = client.boot(home = true)) {
-                is Good -> return came(answer.value)
+            val first = begins
+            when (val answer = client.boot(home = true, start = first)) {
+                is Good -> {
+                    if (first) begins = false
+                    return came(answer.value)
+                }
                 is Failed -> silent.value = answer
             }
             if (!awake) return // it is asked again when the app is back
@@ -216,27 +234,29 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             tv.updates.tooOld -> Standing.TooOld
             boot.state == "setup" -> Standing.NotSetUp
             boot.state == "signed-out" -> Standing.SignedOut
+            boot.state == "closed" -> Standing.Closed
             boot.state == "ready" && boot.profile != null -> Standing.In
             else -> Standing.NoPerson
         }
+        boot.locks?.let(::locksAre)
         when (stands.value) {
             Standing.In -> {
                 val who = boot.profile!!.id
                 tuner.person(who) // nothing when it is who it was
-                if (tv.known.person != who) tv.opened = null // whoever gave their PIN has gone
-                tv.knows(tv.known.copy(person = who, kid = boot.profile!!.kind == "kid", pins = boot.profiles.any { it.kind != "kid" && it.hasPin }))
+                tv.knows(tv.known.copy(person = who, kid = boot.profile!!.kind == "kid"))
                 if (client.unkept != null && !unkeptSaid) {
                     unkeptSaid = true
                     tv.notices.say("This box has no room to remember that it was let in. It asks for a code again after the next start.", Notices.Kind.WARN)
                 }
                 boot.screen?.let { tv.settings.meets(client, it.id) }
+                bringsLocks(boot)
                 tv.player.adjust()
                 if (lists.value == null) scope.launch { list(tv.known.list, anew = true) }
             }
             Standing.SignedOut -> {
                 client.forget()
                 tv.settings.leaves()
-                tv.knows(tv.known.copy(person = ""))
+                tv.knows(tv.known.copy(person = "", locked = false, closed = false))
             }
             else -> Unit
         }
@@ -274,6 +294,59 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         }
     }
 
+    // ---- locks ----
+
+    /** What is remembered of it stands before the settings and before the app until the house answers the next time. */
+    private fun locksAre(l: Locks) {
+        tv.knows(tv.known.copy(locked = l.settings && l.pin, closed = l.start && l.pin))
+        openUntil?.cancel()
+        val now = booted.value?.now ?: return
+        // The time of the PIN is over: what is on the screen was read with it, and is read again without.
+        if (l.open && l.until > now) openUntil = scope.launch {
+            delay((l.until - seconds()).seconds + 1.seconds)
+            stale()
+        }
+    }
+
+    /** A PIN was given here. For one thing at a time nothing else on the screen has changed; otherwise all that is locked is open now, and says what is on. */
+    fun unlocked(l: Locks, what: String) {
+        booted.value = booted.value?.copy(locks = l)
+        locksAre(l)
+        if (what == LockDesk.CHANNELS && l.open) stale()
+    }
+
+    /** The settings are left, where a PIN is good only until then. */
+    fun closesSettings() {
+        val l = booted.value?.locks ?: return
+        if (!Door.closesBehind(l, tv.settings.now[All.Locks.channelsOnly])) return
+        booted.value = booted.value?.copy(locks = l.copy(door = false))
+        scope.launch { client.lockAgain(settings = true) }
+    }
+
+    /** Nothing that was read is sure to be true any more: names, numbers, logos and locks are in nearly every answer. */
+    fun stale() {
+        greet()
+        scope.launch { list(tv.known.list, anew = false) }
+        news.tryEmit("all")
+    }
+
+    /** What something is called that a PIN is asked for, as far as this box knows it. */
+    fun nameOf(key: String): String = lists.value?.get(key)?.title ?: tuner.state.value.let { s -> listOfNotNull(s.card, s.shut?.card, s.trouble?.resume).firstOrNull { it.key == key }?.title }.orEmpty()
+
+    /** An older version of this app kept the lock on the settings on the box itself, where whoever clears its storage takes it off. It is the house's from now on. */
+    private fun bringsLocks(boot: Boot) {
+        val had = tv.settings.now.entries["lock.settings"] ?: return
+        val l = boot.locks ?: return
+        if (boot.profile?.kind == "kid" || !l.pin) return
+        val minutes = (tv.settings.now.entries["lock.open"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it in setOf(-1, 10, 30, 60, 120) } ?: 0
+        val screen = boot.screen?.id ?: return
+        scope.launch {
+            if (had.toString() == "true" && !l.settings && client.saveLocks(screen, LockRules(minutes, l.start, settings = true)) is Failed) return@launch
+            tv.settings.change { tallylamp.core.settings.Settings(it.entries - setOf("lock.settings", "lock.open", "lock.things")) }
+            greet()
+        }
+    }
+
     // ---- the list the arrows go through ----
 
     /** Up and Down go through this list of the guide from now on, also after the app was closed: the group a channel was picked from. */
@@ -290,7 +363,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     }
 
     /** As the guide shows that list (Settings, Channels): Up is the row above. */
-    private fun sortOf(scope: String) = tv.settings.now[All.Channels.order, scope].let { if (it == Order.NUMBER) "" else it.id }
+    private fun sortOf(scope: String) = tv.settings.now.sortOf(scope)
+    private fun favsOf(scope: String) = tv.settings.now.favsOf(scope)
     private var sorted = ""
 
     private suspend fun list(name: String, anew: Boolean) {
@@ -298,14 +372,14 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         // Whoever has favorites goes through those. A new person has none, and goes through the lineup of the house.
         for (it in if (name.isEmpty()) listOf("fav", "mine") else listOf(name)) {
             val sort = sortOf(it)
-            val answer = client.guideSync(it, hours = 6, sort = sort, since = had?.tag.orEmpty())
+            val answer = client.guideSync(it, hours = 6, sort = sort, favs = favsOf(it), since = had?.tag.orEmpty())
             val made = when {
                 answer is Good -> answer.value?.takeIf { copy -> copy.channels.isNotEmpty() }?.let { copy -> Lineup(copy, ::seconds) }
                 (answer as? Failed.Refused)?.code == "too_large" -> part(it, sort, at() ?: "")
                 else -> null
             } ?: continue
             if (name != tv.known.list) continue
-            sorted = sort
+            sorted = sort + favsOf(it)
             lists.value = made
             tuner.ring = made
             return
@@ -324,11 +398,11 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     /** Of a list of thousands, which the house does not give as a whole: the channels around this one. */
     private suspend fun part(scope: String, sort: String, key: String): Lineup? {
-        val place = if (key.isEmpty()) null else client.place(scope, channel = key, sort = sort)
+        val place = if (key.isEmpty()) null else client.place(scope, channel = key, sort = sort, favs = favsOf(scope))
         if (place is Failed && (place as? Failed.Refused)?.status != 404) return null.also { Log.i(TAG, "where a channel is in $scope: ${place.code}") }
         // A channel that is not in this list has no neighbours in it. The list begins at its beginning then.
-        val total = (place as? Good)?.value?.total ?: (client.guide(scope, 0, 1, hours = 1.0, sort = sort) as? Good)?.value?.total ?: return null
-        val parts = around((place as? Good)?.value?.index ?: 0, AROUND, total).flatMap { (from, n) -> (from until from + n step AT_ONCE).map { it to minOf(AT_ONCE, from + n - it) } }.map { (from, n) -> (client.guide(scope, from, n, hours = 3.0, sort = sort) as? Good)?.value ?: return null.also { Log.i(TAG, "a part of $scope did not come") } }
+        val total = (place as? Good)?.value?.total ?: (client.guide(scope, 0, 1, hours = 1.0, sort = sort, favs = favsOf(scope)) as? Good)?.value?.total ?: return null
+        val parts = around((place as? Good)?.value?.index ?: 0, AROUND, total).flatMap { (from, n) -> (from until from + n step AT_ONCE).map { it to minOf(AT_ONCE, from + n - it) } }.map { (from, n) -> (client.guide(scope, from, n, hours = 3.0, sort = sort, favs = favsOf(scope)) as? Good)?.value ?: return null.also { Log.i(TAG, "a part of $scope did not come") } }
         return if (parts.all { it.channels.isEmpty() }) null else Lineup.partOf(scope, parts, ::seconds)
     }
 
@@ -337,7 +411,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         while (true) {
             val had = lists.value ?: return
             if (!had.ends(key, NEAR_THE_END)) return
-            val made = part(had.scope, sorted, key)
+            val made = part(had.scope, sortOf(had.scope), key)
             if (lists.value !== had) return
             if (made == null) { // nobody answered: asked again, until they are somewhere else
                 delay(2.seconds)
@@ -351,6 +425,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     }
 
     private companion object {
+        /** What the house may say has changed, and what each page listens for by itself (Changed.what). */
+        val KNOWN = setOf(
+            "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden", "recordings", "series", "prefs", "lists", "history", "profiles", "screens", "guides", "channels", "locks", "config",
+            "taste", "all",
+        )
+
         /** Channels on each side of somebody, in a list of thousands. A key that is held passes twenty a second. */
         const val AROUND = 150
         const val NEAR_THE_END = 80
@@ -381,10 +461,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             }
             is HouseEvent.Changes -> when (val what = e.changed.what) {
                 "config" -> tv.settings.again()
-                "prefs", "profiles", "screens" -> {
+                "prefs", "screens" -> {
                     greet()
                     news.tryEmit(what)
                 }
+                // Another name, number or lock, or another person: hardly an answer has none of that in it. So does a word this app does not know.
+                "channels", "locks", "profiles", !in KNOWN -> stale()
                 else -> {
                     if (what in setOf("favorites", "lists", "hidden", "all")) scope.launch { list(tv.known.list, anew = false) }
                     news.tryEmit(what)

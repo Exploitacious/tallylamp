@@ -54,11 +54,10 @@ class DoorTest {
     }
 
     @Test
-    fun `nobody locks what nobody could open`() {
-        assertTrue(Door.mayLock(sam, locks()))
-        assertTrue("another grown-up here has a PIN", Door.mayLock(ada, locks()))
-        assertFalse(Door.mayLock(ada, locks(pin = false)))
-        assertFalse(Door.mayLock(mila, locks()))
-        assertFalse(Door.mayLock(null, null))
+    fun `nobody locks themselves out`() {
+        assertTrue(Door.mayLock(sam))
+        assertFalse(Door.mayLock(ada))
+        assertFalse(Door.mayLock(mila))
+        assertFalse(Door.mayLock(null))
     }
 }

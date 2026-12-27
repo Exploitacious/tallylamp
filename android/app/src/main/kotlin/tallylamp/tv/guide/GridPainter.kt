@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,10 @@ import tallylamp.tv.look.Look
 /** Channels that can be ticked, and which are. */
 interface Ticks {
     fun on(channel: ChannelRow): Boolean
+    fun turn(c: ChannelRow)
+    fun all(to: Boolean)
+    fun invert()
+    val count: Int
 }
 
 /** What the grid shows beside its programs: read while drawing, so a change of it is drawn by itself. */
@@ -85,6 +90,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     private val clock = Glyph(Icon.CLOCK, markSize)
     private val bell = Glyph(Icon.BELL_ON, 12.dp.toPx())
     private val check = Glyph(Icon.CHECK, 11.dp.toPx())
+    private val lock = Glyph(Icon.LOCK, 12.dp.toPx())
     private val ring = Stroke(1.6.dp.toPx())
     private val outline = Stroke(look.space.ring.toPx())
     private val plates = Plates(look, texts, logos, this, if (s[All.Guide.rows] > 7) 44.dp else 44.dp * (look.type.cell.fontSize.value / 13.5f), 4.dp) // larger with larger words, where the rows are high enough
@@ -118,13 +124,20 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         rowHeight = grid.viewport.rowPixels
         hours(grid, now)
         clipRect(0f, rulerHeight, size.width, size.height) {
-            for (i in 0 until f.rowCount) channel(f.rows[i], facts, f.rows[i].y + rulerHeight, grid, fast)
+            for (i in 0 until f.rowCount) if (facts.carried != f.rows[i].index) channel(f.rows[i], facts, f.rows[i].y + rulerHeight, grid, fast)
         }
         clipRect(channels, rulerHeight, size.width, size.height) {
             for (i in 0 until f.cellCount) back(f.cells[i], f.rows[f.cells[i].row - f.rows[0].index], facts, now)
             val foot = if (f.rowCount == 0) 0f else minOf(size.height - rulerHeight, f.rows[f.rowCount - 1].y + rowHeight - gap) // no further than there are channels
             if (whole && !f.nowX.isNaN()) drawRect(tones.lamp, Offset(channels + f.nowX - line / 2, rulerHeight), Size(line, foot), alpha = 0.85f)
             for (i in 0 until f.cellCount) words(f.cells[i], f.rows[f.cells[i].row - f.rows[0].index], facts, now)
+        }
+        // The row somebody carries lies over the others: a little larger, with a shadow under it.
+        for (i in 0 until f.rowCount) if (facts.carried == f.rows[i].index) {
+            val y = f.rows[i].y + rulerHeight
+            val h = rowHeight - gap
+            for (n in 1..4) drawRoundRect(androidx.compose.ui.graphics.Color.Black, Offset(-n * line, y - n * line / 2 + 2 * line), Size(channels + 2 * n * line, h + n * line), round, alpha = 0.10f)
+            scale(1.04f, Offset(channels / 2, y + h / 2)) { channel(f.rows[i], facts, y, grid, fast) }
         }
     }
 
@@ -288,7 +301,11 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         val lit = c.focused && !facts.away
         val p = c.program
         if (p == null) {
-            if (c.kind == CellKind.NO_LISTINGS) words(texts.get(NONE, title, "No listings", 300), x + pad, y, h, if (lit) tones.onFocus else tones.ink3)
+            if (row.channel?.shut == true) {
+                val ink = if (lit) tones.onFocus else tones.ink3
+                with(lock) { at(x + pad, y + (h - size) / 2, ink) }
+                words(texts.get(SHUT, title, "Locked", 300), x + pad + lock.size + 6.dp.toPx(), y, h, ink)
+            } else if (c.kind == CellKind.NO_LISTINGS) words(texts.get(NONE, title, "No listings", 300), x + pad, y, h, if (lit) tones.onFocus else tones.ink3)
             return
         }
         val ink = if (lit) tones.onFocus else if (faded(c)) tones.ink3 else tones.ink1
@@ -349,5 +366,6 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         const val HEAD = "head"
         const val DAY = "day"
         const val NONE = "none"
+        const val SHUT = "shut"
     }
 }

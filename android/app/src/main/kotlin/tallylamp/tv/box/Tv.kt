@@ -44,6 +44,7 @@ import tallylamp.player.TvPlayer
 import tallylamp.tv.frame.CornerDesk
 import tallylamp.tv.frame.KeyDesk
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.locks.LockDesk
 import tallylamp.tv.kit.Sheets
 import tallylamp.tv.play.BoxPlayer
 import tallylamp.tv.play.Modes
@@ -73,6 +74,9 @@ class Tv(val app: Application) {
     val notices = Notices(scope)
     val player = BoxPlayer(scope, { hub.value?.client?.media(it)?.toString() ?: it }, { settings.now }, { hub.value?.prefs })
     val keys = KeyDesk(this)
+
+    /** Whatever waits for a PIN. */
+    val locks = LockDesk(this)
 
     private val hubs = MutableStateFlow<Hub?>(null)
     val hub: StateFlow<Hub?> = hubs.asStateFlow()
@@ -153,7 +157,7 @@ class Tv(val app: Application) {
         return Hub(this, address).also {
             hubs.value = it
             goes(pages)
-            if (isShown) it.wakes()
+            if (isShown) it.wakes(begins = false)
         }
     }
 
@@ -161,8 +165,16 @@ class Tv(val app: Application) {
     internal fun stands(it: Standing) {
         when (it) {
             Standing.SignedOut, Standing.NotSetUp -> gate(Page.Pairing)
+            Standing.Closed -> gate(Page.Closed)
             Standing.NoPerson -> gate(Page.People)
-            Standing.In -> if (pages.top.gate && !asksWho) begins()
+            Standing.In -> when {
+                // Both were chosen: first the PIN, and then who it is.
+                pages.top == Page.Closed && settings.now[All.Locks.ask] -> {
+                    goes(Pages(Page.People))
+                    asksWho = true
+                }
+                pages.top.gate && !asksWho -> begins()
+            }
             Standing.Asking, Standing.TooOld -> Unit
         }
     }
@@ -171,7 +183,7 @@ class Tv(val app: Application) {
         asksWho = false
         if (pages.top == page) return
         sheets.clear()
-        goes(if (page == Page.People) Pages(page) else pages.open(page))
+        goes(if (page == Page.Pairing) pages.open(page) else Pages(page))
     }
 
     /** Where they are from now on. While they are asked who they are, a phone can put nothing on here: it would be on behind the question. */
@@ -218,7 +230,7 @@ class Tv(val app: Application) {
         val left = files.left.takeIf { !began }?.read() ?: leftAt
         began = true
         val title = hub?.tuner?.state?.value?.left?.let { it.kind !in CHANNELS } == true
-        val start = Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title)
+        val start = Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title, known.closed)
         asksWho = start.pages.top == Page.People && known.person.isNotEmpty()
         // Somebody was reminded over another app and said yes, or this TV may do that by itself. Whoever has to say first who they are gets it after that.
         val on = came?.on
@@ -227,7 +239,7 @@ class Tv(val app: Application) {
         waits = on.takeIf { gate && attended }
         if (to != pages) sheets.clear()
         goes(to)
-        hub?.wakes()
+        hub?.wakes(begins = Start.begins(settings.now, left, BoxClock.now, boots()))
         // Whatever comes on now or in an hour: it ends when the app is left.
         hub?.tuner?.inFront(attended)
         updates.inFront()
@@ -261,9 +273,6 @@ class Tv(val app: Application) {
     /** What somebody wanted to watch, for when they have said who they are. */
     private var waits: Card? = null
 
-    /** A PIN has opened the settings here. Null since the app started, and when somebody else is there: then it is asked for again. */
-    var opened: Door.Opened? = null
-
     private var began = false
     private var leftAt: LeftAt? = null
 
@@ -281,6 +290,7 @@ class Tv(val app: Application) {
     fun hidden(by: Any) {
         if (window !== by) return
         window = null
+        locks.leaves()
         notices.finish() // what somebody took away is gone: nobody can press Undo any more
         leftAt = LeftAt(pages, BoxClock.now, boots()).also(files.left::write)
         val tuner = hub.value?.tuner

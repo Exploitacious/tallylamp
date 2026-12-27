@@ -307,7 +307,6 @@ private fun <T : Any> ScreenLine(of: Setting<T>, s: Settings, desk: Desk) {
 /** Some need the box to allow something first; without that they would be switches that do nothing. */
 private fun turnsOn(tv: Tv, it: Setting<Boolean>) = when (it) {
     All.ThisTv.boot, All.ThisTv.wake, All.Recordings.wake -> allowed(tv, it) { tv.settings.choose(it, true) }
-    All.Locks.settings, All.Locks.ask -> locks(tv, it)
     else -> tv.settings.choose(it, true)
 }
 

@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import tallylamp.tv.kit.each
 import tallylamp.core.browse.ChannelNow
 import tallylamp.core.browse.Do
@@ -32,6 +33,7 @@ import tallylamp.core.guide.PROVIDER_GROUP
 import tallylamp.core.guide.Program
 import tallylamp.core.guide.RECENT
 import tallylamp.core.guide.facts
+import tallylamp.core.guide.ownOrder
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -45,9 +47,19 @@ import tallylamp.core.wire.Card
 import tallylamp.core.wire.ChannelDetail
 import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
+import tallylamp.core.wire.ScopeChoice
 import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.iconOf
+import tallylamp.tv.change.Changes
+import tallylamp.tv.change.GroupsBySheet
+import tallylamp.tv.change.LogoSheet
+import tallylamp.tv.change.NewGroupSheet
+import tallylamp.tv.change.NumberSheet
+import tallylamp.tv.change.RenameGroupSheet
+import tallylamp.tv.change.RenameSheet
+import tallylamp.tv.change.ShiftGroupSheet
+import tallylamp.tv.change.ShiftSheet
 import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
@@ -93,7 +105,8 @@ internal fun Where.entriesOf(c: ChannelRow, p: Program, d: ProgramDetail?, m: Ma
 
 private fun Where.entriesOf(c: ChannelRow, m: Marked): List<Entry> {
     val s = tv.settings.now
-    return Menus.channel(ChannelNow(m.star(c.card().copy(fav = c.favorite)), c.catchupDays > 0, s[All.ThisTv.opens] == Opens.CHANNEL && s[All.ThisTv.channel] == c.key, group?.id == "hidden"), may)
+    return Menus.channel(ChannelNow(m.star(c.card().copy(fav = c.favorite)), c.catchupDays > 0, s[All.ThisTv.opens] == Opens.CHANNEL && s[All.ThisTv.channel] == c.key, group?.id == "hidden",
+        locked = c.lock.isNotEmpty(), moves = group?.let { ownOrder(it.id) && it.id != RECENT || s[All.Channels.order, it.id] == Order.HAND } == true, number = c.number), may)
 }
 
 /** Does it. What asks for more lies over the menu, and everything else closes it first. */
@@ -110,6 +123,12 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.IN_GUIDE -> closing { goTo(c.key, p!!.start) }
         Do.ABOUT -> sheet("about") { ProgramSheet(this, c, p) }
         Do.STAR -> closing { tv.hub.value?.star(c.card()) }
+        Do.NAME -> sheet("name") { RenameSheet(this, c) }
+        Do.NUMBER -> sheet("number") { NumberSheet(this, c) }
+        Do.LOGO -> sheet("logo") { LogoSheet(this, c) }
+        Do.SHIFT -> sheet("shift") { ShiftSheet(this, c) }
+        Do.LOCK -> closing { Changes(this).lock(c, !e.on) }
+        Do.MOVE -> closing { inGuide { order(carry = true) } }
         Do.PROGRAMS -> closing { programs(c) }
         Do.LISTS -> sheet("lists") { ListsSheet(this, c) }
         Do.VERSIONS -> sheet("versions") { VersionsSheet(this, c) }
@@ -138,26 +157,39 @@ private class Doing(val id: String, val label: String, val icon: Icon, val note:
 @Composable
 private fun Doings(all: List<Doing>, first: Boolean = false) = all.forEachIndexed { i, e -> ListRow(e.label, e.does, Modifier.focusName(e.id, begins = first && i == 0), e.note, icon = e.icon) }
 
-/** What can be changed about the list somebody is in. [here]: from the column of groups, where it can be moved among the others. */
+/**
+ * What can be changed about the list somebody is in. [here]: from the column of groups. First what it is called and how it is sorted, then what is locked and hidden, then the groups themselves, and last what goes
+ * through many of its channels.
+ */
 private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buildList {
     val desk = at as? GuideDesk
-    if (g.id != "fav" && !g.id.startsWith(OWN_LIST) && g.id != RECENT) {
+    val grown = at.room.grownUp
+    val own = g.id.startsWith(OWN_LIST)
+    val personal = g.id in setOf("fav", RECENT, "hidden", "other-languages")
+    val open = desk == null || desk.group.id == g.id
+    if (own || grown && !personal) add(Doing("rename", if (own) "Rename this list" else "Rename this group", Icon.EDIT, if (g.was.isNotEmpty()) "It came as ${g.was}" else "") { at.sheet("name") { RenameGroupSheet(at, g) } })
+    if (!ownOrder(g.id) && g.id != "hidden") {
         val by = at.tv.settings.now[All.Channels.order, g.id]
         add(Doing("sort", "Sort the channels", Icon.SORT, by.label) { at.sheet("sort") { SortSheet(at, g) } })
     }
-    val open = desk == null || desk.group.id == g.id
-    if (open && (g.id == "fav" || g.id.startsWith(OWN_LIST))) add(Doing("order", "Put them in order", Icon.GRIP) { at.closing { at.inGuide { order(carry = !here) } } })
-    if (open && g.id != "fav" && g.id != "hidden") add(Doing("tick", "Choose favorites", Icon.STAR) { at.closing { at.inGuide { tickFavorites() } } })
-    if (open && g.id != "fav" && g.id != "hidden" && g.id != RECENT && !g.id.startsWith(OWN_LIST)) add(Doing("shown", "Choose which channels are shown", Icon.CHECK) { at.closing { at.inGuide { tickShown() } } })
-    if (open && g.id != "hidden") add(Doing("into", "Put many in a list", Icon.PLUS) { at.sheet("into") { IntoListSheet(at) } })
+    if (open && (g.id == "fav" || own)) add(Doing("order", "Put them in order", Icon.GRIP) { at.closing { at.inGuide { order(carry = !here) } } })
+    if (grown && !personal) {
+        add(Doing("shift", "Time offset", Icon.CLOCK, "When its programs are listed too early or too late") { at.sheet("shift") { ShiftGroupSheet(at, g) } })
+        val locked = g.lock.isNotEmpty()
+        if (!own) add(Doing("lock", if (locked) "Take the lock off this group" else "Lock this group", Icon.LOCK, if (locked) "" else "Everything in it asks for a PIN") { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
+    }
+    if (own) add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name) } })
+    else if (g.kind == "house" && grown) add(Doing("remove", "Delete this group", Icon.TRASH, "For everybody here") { at.closing { Changes(at).removeGroup(g) } })
+    if (!own && g.id != "hidden") add(Doing("hide-group", "Hide this group", Icon.CLOSE, if (g.id.startsWith(PROVIDER_GROUP)) "" else "On this TV") { at.closing { at.deeds.hideGroup(g) } })
     if (here && desk != null) add(Doing("move", "Move this group", Icon.GRIP) { at.closing { desk.carry(g.id) } })
-    if (g.id.startsWith(OWN_LIST)) {
-        add(Doing("rename", "Rename this list", Icon.EDIT) { at.sheet("name") { NameSheet("Rename ${g.name}", g.name) { name -> at.closing { at.deeds.renameList(g.id, name) } } } })
-        add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name) } })
-    } else if (g.id != "hidden") add(Doing("hide-group", "Hide this group", Icon.CLOSE, if (g.id.startsWith(PROVIDER_GROUP)) "" else "On this TV") { at.closing { at.deeds.hideGroup(g) } })
-    if (at.room.grownUp && !here) add(Doing("guides", "Program guides of the house", Icon.GUIDE) { at.sheet("guides") { GuidesSheet(at) } })
-    add(Doing("groups", "Choose which groups are shown", Icon.CHANNELS) { at.sheet("groups") { GroupsSheet(at) } })
-    add(Doing("new-list", "New list", Icon.PLUS) { at.sheet("name") { NameSheet("Name of the new list", "") { name -> at.closing { at.deeds.newList(name, emptyList()) } } } })
+    add(Doing("by", "Order of the groups", Icon.CHANNELS) { at.sheet("by") { GroupsBySheet(at, g.takeIf { here }) } })
+    add(Doing("new-list", "New group", Icon.PLUS) { at.sheet("new-group") { NewGroupSheet(at, emptyList()) } })
+    add(Doing("groups", "Choose which groups are shown", Icon.CHECK) { at.sheet("groups") { GroupsSheet(at) } })
+    if (open && g.id != "fav" && g.id != "hidden") add(Doing("tick", "Choose favorites", Icon.STAR) { at.closing { at.inGuide { tickFavorites() } } })
+    if (open && g.id != "fav" && g.id != "hidden" && g.id != RECENT && !own) add(Doing("shown", "Choose which channels are shown", Icon.CHECK) { at.closing { at.inGuide { tickShown() } } })
+    if (open && g.id != "hidden") add(Doing("into", "Put many in a list", Icon.PLUS) { at.sheet("into") { IntoListSheet(at) } })
+    if (open && grown && g.id != RECENT) add(Doing("many", "Change many at once", Icon.EDIT, "Lock, hide, move their programs, put them in a group") { at.closing { at.inGuide { mark() } } })
+    if (grown && !here) add(Doing("guides", "Program guides of the house", Icon.GUIDE) { at.sheet("guides") { GuidesSheet(at) } })
 }
 
 /**
@@ -169,7 +201,7 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
     val d = detailOf(at, c, p)
     val m = at.marked()
     val words = at.room.words
-    SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else "No listings") {
+    SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else if (c.shut) "Locked" else "No listings") {
         // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
         val first = remember(d) { if (p != null) at.entriesOf(c, p, d, m) else listOf(Entry(Do.PLAY, "Watch"), Entry(Do.RECORD, "Record")).filter { it.does != Do.RECORD || at.room.grownUp } }
         Entries(first, begins = true) { at.does(it, c, p, d) }
@@ -239,19 +271,40 @@ fun ProgramsSheet(at: Where, c: ChannelRow) {
     }
 }
 
-/** How a group is sorted: this one by itself, or as all the others are. */
+/** How a group is sorted: this one by itself, or as all the others are. Favorites stand among the others, in front of them, or alone. */
 @Composable
 fun SortSheet(at: Where, g: Scope) {
     val settings by at.tv.settings.state.collectAsState()
+    val prefs = at.room.hub.boot.collectAsState().value?.prefs
     val own = settings.apart(All.Channels.order, g.id)
     val now = settings[All.Channels.order, g.id]
+    fun choose(o: Order) {
+        if (o == Order.HAND) return at.closing { at.inGuide { order(carry = true) } }
+        at.tv.settings.choose(All.Channels.order, o, g.id)
+        // The house has an order for this list too, for screens that ask without one. What is chosen here must not lose against that.
+        if (g.sort.isNotEmpty() && g.sort != o.id) at.room.scope.launch { at.room.hub.client.sortScope(g.id, ScopeChoice(sort = "")) }
+    }
     SideSheet("Sort the channels", g.name) {
-        for (o in Order.entries) ListRow(o.label, { at.tv.settings.choose(All.Channels.order, o, g.id) }, Modifier.focusName("order/${o.id}", begins = o == now), chosen = o == now)
-        MenuPart("All groups")
-        ListRow(
-            "Sort all of them like this", { at.tv.settings.change { s -> s.without(All.Channels.order).with(All.Channels.order, now) } }, Modifier.focusName("order/all"),
-            if (own == null) "This one goes with the rest: ${settings[All.Channels.order].label.lowercase()}" else "The rest: ${settings[All.Channels.order].label.lowercase()}", subLines = 2,
+        for (o in Order.entries) ListRow(
+            o.label, { choose(o) }, Modifier.focusName("order/${o.id}", begins = o == now), if (o == Order.HAND) if (now == o) "OK goes on with it" else "Picks up the channel you are on" else "", chosen = o == now,
         )
+        if (now == Order.WATCHED && prefs != null) ListRow("Start counting anew", {
+            val was = prefs.watchedFrom
+            at.room.hub.prefer { it.copy(watchedFrom = at.room.clock.now()) }
+            at.tv.notices.undo("What was watched until now does not count any more.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {})
+        }, Modifier.focusName("order/anew"), icon = Icon.RESTART)
+        if (g.id != "all" || at.room.grownUp) {
+            MenuPart("Favorites")
+            SwitchRow("In front", settings[All.Channels.favoritesFirst, g.id], { at.tv.settings.choose(All.Channels.favoritesFirst, it, g.id) }, Modifier.focusName("favs/first"))
+            SwitchRow("Only those", settings[All.Channels.favoritesOnly, g.id], { at.tv.settings.choose(All.Channels.favoritesOnly, it, g.id) }, Modifier.focusName("favs/only"))
+        }
+        if (now != Order.HAND) {
+            MenuPart("All groups")
+            ListRow(
+                "Sort all of them like this", { at.tv.settings.change { s -> s.without(All.Channels.order).with(All.Channels.order, now) } }, Modifier.focusName("order/all"),
+                if (own == null) "This one goes with the rest: ${settings[All.Channels.order].label.lowercase()}" else "The rest: ${settings[All.Channels.order].label.lowercase()}", subLines = 2,
+            )
+        }
     }
 }
 
@@ -267,6 +320,7 @@ fun GroupsSheet(at: Where) {
     SideSheet("Groups that are shown") {
         ListRow("Show all", { at.tv.settings.choose(All.Channels.groupsOff, emptyList()); hidden.forEach { (id, name) -> at.deeds.showGroup(id, name) } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
         ListRow("Hide all but favorites", { at.tv.settings.choose(All.Channels.groupsOff, every.map { it.id } - "fav") }, Modifier.focusName("none"), icon = Icon.CLOSE)
+        if (at.room.grownUp && at.room.scopes.any { it.adult }) SwitchRow("Groups for adults", settings[All.Channels.adult], { at.tv.settings.choose(All.Channels.adult, it) }, Modifier.focusName("adult"), "Out of sight until this is on")
         for (g in every) {
             val on = g.id !in off
             SwitchRow(g.name, on, { if (it) at.deeds.showGroup(g.id, g.name) else at.tv.settings.choose(All.Channels.groupsOff, off + g.id) }, Modifier.focusName("group/${g.id}"))

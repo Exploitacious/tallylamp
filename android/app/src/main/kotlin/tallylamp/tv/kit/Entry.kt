@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -113,7 +114,7 @@ fun Entry(
  * Four to eight digits, by a pad for the arrows or by the digits of a remote that has them. What was typed is not shown, only how much. [wrong] says that the last one was not it.
  */
 @Composable
-fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boolean = false) {
+fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boolean = false, /** What a PIN does here. */ sub: String = "") {
     var pin by remember(wrong, title) { mutableStateOf("") }
     val keys = LocalContext.current.tv.keys
     DisposableEffect(keys) {
@@ -150,7 +151,10 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
         },
         Arrangement.spacedBy(space.s16), Alignment.CenterHorizontally,
     ) {
-        Words(title, style = look.type.head)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Words(title, Modifier.widthIn(max = 420.dp), look.type.head, lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+            if (sub.isNotEmpty()) Words(sub, Modifier.padding(top = space.s4), look.type.small, look.tones.ink2)
+        }
         Row(Modifier.height(16.dp).semantics { contentDescription = "${pin.length} digits" }, Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
             for (i in 0 until maxOf(4, pin.length)) Box(Modifier.size(12.dp).background(if (i < pin.length) look.tones.focus else look.tones.glass3, CircleShape))
         }

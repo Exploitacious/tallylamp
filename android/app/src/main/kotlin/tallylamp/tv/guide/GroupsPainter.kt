@@ -26,6 +26,8 @@ class GroupsPainter(look: Look, density: Density, private val texts: Texts, priv
     private val icons = mapOf("fav" to Icon.STAR_ON, "recent" to Icon.CLOCK, "mine" to Icon.TV, "local" to Icon.PIN, "all" to Icon.CHANNELS, "other-languages" to Icon.GLOBE, "hidden" to Icon.CLOSE, "loop" to Icon.LOOP, "team" to Icon.EVENTS).mapValues { Glyph(it.value, 14.dp.toPx()) }
     private val country = Glyph(Icon.GLOBE, 14.dp.toPx())
     private val own = Glyph(Icon.LIBRARY, 14.dp.toPx())
+    private val house = Glyph(Icon.HOUSE, 14.dp.toPx())
+    private val lock = Glyph(Icon.LOCK, 12.dp.toPx())
 
     /** At least this, and as much more as it takes for whole rows alone. */
     private val least = 35.dp.toPx()
@@ -53,7 +55,7 @@ class GroupsPainter(look: Look, density: Density, private val texts: Texts, priv
         return more || texts.owes
     }
 
-    private fun icon(s: Scope): Glyph? = icons[s.id] ?: if (s.kind == "country") country else if (s.id.startsWith(OWN_LIST)) own else null
+    private fun icon(s: Scope): Glyph? = icons[s.id] ?: if (s.kind == "country") country else if (s.id.startsWith(OWN_LIST)) own else if (s.kind == "house") house else null
 
     private fun DrawScope.row(s: Scope, y: Float, on: Boolean, here: Boolean, open: Boolean, carried: Boolean) {
         val edge = 8.dp.toPx()
@@ -77,6 +79,11 @@ class GroupsPainter(look: Look, density: Density, private val texts: Texts, priv
             end -= it.size.width
             words(it, end, y, h, quiet)
             end -= 8.dp.toPx()
+        }
+        if (s.lock.isNotEmpty()) {
+            end -= lock.size
+            with(lock) { at(end, middle - size / 2, quiet) }
+            end -= 6.dp.toPx()
         }
         val at = 38.dp.toPx()
         words(texts.get(s, name, s.name, (end - at).toInt()), at, y, h, ink)

@@ -33,6 +33,7 @@ class ChannelsPainter(look: Look, private val s: Settings, density: Density, pri
     private val ring = Stroke(1.6.dp.toPx())
     private val star = Glyph(Icon.STAR_ON, 12.dp.toPx())
     private val archive = Glyph(Icon.CLOCK, 12.dp.toPx())
+    private val lock = Glyph(Icon.LOCK, 11.dp.toPx())
     private val plates = Plates(look, texts, logos, this, 52.dp, 5.dp)
     private val about = if (s[All.Banner.listPlot]) 96.dp.toPx() else 0f
     private val cell = Cell()
@@ -107,7 +108,10 @@ class ChannelsPainter(look: Look, private val s: Settings, density: Density, pri
         val wide = (size.width - 2.5f * edge - x).toInt()
         words(texts.get(c, name, c.name, (end - x).toInt()), x, y + 5.dp.toPx(), 20.dp.toPx(), ink)
         if (p == null) {
-            if (cell.kind != CellKind.LOADING) words(texts.get(c, on, "No listings", wide), x, y + 25.dp.toPx(), 16.dp.toPx(), quiet)
+            if (c.shut) {
+                with(lock) { at(x, y + 27.dp.toPx(), quiet) }
+                words(texts.get(c, on, "Locked", wide), x + lock.size + 5.dp.toPx(), y + 25.dp.toPx(), 16.dp.toPx(), quiet)
+            } else if (cell.kind != CellKind.LOADING) words(texts.get(c, on, "No listings", wide), x, y + 25.dp.toPx(), 16.dp.toPx(), quiet)
             return
         }
         words(texts.get(p, on, p.title, wide), x, y + 25.dp.toPx(), 16.dp.toPx(), quiet)

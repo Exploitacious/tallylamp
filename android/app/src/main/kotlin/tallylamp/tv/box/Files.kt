@@ -81,9 +81,10 @@ data class Known(
     val person: String = "",
     /** The list the arrows go through, of each person: a scope of the guide. */
     val lists: Map<String, String> = emptyMap(),
-    /** The person is a child, and somebody who lives here has a PIN: what the house said last, for as long as it has not answered. */
+    /** The person is a child, the settings were locked here, and the app asked for a PIN before it opened: what the house said last, for as long as it has not answered. */
     val kid: Boolean = false,
-    val pins: Boolean = false,
+    val locked: Boolean = false,
+    val closed: Boolean = false,
     /** How often each hint was shown. */
     val hints: Map<String, Int> = emptyMap(),
     /** The version of an update that somebody has put off. */

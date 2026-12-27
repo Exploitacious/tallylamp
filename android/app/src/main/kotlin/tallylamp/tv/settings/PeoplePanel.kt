@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +49,7 @@ import tallylamp.tv.kit.PinPad
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.locks.LockDesk
 import tallylamp.tv.look.look
 
 /** Who watches here, and what asks for a PIN on this TV. */
@@ -68,32 +71,7 @@ internal fun people(s: Settings, desk: Desk): List<Line> {
         add(Line.Does("person/other", "Somebody else is watching", icon = Icon.PEOPLE) { tv.open(Page.People) })
         if (grown) add(Line.Does("person/new", "Add a person", about = "A grown-up, or a child who sees only what is for children.", icon = Icon.PLUS) { tv.sheets.show("new") { NewPerson() } })
         add(Line.Head("Locks on this TV"))
-        if (grown) addAll(linesOf(Group.PEOPLE, s))
-        else add(Line.Says("lock/kid", "A grown-up can lock things here."))
-    }
-}
-
-/** A lock is put on only by somebody who can take it off again. */
-internal fun locks(tv: Tv, it: Setting<Boolean>) {
-    val me = tv.hub.value?.boot?.value?.profile
-    if (it == All.Locks.ask && tv.hub.value?.boot?.value?.profiles.orEmpty().none { p -> p.hasPin }) {
-        // Then it only asks who is there, which is fine and locks nothing.
-        tv.settings.choose(it, true)
-        return
-    }
-    if (it == All.Locks.ask || Door.mayLock(me)) {
-        tv.settings.choose(it, true)
-        return
-    }
-    if (me == null || me.kind == "kid") return asksGrownUp(tv)
-    tv.sheets.show("needs-pin") {
-        QuestionSheet(
-            "You need a PIN first", "Whoever locks something has to be able to open it again.",
-            listOf(Answer("Choose a PIN", primary = true, icon = Icon.LOCK) {
-                tv.sheets.close("needs-pin")
-                newPin(tv, me) { tv.settings.choose(it, true) }
-            }, Answer("Not now") { tv.sheets.close("needs-pin") }),
-        )
+        if (grown) addAll(locksHere(s, desk)) else add(Line.Says("lock/kid", "A grown-up can lock things here."))
     }
 }
 
@@ -106,7 +84,8 @@ internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
     // It is decided as the page opens, and not again while somebody is in it: the time a PIN counts must not run out under their thumb.
     // It is of whoever is here, and not of the page: when somebody else is, or the house says only now who it is, it is asked again.
     var open by remember(boot?.profile?.id) { mutableStateOf(false) }
-    val door = remember(boot?.profile?.id, boot == null, open) { if (open) Door.Open else Door.of(tv.settings.now, boot?.profile, boot?.profiles, tv.opened, BoxClock.now, Door.Knew(tv.known.pins, tv.known.kid)) }
+    val door = remember(boot?.profile?.id, boot == null, open) { if (open) Door.Open else Door.of(boot?.profile, boot?.locks, Door.Knew(tv.known.locked, tv.known.kid)) }
+    DisposableEffect(hub) { onDispose { hub.closesSettings() } }
     when (door) {
         Door.Open -> {
             if (boot != null) SideEffect { open = true }
@@ -119,24 +98,11 @@ internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
             }
             MainRail(Page.Settings())
         }
-        is Door.Pin -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-            var wrong by remember { mutableStateOf("") }
-            var busy by remember { mutableStateOf(false) }
-            PinPad("Settings ask for the PIN of ${door.of.name}", { pin ->
-                busy = true
-                tv.scope.launch {
-                    val no = hub.choose(door.of.id, pin)
-                    busy = false
-                    if (no == null) {
-                        tv.opened = Door.Opened(door.of.id, BoxClock.now)
-                        open = true
-                    } else wrong = no.say
-                }
-            }, wrong, busy)
-        }
+        // The pad stands over the page as it does everywhere, and Back leads to where they came from.
+        Door.Pin -> LaunchedEffect(Unit) { if (tv.locks.opens(LockDesk.SETTINGS, name = "Settings")) open = true else if (tv.pages.top is Page.Settings) tv.back() }
         Door.GrownUp -> Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Empty("Settings are locked on this TV", "A grown-up with a PIN can open them: they say who they are first.", icon = Icon.LOCK, answer = Answer("Who's watching?", icon = Icon.PEOPLE) { tv.open(Page.People) })
+                Empty("Settings are locked on this TV", "A grown-up can open them: they say who they are first.", icon = Icon.LOCK, answer = Answer("Who's watching?", icon = Icon.PEOPLE) { tv.open(Page.People) })
             }
             MainRail(Page.Settings())
         }
@@ -162,7 +128,7 @@ private fun save(tv: Tv, p: Profile, how: ProfileRequest, done: String, then: ()
 private fun Profile.request() = ProfileRequest(name, kind, color, sees = sees)
 
 /** The new one twice, because nobody sees what they typed. */
-private fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show("pin") {
+internal fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show("pin") {
     var first by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf("") }
     BackHandler(first.isNotEmpty()) { first = "" }

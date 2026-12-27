@@ -54,7 +54,6 @@ class SettingsInUseTest {
         val none = Settings()
         assertTrue(All.ThisTv.channel.id !in ids(Group.THIS_TV, none))
         assertTrue(All.ThisTv.channel.id in ids(Group.THIS_TV, none.with(All.ThisTv.opens, Opens.CHANNEL)))
-        assertTrue(All.Locks.open.id !in ids(Group.PEOPLE, none) && All.Locks.open.id in ids(Group.PEOPLE, none.with(All.Locks.settings, true)))
         for (g in Group.entries) assertEquals("$g", emptySet<String>(), ids(g, none).toSet() intersect IDLE)
     }
 }

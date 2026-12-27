@@ -63,8 +63,6 @@ private val NEEDS: Map<String, (Settings) -> Boolean> = mapOf(
     All.Picture.matchAfter.id to { it[All.Picture.matchLive] },
     All.Picture.matchSize.id to { it[All.Picture.matchFilms] || it[All.Picture.matchLive] },
     All.Picture.matchOnly.id to { it[All.Picture.matchFilms] || it[All.Picture.matchLive] },
-    All.Locks.open.id to { it[All.Locks.settings] },
-    All.Locks.channelsOnly.id to { it[All.Locks.settings] && it[All.Locks.open] != 0 },
 )
 
 /** Where a list of this screen's settings begins something new, by the first one under each name. */

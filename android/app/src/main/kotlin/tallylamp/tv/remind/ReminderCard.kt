@@ -67,7 +67,7 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
     val left = (due.until * 1000 - now).coerceAtLeast(0)
     // While it is asked who is watching, it says no more than that there is something: whose it is and what is not for everybody who sits there.
     val quiet = desk.quiet
-    val (title, sub) = if (quiet) "Something you wanted to see begins" to "Say who is watching to find it." else desk.words(due, now / 1000)
+    val (title, sub) = if (quiet) "Something you wanted to see begins" to if (desk.closed) "Give the PIN to find it." else "Say who is watching to find it." else desk.words(due, now / 1000)
     val space = look.space
     Column(Modifier.width(368.dp), Arrangement.spacedBy(space.s12)) {
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {

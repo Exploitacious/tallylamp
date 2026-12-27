@@ -43,8 +43,8 @@ sealed interface Door {
         /** Whether a PIN is good for the settings only until somebody has left them: where it opens one thing at a time, and where the time is for channels alone. */
         fun closesBehind(locks: Locks, channelsOnly: Boolean): Boolean = locks.settings && (locks.minutes == 0 || channelsOnly)
 
-        /** Whether [who] can lock something: whoever does it has to be able to have it opened again, so somebody here needs a PIN. */
-        fun mayLock(who: Profile?, locks: Locks?): Boolean = who != null && who.kind != "kid" && locks?.pin == true
+        /** Whether [who] can open again what they lock: with a PIN of their own. The house takes a lock as soon as any grown-up has one, and then they have to be asked for theirs each time. */
+        fun mayLock(who: Profile?): Boolean = who != null && who.kind != "kid" && who.hasPin
 
         /**
          * Whether a child may change what is chosen here from [was] to [next]: how one channel or one movie looks and sounds is theirs while they watch it, and so is the panel with the facts. What

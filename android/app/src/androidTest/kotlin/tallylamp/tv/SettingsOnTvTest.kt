@@ -301,7 +301,7 @@ class SettingsOnTvTest {
     fun aLockAsksForThePinAndAWrongOneIsWrong() {
         open(Group.PEOPLE)
         h.shot("s-50-people")
-        into("Settings ask for a PIN")
+        into("A PIN for the settings")
         h.ok()
         Hands.sees("You need a PIN first")
         h.shot("s-51-needs-a-pin")
@@ -312,20 +312,32 @@ class SettingsOnTvTest {
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.sees("The same once more")
         Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8, KEYCODE_DPAD_CENTER)
-        Hands.until("the lock is on") { s[All.Locks.settings] && h.hub.boot.value!!.profile!!.hasPin }
+        Hands.until("the lock is on, and the house has it") { h.hub.boot.value!!.let { it.locks!!.settings && it.profile!!.hasPin } }
+        Thread.sleep(1000)
         fresh()
+        Thread.sleep(1000) // it closes behind whoever leaves
         Hands.onMain { tv.open(Page.Settings()) }
-        Hands.sees("Settings ask for the PIN of Sam")
+        Hands.sees("Settings are locked")
         h.shot("s-53-door")
         Hands.press(KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.sees("That PIN isn't right")
         Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8, KEYCODE_DPAD_CENTER)
         Hands.focusOn("This TV")
         fresh()
-        Hands.onMain { tv.settings.choose(All.Locks.open, 30) }
+        Thread.sleep(1000)
+        val screen = h.hub.boot.value!!.screen!!.id
+        fun rules(minutes: Int, settings: Boolean) = kotlinx.coroutines.runBlocking { assertTrue(h.phone.saveLocks(screen, tallylamp.core.wire.LockRules(minutes, false, settings)) is tallylamp.core.house.Good) }
+        rules(30, true)
+        Hands.until("the TV knows") { h.hub.boot.value!!.locks!!.minutes == 30 }
+        Hands.onMain { tv.open(Page.Settings()) }
+        Hands.sees("Settings are locked") // the time begins with the PIN
+        Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8, KEYCODE_DPAD_CENTER)
+        Hands.focusOn("This TV")
+        fresh()
+        Thread.sleep(1000)
         Hands.onMain { tv.open(Page.Settings()) }
         Hands.focusOn("This TV") // for half an hour it counts
-        Hands.onMain { tv.settings.change { Settings() } }
+        rules(0, false)
         kotlinx.coroutines.runBlocking { h.phone.savePerson(h.hub.boot.value!!.profile!!.id, tallylamp.core.wire.ProfileRequest("Sam", "adult", pin = "")) }
     }
 

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.pages.Page
+import tallylamp.core.house.Failed
 import tallylamp.core.tune.Phase
 import tallylamp.core.tune.TunerState
 import tallylamp.core.wire.Card
@@ -39,6 +40,7 @@ import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.Trouble
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.locks.LockedStop
 import tallylamp.tv.look.look
 
 // Why nothing plays, or why it stands still: always in words, never with a picture that has stopped for no reason anybody can see.
@@ -90,6 +92,7 @@ internal fun TroubleOf(s: TunerState) {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val t = s.trouble ?: return
+    if (t.code == Failed.LOCKED) return LockedStop(s)
     val first = t.options.map { o -> Answer(if (t.armed == o.id) o.confirm else o.label) { hub.tuner.choose(o.id) } }
         .ifEmpty { listOfNotNull(t.resume?.let { Answer(if (t.code == "stopped" || t.code == "busy") "Go on" else "Try again", icon = Icon.REFRESH) { hub.tuner.resume() } }) }
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {

@@ -1,0 +1,247 @@
+package tallylamp.tv.change
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import tallylamp.core.guide.ChannelRow
+import tallylamp.core.guide.Program
+import tallylamp.core.guide.Shift
+import tallylamp.core.house.Failed
+import tallylamp.core.house.Good
+import tallylamp.core.house.orNull
+import tallylamp.core.house.programOf
+import tallylamp.core.wire.Card
+import tallylamp.core.wire.ChannelDetail
+import tallylamp.core.wire.ChannelEdit
+import tallylamp.tv.guide.Where
+import tallylamp.tv.kit.Answer
+import tallylamp.tv.kit.Drawing
+import tallylamp.tv.kit.Entry
+import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.Plate
+import tallylamp.tv.kit.Pressable
+import tallylamp.tv.kit.QuestionSheet
+import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.focusName
+import tallylamp.tv.look.look
+import tallylamp.tv.search.earOf
+
+// One small sheet for each thing about a channel, over whatever is there. What it is now stands under what it is to be, and how it came is always one press away.
+
+/** What the house has made of a channel, and how the lists have it. Null until it is here. */
+@Composable
+private fun rememberDetail(at: Where, c: ChannelRow): ChannelDetail? = produceState<ChannelDetail?>(null, c.key) { value = at.room.hub.client.channel(c.key).orNull() }.value
+
+private val ChannelDetail?.changed: ChannelEdit get() = this?.edit ?: ChannelEdit()
+
+/** A name, typed with the box's keyboard or said. [came]: what it was called before anybody changed it, when that is something else. */
+@Composable
+internal fun NameEntry(title: String, before: String, came: String, onDone: (String) -> Unit) {
+    var name by remember { mutableStateOf(before) }
+    val context = LocalContext.current
+    val ear = remember { earOf(context) }
+    var listens by remember { mutableStateOf(false) }
+    var no by remember { mutableStateOf("") }
+    fun done(it: String) {
+        if (it.isNotBlank() && it.trim() != before) onDone(it.trim())
+    }
+    LaunchedEffect(listens) {
+        if (!listens) ear?.stop() else ear?.listen({ no = "Say the name" }, {}, { words, last ->
+            name = words.replaceFirstChar { it.uppercase() }
+            if (last) {
+                listens = false
+                no = ""
+            }
+        }, { why ->
+            no = why
+            listens = false
+        })
+    }
+    SideSheet(title, if (before.isNotEmpty()) "It is called $before now" else "") {
+        Entry(name, { name = it }, { name = it; done(it) }, Modifier.focusName("name", begins = true).padding(bottom = look.space.s4), hint = "OK opens the keyboard", icon = Icon.EDIT)
+        if (no.isNotEmpty()) Words(no, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
+        ListRow("Save", { done(name) }, Modifier.focusName("save"), if (name.isBlank() || name.trim() == before) "" else name.trim(), icon = Icon.CHECK)
+        if (ear != null) ListRow("Say it", { listens = !listens }, Modifier.focusName("say"), icon = Icon.MICROPHONE)
+        if (came.isNotEmpty()) ListRow("As it came", { onDone("") }, Modifier.focusName("came"), came, icon = Icon.RESTART)
+    }
+}
+
+@Composable
+internal fun RenameSheet(at: Where, c: ChannelRow) {
+    val d = rememberDetail(at, c)
+    NameEntry("Rename", c.name, d?.was?.name?.takeIf { it != c.name || d.changed.name.isNotEmpty() }.orEmpty()) { name -> at.closing { Changes(at).rename(c, d.changed, name) } }
+}
+
+/** Digits straight from the remote, or from the pad for one that has none. Whose a number is already is said before it is taken. */
+@Composable
+internal fun NumberSheet(at: Where, c: ChannelRow) {
+    val d = rememberDetail(at, c)
+    var typed by remember { mutableStateOf("") }
+    val n = typed.toIntOrNull() ?: 0
+    val whose by produceState<Card?>(null, n) {
+        value = null
+        if (n <= 0) return@produceState
+        delay(150) // more digits may come
+        value = at.room.hub.client.numbers("$n").orNull()?.firstOrNull { it.number == n && it.key != c.key }
+    }
+    fun digit(it: Char) {
+        if (typed.length < 5) typed = (typed + it).trimStart('0')
+    }
+    fun save() {
+        if (n > 0) at.closing { Changes(at).number(c, d.changed, n) }
+    }
+    SideSheet("Number", if (c.number > 0) "${c.name} has ${c.number} now" else "${c.name} has none now") {
+        Column(Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
+            val it = when (val code = e.nativeKeyEvent.keyCode) {
+                in 7..16 -> '0' + (code - 7)
+                in 144..153 -> '0' + (code - 144)
+                android.view.KeyEvent.KEYCODE_DEL -> '<'
+                else -> return@onPreviewKeyEvent false
+            }
+            if (e.type == KeyEventType.KeyDown) if (it == '<') typed = typed.dropLast(1) else if (e.nativeKeyEvent.repeatCount == 0) digit(it)
+            true
+        }, Arrangement.spacedBy(look.space.s8), Alignment.CenterHorizontally) {
+            Words(typed.ifEmpty { "${c.number}".takeIf { c.number > 0 } ?: "–" }, style = look.type.digits, color = if (typed.isEmpty()) look.tones.ink3 else look.tones.ink1)
+            val it = whose
+            Words(
+                if (it != null) "That is ${it.title} now. It gets another one." else if (n == 0) "Type it with the remote or here." else if (n == c.number) "It has that already." else " ",
+                Modifier.padding(horizontal = look.space.s12), look.type.small, if (it != null) look.tones.warn else look.tones.ink2, lines = 2, align = TextAlign.Center,
+            )
+            for (line in listOf("123", "456", "789", "<0>")) Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8)) {
+                for (k in line) Pressable(
+                    { when (k) { '<' -> typed = typed.dropLast(1); '>' -> save(); else -> digit(k) } }, Modifier.focusName("digit/$k", begins = k == '1'),
+                    says = when (k) { '<' -> "Take one back"; '>' -> "Save"; else -> "$k" }, align = Alignment.Center,
+                ) { focused ->
+                    Box(Modifier.size(72.dp, 38.dp).background(if (focused) look.tones.glass3 else look.tones.glass2, RoundedCornerShape(look.space.control)), Alignment.Center) {
+                        when (k) {
+                            '<' -> Drawing(Icon.BACK, size = 18.dp)
+                            '>' -> Drawing(Icon.CHECK, size = 18.dp, color = if (n > 0) look.tones.ink1 else look.tones.ink3)
+                            else -> Words("$k", style = look.type.head)
+                        }
+                    }
+                }
+            }
+        }
+        val came = d?.was?.number ?: 0
+        if (d != null && d.changed.number > 0) ListRow("As it came", { at.closing { Changes(at).number(c, d.changed, 0) } }, Modifier.focusName("came"), if (came > 0) "$came" else "", icon = Icon.RESTART)
+    }
+}
+
+/** A wall of what the house has under that name, and under any other that is looked for. The one in focus is named above, so that nobody chooses by a small picture alone. */
+@Composable
+internal fun LogoSheet(at: Where, c: ChannelRow) {
+    val d = rememberDetail(at, c)
+    var words by remember { mutableStateOf(c.name) }
+    var text by remember { mutableStateOf("") }
+    var on by remember { mutableStateOf("") }
+    var why by remember { mutableStateOf("") }
+    val found by produceState<List<Card>?>(null, words) {
+        when (val it = at.room.hub.client.findChannels(words)) {
+            // One logo is many channels': a wall of the same picture helps nobody.
+            is Good -> value = it.value.filter { x -> x.logo.isNotEmpty() && x.key != c.key }.distinctBy { x -> x.logo }
+            is Failed -> why = it.say
+        }
+    }
+    fun take(logo: String) = at.closing { Changes(at).logo(c, d.changed, logo) }
+    SideSheet("Logo", on.ifEmpty { c.name }) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = look.space.s12, vertical = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
+            Choice("now", "As it came", begins = true, onFocus = { on = "As it came" }, onPress = { take("") }) { Plate(d?.was?.name ?: c.name, d?.was?.logo ?: c.logo, d?.was?.plate ?: c.plate, c.hue, LOGO) }
+            Choice("none", "No logo", onFocus = { on = "No logo, its name instead" }, onPress = { take("none") }) { Plate(c.name, "", "", c.hue, LOGO) }
+        }
+        Entry(text, { text = it }, { text = it; words = it.ifBlank { c.name } }, Modifier.focusName("words").padding(vertical = look.space.s8), hint = "Look for another channel", icon = Icon.SEARCH)
+        if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
+        val all = found ?: return@SideSheet Waiting()
+        if (all.isEmpty()) Words("Nothing here is called $words.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 2)
+        for (line in all.chunked(4)) Row(Modifier.fillMaxWidth().padding(horizontal = look.space.s12, vertical = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
+            for (x in line) Choice("logo/${x.key}", x.title, onFocus = { on = x.title }, onPress = { take(x.key) }) { Plate(x.title, x.logo, x.plate, x.hue, LOGO) }
+        }
+    }
+}
+
+private val LOGO = 60.dp
+
+@Composable
+private fun Choice(name: String, says: String, begins: Boolean = false, onFocus: () -> Unit, onPress: () -> Unit, content: @Composable () -> Unit) =
+    Pressable(onPress, Modifier.focusName(name, begins).onFocusChanged { if (it.isFocused) onFocus() }, radius = 4.dp, says = says) { content() }
+
+/**
+ * Listings that come too early or too late. Left and Right move them by half hours, and what would be on now then stands there: whoever has the channel on beside it sees at once when it is right. [name]:
+ * what is moved. [schedule]: of the channel that is looked at for that.
+ */
+@Composable
+internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<Program>?, times: tallylamp.core.words.Say, now: Long, onDone: (Int) -> Unit) {
+    var to by remember(had) { mutableIntStateOf(had) }
+    SideSheet("Time offset", "$name, ${Shift.say(had).replaceFirstChar { it.lowercase() }} now") {
+        Pressable(
+            { onDone(to) }, Modifier.fillMaxWidth().padding(vertical = look.space.s4).focusName("dial", begins = true).onPreviewKeyEvent { e ->
+                val by = when (e.nativeKeyEvent.keyCode) {
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                    else -> return@onPreviewKeyEvent false
+                }
+                if (e.type == KeyEventType.KeyDown) to = Shift.step(to, by)
+                true
+            }, says = "Time offset ${Shift.say(to)}",
+        ) {
+            Column(Modifier.fillMaxWidth().background(look.tones.glass2, RoundedCornerShape(look.space.control)).padding(look.space.s16), Arrangement.spacedBy(look.space.s8), Alignment.CenterHorizontally) {
+                Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12), verticalAlignment = Alignment.CenterVertically) {
+                    Drawing(Icon.LEFT, size = 16.dp)
+                    Words(Shift.say(to), Modifier.widthIn(min = 150.dp), look.type.head, align = TextAlign.Center)
+                    Drawing(Icon.RIGHT, size = 16.dp)
+                }
+            }
+        }
+        Words("Left and Right by half hours, OK when it is right.", Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
+        Column(Modifier.fillMaxWidth().padding(look.space.s12)) {
+            Words(if (looksAt == name) "On now, then" else "On $looksAt now, then", style = look.type.small, color = look.tones.ink3)
+            val p = schedule?.let { Shift.onNow(it, now, had, to) }
+            Words(p?.title ?: if (schedule == null) " " else "Nothing in the guide", style = look.type.label, lines = 2)
+            Words(if (p != null) times.range(p.start, p.stop) else " ", style = look.type.small, color = look.tones.ink2)
+        }
+        if (had != 0) ListRow("As it came", { onDone(0) }, Modifier.focusName("came"), icon = Icon.RESTART)
+    }
+}
+
+@Composable
+internal fun ShiftSheet(at: Where, c: ChannelRow) {
+    val d = rememberDetail(at, c)
+    ShiftDial(c.name, c.name, d.changed.shift, d?.schedule?.map(::programOf), at.room.words, at.room.clock.now()) { to -> if (to != d.changed.shift) at.closing { Changes(at).shift(c, d.changed, to) } else at.tv.sheets.close() }
+}
+
+/** Its own lock is not what keeps it closed. */
+@Composable
+internal fun LockedBySheet(at: Where, c: ChannelRow, by: List<String>) {
+    val groups = at.room.scopes.filter { it.name in by }
+    QuestionSheet(
+        "${c.name} is locked with a group", "${by.joinToString(" and ")} ${if (by.size == 1) "is" else "are"} locked, and with that everything in there.",
+        groups.take(2).map { g -> Answer("Take the lock off ${g.name}") { at.closing { Changes(at).lockGroup(g.id, g.name, on = false) } } } + Answer("Leave it") { at.tv.sheets.close("locked-by") },
+    )
+}
