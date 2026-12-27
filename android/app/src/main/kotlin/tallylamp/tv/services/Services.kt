@@ -135,7 +135,7 @@ private fun TraktSheet() {
         "Trakt isn't set up yet", "An adult sets it up once on a phone. Then each profile can connect its own account.", listOf(Press("Close", primary = true) { tv.sheets.close("trakt") }),
     ) { Code("settings/online") }
     if (code != null) return QuestionSheet(
-        "Enter this code at ${code.url.removePrefix("https://").removePrefix("http://").trimEnd('/')}", "Or scan the QR code to fill it in. This TV then continues by itself. The code expires in ${Say.span((code.expires - now).coerceAtLeast(0))}.",
+        "Connect Trakt", "Enter this code at ${code.url.removePrefix("https://").removePrefix("http://").trimEnd('/')}, or scan the QR code to fill it in. This TV then continues by itself. The code expires in ${Say.span((code.expires - now).coerceAtLeast(0))}.",
         listOf(Press("Cancel", primary = true) { asks({ hub.client.forgetTraktCode() }) { at = t.copy(code = null) } }),
     ) {
         Words(code.code, style = look.type.display)
