@@ -41,14 +41,16 @@ class RemindersOnTvTest {
         Hands.onMain { tv.settings.change { Settings() } }
     }
 
-    /** Where words stand on the screen, in whichever window is the one that has the keys: here that is the card's own, over another app. */
+    /** Where words stand on the screen, in any window there is: the card's own lies over another app's. */
     private fun boundsOf(what: String): android.graphics.Rect? {
         fun find(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
             if (n == null || !n.refresh()) return null
             if (what in (n.text ?: n.contentDescription ?: "")) return n
             return (0 until n.childCount).firstNotNullOfOrNull { find(n.getChild(it)) }
         }
-        return find(h.runner.uiAutomation.rootInActiveWindow)?.let { n -> android.graphics.Rect().also(n::getBoundsInScreen) }
+        val eyes = h.runner.uiAutomation
+        eyes.serviceInfo = eyes.serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        return eyes.windows.firstNotNullOfOrNull { find(it.root) }?.let { n -> android.graphics.Rect().also(n::getBoundsInScreen) }
     }
 
     /** Somebody adds it on a phone: it begins in [secs] seconds, and is told [before] minutes before that. */

@@ -1,18 +1,14 @@
 package tallylamp.tv.remind
 
 import android.app.Application
-import android.content.Context
 import android.graphics.PixelFormat
-import android.hardware.display.DisplayManager
-import android.os.Build
-import android.view.Display
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -94,7 +90,7 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
 
 /** The same card in a window of its own, over another app. */
 @Composable
-internal fun ReminderOver(desk: RemindDesk, due: Due) = Box(Modifier.padding(horizontal = look.space.gutterX, vertical = look.space.gutterY)) {
+internal fun ReminderOver(desk: RemindDesk, due: Due) = Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), Alignment.BottomEnd) {
     FocusArea(closed = true) { CornerCard { ReminderCard(desk, due, "") } }
 }
 
@@ -102,15 +98,7 @@ internal fun ReminderOver(desk: RemindDesk, due: Due) = Box(Modifier.padding(hor
  * A window over other apps. The app under it goes on as if nothing was there. For a moment the keys stay with that app, so that a press that was on its way is no answer; then they come here.
  */
 internal class OverOthers(private val app: Application, private val settings: () -> Settings) {
-    /**
-     * What the window is laid out by: the whole screen. The app's own context takes the size of the app's window, and while that is the small picture Android keeps in a corner, everything measured by it
-     * is as small as that: a card crushed to a logo and a ring.
-     */
-    private val screen: Context by lazy {
-        val there = app.createDisplayContext(app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY))
-        if (Build.VERSION.SDK_INT >= 30) there.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null) else there
-    }
-    private val windows get() = screen.getSystemService(WindowManager::class.java)
+    private val windows get() = app.getSystemService(WindowManager::class.java)
     private var window: Window? = null
 
     /** A card stands over another app. */
@@ -128,7 +116,7 @@ internal class OverOthers(private val app: Application, private val settings: ()
         }
     }
 
-    private inner class Window(content: @Composable () -> Unit) : android.widget.FrameLayout(screen) {
+    private inner class Window(content: @Composable () -> Unit) : android.widget.FrameLayout(app) {
         val owner = Owner()
 
         init {
@@ -148,10 +136,12 @@ internal class OverOthers(private val app: Application, private val settings: ()
 
     fun shows(content: @Composable () -> Unit) {
         goes()
+        // All of the screen, with the card in its corner and nothing else drawn. A window that is only as large as what is in it is measured by the size of the app's own window, and while that is the
+        // small picture Android keeps in a corner, a card is crushed to a logo and a ring. One that fills the screen is measured by what the box gives it.
         val at = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.BOTTOM or Gravity.END }
+        )
         val it = Window(content).also { window = it }
         windows.addView(it, at)
         it.postDelayed({
