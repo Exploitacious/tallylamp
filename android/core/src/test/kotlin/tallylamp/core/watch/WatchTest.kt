@@ -126,7 +126,7 @@ class WatchTest {
         assertEquals(listOf("1080i 59.94", "Dolby 5.1"), factsOf(q(1920, 1080, 29.97, i = true), 59.94, Heard("ac3", 6)))
         assertEquals("the fields are counted when nobody has said how many pictures", listOf("1080i 59.94"), factsOf(q(1920, 1080, 29.97, i = true), 0.0, null))
         assertEquals(listOf("1080p 23.98", "HDR10", "DTS 5.1"), factsOf(q(1920, 804, 23.976, range = "hdr10"), 0.0, Heard("dts", 6)))
-        assertEquals(listOf("4K 50", "HLG", "Stereo", "6.2 Mb/s"), factsOf(q(3840, 2160, 50.0, range = "hlg"), 50.0, Heard("aac", 2), mbits = true))
+        assertEquals(listOf("4K 50", "HLG", "Stereo", "6.2 Mbps"), factsOf(q(3840, 2160, 50.0, range = "hlg"), 50.0, Heard("aac", 2), mbits = true))
         assertEquals(listOf("720 x 576 50"), factsOf(q(720, 576, 25.0, i = true), 50.0, null, numbers = true))
         assertEquals("a label is no fact", listOf("Stereo"), factsOf(q(1920, 1080, measured = false), 60.0, Heard("mp2", 2)))
     }
@@ -135,8 +135,8 @@ class WatchTest {
     fun `languages have their names`() {
         assertEquals(listOf("English", "English", "English", "German", "German", "French", "Norwegian"), listOf("en", "eng", "en-US", "ger", "deu", "fre", "no").map(::languageOf))
         assertEquals(listOf("", "", "", "", ""), listOf("", "und", "qaa", "xq", "original").map(::languageOf))
-        assertEquals("Spanish, says what is seen", soundName(Heard("aac", 2, "spa", role = "described"), 2))
-        assertEquals("Sound 2", soundName(Heard("aac", 2), 2))
+        assertEquals("Spanish, audio description", soundName(Heard("aac", 2, "spa", role = "described"), 2))
+        assertEquals("Audio 2", soundName(Heard("aac", 2), 2))
     }
 
     // ---- the buttons ----

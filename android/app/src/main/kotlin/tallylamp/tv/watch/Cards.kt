@@ -34,6 +34,7 @@ import tallylamp.core.watch.After
 import tallylamp.core.watch.answersOf
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Prompt
+import tallylamp.core.words.Say
 import tallylamp.tv.frame.CornerCard
 import tallylamp.tv.frame.Layer
 import tallylamp.tv.frame.LocalHub
@@ -88,7 +89,7 @@ internal fun PromptCard(p: Prompt) {
             answers.forEachIndexed { i, o -> Button(o.label, { desk.answers(o.id) }, Modifier.focusName("prompt/$i", begins = i == 0), if (tv.corner.entered && i == 0) Weight.PRIMARY else Weight.PLAIN) }
         }
         answers.firstOrNull { it.note.isNotEmpty() }?.let { Words("${it.label}: ${it.note}", style = look.type.small, color = look.tones.ink2) }
-        Words(if (tv.corner.entered) "Back leaves it be." else if (p.default == answers.firstOrNull()?.id) "${tv.corner.way} Otherwise nothing changes." else tv.corner.way, style = look.type.small, color = look.tones.ink2)
+        Words(if (tv.corner.entered) "Back leaves it for now." else if (p.default == answers.firstOrNull()?.id) "${tv.corner.way} Otherwise nothing changes." else tv.corner.way, style = look.type.small, color = look.tones.ink2)
     }
 }
 
@@ -105,7 +106,7 @@ internal fun StillThere(p: Prompt) {
         Row(Modifier.background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(look.space.s24), Arrangement.spacedBy(look.space.s24), Alignment.CenterVertically) {
             Column(Modifier.widthIn(max = 400.dp), Arrangement.spacedBy(look.space.s8)) {
                 Words(p.title, style = look.type.title, lines = 2)
-                Words("Press any key to go on.", color = look.tones.ink2)
+                Words("Press any button to keep watching.", color = look.tones.ink2, lines = 2)
             }
             Ring(left, seconds)
         }
@@ -120,8 +121,8 @@ internal fun BoxScope.Dozes() {
     CornerCard(Modifier.align(Alignment.BottomEnd).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY)) {
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s16), verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Words("It stops in a moment", style = look.type.label)
-                Words("The sleep timer is nearly over. OK for 30 minutes more.", style = look.type.small, color = look.tones.ink2, lines = 2)
+                Words("Sleep timer ending soon", style = look.type.label)
+                Words("Press OK to add 30 minutes.", style = look.type.small, color = look.tones.ink2, lines = 2)
             }
             Ring((it.left / tallylamp.core.watch.SLEEP_WARNS).toFloat(), it.left.toInt())
         }
@@ -187,17 +188,17 @@ internal fun TheEnd(s: TunerState, over: After.Over) {
                 Column(verticalArrangement = Arrangement.spacedBy(look.space.s4)) {
                     Words("Next", style = look.type.small, color = look.tones.overInk2)
                     Words(over.next!!.sub.ifEmpty { over.next!!.title }, Modifier.widthIn(max = 280.dp), look.type.head, look.tones.overInk, lines = 2)
-                    if (over.counts) Words("Begins in ${(tallylamp.core.watch.COUNTS * (1 - desk.counted)).toInt() + 1} s", style = look.type.small, color = look.tones.overInk2)
+                    if (over.counts) Words("Starts in ${Say.many((tallylamp.core.watch.COUNTS * (1 - desk.counted)).toInt() + 1, "second")}", style = look.type.small, color = look.tones.overInk2)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
-                if (over.next != null) Button("Play it", { hub.tuner.next(taken = true) }, Modifier.focusName("end/next", begins = true), Weight.PRIMARY, Icon.PLAY)
+                if (over.next != null) Button("Play next", { hub.tuner.next(taken = true) }, Modifier.focusName("end/next", begins = true), Weight.PRIMARY, Icon.PLAY)
                 Button("Watch again", { hub.tuner.resume() }, Modifier.focusName("end/again", begins = over.next == null), if (over.next == null) Weight.PRIMARY else Weight.PLAIN, Icon.RESTART)
                 if (s.session?.kind == "episode") Button("Episodes", { tv.open(Page.Title(show)) }, icon = Icon.SHOWS)
-                Button("Back to TV", { desk.toTv() }, icon = Icon.TV)
+                Button("Back to live TV", { desk.toTv() }, icon = Icon.TV)
             }
             if (more.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
-                Words("More like it", style = look.type.head, color = look.tones.overInk)
+                Words("More like this", style = look.type.head, color = look.tones.overInk)
                 Row(horizontalArrangement = Arrangement.spacedBy(look.space.s16)) {
                     more.forEach { c -> Pressable({ tv.open(Page.Title(c.key)) }, Modifier.focusName("end/${c.key}"), radius = look.space.tube, lift = true, says = c.title) { Poster(c, 96.dp) } }
                 }

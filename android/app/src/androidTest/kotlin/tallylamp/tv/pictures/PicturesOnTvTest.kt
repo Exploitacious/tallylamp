@@ -132,9 +132,9 @@ class PicturesOnTvTest {
 
         button("corner")
         Hands.hold(KEYCODE_DPAD_CENTER)
-        Hands.sees("Swap it with the large one")
+        Hands.sees("Swap with the main picture")
         Hands.shot("p11-its-menu")
-        Hands.walk(KEYCODE_DPAD_DOWN, "Sound from this one")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Audio from this one")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("the small one is heard, and only that") { desk.small!!.glass.loud && !tv.player.glass!!.loud }
         Hands.shot("p12-the-small-one-is-heard")
@@ -146,7 +146,7 @@ class PicturesOnTvTest {
         Hands.shot("p13-larger")
         Hands.hold(KEYCODE_DPAD_CENTER)
         Hands.until("its menu") { tv.sheets.any }
-        Hands.walk(KEYCODE_DPAD_DOWN, "Only this one")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Watch only this one")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("the channel alone, full") { !desk.several && state.session?.id == large && state.phase == Phase.PLAYING }
         assertTrue("and it is heard", tv.player.glass!!.loud)
@@ -217,7 +217,7 @@ class PicturesOnTvTest {
         Hands.onMain { desk.closes() }
         Evening.watch(b)
         button("multiview")
-        Hands.sees("As last time")
+        Hands.sees("Same as last time")
         Hands.shot("p30-as-last-time")
         Hands.press(KEYCODE_DPAD_DOWN)
         ringOn("As last time")
@@ -300,9 +300,9 @@ class PicturesOnTvTest {
         button("corner")
         Hands.hold(KEYCODE_DPAD_CENTER)
         Hands.until("its menu") { tv.sheets.any }
-        Hands.walk(KEYCODE_DPAD_DOWN, "Show something else here")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Show something else")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Show here instead")
+        Hands.sees("Replace this picture")
         Hands.sees(films[1].title)
         Hands.shot("p60-something-else")
         Hands.walk(KEYCODE_DPAD_DOWN, films[1].title)

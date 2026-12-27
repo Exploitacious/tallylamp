@@ -61,6 +61,9 @@ class RemindDesk(private val tv: Tv) {
     var card by mutableStateOf<Shown?>(null)
         private set
 
+    /** Somebody can read what is drawn in our own window: it is in front, and it is not the small picture Android keeps in a corner, where a card would be a smudge nobody sees. */
+    private val seen get() = tv.isShown && !tv.inCorner
+
     /** Nobody has said yet who is watching. */
     internal val quiet get() = tv.isShown && tv.pages.top.gate
 
@@ -160,9 +163,9 @@ class RemindDesk(private val tv: Tv) {
         Log.i(TAG, "reminders: ${has.list.size} known, ${if (due == null) "none" else "one"} due, ${if (s != null) "a card is there" else "no card"}")
         when {
             due == null -> Unit
-            // One after the other: this one says when it goes. It lay over another app; now that this one is in front it stands in it, and not in both.
-            s != null -> if (tv.isShown) over.goes()
-            tv.isShown -> shows(due)
+            // One after the other: this one says when it goes. It lay over another app; now that this one is in front it stands in it, and not in both. And the other way round, when this one goes into a corner.
+            s != null -> if (seen) over.goes() else if (tv.inCorner && !over.up && InFront.may(app)) over.shows { ReminderOver(this, s.due) }
+            seen -> shows(due)
             app.getSystemService(PowerManager::class.java).isInteractive -> overOthers(due)
             tv.settings.now[All.Recordings.wake] -> wakes(due)
             else -> Unit // the box sleeps and may. It is told when somebody is back, if that is not too late
@@ -200,7 +203,7 @@ class RemindDesk(private val tv: Tv) {
         if (InFront.may(app)) app.startActivity(Intent(app, WakesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         tv.scope.launch {
             delay(1500.milliseconds)
-            if (card == null) if (tv.isShown) shows(due) else overOthers(due)
+            if (card == null) if (seen) shows(due) else overOthers(due)
         }
     }
 
@@ -225,7 +228,7 @@ class RemindDesk(private val tv: Tv) {
         if (hub.tuner.state.value.card?.key == r.channel) return tv.open(Page.Watching)
         if (quiet) return // it would change behind the question
         if (mayChange(hub.line.value, hub.boot.value?.screen?.id.orEmpty(), r.channel)) return tv.watch(r.card)
-        tv.notices.say("${says(r.title, r.start, now)}. ${hub.line.value?.say?.ifEmpty { null } ?: "Somebody else has the line"}, so the channel stays.")
+        tv.notices.say("${says(r.title, r.start, now)}. ${hub.line.value?.say?.ifEmpty { null } ?: "Someone else is watching"}, so the channel didn't change.")
     }
 
     // ---- what somebody says ----
@@ -233,7 +236,11 @@ class RemindDesk(private val tv: Tv) {
     fun watch() {
         val r = card?.due?.of ?: return
         answered(r, Did.DONE)
-        if (tv.isShown) tv.watch(r.card) else InFront.come(app, itself = false, on = r.card)
+        if (!tv.isShown) return InFront.come(app, itself = false, on = r.card)
+        val small = tv.inCorner
+        tv.watch(r.card)
+        // In a corner it has taken the channel already, and whoever pressed wants to see it.
+        if (small) InFront.full(app)
     }
 
     fun later() = card?.due?.of?.let { answered(it, Did.AGAIN) }
@@ -256,8 +263,8 @@ class RemindDesk(private val tv: Tv) {
         val clock = Say(tv.hub.value?.prefs?.clock24 == true)
         val where = listOfNotNull(d.of.channelName.ifEmpty { null }, clock.clock(d.of.start)).joinToString(", ")
         val then = when {
-            d.switches -> "The channel changes by itself."
-            tv.settings.now[All.Recordings.then] == tallylamp.core.settings.Then.SWITCH -> "The channel changes when it begins."
+            d.switches -> "The TV switches to it automatically."
+            tv.settings.now[All.Recordings.then] == tallylamp.core.settings.Then.SWITCH -> "The TV will switch to it when it starts."
             else -> ""
         }
         return says(d.of.title, d.of.start, at) to "$where. $then".trim()

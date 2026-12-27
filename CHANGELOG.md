@@ -4,6 +4,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app what a switch does is read whole in every sheet, a long name in a reminder has three lines, and Delete is where the ring goes when several recordings are chosen.
+- With large words in the TV app the banner keeps room for the name of the episode.
+- In the TV app the forms for a recording and a series keep what they come to and their button at the foot while the rest scrolls, so the button is never cut off.
+- On the Recordings page of the TV app "Record a series" and "Schedule a recording" have a line of their own, so neither is cut.
+- In the TV app the name of the button in focus stands on a plate of its own, a row of more buttons than fit moves by whole ones with an arrow for the rest, and why a picture stands is said on a solid ground.
+- Everything over the picture in the TV app is worded plainly, from the control bar and its sheets to several pictures, subtitles and other apps. The sheet of versions says when there are none and its button closes it, a sheet about what was on closes when nothing is, the button for the audio delay opens at the delay, and what plays at once during a conflict is shown as cards of one size.
+- A reminder in the TV app is seen with the picture in the box's corner too: it stands over the other app, and OK on it brings the channel to the whole screen. It says "Remind at start" and "Dismiss".
+- Recordings in the TV app are worded plainly ("Record a series", "Schedule a recording", "Start early", "End late"). The page keeps the tab that was chosen when others come and go, "Show all upcoming" keeps what is being recorded in view, and a start, an end or a number of days that was set on another device is among the choices.
+- The TV app names what a remote button does in plain words ("Preview next channel", "Audio delay", "Playback statistics"), so each still reads whole in the list of them.
 - The TV app's settings are in plain words, each with what it does and whom it holds for (this TV, your profile or everyone), in thirteen parts in a new order. "Start screen" says in which order the app decides what it opens with. Settings that mean nothing until another one is on stand only then, and "Scores and results in names" is gone, because nothing read it.
 - Fixed in the TV app: a switch that needs Android's permission waits for it instead of standing on and doing nothing; a recording default or a hidden channel that could not be saved is put back, and what could not be read says so and can be tried again; the connection is only called free when the server says so; OK in the guide fills the screen when the preview is off; "Switch to" a profile goes to that profile; the list of who was watching has no stray comma and no dead OK.
 - The TV app is easier to read from the sofa: one set of text sizes, wide only for names and headings, nothing under 13.5 points; "Text size" makes lines higher with larger words; a sheet over a page dims it and has an edge; menu lines take two lines and put a long choice under its name; a picture that is not playing takes no room.

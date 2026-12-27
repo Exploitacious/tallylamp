@@ -126,7 +126,7 @@ class OwnTimeTest {
         assertEquals(t("2026-11-01T20:00:00-05:00"), o.start(ny))
         assertEquals(t("2026-11-01T21:30:00-05:00"), o.stop(ny))
         assertEquals("Lumen 8:00 PM", o.title(says))
-        assertEquals("That is over already", o.wrong(ny, now))
+        assertEquals("That time has already passed", o.wrong(ny, now))
         assertEquals("Choose a channel", o.copy(channel = null).wrong(ny, now))
         assertNull("again and again it is never over", o.copy(nights = setOf(1)).wrong(ny, now))
         val late = OwnTime(Card("c:a", "channel", "Lumen"), day = LocalDate.of(2026, 12, 31), from = 23 * 60 + 30, minutes = 60)
@@ -150,12 +150,23 @@ class OwnTimeTest {
 
     @Test
     fun `how long episodes stay is said in words, also a choice of a phone's`() {
-        assertEquals("All of them", Keeping.of(SeriesRule("c", "t")).label)
+        assertEquals("Keep all", Keeping.of(SeriesRule("c", "t")).label)
         val odd = Keeping.of(SeriesRule("c", "t", keep = "last", keepN = 12))
-        assertEquals("The last 12", odd.label)
+        assertEquals("Latest 12", odd.label)
         assertTrue(odd in Keeping.choices(odd))
         assertFalse(odd in Keeping.choices(Keeping("", 0)))
-        assertEquals("Until 2 weeks after it is watched", Keeping("watched", 14).label)
+        assertEquals("2 weeks after watching", Keeping("watched", 14).label)
+    }
+
+    @Test
+    fun `a time or a number of days that was chosen elsewhere is among the choices`() {
+        // Without it the sheet marks nothing, and what holds cannot be seen or kept.
+        assertEquals(listOf(null, 0, 5, 45), paddingChoices(listOf(0, 5), 45))
+        assertEquals(listOf(null, 0, 3, 5), paddingChoices(listOf(0, 5), 3))
+        assertEquals(listOf(null, 0, 5), paddingChoices(listOf(0, 5), null))
+        assertEquals(listOf(null, 0, 5), paddingChoices(listOf(0, 5), 5))
+        assertEquals(listOf(0, 1, 2, 3, 5, 7, 14, 30, 45, 60, 90, -1), goesChoices(45))
+        assertEquals(goesChoices(0), goesChoices(30))
     }
 
     @Test
@@ -165,6 +176,6 @@ class OwnTimeTest {
         assertTrue("one that stays has no day", Does.GOES !in does(r.copy(keep = true), grown = true))
         assertTrue(Does.GOES !in does(r.copy(series = 7), grown = true))
         assertTrue(Does.GOES !in does(r, grown = false))
-        assertEquals(listOf("As the house has it: never", "As the house has it: after 14 days", "Never", "After 1 day"), listOf(goesSay(0), goesSay(0, 14), goesSay(-1, 14), goesSay(1)))
+        assertEquals(listOf("Default: never", "Default: after 14 days", "Never", "After 1 day"), listOf(goesSay(0), goesSay(0, 14), goesSay(-1, 14), goesSay(1)))
     }
 }

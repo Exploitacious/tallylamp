@@ -84,11 +84,11 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
             val p = r.card.progress
             if (r.isHere && p != null && !r.card.seen && p.dur > 0) Passed((p.pos / p.dur).toFloat(), ink, Modifier.padding(top = look.space.s4).width(120.dp), track = restOn(ink))
         }
-        if (r.clash.isNotEmpty()) Mark(Icon.WARN, "Something is in its way", if (ink == look.tones.onFocus) ink else look.tones.warn)
-        if (r.state == "partial") Mark(Icon.WARN, "A part is missing", quiet)
-        if (r.must && r.isAhead) Mark(Icon.LOCK, "Records whoever is watching", quiet)
+        if (r.clash.isNotEmpty()) Mark(Icon.WARN, "Conflicts with another recording", if (ink == look.tones.onFocus) ink else look.tones.warn)
+        if (r.state == "partial") Mark(Icon.WARN, "Part is missing", quiet)
+        if (r.must && r.isAhead) Mark(Icon.LOCK, "Records even if someone is watching", quiet)
         if (r.series > 0 && r.isAhead && !rows.own) Mark(Icon.LOOP, "Part of a series", quiet)
-        if (r.keep) Mark(Icon.LOCK, "Kept", quiet)
+        if (r.keep) Mark(Icon.LOCK, "Protected from auto-delete", quiet)
         if (r.card.seen) Mark(Icon.CHECK, "Watched", quiet)
         if (r.isAhead) Column(Modifier.width(112.dp), horizontalAlignment = Alignment.End) {
             Words(if (r.state == "waiting") "Waiting" else says.day(r.start, now), style = look.type.label, color = ink)
@@ -99,7 +99,7 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
 
 private fun aboutOf(r: Recording, says: Say, now: Long, own: Boolean): String = when {
     r.isAhead && !r.isHere -> listOf(if (own) "" else r.channelName, if (own) "" else episodeOf(r), r.code, r.clash.ifEmpty { r.note.trimEnd('.') })
-    r.state == "missed" -> listOf(if (own) "" else r.channelName, says.time(r.start, now), r.note.ifEmpty { "It could not be recorded." })
+    r.state == "missed" -> listOf(if (own) "" else r.channelName, says.time(r.start, now), r.note.ifEmpty { "Couldn't be recorded." })
     else -> listOf(if (own) "" else r.channelName, if (own && episodeOf(r).isEmpty()) says.clock(r.start) else Say.midway(says.day(r.start, now)), r.code, lengthOf(r), if (r.bytes > 0) Say.size(r.bytes) else "")
 }.filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() }
 
@@ -116,7 +116,7 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
                 Box(Modifier.size(9.dp).background(look.tones.lamp, CircleShape).semantics { contentDescription = "Recording" })
                 Words(r.card.title, style = look.type.label, color = ink)
             }
-            Words((if (r.since > 0) "On " else "Waiting for the picture of ") + r.channelName, style = look.type.small, color = quiet)
+            Words((if (r.since > 0) "Recording from " else "Waiting for video from ") + r.channelName, style = look.type.small, color = quiet)
             Passed(((now - r.start).toFloat() / (r.stop - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
         }
         Column(Modifier.width(112.dp), horizontalAlignment = Alignment.End) {
@@ -152,7 +152,7 @@ internal fun howFar(s: Show, says: Say, now: Long): String {
     val next = s.series?.next
     val then = when {
         next != null -> "next ${Say.midway(says.time(next.start, now))}"
-        s.series != null && s.series!!.coming.isEmpty() -> "nothing on the schedule yet"
+        s.series != null && s.series!!.coming.isEmpty() -> "none scheduled"
         else -> ""
     }
     return listOf(has, then).filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() }
@@ -163,7 +163,7 @@ private fun Mark(icon: Icon, says: String, color: Color) = Drawing(icon, Modifie
 
 @Composable
 private fun Tick(on: Boolean) = Box(
-    Modifier.size(56.dp, 35.dp).semantics { contentDescription = if (on) "Chosen" else "Not chosen" }, Alignment.Center,
+    Modifier.size(56.dp, 35.dp).semantics { contentDescription = if (on) "Selected" else "Not selected" }, Alignment.Center,
 ) {
     Box(Modifier.size(22.dp).background(look.tones.glass4, RoundedCornerShape(5.dp)), Alignment.Center) { if (on) Drawing(Icon.CHECK, size = 16.dp) }
 }

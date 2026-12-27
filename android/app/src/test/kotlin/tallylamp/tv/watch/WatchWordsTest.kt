@@ -23,14 +23,14 @@ class WatchWordsTest {
     @Test
     fun `every track of words has a name of its own`() {
         val all = listOf(track("1", lang = "eng", described = true), track("2", lang = "fr", forced = true), track("3"), track("4", Track.Kind.CAPTIONS), track("5", name = "Signs"))
-        assertEquals(listOf("English, for the hard of hearing", "French, only what is foreign", "Subtitles 3", "Captions 4", "Signs"), all.mapIndexed { i, t -> wordsName(t, i + 1) })
+        assertEquals(listOf("English, for the hard of hearing", "French, foreign parts only", "Subtitles 3", "Captions 4", "Signs"), all.mapIndexed { i, t -> wordsName(t, i + 1) })
     }
 
     @Test
     fun `the button says how things stand`() {
-        assertEquals("off", subtitlesNow(PlayerState(tracks = listOf(track("1", lang = "en"), track("s", Track.Kind.SOUND, chosen = true)))))
+        assertEquals("Off", subtitlesNow(PlayerState(tracks = listOf(track("1", lang = "en"), track("s", Track.Kind.SOUND, chosen = true)))))
         assertEquals("English", subtitlesNow(PlayerState(tracks = listOf(track("1", lang = "en", chosen = true)))))
-        assertEquals(listOf("normal", "1.5 times", "2 times", "0.75 times"), listOf(1f, 1.5f, 2f, 0.75f).map(::speedOf))
+        assertEquals(listOf("Normal", "1.5x", "2x", "0.75x"), listOf(1f, 1.5f, 2f, 0.75f).map(::speedOf))
     }
 
     private fun on(key: String, place: Place, target: Target = Target(key)) = TunerState(

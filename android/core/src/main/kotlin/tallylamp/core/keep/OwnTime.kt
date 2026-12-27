@@ -59,7 +59,7 @@ data class OwnTime(
     /** Why it cannot be done like this, or null. */
     fun wrong(zone: ZoneId, now: Long): String? = when {
         channel == null -> "Choose a channel"
-        nights == null && stop(zone) <= now -> "That is over already"
+        nights == null && stop(zone) <= now -> "That time has already passed"
         else -> null
     }
 
@@ -100,12 +100,12 @@ data class OwnTime(
 data class Keeping(val keep: String, val n: Int) {
     val label: String
         get() = when {
-            keep == "last" && n == 1 -> "Only the newest"
-            keep == "last" -> "The last $n"
-            keep == "watched" && n == 0 -> "Until it is watched"
-            keep == "watched" && n % 7 == 0 -> "Until ${Say.many(n / 7, "week")} after it is watched"
-            keep == "watched" -> "Until ${Say.many(n, "day")} after it is watched"
-            else -> "All of them"
+            keep == "last" && n == 1 -> "Latest episode only"
+            keep == "last" -> "Latest $n"
+            keep == "watched" && n == 0 -> "Delete after watching"
+            keep == "watched" && n % 7 == 0 -> "${Say.many(n / 7, "week")} after watching"
+            keep == "watched" -> "${Say.many(n, "day")} after watching"
+            else -> "Keep all"
         }
 
     companion object {

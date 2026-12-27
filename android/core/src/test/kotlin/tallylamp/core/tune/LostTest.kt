@@ -28,7 +28,7 @@ class LostTest {
         tuner.play(channel(1))
         settle()
         assertEquals(Phase.LOST, state.phase)
-        assertEquals("Can't reach the house. Trying again.", state.waiting)
+        assertEquals("Can't reach your server. Trying again.", state.waiting)
         assertEquals(channel(1), state.card)
         pass(60.seconds)
         assertTrue("${house.calls.size}", house.calls.size in 7..9)
@@ -229,7 +229,7 @@ class LostTest {
         player.starve()
         pass(120.seconds)
         assertEquals(1, house.calls.size)
-        assertEquals("The rest of it is waiting for the line.", state.waiting)
+        assertEquals("The rest is waiting for the provider connection.", state.waiting)
     }
 
     @Test
@@ -241,7 +241,7 @@ class LostTest {
         assertTrue(state.away)
         player.starve()
         pass(1.seconds)
-        assertEquals("Can't reach the house. Trying again.", state.waiting)
+        assertEquals("Can't reach your server. Trying again.", state.waiting)
     }
 
     @Test

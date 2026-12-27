@@ -15,6 +15,10 @@ import tallylamp.core.tune.Phase
 import tallylamp.core.wire.RecordRequest
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.SeriesRule
+import tallylamp.core.keys.Action
+import tallylamp.core.keys.Key
+import tallylamp.core.keys.KeyOutcome
+import tallylamp.core.keys.Press
 
 /** Recordings with the keys of a remote, against the real house, which records what the pretend provider sends (app/evening.sh tallylamp.tv.RecordingsOnTvTest). */
 class RecordingsOnTvTest {
@@ -46,7 +50,7 @@ class RecordingsOnTvTest {
     @Test
     fun nothingYetSaysHowToBegin() {
         open()
-        Hands.sees("Nothing recorded yet")
+        Hands.sees("No recordings")
         Hands.focusOn("Open the guide")
         h.shot("r-00-empty")
     }
@@ -58,12 +62,12 @@ class RecordingsOnTvTest {
         h.plays("a channel", c.key)
         Hands.onMain { tv.open(Page.Home) }
         Hands.press(KEYCODE_MEDIA_RECORD) // the key works on every page
-        Hands.sees("Two hours from now")
+        Hands.sees("Next 2 hours")
         h.shot("r-01-what")
         h.ok()
         Hands.sees("Recording ")
         open()
-        Hands.sees("On the air")
+        Hands.sees("Recording now")
         Hands.until("it runs, and has a picture", 60_000) { tv.keeping.kept()?.running?.singleOrNull()?.let { it.since > 0 } == true }
         h.goTo(tv.keeping.kept()!!.running.single().card.title)
         h.shot("r-02-running")
@@ -78,15 +82,15 @@ class RecordingsOnTvTest {
         Hands.until("back on the page") { tv.pages.top == Page.Recordings }
         h.goTo(r.card.title)
         Hands.hold(KEYCODE_DPAD_CENTER)
-        Hands.sees("Watch it live")
+        Hands.sees("Watch live")
         h.shot("r-03-menu")
         h.goTo("Stop and keep")
         h.ok()
-        Hands.focusOn("Go on recording") // nobody stops one by pressing OK twice
+        Hands.focusOn("Keep recording") // nobody stops one by pressing OK twice
         h.shot("r-04-stop")
         Hands.press(KEYCODE_DPAD_RIGHT)
         h.ok()
-        Hands.sees("Kept ")
+        Hands.sees("Saved ")
         Hands.until("it is on its shelf") { tv.keeping.kept()?.single?.size == 1 }
         h.shot("r-05-kept")
 
@@ -113,26 +117,26 @@ class RecordingsOnTvTest {
         house { h.phone.record(RecordRequest(a.key, soon, soon + 3600, "The Harbor Game", fromReel = false)) }
         house { h.phone.record(RecordRequest(b.key, soon + 600, soon + 3000, "A Very Long Name of a Documentary About the Lighthouses of the Northern Coast and Who Kept Them", fromReel = false)) }
         open()
-        Hands.sees("To come")
+        Hands.sees("Upcoming")
         h.goTo("A Very Long Name")
         h.shot("r-10-clash")
         Hands.sees("Overlaps The Harbor Game")
         h.ok() // what is to come cannot be played: OK opens what can be done
-        Hands.focusOn("Record it whoever is watching")
-        h.goTo("Change the times")
+        Hands.focusOn("Record even if someone is watching")
+        h.goTo("Change times")
         h.shot("r-11-menu")
         h.ok()
         Hands.focusOn("Day")
-        h.goTo("How long")
+        h.goTo("Duration")
         h.ok()
         Hands.focusOn("0 hours")
         Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP)
         h.shot("r-12-long")
         h.ok()
-        h.goTo("Run over")
+        h.goTo("End late")
         h.ok()
-        Hands.focusOn(if (all.first { it.channel == b.key }.padStop == 5) "5 minutes" else "Not a minute")
-        h.goTo("Not a minute", KEYCODE_DPAD_UP)
+        Hands.focusOn(if (all.first { it.channel == b.key }.padStop == 5) "5 minutes" else "None")
+        h.goTo("None", KEYCODE_DPAD_UP)
         h.ok()
         h.goTo("Save")
         h.shot("r-13-times")
@@ -144,15 +148,15 @@ class RecordingsOnTvTest {
         Hands.until("the sheet is gone") { !tv.sheets.any }
         h.goTo("A Very Long Name")
         Hands.hold(KEYCODE_DPAD_CENTER)
-        h.goTo("Choose several")
+        h.goTo("Select multiple")
         h.ok()
-        Hands.sees("1 chosen")
+        Hands.sees("1 selected")
         h.goTo("The Harbor Game", KEYCODE_DPAD_UP)
         h.ok()
-        Hands.sees("2 chosen")
+        Hands.sees("2 selected")
         h.shot("r-14-several")
         h.back()
-        Hands.until("Back ends that") { "chosen" !in Hands.words }
+        Hands.until("Back ends that") { "selected" !in Hands.words }
         assertEquals("and nothing else", Page.Recordings, tv.pages.top)
     }
 
@@ -161,26 +165,26 @@ class RecordingsOnTvTest {
         Hands.onMain { tv.watch(h.channels[1]) }
         h.plays("a channel")
         open()
-        h.goTo("Record a show", KEYCODE_DPAD_UP)
+        h.goTo("Record a series", KEYCODE_DPAD_UP)
         Hands.press(KEYCODE_DPAD_RIGHT)
-        Hands.focusOn("A time of my own")
+        Hands.focusOn("Schedule a recording")
         h.ok()
         Hands.focusOn("Day")
         h.shot("r-20-own")
-        h.goTo("From")
+        h.goTo("Start time")
         h.ok()
         Hands.focusOn("Hour")
         Hands.onMain { }
         h.shot("r-21-clock")
         Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_UP, KEYCODE_DPAD_DOWN)
         h.ok()
-        h.goTo("Again")
+        h.goTo("Repeat")
         h.ok()
-        Hands.focusOn("Once")
+        Hands.focusOn("Never")
         h.goTo("Weekdays")
         h.shot("r-22-again")
         h.ok()
-        h.goTo("Record it")
+        h.goTo("Schedule recording")
         h.ok()
         Hands.until("a rule by the clock") { tv.keeping.series.size == 1 }
         val s = tv.keeping.series.single()
@@ -195,29 +199,29 @@ class RecordingsOnTvTest {
         // A show the pretend guide really has: any with two showings ahead.
         val p = house { h.phone.guide(scope = "mine", limit = 20, hours = 12.0) }.let { g -> g.rows.withIndex().firstNotNullOf { (i, row) -> row.filter { it.s > now }.groupBy { it.t }.values.firstOrNull { it.size > 1 }?.first()?.let { g.channels[i] to it } } }
         open()
-        h.goTo("Record a show", KEYCODE_DPAD_UP)
+        h.goTo("Record a series", KEYCODE_DPAD_UP)
         h.ok()
-        Hands.sees("What is it called?")
+        Hands.sees("Show title")
         h.shot("r-30-find")
         Hands.onMain { tv.sheets.clear(); tv.keeping.show(rule = SeriesRule(p.first.key, p.second.t)) }
-        Hands.focusOn("Nights")
+        Hands.focusOn("Days of the week")
         Hands.sees(p.second.t.take(12))
         Thread.sleep(900) // the house has said what it would do
         h.shot("r-31-rule")
-        h.goTo("Keep")
+        h.goTo("Keep episodes")
         h.ok()
-        h.goTo("The last 5")
+        h.goTo("Latest 5")
         h.ok()
-        h.goTo("Record this show")
+        h.goTo("Record series")
         h.shot("r-32-rule-with-dates")
         h.ok()
         Hands.until("its own page") { tv.pages.top is Page.Recorded }
         Hands.sees("Next")
         h.shot("r-33-show")
         assertEquals("last" to 5, house { h.phone.series() }.single().rule.let { it.keep to it.keepN })
-        h.goTo("Change", KEYCODE_DPAD_LEFT, 2)
+        h.goTo("Edit", KEYCODE_DPAD_LEFT, 2)
         h.ok()
-        Hands.focusOn("Nights")
+        Hands.focusOn("Days of the week")
         h.ok()
         h.goTo("Weekdays")
         h.ok()
@@ -226,13 +230,13 @@ class RecordingsOnTvTest {
         Hands.until("changed") { tv.keeping.series.singleOrNull()?.rule?.nights == listOf(1, 2, 3, 4, 5) && !tv.sheets.any }
         h.back()
         Hands.until("where they came from") { tv.pages.top == Page.Recordings }
-        Hands.sees("By show")
+        Hands.sees("By series")
         h.goTo(p.second.t.take(12))
         h.shot("r-34-by-show")
         Hands.hold(KEYCODE_DPAD_CENTER)
-        h.goTo("Stop recording this show")
+        h.goTo("Stop recording this series")
         h.ok()
-        Hands.sees("What is here stays")
+        Hands.sees("What was recorded stays")
         h.shot("r-06-undo")
         Hands.until("the house ends it after a while", 15_000) { tv.keeping.series.isEmpty() }
         assertEquals(0, house { h.phone.series() }.size)
@@ -248,11 +252,11 @@ class RecordingsOnTvTest {
         open()
         h.goTo("Zebra Hour")
         Hands.hold(KEYCODE_DPAD_CENTER)
-        h.goTo("Choose several")
+        h.goTo("Select multiple")
         h.ok()
         h.goTo("Apple Hour")
         h.ok()
-        Hands.sees("2 chosen")
+        Hands.sees("2 selected")
         h.goTo("Delete ", KEYCODE_DPAD_RIGHT, 3)
         h.ok()
         Hands.sees("2 recordings deleted")
@@ -266,25 +270,80 @@ class RecordingsOnTvTest {
         val card = tallylamp.core.wire.Card("r:99", "recording", p.second.t)
         val missed = Recording(99, card, p.first.key, p.first.name, p.second.s, p.second.e, "missed", note = "The box was off.")
         Hands.onMain { tv.keeping.run(tallylamp.core.keep.Does.AGAIN, missed) }
-        Hands.sees("OK records it")
+        Hands.sees("OK to record")
         h.shot("r-41-again")
         h.ok()
         Hands.until("one more to come") { tv.keeping.all?.size == 2 }
 
         // Being told at a time, which begins with the channel that was on last.
         Hands.onMain { tv.sheets.clear(); tv.keeping.remindAt(b) }
-        Hands.sees("Remind me at a time")
+        Hands.sees("Set a custom reminder")
         h.goTo("Day")
         h.ok()
         Hands.focusOn("Today")
         Hands.press(KEYCODE_DPAD_DOWN)
         h.ok()
         h.shot("r-42-remind")
-        h.goTo("Remind me")
+        h.goTo("Set reminder")
         h.ok()
         Hands.sees("You'll be reminded")
         for (i in 0 until 50) if (house { h.phone.reminders() }.isEmpty()) Thread.sleep(100)
         assertEquals(b.key, house { h.phone.reminders() }.single().channel)
         house { h.phone.forgetReminder(h.phone.reminders().let { (it as Good).value.single().key }) }
+    }
+
+    /** A recording as short as a test can wait for, which is on its shelf after. */
+    private fun kept(channel: String, title: String): Recording {
+        val r = house { h.phone.record(RecordRequest(channel, 0, now + 900, title, fromReel = true)) }
+        Hands.eventually("it runs, and has a picture", 60_000) { all.first { it.id == r.id }.since > 0 }
+        Thread.sleep(6000)
+        house { h.phone.stopRecording(r.id) }
+        Hands.until("$title is on its shelf", 60_000) { tv.keeping.all.orEmpty().any { it.id == r.id && it.state != "recording" } }
+        return tv.keeping.all!!.first { it.id == r.id }
+    }
+
+    @Test
+    fun aRecordingHasNoVersionsAndCloseCloses() {
+        Hands.onMain { tv.watch(h.channels[0]) }
+        h.plays("a channel", h.channels[0].key)
+        val r = kept(h.channels[0].key, "The Harbor Game")
+        Hands.onMain { tv.keeping.play(r) }
+        h.plays("the recording", r.card.key)
+        assertTrue("there is nothing to name", h.state.session!!.variants.isEmpty())
+        // Only a key that somebody has given to it leads here: the button is not offered.
+        Hands.onMain { tv.watch.takes(KeyOutcome.Run(Action.VERSIONS, Key("code:999"), Press.SHORT)) }
+        Hands.sees("No versions available")
+        Hands.focusOn("Close")
+        h.ok()
+        Hands.until("it closes") { !tv.sheets.any }
+    }
+
+    @Test
+    fun aTabStaysWhatItWasAndAllThatIsToComeKeepsWhatRuns() {
+        val (a, b) = h.channels
+        Hands.onMain { tv.watch(a) }
+        h.plays("a channel", a.key)
+        val soon = now / 3600 * 3600 + 5 * 3600
+        val coming = (0 until 6).map { i -> house { h.phone.record(RecordRequest(a.key, soon + i * 3600, soon + i * 3600 + 1800, "Coming Hour $i", fromReel = false)) } }
+        house { h.phone.addSeries(SeriesRule(b.key, "Nothing Of This Name")) }
+        kept(a.key, "The Kept One")
+        house { h.phone.record(RecordRequest(a.key, 0, now + 900, "The Running One", fromReel = true)) }
+        open()
+        Hands.until("all of it is there") { tv.keeping.kept()?.let { it.coming.size == 6 && it.running.size == 1 && it.shows.size == 1 && it.single.size == 1 } == true }
+        h.goTo("Show all 6 upcoming")
+        h.ok()
+        Hands.sees("The Running One") // asking for all of what is to come takes nothing away
+        h.shot("r-50-all-upcoming")
+        h.goTo("Coming Hour 5") // the last of them is below the edge of the screen
+
+        h.goTo("Upcoming", KEYCODE_DPAD_UP)
+        h.goTo("Series", KEYCODE_DPAD_RIGHT, 3)
+        Hands.sees("Nothing Of This Name")
+        for (r in coming) house { h.phone.removeRecording(r.id) }
+        Hands.until("the TV has heard") { tv.keeping.kept()?.coming?.isEmpty() == true }
+        Thread.sleep(500)
+        Hands.sees("Nothing Of This Name")
+        assertTrue("the tab of the one-time recordings is not what was open: ${Hands.words}", "The Kept One" !in Hands.words)
+        h.shot("r-51-series-stays")
     }
 }

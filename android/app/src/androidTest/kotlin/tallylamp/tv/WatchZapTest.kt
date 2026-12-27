@@ -173,7 +173,7 @@ class WatchZapTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Evening.plays("the first match", c.key)
         Hands.press(KEYCODE_9, KEYCODE_9, KEYCODE_9, KEYCODE_9)
-        Hands.sees("No channel has this number")
+        Hands.sees("No channel with this number")
         Hands.until("it goes away by itself") { state.typed == null }
         Hands.press(KEYCODE_9, KEYCODE_BACK)
         assertNull("Back forgets it", state.typed)
@@ -227,7 +227,7 @@ class WatchZapTest {
     @Test
     fun i_largeWordsAndWideMargins() {
         Hands.onMain { tv.settings.choose(All.Banner.recentNames, false) }
-        val bare = generateSequence(a) { Evening.hub.lineup.value!!.beside(it.key, 1) }.take(200).firstOrNull { it.on == null && it.kind == "channel" }
+        val bare = checkNotNull(generateSequence(a) { Evening.hub.lineup.value!!.beside(it.key, 1) }.take(200).firstOrNull { it.on == null && it.kind == "channel" }) { "no channel of this house is without listings, so what it says of one cannot be seen" }
         Hands.onMain {
             tv.settings.choose(All.Look.text, tallylamp.core.settings.Size.LARGE)
             tv.settings.choose(All.ThisTv.sides, 4)
@@ -249,10 +249,10 @@ class WatchZapTest {
         Hands.hold(KEYCODE_DPAD_CENTER)
         val many = Hands.onMain { desk.buttons(state) }
         repeat(many.size - 1) { Hands.press(KEYCODE_DPAD_RIGHT) }
-        Hands.focusOn("Leave the app")
+        Hands.focusOn(tallylamp.core.settings.MenuButton.LEAVE.label)
         Hands.shot("z24-all-buttons")
         Hands.press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
-        Hands.focusOn("Shows")
+        Hands.focusOn(tallylamp.core.settings.MenuButton.SHOWS.label)
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("from the picture to the shows, with the picture small") { tv.pages.top == Page.Shows && state.phase == Phase.PLAYING }
         Hands.press(KEYCODE_BACK)
@@ -275,10 +275,8 @@ class WatchZapTest {
         val plot = desk.plot(b.key, state.program!!.s).orEmpty()
         assertTrue("what it is about is for a channel change alone", plot.isNotEmpty() && plot.take(20) !in Hands.words)
         Evening.alone()
-        if (bare != null) {
-            Hands.onMain { tv.watch(bare) }
-            Hands.sees("No listings")
-            Hands.shot("z23-no-listings")
-        }
+        Hands.onMain { tv.watch(bare) }
+        Hands.sees("No program information")
+        Hands.shot("z23-no-listings")
     }
 }

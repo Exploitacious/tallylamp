@@ -103,21 +103,21 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
                 if (settings[All.Banner.groupName]) GroupName(hub.lineup.collectAsState().value?.scope.orEmpty())
                 val tuning = s.tuning
                 if (!looks && (tuning != null || s.passing != null)) SevenBars(if (tuning != null && s.passing == null) rememberBars(tuning) { BoxClock.now } else 0, Modifier.padding(start = space.s4))
-                if (looks) Words("OK to watch, Back to stay", Modifier.padding(start = space.s4), type.small, tones.overInk2)
+                if (looks) Words("OK to watch. Back to stay here.", Modifier.padding(start = space.s4), type.small, tones.overInk2)
             }
             // Without listings the channel itself is what is on, and that nobody knows more is said quietly.
             val name = said.title.ifEmpty { card.title }
             Words(name, style = if (name.length > LONG) type.title else type.display, color = tones.overInk, lines = if (name.length > LONG) 2 else 1)
             if (said.title.isEmpty() && card.kind != "event") Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
                 if (card.lock == LockShut) Drawing(Icon.LOCK, size = 15.dp, color = tones.overInk2)
-                Words(if (card.lock == LockShut) "Locked, OK to open" else "No listings", style = type.body, color = tones.overInk2)
+                Words(if (card.lock == LockShut) "Locked. OK to unlock." else "No program information", style = type.body, color = tones.overInk2)
             }
             if (said.to > said.from) {
                 Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
                     val day = times.day(said.from, LocalNow.current).takeIf { here && it != "Today" && said.to < LocalNow.current }
                     Words(listOfNotNull(day, times.range(said.from, said.to)).joinToString(", "), style = type.body, color = tones.overInk)
-                    Passed((at - said.from).toFloat() / (said.to - said.from), tones.bar(said.hue).mark, Modifier.width(200.dp), 4.dp)
-                    Words(if (at >= said.to) "Over" else Say.left((said.to - at).toDouble()), style = type.body, color = tones.overInk2)
+                    Passed((at - said.from).toFloat() / (said.to - said.from), tones.bar(said.hue).mark, Modifier.width(140.dp), 4.dp) // short enough that the episode keeps its name with large words
+                    Words(if (at >= said.to) "Ended" else Say.left((said.to - at).toDouble()), style = type.body, color = tones.overInk2)
                     if (said.sub.isNotEmpty()) Words(said.sub, Modifier.weight(1f, fill = false), type.body, tones.overInk2)
                 }
             }
@@ -171,7 +171,7 @@ internal fun AtTheRight(s: TunerState?, tv: Tv, times: Say, ends: String = "") {
         if (s != null && settings[All.Banner.facts]) for (f in bannerFacts(tv, s, player)) Words(f, style = type.small, color = tones.overInk2)
         if (s != null && tv.keeping.runningOn(s.card?.key) != null) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
             Lamp(LampState.ON, size = 9.dp)
-            Words("REC", style = type.small, color = tones.overInk)
+            Words("Recording", style = type.small, color = tones.overInk)
         }
     }
 }

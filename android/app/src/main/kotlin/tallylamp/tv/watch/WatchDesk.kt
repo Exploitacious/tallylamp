@@ -211,8 +211,10 @@ class WatchDesk(private val tv: Tv) {
             shownProgram = 0
             limit = ""
             stopRun()
-            if (card == null) over = Over()
-            else {
+            if (card == null) {
+                over = Over()
+                closesAboutWhatWasOn()
+            } else {
                 slept = null
                 if (settings[All.Banner.onChange]) banner()
             }
@@ -351,6 +353,15 @@ class WatchDesk(private val tv: Tv) {
         list = null
     }
 
+    /** Nothing is on: a sheet about what was has nothing left to be about, and one that draws nothing for that reason would still hold the keys. */
+    private fun closesAboutWhatWasOn() {
+        val open = tv.sheets.all.map { it.id }
+        val about = WatchSheet.entries.filter { it !in OF_THE_SCREEN }.map { "watch/${it.name}" }.toMutableSet()
+        // What was opened from the sheet of its subtitles goes with that. The same ones can be opened from a title's page, and stay there.
+        if ("watch/${WatchSheet.SUBTITLES.name}" in open) about += listOf("words/one", "words/find", "words/lang", tallylamp.tv.words.WordsDesk.FROM_FILE)
+        for (id in open) if (id in about) tv.sheets.close(id)
+    }
+
     // ---- keys ----
 
     /** Where the keys are. A film, a recording and a program from the past are led by the keys of the bar also while it is not there: their arrows skip, and are held to run. */
@@ -461,7 +472,8 @@ class WatchDesk(private val tv: Tv) {
             }
             Action.RECORD -> tv.keeping.press()
             Action.CAPTIONS -> captions()
-            Action.AUDIO, Action.AUDIO_DELAY -> sheet(WatchSheet.SOUND)
+            Action.AUDIO -> sheet(WatchSheet.SOUND)
+            Action.AUDIO_DELAY -> sheet(WatchSheet.DELAY)
             Action.PICTURE -> sheet(WatchSheet.PICTURE)
             Action.VERSIONS -> sheet(WatchSheet.VERSIONS)
             Action.SPEED -> sheet(WatchSheet.SPEED)
@@ -566,7 +578,7 @@ class WatchDesk(private val tv: Tv) {
     private fun Double.coerceIn(from: Double?, to: Double) = minOf(to, if (from == null) this else maxOf(this, from))
 
     private fun limitOf(line: TimeLine, to: Double): String = when {
-        to < line.reach && state.isLive -> "This goes back to ${times.clock(line.reach.toLong())}"
+        to < line.reach && state.isLive -> "You can rewind to ${times.clock(line.reach.toLong())}"
         to >= line.until && state.isLive && !past(state) -> "This is live"
         else -> ""
     }
@@ -646,7 +658,7 @@ class WatchDesk(private val tv: Tv) {
             BarRow.PLAY -> if (playKeys(s).getOrNull(over.at())?.first == PlayKey.RECORD) s.card?.let { tv.keeping.asksWhat(it, s.program) } else sheet(WatchSheet.ABOUT)
             BarRow.RECENTS -> (recents(s).getOrNull(over.at()) as? RecentTile.Of)?.let {
                 tuner?.forgetRecent(it.card.key)
-                tv.notices.say("${it.card.title} is out of the row")
+                tv.notices.say("Removed ${it.card.title} from recent channels")
                 over = over.settled(rows(state))
                 rings(state)
             }
@@ -727,7 +739,7 @@ class WatchDesk(private val tv: Tv) {
 
     /** The box's own picture in a corner, over whatever app is opened next. */
     private fun overApps() {
-        if (tv.player.glass?.corner() != true) tv.notices.say("This box has no picture in a corner")
+        if (tv.player.glass?.corner() != true) tv.notices.say("This device can't show picture in picture")
     }
 
     /** Off when there are any, and the first that can be read when there are none. */
@@ -737,7 +749,7 @@ class WatchDesk(private val tv: Tv) {
         val next = if (on != null) null else all.firstOrNull { !it.silent && it.playable } ?: all.firstOrNull { it.playable }
         when {
             on != null -> tv.notices.say("Subtitles are off")
-            next == null -> return tv.notices.say("There are no subtitles here")
+            next == null -> return tv.notices.say("No subtitles available")
             else -> tv.notices.say("Subtitles: ${wordsName(next, all.indexOf(next) + 1)}")
         }
         read(next)
@@ -858,22 +870,22 @@ class WatchDesk(private val tv: Tv) {
         when (c.`do`) {
             "pause", "toggle", "seek" -> {
                 if (tv.pages.top == Page.Watching && state.card != null && over.shows != Shows.BAR) bar(if (c.`do` == "seek") BarRow.TIME else BarRow.PLAY)
-                if (c.`do` != "seek") tv.notices.say(if (state.paused) "$by paused it" else "$by let it go on")
+                if (c.`do` != "seek") tv.notices.say(if (state.paused) "$by paused playback" else "$by resumed playback")
             }
-            "stop" -> tv.notices.say("$by stopped it")
-            "volume" -> c.value?.let { tv.notices.say("$by set the volume to ${(it.coerceIn(0.0, 1.0) * 100).roundToInt()} %") }
+            "stop" -> tv.notices.say("$by stopped playback")
+            "volume" -> c.value?.let { tv.notices.say("$by set the volume to ${(it.coerceIn(0.0, 1.0) * 100).roundToInt()}%") }
         }
     }
 
     private companion object {
         /** Sheets that are about this TV, and not about what is on. */
-        val OF_THE_SCREEN = setOf(WatchSheet.SLEEP, WatchSheet.SCREENS)
+        val OF_THE_SCREEN = setOf(WatchSheet.BUTTONS, WatchSheet.SLEEP, WatchSheet.SCREENS)
 
         /** A held key comes every 50 ms. */
         const val LET_GO = 250L
 
         /** They pressed back on a channel that has just come on. */
-        const val TOO_YOUNG = "What was before has no archive yet"
+        const val TOO_YOUNG = "You can't rewind any further yet"
         const val COUNT_TICK = 100L
     }
 }

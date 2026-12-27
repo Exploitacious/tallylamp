@@ -130,10 +130,10 @@ class KeyMap private constructor(private val changes: Changes) {
             val root = try {
                 Json.parseToJsonElement(text)
             } catch (e: SerializationException) {
-                return Loaded(DEFAULT, listOf("the saved keys are damaged"))
+                return Loaded(DEFAULT, listOf("the saved button changes are damaged"))
             }
             val places = (root as? JsonObject)?.get("changes")?.obj()
-                ?: return Loaded(DEFAULT, listOf("the saved keys are not in a form this app knows"))
+                ?: return Loaded(DEFAULT, listOf("the saved button changes are not in a form this app knows"))
             val changes = LinkedHashMap<String, Map<String, Map<String, String>>>()
             for ((place, keys) in places) {
                 val kept = LinkedHashMap<String, Map<String, String>>()
@@ -152,13 +152,13 @@ class KeyMap private constructor(private val changes: Changes) {
             }
             var map = KeyMap(changes)
             for (place in map.stranded()) {
-                problems.add("${place.label}: its keys led nowhere and are back to normal")
+                problems.add("${place.label}: its buttons led nowhere and are back to normal")
                 changes.remove(place.id)
             }
             map = KeyMap(changes)
             // Full screen can also be cut off by what was changed in the places on its way.
             if (map.stranded().isNotEmpty()) {
-                problems.add("the saved keys led nowhere and are all back to normal")
+                problems.add("the saved button changes led nowhere and are all back to normal")
                 map = DEFAULT
             }
             return Loaded(map, problems)

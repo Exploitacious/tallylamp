@@ -56,19 +56,19 @@ internal fun BesideSheet(desk: PicturesDesk) {
     val brings = of != null && of.state.let { s -> s.place.live?.ends == 0L && s.session?.joined != true }
     val any = offers?.free == true || brings
     val last = if (of == null) desk.lastTime else emptyList()
-    val say = if (any) "Nothing else needs the line now, so one channel can come in." else "One channel can come in at a time. All of this is in the house, and can stand beside it."
-    SideSheet(if (of == null) "Add a picture" else "Show here instead", if (offers != null && offers.full.isEmpty()) say else "") {
+    val say = if (any) "You can add one more live channel." else "Only one channel can stream at a time. Everything listed here can play beside it."
+    SideSheet(if (of == null) "Add a picture" else "Replace this picture", if (offers != null && offers.full.isEmpty()) say else "") {
         when {
-            offers == null && !asked -> return@SideSheet Waiting("Looking what there is")
-            offers == null -> return@SideSheet Nothing(no.ifEmpty { "Nothing is on that something could stand beside." })
+            offers == null && !asked -> return@SideSheet Waiting("Looking for options")
+            offers == null -> return@SideSheet Nothing(no.ifEmpty { "Play something first, then add a picture." })
             offers.full.isNotEmpty() && of == null -> return@SideSheet Nothing(offers.full)
         }
         val channels = if (any) channels(desk, hub.tuner.state.value.recents) else emptyList()
         val rows = offers!!.rows.filter { it.cards.isNotEmpty() } + listOfNotNull(channels.takeIf { it.isNotEmpty() }?.let { tallylamp.core.wire.Row("channels", "Channels", "channel", it) })
-        if (rows.isEmpty() && last.isEmpty()) return@SideSheet Nothing("Nothing is in the house yet that could stand beside this: a recording, a movie that has come in, or a channel that was on a while ago.")
+        if (rows.isEmpty() && last.isEmpty()) return@SideSheet Nothing("Nothing can play beside this yet. Recordings, saved movies and channels you watched recently appear here.")
         var first = true
         if (last.isNotEmpty()) {
-            ListRow("As last time", {
+            ListRow("Same as last time", {
                 tv.sheets.close("beside")
                 desk.again()
             }, Modifier.focusName("last", begins = true), LastSet.say(last), icon = Icon.REFRESH, subLines = 2)
@@ -92,7 +92,7 @@ internal fun BesideSheet(desk: PicturesDesk) {
 private fun Nothing(say: String) {
     val tv = LocalTv.current
     Words(say, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 6)
-    ListRow("OK", { tv.sheets.close("beside") }, Modifier.focusName("ok", begins = true))
+    ListRow("Close", { tv.sheets.close("beside") }, Modifier.focusName("ok", begins = true))
 }
 
 private fun subOf(c: Card) = if (c.lock == LockShut) "Locked" else listOf(c.on?.title.orEmpty(), c.sub, if (c.kind == "film" && c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.distinct().joinToString(", ")

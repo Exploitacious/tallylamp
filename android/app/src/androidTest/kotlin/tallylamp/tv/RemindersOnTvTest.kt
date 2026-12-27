@@ -55,7 +55,7 @@ class RemindersOnTvTest {
         h.plays("a channel", a.key)
         remind(b, "The Harbor Game", 90, before = 1)
         Hands.until("the card", 60_000) { tv.reminders.card != null }
-        Hands.sees("The Harbor Game begins in")
+        Hands.sees("The Harbor Game starts in")
         h.shot("m-00-over-the-picture")
         assertFalse("it takes nothing by itself", tv.corner.entered)
         h.ok() // may have been meant for something else
@@ -63,11 +63,11 @@ class RemindersOnTvTest {
         Hands.focusOn("Watch")
         h.shot("m-01-entered")
         assertEquals("and changes nothing", a.key, h.state.session?.key)
-        h.goTo("When it begins", KEYCODE_DPAD_RIGHT)
+        h.goTo("Remind at start", KEYCODE_DPAD_RIGHT)
         h.ok()
         Hands.until("gone for now") { tv.reminders.card == null }
         Hands.until("and there again as it begins", 90_000) { tv.reminders.card != null }
-        Hands.sees("The Harbor Game begins now")
+        Hands.sees("The Harbor Game starts now")
         h.shot("m-02-begins")
         Hands.press(KEYCODE_DPAD_DOWN)
         Hands.focusOn("Watch")
@@ -92,13 +92,13 @@ class RemindersOnTvTest {
         Hands.focusOn("This TV")
         remind(b, "Evening Song", 5)
         Hands.until("another one", 30_000) { tv.reminders.card != null }
-        Hands.sees("Evening Song begins now")
+        Hands.sees("Evening Song starts now")
         h.shot("m-04-on-a-page")
         assertTrue("focus stays where it was: ${Hands.focused}", "This TV" in Hands.focused)
         Hands.press(KEYCODE_DPAD_RIGHT)
         assertFalse("into the choices first", tv.corner.entered)
         h.goTo("Watch", KEYCODE_DPAD_RIGHT, 3)
-        h.goTo("Not now", KEYCODE_DPAD_RIGHT, 3)
+        h.goTo("Dismiss", KEYCODE_DPAD_RIGHT, 3)
         h.ok()
         Hands.until("gone") { tv.reminders.card == null }
         Thread.sleep(300)
@@ -114,7 +114,7 @@ class RemindersOnTvTest {
         h.plays("a channel", a.key)
         remind(b, "The Harbor Game", 5)
         Hands.until("the card", 30_000) { tv.reminders.card != null }
-        Hands.sees("The channel changes by itself")
+        Hands.sees("The TV switches to it automatically")
         h.shot("m-05-by-itself")
         h.plays("nobody said no", b.key)
     }
@@ -156,5 +156,23 @@ class RemindersOnTvTest {
         h.shot("m-08-woken")
         Hands.onMain { tv.reminders.notNow() }
         assertTrue(h.state.phase != Phase.PLAYING)
+    }
+
+    @Test
+    fun withThePictureInACornerTheCardStandsOverTheOtherApp() {
+        val (a, b) = h.channels
+        Hands.onMain { tv.settings.choose(All.ThisTv.corner, true); tv.watch(a) }
+        h.plays("a channel", a.key)
+        Hands.shell("input keyevent $KEYCODE_HOME")
+        Hands.until("the picture is in the corner") { tv.inCorner }
+        remind(b, "The Harbor Game", 8)
+        runBlocking { tv.reminders.looksAgain() }
+        Hands.until("the card", 40_000) { tv.reminders.card != null }
+        Thread.sleep(1600) // for a moment the keys stay with the other app
+        h.shot("m-09-over-the-corner")
+        h.ok() // in our own window, under the other app, nobody would see it and no key would reach it
+        Hands.until("it comes to the whole screen") { tv.isShown && !tv.inCorner }
+        h.plays("on that channel", b.key)
+        assertEquals(Page.Watching, tv.pages.top)
     }
 }

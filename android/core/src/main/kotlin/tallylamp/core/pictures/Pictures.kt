@@ -35,28 +35,28 @@ data class PictureNow(
 object PictureMenu {
     /** Of a picture among several. */
     fun tile(p: PictureNow): List<PictureEntry> = listOfNotNull(
-        PictureEntry(PictureDo.FULL, "Full screen", if (p.of > 1) "Back leads here again" else ""),
-        PictureEntry(PictureDo.SOUND, "Sound from this one").takeIf { !p.hasSound },
-        PictureEntry(PictureDo.SOUND_GOES, if (p.follows) "Leave the sound where it is" else "Sound goes with the ring").takeIf { p.of > 1 },
-        PictureEntry(PictureDo.PAUSE, if (p.paused) "Go on" else "Pause"),
+        PictureEntry(PictureDo.FULL, "Full screen", if (p.of > 1) "Back returns here" else ""),
+        PictureEntry(PictureDo.SOUND, "Audio from this one").takeIf { !p.hasSound },
+        PictureEntry(PictureDo.SOUND_GOES, if (p.follows) "Keep audio where it is" else "Audio follows the highlight").takeIf { p.of > 1 },
+        PictureEntry(PictureDo.PAUSE, if (p.paused) "Resume" else "Pause"),
         PictureEntry(PictureDo.LIVE, "Back to live").takeIf { p.behind },
-        (if (p.large) PictureEntry(PictureDo.SMALLER, "All of one size") else PictureEntry(PictureDo.LARGER, "Larger", "The others stand beside it")).takeIf { p.of > 1 },
-        PictureEntry(PictureDo.CHANGE, "Show something else here"),
+        (if (p.large) PictureEntry(PictureDo.SMALLER, "Make all the same size") else PictureEntry(PictureDo.LARGER, "Larger", "The others move to the side")).takeIf { p.of > 1 },
+        PictureEntry(PictureDo.CHANGE, "Show something else"),
         PictureEntry(PictureDo.ADD, "Add a picture").takeIf { p.of < Tiles.MOST },
         PictureEntry(PictureDo.CLOSE, "Close this one").takeIf { p.of > 1 },
     )
 
     /** Of the small one over the full picture. */
     fun corner(p: PictureNow): List<PictureEntry> = listOf(
-        PictureEntry(PictureDo.SWAP, "Swap it with the large one"),
-        PictureEntry(PictureDo.SOUND, if (p.hasSound) "Sound from the large one" else "Sound from this one"),
-        PictureEntry(PictureDo.PAUSE, if (p.paused) "Go on" else "Pause"),
+        PictureEntry(PictureDo.SWAP, "Swap with the main picture"),
+        PictureEntry(PictureDo.SOUND, if (p.hasSound) "Audio from the main picture" else "Audio from this one"),
+        PictureEntry(PictureDo.PAUSE, if (p.paused) "Resume" else "Pause"),
         if (p.large) PictureEntry(PictureDo.SMALLER, "Smaller") else PictureEntry(PictureDo.LARGER, "Larger"),
-        PictureEntry(PictureDo.MOVE, "Another corner", "The arrows do that too"),
-        PictureEntry(PictureDo.CHANGE, "Show something else here"),
-        PictureEntry(PictureDo.SIDE_BY_SIDE, "Beside each other", "And up to four of them"),
-        PictureEntry(PictureDo.FULL, "Only this one", "The large one ends"),
-        PictureEntry(PictureDo.CLOSE, "Close it"),
+        PictureEntry(PictureDo.MOVE, "Move to another corner", "The arrow buttons do this too"),
+        PictureEntry(PictureDo.CHANGE, "Show something else"),
+        PictureEntry(PictureDo.SIDE_BY_SIDE, "Multiview", "Up to four side by side"),
+        PictureEntry(PictureDo.FULL, "Watch only this one", "The main picture stops"),
+        PictureEntry(PictureDo.CLOSE, "Close"),
     )
 }
 

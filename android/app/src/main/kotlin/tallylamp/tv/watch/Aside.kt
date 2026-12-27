@@ -51,7 +51,7 @@ internal fun BoxScope.Digits(s: TunerState) {
         Arrangement.spacedBy(space.s8), Alignment.End,
     ) {
         Words(typed.digits, style = look.type.digits, color = tones.overInk)
-        if (typed.none) Words("No channel has this number", color = tones.overInk2)
+        if (typed.none) Words("No channel with this number", color = tones.overInk2)
         typed.matches.take(5).forEachIndexed { i, c ->
             Row(
                 Modifier.fillMaxWidth().background(if (i == 0) tones.focus else tones.over.copy(alpha = 0f), RoundedCornerShape(space.control)).padding(space.s8),
@@ -112,6 +112,9 @@ internal fun BoxScope.CornerClock() {
     }
 }
 
+/** The column of the names, as wide as the longest of them at large words. */
+private val FACT = 128.dp
+
 /** What goes on under the picture, for whoever wants to know or has to say it to somebody. It takes no key: it is turned on and off by its button. */
 @Composable
 internal fun BoxScope.Facts(s: TunerState) {
@@ -119,7 +122,7 @@ internal fun BoxScope.Facts(s: TunerState) {
     val settings by tv.settings.state.collectAsState()
     if (!settings[All.About.facts] || s.card == null) return
     val p by tv.player.state.collectAsState()
-    // How many pictures came in the last seconds, and not since it began.
+    // How many frames were dropped in the last seconds, and not since it began.
     val drops by produceState(0, p.tag) {
         val seen = ArrayDeque<Int>()
         while (true) {
@@ -132,11 +135,11 @@ internal fun BoxScope.Facts(s: TunerState) {
     val tones = look.tones
     Column(
         // A list lies at the left: then these stand at the right, where nothing has to be read.
-        Modifier.align(if (tv.watch.list != null) Alignment.TopEnd else Alignment.TopStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).widthIn(max = 420.dp).background(tones.over, RoundedCornerShape(look.space.control)).padding(look.space.s12),
+        Modifier.align(if (tv.watch.list != null) Alignment.TopEnd else Alignment.TopStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).widthIn(max = 500.dp).background(tones.over, RoundedCornerShape(look.space.control)).padding(look.space.s12),
         Arrangement.spacedBy(3.dp),
     ) {
         for ((name, value) in factLines(s, p, drops)) Row {
-            Words(name, Modifier.width(92.dp), look.type.small, tones.overInk2)
+            Words(name, Modifier.width(FACT), look.type.small, tones.overInk2)
             Words(value, style = look.type.small, color = tones.overInk, lines = 2)
         }
     }
@@ -144,17 +147,17 @@ internal fun BoxScope.Facts(s: TunerState) {
 
 internal fun factLines(s: TunerState, p: PlayerState, drops: Int): List<Pair<String, String>> = buildList {
     val q = s.session?.quality
-    if (q != null && q.measured) add("Comes in" to listOf("${q.width} x ${q.height}${if (q.interlace) "i" else ""}", rateOf(q.fps), q.video, megabits(q.kbps).takeIf { q.kbps > 0 }).filterNot { it.isNullOrEmpty() }.joinToString(", "))
-    if (p.picture.width > 0) add("Picture" to listOf("${p.picture.width} x ${p.picture.height}", rateOf(p.picture.fps), p.picture.codec, range(p.picture.range), if (p.picture.inHardware) "" else "without the chip").filter { it.isNotEmpty() }.joinToString(", "))
+    if (q != null && q.measured) add("Source video" to listOf("${q.width} x ${q.height}${if (q.interlace) "i" else ""}", rateOf(q.fps), q.video, megabits(q.kbps).takeIf { q.kbps > 0 }).filterNot { it.isNullOrEmpty() }.joinToString(", "))
+    if (p.picture.width > 0) add("Video" to listOf("${p.picture.width} x ${p.picture.height}", rateOf(p.picture.fps), p.picture.codec, range(p.picture.range), if (p.picture.inHardware) "" else "software decoding").filter { it.isNotEmpty() }.joinToString(", "))
     if (p.picture.decoder.isNotEmpty()) add("Decoder" to p.picture.decoder)
-    if (p.sound.codec.isNotEmpty()) add("Sound" to listOf(p.sound.codec, soundOf("", p.sound.channels), if (p.sound.passed) "passed on" else "unpacked here").filter { it.isNotEmpty() }.joinToString(", "))
-    if (s.session != null) add("From the house" to listOf(s.session!!.path, s.session!!.here).filter { it.isNotEmpty() }.joinToString(". "))
-    p.screen?.let { add("Television" to "${it.width} x ${it.height}, ${rateOf(it.hz.toDouble())} Hz") }
-    add("Ready" to "%.1f s".format(Locale.US, p.ahead) + if (s.isLive) ", %.0f s behind the newest".format(Locale.US, s.place.behind) else "")
-    add("Left out" to "${p.picture.dropped} of ${p.picture.shown + p.picture.dropped}, $drops in 10 s")
-    if (p.times.picture >= 0) add("It took" to listOf("list" to p.times.playlist, "first piece" to p.times.segment, "picture" to p.times.picture, "sound" to p.times.sound).filter { it.second >= 0 }.joinToString(", ") { "${it.first} ${it.second} ms" })
-    if (p.repairs > 0) add("Helped itself" to "${p.repairs} times")
-    q?.let { if (!it.measured) add("Label" to "${lines(it)}, not measured") }
+    if (p.sound.codec.isNotEmpty()) add("Audio" to listOf(p.sound.codec, soundOf("", p.sound.channels), if (p.sound.passed) "passthrough" else "decoded here").filter { it.isNotEmpty() }.joinToString(", "))
+    if (s.session != null) add("Server output" to listOf(s.session!!.path, s.session!!.here).filter { it.isNotEmpty() }.joinToString(". "))
+    p.screen?.let { add("Display" to "${it.width} x ${it.height}, ${rateOf(it.hz.toDouble())} Hz") }
+    add("Buffered" to "%.1f seconds".format(Locale.US, p.ahead) + if (s.isLive) ", %.0f seconds behind live".format(Locale.US, s.place.behind) else "")
+    add("Dropped frames" to "${p.picture.dropped} of ${p.picture.shown + p.picture.dropped}, $drops in the last 10 seconds")
+    if (p.times.picture >= 0) add("Startup times" to listOf("playlist" to p.times.playlist, "first segment" to p.times.segment, "video" to p.times.picture, "audio" to p.times.sound).filter { it.second >= 0 }.joinToString(", ") { "${it.first} ${it.second} ms" })
+    if (p.repairs > 0) add("Playback retries" to Say.many(p.repairs, "retry", "retries"))
+    q?.let { if (!it.measured) add("Advertised" to "${lines(it)}, not measured") }
 }
 
 private fun range(r: Range) = when (r) {

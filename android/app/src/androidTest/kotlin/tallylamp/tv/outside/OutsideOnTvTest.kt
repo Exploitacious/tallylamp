@@ -42,7 +42,7 @@ class OutsideOnTvTest {
     fun aChannelGoesOnThereAndComesBackHere() {
         Evening.watch(a)
         Evening.button("elsewhere") // it is there because there is such an app
-        Hands.sees("Your place there, the next episode and the questions of the house stay behind")
+        Hands.sees("The other app won't save your place, play the next episode or show Tallylamp messages")
         assertFalse("the box's own placeholder is no player", "Stub" in Hands.words)
         Hands.shot("o01-which-app")
         Hands.walk(KEYCODE_DPAD_DOWN, "Other player")

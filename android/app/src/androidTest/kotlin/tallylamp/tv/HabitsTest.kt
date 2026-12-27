@@ -249,12 +249,12 @@ class HabitsTest {
         full("c:us:cobalt")
         Evening.panel("fail?source=*&mode=404")
         val moments = ArrayList<Double>()
-        Hands.until("the picture stands, and it is said why", 40_000) { state.waiting?.contains("has stopped sending") == true }
+        Hands.until("the picture stands, and it is said why", 40_000) { state.waiting?.contains("stopped sending") == true }
         Hands.shot("h-13-stopped-sending")
         val stood = Hands.onMain { state.place.at }
         repeat(10) {
             moments += Hands.onMain { state.place.at }
-            assertTrue("said all the time, and not \"${state.waiting}\"", state.waiting?.contains("has stopped sending") == true)
+            assertTrue("said all the time, and not \"${state.waiting}\"", state.waiting?.contains("stopped sending") == true)
             Thread.sleep(1000)
         }
         Evening.panel("fail?source=*&mode=off")

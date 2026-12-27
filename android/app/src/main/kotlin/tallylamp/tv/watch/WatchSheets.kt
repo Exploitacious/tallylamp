@@ -57,9 +57,10 @@ import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.BUTTONS_NAME
 
 /** The sheets at the right of the running picture. What is chosen in them holds at once, and where trying makes sense they stay open for it. */
-internal enum class WatchSheet { ABOUT, BUTTON, BUTTONS, EPISODES, SUBTITLES, SOUND, SPEED, PICTURE, VERSIONS, SLEEP, SCREENS }
+internal enum class WatchSheet { ABOUT, BUTTON, BUTTONS, EPISODES, SUBTITLES, SOUND, DELAY, SPEED, PICTURE, VERSIONS, SLEEP, SCREENS }
 
 @Composable
 internal fun WatchSheetOf(of: WatchSheet) {
@@ -71,7 +72,8 @@ internal fun WatchSheetOf(of: WatchSheet) {
         WatchSheet.BUTTONS -> ButtonsSheet()
         WatchSheet.EPISODES -> EpisodesSheet(s)
         WatchSheet.SUBTITLES -> tallylamp.tv.words.SubtitlesSheet(s)
-        WatchSheet.SOUND -> SoundSheet(s)
+        WatchSheet.SOUND -> SoundSheet(s, delay = false)
+        WatchSheet.DELAY -> SoundSheet(s, delay = true)
         WatchSheet.SPEED -> SpeedSheet()
         WatchSheet.PICTURE -> PictureSheet(s)
         WatchSheet.VERSIONS -> VersionsSheet(s)
@@ -109,10 +111,10 @@ internal fun wordsOf(p: PlayerState): List<Track> {
 
 internal fun wordsName(t: Track, nth: Int): String {
     val lang = languageOf(t.lang).ifEmpty { t.name.ifEmpty { if (t.kind == Track.Kind.CAPTIONS) "Captions $nth" else "Subtitles $nth" } }
-    return if (t.forced) "$lang, only what is foreign" else if (t.described) "$lang, ${roleOf("hearing")}" else lang
+    return if (t.forced) "$lang, foreign parts only" else if (t.described) "$lang, ${roleOf("hearing")}" else lang
 }
 
-internal fun subtitlesNow(p: PlayerState): String = wordsOf(p).run { firstOrNull { it.chosen }?.let { wordsName(it, indexOf(it) + 1) } } ?: "off"
+internal fun subtitlesNow(p: PlayerState): String = wordsOf(p).run { firstOrNull { it.chosen }?.let { wordsName(it, indexOf(it) + 1) } } ?: "Off"
 
 /** One of a few: every press takes the next. */
 @Composable
@@ -127,41 +129,42 @@ internal fun <T : Any> Turns(setting: PersonSetting<T>, prefs: tallylamp.core.wi
 
 internal fun soundNow(tv: Tv): String {
     val all = tv.player.voices()
-    val v = all.firstOrNull { it.chosen } ?: return "as it comes"
-    return listOf(languageOf(v.lang), soundOf(v.codec, v.channels)).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "as it comes" }
+    val v = all.firstOrNull { it.chosen } ?: return "Default"
+    return listOf(languageOf(v.lang), soundOf(v.codec, v.channels)).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "Default" }
 }
 
+/** [delay]: somebody pressed the button for the delay, so that is where the sheet begins. */
 @Composable
-private fun SoundSheet(s: TunerState) {
+private fun SoundSheet(s: TunerState, delay: Boolean) {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val player by tv.player.state.collectAsState()
     val settings by tv.settings.state.collectAsState()
     val voices = remember(player, s.session) { tv.player.voices() }
     val key = keyOf(s)
-    SideSheet("Sound", s.session?.here.orEmpty()) {
+    SideSheet("Audio", s.session?.here.orEmpty()) {
         voices.forEachIndexed { i, v ->
             ListRow(
-                if (voices.size == 1 && v.lang.isEmpty() && v.name.isEmpty()) "The one there is" else soundName(Heard(v.codec, v.channels, v.lang, v.name, v.role), i + 1),
+                if (voices.size == 1 && v.lang.isEmpty() && v.name.isEmpty()) "Only audio track" else soundName(Heard(v.codec, v.channels, v.lang, v.name, v.role), i + 1),
                 {
                     if (v.playable && !v.chosen) {
                         tv.player.hear(v)
                         hub.tuner.chose(audio = v.lang)
                     }
                 },
-                Modifier.focusName("voice/${v.id}", begins = v.chosen), if (v.playable) soundOf(v.codec, v.channels) else "This box can neither unpack nor pass it on", chosen = v.chosen,
+                Modifier.focusName("voice/${v.id}", begins = v.chosen && !delay), if (v.playable) soundOf(v.codec, v.channels) else "This device can't play this format", chosen = v.chosen,
             )
         }
-        if (voices.isEmpty()) Words(if (s.tuning != null) "It is on its way." else "There is no sound here.", Modifier.padding(look.space.s12), color = look.tones.ink2)
+        if (voices.isEmpty()) Words(if (s.tuning != null) "Loading audio" else "No audio track available", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)
         MenuPart("For ${thisOne(s)}")
-        NumberHere(All.Picture.soundDelay, key, "Until lips and voices fit.", begins = voices.none { it.chosen })
-        NumberHere(All.Picture.gain, key, if (player.sound.passed) "The receiver unpacks this sound, so it cannot be changed here." else "")
-        val delay = settings[All.Picture.soundDelay, key]
-        if (settings.apart(All.Picture.soundDelay, key) != null) ListRow("The same timing for everything", {
-            tv.settings.choose(All.Picture.soundDelay, delay)
-            tv.notices.say("Sound is ${All.Picture.soundDelay.kind.say(delay)} everywhere", Notices.Kind.GOOD)
+        NumberHere(All.Picture.soundDelay, key, "Adjust until the audio matches the video.", begins = delay || voices.none { it.chosen })
+        NumberHere(All.Picture.gain, key, if (player.sound.passed) "Turn off passthrough to change the volume on this device." else "")
+        val late = settings[All.Picture.soundDelay, key]
+        if (settings.apart(All.Picture.soundDelay, key) != null) ListRow("Set this delay as the default", {
+            tv.settings.choose(All.Picture.soundDelay, late)
+            tv.notices.say("Audio delay is ${All.Picture.soundDelay.kind.say(late)} for all channels and titles", Notices.Kind.GOOD)
         }, Modifier.focusName("everywhere"))
-        MenuPart("For everything")
+        MenuPart("All channels and titles")
         val ways = SoundWay.entries
         val way = settings[All.Picture.soundWay]
         ListRow(All.Picture.soundWay.label, { tv.settings.choose(All.Picture.soundWay, ways[(ways.indexOf(way) + 1) % ways.size]) }, Modifier.focusName("way"), way.label)
@@ -172,7 +175,7 @@ private fun SoundSheet(s: TunerState) {
 // ---- speed ----
 
 internal val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
-internal fun speedOf(x: Float): String = if (x == 1f) "normal" else "${if (x % 1 == 0f) x.toInt().toString() else x.toString().trimEnd('0')} times"
+internal fun speedOf(x: Float): String = if (x == 1f) "Normal" else "${if (x % 1 == 0f) x.toInt().toString() else x.toString().trimEnd('0')}x"
 
 @Composable
 private fun SpeedSheet() {
@@ -180,9 +183,9 @@ private fun SpeedSheet() {
     val hub = LocalHub.current
     val player by tv.player.state.collectAsState()
     val s by hub.tuner.state.collectAsState()
-    if (s.place.live?.ends == 0L) return SideSheet("Speed", "A channel that is live has one speed.") { ListRow("OK", { tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
-    SideSheet("Speed", if (player.sound.passed) "The box unpacks the sound while it is not the normal one." else "") {
-        for (x in SPEEDS) ListRow(speedOf(x).replaceFirstChar { it.uppercase() }, { tv.player.speed(x) }, Modifier.focusName("speed/$x", begins = x == player.speed), chosen = x == player.speed)
+    if (s.place.live?.ends == 0L) return SideSheet("Playback speed", "Live TV plays at normal speed.") { ListRow("Close", { tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
+    SideSheet("Playback speed", if (player.sound.passed) "Other speeds turn off audio passthrough while they play." else "") {
+        for (x in SPEEDS) ListRow(speedOf(x), { tv.player.speed(x) }, Modifier.focusName("speed/$x", begins = x == player.speed), chosen = x == player.speed)
     }
 }
 
@@ -195,21 +198,21 @@ private fun PictureSheet(s: TunerState) {
     val player by tv.player.state.collectAsState()
     val key = keyOf(s)
     val shape = settings[All.Picture.shape, key]
-    SideSheet("Picture", "For ${thisOne(s)}. It is seen at once.") {
+    SideSheet("Picture", "For ${thisOne(s)}. Changes apply right away.") {
         for (x in PictureShape.entries) ListRow(x.label, { tv.settings.choose(All.Picture.shape, x, key) }, Modifier.focusName("shape/${x.id}", begins = x == shape), chosen = x == shape)
         if (shape == PictureShape.ZOOM) NumberHere(All.Picture.zoom, key)
-        if (settings.apart(All.Picture.shape, key) != null && shape != settings[All.Picture.shape]) ListRow("Use it for everything", {
+        if (settings.apart(All.Picture.shape, key) != null && shape != settings[All.Picture.shape]) ListRow("Set as default", {
             tv.settings.choose(All.Picture.shape, shape)
             tv.settings.choose(All.Picture.zoom, settings[All.Picture.zoom, key])
-            tv.notices.say("${shape.label}: that is for everything now", Notices.Kind.GOOD)
+            tv.notices.say("${shape.label} is now the default", Notices.Kind.GOOD)
         }, Modifier.focusName("everywhere"))
         val pictures = player.tracks.filter { it.kind == Track.Kind.PICTURE }
         if (pictures.size > 1) {
-            MenuPart("Which picture")
-            pictures.forEachIndexed { i, t -> ListRow(if (t.height > 0) "${t.height} lines" else "Picture ${i + 1}", { tv.player.glass?.choose(Track.Kind.PICTURE, t.id) }, Modifier.focusName("picture/${t.id}"), t.name, chosen = t.chosen) }
+            MenuPart("Video track")
+            pictures.forEachIndexed { i, t -> ListRow(if (t.height > 0) "${t.height}p" else "Video ${i + 1}", { tv.player.glass?.choose(Track.Kind.PICTURE, t.id) }, Modifier.focusName("picture/${t.id}"), t.name, chosen = t.chosen) }
         }
         if (s.place.live != null) {
-            MenuPart("When it does not play well")
+            MenuPart("Playback troubleshooting")
             SwitchRow(All.Picture.software.label, settings[All.Picture.software, key], { on ->
                 tv.settings.choose(All.Picture.software, on, key)
                 // Only a decoder that is started anew is another one.
@@ -221,21 +224,31 @@ private fun PictureSheet(s: TunerState) {
 
 // ---- versions ----
 
+/** A movie or a show has versions, a channel or an event has feeds. There may be none of either to name, and then the sheet says so and closes by its button. */
 @Composable
 private fun VersionsSheet(s: TunerState) {
+    val tv = LocalTv.current
     val hub = LocalHub.current
-    val all = LocalTv.current.watch.versions(s)
+    val all = tv.watch.versions(s)
     val on = s.session?.source.orEmpty().ifEmpty { all.firstOrNull { it.best }?.source.orEmpty() }
     val live = s.place.live != null
-    SideSheet(if (live) "Other versions" else "Version", if (all.size < 2) (if (live) "This channel comes in one version." else "There is one copy of it.") else s.card?.title.orEmpty()) {
+    val one = if (live) "feed" else "version"
+    SideSheet(
+        versionsName(s),
+        when (all.size) {
+            0 -> "No ${one}s available"
+            1 -> "Only one $one is available"
+            else -> s.card?.title.orEmpty()
+        },
+    ) {
         for (v in all) {
             val name = listOf(v.spec.ifEmpty { v.picture }, v.label).filter { it.isNotEmpty() }.distinct().joinToString(", ")
-            val more = listOf(v.line.takeIf { !live }.orEmpty(), v.here, if (v.slow) "The provider has not been fast enough for it lately" else "", v.why).filter { it.isNotEmpty() }.joinToString(". ")
-            ListRow(name.ifEmpty { v.rawName }, { if (v.source != on) hub.tuner.useSource(v.source) }, Modifier.focusName("version/${v.source}", begins = v.source == on), more, end = v.size, chosen = v.source == on, subLines = 2)
+            val more = listOf(v.line.takeIf { !live }.orEmpty(), v.here, if (v.slow) "Recent streams from this $one have been slow" else "", v.why).filter { it.isNotEmpty() }.joinToString(". ")
+            ListRow(name.ifEmpty { v.rawName }, { if (v.source != on) hub.tuner.useSource(v.source) }, Modifier.focusName("version/${v.source}", begins = v.source == on), more, end = v.size, chosen = v.source == on, subLines = 3)
         }
-        if (all.isEmpty()) ListRow("OK", { }, Modifier.focusName("ok", begins = true))
         // Until something else is on it stays with what was picked, also when that one fails.
-        if (!s.target?.source.isNullOrEmpty()) ListRow("As the house chooses", { hub.tuner.useSource("") }, Modifier.focusName("any"), "The best one that works", icon = Icon.REFRESH)
+        if (!s.target?.source.isNullOrEmpty()) ListRow("Automatic", { hub.tuner.useSource("") }, Modifier.focusName("any"), "The server picks the best one that works", icon = Icon.REFRESH, subLines = 2)
+        if (all.isEmpty()) ListRow("Close", { tv.sheets.close() }, Modifier.focusName("ok", begins = true))
     }
 }
 
@@ -257,14 +270,14 @@ private fun SleepSheet(s: TunerState) {
         what()
         tv.sheets.close()
         val left = sleepNow(desk.sleep, BoxClock.now)
-        tv.notices.say(if (desk.sleep == SleepAt.Never) "The sleep timer is off" else if (desk.sleep is SleepAt.Time) "It stops in ${left.removeSuffix(" left")}" else "It stops when this is over")
+        tv.notices.say(if (desk.sleep == SleepAt.Never) "Sleep timer is off" else if (desk.sleep is SleepAt.Time) "Playback stops in ${left.removeSuffix(" left")}" else "Playback stops when this ends")
     }
-    SideSheet("Sleep timer", if (at == SleepAt.Never) "The sound goes down, the picture stops and the line is free." else "On: ${sleepNow(at, now)}") {
+    SideSheet("Sleep timer", if (at == SleepAt.Never) "Fades out and stops playback when the time is up." else if (at is SleepAt.Time) "Playback stops in ${sleepNow(at, now).removeSuffix(" left")}." else "Playback stops when this ends.") {
         ListRow("Off", { does { desk.sleeps(SleepAt.Never) } }, Modifier.focusName("off", begins = at == SleepAt.Never), chosen = at == SleepAt.Never)
         val live = s.place.live != null && s.place.live?.ends == 0L
         val program = s.program
         if (!live || program != null) ListRow(
-            if (live) "When this program is over" else if (s.session?.kind == "episode") "When this episode is over" else if (s.session?.kind == "film") "When this movie is over" else "When this is over",
+            if (live) "At the end of this program" else if (s.session?.kind == "episode") "At the end of this episode" else if (s.session?.kind == "film") "At the end of this movie" else "At the end of this",
             { does { desk.sleepsWithThis() } }, Modifier.focusName("end", begins = at is SleepAt.End), if (live) "${program!!.t}, at ${desk.times.clock(program.e)}" else "", chosen = at is SleepAt.End,
         )
         for (m in SLEEP_CHOICES) ListRow("In ${Say.span(m * 60.0)}", { does { desk.sleepsIn(m) } }, Modifier.focusName("sleep/$m", begins = at is SleepAt.Time && at.minutes == m), "At ${desk.times.clock(LocalNow.current + m * 60)}", chosen = at is SleepAt.Time && at.minutes == m)
@@ -292,20 +305,20 @@ private fun ScreensSheet(s: TunerState) {
     }
     val here = s.card
     val there = all.orEmpty().filter { it.online }
-    SideSheet("Screens", if (all != null && there.isEmpty()) "No other screen is on." else "") {
+    SideSheet("Devices", if (all != null && there.isEmpty()) "No other devices are online." else "") {
         if (all == null) return@SideSheet if (trouble.isEmpty()) Waiting() else Words(trouble, color = look.tones.ink2, lines = 3)
         val play = there.filter { it.playing != null }
         if (play.isNotEmpty()) {
             MenuPart("Play here")
-            play.forEachIndexed { i, x -> ListRow(x.playing!!.title, { scope.launch { bringHere(tv, x) } }, Modifier.focusName("from/${x.id}", begins = i == 0), "On ${x.name}", icon = iconOf(x.kind)) }
+            play.forEachIndexed { i, x -> ListRow(x.playing!!.title, { scope.launch { bringHere(tv, x) } }, Modifier.focusName("from/${x.id}", begins = i == 0), "Playing on ${x.name}", icon = iconOf(x.kind)) }
         }
         if (here != null && there.isNotEmpty()) {
             MenuPart("Send ${here.title} to")
-            there.forEachIndexed { i, x -> ListRow(x.name, { scope.launch { sendTo(tv, x, s, here) } }, Modifier.focusName("to/${x.id}", begins = i == 0 && play.isEmpty()), x.playing?.let { "Plays ${it.title}" }.orEmpty(), icon = iconOf(x.kind)) }
+            there.forEachIndexed { i, x -> ListRow(x.name, { scope.launch { sendTo(tv, x, s, here) } }, Modifier.focusName("to/${x.id}", begins = i == 0 && play.isEmpty()), x.playing?.let { "Playing ${it.title}" }.orEmpty(), icon = iconOf(x.kind)) }
         }
         val away = all.orEmpty().filter { !it.online }
         if (away.isNotEmpty()) {
-            MenuPart("Not on now")
+            MenuPart("Offline devices")
             for (x in away) ListRow(x.name, { tv.notices.say("Open Tallylamp on ${x.name} first") }, Modifier.focusName("away/${x.id}", begins = there.isEmpty() && x == away.first()), icon = iconOf(x.kind))
         }
     }
@@ -327,7 +340,7 @@ private suspend fun sendTo(tv: Tv, x: Screen, s: TunerState, card: Card) {
         is Good -> {
             hub.tuner.stop()
             tv.sheets.close()
-            tv.notices.say("${card.title} goes on at ${x.name}", Notices.Kind.GOOD)
+            tv.notices.say("${card.title} continues on ${x.name}", Notices.Kind.GOOD)
         }
         is Failed -> {
             if (!stood) hub.tuner.resume()
@@ -357,17 +370,17 @@ private fun ButtonSheet(s: TunerState) {
     val desk = tv.watch
     val b = desk.buttons(s).getOrNull(desk.over.at()) ?: return
     val settings by tv.settings.state.collectAsState()
-    SideSheet(b.label, "The buttons over the picture") {
-        ListRow("Move it", {
+    SideSheet(b.label, "Player controls") {
+        ListRow("Move button", {
             desk.carries(b.id)
             tv.sheets.close()
-        }, Modifier.focusName("move", begins = true), "Then Left and Right, and OK", icon = Icon.GRIP)
-        ListRow("Leave it out", {
+        }, Modifier.focusName("move", begins = true), "Move with Left or Right. Press OK to finish.", icon = Icon.GRIP, subLines = 2)
+        ListRow("Hide button", {
             tv.settings.choose(All.Banner.buttonsOff, settings[All.Banner.buttonsOff] + b.id)
             tv.sheets.close()
         }, Modifier.focusName("out"), icon = Icon.CLOSE)
-        ListRow("Choose the buttons", { desk.sheet(WatchSheet.BUTTONS) }, Modifier.focusName("all"), icon = Icon.CHANNELS)
-        ListRow("As they were at first", {
+        ListRow(BUTTONS_NAME, { desk.sheet(WatchSheet.BUTTONS) }, Modifier.focusName("all"), icon = Icon.CHANNELS)
+        ListRow("Restore defaults", {
             tv.settings.choose(All.Banner.buttons, All.Banner.buttons.default)
             tv.settings.choose(All.Banner.buttonsOff, All.Banner.buttonsOff.default)
             tv.sheets.close()
@@ -380,7 +393,7 @@ private fun ButtonsSheet() {
     val tv = LocalTv.current
     val settings by tv.settings.state.collectAsState()
     val off = settings[All.Banner.buttonsOff]
-    SideSheet("Buttons in the bar", "Those that are off are left out.") {
+    SideSheet(BUTTONS_NAME, "Choose the buttons to show during playback.") {
         ordered(settings[All.Banner.buttons]).forEachIndexed { i, b ->
             SwitchRow(b.label, b.id !in off, { on -> tv.settings.choose(All.Banner.buttonsOff, if (on) off - b.id else off + b.id) }, Modifier.focusName("button/${b.id}", begins = i == 0))
         }
@@ -404,7 +417,7 @@ private fun EpisodesSheet(s: TunerState) {
         }
     }
     val at = page
-    if (at == null) return SideSheet("Episodes", trouble) { if (trouble.isEmpty()) Waiting() else ListRow("OK", { tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
+    if (at == null) return SideSheet("Episodes", trouble) { if (trouble.isEmpty()) Waiting() else ListRow("Close", { tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
     val seasons = at.seasons.sortedBy { x -> if (x.number == 0) Int.MAX_VALUE else x.number }
     val now = key.split('/').getOrNull(1)?.toIntOrNull()
     var open by remember { mutableStateOf(now ?: seasons.firstOrNull()?.number ?: 1) }
@@ -422,6 +435,6 @@ private fun EpisodesSheet(s: TunerState) {
                 )
             }
         }
-        ListRow("The whole page", { tv.open(Page.Title(show)) }, Modifier.focusName("page"), icon = Icon.SHOWS)
+        ListRow("View details", { tv.open(Page.Title(show)) }, Modifier.focusName("page"), icon = Icon.SHOWS)
     }
 }

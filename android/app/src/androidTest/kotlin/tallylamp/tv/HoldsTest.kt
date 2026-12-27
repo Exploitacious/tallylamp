@@ -304,7 +304,7 @@ class HoldsTest {
         Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8)
         Thread.sleep(500)
         Hands.shot("b-pin-panel")
-        val panel = Hands.words.substringAfter("Press a key").substringBefore("Settings are")
+        val panel = Hands.words.substringAfter("Press a button").substringBefore("Settings are")
         assertFalse("the digits of a PIN stand on the screen: $panel", Regex("KEYCODE_[2468]|, [2468] |(^| )[2468],").containsMatchIn(panel))
         assertTrue(panel, "A digit of a PIN" in panel)
         say("the panel beside the PIN pad: ${Hands.words.substringBefore("Settings are").take(300)} ... ${Hands.words.takeLast(300)}")

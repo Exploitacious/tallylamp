@@ -8,7 +8,7 @@ data class Key(val id: String) {
     /** 0 to 9 for a number key, else -1. */
     val digit: Int get() = if (id.length == 1 && id[0] in '0'..'9') id[0] - '0' else -1
 
-    val label: String get() = LABELS[this] ?: if (digit >= 0) id else "Key ${id.removePrefix("code:")}"
+    val label: String get() = LABELS[this] ?: if (digit >= 0) id else "Button ${id.removePrefix("code:")}"
 
     companion object {
         val OK = Key("ok")

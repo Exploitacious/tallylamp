@@ -85,14 +85,14 @@ class Outside(private val tv: Tv) {
 
     /** Which app, and what is left behind. */
     fun asks(target: Target, card: Card?) {
-        if (!any) return tv.notices.say("There is no other app on this TV that plays videos", Notices.Kind.WARN)
+        if (!any) return tv.notices.say("No other video app is installed on this TV", Notices.Kind.WARN)
         tv.sheets.show("elsewhere") { ElsewhereSheet(this, target, card, last) }
     }
 
     /** What is on now, from where it is. */
     fun asksHere() {
         val s = tv.hub.value?.tuner?.state?.value ?: return
-        val target = tallylamp.tv.watch.targetOf(s) ?: return tv.notices.say("Nothing is on that another app could play")
+        val target = tallylamp.tv.watch.targetOf(s) ?: return tv.notices.say("Nothing is playing")
         asks(target, s.card)
     }
 
@@ -110,7 +110,7 @@ class Outside(private val tv: Tv) {
                 a = hub.tuner.handOut(target, card)
             }
             when (a) {
-                is PlayAnswer.Playing -> if (!opens(app, a.session, target)) tv.notices.say("${app.name} did not open", Notices.Kind.WARN)
+                is PlayAnswer.Playing -> if (!opens(app, a.session, target)) tv.notices.say("${app.name} didn't open", Notices.Kind.WARN)
                 is PlayAnswer.Asked -> tv.notices.say(a.conflict.title, Notices.Kind.WARN)
                 is PlayAnswer.Not -> tv.notices.say(a.why.say, Notices.Kind.WARN)
             }
@@ -148,17 +148,17 @@ private fun ElsewhereSheet(of: Outside, target: Target, card: Card?, last: Other
     val settings by tv.settings.state.collectAsState()
     val key = target.key.substringBefore('/')
     val name = card?.let(::nameOf).orEmpty()
-    SideSheet("Play in another app", "Your place there, the next episode and the questions of the house stay behind.") {
+    SideSheet("Play in another app", "The other app won't save your place, play the next episode or show Tallylamp messages.") {
         of.apps.forEachIndexed { i, a ->
             ListRow(a.name, {
                 tv.sheets.close("elsewhere")
                 of.plays(a, target, card)
-            }, Modifier.focusName("app/${a.pack}", begins = a == last || last == null && i == 0), if (a == last) "The last one" else "", icon = Icon.OUTSIDE)
+            }, Modifier.focusName("app/${a.pack}", begins = a == last || last == null && i == 0), if (a == last) "Used last time" else "", icon = Icon.OUTSIDE)
         }
         MenuPart("From now on")
         val always = settings.apart(All.Picture.elsewhere, key) == Elsewhere.ALWAYS
         SwitchRow("Always for ${card?.title?.ifEmpty { null } ?: name.ifEmpty { "this" }}", always, { tv.settings.choose(All.Picture.elsewhere, if (it) Elsewhere.ALWAYS else settings[All.Picture.elsewhere], key) }, Modifier.focusName("always"))
         val now = settings[All.Picture.elsewhere]
-        ListRow("What else goes there", { tv.settings.choose(All.Picture.elsewhere, Elsewhere.entries.let { all -> all[(all.indexOf(now) + 1) % all.size] }) }, Modifier.focusName("which"), end = now.label)
+        ListRow("Use another app by default", { tv.settings.choose(All.Picture.elsewhere, Elsewhere.entries.let { all -> all[(all.indexOf(now) + 1) % all.size] }) }, Modifier.focusName("which"), end = now.label)
     }
 }

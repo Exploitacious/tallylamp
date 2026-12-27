@@ -133,11 +133,17 @@ fun does(r: Recording, grown: Boolean, beside: Boolean = false, elsewhere: Boole
 }
 
 /** After how many days a single one goes: as the house has it, never, or in so many. */
-val GOES_AFTER = listOf(0, 1, 2, 3, 5, 7, 14, 30, 60, 90, -1)
+private val GOES_AFTER = listOf(0, 1, 2, 3, 5, 7, 14, 30, 60, 90, -1)
+
+/** The choices, with the one that is set when it was chosen elsewhere and is none of them: otherwise nothing is marked, and what holds is not seen. */
+fun goesChoices(now: Int): List<Int> = if (now in GOES_AFTER) GOES_AFTER else (GOES_AFTER + now).sortedBy { if (it < 0) Int.MAX_VALUE else it }
+
+/** Minutes to start early or to end late: null is the shared setting. A value that was set elsewhere stands among them, as with [goesChoices]. */
+fun paddingChoices(usual: List<Int>, now: Int?): List<Int?> = listOf<Int?>(null) + (usual + listOfNotNull(now)).distinct().sorted()
 
 /** [house]: what the house does with those nobody has chosen anything for, 0 for nothing. */
 fun goesSay(days: Int, house: Int = 0): String = when (days) {
-    0 -> if (house > 0) "As the house has it: after ${Say.many(house, "day")}" else "As the house has it: never"
+    0 -> if (house > 0) "Default: after ${Say.many(house, "day")}" else "Default: never"
     -1 -> "Never"
     else -> "After ${Say.many(days, "day")}"
 }

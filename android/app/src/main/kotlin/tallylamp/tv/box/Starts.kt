@@ -43,6 +43,9 @@ object InFront {
 
     const val COMMAND = "adb shell appops set ${BuildConfig.APPLICATION_ID} SYSTEM_ALERT_WINDOW allow"
 
+    /** From the small picture in a corner of the box to the whole screen. Only for what somebody has just pressed in a window of ours, which is what lets Android do it. */
+    fun full(context: Context) = context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
     /** [itself]: nobody is there, so nothing is taken from anybody. [on]: the channel it is for. Called in the process of the app, which has to know that. */
     fun come(context: Context, itself: Boolean = true, on: Card? = null) {
         if (!may(context)) return

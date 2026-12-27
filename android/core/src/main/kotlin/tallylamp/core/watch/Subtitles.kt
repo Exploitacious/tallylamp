@@ -15,20 +15,20 @@ object SubtitleWords {
 
     /** Under the language of one that is here, where it is said too whom it is for. */
     fun of(s: Subtitle): String = joined(
-        if (languageOf(s.lang).isEmpty()) "" else named(s.name), if (s.machine) "translated by a machine" else "", if (s.online) "from OpenSubtitles" else "from a file",
-        if (s.shift == 0) "" else "%.1f s %s".format(java.util.Locale.US, abs(s.shift) / 1000.0, if (s.shift > 0) "later" else "sooner"),
+        if (languageOf(s.lang).isEmpty()) "" else named(s.name), if (s.machine) "machine translated" else "", if (s.online) "from OpenSubtitles" else "from a file",
+        if (s.shift == 0) "" else "%.1f seconds %s".format(java.util.Locale.US, abs(s.shift) / 1000.0, if (s.shift > 0) "later" else "earlier"),
     )
 
     /** Under the name of one that can be had: what helps to choose, the most telling first. */
     fun of(o: SubtitleOffer): String = joined(
-        languageOf(o.lang), if (o.match) "made for this very file" else "", if (o.hearing) roleOf("hearing") else "", if (o.foreign) "only what is said in another language" else "",
-        if (o.machine) "translated by a machine" else if (o.ai) "translated by a computer model" else "", if (o.fps > 0) "for ${rateOf(o.fps)} pictures a second" else "", Say.many(o.downloads, "download"),
+        languageOf(o.lang), if (o.match) "made for this file" else "", if (o.hearing) roleOf("hearing") else "", if (o.foreign) "foreign parts only" else "",
+        if (o.machine) "machine translated" else if (o.ai) "AI translated" else "", if (o.fps > 0) "${rateOf(o.fps)} frames per second" else "", Say.many(o.downloads, "download"),
     )
 
     /** What is left of the day's downloads; empty when the service has not said. */
     fun left(o: SubtitleOffers, say: Say, now: Long): String {
         val left = o.left ?: return ""
-        val again = if (left == 0 && o.reset > now) ". New ones ${Say.midway(say.time(o.reset, now))}" else ""
+        val again = if (left == 0 && o.reset > now) ". More ${say.at(o.reset, now)}" else ""
         return (if (left == 0) "No downloads left today" else "$left${if (o.allowed > 0) " of ${o.allowed}" else ""} ${if (left == 1 && o.allowed <= 1) "download" else "downloads"} left today") + again
     }
 }

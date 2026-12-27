@@ -164,10 +164,10 @@ class Keeping(private val tv: Tv) {
         val now = System.currentTimeMillis() / 1000
         val r = if (p == null) runningOn(channel.key) else marks.recording(channel.key, p.s, p.e) ?: runningOn(channel.key)?.takeIf { p.s <= now && p.e > now }
         when {
-            !grown -> tv.notices.say("Recording is for grown-ups.")
+            !grown -> tv.notices.say("Only adults can record.")
             r != null -> unrecord(r)
             // The picture is some seconds behind the clock, or a day: what somebody watches can be kept, also when it is over by now.
-            p != null && p.e <= now && !watched -> tv.notices.say("${p.t} is over.")
+            p != null && p.e <= now && !watched -> tv.notices.say("${p.t} has ended.")
             p == null || tv.settings.now[All.Recordings.ask] -> asksWhat(channel, p)
             else -> record(channel.key, p.s, p.e, p.t)
         }
@@ -202,8 +202,8 @@ class Keeping(private val tv: Tv) {
         val now = System.currentTimeMillis() / 1000
         val what = when {
             everyEpisode -> "Every new episode of ${r.card.title} will be recorded."
-            r.state == "done" || r.state == "partial" -> "${r.card.title} is kept."
-            r.stop <= now -> "${r.card.title} will be kept."
+            r.state == "done" || r.state == "partial" -> "${r.card.title} is saved."
+            r.stop <= now -> "${r.card.title} will be saved."
             r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.clock(r.stop)}."
             else -> "${r.card.title} will be recorded ${says.at(r.start, now)}."
         }
@@ -244,7 +244,7 @@ class Keeping(private val tv: Tv) {
         val hub = hub ?: return
         val was = told
         told = told.filter { it.key != id } + Reminder(id, channel, start, title, before)
-        good(if (before == 0) "You'll be reminded when $title begins." else "You'll be reminded ${Say.span(before * 60L)} before $title.")
+        good(if (before == 0) "You'll be reminded when $title starts." else "You'll be reminded ${Say.span(before * 60L)} before $title.")
         tells(hub, { told = was }) { hub.client.remind(id, ReminderRequest(channel, start, title, before)) }
     }
 
@@ -252,7 +252,7 @@ class Keeping(private val tv: Tv) {
         val hub = hub ?: return
         val it = told.firstOrNull { it.key == id } ?: return
         told = told - it
-        tv.notices.say("No reminder for ${it.title}.")
+        tv.notices.say("Reminder for ${it.title} canceled.")
         tells(hub, { told = told + it }) { hub.client.forgetReminder(id) }
     }
 
@@ -283,8 +283,8 @@ class Keeping(private val tv: Tv) {
     /** Ends it now and keeps what there is. */
     fun stop(r: Recording) = does { hub ->
         hub.client.stopRecording(r.id).or {
-            if (it.state == "waiting") good("It is not recorded any more. What ran before that of ${r.card.title} is fetched from the archive.")
-            else if (it.secs > 0) good("Kept ${Say.span(it.secs)} of ${r.card.title}.") else tv.notices.say("Nothing had come in yet, so nothing of ${r.card.title} is kept.")
+            if (it.state == "waiting") good("Recording stopped. The part of ${r.card.title} that already aired is saved from catch-up.")
+            else if (it.secs > 0) good("Saved ${Say.span(it.secs)} of ${r.card.title}.") else tv.notices.say("Nothing was recorded yet, so ${r.card.title} wasn't saved.")
         }
     }
 
@@ -316,8 +316,8 @@ class Keeping(private val tv: Tv) {
         val say = words ?: when {
             r == null -> "${Say.many(ids.size, "recording")} deleted."
             r.isAhead -> "${r.card.title} won't be recorded."
-            r.state == "missed" -> "${r.card.title} is off the list."
-            else -> "The recording of ${r.card.title} is deleted."
+            r.state == "missed" -> "Removed ${r.card.title} from the list."
+            else -> "Deleted the recording of ${r.card.title}."
         }
         tv.notices.undo(say, back = { gone -= ids.toSet() }, gone = {
             does { hub ->
@@ -331,7 +331,7 @@ class Keeping(private val tv: Tv) {
 
     fun end(s: Series) {
         ended += s.id
-        tv.notices.undo("${s.title} is not recorded any more. What is here stays.", back = { ended -= s.id }, gone = {
+        tv.notices.undo("${s.title} won't be recorded anymore. What was recorded stays.", back = { ended -= s.id }, gone = {
             does { hub ->
                 val no = hub.client.endSeries(s.id) as? Failed
                 if (no == null) series = series.filter { it.id != s.id }
@@ -349,7 +349,7 @@ class Keeping(private val tv: Tv) {
     fun goes(r: Recording, days: Int) = does { hub ->
         hub.client.recordingGoes(r.id, days).or { now ->
             all = all?.map { if (it.id == r.id) now else it }
-            good(now.goes.ifEmpty { "${r.card.title} stays until somebody deletes it." })
+            good(now.goes.ifEmpty { "${r.card.title} is kept until someone deletes it." })
         }
     }
 
@@ -370,13 +370,13 @@ class Keeping(private val tv: Tv) {
             Does.SEEN -> seen(r, true)
             Does.UNSEEN -> seen(r, false)
             Does.HOLD, Does.LET_GO -> does { hub ->
-                hub.client.keepRecording(r.id, what == Does.HOLD).or { good(if (what == Does.HOLD) "It stays until somebody deletes it." else "It goes when its time comes.") }
+                hub.client.keepRecording(r.id, what == Does.HOLD).or { good(if (what == Does.HOLD) "Kept until someone deletes it." else "It will be deleted automatically.") }
             }
             Does.BESIDE -> tv.pictures.add(r.card)
             Does.ELSEWHERE -> tv.outside.asks(r.card.play ?: Target(r.card.key), r.card)
             Does.GOES -> tv.sheets.show("goes") { GoesAfter(r) }
-            Does.COMES_FIRST -> change(r, { it.must(true) }, "It takes the line when it begins. Places are kept.")
-            Does.GIVES_WAY -> change(r, { it.must(false) }, "If somebody is watching then, they win.")
+            Does.COMES_FIRST -> change(r, { it.must(true) }, "Other streams stop when it starts. Viewers keep their place.")
+            Does.GIVES_WAY -> change(r, { it.must(false) }, "Anyone watching then keeps their stream.")
             Does.TIMES -> ownTime(OwnTime.of(r, says))
             Does.STOP -> stops(r)
             Does.SHOW -> tv.open(Page.Recorded("${r.series}"))
