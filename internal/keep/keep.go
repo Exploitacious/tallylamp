@@ -865,6 +865,7 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 			over, first = noteClash(s.clash.Title, s.clash.Start.In(k.o.Zone()), h24), s.clash.Title
 		}
 		if s.later {
+			out.Later = true
 			out.Plan = over + ", so it is saved from catch-up later."
 		} else {
 			out.Clash = over

@@ -919,6 +919,8 @@ type CopyLine struct {
 	Why      string       `json:"why,omitempty"`    // why it is the one that plays
 	Slow     bool         `json:"slow,omitempty"`   // the provider has not been fast enough for it lately
 	Picked   bool         `json:"picked,omitempty"` // this person chose it
+	// Theater: a camera in a movie theater made it. A screen says so beside it, and Label says it in words.
+	Theater bool `json:"theater,omitempty"`
 }
 
 // ---- search ----
@@ -1055,6 +1057,9 @@ type Recording struct {
 	// (House.recordDays), -1 until somebody deletes it.
 	GoAfter int    `json:"goAfter,omitempty"`
 	Plan    string `json:"plan,omitempty"` // what happens when the line is in use at that hour
+	// Later: another recording wants that hour too, and this one is saved from catch-up afterwards, so Plan says of an
+	// overlap that costs nothing.
+	Later bool `json:"later,omitempty"`
 	// Since is from when a running recording has a picture; left out while it is still
 	// waiting for the first one.
 	Since int64 `json:"since,omitempty"`
