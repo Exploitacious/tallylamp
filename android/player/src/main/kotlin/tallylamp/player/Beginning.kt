@@ -57,7 +57,7 @@ internal class Beginning(private val now: () -> Long) {
         val rate = if (waited > A_LOOK) (aheadUs - had - (aheadUs - maxOf(before, had)) / 2) / 1000.0 / (waited - A_LOOK) else 0.0
         // It has to last until the end of the slow beginning, and over the longest gap between two pieces.
         val need = ((1 - rate).coerceIn(0.0, 1.0) * (SLOW_FOR - waited).coerceAtLeast(0)).toLong() * 1000 + A_PIECE
-        val quick = aheadUs >= PLENTY && waited < STOCKED
+        val quick = aheadUs >= PLENTY && waited < STOCKED || waited >= A_MOMENT && aheadUs >= ENOUGH && rate >= 2
         val begins = quick || waited >= A_WHILE && aheadUs >= need || waited >= MOST
         if (begins) {
             waits = false
@@ -71,6 +71,10 @@ internal class Beginning(private val now: () -> Long) {
 
         /** Microseconds: what no slow sender has here so soon, and as much as the longest usual piece has. */
         private const val PLENTY = 4_000_000L
+
+        /** The same once it is seen that it comes twice as fast as it plays. */
+        private const val ENOUGH = 2_500_000L
+        private const val A_MOMENT = 800L // ms, or one piece says too much
         private const val A_PIECE = 2_000_000L
 
         /** Milliseconds: until what the house had in stock is here, for a small picture and for a large one; how long a slow beginning lasts; and how long a first picture stands at the very most. */

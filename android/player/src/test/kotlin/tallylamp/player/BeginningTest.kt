@@ -88,6 +88,13 @@ class BeginningTest {
     }
 
     @Test
+    fun `a sender that is a few times faster than it plays is not kept waiting for its fourth second`() {
+        val it = zap { t -> minOf(0.6 + t / 1000.0 * 3, 11 + t / 1000.0) }
+        assertEquals("$it", 0, it.stops)
+        assertTrue("$it", it.stood <= 1200)
+    }
+
+    @Test
     fun `one that sends as it plays gets a piece in hand first`() {
         val even = { t: Long -> 0.5 + t / 1000.0 }
         assertTrue(zap(false, even).stops > 0)
