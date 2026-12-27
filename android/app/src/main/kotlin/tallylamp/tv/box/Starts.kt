@@ -39,6 +39,9 @@ object InFront {
     } catch (e: ActivityNotFoundException) {
         Log.w(TAG, "this box has no page for drawing over other apps", e)
         false
+    } catch (e: SecurityException) {
+        Log.w(TAG, "the page of this box for drawing over other apps opens for none", e)
+        false
     }
 
     const val COMMAND = "adb shell appops set ${BuildConfig.APPLICATION_ID} SYSTEM_ALERT_WINDOW allow"

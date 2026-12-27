@@ -111,7 +111,7 @@ private fun TimeRows(s: TunerState) {
             Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
                 keys.forEachIndexed { i, (key, can) -> if (key == PlayKey.LIVE) LivePill(s, i == chosen, can) else Round(iconOf(key, s, desk), nameOf(key, s, desk), i == chosen, can, on = key == PlayKey.RECORD && desk.records(s.card?.key) != null) }
             }
-            Under(keys.getOrNull(chosen)?.first?.takeIf { it != PlayKey.LIVE }?.let { nameOf(it, s, desk) }.orEmpty(), if (chosen < 0) 0.dp else (if (live) PILL - ROUND else 0.dp) + (ROUND + GAP) * chosen + ROUND / 2)
+            Under(keys.getOrNull(chosen)?.first?.let { nameOf(it, s, desk) }.orEmpty(), if (chosen < 0) 0.dp else if (live && chosen == 0) PILL / 2 else (if (live) PILL - ROUND else 0.dp) + (ROUND + GAP) * chosen + ROUND / 2)
         }
     }
 }
@@ -131,7 +131,7 @@ private fun LivePill(s: TunerState, focus: Boolean, can: Boolean) {
     val past = (s.place.live?.ends ?: 0L) > 0
     val say = if (!can) "Live" else if (past) "Back to live" else "${Say.place(s.place.behind)} behind"
     Box(
-        Modifier.has(focus, "Live").ring(focus, ROUND / 2).size(PILL, ROUND).background(if (focus) tones.glass3 else if (can) tones.glass2 else Color.Transparent, CircleShape), Alignment.Center,
+        Modifier.has(focus, if (can && !past) "Back to live, $say" else say).ring(focus, ROUND / 2).size(PILL, ROUND).background(if (focus) tones.glass3 else if (can) tones.glass2 else Color.Transparent, CircleShape), Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8), verticalAlignment = Alignment.CenterVertically) {
             if (!can) Box(Modifier.size(7.dp).background(tones.lamp, CircleShape))
@@ -172,15 +172,15 @@ private fun nameOf(key: PlayKey, s: TunerState, desk: WatchDesk): String {
     val tv = LocalTv.current
     val player by tv.player.state.collectAsState()
     return when (key) {
-        PlayKey.LIVE -> "Live"
+        PlayKey.LIVE -> if ((s.place.live?.ends ?: 0L) > 0) "" else "Back to live" // of something from the past it stands on it already
         PlayKey.PLAY -> if (s.paused) "Resume" else "Pause"
         PlayKey.BACK -> "Back ${prefs?.skipBack ?: 10} seconds"
         PlayKey.AHEAD -> "Forward ${prefs?.skipAhead ?: 30} seconds"
         PlayKey.RESTART -> "Start over"
         PlayKey.RECORD -> if (desk.records(s.card?.key) != null) "Stop recording" else "Record"
         PlayKey.EPISODES -> "Episodes"
-        PlayKey.PREVIOUS -> "Back to ${s.session?.prev?.let { it.sub.ifEmpty { it.title } }.orEmpty()}"
-        PlayKey.NEXT -> "Next: ${s.session?.next?.let { it.sub.ifEmpty { it.title } }.orEmpty()}"
+        PlayKey.PREVIOUS -> "Back to ${s.session?.prev?.let { Say.part(it).ifEmpty { it.title } }.orEmpty()}"
+        PlayKey.NEXT -> "Next: ${s.session?.next?.let { Say.part(it).ifEmpty { it.title } }.orEmpty()}"
         PlayKey.SUBTITLES -> "Subtitles: ${subtitlesNow(player)}"
         PlayKey.SOUND -> "Audio: ${soundNow(tv)}"
         PlayKey.SPEED -> "Speed: ${speedOf(player.speed)}"
@@ -359,7 +359,7 @@ private fun Buttons(s: TunerState) {
             }, Arrangement.spacedBy(GAP)) {
                 buttons.forEachIndexed { i, b ->
                     Box(Modifier.graphicsLayer { alpha = if (i * step >= shift && i * step + wide - shift <= seen) 1f else 0f }) {
-                        Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts] || b == MenuButton.PRIVATE && isPrivate(), carried = desk.over.carries == b.id)
+                        Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts] || b == MenuButton.PRIVATE && privateIsOn(), carried = desk.over.carries == b.id)
                     }
                 }
             }
@@ -412,7 +412,7 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
         MenuButton.VERSIONS -> versionsName(s).let { name -> s.session?.takeIf { it.quality.measured && it.quality.height > 0 }?.let { "$name: ${lines(it.quality)} ${rateOf(it.rate)}".trim() } ?: name }
         MenuButton.SLEEP -> "${b.label}: ${sleepNow(desk.sleep, tallylamp.tv.box.BoxClock.now + LocalNow.current * 0)}"
         MenuButton.FACTS -> if (settings[All.About.facts]) "Hide playback statistics" else b.label
-        MenuButton.PRIVATE -> if (isPrivate()) "Stop watching privately" else b.label
+        MenuButton.PRIVATE -> if (privateIsOn()) "Stop watching privately" else b.label
         MenuButton.CORNER -> if (tv.pictures.small != null) "Select the small picture" else b.label
         else -> b.label
     }

@@ -3,6 +3,7 @@ package browse
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/catalog"
+	"github.com/Exploitacious/tallylamp/internal/catalog/catalogtest"
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/store"
 )
@@ -90,7 +92,7 @@ func TestNothingTellsWhatIsOnALockedChannel(t *testing.T) {
 		lib, err := w.b.Library(ctx, who)
 		put("library", lib, err)
 		for _, key := range []string{cnn, slot} {
-			d, err := w.b.Channel(ctx, who, key)
+			d, err := w.b.Channel(ctx, who, key, 0)
 			put("channel "+key, d, err)
 		}
 		card, _ := w.b.Card(ctx, who, cnn)
@@ -265,11 +267,63 @@ func TestAHiddenKindOfMovie(t *testing.T) {
 	}
 }
 
+// The PIN's time is over and the channel it was for still plays: the lists name what is on there, on that screen, and nothing may be done
+// with it that wants a PIN.
+func TestTheListsNameWhatPlaysBehindAPIN(t *testing.T) {
+	const cnn = "c:us:cnn"
+	w := newWorld(t)
+	w.change(store.ChannelChange{Key: cnn, Locked: new(true)})
+	shut := w.sam
+	shut.Shut = true
+	told := func() string {
+		g, err := w.b.Guide(ctx, shut, GuideAsk{Words: "cnn", Hours: 0.5})
+		w.ok(err)
+		d, err := w.b.Channel(ctx, shut, cnn, 0)
+		w.ok(err)
+		return fmt.Sprint(g.Channels[0].Lock, len(g.Rows[0]), " ", d.Card.Lock, len(d.Schedule))
+	}
+	if got := told(); got != "shut0 shut0" {
+		t.Errorf("nothing plays: %s", got)
+	}
+	w.h.open = cnn
+	if got := told(); got != "open1 open2" {
+		t.Errorf("it plays: %s", got)
+	}
+	if !w.b.Shut(shut, cnn) {
+		t.Error("what is done with it wants no PIN any more")
+	}
+}
+
+// Whoever moves the listings of a channel sees what would be on now, also where nothing keeps what was on.
+func TestAChannelsPageGoesBackWhenAsked(t *testing.T) {
+	w := newWorld(t, func(e *catalogtest.Engine) {
+		e.Program(4, "Harbor Quiz", evening.Add(-3*time.Hour), evening.Add(-2*time.Hour))
+		e.Program(4, "Two Days Ago", evening.Add(-49*time.Hour), evening.Add(-48*time.Hour))
+	})
+	for back, want := range map[int]string{0: "Harbor Pups", 24: "Harbor Quiz, Harbor Pups", 900: "Harbor Quiz, Harbor Pups"} {
+		d, err := w.b.Channel(ctx, w.sam, "c:us:disney-channel", back)
+		w.ok(err)
+		var got []string
+		for _, p := range d.Schedule {
+			got = append(got, p.Title)
+		}
+		if s := strings.Join(got, ", "); s != want {
+			t.Errorf("%d hours back: %s, want %s", back, s, want)
+		}
+	}
+	shut := w.sam
+	shut.Shut = true
+	w.change(store.ChannelChange{Key: "c:us:disney-channel", Locked: new(true)})
+	if d, err := w.b.Channel(ctx, shut, "c:us:disney-channel", 24); err != nil || len(d.Schedule) > 0 {
+		t.Errorf("a locked channel tells what was on: %+v %v", d.Schedule, err)
+	}
+}
+
 func TestAChannelsPageSaysWhatWasChanged(t *testing.T) {
 	w := newWorld(t)
 	w.change(store.ChannelChange{Key: "c:us:cnn", Name: new("News One"), Number: new(77), Shift: new(int64(1800)), Snap: store.Snap{Title: "CNN"}},
 		store.ChannelChange{Key: "c:us:away", Name: new("Away"), Snap: store.Snap{Title: "Away TV"}})
-	d, err := w.b.Channel(ctx, w.sam, "c:us:cnn")
+	d, err := w.b.Channel(ctx, w.sam, "c:us:cnn", 0)
 	w.ok(err)
 	if d.Edit == nil || d.Edit.Shift != 30 || d.Was.Name != "CNN" || d.Card.Title != "News One" || d.Card.Number != 77 {
 		t.Errorf("%+v %+v", d.Edit, d.Was)

@@ -14,7 +14,10 @@ enum class Do {
     REMIND, RECORD, RECORD_ALL, TIMES, SAVE, IN_GUIDE, ABOUT,
 
     // Of a channel.
-    STAR, NAME, NUMBER, LOGO, SHIFT, LOCK, MOVE, PROGRAMS, LISTS, VERSIONS, LISTINGS, REMIND_AT, RECORD_AT, START, HIDE,
+    STAR, PROGRAMS, LISTS, MOVE, VERSIONS, REMIND_AT, RECORD_AT, CHANGE, LOCK, START, HIDE,
+
+    // What a household changes about one, behind CHANGE.
+    NAME, NUMBER, LOGO, SHIFT, LISTINGS,
 
     // Of whatever plays: beside what is on, and in another app of the box.
     BESIDE, ELSEWHERE,
@@ -57,6 +60,11 @@ object Menus {
     const val UNLIST = "Remove from watchlist"
     const val SHIFT_TIMES = "Adjust listing times"
     const val SHIFT_WHY = "For programs listed too early or too late"
+    const val GUIDE_SOURCE = "Program guide source"
+    /** Not "Change channel", which on a TV is switching to another one. */
+    const val EDIT_CHANNEL = "Edit channel"
+    /** Under it: what is done there holds for everybody. */
+    const val FOR_HOUSEHOLD = "for the whole household"
 
     /** Whether pressing play shows a picture now. A game and a program go by the hour: the answer that says so may be late. */
     fun isOn(c: Card, now: Long): Boolean = when (c.kind) {
@@ -138,23 +146,31 @@ object Menus {
         }
     }
 
-    /** What can be done with a channel, whatever is on. */
+    /** The star of a channel, which is what a held OK is for more often than for anything else. [name]: of the channel, where the line stands among others that are about a program. */
+    fun star(on: Boolean, name: String = "") = if (on) Entry(Do.STAR, "Remove from favorites", name, on = true) else Entry(Do.STAR, "Add to favorites", name)
+
+    /** What can be done with a channel, whatever is on. What a household changes about one is done once in years, and stands behind one line ([changes]). */
     fun channel(c: ChannelNow, may: May): List<Entry> = listOfNotNull(
-        if (c.favorite) Entry(Do.STAR, "Remove from favorites", on = true) else Entry(Do.STAR, "Add to favorites"),
-        Entry(Do.NAME, "Rename").takeIf { may.grown },
-        Entry(Do.NUMBER, "Channel number", if (c.number > 0) "${c.number}" else "None").takeIf { may.grown },
-        Entry(Do.LOGO, "Logo").takeIf { may.grown },
-        Entry(Do.SHIFT, SHIFT_TIMES, SHIFT_WHY).takeIf { may.grown },
-        (if (c.locked) Entry(Do.LOCK, "Remove lock", on = true) else Entry(Do.LOCK, "Lock", "A PIN is needed to watch")).takeIf { may.grown },
-        Entry(Do.MOVE, "Move").takeIf { c.moves },
+        star(c.favorite),
         Entry(Do.PROGRAMS, SCHEDULE, if (c.keeps) "Includes past programs" else ""),
         Entry(Do.LISTS, "Add to list"),
+        Entry(Do.MOVE, "Move").takeIf { c.moves },
         Entry(Do.VERSIONS, "Channel feeds"),
-        Entry(Do.LISTINGS, "Program guide source").takeIf { may.grown },
         Entry(Do.REMIND_AT, "Set a custom reminder"),
         Entry(Do.RECORD_AT, "Schedule a recording", "Once or repeating").takeIf { may.record },
+        Entry(Do.CHANGE, EDIT_CHANNEL, "Name, number, logo, program guide").takeIf { may.grown },
+        (if (c.locked) Entry(Do.LOCK, "Remove lock", on = true) else Entry(Do.LOCK, "Lock", "A PIN is needed to watch")).takeIf { may.grown },
         (if (c.starts) Entry(Do.START, "Reset start screen to Home", on = true) else Entry(Do.START, "Set as startup channel")).takeIf { may.grown },
         if (c.hidden) Entry(Do.HIDE, "Show channel", on = true) else Entry(Do.HIDE, "Hide channel", "It still shows in search"),
+    )
+
+    /** What grown-ups change about a channel, for the whole household. */
+    fun changes(c: ChannelNow): List<Entry> = listOf(
+        Entry(Do.NAME, "Rename"),
+        Entry(Do.NUMBER, "Channel number", if (c.number > 0) "${c.number}" else "None"),
+        Entry(Do.LOGO, "Logo"),
+        Entry(Do.SHIFT, SHIFT_TIMES, SHIFT_WHY),
+        Entry(Do.LISTINGS, GUIDE_SOURCE),
     )
 
     private fun list(on: Boolean, name: String = "") = if (on) Entry(Do.LIST, UNLIST, name, on = true) else Entry(Do.LIST, LIST, name)

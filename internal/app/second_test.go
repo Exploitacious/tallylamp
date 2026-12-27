@@ -12,6 +12,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/media/ts/tstest"
+	"github.com/Exploitacious/tallylamp/internal/store"
 )
 
 // outside fetches an address as another app on the box does: with nothing but the address.
@@ -161,6 +162,29 @@ func TestASecondPictureAndAPrivateScreen(t *testing.T) {
 		t.Errorf("a child's switch: %d %s %v", code, body, err)
 	}
 	desk.do(http.MethodPut, "/api/private", api.PrivateRequest{}, nil, http.StatusNoContent)
+
+	// A child who is chosen on that screen is never private, and reads nothing else: their app would ask for what is refused. The grown-up who
+	// comes back is as unseen as before, and a start of the app ends it also while the child is there.
+	choose := func(who store.Profile, pin string) {
+		if err := h.au.SelectProfile(t.Context(), store.Device{ID: desk.boot().Screen.ID}, who.ID, pin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	desk.do(http.MethodPut, "/api/private", api.PrivateRequest{On: true}, nil, http.StatusNoContent)
+	choose(h.mila, "")
+	if b := desk.boot(); b.Screen.Private {
+		t.Errorf("a child on it: %+v", b.Screen)
+	}
+	choose(h.sam, "2468")
+	if b := desk.boot(); !b.Screen.Private {
+		t.Errorf("the grown-up is back: %+v", b.Screen)
+	}
+	choose(h.mila, "")
+	desk.do(http.MethodPut, "/api/private", api.PrivateRequest{}, nil, http.StatusNoContent)
+	choose(h.sam, "2468")
+	if b := desk.boot(); b.Screen.Private {
+		t.Errorf("it was turned off: %+v", b.Screen)
+	}
 
 	var log api.LineLog
 	h.until(5*time.Second, "the log knows that something was on", func() bool {

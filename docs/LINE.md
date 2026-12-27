@@ -56,7 +56,7 @@ Names in *italics* are filled in.
 | Two recordings want the line at once, and one channel has catch-up | The other one is recorded, that one is fetched later, whichever was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00 PM, so it is saved from catch-up later." |
 | Same, and neither has | The must-have one, then the one that was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00 PM. Only one can be recorded, and *Quiz Night* has priority." |
 | Recording on the channel being watched | Nothing changes | The lamp says "Recording *Jeopardy*" |
-| A recording is running, you want something else | Sheet | "Recording *Jeopardy* until 7:32 PM" **Watch from beginning** · **Watch live** · **Stop recording** (adults) · **Notify me when it ends** |
+| A recording is running, you want something else | Sheet | "Recording *Jeopardy* until 7:32 PM" / "*CNN* has to wait until then." **Watch from beginning** · **Watch live** · **Stop recording** (adults) · **Notify me when it ends** |
 | One thing of ours follows another (the next episode, another channel, a seek that opens again, stop and play) | The provider goes on counting the last one for a moment; see "Our own tail" | Card, at most: "Switching streams" |
 | The provider refuses although we thought it was free, and nothing of ours has just ended | One retry after 1 s, then a sheet | "The provider connection is busy. Tallylamp can't identify the other stream." **Try again** |
 | One variant gives no picture | The next is tried, unless the person picked that one: at once when it says no, after a while when it says nothing (see below) | Card: "Trying the backup feed" ("Trying another version" for a movie); at the end: "*CNN* is temporarily unavailable." **Try again** |

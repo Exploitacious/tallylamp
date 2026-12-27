@@ -68,7 +68,7 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		b.Profiles = append(b.Profiles, apiProfile(p))
 	}
 	d := who.Screen
-	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, Private: d.Private, This: true, Online: s.hub.Online(d.ID)}
+	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, Private: d.Private && who.Adult(), This: true, Online: s.hub.Online(d.ID)}
 	if s.parts.Catalog != nil {
 		b.Catalog = s.parts.Catalog.Status()
 	}

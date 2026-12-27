@@ -81,7 +81,7 @@ internal class SecondPicture private constructor(id: Int, val scope: CoroutineSc
         fun of(id: Int, tv: Tv, hub: Hub): SecondPicture? {
             val glass = tv.pane?.invoke() ?: return null
             val scope = CoroutineScope(tv.scope.coroutineContext + SupervisorJob(tv.scope.coroutineContext.job))
-            val player = BoxPlayer(scope, { hub.client.media(it).toString() }, { tv.settings.now }, { hub.prefs })
+            val player = BoxPlayer(scope, { hub.client.media(it)?.toString() ?: it }, { tv.settings.now }, { hub.prefs })
             val events = hub.link.events.filter { it is HouseEvent.Staged || it is HouseEvent.Ended || it is HouseEvent.Greeting }
             val tuner = Tuner(scope, hub.client, player, events, MemoryOfNothing(), BoxClock, who = tv.known.person, second = true) { tv.probe.caps(soundOut(tv.settings.now)) }
             tuner.settings = hub.tuner.settings

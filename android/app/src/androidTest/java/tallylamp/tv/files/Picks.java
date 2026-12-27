@@ -10,7 +10,17 @@ public class Picks extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        setResult(RESULT_OK, new Intent().setData(Uri.parse("content://tallylamp.tv.files/7")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        setResult(RESULT_OK, new Intent().setData(Uri.parse("content://tallylamp.tv.files/" + which())).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         finish();
+    }
+
+    /** A test may want the file of an app that fails: 9 ({@link Shelf}). */
+    private static String which() {
+        try (java.io.BufferedReader said = new java.io.BufferedReader(new java.io.InputStreamReader(Runtime.getRuntime().exec("getprop debug.tallylamp.pick").getInputStream()))) {
+            String it = said.readLine();
+            return it == null || it.isEmpty() ? "7" : it;
+        } catch (java.io.IOException e) {
+            return "7";
+        }
     }
 }

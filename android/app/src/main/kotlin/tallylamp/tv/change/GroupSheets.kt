@@ -14,7 +14,7 @@ import tallylamp.core.browse.Menus
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.house.orNull
+import tallylamp.core.house.map
 import tallylamp.core.house.programOf
 import tallylamp.core.house.rowOf
 import tallylamp.core.settings.All
@@ -31,12 +31,15 @@ import tallylamp.tv.kit.Entry
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.NothingHere
+import tallylamp.tv.kit.NotYet
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
 
 @Composable
@@ -82,12 +85,13 @@ internal fun GroupsBySheet(at: Where, g: Scope?) {
 /** All programs of a group moved by the same: tried on the channel somebody is on, or on the first of the group. */
 @Composable
 internal fun ShiftGroupSheet(at: Where, g: Scope) {
-    val first by produceState<ChannelRow?>(null) {
-        value = (at as? GuideDesk)?.takeIf { it.group.id == g.id }?.grid?.channel ?: at.room.hub.client.guide(g.id, 0, 1, hours = 1.0).orNull()?.channels?.firstOrNull()?.let(::rowOf)
-    }
-    val d by produceState<tallylamp.core.wire.ChannelDetail?>(null, first) { value = first?.let { at.room.hub.client.channel(it.key).orNull() } }
-    val c = first ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { Waiting() }
-    ShiftDial(g.name, c.name, d?.edit?.shift ?: 0, d?.schedule?.map(::programOf), at.room.words, at.room.clock.now()) { to -> at.closing { Changes(at).shiftGroup(g, to) } }
+    val here = remember { (at as? GuideDesk)?.takeIf { it.group.id == g.id }?.grid?.channel?.key }
+    val first = rememberRead(g.id) { if (here != null) Good(here) else at.room.hub.client.guide(g.id, 0, 1, hours = 1.0).map { it.channels.firstOrNull()?.key.orEmpty() } }
+    val key = first.value ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { NotYet(first) }
+    if (key.isEmpty()) return SideSheet(Menus.SHIFT_TIMES, g.name) { NothingHere("There are no channels in this group.") { at.tv.sheets.close() } }
+    val read = rememberDetail(at, key, A_DAY_BACK)
+    val d = read.value ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { NotYet(read) }
+    ShiftDial(g.name, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), at.room.words, at.room.clock.now()) { to -> at.closing { Changes(at).shiftGroup(g, to) } }
 }
 
 /** What can be done with everything that was ticked. The house counts first, and nothing happens before somebody has read how many that is. */
@@ -125,8 +129,9 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
         if (g.takesChannels) ListRow("Remove from ${g.name}", { sure("Remove # from ${g.name}?", "They stay in your other lists.", "Remove") { changes.manyOutOf(keys, g, desk::marked) } }, Modifier.focusName("out"), icon = Icon.TRASH)
         run {
             ListRow(Menus.SHIFT_TIMES, { desk.sheet("many-shift") {
-                val d by produceState<tallylamp.core.wire.ChannelDetail?>(null) { value = desk.room.hub.client.channel(keys.first()).orNull() }
-                ShiftDial(n, d?.card?.title.orEmpty(), d?.edit?.shift ?: 0, d?.schedule?.map(::programOf), desk.room.words, desk.room.clock.now()) { to ->
+                val read = rememberDetail(desk, keys.first(), A_DAY_BACK)
+                val d = read.value ?: return@sheet SideSheet(Menus.SHIFT_TIMES, n) { NotYet(read) }
+                ShiftDial(n, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), desk.room.words, desk.room.clock.now()) { to ->
                     desk.closing { set(ChannelChange(shift = to)) { moved(count(it), to) } }
                 }
             } }, Modifier.focusName("shift"), "The same change for all of them", icon = Icon.CLOCK)
@@ -137,7 +142,7 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
     }
 }
 
-/** What a remote has no key of its own for, beside Left for none and Right for all. */
+/** What a remote has no key of its own for. */
 @Composable
 private fun Ticks(desk: GuideDesk, mode: Marking, begins: Boolean = false) {
     ListRow("Select all", { desk.closing { mode.all(true); desk.again() } }, Modifier.focusName("all", begins), Say.many(mode.list.total, "channel"), icon = Icon.CHECK)

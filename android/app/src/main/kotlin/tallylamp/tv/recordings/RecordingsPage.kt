@@ -62,6 +62,7 @@ import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.keepsInSight
 import tallylamp.tv.look.look
 
 private enum class Part(val label: String) { ALL("All"), COMING("Upcoming"), SHOWS("Series"), SINGLE("One-time"), MISSED("Missed") }
@@ -132,7 +133,7 @@ fun RecordingsPage() {
                 when {
                     kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Loading recordings")
                     kept.isEmpty -> Empty(
-                        "No recordings", "To record one program, choose Record in the guide. To record a series or a set time, use the buttons above.", icon = Icon.RECORD,
+                        "No recordings", "To record one program, long press OK on it in the guide and choose Record. To record a series or a set time, use the buttons above.", icon = Icon.RECORD,
                         answer = Answer("Open the guide", icon = Icon.GUIDE) { tv.open(Page.Guide) },
                     )
                     else -> {
@@ -202,7 +203,7 @@ internal class RowsOf(val onLook: (Looked) -> Unit, val ticked: Set<Long>? = nul
 private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll: () -> Unit) {
     val state = rememberLazyListState()
     val keys = (k.running + k.coming).map { "r/${it.id}" } + k.shows.map { "s/${it.id}" } + (k.single + k.missed).map { "r/${it.id}" }
-    KeepsPlace(keys)
+    KeepsPlace(keys, state)
     LazyColumn(modifier.fillMaxWidth(), state, contentPadding = PaddingValues(bottom = look.space.gutterY)) {
         fun head(name: String) = item("h/$name") { Heading(name) }
         when (part) {
@@ -268,7 +269,7 @@ internal fun BeginsAt(name: String?) {
 
 /** When what had focus is gone, the one that moved into its place has it, and not whatever stands first on the page. [keys] in the order of the list. */
 @Composable
-internal fun KeepsPlace(keys: List<String>) {
+internal fun KeepsPlace(keys: List<String>, state: androidx.compose.foundation.lazy.LazyListState? = null) {
     val memory = LocalFocusMemory.current ?: return
     val were = remember { mutableListOf<String>() }
     val since = remember { System.currentTimeMillis() }
@@ -285,7 +286,10 @@ internal fun KeepsPlace(keys: List<String>) {
     LaunchedEffect(keys) {
         were.clear()
         were += keys
-        if (lost == null) return@LaunchedEffect
+        if (lost == null) {
+            memory.last?.takeIf { it in keys }?.let { state?.keepsInSight(it.substring(it.indexOf('/'))) }
+            return@LaunchedEffect
+        }
         // Twice: what had the focus may only now be taken off, and then Android gives it to whatever stands first.
         for (n in 0 until 24) {
             if (n % 8 == 0 && n > 0 && memory.last == lost) break

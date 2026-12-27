@@ -55,6 +55,15 @@ internal class Changes(private val at: Where) {
         }
     }
 
+    /**
+     * What there was before a change, asked before anything is changed: Undo goes back to that, and not to the opposite of what was done, which is something else for whatever was so already. False when the house does not say
+     * it: then nothing is changed either, and it has said why.
+     */
+    private suspend fun <T> had(ask: suspend () -> Answer<T>, then: suspend (T) -> Unit): Boolean = when (val it = client.past(ask)) {
+        is Good -> true.also { _ -> then(it.value) }
+        is Failed -> false.also { _ -> warn(it) }
+    }
+
     // ---- one channel ----
 
     fun channel(c: ChannelRow, set: ChannelChange, back: ChannelChange, words: String) =
@@ -92,15 +101,14 @@ internal class Changes(private val at: Where) {
 
     /** Everything in it by the same, whatever each was moved by before; Undo gives each its own back. */
     fun shiftGroup(g: Scope, minutes: Int) = does {
-        val had = client.changedChannels()
         val all = ChannelFilter(scope = g.id, all = true)
-        ask({ client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = minutes))) }, (had as? Good)?.let { h ->
-            suspend {
+        had({ client.changedChannels() }) { was ->
+            ask({ client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = minutes))) }, {
                 val none = client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = 0)))
                 val in_ = keysOf(g.id)
-                back(h.value.filter { it.card.key in in_ && it.edit.shift != 0 }.associate { it.card.key to it.edit.shift }) { ChannelChange(shift = it) } ?: none
-            }
-        }) { r -> moved(Say.many(r.count, "channel"), minutes) }
+                back(was.filter { it.card.key in in_ && it.edit.shift != 0 }.associate { it.card.key to it.edit.shift }) { ChannelChange(shift = it) } ?: none
+            }) { r -> moved(Say.many(r.count, "channel"), minutes) }
+        }
     }
 
     private suspend fun keysOf(scope: String): Set<String> {
@@ -123,21 +131,52 @@ internal class Changes(private val at: Where) {
         ask({ client.addGroup(name, keys) }, null) { "Created $name for the household." }
     }
 
+    /** Undo makes it anew, with everything that was in it, and with its lock in the same step: a group that comes back open would show to everybody what somebody had locked. */
     fun removeGroup(g: Scope) = does {
-        val keys = (client.groups() as? Good)?.value?.groups?.firstOrNull { it.id == g.id }?.keys.orEmpty()
-        ask({ client.removeGroup(g.id) }, { client.addGroup(g.name, keys) }) { "Deleted ${g.name}." }
+        had({ client.groups() }) { all ->
+            val was = all.groups.firstOrNull { it.id == g.id } ?: return@had at.tv.notices.say("${g.name} was already deleted.")
+            ask({ client.removeGroup(g.id) }, { client.addGroup(was.name, was.keys, was.locked) }) { "Deleted ${g.name}." }
+        }
+    }
+
+    /** What is in groups of the house and lists of somebody's own, in its order. */
+    private suspend fun members(of: List<Scope>): Answer<Map<Scope, List<String>>> {
+        val out = HashMap<Scope, List<String>>()
+        if (of.any { it.kind == "house" }) when (val all = client.groups()) {
+            is Good -> for (g in of) all.value.groups.firstOrNull { it.id == g.id }?.let { out[g] = it.keys }
+            is Failed -> return all
+        }
+        if (of.any { it.kind != "house" }) when (val all = client.lists()) {
+            is Good -> for (g in of) all.value.firstOrNull { it.id.removePrefix(OWN_LIST) == g.id.removePrefix(OWN_LIST) }?.let { out[g] = it.keys }
+            is Failed -> return all
+        }
+        return Good(out)
+    }
+
+    /** [keys] into one and out of the other, and with Undo both are as they were: what was in there already stays, and everything has its place again. */
+    private fun puts(keys: List<String>, into: Scope?, outOf: Scope?, done: () -> Unit = {}, words: (Int) -> String) = does {
+        val both = listOfNotNull(into, outOf)
+        had({ members(both) }) { was ->
+            ask({ client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOfNotNull(into?.id), outOf = listOfNotNull(outOf?.id))) }, {
+                var last: Answer<*> = Good(Unit)
+                for ((g, had) in was) {
+                    last = when {
+                        g.kind != "house" -> client.saveList(g.id, g.name, had)
+                        had.isEmpty() -> client.saveGroup(g.id, GroupChange(remove = keys)) // no keys at all would say nothing about them
+                        else -> client.saveGroup(g.id, GroupChange(keys = had))
+                    }
+                    if (last is Failed) break
+                }
+                last
+            }, done) { words(it.count) }
+        }
     }
 
     /** In a group of the house or in a list of somebody's own, and out of it again. */
-    fun inGroup(g: Scope, keys: List<String>, on: Boolean, name: String) {
-        val into = listOf(g.id)
-        val change = { yes: Boolean -> ChannelsChange(keys = keys, set = ChannelChange(), into = if (yes) into else emptyList(), outOf = if (yes) emptyList() else into) }
-        ask({ client.changeChannels(change(on)) }, { client.changeChannels(change(!on)) }) { if (on) "Added $name to ${g.name}." else "Removed $name from ${g.name}." }
-    }
+    fun inGroup(g: Scope, keys: List<String>, on: Boolean, name: String) = puts(keys, g.takeIf { on }, g.takeIf { !on }) { if (on) "Added $name to ${g.name}." else "Removed $name from ${g.name}." }
 
     /** Into one and out of the other, in one step. */
-    fun moves(from: Scope, to: Scope, keys: List<String>, name: String) =
-        ask({ client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(to.id), outOf = listOf(from.id))) }, { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(from.id), outOf = listOf(to.id))) }) { "Moved $name from ${from.name} to ${to.name}." }
+    fun moves(from: Scope, to: Scope, keys: List<String>, name: String) = puts(keys, to, from) { "Moved $name from ${from.name} to ${to.name}." }
 
     // ---- many at once ----
 
@@ -145,31 +184,31 @@ internal class Changes(private val at: Where) {
     suspend fun counts(keys: List<String>): Answer<ChannelsChanged> = client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), `try` = true))
 
     fun many(keys: List<String>, set: ChannelChange, done: () -> Unit, words: (Int) -> String) = does {
-        val had = (client.changedChannels() as? Good)?.value?.associate { it.card.key to it.edit }
-        val undo: (suspend () -> Answer<*>)? = had?.let { h ->
-            suspend {
-                val was = keys.associateWith { h[it] ?: ChannelEdit() }
+        val change = suspend { client.changeChannels(ChannelsChange(keys = keys, set = set)) }
+        // Hiding is one person's own, and what they had hidden before stays hidden with Undo.
+        val hides = set.hidden
+        if (hides != null) had({ client.hiddenThings() }) { was ->
+            val then = was.channels.map { it.key }.toSet()
+            val changed = keys.filter { (it in then) != hides }
+            ask(change, { if (changed.isEmpty()) Good(Unit) else client.hidden(changed, !hides) }, done) { words(it.count) }
+        } else had({ client.changedChannels() }) { all ->
+            val edits = all.associate { it.card.key to it.edit }
+            val was = keys.associateWith { edits[it] ?: ChannelEdit() }
+            ask(change, {
                 when {
                     set.locked != null -> back(was.mapValues { it.value.locked }.filterValues { it != set.locked }) { ChannelChange(locked = it) }
                     set.shift != null -> back(was.mapValues { it.value.shift }) { ChannelChange(shift = it) }
-                    set.hidden != null -> client.hidden(keys, !set.hidden!!)
                     else -> null
                 } ?: Good(Unit)
-            }
+            }, done) { words(it.count) }
         }
-        ask({ client.changeChannels(ChannelsChange(keys = keys, set = set)) }, undo, done) { words(it.count) }
     }
 
     /** Names, numbers, logos, offsets and locks as the lists have them. */
     fun asTheyCame(keys: List<String>, done: () -> Unit) = ask({ client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), reset = true)) }, null, done) { "Reset ${Say.many(it.count, "channel")} to the original." }
 
-    fun manyInto(keys: List<String>, g: Scope, done: () -> Unit) = ask(
-        { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(g.id))) }, { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), outOf = listOf(g.id))) }, done,
-    ) { "Added ${Say.many(it.count, "channel")} to ${g.name}." }
-
-    fun manyOutOf(keys: List<String>, g: Scope, done: () -> Unit) = ask(
-        { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), outOf = listOf(g.id))) }, { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(g.id))) }, done,
-    ) { "Removed ${Say.many(it.count, "channel")} from ${g.name}." }
+    fun manyInto(keys: List<String>, g: Scope, done: () -> Unit) = puts(keys, g, null, done) { "Added ${Say.many(it, "channel")} to ${g.name}." }
+    fun manyOutOf(keys: List<String>, g: Scope, done: () -> Unit) = puts(keys, null, g, done) { "Removed ${Say.many(it, "channel")} from ${g.name}." }
 }
 
 /** How it is said that listings were moved by [minutes], of one channel or of many. */

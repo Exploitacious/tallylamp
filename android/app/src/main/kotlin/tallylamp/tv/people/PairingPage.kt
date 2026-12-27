@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,7 +76,9 @@ private fun FindHouse(onHouse: (HttpUrl) -> Unit) {
     var typed by remember { mutableStateOf("") }
     var say by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
+    var times by remember { mutableIntStateOf(0) }
+    LaunchedEffect(times) {
+        looking = true
         val own = ownNetwork(context)
         if (own != null) findHouses(neighbours(own.first, own.second)).collect { house -> if (found.none { it.address == house.address }) found += house }
         looking = false
@@ -95,6 +98,8 @@ private fun FindHouse(onHouse: (HttpUrl) -> Unit) {
         Words(if (looking) "Searching the local network…" else if (found.isEmpty()) "No server was found on this network. Type its address, the one you open in a browser." else "Choose your server, or type its address.", color = look.tones.ink2, lines = 3)
         for ((i, h) in found.withIndex()) ListRow(h.address.host, { onHouse(h.address) }, Modifier.focusName("house/${h.address}", begins = i == 0), if (h.state == "setup") "Not set up yet" else "Tallylamp", icon = Icon.HOUSE)
         Entry(typed, { typed = it }, ::go, Modifier.focusName("address", begins = found.isEmpty()), "Address, such as 192.168.1.5", Icon.GLOBE, address = true)
+        // The server may be starting, or this box have come into the network only now.
+        if (!looking) ListRow("Search again", { times++ }, Modifier.focusName("again"), icon = Icon.REFRESH)
         Words(say, color = look.tones.ink2, lines = 3)
     }
 }

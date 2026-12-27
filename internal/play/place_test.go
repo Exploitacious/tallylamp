@@ -816,5 +816,13 @@ func TestWhatWasTheNextOneCountsAsWatched(t *testing.T) {
 		if !h.place(mila, lamp+"/1/1").Done {
 			t.Error("the first one is not done")
 		}
+		// And straight on, to find the one she was at: what she only passed is not watched.
+		s = h.play(mila, lamp+"/1/2")
+		h.watch(mila, s, 0, 5*time.Second)
+		last = api.Beat{Pos: 6, State: "playing", Act: "next"}
+		h.play(mila, lamp+"/1/1", func(r *api.PlayRequest) { r.Replace, r.Last = s.ID, &last })
+		if h.place(mila, lamp+"/1/2").Done {
+			t.Error("an episode she passed counts as watched")
+		}
 	})
 }

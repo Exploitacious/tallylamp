@@ -20,6 +20,9 @@ object Told {
         return it.any { c -> !c.isLetter() && c != '_' && c != '-' && c != '\'' } || it.length > 40
     }
 
+    /** The name of a thread. Those of the network are called after what they are asking: "OkHttp http://192.0.2.7/...". */
+    fun thread(name: String): String = name.split(' ').takeWhile { Regex("[A-Za-z][\\w#@-]*(:[A-Za-z][\\w-]*)*").matches(it) }.joinToString(" ").ifEmpty { "a thread" }
+
     /** A failure as it is written down: what kind it is and where it happened, all the way down to what caused it. */
     fun trace(e: Throwable, most: Int = 60): String = buildString {
         var at: Throwable? = e

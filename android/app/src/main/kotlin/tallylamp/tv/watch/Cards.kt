@@ -139,7 +139,7 @@ internal fun BoxScope.NextUp(offer: After.Offer) {
             Hidden(offer.next, 128.dp)
             Column(Modifier.width(196.dp), Arrangement.spacedBy(look.space.s4)) {
                 Words("Next", style = look.type.small, color = look.tones.ink2)
-                Words(offer.next.sub.ifEmpty { offer.next.title }, style = look.type.label, lines = 2)
+                Words(Say.part(offer.next).ifEmpty { offer.next.title }, style = look.type.label, lines = 2)
                 if (offer.note.isNotEmpty()) Words(offer.note, style = look.type.small, color = look.tones.ink2, lines = 3)
                 Box(Modifier.padding(top = look.space.s4).has(true, "Play now")) { CountButton(if (offer.counts) desk.counted else 0f) }
             }
@@ -180,14 +180,14 @@ internal fun TheEnd(s: TunerState, over: After.Over) {
         Column(Modifier.widthIn(max = 860.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Words(card.title, style = look.type.title, color = look.tones.overInk)
-                if (card.sub.isNotEmpty()) Words(card.sub, color = look.tones.overInk2)
+                partOf(tv, card).let { if (it.isNotEmpty()) Words(it, color = look.tones.overInk2) }
                 if (over.note.isNotEmpty()) Words(over.note, Modifier.padding(top = look.space.s8), color = look.tones.overInk2, lines = 2)
             }
             if (over.next != null) Row(horizontalArrangement = Arrangement.spacedBy(look.space.s16), verticalAlignment = Alignment.CenterVertically) {
                 Hidden(over.next!!, 176.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(look.space.s4)) {
                     Words("Next", style = look.type.small, color = look.tones.overInk2)
-                    Words(over.next!!.sub.ifEmpty { over.next!!.title }, Modifier.widthIn(max = 280.dp), look.type.head, look.tones.overInk, lines = 2)
+                    Words(Say.part(over.next!!).ifEmpty { over.next!!.title }, Modifier.widthIn(max = 280.dp), look.type.head, look.tones.overInk, lines = 2)
                     if (over.counts) Words("Starts in ${Say.many((tallylamp.core.watch.COUNTS * (1 - desk.counted)).toInt() + 1, "second")}", style = look.type.small, color = look.tones.overInk2)
                 }
             }

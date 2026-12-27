@@ -38,6 +38,10 @@ class PickActivity : ComponentActivity() {
         } catch (_: ActivityNotFoundException) {
             tv.notices.say("This TV has no file picker. Send the file from a phone.", Notices.Kind.WARN)
             over()
+        } catch (e: SecurityException) {
+            Log.i(TAG, "the app that chooses files does not open for this one", e)
+            tv.notices.say("The file picker did not open. Send the file from a phone.", Notices.Kind.WARN)
+            over()
         }
     }
 
@@ -56,7 +60,7 @@ class PickActivity : ComponentActivity() {
                     }
                 } catch (e: IOException) {
                     null.also { Log.i(TAG, "a file that was chosen cannot be read", e) }
-                } catch (e: SecurityException) {
+                } catch (e: RuntimeException) { // it may not be read, or the app it is in has failed over the question and hands that on to whoever asked
                     null.also { Log.i(TAG, "a file that was chosen may not be read", e) }
                 }
             }
@@ -71,7 +75,12 @@ class PickActivity : ComponentActivity() {
     }
 
     private suspend fun nameOf(from: Uri): String = withContext(Dispatchers.IO) {
-        contentResolver.query(from, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: from.lastPathSegment.orEmpty().substringAfterLast('/')
+        val said = try {
+            contentResolver.query(from, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        } catch (e: RuntimeException) { // what another app fails at comes out here, as whatever it was
+            null.also { Log.i(TAG, "a file that was chosen does not say its name", e) }
+        }
+        said ?: from.lastPathSegment.orEmpty().substringAfterLast('/')
     }
 
     /** Back to the picture. */

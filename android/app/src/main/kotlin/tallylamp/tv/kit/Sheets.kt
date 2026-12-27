@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
@@ -29,6 +30,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.look.look
@@ -103,7 +105,10 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
                 if (sub.isNotEmpty()) Words(sub, style = look.type.body, color = look.tones.ink2, lines = 4)
             }
             // A group of its own where there is a foot: an arrow down goes through all of the rows first, also those that are not yet on the screen, and only then to the button.
-            Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+            val ways = remember { MenuWays() }
+            CompositionLocalProvider(LocalMenuWays provides ways) {
+                Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).goesAround(ways).verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+            }
             if (foot != null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(look.tones.line)) // what is above it scrolls
                 foot()
@@ -114,7 +119,7 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
 
 /** A line between the parts of a menu, with the name of the part. */
 @Composable
-fun MenuPart(name: String) = Words(name, Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.head, look.tones.ink2, lines = 2)
+fun MenuPart(name: String) = Words(name, (LocalMenuWays.current?.let { ways -> Modifier.onPlaced { ways.parts[name] = it } } ?: Modifier).padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.head, look.tones.ink2, lines = 2)
 
 /** One answer to a question. [stops]: it ends what somebody else watches. */
 class Answer(val label: String, val note: String = "", val primary: Boolean = false, val icon: Icon? = null, val onPress: () -> Unit)

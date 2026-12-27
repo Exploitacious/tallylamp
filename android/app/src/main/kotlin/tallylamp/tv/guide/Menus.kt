@@ -120,10 +120,12 @@ internal fun Where.outside(c: ChannelRow, p: Program?) = playOf(c, p).let { tv.o
 
 private fun May.with(at: Where, c: Card) = copy(beside = at.tv.pictures.can(c) != null, elsewhere = at.tv.outside.any)
 
-private fun Where.entriesOf(c: ChannelRow, m: Marked): List<Entry> {
+private fun Where.entriesOf(c: ChannelRow, m: Marked): List<Entry> = Menus.channel(nowOf(c, m), may)
+
+private fun Where.nowOf(c: ChannelRow, m: Marked): ChannelNow {
     val s = tv.settings.now
-    return Menus.channel(ChannelNow(m.star(c.card().copy(fav = c.favorite)), c.catchupDays > 0, s[All.ThisTv.opens] == Opens.CHANNEL && s[All.ThisTv.channel] == c.key, group?.id == "hidden",
-        locked = c.lock.isNotEmpty(), moves = group?.let { ownOrder(it.id) && it.id != RECENT || s[All.Channels.order, it.id] == Order.HAND } == true, number = c.number), may)
+    return ChannelNow(m.star(c.card().copy(fav = c.favorite)), c.catchupDays > 0, s[All.ThisTv.opens] == Opens.CHANNEL && s[All.ThisTv.channel] == c.key, group?.id == "hidden",
+        locked = c.lock.isNotEmpty(), moves = group?.let { ownOrder(it.id) && it.id != RECENT || s[All.Channels.order, it.id] == Order.HAND } == true, number = c.number)
 }
 
 /** Does it. What asks for more lies over the menu, and everything else closes it first. */
@@ -141,6 +143,7 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.IN_GUIDE -> closing { goTo(c.key, p!!.start) }
         Do.ABOUT -> sheet("about") { ProgramSheet(this, c, p) }
         Do.STAR -> closing { tv.hub.value?.star(c.card()) }
+        Do.CHANGE -> sheet("change") { ChangeSheet(this, c) }
         Do.NAME -> sheet("name") { RenameSheet(this, c) }
         Do.NUMBER -> sheet("number") { NumberSheet(this, c) }
         Do.LOGO -> sheet("logo") { LogoSheet(this, c) }
@@ -226,8 +229,11 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
     val words = at.room.words
     SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else if (c.shut) "Locked" else "No program information") {
         // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
+        val star = Menus.star(at.nowOf(c, m).favorite, if (p != null) c.name else "")
         val first = remember(d) { if (p != null) at.entriesOf(c, p, d, m) else listOf(Entry(Do.PLAY, "Watch"), Entry(Do.RECORD, "Record")).filter { it.does != Do.RECORD || at.room.grownUp } + Menus.other(at.may.with(at, c.card())) }
-        Entries(first, begins = true) { at.does(it, c, p, d) }
+        // Right behind what OK does itself: whoever holds OK on a channel mostly wants its star.
+        val plays = first.takeWhile { it.does == Do.PLAY || it.does == Do.RESTART }.ifEmpty { first.take(1) }
+        Entries(remember(d) { plays + star + first.drop(plays.size) }, begins = true) { at.does(it, c, p, d) }
         if (taste != null) Entries(remember { Menus.taste(taste, m) }) { e -> at.closing { Acts(at.tv, at.room.hub).does(e, taste) } }
         // The first part is what a press is mostly for. The others are further down, and there a frame later.
         var rest by remember { mutableStateOf(false) }
@@ -237,13 +243,20 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
         }
         if (rest) {
             MenuPart(c.name)
-            Entries(remember { at.entriesOf(c, m) }) { at.does(it, c, p, d) }
+            Entries(remember { at.entriesOf(c, m).filter { it.does != Do.STAR } }) { at.does(it, c, p, d) }
             at.group?.let { g ->
                 MenuPart(g.name)
                 Doings(groupEntries(at, g, here = false))
             }
         }
     }
+}
+
+/** What a household changes about a channel: each is a small sheet of its own, and holds on every screen. */
+@Composable
+private fun ChangeSheet(at: Where, c: ChannelRow) {
+    val m = at.marked()
+    SideSheet(Menus.EDIT_CHANNEL, "${c.name}, ${Menus.FOR_HOUSEHOLD}") { Entries(remember { Menus.changes(at.nowOf(c, m)) }, begins = true) { at.does(it, c, null) } }
 }
 
 /** The same for a group, from the column of groups. */

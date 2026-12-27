@@ -202,6 +202,11 @@ class Tv(val app: Application) {
 
     /** What the house said about this screen decides whether somebody has to do something first. */
     internal fun stands(it: Standing) {
+        // The channel that came up with the app does not play on behind a pad, with its sound and the line: what was on waits for whoever gives the PIN.
+        if (it in setOf(Standing.SignedOut, Standing.NotSetUp, Standing.Closed, Standing.NoPerson)) {
+            pictures.closes()
+            hub.value?.tuner?.appHidden()
+        }
         when (it) {
             Standing.SignedOut, Standing.NotSetUp -> gate(Page.Pairing)
             Standing.Closed -> gate(Page.Closed)
@@ -230,7 +235,10 @@ class Tv(val app: Application) {
 
     /** Where they are from now on. While they are asked who they are, a phone can put nothing on here: it would be on behind the question. */
     private fun goes(to: Pages) {
+        // A movie that is over is put down as somebody leaves it. It would stand in the corner of every page as if it waited for them, and there is nothing to go on with.
+        val leaves = pages.top == Page.Watching && to.top != Page.Watching && to.top != Page.Pictures
         pages = to
+        hub.value?.tuner?.let { if (leaves && running == Running.TITLE && it.state.value.phase == Phase.ENDED) it.stop() }
         hub.value?.tuner?.asks = to.top.gate
         pictures.settles()
     }
@@ -251,6 +259,7 @@ class Tv(val app: Application) {
     /** Somebody was let in, or has said who they are: on to what the app begins with, or back to where they were. */
     private fun begins() {
         val tuner = hub.value?.tuner ?: return
+        if (isShown) tuner.inFront(attended = true) // also when nothing comes on: it was put away as they came to the gate
         val last = hub.value?.boot?.value?.recent?.firstOrNull()
         val start = Start.of(settings.now.with(All.Locks.ask, false), known = true, person = true, last = tuner.hasLast || last != null, left = null, now = BoxClock.now, boot = 0)
         // Behind somebody who came from the picture there is none any more: it was the last one's.
@@ -287,7 +296,7 @@ class Tv(val app: Application) {
         val title = hub?.tuner?.state?.value?.left?.let { it.kind !in CHANNELS } == true
         val begins = Start.begins(settings.now, left, BoxClock.now, boots())
         // From the app that played it for us they come back to where they were, whatever this one begins with otherwise. Only a PIN at the start goes before that: after hours nobody knows who comes back.
-        val back = left.takeIf { lent && !slept && hub != null && !(known.closed && begins) }
+        val back = left.takeIf { lent && !slept && hub != null && !Start.asksFirst(settings.now, left, BoxClock.now, boots(), known.closed) }
         lent = false
         val start = if (back != null) Start(back.pages, Start.Plays.AsItWas) else Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title, known.closed)
         asksWho = start.pages.top == Page.People && known.person.isNotEmpty()
@@ -299,17 +308,15 @@ class Tv(val app: Application) {
         lately = came.takeIf { on != null && !gate && attended }
         if (to != pages) sheets.clear()
         goes(to)
-        hub?.wakes(begins)
+        // Watching privately is over when the app is opened again, and what comes on by itself then is as open as anything: so the house hears of that before anything plays, whenever the network is there. Whoever was away for a
+        // moment only goes on as they were.
+        val ends = known.private && !settings.now[All.Locks.privateStays] && (anew || !(left != null && left.boot == boots() && BoxClock.now - left.at in 0 until MOMENT))
+        hub?.wakes(begins, unhides = ends)
         // Whatever comes on now or in an hour: it ends when the app is left.
         hub?.tuner?.inFront(attended)
         updates.inFront()
         outside.looksAgain()
-        // Watching privately is over when the app is opened again, and what comes on by itself then is as open as anything: so the house hears of that first. Whoever was away for a moment only goes on as they were.
-        val ends = known.private && !settings.now[All.Locks.privateStays] && (anew || !(left != null && left.boot == boots() && BoxClock.now - left.at in 0 until MOMENT))
-        if (ends && hub != null) scope.launch {
-            if (!hub.privately(false, quietly = true)) hub.greet()
-            if (isShown) begin(came, to, gate, attended, hub, start)
-        } else begin(came, to, gate, attended, hub, start)
+        begin(came, to, gate, attended, hub, start)
         if (attended) slept = false
         reminders.looks()
         if (desk.isInitialized()) launcher.shown() // nothing is being made otherwise
@@ -413,15 +420,18 @@ class Tv(val app: Application) {
         if (on) launcher.left() else launcher.shown()
     }
 
-    /** The page of a movie says what somebody has watched: privately, it stays in memory alone. */
-    private fun leaves(at: LeftAt) {
+    /** The page of a movie says what somebody has watched: privately, it stays in memory alone. That is so too while something private still plays or stands there and the switch is off already. */
+    private fun leaves(at: LeftAt, hides: Boolean = hub.value?.let { it.isPrivate || it.tuner.hides } == true) {
         leftAt = at
-        if (hub.value?.isPrivate != true) files.left.write(at)
+        leftHidden = hides
+        if (!hides) files.left.write(at)
     }
+
+    private var leftHidden = false
 
     private fun asleep() {
         slept = true
-        leftAt?.let { if (!isShown && BoxClock.now - it.at < A_MOMENT) leaves(it.copy(asleep = true)) }
+        leftAt?.let { if (!isShown && BoxClock.now - it.at < A_MOMENT) leaves(it.copy(asleep = true), leftHidden) }
         hub.value?.tuner?.screenAsleep()
     }
 

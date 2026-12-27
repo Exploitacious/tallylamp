@@ -44,15 +44,18 @@ import tallylamp.tv.frame.UpdateSheet
 import tallylamp.tv.guide.GuideRoom
 import tallylamp.tv.guide.OnPage
 import tallylamp.tv.kit.Answer
+import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.NotYet
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
 
 /** The lines of one part. What belongs to this screen comes from the model; what the house or the box has to say stands beside it. */
@@ -424,17 +427,9 @@ private fun HiddenThings() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     var shown by remember { mutableStateOf(emptySet<String>()) }
-    var again by remember { mutableIntStateOf(0) }
-    val found by produceState<tallylamp.core.house.Answer<Hidden>?>(null, again) {
-        value = null
-        value = hub.client.hiddenThings()
-    }
+    val found = rememberRead { hub.client.hiddenThings() }
     SideSheet(HIDDEN, "Press OK to show one again.") {
-        val f = when (val it = found) {
-            null -> return@SideSheet Waiting()
-            is Failed -> return@SideSheet Unavailable(it.say) { again++ }
-            is Good -> it.value
-        }
+        val f = found.value ?: return@SideSheet NotYet(found)
         if (f.groups.isEmpty() && f.channels.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
         fun turn(key: String, name: String) {
             val was = shown
@@ -450,6 +445,18 @@ private fun HiddenThings() {
             }
         }
         val rows = f.groups.map { Triple(it.key, it.name, Say.many(it.count, "channel")) } + f.channels.map { Triple(it.key, it.title, "") }
+        val rest = rows.map { it.first } - shown
+        // One at a time is a long way for whoever has hidden a whole list. It can be had back as it was, too.
+        if (rest.size > 1) ListRow("Show all", {
+            fun all(on: Boolean, then: () -> Unit) = tv.scope.launch {
+                (hub.client.hidden(rest, !on) as? Failed)?.let { tv.notices.say(it.say, Notices.Kind.WARN) } ?: then()
+                hub.did("hidden")
+            }
+            all(true) {
+                shown = shown + rest
+                tv.notices.undo("Showing ${Say.many(rest.size, "item")} again.", back = { all(false) { shown = shown - rest.toSet() } }, gone = {})
+            }
+        }, Modifier.focusName("hidden/all"), icon = Icon.CHECK)
         rows.forEachIndexed { i, (key, name, sub) -> ListRow(name, { turn(key, name) }, Modifier.focusName("hidden/$key", begins = i == 0), sub, end = if (key in shown) "Shown" else "Hidden") }
     }
 }

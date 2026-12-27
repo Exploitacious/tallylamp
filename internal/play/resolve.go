@@ -78,6 +78,23 @@ func (p *Player) goesOn(who model.Viewer, session, key string) model.Viewer {
 	return who
 }
 
+// OpenHere is what somebody has on their screen, when it is locked and was let in there: it is for as long as it plays what their
+// lists may name, though the time of the PIN is over.
+func (p *Player) OpenHere(who model.Viewer) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, s := range p.sessions {
+		if s.who.Screen != who.Screen || s.who.Profile != who.Profile || !s.entitled() {
+			continue
+		}
+		if s.who.Opened != "" {
+			return s.who.Opened
+		}
+		return cmp.Or(s.playing().channel, s.item.key)
+	}
+	return ""
+}
+
 // asNow is a viewer as their screen is at this moment. A session has them as they were when it began, and the time of a PIN
 // may be over since: that is no matter for what they play, and one for what they read about others.
 func (p *Player) asNow(v model.Viewer) model.Viewer {

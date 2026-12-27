@@ -55,6 +55,9 @@ What holds on every page:
 - **What this app says to itself** as it comes to the front is `Tv.comes`, and never an extra of an intent: every app on the box can start `MainActivity`, and nothing is read from what it sends.
 - **A child** changes what goes with them (`Person`) and how one channel looks (`Door.childMay`), and nothing that holds for this TV: `SettingsKeeper.may` asks for every change, wherever it is made, and `choose` says whether it holds.
 - **What lies over a page** is a sheet: `tv.sheets.show("menu") { SideSheet("Harbor News") { ListRow(…) } }`. Back closes it and focus goes back. Holding OK opens one, everywhere.
+  A sheet that has to ask the house first is `rememberRead { … }` and `NotYet(it)`: what stands there until the answer has come, the house's own sentence when it says no, and asking again. Up from the first line of a sheet leads to the last, and
+  Left and Right go from one `MenuPart` to the next, by themselves.
+- **A list that is asked for anew** while somebody stands in it may push their row out of sight: `LazyListState.keepsInSight` brings it back. A page that is drawn again and has a better place for the ring than the one it was left at says so with `FocusMemory.returnsTo`.
 - **No colors and no sizes of letters** in a page: `look.tones`, `look.type`, `look.space`. A text takes one of the roles of `look.type` as it is (`TypeRolesTest` fails on a size, width or weight of its own). What the kit lacks goes into the kit, with a place in the gallery.
 - **Words** follow docs/DESIGN.md. A failure is `Failed.say`, as it came. Something done is `tv.notices.say(…)`; something taken away is `tv.notices.undo(…)` and really goes six seconds later.
 - **Settings** are `tv.settings.state` and `All.Guide.hours`; choosing is `tv.settings.choose(All.Guide.hours, 4)`, for one channel alone with its key as the third argument. A new one is one line in
@@ -77,8 +80,9 @@ What holds on every page:
   objects and about 130 drawings a frame at rest, and at most 24 words laid out in one frame while a key is held.
 - **State that is read while drawing** (marks, what is on, ticks) is Compose state and draws itself anew. State that is read by a page composes it, so a cursor is none.
 - **A new setting of the guide** is read in the painter's constructor or in `GuideDesk.adjust`.
-- **A new entry of a menu** about a program or a channel is one line in core (`browse/Menus.kt`) and one in `Where.does` (`guide/Menus.kt`); it is then in the guide, over the picture, on Home and in a search alike. One about a
-  group is a `Doing` in `groupEntries`.
+- **A new entry of a menu** about a program or a channel is one line in core (`browse/Menus.kt`) and one in `Where.does` (`guide/Menus.kt`); it is then in the guide, over the picture, on Home and in a search alike. What a household changes about a
+  channel once in years stands behind one line (`Menus.changes`). One about a group is a `Doing` in `groupEntries`.
+- **While channels are ticked the arrows are arrows.** Nothing that changes a whole list lies on a key somebody presses for something else: all, none and the others are in the menu of a held OK, with Undo (`GuideDesk.ticksMany`).
 - **What was changed here** is said with `Hub.did("favorites")`: the house tells the other screens, and not the one it came from.
 - **Undo.** The first press down after something was taken away goes to Undo (`Notices.offers`). The guide, which is not driven by focus, asks that itself and gives the keys back with `lets`.
 
@@ -113,7 +117,7 @@ one. A slot goes with its page.
 ## Over the full picture
 
 `watch/WatchDesk` holds everything that lies over the picture and says what each key does there; there is one for as long as the process lives (`tv.watch`), and the page only draws it. Its rules without Android are
-in `core/watch`. The bar has a focus of its own and not Compose's: a press is a new value of `Over`, so it is answered before anything is drawn, and can be tried on the JVM.
+in `core/watch`. Where nothing is on, something does not come or a question stands, the page draws neither bar nor banner, and so the desk opens none (`bare`): one that nobody sees would have the arrows. The bar has a focus of its own and not Compose's: a press is a new value of `Over`, so it is answered before anything is drawn, and can be tried on the JVM.
 
 ## Several pictures
 
@@ -129,8 +133,8 @@ in `core/watch`. The bar has a focus of its own and not Compose's: a press is a 
 
 ## Privately
 
-`hub.isPrivate` is the house's word and never a guess: the mark is there when the house has said yes. `TunerState.private` says it of what is on, which stays private when the switch is turned off meanwhile. **Whoever writes down what somebody watches,
-on the box or in the box's own lists, asks one of the two first.** The tuner keeps its memory as it was before (`Tuner.remember`), the box's media session has no title, and `left.json` is not written.
+`hub.isPrivate` is the house's word and never a guess: the mark is there when the house has said yes. `TunerState.private` says it of what is on, which stays private when the switch is turned off meanwhile, and `Tuner.hides` also of what failed or waits for an answer. **Whoever writes down
+what somebody watches, on the box or in the box's own lists, asks first.** It is over with the next start of the app: until the house has heard that, nothing is asked to play (`Hub.beforeItPlays`), and the box remembers that it has to be said. The tuner keeps its memory as it was before (`Tuner.remember`), the box's media session has no title, and `left.json` is not written.
 
 ## Another app plays it
 
@@ -193,6 +197,8 @@ What is locked, who may open it and for how long is the house's (`Boot.locks`, d
 
 - **Nothing asks for a PIN by itself.** Every request that changes something goes through `HouseClient.past`: when the house answers `locked` or `settings_locked`, the pad comes, and after the PIN the very same request goes out again. Whoever leaves the pad gets a `Failed`
   with the code `left` and no words, which `Notices` does not show. What is only read says that it is locked and asks nobody; where somebody pressed for that, wrap it: `client.past { client.groups() }`.
+- **A new start closes what was open "until the app starts again".** The house hears of the start before anything is asked to play (`HouseClient.first`), and only where a lock was open: every other start waits for nothing. When it answers that this TV waits for a PIN, what had come on is put away (`Tv.stands`).
+- **Nothing that a PIN has opened is written on the box**: the copy of the guide has the rows of locked channels as locked (`GuideSnapshot.veiled`), Home is not kept meanwhile (`Hub.unveiled`), and what the tuner remembers of a locked channel has no program.
 - **Playing** is the tuner's: `TunerState.shut` while somebody who picked a locked channel is asked (what was on goes on under it), and `trouble` with the code `locked` where the arrows came to one. A second picture (`PicturesDesk`) and another app (`Outside`) ask on the same pad.
 - **What is told later**, such as deleting with Undo, asks at the press: `tv.locks.opens(LockDesk.CHANNELS, key, name) { … }`.
 - **Drawing.** `ChannelRow.shut` and `Card.lock == LockShut`: the plate and the name stay, and where a program would be it says "Locked" with the small lock. Never "No listings".
@@ -200,7 +206,7 @@ What is locked, who may open it and for how long is the house's (`Boot.locks`, d
 
 ## Changing channels and groups
 
-`Changes(where)` has one call for each thing, says what came of it in the house's own words, and offers Undo with how it was. Names, numbers and locks are the house's; how a list is sorted (`Settings.sortOf`, `favsOf` in core, for the guide, the lists over the
+`Changes(where)` has one call for each thing, says what came of it in the house's own words, and offers Undo with how it was: that is asked before the change, and where the house does not say it nothing is changed. The opposite of a change is no Undo, because some of it may have been so before. Names, numbers and locks are the house's; how a list is sorted (`Settings.sortOf`, `favsOf` in core, for the guide, the lists over the
 picture and the arrows alike) is kept with this TV, but for an order made by hand, which the house keeps for the person. A mode that goes through many channels is an `Editing` of the guide: `Ticking` tells each tick as it is made, `Marking` only collects them for `ManySheet`,
 which has the house count first, and `Ordering` carries one row (`Hand` in core: pages when it is held, digits to a place).
 ## The box's home screen
@@ -278,6 +284,8 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SteadyTest  # what a 
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SeenTest    # radio, a picture that freezes, a channel that ends, a provider that says nothing, and what is chosen rarely; each is looked at
 app/evening.sh -A -o /tmp/shots tallylamp.tv.AwkwardTest               # every page, menu and sheet in a house where nothing is as one expects it; run it after building a page, and with -c empty instead of -A too
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.ThumbTest   # one key too many, or one that was meant for something else
+app/evening.sh -s emulator-5554 -w tallylamp.tv.LeftOpenNextTest tallylamp.tv.LeftOpenTest   # what a new start of the app closes; the others like it stand at the top of ProvedTest
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.pictures.PicturesOnTvTest,tallylamp.tv.outside.OutsideOnTvTest,tallylamp.tv.OnAndOnTest   # several pictures, another app, the archive across programs, over other apps
 app/evening.sh -s emulator-5554 -w tallylamp.tv.AfterPrivateTest tallylamp.tv.WatchPrivatelyTest   # privately, and what a new start knows of it
 app/evening.sh -s emulator-5554 tallylamp.tv.StillThereTest            # a quarter of an hour without a key, in real time

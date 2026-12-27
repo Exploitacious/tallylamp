@@ -434,7 +434,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     private fun about() {
         val c = channel ?: return
-        val p = program ?: return tv.notices.say(if (c.shut) "${c.name} is locked. Press OK to enter the PIN." else "No program information available")
+        val p = program ?: return tv.notices.say(if (c.shut && room.glass?.channel != c.key) "${c.name} is locked. Press OK to enter the PIN." else "No program information available")
         sheet("about") { ProgramSheet(this, c, p) }
     }
 
@@ -694,7 +694,21 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     }
 
     fun tickFavorites() = through(group.id) { _, list ->
-        Ticking("Favorites", list, { it.favorite }, room.scope, { c, on -> told(hub.client.favorite(c.key, on)) }) { hub.did("favorites") }
+        Ticking("Favorites", list, { it.favorite }, room.scope, { all, on -> all.all { told(hub.client.favorite(it.key, on)) } }, {
+            val order = (hub.client.library() as? Good)?.value?.favorites?.map { it.key }
+            if (order == null) null else suspend { told(hub.client.orderFavorites(order)).let { } }
+        }) { hub.did("favorites") }
+    }
+
+    /** All of them at once, from the menu. It is told to the house as every tick is, and can be taken back. */
+    internal fun ticksMany(mode: Ticking, how: Ticks.() -> Unit) {
+        val before = mode.many(how)
+        again()
+        val n = mode.count
+        tv.notices.undo(if (n == 0) "Nothing is selected." else "$n of ${mode.list.total} selected.", back = {
+            mode.back(before)
+            again()
+        }, gone = {})
     }
 
     /** With what is hidden already, so that it can be brought back; but not with what is left out because nobody here speaks its language. */
@@ -709,7 +723,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 val rows = page.channels.indices.filter { i -> page.channels[i].key.let { it in hidden || it in seen } }
                 val part = page.copy(channels = rows.map { page.channels[it] }, rows = rows.map { page.rows[it] }, total = rows.size)
                 val from = copyFrom(now())
-                Ticking("Visible channels", WholeList(part, from, from + DAY / 3), { it.key !in hidden }, room.scope, { c, on -> told(hub.client.hidden(c.key, !on)) }) { hub.did("hidden") }
+                Ticking("Visible channels", WholeList(part, from, from + DAY / 3), { it.key !in hidden }, room.scope, { all, on -> told(hub.client.hidden(all.map { it.key }, !on)) }) { hub.did("hidden") }
             }
         }
     }
@@ -718,9 +732,18 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     fun tickList(list: Scope) {
         val keys = list.keys.toMutableList()
         through(group.id) { _, all ->
-            Ticking(list.name, all, { it.key in list.keys }, room.scope, { c, on ->
-                if (on) keys += c.key else keys -= c.key
-                told(hub.client.saveList(list.id, list.name, keys.toList()))
+            suspend fun save() = told(hub.client.saveList(list.id, list.name, keys.toList()))
+            Ticking(list.name, all, { it.key in list.keys }, room.scope, { some, on ->
+                val these = some.map { it.key }
+                if (on) keys += these else keys -= these.toSet()
+                save()
+            }, {
+                val order = keys.toList()
+                suspend {
+                    keys.clear()
+                    keys += order
+                    save().let { }
+                }
             }) { hub.did("lists") }
         }
     }
@@ -789,8 +812,9 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             Action.MOVE_UP -> if (hand != null) carry { it.move(-1, at - heldSince) } else up(grid.cursor.up(run.repeat, true), -1)
             Action.PAGE_DOWN -> if (hand != null) carry { it.pages(1) } else up(grid.cursor.rows(grid.viewport.fullRows), 1)
             Action.PAGE_UP -> if (hand != null) carry { it.pages(-1) } else up(grid.cursor.rows(-grid.viewport.fullRows), -1)
-            Action.EARLIER, Action.MOVE_LEFT, Action.DAY_BACK -> if (hand != null) carry { it.to(0) } else ticks?.all(false)
-            Action.LATER, Action.MOVE_RIGHT, Action.DAY_AHEAD -> if (hand != null) carry { it.to(mode.list.total - 1) } else ticks?.all(true)
+            // They go through the hours as they always do. From now there is nothing further back here: the groups are not to be had while somebody goes through one of them.
+            Action.EARLIER, Action.MOVE_LEFT, Action.DAY_BACK -> if (hand != null) carry { it.to(0) } else if (!grid.cursor.onNow) aside(grid.cursor.left(run.repeat), -1)
+            Action.LATER, Action.MOVE_RIGHT, Action.DAY_AHEAD -> if (hand != null) carry { it.to(mode.list.total - 1) } else aside(grid.cursor.right(run.repeat), 1)
             Action.SELECT, Action.FAVORITE -> if (mode is Ordering) mode.turn(grid.cursor.channel, grid.viewport.fullRows) else c?.let { ticks?.turn(it) }
             Action.BACK -> back()
             Action.OPTIONS, Action.MENU -> when (mode) {

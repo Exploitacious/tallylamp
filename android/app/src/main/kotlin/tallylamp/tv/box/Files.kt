@@ -94,7 +94,9 @@ data class Known(
     val kid: Boolean = false,
     val locked: Boolean = false,
     val closed: Boolean = false,
-    /** Somebody watches privately on this screen, as the house said last. Not what. */
+    /** A PIN has opened here what the house locked, until the app starts again. */
+    val opened: Boolean = false,
+    /** Somebody watches privately on this screen, as the house said last. Not what. It stays here until the house has heard that it is over. */
     val private: Boolean = false,
     /** How often each hint was shown. */
     val hints: Map<String, Int> = emptyMap(),

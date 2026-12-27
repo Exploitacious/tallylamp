@@ -60,6 +60,7 @@ func TestWordsAreThoseOfTheDoc(t *testing.T) {
 		"skip":           saySkip,
 		"recording":      SayRecording("Jeopardy"),
 		"until":          sayRecordingUntil("Jeopardy", Clock(seven.Add(32*time.Minute), false)),
+		"has to wait":    sayHasToWait("CNN"),
 		"from the start": sayFromStart,
 		"live":           sayLive,
 		"stop recording": sayStopRec,

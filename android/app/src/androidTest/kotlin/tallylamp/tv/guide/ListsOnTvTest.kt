@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.tv.frame.GUIDE_NAME
+import tallylamp.core.browse.Menus
 import tallylamp.core.guide.GuideFile
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
@@ -343,11 +344,15 @@ class ListsOnTvTest {
         Hands.sees("Long press OK on a feed")
         Hands.picture("list-18-versions")
         press(KEYCODE_BACK)
-        Hands.walkTo("Program guide source")
+        Hands.walkTo(Menus.EDIT_CHANNEL)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees(Menus.FOR_HOUSEHOLD)
+        Hands.picture("list-19-change")
+        Hands.walkTo(Menus.GUIDE_SOURCE)
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Provider's guide only")
         Hands.picture("list-19-listings")
-        press(KEYCODE_BACK, KEYCODE_BACK)
+        press(KEYCODE_BACK, KEYCODE_BACK, KEYCODE_BACK)
         // A name is typed on the box's keyboard, or as here on a real one.
         Hands.onMain { desk.sheet("name") { NameSheet("List name", "") { name -> desk.closing { desk.deeds.newList(name, listOf(c.key)) } } } }
         Hands.focusOn("Press OK to type")

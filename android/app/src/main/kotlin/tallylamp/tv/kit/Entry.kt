@@ -145,6 +145,9 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
             withFrameNanos { }
         }
     }
+    // Whoever goes by the arrows stands on the tick when the house has said no, and an empty pad does nothing there.
+    LaunchedEffect(wrong, tries) { if (wrong.isNotEmpty()) memory?.go("pin/1") }
+    val enough = pin.length >= 4
     Column(
         Modifier.onPreviewKeyEvent { e ->
             val code = e.nativeKeyEvent.keyCode
@@ -168,7 +171,8 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
         Row(Modifier.height(16.dp).semantics { contentDescription = "${pin.length} digits" }, Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
             for (i in 0 until maxOf(4, pin.length)) Box(Modifier.size(12.dp).background(if (i < pin.length) look.tones.focus else look.tones.glass3, CircleShape))
         }
-        Words(wrong, style = look.type.small, color = look.tones.warn, lines = 2)
+        // A PIN may have eight digits, so nothing happens by itself after four of them: that has to be said, or somebody waits.
+        if (enough) Words("Done typing? Press the check mark.", style = look.type.small, color = look.tones.ink2, lines = 2) else Words(wrong, style = look.type.small, color = look.tones.warn, lines = 2)
         Column(verticalArrangement = Arrangement.spacedBy(space.s8)) {
             for (line in listOf("123", "456", "789", "<0>")) Row(horizontalArrangement = Arrangement.spacedBy(space.s8)) {
                 for (c in line) {
@@ -177,10 +181,11 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
                         { when (c) { '<' -> pin = pin.dropLast(1); '>' -> if (pin.length >= 4 && !busy) onPin(pin); else -> digit(c) } },
                         Modifier.size(64.dp, 40.dp).focusName("pin/$c", begins = c == '1'), says = name, align = Alignment.Center,
                     ) { focused ->
-                        Box(Modifier.size(64.dp, 40.dp).background(if (focused) look.tones.glass3 else look.tones.glass2, RoundedCornerShape(space.control)), Alignment.Center) {
+                        val next = c == '>' && enough
+                        Box(Modifier.size(64.dp, 40.dp).background(if (next) look.tones.focus else if (focused) look.tones.glass3 else look.tones.glass2, RoundedCornerShape(space.control)), Alignment.Center) {
                             when (c) {
                                 '<' -> Drawing(Icon.BACK, size = 18.dp)
-                                '>' -> Drawing(Icon.CHECK, size = 18.dp, color = if (pin.length >= 4) look.tones.ink1 else look.tones.ink3)
+                                '>' -> Drawing(Icon.CHECK, size = 18.dp, color = if (next) look.tones.onFocus else look.tones.ink3)
                                 else -> Words("$c", style = look.type.head)
                             }
                         }

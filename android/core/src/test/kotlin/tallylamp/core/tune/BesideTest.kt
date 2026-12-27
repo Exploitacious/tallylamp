@@ -201,4 +201,22 @@ class BesideTest {
         pass(6.seconds)
         assertEquals(s.id, house.beats.last().first)
     }
+
+    @Test
+    fun `what was taken out for another picture ends when nothing comes of that, with where it was`() = evening {
+        val film = watchingFilm()
+        pass(30.seconds)
+        val two = Two(this)
+        val small = two.plays(channel(1), live(channel(1)))
+        val had = tuner.lifts()!!
+        tuner.puts(two.tuner.lifts()!!, had)
+        settle()
+        player.show()
+        settle()
+        tuner.drops(had)
+        tuner.appHidden()
+        settle()
+        assertEquals("the house hears of both", setOf(film.id, small.id), house.ended.map { it.first }.toSet())
+        assertEquals("and of the movie not where the channel is", 30.0, house.ended.first { it.first == film.id }.second!!.pos, 2.0)
+    }
 }
