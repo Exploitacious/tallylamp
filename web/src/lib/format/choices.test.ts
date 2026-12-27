@@ -1,14 +1,31 @@
+import { flushSync, mount, unmount } from 'svelte';
 import { describe, expect, it } from 'vitest';
-import { subtitleSizes, subtitleStep } from './choices';
+import Stepper from '../ui/Stepper.svelte';
+import { subtitleSizeStepper } from './choices';
 
-const shown = (percent: number) => subtitleSizes[subtitleStep(percent)]!.percent;
+/** The stepper of the subtitle size as it stands at `value`, and what each of its two buttons asks for. */
+function at(value: number) {
+  const asked: number[] = [];
+  const target = document.body.appendChild(document.createElement('div'));
+  const stepper = mount(Stepper, { target, props: { ...subtitleSizeStepper, value, onchange: (v) => asked.push(v) } });
+  flushSync();
+  const said = target.querySelector('output')!.textContent;
+  const [less, more] = [...target.querySelectorAll('button')];
+  const off = [less!, more!].map((b) => b.getAttribute('aria-disabled') === 'true');
+  less!.click();
+  more!.click();
+  void unmount(stepper);
+  target.remove();
+  return { said, off, asked };
+}
 
 describe('the size of subtitles', () => {
-  it('is one of its own steps as that step', () => {
-    for (const s of subtitleSizes) expect(shown(s.percent)).toBe(s.percent);
+  it('set elsewhere, between two steps, is said as it is and moves to the step beside it', () => {
+    expect(at(130)).toEqual({ said: '130%', off: [false, false], asked: [125, 150] });
+    expect(at(220)).toEqual({ said: '220%', off: [false, false], asked: [200, 225] });
   });
-  it('set elsewhere, in between or past the ends, is shown as the nearest step', () => {
-    // Sizes that Settings steps through and the player has no name for.
-    expect([50, 125, 150, 175, 200, 225, 250].map(shown)).toEqual([75, 130, 130, 170, 220, 220, 220]);
+  it('ends at 50 and at 250, which the server takes', () => {
+    expect(at(50)).toEqual({ said: '50%', off: [true, false], asked: [75] });
+    expect(at(250)).toEqual({ said: '250%', off: [false, true], asked: [225] });
   });
 });

@@ -58,6 +58,28 @@ test('a subtitle size from elsewhere is shown as it is in Settings and is not ch
   await expect.poll(async () => (await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(125);
 });
 
+test('the player steps the subtitle size as Settings does, from a size that was set elsewhere', async ({ app }) => {
+  const prefs = await app.api<object>('GET', 'prefs');
+  await app.api('PUT', 'prefs', { ...prefs, subtitles: 'es', subtitleSize: 130 });
+  // A movie of the demo catalog that comes with Spanish captions.
+  const film = (await app.api<{ cards: { key: string }[] }>('GET', 'browse/films?limit=3')).cards[1]!.key;
+  await app.page.goto(`${app.url}/watch/${encodeURIComponent(film)}`);
+  await expect(app.page.getByText(/en español/).first()).toBeVisible({ timeout: 40_000 });
+  await app.key('c');
+  const size = app.sheet.getByRole('group', { name: /subtitle size/i });
+  await expect(size.locator('output')).toHaveText('130%');
+  await size.locator('button').last().click();
+  await expect(size.locator('output')).toHaveText('150%');
+  await expect.poll(async () => (await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(150);
+  // As far as it goes, with keys alone as a remote has them: the button is off there and the focus stays on it.
+  const more = size.locator('button').last();
+  await more.focus();
+  for (let i = 0; i < 5; i++) await app.key('Enter');
+  await expect(size.locator('output')).toHaveText('250%');
+  await expect(more).toBeDisabled();
+  await expect(more).toBeFocused();
+});
+
 test('who else is watching is a list, not something to press', async ({ app, otherScreen }) => {
   await app.watch(news.name);
   const sofa = await otherScreen('Sofa');
