@@ -2,6 +2,7 @@ package tallylamp.tv.watch
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -137,9 +139,18 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
     val still = look.move.still
     var high by remember { mutableIntStateOf(0) }
     if (tv.sheets.any) tallylamp.tv.words.BesideTheWords()
-    tallylamp.tv.words.WordsAbove(if (shows != Shows.NOTHING && free && low) high else 0)
-    AnimatedVisibility(shows != Shows.NOTHING && free, Modifier.align(if (low) Alignment.BottomStart else Alignment.TopStart).onSizeChanged { high = it.height }, enter = fadeIn(tween(if (still) 0 else 100)), exit = fadeOut(tween(if (still) 0 else 200))) {
-        Lies(low, settings[All.Banner.look] == BannerLook.CARD) {
+    val lies = settings[All.Banner.look] == BannerLook.CARD
+    // Whether the banner is on the screen is not what was asked for last: after Back or its time it fades for a moment more, and words that came down with the word would cross it.
+    val seen = remember { MutableTransitionState(false) }
+    seen.targetState = shows != Shows.NOTHING && free
+    val there = seen.currentState || seen.targetState
+    // The ramp begins as a shade that may be crossed; a card has its glass so far inside of what holds it.
+    val clears = tallylamp.tv.words.wordsClearOf(if (there) high else 0, low, if (lies) look.space.gutterY - look.space.s8 else 28.dp)
+    AnimatedVisibility(
+        seen, Modifier.align(if (low) Alignment.BottomStart else Alignment.TopStart).testTag("banner").onSizeChanged { high = it.height; clears(it.height) },
+        enter = fadeIn(tween(if (still) 0 else 100)), exit = fadeOut(tween(if (still) 0 else 200)),
+    ) {
+        Lies(low, lies) {
             val title = tv.running == Running.TITLE && desk.looks == null
             if (title) TitleBanner(s, card) else ChannelBanner(s, lineup?.get(card.key) ?: card, desk.looks != null, still = shows == Shows.BAR || desk.over.asked)
             if (shows == Shows.BAR) BarRows(s)

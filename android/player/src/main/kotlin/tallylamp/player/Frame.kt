@@ -111,12 +111,19 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
             requestLayout()
         }
 
-    /** Subtitles that are pictures have their place in the whole picture, and would be pulled out of shape in a part of it. */
+    /** The same at its upper edge, for a banner that lies there. */
+    var over = 0
+        set(dots) {
+            if (field == dots) return
+            field = dots
+            requestLayout()
+        }
+
+    /** Subtitles that are pictures have their place in the whole picture: a sheet beside them leaves them where they are. */
     private val moved get() = if (drawn == 0) aside else 0
-    private val lifted get() = if (drawn == 0) under else 0
 
     internal fun say(cues: List<Cue>) {
-        if (aside + under > 0 && (drawn > 0) != cues.any { it.bitmap != null }) requestLayout()
+        if (aside + under + over > 0 && (drawn > 0) != cues.any { it.bitmap != null }) requestLayout()
         drawn = cues.count { it.bitmap != null }
         saying = cues.mapNotNull { it.text?.toString() }
         words.setCues(cues)
@@ -150,13 +157,17 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
         val s = room.size(has)
         surface.measure(exactly(s.first), exactly(s.second))
         // Words belong into the picture where it is narrower than the frame, and may use the bars above and below.
-        words.measure(exactly((minOf(w, s.first) - moved).coerceAtLeast(w / 3)), exactly((h - lifted).coerceAtLeast(h / 3)))
+        val wide = minOf(w, s.first)
+        val free = (h - under - over).coerceAtLeast(h / LEAST)
+        // Pictures of words would be pulled out of shape in a lower part of the frame, so what holds them is made smaller as one.
+        if (drawn > 0 && h > 0) words.measure(exactly((wide.toLong() * free / h).toInt()), exactly(free))
+        else words.measure(exactly((wide - moved).coerceAtLeast(w / 3)), exactly(free))
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         for (v in listOf(surface, cover, words)) {
             val x = if (v === words && moved > 0) maxOf(0, (r - l - surface.measuredWidth) / 2) else (r - l - v.measuredWidth) / 2
-            val y = if (v === words && lifted > 0) 0 else (b - t - v.measuredHeight) / 2
+            val y = if (v === words && under + over > 0) over else (b - t - v.measuredHeight) / 2
             v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
         }
     }
@@ -165,6 +176,8 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
 
     private companion object {
         const val TEXT = 0.054f
+        /** However much lies over the picture, this part of its height stays for the words. */
+        const val LEAST = 4
         const val ROUND_NS = 25_000_000L
         const val LATE_MS = 100L
     }

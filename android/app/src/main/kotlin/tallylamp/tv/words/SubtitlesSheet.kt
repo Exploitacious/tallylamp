@@ -3,6 +3,7 @@ package tallylamp.tv.words
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
@@ -119,15 +121,29 @@ internal fun BesideTheWords() {
     }
 }
 
-/** The banner and the bar lie where words stand: [high] dots at the lower edge, or none. As long as one of them is there the words are above it. */
+/**
+ * The banner and the bar lie where words stand: [high] dots at the lower edge of the picture, or at its upper one where [low] is false, or none. As long as one of them is there, also while it fades,
+ * the words stand clear of it. [soft]: how much of it, at the side of the words, nobody has to keep clear of.
+ *
+ * What comes back takes the height in the pass that lays it out: the words move with what is over them, and not a frame after it.
+ */
 @Composable
-internal fun WordsAbove(high: Int) {
-    val frame = LocalTv.current.player.glass?.frame ?: return
-    val soft = with(LocalDensity.current) { 28.dp.roundToPx() } // it begins as a shade nobody has to keep clear of
-    DisposableEffect(frame, high) {
-        frame.under = maxOf(0, high - soft)
-        onDispose { frame.under = 0 }
+internal fun wordsClearOf(high: Int, low: Boolean, soft: Dp): (Int) -> Unit {
+    val frame = LocalTv.current.player.glass?.frame ?: return {}
+    val free = with(LocalDensity.current) { soft.roundToPx() }
+    val clears = { dots: Int ->
+        val room = maxOf(0, dots - free)
+        frame.under = if (low) room else 0
+        frame.over = if (low) 0 else room
     }
+    DisposableEffect(frame, high, low, free) {
+        clears(high)
+        onDispose {
+            frame.under = 0
+            frame.over = 0
+        }
+    }
+    return clears
 }
 
 private fun about(t: Track, own: Subtitle?): String = when {
@@ -244,7 +260,8 @@ private fun FindSheet(s: TunerState) {
     }
     val f = found
     val on = tv.player.state.collectAsState().value.tracks.firstOrNull { it.beside && it.chosen }?.id
-    SideSheet("Search online", if (f == null) "" else SubtitleWords.left(f, tv.keeping.says, now)) {
+    val credit: @Composable ColumnScope.() -> Unit = { Words("Subtitles provided by OpenSubtitles.com", Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink3) }
+    SideSheet("Search online", if (f == null) "" else SubtitleWords.left(f, tv.keeping.says, now), foot = credit) {
         ListRow("Language", { tv.sheets.show("words/lang") { WhichLanguage(mine, lang) { if (it != lang) { found = null; lang = it; fresh = true } } } }, Modifier.focusName("lang", begins = f == null), end = nameOf(lang))
         // Whoever has waited for the answers is on the first of them. Somebody who went to the languages meanwhile stays there.
         val memory = LocalFocusMemory.current
@@ -265,7 +282,6 @@ private fun FindSheet(s: TunerState) {
                 )
             }
         }
-        Words("Subtitles provided by OpenSubtitles.com", Modifier.padding(look.space.s12), look.type.small, look.tones.ink3)
     }
 }
 
