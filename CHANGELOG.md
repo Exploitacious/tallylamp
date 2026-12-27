@@ -42,7 +42,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - In the TV app the first picture of a channel stands a moment longer where the sender is slower than it plays in its first seconds, and then goes on without another stop. Ten seconds back are there at once, because what was just played stays in
   memory, and a far jump in a large movie ends at the nearest whole picture instead of fetching up to ten seconds of it for one frame.
 - An app of ours that was ended, or replaced by another one, on the same box is not asked about any more ("Sam is watching ESPN on the old app"): its session ends after the first beat that does not come.
-- In the TV app "Black" and "Its last picture stands" between two channels begin with the press and not when the house has answered. Settings, House says how many hours live TV goes back, and changes it. Radio names its program once. The
+- In the TV app "Black" and "Its last picture stands" between two channels begin with the press and not when the house has answered. Settings, House says how many hours live TV goes back, and changes it. Radio names its program once, and in the small picture of a page it is its logo and not a black field. The
   last row of a page of rows stands where the others do, with nothing of the row before left above it.
 - Found by going through all of the TV app in an awkward house: a channel, a movie or a show whose kind has a word that is newer than the app is taken for what it is, so the arrows go on from it and a show keeps its episodes; a tile whose picture
   nobody can read has its name on it; years and ratings that cannot be are left out; a sheet about what is on does not open when nothing is. The house calls a channel without a name "Channel 1234".

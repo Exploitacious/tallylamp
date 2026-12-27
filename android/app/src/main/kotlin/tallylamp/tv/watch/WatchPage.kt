@@ -43,7 +43,6 @@ import tallylamp.core.watch.Shows
 import tallylamp.core.wire.Card
 import tallylamp.player.Phase
 import tallylamp.player.PlayerState
-import tallylamp.player.Track
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
@@ -53,6 +52,7 @@ import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.TuningCard
 import tallylamp.tv.look.look
+import tallylamp.tv.play.isOnlyHeard
 import tallylamp.tv.pictures.SmallOver
 
 /**
@@ -124,8 +124,7 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
         delay(if (dark(tv.player.state.value)) 300 else CARD_AFTER)
         long = true
     }
-    val heardOnly = !player.old && player.tracks.any { it.kind == Track.Kind.SOUND } && player.tracks.none { it.kind == Track.Kind.PICTURE }
-    if (heardOnly) OnlySound(s, lineup?.get(on.key) ?: on, alone = desk.over.shows == Shows.NOTHING || tv.sheets.any)
+    if (player.isOnlyHeard) OnlySound(s, lineup?.get(on.key) ?: on, alone = desk.over.shows == Shows.NOTHING || tv.sheets.any)
     // Nobody pressed for what comes back by itself, so there is no card that calls for attention: the picture of the title, and one line.
     if (tuning != null && s.passing == null && tuning.again && tv.running == Running.TITLE && dark(player)) return ComesBack(on, tuning.say.ifEmpty { "Going on where you left it" })
     if (tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(on.title, if (tuning.at > 0) tuning.copy(say = "Going to ${desk.times.clock(tuning.at)}") else tuning, { BoxClock.now }, sub = (lineup?.get(on.key) ?: on).on?.title.orEmpty())
