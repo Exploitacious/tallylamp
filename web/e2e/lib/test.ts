@@ -8,7 +8,7 @@ import { App } from './app.ts';
 import { Panel } from './panel.ts';
 import { type Proc, startPanel, startServer } from './stack.ts';
 
-async function attachLog(testInfo: TestInfo, name: string, proc: Proc) {
+export async function attachLog(testInfo: TestInfo, name: string, proc: Proc) {
   if (testInfo.status !== testInfo.expectedStatus) {
     const file = testInfo.outputPath(name);
     await writeFile(file, proc.log());

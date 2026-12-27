@@ -41,3 +41,6 @@ export const show = async (panel: Panel): Promise<string> => (await showRow(pane
 export function literal(text: string): RegExp {
   return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 }
+
+/** The key of a channel of the demo catalog by its name, as the app's addresses use it. */
+export const channelKey = (name: string) => `c:us:${name.toLowerCase().replaceAll(' ', '-')}`;
