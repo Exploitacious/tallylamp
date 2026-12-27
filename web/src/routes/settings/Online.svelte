@@ -67,6 +67,10 @@
   const changed = $derived(
     !!key.trim() || (!!s?.subtitles.hasKey && (!!password || username.trim() !== (s.subtitles.username ?? ''))),
   );
+  /** The same for Trakt: another client ID than the server has, or a secret, which the server never shows. */
+  const traktChanged = $derived(
+    !!clientId.trim() && (clientId.trim() !== (s?.trakt.clientId ?? '') || !!secret.trim()),
+  );
   const left = $derived(
     s?.subtitles.left === undefined
       ? ''
@@ -177,7 +181,7 @@
             bind:value={secret}
           />
           <div>
-            <Button kind="primary" type="submit" disabled={!clientId.trim()} busy={busy === 'trakt'}>Save</Button>
+            <Button kind="primary" type="submit" disabled={!traktChanged} busy={busy === 'trakt'}>Save</Button>
           </div>
         </form>
         {#if s.trakt.on}
