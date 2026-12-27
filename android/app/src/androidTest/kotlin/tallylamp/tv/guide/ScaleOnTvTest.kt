@@ -128,7 +128,9 @@ class ScaleOnTvTest {
             }
 
             Debug.startAllocCounting()
-            repeat(3) { frame() }
+            // Until the box has compiled what it draws with, which on a busy machine takes longer than a few frames: before that every place and size is an object, and that is not what is counted here.
+            val patience = android.os.SystemClock.uptimeMillis() + 20_000
+            do repeat(50) { frame() } while (frame().third > 40 && android.os.SystemClock.uptimeMillis() < patience)
             val still = (0 until 200).map { frame() }
             val rest = still.drop(100)
             println("SCALE at rest: ${rest.maxOf { it.first }} words laid out, ${rest.maxOf { it.second }} things drawn (${canvas.shapes} shapes, ${canvas.texts} texts, ${canvas.clips} clips), at most ${rest.maxOf { it.third }} objects a frame, ${rest.map { it.third }.average()} on average")
