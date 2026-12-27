@@ -64,9 +64,12 @@ internal object Choice {
     private fun best(from: List<Track>, langs: List<String>): Track? =
         from.filter { rank(it.lang, langs) < langs.size }.minWithOrNull(compareBy({ rank(it.lang, langs) }, ::order))
 
-    /** Text before pictures, as its size is ours; the plain ones before those for the deaf; what has said something before what has not. */
+    /**
+     * Text before pictures, as its size is ours; the plain ones before those for the deaf; what has said something before what has not. What lies beside the picture somebody went and got, because
+     * what is in it was not to be had or not good enough: of two that are alike it is the one.
+     */
     private fun order(t: Track): Int =
-        (if (t.silent) 8 else 0) + (if (t.kind == Track.Kind.SUBTITLE_PICTURES) 4 else 0) + (if (t.described) 2 else 0) + if (t.codec == "cea708") 1 else 0
+        2 * ((if (t.silent) 8 else 0) + (if (t.kind == Track.Kind.SUBTITLE_PICTURES) 4 else 0) + (if (t.described) 2 else 0) + if (t.codec == "cea708") 1 else 0) + if (t.beside) 0 else 1
 
     private fun rank(lang: String, langs: List<String>): Int =
         langs.indexOfFirst { Tongues.same(it, lang) }.let { if (it < 0) langs.size else it }

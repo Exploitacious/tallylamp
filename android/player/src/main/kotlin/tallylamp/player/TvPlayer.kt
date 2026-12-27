@@ -241,6 +241,7 @@ class TvPlayer(
     fun choose(kind: Track.Kind, id: String?) {
         val c = core ?: return
         val track = told.value.tracks.firstOrNull { it.id == id }
+        if (track?.beside == true) c.laid.again(track.id)
         if (id != null && track == null) return // from a list that is no longer true, and no reason to forget what was picked before
         val pick = track?.let { Pick(it.id, it) }
         when (kind) {
@@ -252,6 +253,12 @@ class TvPlayer(
             }
         }
         c.selector.again()
+    }
+
+    /** Which words lie beside what is on ([Play.beside]), from now on. The picture never notices. */
+    fun lay(beside: List<Beside>) {
+        wants = wants?.copy(beside = beside) ?: return
+        core?.lay(beside)
     }
 
     /** Other wishes for what is on, as when somebody else takes the remote. What was picked by hand is forgotten. */
@@ -349,6 +356,8 @@ class TvPlayer(
     private inner class Core : Player.Listener, AnalyticsListener {
         val selector = Selector(activity)
         private val asking = Asking(SystemClock::elapsedRealtime) { t -> scope.launch { trying = t; publish() } }
+        val laid = Laid(this@TvPlayer.http, scope) { relay() }
+        private var along: Job? = null
         private val sources = Sources(warm.over(OkHttpDataSource.Factory(this@TvPlayer.http)), asking, heard)
         val exo: ExoPlayer = ExoPlayer.Builder(activity)
             .setRenderersFactory(Renderers(activity, knobs))
@@ -407,6 +416,35 @@ class TvPlayer(
                 framed = next
             }
             selector.mute = !loud
+            selector.onBeside = { id -> scope.launch { readsAlong(id) } }
+        }
+
+        // ---- words beside the picture ----
+
+        fun lay(beside: List<Beside>) {
+            laid.lay(beside)
+            // Which of them is wanted may be another one now: what was picked by hand stays, and somebody's language may be among them for the first time.
+            if (has != null) selector.again()
+        }
+
+        private fun relay() {
+            selector.beside = laid.tracks
+            if (tracks.isNotEmpty()) read(exo.currentTracks)
+            publish()
+        }
+
+        private fun readsAlong(id: String?) {
+            if (id == laid.on) return
+            laid.choose(id)
+            along?.cancel()
+            if (id == null) return frame.say(emptyList())
+            along = scope.launch {
+                while (isActive) {
+                    // The words of the last film have nothing to say about the next one, while that is on its way.
+                    if (current()) laid.look(exo.currentPosition * 1000 - knobs.wordsOffsetUs)?.let(frame::say)
+                    delay(40)
+                }
+            }
         }
 
         /** Something else was asked for, or the same anew. What is on goes on, or not. */
@@ -442,6 +480,7 @@ class TvPlayer(
             stillness.reset()
             weights.clear()
             tracks = emptyList()
+            laid.lay(p.beside)
             asking.live = p.live
             buffering.live = p.live
             aim(p.wishes)
@@ -476,6 +515,9 @@ class TvPlayer(
 
         fun empty(keepPicture: Boolean) {
             has = null
+            along?.cancel()
+            laid.choose(null)
+            laid.lay(emptyList())
             exo.stop()
             exo.clearMediaItems()
             frame.say(emptyList())
@@ -484,6 +526,7 @@ class TvPlayer(
         }
 
         fun release() {
+            along?.cancel()
             session?.release()
             // Stopped first, and the surface is let go of by release() itself: taking it away from a decoder that runs left some graphics buffers open each time.
             exo.stop()
@@ -647,7 +690,9 @@ class TvPlayer(
             if (videoSize.height > 0) frame.picture(Proportions(videoSize.width, videoSize.height, videoSize.pixelWidthHeightRatio))
         }
 
-        override fun onCues(cueGroup: CueGroup) = frame.say(cueGroup.cues)
+        override fun onCues(cueGroup: CueGroup) {
+            if (laid.on == null) frame.say(cueGroup.cues)
+        }
 
         override fun onTracksChanged(tracks: Tracks) {
             read(tracks)
@@ -663,6 +708,7 @@ class TvPlayer(
                 if (g.type != C.TRACK_TYPE_VIDEO && g.type != C.TRACK_TYPE_AUDIO && g.type != C.TRACK_TYPE_TEXT) emptyList()
                 else (0 until g.length).map { trackOf(g.mediaTrackGroup, it, g.isTrackSupported(it), g.isTrackSelected(it), known) }
             }
+            if (tracks.isNotEmpty()) tracks = tracks + laid.tracks
         }
 
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {

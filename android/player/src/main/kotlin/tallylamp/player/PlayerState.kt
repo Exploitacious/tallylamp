@@ -110,6 +110,8 @@ data class Track(
     val playable: Boolean = true,
     /** Captions that are announced but have not said anything yet. */
     val silent: Boolean = false,
+    /** It lies beside the picture ([Beside]) and is not in it. */
+    val beside: Boolean = false,
 ) {
     enum class Kind {
         PICTURE, SOUND, SUBTITLES,

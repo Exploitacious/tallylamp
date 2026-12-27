@@ -4,6 +4,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app reads teletext subtitles, each page a track of its own, with the letters of its country and a color for each speaker. Subtitles the house keeps for a film come, go and move while it plays, and the picture never notices; one
+  that does not load no longer stops the film.
+- `cmd/fakepanel` has channels whose words can be read along: captions of both kinds with and without a table that names them, DVB subtitles and teletext. Its account says when the subscription ends and how many connections it allows
+  (`-expires`, `-connections`).
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.

@@ -30,6 +30,8 @@ What its owner has to see to:
 | `Warm` | the first playlist and piece of a channel, fetched while the last one still plays |
 | `Reel` | which moment every piece of a playlist shows |
 | `Pieces`, `Sources` | how pieces and files are opened; captions |
+| `Teletext` | subtitles that are pages of teletext, which the library does not read: the pages the table names, each a track |
+| `Laid` | subtitles beside the picture, each a file of its own: read and drawn here |
 | `Asking`, and `Patience` in `Trouble` | how long a request is tried again, and what a failure is called |
 | `Selector`, `Choice`, `Tongues` | which sound and words play |
 | `Sounds` | passing on, two channels, louder, earlier and later |
@@ -47,6 +49,10 @@ What its owner has to see to:
   are taken out of the text and kept in `Reel`.
 - **An error can be late.** The server ends the old session when it opens the new one. What the player says of that may arrive when the new one is on.
 - **Sound that is passed on** cannot be mixed, made louder or played faster. It can be shifted, because only its time changes.
+- **Words beside the picture never open it anew.** The library merges a subtitle file into the film, and would have to open all of it again for one that is added, moved or taken away; one that does not
+  come would stop the film. `Laid` reads them by themselves and draws them by the place the film is at. `TvPlayer.lay` changes which there are, and they are chosen with the tracks of the film (`Choice`).
+- **Of several streams of one type in a channel the library reads one**, that with the lowest PID: it counts by type in HLS. So of several sound tracks the address says which (`?sound=`), and of
+  subtitles as pictures in streams of their own only the first is offered. Several languages in one stream are all there.
 - **The rate of the screen** is changed through the window's mode, and sound waits two seconds more. Media3's own way does nothing on Android 11. A rate that
   was asked for ends with what it was for: the next film or channel that is not followed, or that nothing suits, gets the box's own back; a channel after
   `liveAfterMs`, so that surfing never turns the screen dark. What the box's own is cannot be read while the television is on its way back.

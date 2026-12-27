@@ -140,6 +140,50 @@ class PlayerTest {
         until("the other language, and no words") { it.sound.lang == "eng" && it.phase == Phase.PLAYING && player.frame.saying.isEmpty() }
     }
 
+    /** Somebody gets subtitles for a film while it plays, moves them, and takes them away again: the film goes on through all of it, with the decoder it has. */
+    @Test
+    fun wordsBesideThePictureComeAndGoAndItNeverNotices() {
+        var shift = 0
+        fun vtt(name: String) = "WEBVTT\n\n" + (0 until 12).joinToString("") { "00:00:${"%02d".format(it)}.${"%03d".format(shift)} --> 00:00:${"%02d".format(it)}.${"%03d".format(shift + 900)}\n$name $it\n\n" }
+        reels.instead = { path -> if (path.endsWith(".vtt")) MockResponse(body = vtt(path.substringAfterLast('/').removeSuffix(".vtt"))) else null }
+        val p = film("/film/a.m3u8", wishes = Wishes(words = Words.In(listOf("en"))))
+        play(p)
+        runs(p)
+        val starts = player.state.value.picture.starts
+        fun lay(vararg b: Beside) = main { player.lay(b.toList()) }
+        val states = said {
+            val first = Beside(reels.url("/words/first.vtt"), "en", "First", id = "1")
+            lay(first)
+            until("their language, and nobody had to choose it") { s -> s.tracks.any { it.beside && it.chosen } && player.frame.saying.any { "first" in it } }
+            val at = player.state.value.at
+            assertTrue("${player.frame.saying} at $at", player.frame.saying.single().substringAfter(' ').toInt() in (at - 1).toInt()..at.toInt())
+            lay(first, Beside(reels.url("/words/second.vtt"), "de", "Second", id = "2"))
+            until("two of them") { s -> s.tracks.count { it.beside } == 2 }
+            main { player.choose(Track.Kind.SUBTITLES, player.state.value.tracks.first { it.name == "Second" }.id) }
+            until("the other one") { player.frame.saying.any { "second" in it } }
+            main { player.settings = player.settings.copy(wordsOffsetMs = 1000) }
+            until("a second later") { s -> player.frame.saying.singleOrNull()?.substringAfter(' ')?.toInt()?.let { it <= s.at - 0.9 } == true }
+            main { player.settings = player.settings.copy(wordsOffsetMs = 0) }
+            lay(first)
+            until("taken away, and what is left goes by their language again") { s -> s.tracks.count { it.beside } == 1 && player.frame.saying.any { "first" in it } }
+            main { player.choose(Track.Kind.SUBTITLES, null) }
+            until("off") { player.frame.saying.isEmpty() }
+        }
+        assertTrue("it played all the time: ${states.map { it.phase }.distinct()}", states.all { it.phase == Phase.PLAYING })
+        assertEquals(starts, player.state.value.picture.starts)
+    }
+
+    /** Subtitles that do not come are no reason for a film to stop. */
+    @Test
+    fun wordsThatDoNotComeStopNothing() {
+        reels.instead = { path -> if (path.endsWith(".vtt")) MockResponse(code = 404) else null }
+        val p = film("/film/a.m3u8", wishes = Wishes(words = Words.In(listOf("en")))).copy(beside = listOf(Beside(reels.url("/words/gone.vtt"), "en", id = "1")))
+        play(p)
+        runs(p)
+        val s = until("it says that they did not come") { s -> s.tracks.any { it.beside && !it.playable } }
+        assertEquals(Phase.PLAYING, s.phase)
+    }
+
     @Test
     fun aBroadcastersSubtitlesAreDrawn() {
         val p = film("/x/film.ts", Form.FILE, Wishes(words = Words.In(listOf("de"))))
