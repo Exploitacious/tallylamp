@@ -11,6 +11,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   memory, and a far jump in a large movie ends at the nearest whole picture instead of fetching up to ten seconds of it for one frame.
 - In the TV app the list of groups can begin with the provider's, right after Favorites, Recent and All (Settings, Channels).
 - An app of ours that was ended, or replaced by another one, on the same box is not asked about any more ("Sam is watching ESPN on the old app"): its session ends after the first beat that does not come.
+- In the TV app "Black" and "Its last picture stands" between two channels begin with the press and not when the house has answered. Settings, House says how many hours live TV goes back, and changes it. Radio names its program once. The
+  last row of a page of rows stands where the others do, with nothing of the row before left above it.
+- Found by going through all of the TV app in an awkward house: a channel, a movie or a show whose kind has a word that is newer than the app is taken for what it is, so the arrows go on from it and a show keeps its episodes; a tile whose picture
+  nobody can read has its name on it; years and ratings that cannot be are left out; a sheet about what is on does not open when nothing is. The house calls a channel without a name "Channel 1234".
 - `cmd/fakepanel` can be awkward (`-awkward`: rows twice, names that are empty, endless or in any script, impossible times, pictures of 8000 pixels, 400 episodes), empty (`-scale empty`), and stand in front of a house and answer with words nobody
   knows (`-house`). It also sends radio, two pictures in one stream, a picture that freezes and a channel that is slow in its first seconds. `app/evening.sh -a` goes through every page, menu and sheet of the TV app in that house.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
