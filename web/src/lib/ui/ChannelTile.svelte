@@ -38,7 +38,7 @@
     data-fk={card.key}
     {tabindex}
     draggable="false"
-    aria-label="{card.title}{program ? `, ${program.title}` : ''}{lit ? ', on in the house' : ''}"
+    aria-label="{card.title}{program ? `, ${program.title}` : ''}{lit ? ', playing now' : ''}"
     {@attach contextMenu(items, () => card.title)}
   >
     <span class="top">

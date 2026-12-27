@@ -75,7 +75,7 @@
   const over = $derived(v.ends > 0 && v.ends <= now);
   const h24 = $derived(session.prefs.clock24);
   const says = $derived.by(() => {
-    if (!v.begins) return 'No time given';
+    if (!v.begins) return 'Time unknown';
     if (live) return `Started ${clockTime(v.begins, h24)}`;
     if (over) return 'Over';
     return around(v.begins, now, h24);

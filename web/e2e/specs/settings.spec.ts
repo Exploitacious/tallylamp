@@ -11,11 +11,13 @@ import { expect, test } from '../lib/test.ts';
 /** Tabs of the channels page: the whole tab is the place. */
 const TABS = ['many', 'groups', 'changed', 'bring'];
 
+/** Settings that are not on their page because of another setting are not offered either: here, with subtitles automatic. */
+const HIDDEN = ['subtitles-when'];
+
 /** Where a hit lands when the setting has no row of its own in a house with nothing set up. */
 const NOTHING_YET: Record<string, string> = {
   // The house of a test has not set out to learn anything yet.
   learned: 'curator',
-  'subtitles-when': 'subtitles',
   'hidden-lists': 'groups-by',
   'start-over': 'said',
   reach: 'add',
@@ -59,7 +61,19 @@ async function open(app: App) {
 test('every hit lands on its control, in a house with nothing set up yet', async ({ app }) => {
   test.setTimeout(300_000);
   await open(app);
-  await walk(app.page, ENTRIES, NOTHING_YET);
+  for (const id of HIDDEN)
+    await expect(
+      await hit(
+        app.page,
+        ENTRIES.find((e) => e.id === id)!,
+      ),
+      id,
+    ).toHaveCount(0);
+  await walk(
+    app.page,
+    ENTRIES.filter((e) => !HIDDEN.includes(e.id)),
+    NOTHING_YET,
+  );
 });
 
 test('every hit lands on its own row once there is something to show in it', async ({ app }) => {
@@ -111,7 +125,7 @@ test('every hit lands on a TV, from where the arrows go on', async ({ app }) => 
   );
   await open(app);
   await expect(page.locator('html[data-tv]')).toHaveCount(1);
-  for (const e of ENTRIES) {
+  for (const e of ENTRIES.filter((x) => !HIDDEN.includes(x.id))) {
     await (await hit(page, e)).press('Enter');
     await landed(page, e, NOTHING_YET[e.id] ?? (TABS.includes(e.id) ? undefined : e.id));
   }
@@ -122,7 +136,7 @@ test('every hit lands on a phone, and Back returns to the field', async ({ other
   const phone = await otherScreen('Phone', 'phone');
   const { page } = phone;
   await open(phone);
-  for (const e of ENTRIES) {
+  for (const e of ENTRIES.filter((x) => !HIDDEN.includes(x.id))) {
     const link = await hit(page, e);
     // A screen that is only touched has no keys to list.
     if (e.keyboard) {

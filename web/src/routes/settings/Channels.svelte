@@ -8,7 +8,7 @@
   import Many from './channels/Many.svelte';
   import { landing } from './landing';
 
-  /** The channels and groups of the house: what is a chore on a TV is done here, on a phone or a computer. */
+  /** The household's channels and groups: what is a chore on a TV is done here, on a phone or a computer. */
   type Part = 'many' | 'groups' | 'changed' | 'bring';
   const PART: Record<string, Part> = { many: 'many', groups: 'groups', changed: 'changed', bring: 'bring' };
   let part = $state<Part>('many');
@@ -24,8 +24,8 @@
   tabs={[
     { value: 'many', label: 'Channels' },
     { value: 'groups', label: 'Groups' },
-    { value: 'changed', label: 'Changed' },
-    { value: 'bring', label: 'From another app' },
+    { value: 'changed', label: 'Edited' },
+    { value: 'bring', label: 'Import' },
   ]}
   value={part}
   onchange={(p) => (part = p)}

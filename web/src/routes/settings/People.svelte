@@ -7,7 +7,7 @@
   import PersonEditor from './PersonEditor.svelte';
 
   const people = $derived(session.boot?.profiles ?? []);
-  /** What a kid may see is chosen on the kid; with no kid yet, where one is added. */
+  /** What a child may see is chosen on the child; with no child yet, where one is added. */
   const kid = $derived(people.find((p) => p.kind === 'kid')?.id);
   let open = $state(false);
   let person = $state.raw<Profile>();
@@ -19,10 +19,10 @@
     [
       p.kind === 'kid'
         ? p.sees === 'family'
-          ? 'A kid, sees everything for the family'
-          : "A kid, sees kids' things"
-        : 'A grown-up',
-      p.hasPin ? 'has a PIN' : '',
+          ? 'Child, all except adult content'
+          : 'Child, children and family titles'
+        : 'Adult',
+      p.hasPin ? 'PIN set' : '',
     ]
       .filter(Boolean)
       .join(', ');
@@ -46,7 +46,7 @@
     </ul>
   </Item>
   <Item id="add" also={kid ? '' : 'reach'}>
-    <Button icon="plus" onclick={() => edit(undefined)}>Add someone</Button>
+    <Button icon="plus" onclick={() => edit(undefined)}>Add profile</Button>
   </Item>
 </section>
 <PersonEditor bind:open {person} />

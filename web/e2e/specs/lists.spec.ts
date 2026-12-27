@@ -212,7 +212,7 @@ test('a screen leaves its log, the connections are said, and the search lists al
   await page.goto(`${app.url}/settings/screens`);
   await expect(page.getByText('Desk: The picture stopped')).toBeVisible();
   await page.screenshot({ path: '/tmp/claude-lists-e2e/logs.png', fullPage: true });
-  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await page.getByRole('button', { name: 'View log', exact: true }).click();
   await expect(app.sheet).toContainText('player: stopped');
   await expect(app.sheet).not.toContainText('provider.example');
   await page.screenshot({ path: '/tmp/claude-lists-e2e/log-read.png' });

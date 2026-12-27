@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, type Component } from 'svelte';
-  import { session } from '../lib/api';
+  import { house, session } from '../lib/api';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { Button, EmptyState, Field, Icon, Skeleton } from '../lib/ui';
@@ -25,14 +25,26 @@
     if (router.match?.name === 'settings') router.title = open ? open.name : 'Settings';
   });
 
+  /** What a page leaves out just now because of another setting: the search does not offer it either. */
+  const hidden = $derived(
+    new Set([
+      ...(session.prefs.subtitles === 'off' || session.prefs.subtitles === 'auto' ? ['subtitles-when'] : []),
+      ...((house.screens.find((s) => s.this) ?? session.screen)?.trust === 'kid' ? ['first', 'private'] : []),
+    ]),
+  );
+  const SCOPE = {
+    profile: 'These settings follow your profile to every device.',
+    device: 'These settings are for this device only.',
+    household: 'These settings are for the whole household.',
+  };
   let q = $state('');
-  const found = $derived(find(q, adult, !look.touch || look.tv));
+  const found = $derived(find(q, adult, !look.touch || look.tv, hidden));
   const nameOf = (id: string) => SECTIONS.find((s) => s.id === id)?.name ?? '';
   const groups = $derived(
     (
       [
         ['you', session.profile?.name ?? 'You'],
-        ['house', 'The house'],
+        ['house', 'Household'],
         ['more', 'More'],
       ] as const
     ).map(([id, name]) => ({ id, name, list: sections.filter((s) => s.group === id) })),
@@ -56,6 +68,19 @@
     );
   });
   let content = $state<HTMLElement>();
+  let rail = $state<HTMLElement>();
+  /** The open section is always in sight in the list beside it, which scrolls on its own. */
+  $effect(() => {
+    void open?.id;
+    void tick().then(() => {
+      const here = rail?.querySelector('[aria-current]');
+      if (!rail || !here) return;
+      const at = here.getBoundingClientRect();
+      const box = rail.getBoundingClientRect();
+      if (at.top < box.top) rail.scrollTop -= box.top - at.top;
+      else if (at.bottom > box.bottom) rail.scrollTop += at.bottom - box.bottom;
+    });
+  });
   function go(e: MouseEvent, href: string) {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
@@ -76,7 +101,9 @@
       {#each found as e (e.id)}
         {@render hit(e.name, nameOf(e.section), router.href('settings', { section: e.section }, { at: e.id }))}
       {:else}
-        <li><EmptyState small title="No setting for that" say="Try one plain word: theme, subtitles, PIN." /></li>
+        <li>
+          <EmptyState small title="No matching settings" say="Try a shorter word, such as theme, subtitles or PIN." />
+        </li>
       {/each}
     </ul>
   {:else}
@@ -94,7 +121,7 @@
             >
               <Icon name={s.icon} size={1.375} />
               <span class="words">
-                <span class="cut">{s.name}</span>{#if phone}<span class="t-small ink-2 cut">{s.about}</span>{/if}
+                <span class="cut-2">{s.name}</span>{#if phone}<span class="t-small ink-2 cut-2">{s.about}</span>{/if}
               </span>
               {#if phone}<span class="ink-3"><Icon name="right" size={1.125} /></span>{/if}
             </a>
@@ -125,16 +152,19 @@
   <div class="alone">{@render places()}</div>
 {:else}
   <div class={['split', { phone }]}>
-    {#if !phone}<aside data-fixed>
+    {#if !phone}<aside data-fixed bind:this={rail}>
         <h1 class="t-title">Settings</h1>
         {@render places()}
       </aside>{/if}
     <div class="page" bind:this={content} data-nav={look.tv ? 'column' : undefined} data-enter="first">
       {#if open}
-        <h2 class="t-title">{open.name}</h2>
+        <header>
+          <h2 class="t-title">{open.name}</h2>
+          {#if open.scope}<p class="t-body ink-2">{SCOPE[open.scope]}</p>{/if}
+        </header>
         {#if broke}
-          <EmptyState small title="This page didn't load" say="The connection dropped, or a new version just arrived.">
-            <Button kind="primary" onclick={() => location.reload()}>Load it again</Button>
+          <EmptyState small title="Couldn't load settings" say="Check your connection and try again.">
+            <Button kind="primary" onclick={() => location.reload()}>Reload</Button>
           </EmptyState>
         {:else if Page && shown === open.id}
           {#key shown}<Page />{/key}
@@ -147,10 +177,12 @@
 {/if}
 
 <style>
+  /* Centered, about 1080 px: the sections beside a column of settings no wider than it reads well. */
   .split {
     display: grid;
-    grid-template-columns: 15rem minmax(0, 40rem);
-    gap: var(--s72);
+    grid-template-columns: 15.5rem minmax(0, 44rem);
+    justify-content: center;
+    gap: var(--s48);
   }
   .split.phone {
     grid-template-columns: minmax(0, 1fr);
@@ -160,10 +192,11 @@
     top: calc(var(--bar) + var(--s12));
     align-self: start;
     max-height: calc(100vh - var(--bar) - var(--s32));
-    margin: -0.25rem;
-    padding: 0.25rem;
+    margin: -0.5rem;
+    /* Room for the focus ring, so that the edge does not cut it; a bar that shows there is more below. */
+    padding: 0.5rem;
     overflow: auto;
-    scrollbar-width: none;
+    scrollbar-width: thin;
   }
   aside h1 {
     margin-bottom: var(--s16);
@@ -172,7 +205,7 @@
     margin-bottom: var(--s8);
   }
   .alone {
-    max-width: 40rem;
+    max-width: 44rem;
     margin-top: var(--s16);
   }
   nav h2 {
@@ -211,18 +244,32 @@
     padding: var(--s8) var(--s12);
     border-radius: var(--round);
   }
+  /* Every column may be narrower than what is in it, so that large text wraps and nothing leaves the page. */
   .page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--s32);
     min-width: 0;
   }
-  .page > h2 {
+  header {
+    display: grid;
+    gap: var(--s4);
     margin-bottom: calc(-1 * var(--s8));
   }
   .page :global(section) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
+  }
+  /* A button on its own keeps its own width. */
+  .page :global(section > .button) {
+    justify-self: start;
+  }
+  /* A hairline between one setting and the next. */
+  .page :global(.setting) {
+    border-bottom: 1px solid var(--line-1);
+    border-radius: 0;
   }
   .page :global(section > h2) {
     margin-bottom: var(--s4);
@@ -235,11 +282,6 @@
     }
     .place[aria-current]:hover {
       background: var(--glass-2);
-    }
-  }
-  @media (max-width: 1199px) {
-    .split:not(.phone) {
-      gap: var(--s48);
     }
   }
 </style>

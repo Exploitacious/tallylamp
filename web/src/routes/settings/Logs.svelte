@@ -6,7 +6,7 @@
   import { ago, midway } from '../../lib/format/time';
   import { Button, IconButton, Sheet } from '../../lib/ui';
 
-  /** What the app on a screen wrote down about itself and left with the house, to read, keep or delete. */
+  /** What the app on a device wrote down about itself and left on the server, to read, keep or delete. */
   const logs = laterData.logs();
   const list = $derived((logs.data ?? []).filter((l) => !marks.gone(`log/${l.id}`)));
 
@@ -33,7 +33,7 @@
   const remove = (l: ScreenLog) =>
     marks.remove({
       id: `log/${l.id}`,
-      say: `The log from ${l.name} is deleted.`,
+      say: `Deleted the log from ${l.name}.`,
       send: () => later.removeLog(l.id),
       stale: ['logs'],
     });
@@ -47,8 +47,8 @@
           <span class="t-label cut">{l.name}{l.about ? `: ${l.about}` : ''}</span>
           <span class="t-small ink-2 num">{midway(ago(l.at, clock.minute))}, {weight(l.size)}</span>
         </span>
-        <Button size="s" onclick={() => void read(l)}>Read</Button>
-        <a class="t-label keep" href={logUrl(l.id)} download>Download</a>
+        <Button size="s" onclick={() => void read(l)}>View log</Button>
+        <Button size="s" kind="quiet" href={logUrl(l.id)} download>Download</Button>
         <IconButton icon="trash" label="Delete the log from {l.name}" size="s" onclick={() => remove(l)} />
       </li>
     {/each}
@@ -56,30 +56,27 @@
 {:else if logs.error}
   <p class="t-label ink-2">{logs.error.message}</p>
 {:else}
-  <p class="t-body ink-2">No screen has left one. The app on a screen sends it from its own settings.</p>
+  <p class="t-body ink-2">No logs yet. Send one from the settings of the device that has the problem.</p>
 {/if}
 
 <Sheet bind:open title={reading ? `Log from ${reading.name}` : 'Log'} size="l">
-  <pre class="t-small" tabindex="-1">{text || 'Reading it...'}</pre>
+  <pre class="t-small" tabindex="-1">{text || 'Loading the log'}</pre>
 </Sheet>
 
 <style>
   li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s12);
+    gap: var(--s8) var(--s12);
     min-height: 3.5rem;
+    padding-block: var(--s8);
   }
   .words {
     display: grid;
-    flex: 1;
+    flex: 1 1 12rem;
     gap: 0.125rem;
     min-width: 0;
-  }
-  .keep {
-    color: var(--ink-2);
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
   }
   pre {
     overflow: auto;

@@ -6,7 +6,7 @@
   import Item from './Item.svelte';
   import { later } from '../../lib/api/later';
 
-  /** Keys an adult gives to other programs of the house. A key is shown once, right after it was made. */
+  /** API keys an adult gives to other programs at home. A key is shown once, right after it was made. */
   let keys = $state.raw<AccessToken[]>();
   let made = $state.raw<AccessToken>();
   let name = $state('');
@@ -32,71 +32,85 @@
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      notices.say('Copied.', { kind: 'good' });
+      notices.say('Copied the key.', { kind: 'good' });
     } catch {
-      notices.say("This browser won't copy it. Select it and copy it by hand.", { kind: 'warn' });
+      notices.say("Can't copy automatically. Select the key and copy it by hand.", { kind: 'warn' });
     }
   }
+  /** The key whose revoking is being asked about. */
+  let sure = $state<string>();
   async function drop(k: AccessToken) {
+    sure = undefined;
     try {
       await later.removeToken(k.id);
       if (made?.id === k.id) made = undefined;
       await read();
-      notices.say(`${k.name} can't use its key anymore.`, { kind: 'good' });
+      notices.say(`Revoked the API key for ${k.name}.`, { kind: 'good' });
     } catch (err) {
       notices.fail(err);
     }
   }
-  const CAN: Record<string, string> = { read: 'Can look', control: 'Can look and act' };
+  const CAN: Record<string, string> = { read: 'Read only', control: 'Read and control' };
   const address = new URL(`${BASE}api/state`, location.origin).href;
 </script>
 
 <section>
   <Item id="keys-programs">
     <p class="t-body ink-2">
-      Home Assistant or a script can ask what is on and where, and with a key that may act, play something on a screen,
-      stop it, or record. It asks at <code>{address}</code>. How is written in docs/INTEGRATIONS.md.
+      Home Assistant and scripts can check what is playing and what is scheduled; with control access they can also
+      play, stop and record. The address is <code>{address}</code>, and docs/INTEGRATIONS.md has examples.
     </p>
     <form onsubmit={make}>
-      <Field label="Who is it for" placeholder="Home Assistant" maxlength={40} bind:value={name} />
+      <Field label="Integration name" placeholder="Home Assistant" maxlength={40} bind:value={name} />
       <Select
-        label="What it may do"
+        label="Permissions"
         value={scope}
         onchange={(v) => (scope = v)}
         options={[
-          { value: 'read', label: 'Look', note: 'What is on, where, and what records next' },
-          { value: 'control', label: 'Look and act', note: 'Also play, pause, stop and record' },
+          { value: 'read', label: 'Read only', note: 'What is playing, on which devices, and what records next.' },
+          { value: 'control', label: 'Read and control', note: 'Also play, pause, stop and record.' },
         ]}
       />
-      <div><Button kind="primary" type="submit" disabled={!name.trim()} {busy}>Make a key</Button></div>
+      <div><Button kind="primary" type="submit" disabled={!name.trim()} {busy}>Create API key</Button></div>
     </form>
     {#if made?.secret}
       <div class="made" role="status">
-        <p class="t-label">The key for {made.name}. It is shown only now.</p>
+        <p class="t-label">API key for {made.name}. Copy it now: it is never shown again.</p>
         <code class="secret">{made.secret}</code>
-        <div><Button icon="copy" onclick={() => void copy(made!.secret!)}>Copy it</Button></div>
+        <div><Button icon="copy" onclick={() => void copy(made!.secret!)}>Copy key</Button></div>
       </div>
     {/if}
   </Item>
 </section>
 
 <section>
-  <h2 class="t-head">Keys in use</h2>
+  <h2 class="t-head">Active API keys</h2>
   {#if !keys}
     <Skeleton kind="text" w="14rem" />
   {:else if !keys.length}
-    <p class="t-body ink-2">None yet.</p>
+    <p class="t-body ink-2">No API keys yet.</p>
   {:else}
     <ul>
       {#each keys as k (k.id)}
         <li>
-          <div>
-            <p class="t-label cut">{k.name}</p>
-            <p class="t-small ink-2 num">
-              {CAN[k.scope] ?? ''}, {k.lastUsed ? `used ${midway(ago(k.lastUsed, clock.minute))}` : 'never used'}
-            </p>
-          </div>
-          <IconButton icon="trash" label="Take back the key of {k.name}" onclick={() => void drop(k)} />
+          {#if sure === k.id}
+            <div>
+              <p class="t-label">Revoke the API key for {k.name}?</p>
+              <p class="t-small ink-2">{k.name} stops working until you give it a new key.</p>
+            </div>
+            <span class="do">
+              <Button size="s" onclick={() => void drop(k)}>Revoke</Button>
+              <Button size="s" kind="quiet" onclick={() => (sure = undefined)}>Cancel</Button>
+            </span>
+          {:else}
+            <div>
+              <p class="t-label cut">{k.name}</p>
+              <p class="t-small ink-2 num">
+                {CAN[k.scope] ?? ''}, {k.lastUsed ? `used ${midway(ago(k.lastUsed, clock.minute))}` : 'never used'}
+              </p>
+            </div>
+            <IconButton icon="trash" label="Revoke the API key for {k.name}" onclick={() => (sure = k.id)} />
+          {/if}
         </li>
       {/each}
     </ul>
@@ -104,6 +118,11 @@
 </section>
 
 <style>
+  .do {
+    display: flex;
+    flex: none;
+    gap: var(--s8);
+  }
   form,
   .made {
     display: grid;

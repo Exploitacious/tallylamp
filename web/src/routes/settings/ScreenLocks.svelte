@@ -3,9 +3,10 @@
   import { later } from '../../lib/api/later';
   import { LOCK_TIMES } from '../../lib/channels/words';
   import { Button, Select, Switch } from '../../lib/ui';
+  import { router } from '../../router';
   import Item from './Item.svelte';
 
-  /** Where this screen asks for a grown-up's PIN, and how long one is good for. */
+  /** Where this device asks for an adult's PIN, and how long one is remembered. */
   const l = $derived(session.boot?.locks);
   async function set(r: Partial<LockRules>) {
     const me = session.screen?.id;
@@ -31,28 +32,43 @@
 
 {#if l}
   <section>
-    <h2 class="t-head">A grown-up's PIN</h2>
-    {#if !l.pin}<p class="t-body ink-2">No grown-up has a PIN yet. Give one a PIN under People first.</p>{/if}
+    <h2 class="t-head">Adult PIN</h2>
+    {#if !l.pin}
+      <p class="t-body ink-2">
+        To turn on a lock, first give an adult profile a PIN in <a
+          href={router.href('settings', { section: 'people' })}
+        >
+          Profiles
+        </a>.
+      </p>
+    {/if}
     <Item id="pin-time">
       <Select
-        label="A PIN is good for"
+        label="Remember PIN for"
+        note="With Ask every time, household settings still stay open for 10 minutes."
         value={String(l.minutes)}
         options={LOCK_TIMES}
         onchange={(v) => void set({ minutes: Number(v) })}
       />
     </Item>
     <Item id="pin-start">
-      <Switch checked={l.start} label="Ask before Tallylamp opens here" onchange={(on) => void set({ start: on })} />
+      <Switch
+        checked={l.start}
+        label="Require a PIN at startup"
+        note="Asks for an adult PIN before Tallylamp opens on this device."
+        onchange={(on) => void set({ start: on })}
+      />
     </Item>
     <Item id="pin-settings">
       <Switch
         checked={l.settings}
-        label="Ask before the house's settings"
+        label="Require a PIN for household settings"
+        note="Asks for an adult PIN before the settings under Household open on this device."
         onchange={(on) => void set({ settings: on })}
       />
     </Item>
     {#if l.open || (l.settings && l.door)}
-      <Button onclick={() => void relock()}>Lock again now</Button>
+      <Button onclick={() => void relock()}>Lock now</Button>
     {/if}
   </section>
 {/if}

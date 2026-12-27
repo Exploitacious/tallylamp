@@ -47,8 +47,8 @@ test("a kids' show on the TV has its name, and is let go of when it is over", as
 
 test('another program looks and acts with a key', async ({ app }) => {
   await app.page.goto(`${app.url}/settings/programs`);
-  await app.page.getByLabel('Who is it for').fill('Home Assistant');
-  await app.page.getByRole('button', { name: 'Make a key' }).waitFor();
+  await app.page.getByLabel('Integration name').fill('Home Assistant');
+  await app.page.getByRole('button', { name: 'Create API key' }).waitFor();
   const { secret } = await app.api<{ secret: string }>('POST', 'tokens', { name: 'Home Assistant', scope: 'control' });
   const call = (path: string, body?: unknown) =>
     fetch(`${app.url}/api/${path}`, {

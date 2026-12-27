@@ -37,7 +37,7 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
   // A group for everybody, filled by choosing several.
   await app.page.goto(`${app.url}/settings/channels?at=groups-own`);
   await app.page.getByLabel('New group').fill('Mornings');
-  await app.page.getByRole('button', { name: 'Make it' }).click();
+  await app.page.getByRole('button', { name: 'Create group' }).click();
   await expect(app.says(/Mornings is there for everybody/)).toBeVisible();
   await app.page.getByRole('tab', { name: 'Channels', exact: true }).click();
   const filter = app.page.getByLabel('Filter');
@@ -47,7 +47,7 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
   ] as const) {
     await filter.fill(words);
     await app.page.getByRole('checkbox', { name: new RegExp(name) }).click();
-    await app.page.getByRole('button', { name: 'Copy to' }).click();
+    await app.page.getByRole('button', { name: 'Add to' }).click();
     await app.page.getByRole('menuitem', { name: /Mornings/ }).click();
     await expect(app.says('1 channel copied to Mornings.')).toBeVisible();
   }
@@ -58,7 +58,7 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
   await filter.fill('kitchen');
   await app.page.getByRole('checkbox', { name: /Kitchen/ }).click();
   await app.page.getByRole('button', { name: 'More', exact: true }).last().click();
-  await app.page.getByRole('menuitem', { name: 'Lock them' }).click();
+  await app.page.getByRole('menuitem', { name: 'Lock channels' }).click();
   await expect(app.says('1 channel locked.')).toBeVisible();
   const row = async (on: typeof app) => {
     const g = await on.api<Rows>('GET', 'guide?scope=mine&limit=100');
@@ -83,7 +83,7 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
 
   // And back to how the provider has it, in one press.
   await app.page.goto(`${app.url}/settings/channels?at=changed`);
-  await app.page.getByRole('button', { name: 'Original' }).click();
+  await app.page.getByRole('button', { name: 'Restore defaults' }).click();
   await expect(app.says(`${news.name} is as the provider has it again.`)).toBeVisible();
   const after = (await lineup()).channels;
   expect(after.find((c) => c.key === was.key)).toMatchObject({ name: news.name, number: was.number });

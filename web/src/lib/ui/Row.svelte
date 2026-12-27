@@ -17,24 +17,44 @@
     control?: number | undefined;
     /** The control is small enough to stay beside the name at any width. */
     beside?: boolean;
+    /** A picker with many parts: below the name at full width, at any size. */
+    block?: boolean;
+    /** The name is a heading: what is under it is more than one control. */
+    heading?: boolean;
     /** A button when the whole row is what is pressed. */
     as?: 'div' | 'button';
     children?: Snippet;
   }
-  let { label, note, uid, control, beside = false, as = 'div', children, class: more, ...rest }: Props = $props();
+  let {
+    label,
+    note,
+    uid,
+    control,
+    beside = false,
+    block = false,
+    heading = false,
+    as = 'div',
+    children,
+    class: more,
+    ...rest
+  }: Props = $props();
+  // Inside a button only what may stand in a line of text.
+  const part = $derived(as === 'button' ? 'span' : 'div');
 </script>
 
 <svelte:element
   this={as}
-  class={['setting', { beside }, more]}
+  class={['setting', { beside, block }, more]}
   style:--does={control === undefined ? null : `${control}rem`}
   {...rest}
 >
-  <span class="words">
-    <span class="t-label" id={uid ? `${uid}-l` : undefined}>{label}</span>
+  <svelte:element this={part} class="words">
+    <svelte:element this={heading ? 'h3' : 'span'} class="t-label" id={uid ? `${uid}-l` : undefined}>
+      {label}
+    </svelte:element>
     {#if note}<span class="t-small ink-2" id={uid ? `${uid}-n` : undefined}>{note}</span>{/if}
-  </span>
-  {#if children}<span class="does">{@render children()}</span>{/if}
+  </svelte:element>
+  {#if children}<svelte:element this={part} class="does">{@render children()}</svelte:element>{/if}
 </svelte:element>
 
 <style>
@@ -78,5 +98,12 @@
   }
   .beside > .does {
     flex: none;
+  }
+  .block > .does {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex-basis: 100%;
+    gap: var(--s12);
+    justify-items: stretch;
   }
 </style>

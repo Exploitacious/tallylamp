@@ -97,7 +97,7 @@ test('watching privately says that something is on, not what', async ({ app, oth
   await shot(tv, 'private-other');
 
   await app.page.goto(`${app.url}/settings/screen`);
-  const off = app.page.getByRole('switch', { name: 'Watch privately' });
+  const off = app.page.getByRole('switch', { name: 'Private viewing' });
   await expect(off).toBeChecked();
   await shot(app, 'settings-screen');
   await off.click();

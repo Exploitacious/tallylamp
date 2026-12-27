@@ -50,7 +50,7 @@ test('a wall says what it left out, and “Show them” brings it', async ({ app
   await main.getByRole('button', { name: 'Show them' }).click();
   await expect(ferry).toBeVisible();
   await expect(main.getByText('Nothing is left out here.')).toBeVisible();
-  await main.getByRole('button', { name: 'Only what is spoken in my languages' }).click();
+  await main.getByRole('button', { name: 'Preferred audio only' }).click();
   await expect(main.getByText('1 left out: not spoken in English')).toBeVisible();
   await expect(ferry).toHaveCount(0);
 });

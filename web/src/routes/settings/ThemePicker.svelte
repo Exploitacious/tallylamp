@@ -9,9 +9,9 @@
   let { value, onchange }: Props = $props();
   const system = $derived(look.theme === 'light' ? 'light' : 'dark');
   const THEMES = [
-    { id: 'auto', name: 'Like the device', note: '' },
-    { id: 'dark', name: 'Evening', note: '' },
-    { id: 'light', name: 'Daylight', note: '' },
+    { id: 'auto', name: 'Use device theme', note: '' },
+    { id: 'dark', name: 'Dark', note: '' },
+    { id: 'light', name: 'Light', note: '' },
     { id: 'black', name: 'Black', note: 'For OLED screens' },
   ];
   const HUES = ['news', 'sport', 'film', 'kids'];
@@ -28,7 +28,7 @@
 <div class="themes" role="radiogroup" aria-label="Theme" data-nav="row">
   {#each THEMES as t (t.id)}
     <button type="button" role="radio" aria-checked={value === t.id} onclick={() => onchange(t.id)}>
-      <!-- Black is Evening with the glass taken out, so it stands on Evening here too. -->
+      <!-- Black is Dark with the glass taken out, so it stands on Dark here too. -->
       <span class="base" data-theme={t.id === 'black' ? 'dark' : undefined} aria-hidden="true">
         <span class="screen" data-theme={t.id === 'auto' ? system : t.id}>
           {@render screen()}

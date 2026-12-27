@@ -91,7 +91,7 @@
     if (failure) return failure.say;
     // How long the provider may take is the server's to say: it knows what is usual here.
     if (past.bytes && tune && arrived && tune.since + waited - arrived > LONG)
-      return past.picture ? 'This screen is slow to fetch the picture' : 'The picture is taking longer than usual';
+      return past.picture ? 'This device is slow to load the video' : 'The picture is taking longer than usual';
     if (tune?.say) return tune.say;
     return { line: '', opening: 'Waiting for the provider', bytes: 'First bytes', picture: '' }[stage];
   });

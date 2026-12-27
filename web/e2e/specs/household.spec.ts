@@ -19,7 +19,7 @@ test('a password that the server is started with is not offered to be changed he
   // The house of these tests is set up from the environment, which wins at every start.
   await app.page.goto(`${app.url}/settings/screens?at=password`);
   await expect(app.says(/set where the server is started \(TALLYLAMP_PASSWORD\)/)).toBeVisible();
-  await expect(app.page.getByRole('button', { name: 'Change the house password' })).toHaveCount(0);
+  await expect(app.page.getByRole('button', { name: 'Change household password' })).toHaveCount(0);
 });
 
 test('the house log says who switched, keeps children out of it, and can be cleared', async ({ app, otherScreen }) => {
@@ -34,8 +34,8 @@ test('the house log says who switched, keeps children out of it, and can be clea
   const log = app.page.getByRole('main');
   await expect(log).toContainText(new RegExp(`Kids, for .*\\. Sam switched to ${other.name}`));
   await expect(log).not.toContainText('Theo');
-  await app.button('Clear the log').click();
-  await app.button('Yes, clear it').click();
+  await app.button('Clear log').click();
+  await app.button('Clear log').click();
   await expect(log).not.toContainText('Kids, for');
   const res = await theo.page.context().request.get(`${theo.url}/api/line/log`);
   expect(res.status()).toBe(403);

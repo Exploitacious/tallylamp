@@ -422,9 +422,9 @@ const parts = {
     await label('Your name').fill('Sam');
     await label('A password for the house').fill('longer than eight');
     await press('Next');
-    await until('step two', () => page.getByText('Languages you watch in').count());
+    await until('step two', () => page.getByText('Preferred languages').count());
     await page.goto(`${base}/`);
-    await until('step two again after a reload', () => page.getByText('Languages you watch in').count());
+    await until('step two again after a reload', () => page.getByText('Preferred languages').count());
     await press('Next');
     await until('the cities', () => page.locator('.list button').count(), 12_000);
     await page.getByPlaceholder('City or state').fill('tulsa');
@@ -466,7 +466,7 @@ const parts = {
     await until('the setting itself', () =>
       page.evaluate(() => document.activeElement?.closest('[data-setting]')?.dataset.setting === 'subtitle-size'),
     );
-    await page.getByRole('radio', { name: 'Daylight' }).click();
+    await page.getByRole('radio', { name: 'Light' }).click();
     await until('daylight', () => page.evaluate(() => document.documentElement.dataset.theme === 'light'));
     await page.getByLabel('Find a setting').fill('');
     await page.getByRole('link', { name: 'Storage and recording' }).click();
@@ -474,10 +474,10 @@ const parts = {
     await until('saved', async () =>
       page.evaluate(async () => (await (await fetch('api/house')).json()).reelGb === 45),
     );
-    await page.getByRole('link', { name: 'People' }).click();
-    await page.getByRole('button', { name: 'Add someone' }).click();
+    await page.getByRole('link', { name: 'Profiles' }).click();
+    await page.getByRole('button', { name: 'Add profile' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Ada');
-    await page.getByRole('button', { name: 'Add them' }).click();
+    await page.getByRole('button', { name: 'Add profile' }).click();
     await until('a fifth person', async () => (await page.locator('[data-setting=people] li').count()) === 5);
     await close();
   },

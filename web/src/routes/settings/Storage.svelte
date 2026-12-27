@@ -1,19 +1,22 @@
 <script lang="ts">
-  import { size } from '../../lib/format/words';
+  import { session } from '../../lib/api';
   import { keepFor } from '../../lib/format/choices';
+  import { size } from '../../lib/format/words';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Progress, Select, Skeleton, Stepper, Switch } from '../../lib/ui';
+  import { router } from '../../router';
   import Item from './Item.svelte';
+  import { hours as inHours, minutes } from './units';
 
-  /** The house's own disk: what is on it, how much it may hold, and when it fills itself. */
+  /** The server's own disk: what is on it, how much it may hold, and when it fills itself. */
   const h = $derived(house.now);
   const GB = 1e9;
-  /** The TV gets the line when it asks, so bringing things in keeps nobody waiting. */
+  /** The TV app gets the provider connection when it asks, so downloading keeps nobody waiting. */
   const sure = $derived(!!h?.source.hasTv && !h.source.tvProblem);
   const parts = $derived(
     h
       ? [
-          { id: 'live', name: 'Live TV', bytes: h.disk.reelBytes },
+          { id: 'live', name: 'Live TV buffer', bytes: h.disk.reelBytes },
           { id: 'films', name: 'Movies and episodes', bytes: h.disk.filmBytes },
           { id: 'kept', name: 'Recordings', bytes: h.disk.keepBytes },
         ]
@@ -21,24 +24,27 @@
   );
   const used = $derived(parts.reduce((n, p) => n + p.bytes, 0));
   const all = $derived(used + (h?.disk.freeBytes ?? 0));
-  /** What the budgets could still take, against what there is. */
+  /** What the limits could still take, against what there is. */
   const wants = $derived(
     h ? Math.max(0, h.reelGb * GB - h.disk.reelBytes) + Math.max(0, h.filmGb * GB - h.disk.filmBytes) : 0,
   );
+  /** An hour of the day as the person's clock writes it. */
   const hour = (n: number) =>
-    new Intl.DateTimeFormat('en-US', { hour: 'numeric' }).format(new Date(2026, 0, 1, n)).replace(/\u202f/g, ' ');
-  const hours = Array.from({ length: 24 }, (_, i) => ({ value: i, label: hour(i) }));
+    new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: session.prefs.clock24 ? 'h23' : 'h12' })
+      .format(new Date(2026, 0, 1, n))
+      .replace(/\u202f/g, ' ');
+  const hoursOfDay = $derived(Array.from({ length: 24 }, (_, i) => ({ value: i, label: hour(i) })));
   const QUALITY = [
-    { value: 1500, label: 'Low', note: '1.5 Mbps. A phone on a weak connection' },
-    { value: 3000, label: 'Medium', note: '3 Mbps' },
-    { value: 5000, label: 'High', note: '5 Mbps' },
-    { value: 8000, label: 'Very high', note: '8 Mbps. Needs a good upload at home' },
-    { value: 0, label: 'As it is', note: 'No conversion. Often too much for a home upload' },
+    { value: 1500, label: 'Low (1.5 Mbps)', note: 'For a phone on a weak connection.' },
+    { value: 3000, label: 'Medium (3 Mbps)' },
+    { value: 5000, label: 'High (5 Mbps)' },
+    { value: 8000, label: 'Very high (8 Mbps)', note: 'Needs a fast upload at home.' },
+    { value: 0, label: 'Original quality', note: 'Not converted. Often too much for a home upload.' },
   ];
   const quality = $derived(
     !h || QUALITY.some((q) => q.value === h.awayKbps)
       ? QUALITY
-      : [...QUALITY, { value: h.awayKbps, label: `${(h.awayKbps / 1000).toFixed(1)} Mbps`, note: 'Set by hand' }],
+      : [...QUALITY, { value: h.awayKbps, label: `${(h.awayKbps / 1000).toFixed(1)} Mbps`, note: 'Custom.' }],
   );
   const set = (c: Parameters<typeof house.set>[0]) => void house.set(c);
 </script>
@@ -53,7 +59,7 @@
           aria-label={`${parts.map((p) => `${p.name} ${size(p.bytes)}`).join(', ')}, ${size(h.disk.freeBytes)} free`}
         >
           {#each parts as p (p.id)}
-            {#if p.bytes > 0}<span class={p.id} style:flex-grow={Math.max(p.bytes / all, 0.006)}></span>{/if}
+            {#if p.bytes > 0}<span class={p.id} style:flex-grow={p.bytes / all}></span>{/if}
           {/each}
           <span class="free" style:flex-grow={h.disk.freeBytes / all}></span>
         </div>
@@ -71,11 +77,11 @@
   </section>
 
   <section>
-    <h2 class="t-head">Room it may take</h2>
+    <h2 class="t-head">Storage limits</h2>
     <Item id="reel">
       <Stepper
-        label="Live TV"
-        note="For pausing and going back in what is on. The oldest goes first."
+        label="Live TV buffer"
+        note="Space for pausing and rewinding live TV. The oldest video is removed first."
         value={h.reelGb}
         min={5}
         max={1000}
@@ -84,22 +90,23 @@
         onchange={(reelGb) => set({ reelGb })}
       />
       <div class="used">
-        <Progress value={h.disk.reelBytes / (h.reelGb * GB)} label="Used by live TV" />
+        <Progress value={h.disk.reelBytes / (h.reelGb * GB)} label="Used by the live TV buffer" />
         <span class="t-small ink-2 num">{size(h.disk.reelBytes)} used</span>
       </div>
       <Stepper
-        label="How far back it goes"
+        label="Maximum rewind time"
+        note="The space above limits it too."
         value={h.reelHours}
         min={1}
         max={24}
-        words={(v) => `${v} h`}
+        words={inHours}
         onchange={(reelHours) => set({ reelHours })}
       />
     </Item>
     <Item id="films">
       <Stepper
-        label="Movies and episodes"
-        note="What was watched longest ago goes first."
+        label="Movie and episode cache"
+        note="When space runs low, what was watched longest ago is removed first."
         value={h.filmGb}
         min={10}
         max={5000}
@@ -108,32 +115,33 @@
         onchange={(filmGb) => set({ filmGb })}
       />
       <div class="used">
-        <Progress value={h.disk.filmBytes / (h.filmGb * GB)} label="Used by movies" />
+        <Progress value={h.disk.filmBytes / (h.filmGb * GB)} label="Used by movies and episodes" />
         <span class="t-small ink-2 num">{size(h.disk.filmBytes)} used</span>
       </div>
     </Item>
     {#if wants > h.disk.freeBytes}
       <p class="t-label over" role="alert">
-        That is {size(wants - h.disk.freeBytes)} more than the disk has left. Old things will go sooner than it says here.
+        These limits are {size(wants - h.disk.freeBytes)} more than the disk has left, so old videos are removed sooner.
       </p>
     {/if}
     <p class="t-body ink-2">
-      Recordings stay until somebody deletes them, unless a number of days or a series says otherwise.
+      Recordings stay until you delete them, unless a number of days below or a series rule removes them.
     </p>
   </section>
 
   <section>
-    <h2 class="t-head">When nobody is watching</h2>
+    <h2 class="t-head">Background downloads</h2>
     <Item id="ahead">
       <Select
-        label="Bring the next episode and the watchlist in ahead"
+        label="Download upcoming episodes and watchlist titles"
+        note="A download pauses when someone needs the provider connection."
         value={h.fetchWhen ?? 'free'}
         options={[
-          { value: 'free', label: 'Whenever the line is free', note: 'Stops the moment anybody wants it' },
+          { value: 'free', label: 'When the connection is free' },
           {
             value: 'hours',
-            label: 'Only at certain hours',
-            note: 'If a TV app shares the line and cannot be seen from here',
+            label: 'On a schedule',
+            note: 'Choose hours when other TV apps are unlikely to be playing.',
           },
           { value: 'never', label: 'Never' },
         ]}
@@ -141,21 +149,33 @@
       />
       {#if h.fetchWhen === 'free' && !sure}
         <p class="t-body ink-2">
-          Until Tallylamp knows the TV app's login (under Connection), a TV could be kept waiting. So for now this
-          happens only between {hour(h.fetchFrom)} and {hour(h.fetchTo)}.
+          For now downloads run only from {hour(h.fetchFrom)} to {hour(h.fetchTo)}. Add the TV app's login under
+          <a href={router.href('settings', { section: 'connection' })}>Provider connection</a> to let that app take priority
+          instead.
         </p>
       {/if}
       {#if h.fetchWhen === 'hours' || (h.fetchWhen === 'free' && !sure)}
-        <div class="hours">
-          <Select label="From" value={h.fetchFrom ?? 1} options={hours} onchange={(fetchFrom) => set({ fetchFrom })} />
-          <Select label="Until" value={h.fetchTo ?? 6} options={hours} onchange={(fetchTo) => set({ fetchTo })} />
+        <div class="under">
+          <Select
+            label="Start time"
+            note="By your server's clock."
+            value={h.fetchFrom ?? 1}
+            options={hoursOfDay}
+            onchange={(fetchFrom) => set({ fetchFrom })}
+          />
+          <Select
+            label="End time"
+            value={h.fetchTo ?? 6}
+            options={hoursOfDay}
+            onchange={(fetchTo) => set({ fetchTo })}
+          />
         </div>
       {/if}
     </Item>
     <Item id="details">
       <Switch
-        label="Learn more about movies and shows"
-        note="Asks the provider what they are about and who is in them, one every few seconds, what you keep and what is new first. At night, unless nothing is ever brought in ahead, it also opens foreign ones for a moment, and listens and looks where a file names no language. Watching always comes first. How far it has come is under About."
+        label="Download title details"
+        note="Gets descriptions and cast from the provider, new and saved titles first. With background downloads on, it also checks overnight which language is spoken where a file doesn't say. It never interrupts what you watch. Progress is under About."
         checked={h.details}
         onchange={(details) => set({ details })}
       />
@@ -169,33 +189,31 @@
     <h2 class="t-head">Recordings</h2>
     <Item id="record-days">
       <Select
-        label="Delete single recordings by themselves"
+        label="Automatically delete one-time recordings"
+        note="Counted from the recording, or from today for those already here. Never a series, a protected recording or one you are partway through."
         value={h.recordDays ?? 0}
         options={keepFor(h.recordDays ?? 0)}
         onchange={(recordDays) => set({ recordDays })}
       />
-      <p class="t-small ink-2">
-        The days count from the recording, or from today for what is here already. Never a series, one marked to keep,
-        or one somebody is in the middle of.
-      </p>
     </Item>
     <Item id="padding">
       <Stepper
-        label="Start early"
+        label="Start recording early"
+        note="For new recordings."
         value={h.padStart ?? 0}
         min={0}
-        max={30}
-        words={(v) => `${v} min`}
+        max={Math.max(30, h.padStart ?? 0)}
+        words={minutes}
         onchange={(padStart) => set({ padStart })}
       />
       <Stepper
-        label="Run over"
-        note="Games often need 30 minutes or more"
+        label="Stop recording late"
+        note="Live sports often need 30 minutes or more. A series starting from 10 PM to before 5 AM gets at least 10 extra minutes."
         value={h.padStop ?? 0}
         min={0}
-        max={120}
+        max={Math.max(120, h.padStop ?? 0)}
         step={5}
-        words={(v) => `${v} min`}
+        words={minutes}
         onchange={(padStop) => set({ padStop })}
       />
     </Item>
@@ -205,7 +223,8 @@
     <h2 class="t-head">Away from home</h2>
     <Item id="away">
       <Select
-        label="Picture quality outside the house"
+        label="Streaming quality away from home"
+        note="Lower quality needs less upload speed at home."
         value={h.awayKbps}
         options={quality}
         onchange={(awayKbps) => set({ awayKbps })}
@@ -230,14 +249,18 @@
     border-radius: var(--cell);
     overflow: hidden;
   }
+  /* A color for each, and a sliver is still seen. */
+  .bar span {
+    min-width: 4px;
+  }
   .live {
-    background: var(--ink-1);
+    background: var(--news-mark);
   }
   .films {
-    background: var(--ink-3);
+    background: var(--film-mark);
   }
   .kept {
-    background: var(--glass-4);
+    background: var(--sport-mark);
   }
   .free {
     background: var(--glass-1);
@@ -271,10 +294,8 @@
     background: var(--glass-1);
     box-shadow: inset 3px 0 var(--warn);
   }
-  .hours {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 9rem));
-    gap: var(--s12);
-    margin-top: var(--s12);
+  /* The hours depend on the choice above them: under it, set in. */
+  .under {
+    padding-left: var(--s24);
   }
 </style>
