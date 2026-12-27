@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -35,6 +36,7 @@ func (s *Server) libraryRoutes() {
 	s.Handle("PUT /api/seen/{key...}", s.markSeen(true))
 	s.Handle("DELETE /api/seen/{key...}", s.markSeen(false))
 	s.Handle("DELETE /api/progress/{key...}", s.unsave("progress", s.st.RemoveProgress))
+	s.Handle("POST /api/undo/{id}", s.undo)
 	s.Handle("GET /api/reminders", s.getReminders)
 	s.Handle("PUT /api/reminders/{key...}", s.putReminder)
 	s.Handle("DELETE /api/reminders/{key...}", s.unsave("reminders", s.st.DeleteReminder))
@@ -161,11 +163,55 @@ func (s *Server) unsave(what string, remove unsaver) Handler {
 		if err := checkKey(key); err != nil {
 			return err
 		}
+		if from := store.Removal(what); undoWanted(r) && slices.Contains(undoable, from) {
+			id, err := s.st.RemoveUndoable(r.Context(), who.Profile.ID, from, key)
+			if err != nil {
+				return err
+			}
+			return s.doneUndoable(w, r, who, what, key, id)
+		}
 		if err := remove(r.Context(), who.Profile.ID, key); err != nil {
 			return err
 		}
 		return s.done(w, who, what, key)
 	}
+}
+
+// ---- taking a press back ----
+
+// undoable are the sets whose removals can be taken back; watched marks can too.
+var undoable = []store.Removal{store.OffFavorites, store.OffWatchlist, store.OffTaste, store.OffFollows}
+
+// undoWanted: a client that can name a press later asks for its id. One that doesn't gets the answer it always got.
+func undoWanted(r *http.Request) bool { return r.URL.Query().Get("undo") == "1" }
+
+func (s *Server) doneUndoable(w http.ResponseWriter, r *http.Request, who Who, what, key, id string) error {
+	s.changed(who, what, key)
+	return WriteJSON(w, r, http.StatusOK, Undoable{Undo: id})
+}
+
+// undo gives back what one press wrote over, in one step.
+func (s *Server) undo(w http.ResponseWriter, r *http.Request, who Who) error {
+	touched, err := s.st.Undo(r.Context(), who.Profile.ID, r.PathValue("id"))
+	switch {
+	case errors.Is(err, store.ErrUndoGone):
+		return fail(http.StatusGone, "gone", "It's too late to undo this.")
+	case errors.Is(err, store.ErrUndoStale):
+		return fail(http.StatusConflict, "changed_since", "This has changed again since, so it was left as it is.")
+	case err != nil:
+		return err
+	}
+	for _, table := range touched {
+		switch table {
+		case "places": // where somebody was before: nothing on screen lists it
+		case "saved_programs":
+			s.changed(who, "watchlist", "")
+		default:
+			s.changed(who, table, "")
+		}
+	}
+	NoContent(w)
+	return nil
 }
 
 // hideMany hides or brings back many things at once.
@@ -251,6 +297,9 @@ func (s *Server) markMany(w http.ResponseWriter, r *http.Request, who Who) error
 	if len(in.Keys) == 0 || len(in.Keys) > maxMarks {
 		return badRequest("Choose up to 1,000 items.")
 	}
+	if undoWanted(r) {
+		return s.markUndoable(w, r, who, in.Keys, in.Seen, "")
+	}
 	for _, key := range in.Keys {
 		if err := s.mark(r.Context(), who, key, in.Seen); err != nil {
 			return err
@@ -262,6 +311,9 @@ func (s *Server) markMany(w http.ResponseWriter, r *http.Request, who Who) error
 func (s *Server) markSeen(seen bool) Handler {
 	return func(w http.ResponseWriter, r *http.Request, who Who) error {
 		key := r.PathValue("key")
+		if undoWanted(r) {
+			return s.markUndoable(w, r, who, []string{key}, seen, key)
+		}
 		if err := s.mark(r.Context(), who, key, seen); err != nil {
 			return err
 		}
@@ -269,16 +321,37 @@ func (s *Server) markSeen(seen bool) Handler {
 	}
 }
 
-func (s *Server) mark(ctx context.Context, who Who, key string, seen bool) error {
-	if err := checkKey(key, "m:", "s:", "r:"); err != nil {
+// markUndoable marks all of the keys or none, and answers with the id that takes it back. say is the key the change is told as.
+func (s *Server) markUndoable(w http.ResponseWriter, r *http.Request, who Who, keys []string, seen bool, say string) error {
+	snaps := make([]store.Snap, len(keys))
+	for i, key := range keys {
+		var err error
+		if snaps[i], err = s.markSnapshot(who, key); err != nil {
+			return err
+		}
+	}
+	id, err := s.st.MarkSeenUndoable(r.Context(), who.Profile.ID, keys, seen, snaps)
+	if err != nil {
 		return err
+	}
+	return s.doneUndoable(w, r, who, "seen", say, id)
+}
+
+// markSnapshot checks that a key can be marked, and returns what to keep with the mark.
+func (s *Server) markSnapshot(who Who, key string) (store.Snap, error) {
+	if err := checkKey(key, "m:", "s:", "r:"); err != nil {
+		return store.Snap{}, err
 	}
 	// A season or episode is looked up by its show.
 	about := key
 	if i := strings.IndexByte(key, '/'); i > 0 && strings.HasPrefix(key, "s:") {
 		about = key[:i]
 	}
-	snap, err := s.snapshot(who, about)
+	return s.snapshot(who, about)
+}
+
+func (s *Server) mark(ctx context.Context, who Who, key string, seen bool) error {
+	snap, err := s.markSnapshot(who, key)
 	if err != nil {
 		return err
 	}

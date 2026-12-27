@@ -73,6 +73,7 @@
     try {
       const { count } = await later.emptyList(kind);
       again();
+      if (!count) return void notices.say('There was nothing to remove.');
       notices.say(`Removed ${what} from your watchlist.`, {
         action: {
           label: 'Undo',
@@ -83,7 +84,6 @@
             ),
         },
       });
-      if (!count) notices.say('There was nothing to remove.');
     } catch (err) {
       notices.fail(err);
     }

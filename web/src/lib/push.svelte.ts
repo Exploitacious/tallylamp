@@ -65,14 +65,16 @@ class Push {
     }
   };
 
-  turnOff = async (): Promise<void> => {
+  turnOff = async (): Promise<boolean> => {
     try {
       await later.dropPush();
       const reg = await navigator.serviceWorker.getRegistration();
       await (await reg?.pushManager.getSubscription())?.unsubscribe();
       this.state = 'off';
+      return true;
     } catch (err) {
       notices.fail(err);
+      return false;
     }
   };
 

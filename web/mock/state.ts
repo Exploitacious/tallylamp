@@ -188,6 +188,8 @@ export class Room {
   /** Channel to the variant an adult chose to try first. */
   first = new Map<string, string>();
   progress = new Map<string, Progress>();
+  /** Presses that can be taken back, by the name they were answered with. */
+  undos = new Map<string, () => void>();
   lists = new Map<string, { name: string; keys: string[] }>();
   history: HistoryItem[] = [];
   recordings: Recording[] = [];

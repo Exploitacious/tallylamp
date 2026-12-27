@@ -1,5 +1,6 @@
 import { data, invalidate, notices, session, type Recording, type RecordRequest } from '../lib/api';
 import { later } from '../lib/api/later';
+import { toldRecording } from '../lib/record';
 import { clockTime, span as length } from '../lib/format/time';
 import { player } from '../lib/player';
 import type { MenuItems } from '../lib/ui';
@@ -19,13 +20,13 @@ export const canRecord = () =>
 
 const h24 = () => session.prefs.clock24;
 
-function send(r: RecordRequest, done: string): void {
+function send(r: RecordRequest): void {
   later.record(r).then(
     (rec) => {
       // It can be stopped from this moment on, not from when the list has been read again.
       data.recordings().patch((all) => [rec, ...all.filter((x) => x.id !== rec.id)]);
       invalidate('recordings', 'library');
-      notices.say(done, { kind: 'good' });
+      toldRecording(rec);
     },
     (err: unknown) => notices.fail(err),
   );
@@ -35,21 +36,16 @@ function program(series: boolean): void {
   const key = player.session?.key;
   if (!player.live || !key) return;
   const title = p?.t ?? player.card?.title ?? '';
-  send(
-    {
-      channel: key,
-      // From what is here of it, by the clock of the house. Without a guide there is no end to go by: two hours, or until it is stopped.
-      start: 0,
-      stop: p?.e ?? 0,
-      title,
-      fromReel: true,
-      ...(key.startsWith('e:') ? { event: key } : {}),
-      ...(series ? { series: true } : {}),
-    },
-    series
-      ? `Every episode of ${title} will be recorded.`
-      : `Recording ${title} ${p ? `until ${clockTime(p.e, h24())}` : 'until you stop it, or for 2 hours'}.`,
-  );
+  send({
+    channel: key,
+    // From what is here of it, by the clock of the house. Without a guide there is no end to go by: two hours, or until it is stopped.
+    start: 0,
+    stop: p?.e ?? 0,
+    title,
+    fromReel: true,
+    ...(key.startsWith('e:') ? { event: key } : {}),
+    ...(series ? { series: true } : {}),
+  });
 }
 /** Ends it now, which is the house's now, and says what there is of it. */
 export function stopRecording(r: Recording): void {

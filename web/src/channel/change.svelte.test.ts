@@ -6,13 +6,13 @@
  */
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { data } from '../lib/api';
+import { ApiError, data } from '../lib/api';
 import { later } from '../lib/api/later';
 import { router } from '../router';
 import ChangeSheet from './ChangeSheet.svelte';
 
 const KEY = 'c:us:beacon';
-let close: () => void;
+let close: () => Promise<void>;
 let sent: MockInstance<typeof later.changeChannel>;
 
 async function settle() {
@@ -31,11 +31,18 @@ beforeEach(async () => {
   sent = vi.spyOn(later, 'changeChannel').mockResolvedValue({ count: 1 });
   const stop = router.start(); // what hears the browser's Back
   const sheet = mount(ChangeSheet, { target: document.querySelector('main')!, props: { open: true, of: KEY } });
-  close = () => (stop(), void unmount(sheet));
+  // The router listens on until what the sheet still does is done: it takes its step out of the history, and hears of it.
+  close = async () => {
+    void unmount(sheet);
+    // A sheet that was closing gives the focus back a moment later. happy-dom lets that be the body, which a browser doesn't:
+    // the next test's field would lose the focus to it.
+    await new Promise((done) => setTimeout(done, 300));
+    stop();
+  };
   await settle();
 });
-afterEach(() => {
-  close();
+afterEach(async () => {
+  await close();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -64,4 +71,64 @@ describe('Edit channel', () => {
       await settle();
       expect(sent).toHaveBeenCalledExactlyOnceWith(KEY, { name: 'Kitchen News' });
     });
+});
+
+describe('Edit channel, when the server does not take the name', () => {
+  const field = () => document.querySelector<HTMLInputElement>('input')!;
+  const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === name);
+  const esc = () => dialog().dispatchEvent(new Event('cancel', { cancelable: true }));
+
+  /** Each write waits here for its answer. */
+  let answers: ((taken: boolean) => void)[];
+  beforeEach(() => {
+    answers = [];
+    sent.mockImplementation(
+      () =>
+        new Promise((resolve, reject) =>
+          answers.push((taken) => (taken ? resolve({ count: 1 }) : reject(new ApiError(409, 'no', 'Not that name.')))),
+        ),
+    );
+  });
+
+  for (const [how, shut] of [
+    ['Done', () => button('Done')!.click()],
+    ['Escape', esc],
+    ['the close button', () => dialog().querySelector<HTMLElement>('button[aria-label="Close"]')!.click()],
+  ] as const)
+    it(`waits for the answer to ${how}, and keeps the sheet, the text and the cursor when it is no`, async () => {
+      type('Name', 'Kitchen News');
+      shut();
+      await settle();
+      expect(dialog(), 'closed with the save still on its way').not.toBeNull();
+      expect(sent).toHaveBeenCalledOnce();
+      answers[0]!(false);
+      await settle();
+      expect(dialog().open).toBe(true);
+      expect(field().value).toBe('Kitchen News');
+      expect(document.activeElement).toBe(field());
+      // Again: it is sent again, and closes once the server has it.
+      shut();
+      await settle();
+      expect(sent).toHaveBeenCalledTimes(2);
+      answers[1]!(true);
+      await settle();
+      await new Promise((done) => setTimeout(done, 300));
+      expect(document.querySelector('dialog')).toBeNull();
+    });
+
+  it('can be left without saving', async () => {
+    type('Name', 'Kitchen News');
+    button('Done')!.click();
+    await settle();
+    answers[0]!(false);
+    await settle();
+    // As a person does it: the focus goes to the button first, which must not save the field once more.
+    expect(document.activeElement).toBe(field());
+    button('Discard changes')!.focus();
+    button('Discard changes')!.click();
+    await settle();
+    await new Promise((done) => setTimeout(done, 300));
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(sent).toHaveBeenCalledOnce();
+  });
 });

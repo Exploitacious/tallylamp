@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiError, notices, type Group, type GroupName, type GroupRules } from '../../../lib/api';
+  import { ApiError, marks, notices, type Group, type GroupName, type GroupRules } from '../../../lib/api';
   import { later, laterData } from '../../../lib/api/later';
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
@@ -8,7 +8,7 @@
 
   /** The household's groups, how the provider's are named, and the order of all of them. */
   const page = laterData.groups();
-  const groups = $derived(page.data?.groups ?? []);
+  const groups = $derived((page.data?.groups ?? []).filter((g) => !marks.gone(`group/${g.id}`)));
   const rules = $derived(page.data?.rules);
   const own = $derived(groups.filter((g) => g.kind === 'house'));
   const others = $derived(groups.filter((g) => g.kind !== 'house' && g.kind !== 'lineup' && !g.gone));
@@ -46,6 +46,22 @@
   async function rename(g: Group) {
     if (await run(() => later.changeGroup(g.id, { name: name.trim() }))) renaming = undefined;
   }
+  /**
+   * Gone at once, deleted when Undo has passed: until then nothing about it is lost, its place in the order among it. A locked
+   * one asks for the PIN, which belongs to the press: it goes at once, and Undo makes it again.
+   */
+  async function drop(g: Group) {
+    if (!g.locked) {
+      return marks.remove({
+        id: `group/${g.id}`,
+        say: `Deleting ${g.name}.`,
+        send: (o) => later.dropGroup(g.id, o).then(channelsChanged),
+        stale: [],
+      });
+    }
+    if (await run(() => later.dropGroup(g.id)))
+      marks.undo(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))));
+  }
   async function move(g: Group, by: number) {
     const ids = groups.map((x) => x.id);
     const i = ids.indexOf(g.id);
@@ -81,17 +97,7 @@
           label: 'Delete this group',
           icon: 'trash',
           note: 'Its channels stay in their other groups.',
-          run: () =>
-            void run(() => later.dropGroup(g.id)).then(
-              (ok) =>
-                ok &&
-                notices.say(`Deleted ${g.name}.`, {
-                  action: {
-                    label: 'Undo',
-                    run: () => void run(() => later.addGroup(again(g))),
-                  },
-                }),
-            ),
+          run: () => void drop(g),
         },
       ],
       { at, title: g.name },

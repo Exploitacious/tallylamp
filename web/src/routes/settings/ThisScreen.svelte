@@ -16,31 +16,35 @@
   const shown = $derived(name ?? me?.name ?? '');
   let busy = $state(false);
 
-  async function save(edit: { name?: string; trust?: string; first?: boolean }) {
-    if (!me) return;
+  async function save(edit: { name?: string; trust?: string; first?: boolean }): Promise<boolean> {
+    if (!me) return false;
     busy = true;
     try {
       house.screens = await later.saveScreen(me.id, edit);
       name = undefined;
       if (edit.name) notices.say(`Device renamed to ${edit.name}.`, { kind: 'good' });
       if (edit.trust) await session.refresh(); // a child's device puts an adult off it
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
   }
   $effect(() => void push.look().catch(() => undefined)); // without an answer the switch is not there
-  async function watchPrivately(on: boolean) {
+  async function watchPrivately(on: boolean): Promise<boolean> {
     busy = true;
     try {
       await later.private(on);
       await session.refresh();
       house.screens = house.screens.map((s) => (s.this ? { ...s, private: on } : s));
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
@@ -86,7 +90,7 @@
         label="Who uses this device?"
         value={me?.trust ?? 'shared'}
         options={trustOptions}
-        onchange={(trust) => void save({ trust })}
+        save={(trust) => save({ trust })}
       />
     </Item>
     {#if me?.trust !== 'kid'}
@@ -96,7 +100,7 @@
           note={first.note}
           checked={!!me?.first}
           disabled={busy}
-          onchange={(on) => void save({ first: on })}
+          save={(on) => save({ first: on })}
         />
       </Item>
     {/if}
@@ -114,7 +118,7 @@
         note={TOLD[push.state]}
         checked={push.state === 'on'}
         disabled={push.state !== 'on' && push.state !== 'off'}
-        onchange={(on) => void (on ? push.turnOn() : push.turnOff())}
+        save={(on) => (on ? push.turnOn() : push.turnOff())}
       />
     </Item>
   </section>
@@ -129,7 +133,7 @@
           note="Saves no history, place, last channel or recommendations from what you watch here, until you turn it off. Others see that this device is playing, not what. Child profiles are never private."
           checked={!!(me?.private ?? session.screen?.private)}
           disabled={busy}
-          onchange={(on) => void watchPrivately(on)}
+          save={watchPrivately}
         />
       </Item>
     {/if}

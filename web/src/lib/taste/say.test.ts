@@ -28,7 +28,7 @@ const taste = (more: Card[] = [], less: Card[] = []): Taste => ({
 beforeEach(() => {
   vi.useFakeTimers();
   h.put.mockResolvedValue(undefined);
-  h.del.mockResolvedValue(undefined);
+  h.del.mockResolvedValue({ undo: 'press' }); // a removal answers with what takes it back
   marks.clear();
   notices.items = [];
 });
@@ -77,7 +77,7 @@ describe('more like this', () => {
     await flush();
     setTaste(card('m:a', { taste: 'more' }), '');
     await flush();
-    expect(sent()).toEqual(['PUT taste/m%3Aa more', 'DELETE taste/m%3Aa']);
+    expect(sent()).toEqual(['PUT taste/m%3Aa more', 'DELETE taste/m%3Aa?undo=1']);
     expect(marks.taste(card('m:a', { taste: 'more' }))).toBe('');
   });
   it('takes itself back when the server refuses', async () => {

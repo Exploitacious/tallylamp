@@ -27,6 +27,22 @@
       if (input) input.value = '';
     }
   }
+  /**
+   * A link is followed, not asked: where the server wants an adult PIN first, it would save the refusal as the file. So the PIN
+   * comes first there.
+   */
+  let pinned = false;
+  async function download(e: MouseEvent) {
+    const l = session.boot?.locks;
+    const asks = !!l && ((l.settings && !l.door) || (l.any && l.asks && !l.open));
+    if (!asks || pinned) return void (pinned = false);
+    e.preventDefault();
+    const link = e.currentTarget as HTMLAnchorElement;
+    const { askPin } = await import('../../lib/pin');
+    if (!(await askPin('Enter an adult PIN to download a backup.', 'settings'))) return;
+    pinned = true;
+    link.click();
+  }
   async function bring() {
     if (!file) return;
     busy = true;
@@ -68,7 +84,9 @@
       title="Export data"
       note="Every profile's favorites, channel lists, viewing history and saved places in one file. Passwords and the provider login are not in it."
     >
-      <div><Button icon="fetch" href={exportUrl()} download>Download backup</Button></div>
+      <div>
+        <Button icon="fetch" href={exportUrl()} download onclick={(e) => void download(e)}>Download backup</Button>
+      </div>
     </Item>
     <Item
       id="import"

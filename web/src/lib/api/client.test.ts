@@ -84,7 +84,7 @@ describe('the client', () => {
   it('keeps keys whole and unsafe characters harmless', async () => {
     const spy = serve(() => new Response(null, { status: 204 }));
     await later.setSeen('s:show-2022/2/4', true);
-    expect(spy.mock.calls[0]![0]).toMatch(/api\/seen\/s%3Ashow-2022\/2\/4$/);
+    expect(spy.mock.calls[0]![0]).toMatch(/api\/seen\/s%3Ashow-2022\/2\/4\?undo=1$/);
     await later.setHidden('group:US | USA?', false);
     expect(spy.mock.calls[1]![0]).toMatch(/hidden\/group%3AUS%20%7C%20USA%3F$/);
     expect(spy.mock.calls[1]![1].method).toBe('DELETE');

@@ -9,6 +9,26 @@ import { clock } from './clock.svelte';
  */
 const STALE = ['recordings', 'series', 'library', 'program', 'events'];
 
+/**
+ * What came of asking for a recording, in the server's words: it alone knows whether something else has that hour, or the
+ * provider connection. `undo` is offered to an adult (only one may delete a recording), and only for what this press made.
+ */
+export function toldRecording(r: Recording, undo?: () => void): void {
+  notices.say(r.say ?? 'Added to your recordings.', {
+    kind: r.warn ? 'warn' : 'good',
+    // A conflict is three sentences.
+    stay: r.warn ? 12_000 : undefined,
+    action: undo && !session.kid && !r.had ? { label: 'Undo', run: undo } : undefined,
+  });
+}
+
+/** What is said beside one that is set, where a button says what a press would do. */
+export function recordingWords(r: Recording | undefined, on: boolean): string {
+  if (r?.state === 'waiting') return 'Waiting to record';
+  if (r?.clash) return 'Recording conflict';
+  return on ? 'Recording' : 'Will be recorded';
+}
+
 /** Every episode of it: the form opens with what is known. A program's card goes by its channel. */
 export const recordShow = (c: Card): void =>
   openSeries({ title: c.title, start: c.starts ?? c.on?.start, channel: { ...c, title: c.sub ?? '' } });
@@ -20,14 +40,7 @@ export async function recordProgram(c: Card): Promise<void> {
     const stop = c.on?.start === start ? c.on.stop : (await api.program(c.key, start)).program.e;
     const rec = await later.record({ channel: c.key, start, stop, title: c.title, fromReel: start <= clock.now() });
     invalidate(...STALE);
-    const how =
-      rec.state === 'recording' ? 'is being recorded' : rec.state === 'scheduled' ? 'will be recorded' : 'is saved';
-    notices.say(`${c.title} ${how}.`, {
-      kind: 'good',
-      // Only an adult may delete a recording, so only an adult is offered a way back.
-      action: session.kid ? undefined : { label: 'Undo', run: () => void unrecord(rec) },
-    });
-    if (rec.clash) notices.say(rec.clash, { kind: 'warn' });
+    toldRecording(rec, () => void unrecord(rec));
   } catch (err) {
     notices.fail(err);
   }
@@ -45,7 +58,7 @@ async function unrecord(r: Recording): Promise<void> {
 export async function recordEvent(e: { key: string; title: string; begins: number; ends?: number }): Promise<void> {
   const start = e.begins || clock.now();
   try {
-    await later.record({
+    const rec = await later.record({
       channel: e.key,
       start,
       stop: e.ends || start + 3 * 3600,
@@ -56,7 +69,7 @@ export async function recordEvent(e: { key: string; title: string; begins: numbe
       event: e.key,
     });
     invalidate(...STALE);
-    notices.say(`${e.title} will be recorded.`, { kind: 'good' });
+    toldRecording(rec, () => void unrecord(rec));
   } catch (err) {
     notices.fail(err);
   }
@@ -67,15 +80,40 @@ export const programKey = (channel: string, start: number) => `${channel}@${star
 
 const LISTED = ['library', 'program', 'search', 'watchlist'];
 
-export async function saveProgram(channel: string, start: number, title: string, save: boolean): Promise<boolean> {
+/** `undone` is told when Undo has put a removed one back: with the date it had, also one that could not be saved anew. */
+export async function saveProgram(
+  channel: string,
+  start: number,
+  title: string,
+  save: boolean,
+  undone?: (saved: boolean) => void,
+): Promise<boolean> {
   const key = programKey(channel, start);
-  try {
-    await (save ? later.saveProgram(key) : later.removeProgram(key));
+  const changed = () => {
     invalidate(...LISTED);
     void data.library().refresh();
+  };
+  try {
+    let press = '';
+    if (save) await later.saveProgram(key);
+    else press = (await later.removeProgram(key)).undo;
+    changed();
+    const back = async () => {
+      if (save) {
+        if (await saveProgram(channel, start, title, false)) undone?.(false);
+        return;
+      }
+      try {
+        await api.undo(press);
+        undone?.(true);
+        changed();
+      } catch (err) {
+        notices.fail(err);
+      }
+    };
     notices.say(save ? `Added ${title} to your watchlist.` : `Removed ${title} from your watchlist.`, {
       kind: save ? 'good' : 'info',
-      action: { label: 'Undo', run: () => void saveProgram(channel, start, title, !save) },
+      action: { label: 'Undo', run: () => void back() },
     });
     return true;
   } catch (err) {

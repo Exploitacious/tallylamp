@@ -3,7 +3,7 @@ import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
 import { later } from './later';
 import { data } from './resources';
-import { house, marks, notices, session } from './stores.svelte';
+import { house, marks, notices, session, STALE } from './stores.svelte';
 import type * as T from './types';
 
 /**
@@ -14,25 +14,44 @@ import type * as T from './types';
 
 /** Out of every list. Search still finds it. */
 export function setHidden(key: string, on: boolean, name?: string): void {
-  void marks.set('hidden', key, on, () => later.setHidden(key, on), ['guide', 'home', 'scopes', 'library']);
-  if (on && name) marks.undo(`${name} is hidden. Search still finds it.`, () => setHidden(key, false));
+  void marks
+    .set('hidden', key, on, () => later.setHidden(key, on), ['guide', 'home', 'scopes', 'library'])
+    .then((ok) => {
+      if (ok && on && name) marks.undo(`${name} is hidden. Search still finds it.`, () => setHidden(key, false));
+    });
 }
-/** A film, an episode, or a whole show: that replaces what was said about its episodes. */
+/**
+ * A film, an episode, or a whole show: that replaces what was said about its episodes, and their places. Only the server
+ * knows all of that, so Undo asks it to give back what this press wrote over.
+ */
 export function setSeen(key: string, on: boolean, name?: string): void {
-  for (const k of [...marks.over.keys()]) if (k.startsWith(`seen/${key}/`)) marks.over.delete(k);
-  void marks.set('seen', key, on, () => later.setSeen(key, on), ['library', 'home', 'title', 'history']);
-  if (name)
-    marks.undo(on ? `${name} is marked as watched.` : `${name} is marked as not watched.`, () => setSeen(key, !on));
+  const under = [...marks.over].filter(([k]) => k.startsWith(`seen/${key}/`));
+  for (const [k] of under) marks.over.delete(k);
+  let press = '';
+  const send = async () => {
+    try {
+      press = (await later.setSeen(key, on)).undo;
+    } catch (err) {
+      for (const [k, v] of under) marks.over.set(k, v);
+      throw err;
+    }
+  };
+  void marks.set('seen', key, on, send, STALE['seen']!).then((ok) => {
+    if (!ok || !name) return;
+    const say = on ? `${name} is marked as watched.` : `${name} is marked as not watched.`;
+    marks.undo(say, () => void marks.takeBack(press, [{ mark: 'seen', key }], STALE['seen']!));
+  });
 }
-/** Many episodes at once. Hand it only the ones that change, so Undo puts back exactly what was there. */
+/** Many episodes at once, in one press: Undo gives all of them back as they were. */
 export async function setSeenAll(keys: string[], on: boolean, say?: string): Promise<void> {
   if (!keys.length) return;
   const before = keys.map((k) => marks.over.get(`seen/${k}`) as boolean | undefined);
   for (const k of keys) marks.over.set(`seen/${k}`, on);
-  if (say) marks.undo(say, () => void setSeenAll(keys, !on));
   try {
-    await later.setSeenAll(keys, on);
-    invalidate('library', 'home', 'title', 'history');
+    const { undo } = await later.setSeenAll(keys, on);
+    invalidate(...STALE['seen']!);
+    const marked = keys.map((key) => ({ mark: 'seen' as const, key }));
+    if (say) marks.undo(say, () => void marks.takeBack(undo, marked, STALE['seen']!));
   } catch (err) {
     keys.forEach((k, i) => {
       if (before[i] === undefined) marks.over.delete(`seen/${k}`);
@@ -42,15 +61,25 @@ export async function setSeenAll(keys: string[], on: boolean, say?: string): Pro
   }
 }
 export function setFollow(team: string, on: boolean, name?: string): void {
-  void marks.set('followed', team, on, () => later.setFollow(team, on), ['library', 'home', 'events']);
-  if (name && on) notices.say(`You'll see ${name} first in Events.`, { kind: 'good' });
-  if (name && !on) marks.undo(`You're not following ${name} anymore.`, () => setFollow(team, true));
+  let press = '';
+  const send = async () => {
+    if (on) await later.setFollow(team, true);
+    else press = (await later.unfollow(team)).undo;
+  };
+  void marks.set('followed', team, on, send, STALE['follows']!).then((ok) => {
+    if (!ok || !name) return;
+    if (on) notices.say(`You'll see ${name} first in Events.`, { kind: 'good' });
+    else {
+      const back = () => void marks.takeBack(press, [{ mark: 'followed', key: team, back: true }], STALE['follows']!);
+      marks.undo(`You're not following ${name} anymore.`, back);
+    }
+  });
 }
 /** Takes something out of Continue watching. */
 export function removeProgress(key: string, name: string): void {
   marks.remove({
     id: `progress/${key}`,
-    say: `${name} is out of Continue watching.`,
+    say: `Removing ${name} from Continue watching.`,
     send: (o) => later.forgetProgress(key, o),
     stale: ['home', 'library', 'title'],
   });
@@ -86,7 +115,7 @@ export async function createList(name: string, keys: string[]): Promise<T.Scope 
 export function removeList(list: T.Scope): void {
   marks.remove({
     id: `list/${list.id}`,
-    say: `The list ${list.name} is gone.`,
+    say: `Deleting the list ${list.name}.`,
     send: (o) => later.removeList(list.id, o),
     stale: ['library', 'lists', 'scopes', 'guide'],
   });
@@ -239,7 +268,9 @@ export async function answerPrompt(p: T.Prompt, option: T.PromptOption): Promise
     await later.answer(p.id, option.id);
   } catch (err) {
     // Too late, or answered on another screen: the question is gone either way.
-    if (!(err instanceof ApiError && err.status === 410)) notices.fail(err);
+    if (err instanceof ApiError && err.status === 410) return;
+    house.ask(p); // the answer never arrived: it can be given again
+    notices.fail(err);
   }
 }
 export async function stopLine(): Promise<void> {

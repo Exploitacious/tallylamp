@@ -5,6 +5,7 @@
   import { clockTime, place, span as length } from '../lib/format/time';
   import { player } from '../lib/player';
   import { Hold, momentAt, partOf, programPieces, type Span } from '../lib/player/scrub';
+  import { toldRecording } from '../lib/record';
   import { Button, Chips, Field, IconButton } from '../lib/ui';
   import { router } from '../router';
   import { stage } from './stage.svelte';
@@ -112,7 +113,7 @@
     if (!channel) return;
     busy = true;
     try {
-      await later.record({
+      const rec = await later.record({
         channel,
         start: Math.floor(a),
         stop: Math.ceil(b),
@@ -123,7 +124,10 @@
         ...(channel.startsWith('e:') ? { event: channel } : {}),
       });
       invalidate('recordings', 'library', 'home');
-      notices.say(`Saved ${length(b - a)} of ${name || 'this'} to your recordings.`, { kind: 'good' });
+      // All of it is here, or the server says what of it is not.
+      if (rec.state === 'done')
+        notices.say(`Saved ${length(b - a)} of ${name || 'this'} to your recordings.`, { kind: 'good' });
+      else toldRecording(rec);
       close();
     } catch (err) {
       notices.fail(err);

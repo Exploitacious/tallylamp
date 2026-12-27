@@ -1357,6 +1357,16 @@ data class SeenRequest(
 )
 
 /**
+ * Undoable is what a press that can be taken back answers when it is asked with ?undo=1: PUT and DELETE /api/seen, and
+ * DELETE on a favorite, a watchlist entry, a verdict or a followed team. POST /api/undo/{undo} gives back what was there.
+ * Without ?undo=1 they answer 204.
+ */
+@Serializable
+data class Undoable(
+    val undo: String,
+)
+
+/**
  * Library is GET /api/library. A card in Shows is a show somebody is in the middle of: Sub names the episode to watch next
  * ("S2 E5, The Long Night"), Play plays it, and Progress is there when it has been started.
  */
@@ -1497,6 +1507,15 @@ data class Recording(
     /** PadStart and PadStop are the minutes it begins early and runs over, of one that is still to come or running. */
     val padStart: Int = 0,
     val padStop: Int = 0,
+    /**
+     * Say is what will really happen, in a sentence, in the answer to whoever has just asked for this recording or changed it
+     * (POST and PUT /api/recordings, POST /api/series/{id}/record). Show it instead of a sentence of the app's own: "will be
+     * recorded" is not true of one that something else has the time of. Warn: it is not simply what was asked for.
+     */
+    val say: String = "",
+    val warn: Boolean = false,
+    /** Had: it was there before this was asked, so there is nothing of it to undo. */
+    val had: Boolean = false,
 )
 
 /** KeepRequest is PUT /api/recordings/{id}/keep (adults). */
@@ -1647,6 +1666,11 @@ data class Series(
     val archive: Boolean = false,
     /** on the disk */
     val bytes: Long = 0L,
+    /**
+     * Warn is in the answer to POST and PUT /api/series when something of what the rule will record has no room: which, and
+     * why, in sentences to show after Say.
+     */
+    val warn: String = "",
 )
 
 @Serializable

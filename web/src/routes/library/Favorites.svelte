@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { api, data, invalidate, marks, notices, resource, type Card, type Library, type Scope } from '../../lib/api';
+  import { STALE } from '../../lib/api/stores.svelte';
   import { clock } from '../../lib/clock.svelte';
   import { keys } from '../../lib/focus';
   import { many } from '../../lib/format/words';
@@ -102,23 +103,18 @@
         });
       return;
     }
-    const before = library.favorites.map((c) => c.key);
-    for (const k of gone) marks.setFavorite(k, false);
-    notices.say(`Removed ${what} from Favorites.`, {
-      action: {
-        label: 'Undo',
-        run: () => {
-          // Back where they were, not at the end.
-          void Promise.all(gone.map((k) => api.setFavorite(k, true)))
-            .then(() => later.orderFavorites(before))
-            .catch((err: unknown) => notices.fail(err))
-            .finally(() => {
-              for (const k of gone) marks.forget('favorites', k);
-              invalidate('library', 'home', 'guide', 'scopes');
-            });
-        },
-      },
-    });
+    // Gone at once, said when the server has all of them. When it refuses one, the others come back: a press that failed
+    // has changed nothing.
+    const presses = await Promise.all(gone.map((k) => marks.unmark('fav', k)));
+    /** Newest first: each goes back to the place it had when it was taken. */
+    const back = async () => {
+      for (let i = gone.length - 1; i >= 0; i--) {
+        const press = presses[i];
+        if (press) await marks.takeBack(press, [{ mark: 'fav', key: gone[i]!, back: true }], STALE['favorites']!);
+      }
+    };
+    if (presses.some((p) => !p)) return void back();
+    marks.undo(`Removed ${what} from Favorites.`, () => void back());
   }
 
   // ---- several at once ----

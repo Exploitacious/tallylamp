@@ -33,8 +33,8 @@
   const remove = (l: ScreenLog) =>
     marks.remove({
       id: `log/${l.id}`,
-      say: `Deleted the log from ${l.name}.`,
-      send: () => later.removeLog(l.id),
+      say: `Deleting the log from ${l.name}.`,
+      send: (o) => later.removeLog(l.id, o),
       stale: ['logs'],
     });
 </script>

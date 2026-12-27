@@ -291,7 +291,8 @@ class Said extends SvelteMap<string, boolean | string> {
 class Marks {
   /** What was said here. Read and written by this class and acts.ts. */
   readonly over = new Said();
-  #pending = new Map<string, number>();
+  /** For each mark with a write on its way: the latest press, and what the server has, which a refusal goes back to. */
+  #pending = new Map<string, { turn: number; open: number; had: boolean | string | undefined }>();
   /** Things taken away, until the server's next answer leaves them out. */
   #gone = new SvelteMap<string, true>();
 
@@ -313,6 +314,8 @@ class Marks {
     }
   };
   followed = (team: string, given = false) => this.#is('followed', team, given);
+  /** Said here that it is not followed: nothing said is something else. */
+  unfollowed = (team: string) => this.over.get(`followed/${team}`) === false;
   reminded = (key: string, given = false) => this.#is('reminded', key, given);
   hidden = (key: string) => this.#is('hidden', key, false);
   /** "more", "less" or nothing, about a film or a show. An episode speaks for its show. */
@@ -323,79 +326,130 @@ class Marks {
   gone = (id: string) => this.#gone.has(id);
   removed = (key: string) => this.gone(`progress/${key}`);
 
-  /** Shows a change at once, sends it, and takes it back with a sentence if it did not stick. */
+  /**
+   * Shows a change at once, sends it, and takes it back with a sentence if it did not stick: false. True when the server has it
+   * and it is still what was pressed last: only then is there something to say about it, and something to offer to undo. Nothing
+   * when something else was pressed meanwhile.
+   */
   async set(
     mark: Mark,
     key: string,
     on: boolean | string,
     send: () => Promise<void>,
     stale: string[],
-  ): Promise<boolean> {
+  ): Promise<boolean | undefined> {
     const k = `${mark}/${key}`;
-    const before = this.over.get(k);
-    const turn = (this.#pending.get(k) ?? 0) + 1;
-    this.#pending.set(k, turn);
+    const p = this.#pending.get(k) ?? { turn: 0, open: 0, had: this.over.get(k) };
+    this.#pending.set(k, p);
+    const turn = ++p.turn;
+    p.open++;
     this.over.set(k, on);
     try {
       await send();
+      p.had = on;
       invalidate(...stale);
-      return true;
+      return p.turn === turn || undefined;
     } catch (err) {
-      if (this.#pending.get(k) === turn) {
-        if (before === undefined) this.over.delete(k);
-        else this.over.set(k, before);
+      if (p.turn === turn) {
+        if (p.had === undefined) this.over.delete(k);
+        else this.over.set(k, p.had);
       }
       notices.fail(err);
       return false;
+    } finally {
+      if (!--p.open) this.#pending.delete(k);
     }
   }
 
-  setFavorite(key: string, on: boolean, name?: string): void {
-    void this.set('fav', key, on, () => api.setFavorite(key, on), ['library', 'home', 'scopes', 'guide']);
-    if (!name) return;
-    if (on)
-      notices.say(`Added ${name} to Favorites.`, {
-        kind: 'good',
-        action: { label: 'Undo', run: () => this.setFavorite(key, false) },
+  /**
+   * Gives back what one press wrote over, in one step and as the server had it. `back`: what is known to stand again (a star, a
+   * team followed); of anything else what was said here is forgotten and the next answer is believed. False when the server
+   * did not do it, which has then been said.
+   */
+  async takeBack(
+    press: string,
+    keys: { mark: Mark; key: string; back?: boolean }[],
+    stale: string[],
+  ): Promise<boolean> {
+    try {
+      await api.undo(press);
+    } catch (err) {
+      notices.fail(err);
+      return false;
+    }
+    for (const { mark, key, back } of keys) {
+      const k = `${mark}/${key}`;
+      for (const under of [...this.over.keys()]) if (under.startsWith(`${k}/`)) this.over.delete(under);
+      if (back === undefined) this.over.delete(k);
+      else this.over.set(k, back);
+    }
+    invalidate(...stale);
+    return true;
+  }
+
+  /**
+   * Takes a star or a watchlist entry away. The id takes it back to the place it had; none when the server did not do it, or
+   * when something else was pressed since.
+   */
+  async unmark(mark: 'fav' | 'listed', key: string): Promise<string | undefined> {
+    let press: string | undefined;
+    const send = async () => void (press = (await (mark === 'fav' ? api.unfavorite(key) : api.unlist(key))).undo);
+    return (await this.set(mark, key, false, send, STALE[mark === 'fav' ? 'favorites' : 'watchlist']!))
+      ? press
+      : undefined;
+  }
+
+  #mark(mark: 'fav' | 'listed', key: string, on: boolean, say: string | undefined): void {
+    const stale = STALE[mark === 'fav' ? 'favorites' : 'watchlist']!;
+    if (!on) {
+      void this.unmark(mark, key).then((press) => {
+        if (press && say) this.undo(say, () => void this.takeBack(press, [{ mark, key, back: true }], stale));
       });
-    else this.undo(`Removed ${name} from Favorites.`, () => this.setFavorite(key, true));
+      return;
+    }
+    const send = () => (mark === 'fav' ? api.setFavorite(key, true) : api.setWatchlist(key, true));
+    void this.set(mark, key, true, send, stale).then((ok) => {
+      if (ok && say)
+        notices.say(say, {
+          kind: 'good',
+          action: { label: 'Undo', run: () => this.#mark(mark, key, false, undefined) },
+        });
+    });
+  }
+  setFavorite(key: string, on: boolean, name?: string): void {
+    this.#mark('fav', key, on, name && (on ? `Added ${name} to Favorites.` : `Removed ${name} from Favorites.`));
   }
   setListed(key: string, on: boolean, name?: string): void {
-    void this.set('listed', key, on, () => api.setWatchlist(key, on), ['library', 'home', 'title']);
-    if (name) {
-      if (on)
-        notices.say(`Added ${name} to your watchlist.`, {
-          kind: 'good',
-          action: { label: 'Undo', run: () => this.setListed(key, false) },
-        });
-      else this.undo(`Removed ${name} from your watchlist.`, () => this.setListed(key, true));
-    }
+    this.#mark(
+      'listed',
+      key,
+      on,
+      name && (on ? `Added ${name} to your watchlist.` : `Removed ${name} from your watchlist.`),
+    );
   }
   setReminder(key: string, r: Parameters<typeof api.remind>[1] | null, name?: string): void {
-    void this.set('reminded', key, r !== null, () => (r ? api.remind(key, r) : api.forgetReminder(key)), [
-      'library',
-      'events',
-      'program',
-      'reminders',
-    ]);
-    if (name && r)
-      notices.say(`Reminder set for ${name}.`, {
-        kind: 'good',
-        action: { label: 'Undo', run: () => this.setReminder(key, null) },
-      });
-    if (r) offerClosed();
+    const send = () => (r ? api.remind(key, r) : api.forgetReminder(key));
+    void this.set('reminded', key, r !== null, send, STALE['reminders']!).then((ok) => {
+      if (!ok || !r) return;
+      if (name)
+        notices.say(`Reminder set for ${name}.`, {
+          kind: 'good',
+          action: { label: 'Undo', run: () => this.setReminder(key, null) },
+        });
+      offerClosed();
+    });
   }
 
   /** Taken away on screen, not yet on the server: it still can be undone. */
-  #unsent = new Map<string, { removal: Removal; timer: ReturnType<typeof setTimeout> }>();
+  #unsent = new Map<string, { removal: Removal; note: number; timer: ReturnType<typeof setTimeout> }>();
 
   /** Takes something away with a way back. Deleting cannot be undone on the server, so it is told a little later. */
   remove(removal: Removal): void {
     const { id } = removal;
     clearTimeout(this.#unsent.get(id)?.timer);
     this.#gone.set(id, true);
-    this.#unsent.set(id, { removal, timer: setTimeout(() => void this.#sendRemoval(id, false), 6200) });
-    notices.say(removal.say, { stay: 6000, action: { label: 'Undo', run: () => this.keep(id) } });
+    const note = notices.say(removal.say, { stay: 6000, action: { label: 'Undo', run: () => this.keep(id) } });
+    this.#unsent.set(id, { removal, note, timer: setTimeout(() => void this.#sendRemoval(id, false), 6200) });
   }
   /** It stays after all: what was waiting to be taken away is not sent. */
   keep(id: string): void {
@@ -416,6 +470,8 @@ class Marks {
     if (!it) return;
     clearTimeout(it.timer);
     this.#unsent.delete(id);
+    // A notice that was being read is still there: its Undo could take nothing back from here on.
+    notices.close(it.note);
     try {
       await it.removal.send({ keepalive: leaving });
       if (!leaving) invalidate(...it.removal.stale);

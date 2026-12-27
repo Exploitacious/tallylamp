@@ -3,7 +3,7 @@
   import { laterData } from '../lib/api/later';
   import { change, changeMany, restore } from '../lib/channels/edit';
   import { changes, moved } from '../lib/channels/words';
-  import { Button, Chips, Field, menu, Plate, Sheet, Skeleton, Stepper, Switch } from '../lib/ui';
+  import { Button, Chips, Field, menu, Pending, Plate, Sheet, Skeleton, Stepper, Switch } from '../lib/ui';
   import PickChannel from './PickChannel.svelte';
 
   /** What the household calls a channel, its number and logo, when its programs are on, and whether it asks for a PIN. */
@@ -30,16 +30,24 @@
     name = number = undefined;
     logo = '';
     address = '';
+    refused = {};
   });
   const title = $derived(c?.card.title ?? '');
   const told = $derived(changes(c?.edit, c?.was));
   const nameNow = $derived(name ?? title);
   const numberNow = $derived(number ?? String(c?.card.number ?? ''));
-  async function run(work: () => Promise<boolean>) {
-    busy = true;
-    const ok = await work();
-    busy = false;
-    return ok;
+  /** Everything this sheet writes goes one after another, and closing waits for it. */
+  const pending = new Pending();
+  let queue: Promise<unknown> = Promise.resolve();
+  function run(work: () => Promise<boolean>): Promise<boolean> {
+    const mine = queue.then(async () => {
+      busy = true;
+      const ok = await work();
+      busy = false;
+      return ok;
+    });
+    queue = mine;
+    return pending.track(mine);
   }
   /**
    * Name and number are saved as the rest of this sheet is: at once, when the field is left or on Enter. A button of their own
@@ -47,12 +55,15 @@
    */
   /** What was sent and may not be on the card yet. */
   let asked: { key?: string; name?: string; number?: number } = {};
-  let sending: Promise<void> = Promise.resolve();
+  /** What the server did not take and is still in the fields. */
+  let refused = $state<{ name?: boolean; number?: boolean }>({});
+  let nameField = $state<HTMLInputElement>();
+  let numberField = $state<HTMLInputElement>();
   /** One save after another: what is left while one is on its way goes after it, and is not dropped. */
   function save(): void {
     if (!of || !c) return;
     const next = nameNow.trim();
-    if (!next || !numberNow) return void (name = number = undefined);
+    if (!next || !numberNow) return void ((name = number = undefined), (refused = {}));
     if (!/^\d{0,5}$/.test(numberNow)) return;
     const key = of;
     if (asked.key !== key) asked = { key };
@@ -60,19 +71,56 @@
       ...(next !== (asked.name ?? title) ? { name: next } : {}),
       ...(Number(numberNow) !== (asked.number ?? c.card.number ?? 0) ? { number: Number(numberNow) } : {}),
     };
-    if (set.name === undefined && set.number === undefined) return;
+    if (set.name === undefined && set.number === undefined) {
+      // Typed back to what it is: nothing is waiting to be saved anymore.
+      if (next === title && Number(numberNow) === (c.card.number ?? 0)) refused = {};
+      return;
+    }
     asked = { ...asked, ...set };
     const say = set.name === undefined ? undefined : `Renamed to ${set.name}.`;
-    sending = sending.then(async () => {
-      if (await run(() => change(key, set, say))) {
+    void run(async () => {
+      const taken = await change(key, set, say);
+      // What a field was refused stays said until that field has been saved: the button to discard it stays with it.
+      if (taken) {
         if (set.name !== undefined && name?.trim() === set.name) name = undefined;
         if (set.number !== undefined && Number(number) === set.number) number = undefined;
-      } else asked = { key }; // refused: what is in the fields stays, and can be sent again
+        refused = { name: refused.name && set.name === undefined, number: refused.number && set.number === undefined };
+      } else {
+        asked = { key }; // refused: what is in the fields stays, and can be sent again
+        refused = { name: refused.name || set.name !== undefined, number: refused.number || set.number !== undefined };
+      }
+      return taken;
     });
+  }
+  /**
+   * What Done, Esc and Back wait for: what is in the fields, sent if it has not been, and every other write on its way. Refused,
+   * the sheet stays with what was typed, and the cursor goes to it.
+   */
+  function settle(): true | Promise<boolean> {
+    save();
+    const may = pending.settle();
+    if (may === true) return true;
+    return may.then((ok) => {
+      if (!ok) (refused.name ? nameField : refused.number ? numberField : undefined)?.focus();
+      return ok;
+    });
+  }
+  async function done() {
+    if (await settle()) open = false;
+  }
+  /** Leaving a field saves it, but not for the button that throws it away. */
+  function left(e: FocusEvent) {
+    if (!(e.relatedTarget as Element | null)?.closest('[data-discard]')) save();
+  }
+  function discard() {
+    name = number = undefined;
+    refused = {};
+    open = false;
   }
   const setLogo = async (v: string) => {
     if (of && (await run(() => change(of, { logo: v })))) logo = '';
   };
+
   function logos(at: Element) {
     menu.open(
       [
@@ -93,7 +141,7 @@
   };
 </script>
 
-<Sheet bind:open title="Edit channel" size="s">
+<Sheet bind:open title="Edit channel" size="s" {settle}>
   {#if c && of}
     <div class="all">
       <div class="head">
@@ -104,15 +152,24 @@
         </div>
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="fields" onfocusout={save} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}>
-        <Field value={nameNow} oninput={(e) => (name = e.currentTarget.value)} label="Name" maxlength={60} />
+      <div class="fields" onfocusout={left} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}>
+        <Field
+          value={nameNow}
+          oninput={(e) => (name = e.currentTarget.value)}
+          bind:el={nameField}
+          label="Name"
+          maxlength={60}
+          error={refused.name ? 'Not saved.' : undefined}
+        />
         <Field
           value={numberNow}
           oninput={(e) => (number = e.currentTarget.value.replace(/\D/g, ''))}
+          bind:el={numberField}
           label="Number"
           inputmode="numeric"
           maxlength={5}
           hint="If another channel has this number, the two usually swap numbers."
+          error={refused.number ? 'Not saved.' : undefined}
         />
       </div>
       <div class="row">
@@ -149,7 +206,7 @@
         note={c.lockedBy?.length
           ? `Locked because ${c.lockedBy.join(', ')} is locked.`
           : 'An adult PIN is needed on shared devices and for child profiles.'}
-        onchange={(on) => void run(() => change(of, { locked: on }))}
+        save={(on) => run(() => change(of, { locked: on }))}
       />
       {#if groups?.length}
         <div class="groups">
@@ -173,8 +230,14 @@
         Reset to provider default
       </Button>
     {/if}
+    {#if refused.name || refused.number}
+      <!-- A press with a mouse or a finger leaves the focus in the field, so that nothing is saved on the way here. -->
+      <Button kind="quiet" data-discard onmousedown={(e) => e.preventDefault()} onclick={discard}>
+        Discard changes
+      </Button>
+    {/if}
     <!-- A phone's browser may not take the focus to a button: what was typed is saved by this press as well. -->
-    <Button onclick={() => (save(), (open = false))}>Done</Button>
+    <Button onclick={() => void done()}>Done</Button>
   {/snippet}
 </Sheet>
 

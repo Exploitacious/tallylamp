@@ -4,7 +4,8 @@
   import type { Program } from '../lib/api/model';
   import { clock } from '../lib/clock.svelte';
   import { around, dateOf, left, through } from '../lib/format/time';
-  import { actsOf, flagOf, phaseOf, whenOf, type On } from '../lib/guide/programs.svelte';
+  import { actsOf, flagOf, phaseOf, programs, whenOf, type On } from '../lib/guide/programs.svelte';
+  import { recordingWords } from '../lib/record';
   import { Art, Button, Plate, Progress, RowCard, Sheet } from '../lib/ui';
   import { router } from '../router';
 
@@ -35,7 +36,11 @@
   const set = $derived(
     acts
       .filter((a) => a.on && (a.id === 'record' || a.id === 'remind'))
-      .map((a) => (a.id === 'remind' ? 'Reminder set' : phase === 'on' ? 'Recording' : 'Will be recorded'))
+      .map((a) =>
+        a.id === 'remind'
+          ? 'Reminder set'
+          : recordingWords(of && programs().recordingOf(of.on.key, of.p.s, of.p.e), phase === 'on'),
+      )
       .join(', '),
   );
   /** These answer on the button itself; the others lead away. */

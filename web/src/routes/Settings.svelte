@@ -2,6 +2,7 @@
   import { tick, type Component } from 'svelte';
   import { house, session } from '../lib/api';
   import { saving } from '../lib/api/saving.svelte';
+  import { clock } from '../lib/clock.svelte';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { Button, EmptyState, Field, Icon, Skeleton } from '../lib/ui';
@@ -24,6 +25,30 @@
   );
   $effect(() => {
     if (router.match?.name === 'settings') router.title = open ? open.name : 'Settings';
+  });
+
+  /**
+   * Where this device asks for an adult PIN for the household's settings and none is open, a page of them is neither shown nor
+   * read: whoever turned that on means the whole of it, also the pages that only list who and what is here.
+   */
+  const locks = $derived(session.boot?.locks);
+  const until = $derived(locks?.doorUntil);
+  const shut = $derived(!!locks?.settings && (!locks.door || (!!until && until <= clock.now())));
+  const gated = $derived(open?.group === 'house' && shut);
+  // The time of a PIN that was typed runs out while a page is open.
+  $effect(() => {
+    if (!until || shut) return;
+    const wait = setTimeout(() => void session.refresh(), Math.max(0, until - clock.now()) * 1000 + 1000);
+    return () => clearTimeout(wait);
+  });
+  const askPin = () =>
+    void import('../lib/pin').then((m) => m.askPin('Enter an adult PIN to see household settings.', 'settings'));
+  /** The pad comes by itself once for each page that is opened; after that it is behind the button. */
+  let askedFor: string | undefined;
+  $effect(() => {
+    const id = gated ? open?.id : undefined;
+    if (id && id !== askedFor) askPin();
+    askedFor = id;
   });
 
   /** What a page leaves out just now because of another setting: the search does not offer it either. */
@@ -57,7 +82,7 @@
   let broke = $state(false);
   $effect(() => {
     const s = open;
-    if (!s) return;
+    if (!s || gated) return void (shown = undefined);
     broke = false;
     s.load().then(
       (m) => {
@@ -181,7 +206,16 @@
           </div>
           {#if open.scope}<p class="t-body ink-2">{SCOPE[open.scope]}</p>{/if}
         </header>
-        {#if broke}
+        {#if gated}
+          <EmptyState
+            small
+            icon="lock"
+            title="Adult PIN needed"
+            say="This device asks for it before household settings open."
+          >
+            <Button kind="primary" data-autofocus onclick={askPin}>Enter PIN</Button>
+          </EmptyState>
+        {:else if broke}
           <EmptyState small title="Couldn't load settings" say="Check your connection and try again.">
             <Button kind="primary" onclick={() => location.reload()}>Reload</Button>
           </EmptyState>

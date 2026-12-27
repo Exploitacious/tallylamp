@@ -2,7 +2,7 @@
   import { data, invalidate, notices, session, type Card, type CopyLine, type TitlePage } from '../../lib/api';
   import { langName } from '../../lib/format/langs';
   import { facts } from '../../lib/format/words';
-  import { Button, EmptyState, Field, Icon, IconButton, menu, Poster, Sheet } from '../../lib/ui';
+  import { Button, EmptyState, Field, Icon, IconButton, menu, Pending, Poster, Sheet } from '../../lib/ui';
   import { router } from '../../router';
   import { later } from '../../lib/api/later';
 
@@ -52,14 +52,18 @@
   });
 
   let busy = $state(false);
-  async function choose(source: string | undefined, then?: () => void) {
+  const pending = new Pending();
+  const choose = (source: string | undefined, then?: () => void) => pending.track(send(source, then));
+  async function send(source: string | undefined, then?: () => void): Promise<boolean> {
     busy = true;
     try {
       await later.pickCopy(key, source);
       invalidate(`title/${key}`);
       then?.();
+      return true;
     } catch (err) {
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
@@ -69,7 +73,9 @@
       open = false;
       onplay();
     });
-  async function correct(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>): Promise<boolean> {
+  const correct = (run: () => Promise<unknown>, say: string, back: () => Promise<unknown>) =>
+    pending.track(regrouped(run, say, back));
+  async function regrouped(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>): Promise<boolean> {
     const old = () => invalidate('title', 'browse', 'shelves', 'search', 'home');
     busy = true;
     try {
@@ -119,7 +125,12 @@
   }
 </script>
 
-<Sheet bind:open title={joining ? `Merge with another ${noun}` : 'Versions'} size={joining ? 'm' : 'l'}>
+<Sheet
+  bind:open
+  title={joining ? `Merge with another ${noun}` : 'Versions'}
+  size={joining ? 'm' : 'l'}
+  settle={pending.settle}
+>
   {#if joining}
     <div class="join">
       <p class="t-body ink-2">

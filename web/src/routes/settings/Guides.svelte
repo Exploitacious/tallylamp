@@ -79,7 +79,7 @@
                 checked={s.on}
                 label={s.name}
                 note={standing(s)}
-                onchange={(on) => void ask(s.id, () => later.editGuide(s.id, { on }))}
+                save={(on) => ask(s.id, () => later.editGuide(s.id, { on }))}
               />
               <div class="more">
                 <p class="t-small ink-3">

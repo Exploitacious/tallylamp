@@ -5,6 +5,7 @@ import { setFollow } from '../api/acts';
 import { later, laterData } from '../api/later';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
+import { toldRecording } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
 
@@ -16,11 +17,9 @@ class Games {
     const sides = [e.home?.key, e.away?.key].filter((k): k is string => !!k);
     // The server says that one of them is followed, not which: what was changed here since counts more.
     const said = sides.map((k) => marks.followed(k, false));
-    return said.some(Boolean) || (!!e.follow && !sides.some((k) => this.#dropped.get(k)));
+    return said.some(Boolean) || (!!e.follow && !sides.some((k) => marks.unfollowed(k)));
   };
-  #dropped = new SvelteMap<string, boolean>();
   follow(team: string, on: boolean, name: string): void {
-    this.#dropped.set(team, !on);
     setFollow(team, on, name);
   }
   /** Which sides are followed, from the person's own list. */
@@ -54,11 +53,8 @@ class Games {
           fromReel: start < clock.now(),
           event: e.key,
         });
-        data.recordings().patch((all) => [r, ...all]);
-        notices.say(r.clash ? `${e.title} will be recorded. ${r.clash}.` : `${e.title} will be recorded.`, {
-          kind: r.clash ? 'warn' : 'good',
-          action: session.kid ? undefined : { label: 'Undo', run: () => void this.record(e, false) },
-        });
+        data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
+        toldRecording(r, () => void this.record(e, false));
       } else {
         const r = this.recordingOf(e);
         if (r) {

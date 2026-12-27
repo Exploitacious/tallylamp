@@ -88,7 +88,7 @@
   function forget(h: HistoryItem) {
     marks.remove({
       id: `history/${h.id}`,
-      say: `Removed ${h.card.title} from your history.`,
+      say: `Removing ${h.card.title} from your history.`,
       send: (o) => later.forgetHistory(h.id, o),
       stale: ['history'],
     });

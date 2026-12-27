@@ -59,7 +59,7 @@
       label={seen ? 'Watched. Press to mark as unwatched.' : 'Mark as watched'}
       pressed={seen}
       class="tick"
-      onclick={() => setSeen(e.key, !seen)}
+      onclick={() => setSeen(e.key, !seen, name)}
     />
     <IconButton
       icon="more"

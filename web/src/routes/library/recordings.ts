@@ -49,8 +49,8 @@ export async function remove(r: Recording): Promise<void> {
       r.state === 'scheduled' || r.state === 'waiting'
         ? `${what.charAt(0).toUpperCase()}${what.slice(1)} won't be recorded.` // "Something on …" starts the sentence
         : r.state === 'missed'
-          ? `Removed ${what}.`
-          : `Deleted the recording of ${what}.`,
+          ? `Removing ${what}.`
+          : `Deleting the recording of ${what}.`,
     send: (o) => later.removeRecording(r.id, o),
     stale: STALE,
   });
@@ -63,7 +63,7 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
   batches.add(id);
   marks.remove({
     id,
-    say: `Deleted ${list.length === 1 ? '1 episode' : `${list.length} episodes`} of ${what}.`,
+    say: `Deleting ${list.length === 1 ? '1 episode' : `${list.length} episodes`} of ${what}.`,
     send: async (o) => {
       for (const r of list) await later.removeRecording(r.id, o);
     },
@@ -93,7 +93,7 @@ export async function endSeries(s: Series): Promise<boolean> {
 
 async function change(r: Recording, what: Partial<RecordRequest>, say: string): Promise<void> {
   try {
-    await later.saveRecording(r.id, {
+    const now = await later.saveRecording(r.id, {
       channel: r.channel,
       start: r.start,
       stop: r.stop,
@@ -103,7 +103,9 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
       ...what,
     });
     invalidate(...STALE);
-    notices.say(say, { kind: 'good', stay: 9000 }); // two sentences are not read in the usual time
+    // Taking priority, or giving it up, moves who has that hour: then the server says who does.
+    const clashes = now.warn ? ` ${now.say}` : '';
+    notices.say(say + clashes, { kind: now.warn ? 'warn' : 'good', stay: 9000 }); // not read in the usual time
   } catch (err) {
     notices.fail(err);
   }

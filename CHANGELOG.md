@@ -87,6 +87,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
 - Over the player, Other devices reads again what each plays when it is opened. In TV mode the hints and channel names before a search are no longer cut.
 
+- Done, Escape and Back wait for the last save of a sheet. A refused one keeps the sheet, what was typed and the cursor; Edit channel offers to discard it.
+- The web app says a change is done, and offers Undo, only after the server has taken it; a refused one goes back with only the reason, also on switches and choices in Settings. Undo gives back what was there, a single episode's mark has Undo too, and every way to record shows the server's sentence about what will happen.
+- Where a device asks for an adult PIN for household settings, no page under Household shows anything until it is typed, and the backup download asks first instead of saving the refusal as the file.
+- The server can give back exactly what a press wrote over, in one step: with `?undo=1` a watched mark, or a favorite, watchlist entry, rating or followed team that is taken off, answers with an id for `POST /api/undo/{id}`. Without it nothing changes for an app.
+- Asking for a recording answers with what the server will really do: a conflict and which one has priority, a later save from catch-up, or that something else is streaming. The Activity sheet no longer names a recording that has no room as the next one.
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
 - A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.

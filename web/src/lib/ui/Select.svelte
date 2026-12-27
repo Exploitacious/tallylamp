@@ -23,6 +23,8 @@
     alone?: boolean;
     disabled?: boolean;
     onchange?: (value: V) => void;
+    /** For a choice that writes to the server and can be refused: false, and the old one comes back, as with a switch. */
+    save?: (value: V) => Promise<boolean>;
   }
   let {
     value = $bindable(),
@@ -33,10 +35,18 @@
     alone = false,
     disabled = false,
     onchange,
+    save,
   }: Props = $props();
   let button = $state<HTMLElement>();
   const uid = $props.id();
   const now = $derived(options.find((o) => o.value === value));
+
+  async function choose(to: V) {
+    const was = value;
+    value = to; // shown at once
+    onchange?.(to);
+    if (save && !(await save(to)) && value === to) value = was;
+  }
 
   function open() {
     if (!button) return;
@@ -45,10 +55,7 @@
         label: o.label,
         note: o.note,
         checked: o.value === value,
-        run: () => {
-          value = o.value;
-          onchange?.(o.value);
-        },
+        run: () => void choose(o.value),
       })),
       { at: button, title: label, match: true },
     );

@@ -1,14 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { events, marks, session, type Scope } from '../lib/api';
-  import { setHidden } from '../lib/api/acts';
+  import { removeList, setHidden } from '../lib/api/acts';
   import { clock } from '../lib/clock.svelte';
   import { keys } from '../lib/focus';
   import { many } from '../lib/format/words';
   import { daysOn, midnight, primeTime, timeOn } from '../lib/guide/axis';
   import { useLineup } from '../lib/guide/lineup';
   import { canReplay, menuOf, phaseOf, programs, replay, watch, type On } from '../lib/guide/programs.svelte';
-  import { removeList } from '../lib/guide/scopes.svelte';
   import { guideOf } from '../lib/guide/source.svelte';
   import { look, starHint } from '../lib/look.svelte';
   import { afterFrame } from '../lib/quiet';
@@ -190,8 +189,10 @@
     listOf = list;
     lists = true;
   }
-  async function dropList(list: Scope) {
-    if ((await removeList(list.id)) && scope === list.id) pick('mine');
+  /** Gone from the screen at once and deleted when Undo has passed, like a list in the Library. */
+  function dropList(list: Scope) {
+    removeList(list);
+    if (scope === list.id) pick('mine');
   }
   function pick(id: string) {
     drawer = false;

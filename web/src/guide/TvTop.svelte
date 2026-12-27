@@ -4,6 +4,7 @@
   import { left, through } from '../lib/format/time';
   import { canReplay, flagOf, phaseOf, programs, whenOf } from '../lib/guide/programs.svelte';
   import { player } from '../lib/player';
+  import { recordingWords } from '../lib/record';
   import { Icon, Plate, Progress } from '../lib/ui';
   import type { Pointed } from './Grid.svelte';
 
@@ -48,7 +49,10 @@
       </p>
       <p class="t-title name">{program?.t ?? p.channel.name}</p>
       <p class="t-label facts num">
-        {#if records}<span class="lamp"></span>{phase === 'on' ? 'Recording' : 'Will be recorded'}{/if}
+        {#if records && p && program}<span class="lamp"></span>{recordingWords(
+            programs().recordingOf(p.channel.key, program.s, program.e),
+            phase === 'on',
+          )}{/if}
         {#if told}<Icon name="bellOn" size={1} />{/if}
         {#if program}
           <span>{whenOf(program, now, session.prefs.clock24)}</span>

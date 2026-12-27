@@ -16,6 +16,11 @@
     /** Over a picture that goes on: nothing is dimmed, and on a desktop it stands in the corner by the controls. */
     over?: boolean;
     onclose?: () => void;
+    /**
+     * Asked before the sheet closes by itself (Back, Esc, a press outside, a swipe, the close button): false keeps it. For one
+     * whose last save is on its way, or was refused (`Pending`).
+     */
+    settle?: () => boolean | Promise<boolean>;
     children: Snippet;
     /** The row of buttons that stays in reach. */
     actions?: Snippet;
@@ -27,6 +32,7 @@
     plain = false,
     over = false,
     onclose,
+    settle,
     children,
     actions,
   }: Props = $props();
@@ -51,10 +57,7 @@
     back = document.activeElement as HTMLElement | null;
     leaving = false;
     shown = true;
-    drop = router.pushLayer(() => {
-      drop = undefined;
-      shut();
-    });
+    drop = router.pushLayer(left);
     queueMicrotask(() => {
       if (!box) return;
       if (!box.open) box.showModal();
@@ -67,9 +70,34 @@
    * Every way of closing from inside comes through here. A field with the focus is left first, while the sheet is still open:
    * one that saves on leaving (a channel's name) would lose what was typed to Escape, Back or a press that moves no focus.
    */
-  function shut() {
+  function shut(back = false) {
+    const at = leaveField();
+    const may = settle?.() ?? true;
+    if (may === true) return void (open = false);
+    // It may stay: a Back press has already taken its step in the history, and Back needs one to close it by.
+    if (back) drop = router.pushLayer(left);
+    void stay(may, at);
+  }
+  function leaveField(): Element | null {
     const at = document.activeElement;
     if (at instanceof HTMLInputElement && box?.contains(at)) at.blur();
+    return at;
+  }
+  let asking = false;
+  async function stay(may: false | Promise<boolean>, at: Element | null) {
+    if (asking) return;
+    asking = true;
+    const ok = await may;
+    asking = false;
+    if (ok) open = false;
+    // Refused: the focus stays in the sheet, where it was unless whoever refused has put it on a field.
+    else if (at instanceof HTMLElement && box?.contains(at) && !box.contains(document.activeElement)) at.focus();
+  }
+  /** Its step in the history is gone. */
+  function left(back?: boolean) {
+    drop = undefined;
+    if (back) return shut(true);
+    leaveField(); // the page under it goes: what was typed is saved, and there is nothing to stay over
     open = false;
   }
 
@@ -125,6 +153,10 @@
       e.preventDefault();
       shut();
     }}
+    onclose={() => {
+      // A second Esc without a press in between is not asked for (`cancel`): the browser closes the dialog regardless.
+      if (open && !leaving && settle) box?.showModal();
+    }}
     onclick={(e) => e.target === box && shut()}
   >
     <div class="body">
@@ -143,7 +175,7 @@
             label="Close"
             hint="Escape"
             size="s"
-            onclick={shut}
+            onclick={() => shut()}
           />{/if}
       </header>
       <div class="content">{@render children()}</div>

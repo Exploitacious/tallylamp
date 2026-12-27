@@ -30,15 +30,17 @@
     if (!own) void later.services().then(take, notices.fail);
   });
 
-  async function doing(what: string, run: () => Promise<Services>, done?: string) {
+  async function doing(what: string, run: () => Promise<Services>, done?: string): Promise<boolean> {
     busy = what;
     sure = '';
     try {
       take(await run());
       if (done) notices.say(done, { kind: 'good' });
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);
+      return false;
     } finally {
       busy = '';
     }
@@ -123,7 +125,7 @@
             checked={!!s.subtitles.auto}
             label="Download missing subtitles automatically"
             note="When an adult starts a video without subtitles in their language, they are downloaded. Each one counts toward the daily limit."
-            onchange={(auto) => void doing('auto', () => later.saveOpenSubtitles({ auto }))}
+            save={(auto) => doing('auto', () => later.saveOpenSubtitles({ auto }))}
           />
           <div>
             <Button

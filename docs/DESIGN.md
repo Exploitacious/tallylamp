@@ -178,7 +178,8 @@ What a person keeps. A rail on a wide screen and on a TV, doors on a phone; ever
   "Add to watchlist" is on a program's sheet, in the guide's menus and beside a program in the search.
 - **Schedule a recording** (beside "Record a series"): the same form "By date and time": name, channel, nights, from, for how long. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
 
-Nothing is deleted at once: it leaves the screen, says so with Undo for six seconds, and only then goes. Clearing the whole history asks first.
+Nothing is deleted at once: it leaves the screen, says what is about to happen ("Deleting the recording of …") with Undo for six seconds, and only then goes. Clearing the whole history asks first.
+A change is shown the moment it is pressed, and said to be done, with its Undo, only when the server has taken it: a refused one goes back and only why is said. Undo gives back exactly what was there ([API.md](API.md), "Undo").
 On a TV the first Down after such a notice goes to Undo.
 
 ## Guide
@@ -304,7 +305,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 **What a setting says.** Its name says what it is; a switch reads as what is true when it is on ("Show channel logos"). A description says what changes for the person, in one or two sentences, and is left out where the name says it all. The same setting has the same words in both apps and in the server's sentences.
 
-**What holds everywhere.** A setting that depends on another stands under it, indented or hidden, and a hidden one is not found by search. Which settings are for this device, your profile or everyone is said once in each section. Saved, saving and failed look different, and what was typed stays after a failure. Changes apply at once and go back, with a sentence, when the server refuses them; only the provider connection is tested first and then saved. Nothing destroys, revokes or replaces without saying what, and Undo is offered wherever the server can give it back. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
+**What holds everywhere.** A setting that depends on another stands under it, indented or hidden, and a hidden one is not found by search. Which settings are for this device, your profile or everyone is said once in each section. Saved, saving and failed look different, and what was typed stays after a failure. Done, Escape and Back wait for the last save of a sheet, and a refused one keeps the sheet, what was typed and the cursor. Changes apply at once and go back, with a sentence, when the server refuses them; only the provider connection is tested first and then saved. Nothing destroys, revokes or replaces without saying what, and Undo is offered wherever the server can give it back. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
 
 **Web, computer.** The page is centered, about 1080 px: the sections at the left, about 248 px, with a visible scroll bar and the current one always in sight; the content up to 704 px. One row for a setting: name and description at the left (the description 4 px under the name), control at the right (a switch, a 240 px select, a stepper), with hairlines between rows. A picker with many parts gets the full width under its name.
 
@@ -322,7 +323,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 **Online services** holds the two keys, OpenSubtitles and Trakt, both off until one is entered. Each says in plain words what leaves your server and to whom. **Trakt** (under the profile) is that person's own account: a code to type at Trakt, then what to send and bring in, Sync now, and Disconnect with a second press.
 
-**An adult's PIN** (This device): how long one is remembered, whether the app asks before it opens, and whether the shared settings do. A device that asks at its start shows "Hello" and the pad, and nothing else.
+**An adult's PIN** (This device): how long one is remembered, whether the app asks before it opens, and whether the shared settings do. Where they do, a page under Household shows nothing until the PIN is typed: the pad comes by itself, and behind it stands a button. A device that asks at its start shows "Hello" and the pad, and nothing else.
 
 **Devices** also has the logs that the app on a device left (Read, Download, Delete with Undo), with a line that says what was taken out of them and that they are sent nowhere.
 

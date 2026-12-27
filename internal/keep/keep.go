@@ -473,7 +473,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 			if q.Series {
 				k.GuideChanged(ctx)
 			}
-			return k.one(who, o.ID)
+			return k.told(who, o.ID, true, q.Series)
 		}
 	}
 	k.mu.Unlock()
@@ -482,7 +482,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	}
 
 	if !r.Stop.After(now) {
-		return k.keepPast(ctx, who, r)
+		return k.keepPast(ctx, who, r, q.Series)
 	}
 	r, err := k.put(ctx, r)
 	if err != nil {
@@ -498,12 +498,12 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		k.GuideChanged(ctx)
 	}
 	k.nudge()
-	return k.one(who, r.ID)
+	return k.told(who, r.ID, false, q.Series)
 }
 
 // keepPast is "keep this" after the fact: what the reel has, and the rest from
 // the archive when the channel has one.
-func (k *Keeper) keepPast(ctx context.Context, who model.Viewer, r Rec) (api.Recording, error) {
+func (k *Keeper) keepPast(ctx context.Context, who model.Viewer, r Rec, series bool) (api.Recording, error) {
 	var kept Kept
 	for _, s := range k.d.Reel.Span(r.Channel) {
 		if s.From.Before(r.Stop) && s.To.After(r.Start) {
@@ -530,7 +530,7 @@ func (k *Keeper) keepPast(ctx context.Context, who model.Viewer, r Rec) (api.Rec
 		k.close(ctx, r, "")
 	}
 	k.nudge()
-	return k.one(who, r.ID)
+	return k.told(who, r.ID, false, series)
 }
 
 func (k *Keeper) pin(ctx context.Context, r Rec) error {
@@ -581,7 +581,7 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 		}
 	}
 	k.nudge()
-	return k.one(who, id)
+	return k.told(who, id, false, false)
 }
 
 // Stop answers POST /api/recordings/{id}/stop: it ends now, which is this server's now,
@@ -949,12 +949,15 @@ func (k *Keeper) Running() (api.Recording, bool) {
 	return k.wire(model.Viewer{}, r, slot{}), true
 }
 
-// Upcoming is the next one on the schedule.
+// Upcoming is the next one on the schedule that will be recorded at its hour: what says "Recording at 8" must not name one
+// that something else has that hour of.
 func (k *Keeper) Upcoming() (api.Recording, bool) {
+	all := k.all()
+	slots := plan(all, k.fromArchive(all))
 	k.mu.Lock()
 	var next Rec
 	for _, r := range k.recs {
-		if r.State == Scheduled && k.jobs[r.ID] == nil && (next.ID == 0 || r.Start.Before(next.Start)) {
+		if r.State == Scheduled && k.jobs[r.ID] == nil && slots[r.ID].clash == nil && (next.ID == 0 || r.Start.Before(next.Start)) {
 			next = r
 		}
 	}

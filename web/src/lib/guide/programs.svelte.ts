@@ -18,7 +18,7 @@ import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
 import { clockTime, dayName } from '../format/time';
 import { player } from '../player';
-import { saveProgram } from '../record';
+import { saveProgram, toldRecording } from '../record';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
 
@@ -82,7 +82,8 @@ class Programs {
   async save(on: On, p: Program, yes: boolean): Promise<void> {
     const key = `save ${reminderKey(on.key, p.s)}`;
     this.#over.set(key, yes);
-    if (!(await saveProgram(on.key, p.s, p.t, yes))) this.#over.delete(key);
+    const undone = (saved: boolean) => void this.#over.set(key, saved);
+    if (!(await saveProgram(on.key, p.s, p.t, yes, undone))) this.#over.delete(key);
   }
   records(channel: string, s: number, e: number): boolean {
     return this.#over.get(reminderKey(channel, s)) ?? this.recordingOf(channel, s, e) !== undefined;
@@ -118,15 +119,10 @@ class Programs {
       data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
       this.#over.delete(key);
       invalidate('recordings', 'library', 'program');
-      const say = p.s < clock.now() ? `${p.t} is being recorded.` : `${p.t} will be recorded.`;
-      notices.say(r.clash ? `${say} ${r.clash}.` : say, {
-        kind: r.clash ? 'warn' : 'good',
-        // Only an adult may delete a recording, so only an adult is offered a way back.
-        action: session.kid ? undefined : { label: 'Undo', run: () => void this.unrecord(on, p, r) },
-      });
+      toldRecording(r, () => void this.unrecord(on, p, r));
       // A channel without catch-up: when the TV is streaming at that hour, somebody has to say what goes first. Asked of what is
       // known here and not of the server's sentence, which may be worded anew.
-      if (!session.kid && r.state === 'scheduled' && !r.must && !on.catchup)
+      if (!session.kid && r.state === 'scheduled' && !r.warn && !r.must && !on.catchup)
         offerClosed('If another TV app is streaming then, you are asked here while Tallylamp is open.');
       return true;
     } catch (err) {

@@ -4,6 +4,7 @@
   import { around, clockTime, dayName, left, span, through } from '../lib/format/time';
   import { isLive, isOver, leagueOf, type Game } from '../lib/guide/board';
   import { games, playGame } from '../lib/guide/games.svelte';
+  import { recordingWords } from '../lib/record';
   import { Button, Icon, IconButton, Progress, Sheet } from '../lib/ui';
 
   interface Props {
@@ -52,7 +53,7 @@
         </p>
         <!-- The buttons say what a press does; what is already set is said here. -->
         {#if told || records}<p class="t-label" role="status">
-            {[told ? 'Reminder set' : '', records ? (live ? 'Recording' : 'Will be recorded') : '']
+            {[told ? 'Reminder set' : '', records && e ? recordingWords(games.recordingOf(e), live) : '']
               .filter(Boolean)
               .join(', ')}
           </p>{/if}

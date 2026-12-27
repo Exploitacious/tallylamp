@@ -2,7 +2,7 @@
   import { invalidate, notices, session, type ChannelDetail, type GuideOption } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { dayName, within } from '../lib/format/time';
-  import { Button, EmptyState, Field, Sheet, Skeleton } from '../lib/ui';
+  import { Button, EmptyState, Field, Pending, Sheet, Skeleton } from '../lib/ui';
   import { later, laterData } from '../lib/api/later';
 
   /** Where a channel's listings come from beside the provider, and the way to say that it is wrong. */
@@ -35,8 +35,9 @@
   const found = $derived(answer?.data ?? []);
   const isIt = (o: GuideOption) => o.guide === guide?.guide && o.id === guide.id;
 
-  async function choose(to: GuideOption | null | undefined, said: string) {
-    if (busy) return;
+  const pending = new Pending();
+  const choose = (to: GuideOption | null | undefined, said: string) => !busy && pending.track(send(to, said));
+  async function send(to: GuideOption | null | undefined, said: string): Promise<boolean> {
     busy = true;
     try {
       await later.chooseGuide(c.card.key, to && { guide: to.guide, id: to.id });
@@ -44,8 +45,10 @@
       open = false;
       // The server matches everything again; it is done in a moment.
       setTimeout(() => invalidate('channel', 'guide', 'program', 'guide-options'), 4000);
+      return true;
     } catch (err) {
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
@@ -72,7 +75,7 @@
   </section>
 {/if}
 
-<Sheet bind:open title={`Listings for ${c.card.title}`} size="s">
+<Sheet bind:open title={`Listings for ${c.card.title}`} size="s" settle={pending.settle}>
   <div class="all">
     <Field
       bind:value={words}

@@ -973,6 +973,13 @@ type SeenRequest struct {
 	Seen bool     `json:"seen"`
 }
 
+// Undoable is what a press that can be taken back answers when it is asked with ?undo=1: PUT and DELETE /api/seen, and
+// DELETE on a favorite, a watchlist entry, a verdict or a followed team. POST /api/undo/{undo} gives back what was there.
+// Without ?undo=1 they answer 204.
+type Undoable struct {
+	Undo string `json:"undo"`
+}
+
 // Library is GET /api/library. A card in Shows is a show somebody is in the middle of: Sub names the episode to watch next
 // ("S2 E5, The Long Night"), Play plays it, and Progress is there when it has been started.
 type Library struct {
@@ -1069,6 +1076,13 @@ type Recording struct {
 	// PadStart and PadStop are the minutes it begins early and runs over, of one that is still to come or running.
 	PadStart int `json:"padStart,omitempty"`
 	PadStop  int `json:"padStop,omitempty"`
+	// Say is what will really happen, in a sentence, in the answer to whoever has just asked for this recording or changed it
+	// (POST and PUT /api/recordings, POST /api/series/{id}/record). Show it instead of a sentence of the app's own: "will be
+	// recorded" is not true of one that something else has the time of. Warn: it is not simply what was asked for.
+	Say  string `json:"say,omitempty"`
+	Warn bool   `json:"warn,omitempty"`
+	// Had: it was there before this was asked, so there is nothing of it to undo.
+	Had bool `json:"had,omitempty"`
 }
 
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1174,6 +1188,9 @@ type Series struct {
 	Wait    string          `json:"wait,omitempty"`    // when nothing is coming
 	Archive bool            `json:"archive,omitempty"` // what the line has no room for is fetched later
 	Bytes   int64           `json:"bytes,omitempty"`   // on the disk
+	// Warn is in the answer to POST and PUT /api/series when something of what the rule will record has no room: which, and
+	// why, in sentences to show after Say.
+	Warn string `json:"warn,omitempty"`
 }
 
 type RecordRequest struct {

@@ -3,7 +3,7 @@
   import { later } from '../lib/api/later';
   import { langName } from '../lib/format/langs';
   import { look } from '../lib/look.svelte';
-  import { Button, Chips, Select, Sheet, Skeleton } from '../lib/ui';
+  import { Button, Chips, Pending, Select, Sheet, Skeleton } from '../lib/ui';
 
   /**
    * The subtitles the house keeps for a film or an episode: what is here, a file of one's own, and a search at
@@ -62,14 +62,18 @@
       .filter(Boolean)
       .join(', ');
 
-  async function doing(what: string, run: () => Promise<void>) {
+  const pending = new Pending();
+  const doing = (what: string, run: () => Promise<void>) => pending.track(send(what, run));
+  async function send(what: string, run: () => Promise<void>): Promise<boolean> {
     busy = what;
     trouble = '';
     try {
       await run();
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       trouble = err.message;
+      return false;
     } finally {
       busy = '';
     }
@@ -130,7 +134,7 @@
   );
 </script>
 
-<Sheet bind:open title={`Subtitles for ${title}`} size="m" {over}>
+<Sheet bind:open title={`Subtitles for ${title}`} size="m" {over} settle={pending.settle}>
   <div class="stack">
     <section aria-label="Saved subtitles">
       {#if !kept}
