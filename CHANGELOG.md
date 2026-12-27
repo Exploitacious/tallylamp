@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.
 - Fixed in the TV app: a sheet with nothing to choose in it (no other TV to copy from, nothing hidden or locked, no activity, no airings) has a Close button under the ring, instead of leaving the remote with nowhere to go.
 - In the TV app all the sections of Settings stand whole beside their settings, "Same as last time" names every picture it brings back, a sheet over the picture is no longer read through by the words of the small picture, and the row of recent channels speaks of removing one only where there is one.
 - In the TV app the locks, online services (Trakt and OpenSubtitles), the log and the licenses are in plain words too, every menu says "Long press OK", and lengths read "41 minutes left" and "1 hour 5 minutes", as the server and the web app write them.

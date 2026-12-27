@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -97,7 +98,9 @@ internal fun LeadStage(lead: Lead) {
                 Words(s.program?.t ?: if (s.isLive) "" else card.title, Modifier.weight(1f), look.type.small)
             }
         }
-        Column(Modifier.fillMaxHeight().width(if (playing) 424.dp else 440.dp).padding(start = space.s24, end = space.s16), Arrangement.spacedBy(space.s8, Alignment.CenterVertically)) {
+        // Beside the picture the words take what it leaves: with large ones the three buttons need all of it, and margins for a set that cuts its edges leave less.
+        val beside = if (playing) Modifier.padding(end = PICTURE + inset).widthIn(max = 468.dp).fillMaxWidth() else Modifier.width(440.dp)
+        Column(Modifier.fillMaxHeight().then(beside).padding(start = space.s24, end = space.s16), Arrangement.spacedBy(space.s8, Alignment.CenterVertically)) {
             Row(horizontalArrangement = Arrangement.spacedBy(space.s8), verticalAlignment = Alignment.CenterVertically) {
                 if (live) Lamp(LampState.ON, size = 10.dp)
                 Words(lead.reason, style = look.type.label, color = tones.ink2)

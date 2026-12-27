@@ -314,12 +314,13 @@ private fun GameTile(g: Board.Game, c: Board.Column, byTime: Boolean, now: Long,
                     Words(home.name, style = look.type.label, color = if (over) tones.ink3 else tones.ink1)
                 } else Words(e.title, style = look.type.label, color = if (over) tones.ink3 else tones.ink1, lines = 2)
                 if (small.isNotEmpty()) Words(small, style = look.type.small, color = tones.ink2)
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(space.s4)) {
+                // Under the names, and not beside them: "1 hour 23 minutes in" beside them leaves a team's name a few letters.
                 if (state.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (live) Lamp(LampState.ON, size = 8.dp)
                     Words(state, style = look.type.small, color = if (live) tones.ink1 else tones.ink2)
                 }
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(space.s4)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(space.s4)) {
                     if (follow) Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
                     if (keeping.isTold(e.key)) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
