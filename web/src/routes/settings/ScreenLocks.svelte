@@ -18,6 +18,16 @@
     }
     await session.refresh();
   }
+  /** Said when it did not work: whoever pressed it walks away believing that what they opened is shut. */
+  async function relock() {
+    try {
+      await later.relock();
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      notices.fail(err);
+    }
+    await session.refresh();
+  }
 </script>
 
 {#if l}
@@ -43,7 +53,7 @@
       />
     </Item>
     {#if l.open || (l.settings && l.door)}
-      <Button onclick={() => void later.relock().then(() => session.refresh())}>Lock again now</Button>
+      <Button onclick={() => void relock()}>Lock again now</Button>
     {/if}
   </section>
 {/if}

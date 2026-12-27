@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- "Lock again now" says so when it did not work. It said nothing, and what a PIN had opened stayed open.
 - "Record by time" stays open when the server does not take it, with the day, the times and the name as typed. It closed and threw them away.
 - A screen that agrees to give way to a recording now goes on with that channel. It could stop on the card that says its picture was taken, while the line stayed held for the new one.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
