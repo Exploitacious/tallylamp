@@ -137,7 +137,7 @@ class LongEveningTest {
         Hands.sees("Custom schedule")
         Hands.shot("long-04-what-to-record")
         ok()
-        Hands.sees("${p.title} will be recorded")
+        Hands.sees("${p.title} is scheduled")
         Hands.until("both marks") { guide.marks.recording(b.key, p.start, p.stop) != null }
         Hands.shot("long-05-both-marks")
 

@@ -95,7 +95,8 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
                 tv.sheets.close("recording")
                 tv.keeping.run(d, r)
             },
-            Modifier.focusName("does/$d", begins = i == 0), icon = d.icon(),
+            // What it does to whoever is watching is said before it is pressed.
+            Modifier.focusName("does/$d", begins = i == 0), if (d == Does.COMES_FIRST) "Other streams may stop when this recording starts. Viewers keep their place." else "", icon = d.icon(), subLines = 4,
         )
         if (several != null && tv.keeping.grown) ListRow("Select multiple", {
             tv.sheets.close("recording")

@@ -164,7 +164,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
             Updates.State.None -> BuildConfig.VERSION_NAME
             else -> "Updating"
         }
-        add(Line.Does("tv/version", "TV app version", news, about = "Updates come from your server and install in one step. Press OK to check.", holds = Holds.TV) {
+        add(Line.Does("tv/version", "TV app version", news, about = "Press OK to check your server for an update. Android may ask for permission before you install it.", holds = Holds.TV) {
             hub.greet()
             tv.sheets.show("update") { UpdateSheet() }
         })
@@ -176,7 +176,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
         )
         if (grown) {
             add(Line.Head("Setup"))
-            add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replaces this TV's buttons, picture, guide and appearance settings with those of another TV.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
+            add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replace this TV's saved settings, including remote buttons, startup and playback, with another TV's settings.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
             add(Line.Does("tv/out", SIGN_OUT_TV, about = "You pair this TV again to watch. Recordings, favorites and saved settings stay on your server.", holds = Holds.TV) { tv.sheets.show("out") { SignOut() } })
         }
     }
@@ -323,7 +323,7 @@ private fun recordings(s: Settings): List<Line> {
     val shared = when {
         h != null -> listOf(
             Line.Does("house/before", START_EARLY, minutesSay(h.padStart), sub = FOR_EVERYONE, about = "Added before each new recording. One recording or series can have its own.", holds = Holds.EVERYONE, onPress = picks("pad", START_EARLY, h.padStart, listOf(0, 1, 2, 5, 10, 15, 30), ::minutesSay) { it, n -> it.copy(padStart = n) }),
-            Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Added after the end the guide gives. A series that starts from 10 PM to before 5 AM gets at least 10 minutes unless you set it.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
+            Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Add time after the scheduled end. Series starting from ${tv.keeping.says.ofDay(22 * 60)} until just before ${tv.keeping.says.ofDay(5 * 60)} get at least 10 extra minutes unless you choose a different value for that series.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
             Line.Does(
                 "house/goes", GOES, daysSay(h.recordDays), sub = FOR_EVERYONE, about = "For single recordings; a series has its own rule, and one recording can have another number of days: long press OK on it. One you're partway through stays.", holds = Holds.EVERYONE,
                 onPress = picks("goes", GOES, h.recordDays, listOf(0, 7, 14, 30, 60, 90, 180), ::daysSay, "Single recordings older than this are deleted. Nothing goes right away: the days count from today.") { it, n -> it.copy(recordDays = n) },
@@ -386,7 +386,8 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
         )
         add(Line.Does("channel/hidden", HIDDEN, n?.let { if (it == 0) "None" else "$it" }.orEmpty(), about = "What you hid from the guide and the lists. Press OK on one to show it again.", holds = Holds.PROFILE) { tv.sheets.show("hidden") { HiddenThings() } })
         add(
-            Line.Does("channel/phone", "Edit multiple channels", about = "Change names, numbers, logos and groups, or hide many channels at once, in the web app. Scan this code with a phone.", phone = phone, holds = Holds.EVERYONE) {
+            // No note for whom it holds: names are the household's and hiding is the profile's, which the sentence says.
+            Line.Does("channel/phone", "Edit multiple channels", about = "Scan to edit channels on a phone. Names, numbers and logos change for everyone. Hiding a channel affects your profile.", phone = phone) {
                 tv.sheets.show("phone") { OnPhone("Edit channels on your phone", phone) }
             },
         )

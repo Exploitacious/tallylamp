@@ -48,9 +48,9 @@ class LogDesk(private val tv: Tv, private val ends: Ends) {
         follow()
         tv.scope.launch { tellsHowItEnded() }
         tv.app.registerComponentCallbacks(object : ComponentCallbacks2 {
-            override fun onTrimMemory(level: Int) = diary.note("the box wants memory back: $level")
+            override fun onTrimMemory(level: Int) = diary.note("TV memory request (level $level)")
             override fun onConfigurationChanged(newConfig: Configuration) = Unit
-            @Deprecated("Android's own") override fun onLowMemory() = diary.note("the box has hardly any memory left")
+            @Deprecated("Android's own") override fun onLowMemory() = diary.note("This TV is low on memory")
         })
     }
 
@@ -62,9 +62,9 @@ class LogDesk(private val tv: Tv, private val ends: Ends) {
         tv.scope.launch {
             tv.hub.filterNotNull().collectLatest { hub ->
                 coroutineScope {
-                    launch { hub.standing.collect { diary.note("the house: ${it.javaClass.simpleName}") } }
-                    launch { hub.link.link.map { it.up }.distinctUntilChanged().collect { diary.note(if (it) "the house talks to us" else "nothing is heard of the house") } }
-                    launch { hub.away.map { it?.code }.distinctUntilChanged().collect { if (it != null) diary.note("nobody answers: $it") } }
+                    launch { hub.standing.collect { diary.note("Server status (${it.javaClass.simpleName})") } }
+                    launch { hub.link.link.map { it.up }.distinctUntilChanged().collect { diary.note(if (it) "Connected to the server" else "No connection to the server") } }
+                    launch { hub.away.map { it?.code }.distinctUntilChanged().collect { if (it != null) diary.note("No response from the server ($it)") } }
                     launch { follows(hub) }
                 }
             }

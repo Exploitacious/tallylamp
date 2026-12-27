@@ -11,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.core.guide.logosShown
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.KeyMap
@@ -59,6 +60,15 @@ class SettingsTest {
         assertEquals("said for this one", Elsewhere.NEVER, here.apart(All.Picture.elsewhere, "c:us:lumen"))
         assertEquals(Elsewhere.NEVER, here.with(All.Picture.elsewhere, Elsewhere.ALWAYS)[All.Picture.elsewhere, "c:us:lumen"])
         assertNull("and back to what holds for all", here.without(All.Picture.elsewhere, "c:us:lumen").apart(All.Picture.elsewhere, "c:us:lumen"))
+    }
+
+    @Test
+    fun `logos are required while neither names nor numbers say which channel it is`() {
+        val off = none.with(All.Guide.logos, false)
+        assertFalse(logosShown(off))
+        assertFalse("the numbers say it", logosShown(off.with(All.Guide.names, false).with(All.Guide.numbers, true)))
+        assertTrue("nothing else does", logosShown(off.with(All.Guide.names, false)))
+        assertTrue(logosShown(none))
     }
 
     @Test
