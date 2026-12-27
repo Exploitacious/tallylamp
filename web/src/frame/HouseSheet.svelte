@@ -66,17 +66,19 @@
             />{:else}<Poster {card} width={64} />{/if}
         </span>
         <div class="what">
-          <p class="t-head cut-2">{card.on?.title ?? card.title}</p>
+          <!-- What is being saved from earlier is not what that channel has on now. -->
+          {@const on = line.use === 'fetch' ? undefined : card.on}
+          <p class="t-head cut-2">{on?.title ?? card.title}</p>
           {#if card.kind === 'episode' && card.sub}<p class="t-body ink-2 cut num">{card.sub}</p>{/if}
           <p class="t-label ink-2 state">
             <Lamp state={lampOf(line, house.prompts)} /><span class="cut-2">{line.say}</span>
           </p>
-          {#if line.since || card.on}
+          {#if line.since || on}
             <p class="t-small ink-2 num">
               {[
                 line.watching && !line.say.includes(line.watching) ? line.watching : '',
                 line.since ? `On for ${span(now - line.since)}` : '',
-                card.on ? left(card.on.stop - now) : '',
+                on ? left(on.stop - now) : '',
               ]
                 .filter(Boolean)
                 .slice(0, 2)

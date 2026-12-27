@@ -49,7 +49,7 @@ const (
 	sayRecordIt    = "Start recording"
 	sayNotNow      = "Not now"
 	sayBlind       = "Other apps' streaming activity unavailable"
-	sayFree        = "Available"
+	sayFree        = "Nothing is streaming"
 	sayPlaceHeld   = "Your place is saved."
 	something      = "something"      // what somebody is not to know: "Noor is watching something"
 	somethingElse  = "something else" // the same after another thing: "Noor switched to something else"

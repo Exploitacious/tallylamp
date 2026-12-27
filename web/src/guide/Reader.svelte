@@ -124,12 +124,13 @@
     max-width: 34rem;
     overflow: hidden;
   }
-  /* As wide as it gets, so that the words beside it stay where they are. */
+  /* As wide as it gets, so that the words beside it stay where they are. Three long names take a second line: none is cut. */
   .do {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.375rem;
+    gap: 0.25rem 0.375rem;
   }
   .picture {
     grid-template-columns: minmax(14rem, 0.9fr) minmax(8rem, 1fr) 24rem 14.6667rem;

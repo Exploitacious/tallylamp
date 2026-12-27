@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A free provider connection reads "Nothing is streaming"; the Activity sheet names what is being saved from earlier, and a long set of actions under the guide wraps instead of being cut.
 - In TV mode what the guide says about a program fits above the grid (six rows now), times stay on one line, the Settings names each keep a line, and a channel's name stays in sight.
 - On a phone a row of tabs or chips fades where it goes on, and long program lengths no longer cut program names.
 - Home says "Recording now" over a recording, where it said a bare "On".

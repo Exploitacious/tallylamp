@@ -417,7 +417,7 @@
       </Button>
     {:else}
       <Button kind="primary" icon="record" type="submit" form="series" disabled={!rule || !!wrong} {busy}>
-        {editing ? 'Save' : 'Schedule recording'}
+        {editing ? 'Save' : clocked ? 'Schedule recording' : 'Record series'}
       </Button>
     {/if}
   {/snippet}

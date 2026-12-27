@@ -27,11 +27,13 @@
   const told = $derived(games.reminded(e));
   const records = $derived(games.records(e));
   const follow = $derived(games.follows(e));
+  /** A time of day does not break before its AM or PM. */
+  const together = (t: string) => t.replace(' ', '\u00a0');
   const state = $derived(
     live
       ? now - e.begins < 120
         ? 'Just started'
-        : `Started ${clockTime(e.begins, h24)}` // the hour: "1 hour 13 minutes ago" would cut the names
+        : `Started ${together(clockTime(e.begins, h24))}` // the hour: "1 hour 13 minutes ago" would cut the names
       : over
         ? 'Ended'
         : !e.begins || (league && at === undefined)

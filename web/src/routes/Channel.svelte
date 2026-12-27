@@ -105,7 +105,7 @@
     menu.open(
       [
         { label: 'Add to list', icon: 'plus', run: () => (lists = true) },
-        series && { label: `Record every ${current?.t}`, icon: 'loop', run: series.run },
+        series && { label: 'Record series', note: current?.t, icon: 'loop', run: series.run },
         session.features?.recording !== false && {
           label: 'Schedule a recording',
           icon: 'record',

@@ -27,12 +27,12 @@ test('a show that is away is recorded once the guide has it, and plays from wher
   await app.sheet.getByLabel('About', { exact: true }).fill(clock());
   await expect(app.sheet.getByLabel('Whom or what the guide has to name')).toHaveValue('Ada Park');
   await app.sheet.getByRole('button', { name: /longer endings/ }).click();
-  const after = app.sheet.getByRole('group', { name: 'Go on after the end' });
-  while (!(await after.getByText('Stop on time').isVisible())) await after.getByRole('button').first().click();
+  const after = app.sheet.getByRole('group', { name: 'End late' });
+  while (!(await after.getByText('None', { exact: true }).isVisible())) await after.getByRole('button').first().click();
   await expect(
     app.sheet.getByText(/^The Porch Light, \w+days or any night with Ada Park, about .* on Marigold/),
   ).toBeVisible();
-  await app.choose('Schedule recording');
+  await app.choose('Record series');
 
   await expect(page.getByRole('heading', { level: 1, name: 'The Porch Light' })).toBeVisible();
   await expect(app.says(/^Nothing on the schedule yet\. The guide reaches /)).toBeVisible();
