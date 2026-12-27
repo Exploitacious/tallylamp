@@ -40,6 +40,7 @@ import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.core.settings.Holds
 import tallylamp.tv.settings.Desk
 import tallylamp.tv.settings.Line
 import tallylamp.tv.kit.Answer as Press
@@ -80,16 +81,16 @@ internal fun serviceLines(desk: Desk): List<Line> {
         if (t != null) add(
             Line.Does(
                 "service/trakt", "Trakt", if (t.connected) t.name.ifEmpty { "Connected" } else if (!t.available) "Not set up" else "Not connected", t.problem,
-                "Keeps your watch history in your own Trakt account. Channels and private watching are never sent.", Icon.LOOP, phone = "settings/trakt",
+                "Keeps your watch history in your own Trakt account. Channels and private watching are never sent.", Icon.LOOP, phone = "settings/trakt", holds = Holds.PROFILE,
             ) { desk.tv.sheets.show("trakt") { TraktSheet() } },
         )
         if (o != null) add(
             Line.Does(
                 "service/subtitles", "OpenSubtitles", if (!o.hasKey) "Not set up" else SubtitleWords.left(SubtitleOffers(left = o.left, allowed = o.allowed, reset = o.reset), says, now).ifEmpty { "On" }, o.problem,
-                "Finds subtitles for movies and episodes. Your household shares one account, with a daily download limit.", Icon.CAPTIONS, phone = "settings/online",
+                "Finds subtitles for movies and episodes. Your household shares one account, with a daily download limit.", Icon.CAPTIONS, phone = "settings/online", holds = Holds.EVERYONE,
             ) { desk.tv.sheets.show("subtitles-service") { SubtitleServiceSheet() } },
         ) else if (locked) add( // the time of the PIN was over while somebody was on the page
-            Line.Does("service/subtitles", "OpenSubtitles", "Locked", about = "Finds subtitles for movies and episodes. OK asks for the PIN.", icon = Icon.CAPTIONS) { desk.tv.sheets.show("subtitles-service") { SubtitleServiceSheet() } },
+            Line.Does("service/subtitles", "OpenSubtitles", "Locked", about = "Finds subtitles for movies and episodes. OK asks for the PIN.", icon = Icon.CAPTIONS, holds = Holds.EVERYONE) { desk.tv.sheets.show("subtitles-service") { SubtitleServiceSheet() } },
         )
     }
 }

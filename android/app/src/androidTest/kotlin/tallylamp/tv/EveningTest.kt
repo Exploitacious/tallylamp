@@ -58,6 +58,13 @@ class EveningTest {
         // ---- a box that knows nothing finds the house, and is let in by a phone ----
         open()
         Hands.shot("01-where")
+        // A server on Tallylamp's own port is found by itself. One on another port is not, and its address is typed, as its household would.
+        Hands.eventually("the server is found, or asked for") { Hands.words.let { "Pair this TV" in it || "No server was found" in it } }
+        if ("No server was found" in Hands.words) {
+            Hands.press(KEYCODE_DPAD_CENTER)
+            Hands.shell("input text ${house.toHttpUrl().let { "${it.host}:${it.port}" }}")
+            Hands.press(KEYCODE_ENTER)
+        }
         seen("Pair this TV")
         Hands.shot("02-code")
         // OK by mistake leads to another address, and Back to a code again.
