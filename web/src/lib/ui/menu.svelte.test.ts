@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { router } from '../../router';
+import { menu, type MenuItems } from './menu.svelte';
+
+const items = (label: string): MenuItems => [{ label, run: () => undefined }];
+/** Items that are still on their way, until they are given. */
+function coming() {
+  let give!: (v: MenuItems) => void;
+  const items = new Promise<MenuItems>((done) => (give = done));
+  return { items, give };
+}
+const shown = () => menu.now?.items.map((i) => i?.label);
+const at = { x: 1, y: 1 };
+
+afterEach(() => menu.close());
+
+describe('a menu whose items are still on their way', () => {
+  it('says at the press that it opens, so the press is taken, and opens when they come', async () => {
+    const first = coming();
+    expect(menu.open(first.items, { at, title: 'Beacon' })).toBe(true);
+    expect(menu.now).toBeNull();
+    first.give(items('Watch'));
+    await first.items;
+    expect(shown()).toEqual(['Watch']);
+    expect(menu.now?.title).toBe('Beacon');
+  });
+
+  it('gives way to one that was asked for after it, however late it comes', async () => {
+    const slow = coming();
+    menu.open(slow.items, { at });
+    menu.open(items('Newer'), { at });
+    slow.give(items('Older'));
+    await slow.items;
+    expect(shown()).toEqual(['Newer']);
+  });
+
+  it('does not open over another page than the one it was asked on', async () => {
+    const was = router.entryId;
+    const slow = coming();
+    menu.open(slow.items, { at });
+    router.entryId = 'another';
+    slow.give(items('Watch'));
+    await slow.items;
+    expect(menu.now).toBeNull();
+    router.entryId = was;
+  });
+});

@@ -3,6 +3,7 @@
   import { untrack } from 'svelte';
   import { play } from '../../lib/actions';
   import { invalidate, marks, notices, type Card, type EpisodeLine, type TitlePage } from '../../lib/api';
+  import { setSeen, setSeenAll } from '../../lib/api/acts';
   import { many } from '../../lib/format/words';
   import { Button, Icon, Skeleton, Tabs, type MenuItems } from '../../lib/ui';
   import { router } from '../../router';
@@ -70,13 +71,13 @@
       {
         label: seen ? 'Mark as not watched' : 'Mark as watched',
         icon: 'check',
-        run: () => marks.setSeen(e.key, !seen),
+        run: () => setSeen(e.key, !seen),
       },
       before.length > (seen ? 0 : 1) && {
         label: 'Mark everything up to here',
         icon: 'check',
         note: `${many(before.length, 'episode')} as watched`,
-        run: () => void marks.setSeenAll(before, true, `${many(before.length, 'episode')} marked as watched.`),
+        run: () => void setSeenAll(before, true, `${many(before.length, 'episode')} marked as watched.`),
       },
       {
         label: 'Subtitles',
@@ -103,7 +104,7 @@
   function markSeason() {
     if (!now) return;
     const change = now.episodes.filter((e) => marks.seen(e) === all).map((e) => e.key);
-    void marks.setSeenAll(change, !all, `${seasonName(now)} is marked as ${all ? 'not watched' : 'watched'}.`);
+    void setSeenAll(change, !all, `${seasonName(now)} is marked as ${all ? 'not watched' : 'watched'}.`);
   }
 </script>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { menusLater } from '../lib/actions';
   import { house, invalidate, notices, session, wire, events, type Command } from '../lib/api';
   import { currentFocusKey, settleFocus, watchFocus } from '../lib/focus/engine';
   import { keys } from '../lib/focus';
@@ -9,7 +10,7 @@
   import { Button, EmptyState } from '../lib/ui';
   import { bindMenus, menu } from '../lib/ui/menu.svelte';
   import NoticeHost from '../lib/ui/NoticeHost.svelte';
-  import TipHost from '../lib/ui/TipHost.svelte';
+  import { tips } from '../lib/ui/tip.svelte';
   import { loadLatest } from '../lib/update';
   import { afterFrame, whenQuiet } from '../lib/quiet';
   import { router } from '../router';
@@ -18,7 +19,7 @@
   import SearchLayer from './SearchLayer.svelte';
 
   let sheet = $state<'house' | 'person' | 'help' | undefined>();
-  // Sheets load when they are first wanted, or once the first screen has long settled.
+  // Sheets, menus and tooltips load when they are first wanted, or once the first screen has long settled.
   const parts = {
     house: () => import('./HouseSheet.svelte'),
     person: () => import('./PersonSheet.svelte'),
@@ -26,6 +27,8 @@
     player: () => import('./PlayerParts.svelte'),
     prompt: () => import('./PromptHost.svelte'),
     menu: () => import('../lib/ui/MenuHost.svelte'),
+    offers: menusLater, // what the menus of the first screen offer
+    tips: () => import('../lib/ui/TipHost.svelte'),
     lists: () => import('./ListSheet.svelte'),
     search: () => import('../routes/search/SearchPanel.svelte'),
     letters: () => import('../routes/search/LetterPad.svelte'),
@@ -33,7 +36,8 @@
   let wanted = $state<Record<string, boolean>>({});
   $effect(() => {
     if (sheet) wanted[sheet] = true;
-    if (menu.now) wanted.menu = true;
+    if (menu.now || menu.asked) wanted.menu = true;
+    if (tips.now) wanted.tips = true;
     if (lists.adding || lists.naming) wanted.lists = true;
     if (house.prompts.length) wanted.prompt = true;
     if (router.match?.name === 'watch' || router.going === 'watch') wanted.player = true;
@@ -172,7 +176,7 @@
 {#if wanted.menu}{#await parts.menu() then m}<m.default />{/await}{/if}
 <SearchLayer />
 <NoticeHost />
-<TipHost />
+{#if wanted.tips}{#await parts.tips() then m}<m.default />{/await}{/if}
 
 <style>
   .skip {

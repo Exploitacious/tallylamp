@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { cardMenu, recordProgram, remindEvent, remindProgram, reminderKey } from '../../lib/actions';
+  import { recordProgram, remindEvent, remindProgram, reminderKey } from '../../lib/actions';
+  import { cardMenu } from '../../lib/menus';
   import { marks, type Card } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { look } from '../../lib/look.svelte';

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { notices, session } from '../../lib/api';
+  import { notices } from '../../lib/api';
+  import { setPrefs } from '../../lib/api/acts';
   import { COMMON_COUNTRIES, COMMON_LANGS, countryName, langName } from '../../lib/format/langs';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Button, Picks, Skeleton, Switch } from '../../lib/ui';
@@ -55,7 +56,7 @@
     busy = false;
     if (!ok) return;
     if (guides) void addGuides();
-    session.setPrefs({ languages: langs });
+    setPrefs({ languages: langs });
     ondone(`${langs.map(langName).join(', ')}. Channels from ${countries.map(countryName).join(', ')}.`);
   }
 </script>

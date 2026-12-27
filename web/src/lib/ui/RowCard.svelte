@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { cardHref, cardMenu, cardPress } from '../actions';
+  import { cardHref, cardPress } from '../actions';
   import { marks, session, type Card } from '../api';
   import { clock } from '../clock.svelte';
   import { onNow } from '../format/onair';
   import { around, left, midway, through } from '../format/time';
   import { episodeCode, facts } from '../format/words';
+  import { cardMenu } from '../menus';
   import Icon from './Icon.svelte';
   import { contextMenu, type MenuItems } from './menu.svelte';
   import Plate from './Plate.svelte';

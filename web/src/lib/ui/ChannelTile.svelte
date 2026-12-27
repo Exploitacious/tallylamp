@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cardHref, cardMenu, cardPress } from '../actions';
+  import { cardHref, cardPress, laterMenu } from '../actions';
   import { house, marks, type Card } from '../api';
   import { clock } from '../clock.svelte';
   import { onNow } from '../format/onair';
@@ -22,7 +22,7 @@
   const now = $derived(clock.minute);
   const program = $derived(onNow(card.on, now));
   const lit = $derived(on ?? (house.line.state === 'busy' && house.line.card?.key === card.key));
-  const items = () => menu?.() ?? cardMenu(card);
+  const items = () => menu?.() ?? laterMenu.card(card);
   /** Made when a mouse first comes near, like the tools of a poster. */
   let near = $state(false);
   const fav = $derived(marks.fav(card));

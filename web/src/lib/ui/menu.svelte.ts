@@ -1,4 +1,5 @@
 import { tick } from 'svelte';
+import { notices } from '../api';
 import { keys, recover } from '../focus';
 import { router } from '../../router';
 import type { IconName } from './icons';
@@ -42,23 +43,40 @@ const HOLD = 450;
 
 class MenuStore {
   now = $state.raw<Open | null>(null);
+  /** One was asked for whose items are still on their way: the frame fetches what draws it in the same moment. */
+  asked = $state(false);
   #drop: (() => void) | undefined;
+  /** Counts the askings: what comes late, after a newer one, is not opened. */
+  #turn = 0;
 
-  open(items: MenuItems, opts: { at: Element | { x: number; y: number }; title?: string; match?: boolean }): void {
-    const list = items.filter((i): i is MenuItem | null => i !== false && i !== undefined);
-    if (!list.some(Boolean)) return;
-    this.close();
+  /**
+   * True when a menu opens, now or in a moment. `items` may still be on its way (`laterMenu` in actions.ts). Where it hangs and
+   * where the focus goes back to are read at the press, and it does not open over another page than the one it was asked on.
+   */
+  open(
+    items: MenuItems | Promise<MenuItems>,
+    opts: { at: Element | { x: number; y: number }; title?: string; match?: boolean },
+  ): boolean {
+    const turn = ++this.#turn;
     const point = !(opts.at instanceof Element);
     const at = opts.at instanceof Element ? opts.at.getBoundingClientRect() : new DOMRect(opts.at.x, opts.at.y, 0, 0);
-    this.now = {
-      items: list,
-      title: opts.title ?? '',
-      at,
-      point,
-      match: opts.match ?? false,
-      back: document.activeElement as HTMLElement | null,
+    const back = document.activeElement as HTMLElement | null;
+    const show = (all: MenuItems): boolean => {
+      const list = all.filter((i): i is MenuItem | null => i !== false && i !== undefined);
+      if (!list.some(Boolean)) return false;
+      this.close();
+      this.now = { items: list, title: opts.title ?? '', at, point, match: opts.match ?? false, back };
+      this.#drop = router.pushLayer(() => this.#closed());
+      return true;
     };
-    this.#drop = router.pushLayer(() => this.#closed());
+    if (!(items instanceof Promise)) return show(items);
+    this.asked = true;
+    const page = router.entryId;
+    void items.then(
+      (all) => void (turn === this.#turn && page === router.entryId && show(all)),
+      (err: unknown) => notices.fail(err),
+    );
+    return true;
   }
   close(): void {
     this.#drop?.();
@@ -83,10 +101,11 @@ class MenuStore {
 }
 export const menu = new MenuStore();
 
-const providers = new WeakMap<Element, { items: () => MenuItems; title: () => string }>();
+type Items = () => MenuItems | Promise<MenuItems>;
+const providers = new WeakMap<Element, { items: Items; title: () => string }>();
 
 /** Gives an element a menu. Nothing is listened to here: a wall of posters would pay for it hundreds of times. */
-export function contextMenu(items: () => MenuItems, title: () => string = () => '') {
+export function contextMenu(items: Items, title: () => string = () => '') {
   return (el: Element) => {
     providers.set(el, { items, title });
     return () => {
@@ -102,8 +121,7 @@ function owner(from: EventTarget | null): Element | null {
 function openFor(el: Element | null, at?: { x: number; y: number }): boolean {
   const p = el && providers.get(el);
   if (!p) return false;
-  menu.open(p.items(), { at: at ?? el, title: p.title() });
-  return !!menu.now;
+  return menu.open(p.items(), { at: at ?? el, title: p.title() });
 }
 
 /** The ways in, once for the whole page: right click, a long press, and the keys of the key map. */

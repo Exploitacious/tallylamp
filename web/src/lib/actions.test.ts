@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isOn, programMenu } from './actions';
+import { isOn } from './actions';
 import type { Card } from './api';
+import { programMenu } from './menus';
 
 /** A program as a card has it before its hour: nothing to play, until the server has said so. */
 const program = (starts: number): Card => ({ key: 'c:us:beacon', kind: 'program', title: 'Quiz Night', starts });

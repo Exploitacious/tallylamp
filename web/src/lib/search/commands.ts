@@ -6,6 +6,7 @@ import { look } from '../look.svelte';
 import { player } from '../player';
 import type { IconName } from '../ui';
 import { router } from '../../router';
+import { chooseProfile, setPrefs } from '../api/acts';
 import { later } from '../api/later';
 
 /** What can be typed after `>`. Everything here can also be reached with a pointer somewhere; this is the short way. */
@@ -144,7 +145,7 @@ function every(): Command[] {
       note: session.prefs.theme === theme ? 'What it is now' : undefined,
       icon,
       words: `theme look ${words}`,
-      run: () => session.setPrefs({ theme }),
+      run: () => setPrefs({ theme }),
     })),
     {
       id: 'tv',
@@ -189,7 +190,7 @@ function every(): Command[] {
         icon: 'person',
         words: 'profile people change',
         run: () =>
-          void session.choose(p.id).then(
+          void chooseProfile(p.id).then(
             () => go(router.href('home')),
             (err: unknown) => notices.fail(err),
           ),

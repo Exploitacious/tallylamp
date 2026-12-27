@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { cardHref, cardMenu, cardPress } from '../../lib/actions';
+  import { cardHref, cardPress } from '../../lib/actions';
+  import { cardMenu } from '../../lib/menus';
   import { marks, session, type Card } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { firstDo, secondDo, type Do } from '../../lib/does';

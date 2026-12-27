@@ -1,5 +1,6 @@
 <script lang="ts">
   import { house, type Prompt, type PromptOption } from '../lib/api';
+  import { answerPrompt } from '../lib/api/acts';
   import { play } from '../lib/actions';
   import { focusFirst } from '../lib/focus';
   import { clock } from '../lib/clock.svelte';
@@ -35,7 +36,7 @@
     if (target && whole > 1) play(target, undefined, undefined, true);
   });
   function answer(p: Prompt, o: PromptOption) {
-    void house.answer(p, o);
+    void answerPrompt(p, o);
     if (o.play) play(o.play);
   }
 </script>

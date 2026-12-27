@@ -1,6 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { play } from '../actions';
 import { data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
+import { setFollow } from '../api/acts';
 import { later, laterData } from '../api/later';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
@@ -20,7 +21,7 @@ class Games {
   #dropped = new SvelteMap<string, boolean>();
   follow(team: string, on: boolean, name: string): void {
     this.#dropped.set(team, !on);
-    marks.setFollow(team, on, name);
+    setFollow(team, on, name);
   }
   /** Which sides are followed, from the person's own list. */
   followed = (team: string | undefined): boolean =>

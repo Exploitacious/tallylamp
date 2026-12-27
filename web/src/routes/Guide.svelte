@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { events, marks, session, type Scope } from '../lib/api';
+  import { setHidden } from '../lib/api/acts';
   import { clock } from '../lib/clock.svelte';
   import { keys } from '../lib/focus';
   import { many } from '../lib/format/words';
@@ -161,7 +162,7 @@
         label: 'Hide this channel',
         icon: 'close',
         run: () => {
-          marks.setHidden(c.key, true, c.name);
+          setHidden(c.key, true, c.name);
           grid?.show(index);
         },
       },

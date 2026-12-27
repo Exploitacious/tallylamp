@@ -1,5 +1,6 @@
 <script lang="ts">
   import { notices, session } from '../lib/api';
+  import { setPrefs } from '../lib/api/acts';
   import { langName } from '../lib/format/langs';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
@@ -117,7 +118,7 @@
             wrap
             chips={SIZES.map((s) => ({ value: s, label: NAMES[s]! }))}
             value={size}
-            onchange={(s) => session.setPrefs({ subtitleSize: Number(s) })}
+            onchange={(s) => setPrefs({ subtitleSize: Number(s) })}
           />
         </div>
         <div>
@@ -127,7 +128,7 @@
             wrap
             chips={BACKS}
             value={session.prefs.subtitleBack || 'box'}
-            onchange={(b) => session.setPrefs({ subtitleBack: b })}
+            onchange={(b) => setPrefs({ subtitleBack: b })}
           />
         </div>
         <div class="delay" data-nav="row">

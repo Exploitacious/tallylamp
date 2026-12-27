@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { cardMenu, play, playCard } from '../../lib/actions';
+  import { play, playCard } from '../../lib/actions';
+  import { cardMenu } from '../../lib/menus';
   import { ApiError, invalidate, marks, notices, session, type HistoryItem } from '../../lib/api';
+  import { setPrefs } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { clockTime, left, span } from '../../lib/format/time';
   import { episodeCode } from '../../lib/format/words';
@@ -116,7 +118,7 @@
     checked={only}
     label="Only what can still be played"
     note="Leaves out what no archive or recording has any more."
-    onchange={(v) => session.setPrefs({ historyPlayable: v })}
+    onchange={(v) => setPrefs({ historyPlayable: v })}
   />
 </div>
 

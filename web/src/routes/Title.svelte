@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { play } from '../lib/actions';
   import { data, invalidate, marks, notices, session, type Card } from '../lib/api';
+  import { setSeen } from '../lib/api/acts';
   import { clock } from '../lib/clock.svelte';
   import { beforeWords } from '../lib/format/before';
   import { around, left } from '../lib/format/time';
@@ -89,7 +90,7 @@
 
   function watched() {
     if (!t) return;
-    marks.setSeen(t.title.key, !seen, t.card.title);
+    setSeen(t.title.key, !seen, t.card.title);
   }
   const copyWords = $derived(t?.line || copy?.label || '');
   async function other(source: string) {

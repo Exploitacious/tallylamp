@@ -14,6 +14,7 @@ import { ask } from '../../lib/series/ask';
 import { menu, type MenuItems } from '../../lib/ui';
 import { keepFor, keepSaid } from '../../lib/format/choices';
 import { batches, idOf } from './batches.svelte';
+import { setSeen } from '../../lib/api/acts';
 import { asked, later } from '../../lib/api/later';
 
 export { idOf, isGone } from './batches.svelte';
@@ -155,7 +156,7 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
     own && {
       label: marks.seen(c) ? 'Mark as not watched' : 'Mark as watched',
       icon: 'check',
-      run: () => marks.setSeen(c.key, !marks.seen(c), c.title),
+      run: () => setSeen(c.key, !marks.seen(c), c.title),
     },
     grown &&
       own &&

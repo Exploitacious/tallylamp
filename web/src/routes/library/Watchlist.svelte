@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cardMenu } from '../../lib/actions';
+  import { cardMenu } from '../../lib/menus';
   import { data, invalidate, marks, notices, type Card } from '../../lib/api';
   import { later, type ListKind } from '../../lib/api/later';
   import type { SavedProgram } from '../../lib/api/types';

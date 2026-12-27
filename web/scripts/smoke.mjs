@@ -552,7 +552,7 @@ const parts = {
     const kept = () => page.locator('[aria-labelledby=r-done] .row').count();
     const before = await kept();
     await page.locator('[aria-labelledby=r-done] button[aria-label^="More for"]').first().click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await until('a recording is gone from the screen', async () => (await kept()) === before - 1);
     await page.locator('.notices .act').click();
     await until('and back', async () => (await kept()) === before);

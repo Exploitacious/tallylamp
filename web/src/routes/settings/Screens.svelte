@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ApiError, house, notices, session, type DeviceName, type Screen } from '../../lib/api';
+  import { ApiError, house, notices, type DeviceName, type Screen } from '../../lib/api';
+  import { signOut } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
   import { houseSettings } from '../../lib/house/settings.svelte';
@@ -65,7 +66,7 @@
   }
   async function remove(s: Screen) {
     out = undefined;
-    if (s.this) return void session.signOut();
+    if (s.this) return void signOut();
     await run(() => later.removeScreen(s.id));
     notices.say(`${s.name} is signed out.`);
   }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { data, session } from '../../lib/api';
+  import { setPrefs } from '../../lib/api/acts';
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
   import { stillChoices } from '../../lib/format/choices';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
@@ -9,7 +10,7 @@
 
   /** What belongs to a person and follows them to every screen. */
   const p = $derived(session.prefs);
-  const set = session.setPrefs.bind(session);
+  const set = setPrefs;
   /** What the shelves really have, most first; the common ones until they answer. */
   const films = $derived(data.browse('films', { limit: 60 }).data);
   const langs = $derived.by(() => {

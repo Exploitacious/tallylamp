@@ -139,6 +139,26 @@ export const later = {
   cancelTrakt: () => del<T.Trakt>('trakt/connect'),
   syncTrakt: () => post<void>('trakt/sync'),
 
+  // What a person marks and changes, and who is here (acts.ts).
+  signOut: (o?: CallOptions) => post<void>('signout', undefined, o),
+  chooseProfile: (req: T.SelectProfile, o?: CallOptions) => post<T.Boot>('profile', req, o),
+  savePrefs: (p: T.Prefs, o?: CallOptions) => put<T.Prefs>('prefs', p, o),
+  setSeen: (k: string, on: boolean, o?: CallOptions) =>
+    on ? put<void>(`seen/${key(k)}`, undefined, o) : del<void>(`seen/${key(k)}`, o),
+  setSeenAll: (keys: string[], seen: boolean, o?: CallOptions) => put<void>('seen', { keys, seen }, o),
+  forgetProgress: (k: string, o?: CallOptions) => del<void>(`progress/${key(k)}`, o),
+  setFollow: (team: string, on: boolean, o?: CallOptions) =>
+    on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
+  setHidden: (k: string, on: boolean, o?: CallOptions) =>
+    on ? put<void>(`hidden/${key(k)}`, undefined, o) : del<void>(`hidden/${key(k)}`, o),
+  removeList: (list: string, o?: CallOptions) => del<void>(`lists/${id(list)}`, o),
+  addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
+  saveList: (list: string, name: string, keys: string[], o?: CallOptions) =>
+    put<T.Scope>(`lists/${id(list)}`, { name, keys }, o),
+  /** `holder` is who had it when the button was drawn: somebody else by now is not stopped. */
+  stopLine: (holder?: string, o?: CallOptions) => post<void>('line/stop', { holder }, o),
+  answer: (prompt: string, option: string, o?: CallOptions) => post<void>(`prompts/${id(prompt)}`, { option }, o),
+
   clearLog: (o?: CallOptions) => del<void>('line/log', o),
   health: (o?: CallOptions) => get<T.Health>('health', undefined, o),
   /** Replaces everybody and what they saved. `file` is what `exportUrl` gave. */

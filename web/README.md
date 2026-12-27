@@ -49,12 +49,14 @@ now, a household with history, and video that really plays. The names and pictur
 | `src/lib/ui/`                               | the kit; import from `lib/ui`                                                                  |
 | `src/lib/api/`                              | `api` (routes), `data` (cached answers), `session`, `house`, `notices`, `marks`, `events`      |
 | `src/lib/api/later.ts`                      | the routes nothing on the first screen asks (settings, setup, one title), loaded with those    |
+| `src/lib/api/acts.ts`                       | what a page, sheet or menu does to marks, lists, preferences, who is here: loaded with those   |
 | `src/lib/player/`                           | `player`, the one controller, its engines, and the arithmetic of bars, subtitles and timers    |
 | `src/watch/`                                | what lies over the picture, or under it on an upright phone; `stage` says what is shown        |
 | `src/lib/focus/`                            | arrows, the key map, remotes and gamepads                                                      |
 | `src/lib/guide/`                            | the guide's data, painter and time math; what can be done with a program or a game             |
 | `src/guide/`, `src/channel/`, `src/events/` | the parts of those pages                                                                       |
-| `src/lib/actions.ts`                        | what pressing a card does, and its menu                                                        |
+| `src/lib/actions.ts`                        | what pressing a card does                                                                      |
+| `src/lib/menus.ts`                          | what its menu offers, loaded with the first menu (`laterMenu` in actions.ts)                   |
 | `src/lib/does.ts`                           | the first and second button of something prominent                                             |
 | `src/lib/search/`                           | `finder` (what is looked for), recent searches, commands                                       |
 | `src/lib/channels/`                         | what a house changes about its channels: choosing many, the menu of a list, bringing favorites |
@@ -134,7 +136,7 @@ go where the picture goes. `routes/Watch.svelte` is everything around it. `npm r
 | `Field`                                                          | `bind:value`, `label`, `quiet`, `icon`, `hint`, `error`, `clear`, `bind:el`, and any input attribute                                                                                                                             |
 | `Select`                                                         | `bind:value`, `label`, `options` {value, label, note}, `inline`, `onchange`                                                                                                                                                      |
 | `Switch`                                                         | `bind:checked`, `label`, `note`, `onchange`                                                                                                                                                                                      |
-| `menu.open(items, { at, title, match })`                         | items {label, icon, note, checked, hint, disabled, run} or `null` for a line                                                                                                                                                     |
+| `menu.open(items, { at, title, match })`                         | items {label, icon, note, checked, hint, disabled, run} or `null` for a line, or a promise of them                                                                                                                               |
 | `{@attach contextMenu(() => items, () => title)}`                | right click, long press, Menu key, held OK                                                                                                                                                                                       |
 | `Sheet`                                                          | `bind:open`, `title`, `size` s, m, l; `plain`, `over` (a picture goes on under it), `onclose`; children, `actions` snippet                                                                                                       |
 | `notices.say(text, { kind, action, stay })`, `notices.fail(err)` | one sentence, with an optional button                                                                                                                                                                                            |
