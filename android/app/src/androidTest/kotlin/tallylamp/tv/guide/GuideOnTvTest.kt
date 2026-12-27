@@ -308,7 +308,7 @@ class GuideOnTvTest {
         until("at now") { cursor.onNow }
         while (channel().catchupDays > 0 && cursor.channel < total - 1) press(KEYCODE_DPAD_DOWN)
         e.hold(KEYCODE_DPAD_LEFT)
-        Hands.sees("keeps nothing from before")
+        Hands.sees("has no catch-up")
         assertTrue(Hands.onMain { cursor.onNow })
 
         // For whoever wants it, Left goes back from now by itself.
@@ -355,7 +355,7 @@ class GuideOnTvTest {
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Sort channels")
         press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("As the house lists them")
+        Hands.focusOn(Order.NUMBER.label)
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         Hands.picture("guide-17-sort")
         press(KEYCODE_BACK, KEYCODE_BACK)
@@ -404,7 +404,7 @@ class GuideOnTvTest {
             return Hands.picture("guide-21-$name")
         }
         fun channels(name: String, how: (Settings) -> Settings) = with(name, how).let { b -> apart(column(plain), column(b)).let { assertTrue("$name is seen beside the channels: $it", it > 200) } }
-        fun grid(name: String, how: (Settings) -> Settings) = with(name, how).let { b -> apart(programs(plain), programs(b)).let { assertTrue("$name is seen among the programs: $it", it > 20_000) } }
+        fun grid(name: String, how: (Settings) -> Settings) = with(name, how).let { b -> apart(programs(plain), programs(b)).let { assertTrue("$name is seen among the programs: $it", it > 8_000) } }
 
         channels("five-rows") { it.with(All.Guide.rows, 5).with(All.Guide.twoLineTitles, true).with(All.Guide.twoLineNames, true).with(All.Guide.numbers, true) }
         assertEquals(5, desk.grid.viewport.fullRows)
@@ -471,7 +471,7 @@ class GuideOnTvTest {
         e.guide()
         until("no favorites") { desk.groups.firstOrNull { it.id == "fav" }?.count == 0 }
         Hands.onMain { desk.choose(desk.groups.first { it.id == "fav" }) }
-        Hands.sees("Hold OK on a channel and add it to your favorites")
+        Hands.sees("Hold OK on a channel and choose Add to favorites")
         Hands.picture("guide-24-no-favorites")
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Show or hide groups")

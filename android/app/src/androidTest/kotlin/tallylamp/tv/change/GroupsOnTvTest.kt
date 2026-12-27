@@ -15,6 +15,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import tallylamp.core.settings.Order
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
@@ -77,7 +78,7 @@ class GroupsOnTvTest {
         Hands.picture("groups-01-ours")
         assertTrue("nothing of the provider's on the first screen", desk.groups.take(desk.roll.full).none { it.kind == "group" })
         menu("Group order")
-        Hands.walkTo("The provider's groups first")
+        Hands.walkTo(GroupsBy.PROVIDER.label)
         Hands.picture("groups-02-order")
         press(KEYCODE_DPAD_CENTER, KEYCODE_BACK, KEYCODE_BACK)
         until("chosen") { tv.settings.now[All.Channels.groupsBy] == GroupsBy.PROVIDER }
@@ -111,7 +112,7 @@ class GroupsOnTvTest {
         press(KEYCODE_DPAD_UP, KEYCODE_DPAD_CENTER)
         until("one further up") { desk.groups.indexOfFirst { it.id == provider[3].id } < desk.groups.indexOfFirst { it.id == provider[2].id } }
         menu("Group order")
-        Hands.walkTo("By name")
+        Hands.walkTo(GroupsBy.NAME.label)
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Your custom group order was replaced")
         press(KEYCODE_BACK, KEYCODE_BACK)
@@ -279,7 +280,7 @@ class GroupsOnTvTest {
         press(KEYCODE_BACK)
         e.guide()
         menu("Sort channels")
-        Hands.walkTo("Most watched first")
+        Hands.walkTo(Order.WATCHED.label)
         press(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Reset watch counts")
         press(KEYCODE_DPAD_CENTER)

@@ -335,7 +335,7 @@ class ListsOnTvTest {
         press(KEYCODE_BACK, KEYCODE_BACK)
         // The other sheets of a channel.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Other versions")
+        Hands.walkTo("Channel feeds")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Hold OK on one")
         Hands.picture("list-18-versions")

@@ -199,7 +199,7 @@ class ChangesOnTvTest {
         until("the guide") { desk.editing == null }
         assertEquals(names[3], row(0).name)
         menu("Sort channels")
-        Hands.walk(KEYCODE_DPAD_UP, "As the house lists them")
+        Hands.walk(KEYCODE_DPAD_UP, Order.NUMBER.label)
         press(KEYCODE_DPAD_CENTER, KEYCODE_BACK)
         until("as before") { desk.grid.listings.channel(0)?.key == was[0] }
     }
