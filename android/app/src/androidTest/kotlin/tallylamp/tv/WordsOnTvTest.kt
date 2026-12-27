@@ -87,7 +87,7 @@ class WordsOnTvTest {
         walkTo("Spanish")
         Hands.press(KEYCODE_DPAD_CENTER)
         standsNow("captions in the other language", "Son las ")
-        walkTo("Size of subtitles")
+        walkTo("Subtitle size")
         Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
         Evening.shut()
         Evening.alone()

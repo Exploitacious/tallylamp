@@ -217,7 +217,7 @@ class ListsThatStayTest {
         h.goTo("After 7 days")
         h.shot("l15-goes-after")
         h.ok()
-        Hands.sees("Deleted on ")
+        Hands.sees("Deletes on ")
         Hands.eventually("kept by the house") { phone { h.phone.recordings() }.first { it.card.title == "Zebra Hour" }.goAfter == 7 }
         h.shot("l16-says-when")
 

@@ -1172,7 +1172,7 @@ export interface Recording {
   aired?: string; // first shown, YYYY-MM-DD, when the guide says so
   about?: string; // what the guide said about it
   keep?: boolean; // stays, however long its series keeps episodes
-  goes?: string; // when it goes by itself: "Deleted on January 9"
+  goes?: string; // when it goes by itself: "Deletes on January 9"
   /**
    * GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it
    * (House.recordDays), -1 until somebody deletes it.

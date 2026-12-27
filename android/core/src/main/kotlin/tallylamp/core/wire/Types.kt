@@ -1469,7 +1469,7 @@ data class Recording(
     val about: String = "",
     /** stays, however long its series keeps episodes */
     val keep: Boolean = false,
-    /** when it goes by itself: "Deleted on January 9" */
+    /** when it goes by itself: "Deletes on January 9" */
     val goes: String = "",
     /**
      * GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it

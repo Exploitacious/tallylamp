@@ -1050,7 +1050,7 @@ type Recording struct {
 	Aired   string `json:"aired,omitempty"`  // first shown, YYYY-MM-DD, when the guide says so
 	About   string `json:"about,omitempty"`  // what the guide said about it
 	Keep    bool   `json:"keep,omitempty"`   // stays, however long its series keeps episodes
-	Goes    string `json:"goes,omitempty"`   // when it goes by itself: "Deleted on January 9"
+	Goes    string `json:"goes,omitempty"`   // when it goes by itself: "Deletes on January 9"
 	// GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it
 	// (House.recordDays), -1 until somebody deletes it.
 	GoAfter int    `json:"goAfter,omitempty"`
