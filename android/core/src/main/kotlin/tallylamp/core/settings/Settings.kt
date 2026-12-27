@@ -24,13 +24,13 @@ class Settings(entries: Map<String, JsonElement> = emptyMap()) {
     /** What was chosen for this one thing, or null when it goes with the rest. */
     fun <T : Any> apart(s: Setting<T>, of: String): T? = if (of.isEmpty()) null else entries[s.id + AT + of]?.let(s.kind::read)
 
-    /** [of] empty: for all. What is chosen as it would be anyway is not written down. */
-    fun <T : Any> with(s: Setting<T>, value: T, of: String = ""): Settings {
+    /** [of] empty: for all. What is chosen as it would be anyway is not written down, unless it was [said] of this one: that holds when the general choice changes. */
+    fun <T : Any> with(s: Setting<T>, value: T, of: String = "", said: Boolean = false): Settings {
         require(of.isEmpty() || s.apart != Apart.NOTHING) { "$s cannot be chosen for one thing alone" }
         val name = if (of.isEmpty()) s.id else s.id + AT + of
         val next = LinkedHashMap(entries)
         next.remove(name) // what was touched last stands last
-        if (value != if (of.isEmpty()) s.default else this[s]) next[name] = s.kind.write(value)
+        if (said || value != if (of.isEmpty()) s.default else this[s]) next[name] = s.kind.write(value)
         // The house takes 64 KB. Whoever chose a shape for hundreds of channels does not miss the first ones.
         val many = next.keys.filter { it.startsWith(s.id + AT) }
         many.take(maxOf(0, many.size - MANY)).forEach(next::remove)
@@ -39,6 +39,9 @@ class Settings(entries: Map<String, JsonElement> = emptyMap()) {
 
     /** As it was out of the box: this one, and with it what was chosen for single things. */
     fun without(s: Setting<*>): Settings = Settings(entries.filterKeys { it != s.id && !it.startsWith(s.id + AT) })
+
+    /** For one thing alone nothing is chosen any more: it goes with the rest again. */
+    fun without(s: Setting<*>, of: String): Settings = Settings(entries - (s.id + AT + of))
 
     fun without(group: Group): Settings {
         val rest = All.screen.filter { it.group == group }.fold(this) { all, s -> all.without(s) }

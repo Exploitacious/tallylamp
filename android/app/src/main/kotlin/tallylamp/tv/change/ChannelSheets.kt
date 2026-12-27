@@ -1,5 +1,11 @@
 package tallylamp.tv.change
 
+import tallylamp.tv.settings.Unavailable
+import tallylamp.tv.kit.rememberSending
+import tallylamp.tv.kit.rememberRead
+import tallylamp.tv.kit.SheetWaiting
+import tallylamp.tv.kit.Sent
+import tallylamp.tv.kit.Sending
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,22 +64,41 @@ import tallylamp.tv.search.earOf
 
 // One small sheet for each thing about a channel, over whatever is there. What it is now stands under what it is to be, and how it came is always one press away.
 
-/** What the house has made of a channel, and how the lists have it. Null until it is here. */
+/**
+ * What the house has made of a channel, and how the lists have it: the sheet about it comes once that is here. A change that is made without it would have no right way back, so where it cannot be had
+ * the sheet says why, with a way to try again.
+ */
 @Composable
-private fun rememberDetail(at: Where, c: ChannelRow): ChannelDetail? = produceState<ChannelDetail?>(null, c.key) { value = at.room.hub.client.channel(c.key).orNull() }.value
+private fun WithDetail(at: Where, c: ChannelRow, title: String, content: @Composable (ChannelDetail) -> Unit) {
+    val (answer, again) = rememberRead(c.key) { at.room.hub.client.channel(c.key) }
+    when (answer) {
+        null -> SideSheet(title, c.name) { SheetWaiting { at.tv.sheets.close() } }
+        is Failed -> SideSheet(title, c.name) { Unavailable(answer.say, { at.tv.sheets.close() }, again) }
+        is Good -> content(answer.value)
+    }
+}
 
-private val ChannelDetail?.changed: ChannelEdit get() = this?.edit ?: ChannelEdit()
+private val ChannelDetail.changed: ChannelEdit get() = edit ?: ChannelEdit()
 
-/** A name, typed with the box's keyboard or said. [came]: what it was called before anybody changed it, when that is something else. */
+/**
+ * A name, typed with the box's keyboard or said. [came]: what it was called before anybody changed it, when that is something else. [sending]: the name stays here until the server has taken it, which
+ * is when whoever got it in [onDone] closes the sheet.
+ */
 @Composable
-internal fun NameEntry(title: String, before: String, came: String, /** The keyboard is there at once, but where somebody may have come to have its own name back. */ opens: Boolean = came.isEmpty(), onDone: (String) -> Unit) {
+internal fun NameEntry(
+    title: String, before: String, came: String, sending: Sending, /** The keyboard is there at once, but where somebody may have come to have its own name back. */ opens: Boolean = came.isEmpty(), onDone: (String) -> Unit,
+) {
     var name by remember { mutableStateOf(before) }
     val context = LocalContext.current
     val ear = remember { earOf(context) }
     var listens by remember { mutableStateOf(false) }
     var no by remember { mutableStateOf("") }
     fun done(it: String) {
-        if (it.isNotBlank() && it.trim() != before) onDone(it.trim())
+        when {
+            it.isBlank() -> sending.no = "Type a name first."
+            it.trim() == before -> sending.no = "That is the current name."
+            else -> onDone(it.trim())
+        }
     }
     LaunchedEffect(listens) {
         if (!listens) ear?.stop() else ear?.listen({ no = "Say the name" }, {}, { words, last ->
@@ -92,20 +117,21 @@ internal fun NameEntry(title: String, before: String, came: String, /** The keyb
         if (no.isNotEmpty()) Words(no, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
         if (came.isNotEmpty()) ListRow(ORIGINAL, { onDone("") }, Modifier.focusName("came"), came, icon = Icon.RESTART)
         ListRow("Save", { done(name) }, Modifier.focusName("save"), if (name.isBlank() || name.trim() == before) "" else name.trim(), icon = Icon.CHECK)
+        Sent(sending)
         if (ear != null) ListRow("Speak the name", { listens = !listens }, Modifier.focusName("say"), icon = Icon.MICROPHONE)
     }
 }
 
 @Composable
-internal fun RenameSheet(at: Where, c: ChannelRow) {
-    val d = rememberDetail(at, c) ?: return SideSheet("Rename", c.name) { Waiting() }
-    NameEntry("Rename", c.name, d.was?.name?.takeIf { it != c.name || d.changed.name.isNotEmpty() }.orEmpty()) { name -> at.closing { Changes(at).rename(c, d.changed, name) } }
+internal fun RenameSheet(at: Where, c: ChannelRow) = WithDetail(at, c, "Rename") { d ->
+    val sending = rememberSending(at.tv)
+    NameEntry("Rename", c.name, d.was?.name?.takeIf { it != c.name || d.changed.name.isNotEmpty() }.orEmpty(), sending) { name -> Changes(at).rename(c, d.changed, name, sending) { at.tv.sheets.clear() } }
 }
 
 /** Digits straight from the remote, or from the pad for one that has none. Whose a number is already is said before it is taken. */
 @Composable
-internal fun NumberSheet(at: Where, c: ChannelRow) {
-    val d = rememberDetail(at, c)
+internal fun NumberSheet(at: Where, c: ChannelRow) = WithDetail(at, c, "Channel number") { d ->
+    val sending = rememberSending(at.tv)
     var typed by remember { mutableStateOf("") }
     val n = typed.toIntOrNull() ?: 0
     val whose by produceState<Card?>(null, n) {
@@ -115,14 +141,18 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
         value = at.room.hub.client.numbers("$n").orNull()?.firstOrNull { it.number == n && it.key != c.key }
     }
     fun digit(it: Char) {
+        sending.no = ""
         if (typed.length < 5) typed = (typed + it).trimStart('0')
     }
     // Whoever types with the remote has only OK left to press.
     val memory = LocalFocusMemory.current
     var byKeys by remember { mutableStateOf(false) }
     LaunchedEffect(byKeys) { if (byKeys) memory?.go("digit/>") }
-    fun save() {
-        if (n > 0) at.closing { Changes(at).number(c, d.changed, n) }
+    fun save(number: Int) = Changes(at).number(c, d.changed, number, sending) { at.tv.sheets.clear() }
+    fun save() = when {
+        n <= 0 -> sending.no = "Type a number first."
+        n == c.number -> sending.no = "That is the current number."
+        else -> save(n)
     }
     SideSheet("Channel number", if (c.number > 0) "${c.name} is channel ${c.number}" else "${c.name} has no number") {
         Column(Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
@@ -159,35 +189,29 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
                 }
             }
         }
-        val came = d?.was?.number ?: 0
-        if (d != null && d.changed.number > 0) ListRow(ORIGINAL, { at.closing { Changes(at).number(c, d.changed, 0) } }, Modifier.focusName("came"), if (came > 0) "$came" else "", icon = Icon.RESTART)
+        Sent(sending)
+        val came = d.was?.number ?: 0
+        if (d.changed.number > 0) ListRow(ORIGINAL, { save(0) }, Modifier.focusName("came"), if (came > 0) "$came" else "", icon = Icon.RESTART)
     }
 }
 
 /** A wall of what the house has under that name, and under any other that is looked for. The one in focus is named above, so that nobody chooses by a small picture alone. */
 @Composable
-internal fun LogoSheet(at: Where, c: ChannelRow) {
-    val d = rememberDetail(at, c)
+internal fun LogoSheet(at: Where, c: ChannelRow) = WithDetail(at, c, "Logo") { d ->
     var words by remember { mutableStateOf(c.name) }
     var text by remember { mutableStateOf("") }
     var on by remember { mutableStateOf("") }
-    var why by remember { mutableStateOf("") }
-    val found by produceState<List<Card>?>(null, words) {
-        when (val it = at.room.hub.client.findChannels(words)) {
-            // One logo is many channels': a wall of the same picture helps nobody.
-            is Good -> value = it.value.filter { x -> x.logo.isNotEmpty() && x.key != c.key }.distinctBy { x -> x.logo }
-            is Failed -> why = it.say
-        }
-    }
+    val (answer, again) = rememberRead(words) { at.room.hub.client.findChannels(words) }
     fun take(logo: String) = at.closing { Changes(at).logo(c, d.changed, logo) }
     SideSheet("Logo", on.ifEmpty { c.name }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = look.space.s12, vertical = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
-            Choice("now", ORIGINAL, begins = true, onFocus = { on = ORIGINAL }, onPress = { take("") }) { Plate(d?.was?.name ?: c.name, d?.was?.logo ?: c.logo, d?.was?.plate ?: c.plate, c.hue, LOGO) }
+            Choice("now", ORIGINAL, begins = true, onFocus = { on = ORIGINAL }, onPress = { take("") }) { Plate(d.was?.name ?: c.name, d.was?.logo ?: c.logo, d.was?.plate ?: c.plate, c.hue, LOGO) }
             Choice("none", "No logo", onFocus = { on = "No logo, shows the name" }, onPress = { take("none") }) { Plate(c.name, "", "", c.hue, LOGO) }
         }
         Entry(text, { text = it }, { text = it; words = it.ifBlank { c.name } }, Modifier.focusName("words").padding(vertical = look.space.s8), hint = "Search other channels", icon = Icon.SEARCH)
-        if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
-        val all = found ?: return@SideSheet Waiting()
+        if (answer is Failed) return@SideSheet Unavailable(answer.say, { at.tv.sheets.close() }, again)
+        // One logo is many channels': a wall of the same picture helps nobody.
+        val all = (answer as? Good)?.value?.filter { x -> x.logo.isNotEmpty() && x.key != c.key }?.distinctBy { x -> x.logo } ?: return@SideSheet Waiting()
         if (all.isEmpty()) Words("No logos found for $words.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 2)
         for (line in all.chunked(4)) Row(Modifier.fillMaxWidth().padding(horizontal = look.space.s12, vertical = look.space.s4), Arrangement.spacedBy(look.space.s12)) {
             for (x in line) Choice("logo/${x.key}", x.title, onFocus = { on = x.title }, onPress = { take(x.key) }) { Plate(x.title, x.logo, x.plate, x.hue, LOGO) }
@@ -241,9 +265,8 @@ internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<P
 }
 
 @Composable
-internal fun ShiftSheet(at: Where, c: ChannelRow) {
-    val d = rememberDetail(at, c)
-    ShiftDial(c.name, c.name, d.changed.shift, d?.schedule?.map(::programOf), at.room.words, at.room.clock.now()) { to -> if (to != d.changed.shift) at.closing { Changes(at).shift(c, d.changed, to) } else at.tv.sheets.close() }
+internal fun ShiftSheet(at: Where, c: ChannelRow) = WithDetail(at, c, Menus.SHIFT_TIMES) { d ->
+    ShiftDial(c.name, c.name, d.changed.shift, d.schedule.map(::programOf), at.room.words, at.room.clock.now()) { to -> if (to != d.changed.shift) at.closing { Changes(at).shift(c, d.changed, to) } else at.tv.sheets.close() }
 }
 
 /** Its own lock is not what keeps it closed. */
@@ -252,6 +275,6 @@ internal fun LockedBySheet(at: Where, c: ChannelRow, by: List<String>) {
     val groups = at.room.scopes.filter { it.name in by }
     QuestionSheet(
         "${c.name} is locked by a group", "${by.joinToString(" and ")} ${if (by.size == 1) "is" else "are"} locked, and so is every channel in ${if (by.size == 1) "it" else "them"}.",
-        groups.take(2).map { g -> Answer("Unlock ${g.name}") { at.closing { Changes(at).lockGroup(g.id, g.name, on = false) } } } + Answer("Cancel") { at.tv.sheets.close("locked-by") },
+        groups.take(2).map { g -> Answer("Unlock ${g.name} for everyone") { at.closing { Changes(at).lockGroup(g.id, g.name, on = false) } } } + Answer("Cancel") { at.tv.sheets.close("locked-by") },
     )
 }

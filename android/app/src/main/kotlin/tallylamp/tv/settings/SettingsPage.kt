@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tallylamp.tv.kit.each
+import tallylamp.core.guide.logosRequired
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.Accent
 import tallylamp.core.settings.All
@@ -318,8 +319,10 @@ private fun <T : Any> ScreenLine(of: Setting<T>, s: Settings, desk: Desk) {
     val switch = of.kind as? Kind.Switch
     if (switch != null) {
         @Suppress("UNCHECKED_CAST") val it = of as Setting<Boolean>
-        val on = s[it]
-        Row2(it.label, { if (on) tv.settings.choose(it, false) else turnsOn(tv, it) }, Modifier.focusName(it.id), onHold = hold, on = on)
+        // One that is required stands on, whatever was chosen, and says why when it is pressed.
+        val required = it == All.Guide.logos && logosRequired(s)
+        val on = required || s[it]
+        Row2(it.label, { if (required) tv.notices.say(it.about) else if (on) tv.settings.choose(it, false) else turnsOn(tv, it) }, Modifier.focusName(it.id), onHold = hold, on = on)
     } else {
         val end = if (of.id == All.ThisTv.channel.id) nameOf(tv, s[All.ThisTv.channel]) else of.valueIn(s)
         Row2(of.label, { opens(of, desk) }, Modifier.focusName(of.id), onHold = hold, end = end)

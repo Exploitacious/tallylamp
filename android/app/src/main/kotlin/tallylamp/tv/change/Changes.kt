@@ -1,5 +1,6 @@
 package tallylamp.tv.change
 
+import tallylamp.tv.kit.Sending
 import kotlinx.coroutines.launch
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.OWN_LIST
@@ -37,31 +38,41 @@ internal class Changes(private val at: Where) {
         at.room.scope.launch { what() }
     }
 
-    /** [back]: how it was, for Undo; null where nothing can bring that back. */
-    private fun <T> ask(what: suspend () -> Answer<T>, back: (suspend () -> Answer<*>)?, done: () -> Unit = {}, words: (T) -> String) = does {
-        when (val it = what()) {
-            is Good -> {
-                told()
-                done()
-                val say = words(it.value)
-                if (back == null) at.tv.notices.say(say, Notices.Kind.GOOD) else at.tv.notices.undo(say, back = {
-                    does {
-                        (back() as? Failed)?.let(::warn)
-                        hub.stale() // what is one person's alone, such as hiding, the house tells only their other screens
-                    }
-                }, gone = {})
+    /**
+     * [back]: how it was, for Undo; null where nothing can bring that back. [done]: what happens once the house has said yes, such as closing the sheet. [form]: what somebody typed, which stays in its
+     * form until then, and a no is said there.
+     */
+    private fun <T> ask(what: suspend () -> Answer<T>, back: (suspend () -> Answer<*>)?, done: () -> Unit = {}, form: Sending? = null, words: (T) -> String) {
+        fun came(value: T) {
+            told()
+            done()
+            val say = words(value)
+            if (back == null) at.tv.notices.say(say, Notices.Kind.GOOD) else at.tv.notices.undo(say, back = {
+                does {
+                    (back() as? Failed)?.let(::warn)
+                    hub.stale() // what is one person's alone, such as hiding, the house tells only their other screens
+                }
+            }, gone = {})
+        }
+        if (form != null) return form.send(what, ::came)
+        does {
+            when (val it = what()) {
+                is Good -> came(it.value)
+                is Failed -> warn(it)
             }
-            is Failed -> warn(it)
         }
     }
 
     // ---- one channel ----
 
-    fun channel(c: ChannelRow, set: ChannelChange, back: ChannelChange, words: String) =
-        ask({ client.changeChannel(c.key, set) }, { client.changeChannel(c.key, back) }) { r -> listOf(words, r.say).filter { it.isNotEmpty() }.joinToString(" ") }
+    fun channel(c: ChannelRow, set: ChannelChange, back: ChannelChange, words: String, done: () -> Unit = {}, form: Sending? = null) =
+        ask({ client.changeChannel(c.key, set) }, { client.changeChannel(c.key, back) }, done, form) { r -> listOf(words, r.say).filter { it.isNotEmpty() }.joinToString(" ") }
 
-    fun rename(c: ChannelRow, was: ChannelEdit, name: String) = channel(c, ChannelChange(name = name), ChannelChange(name = was.name), if (name.isEmpty()) "${c.name} has its original name again." else "Renamed ${c.name} to $name.")
-    fun number(c: ChannelRow, was: ChannelEdit, n: Int) = channel(c, ChannelChange(number = n), ChannelChange(number = was.number), if (n == 0) "${c.name} has its original number again." else "${c.name} is now channel $n.")
+    fun rename(c: ChannelRow, was: ChannelEdit, name: String, form: Sending, done: () -> Unit) =
+        channel(c, ChannelChange(name = name), ChannelChange(name = was.name), if (name.isEmpty()) "${c.name} has its original name again." else "Renamed ${c.name} to $name.", done, form)
+
+    fun number(c: ChannelRow, was: ChannelEdit, n: Int, form: Sending, done: () -> Unit) =
+        channel(c, ChannelChange(number = n), ChannelChange(number = was.number), if (n == 0) "${c.name} has its original number again." else "${c.name} is now channel $n.", done, form)
     fun logo(c: ChannelRow, was: ChannelEdit, logo: String) = ask(
         { client.changeChannel(c.key, ChannelChange(logo = logo)) },
         // A picture that somebody had put there from an address is gone with the change: only its address would bring it back.
@@ -77,17 +88,19 @@ internal class Changes(private val at: Where) {
             val by = d?.lockedBy.orEmpty()
             if (!on && d?.edit?.locked != true && by.isNotEmpty()) return@does at.sheet("locked-by") { LockedBySheet(at, c, by) }
             ask({ client.changeChannel(c.key, ChannelChange(locked = on)) }, { client.changeChannel(c.key, ChannelChange(locked = !on)) }) {
-                if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked by the ${by.first()} group." else "${c.name} is unlocked."
+                if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked by the ${by.first()} group." else "${c.name} is unlocked for everyone."
             }
         }
     }
 
     // ---- a group ----
 
-    fun renameGroup(g: Scope, name: String) = ask({ client.saveGroup(g.id, GroupChange(name = name)) }, { client.saveGroup(g.id, GroupChange(name = if (g.was.isEmpty() && g.kind != "house") "" else g.name)) }) { if (name.isEmpty()) "${g.name} has its original name again." else "Renamed ${g.name} to $name." }
+    fun renameGroup(g: Scope, name: String, form: Sending, done: () -> Unit) = ask(
+        { client.saveGroup(g.id, GroupChange(name = name)) }, { client.saveGroup(g.id, GroupChange(name = if (g.was.isEmpty() && g.kind != "house") "" else g.name)) }, done, form,
+    ) { if (name.isEmpty()) "${g.name} has its original name again." else "Renamed ${g.name} to $name." }
 
     fun lockGroup(id: String, name: String, on: Boolean) = needsPin(at.tv, !on) {
-        ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }) { if (on) "Locked $name and everything in it." else "Unlocked $name." }
+        ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }) { if (on) "Locked $name and everything in it." else "Unlocked $name for everyone." }
     }
 
     /** Everything in it by the same, whatever each was moved by before; Undo gives each its own back. */
@@ -118,9 +131,9 @@ internal class Changes(private val at: Where) {
         return last
     }
 
-    fun newGroup(name: String, keys: List<String>, forAll: Boolean) {
-        if (!forAll) return at.deeds.newList(name, keys)
-        ask({ client.addGroup(name, keys) }, null) { "Created $name for the household." }
+    fun newGroup(name: String, keys: List<String>, forAll: Boolean, form: Sending, done: () -> Unit) {
+        if (!forAll) return at.deeds.newList(name, keys, form) { done() }
+        ask({ client.addGroup(name, keys) }, null, done, form) { "Created $name for the household." }
     }
 
     fun removeGroup(g: Scope) = does {

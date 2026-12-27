@@ -1,5 +1,8 @@
 package tallylamp.tv.recordings
 
+import tallylamp.tv.settings.Unavailable
+import androidx.compose.runtime.mutableIntStateOf
+import tallylamp.core.house.Failed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -279,17 +282,28 @@ fun ChannelPicker(at: String, onChoose: (Card) -> Unit) {
     var words by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<List<Card>?>(null) }
     val all = remember { hub.lineup.value?.let { l -> generateSequence(l.first()) { l.beside(it.key, 1) }.take(l.size).toList() }.orEmpty() }
-    LaunchedEffect(words) {
+    // A search that was refused is no search that found nothing.
+    var no by remember { mutableStateOf("") }
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(words, again) {
+        no = ""
         if (words.isBlank()) return@LaunchedEffect Unit.also { found = null }
         delay(250)
-        found = (hub.client.search(words) as? Good)?.value?.groups?.firstOrNull { it.id == "channels" }?.cards.orEmpty()
+        when (val a = hub.client.search(words)) {
+            is Good -> found = a.value.groups.firstOrNull { it.id == "channels" }?.cards.orEmpty()
+            is Failed -> {
+                found = null
+                no = a.say
+            }
+        }
     }
-    val list = found ?: all
+    val list = if (no.isNotEmpty()) emptyList() else found ?: all
     // It opens where the channel is, with a few before it, and takes in the rest as somebody goes there: a sheet of four hundred rows would be slow to open.
     val here = list.indexOfFirst { it.key == at }.coerceAtLeast(0)
     SideSheet("Channel") {
         Entry(words, { words = it }, { words = it }, Modifier.padding(bottom = look.space.s4).focusName("channel/words"), "Search channels", Icon.SEARCH)
-        if (list.isEmpty()) Words(if (found != null) "No channel matches that name." else "Type or say a channel name.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)
+        if (no.isNotEmpty()) Unavailable(no) { again++ }
+        else if (list.isEmpty()) Words(if (found != null) "No channel matches that name." else "Type or say a channel name.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(400.dp), androidx.compose.foundation.lazy.rememberLazyListState((here - 2).coerceAtLeast(0))) {
             each(list, { it.key }) { i, c ->
                 ListRow(c.title, { onChoose(c) }, Modifier.focusName("channel/${c.key}", begins = i == here), c.on?.title.orEmpty(), chosen = c.key == at, end = if (c.number > 0) "${c.number}" else "", before = { Plate(c.title, c.logo, c.plate, c.hue, 44.dp) })
@@ -305,15 +319,25 @@ internal fun FindShow() {
     val hub = tv.hub.value ?: return
     var words by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<SeriesFind?>(null) }
-    LaunchedEffect(words) {
+    var no by remember { mutableStateOf("") }
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(words, again) {
+        no = ""
         if (words.trim().length < 2) return@LaunchedEffect
         delay(300)
-        (hub.client.findSeries(words.trim()) as? Good)?.let { found = it.value }
+        when (val a = hub.client.findSeries(words.trim())) {
+            is Good -> found = a.value
+            is Failed -> {
+                found = null
+                no = a.say
+            }
+        }
     }
     fun on(title: String, c: Card, at: String = "", names: List<String> = emptyList()) = tv.sheets.show(PICK) { RuleSheet(0, SeriesRule(c.key, title, at = at, names = names), c) }
     val now = System.currentTimeMillis() / 1000
     SideSheet("Record a series", "Choose a show and which episodes to record. You can enter a show even if it isn\u2019t in today\u2019s guide.") {
         Entry(words, { words = it }, { words = it }, Modifier.padding(vertical = look.space.s4).focusName("find/words", begins = true), "Show title", Icon.SEARCH)
+        if (no.isNotEmpty()) Unavailable(no) { again++ }
         val f = found?.takeIf { words.trim().length >= 2 }
         f?.shows?.forEachIndexed { i, s ->
             ListRow(

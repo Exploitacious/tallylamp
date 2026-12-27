@@ -71,7 +71,7 @@ private fun UpdateQuestion(s: Updates.State, updates: Updates, later: (() -> Uni
         Updates.State.None -> QuestionSheet("You have the newest version", "Version ${BuildConfig.VERSION_NAME}.", listOf(Answer("OK") { later?.invoke() }))
         is Updates.State.Offered -> QuestionSheet(
             if (s.must) "Update required" else "Update available",
-            "Version ${s.app.versionName}, ${size(s.app)}, from your server. Android asks once before installing, and your settings are kept.",
+            "Version ${s.app.versionName}, ${size(s.app)}, from your server. Android may ask for permission and will ask you to confirm the installation. Your settings are kept.",
             answers(Answer("Update", primary = true, onPress = updates::start)),
         )
         is Updates.State.Fetching -> QuestionSheet("Downloading version ${s.app.versionName}", answers = answers()) {

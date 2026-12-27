@@ -45,6 +45,9 @@ import tallylamp.tv.look.WithLook
 
 /** What every page relies on, with the keys of a remote: focus is always somewhere, comes back to where it was, and a hold is not a press. */
 class KitOnTvTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val runner = InstrumentationRegistry.getInstrumentation()
     private val window = runner.startActivitySync(Intent(runner.targetContext, GalleryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as GalleryActivity
 

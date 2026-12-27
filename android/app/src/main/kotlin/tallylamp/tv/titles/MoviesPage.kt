@@ -20,6 +20,8 @@ import tallylamp.tv.kit.each
 import tallylamp.core.browse.Filters
 import tallylamp.core.browse.Kind
 import tallylamp.core.browse.Narrow
+import tallylamp.core.browse.NoShelves
+import tallylamp.core.browse.noShelves
 import tallylamp.core.browse.Settle
 import tallylamp.core.pages.Page
 import tallylamp.core.wire.Row
@@ -105,14 +107,28 @@ internal fun Landing(kind: Kind) {
                 contentPadding = PaddingValues(horizontal = look.space.gutterX, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(look.space.s8),
             ) { each(ways, { it.id }) { i, w -> Button(w.label, { tv.open(w.to) }, Modifier.focusName("way/${w.id}", begins = i == 0), icon = w.icon) } }
         }
+        // No shelf is not no titles: that there are none is said only once the server has said how many there are, and that is none.
         val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
-            val loading = hub.boot.collectAsState().value?.catalog?.state == "loading"
-            Empty(
-                "No ${kind.label.lowercase()} yet",
-                if (loading) "Still loading from your provider. Titles appear here as they arrive." else "Your provider has nothing in your languages. Other languages may have more.",
-                icon = if (kind == Kind.FILMS) Icon.MOVIES else Icon.SHOWS,
-                answer = Answer("Show all languages") { tv.open(Page.Wall(kind.id, Filters(mapOf("lang" to "any")))) },
-            )
+            val boot = hub.boot.collectAsState().value
+            val loading = boot?.catalog?.state == "loading"
+            val no_ = wall.no
+            val says = noShelves(total)
+            val name = kind.label.lowercase()
+            val icon = if (kind == Kind.FILMS) Icon.MOVIES else Icon.SHOWS
+            when {
+                !loading && says == NoShelves.RECOMMENDED -> Empty("No recommendations yet", "Open Everything to see all available $name.", icon = icon, answer = Answer("Open Everything") { tv.open(Page.Wall(kind.id)) })
+                !loading && says == NoShelves.WAIT && no_ != null -> Trouble(no_.say, listOf(Answer("Try again", icon = Icon.REFRESH) { wall.again() }), title = "${kind.label} didn't load")
+                !loading && says == NoShelves.WAIT -> {
+                    Holder()
+                    Waiting()
+                }
+                else -> Empty(
+                    "No $name yet",
+                    if (loading) "Still loading from your provider. Titles appear here as they arrive."
+                    else if (boot?.profile?.kind == "kid") "There are none for this profile yet." else "Your provider has nothing in your languages. Other languages may have more.",
+                    icon = icon, answer = Answer("Show all languages") { tv.open(Page.Wall(kind.id, Filters(mapOf("lang" to "any")))) },
+                )
+            }
         }) else emptyList()
         Stack(page, listOf(doors) + stackOf(rows, head, begins = false) + none) { CardHead(head, kind.label, total?.let { Say.many(it, kind.one) }.orEmpty()) }
         HoldHint()

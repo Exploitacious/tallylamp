@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,7 +58,10 @@ import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.kit.NothingHere
+import tallylamp.tv.kit.SheetWaiting
 import tallylamp.tv.settings.BUTTONS_NAME
+import tallylamp.tv.settings.Unavailable
 
 /** The sheets at the right of the running picture. What is chosen in them holds at once, and where trying makes sense they stay open for it. */
 internal enum class WatchSheet { ABOUT, BUTTON, BUTTONS, EPISODES, SUBTITLES, SOUND, DELAY, SPEED, PICTURE, VERSIONS, SLEEP, SCREENS }
@@ -306,7 +310,7 @@ private fun ScreensSheet(s: TunerState) {
     val here = s.card
     val there = all.orEmpty().filter { it.online }
     SideSheet("Devices", if (all != null && there.isEmpty()) "No other devices are online." else "") {
-        if (all == null) return@SideSheet if (trouble.isEmpty()) Waiting() else Words(trouble, color = look.tones.ink2, lines = 3)
+        if (all == null) return@SideSheet if (trouble.isEmpty()) SheetWaiting { tv.sheets.close() } else NothingHere(trouble) { tv.sheets.close() }
         val play = there.filter { it.playing != null }
         if (play.isNotEmpty()) {
             MenuPart("Play here")
@@ -317,6 +321,8 @@ private fun ScreensSheet(s: TunerState) {
             there.forEachIndexed { i, x -> ListRow(x.name, { scope.launch { sendTo(tv, x, s, here) } }, Modifier.focusName("to/${x.id}", begins = i == 0 && play.isEmpty()), x.playing?.let { "Playing ${it.title}" }.orEmpty(), icon = iconOf(x.kind)) }
         }
         val away = all.orEmpty().filter { !it.online }
+        // No device to choose, only the sentence that says so.
+        if (play.isEmpty() && away.isEmpty() && (here == null || there.isEmpty())) ListRow("Close", { tv.sheets.close() }, Modifier.focusName("ok", begins = true))
         if (away.isNotEmpty()) {
             MenuPart("Offline devices")
             for (x in away) ListRow(x.name, { tv.notices.say("Open Tallylamp on ${x.name} first") }, Modifier.focusName("away/${x.id}", begins = there.isEmpty() && x == away.first()), icon = iconOf(x.kind))
@@ -368,7 +374,9 @@ private suspend fun bringHere(tv: Tv, x: Screen) {
 private fun ButtonSheet(s: TunerState) {
     val tv = LocalTv.current
     val desk = tv.watch
-    val b = desk.buttons(s).getOrNull(desk.over.at()) ?: return
+    val b = desk.buttons(s).getOrNull(desk.over.at())
+    // Its button has gone from under it: a sheet with nothing in it would hold the keys and show nothing.
+    if (b == null) return LaunchedEffect(Unit) { tv.sheets.close("watch/${WatchSheet.BUTTON.name}") }
     val settings by tv.settings.state.collectAsState()
     SideSheet(b.label, "Player controls") {
         ListRow("Move button", {
@@ -410,14 +418,16 @@ private fun EpisodesSheet(s: TunerState) {
     val show = key.substringBefore('/')
     var page by remember { mutableStateOf<TitlePage?>(null) }
     var trouble by remember { mutableStateOf("") }
-    LaunchedEffect(show) {
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(show, again) {
+        trouble = ""
         when (val it = hub.client.title(show)) {
             is Good -> page = it.value
             is Failed -> trouble = it.say
         }
     }
     val at = page
-    if (at == null) return SideSheet("Episodes", trouble) { if (trouble.isEmpty()) Waiting() else ListRow("Close", { tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
+    if (at == null) return SideSheet("Episodes") { if (trouble.isEmpty()) SheetWaiting { tv.sheets.close() } else Unavailable(trouble, { tv.sheets.close() }) { again++ } }
     val seasons = at.seasons.sortedBy { x -> if (x.number == 0) Int.MAX_VALUE else x.number }
     val now = key.split('/').getOrNull(1)?.toIntOrNull()
     var open by remember { mutableStateOf(now ?: seasons.firstOrNull()?.number ?: 1) }

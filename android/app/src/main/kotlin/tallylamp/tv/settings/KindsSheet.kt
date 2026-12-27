@@ -12,14 +12,13 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.house.orNull
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
-import tallylamp.tv.kit.Waiting
+import tallylamp.tv.kit.SheetWaiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -34,7 +33,11 @@ internal fun KindsSheet(shelf: String) {
     var again by remember { mutableIntStateOf(0) }
     LaunchedEffect(again) {
         why = ""
-        val off = hub.client.hiddenThings().orNull()?.groups.orEmpty().filter { it.key.startsWith("$shelf:") }
+        // Without the list of what is off, everything would stand there as on.
+        val off = when (val it = hub.client.hiddenThings()) {
+            is Good -> it.value.groups.filter { g -> g.key.startsWith("$shelf:") }
+            is Failed -> return@LaunchedEffect run { why = it.say }
+        }
         when (val it = hub.client.browse(shelf, limit = 1)) {
             is Good -> all = (it.value.genres.map { g -> Triple("$shelf:${g.id}", g.name, true) }.filter { g -> off.none { o -> o.key == g.first } } + off.map { o -> Triple(o.key, o.name, false) }).sortedBy { g -> g.second.lowercase() }
             is Failed -> why = it.say
@@ -54,8 +57,8 @@ internal fun KindsSheet(shelf: String) {
         }
     }
     SideSheet(if (shelf == "films") MOVIE_GENRES else SHOW_GENRES, "Genres you turn off are hidden from your browse lists.") {
-        if (why.isNotEmpty()) return@SideSheet Unavailable(why) { again++ }
-        val it = all ?: return@SideSheet Waiting()
+        if (why.isNotEmpty()) return@SideSheet Unavailable(why, { tv.sheets.close() }) { again++ }
+        val it = all ?: return@SideSheet SheetWaiting { tv.sheets.close() }
         ListRow("Show all", { set(it.filter { k -> !k.third }.map { k -> k.first }, true) }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
         ListRow("Hide all", { set(it.filter { k -> k.third }.map { k -> k.first }, false) }, Modifier.focusName("none"), icon = Icon.CLOSE)
         for ((key, name, on) in it) SwitchRow(name, on, { set(listOf(key), it) }, Modifier.focusName(key))

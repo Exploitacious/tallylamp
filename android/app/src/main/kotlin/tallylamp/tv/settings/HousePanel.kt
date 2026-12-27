@@ -1,5 +1,6 @@
 package tallylamp.tv.settings
 
+import tallylamp.tv.kit.SheetWaiting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -191,8 +192,8 @@ private fun WhoHadIt() {
     }
     SideSheet(ACTIVITY_LOG, "The last 30 days") {
         when (val l = log) {
-            null -> Waiting()
-            is Failed -> Unavailable(l.say) { again++ }
+            null -> SheetWaiting { tv.sheets.close() }
+            is Failed -> Unavailable(l.say, { tv.sheets.close() }) { again++ }
             is Good -> {
                 if (l.value.entries.isEmpty()) NothingHere("No activity yet.") { tv.sheets.close() }
                 l.value.entries.take(60).forEachIndexed { i, e ->
@@ -227,7 +228,16 @@ private fun ScreenSheet(of: Screen) {
     }
     SideSheet(it.name, it.playing?.let { p -> "Watching ${p.title}" }.orEmpty()) {
         SwitchRow(FIRST, it.first, { on -> val was = it.first; edit(ScreenEdit(first = on), it.copy(first = on)) { s -> s.copy(first = was) } }, Modifier.focusName("screen/first", begins = true), FIRST_SAYS)
-        ListRow("Rename", { typeName(tv, "Device name", it.name, "Kitchen iPad") { n -> val was = it.name; edit(ScreenEdit(name = n), it.copy(name = n)) { s -> s.copy(name = was) } } }, Modifier.focusName("screen/name"), icon = Icon.EDIT)
+        ListRow("Rename", {
+            typeName(tv, "Device name", it.name, "Kitchen iPad") { name, sending ->
+                sending.send({ hub.client.editScreen(of.id, ScreenEdit(name = name)) }) { _ ->
+                    it = it.copy(name = name)
+                    tv.sheets.close("name")
+                    hub.did("screens")
+                    if (of.`this`) hub.greet()
+                }
+            }
+        }, Modifier.focusName("screen/name"), icon = Icon.EDIT)
         ListRow("Sign out on a phone", { tv.sheets.show("phone") { OnPhone("Devices and sign-in", "settings/screens") } }, Modifier.focusName("screen/out"), "Scan to open Devices and sign-in.", icon = Icon.SIGN_OUT)
     }
 }

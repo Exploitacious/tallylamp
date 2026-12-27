@@ -1,5 +1,6 @@
 package tallylamp.tv.guide
 
+import tallylamp.tv.kit.rememberSending
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,7 +84,10 @@ fun GuidesSheet(at: Where) {
             Modifier.focusName("refresh", begins = true), icon = Icon.REFRESH,
         )
         val sources = all?.sources.orEmpty()
-        if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
+        if (why.isNotEmpty()) {
+            Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
+            ListRow("Try again", { scope.launch { why = ""; read() } }, Modifier.focusName("again"), icon = Icon.REFRESH)
+        }
         if (sources.isNotEmpty()) MenuPart("Extra guides")
         for (s in sources) ListRow(
             s.name, { scope.launch { came(client.saveGuide(s.id, GuideRequest(on = !s.on))) } }, Modifier.focusName("guide/${s.id}"),
@@ -110,7 +114,18 @@ private fun GuideSourceSheet(at: Where, s: GuideSource, came: (Answer<Guides>) -
         at.tv.sheets.close("guide")
         at.room.scope.launch { came(what()) }
     }
-    ListRow("Rename", { at.sheet("name") { NameEntry("Rename this guide", s.name, "") { name -> at.tv.sheets.close("name"); does { client.saveGuide(s.id, GuideRequest(name = name)) } } } }, Modifier.focusName("name", begins = true), icon = Icon.EDIT)
+    ListRow("Rename", {
+        at.sheet("name") {
+            val sending = rememberSending(at.tv)
+            NameEntry("Rename this guide", s.name, "", sending) { name ->
+                sending.send({ client.saveGuide(s.id, GuideRequest(name = name)) }) {
+                    came(Good(it))
+                    at.tv.sheets.close("name")
+                    at.tv.sheets.close("guide")
+                }
+            }
+        }
+    }, Modifier.focusName("name", begins = true), icon = Icon.EDIT)
     ListRow("Refresh now", { does { client.checkGuide(s.id) } }, Modifier.focusName("check"), icon = Icon.REFRESH)
     ListRow("Remove it", { at.tv.sheets.close("guide"); remove() }, Modifier.focusName("remove"), if (s.channels == 0) "Not used by any channel" else "${Say.many(s.channels, "channel")} will use the provider's guide again", icon = Icon.TRASH, subLines = 2)
 }

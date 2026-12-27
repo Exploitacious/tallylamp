@@ -92,7 +92,9 @@ class MenusTest {
             Menus.channel(ChannelNow(false), May()).map { it.does },
         )
         assertEquals("where a list is sorted by hand", 1, Menus.channel(ChannelNow(false, moves = true), May()).count { it.does == Do.MOVE })
-        assertEquals("Remove lock", Menus.channel(ChannelNow(false, locked = true), May()).single { it.does == Do.LOCK }.label)
+        // A lock is the household's, so the line says whom it is about before it is pressed.
+        assertEquals("Remove lock for everyone", Menus.channel(ChannelNow(false, locked = true), May()).single { it.does == Do.LOCK }.label)
+        assertEquals("Applies to everyone. Shared TVs ask for an adult's PIN.", Menus.channel(ChannelNow(false), May()).single { it.does == Do.LOCK }.note)
         assertTrue("a child leaves the guides of the house alone", Menus.channel(ChannelNow(false), May(record = false, grown = false)).none { it.does in setOf(Do.LISTINGS, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK) })
         assertEquals(listOf("Remove from favorites", "Reset start screen to Home", "Show channel"), Menus.channel(ChannelNow(favorite = true, starts = true, hidden = true), May()).filter { it.on }.map { it.label })
     }

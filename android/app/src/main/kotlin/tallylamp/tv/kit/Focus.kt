@@ -1,5 +1,6 @@
 package tallylamp.tv.kit
 
+import android.os.SystemClock
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,14 +24,45 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 
 /**
  * Which thing of a page has focus, by a name of its own, so that it has it again when somebody comes back to the page, also after the page was away and is drawn anew. There is one for
  * each page and each sheet ([FocusArea]); things say their name with [Modifier.focusName].
+ *
+ * The rule of the frame for what goes away with the ring on it, on every page and in every sheet: the ring goes back to what it came from, and where that is what went, to the nearest thing
+ * that stays. A page or a row that knows better says so ([instead]).
  */
 @Stable
 class FocusMemory(private val saved: MutableState<String?>) {
-    private class Thing(val requester: FocusRequester, val begins: Boolean)
+    private class Thing(val requester: FocusRequester, val begins: Boolean, var at: Rect? = null, var lies: LayoutCoordinates? = null)
+
+    /** Where what had focus stood, kept after it is gone. */
+    private var spot: Rect? = null
+
+    /** What had the ring was taken away: its name and where it stood, until the ring has been put somewhere by that. */
+    class Gone(val name: String, val at: Rect?, val requester: FocusRequester? = null, /** What stood beside it: where all of that is gone too, this is another view and not a gap in one. */ val beside: Set<String> = emptySet())
+    internal var lost by mutableStateOf<Gone?>(null)
+        private set
+
+    /**
+     * The one that had focus before the last move, where it was off the screen already as the ring left it. Android moves the focus of something that is taken away to whatever stands first, and does so
+     * before anybody is told that it is gone. One that somebody moved away from is still there at that moment, and may be scrolled away later without this being its business.
+     */
+    private var before: Gone? = null
+
+    /** When this area came to show something else than before, such as a wall with other filters: what goes then is no gap, and the new view begins where it begins. */
+    private var changed = 0L
+
+    internal fun anew() {
+        changed = SystemClock.uptimeMillis()
+        lost = null
+        before = null
+        spot = null
+    }
 
     private val here = LinkedHashMap<String, Thing>()
 
@@ -70,13 +102,39 @@ class FocusMemory(private val saved: MutableState<String?>) {
 
     /** Unless something else has taken the name over: the next question has a first answer too. */
     internal fun goes(name: String, requester: FocusRequester) {
-        if (here[name]?.requester === requester) here.remove(name)
+        if (here[name]?.requester !== requester) return
+        here.remove(name)
+        val had = if (name == saved.value) Gone(name, spot) else before?.takeIf { it.name == name } ?: return
+        before = null
+        if (open) lost = Gone(had.name, had.at, requester, here.keys.toSet())
+    }
+
+    /** The ring goes to what has taken the name over, or else to the nearest thing that stays. */
+    internal fun restores(gone: Gone) {
+        if (lost !== gone) return // somebody has put it elsewhere meanwhile
+        lost = null
+        // One that only goes by another name now is not gone: the ring is on it still.
+        if (!open || here.values.any { it.requester === gone.requester }) return
+        val anew = standsIn(gone.name) || gone.beside.none { it in here } || SystemClock.uptimeMillis() - changed < SETTLES
+        (gone.name.takeIf { it in here } ?: if (anew) first else gone.at?.let { nearest(it, gone.name.startsWith(MENU)) })?.let(::go)
     }
 
     internal fun has(name: String) {
+        saved.value?.takeIf { it != name }?.let { was -> before = if (here[was]?.lies?.isAttached == false) Gone(was, spot) else null }
         saved.value = name
         if (!name.startsWith(MENU)) page = name
+        here[name]?.at?.let { spot = it }
     }
+
+    internal fun stands(name: String, requester: FocusRequester, lies: LayoutCoordinates) {
+        val it = here[name]?.takeIf { it.requester === requester } ?: return
+        it.lies = lies
+        it.at = lies.boundsInRoot()
+        if (name == saved.value) spot = it.at
+    }
+
+    /** Of what stays, the one closest to where the ring was; the menu only where the ring was in it. */
+    private fun nearest(from: Rect, menu: Boolean): String? = nearestTo(from, here.entries.filter { it.key.startsWith(MENU) == menu }.map { it.key to it.value.at })
 
     /** Focus is on its way to something by its name. Whatever else it gets into then was not what somebody wanted ([Rail]). */
     internal var goes = false
@@ -84,6 +142,7 @@ class FocusMemory(private val saved: MutableState<String?>) {
 
     /** False when nothing of that name is on the screen. */
     fun go(name: String): Boolean {
+        lost = null // somebody who knows where the ring belongs has said so
         goes = true
         return try {
             val to = here[name]?.requester
@@ -97,6 +156,8 @@ class FocusMemory(private val saved: MutableState<String?>) {
 
     /** What had focus is gone for good, and this stands in its place: focus goes there, now or when the sheet over this page is closed. */
     fun instead(name: String) {
+        lost = null
+        before = null
         saved.value = name
         if (open) go(name) else parked = name
     }
@@ -105,7 +166,7 @@ class FocusMemory(private val saved: MutableState<String?>) {
         parked = last
     }
 
-    /** Back to where it was, or to what a page begins with. A list needs some frames until it is there, so it is tried for a moment. */
+    /** Back to where it was, or to the nearest thing that stays, or to what a page begins with. A list needs some frames until it is there, so it is tried for a moment. */
     suspend fun comeBack() {
         val to = parked
         parked = null
@@ -115,12 +176,20 @@ class FocusMemory(private val saved: MutableState<String?>) {
             if (to != null && n < GONE_AFTER) continue
             if (to != null && alive) return
             if (n < PATIENCE - 1 && first?.startsWith(MENU) != false && last?.startsWith(MENU) != false) continue
-            if (first?.let(::go) == true || alive) return
+            // What had it is nowhere any more: the nearest thing to where it stood, and only then what the page begins with.
+            val stood = last?.takeIf { it !in here && !standsIn(it) }?.let { spot }
+            if (stood?.let { nearest(it, last?.startsWith(MENU) == true) }?.let(::go) == true || first?.let(::go) == true || alive) return
         }
     }
 
+    /** What is only there until the thing itself is: what comes in its place is begun as a page is, and not looked for where it stood. */
+    private fun standsIn(name: String) = name == "holder" || name == "again" || name == "empty" || name.startsWith("trouble/") || name.startsWith(WAITING)
+
     private companion object {
         const val PATIENCE = 60
+
+        /** Within this of another view, what is taken away went with the old one. */
+        const val SETTLES = 1500L
 
         /** The names of what is in the menu ([Rail]). */
         const val MENU = "rail/"
@@ -129,6 +198,10 @@ class FocusMemory(private val saved: MutableState<String?>) {
         const val GONE_AFTER = 8
     }
 }
+
+/** Which of [places] lies closest to [from]; one that has not been laid out yet is none. */
+internal fun nearestTo(from: Rect, places: List<Pair<String, Rect?>>): String? =
+    places.mapNotNull { (name, at) -> at?.let { name to (it.center - from.center).getDistanceSquared() } }.minByOrNull { it.second }?.first
 
 val LocalFocusMemory = compositionLocalOf<FocusMemory?> { null }
 
@@ -140,16 +213,22 @@ fun Modifier.focusName(name: String, begins: Boolean = false): Modifier = compos
         memory.comes(name, requester, begins)
         onDispose { memory.goes(name, requester) }
     }
-    focusRequester(requester).onFocusChanged { if (it.hasFocus) memory.has(name) }
+    focusRequester(requester).onFocusChanged { if (it.hasFocus) memory.has(name) }.onGloballyPositioned { memory.stands(name, requester, it) }
 }
 
 /**
  * A page or a sheet, for focus. While it is [active] something in it has focus; it comes back to what had it. [closed]: focus stays inside, as in a sheet that lies over a page.
  */
 @Composable
-fun FocusArea(modifier: Modifier = Modifier, active: Boolean = true, closed: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+fun FocusArea(modifier: Modifier = Modifier, active: Boolean = true, closed: Boolean = false, /** What it is a view of, where one area can show one after another. */ shows: Any? = null, content: @Composable BoxScope.() -> Unit) {
     val saved = rememberSaveable { mutableStateOf<String?>(null) }
     val memory = remember { FocusMemory(saved) }
+    val showed = remember { arrayOf(shows) }
+    SideEffect {
+        if (showed[0] == shows) return@SideEffect
+        showed[0] = shows
+        memory.anew()
+    }
     if (memory.open != active) SideEffect {
         if (!active) memory.park() // before what has focus loses it
         memory.open = active
@@ -165,6 +244,12 @@ fun FocusArea(modifier: Modifier = Modifier, active: Boolean = true, closed: Boo
         )
     }
     LaunchedEffect(active) { if (active) memory.comeBack() }
+    val lost = memory.lost
+    LaunchedEffect(lost) {
+        if (lost == null) return@LaunchedEffect
+        repeat(2) { withFrameNanos { } } // what moves into its place is laid out, and a page that knows better has said so
+        memory.restores(lost)
+    }
     // What had focus is gone, such as faces that make room for a pad: nobody presses a key into nothing.
     LaunchedEffect(active, memory.alive) {
         if (!active || memory.alive) return@LaunchedEffect

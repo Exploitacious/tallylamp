@@ -10,6 +10,18 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - The TV app says of a recording what the server says will happen (a conflict is read in full, and the priority choice warns before OK), calls nothing saved, added, marked or canceled before the server has taken it, takes a refused change back alone, gets exact watched marks and watchlist entries back with Undo, sets no alert for a moment that has passed, and saves only the preferences that were changed.
 - A screen in another time zone than the household can say a recording's times on its own clock: every server sentence that names a time of day also goes out with the moment (`clashTimed`, `sayTimed` and the others, docs/API.md "Times in sentences"), and `Boot.zone` names the household's zone.
 - "Record even if someone is watching" says the same in the web app, the TV app and the server, and asking for a series no longer says that every new episode will be recorded.
+- The TV app's device tests fail when nothing is selected for more than a second.
+- In the TV app a sentence in passing keeps off a sheet, a question and the PIN pad, and the playback statistics hide while the banner, the bar, a list, a sheet, a question or typed digits are up.
+- In the TV app "Change server" lets you choose: the only server on the network is taken by itself on a new TV alone.
+- In the TV app Movies and Shows say there are none only when your server says there are none, for a child too; with titles and no shelves they offer "Open Everything".
+- In the TV app "Channel rows" says "Up to", "Show channel logos" stands on while neither names nor numbers are shown, and settings, updates and the log preview say what happens in plainer words.
+- In the TV app the player for one channel or title is a choice of three (same as other videos, Tallylamp, another app) that says where it will open, also when everything else goes to another app.
+- In the TV app "Visible groups on this TV" turns the same thing off and on again; groups hidden for your profile stand apart, are restored there, and say so when the server refuses.
+- In the TV app taking a lock off says that it is for everyone before it is done, a child or group lock says what it asks of a shared TV, and a PIN of one's own is offered as one of two ways where another adult has one.
+- In the TV app a name, a number or a PIN that was typed stays in its form until your server has it: a refusal is said under it and it can be sent again. A read that fails (a channel, a group, its feeds, its guide, a channel or show search, an episode list, your own lists) says so with Try again, and is no longer shown as nothing found.
+- In the TV app no row of the bar, group of the guide or sheet is left with nothing to select: an empty row of recent channels is passed over, a row with every button left out has "Customize player controls", an empty group puts the ring on the groups, and a sheet that is loading, or could not, has Close (and Try again) under it.
+- In the TV app a Trakt switch, a genre or a hidden channel that the server refuses goes back by itself, and what was chosen meanwhile stays.
+- In the TV app the ring stays on something whatever goes away: a warning that takes the place of an Undo gives the ring back to what it came from, and a row or a line that is taken away hands it to the nearest one that stays, not to the first.
 - In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.
 - Fixed in the TV app: a sheet with nothing to choose in it (no other TV to copy from, nothing hidden or locked, no activity, no airings) has a Close button under the ring, instead of leaving the remote with nowhere to go.
 - In the TV app all the sections of Settings stand whole beside their settings, "Same as last time" names every picture it brings back, a sheet over the picture is no longer read through by the words of the small picture, and the row of recent channels speaks of removing one only where there is one.
@@ -98,6 +110,23 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Where a device asks for an adult PIN for household settings, no page under Household shows anything until it is typed, and the backup download asks first instead of saving the refusal as the file.
 - The server can give back exactly what a press wrote over, in one step: with `?undo=1` a watched mark, or a favorite, watchlist entry, rating or followed team that is taken off, answers with an id for `POST /api/undo/{id}`. Without it nothing changes for an app.
 - Asking for a recording answers with what the server will really do: a conflict and which one has priority, a later save from catch-up, or that something else is streaming. The Activity sheet no longer names a recording that has no room as the next one.
+- Versions says which one is selected by default, where it said "Playing now" over a title nobody had started, and marks a recording made in a movie theater again. The server says it in a field of its own.
+- With the 24-hour clock on, the download schedule reads "02:00" where it read "02", and the recording and scheduling hints and the question of who gets the connection say their times the same way.
+- Importing favorites puts each choice beside its name, without a second heading and line. Settings, Storage and recording keeps what is used with its limit, "Show all" is as wide as its words, and Trakt's Save waits until something changed.
+- Names are the same in every place: "Start early" and "End late", "Use device theme", "Sign out of this device", "TV app username", and in first run "Languages and regions", "Default languages" and "Channel regions".
+- Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
+- Over the player, Other devices reads again what each plays when it is opened. In TV mode the hints and channel names before a search are no longer cut.
+
+- A value that is past an end of a stepper stays as it is when the button that is off is pressed.
+- The design notes say where the playback statistics stand on an upright screen and how the events board treats long names.
+- The browser test of the playback statistics says what lies over the title within seconds, where it ran into its time limit.
+- TV mode in a window as narrow as a phone keeps its top bar within the window: the places take a line of their own.
+- Events: a long team name takes a second line on the board instead of being cut, and a TV with long names among those shown has wider columns and fewer of them.
+- On a phone or a tablet held upright the playback statistics stand under the player's buttons, where they lay over the program's title and the buttons. The walking robot of the browser tests walks a tablet too.
+- Subtitle size is a percentage from 50 to 250 in steps of 25 in the player too, with the same stepper as in Settings (the player offered five fixed sizes). A size set elsewhere is shown as it is until you change it, and at either end the button keeps the focus.
+- A preference changed twice keeps the later choice, also when a reload sends the two saves beside each other and the older one reaches the server last.
+- With Data saver, or with 720p or 480p chosen, a converted movie never takes more than its original. One just over 3.5 Mbps could be sent at up to 4.5.
+- The web app's tests of the PIN pad and of Home no longer ask anything of localhost:3000.
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
 - A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.

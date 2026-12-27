@@ -31,7 +31,6 @@ import tallylamp.tv.settings.FIRST
 import tallylamp.tv.settings.IDENTIFY
 import tallylamp.tv.settings.LONG
 import tallylamp.tv.settings.MOVES
-import tallylamp.tv.settings.NEEDS_PIN
 import tallylamp.tv.settings.PERMISSION
 import tallylamp.tv.settings.PIN_FOR_SETTINGS
 import tallylamp.tv.settings.PRESS_A_BUTTON
@@ -361,7 +360,7 @@ class SettingsOnTvTest {
         h.shot("s-50-people")
         into(PIN_FOR_SETTINGS)
         h.ok()
-        Hands.sees(NEEDS_PIN)
+        Hands.sees(tallylamp.tv.settings.PIN_OPTION) // Ada has one already
         h.shot("s-51-needs-a-pin")
         h.ok()
         Hands.sees(newPinSays("Sam"))

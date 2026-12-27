@@ -1,5 +1,14 @@
 package tallylamp.tv.guide
 
+import tallylamp.core.guide.OWN_LIST
+import tallylamp.core.house.map
+import tallylamp.tv.settings.Unavailable
+import tallylamp.tv.kit.SheetWaiting
+import tallylamp.tv.kit.NothingHere
+import tallylamp.tv.kit.rememberRead
+import tallylamp.tv.kit.rememberSending
+import tallylamp.tv.kit.Sent
+import tallylamp.tv.kit.Sending
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +61,9 @@ fun VersionsSheet(at: Where, c: ChannelRow) {
     val d = said
     val all = d?.channel?.variants?.sortedBy { it.rank }.orEmpty()
     SideSheet("Channel feeds", if (at.room.grownUp && all.size > 1) "${c.name}. Long press OK on a feed to try it first." else c.name) {
-        if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
+        if (why.isNotEmpty()) NothingHere(why) { at.tv.sheets.close() }
+        else if (d == null) SheetWaiting { at.tv.sheets.close() }
+        else if (all.isEmpty()) NothingHere("No feeds to choose for this channel.") { at.tv.sheets.close() }
         all.forEachIndexed { i, v ->
             val measured = d?.measured?.get(v.source).orEmpty()
             ListRow(
@@ -70,13 +81,8 @@ fun VersionsSheet(at: Where, c: ChannelRow) {
 fun ListingsSheet(at: Where, c: ChannelRow) {
     var text by remember { mutableStateOf("") }
     var words by remember { mutableStateOf("") }
-    var why by remember { mutableStateOf("") }
-    val options by produceState<List<GuideOption>?>(null, words) {
-        when (val it = at.room.hub.client.past { at.room.hub.client.listingsFor(c.key, words) }) {
-            is Good -> value = it.value
-            is Failed -> why = it.say
-        }
-    }
+    val (found, again) = rememberRead(words) { at.room.hub.client.past { at.room.hub.client.listingsFor(c.key, words) } }
+    val options = (found as? Good)?.value
     val now by produceState<ChannelDetail?>(null) { value = (at.room.hub.client.channel(c.key) as? Good)?.value }
     fun follow(choice: GuideChoice?, say: String) = at.closing {
         at.room.scope.launch {
@@ -91,11 +97,12 @@ fun ListingsSheet(at: Where, c: ChannelRow) {
         }
     }
     val g = now?.guide
-    SideSheet("Program guide source", if (g == null) "${c.name} uses the provider's guide" else "${c.name} uses ${g.channel}" + if (g.why == "chosen") ", chosen by hand" else ", matched automatically") {
+    // Nothing is claimed of what has not been read.
+    SideSheet("Program guide source", if (now == null) c.name else if (g == null) "${c.name} uses the provider's guide" else "${c.name} uses ${g.channel}" + if (g.why == "chosen") ", chosen by hand" else ", matched automatically") {
         ListRow("Match automatically", { follow(null, "Matching a program guide for ${c.name}") }, Modifier.focusName("auto", begins = true), icon = Icon.REFRESH, chosen = g != null && g.why != "chosen")
         ListRow("Provider's guide only", { follow(GuideChoice("", ""), "${c.name} now uses the provider's guide") }, Modifier.focusName("own"), icon = Icon.CLOSE)
         Entry(text, { text = it }, { text = it; words = it }, Modifier.focusName("words").padding(vertical = look.space.s8), hint = "Search for a channel", icon = Icon.SEARCH)
-        if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
+        if (found is Failed) Unavailable(found.say, { at.tv.sheets.close() }, again)
         val all = options
         if (all != null && all.isEmpty()) Words(if (words.isEmpty()) "No other guide has a matching channel." else "Nothing found for $words.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         all?.take(MOST)?.forEach { o ->
@@ -109,10 +116,12 @@ fun ListingsSheet(at: Where, c: ChannelRow) {
 
 private const val MOST = 60
 
+/** Null while they are on their way, and where they could not be had, which a row under them says with a way to try again. */
 @Composable
 private fun ownLists(at: Where): List<Scope>? {
-    val groups = at.room.every
-    return produceState<List<Scope>?>(null, groups) { value = at.room.lists() }.value
+    val (answer, again) = rememberRead(at.room.every) { at.room.hub.client.lists().map { all -> all.map { if (it.id.startsWith(OWN_LIST)) it else it.copy(id = OWN_LIST + it.id) } } }
+    if (answer is Failed) ListRow("Try again", again, Modifier.focusName("again"), answer.say, icon = Icon.REFRESH, subLines = 4)
+    return (answer as? Good)?.value
 }
 
 /** Somebody's own lists and the groups of the house, with a tick where this channel is in. From one of them it can move to another in one step. */
@@ -156,19 +165,26 @@ fun IntoListSheet(at: Where) {
     val lists = ownLists(at)
     SideSheet("Add channels to a list", at.group?.name.orEmpty()) {
         ListRow(
-            "New list", { at.sheet("name") { NameSheet("List name", "") { name -> at.closing { at.deeds.newList(name, emptyList()) { l -> at.inGuide { tickList(l) } } } } } },
+            "New list", {
+                at.sheet("name") {
+                    val sending = rememberSending(at.tv)
+                    NameSheet("List name", "", sending) { name -> at.deeds.newList(name, emptyList(), sending) { l -> at.closing { at.inGuide { tickList(l) } } } }
+                }
+            },
             Modifier.focusName("new", begins = true), icon = Icon.PLUS,
         )
         lists?.forEach { l -> ListRow(l.name, { at.closing { at.inGuide { tickList(l) } } }, Modifier.focusName(l.id), if (l.keys.size == 1) "1 channel" else "${l.keys.size} channels") }
     }
 }
 
-/** One line to type a name into, with the box's keyboard or by voice. */
+/** One line to type a name into, with the box's keyboard or by voice. It stays until the server has it ([Sending]). */
 @Composable
-fun NameSheet(title: String, before: String, onDone: (String) -> Unit) {
+fun NameSheet(title: String, before: String, sending: Sending, onDone: (String) -> Unit) {
     var name by remember { mutableStateOf(before) }
+    fun done(it: String) = if (it.isBlank()) sending.no = "Type a name first." else onDone(it.trim())
     SideSheet(title) {
-        Entry(name, { name = it }, { name = it; if (it.isNotBlank()) onDone(it.trim()) }, Modifier.focusName("name", begins = true), hint = "Press OK to type", icon = Icon.EDIT)
-        Button("Done", { if (name.isNotBlank()) onDone(name.trim()) }, Modifier.focusName("done").padding(top = look.space.s12), Weight.PRIMARY)
+        Entry(name, { name = it }, { name = it; done(it) }, Modifier.focusName("name", begins = true), hint = "Press OK to type", icon = Icon.EDIT)
+        Sent(sending)
+        Button("Done", { done(name) }, Modifier.focusName("done").padding(top = look.space.s12), Weight.PRIMARY)
     }
 }

@@ -24,11 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -83,6 +86,7 @@ class Notices(private val scope: CoroutineScope) {
     fun show(words: String, kind: Kind, action: String?, onAction: () -> Unit, gone: () -> Unit = {}) {
         if (words.isEmpty()) return // whoever left a PIN pad knows what they did (Failed.LEFT)
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
+        held = false // its button goes with it: the page has the ring again where it was, and the new one's time runs
         // A whole sentence, as everywhere in the house, whoever wrote it.
         now = Notice(++ids, if (words.isEmpty() || words.last() in ".!?") words else "$words.", kind, action, onAction, gone)
         waits()
@@ -128,13 +132,31 @@ class Notices(private val scope: CoroutineScope) {
  */
 fun Modifier.leadsToUndo(notices: Notices): Modifier = onPreviewKeyEvent { e -> e.key == Key.DirectionDown && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 && notices.offers() }
 
+/**
+ * What of a screen of [wide] by [high] a sentence may lie in while [over] (a sheet, a question, a pad) lies there: beside it where that is wide enough to read in, else under it or over it, and as the last
+ * resort in the strip beside it, narrow as it is. Never on it, because its rows and its foot are what somebody is about to press.
+ */
+internal fun roomBeside(wide: Float, high: Float, over: Rect?, gutterX: Float, gutterY: Float, gap: Float, narrowest: Float, lowest: Float): Rect {
+    val all = Rect(gutterX, gutterY, wide - gutterX, high - gutterY)
+    if (over == null) return all
+    val beside = Rect(all.left, all.top, minOf(all.right, over.left - gap), all.bottom)
+    if (beside.width >= narrowest) return beside
+    val under = Rect(all.left, over.bottom + gap, all.right, all.bottom)
+    if (under.height >= lowest) return under
+    val above = Rect(all.left, all.top, all.right, over.top - gap)
+    return if (above.height >= lowest) above else beside
+}
+
+/** [over]: what lies on the page that the sentence must keep off, in the root's pixels. */
 @Composable
-fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = false) {
+fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = false, over: Rect? = null) {
     val n = notices.now
     var last by remember { mutableStateOf(n) }
     if (n != null) last = n
     val space = look.space
-    Box(modifier.fillMaxSize().padding(horizontal = space.gutterX, vertical = space.gutterY), if (top) Alignment.TopCenter else Alignment.BottomCenter) {
+    // In the room that is left: centered in it, and at its foot, or at its head over the picture.
+    var narrow by remember { mutableStateOf(false) }
+    Layout({
         AnimatedVisibility(n != null, enter = fadeIn(tween(if (look.move.still) 0 else 120)), exit = fadeOut(tween(if (look.move.still) 0 else 200))) {
             val it = last ?: return@AnimatedVisibility
             Row(
@@ -142,7 +164,7 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = f
                 Arrangement.spacedBy(space.s12), Alignment.CenterVertically,
             ) {
                 if (it.kind == Notices.Kind.WARN) Drawing(Icon.WARN, size = 18.dp, color = look.tones.warn)
-                Words(it.say, Modifier.weight(1f, fill = false).padding(vertical = space.s4), look.type.label, lines = 2)
+                Words(it.say, Modifier.weight(1f, fill = false).padding(vertical = space.s4), look.type.label, lines = if (narrow) 6 else 2)
                 if (it.action != null) {
                     Button(it.action, notices::act, Modifier.focusRequester(notices.button).onPreviewKeyEvent { e ->
                         val leaves = e.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Back)
@@ -152,6 +174,13 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = f
                     if (notices.held) LaunchedEffect(it.id) { notices.button.requestFocus() }
                 }
             }
+        }
+    }, modifier.fillMaxSize()) { all, constraints ->
+        val free = roomBeside(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), over, space.gutterX.toPx(), space.gutterY.toPx(), space.s12.toPx(), 220.dp.toPx(), 64.dp.toPx())
+        narrow = free.width < 360.dp.toPx()
+        val made = all.map { it.measure(Constraints(maxWidth = free.width.toInt().coerceAtLeast(0))) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            made.forEach { it.place((free.left + (free.width - it.width) / 2).toInt(), (if (top) free.top else free.bottom - it.height).toInt()) }
         }
     }
 }

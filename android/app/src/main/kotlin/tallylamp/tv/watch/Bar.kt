@@ -64,6 +64,7 @@ import tallylamp.tv.kit.Plate
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.ring
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.BUTTONS_NAME
 
 /**
  * The room under the banner is the same for every row, so that the banner stays where it is while somebody goes up and down. It is that of the tallest of them, the line of time with its buttons and the name of one, and it grows with the words.
@@ -204,7 +205,7 @@ private fun TimeLineOf(s: TunerState, line: TimeLine?, at: Double, here: Boolean
     val times = desk.times
     val above = lineOf(type.label)
     val below = lineOf(type.small)
-    if (line == null) return Box(Modifier.height(above + 16.dp + below)) { Words(if (s.tuning != null) "Loading" else "", style = type.small, color = tones.overInk2) }
+    if (line == null) return Box(Modifier.height(above + 16.dp + below).has(here, "Loading")) { Words(if (s.tuning != null) "Loading" else "", style = type.small, color = tones.overInk2) }
     val hue = line.part(at)?.hue.orEmpty()
     val passed = if (live) tones.bar(hue).mark else tones.ink1
     val edge = if (live && (s.place.live?.ends ?: 0L) == 0L) s.place.edge else null
@@ -342,6 +343,10 @@ private fun Buttons(s: TunerState) {
     val at = desk.over.at(BarRow.BUTTONS)
     val space = look.space
     val hint = remember { tv.hints("buttons") }
+    if (buttons.isEmpty()) return Column(Modifier.padding(top = 6.dp)) {
+        Round(Icon.PLUS, BUTTONS_NAME, focus = true)
+        Under(BUTTONS_NAME, ROUND / 2)
+    }
     Column(Modifier.padding(top = 6.dp)) {
         // Whoever wants all of them has more than fit beside each other: the row goes along with the focus, by whole buttons. None stands half over the edge of what a television shows;
         // an arrow at the side says that there is more.

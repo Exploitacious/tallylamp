@@ -1,5 +1,7 @@
 package tallylamp.tv.guide
 
+import tallylamp.tv.kit.rememberSending
+import tallylamp.tv.kit.Sending
 import android.view.KeyEvent.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -19,6 +21,9 @@ import tallylamp.tv.Hands
 
 /** The lists over the picture, and everything that is changed about lists: favorites, order, what is hidden, lists of one's own. */
 class ListsOnTvTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val e = Evening()
     private val tv get() = e.tv
     private val desk get() = checkNotNull(e.desk) { "no list and no guide on the screen" }
@@ -349,7 +354,13 @@ class ListsOnTvTest {
         Hands.picture("list-19-listings")
         press(KEYCODE_BACK, KEYCODE_BACK)
         // A name is typed on the box's keyboard, or as here on a real one.
-        Hands.onMain { desk.sheet("name") { NameSheet("List name", "") { name -> desk.closing { desk.deeds.newList(name, listOf(c.key)) } } } }
+        Hands.onMain {
+            val there = desk // the sheet is drawn anew also when the guide has gone from under it
+            there.sheet("name") {
+                val sending = rememberSending(there.tv)
+                NameSheet("List name", "", sending) { name -> there.deeds.newList(name, listOf(c.key), sending) { there.tv.sheets.clear() } }
+            }
+        }
         Hands.focusOn("Press OK to type")
         press(KEYCODE_DPAD_CENTER)
         Hands.shell("input text weekend")
@@ -419,14 +430,18 @@ class ListsOnTvTest {
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         Hands.picture("list-24-own-and-provider-groups")
         press(KEYCODE_BACK)
-        Hands.onMain { desk.deeds.renameList(list().id, "Late night \uD83C\uDF19") }
+        Hands.onMain { desk.deeds.renameList(list().id, "Late night \uD83C\uDF19", Sending(desk.tv)) {} }
         until("another name") { desk.groups.any { it.name.startsWith("Late night") } }
         // A group of the provider is hidden for this person, in the house.
         val g = desk.groups.first { it.id.startsWith("group:") }
         Hands.onMain { desk.deeds.hideGroup(g) }
         until("away") { desk.groups.none { it.id == g.id } && runBlocking { e.ok(e.phone.hiddenThings()) }.groups.any { it.key == g.id } }
-        Hands.onMain { desk.deeds.showGroup(g.id, g.name) }
+        // And restored where all groups are listed, under what is hidden for the profile.
+        Hands.onMain { val there = desk; there.sheet("groups") { GroupsSheet(there) } }
+        Hands.walk(KEYCODE_DPAD_DOWN, g.name, most = 80)
+        press(KEYCODE_DPAD_CENTER)
         until("back") { desk.groups.any { it.id == g.id } }
+        press(KEYCODE_BACK)
         // Every channel of the house, and names in two lines.
         Hands.onMain {
             tv.settings.change { it.with(All.Guide.twoLineNames, true).with(All.Guide.rows, 5) }

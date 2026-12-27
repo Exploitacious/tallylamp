@@ -20,6 +20,9 @@ import tallylamp.tv.box.tv
  * The lock on the settings over several processes: the first puts it on and is ended while the pad stands there, the others are what comes up, with a network and without one. Run by app/evening.sh -l.
  */
 class DoorTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     @Test fun a_locks() {
         val h = HouseHands.it
         h.begin()

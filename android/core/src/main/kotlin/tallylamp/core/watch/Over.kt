@@ -59,10 +59,12 @@ data class Over(
         }
     }
 
-    /** What had the focus may be gone, or cannot be pressed any more: the nearest has it then. */
+    /** What had the focus may be gone, or cannot be pressed any more: the nearest has it then. A row with nothing left in it is left for the nearest one that has something. */
     fun settled(rows: Map<BarRow, Things>): Over {
         if (shows != Shows.BAR) return this
-        val r = rows[row]?.can ?: return rows.keys.minByOrNull { kotlin.math.abs(it.ordinal - row.ordinal) }?.let { to(it, rows) } ?: this
+        val open = rows.keys.filter { it == BarRow.TIME || rows.getValue(it).can.any { can -> can } }
+        if (row !in open) return open.minByOrNull { kotlin.math.abs(it.ordinal - row.ordinal) }?.let { to(it, rows) } ?: this
+        val r = rows.getValue(row).can
         if (row == BarRow.TIME || r.getOrElse(at()) { false }) return this
         val next = r.indices.filter { r[it] }.minByOrNull { kotlin.math.abs(it - at()) } ?: return this
         return copy(was = was + (row to next))

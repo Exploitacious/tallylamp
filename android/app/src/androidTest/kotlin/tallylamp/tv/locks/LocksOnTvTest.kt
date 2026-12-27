@@ -236,7 +236,7 @@ class LocksOnTvTest {
         Hands.walkTo(tallylamp.tv.settings.LOCKED_THINGS)
         Hands.picture("lock-13-settings")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Press OK to unlock one")
+        Hands.sees("OK removes the lock for everyone")
         Hands.focusOn("News")
         Hands.picture("lock-14-what-is-locked")
         press(KEYCODE_BACK)
@@ -288,7 +288,7 @@ class LocksOnTvTest {
         e.guide()
         val c = row(0)
         assertTrue("the house has closed them", runBlocking { e.hub.client.groups() } is tallylamp.core.house.Failed)
-        Hands.onMain { tallylamp.tv.change.Changes(desk).rename(c, tallylamp.core.wire.ChannelEdit(), "Morning One") }
+        Hands.onMain { tallylamp.tv.change.Changes(desk).rename(c, tallylamp.core.wire.ChannelEdit(), "Morning One", tallylamp.tv.kit.Sending(desk.tv)) {} }
         Hands.sees("This needs a PIN")
         types("2468")
         until("the same change went out again") { row(0).name == "Morning One" }

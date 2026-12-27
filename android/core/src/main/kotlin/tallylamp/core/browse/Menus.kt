@@ -57,6 +57,8 @@ object Menus {
     const val UNLIST = "Remove from watchlist"
     const val SHIFT_TIMES = "Adjust listing times"
     const val SHIFT_WHY = "For programs listed too early or too late"
+    /** A lock is the household's: said before it is put on, for a channel and for a group. */
+    const val LOCK_HOLDS = "Applies to everyone. Shared TVs ask for an adult's PIN."
 
     /** Whether pressing play shows a picture now. A game and a program go by the hour: the answer that says so may be late. */
     fun isOn(c: Card, now: Long): Boolean = when (c.kind) {
@@ -145,7 +147,7 @@ object Menus {
         Entry(Do.NUMBER, "Channel number", if (c.number > 0) "${c.number}" else "None").takeIf { may.grown },
         Entry(Do.LOGO, "Logo").takeIf { may.grown },
         Entry(Do.SHIFT, SHIFT_TIMES, SHIFT_WHY).takeIf { may.grown },
-        (if (c.locked) Entry(Do.LOCK, "Remove lock", on = true) else Entry(Do.LOCK, "Lock", "A PIN is needed to watch")).takeIf { may.grown },
+        (if (c.locked) Entry(Do.LOCK, "Remove lock for everyone", on = true) else Entry(Do.LOCK, "Lock", LOCK_HOLDS)).takeIf { may.grown },
         Entry(Do.MOVE, "Move").takeIf { c.moves },
         Entry(Do.PROGRAMS, SCHEDULE, if (c.keeps) "Includes past programs" else ""),
         Entry(Do.LISTS, "Add to list"),

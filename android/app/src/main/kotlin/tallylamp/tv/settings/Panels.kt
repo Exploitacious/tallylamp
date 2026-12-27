@@ -1,5 +1,6 @@
 package tallylamp.tv.settings
 
+import tallylamp.tv.kit.SheetWaiting
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +53,6 @@ import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
-import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -144,7 +144,13 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
     val all = linesOf(Group.THIS_TV, s, leaveOut = setOf(All.ThisTv.sides.id, All.ThisTv.ends.id))
     return buildList {
         if (screen != null) add(Line.Does("tv/name", "Device name", screen.name, about = "Others see this name when this TV plays something: \"${screen.name} is watching\".", holds = Holds.TV) {
-            if (grown) typeName(tv, "Name this TV", screen.name, "Living room TV") { edit(ScreenEdit(name = it), "This TV is now called $it.") } else asksGrownUp(tv)
+            if (grown) typeName(tv, "Name this TV", screen.name, "Living room TV") { name, sending ->
+                sending.send({ hub.client.editScreen(screen.id, ScreenEdit(name = name)) }) {
+                    tv.sheets.close("name")
+                    tv.notices.say("This TV is now called $name.", Notices.Kind.GOOD)
+                    hub.greet()
+                }
+            } else asksGrownUp(tv)
         })
         if (screen != null && grown) add(
             Line.Does(
@@ -160,7 +166,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
             Updates.State.None -> BuildConfig.VERSION_NAME
             else -> "Updating"
         }
-        add(Line.Does("tv/version", "TV app version", news, about = "Updates come from your server and install in one step. Press OK to check.", holds = Holds.TV) {
+        add(Line.Does("tv/version", "TV app version", news, about = "Press OK to check your server for an update. Android may ask for permission before you install it.", holds = Holds.TV) {
             hub.greet()
             tv.sheets.show("update") { UpdateSheet() }
         })
@@ -172,7 +178,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
         )
         if (grown) {
             add(Line.Head("Setup"))
-            add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replaces this TV's buttons, picture, guide and appearance settings with those of another TV.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
+            add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replace this TV's saved settings, including remote buttons, startup and playback, with another TV's settings.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
             add(Line.Does("tv/out", SIGN_OUT_TV, about = "You pair this TV again to watch. Recordings, favorites and saved settings stay on your server.", holds = Holds.TV) { tv.sheets.show("out") { SignOut() } })
         }
     }
@@ -246,8 +252,8 @@ private fun CopyFrom() {
     }
     SideSheet("Copy settings from another TV", "Replaces this TV's settings.") {
         when (val f = found) {
-            null -> Waiting("Loading TVs…")
-            is Failed -> Unavailable(f.say) { again++ }
+            null -> SheetWaiting("Loading TVs…") { tv.sheets.close("copy") }
+            is Failed -> Unavailable(f.say, { tv.sheets.close("copy") }) { again++ }
             is Good -> {
                 val others = f.value.filter { !it.`this` }
                 if (others.isEmpty()) NothingHere("No other TV has saved settings to copy.") { tv.sheets.close("copy") }
@@ -273,9 +279,10 @@ private fun CopyFrom() {
 
 /** In a sheet: what the house said when it could not say, and a line that asks again. */
 @Composable
-internal fun Unavailable(why: String, again: () -> Unit) {
+internal fun Unavailable(why: String, close: (() -> Unit)? = null, again: () -> Unit) {
     Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
     ListRow("Try again", again, Modifier.focusName("again", begins = true))
+    if (close != null) ListRow("Close", close, Modifier.focusName("close"))
 }
 
 @Composable
@@ -384,7 +391,8 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
         )
         add(Line.Does("channel/hidden", HIDDEN, n?.let { if (it == 0) "None" else "$it" }.orEmpty(), about = "What you hid from the guide and the lists. Press OK on one to show it again.", holds = Holds.PROFILE) { tv.sheets.show("hidden") { HiddenThings() } })
         add(
-            Line.Does("channel/phone", "Edit multiple channels", about = "Change names, numbers, logos and groups, or hide many channels at once, in the web app. Scan this code with a phone.", phone = phone, holds = Holds.EVERYONE) {
+            // No note for whom it holds: names are the household's and hiding is the profile's, which the sentence says.
+            Line.Does("channel/phone", "Edit multiple channels", about = "Scan to edit channels on a phone. Names, numbers and logos change for everyone. Hiding a channel affects your profile.", phone = phone) {
                 tv.sheets.show("phone") { OnPhone("Edit channels on your phone", phone) }
             },
         )
@@ -436,8 +444,8 @@ private fun HiddenThings() {
     }
     SideSheet(HIDDEN, "Press OK to show one again.") {
         val f = when (val it = found) {
-            null -> return@SideSheet Waiting()
-            is Failed -> return@SideSheet Unavailable(it.say) { again++ }
+            null -> return@SideSheet SheetWaiting { tv.sheets.close() }
+            is Failed -> return@SideSheet Unavailable(it.say, { tv.sheets.close() }) { again++ }
             is Good -> it.value
         }
         if (f.groups.isEmpty() && f.channels.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }

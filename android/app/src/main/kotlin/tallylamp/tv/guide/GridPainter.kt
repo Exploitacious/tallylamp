@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import tallylamp.core.guide.logosShown
 import tallylamp.core.guide.CellKind
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.GuideCellBox
@@ -71,7 +72,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     /** The same for a cell that is cut by an edge of the grid: set for the part that can be seen. */
     private val part = Texts.Kind(title.style, title.lines)
     private val numbers = s[All.Guide.numbers]
-    private val shows = s[All.Guide.logos] || !wideNames && !numbers // something has to say which channel it is
+    private val shows = logosShown(s)
     private val stars = s[All.Guide.stars]
     private val archive = s[All.Guide.archive]
     private val whole = s[All.Guide.nowLine]

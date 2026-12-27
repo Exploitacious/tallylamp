@@ -1,5 +1,7 @@
 package tallylamp.tv.services
 
+import tallylamp.tv.settings.Unavailable
+import tallylamp.tv.kit.SheetWaiting
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -36,7 +38,6 @@ import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
-import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -129,7 +130,9 @@ private fun TraktSheet() {
             delay(3.seconds) // somebody types the code on a phone, or this screen is not the only one
         }
     }
-    val t = at ?: return SideSheet("Trakt") { if (no.isEmpty()) Waiting() else Words(no, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4) }
+    val t = at ?: return SideSheet("Trakt") {
+        if (no.isEmpty()) SheetWaiting { tv.sheets.close("trakt") } else Unavailable(no, { tv.sheets.close("trakt") }) { asks({ hub.client.trakt() }) { at = it; no = "" } }
+    }
     val code = t.code
     if (!t.available) return QuestionSheet(
         "Trakt isn't set up yet", "An adult sets it up once on a phone. Then each profile can connect its own account.", listOf(Press("Close", primary = true) { tv.sheets.close("trakt") }),
@@ -199,7 +202,10 @@ private fun SubtitleServiceSheet() {
             asks()
         }
     }
-    val s = at?.subtitles ?: return SideSheet("OpenSubtitles") { if (no.isEmpty()) Waiting() else Words(no, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4) }
+    val s = at?.subtitles ?: return SideSheet("OpenSubtitles") {
+        if (no.isEmpty()) SheetWaiting { tv.sheets.close("subtitles-service") }
+        else Unavailable(no, { tv.sheets.close("subtitles-service") }) { scope.launch { no = ""; takes(hub.client.services()) } }
+    }
     if (!s.hasKey) return QuestionSheet(OS_NEEDS_KEY, OS_KEY_SAYS, listOf(Press("Close", primary = true) { tv.sheets.close("subtitles-service") })) { Code("settings/online") }
     fun edit(e: SubtitleServiceEdit) = scope.launch {
         when (val a = hub.client.saveSubtitleService(e)) {

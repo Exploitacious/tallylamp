@@ -8,6 +8,9 @@ import tallylamp.tv.box.Updates
 
 /** Home at the box's question whether to put the update in: nobody ever answers it then, and the app must not wait for that. Needs what UpdateTest needs. */
 class UpdateLeftTest {
+    @get:org.junit.Rule
+    val ring = tallylamp.tv.Hands.WhenItFails()
+
     private val h = HouseHands.it
     private val tv get() = h.tv
     private fun now() = Hands.onMain { tv.updates.state.value }

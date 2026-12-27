@@ -11,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.core.guide.logosShown
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.KeyMap
@@ -66,6 +67,23 @@ class SettingsTest {
             assertTrue("$s says nothing for $v", v is String || v is List<*> || s.kind.say(v).isNotBlank())
         }
         assertTrue("$s cannot be put back to ${s.default}", s.default is List<*> || s.default in values)
+    }
+
+    @Test
+    fun `what was said for one channel holds when the general choice changes, also when both were the same`() {
+        val here = none.with(All.Picture.elsewhere, Elsewhere.NEVER, "c:us:lumen", said = true)
+        assertEquals("said for this one", Elsewhere.NEVER, here.apart(All.Picture.elsewhere, "c:us:lumen"))
+        assertEquals(Elsewhere.NEVER, here.with(All.Picture.elsewhere, Elsewhere.ALWAYS)[All.Picture.elsewhere, "c:us:lumen"])
+        assertNull("and back to what holds for all", here.without(All.Picture.elsewhere, "c:us:lumen").apart(All.Picture.elsewhere, "c:us:lumen"))
+    }
+
+    @Test
+    fun `logos are required while neither names nor numbers say which channel it is`() {
+        val off = none.with(All.Guide.logos, false)
+        assertFalse(logosShown(off))
+        assertFalse("the numbers say it", logosShown(off.with(All.Guide.names, false).with(All.Guide.numbers, true)))
+        assertTrue("nothing else does", logosShown(off.with(All.Guide.names, false)))
+        assertTrue(logosShown(none))
     }
 
     @Test

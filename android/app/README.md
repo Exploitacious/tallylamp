@@ -47,7 +47,7 @@ fun MoviesPage() {
 
 What holds on every page:
 
-- **Focus.** Something always has it. Give what can be pressed a name (`Modifier.focusName("season/2")`) and it has focus again when somebody comes back, also after the page was away. `begins = true` is
+- **Focus.** Something always has it: when what has it goes away, the ring goes back to what it came from, or to the nearest thing that stays (`FocusMemory`). A sheet that loads, or could not, has a row under the ring (`SheetWaiting`, `Unavailable`, `NothingHere`), and a form that sends what was typed stays until the server has taken it (`Sending`). Give what can be pressed a name (`Modifier.focusName("season/2")`) and it has focus again when somebody comes back, also after the page was away. `begins = true` is
   where a page starts; `Shelf` does all that by itself. Scroll state goes into `rememberSaveable`, as `rememberLazyListState` does.
 - **Keys.** On a page they move focus. A place that is driven by keys says so with `TakesKeys(Place.GUIDE) { run -> … }` and is given actions from the table a person can change; return true for what you did, and
   everything else is done as everywhere (`Deeds`). A place of `null` gives the keys back to focus, for a list over the picture; `leaves` are single keys that focus has all the same, as OK for a button over the picture.
@@ -282,6 +282,7 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SteadyTest  # what a 
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SeenTest    # radio, a picture that freezes, a channel that ends, a provider that says nothing, and what is chosen rarely; each is looked at
 app/evening.sh -A -o /tmp/shots tallylamp.tv.AwkwardTest               # every page, menu and sheet in a house where nothing is as one expects it; run it after building a page, and with -c empty instead of -A too
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.ShownOnTvTest   # the ring whatever goes away, what was typed, and nothing laid over what is read
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.pictures.PicturesOnTvTest,tallylamp.tv.outside.OutsideOnTvTest,tallylamp.tv.OnAndOnTest   # several pictures, another app, the archive across programs, over other apps
 app/evening.sh -s emulator-5554 -w tallylamp.tv.AfterPrivateTest tallylamp.tv.WatchPrivatelyTest   # privately, and what a new start knows of it
 app/evening.sh -s emulator-5554 tallylamp.tv.StillThereTest            # a quarter of an hour without a key, in real time
@@ -308,6 +309,7 @@ adb shell am instrument -w -e class tallylamp.tv.KitOnTvTest io.github.exploitac
 
 "Tallylamp gallery" in debug builds shows everything in the kit. The device tests press keys as a remote does and read the screen as somebody does who cannot see it (`Hands`); they use no test clock, because holds, zaps and
 timeouts are about real time. `Evening` and `House` let the TV in without the pairing, do on a phone what somebody did before, and make the provider slow.
+Every class of them has the rule `Hands.WhenItFails` (`RingRulesTest`): nothing selected for more than a second while a page, a sheet or a row of the bar is up fails the test, whatever it was about.
 Frame times of a debug build say nothing: `-b probe`, built with `-Ptests=probe`, runs the same tests on the small, fast build.
 
 The typeface is Archivo (SIL Open Font License, `assets/licenses`); `font.sh` makes the TTF from the web app's file.

@@ -117,10 +117,10 @@ object All {
         val backToNow = add("guide.back-to-now", "Back returns to now first", true, Switch, "When you have moved to another time, Back returns to now before it closes the guide.")
         val idle = add("guide.idle", "Return to full screen after", 120, Number(listOf(0, 30, 60, 120, 180, 300), inSeconds), "Closes the guide after this long without a button press while something is playing.")
         val hours = add("guide.hours", "Hours shown", 3, Number(listOf(2, 3, 4, 6)) { "$it hours" }, "How many hours the guide shows across. Fewer while the channel groups are open.")
-        val rows = add("guide.rows", "Channel rows", 7, Number(listOf(5, 7, 9)) { "$it" }, "How many channels the guide shows at once.")
+        val rows = add("guide.rows", "Channel rows", 7, Number(listOf(5, 7, 9)) { "Up to $it" }, "Choose the most rows to show. Fewer may fit with large text, two-line titles or a video preview.")
         val window = add("guide.window", "Show video preview", true, Switch, "Shows what is playing in the corner of the guide.")
         val numbers = add("guide.numbers", "Show channel numbers", false, Switch, "Puts each channel's number beside it in the guide.")
-        val logos = add("guide.logos", "Show channel logos", true, Switch, "Logos stay when channel names and numbers are both hidden.")
+        val logos = add("guide.logos", "Show channel logos", true, Switch, "Logos are required when both channel names and numbers are hidden.")
         val names = add("guide.names", "Show channel names", true, Switch, "Puts each channel's name beside it in the guide.")
         val twoLineNames = add("guide.two-line-names", "Allow two lines for channel names", false, Switch, "Long names wrap instead of being cut short.")
         val twoLineTitles = add("guide.two-line-titles", "Allow two lines for program titles", false, Switch, "Long titles wrap instead of being cut short.")
@@ -172,8 +172,8 @@ object All {
     object Channels : Part(Group.CHANNELS) {
         val order = add("channel.order", "Channel order", Order.NUMBER, One(Order.entries), "The order of channels in the guide and the channel lists. A group can have its own.", Apart.GROUP)
         val favoritesFirst = add("channel.favorites-first", "Show favorites first", false, Switch, "Favorite channels move to the top of each group.", Apart.GROUP)
-        val favoritesOnly = add("channel.favorites-only", "Show favorites only", false, Switch, "Leaves out every channel that is no favorite.", Apart.GROUP)
-        val groupsBy = add("group.by", "Group order", GroupsBy.OURS, One(GroupsBy.entries), "Favorites, Recent and All always come first. Long press OK on a group in the guide to move it yourself.")
+        val favoritesOnly = add("channel.favorites-only", "Show favorites only", false, Switch, "Hide channels in this group that aren't in your favorites.", Apart.GROUP)
+        val groupsBy = add("group.by", "Group order", GroupsBy.OURS, One(GroupsBy.entries), "Choose how to sort channel groups. To set your own order, long press OK on a group in the guide.")
         val groups = add("group.order", "Channel groups order", emptyList(), Kind.Keys)
         val groupsOff = add("group.off", "Hidden channel groups", emptyList(), Kind.Keys)
         val counts = add("group.counts", "Show channel counts", true, Switch, "Shows how many channels each group has.")
@@ -183,14 +183,14 @@ object All {
     }
 
     object Recordings : Part(Group.RECORDINGS) {
-        val ask = add("record.ask", "Show recording options", true, Switch, "Record asks: this program, the whole series or two hours. When off, it records the program right away.")
+        val ask = add("record.ask", "Show recording options", true, Switch, "Choose what to record when you press the Record button. With this off, a listed program starts recording or gets scheduled right away.")
         val order = add("record.order", "Sort recordings", RecordingOrder.DATE, One(RecordingOrder.entries), "The order of the list of recordings.")
         val before = add(
             "remind.before", "Remind me before a program starts", 5, Number(listOf(0, 1, 2, 5, 10, 15, 30)) { if (it == 0) "At start time" else "${minutes(it)} before" },
             "When a new reminder comes up.",
         )
         val seconds = add("remind.seconds", "Reminder duration", 30, Number(listOf(10, 20, 30, 60, 120), inSeconds), "How long a reminder stays on screen.")
-        val then = add("remind.then", "When the program starts", Then.NOTHING, One(Then.entries), "The channel changes only when you say so.")
+        val then = add("remind.then", "When the program starts", Then.NOTHING, One(Then.entries), "Dismiss the reminder without changing the channel.")
         val wake = add("remind.wake", "Wake this TV for reminders", false, Switch, "Turns the screen on when a reminder is due. Android asks for a permission first.")
     }
 
@@ -212,7 +212,7 @@ object All {
     object Locks : Part(Group.PEOPLE) {
         val ask = add("lock.at-start", "Choose a profile at startup", false, Switch, "Asks who's watching every time Tallylamp opens on this TV.")
         val channelsOnly = add("lock.channels-only", "Always ask for a PIN in Settings", false, Switch, "Settings lock again as soon as you leave them, even while channels stay open.")
-        val privateStays = add("history.private-stays", "Stay private after a restart", false, Switch, "When off, private watching ends the next time Tallylamp opens.")
+        val privateStays = add("history.private-stays", "Stay private after a restart", false, Switch, "When off, private watching ends after a restart or when you return after 5 minutes away.")
     }
 
     object Look : Part(Group.LOOK) {
@@ -253,7 +253,7 @@ object Person {
 
     val languages = PersonSetting("person.languages", Group.AUDIO, "Preferred languages", Kind.Keys, "Video starts with the first of these that it has.", { it.languages }, { p, v -> p.copy(languages = v) })
     val sound = PersonSetting<Named>(
-        "person.sound", Group.AUDIO, "Preferred audio format", One(Speakers.entries), "Stereo always picks two-channel audio. Otherwise surround sound plays where there is some.",
+        "person.sound", Group.AUDIO, "Preferred audio format", One(Speakers.entries), "Choose the audio format you prefer when more than one track is available in your language.",
         { Speakers.SURROUND.named(it.sound, Speakers.entries) }, { p, v -> p.copy(sound = v.id) },
     )
     val subtitles = PersonSetting("person.subtitles", Group.AUDIO, "Subtitles", Kind.Text, "Automatic shows subtitles in your first language when the audio is in none of your languages.", { it.subtitles }, { p, v -> p.copy(subtitles = v) })

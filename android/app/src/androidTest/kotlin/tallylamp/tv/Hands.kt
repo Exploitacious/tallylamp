@@ -16,6 +16,14 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import java.io.File
 import org.junit.Assert.assertTrue
+import tallylamp.core.pages.Page
+import tallylamp.core.tune.Phase
+import tallylamp.core.watch.After
+import tallylamp.core.watch.Shows
+import tallylamp.tv.box.Tv
+import tallylamp.tv.box.tv
+import tallylamp.tv.guide.GuideDesk
+import tallylamp.tv.guide.On
 
 /** The hands and eyes of a test: keys as a remote sends them, and pictures of all that is on the screen, the video included. */
 object Hands {
@@ -184,10 +192,95 @@ object Hands {
         return seen.size
     }
 
-    /** A rule: what stood on the screen when a test came to grief. */
+    /** Where the words [what] stand on the screen, for a test that looks whether one thing lies over another. */
+    fun where(what: String): android.graphics.Rect? = nodes().firstOrNull { what in (it.text ?: it.contentDescription ?: "") }?.let { n -> android.graphics.Rect().also(n::getBoundsInScreen) }
+
+    /**
+     * A rule, on every class that presses keys (RingRulesTest): what stood on the screen when a test came to grief, and that something was selected all the way through. While a page, a sheet or a row of the
+     * bar is up, a remote whose keys lead nowhere looks dead, so more than a second of that fails the test whatever it was about.
+     */
     class WhenItFails : org.junit.rules.TestWatcher() {
+        private var watch: Ring? = null
+
+        override fun starting(d: org.junit.runner.Description) {
+            watch = Ring(d.methodName).also { it.start() }
+        }
+
+        override fun succeeded(d: org.junit.runner.Description) {
+            watch?.ends()
+            watch?.lost?.let { throw AssertionError(it) }
+        }
+
         override fun failed(e: Throwable, d: org.junit.runner.Description) {
+            watch?.ends()
             shot("fail-${d.methodName}")
+        }
+
+        override fun finished(d: org.junit.runner.Description) {
+            watch?.ends()
+        }
+    }
+
+    /** Looks a few times a second, by what the app itself knows of its screen. */
+    private class Ring(private val test: String) : Thread("ring") {
+        @Volatile
+        private var on = true
+
+        /** The first time that nothing was selected for too long, in words; null while that has not happened. */
+        @Volatile
+        var lost: String? = null
+            private set
+
+        override fun run() {
+            var since = 0L
+            var looks = 0
+            while (on && lost == null) {
+                SystemClock.sleep(150)
+                val bare = runCatching { onMain { bare() } }.getOrNull()
+                if (bare == null || !on) {
+                    looks = 0
+                    continue
+                }
+                if (looks++ == 0) since = SystemClock.uptimeMillis()
+                // Looks as well as time: a look that came late on a busy machine says nothing about the time between, in which the app may only have been drawing a page for the first time.
+                if (looks >= 6 && SystemClock.uptimeMillis() - since > 1000) {
+                    lost = "nothing was selected for more than a second $bare"
+                    android.util.Log.e("Ring", "$test: $lost")
+                    runCatching { keep("ring-$test", now()) }
+                }
+            }
+        }
+
+        fun ends() {
+            on = false
+            join(5000)
+        }
+
+        /** Where the screen stands with nothing selected; null when something is, or when nothing has to be. */
+        private fun bare(): String? {
+            val tv = InstrumentationRegistry.getInstrumentation().targetContext.tv
+            if (!tv.isShown) return null
+            val page = tv.pages.top
+            val state = tv.hub.value?.tuner?.state?.value
+            val over = tv.sheets.any || tv.locks.asks != null || tv.corner.entered || tv.notices.held
+            // Over the full picture there is only something to select while something lies there: the bar, a list, or a question.
+            val watching = page == Page.Watching && state != null &&
+                (tv.watch.over.shows == Shows.BAR || tv.watch.list != null || state.question != null || state.trouble != null || tv.watch.after is After.Over || state.card == null && state.phase == Phase.IDLE)
+            if (!over && page == Page.Watching && !watching) return null
+            if (ringOn.isNotEmpty() || drawn(tv)) return null
+            return "on ${page.id}, sheets ${tv.sheets.all.map { it.id }}, bar ${tv.watch.over.row.takeIf { tv.watch.over.shows == Shows.BAR }}, list ${tv.watch.list}, notice ${tv.notices.now?.say}"
+        }
+
+        /** The guide and the lists draw their selection by hand. */
+        private fun drawn(tv: Tv): Boolean {
+            val desk = GuideDesk.now ?: return false
+            if (tv.sheets.any || tv.locks.asks != null || tv.corner.entered || tv.pages.top != Page.Guide && tv.watch.list == null) return false
+            return when (desk.on) {
+                On.GRID -> desk.grid.channel != null
+                On.GROUPS -> desk.groups.isNotEmpty()
+                On.PROGRAMS -> desk.programs.days?.all?.isNotEmpty() == true
+                else -> false
+            }
         }
     }
 }

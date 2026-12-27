@@ -36,6 +36,7 @@ import tallylamp.core.house.findHouses
 import tallylamp.core.house.isHouse
 import tallylamp.core.house.neighbours
 import tallylamp.core.house.pairing
+import tallylamp.core.house.takenByItself
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Standing
 import tallylamp.tv.frame.LocalTv
@@ -59,7 +60,7 @@ fun PairingPage() {
         val house = hub
         // Whoever pressed "Change server" by mistake finds the code again.
         BackHandler(house != null && another) { another = false }
-        if (house == null || another) FindHouse { address ->
+        if (house == null || another) FindHouse(asked = another) { address ->
             another = false
             tv.belongsTo(address)
         } else LetIn(house) { another = true }
@@ -67,7 +68,7 @@ fun PairingPage() {
 }
 
 @Composable
-private fun FindHouse(onHouse: (HttpUrl) -> Unit) {
+private fun FindHouse(/** Somebody pressed "Change server": they choose, also when there is one. */ asked: Boolean, onHouse: (HttpUrl) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val found = remember { mutableStateListOf<FoundHouse>() }
@@ -79,7 +80,7 @@ private fun FindHouse(onHouse: (HttpUrl) -> Unit) {
         val own = ownNetwork(context)
         if (own != null) findHouses(neighbours(own.first, own.second)).collect { house -> if (found.none { it.address == house.address }) found += house }
         looking = false
-        if (found.size == 1 && typed.isEmpty()) onHouse(found.single().address) // there is nothing to choose
+        takenByItself(found, asked, typed)?.let { onHouse(it.address) } // there is nothing to choose
     }
     fun go(text: String) {
         typed = text

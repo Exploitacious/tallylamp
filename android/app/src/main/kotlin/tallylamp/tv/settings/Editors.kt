@@ -1,5 +1,8 @@
 package tallylamp.tv.settings
 
+import tallylamp.tv.kit.rememberSending
+import tallylamp.tv.kit.Sent
+import tallylamp.tv.kit.Sending
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -242,23 +245,22 @@ internal fun startChannel(tv: Tv) = tv.sheets.show("start-channel") {
 
 internal fun nameOf(tv: Tv, channel: String): String = if (channel.isEmpty()) "Choose" else tv.hub.value?.lineup?.value?.get(channel)?.title ?: channel.substringAfterLast(':')
 
-/** A name to type, in a sheet of its own. */
-internal fun typeName(tv: Tv, title: String, was: String, hint: String, onDone: (String) -> Unit) = tv.sheets.show("name") {
+/** A name to type, in a sheet of its own, which stays until the server has the name: [onDone] sends it ([Sending]) and closes "name" when it was taken. */
+internal fun typeName(tv: Tv, title: String, was: String, hint: String, onDone: (String, Sending) -> Unit) = tv.sheets.show("name") {
     var text by remember { mutableStateOf(was) }
+    val sending = rememberSending(tv)
+    fun done(it: String) = when {
+        it.isBlank() -> sending.no = "Type a name first."
+        it.trim() == was -> sending.no = "That is the current name."
+        else -> onDone(it.trim(), sending)
+    }
     SideSheet(title) {
         Entry(text, { text = it }, {
             text = it
-            if (it.isNotBlank()) {
-                tv.sheets.close("name")
-                onDone(it.trim())
-            }
+            done(it)
         }, Modifier.padding(vertical = look.space.s4).focusName("name/text", begins = true), hint, Icon.EDIT)
-        ListRow("Save", {
-            if (text.isNotBlank()) {
-                tv.sheets.close("name")
-                onDone(text.trim())
-            }
-        }, Modifier.focusName("name/save"), icon = Icon.CHECK)
+        ListRow("Save", { done(text) }, Modifier.focusName("name/save"), icon = Icon.CHECK)
+        Sent(sending)
     }
 }
 
