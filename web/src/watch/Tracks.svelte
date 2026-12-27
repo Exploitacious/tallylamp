@@ -1,20 +1,19 @@
 <script lang="ts">
   import { notices, session } from '../lib/api';
   import { setPrefs } from '../lib/api/acts';
-  import { subtitleSizes, subtitleStep } from '../lib/format/choices';
+  import { subtitleSizeStepper } from '../lib/format/choices';
   import { langName } from '../lib/format/langs';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { readHouse } from '../lib/player/house';
   import SubtitleSheet from '../subtitles/SubtitleSheet.svelte';
   import { decode, LARGEST, parse } from '../lib/player/subfile';
-  import { Button, Chips, Icon, IconButton, Sheet, Switch } from '../lib/ui';
+  import { Button, Chips, Icon, IconButton, Sheet, Stepper, Switch } from '../lib/ui';
   import { stage } from './stage.svelte';
   import { oneSound } from './words';
 
   // Subtitles and voices. What is chosen here is remembered for the show; how it looks belongs to the person.
   let open = $derived(stage.panel === 'tracks');
-  const size = $derived(String(subtitleSizes[subtitleStep(session.prefs.subtitleSize)]!.percent));
   const BACKS = [
     { value: 'box', label: 'Translucent box' },
     { value: 'solid', label: 'Solid black' },
@@ -99,16 +98,11 @@
 
     {#if player.textNow >= 0}
       <section class="looks">
-        <div>
-          <h3 class="t-label">Subtitle size</h3>
-          <Chips
-            label="Subtitle size"
-            wrap
-            chips={subtitleSizes.map((s) => ({ value: String(s.percent), label: `${s.percent}%` }))}
-            value={size}
-            onchange={(s) => setPrefs({ subtitleSize: Number(s) })}
-          />
-        </div>
+        <Stepper
+          {...subtitleSizeStepper}
+          value={session.prefs.subtitleSize}
+          onchange={(subtitleSize) => setPrefs({ subtitleSize })}
+        />
         <div>
           <h3 class="t-label">Subtitle background</h3>
           <Chips

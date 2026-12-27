@@ -28,7 +28,7 @@
   const records = $derived(games.records(e));
   const follow = $derived(games.follows(e));
   /** A time of day does not break before its AM or PM. */
-  const together = (t: string) => t.replace(' ', '\u00a0');
+  const together = (t: string) => t.replace(/ (?=[AP]M\b)/g, '\u00a0');
   const state = $derived(
     live
       ? now - e.begins < 120
@@ -40,9 +40,7 @@
           ? ''
           : at !== undefined && slotOf(e.begins) === at && e.begins === at
             ? ''
-            : at === undefined
-              ? when(e.begins, now, h24)
-              : clockTime(e.begins, h24),
+            : together(at === undefined ? when(e.begins, now, h24) : clockTime(e.begins, h24)),
   );
   const small = $derived(
     [league ? leagueOf(e) : '', game.parts ? `${game.parts.length} events at once` : (e.note ?? '')]
@@ -66,7 +64,7 @@
 >
   <span class="who t-label">
     {#if e.away && e.home}
-      <span class="cut">{e.away.name}</span><span class="cut">{e.home.name}</span>
+      <span class="cut-2">{e.away.name}</span><span class="cut-2">{e.home.name}</span>
     {:else}<span class="cut-2">{e.title}</span>{/if}
     {#if small}<span class="t-small small cut">{small}</span>{/if}
   </span>
@@ -107,11 +105,14 @@
   .game:focus-visible {
     transform: scale(var(--lift));
   }
-  /* The names keep their room: in a narrow column it is what stands beside them that takes two lines. */
+  /*
+   * The names keep their room: in a narrow column it is what stands beside them that gives way, down to its longest word, and
+   * a long name takes a second line of its own. The time stands at the top, beside the first name, however many lines follow.
+   */
   .who {
     display: grid;
     align-content: center;
-    flex: 1 0 7.5rem;
+    flex: 1 1 11rem;
     gap: 0.125rem;
     min-width: 0;
   }
@@ -123,7 +124,7 @@
     flex-direction: column;
     align-items: flex-end;
     justify-content: space-between;
-    flex: 0 1 auto;
+    flex: 0 100 auto;
     max-width: 55%;
     color: var(--ink-2);
   }

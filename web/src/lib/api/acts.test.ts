@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as T from './types';
 
 /** Saving preferences against a server that is slow, refuses, or answers in an order nobody wants. */
 
+type Saved = Partial<T.Prefs> & { press?: number };
 interface Call {
-  body: Partial<T.Prefs>;
+  body: Saved;
   keepalive: boolean;
   ok: () => void;
   refuse: (say: string) => void;
@@ -18,12 +19,15 @@ vi.mock('./later', async () => {
   const { ApiError } = await import('./client');
   return {
     later: {
-      savePrefs: (body: Partial<T.Prefs>, o?: { keepalive?: boolean }) =>
+      savePrefs: (body: Saved, o?: { keepalive?: boolean }) =>
         new Promise<T.Prefs>((resolve, reject) => {
           calls.push({
             body: { ...body },
             keepalive: !!o?.keepalive,
-            ok: () => resolve((server = { ...server, ...body })),
+            ok: () => {
+              const { press: _, ...change } = body; // said beside the preferences, and none of them
+              resolve((server = { ...server, ...change }));
+            },
             refuse: (say) => reject(new ApiError(400, 'bad_request', say)),
           });
         }),
@@ -64,6 +68,8 @@ beforeEach(async () => {
   for (const n of notices.items) notices.close(n.id);
 });
 
+afterEach(() => void vi.restoreAllMocks());
+
 describe('a preference that is chosen', () => {
   it('shows at once and is sent at once, so that a reload right after the press loses nothing', async () => {
     const done = setPrefs({ subtitleSize: 200 });
@@ -88,7 +94,7 @@ describe('a preference that is chosen', () => {
     const second = await next();
     expect(session.prefs.subtitleSize, 'the older answer put the old size back').toBe(150);
     expect(session.prefs.clock24).toBe(true);
-    expect(second.body).toEqual({ subtitleSize: 150, clock24: true });
+    expect(second.body).toEqual({ subtitleSize: 150, clock24: true, press: expect.any(Number) });
     second.ok();
     await prefsSaved();
     expect(server).toMatchObject({ subtitleSize: 150, clock24: true });
@@ -139,6 +145,20 @@ describe('a preference that is chosen', () => {
     await there;
     expect(switched).toEqual(['ada']);
     expect(server).toMatchObject({ autoNext: false, skipBack: 15 });
+  });
+
+  it('says which press it came from, later for a later one, also when two are on their way at once', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000); // two presses within a millisecond
+    void setPrefs({ subtitleSize: 200 });
+    const first = await next();
+    void setPrefs({ subtitleSize: 150 });
+    dispatchEvent(new Event('pagehide'));
+    const second = calls.shift()!;
+    expect(first.body.press).toBeGreaterThanOrEqual(1_800_000_000_000);
+    expect(second.body.press).toBeGreaterThan(first.body.press!);
+    second.ok(); // and may get there first: the server goes by the numbers
+    first.ok();
+    await prefsSaved();
   });
 
   it('is sent without waiting its turn when the page goes away', async () => {

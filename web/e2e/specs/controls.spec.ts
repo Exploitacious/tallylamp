@@ -58,6 +58,91 @@ test('a subtitle size from elsewhere is shown as it is in Settings and is not ch
   await expect.poll(async () => (await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(125);
 });
 
+test('the player steps the subtitle size as Settings does, from a size that was set elsewhere', async ({ app }) => {
+  const prefs = await app.api<object>('GET', 'prefs');
+  await app.api('PUT', 'prefs', { ...prefs, subtitles: 'es', subtitleSize: 130 });
+  // A movie of the demo catalog that comes with Spanish captions.
+  const film = (await app.api<{ cards: { key: string }[] }>('GET', 'browse/films?limit=3')).cards[1]!.key;
+  await app.page.goto(`${app.url}/watch/${encodeURIComponent(film)}`);
+  await expect(app.page.getByText(/en español/).first()).toBeVisible({ timeout: 40_000 });
+  await app.key('c');
+  const size = app.sheet.getByRole('group', { name: /subtitle size/i });
+  await expect(size.locator('output')).toHaveText('130%');
+  await size.locator('button').last().click();
+  await expect(size.locator('output')).toHaveText('150%');
+  await expect.poll(async () => (await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(150);
+  // As far as it goes, with keys alone as a remote has them: the button is off there and the focus stays on it.
+  const more = size.locator('button').last();
+  await more.focus();
+  for (let i = 0; i < 5; i++) await app.key('Enter');
+  await expect(size.locator('output')).toHaveText('250%');
+  await expect(more).toBeDisabled();
+  await expect(more).toBeFocused();
+});
+
+test('TV mode in a window as narrow as a phone keeps its top bar within the window', async ({ app }) => {
+  const { page } = app;
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    // Said after the window has changed: the app writes what it holds back when that happens.
+    await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+    await page.goto(app.url);
+    await expect(page.locator('html[data-tv]')).toHaveCount(1);
+    const bar = page.locator('header[data-fixed]');
+    const places = bar.getByRole('navigation');
+    await expect(places).toBeVisible();
+    // The name, the buttons and the line of places each lie within the window, and within the bar's own height.
+    const out = await bar.evaluate((header) => {
+      const room = header.getBoundingClientRect();
+      return [...header.querySelectorAll(':scope > a, :scope > nav, :scope > div > button')]
+        .map((e) => ({ is: e.getAttribute('aria-label') ?? e.tagName, r: e.getBoundingClientRect() }))
+        .filter(
+          ({ r }) => r.left < -1 || r.right > innerWidth + 1 || r.top < room.top - 1 || r.bottom > room.bottom + 1,
+        )
+        .map(({ is }) => is);
+    });
+    expect(out, `${width} wide`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} wide`).toBeLessThanOrEqual(width);
+    // What the line of places does not show at once is still come to.
+    const last = places.getByRole('link').last();
+    await last.focus();
+    await expect(last).toBeInViewport({ ratio: 0.9 });
+  }
+});
+
+test('long team names are read in full on the events board, on a computer and on a TV', async ({ app }) => {
+  const { page } = app;
+  await page.route(/\/api\/events(\?|$)/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { events: { home?: { name: string }; away?: { name: string } }[] };
+    for (const e of body.events)
+      if (e.home && e.away) {
+        e.away.name = 'Arkansas-Pine Bluff Golden Lions';
+        e.home.name = 'Saint Francis Brooklyn Terriers';
+      }
+    await route.fulfill({ response: res, json: body });
+  });
+  for (const [width, height, tv] of [
+    [1440, 900, false],
+    [1920, 1080, true],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((on) => localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', tv: on })), tv);
+    await page.goto(`${app.url}/events/week`);
+    const names = page.locator('[data-item] .who > span:not(.small)');
+    await expect(names.filter({ hasText: 'Terriers' }).first()).toBeVisible();
+    // Neither at the side nor below: every name is all there.
+    const cut = await names.evaluateAll((all) =>
+      all
+        // Teams' names. A tournament's title is another matter: it can be a sentence.
+        .filter((e) => /Lions$|Terriers$/.test(e.textContent ?? ''))
+        .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+        .map((e) => e.textContent),
+    );
+    expect(cut, `${width} wide`).toEqual([]);
+  }
+});
+
 test('who else is watching is a list, not something to press', async ({ app, otherScreen }) => {
   await app.watch(news.name);
   const sofa = await otherScreen('Sofa');

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Window } from 'happy-dom';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, marks, resource, session } from '../api';
 import { events } from '../api/events.svelte';
 import { later } from '../api/later';
@@ -7,6 +8,19 @@ import type { Boot, Recording } from '../api/types';
 import { again, channelsChanged } from '../channels/edit';
 import { remove } from '../../routes/library/recordings';
 import { keyOf } from '.';
+
+// happy-dom really asks localhost:3000 for what the app asks its server, and whatever answers there would be part of the test.
+// Nobody answers here, also after a test: what is asked again later must find the same. Anything that gets past is counted.
+const nobody = async () => new Response('{}', { status: 503 });
+const out: string[] = [];
+(window as unknown as Window).happyDOM.settings.fetch.interceptor = {
+  beforeAsyncRequest: async ({ request }) => {
+    out.push(request.url);
+    throw new Error('a test asks no real server');
+  },
+};
+vi.stubGlobal('fetch', nobody);
+afterAll(() => expect(out).toEqual([]));
 
 const shut = "This is locked. A grown-up's PIN opens it.";
 interface Asked {
@@ -52,7 +66,7 @@ beforeEach(() => {
 afterEach(async () => {
   await new Promise((done) => setTimeout(done, 700)); // the pad slides away, and takes its step in the history with it
   expect(document.querySelector('dialog, [role=dialog]')).toBeNull();
-  vi.unstubAllGlobals();
+  vi.stubGlobal('fetch', nobody); // not the real one: a refused boot is asked again, after the test is over
 });
 
 describe('the pad', () => {
