@@ -30,21 +30,21 @@ type stay struct {
 func (s stay) say(now time.Time, z *time.Location) string {
 	switch {
 	case s.still:
-		return "Deleted once it has been watched"
+		return "Deletes after watching"
 	case s.next:
-		return "Deleted when the next one is here"
+		return "Deletes when the next one is saved"
 	case s.at.IsZero():
 		return ""
 	case !s.at.After(now):
-		return "Deleted today"
+		return "Deletes today"
 	}
 	switch day := s.at.In(z); {
 	case evening(day, z).Equal(evening(now, z)):
-		return "Deleted today"
+		return "Deletes today"
 	case evening(day, z).Sub(evening(now, z)) == 24*time.Hour:
-		return "Deleted tomorrow"
+		return "Deletes tomorrow"
 	default:
-		return "Deleted on " + day.Format("January 2")
+		return "Deletes on " + day.Format("January 2")
 	}
 }
 

@@ -30,13 +30,13 @@ const (
 )
 
 var (
-	errNoSeries = problem(http.StatusNotFound, "gone", "That series isn't being recorded.")
-	errNoTitle  = problem(http.StatusBadRequest, "no_title", "Give the show its name.")
-	errAnyTime  = problem(http.StatusBadRequest, "bad_time", "Give the time as hours and minutes, such as 23:00, or none at all.")
-	errClock    = problem(http.StatusBadRequest, "bad_time", "By the clock it needs an hour to begin at, such as 18:00.")
-	errNights   = problem(http.StatusBadRequest, "bad_nights", "The nights are numbered from 0, Sunday, to 6.")
-	errKeepWhat = problem(http.StatusBadRequest, "bad_keep", "Keep them all, the last few, or each until some days after it is watched.")
-	errNotThere = problem(http.StatusNotFound, "not_listed", "The guide doesn't have that any more.")
+	errNoSeries = problem(http.StatusNotFound, "gone", "This series isn't set to record.")
+	errNoTitle  = problem(http.StatusBadRequest, "no_title", "Enter the show's name.")
+	errAnyTime  = problem(http.StatusBadRequest, "bad_time", "Enter a time such as 23:00, or leave it empty.")
+	errClock    = problem(http.StatusBadRequest, "bad_time", "Recording by time needs a start time, such as 18:00.")
+	errNights   = problem(http.StatusBadRequest, "bad_nights", "Days are numbered from 0 (Sunday) to 6.")
+	errKeepWhat = problem(http.StatusBadRequest, "bad_keep", "Choose to keep all episodes, the latest ones, or each for some days after watching.")
+	errNotThere = problem(http.StatusNotFound, "not_listed", "This is no longer in the guide.")
 )
 
 // ---- making, changing and ending one ----
@@ -118,7 +118,7 @@ func (k *Keeper) AddSeries(ctx context.Context, who model.Viewer, q api.SeriesRu
 		return api.Series{}, err
 	}
 	if o, ok := k.sameRule(r); ok {
-		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is being recorded already.")
+		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is already set to record.")
 	}
 	if r, err = k.addRule(ctx, r); err != nil {
 		return api.Series{}, err
@@ -158,7 +158,7 @@ func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q a
 		return api.Series{}, err
 	}
 	if o, ok := k.sameRule(n); ok && o.ID != id {
-		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is being recorded already.")
+		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is already set to record.")
 	}
 	// It was on another channel until now. Where that is locked as well, the PIN for the new one is good for both: a screen that
 	// asks every time opens one of them.
@@ -520,7 +520,7 @@ func (f *fit) move(r Rec, p model.Program) {
 		if r.Series == 0 {
 			r.Series, r.Asked = f.rule.ID, true
 		}
-		if r.Note == noteByClock && !f.clocked(p) {
+		if (r.Note == noteByClock || r.Note == oldByClock) && !f.clocked(p) {
 			r.Note = ""
 		}
 		r.tell(p)
@@ -771,7 +771,7 @@ func (k *Keeper) OneSeries(who model.Viewer, id int64, h24 bool) (api.Series, er
 	if !ok || !k.d.Guide.Allowed(who.Profile, r.Channel) {
 		return api.Series{}, errNoSeries
 	}
-	name, archive := "a channel that is gone", false
+	name, archive := "an unavailable channel", false
 	if ch, ok := k.d.Guide.Channel(r.Channel); ok {
 		name, archive = ch.Name, ch.Catchup > 0
 	}
@@ -800,7 +800,7 @@ func (k *Keeper) OneSeries(who model.Viewer, id int64, h24 bool) (api.Series, er
 	}
 	now, z := time.Now(), k.o.Zone()
 	ps := k.d.Guide.Listings(r.Channel, now.Add(-guideBehind), now.Add(guideAhead))
-	_, s.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now)
+	_, s.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now, h24, z)
 	if len(s.Coming) == 0 {
 		s.Wait = r.waits(ps, name, now, z, h24)
 	}
@@ -819,17 +819,17 @@ func (k *Keeper) TrySeries(who model.Viewer, q api.SeriesRule, h24 bool) (api.Se
 		out.Exists, r.ID, r.Seen = o.ID, o.ID, o.Seen
 	}
 	ps := k.d.Guide.Listings(r.Channel, now.Add(-guideBehind), now.Add(guideAhead))
-	out.Coming, out.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now)
+	out.Coming, out.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now, h24, z)
 	if len(out.Coming) == 0 {
 		out.Wait = r.waits(ps, ch.Name, now, z, h24)
 	}
 	return out, nil
 }
 
-func wirePicks(picks []pick, now time.Time) (wanted, out []api.SeriesShowing) {
+func wirePicks(picks []pick, now time.Time, h24 bool, z *time.Location) (wanted, out []api.SeriesShowing) {
 	wanted, out = []api.SeriesShowing{}, []api.SeriesShowing{}
 	for _, x := range picks {
-		s := api.SeriesShowing{Start: x.p.Start, Stop: x.p.Stop, Title: x.p.Title, Sub: x.p.Sub, Code: x.p.Code, Why: x.why}
+		s := api.SeriesShowing{Start: x.p.Start, Stop: x.p.Stop, Title: x.p.Title, Sub: x.p.Sub, Code: x.p.Code, Why: written(x.why, h24, z)}
 		switch {
 		case x.why == "":
 			if x.clock {
@@ -843,11 +843,11 @@ func wirePicks(picks []pick, now time.Time) (wanted, out []api.SeriesShowing) {
 	return wanted, out
 }
 
-// waits says why nothing is on the schedule: "Nothing on the schedule yet. The guide reaches Saturday."
+// waits says why nothing is on the schedule: "No upcoming recordings. The guide goes up to Saturday."
 func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.Location, h24 bool) string {
-	const nothing = "Nothing on the schedule yet. "
+	const nothing = "No upcoming recordings. "
 	if r.Span > 0 {
-		return nothing + "The coming week was taken off." // the guide has no say in it
+		return nothing + "This week's recordings were removed." // the guide has no say in it
 	}
 	reach := now
 	for _, p := range ps {
@@ -856,11 +856,11 @@ func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.
 	if !reach.After(now) {
 		say := nothing + "The guide has no listings for " + channel + "."
 		if r.At != anytime {
-			say += " It goes by the clock."
+			say += " It records by time."
 		}
 		return say
 	}
-	return nothing + "The guide reaches " + until(reach, now, z, h24) + "."
+	return nothing + "The guide goes up to " + until(reach, now, z, h24) + "."
 }
 
 // until is a moment ahead as people name it: "11 PM tonight", "tomorrow", "Saturday", "January 4".

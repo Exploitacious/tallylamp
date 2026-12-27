@@ -24,8 +24,8 @@ const (
 )
 
 var (
-	errDays     = problem(http.StatusBadRequest, "bad_days", "Give a number of days, 0 for what the house does, or -1 to keep it.")
-	errGoverned = problem(http.StatusConflict, "series_governs", "Its series says how long it stays.")
+	errDays     = problem(http.StatusBadRequest, "bad_days", "Choose a number of days, 0 for the shared setting or -1 to keep it.")
+	errGoverned = problem(http.StatusConflict, "series_governs", "The series setting decides how long this is kept.")
 )
 
 // ages is the choice that holds for a recording: after how many days, and since when; no days for never.

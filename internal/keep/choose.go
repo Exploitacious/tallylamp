@@ -450,10 +450,12 @@ const (
 	noteRepeat    = "A repeat"
 	noteUnmarked  = "The guide doesn't mark it as new"
 	noteSameNight = "The same episode again"
-	noteTakenOff  = "Taken off the schedule"
-	noteByClock   = "The guide says nothing about that hour, so it goes by the clock."
+	noteTakenOff  = "Removed from the schedule"
+	noteByClock   = "The guide has nothing for that time, so it records by time."
+	// oldByClock is how it read before: a recording that was scheduled then still has it.
+	oldByClock = "The guide says nothing about that hour, so it goes by the clock."
 )
 
 func sayRepeat(first, now time.Time) string   { return "A repeat from " + dated(first, now) }
-func sayRecorded(first, now time.Time) string { return "Recorded already, on " + dated(first, now) }
+func sayRecorded(first, now time.Time) string { return "Already recorded on " + dated(first, now) }
 func sayUnnamed(who []string) string          { return "The guide doesn't name " + listed(who, "or") }
