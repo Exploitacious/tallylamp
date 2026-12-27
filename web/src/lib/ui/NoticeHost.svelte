@@ -4,6 +4,8 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
 
+  /** Past this a message is several sentences, and its button goes under them: beside it they stood in a narrow column. */
+  const LONG = 90;
   let home = $state<HTMLElement>();
   let box = $state<HTMLElement>();
   let last = 0;
@@ -69,7 +71,7 @@
   >
     {#each notices.items as n (n.id)}
       <div
-        class={['notice', n.kind]}
+        class={['notice', n.kind, { long: n.action && n.say.length > LONG }]}
         data-over-picture
         role="group"
         onpointerenter={() => notices.hold(n.id)}
@@ -143,6 +145,27 @@
   }
   .act:hover {
     background: var(--glass-4);
+  }
+  .long {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'mark say shut'
+      '. act act';
+  }
+  .long .mark {
+    grid-area: mark;
+  }
+  .long p {
+    grid-area: say;
+  }
+  .long .act {
+    grid-area: act;
+    justify-self: end;
+  }
+  .long > :global(:last-child) {
+    grid-area: shut;
+    align-self: start;
   }
   @media (max-width: 999px) {
     :global(:root:not([data-tv])) .notices {

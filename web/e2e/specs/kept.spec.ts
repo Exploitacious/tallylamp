@@ -157,6 +157,12 @@ test('a recording that will not happen is never promised', async ({ app }) => {
   await expect(said).toContainText('Recording conflict for Porch Hour.');
   await expect(said).toContainText('Night Watch');
   await expect(said).not.toContainText('will be recorded');
+  // On a phone the sentences have the width of the notice, with Undo under them: beside it they stood in a column of a few words.
+  await app.page.setViewportSize({ width: 390, height: 844 });
+  const note = said.locator('.notice').filter({ hasText: 'Porch Hour' });
+  const [all, text] = [(await note.boundingBox())!, (await note.locator('p').boundingBox())!];
+  expect(text.width / all.width, 'the share of the notice its words have').toBeGreaterThan(0.66);
+  expect((await note.getByRole('button', { name: words.common.undo }).boundingBox())!.y).toBeGreaterThan(text.y);
 });
 
 test('a refused channel name keeps the sheet, the text and the focus', async ({ app }) => {

@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app a long notice, such as a recording conflict, has its words across its width and Undo under them; on a phone they stood in a narrow column.
 - The web app's first script is within its size budget again: the subtitle size stepper no longer brings a helper into it.
 - Done, Escape and Back wait for the last save of a sheet. A refused one keeps the sheet, what was typed and the cursor; Edit channel offers to discard it.
 - The web app says a change is done, and offers Undo, only after the server has taken it; a refused one goes back with only the reason, also on switches and choices in Settings. Undo gives back what was there, a single episode's mark has Undo too, and every way to record shows the server's sentence about what will happen.
