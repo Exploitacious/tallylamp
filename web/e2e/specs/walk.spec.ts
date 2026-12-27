@@ -189,10 +189,10 @@ for (const size of ['phone', 'tablet'] as const)
       await page.keyboard.press('i');
       await expect(stats).toBeVisible();
       await watch.all();
-      // The title leads to the channel, and Quality opens: neither has anything lying over it.
-      await page.locator('a.titles').click({ trial: true });
-      await page.getByRole('button', { name: /quality/i }).click({ trial: true });
       expect([...watch.problems]).toEqual([]);
+      // The title leads to the channel, and Quality opens: a press gets to each.
+      await page.locator('a.titles').click({ trial: true, timeout: 5_000 });
+      await page.getByRole('button', { name: /quality/i }).click({ trial: true, timeout: 5_000 });
     } finally {
       await screen.close();
     }
