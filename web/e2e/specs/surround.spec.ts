@@ -39,7 +39,10 @@ async function listen(page: Page, seconds: number): Promise<Heard> {
       video.addEventListener('error', () => errors.push(video.error?.message ?? 'error'));
       video.addEventListener('waiting', () => errors.push(`waiting at ${video.currentTime.toFixed(2)}`));
       const loud: number[][] = [];
-      let kept: Float32Array[][] = [];
+      // Each buffer is measured by itself, faded at both ends, and a quarter second is the mean of twelve. A busy page
+      // is not handed every buffer, and one sum across such a gap cancels itself: a tone that is there read as absent.
+      const fade = Float32Array.from({ length: size }, (_, i) => 1 - Math.cos((2 * Math.PI * i) / size));
+      let kept: number[][] = [];
       let quiet = 0;
       let silence = 0;
       ear.onaudioprocess = (e) => {
@@ -48,22 +51,20 @@ async function listen(page: Page, seconds: number): Promise<Heard> {
           if (Math.abs(now[0]![i]!) + Math.abs(now[1]![i]!) > 0.002) quiet = 0;
           else silence = Math.max(silence, ++quiet);
         }
-        kept.push(now);
-        if (kept.length < 12) return;
-        loud.push(
+        kept.push(
           tones.map((hz, c) => {
             let re = 0;
             let im = 0;
-            kept.forEach((block, b) =>
-              block[c]!.forEach((x, i) => {
-                const at = (2 * Math.PI * hz * (b * size + i)) / context.sampleRate;
-                re += x * Math.cos(at);
-                im += x * Math.sin(at);
-              }),
-            );
-            return Math.round((200 * Math.hypot(re, im)) / (kept.length * size)) / 100;
+            now[c]!.forEach((x, i) => {
+              const at = (2 * Math.PI * hz * i) / context.sampleRate;
+              re += x * fade[i]! * Math.cos(at);
+              im += x * fade[i]! * Math.sin(at);
+            });
+            return (2 * Math.hypot(re, im)) / size;
           }),
         );
+        if (kept.length < 12) return;
+        loud.push(tones.map((_, c) => Math.round((100 * kept.reduce((n, k) => n + k[c]!, 0)) / kept.length) / 100));
         kept = [];
       };
       from.connect(ear);
