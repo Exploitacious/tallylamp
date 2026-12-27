@@ -110,7 +110,10 @@ function spawnImage(name: string, port: number, env: Record<string, string>) {
  * household out of the environment, as for somebody who installs it and opens it in a browser: it shows
  * the first run and prints its setup token.
  */
-export async function startServer(panelUrl: string, { bare = false } = {}): Promise<Proc> {
+export async function startServer(
+  panelUrl: string,
+  { bare = false, env: extra = {} }: { bare?: boolean; env?: Record<string, string> } = {},
+): Promise<Proc> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'tallylamp-e2e-server-'));
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
@@ -139,6 +142,7 @@ export async function startServer(panelUrl: string, { bare = false } = {}): Prom
     TALLYLAMP_OPENSUBTITLES_URL: `${panelUrl}/_fake/opensubtitles/api/v1`,
     TALLYLAMP_TRAKT_URL: `${panelUrl}/_fake/trakt`,
     TZ: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ...extra,
   };
   const child = image ? spawnImage(image, port, env) : spawn(serverBin, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   const w = watch(child);

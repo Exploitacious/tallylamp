@@ -63,6 +63,20 @@ export const bare = base.extend<{ house: App }>({
   },
 });
 
+/** The usual fixtures, with something more in the server's environment. */
+export const withEnv = (env: Record<string, string>) =>
+  base.extend({
+    server: async ({ panel }, use, testInfo) => {
+      const proc = await startServer(panel.url, { env });
+      try {
+        await use(proc);
+      } finally {
+        await attachLog(testInfo, 'server.log', proc);
+        await proc.stop();
+      }
+    },
+  });
+
 /** Sets the household up by the API, with the panel as its source, and opens Home. */
 export async function setUp(app: App, server: Proc, panel: Panel) {
   await app.api('POST', 'setup', {

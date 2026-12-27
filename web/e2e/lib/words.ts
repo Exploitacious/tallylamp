@@ -121,3 +121,29 @@ export const setup = {
   newPassword: 'A password for the house',
   skip: 'Skip the rest',
 };
+
+/** The player's own buttons, the settings about it, and the sheet about who has the line. */
+export const player = {
+  more: 'More',
+  sleepTimer: /^Sleep timer/,
+  off: 'Off',
+  minutes15: '15 minutes',
+  small: 'Small player',
+  stop: 'Stop',
+  backToPicture: 'Back to the picture',
+  /** Still watching, in Look and playing and on This screen. */
+  hours2: 'After 2 hours',
+  never: 'Never',
+  asEach: 'As each person chose',
+};
+
+export const house = {
+  /** The lamp in the bar. */
+  lamp: /What the house is watching$/,
+  sheet: 'In the house',
+  stopIt: 'Stop it',
+  playHere: 'Play here',
+  control: (screen: string) => `Control ${screen}`,
+  stop: 'Stop',
+  move: /^Move /,
+};
