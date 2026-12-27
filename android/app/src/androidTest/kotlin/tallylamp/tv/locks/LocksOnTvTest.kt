@@ -288,7 +288,7 @@ class LocksOnTvTest {
         e.guide()
         val c = row(0)
         assertTrue("the house has closed them", runBlocking { e.hub.client.groups() } is tallylamp.core.house.Failed)
-        Hands.onMain { tallylamp.tv.change.Changes(desk).rename(c, tallylamp.core.wire.ChannelEdit(), "Morning One") }
+        Hands.onMain { tallylamp.tv.change.Changes(desk).rename(c, tallylamp.core.wire.ChannelEdit(), "Morning One", tallylamp.tv.kit.Sending(desk.tv)) {} }
         Hands.sees("This needs a PIN")
         types("2468")
         until("the same change went out again") { row(0).name == "Morning One" }

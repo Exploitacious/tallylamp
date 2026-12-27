@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app a name, a number or a PIN that was typed stays in its form until your server has it: a refusal is said under it and it can be sent again. A read that fails (a channel, a group, its feeds, its guide, a channel or show search, an episode list, your own lists) says so with Try again, and is no longer shown as nothing found.
 - In the TV app no row of the bar, group of the guide or sheet is left with nothing to select: an empty row of recent channels is passed over, a row with every button left out has "Customize player controls", an empty group puts the ring on the groups, and a sheet that is loading, or could not, has Close (and Try again) under it.
 - In the TV app a Trakt switch, a genre or a hidden channel that the server refuses goes back by itself, and what was chosen meanwhile stays.
 - In the TV app the ring stays on something whatever goes away: a warning that takes the place of an Undo gives the ring back to what it came from, and a row or a line that is taken away hands it to the nearest one that stays, not to the first.

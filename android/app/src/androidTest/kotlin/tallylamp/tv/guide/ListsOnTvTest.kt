@@ -1,5 +1,7 @@
 package tallylamp.tv.guide
 
+import tallylamp.tv.kit.rememberSending
+import tallylamp.tv.kit.Sending
 import android.view.KeyEvent.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -349,7 +351,12 @@ class ListsOnTvTest {
         Hands.picture("list-19-listings")
         press(KEYCODE_BACK, KEYCODE_BACK)
         // A name is typed on the box's keyboard, or as here on a real one.
-        Hands.onMain { desk.sheet("name") { NameSheet("List name", "") { name -> desk.closing { desk.deeds.newList(name, listOf(c.key)) } } } }
+        Hands.onMain {
+            desk.sheet("name") {
+                val sending = rememberSending(desk.tv)
+                NameSheet("List name", "", sending) { name -> desk.deeds.newList(name, listOf(c.key), sending) { desk.tv.sheets.clear() } }
+            }
+        }
         Hands.focusOn("Press OK to type")
         press(KEYCODE_DPAD_CENTER)
         Hands.shell("input text weekend")
@@ -419,7 +426,7 @@ class ListsOnTvTest {
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         Hands.picture("list-24-own-and-provider-groups")
         press(KEYCODE_BACK)
-        Hands.onMain { desk.deeds.renameList(list().id, "Late night \uD83C\uDF19") }
+        Hands.onMain { desk.deeds.renameList(list().id, "Late night \uD83C\uDF19", Sending(desk.tv)) {} }
         until("another name") { desk.groups.any { it.name.startsWith("Late night") } }
         // A group of the provider is hidden for this person, in the house.
         val g = desk.groups.first { it.id.startsWith("group:") }

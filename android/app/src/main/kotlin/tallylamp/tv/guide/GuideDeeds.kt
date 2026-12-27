@@ -1,5 +1,7 @@
 package tallylamp.tv.guide
 
+import tallylamp.core.guide.OWN_LIST
+import tallylamp.tv.kit.Sending
 import kotlinx.coroutines.launch
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Of
@@ -108,24 +110,24 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         }
     }
 
-    fun newList(name: String, keys: List<String>, done: (Scope) -> Unit = {}) {
-        room.scope.launch {
-            when (val it = hub.client.addList(name, keys)) {
-                is Good -> {
-                    say("Created $name.", Notices.Kind.GOOD)
-                    hub.did("lists")
-                    done(it.value)
-                }
-                is Failed -> failed(it)
-            }
-        }
+    /** [form]: the name is in it until the house has the list; [done] then. */
+    fun newList(name: String, keys: List<String>, form: Sending, done: (Scope) -> Unit = {}) = form.send({ hub.client.addList(name, keys) }) {
+        say("Created $name.", Notices.Kind.GOOD)
+        hub.did("lists")
+        done(it)
     }
 
-    fun renameList(id: String, name: String) {
-        room.scope.launch {
-            val list = room.lists().firstOrNull { it.id == id } ?: return@launch say("That list doesn't exist anymore.", Notices.Kind.WARN)
-            ask({ hub.client.saveList(id, name, list.keys) }, did = "lists") { say("Renamed the list to $name.", Notices.Kind.GOOD) }
+    /** What is in it is read with the name, so that a list that could not be read is not saved empty. */
+    fun renameList(id: String, name: String, form: Sending, done: () -> Unit) = form.send({
+        when (val lists = hub.client.lists()) {
+            is Good -> lists.value.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }?.let { hub.client.saveList(id, name, it.keys) }
+                ?: Failed.Refused(404, "gone", "That list doesn't exist anymore.")
+            is Failed -> lists
         }
+    }) {
+        hub.did("lists")
+        say("Renamed the list to $name.", Notices.Kind.GOOD)
+        done()
     }
 
     /** Taken out of the groups at once, and really gone when nobody took it back. */

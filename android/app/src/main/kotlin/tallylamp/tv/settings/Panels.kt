@@ -142,7 +142,13 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
     val all = linesOf(Group.THIS_TV, s, leaveOut = setOf(All.ThisTv.sides.id, All.ThisTv.ends.id))
     return buildList {
         if (screen != null) add(Line.Does("tv/name", "Device name", screen.name, about = "Others see this name when this TV plays something: \"${screen.name} is watching\".", holds = Holds.TV) {
-            if (grown) typeName(tv, "Name this TV", screen.name, "Living room TV") { edit(ScreenEdit(name = it), "This TV is now called $it.") } else asksGrownUp(tv)
+            if (grown) typeName(tv, "Name this TV", screen.name, "Living room TV") { name, sending ->
+                sending.send({ hub.client.editScreen(screen.id, ScreenEdit(name = name)) }) {
+                    tv.sheets.close("name")
+                    tv.notices.say("This TV is now called $name.", Notices.Kind.GOOD)
+                    hub.greet()
+                }
+            } else asksGrownUp(tv)
         })
         if (screen != null && grown) add(
             Line.Does(

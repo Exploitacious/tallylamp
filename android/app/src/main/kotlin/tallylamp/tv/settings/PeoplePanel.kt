@@ -1,5 +1,6 @@
 package tallylamp.tv.settings
 
+import tallylamp.tv.kit.rememberSending
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,14 +128,11 @@ internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
 
 internal const val LOCKED = "Settings are locked on this TV"
 
-private fun save(tv: Tv, p: Profile, how: ProfileRequest, done: String, then: () -> Unit = {}) {
+private fun save(tv: Tv, p: Profile, how: ProfileRequest, done: String) {
     val hub = tv.hub.value ?: return
     tv.scope.launch {
         when (val a = hub.client.savePerson(p.id, how)) {
-            is Good -> {
-                tv.notices.say(done, Notices.Kind.GOOD)
-                then()
-            }
+            is Good -> tv.notices.say(done, Notices.Kind.GOOD)
             is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
         }
         hub.greet()
@@ -147,6 +145,7 @@ private fun Profile.request() = ProfileRequest(name, kind, color, sees = sees)
 internal fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show("pin") {
     var first by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf("") }
+    val sending = rememberSending(tv)
     BackHandler(first.isNotEmpty()) { first = "" }
     Box(Modifier.fillMaxSize().background(look.tones.glass0), Alignment.Center) {
         PinPad(if (first.isEmpty()) newPinSays(p.name) else AGAIN, { pin ->
@@ -159,12 +158,16 @@ internal fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show(
                     first = ""
                     wrong = "The PINs don't match. Enter a new PIN."
                 }
-                else -> {
-                    tv.sheets.close("pin")
-                    save(tv, p, p.request().copy(pin = pin), "${p.name} has a new PIN.", then)
+                else -> tv.hub.value?.let { hub ->
+                    sending.send({ hub.client.savePerson(p.id, p.request().copy(pin = pin)) }) {
+                        tv.sheets.close("pin")
+                        tv.notices.say("${p.name} has a new PIN.", Notices.Kind.GOOD)
+                        hub.greet()
+                        then()
+                    }
                 }
             }
-        }, wrong)
+        }, wrong, busy = sending.busy, sub = if (sending.busy) "Saving…" else sending.no)
     }
 }
 
@@ -188,7 +191,15 @@ private fun PersonSheet(id: String) {
             meant = p.id // they are not asked a second time which
             tv.open(Page.People)
         }, Modifier.focusName("p/here", begins = true), icon = Icon.PERSON)
-        ListRow("Name", { typeName(tv, "Profile name", p.name, "Name") { save(tv, p, p.request().copy(name = it), "Profile renamed to $it.") } }, Modifier.focusName("p/name", begins = here), end = p.name)
+        ListRow("Name", {
+            typeName(tv, "Profile name", p.name, "Name") { name, sending ->
+                sending.send({ hub.client.savePerson(p.id, p.request().copy(name = name)) }) {
+                    tv.sheets.close("name")
+                    tv.notices.say("Profile renamed to $name.", Notices.Kind.GOOD)
+                    hub.greet()
+                }
+            }
+        }, Modifier.focusName("p/name", begins = here), end = p.name)
         ListRow("Color", {
             tv.sheets.show("color") {
                 SideSheet("Color of ${p.name}") {
@@ -216,15 +227,11 @@ internal const val ALLOWED = "Allowed content"
 private fun NewPerson() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    fun add(kind: String) = typeName(tv, "Profile name", "", "Name") { name ->
-        tv.scope.launch {
-            when (val a = hub.client.addPerson(ProfileRequest(name, kind))) {
-                is Good -> {
-                    tv.sheets.close("new")
-                    tv.notices.say("$name can watch here now.", Notices.Kind.GOOD)
-                }
-                is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
-            }
+    fun add(kind: String) = typeName(tv, "Profile name", "", "Name") { name, sending ->
+        sending.send({ hub.client.addPerson(ProfileRequest(name, kind)) }) {
+            tv.sheets.close("name")
+            tv.sheets.close("new")
+            tv.notices.say("$name can watch here now.", Notices.Kind.GOOD)
             hub.greet()
         }
     }

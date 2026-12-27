@@ -228,7 +228,16 @@ private fun ScreenSheet(of: Screen) {
     }
     SideSheet(it.name, it.playing?.let { p -> "Watching ${p.title}" }.orEmpty()) {
         SwitchRow(FIRST, it.first, { on -> edit(ScreenEdit(first = on), it.copy(first = on)) }, Modifier.focusName("screen/first", begins = true), FIRST_SAYS)
-        ListRow("Rename", { typeName(tv, "Device name", it.name, "Kitchen iPad") { n -> edit(ScreenEdit(name = n), it.copy(name = n)) } }, Modifier.focusName("screen/name"), icon = Icon.EDIT)
+        ListRow("Rename", {
+            typeName(tv, "Device name", it.name, "Kitchen iPad") { name, sending ->
+                sending.send({ hub.client.editScreen(of.id, ScreenEdit(name = name)) }) { _ ->
+                    it = it.copy(name = name)
+                    tv.sheets.close("name")
+                    hub.did("screens")
+                    if (of.`this`) hub.greet()
+                }
+            }
+        }, Modifier.focusName("screen/name"), icon = Icon.EDIT)
         ListRow("Sign out on a phone", { tv.sheets.show("phone") { OnPhone("Devices and sign-in", "settings/screens") } }, Modifier.focusName("screen/out"), "Scan to open Devices and sign-in.", icon = Icon.SIGN_OUT)
     }
 }
