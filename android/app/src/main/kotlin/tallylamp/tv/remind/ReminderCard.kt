@@ -1,7 +1,11 @@
 package tallylamp.tv.remind
 
 import android.app.Application
+import android.content.Context
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -98,7 +102,15 @@ internal fun ReminderOver(desk: RemindDesk, due: Due) = Box(Modifier.padding(hor
  * A window over other apps. The app under it goes on as if nothing was there. For a moment the keys stay with that app, so that a press that was on its way is no answer; then they come here.
  */
 internal class OverOthers(private val app: Application, private val settings: () -> Settings) {
-    private val windows get() = app.getSystemService(WindowManager::class.java)
+    /**
+     * What the window is laid out by: the whole screen. The app's own context takes the size of the app's window, and while that is the small picture Android keeps in a corner, everything measured by it
+     * is as small as that: a card crushed to a logo and a ring.
+     */
+    private val screen: Context by lazy {
+        val there = app.createDisplayContext(app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY))
+        if (Build.VERSION.SDK_INT >= 30) there.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null) else there
+    }
+    private val windows get() = screen.getSystemService(WindowManager::class.java)
     private var window: Window? = null
 
     /** A card stands over another app. */
@@ -116,7 +128,7 @@ internal class OverOthers(private val app: Application, private val settings: ()
         }
     }
 
-    private inner class Window(content: @Composable () -> Unit) : android.widget.FrameLayout(app) {
+    private inner class Window(content: @Composable () -> Unit) : android.widget.FrameLayout(screen) {
         val owner = Owner()
 
         init {

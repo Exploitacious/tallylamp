@@ -164,7 +164,13 @@ class RemindDesk(private val tv: Tv) {
         when {
             due == null -> Unit
             // One after the other: this one says when it goes. It lay over another app; now that this one is in front it stands in it, and not in both. And the other way round, when this one goes into a corner.
-            s != null -> if (seen) over.goes() else if (tv.inCorner && !over.up && InFront.may(app)) over.shows { ReminderOver(this, s.due) }
+            s != null -> if (seen) over.goes() else if (tv.inCorner && !over.up) {
+                // In the corner itself nobody can read it: over the other app in full where the box allows that, and in a line of the box's own where not.
+                if (InFront.may(app)) over.shows { ReminderOver(this, s.due) } else {
+                    gone()
+                    inALine(s.due)
+                }
+            }
             seen -> shows(due)
             app.getSystemService(PowerManager::class.java).isInteractive -> overOthers(due)
             tv.settings.now[All.Recordings.wake] -> wakes(due)
@@ -185,11 +191,14 @@ class RemindDesk(private val tv: Tv) {
         }
     }
 
+    /** Where the box lets nothing lie over other apps, it says it itself, over whatever is there. */
+    private fun inALine(due: Due) {
+        Toast.makeText(app, says(due.of.title, due.of.start, now) + due.of.channelName.let { if (it.isEmpty()) "" else " on $it" }, Toast.LENGTH_LONG).show()
+        note(has.did(due.of.key, due.then))
+    }
+
     private fun overOthers(due: Due) {
-        if (!InFront.may(app)) {
-            Toast.makeText(app, says(due.of.title, due.of.start, now) + due.of.channelName.let { if (it.isEmpty()) "" else " on $it" }, Toast.LENGTH_LONG).show()
-            return note(has.did(due.of.key, due.then))
-        }
+        if (!InFront.may(app)) return inALine(due)
         shows(due)
         over.shows { ReminderOver(this, due) }
     }
