@@ -166,8 +166,9 @@ describe('asking for the guide', () => {
     s.watched = true;
     s.look(view);
     expect([s.total, s.confirmed]).toEqual([0, false]);
-    expect(asked).toHaveLength(1);
-    await asked[0]!.answer({ total: 0, channels: [], rows: [] });
+    // How many questions depends on the hour: what is in sight, and what lies ahead of it.
+    expect(asked[0]?.q.offset).toBe(0);
+    for (const a of open()) await a.answer({ total: 0, channels: [], rows: [] });
     expect([s.total, s.confirmed]).toEqual([0, true]);
     // Something changed: what was said is old again until the next answer.
     s.expire();
