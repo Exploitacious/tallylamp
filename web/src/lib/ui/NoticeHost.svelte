@@ -148,6 +148,7 @@
   }
   .long {
     display: grid;
+    row-gap: 0;
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       'mark say shut'
