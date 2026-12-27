@@ -126,7 +126,7 @@ class WatchBarTest {
         Hands.press(KEYCODE_BACK)
         Hands.focusOn("Customize player controls")
         Hands.press(KEYCODE_DPAD_DOWN)
-        Hands.focusOn("Restore defaults")
+        Hands.focusOn("Reset to default")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("as they were at first") { desk.buttons(state).map { it.id } == first }
     }
