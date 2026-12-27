@@ -5,9 +5,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - A rating the guide gives only after a recording is over counts too: a child no longer gets a recording that turns out, also in the minutes in front or behind, to hold what is for grown-ups.
+- A recording is held to what the guide already says as soon as any of it can be played, also one kept after the fact, and not only from the next guide on.
 - A second picture that is being converted stops also when the first one shows only after a while that it has to be converted as well.
 - What is offered again from the disk plays: a beginning that is up to a minute short is played from where it is, where before the press answered that the part isn't here any more.
 - Trakt: what it answers that it does not know is no longer taken for sent. It is told again once a day for seven days while everything else goes on, and the Trakt page says how many there are.
+- Trakt: what it has already no longer waits to be sent because an answer about something else can't be read.
 - Trakt: connecting another account no longer hands it what waited for the one before, or that one's choices. Turning the watchlist on while Trakt is being read brings it in at once.
 - Somebody with no language chosen can open Home, the Movies and Shows pages and upload subtitles again.
 - A subtitle offer older than 30 minutes asks for a new search.

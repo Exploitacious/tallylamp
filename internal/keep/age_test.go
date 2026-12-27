@@ -501,3 +501,44 @@ func TestAnAgeStaysWhileRecording(t *testing.T) {
 		}
 	})
 }
+
+// What the guide already says counts from the moment there is something to play: not only at the next guide, which may
+// be ten minutes off. That holds for a recording as it begins and for "keep this" after the fact.
+func TestARecordingIsRatedAsSoonAsItCanBePlayed(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.k.d.Guide = strictGuide{d.guide}
+		shown := func(hour int, name, rated string, age int) model.Program {
+			p := other(1, hour, 1)
+			p.Title, p.Rating, p.Age = name, rated, age
+			return p
+		}
+		d.guide.set(plain, shown(12, "Night Autopsy", "TV-MA", 17), shown(13, "Jeopardy", "", 0), shown(14, "Jeopardy", "", 0))
+		at := func(hour int) int64 { return time.Date(2000, 1, 1, hour, 0, 0, 0, time.UTC).Unix() }
+		record := func(hour, before int) int64 {
+			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStart = at(hour), at(hour+1), before })
+		}
+		// The minutes in front of it are the program before. Until it begins it may still be moved away from them.
+		id := record(13, 5)
+		if !d.k.May(mila, id) {
+			t.Fatal("hidden while nothing of it is here")
+		}
+		d.until(1, 13, 1)
+		d.expect(id, Recording, "")
+		if d.k.May(mila, id) {
+			t.Error("a child may play what is coming in, the grown-ups' program in front of it too")
+		}
+		// After the fact, out of what the reel holds: a few minutes of the grown-ups' program, and a half hour with none of it.
+		d.until(1, 15, 30)
+		kept := func(from, to time.Duration) int64 {
+			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) {
+				q.Start, q.Stop = at(12)+int64(from/time.Second), at(12)+int64(to/time.Second)
+			})
+		}
+		if clean := kept(90*time.Minute, 2*time.Hour); !d.k.May(mila, clean) {
+			t.Error("what none of it holds was counted")
+		}
+		if early := kept(57*time.Minute, 65*time.Minute); d.k.May(mila, early) {
+			t.Error("kept after the fact: a child may play it")
+		}
+	})
+}

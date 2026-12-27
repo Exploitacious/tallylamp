@@ -539,16 +539,21 @@ func (f *fit) move(r Rec, p model.Program) {
 type Rater interface{ FromAge(p model.Program) int }
 
 // reRate takes in what the guide has learned about the hours that recordings hold: a rating may come only when the
-// recording is over. No person sets an age, so whatever is higher counts.
+// recording is over.
 func (k *Keeper) reRate(ctx context.Context) {
 	for _, r := range k.all() {
-		if !r.has() {
-			continue // what is still to come may yet be moved away from what is there now
+		if r.has() {
+			k.mark(ctx, r.ID, k.learn)
 		}
-		ps := k.d.Guide.Listings(r.Channel, r.Start.Add(-r.PadStart), r.Stop.Add(r.PadStop))
-		if age := k.strictest(r, ps); age > r.Age {
-			k.mark(ctx, r.ID, func(r *Rec) { r.Age = max(r.Age, age) })
-		}
+	}
+}
+
+// learn raises the age of a recording that is here, or coming in, to that of the strictest program that can be played out
+// of it. No person sets an age, so whatever is higher counts. What is still to come is left alone: it may yet be moved away
+// from what is there now.
+func (k *Keeper) learn(r *Rec) {
+	if r.has() {
+		r.Age = max(r.Age, k.strictest(*r, k.d.Guide.Listings(r.Channel, r.Start.Add(-r.PadStart), r.Stop.Add(r.PadStop))))
 	}
 }
 

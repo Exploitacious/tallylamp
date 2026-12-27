@@ -162,6 +162,20 @@ func TestAnAnswerThatCannotBeReadKeepsWhatWaits(t *testing.T) {
 	}
 }
 
+// An answer may fail every time it is given. What Trakt already has, also from such an answer, still leaves the queue.
+func TestWhatTraktHasIsNotHeldByAnAnswerThatFails(t *testing.T) {
+	b := newBench(t)
+	b.signIn()
+	b.f.Watched(trakttest.Play{TMDB: 1})
+	b.finished("m:had", Item{TMDB: 1})
+	b.finished("m:new", Item{TMDB: 2})
+	b.f.Garble(true)
+	b.round(0)
+	if n, err := b.st.TraktWaiting(t.Context(), sam); err != nil || n != 1 {
+		t.Fatalf("%d waiting %v", n, err)
+	}
+}
+
 func TestAnotherAccountGetsNothingOfTheOneBefore(t *testing.T) {
 	for _, c := range []struct {
 		name, first, next string

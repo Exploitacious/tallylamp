@@ -274,6 +274,7 @@ func (k *Keeper) put(ctx context.Context, r Rec) (Rec, error) {
 
 // store needs k.saving.
 func (k *Keeper) store(ctx context.Context, r Rec) (Rec, error) {
+	k.learn(&r) // before anybody can ask for it: the next guide may be a while, and it is playable now
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveLimit)
 	defer cancel()
 	id, err := k.d.Store.SaveRecording(ctx, r)

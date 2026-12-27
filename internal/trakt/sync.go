@@ -621,6 +621,11 @@ func (s *Service) push(ctx context.Context, app App, a store.TraktAccount) error
 		}
 		var unknown []Item
 		if len(send) > 0 {
+			// What needs no telling leaves first: an answer that fails every time must not hold it here too. That is
+			// also how what Trakt took from such an answer is found and let go.
+			if err := s.st.TraktDone(context.WithoutCancel(ctx), done); err != nil {
+				return err
+			}
 			if unknown, err = s.client.AddHistory(ctx, app, a.Access, send); err != nil {
 				return err
 			}
