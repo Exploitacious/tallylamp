@@ -286,7 +286,7 @@ func TestAHeaderInAnotherLanguage(t *testing.T) {
 			for _, v := range s.Variants {
 				labels = append(labels, v.Label)
 			}
-			if want := []string{"English", "English", "French, labelled English", "Bulgarian"}; !slices.Equal(labels, want) {
+			if want := []string{"English", "English", "French, labeled English", "Bulgarian"}; !slices.Equal(labels, want) {
 				h.t.Errorf("the copies are %q", labels)
 			}
 			if h.p.failed("movie:2") {

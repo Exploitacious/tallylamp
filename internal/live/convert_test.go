@@ -305,7 +305,7 @@ func TestNoConverter(t *testing.T) {
 	}
 	// What one screen cannot play is that screen's trouble.
 	for name, clip := range map[string]tstest.Clip{
-		"MP2 sound":     {Seconds: 3, Audio: []string{"-c:a", "mp2"}},
+		"MP2 audio":     {Seconds: 3, Audio: []string{"-c:a", "mp2"}},
 		"MPEG-2, which": {Seconds: 3, Video: []string{"-c:v", "mpeg2video", "-g", "12"}},
 		"H.264, which":  {Seconds: 3, Size: "720x576", Video: []string{"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-flags", "+ilme+ildct", "-x264-params", "tff=1"}},
 	} {
