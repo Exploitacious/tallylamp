@@ -150,7 +150,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
         if (screen != null && grown) add(
             Line.Does(
                 "tv/first", FIRST, sub = FIRST_WARNS, on = screen.first, about = FIRST_SAYS, holds = Holds.TV,
-            ) { edit(ScreenEdit(first = !screen.first), if (screen.first) "Priority off. This TV asks before it stops another stream." else "Priority on. This TV can stop other streams.") },
+            ) { edit(ScreenEdit(first = !screen.first), if (screen.first) "Priority off. This TV asks before it stops another stream." else "Priority on. This TV can stop other streams and recordings.") },
         )
         for (l in all) {
             add(l)
@@ -173,15 +173,16 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
         )
         if (grown) {
             add(Line.Head("Setup"))
-            add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replaces this TV's buttons, picture, guide and appearance settings with those of another TV.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
+            add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replaces all of this TV's settings with those of another TV, including start screen, audio and privacy.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
             add(Line.Does("tv/out", SIGN_OUT_TV, about = "You pair this TV again to watch. Recordings, favorites and saved settings stay on your server.", holds = Holds.TV) { tv.sheets.show("out") { SignOut() } })
         }
     }
 }
 
 internal const val FIRST = "Give this device priority"
-private const val FIRST_WARNS = "Can stop what another device is playing"
-internal const val FIRST_SAYS = "Starting a stream here can stop playback on another device without asking. Its viewer gets a message and keeps their place."
+// A recording gives way too (internal/line/gate.go), and without catch-up what it misses is gone; one that must be had is not touched.
+private const val FIRST_WARNS = "Can stop other devices and recordings"
+internal const val FIRST_SAYS = "Starting a stream here can stop another device or a recording without asking. Viewers keep their place, but a recording may lose that part without catch-up. Recordings set to record even if someone is watching aren't stopped."
 
 /** The line that says that a choice waits for Android's leave. */
 private fun permission(tv: Tv) = Line.Does("tv/allow", PERMISSION, sub = "Tallylamp can't open by itself yet. Press OK to allow it.") { allowed(tv, null) {} }
@@ -245,7 +246,7 @@ private fun CopyFrom() {
         value = null
         value = hub.client.configs()
     }
-    SideSheet("Copy settings from another TV", "Replaces this TV's settings.") {
+    SideSheet("Copy settings from another TV", "Replaces all of this TV's settings, including start screen and audio.") {
         when (val f = found) {
             null -> Waiting("Loading TVs…")
             is Failed -> Unavailable(f.say) { again++ }

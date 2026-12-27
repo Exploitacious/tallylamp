@@ -92,7 +92,7 @@ object All {
             "Passthrough sends audio to your receiver or soundbar unchanged, so volume adjustment doesn't work with it.", under = Group.AUDIO,
         )
         val soundDelay = add("sound.delay", "Audio delay", 0, Number((-2000..2000 step 50).toList()) { signed(it, "ms") }, "A positive value plays audio later, a negative one earlier.", Apart.PLAYING, Group.AUDIO)
-        val gain = add("sound.gain", "Volume adjustment", 0, Number((-12..12).toList()) { signed(it, "dB") }, "Makes one channel louder or quieter than the others. Not available with passthrough.", Apart.PLAYING, Group.AUDIO)
+        val gain = add("sound.gain", "Volume adjustment", 0, Number((-12..12).toList()) { signed(it, "dB") }, "Makes audio louder or quieter. A channel can have its own, set while watching. Not available with passthrough.", Apart.PLAYING, Group.AUDIO)
         val described = add("sound.described", "Audio description", false, Switch, "Plays the narrated description of what is on screen, where there is one.", under = Group.AUDIO)
         val captions = add("words.captions", "Prefer closed captions", false, Switch, "Shows captions when a channel has them, with sound effects and speaker names.", under = Group.AUDIO)
         val wordsDelay = add("words.delay", "Subtitle delay", 0, Number((-10_000..10_000 step 250).toList()) { signed(it, "ms") }, "A positive value shows subtitles later, a negative one earlier.", Apart.PLAYING, Group.AUDIO)
@@ -173,7 +173,7 @@ object All {
         val order = add("channel.order", "Channel order", Order.NUMBER, One(Order.entries), "The order of channels in the guide and the channel lists. A group can have its own.", Apart.GROUP)
         val favoritesFirst = add("channel.favorites-first", "Show favorites first", false, Switch, "Favorite channels move to the top of each group.", Apart.GROUP)
         val favoritesOnly = add("channel.favorites-only", "Show favorites only", false, Switch, "Leaves out every channel that is no favorite.", Apart.GROUP)
-        val groupsBy = add("group.by", "Group order", GroupsBy.OURS, One(GroupsBy.entries), "Favorites, Recent and All always come first. Long press OK on a group in the guide to move it yourself.")
+        val groupsBy = add("group.by", "Group order", GroupsBy.OURS, One(GroupsBy.entries), "Favorites and Recent always come first. Long press OK on a group in the guide to move it yourself.")
         val groups = add("group.order", "Channel groups order", emptyList(), Kind.Keys)
         val groupsOff = add("group.off", "Hidden channel groups", emptyList(), Kind.Keys)
         val counts = add("group.counts", "Show channel counts", true, Switch, "Shows how many channels each group has.")

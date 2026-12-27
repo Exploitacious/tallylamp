@@ -154,7 +154,7 @@ internal fun house(desk: Desk): List<Line> {
             null -> Unit
         }
         add(Line.Head("Backup"))
-        add(Line.Does("house/backup", "Automatic backups", "Last 14", about = "Every night your server backs up favorites, lists, recordings and rules, profiles and every device's settings. Scan the code to export or restore.", phone = "settings/data", holds = Holds.EVERYONE, onPress = phone("Your data", "settings/data")))
+        add(Line.Does("house/backup", "Automatic backups", "Last 14", about = "Every night your server backs up favorites, lists, the list of recordings and their rules, profiles and every device's settings. Recorded video is not included. Scan the code to export or restore.", phone = "settings/data", holds = Holds.EVERYONE, onPress = phone("Your data", "settings/data")))
     }
 }
 
