@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import tallylamp.tv.kit.each
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.pages.Page
 import tallylamp.core.words.Say
@@ -79,11 +80,11 @@ fun RecordedPage(id: String) {
                     val s = show.series
                     if (s != null) {
                         item("h/next") { Heading("Next") }
-                        items(coming, { "c/${it.id}" }) { if (it.state == "recording") RunningRow(it, rows) else RecordingRow(it, rows) }
+                        each(coming, { "c/${it.id}" }) { _, it -> if (it.state == "recording") RunningRow(it, rows) else RecordingRow(it, rows) }
                         if (coming.isEmpty()) item("wait") { Words(s.wait.ifEmpty { "Nothing on the schedule yet." }, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 2) }
                         if (s.leftOut.isNotEmpty()) {
                             item("h/out") { Heading("Left out") }
-                            items(s.leftOut, { "o/${it.start}" }) { x ->
+                            each(s.leftOut, { "o/${it.start}" }) { _, x ->
                                 ListRow(
                                     x.why.ifEmpty { "Left out" }, { if (keeping.grown) keeping.anyway(s.id, x.start, x.title) }, Modifier.focusName("o/${x.start}"),
                                     listOf(says.time(x.start, now), x.sub, x.code).filter { it.isNotEmpty() }.joinToString(", "), end = if (keeping.grown) "OK records it" else "",

@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import tallylamp.tv.kit.each
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Keeping as Stays
 import tallylamp.core.keep.OwnTime
@@ -233,8 +234,7 @@ fun ChannelPicker(at: String, onChoose: (Card) -> Unit) {
         Entry(words, { words = it }, { words = it }, Modifier.padding(bottom = look.space.s4).focusName("channel/words"), "Find another one", Icon.SEARCH)
         if (list.isEmpty()) Words(if (found != null) "No channel is called that." else "Type or say its name.", Modifier.padding(look.space.s12), color = look.tones.ink2)
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(400.dp), androidx.compose.foundation.lazy.rememberLazyListState((here - 2).coerceAtLeast(0))) {
-            items(list.size, { list[it].key }) { i ->
-                val c = list[i]
+            each(list, { it.key }) { i, c ->
                 ListRow(c.title, { onChoose(c) }, Modifier.focusName("channel/${c.key}", begins = i == here), c.on?.title.orEmpty(), chosen = c.key == at, end = if (c.number > 0) "${c.number}" else "", before = { Plate(c.title, c.logo, c.plate, c.hue, 44.dp) })
             }
         }

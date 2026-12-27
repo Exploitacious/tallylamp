@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.browse.ChannelNow
 import tallylamp.core.browse.Do
 import tallylamp.core.browse.Entry
@@ -218,8 +219,7 @@ fun ProgramsSheet(at: Where, c: ChannelRow) {
                 val here = all.indexOfFirst { p -> p.stop > now }.coerceAtLeast(0)
                 if (all.isEmpty()) Words("The guide says nothing about this channel.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
                 LazyColumn(Modifier.fillMaxWidth().height(430.dp), rememberLazyListState((here - 1).coerceAtLeast(0))) {
-                    items(all.size, { i -> all[i].start }) { i ->
-                        val p = all[i]
+                    each(all, { "${it.start}" }) { i, p ->
                         val day = words.day(p.start, now)
                         if (i == 0 || words.day(all[i - 1].start, now) != day) MenuPart(day)
                         val on = p.start <= now && p.stop > now

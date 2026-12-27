@@ -41,6 +41,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.browse.Answers
 import tallylamp.core.browse.Board
 import tallylamp.core.browse.Do
@@ -293,11 +294,11 @@ private fun Before(remembers: Boolean, ask: (String) -> Unit) {
                 Words("Looked for lately", style = look.type.head)
             }
         }
-        items(list.take(6), key = { "was/$it" }) { w ->
+        each(list.take(6), { "was/$it" }) { _, w ->
             ListRow(w, { ask(w) }, Modifier.focusName(if (w == list[0]) "first" else "was/$w"), icon = Icon.CLOCK, onHold = { acts.tv.sheets.show("was") { Forget(w) { acts.tv.sheets.close("was") } } })
         }
         if (tries.isNotEmpty()) item("tries") { Words(if (list.isEmpty()) "Try one of these" else "Also works", Modifier.padding(start = space.s12, top = if (list.isEmpty()) 0.dp else space.s16, bottom = space.s4), look.type.head) }
-        items(tries, key = { "try/${it.first}" }) { (w, why) -> ListRow(w, { ask(w) }, Modifier.focusName(if (list.isEmpty() && w == tries[0].first) "first" else "try/$w"), why, icon = Icon.SEARCH) }
+        each(tries, { "try/${it.first}" }) { _, (w, why) -> ListRow(w, { ask(w) }, Modifier.focusName(if (list.isEmpty() && w == tries[0].first) "first" else "try/$w"), why, icon = Icon.SEARCH) }
         if (channels.isNotEmpty()) item("channels") {
             Column(Modifier.padding(top = space.s16), Arrangement.spacedBy(space.s8)) {
                 Words("Channels you watch", Modifier.padding(start = space.s12), look.type.head)
@@ -337,7 +338,7 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
     Column(Modifier.fillMaxSize()) {
         val kinds = a.kinds(only)
         if (kinds.size > 2 || only != Answers.Only.ALL) LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = space.s12, end = space.gutterX, top = 5.dp, bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(kinds, key = { it.first.name }) { (k, n) -> Kind(k.label + if (k == Answers.Only.ALL) "" else "  ${Say.count(n)}", k == only, Modifier.focusName("only/${k.name}")) { choose(k) } }
+            each(kinds, { it.first.name }) { _, (k, n) -> Kind(k.label + if (k == Answers.Only.ALL) "" else "  ${Say.count(n)}", k == only, Modifier.focusName("only/${k.name}")) { choose(k) } }
         }
         LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), PaddingValues(top = 4.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s16)) {
             val top = a.top
@@ -346,12 +347,12 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
                 // One kind alone has the room for all of it.
                 val poster = rows[0].cards[0].kind in setOf("film", "show")
                 val across = if (poster) 5 else 2
-                items(rows[0].cards.chunked(across), key = { "line/${it[0].id}" }) { line ->
+                each(rows[0].cards.chunked(across), { "line/${it[0].id}" }) { _, line ->
                     Row(Modifier.padding(start = space.s12, top = 5.dp), Arrangement.spacedBy(space.s12)) {
                         for (c in line) Form.of(if (poster) "poster" else "event").let { form -> if (poster) PosterTile(c, POSTER, { press(c) }, { hold(c) }, Modifier.focusName("${rows[0].id}/${c.id}")) else CardTile(c, form, { press(c) }, { hold(c) }, Modifier.focusName("${rows[0].id}/${c.id}")) }
                     }
                 }
-            } else for (r in rows) item(r.id) {
+            } else each(rows, { "row/${it.id}" }) { _, r ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.padding(start = space.s12), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
                         Words(r.title, style = look.type.head)

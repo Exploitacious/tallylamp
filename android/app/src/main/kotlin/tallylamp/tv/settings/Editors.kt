@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Kind
 import tallylamp.core.settings.Settings
@@ -155,7 +156,7 @@ internal fun Languages(desk: Desk, onChange: (List<String>) -> Unit) {
     LaunchedEffect(mine) { carried?.let { c -> list.follows(memory, c, mine.indexOf(c)) } }
     androidx.activity.compose.BackHandler(carried != null) { carried = null }
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = look.space.gutterY)) {
-        itemsIndexed(all, { _, l -> l }) { i, l ->
+        each(all, { it }) { i, l ->
             val on = l in mine
             ListRow(
                 languageOf(l), {
@@ -199,7 +200,7 @@ internal fun Ordered(title: String, all: List<Pair<String, String>>, on: (String
     LaunchedEffect(ids) { carried?.let { c -> list.follows(memory, c, ids.indexOf(c)) } }
     androidx.activity.compose.BackHandler(carried != null) { carried = null }
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = look.space.gutterY)) {
-        itemsIndexed(all, { _, l -> l.first }) { i, (id, name) ->
+        each(all, { it.first }) { i, (id, name) ->
             ListRow(
                 name, { if (carried != null) carried = null else onTurn(id) },
                 Modifier.focusName("in/$id", begins = i == 0).onPreviewKeyEvent { e ->

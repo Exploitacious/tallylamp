@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.browse.Filters
 import tallylamp.core.browse.Kind
 import tallylamp.core.browse.Narrow
@@ -102,7 +103,7 @@ internal fun Landing(kind: Kind) {
             LazyRow(
                 Modifier.focusRestorer().focusGroup().onFocusChanged { if (it.hasFocus) head.rests() },
                 contentPadding = PaddingValues(horizontal = look.space.gutterX, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(look.space.s8),
-            ) { itemsIndexed(ways, key = { _, w -> w.id }) { i, w -> Button(w.label, { tv.open(w.to) }, Modifier.focusName("way/${w.id}", begins = i == 0), icon = w.icon) } }
+            ) { each(ways, { it.id }) { i, w -> Button(w.label, { tv.open(w.to) }, Modifier.focusName("way/${w.id}", begins = i == 0), icon = w.icon) } }
         }
         val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
             val loading = hub.boot.collectAsState().value?.catalog?.state == "loading"

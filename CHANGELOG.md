@@ -18,6 +18,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: the question who is watching could be walked past by the guide, search and play keys, a reminder, a phone and another app; another app could change the channel, or end this one; the lock on the settings was open
   without a network, and for a child after a grown-up; the line stayed taken after the app had opened with Home, or was left and opened within a second; what was taken away with Undo came back when the app was left; an update hung
   after Home at the box's question; a full disk ended the app; and two of one name in an answer did.
+- The TV app no longer ends by itself on a title whose page has a shelf of more with the same actor, or wherever the house, a guide or the provider names something twice.
 - The TV app has everything over the full picture: a banner that names the next channel with the press, OK for the recent channels, a line of time with programs as its parts, live and "4:18 behind", round buttons in an order one can choose, and
   sheets for subtitles, sound, shape, versions, speed, the sleep timer, recording and other screens. A held key runs through the channels, or along the line, and tunes or goes there once, when it is let go. The question of another
   person, the sleep timer and the next episode lie in a corner and take no key that was meant for something else. Held Down is no search any more, because Down had to wait for the finger to know which it was.

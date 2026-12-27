@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.browse.Episodes
 import tallylamp.core.wire.EpisodeLine
 import tallylamp.core.wire.Season
@@ -83,7 +84,7 @@ internal fun EpisodeRows(page: TitlePage, next: String?, head: Head) {
             val state = rememberSaveable(saver = LazyListState.Saver) { LazyListState(first) }
             val begin = remember { FocusRequester() }
             LazyRow(Modifier.fillMaxWidth().focusRestorer(begin).focusGroup(), state, PaddingValues(horizontal = space.gutterX, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s16)) {
-                itemsIndexed(episodes, key = { _, e -> e.key }) { i, e ->
+                each(episodes, { it.key }) { i, e ->
                     val m = (if (i == first) Modifier.focusRequester(begin) else Modifier).focusName(if (seasons.size == 1 && i == first) "season" else e.key).onFocusChanged {
                         if (it.hasFocus) head.has(Episodes.card(page, e), "${i + 1} of ${season.episodes.size}", told(page, e, marked.seen(e.key, e.seen)))
                     }

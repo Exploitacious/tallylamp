@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tallylamp.tv.kit.each
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.KeyMap
@@ -119,9 +120,9 @@ internal fun KeysPage(onClose: () -> Unit) {
                 }
                 Tabs(PLACES.map { it.label }, part, { part = it })
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(top = look.space.s4, bottom = look.space.gutterY)) {
-                    items(Key.SHIELD, { it.id }) { KeyRow(it, place, map, { lit = it }) { open(it) } }
+                    each(Key.SHIELD, { it.id }) { _, it -> KeyRow(it, place, map, { lit = it }) { open(it) } }
                     item("more") { Words("On remotes that have more", Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.small, look.tones.ink3) }
-                    items(others, { it.id }) { KeyRow(it, place, map, { lit = it }) { open(it) } }
+                    each(others, { it.id }) { _, it -> KeyRow(it, place, map, { lit = it }) { open(it) } }
                     item("reset") {
                         ListRow("Put all keys back", { tv.sheets.show("reset") { ResetQuestion() } }, Modifier.padding(top = look.space.s12).focusName("keys/reset"), "As they were out of the box, in every place", icon = Icon.RESTART)
                     }

@@ -97,7 +97,7 @@ private fun Picker() {
         LazyVerticalGrid(
             GridCells.Fixed(6), Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(space.s16), verticalArrangement = Arrangement.spacedBy(space.s16),
         ) {
-            itemsIndexed(offer, key = { _, c -> c.key }) { i, c ->
+            itemsIndexed(offer) { i, c ->
                 val on = marked.taste(c) == Marked.MORE
                 Column(Modifier.width(112.dp)) {
                     Pressable({ acts.likes(c, !on) }, Modifier.focusName("ask/${c.key}", begins = i == 0), radius = space.tube, lift = true, says = c.title) {

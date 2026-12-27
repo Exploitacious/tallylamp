@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.keep.Kept
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.isAhead
@@ -166,7 +167,7 @@ private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll:
             Part.ALL -> {
                 if (k.running.isNotEmpty()) {
                     head("On the air")
-                    items(k.running, { "r/${it.id}" }) { RunningRow(it, rows) }
+                    each(k.running, { "on/${it.id}" }) { _, it -> RunningRow(it, rows) }
                 }
                 if (k.coming.isNotEmpty()) {
                     head("To come")
@@ -175,7 +176,7 @@ private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll:
                 }
                 if (k.shows.isNotEmpty()) {
                     head("By show")
-                    items(k.shows, { "s/${it.id}" }) { ShowRow(it, rows) }
+                    each(k.shows, { "s/${it.id}" }) { _, it -> ShowRow(it, rows) }
                 }
                 if (k.single.isNotEmpty()) {
                     head("Single")
@@ -187,14 +188,14 @@ private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll:
                 }
             }
             Part.COMING -> recordings(k.coming, rows)
-            Part.SHOWS -> items(k.shows, { "s/${it.id}" }) { ShowRow(it, rows) }
+            Part.SHOWS -> each(k.shows, { "s/${it.id}" }) { _, it -> ShowRow(it, rows) }
             Part.SINGLE -> recordings(k.single, rows)
             Part.MISSED -> recordings(k.missed, rows)
         }
     }
 }
 
-internal fun LazyListScope.recordings(list: List<Recording>, rows: RowsOf) = items(list, { "r/${it.id}" }) { RecordingRow(it, rows) }
+internal fun LazyListScope.recordings(list: List<Recording>, rows: RowsOf) = each(list, { "r/${it.id}" }) { _, it -> RecordingRow(it, rows) }
 
 @Composable
 internal fun Heading(name: String) = Words(name, Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.head, look.tones.ink2)

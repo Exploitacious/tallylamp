@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.browse.Board
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Of
@@ -182,7 +183,7 @@ private fun Columns(state: LazyListState, all: List<Board.Column>, column: @Comp
     LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem(maxOf(0, at - 1)) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides Still) {
         LazyRow(Modifier.fillMaxSize(), state, PaddingValues(start = space.gutterX, end = COLUMN), horizontalArrangement = Arrangement.spacedBy(space.s16)) {
-            itemsIndexed(all, key = { _, c -> c.id }) { i, c ->
+            each(all, { it.id }) { i, c ->
                 Box(Modifier.onFocusChanged { if (it.hasFocus) at = i }) { CompositionLocalProvider(LocalBringIntoViewSpec provides inside) { column(i, c) } }
             }
         }
@@ -263,8 +264,8 @@ private fun ColumnOf(
         }
         LazyColumn(Modifier.fillMaxSize().focusGroup(), rememberLazyListState(), PaddingValues(top = 6.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s8)) {
             c.bunches.forEachIndexed { b, bunch ->
-                if (bunch.label.isNotEmpty()) item("label/${bunch.label}") { Words(bunch.label, Modifier.padding(top = if (b == 0) 0.dp else space.s8), look.type.small, look.tones.ink2) }
-                items(bunch.games, key = { it.e.key }) { g ->
+                if (bunch.label.isNotEmpty()) item("label/$b") { Words(bunch.label, Modifier.padding(top = if (b == 0) 0.dp else space.s8), look.type.small, look.tones.ink2) }
+                each(bunch.games, { "$b/${it.e.key}" }) { _, g ->
                     val e = newest[g.e.key] ?: g.e
                     GameTile(
                         g.copy(e = e), c, byTime, now, follows(e), { onPress(g.copy(e = e)) }, { if (g.parts.isEmpty()) acts.game(e, bunch.games.map { it.e }) else onPress(g) },
