@@ -453,7 +453,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             val had = lists.value ?: return
             if (!had.ends(key, NEAR_THE_END)) return
             val made = part(had.scope, sortOf(had.scope), key)
-            if (lists.value !== had) return
+            // Another answer has come meanwhile, which may be about where they were before: then it is looked at anew.
+            if (lists.value !== had) continue
             if (made == null) { // nobody answered: asked again, until they are somewhere else
                 delay(2.seconds)
                 continue

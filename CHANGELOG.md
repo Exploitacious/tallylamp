@@ -35,6 +35,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   (`-expires`, `-connections`).
 - The TV app has "Buttons as in TiviMate" beside its own, in Settings under Remote: one press shows what would change, and another changes it, up to Play held in the guide, which opens what is under the ring in another app. Play held
   over the picture goes back to live, and a short press of Play still answers as the key goes down.
+- Fixed in the TV app: in a group of thousands the arrows went through the wrong part of it when a second channel was picked before the group had come.
 - In the TV app a locked channel can stand beside another picture and play in another app like any other: the same pad asks. A recording has one menu, on its own page as on Home and in a search, and an episode and the page of a title have the
   lines for a second picture and another app too.
 - In the TV app a box that slept with a movie on the screen shows it again where it was, standing, whatever became of its session meanwhile (the house started anew, the address expired), and one press goes on. A movie that waits longer lies on

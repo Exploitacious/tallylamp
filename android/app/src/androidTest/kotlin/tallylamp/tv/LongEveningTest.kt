@@ -250,8 +250,10 @@ class LongEveningTest {
     @Test
     fun f_aFilmWithSubtitlesAndItsPlace() {
         Evening.begins()
+        // It has to come in, and for that nothing else may have the line.
         Hands.onMain { hub.tuner.stop() }
-        val film = film() // before anything has the line
+        runBlocking { (Evening.phone.recordings() as Good).value.filter { it.state == "recording" }.forEach { Evening.phone.stopRecording(it.id) } }
+        val film = film()
         Evening.watch(Evening.channels[0])
         Hands.onMain { tv.open(Page.Movies) }
         at(Page.Movies)
