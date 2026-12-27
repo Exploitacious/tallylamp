@@ -9,6 +9,16 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Where a device asks for an adult PIN for household settings, no page under Household shows anything until it is typed, and the backup download asks first instead of saving the refusal as the file.
 - The server can give back exactly what a press wrote over, in one step: with `?undo=1` a watched mark, or a favorite, watchlist entry, rating or followed team that is taken off, answers with an id for `POST /api/undo/{id}`. Without it nothing changes for an app.
 - Asking for a recording answers with what the server will really do: a conflict and which one has priority, a later save from catch-up, or that something else is streaming. The Activity sheet no longer names a recording that has no room as the next one.
+- In the web app a long name in the guide's list of channel lists takes a second line, so "All provider groups" is read whole.
+- In the web app the command search offers Keyboard shortcuts only where there are keys, the community guides say plainly that listings may be wrong or stop, and a weekly schedule no longer suggests a show title as its name.
+- A preference changed just before a reload of the web app shows its new value at once, also while the save is still on its way.
+- On narrow phones no button in the web app has its words cut off: a long one takes a second line, "Mark all as watched" has a line of its own, and the next-episode card makes room for "Play now".
+- In the web app no button lies over a subtitle: the captions measure what is over the picture (controls, the way back, the next episode, statistics, the second video, notices, the small player) and stand clear of it, smaller where there is no room.
+- The web app's settings search offers a setting only where its row is: no more Hidden groups with none hidden, Reset feedback with nothing to reset, or Trakt switches without an account, and both switches of a connected account are found. The list of sections on a phone says what that profile and screen have, and several descriptions are plainer.
+- Settings, Channels keeps the open tab and the chosen list in the address, so a reload shows what was on screen.
+- In the web app the repeating rule of the Library is called "Set a weekly schedule", says that it repeats before anything is entered, and saves with "Save schedule"; on a phone a sheet's main button has twice the room of Cancel.
+- A page of the web app says that there is nothing only after the server has said so: not from what the device kept from before, not for a list still on its way, and not for one sport or one language alone. It offers the other channels, languages or sports instead.
+- Movies or shows too few for a shelf are shown all the same, in the web app and the TV app, where the page said there were none.
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
 - A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.

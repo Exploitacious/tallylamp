@@ -203,4 +203,5 @@ export const laterData = {
   channelEdits: () => resource('scopes/edits', later.channelEdits, { keep: false, fresh: 5 * SECOND }),
   logs: () => resource('logs', later.logs, { keep: false, fresh: 5 * SECOND }),
   hidden: () => resource('scopes/hidden', later.hidden, { keep: false, fresh: 5 * SECOND }),
+  trakt: () => resource('trakt', later.trakt, { keep: false, fresh: 5 * SECOND }),
 };

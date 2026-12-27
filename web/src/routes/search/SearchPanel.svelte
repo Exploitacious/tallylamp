@@ -90,6 +90,13 @@
   const shown = (s: Section, i: number) =>
     only || whole.includes(s.id) ? s.cards.length : firstOf(s, columns, i === 0);
   const hidden = $derived(finder.found?.hidden ?? 0);
+  /**
+   * Whether nothing found is nothing anywhere: not while some is held back, and not for a child, who is not told how much
+   * is. Lists that are still loading have not been searched at all.
+   */
+  const none = $derived(
+    `No results for “${finder.answers?.q}”${!finder.all && (hidden > 0 || session.kid) ? ' in your languages' : ''}`,
+  );
   const searchHref = () => router.href('search', {}, { q: finder.words, all: finder.all });
 
   /** Opens a page about an answer, with the answers left behind it for Back. */
@@ -177,7 +184,7 @@
   const say = $derived.by(() => {
     if (!finder.words || finder.command || !finder.current || !laid) return '';
     const n = (laid.top ? 1 : 0) + laid.columns.flat().reduce((sum, s) => sum + s.total, 0);
-    return laid.top ? `${many(n, 'result')}. ${laid.top.title} is first.` : 'No results.';
+    return laid.top ? `${many(n, 'result')}. ${laid.top.title} is first.` : `${none}.`;
   });
 </script>
 
@@ -263,8 +270,10 @@
     {:else if !laid.top}
       <div class="none">
         <EmptyState
-          title="No results for “{finder.answers?.q}”"
-          say="Try fewer letters, or an actor's name."
+          title={none}
+          say={session.boot?.catalog.state === 'loading'
+            ? 'Channels and movies are still loading. They can be found as they arrive.'
+            : "Try fewer letters, or an actor's name."}
           icon="search"
         >
           {#if hidden}<Button kind="primary" onclick={() => finder.everything(true)}>

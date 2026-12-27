@@ -100,7 +100,8 @@
   {#each rows.slice(turn) as row (row.id)}
     <CardShelf {row} first={!turn && !coming.length && row === rows[0]} />
   {/each}
-  {#if !rows.length && !coming.length}
+  <!-- A program still to come and a team with no game listed have no card here, and are in the library all the same. -->
+  {#if !rows.length && !coming.length && !l.programs.length && !l.teams.length}
     <EmptyState
       title="Your library is empty"
       say={look.tv

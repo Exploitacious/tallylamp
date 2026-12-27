@@ -1,15 +1,15 @@
 import type { Component } from 'svelte';
 import type { IconName } from '../../lib/ui';
-import { ENTRIES, type Entry } from './entries';
+import { ENTRIES, type Entry, type Facts, type Need } from './entries';
 
-export { ENTRIES, type Entry };
+export { ENTRIES, type Entry, type Facts, type Need };
 
 /** Every place in Settings and every single setting, so that one field can find them. What is not here cannot be found. */
 export interface Section {
   id: string;
   name: string;
-  /** What is in it, for the list on a phone. */
-  about: string;
+  /** What is in it for whoever reads it, for the list on a phone. */
+  about: string | ((f: Facts) => string);
   icon: IconName;
   group: 'you' | 'house' | 'more';
   adult?: boolean;
@@ -33,7 +33,17 @@ export const SECTIONS: Section[] = [
   {
     id: 'likes',
     name: 'Recommendations',
-    about: 'Titles you like, your feedback and hidden genres',
+    about: (f) => {
+      const parts = [
+        f.picks !== false ? 'titles you like' : '',
+        'your feedback',
+        f.genres !== false ? 'hidden genres' : '',
+      ];
+      const named = parts.filter(Boolean);
+      if (named.length === 1) named.unshift('genres you watch');
+      const words = `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    },
     icon: 'thumb',
     group: 'you',
     scope: 'profile',
@@ -43,7 +53,10 @@ export const SECTIONS: Section[] = [
   {
     id: 'screen',
     name: 'This device',
-    about: 'Name, privacy, PINs, TV mode and performance',
+    about: (f) =>
+      f.adult
+        ? `Name, ${f.ownScreen ? 'privacy, ' : ''}PINs, TV mode and performance`
+        : 'Device name, TV mode and visual effects',
     icon: 'desktop',
     group: 'you',
     scope: 'device',
@@ -169,7 +182,7 @@ export const SECTIONS: Section[] = [
   {
     id: 'data',
     name: 'Data and history',
-    about: 'Backups, viewing history and local cache',
+    about: (f) => (f.adult ? 'Backups, viewing history and local cache' : 'Viewing history and local cache'),
     icon: 'fetch',
     group: 'more',
     words: 'Your data',
@@ -178,7 +191,7 @@ export const SECTIONS: Section[] = [
   {
     id: 'about',
     name: 'About',
-    about: 'Version, catalog, shortcuts and licenses',
+    about: (f) => (f.keyboard ? 'Version, catalog, shortcuts and licenses' : 'Version, catalog and licenses'),
     icon: 'info',
     group: 'more',
     load: () => import('./About.svelte'),
@@ -197,22 +210,33 @@ const wordsOf = (s: string): string[] =>
     .map((w) => w.replace(/^\.+|\.+$/g, ''))
     .filter(Boolean);
 
-/** Every word typed must start a word of the setting. `hidden`: what its page does not show just now, which is not found. */
-export function find(q: string, adult: boolean, keyboard = true, hidden: ReadonlySet<string> = new Set()): Entry[] {
+/** Whether a setting has its row on its page: what the page asks before it draws one, and the search before it offers one. */
+export const there = (e: Entry, f: Facts): boolean =>
+  (!!f.adult || !SECTIONS.find((s) => s.id === e.section)?.adult) && (e.needs ?? []).every((n) => f[n] === true);
+
+/**
+ * Every word typed must start a word of the setting. What has no row for this person on this screen is not found. A fact is
+ * asked only when what was typed leads to a setting that needs it: none of them is fetched for nothing.
+ */
+export function find(q: string, facts: Facts): Entry[] {
   const asked = wordsOf(q);
   if (!asked.length) return [];
-  const may = new Set(SECTIONS.filter((s) => adult || !s.adult).map((s) => s.id));
-  return ENTRIES.filter(
-    (e) => may.has(e.section) && !hidden.has(e.id) && (adult || !e.adult) && (keyboard || !e.keyboard),
-  )
-    .map((e) => {
-      const name = wordsOf(e.name);
-      const section = SECTIONS.find((s) => s.id === e.section);
-      const all = [...name, ...wordsOf(e.words ?? ''), ...wordsOf(`${section?.name ?? ''} ${section?.words ?? ''}`)];
-      const hit = asked.every((w) => all.some((x) => x.startsWith(w)));
-      return { e, hit, inName: asked.filter((w) => name.some((x) => x.startsWith(w))).length };
-    })
-    .filter((x) => x.hit)
+  return ENTRIES.map((e) => {
+    const name = wordsOf(e.name);
+    const section = SECTIONS.find((s) => s.id === e.section);
+    const all = [...name, ...wordsOf(e.words ?? ''), ...wordsOf(`${section?.name ?? ''} ${section?.words ?? ''}`)];
+    const hit = asked.every((w) => all.some((x) => x.startsWith(w)));
+    return { e, hit, inName: asked.filter((w) => name.some((x) => x.startsWith(w))).length };
+  })
+    .filter((x) => x.hit && there(x.e, facts))
     .sort((a, b) => b.inName - a.inName)
     .map((x) => x.e);
+}
+
+/** Whether something typed leads to a setting whose row is not known yet: until it is, nobody may say that nothing matches. */
+export function unsettled(q: string, facts: Facts): boolean {
+  const all: Facts = {};
+  for (const e of ENTRIES) for (const n of e.needs ?? []) all[n] = true;
+  all.adult = facts.adult;
+  return find(q, all).some((e) => (e.needs ?? []).some((n) => facts[n] === undefined));
 }

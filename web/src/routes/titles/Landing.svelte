@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { data, session, type ShelfKind } from '../../lib/api';
+  import { data, nothing, session, type ShelfKind } from '../../lib/api';
   import { count } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import { Button, CardShelf, Chips, EmptyState, Skeleton } from '../../lib/ui';
@@ -20,6 +20,15 @@
   const first = $derived(data.browse(shelf, { limit: 60 }));
   const total = $derived(first.data?.total);
   const link = (query: Record<string, string | number | boolean>) => router.href(what.all, {}, query);
+  const loading = $derived(session.boot?.catalog.state === 'loading');
+  /** No shelf says nothing about how much there is: only the count does, and only once both have been answered. */
+  const bare = $derived(shelves.data?.length === 0);
+  const zero = $derived(bare && nothing(shelves) === 'none' && nothing(first) === 'none' && total === 0);
+  const failed = $derived(
+    shelves.data?.length
+      ? undefined
+      : (!shelves.confirmed && shelves.error) || (!first.confirmed && first.error) || undefined,
+  );
 
   const ways = $derived([
     { value: 'all', label: 'Everything', count: total, href: router.href(what.all) },
@@ -38,31 +47,31 @@
   {:else if !first.error}<Skeleton kind="cell" w="22rem" h="2.125rem" />{/if}
 </div>
 
-{#if shelves.data?.length}
+{#if shelves.data?.length || (bare && total)}
   <div class="rows">
-    {#each shelves.data as row, i (row.id)}
+    {#each shelves.data ?? [] as row, i (row.id)}
       <CardShelf {row} first={i === 0} eager={i < 2} scale={i === 0 && look.frame === 'desktop' ? 1.3 : 1} />
     {/each}
   </div>
-  <p class="end">
+  <p class={['end', { alone: bare }]}>
     <Button href={router.href(what.all)}>
       {total
         ? `See all ${wallWords(shelf, total, { sort: 'new' }, {}, session.prefs.follow === 'spoken' ? session.prefs.languages : [])}`
         : 'See everything'}
     </Button>
   </p>
-{:else if shelves.data}
+{:else if zero}
   <EmptyState
-    title="No {what.name.toLowerCase()} yet"
-    say={session.boot?.catalog.state === 'loading'
+    title={loading ? `Loading ${what.name.toLowerCase()}` : `No ${what.name.toLowerCase()} found`}
+    say={loading
       ? 'Movies and shows are still loading. They appear here as they arrive.'
-      : 'Your provider has none in your languages. Other languages may have more.'}
+      : 'Try showing all languages or check your profile settings.'}
     icon={shelf === 'films' ? 'movies' : 'shows'}
   >
     <Button kind="primary" href={link({ lang: 'any' })}>Show all languages</Button>
   </EmptyState>
-{:else if shelves.error}
-  <EmptyState title="Couldn't load {what.name.toLowerCase()}" say={shelves.error.message} icon="refresh">
+{:else if failed}
+  <EmptyState title="Couldn't load {what.name.toLowerCase()}" say={failed.message} icon="refresh">
     <Button kind="primary" onclick={() => (void shelves.refresh(), void first.refresh())}>Try again</Button>
   </EmptyState>
 {:else}
@@ -95,6 +104,9 @@
   }
   .end {
     margin-top: var(--s48);
+  }
+  .end.alone {
+    margin-top: 0;
   }
   .wait {
     display: flex;

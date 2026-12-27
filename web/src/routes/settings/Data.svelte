@@ -2,6 +2,7 @@
   import { ApiError, invalidate, notices, session } from '../../lib/api';
   import { forgetAll } from '../../lib/api/persist';
   import { Button } from '../../lib/ui';
+  import { shows } from './facts.svelte';
   import Item from './Item.svelte';
   import { exportUrl, later } from '../../lib/api/later';
 
@@ -76,7 +77,7 @@
   }
 </script>
 
-{#if !session.kid}
+{#if shows('export')}
   <section>
     <h2 class="t-head">All profiles</h2>
     <Item

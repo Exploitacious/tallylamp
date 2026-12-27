@@ -2,6 +2,7 @@ import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
 import { later } from './later';
+import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
 import type * as T from './types';
@@ -212,6 +213,7 @@ async function drain(who: string, q: Queue): Promise<boolean> {
     }
   }
   queues.delete(who);
+  arrived();
   return all;
 }
 
@@ -233,6 +235,12 @@ function watchLeaving(): void {
   session.chosen = chosen;
   if (watching) return;
   watching = true;
+  // What waits and what is on its way, for the page that opens next: a reload asks before either has landed.
+  addEventListener('pagehide', () => {
+    const who = session.profile?.id ?? '';
+    const q = queues.get(who);
+    if (q) leave(who, { ...q.sent, ...q.unsent });
+  });
   addEventListener('pagehide', leaving);
 }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { data, session, type ShelfKind } from '../../lib/api';
+  import { data, nothing, session, type ShelfKind } from '../../lib/api';
   import { look } from '../../lib/look.svelte';
   import { Button, EmptyState } from '../../lib/ui';
   import { router } from '../../router';
@@ -59,6 +59,10 @@
   /** The filter bar stays in sight, except across the room, where the posters need the height. */
   const under = $derived(look.tv ? 0 : look.frame === 'phone' ? 3.25 : 3.5);
   const on = $derived(active(shown));
+  const loading = $derived(session.boot?.catalog.state === 'loading');
+  const what = $derived(shelf === 'films' ? 'movies' : 'shows');
+  /** Nothing matches, and the server has said so just now. */
+  const none = $derived(first.data?.total === 0 && nothing(first) === 'none');
   const known = $derived(knownWords(shelf, first.data, shown));
   /** What their way of following leaves out, and the way back once it is shown. */
   const held = $derived.by(() => {
@@ -94,12 +98,16 @@
   <WallFilters {shelf} {filters} page={page.data} onchange={change} />
 </div>
 
-{#if first.data?.total === 0}
+{#if none}
   <EmptyState
-    title={on.length ? 'No titles match these filters' : 'Nothing to show yet'}
+    title={on.length ? 'No titles match these filters' : loading ? `Loading ${what}` : `No ${what} found`}
     say={on.length
       ? 'Remove a filter to see more.'
-      : 'Movies and shows are still loading, or none are in your languages.'}
+      : loading
+        ? 'Movies and shows are still loading. They appear here as they arrive.'
+        : shown.lang
+          ? 'Check your profile settings.'
+          : 'Try showing all languages or check your profile settings.'}
     icon={shelf === 'films' ? 'movies' : 'shows'}
   >
     {#each on as k (k)}
@@ -107,8 +115,8 @@
     {/each}
     {#if !shown.lang}<Button onclick={() => change({ lang: 'any' })}>Show all languages</Button>{/if}
   </EmptyState>
-{:else if first.error && !first.data}
-  <EmptyState title="Couldn't load {shelf === 'films' ? 'movies' : 'shows'}" say={first.error.message} icon="refresh">
+{:else if first.error && !first.data?.total}
+  <EmptyState title="Couldn't load {what}" say={first.error.message} icon="refresh">
     <Button kind="primary" onclick={() => void first.refresh()}>Try again</Button>
   </EmptyState>
 {:else}

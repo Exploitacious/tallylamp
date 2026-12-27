@@ -141,7 +141,7 @@
   <video bind:this={video} playsinline preload="auto" disableremoteplayback={false}></video>
   <canvas bind:this={canvas} class={{ show: player.still }} aria-hidden="true"></canvas>
   {#if view === 'full'}<div class="glass" {@attach touches(onPicture)}></div>{/if}
-  <Subtitles {video} lift={view === 'full' && !stacked ? stage.under.reach(stage.deck.shown) : 0} />
+  <Subtitles {video} />
   <TuningCard
     name={card?.title ?? ''}
     {sub}
@@ -153,7 +153,7 @@
   />
   <Trouble full={view === 'full'} {bare} {ways} />
   {#if player.tapForSound}
-    <div class="sound">
+    <div class="sound" data-over-picture>
       {#if view === 'full'}<Button kind="primary" icon="mute" onclick={() => undefined}>Unmute</Button>
       {:else if look.frame !== 'desktop' || !player.slot?.hasAttribute('data-mini')}<Button
           kind="over"

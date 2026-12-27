@@ -153,7 +153,7 @@
   ></span>
 {/snippet}
 
-<section class="keep" aria-label="Save a clip" data-layer>
+<section class="keep" aria-label="Save a clip" data-layer data-over-picture>
   <div class="row">
     <h2 class="t-head">Save clip, {place(b - a)}</h2>
     <span class="chips">

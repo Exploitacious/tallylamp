@@ -1,10 +1,11 @@
 <script lang="ts">
   import { ApiError, notices, session, type Trakt } from '../../lib/api';
-  import { later } from '../../lib/api/later';
+  import { later, laterData } from '../../lib/api/later';
   import { clock } from '../../lib/clock.svelte';
   import { ago } from '../../lib/format/time';
   import { Button, Skeleton, Switch } from '../../lib/ui';
   import { router } from '../../router';
+  import { shows } from './facts.svelte';
   import Item from './Item.svelte';
 
   /** One profile's own Trakt account: a code to type there, what to send, what to bring in. */
@@ -12,6 +13,10 @@
   let busy = $state(false);
   let sure = $state(false);
   $effect(() => void later.trakt().then((v) => (t = v), notices.fail));
+  // The search of Settings offers the switches of an account while there is one, and reads the same answer.
+  $effect(() => {
+    if (t) laterData.trakt().put(t);
+  });
   // While a code waits for somebody, ask whether it was typed.
   $effect(() => {
     if (!t?.code) return;
@@ -89,18 +94,26 @@
           </p>
         {/if}
         {#if t.problem}<p class="t-body warn" role="alert">{t.problem}</p>{/if}
-        <Switch
-          checked={!!t.playing}
-          label="Share current playback"
-          note="Tells Trakt when you play or pause a movie or episode."
-          save={(playing) => doing(() => later.saveTrakt({ playing }))}
-        />
-        <Switch
-          checked={!!t.watchlist}
-          label="Import my Trakt watchlist"
-          note="Adds the titles on it that are available here to your Tallylamp watchlist."
-          save={(watchlist) => doing(() => later.saveTrakt({ watchlist }))}
-        />
+        {#if shows('trakt-playing')}
+          <Item id="trakt-playing">
+            <Switch
+              checked={!!t.playing}
+              label="Share current playback"
+              note="Tells Trakt when you play or pause a movie or episode."
+              save={(playing) => doing(() => later.saveTrakt({ playing }))}
+            />
+          </Item>
+        {/if}
+        {#if shows('trakt-watchlist')}
+          <Item id="trakt-watchlist">
+            <Switch
+              checked={!!t.watchlist}
+              label="Import my Trakt watchlist"
+              note="Adds the titles on it that are available here to your Tallylamp watchlist."
+              save={(watchlist) => doing(() => later.saveTrakt({ watchlist }))}
+            />
+          </Item>
+        {/if}
         <div class="row">
           <Button {busy} icon="refresh" onclick={() => void sync()}>Sync now</Button>
           <Button kind="quiet" onclick={() => (sure ? void disconnect() : (sure = true))}>

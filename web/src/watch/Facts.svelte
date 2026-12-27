@@ -73,7 +73,7 @@
     v.length < 16 ? v.replace(/ /g, '\u00a0') : v.replace(/(\d) (?=\S{1,4}(?:\s|$))/g, '$1\u00a0');
 </script>
 
-<aside aria-label="Playback statistics">
+<aside aria-label="Playback statistics" data-over-picture>
   <dl>
     {#each rows as [k, v] (k)}
       <div>

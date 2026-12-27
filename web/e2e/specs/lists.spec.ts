@@ -162,14 +162,18 @@ test('a time is recorded every day, and a single recording is given days', async
   const { page } = app;
   await app.nav('Library').click();
   await tab(app, /^Recordings/).click();
-  await page.getByRole('button', { name: 'Schedule a recording' }).first().click();
+  await page.getByRole('button', { name: 'Set a weekly schedule' }).first().click();
+  // It repeats, and says so before anything is entered: by day of the week, not by date.
+  await expect(app.sheet.getByRole('heading', { name: 'Set a weekly schedule' })).toBeVisible();
+  await expect(app.sheet.getByRole('radio', { name: 'By day and time' })).toHaveAttribute('aria-checked', 'true');
+  await expect(app.sheet.getByText('Record at the same time every week on the days you choose.')).toBeVisible();
   await app.sheet.getByPlaceholder('Search channels').fill(nightly.name);
   await app.sheet.getByRole('button', { name: nightly.name, exact: true }).click();
   const soon = new Date(Date.now() + 2 * 3600_000).toTimeString().slice(0, 5);
   await app.sheet.getByLabel('Start time', { exact: true }).fill(soon);
   await expect(app.sheet.getByText(/every day from .* to .* on Marigold/)).toBeVisible();
   await shot(page, 'by-the-clock-form');
-  await app.choose('Schedule recording');
+  await app.choose('Save schedule');
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${nightly.name} at`) })).toBeVisible();
   await expect(page.getByText(/from .* to .* on Marigold/).first()).toBeVisible();
   await shot(page, 'by-the-clock', { fullPage: true });

@@ -122,7 +122,7 @@
   >
     <section>
       <h2 class="t-head">Provider server</h2>
-      <Item id="source" also={saved.files ? '' : 'files'}>
+      <Item id="source">
         <div class="fields">
           <Field
             value={v.url ?? ''}

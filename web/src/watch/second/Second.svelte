@@ -126,7 +126,11 @@
 </script>
 
 {#if want}
-  <section class={['second', `c${second.corner}`, { big: second.big }]} aria-label="Second video: {want.card.title}">
+  <section
+    class={['second', `c${second.corner}`, { big: second.big }]}
+    aria-label="Second video: {want.card.title}"
+    data-over-picture
+  >
     <video bind:this={video} playsinline muted={!second.sound} disableremoteplayback></video>
     {#if waiting}<p class="t-label word">{want.card.title}</p>{/if}
     <div class="bar" data-nav="row">

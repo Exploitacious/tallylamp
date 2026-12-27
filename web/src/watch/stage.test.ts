@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} }));
-const { Deck, Under } = await import('./stage.svelte');
+const { Deck } = await import('./stage.svelte');
 
 describe('the controls over the picture', () => {
   beforeEach(() => void vi.useFakeTimers());
@@ -40,32 +40,5 @@ describe('the controls over the picture', () => {
     d.hold('pointer', false);
     vi.advanceTimersByTime(5000);
     expect(d.shown).toBe(false);
-  });
-});
-
-describe('what lies along the bottom of the picture', () => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  const box = () => ({}) as HTMLElement;
-
-  it('is as high as the tallest of it, and nothing once it is gone', () => {
-    const u = new Under();
-    u.covers('controls', () => 150)(box());
-    const gone = u.covers('banner', () => 220)(box());
-    expect(u.reach(true)).toBe(220);
-    gone();
-    expect(u.reach(true)).toBe(150);
-  });
-  it('does not count controls that have faded', () => {
-    const u = new Under();
-    u.covers('controls', () => 150)(box());
-    expect(u.reach(false)).toBe(0);
-    u.covers('next', () => 90)(box());
-    expect(u.reach(false)).toBe(90);
   });
 });

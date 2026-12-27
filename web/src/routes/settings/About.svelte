@@ -4,8 +4,8 @@
   import { keyLabel, KEYWORDS } from '../../lib/focus/keywords';
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
-  import { look } from '../../lib/look.svelte';
   import { KeyHint, Progress, Wordmark } from '../../lib/ui';
+  import { shows } from './facts.svelte';
   import Item from './Item.svelte';
   import { later } from '../../lib/api/later';
 
@@ -34,7 +34,7 @@
       : [],
   );
   // The job that learns about titles moves on while the page is open.
-  let learned = $state.raw<DetailsWork>();
+  let learned = $state.raw<DetailsWork | undefined>(session.boot?.catalog.details);
   $effect(() => {
     let on = true;
     const look = () =>
@@ -86,7 +86,7 @@
     <!-- prettier-ignore -->
     <p class="t-body num">{version ? `Version ${version}` : 'Version unknown'}<span class="ink-2">, build {session.boot?.build ?? 'unknown'}</span></p>
   </Item>
-  <Item id="curator" read title="Catalog summary" also={learned && !learned.of ? 'learned' : ''}>
+  <Item id="curator" read title="Catalog summary">
     <CatalogLine />
     {#if tidy.length && w}
       <ul class="tidy num">
@@ -118,7 +118,7 @@
   {/if}
 </section>
 
-{#if !look.touch || look.tv}
+{#if shows('keys')}
   <section>
     <h2 class="t-head">Keyboard shortcuts</h2>
     <Item id="keys" read>

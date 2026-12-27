@@ -79,7 +79,7 @@
   <Head title="Recordings">
     {#if grown}
       <Button icon="record" onclick={() => openSeries()}>Record a series</Button>
-      <Button icon="clock" onclick={() => openSeries({ clock: true })}>Schedule a recording</Button>
+      <Button icon="clock" onclick={() => openSeries({ clock: true })}>Set a weekly schedule</Button>
     {/if}
   </Head>
 
@@ -94,12 +94,12 @@
     </div>
   {/if}
 
-  {#if !here.length && !series.length}
+  {#if !here.length && !series.length && rules.data}
     <!-- The buttons for a series or a time stand in the head: here is only the way that is not one of them. -->
     <EmptyState
       title="No recordings"
       say={grown
-        ? 'To record one program, choose Record in the guide. To record a series or a set time, use the buttons above.'
+        ? 'For one program, choose Record in the guide. To record at the same time each week, set a weekly schedule.'
         : 'To record a program, choose Record in the guide.'}
       icon="record"
     >

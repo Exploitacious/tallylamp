@@ -85,6 +85,7 @@
 </script>
 
 <section>
+  <h2 class="t-head">Signed-in devices</h2>
   <Item id="screens">
     <ul data-nav="list">
       {#each list as s (s.id)}
@@ -184,7 +185,7 @@
             <Button kind="primary" type="submit" busy={houseSettings.saving}>Save device names</Button>
           </div>{/if}
       </form>
-    {:else}
+    {:else if houseSettings.now}
       <EmptyState
         small
         title="No other TV apps yet"

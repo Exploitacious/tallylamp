@@ -5,7 +5,7 @@
   import type { ScreenLog } from '../../lib/api/types';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
-  import { Button, IconButton, Sheet } from '../../lib/ui';
+  import { Button, IconButton, Sheet, Skeleton } from '../../lib/ui';
 
   /** What the app on a device wrote down about itself and left on the server, to read, keep or delete. */
   const logs = laterData.logs();
@@ -55,8 +55,10 @@
   </ul>
 {:else if logs.error}
   <p class="t-label ink-2">{logs.error.message}</p>
-{:else}
+{:else if logs.data}
   <p class="t-body ink-2">No logs yet. Send one from the settings of the device that has the problem.</p>
+{:else}
+  <Skeleton w="60%" />
 {/if}
 
 <Sheet bind:open title={reading ? `Log from ${reading.name}` : 'Log'} size="l">

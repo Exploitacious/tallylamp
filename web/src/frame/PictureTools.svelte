@@ -14,7 +14,7 @@
 
 <div class={['over', { stay: player.tapForSound || player.status === 'paused' }]} data-theme="dark">
   <button type="button" class="open" aria-label="Return to player" onclick={open}></button>
-  <IconButton icon="expand" label="Expand player" hint="v" kind="over" size="s" onclick={open} />
+  <IconButton icon="expand" label="Expand player" hint="v" kind="over" size="s" onclick={open} data-over-picture />
   <span class="gap"></span>
   <IconButton
     icon={going ? 'pause' : 'play'}
@@ -22,6 +22,7 @@
     kind="over"
     size="s"
     onclick={() => player.toggle()}
+    data-over-picture
   />
   <IconButton
     icon={quiet ? 'mute' : 'volume'}
@@ -29,8 +30,9 @@
     kind="over"
     size="s"
     onclick={() => player.toggleMute()}
+    data-over-picture
   />
-  <IconButton icon="close" label="Stop" kind="over" size="s" onclick={() => void player.stop()} />
+  <IconButton icon="close" label="Stop" kind="over" size="s" onclick={() => void player.stop()} data-over-picture />
   {#if player.duration && !player.isLive}
     <span class="line"><Progress value={player.position / player.duration} over /></span>
   {/if}
