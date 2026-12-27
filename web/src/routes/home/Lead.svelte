@@ -300,6 +300,8 @@
     white-space: nowrap;
   }
   h2 a {
+    /* A title of two lines is two boxes with a sliver between them, and a press there went to the picture behind. */
+    padding-block: 0.08em;
     border-radius: var(--cell);
     text-decoration: underline;
     text-decoration-color: transparent;

@@ -167,7 +167,8 @@
   <div class="alone">{@render places()}</div>
 {:else}
   <div class={['split', { phone }]}>
-    {#if !phone}<aside data-fixed bind:this={rail}>
+    <!-- One column for the arrows: Up from the first section finds the search field, also while it is scrolled out of sight. -->
+    {#if !phone}<aside data-fixed data-nav={look.tv ? 'column' : undefined} bind:this={rail}>
         <h1 class="t-title">Settings</h1>
         {@render places()}
       </aside>{/if}
@@ -219,6 +220,19 @@
     padding: 0.5rem;
     overflow: auto;
     scrollbar-width: thin;
+  }
+  /*
+   * TV mode switched on in a window narrower than a TV reports (tokens.css): beside the sections there is no room left for the
+   * settings, the one that turns it off again among them. So one stands over the other.
+   */
+  @media (max-width: 959px) {
+    :global([data-tv]) .split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :global([data-tv]) aside {
+      position: static;
+      max-height: none;
+    }
   }
   aside h1 {
     margin-bottom: var(--s12);

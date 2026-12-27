@@ -32,6 +32,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Words that did not match what happens are put right: the channel number hint (the two channels usually swap), "Record even if someone is watching" and its recording menu ("Let viewers keep watching"), the data rates under
   Video quality and in the player, what a restore replaces, what OpenSubtitles receives, when the recording times apply to games, and whose limit of one stream it is ("Tallylamp plays one stream from your provider at a time.").
 - Two preferences saved at the same moment are both kept.
+- In TV mode favorite channels no longer lie over each other, the arrows reach "Select all" in Channels and the settings search from every section, and a press between the two lines of Home's title opens the title.
 - Episodes on the Saved on server wall say which they are, and can be filtered.
 - Subtitles stand above the player's controls, the title of a new channel and the next-episode card, measured as they are.
 - The live bar reads left to right: where the buffer begins, the time on the knob when you are behind, and live at the right end.
@@ -40,9 +41,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - A part of the app that a blink of the network drops is asked for once more. The search could stay blank, a button (the lamp, a menu) could do nothing until the page was reloaded, and the sign-in page could stay white. What does not come the second time either is said, with a way to load it again.
 - A screen's log or the subtitles the house keeps for a film are given up after 15 seconds when they do not arrive. The log's sheet could say "Reading it..." for as long as the page was open.
 - The web player no longer breaks on a channel that has no listings (a team's channel, a game): the controls stopped answering.
-- On a phone the search page is no wider than the screen, and the words of the card that shows while a channel opens are at least 12 px, as are the smallest subtitles. Small drawn covers no longer set words too small to read.
-- TV mode switched on from a phone keeps words at their usual size. They were a few pixels high, and the switch to turn it off again could not be read.
-- With a TV remote, the buttons above a page of the Library (Record a show, Record a time, Clear history) can be reached from the list under them.
+- On a phone the search page is no wider than the screen, and the words of the card that shows while a channel opens are at least 13 px, as are the smallest subtitles. Small drawn covers no longer set words too small to read.
+- TV mode switched on from a phone keeps words at their usual size, and Settings puts its list over the settings there. The words were a few pixels high and the settings a letter wide, so the switch to turn it off again could not be read.
+- With a TV remote, the buttons above a page of the Library (Record a series, Schedule a recording, Clear history) can be reached from the list under them.
 - A robot walks the web app in the browser tests: every page on a desk, a phone and a TV, and presses at random with a seed. CI runs the browser tests.
 - What the server refused is now said and nothing closes over it: renaming a screen or a list, recording by time, merging two movies, "Lock again now", signing a screen out, taking a gone program off the watchlist, and Trakt, online services, program keys and subtitles that did not load.
 - Every result of "Find a setting" now opens its page, shows the setting and puts the focus on it, also on a TV and while the page is already open. Eight settings are found by their own names again ("24-hour clock", "Still watching?"), and a child is no longer offered ones only a grown-up has.
