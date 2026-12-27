@@ -129,15 +129,20 @@ test('a file that is not an export is refused, and nothing changes', async ({ ap
     await expect(importing.getByRole('button')).toHaveCount(1); // there is nothing to confirm
   }
   expect(sent).toBe(0);
-  // One that the server will not take: somebody with no grown-up in it.
-  await choose(
-    app,
-    await write(
-      'orphans.json',
-      JSON.stringify({ format: 1, tables: { profiles: [{ id: 'x', name: 'Kit', kind: 'kid' }] } }),
-    ),
-  );
-  await importing.getByRole('button').first().click();
+  // One that the server will not take: an export of this house with nobody in it but a child. Her row has every column a
+  // real one has, so that the missing grown-up is the only thing wrong with the file.
+  const real = JSON.parse(await readFile(await exported(app, testInfo), 'utf8')) as {
+    format: number;
+    tables: { profiles: Record<string, unknown>[] };
+  };
+  const kid = { ...real.tables.profiles[0]!, name: 'Kit', kind: 'kid' };
+  await choose(app, await write('orphans.json', JSON.stringify({ format: real.format, tables: { profiles: [kid] } })));
+  const [answer] = await Promise.all([
+    app.page.waitForResponse((r) => r.url().endsWith('/api/import')),
+    importing.getByRole('button').first().click(),
+  ]);
+  expect(answer.status()).toBe(422);
+  expect(((await answer.json()) as { error: { code: string } }).error.code).toBe('not_an_export');
   await expect(importing.getByRole('alert')).not.toBeEmpty();
   expect(sent).toBe(1);
   expect(await people(app)).toEqual(['Robin', 'Sam']);
