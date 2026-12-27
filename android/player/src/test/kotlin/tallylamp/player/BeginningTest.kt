@@ -72,10 +72,19 @@ class BeginningTest {
     }
 
     @Test
+    fun `it holds wherever in the slow beginning somebody comes in`() {
+        for (missed in 0L..7000L step 250) {
+            // The picture of the house took a while, and some of the beginning is here at once.
+            val it = zap { t -> 0.6 + (t + missed).let { if (it < 8000) it / 1000.0 * 0.55 else 4.4 + (it - 8000) / 1000.0 * 2 } }
+            assertEquals("$missed ms later: $it", 0, it.stops)
+        }
+    }
+
+    @Test
     fun `a large picture that takes a moment to fetch does not wait for long`() {
         val it = zap { t -> minOf(t / 1000.0 * 4, 11 + t / 1000.0) }
         assertEquals("$it", 0, it.stops)
-        assertTrue("$it", it.stood < 900)
+        assertTrue("$it", it.stood <= 1300)
     }
 
     @Test

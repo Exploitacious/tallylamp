@@ -221,9 +221,11 @@ class SeenTest {
             Evening.panel("config?firstByteMs=6000")
             Hands.onMain { hub.tuner.zap(1) }
             Thread.sleep(500)
-            val one = Hands.shot("sn-35-${how.id}")
-            // Right after it: three seconds after the press the card is there, whatever was chosen.
-            val two = checkNotNull(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            // Two at once: three seconds after the press the card is there, whatever was chosen.
+            val one = Hands.now()
+            Thread.sleep(150)
+            val two = Hands.now()
+            Hands.keep("sn-35-${how.id}", one)
             val moved = one.dots().zip(two.dots()).count { (a, b) -> a != b }
             Log.i("Awkward", "between, ${how.id}: colors ${Hands.colors(one, 0.1, 0.05, 0.9, 0.55)}, moved $moved")
             if (how == BetweenChannels.BLACK) assertTrue("black", Hands.colors(one, 0.1, 0.05, 0.9, 0.55) <= 3)
@@ -384,7 +386,7 @@ class SeenTest {
             Thread.sleep(1200)
             // A picture every few milliseconds from the press on: how many of them are of something on its way.
             Hands.onMain { tv.remote?.invoke(KEYCODE_DPAD_DOWN) }
-            val shots = List(6) { checkNotNull(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()) }
+            val shots = List(6) { Hands.now() }
             Thread.sleep(1500)
             val end = Hands.shot("sn-65-moved-$still")
             val last = end.dots()

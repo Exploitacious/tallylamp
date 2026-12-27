@@ -156,7 +156,13 @@ object Hands {
 
     fun shot(name: String): Bitmap {
         SystemClock.sleep(250) // what moves has come to rest
-        val it = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no picture of the screen" }
+        return keep(name, now())
+    }
+
+    /** The screen as it is at this moment. Writing it down takes a second on a busy machine, so whoever wants two of them in a row does that afterwards. */
+    fun now(): Bitmap = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no picture of the screen" }
+
+    fun keep(name: String, it: Bitmap): Bitmap {
         File(shots, "$name.png").outputStream().use { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }
         return it
     }

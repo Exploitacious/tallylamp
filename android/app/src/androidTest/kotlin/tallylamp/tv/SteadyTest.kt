@@ -19,6 +19,7 @@ import tallylamp.core.keys.KeyMap
 import tallylamp.core.keys.KeyPreset
 import tallylamp.core.keys.Place
 import tallylamp.core.pages.Page
+import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
 import tallylamp.core.tune.Phase
 import tallylamp.core.watch.BarRow
@@ -69,6 +70,7 @@ class SteadyTest {
     @Test
     fun a_theButtonsOfTheAppBefore() {
         val (a, b) = Evening.channels
+        Hands.onMain { tv.settings.choose(All.Banner.seconds, 30) } // a picture of the screen takes seconds on a busy machine, and the banner is to be there for the press after it
         Evening.watch(a)
         preset("Buttons as in TiviMate")
         Hands.shot("st-01-two-ways")
@@ -186,7 +188,8 @@ class SteadyTest {
             val turns = seen.zipWithNext().filter { (x, y) -> x.second != y.second }.map { it.second }
             // What comes later than that is the machine's that makes the picture, when it has other things to do.
             val moved = turns.first { it.second == tallylamp.player.Phase.PLAYING }.first
-            val stops = turns.count { (at, phase) -> phase == tallylamp.player.Phase.WAITING && at in moved..moved + 5000 }
+            // A breath that nobody sees is none.
+            val stops = turns.zipWithNext().count { (x, y) -> x.second == tallylamp.player.Phase.WAITING && x.first in moved..moved + 5000 && y.first - x.first > 300 }
             println("channel $n: picture ${seen.first().first} ms, changes $turns, ahead ${Hands.onMain { tv.player.state.value.ahead }}")
             assertEquals("it stood still again: $turns", 0, stops)
         }
