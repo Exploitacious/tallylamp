@@ -106,11 +106,18 @@ What it takes care of, each with a test of that name in `core/src/test/kotlin/ta
   person's own, and so is what was not heard: it waits until they are back.
 - **Whose place it is.** Beats every 5 s and at once on a pause, a seek and the end, numbered, one at a time. What somebody did (`act`) is told until it was
   heard, with how long ago it was. What the screen does by itself says `again`.
+- **Live, and an archive.** A program that is still on can come from the provider's archive (`LiveInfo.now`). That has a moment a minute or two after it was on air, so it is never live: how late somebody is counts
+  from now, `toLive` opens the channel itself, and where the archive ends the tuner goes on live before the picture stands, and says so. Back from a channel that has just come on ends where the reel begins, while no archive has
+  what was before; whoever goes on pressing comes into the archive.
+- **A channel that does not come.** The arrows go on from it as from any other. It is asked for again after 6 s and then ever more rarely, by itself and only on a free line, and the words on the screen stay as they are until there is a
+  picture (`Trouble.again`). A channel that has stopped sending says so and goes on where it stands; opened anew it would play its last seconds twice.
 - **Numbers.** `toNumber` sends a typed number somewhere else than to its channel, as the guide does. All of number entry is `digit`, `take`, `eraseDigit` and `state.typed`, which shows what the digits can become. Whoever reads the keys only says which digit was pressed.
-- **The channel before, and recent ones.** A channel counts after half a minute. One that was picked, and not passed, is worth going back to at once.
+- **The channel before, and recent ones.** A channel counts after half a minute. One that was picked, and not passed, is worth going back to at once. The way back never
+  leads to where they are: after a look at the next channel it is the one before both.
 - **Being stopped, and other people.** What somebody stopped stays stopped. A question lies over what is on, which goes on. Ending the picture of somebody
   who cannot be asked takes two presses.
 - **A network that goes.** It is said, tried again by itself, and a channel comes back live. No picture stands still without a pause or a word. What somebody does meanwhile (pause, go somewhere) holds when it is back.
+- **Coming to the front.** `inFront` says that the app is there, whatever comes on in it or not. Only then is a phone listened to, and the line given back when it is left.
 - **Leaving and sleeping.** `appHidden` and `screenAsleep` give the line back at once. A box that wakes by itself never takes a line that somebody has, and
   starts no film for an empty room. A channel that was watched from more than a minute before comes back at that moment for three hours, and then at now.
 

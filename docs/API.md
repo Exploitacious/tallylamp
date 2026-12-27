@@ -146,6 +146,9 @@ Playing, in detail:
 - `Beat.seq` begins at 1 with each session. A beat that was overtaken by a later one changes nothing.
 - When another app, or a screen that always comes first, took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back, in two presses when it has `confirm`). Send the option's `id` as `choice` with
   its `target`. `title` never repeats that the place is saved; `saved` says it.
+- `Stopped.lost` is set when nobody ended it: the provider stopped sending. A screen may look by itself whether it is back, with `PlayRequest.again`, while somebody is there and `GET /api/line` says that the line is free. The TV app does so
+  after 6 s and then ever more rarely, and also for a channel that did not come at all.
+- `Stage.at` is the moment an archive is wound on to. `say` has it by the clock of the house; a screen that writes its times itself says it as it says all others.
 - `/m/{token}/` answers 410 once the session has ended. A playlist request that waits when it ends gets the end of the list. A part of a channel that has to be converted for this screen is waited for 9 s
   at most; then the answer is 503 `not_ready` with `Retry-After: 1`. The work goes on meanwhile, so ask for the same part again.
 - `LiveInfo.comes`, in the answer to play and to every beat, says what a channel sends and what this screen gets ("1080p60 HDR, 5.1", "Stereo, made from 5.1"). It changes under way.

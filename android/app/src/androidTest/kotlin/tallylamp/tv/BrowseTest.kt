@@ -280,7 +280,7 @@ class BrowseTest {
         Hands.focusOn("S1 E4")
         Thread.sleep(700)
         Hands.shot("title-4-playing").let { b -> assertTrue("the picture is in the corner: ${Hands.colors(b, 0.81, 0.05, 0.96, 0.18)} colors", Hands.colors(b, 0.81, 0.05, 0.96, 0.18) > 12) }
-        assertEquals("and it plays on, small", Phase.PLAYING, Hands.onMain { house.state.phase })
+        assertEquals("and it waits there: nobody misses any of it by looking at the list", Phase.PAUSED, Hands.onMain { house.state.phase })
     }
 
     @Test
@@ -321,8 +321,11 @@ class BrowseTest {
         house.plays("the film", film.key)
         press(KEYCODE_BACK)
         Hands.until("its page") { top() == Page.Title(film.key) }
-        Hands.focusOn("Full")
+        Hands.focusOn("Resume") // whoever leaves a film misses none of it
+        assertEquals(Phase.PAUSED, Hands.onMain { house.state.phase })
         Hands.shot("title-9-playing")
+        ok()
+        Hands.until("full again, and it goes on") { top() == Page.Watching && house.state.phase == Phase.PLAYING }
     }
 
     @Test

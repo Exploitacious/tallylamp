@@ -517,8 +517,8 @@ class LongEveningTest {
         press(KEYCODE_MEDIA_RECORD)
         Hands.sees("grown-up")
         Hands.onMain { tv.open(Page.Settings()) }
-        Hands.focusOn("This TV")
-        assertFalse("nor is there a House to settle", "House" in Hands.words.split(" | "))
+        Hands.focusOn("Picture and sound") // what goes with a child, and not how this TV works for everybody
+        for (of in listOf("House", "This TV", "Guide", "Channels")) assertFalse("nor is there a $of to settle", of in Hands.words.split(" | "))
         Hands.shot("long-37-settings-of-a-child")
         Hands.onMain { tv.open(Page.People) }
         Hands.sees("Who's watching?")

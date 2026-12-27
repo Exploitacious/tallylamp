@@ -2,6 +2,7 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -1015,5 +1016,30 @@ func TestRecordingIsDue(t *testing.T) {
 				t.Error("the question stayed on the other adult's screen")
 			}
 		})
+	})
+}
+
+// A channel that the provider lets go of was ended by nobody: a screen may look by itself whether it is back. One that
+// somebody turned off stays off.
+func TestAChannelTheProviderDropped(t *testing.T) {
+	inHome(t, func(h *home) {
+		s := h.play(mila, espn)
+		h.watch(mila, s, 0, time.Minute)
+		h.under(func() { h.live.shy = true })
+		time.Sleep(10 * time.Second)
+		if got := stopped(t, h, mila.Screen); got == nil || !got.Lost || !strings.HasPrefix(got.Title, "The provider stopped sending") {
+			t.Errorf("%+v", got)
+		}
+	})
+	inHome(t, func(h *home) {
+		s := h.play(mila, espn)
+		h.watch(mila, s, 0, time.Minute)
+		if err := h.p.StopLine(t.Context(), sam, ""); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if got := stopped(t, h, mila.Screen); got == nil || got.Lost {
+			t.Errorf("%+v", got)
+		}
 	})
 }

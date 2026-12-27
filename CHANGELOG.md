@@ -4,6 +4,20 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
+  minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.
+- In the TV app a channel that does not come is one among others: Up, Down, the list, the digits and the previous channel work from there, it is tried again by itself, and Back opens the guide at it. A channel that the provider drops says
+  so for as long as it is so, plays nothing twice, and comes back by itself (`Stopped.lost`).
+- In the TV app the previous channel is right also after a look at the next one and back, the recent channel under the ring stays there while a picture comes, and from a game the arrows and the lists go on from the last channel. In a group
+  of thousands the arrows go through that group, also held.
+- The guide of the TV app opens with the channel in the middle, so that no key to the side moves the rows, and the channels of a group are in sight while somebody goes through the groups. In the menu OK on the page one is on leads
+  back to it, and Back closes the menu and nothing else.
+- In the TV app Back from a movie leaves it waiting on its page, with its place, and never leads into it again: where nothing is left to go back to, television is on.
+- In the TV app the group for Up and Down belongs to the person. A child changes what goes with them and not how the TV works for everybody. Settings name what people look for: auto frame rate, passthrough, buffer, audio delay, software
+  decoder.
+- Fixed in the TV app: the question who is watching could be walked past by the guide, search and play keys, a reminder, a phone and another app; another app could change the channel, or end this one; the lock on the settings was open
+  without a network, and for a child after a grown-up; the line stayed taken after the app had opened with Home, or was left and opened within a second; what was taken away with Undo came back when the app was left; an update hung
+  after Home at the box's question; a full disk ended the app; and two of one name in an answer did.
 - The TV app has everything over the full picture: a banner that names the next channel with the press, OK for the recent channels, a line of time with programs as its parts, live and "4:18 behind", round buttons in an order one can choose, and
   sheets for subtitles, sound, shape, versions, speed, the sleep timer, recording and other screens. A held key runs through the channels, or along the line, and tunes or goes there once, when it is let go. The question of another
   person, the sleep timer and the next episode lie in a corner and take no key that was meant for something else. Held Down is no search any more, because Down had to wait for the finger to know which it was.

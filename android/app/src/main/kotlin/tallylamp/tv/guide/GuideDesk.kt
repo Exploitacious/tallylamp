@@ -190,9 +190,20 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         programs.drawn.again()
     }
 
+    /** The groups stand beside the grid and take a third of it. Then there are fewer hours in it, and what stands in a cell can be read as before. */
+    private var narrow = false
+    private val hours get() = s[All.Guide.hours].let { if (narrow) maxOf(2, Math.round(it * 2 / 3f)) else it }
+
+    internal fun narrows(is_: Boolean) {
+        if (is_ == narrow) return
+        narrow = is_
+        grid.hours(hours)
+        cells.again()
+    }
+
     /** A setting was changed that the lists go by. */
     fun adjust() {
-        grid.hours(s[All.Guide.hours])
+        grid.hours(hours)
         val store = grid.listings as? GuideStore
         store?.around = s[All.Guide.wrap]
         if (store != null && store !== room.store(group.id)) open(group.id, channel?.key)
@@ -215,7 +226,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             again()
             rest(0)
         }
-        grid.hours(s[All.Guide.hours])
+        grid.hours(hours)
         grid.show(store, key = key)
         empty = emptied()
         moved(sideways = false, key = false)
