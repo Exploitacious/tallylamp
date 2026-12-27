@@ -32,6 +32,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Words that did not match what happens are put right: the channel number hint (the two channels usually swap), "Record even if someone is watching" and its recording menu ("Let viewers keep watching"), the data rates under
   Video quality and in the player, what a restore replaces, what OpenSubtitles receives, when the recording times apply to games, and whose limit of one stream it is ("Tallylamp plays one stream from your provider at a time.").
 - Two preferences saved at the same moment are both kept.
+- A menu no longer opens with a stray line above its first item, such as the one of a scheduled recording.
 - In TV mode favorite channels no longer lie over each other, the arrows reach "Select all" in Channels and the settings search from every section, and a press between the two lines of Home's title opens the title.
 - Episodes on the Saved on server wall say which they are, and can be filtered.
 - Subtitles stand above the player's controls, the title of a new channel and the next-episode card, measured as they are.
