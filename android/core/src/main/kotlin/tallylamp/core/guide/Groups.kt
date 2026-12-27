@@ -55,6 +55,7 @@ fun groupsOf(
     all: List<Scope>, order: List<String> = emptyList(), off: Collection<String> = emptySet(), recent: Int = 0, prefixes: Boolean = false, by: GroupsBy = GroupsBy.OURS, adult: Boolean = true,
 ): List<Scope> {
     val known = (if (recent > 0 && all.none { it.id == RECENT }) all + Scope(RECENT, "Recent", "personal", recent) else all).filter { adult || !it.adult }
+        .map { if (it.id == RECENT) it.copy(name = "Recent") else it } // one name for it, whoever knows of it: the house calls it otherwise
     val usual = usual(known, by, (if (prefixes) known else named(known)).associate { it.id to it.name })
     val out = ArrayList<Scope>(usual.size)
     val byId = known.associateBy { it.id }

@@ -146,7 +146,7 @@ private fun Part.has(k: Kept) = when (this) {
 }
 
 private fun room(k: Kept?, keeping: Keeping): String = listOfNotNull(
-    k?.bytes?.takeIf { it > 0 }?.let { "${Say.size(it)} of recordings" }, keeping.free?.let { "${Say.size(it)} free" },
+    k?.bytes?.takeIf { it > 0 }?.let { "${Say.size(it)} used" }, keeping.free?.let { "${Say.size(it)} free" },
 ).joinToString(", ")
 
 /** As the page has it now: what was taken away a moment ago has nothing more to say, and one that was locked since only that. */

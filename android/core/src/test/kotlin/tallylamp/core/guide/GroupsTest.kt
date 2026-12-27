@@ -67,6 +67,12 @@ class GroupsTest {
     }
 
     @Test
+    fun `recent channels are called the same whether the box or the house knows of them`() {
+        assertEquals(listOf("Recent"), groupsOf(emptyList(), recent = 2).map { it.name })
+        assertEquals(listOf("Recent"), groupsOf(listOf(Scope("recent", "Recently watched", "personal", 4))).map { it.name })
+    }
+
+    @Test
     fun `what is for adults is out of sight until somebody asks for it`() {
         assertEquals(3, groupsOf(provider, adult = false).size)
         assertEquals(4, groupsOf(provider, adult = true).size)
