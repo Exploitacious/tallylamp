@@ -2,6 +2,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { marks, type Card } from '../../lib/api';
   import { many, toldApart } from '../../lib/format/words';
+  import { look } from '../../lib/look.svelte';
   import { Button, Chips, EmptyState, PosterCard, Select, VirtualGrid } from '../../lib/ui';
   import { router } from '../../router';
   import Head from './Head.svelte';
@@ -39,6 +40,8 @@
     return some;
   });
   const n = (k: Kind) => here.filter((c) => (k === 'unseen' ? !marks.seen(c) : c.kind === k)).length;
+  /** On a phone three posters stand in a row, and a saved show's name alone is longer than one of them. */
+  const phone = $derived(look.frame === 'phone');
   const chips = $derived(
     (
       [
@@ -76,9 +79,9 @@
   </div>{/if}
 {#if shown.length}
   {#key `${kind} ${sort}`}
-    <VirtualGrid label={title} {name} total={shown.length} get={(i) => shown[i]}>
+    <VirtualGrid label={title} {name} total={shown.length} get={(i) => shown[i]} foot={phone ? 4.5 : 3}>
       {#snippet item(card, x)}
-        {#if card}<PosterCard card={toldApart(card)} width={x.width} tabindex={x.tabindex} />{/if}
+        {#if card}<PosterCard card={toldApart(card)} width={x.width} tabindex={x.tabindex} twoLines={phone} />{/if}
       {/snippet}
     </VirtualGrid>
   {/key}

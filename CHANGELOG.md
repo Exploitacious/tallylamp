@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- On a phone, names on the Saved on server and Watchlist walls take a second line instead of being cut.
 - Settings, This device says when the channels and the household settings a PIN opened lock again, each with its own time.
 - The web app writes every length of time in full, as the server does: "42 minutes left", "Started 25 minutes ago", "2 hours ago".
 - A program's actions are called the same everywhere in the web app and the server: "Record series" and "Watch from beginning".
