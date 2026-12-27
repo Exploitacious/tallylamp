@@ -138,7 +138,7 @@ func TestConversion(t *testing.T) {
 					had, since = now, time.Now()
 				}
 			}
-			if path := rd.Path(); path != map[bool]string{true: "sound converted", false: "converted"}[tc.same] {
+			if path := rd.Path(); path != map[bool]string{true: "audio converted", false: "converted"}[tc.same] {
 				t.Errorf("path %q", path)
 			}
 			q := rd.Quality()

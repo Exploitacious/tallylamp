@@ -55,29 +55,29 @@ func TestFollowByEar(t *testing.T) {
 		copies []string
 		want   string
 	}{
-		"heard theirs":                           {"ko", en, []string{"en; file ?/en!"}, "spoken en: Korean, dubbed in English, by the sound of it"},
+		"heard theirs":                           {"ko", en, []string{"en; file ?/en!"}, "spoken en: Korean, dubbed in English, judging by the audio"},
 		"heard as made, which is theirs":         {"en", en, []string{"en; file ?/en!"}, "spoken en: "},
 		"heard theirs, origin unknown":           {"", en, []string{"en; file ?/en!"}, "spoken en: "},
-		"heard foreign twice, nothing written":   {"ko", en, []string{"en; file ?/ko!"}, "lost ko: Korean, by the sound of it. No English sound, and no subtitles seen in the picture"},
-		"heard foreign once":                     {"ko", en, []string{"en; file ?/ko"}, "doubtful ko: Korean, by the sound of it. Nobody says whether it has English sound or subtitles"},
-		"something is written":                   {"ko", en, []string{"en; file ?/ko! text"}, "doubtful ko: Korean, by the sound of it. Nobody says whether it has English sound or subtitles"},
-		"subtitles in the picture":               {"ko", en, []string{"en; file ?/ko! shown"}, "readable ko: Korean, by the sound of it, with English subtitles in the picture"},
-		"subtitles seen, nothing heard":          {"ko", en, []string{"en; file ?/- shown"}, "readable ko: Korean with English subtitles in the picture"},
-		"subtitles seen, nothing at all known":   {"", en, []string{"; file ?/- shown"}, "readable : English subtitles in the picture"},
-		"the file's subtitles come first":        {"ko", en, []string{"en; file ? +en/ko!"}, "readable ko: Korean, by the sound of it, with English subtitles"},
-		"a track that may be theirs":             {"ko", en, []string{"en; file ? +?/ko!"}, "unknown ko: Korean, by the sound of it"},
-		"a second sound track may be theirs":     {"ko", en, []string{"en; file ? ?/ko!"}, "doubtful ko: Korean, by the sound of it. Nobody says whether it has English sound or subtitles"},
-		"heard nothing":                          {"ko", en, []string{"en; file ?/-"}, "doubtful ko: Korean. Nobody says whether it has English sound or subtitles"},
-		"a household without English":            {"ko", []string{"de"}, []string{"; file ?/ko!"}, "doubtful ko: Korean, by the sound of it. Nobody says whether it has German sound or subtitles"},
-		"not dubbed as the label says":           {"ko", en, []string{"en Dubbed; file ?/ko!"}, "lost ko: Korean, by the sound of it. No English sound, and no subtitles seen in the picture"},
+		"heard foreign twice, nothing written":   {"ko", en, []string{"en; file ?/ko!"}, "lost ko: Korean, judging by the audio. No English audio, and no subtitles seen in the video"},
+		"heard foreign once":                     {"ko", en, []string{"en; file ?/ko"}, "doubtful ko: Korean, judging by the audio. It's not known whether it has English audio or subtitles"},
+		"something is written":                   {"ko", en, []string{"en; file ?/ko! text"}, "doubtful ko: Korean, judging by the audio. It's not known whether it has English audio or subtitles"},
+		"subtitles in the picture":               {"ko", en, []string{"en; file ?/ko! shown"}, "readable ko: Korean, judging by the audio, with English subtitles built into the video"},
+		"subtitles seen, nothing heard":          {"ko", en, []string{"en; file ?/- shown"}, "readable ko: Korean with English subtitles built into the video"},
+		"subtitles seen, nothing at all known":   {"", en, []string{"; file ?/- shown"}, "readable : English subtitles built into the video"},
+		"the file's subtitles come first":        {"ko", en, []string{"en; file ? +en/ko!"}, "readable ko: Korean, judging by the audio, with English subtitles"},
+		"a track that may be theirs":             {"ko", en, []string{"en; file ? +?/ko!"}, "unknown ko: Korean, judging by the audio"},
+		"a second sound track may be theirs":     {"ko", en, []string{"en; file ? ?/ko!"}, "doubtful ko: Korean, judging by the audio. It's not known whether it has English audio or subtitles"},
+		"heard nothing":                          {"ko", en, []string{"en; file ?/-"}, "doubtful ko: Korean. It's not known whether it has English audio or subtitles"},
+		"a household without English":            {"ko", []string{"de"}, []string{"; file ?/ko!"}, "doubtful ko: Korean, judging by the audio. It's not known whether it has German audio or subtitles"},
+		"not dubbed as the label says":           {"ko", en, []string{"en Dubbed; file ?/ko!"}, "lost ko: Korean, judging by the audio. No English audio, and no subtitles seen in the video"},
 		"once is not enough against the label":   {"ko", en, []string{"en Dubbed; file ?/ko"}, "spoken en: Korean, dubbed in English"},
-		"a German copy that speaks French":       {"ko", []string{"de", "en"}, []string{"de; file ?/fr"}, "doubtful fr: French, by the sound of it. Nobody says whether it has German sound or subtitles"},
+		"a German copy that speaks French":       {"ko", []string{"de", "en"}, []string{"de; file ?/fr"}, "doubtful fr: French, judging by the audio. It's not known whether it has German audio or subtitles"},
 		"made in it, never lost":                 {"en", en, []string{"en; file ?/fr!"}, "unknown : "},
-		"the header beats the ear":               {"ko", en, []string{"en; file ja/en!"}, "lost ja: Japanese. No English sound or subtitles in it"},
-		"heard before a header was read: no use": {"ko", en, []string{"en; look ?/en!"}, "doubtful ko: Korean. Nobody says whether it has English sound or subtitles"},
-		"a French label, English heard":          {"ko", en, []string{"fr; file ?/en!"}, "spoken en: Korean, dubbed in English, by the sound of it"},
-		"a French label, subtitles seen":         {"ko", en, []string{"fr; file ?/fr! shown"}, "readable fr: French, by the sound of it, with English subtitles in the picture"},
-		"the best copy wins":                     {"ko", en, []string{"en; file ?/ko!", "en"}, "doubtful ko: Korean. Nobody says whether it has English sound or subtitles"},
+		"the header beats the ear":               {"ko", en, []string{"en; file ja/en!"}, "lost ja: Japanese. No English audio or subtitles"},
+		"heard before a header was read: no use": {"ko", en, []string{"en; look ?/en!"}, "doubtful ko: Korean. It's not known whether it has English audio or subtitles"},
+		"a French label, English heard":          {"ko", en, []string{"fr; file ?/en!"}, "spoken en: Korean, dubbed in English, judging by the audio"},
+		"a French label, subtitles seen":         {"ko", en, []string{"fr; file ?/fr! shown"}, "readable fr: French, judging by the audio, with English subtitles built into the video"},
+		"the best copy wins":                     {"ko", en, []string{"en; file ?/ko!", "en"}, "doubtful ko: Korean. It's not known whether it has English audio or subtitles"},
 	} {
 		title, facts := listened(c.copies...)
 		title.Orig = c.made
@@ -118,10 +118,10 @@ func TestMergeKeepsWhatWasHeard(t *testing.T) {
 func TestWordsOfSubtitlesInThePicture(t *testing.T) {
 	f := &model.Facts{From: model.FromFile, Video: "h264", Audio: []model.Sound{{Codec: "aac"}}, Ear: &model.Ear{Shown: "en"}}
 	w := Wish{Languages: []string{"en"}, Text: "en"}
-	if got := Line(f, nil, w, text.LangName); !strings.Contains(got, "English subtitles in the picture") {
+	if got := Line(f, nil, w, text.LangName); !strings.Contains(got, "English subtitles built into the video") {
 		t.Error(got)
 	}
-	if got := TextWords(f, nil, w, text.LangName); got != "English in the picture" {
+	if got := TextWords(f, nil, w, text.LangName); got != "English built into the video" {
 		t.Error(got)
 	}
 	if !HasText(f, nil, "en") || HasText(f, nil, "de") {

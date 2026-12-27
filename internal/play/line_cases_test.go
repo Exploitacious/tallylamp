@@ -684,7 +684,7 @@ func TestProviderTrouble(t *testing.T) {
 // A source this screen cannot be given is not a broken one: the next is tried without a word against
 // it, and somebody who picked it is told why and offered the others.
 func TestASourceThisScreenCannotShow(t *testing.T) {
-	const why = "This channel comes in 4K HDR HEVC, which this screen can't show, and this server is not fast enough to convert it."
+	const why = "This channel is 4K HDR HEVC, which this device can't play, and the server is too slow to convert it."
 	inHome(t, func(h *home) {
 		h.under(func() { h.live.cannot = map[model.SourceID]string{"live:cnn0": why} })
 		s := h.play(sam, cnn)

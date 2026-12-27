@@ -82,11 +82,11 @@ func lacksDV(f File, c Screen) bool { return !c.DV && (f.DV == 5 || f.DV == 7) }
 func lost(f File, ask Ask) string {
 	switch {
 	case f.Refused:
-		return "This screen's player can't open this file as it is"
+		return "This device's player can't open the original file"
 	case f.Unread:
-		return "This screen's player can't read the picture in this file as it is"
+		return "This device's player can't read the video in the original file"
 	case len(f.Sound) > 0 && !slices.ContainsFunc(wanted(f.Sound, ask.Languages), func(s FileSound) bool { return !s.Unread }):
-		return "This screen's player can't read the sound in this file as it is"
+		return "This device's player can't read the audio in the original file"
 	}
 	return ""
 }
@@ -132,26 +132,26 @@ func (d *Decision) repackaging(f File, ask Ask) {
 	c := ask.Caps
 	why := ""
 	if lacksDV(f, c) {
-		why = "This screen has no Dolby Vision, so the film is repackaged without it. "
+		why = "This screen doesn't support Dolby Vision, so the movie is repackaged without it. "
 	} else if l := lost(f, ask); l != "" {
 		why = l + ", so it is repackaged. "
 	}
-	d.Path, d.Say = "repackaged", why+"Picture and sound are untouched."
+	d.Path, d.Say = "repackaged", why+"Video and audio are unchanged."
 	if len(f.Sound) == 0 {
-		d.Say = why + "The picture is untouched."
+		d.Say = why + "The video is unchanged."
 		return
 	}
 	sounds := wanted(f.Sound, ask.Languages)
 	if slices.ContainsFunc(sounds, func(s FileSound) bool { return s.Packable && c.Hears(s.Codec) }) {
 		return
 	}
-	d.Path = "sound converted"
+	d.Path = "audio converted"
 	if i := slices.IndexFunc(sounds, func(s FileSound) bool { return c.decodes(s.Codec) }); i >= 0 {
-		why += fmt.Sprintf("%s sound can't travel in the repackaged film, so it is converted.", loud(family(sounds[i].Codec)))
+		why += fmt.Sprintf("%s audio can't be kept when repackaged, so it is converted.", loud(family(sounds[i].Codec)))
 	} else {
-		why += fmt.Sprintf("This screen can't play %s sound, so the sound is converted.", loud(family(sounds[0].Codec)))
+		why += fmt.Sprintf("This device can't play %s audio, so it is converted.", loud(family(sounds[0].Codec)))
 	}
-	d.Say = why + " The picture is untouched."
+	d.Say = why + " The video is unchanged."
 }
 
 // AsSeen is what a copy holds as far as it matters on the screen it reaches this way: to a player

@@ -72,7 +72,7 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 	if w.rung == nil && !shows(a) {
 		w.rung = full
 		if !can {
-			return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This channel comes in " + describe(in) + ", which this screen can't show, and this server has no ffmpeg to convert it."})
+			return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This channel is " + describe(in) + ", which this device can't play, and the server can't convert it without ffmpeg."})
 		}
 	}
 	if w.rung != nil && w.rung.height > 0 {
@@ -83,7 +83,7 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 			case !shows(whole):
 				return w, tooSlow(in)
 			case a.Away && a.AwayKbps > 0 && kbps > a.AwayKbps:
-				return w, &CannotShow{Say: "This channel comes in " + describe(in) + ", which is too much for a screen away from home, and this server is not fast enough to make it smaller."}
+				return w, &CannotShow{Say: "This channel is " + describe(in) + ", which is too much for your connection away from home, and the server is too slow to scale it down."}
 			}
 			w.rung = nil // they asked for less than there is; all of it is better than nothing
 		}
@@ -109,7 +109,7 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 				w.voice = &surround
 			}
 			if !can {
-				return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This screen can't play this channel's " + copies.SoundFormat(in.Sound) + " sound, and this server has no ffmpeg to convert it."})
+				return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This device can't play this channel's " + copies.SoundFormat(in.Sound) + " audio, and the server can't convert it without ffmpeg."})
 			}
 		}
 	}
@@ -299,7 +299,7 @@ func (r *Reel) giveUp(in *inside) (again bool) {
 }
 
 func tooSlow(in *inside) error {
-	return &CannotShow{Say: "This channel comes in " + describe(in) + ", which this screen can't show, and this server is not fast enough to convert it."}
+	return &CannotShow{Say: "This channel is " + describe(in) + ", which this device can't play, and the server is too slow to convert it."}
 }
 
 // ---- what a screen is told ----

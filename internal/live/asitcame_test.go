@@ -236,7 +236,7 @@ func TestWhatATelevisionLacks(t *testing.T) {
 	}{
 		"MPEG-2":     {func(c *copies.Screen) { c.Codecs = nil }, "h264", "ac3", "converted"},
 		"interlaced": {func(c *copies.Screen) { c.Interlaced = false }, "h264", "ac3", "converted"},
-		"Dolby":      {func(c *copies.Screen) { c.AC3 = false }, "mpeg2video", "aac", "sound converted"},
+		"Dolby":      {func(c *copies.Screen) { c.AC3 = false }, "mpeg2video", "aac", "audio converted"},
 	} {
 		ask := television
 		tc.lack(&ask.Caps)
@@ -704,7 +704,7 @@ func TestOldSound(t *testing.T) {
 			}
 			out := l.read(t, rd)
 			steadyFrames(t, name, out, aacTicks)
-			if tv.Path() != "as is" || rd.Path() != "sound converted" || rd.Gets().Channels != 2 {
+			if tv.Path() != "as is" || rd.Path() != "audio converted" || rd.Gets().Channels != 2 {
 				t.Errorf("paths %q and %q, gets %+v", tv.Path(), rd.Path(), rd.Gets())
 			}
 			sound := channelsOf(t, out, "mpegts")[0]

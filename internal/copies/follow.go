@@ -241,7 +241,7 @@ func (s Speech) Say(langs []string, name Namer) string {
 	}
 	by := ""
 	if s.ByEar {
-		by = ", by the sound of it"
+		by = ", judging by the audio"
 	}
 	if s.Grasp == Heard {
 		if s.Made == "" || s.Lang == s.Made {
@@ -253,7 +253,7 @@ func (s Speech) Say(langs []string, name Namer) string {
 	if s.Grasp == Readable {
 		theirs = name(s.Text) + " subtitles"
 		if s.Burned {
-			theirs += " in the picture"
+			theirs += " built into the video"
 		}
 	}
 	switch {
@@ -267,11 +267,11 @@ func (s Speech) Say(langs []string, name Namer) string {
 	case s.Grasp == Readable:
 		return name(s.Lang) + " with " + theirs
 	case s.Grasp == Lost && s.ByEar:
-		return name(s.Lang) + by + ". No " + name(langs[0]) + " sound, and no subtitles seen in the picture"
+		return name(s.Lang) + by + ". No " + name(langs[0]) + " audio, and no subtitles seen in the video"
 	case s.Grasp == Lost:
-		return name(s.Lang) + ". No " + name(langs[0]) + " sound or subtitles in it"
+		return name(s.Lang) + ". No " + name(langs[0]) + " audio or subtitles"
 	case s.Grasp == Doubtful:
-		return name(s.Lang) + by + ". Nobody says whether it has " + name(langs[0]) + " sound or subtitles"
+		return name(s.Lang) + by + ". It's not known whether it has " + name(langs[0]) + " audio or subtitles"
 	}
 	return name(s.Lang) + by
 }
