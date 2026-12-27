@@ -237,6 +237,10 @@ const ANSWERED: { why: string; is: (f: Failed) => boolean }[] = [
     why: 'the pieces of a picture are asked for again and again; a player in trouble says so itself, in its own time',
     is: (f) => f.path.includes('/m/'),
   },
+  {
+    why: 'the screen itself asked for something else meanwhile (a digit after a tap on the line): what it asked last shows',
+    is: (f) => f.status === 410 && f.code === 'superseded',
+  },
   { why: 'the pad for the PIN comes up', is: (f) => f.code === 'pin_needed' || f.code === 'app_locked' },
   { why: 'the screen has just been signed out, and the page goes to the door', is: (f) => f.status === 401 },
   {

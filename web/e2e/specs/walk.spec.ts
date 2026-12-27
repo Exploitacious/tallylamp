@@ -104,18 +104,20 @@ test('the robot sees what it is looking for', async ({ browser }) => {
   await page.route('http://walk.test/**', (route) =>
     route.request().url().endsWith('/api/no')
       ? route.fulfill({ status: 500, json: { error: { code: 'no', message: 'Nobody ever says this.' } } })
-      : route.fulfill({
-          contentType: 'text/html',
-          body: `<main>
+      : route.request().url().endsWith('/api/overtaken')
+        ? route.fulfill({ status: 410, json: { error: { code: 'superseded', message: 'Nor this.' } } })
+        : route.fulfill({
+            contentType: 'text/html',
+            body: `<main>
             <div style="width:60px;overflow:hidden;white-space:nowrap">A sentence that is cut off at the side</div>
             <p style="font-size:9px">Small words</p>
             <button style="${at};left:0;top:200px">One</button>
             <button style="${at};left:50px;top:220px">Two</button>
             <button style="width:40px;height:40px"></button>
             <div style="width:900px;height:4px"></div>
-            <script>fetch('/api/no'); setTimeout(() => missing.thing)</script>
+            <script>fetch('/api/no'); fetch('/api/overtaken'); setTimeout(() => missing.thing)</script>
           </main>`,
-        }),
+          }),
   );
   await page.goto('http://walk.test/');
   await watch.settle();
@@ -124,6 +126,8 @@ test('the robot sees what it is looking for', async ({ browser }) => {
   await watch.names();
   const kinds = [...new Set([...watch.problems].map((p) => p.split(':')[0]))].sort();
   expect(kinds).toEqual(['cut', 'error', 'over', 'small', 'unnamed', 'unsaid', 'wide']);
+  // What the page itself overtook needs no sentence.
+  expect([...watch.problems].filter((p) => p.startsWith('unsaid') && p.includes('/api/overtaken'))).toEqual([]);
   await context.close();
 });
 
