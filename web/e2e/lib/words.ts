@@ -99,3 +99,13 @@ export const screens = {
   newPassword: 'The new one',
   signOthersOut: /^Sign all other screens out/,
 };
+
+/** Settings, Connection: the server the channels come from. */
+export const connection = {
+  address: /Address/,
+  username: 'Username',
+  password: 'Password',
+  tvUsername: "TV app's username",
+  tvPassword: "TV app's password",
+  key: 'Dispatcharr API key',
+};
