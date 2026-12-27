@@ -166,6 +166,8 @@ test('a recording that will not happen is never promised', async ({ app }) => {
 });
 
 test('a refused channel name keeps the sheet, the text and the focus', async ({ app }) => {
+  // Changed already, so that the sheet also offers to go back to the provider's: three buttons under it.
+  await app.api('PUT', `channels/${encodeURIComponent(channelKey(other.name))}`, { number: 900 });
   await app.visit(`channel/${encodeURIComponent(channelKey(other.name))}`);
   await app.page.getByRole('button', { name: 'Edit channel' }).click();
   const name = app.sheet.getByLabel('Name');
@@ -177,6 +179,12 @@ test('a refused channel name keeps the sheet, the text and the focus', async ({ 
   await expect(app.page.locator('dialog[open]')).toHaveCount(1);
   await expect(name).toHaveValue('My demo station');
   await expect(name).toBeFocused();
+  // On a phone the three of them take rows of their own, where side by side each word had a line.
+  await app.page.setViewportSize({ width: 390, height: 844 });
+  const under = app.sheet.locator('footer button');
+  await expect(under).toHaveCount(3);
+  for (const b of await under.all()) expect((await b.boundingBox())!.height, await b.innerText()).toBeLessThan(48);
+  await app.page.setViewportSize({ width: 1440, height: 900 });
   // Escape waits for the same answer.
   await app.page.keyboard.press('Escape');
   await app.page.waitForTimeout(900);
@@ -232,6 +240,20 @@ test('household settings ask for the PIN before they are shown', async ({ app })
     .click()
     .catch(() => undefined);
   await expect(add).toBeVisible();
-  await app.page.reload();
+  // Loaded again, once the closed pad has taken its step back in the history: a reload meanwhile is given up.
+  await app.visit('settings/people');
   await expect(add, 'the PIN holds for its time').toBeVisible();
+
+  // The backup is a link: closed again, it asks before anything is saved, where it saved the refusal as the file.
+  await app.api('DELETE', 'unlock');
+  await app.visit('settings/data');
+  const saved = app.page.waitForEvent('download');
+  await app.page.getByRole('main').getByRole('link', { name: 'Download backup' }).click();
+  await expect(pad).toBeVisible();
+  for (const d of '2468') await pad.getByRole('button', { name: d, exact: true }).click();
+  await pad
+    .getByRole('button', { name: /^(OK|Unlock)$/ })
+    .click()
+    .catch(() => undefined);
+  expect((await saved).suggestedFilename()).toMatch(/^tallylamp-\d{4}-\d{2}-\d{2}\.json$/);
 });

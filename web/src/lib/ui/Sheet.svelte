@@ -272,12 +272,15 @@
   .phone footer {
     padding: var(--s12) var(--s16) calc(var(--s12) + env(safe-area-inset-bottom, 0px));
   }
-  /* They share the row; the one that does what the sheet is for has the larger share, for its longer words. */
+  /*
+   * They share the row; the one that does what the sheet is for has the larger share, for its longer words. Each starts from
+   * the width of its own words, so that those which do not fit beside each other take a second row and not a third line.
+   */
   .phone footer > :global(*) {
-    flex: 1;
+    flex: 1 1 auto;
   }
   .phone footer > :global(.primary) {
-    flex: 2;
+    flex: 2 1 auto;
   }
   .grip {
     position: absolute;

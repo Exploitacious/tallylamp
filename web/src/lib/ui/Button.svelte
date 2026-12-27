@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { HTMLButtonAttributes } from 'svelte/elements';
+  import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
 
@@ -52,12 +52,14 @@
 {/snippet}
 
 {#if href}
+  <!-- What is passed besides reaches a link as it does a button: without it a press on one was heard by nobody. -->
   <a
+    {...rest as HTMLAnchorAttributes}
     {href}
     class={['button t-label', kind, size, { wide, note, icon }, more]}
     target={outside ? '_blank' : undefined}
     rel={outside ? 'noopener noreferrer' : undefined}
-    download={download || undefined}
+    download={download ? '' : undefined}
   >
     {@render inside()}
   </a>
