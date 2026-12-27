@@ -233,7 +233,8 @@ class Tv(val app: Application) {
         if (again) return came?.on?.let(::watch) ?: Unit // one window takes the place of another, and for whoever sits in front of it nothing has changed
         if (hub.value == null) known.address.toHttpUrlOrNull()?.let(::belongsTo)
         val hub = hub.value
-        val left = files.left.takeIf { !began }?.read() ?: leftAt
+        val anew = !began
+        val left = files.left.takeIf { anew }?.read() ?: leftAt
         began = true
         val title = hub?.tuner?.state?.value?.left?.let { it.kind !in CHANNELS } == true
         // From the app that played it for us they come back to where they were, whatever this one begins with otherwise.
@@ -254,7 +255,7 @@ class Tv(val app: Application) {
         updates.inFront()
         outside.looksAgain()
         // Watching privately is over when the app is opened again, and what comes on by itself then is as open as anything: so the house hears of that first. Whoever was away for a moment only goes on as they were.
-        val ends = known.private && !settings.now[All.Locks.privateStays] && !(left != null && left.boot == boots() && BoxClock.now - left.at in 0 until MOMENT)
+        val ends = known.private && !settings.now[All.Locks.privateStays] && (anew || !(left != null && left.boot == boots() && BoxClock.now - left.at in 0 until MOMENT))
         if (ends && hub != null) scope.launch {
             if (!hub.privately(false, quietly = true)) hub.greet()
             if (isShown) begin(on, gate, attended, hub, start)

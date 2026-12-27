@@ -31,7 +31,6 @@ class WatchPrivatelyTest {
     @Before
     fun begins() {
         Evening.begins()
-        Evening.phoneStops()
     }
 
     /** What this app keeps on the box about playing. Its copies of the guide and of Home name channels for everybody, as the house sent them, and say nothing about anybody. */

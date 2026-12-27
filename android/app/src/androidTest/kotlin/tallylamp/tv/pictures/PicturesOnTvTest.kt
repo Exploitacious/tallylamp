@@ -38,7 +38,6 @@ class PicturesOnTvTest {
     @Before
     fun begins() {
         Evening.begins()
-        Evening.phoneStops()
         Hands.onMain {
             desk.strict = false // no emulator has a chip for this
             desk.closes()

@@ -29,7 +29,6 @@ class OnAndOnTest {
     @Before
     fun begins() {
         Evening.begins()
-        Evening.phoneStops()
     }
 
     private fun line() = (runBlocking { Evening.phone.line() } as Good).value.card?.key
@@ -129,7 +128,6 @@ class StillThereTest {
     @Test
     fun itAsksAndStopsEverythingWhenNobodyAnswers() {
         Evening.begins()
-        Evening.phoneStops()
         val tv = Evening.tv
         val a = Evening.channels[0]
         Hands.onMain { tv.settings.choose(All.ThisTv.still, 15) }

@@ -28,7 +28,6 @@ class OutsideOnTvTest {
     @Before
     fun begins() {
         Evening.begins()
-        Evening.phoneStops()
         Hands.shell("logcat -c")
     }
 
