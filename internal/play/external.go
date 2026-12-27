@@ -1,8 +1,8 @@
 package play
 
 import (
+	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"time"
@@ -56,8 +56,8 @@ func (s *session) unfetched() time.Duration {
 	return restUnfetched
 }
 
-// upTo ends a stretch of the past where what comes is no longer for a child: no beats say where they are. The part
-// of it that is on the disk, which plays when the rest cannot be had, ends there too.
+// upTo ends a stretch where it stops being for a child. Even a player that sends beats
+// can read ahead of them. The fallback on the disk ends there too.
 func (p *Player) upTo(who model.Viewer, it *item) {
 	if who.Adult || it.way != wayCatchup && it.way != wayReel {
 		return
@@ -132,6 +132,9 @@ func (p *Player) keptTo(s *session, it *item, channel string, r model.LiveReader
 		from, to, until = it.from.Add(-archiveOff), it.from, it.to
 	}
 	_, over := p.notForThem(s.who.Profile, channel, from, to)
+	if over.Before(from) {
+		over = from // the same shelf can hold earlier segments outside the hours we checked
+	}
 	b, ok := r.(bounded)
 	if !ok {
 		return fmt.Errorf("play: a reader that cannot be kept to what a child may see: %T", r)
@@ -178,18 +181,28 @@ func (p *Player) allowedOutside(now time.Time) {
 // connection that stands open and takes nothing is none (docs/LINE.md rule 12).
 type fetching struct {
 	http.ResponseWriter
-	sign func()
+	session context.Context
+	sign    func()
 }
 
-func (f fetching) Write(b []byte) (int, error) {
+func (f *fetching) WriteHeader(status int) {
+	if status >= 300 {
+		f.sign = nil // an error body is not media
+	}
+	f.ResponseWriter.WriteHeader(status)
+}
+
+func (f *fetching) Write(b []byte) (int, error) {
+	// Another viewer can keep the same file open after this session was revoked.
+	if err := f.session.Err(); err != nil {
+		return 0, err
+	}
 	n, err := f.ResponseWriter.Write(b)
-	if n > 0 {
+	if n > 0 && f.sign != nil {
 		f.sign()
 	}
 	return n, err
 }
 
 // Unwrap lets http.ResponseController reach the connection.
-func (f fetching) Unwrap() http.ResponseWriter { return f.ResponseWriter }
-
-var _ io.Writer = fetching{}
+func (f *fetching) Unwrap() http.ResponseWriter { return f.ResponseWriter }

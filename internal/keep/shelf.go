@@ -135,10 +135,18 @@ func (k *Keeper) tidy(ctx context.Context, now time.Time) {
 				goes[id] = s
 			}
 			for _, id := range gone {
+				// Hold and GoAfter may have saved a new choice while the list was being
+				// checked. Recheck it under the same lock and keep it through removal.
+				k.saving.Lock()
 				r, err := k.find(id)
 				if err == nil {
+					if due, _ := k.aged([]Rec{r}, seen, now, watching); len(due) == 0 || k.busy(id) {
+						k.saving.Unlock()
+						continue
+					}
 					err = k.remove(ctx, r)
 				}
+				k.saving.Unlock()
 				if err != nil {
 					k.log.Error("keep: an old recording could not be deleted", "id", id, "error", err)
 					continue

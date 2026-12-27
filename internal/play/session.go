@@ -28,7 +28,7 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 		}
 		return reply, p.lateBeat(ctx, who, b)
 	}
-	p.heardOf(s)
+	p.heardOf(s, false)
 	now := time.Now()
 	p.mu.Lock()
 	if b.Seq > 0 && b.Seq <= s.seq { // overtaken on the way: a later one is in already
@@ -74,6 +74,10 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 			p.finish(s, "What comes now is for grown-ups")
 			return api.BeatReply{}, nil
 		}
+	} else if it.way == wayKept && !who.Adult && !p.d.Recordings.May(who, it.rec.ID) {
+		// The guide may have rated the hour since the recording started.
+		p.finish(s, "This is for grown-ups")
+		return api.BeatReply{}, nil
 	}
 	// Somebody locked it just now. What was opened with a PIN plays on, also when its time is over.
 	if !let && p.shut(who, x.channel) {
@@ -114,10 +118,13 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	return reply, err
 }
 
-// heardOf notes a sign of life. A film that had stopped coming in goes on.
-func (p *Player) heardOf(s *session) {
+// A request wakes a resting film before its first read. Only bytes sent keep an external address alive.
+func (p *Player) heardOf(s *session, sent bool) {
 	p.mu.Lock()
 	s.seenAt = time.Now()
+	if sent {
+		s.fetched = s.seenAt
+	}
 	f, was := s.film, s.away
 	s.away = false
 	p.mu.Unlock()
@@ -283,7 +290,9 @@ func (p *Player) viewersOf(src model.SourceID, except *session) []model.Viewer {
 	var out []model.Viewer
 	for _, s := range p.onSource(src) {
 		if s != except {
-			out = append(out, s.who)
+			v := s.who
+			v.Private = s.private // the switch may have been turned on since the session began
+			out = append(out, v)
 		}
 	}
 	return out
@@ -455,7 +464,11 @@ func (p *Player) tend(now time.Time) {
 		if !s.open {
 			continue
 		}
-		if now.Sub(s.seenAt) >= s.unfetched() {
+		last := s.seenAt
+		if s.external {
+			last = s.fetched
+		}
+		if now.Sub(last) >= s.unfetched() {
 			ends = append(ends, end{s: s})
 			continue
 		}

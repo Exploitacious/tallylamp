@@ -194,6 +194,7 @@ type session struct {
 	converts bool         // its picture is made anew
 	private  bool         // nothing of it is written (private.go)
 	external bool         // another app plays it, and sends no beats (external.go)
+	fetched  time.Time    // when media last went out to the other app
 	checked  time.Time    // when it was last looked whether whoever asked is still there
 	offered  []api.Target // what it was told comes before and after (stretch.go)
 }
@@ -243,9 +244,7 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	if err != nil {
 		return nil, nil, err
 	}
-	if req.External {
-		p.upTo(who, it)
-	}
+	p.upTo(who, it)
 	if req.Beside != "" && !p.inHouseOnly(who.Screen, it) {
 		return nil, nil, errNeedsLine
 	}
@@ -463,9 +462,6 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 		run:   watching{live: it.way == wayLive || it.way == wayReel || it.way == wayCatchup, dur: it.dur, pos: it.at},
 		guest: req.Beside != "", private: who.Private, external: req.External,
 	}
-	if s.private {
-		s.id = privateMark + s.id
-	}
 	s.begins(it)
 	if !s.private {
 		p.starts(who.Profile, it, now)
@@ -481,6 +477,13 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	s.corner = s.guest
 	if o := p.follows(s, req.Beside, req.Target); o != nil {
 		s.after, s.corner = o.id, o.corner
+		// Following an offered stretch continues the same viewing, even without the screen switch.
+		if o.private && who.Adult {
+			s.private, s.who.Private = true, true
+		}
+	}
+	if s.private {
+		s.id = privateMark + s.id
 	}
 	room := mostPictures
 	if s.after != "" {

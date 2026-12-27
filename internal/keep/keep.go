@@ -51,11 +51,12 @@ type Options struct {
 
 // Keeper is the recorder. There is one per server.
 type Keeper struct {
-	d    Deps
-	o    Options
-	log  *slog.Logger
-	wake chan struct{}
-	wg   sync.WaitGroup
+	d       Deps
+	o       Options
+	log     *slog.Logger
+	wake    chan struct{}
+	wg      sync.WaitGroup
+	started time.Time // wall and monotonic time together, for age.go
 
 	saving    sync.Mutex // held while a recording or a rule is changed and stored
 	following sync.Mutex // held while a series is laid over the guide; taken before saving
@@ -124,7 +125,7 @@ func New(ctx context.Context, d Deps, o Options) (*Keeper, error) {
 		o.Changed = func() {}
 	}
 	k := &Keeper{
-		d: d, o: o, log: o.Log, wake: make(chan struct{}, 1),
+		d: d, o: o, log: o.Log, wake: make(chan struct{}, 1), started: time.Now(),
 		recs: map[int64]Rec{}, rules: map[int64]Rule{}, jobs: map[int64]*job{}, asked: map[int64]*question{}, tried: map[int64]bool{}, begun: map[int64]time.Time{},
 		goes: map[int64]stay{}, hunts: map[int64]hunt{},
 	}

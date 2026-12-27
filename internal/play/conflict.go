@@ -514,6 +514,10 @@ func (p *Player) LineFor(who model.Viewer) api.Line {
 	mine := slices.ContainsFunc(use.Viewers, func(v model.Viewer) bool { return v.Screen != "" && v.Screen == who.Screen })
 	use = h.use // whoever watches privately beside others is not said to be on this
 	l.Viewers = onWire(use.Viewers)
+	if !use.Private {
+		// A screen ID would identify a private viewer even without their name.
+		l.Viewers = slices.DeleteFunc(l.Viewers, func(v model.Viewer) bool { return v.Private && v.Screen != who.Screen })
+	}
 	if !use.Until.IsZero() {
 		l.Until = use.Until.Unix()
 	}

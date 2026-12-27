@@ -23,6 +23,23 @@ func TestAChildPlaysNoRecordingThatIsHiddenFromThem(t *testing.T) {
 	})
 }
 
+func TestAChildWatchingWhenTheRecordingGetsItsRating(t *testing.T) {
+	inHome(t, func(h *home) {
+		key := h.recorded(1, "c:us:abc")
+		h.under(func() {
+			r := h.recs.all[1]
+			r.State, r.Stop = "recording", time.Now().Add(time.Hour).Unix()
+			h.recs.all[1] = r
+		})
+		s := h.play(mila, key)
+		h.alive(mila, 5*time.Second, s)
+		h.under(func() { h.recs.hidden = map[int64]bool{1: true} })
+		if h.beat(mila, s, api.Beat{State: "playing", Pos: 10}).OK {
+			t.Error("the recording kept playing after the guide said it was for adults")
+		}
+	})
+}
+
 // A child gets only what is for them, in another app, which sends no beats that could say where somebody is, and on
 // their own page: what the reel holds from before is not listed, a stretch stops where it stops being theirs, and so does the part of it on the disk.
 func TestAChildGetsNothingOfTheGrownUpHours(t *testing.T) {
@@ -82,6 +99,52 @@ func TestAChildGetsNothingOfTheGrownUpHours(t *testing.T) {
 	})
 }
 
+// A player can buffer a whole stretch before its first beat. On the same shelf there may
+// also be material from before the two minutes checked for the archive's leading pieces.
+func TestChildReplayStaysInsideTheCheckedHours(t *testing.T) {
+	inHome(t, func(h *home) {
+		start := time.Now().Add(-4 * time.Hour).Truncate(time.Hour)
+		turns := start.Add(30 * time.Minute)
+		h.under(func() {
+			h.cat.programs["c:us:abc"] = []model.Program{
+				{Start: start.Unix(), Stop: turns.Unix(), Title: "Puppets"},
+				{Start: turns.Unix(), Stop: turns.Add(time.Hour).Unix(), Title: "Late Night"},
+			}
+			h.cat.grownUps = map[string][]model.Stretch{"c:us:abc": {
+				{From: start.Add(-time.Hour), To: start.Add(-10 * time.Minute)},
+				{From: turns, To: turns.Add(time.Hour)},
+			}}
+			h.live.spans["c:us:abc"] = []model.Stretch{{From: start.Add(-time.Hour), To: turns.Add(time.Hour)}}
+		})
+		s := h.play(mila, "c:us:abc", from(start.Unix()), func(r *api.PlayRequest) { r.Target.Stop = turns.Add(time.Hour).Unix() })
+		h.under(func() {
+			if len(h.live.kept) != 1 || h.live.kept[0][0].Before(start.Add(-archiveOff)) || !h.live.kept[0][1].Equal(turns) {
+				t.Errorf("reader bounds %v for a child's program from %v until %v", h.live.kept, start, turns)
+			}
+		})
+		if s.Duration != turns.Sub(start).Seconds() || s.Next != nil {
+			t.Errorf("duration %v, next %+v", s.Duration, s.Next)
+		}
+	})
+}
+
+func TestJoiningAfterThePrivacySwitch(t *testing.T) {
+	inHome(t, func(h *home) {
+		h.play(sam, "c:us:espn")
+		h.p.Private(sam.Screen, true)
+		joined := h.play(ada, "c:us:espn")
+		if len(joined.With) != 0 {
+			t.Errorf("the joining screen was told who watches privately: %+v", joined.With)
+		}
+		synctest.Wait()
+		for _, v := range h.p.LineFor(mila).Viewers {
+			if v.Screen == sam.Screen {
+				t.Errorf("the shared channel identifies the private screen: %+v", v)
+			}
+		}
+	})
+}
+
 type streaming struct {
 	Film
 	rests *atomic.Int32 // how often it was told that nobody is there
@@ -101,6 +164,49 @@ func (s streaming) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		time.Sleep(10 * time.Second)
 	}
+}
+
+// The file may still be open for another screen. Ending this session must also end
+// its long response, even when the next read can be served from disk.
+func TestEndingExternalPlaybackStopsTheOpenResponse(t *testing.T) {
+	inHome(t, func(h *home) {
+		h.here("movie:9")
+		h.play(ada, "m:heat-1995")
+		s := h.play(sam, "m:heat-1995", external)
+		h.p.mu.Lock()
+		x := h.p.sessions[s.ID]
+		x.film = streaming{x.film, new(atomic.Int32)}
+		h.p.mu.Unlock()
+		w := httptest.NewRecorder()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			h.p.ServeHTTP(w, httptest.NewRequest("GET", s.URL, nil))
+		}()
+		synctest.Wait()
+		before := w.Body.Len()
+		h.p.StopScreen(sam.Screen)
+		<-done
+		if before == 0 || w.Body.Len() != before {
+			t.Errorf("bytes before sign-out %d, afterwards %d", before, w.Body.Len())
+		}
+	})
+}
+
+func TestExternalPlaybackNeedsMediaBytes(t *testing.T) {
+	inHome(t, func(h *home) {
+		s := h.play(sam, "c:us:espn", external)
+		time.Sleep(time.Minute)
+		h.p.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("HEAD", s.URL, nil))
+		if got := h.get(strings.TrimSuffix(s.URL, "index.m3u8") + "missing.ts"); got != 404 {
+			t.Errorf("missing segment: %d", got)
+		}
+		time.Sleep(time.Minute + 5*time.Second)
+		synctest.Wait()
+		if got := h.get(s.URL); got != 410 {
+			t.Errorf("no media sent for two minutes, address still answers %d", got)
+		}
+	})
 }
 
 // A film that another app reads over one long request is being watched for as long as pieces of it go out.
@@ -151,6 +257,27 @@ func TestAPrivateSessionIsStillPrivateAfterASleep(t *testing.T) {
 			}
 		})
 	})
+}
+
+// An app follows the offered stretch with beside and the target. It is still the same private viewing.
+func TestPrivateArchiveHandover(t *testing.T) {
+	for _, behind := range []time.Duration{time.Hour, time.Minute} {
+		t.Run(behind.String(), func(t *testing.T) {
+			inHome(t, func(h *home) {
+				end := time.Now().Add(-behind).Truncate(time.Second)
+				s := h.play(sam, "c:us:abc", private, from(end.Add(-time.Hour).Unix()), func(r *api.PlayRequest) { r.Target.Stop = end.Unix() })
+				h.alive(sam, 5*time.Second, s)
+				after := s.Live.After
+				if after == nil || after.Live != (behind == time.Minute) {
+					t.Fatalf("after %+v", after)
+				}
+				next := h.play(sam, "c:us:abc", with(s), func(r *api.PlayRequest) { r.Target = after.Target })
+				if !next.Private || !strings.HasPrefix(next.ID, privateMark) {
+					t.Error("the continuation of a private program is public")
+				}
+			})
+		})
+	}
 }
 
 // The next stretch stands beside the one it follows. When that one goes it is the screen's picture like any.

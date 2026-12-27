@@ -544,8 +544,10 @@ func (f *fit) rate(r *Rec) {
 		return
 	}
 	rater, ok := f.k.d.Guide.(Rater)
+	// The player can wind back into the lead and play on past the scheduled end.
+	from, to := r.Start.Add(-r.PadStart).Unix(), r.Stop.Add(r.PadStop).Unix()
 	for _, p := range f.ps {
-		if p.Start >= r.Stop.Unix() || p.Stop <= r.Start.Unix() {
+		if p.Start >= to || p.Stop <= from {
 			continue
 		}
 		age := p.Age
@@ -564,7 +566,11 @@ func (f *fit) clocked(p model.Program) bool {
 // extend follows the end of a program that is being recorded.
 func (f *fit) extend(r Rec) {
 	if f.rule.Span > 0 {
-		return // the clock says when it ends
+		// The clock fixes the end, but the guide may only now have rated what is on.
+		if r.Channel == f.rule.Channel {
+			f.k.mark(f.ctx, r.ID, f.rate)
+		}
+		return
 	}
 	for _, p := range f.ps {
 		if stop := time.Unix(p.Stop, 0); time.Unix(p.Start, 0).Sub(r.Start).Abs() <= sameStart && sameTitle(p.Title, r.Title) && stop.After(r.Stop) {

@@ -161,6 +161,65 @@ func TestTheHouseLetsSingleRecordingsGo(t *testing.T) {
 	})
 }
 
+func TestReturningToHouseDaysStartsToday(t *testing.T) {
+	inDen(t, func(d *den) {
+		id := d.done("c:abc", 1)
+		d.goAfter(id, neverGoes)
+		since := time.Now()
+		d.age = func() (int, time.Time) { return 2, since }
+		d.until(5, 12, 0)
+		if r := d.goAfter(id, asTheHouse); !d.there(id) || r.Goes != "Deleted on January 7" {
+			t.Errorf("returning to the house's two days: %+v", r)
+		}
+		d.until(7, 13, 0)
+		d.tidied()
+		if d.there(id) {
+			t.Error("still here after the two days")
+		}
+	})
+}
+
+func TestClockJumpDoesNotExpireASingleRecording(t *testing.T) {
+	inDen(t, func(d *den) {
+		id := d.done("c:abc", 1)
+		d.goAfter(id, 1)
+		// The wall clock jumps ahead two days without two days having passed.
+		d.k.tidy(d.t.Context(), time.Now().AddDate(0, 0, 2))
+		if !d.there(id) {
+			t.Error("the clock jump deleted the recording")
+		}
+	})
+}
+
+type whileChecking struct {
+	People
+	hold func()
+}
+
+func (p whileChecking) Watches(key string) bool {
+	p.hold()
+	return p.People.Watches(key)
+}
+
+// A second screen marks it to keep after the sweep read the list and before it starts deleting.
+func TestHoldDuringSingleRecordingCleanup(t *testing.T) {
+	inDen(t, func(d *den) {
+		id := d.done("c:abc", 1)
+		d.goAfter(id, 1)
+		d.stop()
+		time.Sleep(25 * time.Hour)
+		d.k.Meet(whileChecking{d.people, func() {
+			if _, err := d.k.Hold(d.t.Context(), sam, id, true); err != nil {
+				t.Error(err)
+			}
+		}})
+		d.tidied()
+		if !d.there(id) {
+			t.Error("a successful keep was ignored")
+		}
+	})
+}
+
 // A recording of a locked channel is changed with its PIN, like everything else about it.
 func TestGoAfterAsksForThePIN(t *testing.T) {
 	inDen(t, func(d *den) {
@@ -301,6 +360,42 @@ func (g strictGuide) Suits(profile string, p model.Program) bool {
 	return profile != "p2" || catalog.Suits(catalog.Kids, &p)
 }
 func (g strictGuide) FromAge(p model.Program) int { return catalog.FromAge(&p) }
+
+// Padding is playable too, including the start of the next program.
+func TestAChildAndTheClockPadding(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.k.d.Guide = strictGuide{d.guide}
+		late := other(1, 14, 1)
+		late.Title, late.Rating, late.Age = "Late Night", "TV-MA", 17
+		d.guide.set(plain, late)
+		s := d.wish(api.SeriesRule{Channel: plain, Title: "After lunch", At: "13:00", Minutes: 60, PadStop: new(5)})
+		d.until(1, 16, 0)
+		id := s.Coming[0].ID
+		d.expect(id, Done, "")
+		if d.k.May(mila, id) || !d.k.May(sam, id) {
+			t.Error("a recording containing five minutes of a TV-MA show should be for adults")
+		}
+	})
+}
+
+func TestClockRatingArrivesWhileRecording(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.k.d.Guide = strictGuide{d.guide}
+		s := d.wish(api.SeriesRule{Channel: plain, Title: "After lunch", At: "13:00", Minutes: 60})
+		id := s.Coming[0].ID
+		d.until(1, 13, 5)
+		d.expect(id, Recording, "")
+		late := other(1, 13, 1)
+		late.Title, late.Rating, late.Age = "Late Night", "TV-MA", 17
+		d.guide.set(plain, late)
+		d.k.GuideChanged(t.Context())
+		d.until(1, 16, 0)
+		d.expect(id, Done, "")
+		if d.k.May(mila, id) || !d.k.May(sam, id) {
+			t.Error("a rating learned while recording did not protect the recording")
+		}
+	})
+}
 
 // A child gets no recording of what is rated above them, and an hour by the clock is as strict as what is on in it.
 func TestAChildAndTheClock(t *testing.T) {

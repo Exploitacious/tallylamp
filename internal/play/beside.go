@@ -75,6 +75,9 @@ func (p *Player) follows(s *session, beside string, t api.Target) *session {
 		return nil
 	}
 	for _, x := range o.offered {
+		if x == t { // including the handover to live, which has only a channel key
+			return o
+		}
 		// A stretch that ends at now has moved on by the next beat: what was offered a moment ago ends a little sooner.
 		if x.Key == t.Key && x.Start == t.Start && (x.Stop == t.Stop || t.Stop > t.Start && t.Stop < x.Stop) && (x.Start != 0 || x.Stop != 0) {
 			return o

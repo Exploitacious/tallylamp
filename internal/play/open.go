@@ -464,7 +464,7 @@ func (p *Player) settled(s *session, x try, trouble *api.Conflict, err error) {
 	if s.err == nil {
 		s.err = err
 	}
-	s.seenAt, s.beatAt = now, now
+	s.seenAt, s.beatAt, s.fetched = now, now, now
 	ok := trouble == nil && s.err == nil
 	failed := s.err
 	if ok {
@@ -628,7 +628,7 @@ func (p *Player) answer(s *session) *api.Session {
 		}
 		if it.way == wayCatchup || it.way == wayReel {
 			// It ends with the program, and then there is the one that followed.
-			out.Prev, out.Next = nil, p.following(profile, &it)
+			out.Prev, out.Next = nil, p.following(s.who, &it)
 			out.Credits = float64(it.to.Unix()) - pastOffer
 		}
 		if c := out.Live.Comes; c != nil {
@@ -648,12 +648,15 @@ func (p *Player) answer(s *session) *api.Session {
 }
 
 // following is the program after the one an item shows, on the same channel.
-func (p *Player) following(profile string, it *item) *api.Card {
+func (p *Player) following(who model.Viewer, it *item) *api.Card {
 	for _, pr := range p.d.Catalog.Programs(it.channel(), it.to.Add(time.Second), it.to.Add(time.Hour)) {
 		if pr.Start < it.to.Add(-time.Minute).Unix() || pr.Start > time.Now().Unix() || pr.Title == "" { // what has not been on cannot be played
 			continue
 		}
-		c := p.card(profile, it)
+		if p.guard(who, it.channel(), it.title, time.Unix(pr.Start, 0)) != nil {
+			return nil
+		}
+		c := p.card(who.Profile, it)
 		if c.Sub = c.Title; c.Sub == pr.Title {
 			c.Sub = ""
 		}

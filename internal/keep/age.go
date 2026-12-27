@@ -30,26 +30,33 @@ var (
 
 // ages is the choice that holds for a recording: after how many days, and since when; no days for never.
 func (k *Keeper) ages(r Rec) (days int, since time.Time) {
+	if r.Series != 0 || r.Held || r.State != Done && r.State != Partial {
+		return 0, time.Time{}
+	}
 	if r.GoDays != asTheHouse {
 		return max(r.GoDays, 0), r.GoSince
 	}
 	if k.o.Age == nil {
 		return 0, time.Time{}
 	}
-	return k.o.Age()
+	days, since = k.o.Age()
+	return days, latest(since, r.GoSince) // somebody may just have switched back to the house's choice
 }
 
 // single reports whether the age of a recording can take it away: one that is here, asked for by itself
 // and not marked to keep.
 func (k *Keeper) single(r Rec) bool {
 	days, _ := k.ages(r)
-	return days > 0 && r.Series == 0 && !r.Held && (r.State == Done || r.State == Partial)
+	return days > 0
 }
 
 // aged works out which of the single recordings have had their time, and what will become of the others
 // that have a time. The days count from the end of the recording, or from the choice when that was made
 // later: nothing goes the moment somebody chooses, however old it is.
 func (k *Keeper) aged(recs []Rec, seen []Viewing, now time.Time, on func(id int64) bool) (gone []int64, will map[int64]stay) {
+	// A forward correction of the wall clock must not age the recordings. Bound it
+	// by the time actually elapsed since this recorder started.
+	now = earliest(now.Round(0), k.started.Add(time.Since(k.started)))
 	will = map[int64]stay{}
 	begun := map[int64]bool{}
 	saw := map[int64]time.Time{}
@@ -62,10 +69,10 @@ func (k *Keeper) aged(recs []Rec, seen []Viewing, now time.Time, on func(id int6
 		}
 	}
 	for _, r := range recs {
-		if !k.single(r) {
+		days, since := k.ages(r)
+		if days <= 0 {
 			continue
 		}
-		days, since := k.ages(r)
 		at := latest(latest(r.Stop, r.Created), since).AddDate(0, 0, days)
 		if t, ok := saw[r.ID]; ok {
 			at = latest(at, t.Add(watchedRest))
@@ -104,7 +111,7 @@ func (k *Keeper) GoAfter(ctx context.Context, who model.Viewer, id int64, days i
 			return
 		}
 		r.GoDays, r.GoSince = days, time.Time{}
-		if days > 0 {
+		if days >= asTheHouse {
 			r.GoSince = time.Unix(time.Now().Unix(), 0)
 		}
 	}); err != nil && !errors.Is(err, ErrNotFound) {
