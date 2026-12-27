@@ -191,7 +191,8 @@ goes back 30 days.
 - Trakt (`api.trakt.tv`, `auth.trakt.tv`), only when a grown-up enters the house's app and a person connects their account:
   see [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md#trakt).
 
-The keys, logins and tokens of those two are kept in the database, never sent to a screen, never logged and in no export.
+The keys, logins and tokens of those two are kept in the database, never logged and in no export. Keys, passwords, client secrets
+and tokens are never sent to a screen; the OpenSubtitles user name and the Trakt client ID are shown to grown-ups on the settings page.
 
 A proxy that is set in the environment (`HTTP_PROXY`) is not used for any of these but the first: it would connect where
 these rules can't be checked. To send that traffic through a VPN, give the container the VPN's network.

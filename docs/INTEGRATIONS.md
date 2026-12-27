@@ -106,8 +106,9 @@ curl -s -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '
 
 Two services can be added under Settings, Online services. Both are off until a grown-up enters the house's own key, both are
 reached only over HTTPS on the public internet (`internal/netguard`), every request has a time and a size limit, waits when the
-service says to, and names the program as `Tallylamp v{version}`. Keys, logins and tokens stay on the server: no screen is sent
-them, no log and no export holds them.
+service says to, and names the program as `Tallylamp v{version}`. Keys, passwords, client secrets and tokens stay on the server:
+no screen is sent them, and no log or export holds them. Settings, Online services shows grown-ups the OpenSubtitles user name and
+the Trakt client ID again, so that they can see what was entered; no export holds either.
 
 ## OpenSubtitles
 
@@ -142,12 +143,15 @@ Settings, Trakt, presses Connect and types the code at Trakt.
 **What goes to Trakt:** a film or episode a grown-up finished (by the rule that ticks it here), as its TMDB number, season,
 episode and the time; and, only if they turn it on, what plays now and how far. Never a live channel, a game, a recording,
 a title for adults, anything watched privately, or anything of a child's profile. A title without a TMDB number is not sent. What Trakt already has is not
-sent again, and what can't be sent waits, over a restart too.
+sent again, and what can't be sent waits, over a restart too. What Trakt answers that it does not know waits on its own, holding
+nothing else up: it is sent again once a day for seven days, then left out. The Trakt page says how many there are.
 
 **What comes from Trakt:** what they watched (ticks only: nothing here is unticked, no place here is overwritten, and a tick
 taken off here stays off) and, if they turn it on, their watchlist, added to the one here.
 
-**Disconnect** takes the token back at Trakt and leaves both sides as they are. Tallylamp uses Trakt but is not endorsed or
+**Disconnect** takes the token back at Trakt and leaves both sides as they are. Connecting again with the same account changes only
+the sign-in. Connecting another one (or one that gives no name) disconnects the old one first: what waited for it is not sent to
+the new one, and the two choices start off again. Tallylamp uses Trakt but is not endorsed or
 certified by Trakt.
 
 ## For testing

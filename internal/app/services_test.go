@@ -456,3 +456,48 @@ func TestTraktTellsAndAsks(t *testing.T) {
 	}
 	h.noTwo()
 }
+
+// A person may save an empty list of languages. Nothing that takes their first one may trip over it.
+func TestSomebodyWithNoLanguages(t *testing.T) {
+	h, _ := servicedHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	setUpServices(sam)
+	key := someFilms(h, sam)[0]
+	path := "/api/titles/" + key + "/subtitles"
+	sam.do("PUT", "/api/prefs", map[string]any{"languages": []string{}}, nil, 200)
+
+	var got api.Subtitle
+	sam.do("POST", path, uploaded("Film.srt", "", upload), &got, 201)
+	if got.Lang != "" {
+		t.Fatalf("a language out of nowhere: %+v", got)
+	}
+	sam.do("POST", path, uploaded("Film.de.srt", "", upload), &got, 201)
+	if got.Lang != "de" {
+		t.Fatalf("the file's name says it: %+v", got)
+	}
+	for _, page := range []string{"/api/home", "/api/shelves/films", "/api/shelves/shows", "/api/browse/films", "/api/titles/" + key, path, path + "/find"} {
+		sam.do("GET", page, nil, nil, 200)
+	}
+	p := sam.play(key)
+	sam.stop(p.Session.ID)
+}
+
+func TestAnOldOfferIsNotFetched(t *testing.T) {
+	h, f := servicedHouse(t)
+	sam := h.signIn("Desk", h.sam)
+	setUpServices(sam)
+	path := "/api/titles/" + someFilms(h, sam)[0] + "/subtitles/find"
+	var offers api.SubtitleOffers
+	sam.do("GET", path+"?lang=all", nil, &offers, 200)
+	s := h.app.online
+	s.mu.Lock()
+	for k, o := range s.offers {
+		o.at = o.at.Add(-offersKept - time.Second)
+		s.offers[k] = o
+	}
+	s.mu.Unlock()
+	code, b, err := sam.call("POST", path, api.SubtitleFetch{ID: offers.Items[0].ID}, nil)
+	if err != nil || code != 409 || !strings.Contains(string(b), "search_again") || f.online.Count("POST /download") != 0 {
+		t.Fatalf("%d %s %v", code, b, err)
+	}
+}

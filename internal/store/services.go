@@ -16,7 +16,8 @@ const (
 	TraktSetting           = "trakt"
 )
 
-// SubtitleService is the house's account at OpenSubtitles. It never crosses the API.
+// SubtitleService is the house's account at OpenSubtitles. Of it only the user name crosses the API, to the
+// grown-ups' settings page.
 type SubtitleService struct {
 	Key      string `json:"key,omitempty"`
 	Username string `json:"username,omitempty"`
@@ -24,7 +25,8 @@ type SubtitleService struct {
 	Auto     bool   `json:"auto,omitempty"` // fetch in somebody's language when a film has none
 }
 
-// TraktApp is the app the house registered at Trakt. It never crosses the API.
+// TraktApp is the app the house registered at Trakt. Its secret never crosses the API; its client ID goes
+// to the grown-ups' settings page.
 type TraktApp struct {
 	ClientID     string `json:"clientId,omitempty"`
 	ClientSecret string `json:"clientSecret,omitempty"`
@@ -267,6 +269,7 @@ type TraktItem struct {
 	Profile string
 	Key     string // a film or an episode
 	At      time.Time
+	Refused int // how often Trakt has said it does not know it
 }
 
 const (
@@ -304,25 +307,45 @@ func (s *Store) QueueTrakt(ctx context.Context, profile, key string, at time.Tim
 	return queued, nil
 }
 
-// TraktQueue is what waits for one person, the oldest first, limit at most.
-func (s *Store) TraktQueue(ctx context.Context, profile string, limit int) ([]TraktItem, error) {
+// TraktQueue is what is due for one person, the oldest first, limit at most. What Trakt did not know is
+// not due before its time.
+func (s *Store) TraktQueue(ctx context.Context, profile string, due time.Time, limit int) ([]TraktItem, error) {
 	var out []TraktItem
 	err := s.query(ctx, func(r *sql.Rows) error {
 		var it TraktItem
 		var at int64
-		err := r.Scan(&it.ID, &it.Profile, &it.Key, &at)
+		err := r.Scan(&it.ID, &it.Profile, &it.Key, &at, &it.Refused)
 		it.At, it.Key = time.Unix(at, 0), s.Resolve(it.Key)
 		out = append(out, it)
 		return err
-	}, "SELECT id, profile, key, at FROM trakt_queue WHERE profile = ? ORDER BY id LIMIT ?", profile, limit)
+	}, "SELECT id, profile, key, at, refused FROM trakt_queue WHERE profile = ? AND again <= ? ORDER BY id LIMIT ?", profile, due.Unix(), limit)
 	return out, err
 }
 
-// TraktWaiting counts what waits for one person.
+// TraktWaiting counts what waits for one person and is still to be told.
 func (s *Store) TraktWaiting(ctx context.Context, profile string) (int, error) {
 	var n int
-	err := s.row(ctx, "SELECT COUNT(*) FROM trakt_queue WHERE profile = ?", []any{profile}, &n)
+	err := s.row(ctx, "SELECT COUNT(*) FROM trakt_queue WHERE profile = ? AND refused = 0", []any{profile}, &n)
 	return n, err
+}
+
+// TraktUnknown counts the films and episodes of one person that Trakt has said it does not know.
+func (s *Store) TraktUnknown(ctx context.Context, profile string) (int, error) {
+	var n int
+	err := s.row(ctx, "SELECT COUNT(DISTINCT key) FROM trakt_queue WHERE profile = ? AND refused > 0", []any{profile}, &n)
+	return n, err
+}
+
+// TraktRefused notes that Trakt did not know these, which are not due again before then.
+func (s *Store) TraktRefused(ctx context.Context, ids []int64, again time.Time) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		for _, id := range ids {
+			if _, err := tx.ExecContext(ctx, "UPDATE trakt_queue SET refused = refused + 1, again = ? WHERE id = ?", again.Unix(), id); err != nil {
+				return fmt.Errorf("store: not known to Trakt: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // TraktDone takes what was told, or can never be, off the queue.
