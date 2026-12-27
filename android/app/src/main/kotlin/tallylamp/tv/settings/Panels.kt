@@ -181,7 +181,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
 
 internal const val FIRST = "Give this device priority"
 // A recording gives way too (internal/line/gate.go), and without catch-up what it misses is gone; one that must be had is not touched.
-private const val FIRST_WARNS = "Can stop other devices and recordings"
+private const val FIRST_WARNS = "Can stop streams and recordings"
 internal const val FIRST_SAYS = "Starting a stream here can stop another device or a recording without asking. Viewers keep their place, but a recording may lose that part without catch-up. Recordings set to record even if someone is watching aren't stopped."
 
 /** The line that says that a choice waits for Android's leave. */

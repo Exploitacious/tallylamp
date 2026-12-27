@@ -34,7 +34,7 @@ object All {
         val channel = add("start.channel", "Startup channel", "", Kind.Text, "The channel to watch when Tallylamp starts. You can also long press OK on a channel and choose Set as startup channel.")
         val asLeft = add(
             "start.as-left-minutes", "Restore the last screen within", 5, Number(listOf(0, 5, 15, 30, 60)) { if (it == 0) "Never" else minutes(it) },
-            "Come back within this time and you are where you left off. With Home as the start screen, a video that filled the screen doesn't come back.",
+            "Come back within this time and you're where you left off.",
         )
         val resume = add("start.resume", "Resume unfinished videos", true, Switch, "When a movie or recording you hadn't finished was the last thing on, it opens again where you stopped.")
         val boot = add("start.boot", "Open at startup", false, Switch, "Tallylamp opens by itself when this TV turns on. Android asks for a permission first.")

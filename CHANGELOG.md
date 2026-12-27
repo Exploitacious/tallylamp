@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: with large words or screen margins, the help beside the start-up settings in Settings is whole again, down to what a long press does. The small picture makes way for it there.
 - Fixed in the TV app: with no other device to send to or bring from, the player's Devices sheet has a Close button under the ring instead of nothing, and when the list does not load it offers to try again.
 - When another app has the connection, the TV and web apps say that your server streams one thing at a time. They said the provider allows one stream, which a subscription with more connections does not.
 - Fixed in the TV app: "Give this device priority" says that it can also stop a recording; copying settings says that it replaces all of them; the group order no longer says that All always comes first; volume adjustment no longer says it is for one channel; and the automatic backup says that recorded video is not in it.
