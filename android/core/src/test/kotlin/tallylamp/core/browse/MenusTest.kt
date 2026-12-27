@@ -87,8 +87,12 @@ class MenusTest {
 
     @Test
     fun aChannelHasTheSameMenuEverywhere() {
-        assertEquals(listOf(Do.STAR, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE), Menus.channel(ChannelNow(false), May()).map { it.does })
-        assertTrue("a child leaves the guides of the house alone", Menus.channel(ChannelNow(false), May(record = false, grown = false)).none { it.does == Do.LISTINGS })
+        assertEquals(
+            listOf(Do.STAR, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE), Menus.channel(ChannelNow(false), May()).map { it.does },
+        )
+        assertEquals("where a list is sorted by hand", 1, Menus.channel(ChannelNow(false, moves = true), May()).count { it.does == Do.MOVE })
+        assertEquals("Take the lock off", Menus.channel(ChannelNow(false, locked = true), May()).single { it.does == Do.LOCK }.label)
+        assertTrue("a child leaves the guides of the house alone", Menus.channel(ChannelNow(false), May(record = false, grown = false)).none { it.does in setOf(Do.LISTINGS, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK) })
         assertEquals(listOf("Take off favorites", "Start with the last channel again", "Show it again"), Menus.channel(ChannelNow(favorite = true, starts = true, hidden = true), May()).filter { it.on }.map { it.label })
     }
 

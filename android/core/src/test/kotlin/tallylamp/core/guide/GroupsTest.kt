@@ -2,6 +2,7 @@ package tallylamp.core.guide
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import tallylamp.core.settings.GroupsBy
 import tallylamp.core.wire.Scope
 
 class GroupsTest {
@@ -43,5 +44,31 @@ class GroupsTest {
         assertEquals("Films", groupsOf(listOf(s("group:1", "group", "IE - Films"))).single().name)
         assertEquals("as the provider has it", "US: Sports HD", groupsOf(groups, prefixes = true)[2].name)
         assertEquals("a list of one's own is called what somebody called it", "US | mine", groupsOf(listOf(s("list:1", "personal", "US | mine"))).single().name)
+    }
+
+    private fun p(name: String, place: Int, adult: Boolean = false) = Scope("group:$name", name, "group", 3, adult = adult, place = place)
+    private val provider = listOf(p("CA | NEWS", 3), p("EU | FILM", 2), p("USA | SPORTS", 1), p("XXX | LATE", 4, adult = true))
+
+    @Test
+    fun `for whoever goes by the provider's groups they are one press away, in the provider's order`() {
+        val all = house.filter { it.kind != "group" } + provider
+        assertEquals(
+            "fav recent list:4 all group:USA | SPORTS; group:EU | FILM; group:CA | NEWS; group:XXX | LATE; mine",
+            groupsOf(all, recent = 2, by = GroupsBy.PROVIDER).let { g -> g.take(4).joinToString(" ") { it.id } + " " + g.drop(4).take(5).joinToString("; ") { it.id } },
+        )
+        assertEquals("by name, with what is their own in front", listOf("fav", "recent", "all"), groupsOf(all, recent = 2, by = GroupsBy.NAME).take(3).map { it.id })
+        val named = groupsOf(listOf(p("USA | ARENA", 1), p("CA | BALLET", 2), p("24/7", 3)), by = GroupsBy.NAME).map { it.name }
+        assertEquals("by the names that are read, and not by the country that was before them", listOf("24/7", "ARENA", "BALLET"), named)
+        // One that came to the lists since somebody put them in order stands where the provider has it.
+        val order = groupsOf(all, by = GroupsBy.PROVIDER).map { it.id } - "group:EU | FILM"
+        val now = groupsOf(all, order, by = GroupsBy.PROVIDER).map { it.id }
+        assertEquals("group:USA | SPORTS", now[now.indexOf("group:EU | FILM") - 1])
+        assertEquals(all.size, now.toSet().size)
+    }
+
+    @Test
+    fun `what is for adults is out of sight until somebody asks for it`() {
+        assertEquals(3, groupsOf(provider, adult = false).size)
+        assertEquals(4, groupsOf(provider, adult = true).size)
     }
 }

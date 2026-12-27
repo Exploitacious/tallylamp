@@ -314,7 +314,7 @@ func (s *Service) SelectProfile(ctx context.Context, d store.Device, id, pin str
 	if err := s.st.SetDeviceProfile(ctx, d.ID, target.ID); err != nil {
 		return err
 	}
-	_, err = s.Relock(ctx, d) // what a PIN opened was for whoever was here
+	_, err = s.Relock(ctx, d, "") // what a PIN opened was for whoever was here
 	return err
 }
 

@@ -26,8 +26,11 @@ class DoorTest {
         val sam = h.hub.boot.value!!.profile!!
         runBlocking { assertTrue(h.phone.savePerson(sam.id, ProfileRequest("Sam", "adult", pin = "2468")) is Good) }
         Hands.until("he has a PIN") { h.hub.boot.value!!.profile!!.hasPin }
-        Hands.onMain { h.tv.settings.change { Settings() }; h.tv.settings.choose(All.Locks.settings, true); h.tv.only(Page.Home); h.tv.open(Page.Settings()) }
-        Hands.sees("Settings ask for the PIN of Sam")
+        Hands.onMain { h.tv.settings.change { Settings() }; h.tv.only(Page.Home) }
+        runBlocking { assertTrue(h.phone.saveLocks(h.hub.boot.value!!.screen!!.id, tallylamp.core.wire.LockRules(0, false, true)) is Good) }
+        Hands.until("the box remembers it") { h.tv.known.locked }
+        Hands.onMain { h.tv.open(Page.Settings()) }
+        Hands.sees("Settings are locked")
         Hands.shot("d-1-locked")
         h.home()
         Thread.sleep(3000)
@@ -41,7 +44,7 @@ class DoorTest {
         Thread.sleep(6000)
         Hands.shot(name)
         val w = Hands.words
-        Log.i("Holds", "$name: top=${tv.pages.top} locked=${tv.settings.now[All.Locks.settings]} boot=${tv.hub.value?.boot?.value?.state} words=${w.take(400)}")
+        Log.i("Holds", "$name: top=${tv.pages.top} locked=${tv.known.locked} boot=${tv.hub.value?.boot?.value?.state} words=${w.take(400)}")
         if (tv.pages.top !is Page.Settings) {
             Hands.onMain { tv.open(Page.Settings()) }
             Thread.sleep(2000)

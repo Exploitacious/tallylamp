@@ -25,6 +25,8 @@ sealed interface Failed : Answer<Nothing> {
         override val code: String,
         override val say: String,
         val retryAfter: Duration? = null,
+        /** With [LOCKED]: what a PIN is to be typed for. */
+        val key: String = "",
     ) : Failed {
         /** Nobody is signed in on this screen any more: only pairing again helps. */
         val signedOut get() = status == 401
@@ -41,6 +43,18 @@ sealed interface Failed : Answer<Nothing> {
     companion object {
         const val GONE = "unreachable"
         const val LATE = "deadline"
+
+        /** The house locked it, and a grown-up's PIN opens it here ([Refused.key]). */
+        const val LOCKED = "locked"
+
+        /** What grown-ups change about the house waits for a PIN on this screen. */
+        const val SETTINGS_LOCKED = "settings_locked"
+
+        /** Nobody is let in here before a PIN was given. */
+        const val APP_LOCKED = "app_locked"
+
+        /** Whoever was asked for a PIN thought better of it. There is nothing to say about that. */
+        const val LEFT = "left"
     }
 }
 

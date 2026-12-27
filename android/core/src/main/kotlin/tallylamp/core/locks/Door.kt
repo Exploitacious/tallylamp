@@ -2,50 +2,48 @@ package tallylamp.core.locks
 
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
+import tallylamp.core.wire.Locks
 import tallylamp.core.wire.Profile
 
-/** What stands before the settings of this TV. */
+/** What stands before the settings of this TV. Whether they are locked is the house's to know (Boot.locks), which checks the PIN and counts the wrong ones. */
 sealed interface Door {
     data object Open : Door
 
     /** A child is there: what is their own can be chosen, and nothing that holds for everybody who uses this TV. */
     data object Own : Door
 
-    /** The PIN of whoever is here opens it. */
-    data class Pin(val of: Profile) : Door
+    /** A grown-up's PIN opens it, whichever of them that is. */
+    data object Pin : Door
 
-    /** Only a grown-up gets in, and has to say who they are first. */
+    /** Only a grown-up gets in, and has to say who they are first: the house takes no change from a child, with a PIN or without. */
     data object GrownUp : Door
 
     /** There is a PIN on it, and only the house can say whether one is right. It has not answered yet. */
     data object Wait : Door
 
-    /** A PIN opened it: whose that was, and when, in milliseconds of a clock that also counts sleep. */
-    data class Opened(val by: String, val at: Long)
-
-    /** What the box remembers of the last answer of the house, for as long as there is no other: whether anybody had a PIN, and whether a child was here. */
-    data class Knew(val pins: Boolean, val kid: Boolean)
+    /** What the box remembers of the last answer of the house, for as long as there is no other: whether the settings were locked, and whether a child was here. */
+    data class Knew(val locked: Boolean, val kid: Boolean)
 
     companion object {
         /**
-         * [people]: who lives here, null while the house has not said it. That is not the same as nobody: without a network a lock would be open. [opened] is null when no PIN has opened it since
-         * the app started. It counts for whoever gave it alone. A lock that nobody could open is none: without a PIN there is nothing to ask for.
+         * [locks]: null while the house has not said it. That is not the same as none: without a network a lock would be open. A lock that nobody could open is none: without a PIN there is nothing to
+         * ask for.
          */
-        fun of(s: Settings, who: Profile?, people: List<Profile>?, opened: Opened?, now: Long, knew: Knew = Knew(pins = true, kid = false)): Door {
-            val kid = if (people == null) knew.kid else who?.kind == "kid"
-            val pins = people?.any { it.kind != "kid" && it.hasPin } ?: knew.pins
-            if (!s[All.Locks.settings] || !pins) return if (kid) Own else Open
-            if (people == null) return Wait
-            if (who == null || kid || !who.hasPin) return GrownUp
-            if (opened?.by == who.id && !s[All.Locks.channelsOnly]) when (val m = s[All.Locks.open]) {
-                -1 -> return Open
-                in 1..Int.MAX_VALUE -> if (now - opened.at < m * 60_000L) return Open
-                else -> Unit // -2 and 0: it is asked for each time
+        fun of(who: Profile?, locks: Locks?, knew: Knew): Door {
+            if (locks == null) return if (knew.locked) Wait else if (knew.kid) Own else Open
+            val kid = who?.kind == "kid"
+            return when {
+                !locks.settings || !locks.pin -> if (kid) Own else Open
+                kid || who == null -> GrownUp
+                locks.door -> Open
+                else -> Pin
             }
-            return Pin(who)
         }
 
-        /** Whether the lock can be put on: whoever does it has to be able to take it off again. */
+        /** Whether a PIN is good for the settings only until somebody has left them: where it opens one thing at a time, and where the time is for channels alone. */
+        fun closesBehind(locks: Locks, channelsOnly: Boolean): Boolean = locks.settings && (locks.minutes == 0 || channelsOnly)
+
+        /** Whether [who] can open again what they lock: with a PIN of their own. The house takes a lock as soon as any grown-up has one, and then they have to be asked for theirs each time. */
         fun mayLock(who: Profile?): Boolean = who != null && who.kind != "kid" && who.hasPin
 
         /**

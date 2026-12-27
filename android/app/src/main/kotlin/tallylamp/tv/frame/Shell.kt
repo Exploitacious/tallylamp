@@ -37,6 +37,9 @@ import tallylamp.tv.kit.NoticeHost
 import tallylamp.tv.kit.SheetHost
 import tallylamp.tv.kit.leadsToUndo
 import tallylamp.tv.library.HistoryPage
+import tallylamp.tv.locks.AsksForLocked
+import tallylamp.tv.locks.ClosedPage
+import tallylamp.tv.locks.LockPad
 import tallylamp.tv.library.MyListPage
 import tallylamp.tv.look.WithLook
 import tallylamp.tv.look.look
@@ -102,7 +105,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
     val updates by tv.updates.state.collectAsState()
     val standing = hub?.standing?.collectAsState()?.value
     val tooOld = standing == Standing.TooOld
-    val covered = tv.sheets.any || tooOld || tv.notices.held || tv.corner.entered
+    val covered = tv.sheets.any || tooOld || tv.notices.held || tv.corner.entered || tv.locks.asks != null
     BackHandler { tv.back() }
 
     // Every page keeps its place in its lists and what had focus, also while others lie over it; a page that is not on the way back any more keeps nothing.
@@ -120,11 +123,14 @@ private fun Everything(tv: Tv, hub: Hub?) {
     }
     // A sheet is opened by a page and has what a page has.
     CompositionLocalProvider(LocalSolid provides (top != Page.Watching)) {
-        if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered) } else SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered)
+        if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered && tv.locks.asks == null) } else SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered && tv.locks.asks == null)
     }
-    if (tv.sheets.any) TakesKeys(null, Layer.SHEET) { false }
+    // Each sheet by itself: where holding OK in one opens another, the release of that OK is no press on the first line of the new one.
+    tv.sheets.all.lastOrNull()?.let { key(it.id) { TakesKeys(null, Layer.SHEET) { false } } }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
     if (hub != null && !tooOld) Corner(tv, hub)
+    if (hub != null) AsksForLocked(tv, hub)
+    LockPad(tv)
     NoticeHost(tv.notices, top = top == Page.Watching) // over the full picture the bottom is the banner's
     if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
     LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }
@@ -151,6 +157,7 @@ private fun PageOf(page: Page, hub: Hub?) {
             is Page.Recorded -> RecordedPage(page.show)
             is Page.Settings -> SettingsPage(page.group)
             Page.People -> PeoplePage()
+            Page.Closed -> ClosedPage()
             Page.Pairing -> Unit
         }
     }

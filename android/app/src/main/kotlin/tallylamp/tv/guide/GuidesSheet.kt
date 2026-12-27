@@ -21,13 +21,15 @@ import tallylamp.core.house.Good
 import tallylamp.core.wire.GuideRequest
 import tallylamp.core.wire.GuideSource
 import tallylamp.core.wire.Guides
+import tallylamp.tv.change.BareSheet
+import tallylamp.tv.change.NameEntry
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.SideSheet
-import tallylamp.tv.kit.SwitchRow
+import tallylamp.tv.kit.SwitchMark
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -45,7 +47,7 @@ fun GuidesSheet(at: Where) {
         is Good -> all = it.value
         is Failed -> at.tv.notices.say(it.say, Notices.Kind.WARN)
     }
-    suspend fun read() = when (val it = client.guides()) {
+    suspend fun read() = when (val it = client.past { client.guides() }) {
         is Good -> all = it.value
         is Failed -> why = it.say
     }
@@ -82,17 +84,32 @@ fun GuidesSheet(at: Where) {
         val sources = all?.sources.orEmpty()
         if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         if (sources.isNotEmpty()) MenuPart("In use beside the provider's own")
-        for (s in sources) SwitchRow(
-            s.name, s.on, { on -> scope.launch { came(client.saveGuide(s.id, GuideRequest(on = on))) } }, Modifier.focusName("guide/${s.id}"),
+        for (s in sources) ListRow(
+            s.name, { scope.launch { came(client.saveGuide(s.id, GuideRequest(on = !s.on))) } }, Modifier.focusName("guide/${s.id}"),
             s.problem.ifEmpty { if (s.busy) "It is being read" else listOf(if (s.channels == 1) "1 channel follows it" else "${s.channels} channels follow it", if (s.fetched > 0) "read ${said(s.fetched)}" else "").filter { it.isNotEmpty() }.joinToString(", ") },
+            onHold = { at.sheet("guide") { GuideSourceSheet(at, s, ::came) { remove(listOf(s)) } } }, subLines = 2, after = { ink -> SwitchMark(s.on, inFocus = ink == look.tones.onFocus) },
         )
         val unused = sources.filter { it.channels == 0 && !it.busy }
         if (unused.isNotEmpty()) ListRow("Remove the ones nobody follows", { remove(unused) }, Modifier.focusName("unused"), unused.joinToString(", ") { it.name }, icon = Icon.TRASH)
+        ListRow("Channels without a guide", { at.sheet("bare") { BareSheet(at) } }, Modifier.focusName("bare"), "OK on one looks for a guide that has it", icon = Icon.CHANNELS)
         ListRow("Forget what is saved on this box", { at.closing { at.room.forgetBox(); at.tv.notices.say("The guide and the logos come anew from the house", Notices.Kind.GOOD) } }, Modifier.focusName("forget"), "The copy of the guide and the logos", icon = Icon.CLOSE)
-        MenuPart("Add one, or change its name")
+        MenuPart("Add one")
         Row(Modifier.fillMaxWidth().padding(look.space.s12), Arrangement.spacedBy(look.space.s16), Alignment.CenterVertically) {
             QrCode(client.page("settings/guides").toString(), 96.dp, "A code for a phone")
             Words("Free ones and your own addresses are on the phone, behind this code.", color = look.tones.ink2, lines = 4)
         }
     }
+}
+
+/** One guide: another name for it, reading it now, and letting it go. */
+@Composable
+private fun GuideSourceSheet(at: Where, s: GuideSource, came: (Answer<Guides>) -> Unit, remove: () -> Unit) = SideSheet(s.name, "From ${s.host}") {
+    val client = at.room.hub.client
+    fun does(what: suspend () -> Answer<Guides>) {
+        at.tv.sheets.close("guide")
+        at.room.scope.launch { came(what()) }
+    }
+    ListRow("Rename", { at.sheet("name") { NameEntry("Rename this guide", s.name, "") { name -> at.tv.sheets.close("name"); does { client.saveGuide(s.id, GuideRequest(name = name)) } } } }, Modifier.focusName("name", begins = true), icon = Icon.EDIT)
+    ListRow("Read it again now", { does { client.checkGuide(s.id) } }, Modifier.focusName("check"), icon = Icon.REFRESH)
+    ListRow("Remove it", { at.tv.sheets.close("guide"); remove() }, Modifier.focusName("remove"), if (s.channels == 0) "No channel follows it" else "${s.channels} channels go back to the provider's own", icon = Icon.TRASH, subLines = 2)
 }

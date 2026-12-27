@@ -76,7 +76,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         if (c.catchupDays > 0) with(clock) { at(x, y + (lineHeight - size) / 2, tones.ink3) }
         y += lineHeight + 5.dp.toPx()
 
-        val name = p?.title ?: when (cell.kind) {
+        val name = p?.title ?: if (c.shut) c.name else when (cell.kind) {
             CellKind.NO_LISTINGS -> c.name
             CellKind.GAP -> "Nothing in the guide"
             else -> ""
@@ -85,7 +85,8 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         line(laid, 0f, y, tones.ink1)
         y += (laid?.size?.height?.toFloat() ?: 0f) + 6.dp.toPx()
         if (p == null) {
-            if (cell.kind == CellKind.NO_LISTINGS) line(texts.get(c, times, "Nobody has listings for this channel", width), 0f, y, tones.ink2)
+            if (c.shut) line(texts.get(c, times, "Locked. OK asks for the PIN.", width), 0f, y, tones.ink2)
+            else if (cell.kind == CellKind.NO_LISTINGS) line(texts.get(c, times, "Nobody has listings for this channel", width), 0f, y, tones.ink2)
             return
         }
         x = line(texts.get(p, times, when_, width), 0f, y, tones.ink1)
@@ -137,16 +138,19 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         val width = size.width.toInt()
         line(texts.get(mode, title, mode.title, width), 0f, 0f, tones.ink1)
         line(texts.get(mode, plots[2], mode.say, width), 0f, 40.dp.toPx(), tones.ink2)
-        if (mode is Ticking) line(texts.get(mode, times, if (mode.count == 1) "1 channel" else "${mode.count} channels", width), 0f, 112.dp.toPx(), tones.ink1)
+        val typed = (mode as? Ordering)?.hand?.typed.orEmpty()
+        val n = (mode as? Ticks)?.count
+        val foot = if (n != null) if (n == 1) "1 channel" else "$n channels" else if (typed.isNotEmpty()) "To place $typed" else ""
+        line(texts.get(mode, times, foot, width), 0f, 112.dp.toPx(), tones.ink1)
     }
 
     /** The same for somebody who cannot see it. */
     fun says(desk: GuideDesk): String {
         val mode = desk.editing
-        if (mode != null) return "${mode.title}. ${mode.say}" + if (mode is Ticking) " ${mode.count} ticked." else ""
+        if (mode != null) return "${mode.title}. ${mode.say}" + ((mode as? Ticks)?.let { " ${it.count} ticked." } ?: (mode as? Ordering)?.hand?.typed?.takeIf { it.isNotEmpty() }?.let { " To place $it." }.orEmpty())
         val c = desk.grid.channel ?: return desk.group.name
         val cell = desk.grid.here
-        val p = cell.program ?: return "${c.name}. No listings."
+        val p = cell.program ?: return "${c.name}. ${if (c.shut) "Locked" else "No listings"}."
         val now = desk.now()
         val marks = desk.marks.of(c.key, cell.start, cell.stop)
         return listOf(
@@ -164,4 +168,4 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
 }
 
 /** A channel of the list with what is on, for the lists over the picture too. */
-internal fun saysOf(c: ChannelRow, p: Program?): String = if (p == null) c.name else "${c.name}, ${p.title}"
+internal fun saysOf(c: ChannelRow, p: Program?): String = if (p == null) if (c.shut) "${c.name}, locked" else c.name else "${c.name}, ${p.title}"

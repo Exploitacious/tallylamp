@@ -27,6 +27,7 @@ import tallylamp.core.keep.shelve
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.EventCard
 import tallylamp.core.wire.Program
 import tallylamp.core.wire.RecordRequest
@@ -40,6 +41,7 @@ import tallylamp.core.words.Say
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.locks.LockDesk
 
 /**
  * Everything somebody does about recordings and reminders, from wherever they do it, and what is known of them: the guide's marks, the red dot over the picture, the bells on tiles and the page of
@@ -297,8 +299,17 @@ class Keeping(private val tv: Tv) {
         hub.client.saveRecording(r.id, how(RecordWrite(r.channel, r.start, r.stop, r.card.title, must = r.must))).or { good(words) }
     }
 
+    /** What is told to the house only when nobody has taken it back asks for a PIN at the press, and not six seconds later over something else. The channel's opens all of its recordings. */
+    private fun opened(channels: List<Recording>, then: () -> Unit) {
+        val shut = channels.filter { it.card.lock == LockShut }.map { it.channel }.distinct()
+        if (shut.isEmpty()) return then()
+        tv.scope.launch { if (shut.all { tv.locks.opens(LockDesk.CHANNELS, it, "This recording") }) then() }
+    }
+
     /** Leaves the screen at once, and the house six seconds later unless somebody takes it back. */
-    fun remove(which: List<Recording>, words: String? = null) {
+    fun remove(which: List<Recording>, words: String? = null) = opened(which) { removes(which, words) }
+
+    private fun removes(which: List<Recording>, words: String?) {
         val ids = which.map { it.id }
         gone += ids
         val r = which.singleOrNull()

@@ -307,7 +307,6 @@ private fun <T : Any> ScreenLine(of: Setting<T>, s: Settings, desk: Desk) {
 /** Some need the box to allow something first; without that they would be switches that do nothing. */
 private fun turnsOn(tv: Tv, it: Setting<Boolean>) = when (it) {
     All.ThisTv.boot, All.ThisTv.wake, All.Recordings.wake -> allowed(tv, it) { tv.settings.choose(it, true) }
-    All.Locks.settings, All.Locks.ask -> locks(tv, it)
     else -> tv.settings.choose(it, true)
 }
 
@@ -316,7 +315,7 @@ private fun <T : Any> opens(of: Setting<T>, desk: Desk) {
     val stays = of.group in setOf(Group.PICTURE, Group.LOOK) // somebody tries one after the other and looks at the picture
     when (val k = of.kind) {
         is Kind.One<*> -> {
-            @Suppress("UNCHECKED_CAST") val all = k.options as List<T>
+            @Suppress("UNCHECKED_CAST") val all = (k.options as List<T>).filter { it != tallylamp.core.settings.Order.HAND } // that is made in a list, and not chosen for all of them
             desk.inside(of.id) { Choose(of.label, all, { s -> s[of] }, { of.kind.say(it) }, desk, stays, colorOf(of, tv.settings.now)) { tv.settings.choose(of, it) } }
         }
         is Kind.Number -> {

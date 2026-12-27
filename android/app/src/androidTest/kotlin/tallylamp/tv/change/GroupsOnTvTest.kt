@@ -1,0 +1,289 @@
+package tallylamp.tv.change
+
+import android.view.KeyEvent.*
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import tallylamp.core.pages.Page
+import tallylamp.core.settings.All
+import tallylamp.core.settings.Group
+import tallylamp.core.settings.GroupsBy
+import tallylamp.core.settings.Settings
+import tallylamp.core.wire.GroupChange
+import tallylamp.tv.Hands
+import tallylamp.tv.guide.Evening
+import tallylamp.tv.guide.GuidesSheet
+import tallylamp.tv.guide.On
+
+/** Finding channels by the provider's groups, what is out of sight until somebody asks for it, and a second program guide in the house (app/evening.sh -a tallylamp.tv.change.GroupsOnTvTest). */
+class GroupsOnTvTest {
+    @get:Rule val sees = Hands.WhenItFails()
+    private val e = Evening()
+    private val tv get() = e.tv
+    private val desk get() = checkNotNull(e.desk) { "no guide on the screen" }
+    private fun press(vararg codes: Int) = e.press(*codes)
+    private fun until(what: String, ms: Long = 20_000, ok: () -> Boolean) = e.until(what, ms, ok)
+    private fun row(at: Int) = Hands.onMain { desk.grid.listings.channel(at)!! }
+    private fun <T> phone(what: suspend tallylamp.core.house.HouseClient.() -> tallylamp.core.house.Answer<T>): T = runBlocking { e.ok(e.phone.what()) }
+    private fun menu(what: String) {
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.walkTo(what)
+        press(KEYCODE_DPAD_CENTER)
+    }
+
+    private val house = InstrumentationRegistry.getArguments().getString("house")!!
+
+    /** An address is typed on a phone, so the app has no way to add one. */
+    private fun addsGuide() {
+        val port = house.substringAfterLast(':').toInt()
+        val body = """{"address":"http://127.0.0.1:${port + 1}/another/guide.xml","name":"Meridian"}""".toRequestBody("application/json".toMediaType())
+        e.phone.http.newCall(Request.Builder().url("$house/api/guides").header("Origin", house).post(body).build()).execute().use { check(it.isSuccessful) { "${it.code}: ${it.body.string()}" } }
+    }
+
+    private fun panel(what: String) {
+        val port = house.substringAfterLast(':').toInt()
+        OkHttpClient().newCall(Request.Builder().url("http://10.0.2.2:${port + 1}/_panel/$what").post(ByteArray(0).toRequestBody()).build()).execute().close()
+    }
+
+    @Before
+    fun clean() {
+        e.begin()
+        for (g in phone { guides() }.sources) phone { removeGuide(g.id) }
+        e.guide()
+    }
+
+    @After
+    fun over() = Hands.onMain { tv.settings.change { Settings() }; tv.sheets.clear() }
+
+    private fun groups() {
+        press(KEYCODE_DPAD_LEFT)
+        until("the groups") { desk.on == On.GROUPS }
+    }
+
+    @Test
+    fun a_theProvidersGroupsOnePressAway() {
+        groups()
+        Hands.picture("groups-01-ours")
+        assertTrue("nothing of the provider's on the first screen", desk.groups.take(desk.roll.full).none { it.kind == "group" })
+        menu("Order of the groups")
+        Hands.walkTo("The provider's groups first")
+        Hands.picture("groups-02-order")
+        press(KEYCODE_DPAD_CENTER, KEYCODE_BACK, KEYCODE_BACK)
+        until("chosen") { tv.settings.now[All.Channels.groupsBy] == GroupsBy.PROVIDER }
+        val ids = desk.groups.map { it.id }
+        assertEquals("what is their own, everything, and then those", listOf("fav", "all"), ids.filter { it != "recent" }.take(2))
+        val provider = desk.groups.dropWhile { it.kind != "group" }.takeWhile { it.kind == "group" }
+        assertTrue("${provider.size} of them, one after the other", provider.size > 60)
+        assertEquals("in the provider's order", provider.map { it.place }.sorted(), provider.map { it.place })
+        Hands.onMain { desk.roll.to(ids.indexOf(provider.first().id)); desk.column.again() }
+        Hands.picture("groups-03-the-providers")
+        // Round at both ends.
+        Hands.onMain { desk.roll.to(0); desk.column.again() }
+        press(KEYCODE_DPAD_UP)
+        assertEquals("up from the first is the last", desk.groups.lastIndex, desk.roll.index)
+        press(KEYCODE_DPAD_DOWN)
+        assertEquals(0, desk.roll.index)
+        // Whoever is in one finds it under the thumb with one press, and its neighbor with the next.
+        Hands.onMain { desk.choose(provider[2]) }
+        until("in it") { desk.group.id == provider[2].id && desk.grid.channel != null }
+        press(KEYCODE_BACK) // into the channels, and back to the groups with one press
+        until("the channels") { desk.on == On.GRID }
+        groups()
+        assertEquals(provider[2].id, desk.groups[desk.roll.index].id)
+        press(KEYCODE_DPAD_DOWN)
+        until("the next one opens as the finger rests") { desk.group.id == provider[3].id }
+        // By hand, and back from that with Undo.
+        menu("Order of the groups")
+        Hands.walkTo("By hand")
+        press(KEYCODE_DPAD_CENTER)
+        until("it is up") { desk.carries == provider[3].id }
+        press(KEYCODE_DPAD_UP, KEYCODE_DPAD_CENTER)
+        until("one further up") { desk.groups.indexOfFirst { it.id == provider[3].id } < desk.groups.indexOfFirst { it.id == provider[2].id } }
+        menu("Order of the groups")
+        Hands.walkTo("By name")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("no longer in the order you gave them")
+        press(KEYCODE_BACK, KEYCODE_BACK)
+        Hands.picture("groups-04-by-name")
+        val names = desk.groups.filter { it.kind == "group" }.map { it.name.lowercase() }
+        assertEquals(names.sorted(), names)
+    }
+
+    @Test
+    fun b_groupsForAdultsAreOutOfSight() {
+        assumeTrue("run it with app/evening.sh -a", phone { scopes() }.any { it.adult })
+        groups()
+        fun adult() = desk.groups.filter { it.adult }.map { it.name }
+        assertTrue("not until somebody asks: ${adult()}", adult().isEmpty())
+        menu("Choose which groups are shown")
+        Hands.walkTo("Groups for adults")
+        Hands.picture("groups-05-adults")
+        assertFalse(Hands.words, "AFTER DARK" in Hands.words)
+        press(KEYCODE_DPAD_CENTER)
+        until("there they are") { adult().size == 2 }
+        press(KEYCODE_BACK, KEYCODE_BACK)
+        Hands.onMain { desk.roll.to(desk.groups.indexOfFirst { it.adult }); desk.column.again() }
+        Hands.picture("groups-06-adults-shown")
+        Hands.onMain { tv.settings.choose(All.Channels.adult, false) }
+        until("and away again") { adult().isEmpty() }
+    }
+
+    @Test
+    fun c_aSecondGuide() {
+        addsGuide()
+        Hands.eventually("it is read", 90_000) { phone { guides() }.sources.singleOrNull()?.let { it.on && !it.busy && it.fetched > 0 && it.problem.isEmpty() } == true }
+        // How the guides do.
+        menu("Program guides of the house")
+        Hands.sees("The provider's own was read")
+        Hands.sees("Meridian")
+        Hands.sees("read ")
+        Hands.picture("guides-01-two")
+        Hands.walkTo("Meridian")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("off") { phone { guides() }.sources.single().on.not() }
+        Hands.picture("guides-02-off")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("on") { phone { guides() }.sources.single().on }
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.sees("Read it again now")
+        Hands.picture("guides-03-one")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("It is called Meridian now")
+        Thread.sleep(1200) // the keyboard comes by itself
+        Hands.shell("input text -Two")
+        press(KEYCODE_BACK)
+        Hands.walkTo("Save")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("another name") { phone { guides() }.sources.single().name == "Meridian-Two" }
+        Hands.sees("Meridian-Two")
+        // Channels nobody has listings of, and a guide for one of them.
+        Hands.walkTo("Channels without a guide")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Every channel of My channels has listings") // the demo's everyday lineup has them all
+        Hands.walkTo("All channels of the house")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Channel ")
+        Hands.picture("guides-04-without")
+        press(KEYCODE_DPAD_DOWN)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Where its programs come from")
+        Hands.picture("guides-05-choose")
+        press(KEYCODE_BACK, KEYCODE_BACK, KEYCODE_BACK, KEYCODE_BACK)
+        until("one step for each sheet") { !tv.sheets.any }
+        // A channel follows another guide, then the provider's alone, then whatever the house finds by itself.
+        val c = row(1)
+        Hands.onMain { desk.goToRow(1) }
+        menu("Where its programs come from")
+        Hands.sees("Only the provider's own")
+        until("what fits") { "Meridian-Two" in Hands.words }
+        Hands.picture("guides-06-fits")
+        for (n in 0 until 12) if ("from Meridian" in Hands.focused || "Meridian-Two" in Hands.focused) break else press(KEYCODE_DPAD_DOWN)
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("the house has it") { phone { channel(c.key) }.guide?.why == "chosen" }
+        menu("Where its programs come from")
+        Hands.sees("as somebody chose")
+        Hands.walkTo("Only the provider's own")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("none beside it") { phone { channel(c.key) }.guide.let { it == null || it.guide.isEmpty() } }
+        menu("Where its programs come from")
+        Hands.walkTo("Find one by itself")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("it is found again") { phone { channel(c.key) }.guide?.why.let { it == null || it != "chosen" } }
+        // Read again now, and one that does not answer says so.
+        panel("fail?source=guide&mode=refuse")
+        menu("Program guides of the house")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("reads its lists and guides again")
+        panel("fail?source=guide&mode=off")
+    }
+
+    @Test
+    fun d_guidesNobodyFollowsGoTogether() {
+        addsGuide()
+        Hands.eventually("it is read", 90_000) { phone { guides() }.sources.singleOrNull()?.let { !it.busy && it.fetched > 0 } == true }
+        val id = phone { guides() }.sources.single().id
+        phone { saveGuide(id, tallylamp.core.wire.GuideRequest(on = false)) } // nobody follows one that is off
+        Hands.eventually("nobody follows it") { phone { guides() }.sources.single().let { it.channels == 0 && !it.busy } }
+        Hands.onMain { desk.sheet("guides") { GuidesSheet(desk) } }
+        Hands.sees("Remove the ones nobody follows")
+        Hands.walkTo("Remove the ones nobody follows")
+        Hands.picture("guides-07-unused")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("gone") { phone { guides() }.sources.isEmpty() }
+    }
+
+    @Test
+    fun e_theChannelsPageOfTheSettings() {
+        Hands.onMain { tv.open(Page.Settings(Group.CHANNELS.name)) }
+        Hands.focusOn(Group.CHANNELS.label)
+        press(KEYCODE_DPAD_RIGHT)
+        Hands.picture("groups-07-settings")
+        Hands.walkTo("Numbers as the provider has them")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("the house has the provider's numbers") { phone { houseSettings() }.numbers == "provider" }
+        Hands.picture("groups-08-numbers")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("and its own again") { phone { houseSettings() }.numbers.isEmpty() }
+        Hands.walkTo("Bring favorites from another app")
+        Hands.sees("Code for a phone")
+        Hands.picture("groups-09-bring")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("/settings/channels?at=bring")
+        press(KEYCODE_BACK)
+        // What was changed in the house by hand is in the groups at once, whoever did it.
+        phone { saveGroup("kids", GroupChange(name = "Little ones")) }
+        until("another name") { e.room.groups.any { it.name == "Little ones" } }
+        phone { removeGroup("kids") }
+        until("its own") { e.room.groups.any { it.name == "Kids" } }
+    }
+
+    @Test
+    fun f_oneThatDoesNotAnswerSaysSo() {
+        panel("fail?source=guide&mode=refuse")
+        try {
+            addsGuide()
+            Hands.eventually("the house has tried it", 60_000) { phone { guides() }.sources.singleOrNull()?.let { !it.busy && it.problem.isNotEmpty() } == true }
+        } finally {
+            panel("fail?source=guide&mode=off")
+        }
+        menu("Program guides of the house")
+        Hands.sees(phone { guides() }.sources.single().problem.take(12))
+        Hands.picture("guides-08-trouble")
+    }
+
+    @Test
+    fun g_kindsOfMoviesAndCountingAnew() {
+        Hands.onMain { tv.open(Page.Settings(Group.TITLES.name)) }
+        Hands.focusOn(Group.TITLES.label)
+        press(KEYCODE_DPAD_RIGHT)
+        Hands.walkTo("Kinds of movies that are shown")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Hide all")
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        Hands.eventually("one kind is out") { phone { hiddenThings() }.groups.count { it.key.startsWith("films:") } == 1 }
+        Hands.picture("groups-10-kinds")
+        Hands.walk(KEYCODE_DPAD_UP, "Show all")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("and in again") { phone { hiddenThings() }.groups.none { it.key.startsWith("films:") } }
+        press(KEYCODE_BACK)
+        e.guide()
+        menu("Sort the channels")
+        Hands.walkTo("Most watched first")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.walkTo("Start counting anew")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("from now on") { phone { prefs() }.watchedFrom > 0 }
+        press(KEYCODE_BACK, KEYCODE_BACK)
+    }
+}

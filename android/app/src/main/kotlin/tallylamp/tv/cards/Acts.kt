@@ -170,7 +170,7 @@ class Acts(val tv: Tv, val hub: Hub) {
             Do.SEARCH -> tv.open(Page.Search(c.title))
             Do.FEED, Do.FOLLOW, Do.FORGET_ENTRY -> Unit // a game's and the history's: they have what it takes
             // A channel's and a program's, which the lead of Home and the best answer of a search offer too.
-            Do.RECORD_ALL, Do.TIMES, Do.IN_GUIDE, Do.ABOUT, Do.STAR, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE -> OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
+            Do.RECORD_ALL, Do.TIMES, Do.IN_GUIDE, Do.ABOUT, Do.STAR, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK, Do.MOVE, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE -> OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
         }
     }
 
@@ -315,6 +315,12 @@ fun iconOf(e: Entry): Icon = when (e.does) {
     Do.PROGRAMS -> Icon.CALENDAR
     Do.IN_GUIDE, Do.LISTINGS -> Icon.GUIDE
     Do.STAR, Do.FOLLOW -> if (e.on) Icon.STAR_ON else Icon.STAR
+    Do.NAME -> Icon.EDIT
+    Do.NUMBER -> Icon.KEYBOARD
+    Do.LOGO -> Icon.SHAPE
+    Do.SHIFT -> Icon.CLOCK
+    Do.LOCK -> Icon.LOCK
+    Do.MOVE -> Icon.GRIP
     Do.HIDE -> if (e.on) Icon.CHECK else Icon.CLOSE
     Do.FORGET, Do.FORGET_ENTRY -> Icon.CLOSE
     Do.RECORD -> if (e.on) Icon.STOP else Icon.RECORD

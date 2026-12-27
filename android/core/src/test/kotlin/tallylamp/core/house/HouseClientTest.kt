@@ -27,6 +27,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.guide.PageRequest
+import tallylamp.core.wire.ChannelChange
 import tallylamp.core.wire.Beat
 import tallylamp.core.wire.Caps
 import tallylamp.core.wire.PlayRequest
@@ -111,6 +112,41 @@ class HouseClientTest {
         val said = seen.single().path.substringAfter("?on=")
         assertEquals("hevc.hevc10.ac3.eac3.mkv.ts.dts.truehd.mp2.pictures.interlaced.avc10.mpeg2.vc1.c8.h2160.t2160", said)
         assertTrue("the server reads no more than that (internal/api/copies.go)", said.length < 200)
+    }
+
+    @Test
+    fun `a change that wants a PIN asks for one, and goes out again as it was`() = test {
+        val no = """{"error":{"code":"locked","message":"This is locked. A grown-up's PIN opens it.","key":"r:12"}}"""
+        reply = { if (seen.size < 2) Reply(403, no) else Reply(204, "") }
+        val asked = ArrayList<Failed.Refused>()
+        house.door = Doorkeeper { asked += it; true }
+        assertTrue(house.removeRecording(12) is Good)
+        assertEquals("r:12", asked.single().key)
+        assertEquals("the very same request", seen[0].method + seen[0].path + seen[0].body, seen[1].method + seen[1].path + seen[1].body)
+
+        // Whoever leaves the pad is told nothing: they know what they did.
+        seen.clear()
+        reply = { Reply(403, """{"error":{"code":"settings_locked","message":"This needs a grown-up's PIN on this screen."}}""") }
+        house.door = Doorkeeper { false }
+        val left = house.changeChannel("c:us:harbor-news", ChannelChange(name = "News One")) as Failed
+        assertEquals(Failed.LEFT to "", left.code to left.say)
+        assertEquals("nothing goes out again", 1, seen.size)
+        assertEquals("""{"name":"News One"}""", seen.single().body)
+    }
+
+    @Test
+    fun `what is only read asks nobody, unless somebody has pressed for it`() = test {
+        val no = Reply(403, """{"error":{"code":"settings_locked","message":"This needs a grown-up's PIN on this screen."}}""")
+        reply = { no }
+        var asked = 0
+        house.door = Doorkeeper { asked++; asked < 2 }
+        assertEquals("settings_locked", (house.groups() as Failed).code)
+        assertEquals("locked is not asked for here either", 0, asked)
+        assertEquals(Failed.LEFT, (house.past { house.groups() } as Failed).code)
+        assertEquals(2, asked)
+        // The settings this app keeps for its screen are written by themselves, and never wait for anybody.
+        house.saveConfig("s1", ScreenConfigWrite(rev = 0))
+        assertEquals(2, asked)
     }
 
     @Test

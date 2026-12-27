@@ -90,6 +90,7 @@ class Tuner(
     private var asked by seat::asked
     private var failure by seat::failure
     private var lost by seat::lost
+    private var shut by seat::shut
     private var passing by seat::passing
     private var left by seat::left
     private var muted by seat::muted
@@ -315,9 +316,18 @@ class Tuner(
         }
     }
 
-    /** Closes a question or a trouble. What was on goes on; after a trouble nothing is. */
+    /** Somebody gave the PIN for what was locked: the same is asked for once more, whether they had pressed for it or stood before it in passing. */
+    fun unlocked() = act {
+        val want = shut?.second ?: failure?.takeIf { it.trouble.code == Failed.LOCKED }?.resume ?: return@act
+        open(want.copy(again = false, quietly = false, since = clock.now))
+    }
+
+    /** Closes a question or a trouble, or leaves the PIN be. What was on goes on; after a trouble nothing is. */
     fun dismiss() = act {
-        if (question != null) {
+        if (shut != null) {
+            shut = null
+            if (on != null) mend()
+        } else if (question != null) {
             if (question?.askingUntil != null) takeBack()
             question = null
             asked = null
@@ -548,6 +558,7 @@ class Tuner(
         question = asking?.copy(askingUntil = clock.now + ASK_TIME.inWholeMilliseconds, armed = null)
         failure = under
         left = null
+        shut = null
         val next = Opening(if (want.again) want else want.copy(acted = clock.now), Tuning(say = want.say, since = want.since, again = want.again), last)
         opening = next
         if (o != null && last != null) telling.ahead(o, last)
@@ -726,6 +737,7 @@ class Tuner(
         question = null
         asked = null
         failure?.let { if (passes(why)) return triesAgain(it) } // it was a look, and nobody was there to answer
+        if (why is Failed.Refused && why.code == Failed.LOCKED) return locked(want, why)
         val o = on
         if (passes(why)) revived.clear() // that was no try
         when {
@@ -745,6 +757,17 @@ class Tuner(
             }
             else -> fail(Trouble(why.code, why.say, resume = want.card), want, never = why is Failed.Refused && why.status in 400..499)
         }
+    }
+
+    /**
+     * The house has locked it. Whoever pressed for it is asked for a PIN, and has lost nothing when they leave that be: what was on goes on under it. In passing it is a stop like any other, and there the
+     * last channel does not play on behind a closed lock. What comes back by itself only says that it is locked.
+     */
+    private fun locked(want: Want, why: Failed.Refused) {
+        val o = on
+        val pressed = want.by != By.PASSING && (!want.again || want.renews && !want.quietly)
+        if (!pressed || o == null || o.over || want.renews) fail(Trouble(Failed.LOCKED, why.say, resume = want.card, key = why.key), want, never = true) else endLoss()
+        if (pressed) shut = Shut(why.key, why.say, want.card, want.target) to want
     }
 
     /**
@@ -1087,7 +1110,8 @@ class Tuner(
                 opening = null
                 endTrip()
                 val no = (answer as? PlayAnswer.Not)?.why
-                if (no is Failed.Refused && !passes(no) && !o.over) say(no.say, "warn") // it is not there; what was on still is
+                if (no is Failed.Refused && !passes(no) && no.code != Failed.LOCKED && !o.over) say(no.say, "warn") // it is not there; what was on still is
+                else if (no is Failed.Refused && no.code == Failed.LOCKED && !o.over) locked(want.copy(by = By.PICK), no)
                 else answered(next, answer)
                 cameTo(next)
             }
@@ -1422,6 +1446,7 @@ class Tuner(
         question = null
         asked = null
         failure = null
+        shut = null
         left = null
         player.close(keepPicture = false)
     }

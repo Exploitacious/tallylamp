@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import tallylamp.core.wire.LockShut
 import tallylamp.tv.kit.each
 import tallylamp.core.settings.All
 import tallylamp.core.settings.MenuButton
@@ -306,7 +307,7 @@ private fun RecentTileOf(card: Card, focus: Boolean) {
             Plate(card.title, card.logo, card.plate, card.hue, 48.dp)
             if (settings[All.Banner.recentNames]) Words(card.title, Modifier.weight(1f), look.type.cell, tones.ink1, lines = 2)
         }
-        Words(on?.title ?: "No listings", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
+        Words(if (card.lock == LockShut) "Locked" else on?.title ?: "No listings", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
         Box(Modifier.padding(top = 5.dp).height(3.dp)) { if (on != null && on.stop > on.start) Passed((now - on.start).toFloat() / (on.stop - on.start), bar.mark, Modifier.fillMaxWidth()) }
     }
 }

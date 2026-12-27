@@ -20,10 +20,15 @@ import tallylamp.core.wire.GuideChoice
 import tallylamp.core.wire.GuideOption
 import tallylamp.core.wire.Quality
 import tallylamp.core.wire.Scope
+import tallylamp.tv.change.Changes
+import tallylamp.tv.change.NewGroupSheet
+import tallylamp.tv.change.ofWhom
+import tallylamp.tv.change.takesChannels
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Entry
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Weight
@@ -67,7 +72,7 @@ fun ListingsSheet(at: Where, c: ChannelRow) {
     var words by remember { mutableStateOf("") }
     var why by remember { mutableStateOf("") }
     val options by produceState<List<GuideOption>?>(null, words) {
-        when (val it = at.room.hub.client.listingsFor(c.key, words)) {
+        when (val it = at.room.hub.client.past { at.room.hub.client.listingsFor(c.key, words) }) {
             is Good -> value = it.value
             is Failed -> why = it.say
         }
@@ -110,17 +115,39 @@ private fun ownLists(at: Where): List<Scope>? {
     return produceState<List<Scope>?>(null, groups) { value = at.room.lists() }.value
 }
 
-/** Somebody's own lists, with a tick where this channel is in. */
+/** Somebody's own lists and the groups of the house, with a tick where this channel is in. From one of them it can move to another in one step. */
 @Composable
 fun ListsSheet(at: Where, c: ChannelRow) {
     val lists = ownLists(at)
+    val anew = at.room.every
+    // Which channels are in a group of the house is for grown-ups, and may want a PIN. It is asked only where there is such a group.
+    val shared by produceState(emptyList<Scope>(), anew) {
+        if (at.room.grownUp && anew.any { it.kind == "house" }) (at.room.hub.client.past { at.room.hub.client.groups() } as? Good)?.let {
+            value = it.value.groups.filter { g -> g.kind == "house" }.map { g -> Scope(g.id, g.name, g.kind, g.count, keys = g.keys) }
+        }
+    }
+    val from = at.group?.takeIf { it.takesChannels }
     SideSheet("Put it in a list", c.name) {
-        ListRow("New list", { at.sheet("name") { NameSheet("Name of the new list", "") { name -> at.closing { at.deeds.newList(name, listOf(c.key)) } } } }, Modifier.focusName("new", begins = true), icon = Icon.PLUS)
+        ListRow("New list", { at.sheet("new-group") { NewGroupSheet(at, listOf(c.key)) } }, Modifier.focusName("new", begins = true), icon = Icon.PLUS)
         lists?.forEach { l ->
             val on = c.key in l.keys
             ListRow(l.name, { at.deeds.inList(l, c, !on) {} }, Modifier.focusName(l.id), if (l.keys.size == 1) "1 channel" else "${l.keys.size} channels", chosen = on)
         }
+        for (g in shared) ListRow(g.name, { Changes(at).inGroup(g, listOf(c.key), c.key !in g.keys, c.name) }, Modifier.focusName(g.id), ofWhom(g), chosen = c.key in g.keys)
+        val others = (lists.orEmpty() + shared).filter { it.id != from?.id && c.key !in it.keys }
+        if (from != null && others.isNotEmpty()) {
+            MenuPart("Move it out of ${from.name}")
+            for (g in others) ListRow("To ${g.name}", { at.closing { Changes(at).moves(from, g, listOf(c.key), c.name) } }, Modifier.focusName("move/${g.id}"), icon = Icon.RIGHT)
+        }
     }
+}
+
+/** While ticks are set, hold OK has what a remote has no key of its own for. */
+@Composable
+internal fun TicksSheet(desk: GuideDesk, mode: Ticking) = SideSheet(mode.title, "${mode.count} of ${mode.list.total}") {
+    ListRow("Tick all", { desk.closing { mode.all(true); desk.again() } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
+    ListRow("Tick none", { desk.closing { mode.all(false); desk.again() } }, Modifier.focusName("none"), icon = Icon.CLOSE)
+    ListRow("The others instead", { desk.closing { mode.invert(); desk.again() } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
 }
 
 /** Which list many channels of a group are to go into: then they are ticked in the guide. */

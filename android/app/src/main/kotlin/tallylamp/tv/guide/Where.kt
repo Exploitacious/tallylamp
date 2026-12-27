@@ -64,7 +64,7 @@ class OnPage(tv: Tv, hub: Hub) : Where(tv, GuideRoom.of(tv, hub)) {
 
 /** A channel as the guide has it, out of a card of any page. A card of a program is of its channel, whose name stands below. */
 internal fun rowOf(c: Card, hub: Hub): ChannelRow = (if (c.kind == "program") c.copy(title = c.sub.ifEmpty { c.title }, on = null) else c).let {
-    ChannelRow(it.key.substringBefore('@'), it.title, it.number, it.logo, it.plate, it.hue, favorite = hub.isFavorite(it.copy(key = it.key.substringBefore('@'))))
+    ChannelRow(it.key.substringBefore('@'), it.title, it.number, it.logo, it.plate, it.hue, favorite = hub.isFavorite(it.copy(key = it.key.substringBefore('@'))), lock = it.lock)
 }
 
 /** What a card says is on, or will be. */

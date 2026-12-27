@@ -173,3 +173,55 @@ func TestNightly(t *testing.T) {
 		t.Errorf("on at %q, want %q", at, want)
 	}
 }
+
+// Groups for adults are there when asked for, behind everything else: every other row keeps its number and its programs.
+func TestGroupsForAdultsMoveNothing(t *testing.T) {
+	plain := build(t, Demo, anchor)
+	with, err := Build(Options{Scale: Demo, Now: anchor, Zone: time.UTC, Late: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(with.LiveCategories) - len(plain.LiveCategories); n != 2 {
+		t.Errorf("%d more groups, want 2", n)
+	}
+	for i, ch := range with.Channels {
+		if i >= len(plain.Channels) {
+			if !ch.Adult {
+				t.Errorf("%s is not marked", ch.Name)
+			}
+		} else if was := plain.Channels[i]; ch.Name != was.Name || ch.ID != was.ID || ch.Num != was.Num {
+			t.Fatalf("%s was %s", ch.Name, was.Name)
+		}
+	}
+}
+
+// The second guide has programs for channels of which the provider's says nothing, by plain names, each once.
+func TestTheSecondGuideKnowsMore(t *testing.T) {
+	c := build(t, Demo, anchor)
+	names := map[string]Listed{}
+	for _, x := range c.Another() {
+		if _, twice := names[x.Name]; twice {
+			t.Errorf("%s is there twice", x.Name)
+		}
+		names[x.Name] = x
+	}
+	more := 0
+	for _, ch := range c.Channels {
+		x, ok := names[plainName(ch.Name)]
+		if !ok || ch.Guide == GuideReal {
+			continue
+		}
+		n := 0
+		c.AnotherDay(x, anchor, anchor.Add(6*time.Hour), func(p Programme) {
+			if p.Title != ch.Name {
+				n++
+			}
+		})
+		if n > 1 {
+			more++
+		}
+	}
+	if more < 10 {
+		t.Errorf("it knows what is on for %d channels the provider has nothing of", more)
+	}
+}

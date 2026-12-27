@@ -14,7 +14,7 @@ enum class Do {
     REMIND, RECORD, RECORD_ALL, TIMES, IN_GUIDE, ABOUT,
 
     // Of a channel.
-    STAR, PROGRAMS, LISTS, VERSIONS, LISTINGS, REMIND_AT, START, HIDE,
+    STAR, NAME, NUMBER, LOGO, SHIFT, LOCK, MOVE, PROGRAMS, LISTS, VERSIONS, LISTINGS, REMIND_AT, START, HIDE,
 }
 
 /** One line of the menu. [on]: it is so already, and pressing takes it back. [arg]: which feed, or which team. */
@@ -30,8 +30,8 @@ data class ProgramNow(
     val before: Int = 5,
 )
 
-/** How things stand with a channel. [starts]: the app opens on it. [hidden]: somebody looks at what is hidden. */
-data class ChannelNow(val favorite: Boolean, val keeps: Boolean = false, val starts: Boolean = false, val hidden: Boolean = false)
+/** How things stand with a channel. [starts]: the app opens on it. [hidden]: somebody looks at what is hidden. [locked]: by the house, open here or not. [moves]: it stands in a list that is sorted by hand. */
+data class ChannelNow(val favorite: Boolean, val keeps: Boolean = false, val starts: Boolean = false, val hidden: Boolean = false, val locked: Boolean = false, val moves: Boolean = false, val number: Int = 0)
 
 /**
  * Everything that holding OK offers, by what it is held on. The first one is what OK alone does, or would do. A program has the same menu in the guide, over the picture, on Home and in a search,
@@ -111,6 +111,12 @@ object Menus {
     /** What can be done with a channel, whatever is on. */
     fun channel(c: ChannelNow, may: May): List<Entry> = listOfNotNull(
         if (c.favorite) Entry(Do.STAR, "Take off favorites", on = true) else Entry(Do.STAR, "Add to favorites"),
+        Entry(Do.NAME, "Rename").takeIf { may.grown },
+        Entry(Do.NUMBER, "Number", if (c.number > 0) "${c.number}" else "None").takeIf { may.grown },
+        Entry(Do.LOGO, "Logo").takeIf { may.grown },
+        Entry(Do.SHIFT, "Time offset", "When its programs are listed too early or too late").takeIf { may.grown },
+        (if (c.locked) Entry(Do.LOCK, "Take the lock off", on = true) else Entry(Do.LOCK, "Lock", "It asks for a PIN before it plays")).takeIf { may.grown },
+        Entry(Do.MOVE, "Move").takeIf { c.moves },
         Entry(Do.PROGRAMS, "All its programs", if (c.keeps) "Also what was on before" else ""),
         Entry(Do.LISTS, "Put it in a list"),
         Entry(Do.VERSIONS, "Other versions"),

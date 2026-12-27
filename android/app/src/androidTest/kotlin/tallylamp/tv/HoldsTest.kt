@@ -291,16 +291,24 @@ class HoldsTest {
         assertTrue("ok=$ok, line ${lineNow().state}", ok && lineNow().state == "free")
     }
 
+    private fun locksSettings(on: Boolean) {
+        kotlinx.coroutines.runBlocking { assertTrue(h.phone.saveLocks(h.hub.boot.value!!.screen!!.id, tallylamp.core.wire.LockRules(0, false, on)) is tallylamp.core.house.Good) }
+        Hands.until("the TV knows") { h.hub.boot.value!!.locks!!.settings == on }
+    }
+
     @Test fun pinInThePanel() = withPin {
-        Hands.onMain { tv.settings.change { it.with(All.About.keys, true).with(All.Locks.settings, true) }; tv.only(Page.Home); tv.open(Page.Settings()) }
-        Hands.sees("Settings ask for the PIN of Sam")
+        Hands.onMain { tv.settings.change { it.with(All.About.keys, true) }; tv.only(Page.Home) }
+        locksSettings(true)
+        Hands.onMain { tv.open(Page.Settings()) }
+        Hands.sees("Settings are locked")
         Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8)
         Thread.sleep(500)
         Hands.shot("b-pin-panel")
-        val panel = Hands.words.substringAfter("Press a key").substringBefore("Settings ask")
+        val panel = Hands.words.substringAfter("Press a key").substringBefore("Settings are")
         assertFalse("the digits of a PIN stand on the screen: $panel", Regex("KEYCODE_[2468]|, [2468] |(^| )[2468],").containsMatchIn(panel))
         assertTrue(panel, "A digit of a PIN" in panel)
-        say("the panel beside the PIN pad: ${Hands.words.substringBefore("Settings ask").take(300)} ... ${Hands.words.takeLast(300)}")
+        say("the panel beside the PIN pad: ${Hands.words.substringBefore("Settings are").take(300)} ... ${Hands.words.takeLast(300)}")
+        locksSettings(false)
         Hands.onMain { tv.settings.change { Settings() }; tv.only(Page.Home) }
     }
 

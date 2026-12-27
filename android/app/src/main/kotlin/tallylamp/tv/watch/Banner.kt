@@ -30,6 +30,7 @@ import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.Heard
 import tallylamp.core.watch.Shows
 import tallylamp.core.watch.factsOf
+import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Card
 import tallylamp.core.words.Say
 import tallylamp.player.PlayerState
@@ -105,7 +106,10 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
             // Without listings the channel itself is what is on, and that nobody knows more is said quietly.
             val name = said.title.ifEmpty { card.title }
             Words(name, style = if (name.length > LONG) type.title else type.display, color = tones.overInk, lines = if (name.length > LONG) 2 else 1)
-            if (said.title.isEmpty() && card.kind != "event") Words("No listings", Modifier.padding(top = space.s4), type.body, tones.overInk2)
+            if (said.title.isEmpty() && card.kind != "event") Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
+                if (card.lock == LockShut) Drawing(Icon.LOCK, size = 15.dp, color = tones.overInk2)
+                Words(if (card.lock == LockShut) "Locked, OK to open" else "No listings", style = type.body, color = tones.overInk2)
+            }
             if (said.to > said.from) {
                 Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
                     val day = times.day(said.from, LocalNow.current).takeIf { here && it != "Today" && said.to < LocalNow.current }

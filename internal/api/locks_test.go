@@ -19,6 +19,29 @@ func TestAnotherScreenSetsTheSettingsLock(t *testing.T) {
 	want(t, w.do("GET", "/api/screens/configs", tv, nil), 200, "")
 }
 
+// Whoever leaves the settings closes them behind them, and a channel that a PIN has opened stays open.
+func TestTheSettingsAloneAreClosedAgain(t *testing.T) {
+	w := newWorld(t, false)
+	tv, d := w.screen(w.sam.ID)
+	if err := w.st.SetLocks(ctx, d.ID, store.Locks{Settings: true, Minutes: 30}); err != nil {
+		t.Fatal(err)
+	}
+	for _, what := range []string{"channels", "settings"} {
+		want(t, w.do("POST", "/api/unlock", tv, Unlock{What: what, PIN: "1234"}), 200, "")
+	}
+	want(t, w.do("DELETE", "/api/unlock?what=settings", tv, nil), 200, "")
+	want(t, w.do("GET", "/api/screens/configs", tv, nil), 403, "settings_locked")
+	now, err := w.st.Device(ctx, d.ID)
+	if err != nil || now.Open.Until == 0 {
+		t.Errorf("the channels went with them: %+v, %v", now.Open, err)
+	}
+	want(t, w.do("DELETE", "/api/unlock?what=channels", tv, nil), 400, "bad_request")
+	want(t, w.do("DELETE", "/api/unlock", tv, nil), 200, "")
+	if now, err = w.st.Device(ctx, d.ID); err != nil || now.Open.Until != 0 {
+		t.Errorf("and without a word for what, everything is closed: %+v, %v", now.Open, err)
+	}
+}
+
 func TestAClosedAppWaitsForItsPINBeforeReadingScreenData(t *testing.T) {
 	w := newWorld(t, false)
 	token, d := w.screen(w.sam.ID)

@@ -4,6 +4,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app has locks: a channel, a group or many of them are locked from their menus and in Settings, and ask for a grown-up's PIN, on one pad for everything. After it the same request goes out again by itself, so one press leads to the picture. For the arrows a locked channel
+  is a stop like any other; whoever picks one and leaves the pad has lost nothing. A PIN can be asked for when the app opens, with nothing of the house behind it, and before the settings; what it opens stays open for that once, for 10 minutes to 2 hours, or until the app
+  starts again. The lock on the settings is the house's now and no longer the TV's own.
+- Channels and groups are changed with the remote: names, numbers typed with its digits, logos, a time offset that shows what would be on now, any group in an order by hand (with digits to a place), favorites in front or alone, groups for the whole house, and many channels at once. How it came is
+  always one press away, and each can be taken back.
+- The TV app lists the provider's groups right behind Favorites, Recent and All for whoever finds channels by them (Order of the groups), keeps groups for adults out of sight until somebody asks for them, lists the channels that have no guide, and renames, reads anew and removes program guides.
+- A list of the guide says where the provider has it in its own order (`Scope.place`), and `DELETE /api/unlock?what=settings` closes the settings behind whoever leaves them, while what else a PIN has opened stays open. The synthetic
+  provider has a second guide (`/another/guide.xml`), and groups for adults when it is started with `-adult-groups`.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.

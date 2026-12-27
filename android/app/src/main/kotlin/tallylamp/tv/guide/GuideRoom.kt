@@ -32,8 +32,10 @@ import tallylamp.core.guide.OnGlass
 import tallylamp.core.guide.RECENT
 import tallylamp.core.guide.WallClock
 import tallylamp.core.guide.copyFrom
+import tallylamp.core.guide.favsOf
 import tallylamp.core.guide.groupsOf
 import tallylamp.core.guide.snapshotOf
+import tallylamp.core.guide.sortOf
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.HouseGuide
@@ -41,7 +43,6 @@ import tallylamp.core.house.PickedGuide
 import tallylamp.core.house.orNull
 import tallylamp.core.house.pageOf
 import tallylamp.core.settings.All
-import tallylamp.core.settings.Order
 import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
 import tallylamp.core.words.Say
@@ -131,10 +132,13 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     }
 
     /** Every list there is, also those that are left out here: for the page where they are brought back. */
-    val every: List<Scope> get() = tv.settings.now.let { groupsOf(all, it[All.Channels.groups], emptySet(), lately.size, it[All.Channels.prefixes]) }
+    val every: List<Scope> get() = tv.settings.now.let { groupsOf(all, it[All.Channels.groups], emptySet(), lately.size, it[All.Channels.prefixes], it[All.Channels.groupsBy], it[All.Channels.adult]) }
+
+    /** As the house names them, those for adults too. */
+    internal val scopes: List<Scope> get() = all
 
     /** The groups as this screen has them. */
-    val groups: List<Scope> get() = tv.settings.now.let { groupsOf(all, it[All.Channels.groups], it[All.Channels.groupsOff], lately.size, it[All.Channels.prefixes]) }
+    val groups: List<Scope> get() = tv.settings.now.let { groupsOf(all, it[All.Channels.groups], it[All.Channels.groupsOff], lately.size, it[All.Channels.prefixes], it[All.Channels.groupsBy], it[All.Channels.adult]) }
 
     /** The list the arrows go through, which is the one the last channel was picked from. A new person has no favorites, and begins with the lineup of the house. */
     fun home(): String = tv.known.list.ifEmpty { hub.lineup.value?.scope ?: if ((all.firstOrNull { it.id == "fav" }?.count ?: 0) > 0) "fav" else "mine" }
@@ -147,13 +151,14 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
         override fun removeEldestEntry(eldest: Map.Entry<String, GuideStore>): Boolean = (size > STORES).also { if (it) eldest.value.close() }
     }
 
-    private fun sortOf(id: String): String = tv.settings.now[All.Channels.order, id].let { if (it == Order.NUMBER) "" else it.id }
-    private fun nameOf(id: String) = "$id ${sortOf(id)}"
+    internal fun sortOf(id: String): String = tv.settings.now.sortOf(id)
+    internal fun favsOf(id: String): String = tv.settings.now.favsOf(id)
+    private fun nameOf(id: String) = "$id ${sortOf(id)}${favsOf(id)}"
 
     /** Where lists come from. A test puts one of its own here, with more channels than any house has. */
     internal var from: (String) -> GuideSource? = { null }
 
-    private fun source(id: String): GuideSource = from(id) ?: if (id == RECENT && all.none { it.id == RECENT }) PickedGuide(hub.client, lately) else HouseGuide(hub.client, sortOf(id))
+    private fun source(id: String): GuideSource = from(id) ?: if (id == RECENT && all.none { it.id == RECENT }) PickedGuide(hub.client, lately) else HouseGuide(hub.client, sortOf(id), favs = favsOf(id))
 
     /** A list of the guide, with what was here of it last time until the house has answered. */
     fun store(id: String): GuideStore {
@@ -210,7 +215,7 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
         val from = copyFrom(now)
         val had = withContext(Dispatchers.IO) { GuideFile.read(file).snapshot }
         val since = had?.tag.orEmpty().takeIf { had != null && copyFrom(had.savedAt) == from }.orEmpty()
-        when (val it = hub.client.guideSync(id, from, (DAY / 3600).toInt(), sortOf(id), since = since)) {
+        when (val it = hub.client.guideSync(id, from, (DAY / 3600).toInt(), sortOf(id), since = since, favs = favsOf(id))) {
             is Good -> it.value?.let { sync ->
                 val page = pageOf(sync)
                 if (page.channels.isEmpty()) return
@@ -282,7 +287,10 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
                 when (what) {
                     "recordings", "series", "reminders" -> details.clear() // what can be done with a program has changed with it
                     "favorites", "lists", "hidden", "catalog", "channels", "prefs", "all" -> {
-                        if (what == "all") logos = null
+                        if (what == "all") {
+                            logos = null
+                            details.clear() // one that was locked since says nothing of what is on
+                        }
                         expire()
                         refresh()
                     }

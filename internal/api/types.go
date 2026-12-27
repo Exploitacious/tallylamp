@@ -412,6 +412,7 @@ type Scope struct {
 	Lock  string    `json:"lock,omitempty"`  // as on Card: the whole group is locked
 	Sort  string    `json:"sort,omitempty"`  // how this person sorts it, when they said so (ScopeChoice)
 	Was   string    `json:"was,omitempty"`   // its name in the lists, when it goes by another here
+	Place int       `json:"place,omitempty"` // of a provider's group in their own order, from 1
 }
 
 // ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out

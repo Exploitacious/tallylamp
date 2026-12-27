@@ -13,7 +13,7 @@ import tallylamp.core.wire.PairState
 interface PairHouse {
     suspend fun pair(screen: String, kind: String = "tv"): Answer<PairStart>
     suspend fun paired(secret: String): Answer<PairState>
-    suspend fun boot(home: Boolean = false): Answer<Boot>
+    suspend fun boot(home: Boolean = false, start: Boolean = false): Answer<Boot>
     fun approveAt(code: String): HttpUrl
 }
 

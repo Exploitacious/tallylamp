@@ -53,7 +53,7 @@ func (f *Fault) rate(def int64) int64 {
 }
 
 // SetFault makes a source misbehave. source is "live:<id>", "movie:<id>",
-// "episode:<id>", "api" for the lists and guide, or "*" for all media. An
+// "episode:<id>", "api" for the lists and guide, "guide" for the second one (/another/guide.xml), or "*" for all media. An
 // empty mode clears it.
 func (p *Panel) SetFault(source string, f Fault) error {
 	p.mu.Lock()
@@ -83,7 +83,7 @@ func (p *Panel) fault(source string) *Fault {
 	defer p.mu.Unlock()
 	key := source
 	f := p.faults[key]
-	if f == nil && source != "api" {
+	if f == nil && source != "api" && source != "guide" {
 		key = "*"
 		f = p.faults[key]
 	}

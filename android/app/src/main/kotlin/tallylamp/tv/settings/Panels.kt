@@ -36,7 +36,9 @@ import tallylamp.tv.box.Updates
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.UpdateSheet
+import tallylamp.tv.change.GroupsBySheet
 import tallylamp.tv.guide.GuideRoom
+import tallylamp.tv.guide.OnPage
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
@@ -65,6 +67,9 @@ internal fun Panel(group: Group, s: Settings, desk: Desk, onKeys: () -> Unit): L
     Group.HOUSE -> house(desk)
     Group.CHANNELS -> channels(s, desk)
     Group.BANNER -> banner(s, desk)
+    Group.TITLES -> linesOf(group, s) + listOf("films" to "Kinds of movies that are shown", "shows" to "Kinds of shows that are shown").map { (shelf, name) ->
+        Line.Does("title/$shelf", name, about = "What is off is in none of your lists, on any screen. Search still finds it.", icon = if (shelf == "films") Icon.MOVIES else Icon.SHOWS) { desk.tv.sheets.show("kinds") { KindsSheet(shelf) } }
+    } + mineOf(group)
     Group.ABOUT -> about(s)
     else -> linesOf(group, s) + mineOf(group)
 }.ifEmpty { listOf(Line.Says("nothing", "There is nothing to choose here yet.")) }
@@ -277,7 +282,16 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
     val room = remember(hub) { GuideRoom.of(tv, hub) }
     val groups = room.every
     val out = s[All.Channels.groupsOff].toSet()
-    return linesOf(Group.CHANNELS, s, leaveOut = setOf(All.Channels.groups.id, All.Channels.groupsOff.id)) + Line.Does(
+    val (house, saveHouse) = rememberHouse()
+    val phone = "settings/channels"
+    return linesOf(Group.CHANNELS, s, leaveOut = setOf(All.Channels.groups.id, All.Channels.groupsOff.id, All.Channels.groupsBy.id, All.Channels.favoritesOnly.id)) + listOfNotNull(house?.let { h ->
+        Line.Does("channel/numbers", "Numbers as the provider has them", on = h.numbers == "provider", about = "Otherwise channels are numbered as this house lists them. For everybody here. A number somebody gave a channel by hand stays. Two channels of the provider can have the same one.") {
+            saveHouse(h.copy(numbers = if (h.numbers == "provider") "" else "provider"))
+            hub.stale()
+        }
+    }) + Line.Does(
+        "group/by", All.Channels.groupsBy.label, if (s[All.Channels.groups].isNotEmpty()) "By hand" else s[All.Channels.groupsBy].label, about = "Whoever finds channels by the provider's groups has them right behind Favorites, Recent and All. Hold OK on a group in the guide to move it by hand.", icon = Icon.SORT,
+    ) { tv.sheets.show("by") { GroupsBySheet(OnPage(tv, hub), null) } } + Line.Does(
         GROUPS, "Groups", "${groups.count { it.id !in out }} of ${groups.size}", about = "Which groups the guide and the channel list have on this TV, and in which order.", icon = Icon.CHANNELS,
     ) {
         desk.inside(GROUPS) {
@@ -287,8 +301,10 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
     } + Line.Does(
         "channel/hidden", "Hidden channels and groups", n?.let { if (it == 0) "None" else "$it" }.orEmpty(), about = "What you have hidden from the guide and the lists. OK brings one back.", icon = Icon.CLOSE,
     ) { tv.sheets.show("hidden") { HiddenThings() } } + Line.Does(
-        "channel/phone", "Many at once", about = "Names, numbers, logos, own groups and what is hidden: all of that goes faster with a finger. Scan this with a phone.", icon = Icon.PHONE, phone = "guide",
-    ) { tv.sheets.show("phone") { OnPhone("Channels on your phone", "guide") } }
+        "channel/phone", "Many at once", about = "Names, numbers, logos, own groups and what is hidden: all of that goes faster with a finger. Scan this with a phone.", icon = Icon.PHONE, phone = phone,
+    ) { tv.sheets.show("phone") { OnPhone("Channels on your phone", phone) } } + Line.Does(
+        "channel/bring", "Bring favorites from another app", about = "Send its backup, a playlist or a list of names from a phone. The house finds each channel, and shows what it is not sure of before anything is saved.", icon = Icon.FETCH, phone = "$phone?at=bring",
+    ) { tv.sheets.show("phone") { OnPhone("Bring favorites from another app", "$phone?at=bring") } }
 }
 
 /** The bar, the banner and the lists over the picture. Its buttons stand in one list, with what is left out among them: two lines of names would be a riddle. */

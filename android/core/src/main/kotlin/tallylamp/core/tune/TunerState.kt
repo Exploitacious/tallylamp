@@ -34,6 +34,8 @@ data class TunerState(
     val waiting: String? = null,
     /** Somebody else has the line. */
     val question: Question? = null,
+    /** Somebody pressed for something that the house has locked: a PIN is asked for, and what was on goes on under that. [Tuner.unlocked] goes there, [Tuner.dismiss] leaves everything as it was. */
+    val shut: Shut? = null,
     /** The server asks this screen something, the one that ends soonest. */
     val prompt: Prompt? = null,
     /** It does not play, and what can be done about it. */
@@ -126,8 +128,11 @@ data class Question(
     val askingUntil: Long? = null,
 )
 
+/** What a PIN is to be asked for. [key]: what it is typed for, as the house says it. */
+data class Shut(val key: String, val say: String, val card: Card?, val target: Target)
+
 data class Trouble(
-    /** The server's code, or one of ours: "provider", "stopped", "busy", "broken", "no_picture", "gone". */
+    /** The server's code, or one of ours: "provider", "stopped", "busy", "broken", "no_picture", "gone". "locked": a channel that needs a PIN here, which is a stop like any other for the arrows. */
     val code: String,
     val say: String,
     /** What to go on with, at its moment. [Tuner.resume] does that, and so does [Tuner.play] with it. */
@@ -137,6 +142,8 @@ data class Trouble(
     /** What plays without the line. */
     val free: List<Card> = emptyList(),
     val armed: String? = null,
+    /** With "locked": what the PIN is typed for. */
+    val key: String = "",
     /** Nobody has to press anything: it is looked for again every few seconds, for as long as somebody is there. */
     val again: Boolean = false,
 )

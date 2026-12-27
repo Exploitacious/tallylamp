@@ -164,6 +164,13 @@ class WatchDesk(private val tv: Tv) {
                 launch { hub.tuner.state.collect(::sees) }
                 launch { hub.catalogue.marks.all.collect { said = it } }
                 launch {
+                    hub.changed.collect {
+                        if (it != "all") return@collect
+                        fresh.clear() // what was on a channel that is locked by now is nobody's business
+                        plots.clear()
+                    }
+                }
+                launch {
                     hub.link.events.collect {
                         if (it is HouseEvent.Greeting) ahead = it.hello.now - System.currentTimeMillis() / 1000
                         if (it is HouseEvent.Told) told(it.command)

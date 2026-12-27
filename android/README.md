@@ -23,7 +23,7 @@
 | `tallylamp.core.browse` | what the pages of films, games and search go by, as rules without a screen: what the menu of every kind of thing offers (`Menus`, also for the guide), what keeps still, the next episode, a wall's filters, sentence and dial, a night of games as a board, and search from letter to letter |
 | `tallylamp.core.words` | times, days, lengths and amounts in words (`Say`), as the web app writes them |
 | `tallylamp.core.keep` | recordings: how they are shelved, what can be done with each, and times of one's own |
-| `tallylamp.core.remind`, `locks` | when a reminder's card is due and whether the channel may change by itself; what stands before the settings |
+| `tallylamp.core.remind`, `locks` | when a reminder's card is due and whether the channel may change by itself; what stands before the settings, by what the house says of its locks |
 | `tallylamp.core.guide` | the guide without its drawing: the cursor, what is in sight, the pages that are here and those that are asked for (`GuideGrid` puts them together), groups, marks, what OK and Left come to, the copy on the box |
 | `tallylamp.core.keys`, `display` | what a key means, which mode a television should be in |
 | `tallylamp.core.tune` | `Tuner`: from a key on the remote to the last word to the server. Beside it: `Seat` (what the screen is at), `Telling` (beats), `LastWords` (what nobody has heard yet), `Been` (channels to go back to), `Numbers`, `Prompts` |
@@ -111,6 +111,8 @@ What it takes care of, each with a test of that name in `core/src/test/kotlin/ta
   what was before; whoever goes on pressing comes into the archive.
 - **A channel that does not come.** The arrows go on from it as from any other. It is asked for again after 6 s and then ever more rarely, by itself and only on a free line, and the words on the screen stay as they are until there is a
   picture (`Trouble.again`). A channel that has stopped sending says so and goes on where it stands; opened anew it would play its last seconds twice.
+- **What is locked.** Somebody who picks a locked channel, or types its number, is asked for a PIN (`TunerState.shut`), while what was on goes on: `unlocked` goes there with the same request, `dismiss` leaves everything as it was. For the arrows it is a stop like any
+  other, `trouble` with the code `locked`: the last channel does not play on behind it, and nothing is tried again by itself.
 - **Numbers.** `toNumber` sends a typed number somewhere else than to its channel, as the guide does. All of number entry is `digit`, `take`, `eraseDigit` and `state.typed`, which shows what the digits can become. Whoever reads the keys only says which digit was pressed.
 - **The channel before, and recent ones.** A channel counts after half a minute. One that was picked, and not passed, is worth going back to at once. The way back never
   leads to where they are: after a look at the next channel it is the one before both.

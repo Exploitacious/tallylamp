@@ -81,6 +81,7 @@ class Notices(private val scope: CoroutineScope) {
     fun undo(words: String, back: () -> Unit, gone: () -> Unit) = show(words, Kind.INFO, UNDO, back, gone)
 
     fun show(words: String, kind: Kind, action: String?, onAction: () -> Unit, gone: () -> Unit = {}) {
+        if (words.isEmpty()) return // whoever left a PIN pad knows what they did (Failed.LEFT)
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
         // A whole sentence, as everywhere in the house, whoever wrote it.
         now = Notice(++ids, if (words.isEmpty() || words.last() in ".!?") words else "$words.", kind, action, onAction, gone)

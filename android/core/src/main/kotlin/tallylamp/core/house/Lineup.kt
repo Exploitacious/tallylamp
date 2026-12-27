@@ -69,5 +69,5 @@ fun around(at: Int, each: Int, total: Int): List<Pair<Int, Int>> {
 /** A channel of the guide as the tile it is everywhere else. */
 fun cardOf(c: GuideChannel, on: Program? = null, next: Program? = null) = Card(
     key = c.key, kind = "channel", title = c.name, number = c.number, logo = c.logo, plate = c.plate, hue = on?.h?.ifEmpty { null } ?: c.hue, fav = c.fav,
-    on = on?.let { OnAir(it.t, it.s, it.e, next?.t.orEmpty()) }, play = Target(c.key),
+    on = on?.let { OnAir(it.t, it.s, it.e, next?.t.orEmpty()) }, play = Target(c.key), lock = c.lock,
 )

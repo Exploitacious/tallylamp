@@ -67,36 +67,42 @@
     "count": 1,
     "id": "group:USA | 24/7",
     "kind": "group",
-    "name": "USA | 24/7"
+    "name": "USA | 24/7",
+    "place": 6
   },
   {
     "count": 2,
     "id": "group:USA | EVENT PLUS",
     "kind": "group",
-    "name": "USA | EVENT PLUS"
+    "name": "USA | EVENT PLUS",
+    "place": 5
   },
   {
     "count": 1,
     "id": "group:USA | KIDS",
     "kind": "group",
-    "name": "USA | KIDS"
+    "name": "USA | KIDS",
+    "place": 3
   },
   {
     "count": 1,
     "id": "group:USA | MOVIES",
     "kind": "group",
-    "name": "USA | MOVIES"
+    "name": "USA | MOVIES",
+    "place": 4
   },
   {
     "count": 1,
     "id": "group:USA | NEWS",
     "kind": "group",
-    "name": "USA | NEWS"
+    "name": "USA | NEWS",
+    "place": 1
   },
   {
     "count": 1,
     "id": "group:USA | SPORTS",
     "kind": "group",
-    "name": "USA | SPORTS"
+    "name": "USA | SPORTS",
+    "place": 2
   }
 ]

@@ -64,6 +64,9 @@ class RemindDesk(private val tv: Tv) {
     /** Nobody has said yet who is watching. */
     internal val quiet get() = tv.isShown && tv.pages.top.gate
 
+    /** Nobody has given the PIN this TV asks for before it opens. */
+    internal val closed get() = tv.pages.top == Page.Closed
+
     /** Over another app. */
     private val over = OverOthers(app) { tv.settings.now }
     private var leaves: Job? = null

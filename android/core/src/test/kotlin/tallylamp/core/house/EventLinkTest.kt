@@ -216,7 +216,7 @@ class PairingTest {
         val asked = mutableListOf<String>()
         override suspend fun pair(screen: String, kind: String) = starts.removeFirst().also { asked += "$screen $kind" }
         override suspend fun paired(secret: String) = states.removeFirst().also { asked += secret }
-        override suspend fun boot(home: Boolean) = boots.removeFirst()
+        override suspend fun boot(home: Boolean, start: Boolean) = boots.removeFirst()
         override fun approveAt(code: String) = okhttp3.HttpUrl.Builder().scheme("http").host("tallylamp.local").addPathSegment("pair").addQueryParameter("code", code).build()
     }
 

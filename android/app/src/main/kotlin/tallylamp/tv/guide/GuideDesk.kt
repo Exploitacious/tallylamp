@@ -1,6 +1,7 @@
 package tallylamp.tv.guide
 
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,7 @@ import tallylamp.core.guide.CellKind
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.DAY
 import tallylamp.core.guide.GuideGrid
+import tallylamp.core.guide.Hand
 import tallylamp.core.guide.GuidePage
 import tallylamp.core.guide.GuideStore
 import tallylamp.core.guide.Leftward
@@ -40,10 +42,13 @@ import tallylamp.core.pages.Running
 import tallylamp.core.settings.All
 import tallylamp.core.settings.FirstOk
 import tallylamp.core.settings.FromNow
+import tallylamp.core.settings.Order
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
+import tallylamp.core.wire.ScopeChoice
 import tallylamp.tv.box.Tv
+import tallylamp.tv.change.ManySheet
 import tallylamp.tv.kit.Notices
 
 /** What the keys work on in the guide. */
@@ -110,7 +115,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     override val marks get() = room.marks
     override val glass get() = room.glass
-    override val ticks get() = editing as? Ticking
+    override val ticks get() = editing as? Ticks
     override val carried get() = if ((editing as? Ordering)?.carries == true) grid.cursor.channel else -1
     override val away get() = on != On.GRID
     override fun now() = room.clock.now()
@@ -155,6 +160,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             }
             else -> open(room.home(), playing, elsewhere = true)
         }
+        tv.keys.first += digits
         // Over the picture a number is the channel it always is; in the guide it is a row to go to.
         if (form != Form.LIST) hub.tuner.toNumber = { card -> toCard(card) }
         room.drawnAgain = ::again
@@ -171,6 +177,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     fun exit() {
         if (now === this) now = null
+        tv.keys.first -= digits
         done()
         if (form != Form.LIST) hub.tuner.toNumber = null
         room.drawnAgain = {}
@@ -253,6 +260,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             group.id == "fav" -> "Hold OK on a channel and add it to your favorites to find it here."
             group.id == RECENT -> "Channels that were on for a while are here."
             group.id.startsWith(OWN_LIST) -> "Hold OK on a channel and put it in this list to find it here."
+            room.favsOf(group.id) == "only" -> "None of the channels in here is a favorite. Hold OK, Sort the channels, shows all of them again."
             else -> "There are no channels in this group now."
         }
     }
@@ -419,7 +427,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     private fun about() {
         val c = channel ?: return
-        val p = program ?: return tv.notices.say("Nobody says what is on there")
+        val p = program ?: return tv.notices.say(if (c.shut) "${c.name} is locked. OK asks for the PIN." else "Nobody says what is on there")
         sheet("about") { ProgramSheet(this, c, p) }
     }
 
@@ -446,7 +454,11 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             carries != null -> carries = null.also { column.again() }
             on == On.PROGRAMS -> fromPrograms()
             on != On.GRID -> toGrid()
-            editing != null -> (editing as? Ordering)?.takeIf { it.carries }?.also { it.turn(); again() } ?: done()
+            editing != null -> {
+                val carried = (editing as? Ordering)?.takeIf { it.carries } ?: return done()
+                grid.cursor.toChannel(carried.putsBack(grid.cursor.channel))
+                moved(sideways = false)
+            }
             !grid.cursor.onNow && s[All.Guide.backToNow] -> toNow()
             over -> leave()
             else -> tv.back()
@@ -650,11 +662,11 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     // ---- going through many ----
 
-    /** Begins a mode over the whole of a list, all of which has to be here for that. */
-    private fun through(id: String, all: Boolean = false, make: (GuidePage, WholeList) -> Editing?) {
+    /** Begins a mode over the whole of a list, all of which has to be here for that, in the order it is shown in. */
+    private fun through(id: String, all: Boolean = false, favs: Boolean = true, make: (GuidePage, WholeList) -> Editing?) {
         room.scope.launch {
             val from = copyFrom(now())
-            when (val it = hub.client.guideSync(id, from, 8, all = all)) {
+            when (val it = hub.client.guideSync(id, from, 8, room.sortOf(id), all = all, favs = if (favs) room.favsOf(id) else "")) {
                 is Good -> {
                     val sync = it.value ?: return@launch
                     val page = pageOf(sync)
@@ -664,6 +676,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                     (grid.listings as? GuideStore)?.onChange = null
                     grid.show(list, key = key?.takeIf { list.indexOfKey(it, 0) >= 0 })
                     editing = mode
+                    if (mode is Ordering && mode.begins) mode.turn(grid.cursor.channel, grid.viewport.fullRows)
                     on = On.GRID
                     moved(sideways = false, key = false)
                 }
@@ -704,20 +717,52 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         }
     }
 
-    /** Favorites or a list of one's own, in another order. [carry]: with the channel somebody is on picked up already. */
+    /** Ticks for whatever is to be done with many: lock, hide, put into a group, move their programs. */
+    fun mark() = through(group.id) { _, list -> Marking("Change many in ${group.name}", list) }
+
+    /** What was to be done with those that were ticked is done. */
+    internal fun marked() {
+        if (editing is Marking) done()
+    }
+
+    /**
+     * Any list in an order made by hand. Favorites and lists of one's own have no other; the rest is sorted like that from the first channel on that was put down, on every screen of whoever did it.
+     * [carry]: with the channel somebody is on picked up already.
+     */
     fun order(carry: Boolean) {
-        val id = group.id
-        through(id) { _, list ->
-            Ordering(if (id == "fav") "Order of favorites" else "Order of ${group.name}", list) { keys ->
+        val g = group
+        through(g.id, favs = false) { _, list ->
+            Ordering(if (g.id == "fav") "Order of favorites" else "Order of ${g.name}", list, carry) { keys ->
                 room.scope.launch {
-                    if (id == "fav") told(hub.client.orderFavorites(keys)) else room.lists().firstOrNull { it.id == id }?.let { told(hub.client.saveList(id, it.name, reordered(it.keys, keys))) }
-                    hub.did(if (id == "fav") "favorites" else "lists")
+                    when {
+                        g.id == "fav" -> told(hub.client.orderFavorites(keys))
+                        g.id.startsWith(OWN_LIST) -> room.lists().firstOrNull { it.id == g.id }?.let { told(hub.client.saveList(g.id, it.name, reordered(it.keys, keys))) }
+                        else -> if (told(hub.client.sortScope(g.id, ScopeChoice(sort = "hand", keys = keys)))) tv.settings.choose(All.Channels.order, Order.HAND, g.id)
+                    }
+                    hub.did(if (g.id == "fav") "favorites" else "lists")
                 }
-            }.also { if (carry) it.turn() }
+            }
         }
     }
 
-    val canOrder get() = group.id == "fav" || group.id.startsWith(OWN_LIST)
+    /** While a row is carried the digits are a place in the list, and no channel to go to. */
+    private val digits: (KeyEvent) -> Boolean = digits@{ e ->
+        val mode = (editing as? Ordering)?.takeIf { it.carries && on == On.GRID && !tv.sheets.any } ?: return@digits false
+        val d = when (val code = e.keyCode) { in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> code - KeyEvent.KEYCODE_0; in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> code - KeyEvent.KEYCODE_NUMPAD_0; else -> return@digits false }
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+            touched()
+            carryTo(mode, mode.hand!!.digit(d))
+            again()
+        }
+        true
+    }
+
+    private fun carryTo(mode: Ordering, at: Int) {
+        grid.cursor.toChannel(mode.list.move(grid.cursor.channel, at))
+        moved(sideways = false)
+    }
+
+    private var heldSince = 0L
 
     private fun told(it: tallylamp.core.house.Answer<*>): Boolean = when (it) {
         is Good -> true
@@ -726,25 +771,25 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     private fun inEditing(run: KeyOutcome.Run, mode: Editing): Boolean {
         val c = channel
-        val moves = (mode as? Ordering)?.takeIf { it.carries }
-        fun to(at: Int) {
-            grid.cursor.toChannel(mode.list.move(grid.cursor.channel, at))
-            moved(sideways = false)
-        }
-        val at = grid.cursor.channel
+        val hand = (mode as? Ordering)?.hand
+        val at = SystemClock.uptimeMillis()
+        if (run.repeat == 0) heldSince = at
+        fun carry(to: (Hand) -> Int) = carryTo(mode as Ordering, to(hand!!))
+        val ticks = mode as? Ticks
         when (run.action) {
-            Action.MOVE_DOWN -> if (moves != null) to(at + 1) else up(grid.cursor.down(run.repeat, true), 1)
-            Action.MOVE_UP -> if (moves != null) to(at - 1) else up(grid.cursor.up(run.repeat, true), -1)
-            Action.PAGE_DOWN -> if (moves != null) to(at + grid.viewport.fullRows) else up(grid.cursor.rows(grid.viewport.fullRows), 1)
-            Action.PAGE_UP -> if (moves != null) to(at - grid.viewport.fullRows) else up(grid.cursor.rows(-grid.viewport.fullRows), -1)
-            Action.EARLIER, Action.MOVE_LEFT, Action.DAY_BACK -> if (moves != null) to(0) else (mode as? Ticking)?.all(false)
-            Action.LATER, Action.MOVE_RIGHT, Action.DAY_AHEAD -> if (moves != null) to(mode.list.total - 1) else (mode as? Ticking)?.all(true)
-            Action.SELECT, Action.FAVORITE -> when (mode) {
-                is Ticking -> c?.let { mode.turn(it) }
-                is Ordering -> mode.turn()
-            }
+            Action.MOVE_DOWN -> if (hand != null) carry { it.move(1, at - heldSince) } else if (run.repeat == 0 && undo()) Unit else up(grid.cursor.down(run.repeat, true), 1)
+            Action.MOVE_UP -> if (hand != null) carry { it.move(-1, at - heldSince) } else up(grid.cursor.up(run.repeat, true), -1)
+            Action.PAGE_DOWN -> if (hand != null) carry { it.pages(1) } else up(grid.cursor.rows(grid.viewport.fullRows), 1)
+            Action.PAGE_UP -> if (hand != null) carry { it.pages(-1) } else up(grid.cursor.rows(-grid.viewport.fullRows), -1)
+            Action.EARLIER, Action.MOVE_LEFT, Action.DAY_BACK -> if (hand != null) carry { it.to(0) } else ticks?.all(false)
+            Action.LATER, Action.MOVE_RIGHT, Action.DAY_AHEAD -> if (hand != null) carry { it.to(mode.list.total - 1) } else ticks?.all(true)
+            Action.SELECT, Action.FAVORITE -> if (mode is Ordering) mode.turn(grid.cursor.channel, grid.viewport.fullRows) else c?.let { ticks?.turn(it) }
             Action.BACK -> back()
-            Action.OPTIONS, Action.MENU -> Unit
+            Action.OPTIONS, Action.MENU -> when (mode) {
+                is Marking -> sheet("many") { ManySheet(this, mode) }
+                is Ticking -> sheet("ticks") { TicksSheet(this, mode) }
+                is Ordering -> Unit
+            }
             else -> return false
         }
         again()
@@ -756,6 +801,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         val mode = editing ?: return
         when (mode) {
             is Ticking -> mode.done()
+            is Marking -> Unit
             is Ordering -> mode.done()
         }
         val key = channel?.key
