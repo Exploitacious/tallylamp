@@ -143,7 +143,7 @@
   /*
    * Type: the roles of docs/DESIGN.md "Type" and no others: size, line (-l), width (-w), weight (-wt). These are a
    * computer's; a phone and TV mode are further down. A component takes a role's class (.t-label) and sets no size, width
-   * or weight of its own; lib/type.test.ts holds that. Nothing is under 13 px but the letters inside a logo or an avatar.
+   * or weight of its own; styles/type.test.ts holds that. Nothing is under 13 px but the letters inside a logo or an avatar.
    */
   --t-display: 2.5rem;
   --t-display-l: 2.8125rem;

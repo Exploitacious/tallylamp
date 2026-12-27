@@ -13,7 +13,7 @@ is on. We use that language and nothing else.
 - **Bars carry meaning.** Color says what kind of thing you are looking at (news, sport, film, kids, documentary, music). It never decorates. Artwork brings the rest.
 - **Red is the lamp.** Red means on the air or recording, nowhere else. Not errors, not delete buttons, not brand.
 - **The primary action is light.** Buttons that matter are the ink color with dark text. Focus is a light ring with a gap. There is no accent hue.
-- **One typeface, used wide and narrow.** Archivo's width axis does the work a second family would: wide for names, normal for reading, narrow for the guide where space is tight.
+- **One typeface, used wide and narrow.** Archivo's width axis does the work a second family would: wide for titles, normal for everything that is read, narrow only where a grid or a table is tight ([Type](#type)).
 - **If it plays, it has tube corners.** Video, posters, stills, channel tiles and the mini player have the soft squared corner of a picture tube. Data (guide cells, tables, menus) has nearly square corners. The shape tells you what you can press play on.
 - **One loud moment: the tuning card.** Opening a channel takes two to three seconds. That wait is a proper test card with the channel's name in it, and its parts fill in as real steps finish. Everything else stays quiet.
 
@@ -23,7 +23,7 @@ Avoid: pill-shaped tags on artwork, gradients as filler, glass blur, glow, monos
 
 Defined once in `web/src/styles/tokens.css` as OKLCH custom properties. Components use the role names, never values.
 
-| Role | Evening (dark, default) | Daylight (light) | For |
+| Role | Dark (default) | Light | For |
 |---|---|---|---|
 | `--glass-0` | `oklch(0.225 0.014 195)` | `oklch(0.955 0.006 195)` | page |
 | `--glass-1` | `oklch(0.262 0.015 195)` | `oklch(0.985 0.004 195)` | bars, sheets, menus |
@@ -36,7 +36,7 @@ Defined once in `web/src/styles/tokens.css` as OKLCH custom properties. Componen
 | `--lamp` | `oklch(0.66 0.21 27)` | `oklch(0.57 0.21 27)` | on the air, recording, the now line |
 | `--warn` | `oklch(0.80 0.13 75)` | `oklch(0.58 0.12 65)` | needs a decision |
 
-The black theme sets `--glass-0` to black and lowers 1 to 3 by about 0.06 L.
+A person chooses the theme by these names: **Dark**, **Light**, **Black** ("For OLED screens": `--glass-0` is black and 1 to 3 are about 0.06 L lower), or the device's own. The TV app also has **Background color**: Slate, Midnight, Plum, Warm wood, Stone.
 
 **Bars.** Seven families: `general` (neutral), `kids` 95°, `docs` 205°, `sport` 150°, `film` 335°, `news` 255°, `music` 295°. Each has a `mark`
 (`oklch(0.80 0.12 h)`; light theme `oklch(0.505 0.125 h)`), for icons, small blocks and labels, and a `wash` (`oklch(0.335 0.045 h)`; light `oklch(0.90 0.04 h)`), for guide
@@ -46,19 +46,27 @@ The lamp is never color alone: free is a hollow ring, on is a filled disc, askin
 
 ## Type
 
-Archivo variable (`wght` 100 to 900, `wdth` 62 to 125), self-hosted, Latin and Latin Extended subset, tabular figures wherever a number can change or align.
+Archivo variable (`wght` 100 to 900, `wdth` 62 to 125), self-hosted, Latin and Latin Extended subset, tabular figures wherever a number can change or align. Text takes one of these roles: no size, width or weight outside them, in either app. No multipliers, no one-off copies of a style.
 
-| Token | Size / line | wdth | wght | Use |
+Size / line height, width, weight. TV app in sp, web in CSS px.
+
+| Role | For | TV app | Web, computer | Web, phone |
 |---|---|---|---|---|
-| `display` | 40/42 | 116 | 640 | the lead title, title pages |
-| `title` | 26/30 | 112 | 620 | page and sheet titles |
-| `head` | 18/24 | 106 | 600 | shelf titles, card emphasis |
-| `body` | 15/22 | 100 | 420 | reading; lines under 70 characters |
-| `label` | 14/18 | 100 | 520 | buttons, card titles, tabs |
-| `cell` | 13.5/17 | 84 | 520 | guide cells, dense lists |
-| `small` | 12.5/16 | 92 | 460 | secondary lines; the smallest text we set |
+| display | the lead title, title pages | 32/37 112 640 | 40/45 112 640 | 30/35 108 640 |
+| title | a page, a full dialog | 25/30 108 620 | 27/33 108 620 | 23/29 106 620 |
+| head | a section, a shelf, a sheet | 18/23 103 620 | 19/25 103 610 | 18/24 102 610 |
+| label | a setting's name, menu items, navigation, tiles, buttons (weight 590) | 16/21 100 560 | 15/21 100 550 | 16/22 100 550 |
+| value | the current choice | 15/20 100 500 | 15/21 100 500 | 16/22 100 500 |
+| body | descriptions on the TV, prose, errors | 15/21 100 440 | 15/22 100 435 | 16/23 100 435 |
+| small | secondary lines; a setting's description on the web | 14/19 100 470 | 14/20 100 445 | 14/20 100 445 |
+| cell | guide cells, statistics, channel numbers | 14.5/18 90 520 | 14/18 92 520 | 13.5/17 92 520 |
+| digits, digits small | a channel being typed, a pairing code, a time wheel | 42/46 112 640, 32/36 110 620 | as display | as display |
 
-Phones: display 30, title 22. TV mode: multiply by 1.5, no text under 20 px. Tracking: -0.015em on display and title, 0 elsewhere. Sentence case everywhere.
+Width 100 for everything that is read: names, values, descriptions, buttons, menus. Wide only for display, title and digits, slightly wide for headings, condensed only in the guide's cells, the statistics table and channel numbers. Nothing under 13 px on the web or 13.5 sp on the TV, except letters drawn inside a logo or an avatar. The TV app's "Text size" scales every role (small 0.94, large 1.12), and rows grow with it. Tracking: -0.015em on display and title, 0 elsewhere. Sentence case everywhere.
+
+**Web in TV mode** is read from the same sofa as the TV app, so its text has the TV app's sizes: 2 px for each sp on a screen 1920 wide, scaling with the window. Spacing grows by itself; fewer things fit, and layouts adapt.
+
+On the web a role is a class (`.t-display`, `.t-title`, `.t-head`, `.t-label`, `.t-value`, `.t-body`, `.t-small`, `.t-cell`, `.t-digits`, `.t-digits-s`) made of the tokens of the same name in `web/src/styles/tokens.css`. `web/src/styles/type.test.ts` fails when a component sets a size, width or weight of its own. Text keeps 4.5 to 1 and controls 3 to 1 against what is really behind them, focus colors included.
 
 ## Space, shape, motion
 
@@ -286,35 +294,74 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 ## Settings
 
-Places on the left, one of them open; on a phone the list alone, then a page. One field finds any single setting by the words people use and lands on it. Three groups: the person (look, languages and what lists show in them, subtitles, playing; what you like: the genres watched most, genres to leave out, what was said "more" and "less" about, and Start over) and this screen; the house, for adults (people, screens, channels and languages, connection, storage and recording, the log); and data and about. Changes
-apply at once and are taken back with a sentence when the server refuses; only the connection is tested first and then saved. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
+**What a setting says.** Its name says what it is; a switch reads as what is true when it is on ("Show channel logos"). A description says what changes for the person, in one or two sentences, and is left out where the name says it all. The same setting has the same words in both apps and in the server's sentences.
 
-**Changing a channel** is one sheet, from its page, from its menu in the guide and from Settings: name, number, logo, when its programs begin, Locked, the groups it is in, and "Back to the original". Under the name stands
-what is different ("was CNN, number 4, locked"). A number another channel had is said at once ("ESPN had number 5. It has 12 now.").
+**What holds everywhere.** A setting that depends on another stands under it, indented or hidden, and a hidden one is not found by search. Which settings are for this device, your profile or everyone is said once in each section. Saved, saving and failed look different, and what was typed stays after a failure. Changes apply at once and go back, with a sentence, when the server refuses them; only the provider connection is tested first and then saved. Nothing destroys, revokes or replaces without saying what, and Undo is offered wherever the server can give it back. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
 
-**Channels** in Settings is for what is a chore on a TV, and works on a phone: a list with a tick for each channel, "Choose all 412", and a bar that stays in reach with Copy to and More (hide, lock, move the listings, back to the
-original); the groups with their order, names and locks, those the provider no longer has with what their lock still holds, and the rule for the provider's names with what it would do shown before it counts; every channel that was changed; and favorites from another app, where a name that could be
-several channels waits for a choice and is left out until it has one, and one that is taken for a channel stands beside its number and country.
+**Web, computer.** The page is centered, about 1080 px: the sections at the left, about 248 px, with a visible scroll bar and the current one always in sight; the content up to 704 px. One row for a setting: name and description at the left (the description 4 px under the name), control at the right (a switch, a 240 px select, a stepper), with hairlines between rows. A picker with many parts gets the full width under its name.
 
-**Online services** (the house) holds the two keys, OpenSubtitles and Trakt, both off until one is entered. Each says in plain words what leaves the house and to whom. **Trakt** (under the
-person) is their own account: a code to type at Trakt, then what to tell and bring in, Sync now, and Disconnect with a second press.
+**Web, phone.** The list of sections alone, each with two lines of summary, then a page. A switch stays on the line of its name; a select, a stepper or a field goes below at full width. Anything pressed is 44 px or more.
 
-**A grown-up's PIN** (This screen): how long one is good for, whether the app asks before it opens, and whether the house's settings do. A screen that asks at its start shows "Hello" and the pad, and nothing else.
+**TV app.** Three columns: categories about 208 dp, the rows, and help about 248 dp. A row is at least 48 dp: the name at the left (two lines if needed), the value at the right (up to two lines, then under the name), a switch, or a value with a small chevron for what opens. Plain settings have no icons, so that all names start on one line; icons and avatars only in lists of things (profiles, devices, guides). Section headings are in head, clearly larger than the rows. The help column shows for the focused row its name, the whole description, whether it is for this TV, your profile or everyone, and what a long press does; with no picture playing, the small picture takes no room. A warning about stopping, deleting or replacing stands in the decision itself, not only in the help.
 
-**Screens** also has the logs that the app on a screen left (Read, Download, Delete with Undo), with a line that says what was taken out of them and that they are sent nowhere.
+**Sections of the TV app, in order:** This TV; Picture; Audio and subtitles; Remote; Guide; Channel info and lists; Channels; Recordings and reminders; Browsing and search (movies, shows and search together); Profiles and locks; Appearance; Household; About.
 
-**Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), the free ones for
-the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Files a volunteer collects and gives
-away. Nobody here runs it: it may be wrong, or gone tomorrow." First run offers them with one switch that is off. A channel's page says under its
-versions where its listings come from and why, with "Not right?" for adults.
+**Sections of the web app,** in three groups. Under the profile's name: Appearance and playback (theme, languages and what lists show in them, subtitles, playing, the lists of the guide), Recommendations (the genres watched most, genres to leave out, what was said "more" and "less" about, and Start over), This device, Trakt. Under Household, for adults: Profiles, Devices, Channels, Languages and regions, Program guides, Provider connection, Storage and recording, Online services, Integrations, Activity log. Under More: Data and history, About. One field finds any single setting by the words people use, older words of the app among them, and lands on it.
+
+**Changing a channel** is one sheet, from its page, from its menu in the guide and from Settings: name, number, logo, when its programs start, Locked, the groups it is in, and "Back to the original". Under the name stands what is different ("was CNN, number 4, locked"). A number another channel had is said at once ("ESPN had number 5. It has 12 now.").
+
+**Channels** is for what is a chore on a TV, and works on a phone: a list with a tick for each channel, "Choose all 412", and a bar that stays in reach with Copy to and More (hide, lock, move the listings, back to the original); the groups with their order, names and locks, those the provider no longer has with what their lock still holds, and the rule for the provider's names with what it would do shown before it counts; every channel that was changed; and favorites from another app, where a name that could be several channels waits for a choice and is left out until it has one, and one that is taken for a channel stands beside its number and country.
+
+**Online services** holds the two keys, OpenSubtitles and Trakt, both off until one is entered. Each says in plain words what leaves your server and to whom. **Trakt** (under the profile) is that person's own account: a code to type at Trakt, then what to send and bring in, Sync now, and Disconnect with a second press.
+
+**An adult's PIN** (This device): how long one is remembered, whether the app asks before it opens, and whether the shared settings do. A device that asks at its start shows "Hello" and the pad, and nothing else.
+
+**Devices** also has the logs that the app on a device left (Read, Download, Delete with Undo), with a line that says what was taken out of them and that they are sent nowhere.
+
+**Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), community guides for the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Files a volunteer collects and gives away. Nobody here runs it: it may be wrong, or gone tomorrow." First run offers them with one switch that is off. A channel's page says under its feeds where its listings come from and why, with "Not right?" for adults.
 
 ## Words
 
-US English. Sentence case. Where the house knows something only from its own listening or looking, it says how: "by the sound of it", "in the picture". Say what happened and what to do: "The provider isn't answering. Trying again in 5 s." Buttons say what they do. Name people and rooms: "Kitchen iPad", not "client 2". Inside a sentence a device of another app takes its article ("the living room TV", "the Samsung TV",
-"Mila's phone"), our screens go by their name, and the reader is "you", except on a screen that always comes first: nobody knows who sits there, so it is called by its name too; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up"). No exclamation marks.
+Plain US English that a person on a sofa understands without help. Sentence case, no exclamation marks, no em dashes, no invented terms, no jargon ("timeout", "offset", "gain", "debugger", "transition" are out). Units are written the same everywhere: "30 seconds", "5 minutes", "2 hours", "100%".
+
+| Out | In |
+|---|---|
+| the line | "provider connection" in settings and explanations, "stream" for what is playing. In a conflict, the device and the program: "Kitchen iPad is watching Harbor News." |
+| the line is free, comes first, gives way | "Nothing is streaming", "Give this device priority", name what stops |
+| the house (people) | "household": the group of settings "Household", "Household password" |
+| the house (software, disk) | "your server" |
+| in the house, bring it into the house, coming in (a file) | state "Saved on server", action "Save to server", progress "Saving to server" |
+| "In the house" (the live sheet), house log | "Activity", "Activity log" |
+| the reel, winding back | "live TV buffer", "rewind" |
+| screen (a device) | "device": "This device", "Devices", "Pair a new device"; on the TV "This TV". "Screen" is the display |
+| the box | "this TV" or "this device" |
+| people, somebody, grown-up, kid | "profiles", "adult", "child"; the question stays "Who's watching?" |
+| in sight | "shown" ("Hours shown") |
+| as it was, out of the box, take back | "Reset to default", "Default", "Undo" |
+| copies | movies and shows have "versions", channels and events "feeds" |
+| facts | "playback statistics"; "frames", never "pictures" |
+| sound, picture (of a file) | "audio", "video"; "picture" stays for shape, zoom and size |
+| Look, Look and playing | "Appearance", "Appearance and playback" |
+| Evening, Daylight, Black | "Dark", "Light", "Black" with "For OLED screens" |
+| Glass: Tube and the others | "Background color": Slate, Midnight, Plum, Warm wood, Stone |
+| And then, it goes away | "When the program starts": "Dismiss the reminder" or "Switch to the channel" |
+| Begin early, Run over, Go on after the end; Not a minute | "Start early", "End late"; "None" |
+| Whoever is watching gives way | "Record even if someone is watching", with who and what stops |
+| a time of my own, record a show | "Schedule a recording", "Record a series" |
+| My list | "Watchlist" for titles; a person's own channel lists are "channel lists", the provider's are "groups" |
+| TV (in the TV app's menu) | "Guide" |
+| key, held, pressed | "button", "long press", "short press"; on a computer "keyboard shortcut" |
+| read again, read the lists | "Refresh", "Refresh channels and movies" |
+| Go on | "Resume" (a place) or "Continue" (a step) |
+| Come in, Let this TV in | "Sign in", "Pair this TV" |
+| labelled, Grey, any more, 100 %, User name | labeled, Gray, anymore, 100%, Username |
+
+These stay: Favorites, Watchlist, Sleep timer, and "Catch-up" for watching what was already on (people who come from other IPTV apps know it), always explained once where it is set: "Watch programs that already aired". The old words stay as search aliases in the web app's settings search, and nowhere else. A test in each app fails when one comes back in a visible text (`web/src/lib/ui/words.test.ts`).
+
+Where the server knows something only from its own listening or looking, it says how: "by the sound of it", "in the picture". Say what happened and what to do: "The provider isn't answering. Trying again in 5 seconds." Buttons say what they do. Name people and rooms: "Kitchen iPad", not "client 2". Inside a sentence a device of another app takes its article ("the living room TV", "the Samsung TV", "Mila's phone"), our devices go by their name, and the reader is "you", except on a device that always comes first: nobody knows who sits there, so it is called by its name too; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up").
 
 Empty states teach one action: "Press the star on a channel to keep it here."
 
 ## Accessibility
 
-WCAG 2.2 AA. Everything reachable by keyboard with the focus ring visible. The guide is a real grid to a screen reader ("CNN, The Source, 9 to 10 PM, on now"). Targets 44 px on touch. Subtitles follow the person's size and background. Decisions never time out against the person without saying what will happen.
+WCAG 2.2 AA. Everything reachable by keyboard with the focus ring visible. The guide is a real grid to a screen reader ("CNN, The Source, 9 to 10 PM, on now"). Targets 44 px on touch. Subtitles follow the person's size and background. Text follows the browser's own text size. Decisions never time out against the person without saying what will happen.
