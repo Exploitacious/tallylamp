@@ -71,8 +71,7 @@
         {#each ways as w (w.id)}
           {@render pick(w.label, w.note, '', player.quality === w.id, () => {
             close();
-            if (w.id !== player.quality)
-              player.useQuality(w.id, `Switching to ${w.label.replace(/^[BAS]/, (c) => c.toLowerCase())}`);
+            if (w.id !== player.quality) player.useQuality(w.id, `Switching to ${w.label.toLowerCase()}`);
           })}
         {/each}
       </div>

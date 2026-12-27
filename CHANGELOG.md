@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Versions says which one is selected by default, where it said "Playing now" over a title nobody had started, and marks a recording made in a movie theater again. The server says it in a field of its own.
+
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
 - A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.

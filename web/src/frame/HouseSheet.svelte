@@ -26,6 +26,8 @@
   const live = $derived(card?.kind === 'channel' || card?.kind === 'event');
   const others = $derived(house.screens.filter((s) => !s.this));
   const adult = $derived(session.profile?.kind !== 'kid');
+  /** Who watches, where the sentence about the connection has not said it. */
+  const who = $derived(line.watching && !line.say.includes(line.watching) ? line.watching : '');
   let sure = $state(false);
   $effect(() => {
     if (!open) sure = false;
@@ -84,8 +86,8 @@
           {#if line.since || on}
             <p class="t-small ink-2 num">
               {[
-                line.watching && !line.say.includes(line.watching) ? line.watching : '',
-                line.since ? `On for ${span(now - line.since)}` : '',
+                who,
+                line.since ? `${who ? 'on' : 'On'} for ${span(now - line.since)}` : '',
                 on ? left(on.stop - now) : '',
               ]
                 .filter(Boolean)

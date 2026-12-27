@@ -45,13 +45,15 @@
   const openMenu = (r: Recording) => (e: MouseEvent) =>
     menu.open(items(r), { at: e.currentTarget as Element, title: r.card.title });
 
+  /** A word that stands alone elsewhere, further along in a list: "7.0 GB, protected". */
+  const after = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
   const about = (r: Recording): string =>
     [
       channelOf(r),
       midway(daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now)),
       lengthOf(r),
       r.bytes ? size(r.bytes) : '',
-      r.keep ? 'Protected' : (r.goes ?? ''),
+      after(r.keep ? 'Protected' : (r.goes ?? '')),
     ]
       .filter(Boolean)
       .join(', ');

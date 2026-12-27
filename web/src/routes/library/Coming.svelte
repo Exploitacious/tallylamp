@@ -52,7 +52,7 @@
           {#if r.clash}<span class="clash t-small">
               <Icon name="warn" size={0.9375} /><span>{r.clash}. {r.plan}</span>
             </span>
-          {:else if r.plan?.startsWith('Overlaps')}<span class="t-small ink-2">{r.plan}</span>{/if}
+          {:else if r.later}<span class="t-small ink-2">{r.plan}</span>{/if}
         </span>
         {#if r.series && !own}<span class="ink-2" title="Part of a series">
             <Icon name="loop" size={1.125} /><span class="vh">Part of a series</span>
