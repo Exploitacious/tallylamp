@@ -36,6 +36,7 @@ import tallylamp.core.keep.Show
 import tallylamp.core.keep.isAhead
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
+import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Recording
 import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
@@ -289,6 +290,7 @@ internal fun Told(at: Looked) {
 internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.title}, ")?.replaceFirstChar { it.uppercase() } ?: "On ${s.channel}. New episodes are not recorded."
 
 private fun hintOf(r: Recording) = when {
+    r.card.lock == LockShut -> "OK asks for the PIN."
     r.state == "recording" && r.since > 0 -> "OK plays it from the start. Hold OK to stop it."
     r.state == "recording" -> "OK shows the channel. Hold OK to stop it."
     r.isAhead -> "OK to change it or call it off."

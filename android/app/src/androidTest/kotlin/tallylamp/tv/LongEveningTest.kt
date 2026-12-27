@@ -250,8 +250,9 @@ class LongEveningTest {
     @Test
     fun f_aFilmWithSubtitlesAndItsPlace() {
         Evening.begins()
+        Hands.onMain { hub.tuner.stop() }
+        val film = film() // before anything has the line
         Evening.watch(Evening.channels[0])
-        val film = film()
         Hands.onMain { tv.open(Page.Movies) }
         at(Page.Movies)
         Hands.onMain { tv.open(Page.Title(film.key)) }
