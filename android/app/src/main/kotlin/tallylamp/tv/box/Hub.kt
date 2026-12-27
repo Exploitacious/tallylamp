@@ -132,6 +132,9 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private var begins = false
     private var openUntil: Job? = null
 
+    /** Seconds by which the clock of the house is ahead of the one on this box. */
+    private var ahead = 0L
+
     init {
         client.door = tv.locks.at(this)
         tune()
@@ -238,6 +241,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             boot.state == "ready" && boot.profile != null -> Standing.In
             else -> Standing.NoPerson
         }
+        ahead = boot.now - seconds()
         boot.locks?.let(::locksAre)
         when (stands.value) {
             Standing.In -> {
@@ -300,10 +304,11 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private fun locksAre(l: Locks) {
         tv.knows(tv.known.copy(locked = l.settings && l.pin, closed = l.start && l.pin))
         openUntil?.cancel()
-        val now = booted.value?.now ?: return
         // The time of the PIN is over: what is on the screen was read with it, and is read again without.
-        if (l.open && l.until > now) openUntil = scope.launch {
-            delay((l.until - seconds()).seconds + 1.seconds)
+        // By the clock of the house: that of a box may be hours off.
+        val left = l.until - (seconds() + ahead)
+        if (l.open && l.until > 0 && left > 0) openUntil = scope.launch {
+            delay(left.seconds + 1.seconds)
             stale()
         }
     }
