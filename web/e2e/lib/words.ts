@@ -8,6 +8,7 @@
 /** Said on many pages. */
 export const common = {
   undo: 'Undo',
+  cancel: 'Cancel',
 };
 
 /** Library, Recordings. */
@@ -38,4 +39,24 @@ export const recordings = {
   moreFor: (title: string) => `More for ${title}`,
   takeOffNamed: (title: string) => `Take ${title} off the list`,
   cancelNamed: (title: string) => new RegExp(`^Cancel ${title},`),
+};
+
+/** The page of one channel, the sheet of one program, and the player: everywhere something can be recorded from. */
+export const record = {
+  onNow: 'On now',
+  schedule: 'Schedule',
+  /** A button: not yet, and once it is. */
+  record: 'Record',
+  recording: 'Recording',
+  willRecord: 'Will record',
+  /** The round button of a row of the schedule. */
+  dontRecord: "Don't record",
+  more: 'More',
+  byTime: /^Record by time/,
+  from: 'From',
+  to: 'To',
+  name: 'Name',
+  /** The player's button, before and while it records. */
+  recordOrKeep: 'Record or keep',
+  playerRecording: (title: string) => `Recording ${title}`,
 };
