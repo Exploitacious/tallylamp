@@ -41,6 +41,8 @@ object All {
         })
         val sides = add("margin.sides", "Margin at the sides", 0, Number((0..8).toList(), percent), "For a television that cuts off the edges.")
         val ends = add("margin.ends", "Margin at the top and bottom", 0, Number((0..8).toList(), percent))
+        val watchNext = add("launcher.watch-next", "Watch Next on the box's home screen", true, Switch, "Movies, shows and recordings you are in the middle of, among those of other apps.")
+        val row = add("launcher.row", "A Tallylamp row there", true, Switch, "What is on for you now, what was recorded, and what you may like.")
         val updates = add("update.look", "Say when there is a new version", true, Switch, "It comes from the house and is put in with one press.")
         val hints = add("hints", "Hints on what a key can do", true, Switch, "Each is shown three times and then never again.")
     }
