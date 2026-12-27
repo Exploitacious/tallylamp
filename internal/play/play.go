@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -80,6 +81,7 @@ type Player struct {
 	fragile  map[[2]string]bool            // screens and the sources they could not decode as they come
 	began    map[[2]string]begun           // by profile and film or show
 	lamps    map[string]api.Line           // what each screen's lamp shows
+	listing  map[string]string             // what each screen was last said to play (tellScreens)
 	bytesSec int64                         // how fast films came in last
 	timed    bool                          // and that was measured, not assumed
 	views    map[string]View               // what each screen could do the last time it played something
@@ -405,17 +407,43 @@ func (p *Player) whyStopped(screen, id string) *api.Stopped {
 func (p *Player) Playing(screen string) *api.Card {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	var first *session
-	for _, s := range p.sessions {
-		if s.who.Screen == screen && !s.ended && s.replied && !s.private && (first == nil || first.guest && !s.guest || first.guest == s.guest && s.began.Before(first.began)) {
-			first = s
-		}
-	}
-	if first == nil {
+	s := p.listed()[screen]
+	if s == nil {
 		return nil
 	}
-	c := p.card(first.who.Profile, first.item)
+	c := p.card(s.who.Profile, s.item)
 	return &c
+}
+
+// listed needs p.mu. It is the session that each screen is listed with: the first picture, and nothing private.
+func (p *Player) listed() map[string]*session {
+	out := map[string]*session{}
+	for _, s := range p.sessions {
+		if first := out[s.who.Screen]; !s.ended && s.replied && !s.private && (first == nil || first.guest && !s.guest || first.guest == s.guest && s.began.Before(first.began)) {
+			out[s.who.Screen] = s
+		}
+	}
+	return out
+}
+
+// tellScreens says to every screen that the list of screens is another one: somebody joined what was on or left it,
+// stopped, or went on to something else. The line says nothing of most of that. The word names nobody and nothing, so
+// a child may hear it; what each may read is in the list they ask for (docs/API.md, "changed").
+func (p *Player) tellScreens() {
+	now := map[string]string{}
+	p.mu.Lock()
+	for screen, s := range p.listed() {
+		now[screen] = s.item.key
+	}
+	same := maps.Equal(now, p.listing)
+	p.listing = now
+	p.mu.Unlock()
+	if same {
+		return
+	}
+	for _, v := range p.d.Hub.Online() {
+		p.send(v.Screen, "changed", api.Changed{What: "screens"})
+	}
 }
 
 // Watching says whether any screen here plays anything, from the line or from the house.
@@ -566,6 +594,7 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	for _, o := range goes {
 		p.finish(o, "")
 	}
+	p.tellScreens()
 	p.firstConverts(s)
 	p.noteJoined(s)
 	return p.about(s, p.answer(s)), nil, nil

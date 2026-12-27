@@ -1571,7 +1571,7 @@ type PromptOption struct {
 // event: hello    data: Hello       (first on every connection; the web app resyncs after a reconnect)
 // event: ping     data: {}          (every 20 s; silence for 45 s means the connection is dead)
 // event: line     data: Line
-// event: screens  data: []Screen    (someone came, left or plays something else)
+// event: screens  data: []Screen    (not sent: each screen may read another list, so it is "changed" with "screens")
 // event: stage    data: Stage       (this screen's session)
 // event: prompt   data: Prompt
 // event: unprompt data: Gone        (answered elsewhere, or no longer needed)

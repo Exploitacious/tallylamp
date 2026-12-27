@@ -270,6 +270,7 @@ func (p *Player) finish(s *session, why string) {
 		}
 	}
 	p.describe()
+	p.tellScreens()
 	if why == "" {
 		return
 	}

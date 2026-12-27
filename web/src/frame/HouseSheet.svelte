@@ -28,11 +28,10 @@
   $effect(() => {
     if (!open) sure = false;
   });
-  // The list of screens is read again when the sheet opens and when the line changes under it: the server does not say
-  // that a screen joined or left what was on already, and a screen listed with nothing on cannot be stopped from here.
+  // The list of screens is read again when the sheet opens. While it is open the server says when it is another one
+  // (`changed` with `screens`: a screen joined what was on, left it or plays something else).
   $effect(() => {
     if (!open) return;
-    void house.line;
     untrack(() => data.screens().expire());
   });
 

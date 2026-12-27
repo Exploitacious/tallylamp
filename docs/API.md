@@ -475,6 +475,8 @@ that gives no name, is connected as after `DELETE /api/trakt`.
 - `ping` every 20 s. After 45 s of silence the app closes the connection and opens another.
 - `line`, and every `prompt` that is still open, are sent again right after `hello`.
 - `stage` belongs to a session id. The app keeps the ones for the session it is opening and drops the rest.
+- `changed` with `what: "screens"` goes to every screen when the list of screens is another one: somebody joined what was on or left it, stopped or plays something else, or a screen was renamed or signed out. It names nobody;
+  read `GET /api/screens` again. A screen that watches privately is in no list and nothing is said of it.
 
 ## App paths
 

@@ -51,6 +51,7 @@ func (p *Player) Private(screen string, on bool) {
 			p.d.Watcher.Playing(x.who, x.key, "paused", x.percent)
 		}
 	}
+	p.tellScreens()
 	p.describe()
 }
 
