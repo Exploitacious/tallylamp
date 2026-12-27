@@ -145,7 +145,7 @@ class LocksOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("${c.title} is locked")
         types("1111")
-        Hands.sees("isn't right")
+        Hands.sees("Incorrect PIN")
         Hands.picture("lock-05-wrong")
         assertTrue("the house says how many are left: ${Hands.words}", Regex("\\d|one|two|three|four").containsMatchIn(tv.locks.wrong))
         types("2468")
@@ -207,7 +207,7 @@ class LocksOnTvTest {
         Hands.walkTo("Lock this group")
         Hands.picture("lock-09-group-menu")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("News is locked, and everything in it")
+        Hands.sees("Locked News and everything in it")
         until("its lock in the column") { desk.groups.first { it.id == "news" }.lock == "shut" }
         press(KEYCODE_DPAD_CENTER)
         until("in it") { desk.on == On.GRID && desk.group.id == "news" && desk.grid.channel?.shut == true }
@@ -332,7 +332,7 @@ class LocksOnTvTest {
         press(KEYCODE_BACK)
         until("it is gone") { tv.reminders.card == null }
         types("1111")
-        Hands.sees("isn't right")
+        Hands.sees("Incorrect PIN")
         types("2468")
         Hands.until("in", 30_000) { !tv.pages.top.gate && e.hub.boot.value?.profile?.name == "Sam" }
         Hands.picture("lock-19-after-the-pin")
@@ -364,7 +364,7 @@ class LocksOnTvTest {
         Hands.onMain { tv.open(Page.Recordings); tv.keeping.remove(listOf(tv.keeping.all!!.first { it.id == r.id })) }
         Hands.sees("This recording is locked")
         types("2468")
-        Hands.sees("deleted")
+        Hands.sees("Deleted the recording of")
         Hands.eventually("gone", 15_000) { phone { recordings() }.none { it.id == r.id } }
     }
 
