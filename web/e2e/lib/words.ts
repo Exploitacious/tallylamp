@@ -85,7 +85,7 @@ export const record = {
 export const lists = {
   moreFor: (name: string) => `More for the list ${name}`,
   rename: 'Rename',
-  renaming: 'Rename the list',
+  renaming: 'Rename list',
 };
 
 /** Settings, People, and the form for one person. The form's choices are found by their order. */
