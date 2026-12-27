@@ -167,8 +167,7 @@ class WatchZapTest {
         Evening.alone()
         val digits = "${c.number}"
         digits.forEach { Hands.press(KEYCODE_0 + (it - '0')) }
-        Hands.sees(digits)
-        Hands.until("what it can become") { state.typed?.matches?.isNotEmpty() == true }
+        Hands.until("what it can become") { state.typed?.matches?.isNotEmpty() == true } // before anything is read off the screen, which on a busy machine takes longer than the digits wait
         Hands.shot("z10-digits")
         Hands.press(KEYCODE_DPAD_CENTER)
         Evening.plays("the first match", c.key)

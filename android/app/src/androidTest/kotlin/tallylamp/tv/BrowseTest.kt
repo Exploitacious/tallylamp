@@ -148,7 +148,7 @@ class BrowseTest {
         on(shelf[1].title)
         hold()
         on("Play")
-        for (i in 0 until 5) press(KEYCODE_DPAD_DOWN)
+        Hands.walkTo("Not for me")
         ok()
         on(shelf[2].title)
         press(KEYCODE_DPAD_RIGHT) // any other key goes on as ever

@@ -136,6 +136,7 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
     val low = settings[All.Banner.edge] == Edge.BOTTOM || shows == Shows.BAR
     val still = look.move.still
     var high by remember { mutableIntStateOf(0) }
+    if (tv.sheets.any) tallylamp.tv.words.BesideTheWords()
     tallylamp.tv.words.WordsAbove(if (shows != Shows.NOTHING && free && low) high else 0)
     AnimatedVisibility(shows != Shows.NOTHING && free, Modifier.align(if (low) Alignment.BottomStart else Alignment.TopStart).onSizeChanged { high = it.height }, enter = fadeIn(tween(if (still) 0 else 100)), exit = fadeOut(tween(if (still) 0 else 200))) {
         Lies(low, settings[All.Banner.look] == BannerLook.CARD) {
