@@ -162,7 +162,8 @@ private fun TitleStage(key: String, card: Card?, page: Told?) {
             // One line about the copy that will play. Its place is kept, so that nothing moves when it is here.
             val copy = listOfNotNull(page?.line?.ifEmpty { null }, page?.speech?.ifEmpty { null }, page?.copies?.firstOrNull()?.takeIf { it.way == "changed" || it.way == "no" }?.here?.ifEmpty { null }, fetched(page)).joinToString(". ")
             Words(copy, text, look.type.small, tones.ink2, lines = 2)
-            Box(Modifier.weight(1f))
+            // From the top, at a fixed step: pushed to the foot of the stage they stood a third of a screen below a name of one line.
+            Box(Modifier.height(space.s8))
             Buttons(key, page)
             Words(page?.title?.plot.orEmpty().ifEmpty { if (page?.pending == true) if (show) "Getting episodes from your provider." else "Getting details from your provider." else "" }, inset.width(620.dp).height(with(LocalDensity.current) { look.type.body.lineHeight.toDp() } * if (show) 2 else 3), color = tones.ink2, lines = if (show) 2 else 3)
         }

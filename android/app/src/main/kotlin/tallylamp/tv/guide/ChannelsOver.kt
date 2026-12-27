@@ -93,14 +93,15 @@ fun ChannelsOver(at: ListAt, close: () -> Unit) {
     val texts = remember(measurer, look, density) { Texts(measurer) }
     val words = remember(boot?.prefs?.clock24) { room.words }
     val still = settings[All.Look.still]
-    val painter = remember(texts, settings) { ChannelsPainter(drawn, settings, density, texts, room.logos()) }
     val small = at.beside || settings[All.Banner.listForm] == ListForm.BESIDE
+    val plot = settings[All.Banner.listPlot]
+    val painter = remember(texts, settings, small) { ChannelsPainter(drawn, density, texts, room.logos(), plot && !small) }
     val move = look.move
     val comes = remember { Animatable(if (move.still) 1f else 0f) }
     LaunchedEffect(Unit) { comes.animateTo(1f, move.calm()) }
     val grouped = desk.on == On.GROUPS || desk.on == On.MENU
-    // The groups come in at the left of the channels, and the menu of the app at the left of the groups: each moves what is beside it out of the way.
-    val before = if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else space.gutterX - 8.dp
+    // The groups come in at the left of the channels and move them out of the way. The menu of the app lies over the groups.
+    val before = space.gutterX - 8.dp
     val left = if (grouped) before + GROUPS_WIDE else 0.dp
 
     Box(Modifier.fillMaxSize()) {
@@ -115,6 +116,17 @@ fun ChannelsOver(at: ListAt, close: () -> Unit) {
             }
             if (grouped) Groups(desk, texts, settings[All.Channels.counts], still, Modifier.offset(before).padding(vertical = space.gutterY - 8.dp))
             ProgramsPanel(desk, texts, words, settings, Modifier.offset(left + LIST_WIDE + space.gutterX - 16.dp).padding(vertical = space.gutterY - 8.dp))
+            // Under the smaller picture, where there is room for all of it; the programs of a channel and the groups take that place when they are there.
+            if (small && plot && !grouped && desk.on != On.PROGRAMS && !settings[All.Banner.listPrograms]) {
+                val heads = remember(texts, words) { HeadPainter(drawn, density, words, texts) }
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(top = space.gutterY + WINDOW_WIDE * 9 / 16 + space.s16, end = space.gutterX).width(WINDOW_WIDE).fillMaxHeight().graphicsLayer()
+                        .drawn(desk.head, { heads.says(desk) }) {
+                            with(heads) { paint(desk) }
+                            texts.owes
+                        },
+                )
+            }
         }
         Aside(desk)
     }

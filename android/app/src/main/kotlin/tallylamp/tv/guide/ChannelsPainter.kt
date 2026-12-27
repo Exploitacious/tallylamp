@@ -12,20 +12,18 @@ import androidx.compose.ui.unit.dp
 import tallylamp.core.guide.Cell
 import tallylamp.core.guide.CellKind
 import tallylamp.core.guide.GuideRowBox
-import tallylamp.core.settings.All
-import tallylamp.core.settings.Settings
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.look.Look
 
 /** The channel list over the picture: the group on top, and for every channel its number, its plate, its name and what is on now with how much of that is over. */
-class ChannelsPainter(look: Look, private val s: Settings, density: Density, private val texts: Texts, logos: Logos) : Density by density {
+class ChannelsPainter(look: Look, density: Density, private val texts: Texts, logos: Logos, /** Three or four lines about what is on stand under the list. */ plot: Boolean) : Density by density {
     private val tones = look.tones
     private val head = Texts.Kind(look.type.head)
     private val small = Texts.Kind(look.type.small)
     private val name = Texts.Kind(look.type.label)
     private val on = Texts.Kind(look.type.small)
     private val number = Texts.Kind(look.type.cell.copy(textAlign = TextAlign.End))
-    private val plot = Texts.Kind(look.type.small, 5)
+    private val story = Texts.Kind(look.type.small, 5)
     private val round = CornerRadius(look.space.control.toPx())
     private val rowHeight = 56.dp.toPx()
     private val top = 48.dp.toPx()
@@ -35,7 +33,7 @@ class ChannelsPainter(look: Look, private val s: Settings, density: Density, pri
     private val archive = Glyph(Icon.CLOCK, 12.dp.toPx())
     private val lock = Glyph(Icon.LOCK, 11.dp.toPx())
     private val plates = Plates(look, texts, logos, this, 52.dp, 5.dp)
-    private val about = if (s[All.Banner.listPlot]) 96.dp.toPx() else 0f
+    private val about = if (plot) 96.dp.toPx() else 0f
     private val cell = Cell()
 
     // Words that are put together, made once for each channel and each group.
@@ -68,7 +66,7 @@ class ChannelsPainter(look: Look, private val s: Settings, density: Density, pri
         if (about > 0f) {
             val d = desk.detailHere()?.desc.orEmpty()
             val p = grid.here.program
-            if (p != null && d.isNotEmpty()) words(texts.get(p, plot, d, (size.width - 4 * edge).toInt()), 2 * edge, size.height - about, about - edge, tones.overInk2)
+            if (p != null && d.isNotEmpty()) words(texts.get(p, story, d, (size.width - 4 * edge).toInt()), 2 * edge, size.height - about, about - edge, tones.overInk2)
         }
         return more || fast || texts.owes
     }

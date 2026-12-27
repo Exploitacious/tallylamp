@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app a canceled reminder can be taken back with Undo and a set one says so beside its button; the guide shows only as many rows as two lines of large words fit; the menu at the side lies over the guide's groups instead of squeezing
+  it; beside a smaller picture what is on stands under the picture; and the buttons of a title stand under its facts.
 - The guide, Home, Movies, Shows, a title's page, search, the watchlist, history, games and the changes of channels and groups in the TV app speak plain US English: your server and streaming in place of the house and the line, versions and channel
   feeds in place of copies, Watchlist in place of My list, and menus that say what a press does (Cancel reminder, Reset start screen to Home, Try channel).
 - The TV app has locks: a channel, a group or many of them are locked from their menus and in Settings, and ask for a grown-up's PIN, on one pad for everything. After it the same request goes out again by itself, so one press leads to the picture. For the arrows a locked channel

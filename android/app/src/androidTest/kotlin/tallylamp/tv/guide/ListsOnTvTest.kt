@@ -176,6 +176,8 @@ class ListsOnTvTest {
         e.hold(KEYCODE_DPAD_LEFT)
         list()
         Hands.picture("list-08-beside").let { assertTrue("the picture is there, smaller", Hands.colors(it, 0.5, 0.1, 0.94, 0.5) > 25) }
+        // What is on stands under the picture, with its name and its time, and not alone under the channels.
+        Hands.onMain { "${desk.group.name}. ${desk.grid.channel!!.name}" }.let { Hands.sees(it) }
         press(KEYCODE_BACK)
         gone()
     }

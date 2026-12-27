@@ -134,7 +134,7 @@ private fun Guide(desk: GuideDesk) {
         // The groups come in at the left of the channels, as they do over the picture: whoever goes through the groups looks for a channel by its name. The hours give the room.
         val aside = desk.on == On.GROUPS || desk.on == On.MENU
         SideEffect { desk.narrows(aside) }
-        val groupsAt = if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else left - 4.dp
+        val groupsAt = left - 4.dp
         val gridAt = if (aside) groupsAt + GROUPS_WIDE + 6.dp else left
         Box(
             Modifier.fillMaxSize().padding(start = gridAt, end = space.gutterX, top = gridTop, bottom = space.gutterY).graphicsLayer().drawn(desk.cells, { gridSays(desk) }) { millis ->
@@ -199,13 +199,17 @@ internal fun Groups(desk: GuideDesk, texts: Texts, counts: Boolean, still: Boole
     )
 }
 
-/** The menu of the app beside the groups, and Undo at the foot of the page: these two have focus as everywhere, and give the keys back to the grid. */
+/**
+ * The menu of the app over the groups, and Undo at the foot of the page: these two have focus as everywhere, and give the keys back to the grid. The menu lies over what is there on a shade, and moves
+ * nothing aside: with the groups and the menu both beside it the grid had room for three letters of a name.
+ */
 @Composable
 internal fun BoxScope.Aside(desk: GuideDesk) {
     val memory = LocalFocusMemory.current
     val notices = desk.tv.notices
     val focus = LocalFocusManager.current
     if (desk.on == On.MENU) {
+        Box(Modifier.fillMaxSize().background(look.tones.veil))
         Box(Modifier.fillMaxHeight().onPreviewKeyEvent { e ->
             if (e.key != Key.DirectionRight) return@onPreviewKeyEvent false
             if (e.type == KeyEventType.KeyDown) desk.fromMenu()
