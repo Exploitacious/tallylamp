@@ -95,6 +95,38 @@ test('every route and every page of Settings has an address the robot opens', ()
   expect(shelves.length).toBeGreaterThan(5);
 });
 
+// A robot that sees nothing passes everything: each thing it looks for, put on a page of its own.
+test('the robot sees what it is looking for', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 400, height: 600 } });
+  const page = await context.newPage();
+  const watch = new Watch(page, 400);
+  const at = 'position:absolute;width:100px;height:40px';
+  await page.route('http://walk.test/**', (route) =>
+    route.request().url().endsWith('/api/no')
+      ? route.fulfill({ status: 500, json: { error: { code: 'no', message: 'Nobody ever says this.' } } })
+      : route.fulfill({
+          contentType: 'text/html',
+          body: `<main>
+            <div style="width:60px;overflow:hidden;white-space:nowrap">A sentence that is cut off at the side</div>
+            <p style="font-size:9px">Small words</p>
+            <button style="${at};left:0;top:200px">One</button>
+            <button style="${at};left:50px;top:220px">Two</button>
+            <button style="width:40px;height:40px"></button>
+            <div style="width:900px;height:4px"></div>
+            <script>fetch('/api/no'); setTimeout(() => missing.thing)</script>
+          </main>`,
+        }),
+  );
+  await page.goto('http://walk.test/');
+  await watch.settle();
+  await watch.errors();
+  await watch.layout();
+  await watch.names();
+  const kinds = [...new Set([...watch.problems].map((p) => p.split(':')[0]))].sort();
+  expect(kinds).toEqual(['cut', 'error', 'over', 'small', 'unnamed', 'unsaid', 'wide']);
+  await context.close();
+});
+
 /** Opens one page and looks at all of it, a window at a time. */
 async function look(screen: Screen, url: string) {
   const { page, watch } = screen;
