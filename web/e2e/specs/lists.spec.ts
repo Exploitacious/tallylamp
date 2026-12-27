@@ -36,8 +36,8 @@ test('a program is saved for later, played from the list, taken off and brought 
     .getByRole('button')
     .first()
     .click();
-  await app.sheet.getByRole('button', { name: 'Save for later' }).click();
-  await expect(app.sheet.getByRole('button', { name: 'Saved for later' })).toBeVisible();
+  await app.sheet.getByRole('button', { name: 'Add to watchlist' }).click();
+  await expect(app.sheet.getByRole('button', { name: 'Remove from watchlist' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // One that has been on, found by the search in its own group.
@@ -46,8 +46,8 @@ test('a program is saved for later, played from the list, taken off and brought 
   await expect(already).toBeVisible({ timeout: 30_000 });
   const found = already.locator('.row').first();
   await found.hover();
-  await found.getByRole('button', { name: 'Save for later' }).click();
-  await expect(found.getByRole('button', { name: 'Take off the watchlist' })).toBeVisible();
+  await found.getByRole('button', { name: 'Add to watchlist' }).click();
+  await expect(found.getByRole('button', { name: 'Remove from watchlist' })).toBeVisible();
 
   await app.nav('Library').click();
   await tab(app, /^Watchlist/).click();
@@ -146,7 +146,7 @@ test('on a phone the history still offers to watch a program again', async ({ ap
     true,
   );
   const days = page.locator('.days');
-  await expect(days.getByRole('button', { name: 'Watch it again' }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(days.getByRole('button', { name: 'Watch again' }).first()).toBeVisible({ timeout: 30_000 });
   await expect(days.locator('.tools').first()).toHaveCSS('opacity', '1'); // a transparent button counts as visible
   await page.screenshot({ path: '/tmp/claude-lists-e2e/history-phone.png', fullPage: true });
 });
@@ -155,14 +155,14 @@ test('a time is recorded every day, and a single recording is given days', async
   const { page } = app;
   await app.nav('Library').click();
   await tab(app, /^Recordings/).click();
-  await page.getByRole('button', { name: 'Record a time' }).first().click();
+  await page.getByRole('button', { name: 'Schedule a recording' }).first().click();
   await app.sheet.getByPlaceholder('Search channels').fill(nightly.name);
   await app.sheet.getByRole('button', { name: nightly.name, exact: true }).click();
   const soon = new Date(Date.now() + 2 * 3600_000).toTimeString().slice(0, 5);
   await app.sheet.getByLabel('From', { exact: true }).fill(soon);
   await expect(app.sheet.getByText(/every day from .* to .* on Marigold/)).toBeVisible();
   await page.screenshot({ path: '/tmp/claude-lists-e2e/by-the-clock-form.png' });
-  await app.choose('Record it');
+  await app.choose('Schedule recording');
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${nightly.name} at`) })).toBeVisible();
   await expect(page.getByText(/from .* to .* on Marigold/).first()).toBeVisible();
   await page.screenshot({ path: '/tmp/claude-lists-e2e/by-the-clock.png', fullPage: true });

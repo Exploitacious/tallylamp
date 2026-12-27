@@ -37,7 +37,7 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
   // A group for everybody, filled by choosing several.
   await app.page.goto(`${app.url}/settings/channels?at=groups-own`);
   await app.page.getByLabel('New group').fill('Mornings');
-  await app.page.getByRole('button', { name: 'Make it' }).click();
+  await app.page.getByRole('button', { name: 'Create list' }).click();
   await expect(app.says(/Mornings is there for everybody/)).toBeVisible();
   await app.page.getByRole('tab', { name: 'Channels', exact: true }).click();
   const filter = app.page.getByLabel('Filter');
@@ -120,9 +120,9 @@ test('the PIN on a shared screen lets through what was pressed', async ({ app })
     await app.page.keyboard.press('Enter');
   };
   // Done at once: the server refuses it, says what the PIN is for, and lets it through.
-  await press(0, 'Record it whoever is watching');
+  await press(0, 'Record even if someone is watching');
   await pin();
-  await expect(app.says(/It takes the line when it starts/)).toBeVisible();
+  await expect(app.says(/Other streams stop when it starts/)).toBeVisible();
   await expect(app.page.getByText('Night Watch').first()).toBeVisible();
   await expect(app.page.getByText('Late Watch')).toHaveCount(0); // the PIN was for the other one
   // Done when the chance to undo has passed: the pad comes at the press, and never after it.
