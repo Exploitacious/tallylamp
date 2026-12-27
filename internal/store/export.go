@@ -22,7 +22,8 @@ var exported = []string{
 	"profiles", "prefs", "favorites", "watchlist", "taste", "progress", "seen", "history",
 	"lists", "list_items", "hidden", "follows", "reminders", "series_rules", "recordings",
 	"aliases", "regroups", "device_names", "settings", "tracks", "places", "picked", "guides", "guide_choices", "screen_config",
-	"channel_edits", "group_edits", "house_groups", "house_group_items", "pictures", "scope_sorts", "scope_items", "screen_locks",
+	"channel_edits", "group_edits", "house_groups", "house_group_items", "pictures", "scope_sorts", "scope_items", "screen_locks", "saved_programs",
+	"subtitles",
 }
 
 // PushKeySetting is the setting with the key that signs this house's push messages.
@@ -31,14 +32,15 @@ const PushKeySetting = "push-key"
 // GroupsSetting is the setting with how the house orders and names its groups.
 const GroupsSetting = "groups"
 
-// secretSettings are the settings that hold a secret: the engine's login and the push key.
-var secretSettings = []string{sourceSetting, PushKeySetting}
+// secretSettings are the settings that hold a secret: the engine's login, the push key, and the
+// house's keys and logins at the services it uses (services.go).
+var secretSettings = []string{sourceSetting, PushKeySetting, SubtitleServiceSetting, TraktSetting}
 
 // late are tables that came after the first export files. A file that says nothing about one
 // leaves what is there: an old file must not take the screens' settings away, or the names and
 // locks the house gave its channels.
 var late = map[string]bool{"screen_config": true, "channel_edits": true, "group_edits": true, "house_groups": true, "house_group_items": true,
-	"pictures": true, "scope_sorts": true, "scope_items": true, "screen_locks": true}
+	"pictures": true, "scope_sorts": true, "scope_items": true, "screen_locks": true, "saved_programs": true, "subtitles": true}
 
 // lateSettings are settings that came after the first export files. They are left alone in the same way.
 var lateSettings = []string{GroupsSetting}
@@ -355,6 +357,8 @@ func (s *Store) Trim(ctx context.Context) error {
 		{"DELETE FROM history WHERE at < ?", now.AddDate(-1, 0, 0)},
 		{"DELETE FROM titles WHERE fetched < ?", now.AddDate(0, 0, -180)}, // what a film is about does not change
 		{"DELETE FROM reminders WHERE start < ?", now.AddDate(0, 0, -1)},
+		{"DELETE FROM list_trash WHERE at < ?", now.Add(-trashKept)},
+		{"DELETE FROM screen_logs WHERE at < ?", now.Add(-screenLogKept)},
 		{"DELETE FROM devices WHERE last_seen < ?", now.AddDate(-1, 0, 0)},
 	} {
 		if _, err := s.exec(ctx, t.q, t.before.Unix()); err != nil {

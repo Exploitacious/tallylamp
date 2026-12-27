@@ -4,6 +4,34 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- What a screen watched privately is not named afterwards in the house log or the list of what can stand beside, also after a reconnect; the sheet about it says no kind.
+- A child's address for another app holds nothing from a channel's grown-up hours, and a recording that is hidden from a child is not played to them by its number.
+- A film another app reads over one request neither stalls nor loses its address while it is read, and a channel a PIN opened stays open there when the PIN's time is over.
+- After going on into the next stretch of the archive the picture is the screen's own again, changing the small picture leaves the big one alone, and nothing that has not been on is offered as next.
+- "Goes on" is now "Deleted on" (recordings) and "Leaves the list" (saved programs), the search calls what has been on "Earlier" and says when it ended, and History on a phone keeps "Watch it again".
+- A screen can have up to four pictures at once: a recording or a movie that is in the house, an earlier hour of a channel, or a channel somebody else has on, beside what plays. Only one of them brings anything in, and a second picture never takes the line from anybody; what would need it says so. The player has a second picture in a corner.
+- Watching privately, for one press or until it is turned off on that screen: no place, history, last channel or picks, nothing told to Trakt and no subtitles looked for by themselves, and others read only that something is on. Not for kids.
+- Another app on the box, such as VLC, can be given an address to play: complete, without a sign-in, alive while it is fetched.
+- "Still watching?" can be asked after 15 or 30 minutes too, and is asked once for a screen.
+- Catch-up goes on by itself into the next stretch, up to live, and back into the one before.
+- A child gets no recording that is rated above them: the age a recording keeps did not count where recordings were listed or played. One made by the clock takes the age of the strictest program the guide lists in its hour.
+- A screen hears once when the disk is so full that live TV can't be wound back as far as usual; Settings says it with the storage.
+- A program can be saved for later on the watchlist, from its sheet in the guide or from the search. The list says whether it is on, to come, recorded, or for how long the archive still has it, and a program that nothing can play any more
+  leaves by itself after a week. A whole kind of the list can be emptied at once, with Undo (`PUT /api/watchlist/{channel}@{start}`, `DELETE /api/watchlist?kind=`).
+- The history can leave out what can no longer be played, as a choice of each person, and offers to watch again what a channel showed where the archive or a recording still has it.
+- Single recordings can go by themselves after a number of days, chosen for one or for the house; never unless somebody chooses it, never an episode of a series, one marked to keep or one somebody is in the middle of. The days count from the choice
+  at the earliest, and the list says when each goes.
+- A time can be recorded again and again: a channel, nights, a start and a length, whatever is on then (`SeriesRule.minutes`).
+- The app on a screen can leave its log with the house. Addresses and logins are taken out as it arrives; grown-ups read, download and delete it under Screens. It is sent nowhere.
+- Settings say how many connections the subscription allows, by the provider's own login.
+- The search has a group of what has been on and can still be played, and lists all channels, movies or shows that match, a page at a time.
+- A reminder keeps its own key when a channel's key changes: two reminders on one channel could become one when the lists were read.
+- A recording that is in the history has its name there.
+- Subtitles of the house: a film or an episode takes a .srt, .vtt, .ass or .ssa file in any common encoding, from a phone or a computer (a TV names the page to open there), and every screen offers it like the ones
+  that came with it, at a timing somebody can set. With the house's own OpenSubtitles key they are searched from the title or the player and fetched once; "Fetch in my language when there is none" is off until a grown-up
+  turns it on.
+- Trakt: each grown-up can connect their own account by a code. Films and episodes they finish are added there, never twice and also after Trakt was away; what they watched elsewhere is ticked here without ever
+  unticking, and their watchlist can come in. Never channels, games, titles for adults or anything of a child's profile.
 - A household can change its channels: another name (emoji too), a number of its own, another channel's logo, a picture from an address or none, and listings moved by minutes. Everything is laid over what the provider lists, by the
   channel and not by its place, so it holds through every new list and is one press from the original. Where the provider makes one channel of two, what was changed about either stays. A number that another channel had says what became of that one, also where the provider has one number twice. A change that is refused has changed nothing. `PUT /api/channels/{key}` takes any part of it, `POST /api/channels/edit` does it for
   many at once, and Settings has a page for it.

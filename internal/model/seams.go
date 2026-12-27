@@ -227,6 +227,10 @@ type Claim struct {
 	Pressed   time.Time      // when somebody asked for this; zero when nobody did just now, as when a film needs the rest of itself
 	Recording *LineRecording // a recording says what it records and until when; Title is then the channel
 	Reason    string         // the sentence for whoever has to stop, "Sam switched to CNN. Your place is saved."
+	// Beside: it is for a picture that stands beside others of the same screen (internal/line/beside.go). It
+	// takes the line from nobody, but for Instead, the grant of a picture of that screen that it takes the place of.
+	Beside  bool
+	Instead string
 }
 
 // Grant is permission to hold one upstream connection. Revoked is closed when
@@ -264,6 +268,7 @@ type LineUse struct {
 	Until    time.Time // expected release: film fetch or recording end; zero = open-ended
 	External *ExternalUse
 	Glance   bool // as in Claim
+	Private  bool // everybody on it watches privately: others read that something is on, not what
 }
 
 // First is a screen on it that always comes first, nil when there is none.

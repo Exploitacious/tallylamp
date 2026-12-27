@@ -68,7 +68,7 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		b.Profiles = append(b.Profiles, apiProfile(p))
 	}
 	d := who.Screen
-	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, This: true, Online: s.hub.Online(d.ID)}
+	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, Private: d.Private, This: true, Online: s.hub.Online(d.ID)}
 	if s.parts.Catalog != nil {
 		b.Catalog = s.parts.Catalog.Status()
 	}
@@ -519,6 +519,9 @@ func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, who Who) 
 
 // ---- preferences ----
 
+// StillMinutesSay refuses a time under an hour that is not one of the two there are.
+const StillMinutesSay = "\"Still watching?\" can also be asked after 15 or 30 minutes."
+
 // ReadPrefs is a profile's preferences over the household's and the usual ones.
 func ReadPrefs(ctx context.Context, st *store.Store, profile string) (Prefs, error) {
 	var house House
@@ -570,6 +573,8 @@ func checkPrefs(p Prefs) error {
 		return badRequest("Skip back takes 5 to 120 seconds and skip ahead 5 to 600.")
 	case p.StillHours < 0 || p.StillHours > MaxStillHours:
 		return badRequest("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
+	case p.StillMinutes != 0 && p.StillMinutes != 15 && p.StillMinutes != 30:
+		return badRequest(StillMinutesSay)
 	case !slices.Contains([]string{"", "ours", "name", "provider", "hand"}, p.GroupsBy):
 		return badRequest("Groups come in our order, by name, as the provider has them, or in yours.")
 	case len(p.Groups) > maxKeys || slices.ContainsFunc(p.Groups, func(g string) bool { return g == "" || len(g) > 300 }):
@@ -600,6 +605,10 @@ func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error
 	had.Groups = slices.Clone(p.Groups)
 	if err := ReadJSON(w, r, &p); err != nil {
 		return err
+	}
+	// Somebody who chose hours, on an app that knows only those, is not asked after minutes they chose before.
+	if p.StillHours != had.StillHours && p.StillMinutes == had.StillMinutes {
+		p.StillMinutes = 0
 	}
 	if err := checkPrefs(p); err != nil {
 		return err

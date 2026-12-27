@@ -227,6 +227,15 @@ func Suits(r Reach, p *model.Program) bool {
 	return r > Kids || !lateToon(p.Title) && !lateBlock(p.Title) && !lateBlock(p.Sub)
 }
 
+// FromAge is from what age a program is, as Suits sees it: also one that only its name says is not for children. It is for what
+// keeps an age and not the program, like a recording of an hour.
+func FromAge(p *model.Program) int {
+	if !Suits(Kids, p) {
+		return max(p.Age, limits[Kids])
+	}
+	return p.Age
+}
+
 func lateBlock(name string) bool {
 	n := strings.ToLower(name)
 	return strings.Contains(n, "adult swim") || strings.Contains(n, "toonami") || strings.HasPrefix(n, "[as]")

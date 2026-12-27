@@ -20,8 +20,9 @@ func (s *Server) libraryRoutes() {
 	s.Handle("PUT /api/favorites", s.orderFavorites)
 	s.Handle("PUT /api/favorites/{key...}", s.save("favorites", s.st.AddFavorite, "c:"))
 	s.Handle("DELETE /api/favorites/{key...}", s.unsave("favorites", s.st.RemoveFavorite))
-	s.Handle("PUT /api/watchlist/{key...}", s.save("watchlist", s.st.AddWatch, "m:", "s:"))
-	s.Handle("DELETE /api/watchlist/{key...}", s.unsave("watchlist", s.st.RemoveWatch))
+	s.Handle("PUT /api/watchlist/{key...}", s.putListed)
+	s.Handle("DELETE /api/watchlist/{key...}", s.removeListed)
+	s.myListRoutes()
 	s.Handle("PUT /api/hidden", s.hideMany)
 	s.Handle("PUT /api/hidden/{key...}", s.save("hidden", s.st.Hide, hideable...))
 	s.Handle("DELETE /api/hidden/{key...}", s.unsave("hidden", s.st.Unhide))
@@ -463,20 +464,13 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, who Who) error 
 			return badRequest("before is a time in seconds.")
 		}
 	}
-	rows, more, err := s.st.History(r.Context(), who.Profile.ID, before, historyPage)
+	only, err := s.playableOnly(r, who.Profile.ID)
 	if err != nil {
 		return err
 	}
-	out := History{Items: []HistoryItem{}, More: more}
-	for _, row := range rows {
-		if !s.allowed(who, row.Key) {
-			continue
-		}
-		card := s.card(who, row.Key, row.Snap)
-		if card.Play == nil {
-			card.Play = &Target{Key: row.Key}
-		}
-		out.Items = append(out.Items, HistoryItem{ID: row.ID, At: row.At, Secs: row.Secs, Card: card, Where: row.Place})
+	out, err := s.historyFrom(r.Context(), who, before, only)
+	if err != nil {
+		return err
 	}
 	return WriteJSON(w, r, http.StatusOK, out)
 }

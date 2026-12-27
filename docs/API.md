@@ -5,6 +5,10 @@
 > a grown-up's PIN before where the screen asks for one at its settings (below, "Locks and the PIN"); T needs the key of another
 > program as `Authorization: Bearer lamp_...` and takes nothing else ([INTEGRATIONS.md](INTEGRATIONS.md)).
 
+**An app that is no browser** (the TV app, a script with the household password) has to do what a browser does by itself. Keep the cookie that sign-in sets and send it with every request. Call the server by a name it answers to: an address of the
+house's own network, a name without a dot or ending in `.local`, `.lan`, `.home.arpa`, `.internal` or `.localhost`, or one of `TALLYLAMP_HOSTS` and `TALLYLAMP_PUBLIC_URL`, else 421 `unknown_host`. And on **every request that is not a GET**, sign-in
+included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-Site: same-origin` counts too), else 403 `cross_origin`, "That request came from another site, so it was refused."; with a body, `Content-Type: application/json`, else 415.
+
 | Method and path | Body or query | Answer |
 |---|---|---|
 | GET `/api/boot` | with=home; start=1 from an app that has just begun | Boot |
@@ -47,13 +51,28 @@
 | PUT, DELETE `/api/titles/{key}/copy` P | CopyChoice | 204; the copy this person wants, or ours again |
 | POST `/api/titles/{key}/fetch` P | {source?} | FilmStatus (bring it into the house; the key may be an episode) |
 | DELETE `/api/titles/{key}/fetch` P | | 204 (stop bringing it in; what is here stays until the room is needed) |
-| GET `/api/search` P | q, all | Results |
+| GET `/api/search` P | q, all; kind, offset, limit | Results; with `kind` one group of everything that matches, a page of it |
+| GET `/api/titles/{key}/subtitles` P | (a film or an episode) | Subtitles: those the house keeps for it |
+| POST `/api/titles/{key}/subtitles` A | SubtitleUpload, 7 MB at most | 201 Subtitle; 422 `no_subtitles`, 413 `too_big`, 409 `subtitles_full` |
+| GET `/api/titles/{key}/subtitles/find` A | lang (two letters or `all`; the person's without), source (the copy that plays) | SubtitleOffers from OpenSubtitles; 409 `not_set_up`; see "Subtitles the house keeps" |
+| POST `/api/titles/{key}/subtitles/find` A | SubtitleFetch | 201 Subtitle (200 when it is here already); 409 `search_again`, 429 `quota` |
+| GET `/api/subtitles/{id}/text` P | | WebVTT, moved by its timing |
+| PUT, DELETE `/api/subtitles/{id}` A | SubtitleEdit | Subtitle; 204 |
+| GET `/api/services` S | | Services: OpenSubtitles and Trakt, without any secret |
+| PUT, DELETE `/api/services/opensubtitles` S | SubtitleServiceEdit | Services; a new key or login is tried at once and `problem` says what the service said |
+| PUT, DELETE `/api/services/trakt` S | TraktHouseEdit | Services; another client ID, or DELETE, signs everybody out |
+| GET `/api/trakt` A | | Trakt: the account of whoever is on the screen |
+| PUT `/api/trakt` A; DELETE `/api/trakt` A | TraktEdit | Trakt; TraktGone: the token is taken back, both sides stay as they are |
+| POST `/api/trakt/connect` A; DELETE `/api/trakt/connect` A | | Trakt with `code` to type at `code.url`; DELETE stops waiting |
+| POST `/api/trakt/sync` A | | 202; tells and asks at once; 409 `not_connected` without an account |
 | GET `/api/library` P | | Library |
-| GET `/api/history` P | before | History |
+| GET `/api/history` P | before, playable | History |
 | DELETE `/api/history[/{id}]` P | | 204 |
 | PUT, DELETE `/api/favorites/{key}` P | | 204 |
 | PUT `/api/favorites` P | {keys} (order) | 204 |
-| PUT, DELETE `/api/watchlist/{key}` P | | 204 |
+| PUT, DELETE `/api/watchlist/{key}` P | a film, a show, or a program as `{channel}@{start}` | 204 |
+| DELETE `/api/watchlist` P | kind=films, shows, programs or all | WatchlistEmptied |
+| POST `/api/watchlist/restore` P | kind | WatchlistEmptied: what was last emptied of that kind is back, for a day |
 | GET `/api/taste` P | | Taste: what the picks go by |
 | PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it |
 | DELETE `/api/taste` P | | 204; forgets everything they said |
@@ -73,6 +92,7 @@
 | PUT `/api/hidden` P | HideRequest | 204; many at once, 20,000 at most |
 | PUT, DELETE `/api/hidden/{key}` P | channel, `group:<name>`, `scope:<id>` (a list that is there by itself), `films:<genre>`, `shows:<genre>` or `films:c-<collection>` | 204 |
 | GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording |
+| PUT `/api/recordings/{id}/goes` A | GoesRequest | Recording; 409 `series_governs` for days on an episode of a series |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
 | POST `/api/recordings/{id}/stop` A | | Recording: it ends now, by the server's clock, and `secs` says how much is kept; `missed` with none means nothing had come in and nothing is left |
 | GET `/api/series` P | | []Series |
@@ -86,6 +106,8 @@
 | POST `/api/play/{id}/seek` P | {start} live moment outside the current window | Session; what a PIN opened goes on, also when its time is over |
 | DELETE `/api/play/{id}` P | also accepts POST with `?end=1` for sendBeacon | 204 |
 | GET `/api/line` P | | Line. With no screen open the engine is asked first, for up to 2 s, when the last look is older than 6 s |
+| GET `/api/play/{id}/beside` P | | Beside: what can stand next to what plays on this screen, in rows of cards, or `full` with why nothing more can |
+| PUT `/api/private` A | {on} this screen watches privately until it is turned off | 204; 403 `kid_screen` |
 | POST `/api/line/stop` A | {holder} the Line's holder id | 204, or 409 when it changed |
 | POST `/api/line/back` P | {holder} | LineBack: what was taken from the TV goes back to it. Whoever is watching, and adults |
 | GET `/api/line/log` S | before | LineLog, the last 30 days |
@@ -99,6 +121,9 @@
 | GET `/api/screens/{id}/config` | | ScreenConfig: what the app on that screen keeps for it. A screen its own, a grown-up any (403 `other_screen`) |
 | PUT `/api/screens/{id}/config` | ScreenConfigWrite | ScreenConfig; 409 `changed` when somebody else wrote since that `rev`, 413 `too_big` over 64 KB |
 | DELETE `/api/screens/{id}/config` | | 204; forgets them, as for a screen that is gone for good |
+| POST `/api/screens/{id}/logs` | ScreenLogRequest | 201 ScreenLog; a screen its own only (403 `other_screen`), 413 `too_big` over 2 MB |
+| GET `/api/logs` S | | []ScreenLog; also where locked things are shut it asks for the PIN |
+| GET `/api/logs/{id}` S; DELETE `/api/logs/{id}` S | | the text, as a download; 204 |
 | GET, PUT `/api/house` S | House; a field left out stays as it is | House |
 | POST `/api/house/refresh` S | | 202 |
 | POST `/api/house/password` S | PasswordChange | PasswordChanged; `signOut` ends every other screen's sign-in and takes all keys back; 401 `bad_password`, and a wait after five wrong ones |
@@ -263,6 +288,8 @@ Browsing, in detail:
 - `CopyLine.labelled` is set when the name of a copy promises another language than the one that is spoken in it; `lang` is what is spoken.
 - `House.source.files` says where the details of files come from: `provider`, `refused`, `silent` or `unasked` (the provider's own login is set, and this is what the last answers to it were), `one` (one copy of a movie), `key` (the same, the engine's key is missing) or `engine`.
 - `/api/titles/{key}` answers at once. With `pending` the engine has been asked, and the `title` event says when to ask again, also when it told nothing.
+- `/api/search?kind=channels`, `films` or `shows` with `offset` and `limit` (60 when left out, 200 at most) answers one group of that id with every hit, in the order the search has them; `total` counts them all. `q` and `all` as before.
+- The group `past` ("Earlier") holds programs that have been on and can still be played: from a channel's archive or the disk (`card.play` has `start` and `stop`), and first of all recordings whose name fits (`kind` "recording"). It has no pages, 12 cards at most.
 - `/api/search`: the group with the best answer comes first. `people` holds the titles of the best matching person, not people.
 - A `Card.progress` is there only when there is a place to go on from; the app does not judge it again.
 - `DELETE /api/progress/{key}` on an episode also stops offering the show's next one until more of it is watched.
@@ -276,6 +303,7 @@ Browsing, in detail:
 - `House.expires` (read only) is when the subscription ends, by the provider's own account: with `TALLYLAMP_PROVIDER_USERNAME` behind Dispatcharr,
   whose own logins say "90 days from now", or a panel's own login otherwise. Left out while nothing is said. Grown-ups get a `notice` two weeks and again
   three days before it, once on each of their screens, and once on closed ones that are told things (`/api/push`).
+- `House.connections` (read only) is how many connections the provider's own login says the subscription allows, known where `expires` is. Dispatcharr's answer for its own logins is made up, so without the provider's login it is left out.
 - `House.ear` (read only) says in a sentence why the server cannot listen at night to films whose files name no language; empty when it can. What it found is in a copy's `facts.ear`: `heard` (a language), `sure`
   (often enough to count: twice for a language of the household, at three of four places for another), `shown` (subtitles burned into the picture), `text` (other words there).
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.
@@ -333,6 +361,26 @@ Locks and the PIN, in detail:
   would open them another way: taking a lock off, a new PIN, another trust for a screen, a grown-up more or a child made one, what a child sees, taking a person away, other countries, export and import. A lock can only be set while some grown-up has a PIN, and the last PIN cannot go while something is locked.
 - Locking a channel that a shared screen is showing stops it there within a few seconds.
 
+My list, history and recordings, in detail:
+
+- **A program on the list.** `PUT /api/watchlist/{channel}@{start}` with the channel's key and the program's start, as `Card.starts` and `ProgramDetail.program.s` have them; no body. 404 when the guide has no such program (or not for this
+  person), 403 `locked` with the channel's key, 409 `over` when it was on and nothing can play it, 409 `list_full` at 500. `DELETE` takes it off. `ProgramDetail.saved` and `savable` say which of the two buttons to
+  show, `Card.listed` marks a saved program in search and elsewhere, and `GET /api/library` has them all as `programs` (SavedProgram), beside `watchlist`, which stays films and shows. `state` is worked out at every
+  reading; `card.play` is what to send to `POST /api/play`. One that nothing can play leaves the list after seven days (`goes` says when). A `changed` event with `what: "watchlist"` says to read again.
+- **Emptying.** `DELETE /api/watchlist?kind=` is one press for a whole kind. For the Undo, `POST /api/watchlist/restore?kind=` with the same word puts back what that press took, for a day; a second emptying of the
+  same kind replaces what can be put back, and an emptying that found nothing does not.
+- **History without what is gone.** `playable=1` (or `Prefs.historyPlayable`) leaves out entries with nothing to play: a channel's sitting stays when a recording holds the program that was on in its middle, or the
+  channel's archive or what is on the disk still reaches it; a film or show stays while the lists have it or it is in the house; a game on its day, then as its channel; a recording while it is here. Pages stay
+  full. Every entry that can be had again says so: `then` is the program a channel showed, `replay` plays it (without it, `card.play` is what it was before: the channel live).
+- **Single recordings can go by themselves.** `House.recordDays` for all of them (0, the default: never), `PUT /api/recordings/{id}/goes` `{days}` for one (0 as the house, -1 never). The days count from the end of
+  the recording, or from the choice when that was later, so nothing goes the moment somebody chooses. Never: an episode of a series (its `keep` rules), one marked to keep, one somebody is in the middle of (for as
+  long as it is in Continue watching), one on a screen, and nothing within a day of being watched to its end. `Recording.goes` says when ("Deleted on January 9"), `goAfter` what was chosen for this one. When it
+  cannot be told who has seen what, nothing is deleted.
+
+A screen's log (`/api/screens/{id}/logs`): the app sends what it wrote down about itself, with its own screen id from `Boot.screen.id`. The server takes addresses, host names, mail and network addresses, logins,
+`Authorization` and cookie lines, media and stream paths and long tokens out before storing it, and the engine's and provider's own logins by their value. It keeps the last 256 KB of each log, four logs a screen,
+for 30 days; they are in no export and are sent nowhere. The server cannot know what a line of a log names, so an app writes nothing into its log about what it plays privately.
+
 Series, in detail. A series is a wish for a show on a channel; the matching is `internal/keep/choose.go`, whose tests are the list of cases.
 
 - **When.** `nights` are evenings, and an evening ends at five in the morning, by the household's clock and across its changes: 12:15 AM on Tuesday is
@@ -347,6 +395,9 @@ Series, in detail. A series is a wish for a show on a channel; the matching is `
 - **A guide that moves.** What is on the schedule follows its program, also while it is being recorded, where it can only become longer. It goes when the guide says that
   something else is on at that hour. What the guide is silent about stays, so one that reaches half a day after one that reached a week changes nothing.
   When there are no listings for the hour by three hours before it, a series with `at` goes by the clock and says so in `note`.
+- **By the clock.** With `minutes` a rule is about an hour and not about a show: from `at` on for that long, on its nights, a week ahead, whatever the guide has there. `title` is what the recordings are called; `every`,
+  `names` and `either` say nothing then. 400 `bad_time` without `at`, 400 `bad_times` over twelve hours. A rule by the clock and a rule by a show never stand in each other's way; two by the clock on one channel
+  are one when they have the same `at` and `nights`. A recording by the clock takes the age of the strictest program the guide lists in its hour, so a child gets it only when all of it suits them. `PUT` without `minutes` keeps them as they were, so that an app that does not know them cannot turn the hour into a show's name.
 - **An episode that came to nothing** is recorded from its repeat, when there is one within a day and a half.
 - **`wait`** says why nothing is coming. `coming` holds what runs and waits for the archive too.
 - **`keep`.** Everybody who has begun an episode of a series follows it, and "watched" means by all of them. What somebody is watching, stopped in the middle of in the last two
@@ -356,6 +407,47 @@ Series, in detail. A series is a wish for a show on a channel; the matching is `
 - `POST /api/recordings` with `series` makes a series out of a program: every night, about that hour, new episodes.
 - A recording begins where its program does: `Session.start` is there, the minutes before it are in front of it, and `Session.chapters` names the parts. `prev` and `next`
   are the other episodes; after the newest one comes the newest this person has not seen.
+
+## A second picture, privately, another app
+
+A screen can have up to four sessions that stand beside each other ([LINE.md](LINE.md), "A second picture").
+
+- `PlayRequest.beside` is the id of one of this screen's sessions. Then the new one ends none; `replace` still names the one whose place it takes. A picture that is one of several sends it with every play (change of channel, reconnect), and `replace` of a
+  session that has others beside it keeps them too. A play with neither ends them all. Each session is beaten, sought and deleted on its own.
+- Refusals are 422 with a sentence and never a sheet: `needs_line` (it would need the line), `pictures_full`, `cannot_convert_both`. Only `join`, `again` and the copy choices mean anything with `beside`; the others are ignored.
+- `GET /api/play/{id}/beside` answers rows `on` (channels that are coming in), `reel` (hours of channels on the disk, their `play` has `start` and `stop`), `recordings` and `films` (copies that are all here; `play` may name a `source`). Play a card with its
+  `play` target and `beside`. Nothing in it would be refused as things are.
+- `PlayRequest.private` watches privately; a session of a screen whose switch is on (`Boot.screen.private`, `PUT /api/private`) is private without it. `Session.private` says so. A kid is refused `private` (403 `not_allowed`).
+- **Another app plays it.** With `external: true` the answer's `url` (and the `url` of its `text` tracks) is complete, with scheme and host as this request reached the server, and needs no cookie: an HLS playlist for a channel, catch-up and recordings, the
+  file itself (`mode` "file", with byte ranges) for a film or episode. `quality` and `safe` are ignored, and the codecs are those of a player that takes everything. Send no beats: it lives while bytes of it go out, also over one long request, 2 minutes without for a
+  channel, 10 for the rest, and afterwards answers 410. Do not DELETE it when the app goes to the background for the other one. A child's address of a channel lists only what was on since the last program that is not for them.
+- **"Still watching?" sooner than an hour.** `PlayRequest.stillMinutes` (15 or 30) counts before `still`, `Prefs.stillMinutes` before `stillHours`. Choosing hours in an app that knows no minutes sets `stillMinutes` back to 0. The question is asked once for a
+  screen, whatever it has on.
+- **On through the archive.** `Session.live` (and `BeatReply.live`) of catch-up and of a stretch of the reel have `before` and `after`, a live channel `before` only: `{target, at, live}`. `after.target` begins where this stretch ends (`at`), for up to 6
+  hours and never past now; send it as it was offered, a moment old is fine. `Session.next` is only ever a program that has begun; a `start` more than a minute ahead is refused (422 `not_yet`, "That hasn't been on yet."). `live` says that what follows is the channel as it is now. `before.target` ends where this one begins (`at`): go to that moment in it. It reaches back as far as the disk does, else ten minutes, because the archive is sent from the start of a
+  stretch. For no gap, ask for it with `beside` set to the current session a little before the end, switch when it has a picture, and DELETE the old one; asked like that the new one may take over the old one's connection, and the old one plays out what it has.
+- `Session.live.room` or `BeatReply.live.room` says once that the disk is so full that live TV can't be wound back as far as usual; grown-ups read the same with the storage (`House.disk.short`).
+
+## Subtitles the house keeps
+
+In these addresses `{key}` is one piece of the path: the slashes of an episode's key (`s:{show}/1/2`) are sent as `%2F`, else the answer is 404 `no_such_route`.
+
+A film or an episode can have subtitles of the house's own, from a file or from OpenSubtitles. They are offered with every session of it, after the
+file's own, in `Session.text` with `house` (their number), an `id` of a million and more, and a `url` under the session's media address
+(`text/house-{n}.vtt`); a player loads it beside the picture, also for `mode` "file". The words are WebVTT with only `<b>`, `<i>` and `<u>`, moved by
+`shift`. `POST` takes .srt, .vtt, .ass and .ssa (ass and ssa as plain words) in any common encoding; `lang` helps to tell old encodings apart, and
+without one the file's name is read ("Film.de.srt"), else the person's first language is taken; "none" says that nobody knows. A screen with no file picker shows the title page's address as a code for a phone.
+
+The `title` event with a film's or a show's key says that its subtitles changed: read them again. That is also how one that was fetched by itself
+arrives.
+
+Searching asks OpenSubtitles only when somebody asks, by TMDB number where the title has one (else its name and year) and by the file's hash where
+both ends of a copy are in the house. An offer has `match` (made for this very file), `fps` only when it differs from the file's, `machine`, `ai`,
+`hearing`, `foreign` and `kept` (in the house already). Fetching costs one of the account's downloads of the day; `left`, `allowed` and `reset` say
+what the service last told. `429 quota` says it is used up, `502` `service_key`, `service_login` or `service_away` what else went wrong, each with a
+sentence to show.
+
+Trakt: `GET /api/trakt` is polled while `code` is set. `problem` is a sentence; `waiting` counts what was watched and is not yet told.
 
 ## Events
 

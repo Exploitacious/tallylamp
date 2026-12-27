@@ -5,6 +5,7 @@
   import { firstDo, secondDo, type Do } from '../../lib/does';
   import { onNow } from '../../lib/format/onair';
   import { around, clockTime, left, midway, through } from '../../lib/format/time';
+  import { over } from './over';
   import { teamCode } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import {
@@ -53,7 +54,11 @@
       const begins = event?.begins ?? card.starts ?? 0;
       return [
         card.sub ?? KIND[card.kind]!,
-        begins ? (on && begins <= now ? `Started ${clockTime(begins, h24)}` : around(begins, now, h24)) : '',
+        begins
+          ? on && begins <= now
+            ? `Started ${clockTime(begins, h24)}`
+            : (over(card, now, h24) ?? around(begins, now, h24))
+          : '',
       ];
     }
     return [

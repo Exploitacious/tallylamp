@@ -227,6 +227,7 @@ func (p *Panel) Handler() http.Handler {
 
 	p.adminRoutes(mux)
 	p.controlRoutes(mux)
+	serviceRoutes(mux)
 	return mux
 }
 

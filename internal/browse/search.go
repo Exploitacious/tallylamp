@@ -1,6 +1,7 @@
 package browse
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -15,7 +16,7 @@ import (
 // How many of each kind an answer carries. The rest is a count.
 const searchShown = 12
 
-var groupNames = map[string]string{"channels": "Channels", "on-now": "On now", "events": "Games and events", "upcoming": "Coming up", "films": "Movies", "shows": "Shows"}
+var groupNames = map[string]string{"channels": "Channels", "on-now": "On now", "past": "Earlier", "events": "Games and events", "upcoming": "Coming up", "films": "Movies", "shows": "Shows"}
 
 // Search answers what somebody types.
 func (b *Browse) Search(ctx context.Context, who model.Viewer, q string, all bool) (*api.Results, error) {
@@ -41,7 +42,11 @@ func (b *Browse) search(ctx context.Context, who model.Viewer, q string, all, na
 	if named {
 		holds = func(search.Kind, int32) bool { return false }
 	}
-	r := v.s.Index().Query(q, search.Options{Now: v.at, Limit: searchShown + 4, All: all && v.p.reach == catalog.Everyone, Languages: v.p.prefs.Languages, Only: v.s.Mask(v.p.reach, v.who.Shut), Has: v.has, Holds: holds})
+	o := v.searchOptions(all, holds)
+	if !named { // somebody asked for by name is what can be watched or waited for
+		o.Replay = v.replays
+	}
+	r := v.s.Index().Query(q, o)
 	out.Fixed, out.Hidden = r.Fixed, r.Hidden
 	if v.p.reach != catalog.Everyone {
 		out.Hidden = 0 // nothing a kid could do about it, and not theirs to know
@@ -67,12 +72,18 @@ func (b *Browse) search(ctx context.Context, who model.Viewer, q string, all, na
 		if len(cards) == 0 {
 			continue
 		}
+		if grp.ID == pastGroup {
+			total = len(cards) // there are no pages of it, so it promises no more than it has
+		}
 		out.Groups = append(out.Groups, api.ResultGroup{ID: grp.ID, Title: title, Cards: cards, Total: max(total, len(cards))})
 		if len(grp.Hits) > 0 && (top == nil || grp.Hits[0].Score > top.Score) {
 			top = &grp.Hits[0]
 			card := cards[0]
 			out.Top = &card
 		}
+	}
+	if !named {
+		v.recorded(out, cmp.Or(r.Fixed, q))
 	}
 	lists := make([][]api.Card, len(out.Groups))
 	for i := range out.Groups {
@@ -90,6 +101,11 @@ func (b *Browse) search(ctx context.Context, who model.Viewer, q string, all, na
 	}
 	out.Took = time.Since(began).Microseconds()
 	return out, nil
+}
+
+// searchOptions is how this person searches.
+func (v *view) searchOptions(all bool, holds func(search.Kind, int32) bool) search.Options {
+	return search.Options{Now: v.at, Limit: searchShown + 4, All: all && v.p.reach == catalog.Everyone, Languages: v.p.prefs.Languages, Only: v.s.Mask(v.p.reach, v.who.Shut), Has: v.has, Holds: holds}
 }
 
 // has says what a title really has, by its place in the catalog, for somebody who types "hdr".
@@ -162,6 +178,10 @@ func (v *view) hit(ctx context.Context, h *search.Hit, group string) (api.Card, 
 		return api.Card{}, false
 	}
 	c := v.program(i, p)
+	if group == pastGroup {
+		c.Play = &api.Target{Key: c.Key, Start: p.Start, Stop: p.Stop}
+		c.InHouse = v.onDisk(c.Key, p.Start)
+	}
 	return c, group != "upcoming" || c.On == nil
 }
 

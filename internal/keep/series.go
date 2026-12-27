@@ -33,6 +33,7 @@ var (
 	errNoSeries = problem(http.StatusNotFound, "gone", "That series isn't being recorded.")
 	errNoTitle  = problem(http.StatusBadRequest, "no_title", "Give the show its name.")
 	errAnyTime  = problem(http.StatusBadRequest, "bad_time", "Give the time as hours and minutes, such as 23:00, or none at all.")
+	errClock    = problem(http.StatusBadRequest, "bad_time", "By the clock it needs an hour to begin at, such as 18:00.")
 	errNights   = problem(http.StatusBadRequest, "bad_nights", "The nights are numbered from 0, Sunday, to 6.")
 	errKeepWhat = problem(http.StatusBadRequest, "bad_keep", "Keep them all, the last few, or each until some days after it is watched.")
 	errNotThere = problem(http.StatusNotFound, "not_listed", "The guide doesn't have that any more.")
@@ -73,6 +74,15 @@ func (k *Keeper) ruleOf(who model.Viewer, q api.SeriesRule) (Rule, model.Channel
 			return fail(errAnyTime)
 		}
 		r.At = at.Hour()*60 + at.Minute()
+	}
+	if q.Minutes != 0 {
+		if r.At == anytime {
+			return fail(errClock)
+		}
+		if r.Span = time.Duration(q.Minutes) * time.Minute; r.Span < 0 || r.Span > longest {
+			return fail(errTimes)
+		}
+		r.New, r.Either, q.Names = false, false, nil
 	}
 	for _, n := range q.Names {
 		if n = strings.Join(strings.Fields(n), " "); n != "" && len(n) <= mostName && len(r.Names) < mostNames {
@@ -139,6 +149,10 @@ func (k *Keeper) ruleFrom(r Rec, here bool, now time.Time) Rule {
 // EditSeries answers PUT /api/series/{id}. What was recorded stays as it is, what is on the schedule
 // follows.
 func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q api.SeriesRule, h24 bool) (api.Series, error) {
+	// An app from before rules by the clock leaves their length out. Such a rule stays one: its name is no show to look for.
+	if o, ok := k.rule(id); ok && o.Span > 0 && q.Minutes == 0 {
+		q.Minutes = int(o.Span / time.Minute)
+	}
 	n, ch, err := k.ruleOf(who, q)
 	if err != nil {
 		return api.Series{}, err
@@ -185,11 +199,19 @@ func (k *Keeper) sameRule(r Rule) (Rule, bool) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	for _, o := range k.rules {
-		if o.Channel == r.Channel && sameTitle(o.Title, r.Title) {
+		if o.Channel == r.Channel && sameRules(o, r) {
 			return o, true
 		}
 	}
 	return Rule{}, false
+}
+
+// sameRules: two wishes for one show, or for one hour. A rule by the clock and one by a show are never the same.
+func sameRules(a, b Rule) bool {
+	if a.Span > 0 || b.Span > 0 {
+		return a.Span > 0 && b.Span > 0 && a.At == b.At && a.Nights == b.Nights
+	}
+	return sameTitle(a.Title, b.Title)
 }
 
 // addRule stores a new rule, or returns the one there is.
@@ -347,6 +369,9 @@ func (k *Keeper) follow(ctx context.Context, id int64, begun bool) (changed bool
 			from = start.Add(-time.Second)
 		}
 	}
+	if start := moment(evening(now, z), rule.At, z); begun && rule.Span > stillWorthIt && !start.After(now) && start.Add(rule.Span-stillWorthIt).After(now) {
+		from = start.Add(-time.Second)
+	}
 	f := &fit{k: k, ctx: ctx, rule: rule, now: now, z: z, ps: ps, recs: k.all(), used: map[int64]bool{}}
 	picks := rule.choose(ps, f.recs, from, now, z)
 	f.run(picks)
@@ -356,6 +381,9 @@ func (k *Keeper) follow(ctx context.Context, id int64, begun bool) (changed bool
 
 // remember notes what has been on, and how the show is called and how long it is.
 func (k *Keeper) remember(ctx context.Context, rule Rule, ps []model.Program, picks []pick, now time.Time) {
+	if rule.Span > 0 {
+		return // it is about an hour and not about a show
+	}
 	z := k.o.Zone()
 	seen := slices.Clone(rule.Seen)
 	for _, p := range ps {
@@ -440,7 +468,7 @@ func (f *fit) run(picks []pick) {
 			if p, ok := movedTo(r, f.ps); ok {
 				f.move(r, p)
 			}
-		case r.Channel != f.rule.Channel || f.spoken(r):
+		case r.Channel != f.rule.Channel || f.rule.Span > 0 || f.spoken(r):
 			// The guide speaks about that hour and says something else. What it is silent about stays:
 			// a guide that reaches less far today than yesterday has not changed its mind.
 			f.drop(r)
@@ -495,6 +523,7 @@ func (f *fit) move(r Rec, p model.Program) {
 			r.Note = ""
 		}
 		r.tell(p)
+		f.rate(r)
 	})
 	if err != nil {
 		f.k.log.Error("keep: a series episode moved but could not be saved", "id", r.ID, "error", err)
@@ -505,6 +534,28 @@ func (f *fit) move(r Rec, p model.Program) {
 	}
 }
 
+// Rater may be implemented by a Guide: from what age a program is, also where only its name says so.
+type Rater interface{ FromAge(p model.Program) int }
+
+// rate gives an hour by the clock the age of the strictest program the guide lists in it. Its name is the rule's and says nothing
+// of what is on, and a child must not get what the hour turns out to hold. What was learned once is never taken back.
+func (f *fit) rate(r *Rec) {
+	if f.rule.Span <= 0 {
+		return
+	}
+	rater, ok := f.k.d.Guide.(Rater)
+	for _, p := range f.ps {
+		if p.Start >= r.Stop.Unix() || p.Stop <= r.Start.Unix() {
+			continue
+		}
+		age := p.Age
+		if ok {
+			age = rater.FromAge(p)
+		}
+		r.Age = max(r.Age, age)
+	}
+}
+
 // clocked: this program is a rule's own, not the guide's.
 func (f *fit) clocked(p model.Program) bool {
 	return !slices.ContainsFunc(f.ps, func(q model.Program) bool { return q.Start == p.Start && q.Title == p.Title })
@@ -512,6 +563,9 @@ func (f *fit) clocked(p model.Program) bool {
 
 // extend follows the end of a program that is being recorded.
 func (f *fit) extend(r Rec) {
+	if f.rule.Span > 0 {
+		return // the clock says when it ends
+	}
 	for _, p := range f.ps {
 		if stop := time.Unix(p.Stop, 0); time.Unix(p.Start, 0).Sub(r.Start).Abs() <= sameStart && sameTitle(p.Title, r.Title) && stop.After(r.Stop) {
 			if n, err := f.k.change(f.ctx, r.ID, func(r *Rec) { r.Stop = stop; r.tell(p) }); err != nil {
@@ -540,6 +594,7 @@ func (f *fit) add(x pick) {
 		r.Note = noteByClock
 	}
 	r.tell(x.p)
+	f.rate(&r)
 	r, err := f.k.put(f.ctx, r)
 	if err != nil {
 		f.k.log.Error("keep: scheduling a series episode", "error", err)
@@ -659,6 +714,9 @@ func (r *Rule) wire() api.SeriesRule {
 	if r.At != anytime {
 		out.At = fmt.Sprintf("%02d:%02d", r.At/60, r.At%60)
 	}
+	if out.Minutes = int(r.Span / time.Minute); out.Minutes > 0 {
+		out.Every = false
+	}
 	return out
 }
 
@@ -755,6 +813,9 @@ func wirePicks(picks []pick, now time.Time) (wanted, out []api.SeriesShowing) {
 // waits says why nothing is on the schedule: "Nothing on the schedule yet. The guide reaches Saturday."
 func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.Location, h24 bool) string {
 	const nothing = "Nothing on the schedule yet. "
+	if r.Span > 0 {
+		return nothing + "The coming week was taken off." // the guide has no say in it
+	}
 	reach := now
 	for _, p := range ps {
 		reach = latest(reach, time.Unix(p.Stop, 0))

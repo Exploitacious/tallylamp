@@ -49,12 +49,13 @@ type Reader struct {
 
 	// Guarded by Reel.mu.
 	closed bool
-	born   int64    // the number of the first segment that was finished after it came
-	native bool     // played by the browser itself rather than by hls.js
-	target int      // never goes down: a player may rely on what it was told
-	open   bool     // a segment that does not decode alone was listed
-	at     int64    // the latest moment that was asked for, unix microseconds
-	from   *segment // where this screen will begin, while the picture for that is being made
+	lo, hi time.Time // what it was kept to (Within): zero for no bound
+	born   int64     // the number of the first segment that was finished after it came
+	native bool      // played by the browser itself rather than by hls.js
+	target int       // never goes down: a player may rely on what it was told
+	open   bool      // a segment that does not decode alone was listed
+	at     int64     // the latest moment that was asked for, unix microseconds
+	from   *segment  // where this screen will begin, while the picture for that is being made
 
 	begins *segment      // where it is expected to begin, before it has asked for anything
 	asks   *segment      // the last one that was asked for
@@ -267,9 +268,35 @@ func (rd *Reader) first(ctx context.Context, s *segment, w *wait, by time.Time) 
 // errTooSlow: a conversion had its turn, and took longer than somebody waits for a first picture.
 var errTooSlow = errors.New("live: this machine takes too long to convert it")
 
+// Within keeps a reader to what begins from from on and before to, for somebody who may not have the rest: nothing
+// else is listed, and none of it is handed out by its number either. A zero time is no bound.
+func (rd *Reader) Within(from, to time.Time) {
+	rd.r.mu.Lock()
+	defer rd.r.mu.Unlock()
+	rd.lo, rd.hi = from, to
+}
+
+// outside reports whether a segment is one that Within leaves out. The caller holds mu.
+func (rd *Reader) outside(s *segment) bool {
+	return !rd.lo.IsZero() && s.from().Before(rd.lo) || !rd.hi.IsZero() && !s.from().Before(rd.hi)
+}
+
 // list returns what this reader may play and whether that is all there will be.
 // The caller holds mu; the slice stays valid without it.
 func (rd *Reader) list() (segs []*segment, ended bool) {
+	segs, ended = rd.all()
+	// Segments are in the order of their time, so what is left is one piece of the list.
+	for len(segs) > 0 && rd.outside(segs[0]) {
+		segs = segs[1:]
+	}
+	for len(segs) > 0 && rd.outside(segs[len(segs)-1]) {
+		segs = segs[:len(segs)-1]
+	}
+	return segs, ended
+}
+
+// all is list before Within. The caller holds mu.
+func (rd *Reader) all() (segs []*segment, ended bool) {
 	switch {
 	case rd.kept:
 		return rd.sh.segs, true
@@ -419,7 +446,9 @@ func (rd *Reader) Segment(ctx context.Context, name string) (io.ReadSeekCloser, 
 	if kind == opens {
 		s = rd.beginning(n)
 	} else {
-		s = rd.sh.find(n)
+		if s = rd.sh.find(n); s != nil && rd.outside(s) {
+			s = nil
+		}
 	}
 	if s == nil {
 		r.mu.Unlock()

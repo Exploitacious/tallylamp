@@ -74,14 +74,17 @@ type Player struct {
 	agreed   map[model.SourceID]time.Time
 	nos      map[[2]string]no // by who asked and whose screen
 	failures map[model.SourceID]time.Time
-	fragile  map[[2]string]bool  // screens and the sources they could not decode as they come
-	began    map[[2]string]begun // by profile and film or show
-	lamps    map[string]api.Line // what each screen's lamp shows
-	bytesSec int64               // how fast films came in last
-	timed    bool                // and that was measured, not assumed
-	views    map[string]View     // what each screen could do the last time it played something
-	paces    map[string]pace     // replaced, never changed in place
-	stopped  []wasStopped        // the sessions somebody or something ended lately, oldest first
+	fragile  map[[2]string]bool            // screens and the sources they could not decode as they come
+	began    map[[2]string]begun           // by profile and film or show
+	lamps    map[string]api.Line           // what each screen's lamp shows
+	bytesSec int64                         // how fast films came in last
+	timed    bool                          // and that was measured, not assumed
+	views    map[string]View               // what each screen could do the last time it played something
+	paces    map[string]pace               // replaced, never changed in place
+	stopped  []wasStopped                  // the sessions somebody or something ended lately, oldest first
+	hushed   map[string]time.Time          // sessions that were private, and when: a late beat of one writes nothing
+	toldRoom map[string]bool               // screens that have read that the disk is nearly full
+	stills   map[string]context.CancelFunc // the "Still watching?" that is open on a screen
 	paceRead sync.Once
 	kept     keeping
 	closed   bool
@@ -107,6 +110,7 @@ func New(d Deps, o Options) *Player {
 		sessions: map[string]*session{}, tokens: map[string]*session{},
 		prompts: map[string]*prompt{}, waits: map[string]*waiter{}, shown: map[string][]string{}, agreed: map[model.SourceID]time.Time{}, nos: map[[2]string]no{},
 		failures: map[model.SourceID]time.Time{}, fragile: map[[2]string]bool{}, began: map[[2]string]begun{}, lamps: map[string]api.Line{}, views: map[string]View{}, bytesSec: 3_500_000,
+		hushed: map[string]time.Time{}, toldRoom: map[string]bool{}, stills: map[string]context.CancelFunc{},
 	}
 	p.ctx, p.stop = context.WithCancel(context.Background())
 	return p
@@ -157,7 +161,9 @@ type session struct {
 	run      watching
 	kept     float64 // the last place that was saved
 	keptAt   time.Time
-	hadPlace bool // a place to go on from existed, or has been saved
+	hadPlace bool   // a place to go on from existed, or has been saved
+	counted  bool   // it was told as finished (house.go)
+	noticed  string // what was last told of it: "playing", "paused", "stopped"
 
 	// Whose place it is: see place.go.
 	acted time.Time // when somebody last did something about the place here on purpose
@@ -180,6 +186,16 @@ type session struct {
 	took    string         // the other app the try under way took the line from
 	said    int            // how far the words of this step are
 	lostTo  *model.LineUse // the TV that got the line: another app, or a screen here that comes first
+
+	guest    bool         // a second picture: it takes the line from nobody (beside.go)
+	corner   bool         // it is not what the screen is on: a second picture, or the next stretch of one
+	after    string       // the session whose next or previous stretch it is
+	loose    bool         // what it lived off went to another picture of its screen: it plays what is here
+	converts bool         // its picture is made anew
+	private  bool         // nothing of it is written (private.go)
+	external bool         // another app plays it, and sends no beats (external.go)
+	checked  time.Time    // when it was last looked whether whoever asked is still there
+	offered  []api.Target // what it was told comes before and after (stretch.go)
 }
 
 // playing needs Player.mu. It is the source the session settled on.
@@ -202,12 +218,36 @@ var errOver = errors.New("play: the session is over")
 // waits for the other person, up to askFor.
 func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.PlayRequest) (*api.Session, *api.Conflict, error) {
 	now := time.Now()
+	if req.Private && !who.Adult {
+		return nil, nil, errKidPrivate
+	}
+	// A kid is never private, and a screen that loses its page goes on as privately as it was.
+	who.Private = who.Adult && (who.Private || req.Private || req.Again && p.wasPrivate(who.Screen, req.Replace))
+	if req.External {
+		req.Beside = "" // the box hands over to the other app
+	}
+	if req.Beside != "" {
+		switch req.Choice {
+		case "switch", "start-now", "ask", "after", "notify", "stop-recording":
+			req.Choice = "" // nothing is taken for a second picture, and nobody is asked for one
+		}
+	}
 	p.lastWord(ctx, who, req.Replace, req.Last)
 	who = p.goesOn(who, req.Replace, req.Target.Key)
-	view := View{Caps: req.Caps, Quality: req.Quality, Away: away, Safe: req.Safe, Still: req.Still}
+	who = p.goesOn(who, req.Beside, req.Target.Key)
+	view := View{Caps: req.Caps, Quality: req.Quality, Away: away, Safe: req.Safe, Still: req.Still, StillMinutes: req.StillMinutes, External: req.External}
+	if req.External {
+		view.Caps, view.Quality, view.Safe = outside(req.Caps), "original", false
+	}
 	it, err := p.resolve(ctx, who, req.Target, view)
 	if err != nil {
 		return nil, nil, err
+	}
+	if req.External {
+		p.upTo(who, it)
+	}
+	if req.Beside != "" && !p.inHouseOnly(who.Screen, it) {
+		return nil, nil, errNeedsLine
 	}
 	if err := p.opened(ctx, who, it, req, now); err != nil {
 		return nil, nil, err
@@ -215,7 +255,9 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	p.mu.Lock()
 	p.views[who.Screen] = View{Caps: req.Caps}
 	p.mu.Unlock()
-	p.dropWait(who.Screen) // they are doing something else now
+	if req.Beside == "" {
+		p.dropWait(who.Screen) // they are doing something else now
+	}
 	take := false
 	switch req.Choice {
 	case "notify":
@@ -244,7 +286,7 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	if !req.Again {
 		it.pressed = now
 	}
-	return p.start(ctx, who, it, view, take, req.Again)
+	return p.start(ctx, who, it, view, take, req)
 }
 
 // Seek answers POST /api/play/{id}/seek: a live moment outside the window.
@@ -255,7 +297,11 @@ func (p *Player) Seek(ctx context.Context, who model.Viewer, id string, start in
 		return nil, nil, errGone
 	}
 	p.mu.Lock()
-	t, req := api.Target{Key: s.item.key, Start: start}, api.PlayRequest{Replace: id, Caps: s.view.Caps, Quality: s.view.Quality, Safe: s.view.Safe, Still: s.view.Still}
+	t, req := api.Target{Key: s.item.key, Start: start}, api.PlayRequest{Replace: id, Caps: s.view.Caps, Quality: s.view.Quality, Safe: s.view.Safe, Still: s.view.Still,
+		StillMinutes: s.view.StillMinutes, Private: s.private, External: s.external}
+	if s.guest && len(p.pictures(who.Screen, s)) > 0 {
+		req.Beside = id // it stays a second picture; the only one left is an ordinary one
+	}
 	away := s.view.Away
 	p.mu.Unlock()
 	req.Target = t
@@ -352,13 +398,17 @@ func (p *Player) whyStopped(screen, id string) *api.Stopped {
 func (p *Player) Playing(screen string) *api.Card {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	var first *session
 	for _, s := range p.sessions {
-		if s.who.Screen == screen && !s.ended && s.replied {
-			c := p.card(s.who.Profile, s.item)
-			return &c
+		if s.who.Screen == screen && !s.ended && s.replied && !s.private && (first == nil || first.guest && !s.guest || first.guest == s.guest && s.began.Before(first.began)) {
+			first = s
 		}
 	}
-	return nil
+	if first == nil {
+		return nil
+	}
+	c := p.card(first.who.Profile, first.item)
+	return &c
 }
 
 // Watching says whether any screen here plays anything, from the line or from the house.
@@ -380,22 +430,28 @@ func (p *Player) of(who model.Viewer, id string) *session {
 }
 
 // stillAfter is how long nobody may touch a session before it is asked about: the screen's
-// choice when it has one, else the person's.
-func (p *Player) stillAfter(ctx context.Context, profile string, screen *int) (time.Duration, error) {
-	if screen != nil {
-		return time.Duration(*screen) * time.Hour, nil
+// choice when it has one, else the person's. Minutes, for less than an hour, count before hours.
+func (p *Player) stillAfter(ctx context.Context, profile string, hours, minutes *int) (time.Duration, error) {
+	switch {
+	case minutes != nil && *minutes > 0:
+		return time.Duration(*minutes) * time.Minute, nil
+	case hours != nil:
+		return time.Duration(*hours) * time.Hour, nil
 	}
 	prefs, err := p.d.Store.Prefs(ctx, profile)
 	if err != nil {
 		return 0, fmt.Errorf("play: reading preferences: %w", err)
+	}
+	if prefs.StillMinutes > 0 {
+		return time.Duration(prefs.StillMinutes) * time.Minute, nil
 	}
 	return time.Duration(prefs.StillHours) * time.Hour, nil
 }
 
 // start opens it and answers as soon as the answer is known: at once for things in
 // the house, after the grant and a moment for a quick refusal otherwise.
-func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view View, take, again bool) (*api.Session, *api.Conflict, error) {
-	still, err := p.stillAfter(ctx, who.Profile, view.Still)
+func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view View, take bool, req api.PlayRequest) (*api.Session, *api.Conflict, error) {
+	still, err := p.stillAfter(ctx, who.Profile, view.Still, view.StillMinutes)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -404,20 +460,49 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 		id: random(9), token: random(24), who: who, view: view, began: now, item: it, take: take,
 		got: make(chan struct{}), opened: make(chan struct{}), pressed: it.pressed, there: !it.pressed.IsZero(),
 		seenAt: now, touchAt: now, beatAt: now, state: "opening", still: still,
-		run: watching{live: it.way == wayLive || it.way == wayReel || it.way == wayCatchup, dur: it.dur, pos: it.at},
+		run:   watching{live: it.way == wayLive || it.way == wayReel || it.way == wayCatchup, dur: it.dur, pos: it.at},
+		guest: req.Beside != "", private: who.Private, external: req.External,
+	}
+	if s.private {
+		s.id = privateMark + s.id
 	}
 	s.begins(it)
-	p.starts(who.Profile, it, now)
+	if !s.private {
+		p.starts(who.Profile, it, now)
+	}
 	s.ctx, s.cancel = context.WithCancel(p.ctx)
 
 	p.mu.Lock()
-	var last *session // what this screen shows now; it stays until the new one is sure
+	stays := p.stays(s, req.Beside, req.Replace)
+	// What takes the small picture's place is the small one, whether or not it says what it stands beside.
+	if o := p.sessions[req.Replace]; o != nil && o.who.Screen == who.Screen && o.guest && len(stays) > 0 {
+		s.guest = true
+	}
+	s.corner = s.guest
+	if o := p.follows(s, req.Beside, req.Target); o != nil {
+		s.after, s.corner = o.id, o.corner
+	}
+	room := mostPictures
+	if s.after != "" {
+		room++ // the next stretch stands beside the one it takes the place of, until that one is dropped
+	}
+	if s.guest && len(stays) >= room {
+		p.mu.Unlock()
+		s.cancel()
+		return nil, nil, errFull
+	}
+	// What this screen shows now and this takes the place of stays until the new one is sure.
+	var goes []*session
+	var touched time.Time
 	for _, o := range p.sessions {
-		if o.who.Screen != who.Screen {
+		if o.who.Screen != who.Screen || slices.Contains(stays, o) {
 			continue
 		}
 		if o.replied {
-			last, o.leaving = o, s
+			goes, o.leaving = append(goes, o), s
+			if o.touchAt.After(touched) {
+				touched = o.touchAt
+			}
 		} else {
 			o.err = ErrSuperseded
 			o.cancel()
@@ -425,8 +510,8 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	}
 	// What starts by itself (the next episode, a reconnect) is nobody touching anything: the
 	// time since somebody did goes on, or a row of episodes would never be asked about.
-	if again && last != nil {
-		s.touchAt = last.touchAt
+	if req.Again && !touched.IsZero() {
+		s.touchAt = touched
 	}
 	p.sessions[s.id], p.tokens[s.token] = s, s
 	p.mu.Unlock()
@@ -453,17 +538,20 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 		err = ctx.Err()
 	}
 	s.replied = trouble == nil && err == nil
-	if !s.replied && last != nil && last.leaving == s { // and not a newer one by now
-		last.leaving = nil
+	for _, o := range goes {
+		if !s.replied && o.leaving == s { // and not a newer one by now
+			o.leaving = nil
+		}
 	}
 	p.mu.Unlock()
 	if !s.replied {
 		p.finish(s, "")
 		return nil, trouble, err
 	}
-	if last != nil {
-		p.finish(last, "")
+	for _, o := range goes {
+		p.finish(o, "")
 	}
+	p.firstConverts(s)
 	p.noteJoined(s)
 	return p.about(s, p.answer(s)), nil, nil
 }

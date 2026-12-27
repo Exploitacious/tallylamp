@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SubtitleSheet from '../../subtitles/SubtitleSheet.svelte';
   import { untrack } from 'svelte';
   import { play } from '../../lib/actions';
   import { invalidate, marks, notices, type Card, type EpisodeLine, type TitlePage } from '../../lib/api';
@@ -54,6 +55,9 @@
       ...(e.progress ? { progress: e.progress } : {}),
     };
   };
+  let subbed = $state.raw<{ key: string; name: string }>();
+  let subs = $state(false);
+
   function items(e: EpisodeLine): MenuItems {
     const seen = marks.seen(e);
     const resumes = !seen && e.progress;
@@ -73,6 +77,14 @@
         icon: 'check',
         note: `${many(before.length, 'episode')} as watched`,
         run: () => void marks.setSeenAll(before, true, `${many(before.length, 'episode')} marked as watched.`),
+      },
+      {
+        label: 'Subtitles',
+        icon: 'captions',
+        run: () => (
+          (subbed = { key: e.key, name: `${page.card.title}, ${e.name || `episode ${e.number}`}` }),
+          (subs = true)
+        ),
       },
       !e.inHouse && {
         label: 'Bring it into the house',
@@ -148,6 +160,9 @@
     <p class="t-body ink-2 none">The provider lists this show without any episodes.</p>
   {/if}
 </section>
+{#if subbed}
+  <SubtitleSheet bind:open={subs} key={subbed.key} title={subbed.name} />
+{/if}
 
 <style>
   .head {

@@ -243,7 +243,7 @@ func (p *Panel) movieEntry(root string, num int, m *catalog.Movie) obj {
 	return obj{
 		"num": num, "name": m.Name, "stream_type": "movie", "stream_id": p.number("movie", m.ID),
 		"stream_icon": orNull(moviePoster(root, m)), "rating": m.Rating, "rating_5based": five(m.Rating),
-		"added": strconv.FormatInt(m.Added, 10), "is_adult": flag(m.Adult), "tmdb_id": "", "imdb_id": "",
+		"added": strconv.FormatInt(m.Added, 10), "is_adult": flag(m.Adult), "tmdb_id": tmdbNumber(m.Film.Art), "imdb_id": "",
 		"trailer": "", "plot": "", "genre": "", "year": yearValue(m.Year), "director": "", "cast": "",
 		"release_date": "", "category_id": strconv.Itoa(m.Cat.ID), "category_ids": []int{m.Cat.ID},
 		"container_extension": m.Ext, "custom_sid": nil, "direct_source": "",
@@ -277,7 +277,7 @@ func (p *Panel) seriesEntry(root string, num int, s *catalog.Series) obj {
 		"last_modified": strconv.FormatInt(s.Modified, 10), "rating": s.Rating,
 		"rating_5based": strconv.FormatFloat(five(s.Rating), 'f', -1, 64), "backdrop_path": seriesBackdrop(root, s),
 		"youtube_trailer": trailer(sh.Art), "episode_run_time": strconv.Itoa(sh.Runtime),
-		"category_id": strconv.Itoa(s.Cat.ID), "category_ids": []int{s.Cat.ID}, "tmdb_id": "", "imdb_id": "",
+		"category_id": strconv.Itoa(s.Cat.ID), "category_ids": []int{s.Cat.ID}, "tmdb_id": tmdbNumber(sh.Art), "imdb_id": "",
 	}
 }
 
@@ -300,7 +300,7 @@ func (p *Panel) movieInfo(root string, m *catalog.Movie) obj {
 			"name": f.Title, "o_name": f.Title, "cover_big": cover, "movie_image": cover, "cover": cover,
 			"description": f.Plot, "plot": f.Plot, "year": yearValue(f.Year), "release_date": fmt.Sprintf("%d-06-15", f.Year),
 			"genre": catalog.GenreList(f.Genre, f.Second), "director": f.Director, "actors": strings.Join(f.Cast, ", "),
-			"cast": strings.Join(f.Cast, ", "), "country": "", "rating": m.Rating, "imdb_id": "", "tmdb_id": "",
+			"cast": strings.Join(f.Cast, ", "), "country": "", "rating": m.Rating, "imdb_id": "", "tmdb_id": tmdbNumber(f.Art),
 			"youtube_trailer": trailer(f.Art), "backdrop_path": backdrop, "bitrate": reel.Kbps,
 			"duration_secs": secs, "duration": clockDuration(secs),
 			"video": video, "audio": audio,
@@ -357,7 +357,7 @@ func (p *Panel) seriesInfo(root string, s *catalog.Series) obj {
 			"release_date": releaseDate(sh), "releaseDate": releaseDate(sh), "added": strconv.FormatInt(s.Added, 10),
 			"last_modified": strconv.FormatInt(s.Modified, 10), "rating": s.Rating,
 			"rating_5based": strconv.FormatFloat(five(s.Rating), 'f', -1, 64), "backdrop_path": seriesBackdrop(root, s),
-			"youtube_trailer": trailer(sh.Art), "imdb": "", "tmdb": "", "episode_run_time": strconv.Itoa(sh.Runtime),
+			"youtube_trailer": trailer(sh.Art), "imdb": "", "tmdb": tmdbNumber(sh.Art), "episode_run_time": strconv.Itoa(sh.Runtime),
 			"category_id": strconv.Itoa(s.Cat.ID), "category_ids": []int{s.Cat.ID},
 		},
 		"episodes": episodes,

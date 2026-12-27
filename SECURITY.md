@@ -186,8 +186,14 @@ goes back 30 days.
 - Messages to screens that are closed, when somebody turns them on: they go through the browser maker's push service (Google,
   Mozilla, Apple or Microsoft), which sees when and to which browser, but cannot read them.
 - A trailer link, when somebody presses it.
+- OpenSubtitles (`api.opensubtitles.com` and the download links it gives), only when a grown-up enters the house's key: see
+  [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md#opensubtitles).
+- Trakt (`api.trakt.tv`, `auth.trakt.tv`), only when a grown-up enters the house's app and a person connects their account:
+  see [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md#trakt).
 
-A proxy that is set in the environment (`HTTP_PROXY`) is not used for any of the first four: it would connect where
+The keys, logins and tokens of those two are kept in the database, never sent to a screen, never logged and in no export.
+
+A proxy that is set in the environment (`HTTP_PROXY`) is not used for any of these but the first: it would connect where
 these rules can't be checked. To send that traffic through a VPN, give the container the VPN's network.
 
 Nothing else: no telemetry, no update check, no fonts or scripts from elsewhere.

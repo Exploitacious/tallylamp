@@ -125,7 +125,7 @@ func later(a, b time.Time) time.Time {
 
 // keptFor is what somebody took the line for, and when that is over.
 func (p *Player) keptFor(use model.LineUse, now time.Time) (what string, until time.Time) {
-	if use.Use != model.UseLive || use.Channel == "" {
+	if use.Use != model.UseLive || use.Channel == "" || use.Private {
 		return "", now.Add(filmTaken)
 	}
 	for _, pr := range p.d.Catalog.Programs(use.Channel, now, now.Add(mostTaken)) {

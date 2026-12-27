@@ -52,6 +52,11 @@ const (
 // ReadJSON decodes one JSON body, bounded in size and time.
 func ReadJSON(w http.ResponseWriter, r *http.Request, v any) error { return readJSON(w, r, v, maxBody) }
 
+// ReadUpload is ReadJSON for a request that carries a small file.
+func ReadUpload(w http.ResponseWriter, r *http.Request, v any, limit int64) error {
+	return readJSON(w, r, v, limit)
+}
+
 // MaxMany is the room for a request about every channel of a large provider.
 const MaxMany = 4 << 20
 

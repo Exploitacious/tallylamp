@@ -1,4 +1,5 @@
-import { session } from '../lib/api';
+import { notices, session } from '../lib/api';
+import { later } from '../lib/api/later';
 import { beforeWords } from '../lib/format/before';
 import { player, type Shape, type SleepChoice } from '../lib/player';
 import { keys } from '../lib/focus';
@@ -90,6 +91,25 @@ export function moreMenu(at: Element, helped: () => void): void {
       run: () => void player.setNight(!player.nightSound),
     },
     null,
+    player.session && {
+      label: 'Second picture',
+      icon: 'pip',
+      note: 'Something in the house, in a corner',
+      run: () => (stage.panel = 'second'),
+    },
+    !session.kid && {
+      label: 'Watch privately',
+      icon: 'lock',
+      note: session.screen?.private ? 'On: nothing is written down' : 'Off',
+      run: () => void privately(!session.screen?.private),
+    },
+    !session.kid &&
+      player.session && {
+        label: 'Open in another app',
+        icon: 'outside',
+        note: 'VLC, or anything that plays an address',
+        run: () => void import('./outside/outside').then((m) => m.open()),
+      },
     {
       label: 'Other screens',
       icon: 'tv',
@@ -107,3 +127,19 @@ export function moreMenu(at: Element, helped: () => void): void {
   menu.open(items, { at, title: 'More' });
 }
 export const help = () => void keys.run('help');
+
+/** The switch holds until it is turned off; what plays now is private from here on. */
+async function privately(on: boolean): Promise<void> {
+  try {
+    await later.private(on);
+    await session.refresh();
+    notices.say(
+      on ? 'Watching privately on this screen until you turn it off.' : 'What plays next is written down again.',
+      {
+        kind: 'good',
+      },
+    );
+  } catch (err) {
+    notices.fail(err);
+  }
+}

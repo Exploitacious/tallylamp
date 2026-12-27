@@ -128,6 +128,9 @@ export async function startServer(panelUrl: string): Promise<Proc> {
     TALLYLAMP_PROVIDER_PASSWORD: 'provider',
     TALLYLAMP_TV_USERNAME: 'tv',
     TALLYLAMP_TV_PASSWORD: 'tv',
+    // Stand-ins for the two online services; both stay off until a spec enters a key.
+    TALLYLAMP_OPENSUBTITLES_URL: `${panelUrl}/_fake/opensubtitles/api/v1`,
+    TALLYLAMP_TRAKT_URL: `${panelUrl}/_fake/trakt`,
     TZ: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   const child = image ? spawnImage(image, port, env) : spawn(serverBin, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });

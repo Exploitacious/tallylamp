@@ -38,6 +38,15 @@ export const SECTIONS: Section[] = [
     load: () => import('./ThisScreen.svelte'),
   },
   {
+    id: 'trakt',
+    name: 'Trakt',
+    about: 'What you watched, kept in your Trakt account',
+    icon: 'check',
+    group: 'you',
+    adult: true,
+    load: () => import('./Online.svelte'),
+  },
+  {
     id: 'people',
     name: 'People',
     about: 'Who watches here, PINs, what kids may see',
@@ -101,6 +110,15 @@ export const SECTIONS: Section[] = [
     load: () => import('./Storage.svelte'),
   },
   {
+    id: 'online',
+    name: 'Online services',
+    about: 'OpenSubtitles and Trakt, off until you turn them on',
+    icon: 'globe',
+    group: 'house',
+    adult: true,
+    load: () => import('./Online.svelte'),
+  },
+  {
     id: 'programs',
     name: 'Other programs',
     about: 'Keys for Home Assistant and scripts',
@@ -144,6 +162,19 @@ export interface Entry {
   words?: string;
 }
 export const ENTRIES: Entry[] = [
+  {
+    id: 'trakt-account',
+    section: 'trakt',
+    name: 'Connect your Trakt account',
+    words: 'scrobble history watched watchlist sync',
+  },
+  {
+    id: 'opensubtitles',
+    section: 'online',
+    name: 'OpenSubtitles',
+    words: 'subtitles captions download search api key account',
+  },
+  { id: 'trakt-app', section: 'online', name: "The house's Trakt app", words: 'client id secret scrobble' },
   { id: 'theme', section: 'you', name: 'Theme', words: 'dark light black oled evening daylight look color' },
   { id: 'density', section: 'you', name: 'Spacing', words: 'density compact comfortable size rows' },
   { id: 'clock', section: 'you', name: '24-hour clock', words: 'time format military am pm' },
@@ -188,6 +219,7 @@ export const ENTRIES: Entry[] = [
   { id: 'first', section: 'screen', name: 'This screen always comes first', words: 'line priority living room tv' },
   { id: 'tv', section: 'screen', name: 'TV mode', words: 'remote ten foot large arrows' },
   { id: 'still-screen', section: 'screen', name: 'Still watching? on this screen', words: 'sleep idle ask timeout' },
+  { id: 'private', section: 'screen', name: 'Watch privately', words: 'incognito history hide secret' },
   { id: 'lean', section: 'screen', name: 'Draw less', words: 'performance slow lag animations shadows weak lean' },
   { id: 'people', section: 'people', name: 'Add or change a person', words: 'profile user pin kid child adult color' },
   { id: 'reach', section: 'people', name: 'What a kid may see', words: 'parental control child lock restrict' },
@@ -274,6 +306,18 @@ export const ENTRIES: Entry[] = [
     words: 'details progress cast plot background',
   },
   { id: 'padding', section: 'storage', name: 'Recordings start early and run over', words: 'padding dvr minutes late' },
+  {
+    id: 'record-days',
+    section: 'storage',
+    name: 'Delete single recordings by themselves',
+    words: 'auto delete old recordings days age space',
+  },
+  {
+    id: 'logs',
+    section: 'screens',
+    name: 'Logs from screens',
+    words: 'send log crash debug trouble support app tv file',
+  },
   { id: 'away', section: 'storage', name: 'Quality away from home', words: 'remote bandwidth upload mobile kbps' },
   { id: 'log', section: 'log', name: 'Who had the line', words: 'history activity fight' },
   { id: 'export', section: 'data', name: 'Export', words: 'backup save download json' },

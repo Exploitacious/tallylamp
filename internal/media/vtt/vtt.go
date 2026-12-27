@@ -39,6 +39,26 @@ func Write(w io.Writer, cues []Cue) error {
 	return err
 }
 
+// Document is the cues as a WebVTT file of its own, for a player that loads it beside the
+// picture: without the map to a stream's timeline.
+func Document(cues []Cue) []byte {
+	var b strings.Builder
+	b.WriteString("WEBVTT\n")
+	for _, c := range cues {
+		b.WriteByte('\n')
+		stamp(&b, c.Start)
+		b.WriteString(" --> ")
+		stamp(&b, c.End)
+		if c.Top {
+			b.WriteString(" line:5%")
+		}
+		b.WriteByte('\n')
+		b.WriteString(c.Text)
+		b.WriteByte('\n')
+	}
+	return []byte(b.String())
+}
+
 func stamp(b *strings.Builder, d time.Duration) {
 	ms := max(d, 0).Milliseconds()
 	fmt.Fprintf(b, "%02d:%02d:%02d.%03d", ms/3600000, ms/60000%60, ms/1000%60, ms%1000)

@@ -47,6 +47,7 @@ func (c *connection) checkEnds(ctx context.Context, now time.Time) error {
 		ends = a.Expires.Unix()
 	}
 	c.ends.Store(ends)
+	c.allowed.Store(int32(a.MaxConnections))
 	return nil
 }
 
@@ -76,4 +77,13 @@ func (p *Playback) SubscriptionEnds() time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// SubscriptionConnections is how many connections the provider's own account says the subscription
+// allows; zero when nobody has said.
+func (p *Playback) SubscriptionConnections() int {
+	if c := p.room.now.Load(); c != nil {
+		return int(c.allowed.Load())
+	}
+	return 0
 }

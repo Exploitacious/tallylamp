@@ -241,6 +241,7 @@ type Device struct {
 	Kind     string // desktop, phone, tablet, tv
 	Trust    string
 	First    bool   // it always comes first on the line; never a kid's
+	Private  bool   // what is watched on it is written nowhere; never a kid's
 	Profile  string // empty until somebody is picked
 	Created  int64
 	LastSeen int64
@@ -249,12 +250,12 @@ type Device struct {
 	Open     Opened
 }
 
-const deviceCols = `SELECT id, name, kind, trust, comes_first, COALESCE(profile, ''), created, last_seen, renewed,
+const deviceCols = `SELECT id, name, kind, trust, comes_first, private, COALESCE(profile, ''), created, last_seen, renewed,
 	COALESCE(l.minutes, 0), COALESCE(l.at_start, 0), COALESCE(l.settings, 0), open_until, open_key, open_key_until, door_until, closed
 	FROM devices LEFT JOIN screen_locks l ON l.screen = id`
 
 func (d *Device) fields() []any {
-	return []any{&d.ID, &d.Name, &d.Kind, &d.Trust, &d.First, &d.Profile, &d.Created, &d.LastSeen, &d.Renewed,
+	return []any{&d.ID, &d.Name, &d.Kind, &d.Trust, &d.First, &d.Private, &d.Profile, &d.Created, &d.LastSeen, &d.Renewed,
 		&d.Locks.Minutes, &d.Locks.Start, &d.Locks.Settings, &d.Open.Until, &d.Open.Key, &d.Open.KeyUntil, &d.Open.Door, &d.Open.Closed}
 }
 
@@ -302,7 +303,14 @@ func (s *Store) TouchDevice(ctx context.Context, id string, lastSeen, renewed in
 
 // EditDevice renames a screen, and sets its trust and whether it comes first.
 func (s *Store) EditDevice(ctx context.Context, id, name, trust string, first bool) error {
-	return s.execOne(ctx, "UPDATE devices SET name = ?, trust = ?, comes_first = ? WHERE id = ?", name, trust, first, id)
+	// A screen that becomes a kid's is private no more.
+	return s.execOne(ctx, "UPDATE devices SET name = ?1, trust = ?2, comes_first = ?3, private = private AND ?2 <> 'kid' WHERE id = ?4", name, trust, first, id)
+}
+
+// SetDevicePrivate turns watching privately on or off for a screen. ErrNotFound also for a
+// kid's screen, which never has it.
+func (s *Store) SetDevicePrivate(ctx context.Context, id string, on bool) error {
+	return s.execOne(ctx, "UPDATE devices SET private = ?1 WHERE id = ?2 AND (?1 = 0 OR trust <> 'kid')", on, id)
 }
 
 // SetDeviceProfile picks who is using a screen.

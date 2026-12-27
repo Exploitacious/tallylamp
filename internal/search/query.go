@@ -25,6 +25,12 @@ type Options struct {
 	// Holds says that a channel, film or show, by its place in the catalog, is in a language this
 	// person would not follow, whatever its label says: it is held back like other languages.
 	Holds func(kind Kind, at int32) bool
+	// Every asks for all hits of one kind, best first, for a page that lists them all: Channel, Film or
+	// Show. The other groups are left out. nil: a few of each kind.
+	Every *Kind
+	// Replay says whether an airing that is over can still be played. With it the answer has a group of
+	// those programs ("past"); nil: none.
+	Replay func(channel string, start, stop int64) bool
 }
 
 // Why tells the reader what matched when it is not plain from the title.
@@ -56,7 +62,7 @@ type Hit struct {
 
 // Group is one shelf of answers, best first. Total counts all of them.
 type Group struct {
-	ID    string // "channels", "on-now", "upcoming", "events", "films", "shows", "people"
+	ID    string // "channels", "on-now", "past", "upcoming", "events", "films", "shows", "people"
 	Hits  []Hit
 	Total int
 }
@@ -178,7 +184,7 @@ type scratch struct {
 	round uint32
 	held  []uint32 // question in which a document was counted as held back, once for all its rounds
 	asked uint32
-	best  [kinds + 1]top // programs keep two: on now, later
+	best  [kinds + 2]top // programs keep three: on now, later, over
 }
 
 func newScratch(entries, docs int) *scratch {
@@ -208,7 +214,10 @@ type top struct {
 	total int
 }
 
-const later = kinds // index of upcoming programs in scratch.best
+const (
+	later = kinds     // index of upcoming programs in scratch.best
+	past  = kinds + 1 // and of those that are over
+)
 
 func (t *top) offer(f found, limit int) {
 	for i := range t.hits {
@@ -253,8 +262,9 @@ type run struct {
 	now                int64
 	langs              uint64
 	hidden             int
-	cost               int32 // taken off every score of a corrected query
-	uhd, hdr, surround bool  // what it has to have
+	cost               int32           // taken off every score of a corrected query
+	uhd, hdr, surround bool            // what it has to have
+	every              map[int32]found // all of the kind Options.Every names, the best of each
 }
 
 // Query answers q.
@@ -280,6 +290,9 @@ func (x *Index) Query(q string, o Options) Results {
 		s.best[i].hits, s.best[i].total = s.best[i].hits[:0], 0
 	}
 	r := &run{x: x, s: s, o: o, limit: o.Limit, now: o.Now.Unix(), langs: x.home, hdr: hdr, surround: surround}
+	if o.Every != nil {
+		r.every = map[int32]found{}
+	}
 	r.uhd = slices.ContainsFunc(p.terms, func(t term) bool { return t.uhd })
 	if o.Languages != nil {
 		r.langs = 0
@@ -292,7 +305,7 @@ func (x *Index) Query(q string, o Options) Results {
 	s.next()
 	fixed := ""
 	if (hdr || surround) && !slices.ContainsFunc(p.terms, func(t term) bool { return !t.uhd }) {
-		r.every()
+		r.all()
 		return r.results(fixed)
 	}
 	r.number(p)
@@ -322,8 +335,8 @@ func format(q string) (rest string, hdr, surround bool) {
 	}
 }
 
-// every takes all titles, for a question that names none: "hdr".
-func (r *run) every() {
+// all takes all titles, for a question that names none: "hdr".
+func (r *run) all() {
 	for i := range r.x.entries {
 		e := &r.x.entries[i]
 		if d := &r.x.docs[e.doc]; e.field == ownName && (d.kind == Film || d.kind == Show) {
@@ -340,6 +353,7 @@ func (r *run) number(p query) {
 	if d, ok := r.x.numbers[p.folded]; ok && r.o.Only.has(d) {
 		s := &r.s.best[Channel]
 		s.offer(found{score: 1150, doc: d, entry: -1, why: ByNumber}, r.limit)
+		r.collect(Channel, found{score: 1150, doc: d, entry: -1, why: ByNumber})
 		if r.s.doc[d] != r.s.round {
 			r.s.doc[d] = r.s.round
 			s.total++
@@ -397,7 +411,7 @@ func (r *run) scan(p query) {
 		}
 		return
 	}
-	if least > tooMany && r.shortcut(t, p) {
+	if least > tooMany && r.o.Every == nil && r.shortcut(t, p) {
 		return
 	}
 	r.walk(t.lo, t.hi, p)
@@ -603,6 +617,7 @@ var kindEdge = [kinds]int32{Channel: 45, Event: 20, Film: 0, Show: 5, Program: -
 
 const (
 	onNowEdge    = 50  // a program that can be watched this minute
+	overEdge     = -30 // one that has been on and can still be played
 	upcomingEdge = -90 // one that is only a reminder away
 	loopEdge     = -60 // a channel that plays The Harbor all day is not The Harbor
 )
@@ -676,15 +691,50 @@ func (r *run) take(i, pts int32, why Why) {
 				s.best[later].total++
 			}
 		}
+		if r.was(d.ref) {
+			s.best[past].offer(found{score: pts + overEdge, doc: e.doc, entry: i, why: why}, r.limit)
+			if first {
+				s.best[past].total++
+			}
+		}
 		s.doc[e.doc] = s.round
 		return
 	}
 	s.best[kind].offer(found{score: pts, doc: e.doc, entry: i, why: why}, r.limit)
+	r.collect(kind, found{score: pts, doc: e.doc, entry: i, why: why})
 	if first {
 		s.doc[e.doc] = s.round
 		s.best[kind].total++
 	}
 }
+
+// collect keeps every hit of the kind that is asked for in full.
+func (r *run) collect(kind Kind, f found) {
+	if r.o.Every == nil || *r.o.Every != kind {
+		return
+	}
+	if had, ok := r.every[f.doc]; !ok || f.score > had.score {
+		r.every[f.doc] = f
+	}
+}
+
+// was reports whether a program has been on, on a channel they follow, in a way that can still be played.
+func (r *run) was(i int32) bool {
+	if r.o.Replay == nil {
+		return false
+	}
+	list := r.x.programs[i].on
+	k, _ := slices.BinarySearchFunc(list, r.now+1, func(a airing, t int64) int { return cmp.Compare(a.start, t) })
+	for j := k - 1; j >= 0 && list[j].start > r.now-oldest; j-- {
+		if a := list[j]; a.stop <= r.now && r.follows(a.channel) && r.o.Replay(r.x.channels[a.channel].Key, a.start, a.stop) {
+			return true
+		}
+	}
+	return false
+}
+
+// oldest is as far back as anything can be played again: the longest a guide is carried.
+const oldest = 8 * 24 * 3600
 
 // eventEdge lifts what is on or about to start, and lets the far future sink.
 func (r *run) eventEdge(i int32) int32 {

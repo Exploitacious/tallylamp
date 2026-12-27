@@ -34,6 +34,7 @@ var (
 	errNoFilm     = &Problem{http.StatusBadRequest, "not_a_film", "Only movies and episodes can be brought in for later."}
 	errChanged    = &Problem{http.StatusConflict, "changed", "Something else is on by now. Look again before stopping it."}
 	errNotYet     = &Problem{http.StatusUnprocessableEntity, "not_yet", "This recording hasn't started."}
+	errNotOn      = &Problem{http.StatusUnprocessableEntity, "not_yet", "That hasn't been on yet."}
 )
 
 // ErrShut: the house locked it, and nobody typed a PIN on this screen.
@@ -264,14 +265,12 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		if err != nil {
 			return nil, fmt.Errorf("play: reading recording %d: %w", id, err)
 		}
-		if !allowed(t.Key) || !allowed(rec.Channel) {
+		// Its number is no secret: what the recorder hides from somebody is not played to them either.
+		if !allowed(t.Key) || !allowed(rec.Channel) || !p.d.Recordings.May(who, id) {
 			return nil, errNotAllowed
 		}
 		if who.Opened != t.Key && p.shut(who, rec.Channel) {
 			return nil, Locked(t.Key)
-		}
-		if g, ok := p.d.Catalog.(Guardian); ok && !g.Suits(who.Profile, model.Program{Title: rec.Card.Title, Sub: rec.Card.Sub}) {
-			return nil, errNotAllowed
 		}
 		if rec.State == "scheduled" || rec.State == "missed" {
 			return nil, errNotYet
@@ -360,6 +359,7 @@ func (it *item) choose(src model.SourceID) error {
 const (
 	nearEdge   = 30 * time.Second // a moment this close to now is now
 	spanSlack  = 10 * time.Second // a stretch that begins this much later still covers it
+	clockSlack = time.Minute      // a screen's clock may be this far ahead of ours when it asks for now
 	catchupMax = 6 * time.Hour
 )
 
@@ -369,6 +369,9 @@ func (p *Player) liveItem(it *item, t api.Target) (*item, error) {
 	}
 	p.preferOnAir(it)
 	now := time.Now()
+	if t.Start != 0 && time.Unix(t.Start, 0).After(now.Add(clockSlack)) {
+		return nil, errNotOn // else the channel as it is now would play under that program's name
+	}
 	if t.Start == 0 || time.Unix(t.Start, 0).After(now.Add(-nearEdge)) {
 		return it, nil
 	}

@@ -18,6 +18,7 @@ import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
 import { clockTime, dayName } from '../format/time';
 import { player } from '../player';
+import { saveProgram } from '../record';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
 
@@ -70,6 +71,18 @@ class Programs {
         const both = Math.min(e, r.stop) - Math.max(s, r.start);
         return both > 0.6 * Math.min(e - s, r.stop - r.start);
       });
+  }
+  /** On their list, as the library says it or as it was just pressed. */
+  saved(channel: string, s: number): boolean {
+    const key = `save ${reminderKey(channel, s)}`;
+    return (
+      this.#over.get(key) ?? data.library().data?.programs.some((p) => p.channel === channel && p.start === s) ?? false
+    );
+  }
+  async save(on: On, p: Program, yes: boolean): Promise<void> {
+    const key = `save ${reminderKey(on.key, p.s)}`;
+    this.#over.set(key, yes);
+    if (!(await saveProgram(on.key, p.s, p.t, yes))) this.#over.delete(key);
   }
   records(channel: string, s: number, e: number): boolean {
     return this.#over.get(reminderKey(channel, s)) ?? this.recordingOf(channel, s, e) !== undefined;
@@ -208,7 +221,13 @@ const ICON: Record<string, IconName> = {
  * What can be done with a program, best first. `given` is the server's list when it is here; until then the same is worked out from
  * what we know, so the buttons do not jump when it arrives.
  */
-export function actsOf(on: On, p: Program, now: number, given?: readonly Action[]): Act[] {
+export function actsOf(
+  on: On,
+  p: Program,
+  now: number,
+  given?: readonly Action[],
+  about?: { saved?: boolean; savable?: boolean },
+): Act[] {
   const mine = programs();
   const phase = phaseOf(p, now);
   const records = mine.records(on.key, p.s, p.e);
@@ -243,6 +262,13 @@ export function actsOf(on: On, p: Program, now: number, given?: readonly Action[
       on: told,
       ...(told ? { icon: 'bellOn' } : {}),
     });
+  // For later: what is still to come, on, or still to be had. The server knows best, its sheet says so.
+  const kept = mine.saved(on.key, p.s) || !!about?.saved;
+  if (kept || (about ? about.savable : phase !== 'past' || canReplay(on, p, now)))
+    add('save', kept ? 'Saved for later' : 'Save for later', () => void mine.save(on, p, !kept), {
+      icon: kept ? 'check' : 'plus',
+      on: kept,
+    });
   // Something the server offers that this version has no words for.
   for (const a of given ?? [])
     if (a.target && !out.some((x) => x.id === a.id) && !/^cancel-/.test(a.id))
@@ -251,7 +277,11 @@ export function actsOf(on: On, p: Program, now: number, given?: readonly Action[
 }
 
 export function menuOf(on: On, p: Program | undefined, now: number, more: MenuItems = []): MenuItems {
-  const undo: Record<string, string> = { record: "Don't record", remind: "Don't remind me" };
+  const undo: Record<string, string> = {
+    record: "Don't record",
+    remind: "Don't remind me",
+    save: 'Take off the watchlist',
+  };
   return [
     ...(p
       ? actsOf(on, p, now).map((a) => ({

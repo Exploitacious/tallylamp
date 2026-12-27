@@ -3,6 +3,8 @@
   import { langName } from '../lib/format/langs';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
+  import { readHouse } from '../lib/player/house';
+  import SubtitleSheet from '../subtitles/SubtitleSheet.svelte';
   import { decode, LARGEST, parse } from '../lib/player/subfile';
   import { Button, Chips, Icon, IconButton, Sheet, Switch } from '../lib/ui';
   import { stage } from './stage.svelte';
@@ -47,6 +49,10 @@
       spoken.map((s) => new VTTCue(s.from, s.to, s.text)),
     );
   }
+  /** A film or an episode can have subtitles of the house's own, which a grown-up adds. */
+  const titled = $derived(player.session?.kind === 'film' || player.session?.kind === 'episode');
+  let house = $state(false);
+  const added = (id: number) => void readHouse(player, id).catch((err) => console.warn('subtitles', err));
   const texts = $derived([{ id: -1, label: 'Off', lang: '' }, ...player.text]);
 </script>
 
@@ -94,7 +100,9 @@
               : 'This copy has none. Another copy may.'}
         </p>
       {/if}
-      {#if !player.isLive && !look.tv}
+      {#if titled && !session.kid}
+        <Button kind="quiet" size="s" icon="plus" onclick={() => (house = true)}>Add or find subtitles</Button>
+      {:else if !player.isLive && !look.tv}
         <Button kind="quiet" size="s" icon="plus" onclick={() => picker?.click()}>Open a subtitle file</Button>
         <input bind:this={picker} type="file" accept=".srt,.vtt" hidden onchange={() => void opened()} />
       {/if}
@@ -172,6 +180,17 @@
     {/if}
   </div>
 </Sheet>
+
+{#if titled && player.session}
+  <SubtitleSheet
+    bind:open={house}
+    key={player.session.key}
+    title={player.card?.title ?? 'this'}
+    source={player.session.source}
+    over
+    onadded={(s) => added(s.id)}
+  />
+{/if}
 
 <style>
   .stack {

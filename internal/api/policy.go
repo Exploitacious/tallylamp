@@ -95,6 +95,26 @@ var Routes = []Rule{
 	{"POST /api/titles/regroup", NeedSettings},
 	{"GET /api/search", NeedProfile},
 
+	{"GET /api/titles/{key}/subtitles", NeedProfile},
+	{"POST /api/titles/{key}/subtitles", NeedAdult},
+	{"GET /api/titles/{key}/subtitles/find", NeedAdult}, // it asks the house's account
+	{"POST /api/titles/{key}/subtitles/find", NeedAdult},
+	{"GET /api/subtitles/{id}/text", NeedProfile},
+	{"PUT /api/subtitles/{id}", NeedAdult},
+	{"DELETE /api/subtitles/{id}", NeedAdult},
+
+	{"GET /api/services", NeedSettings},
+	{"PUT /api/services/opensubtitles", NeedSettings},
+	{"DELETE /api/services/opensubtitles", NeedSettings},
+	{"PUT /api/services/trakt", NeedSettings},
+	{"DELETE /api/services/trakt", NeedSettings},
+	{"GET /api/trakt", NeedAdult}, // the account of whoever is picked
+	{"PUT /api/trakt", NeedAdult},
+	{"DELETE /api/trakt", NeedAdult},
+	{"POST /api/trakt/connect", NeedAdult},
+	{"DELETE /api/trakt/connect", NeedAdult},
+	{"POST /api/trakt/sync", NeedAdult},
+
 	{"GET /api/library", NeedProfile},
 	{"GET /api/history", NeedProfile},
 	{"DELETE /api/history", NeedProfile},
@@ -104,6 +124,8 @@ var Routes = []Rule{
 	{"DELETE /api/favorites/{key...}", NeedProfile},
 	{"PUT /api/watchlist/{key...}", NeedProfile},
 	{"DELETE /api/watchlist/{key...}", NeedProfile},
+	{"DELETE /api/watchlist", NeedProfile},       // a whole kind of the list at once
+	{"POST /api/watchlist/restore", NeedProfile}, // and back
 	{"GET /api/taste", NeedProfile},
 	{"DELETE /api/taste", NeedProfile},
 	{"PUT /api/taste/{key...}", NeedProfile},
@@ -140,6 +162,7 @@ var Routes = []Rule{
 	{"POST /api/recordings/{id}/stop", NeedAdult},
 	{"DELETE /api/recordings/{id}", NeedAdult},
 	{"PUT /api/recordings/{id}/keep", NeedAdult},
+	{"PUT /api/recordings/{id}/goes", NeedAdult}, // when it goes by itself
 	{"GET /api/series", NeedProfile},
 	{"GET /api/series/find", NeedProfile},
 	{"POST /api/series", NeedAdult},
@@ -153,6 +176,8 @@ var Routes = []Rule{
 	{"POST /api/play/{id}/seek", NeedProfile},
 	{"DELETE /api/play/{id}", NeedProfile},
 	{"POST /api/play/{id}", NeedProfile}, // ?end=1, for sendBeacon
+	{"GET /api/play/{id}/beside", NeedProfile},
+	{"PUT /api/private", NeedAdult}, // this screen's switch
 	{"GET /api/line", NeedProfile},
 	{"POST /api/line/stop", NeedAdult},
 	{"POST /api/line/back", NeedProfile}, // whoever watches, and adults
@@ -169,6 +194,11 @@ var Routes = []Rule{
 	{"GET /api/screens/{id}/config", NeedScreen}, // its own; a grown-up any (screens.go)
 	{"PUT /api/screens/{id}/config", NeedScreen},
 	{"DELETE /api/screens/{id}/config", NeedScreen},
+
+	{"POST /api/screens/{id}/logs", NeedScreen}, // its own only (screenlog.go)
+	{"GET /api/logs", NeedSettings},
+	{"GET /api/logs/{id}", NeedSettings},
+	{"DELETE /api/logs/{id}", NeedSettings},
 
 	{"GET /api/house", NeedSettings},
 	{"PUT /api/house", NeedSettings},

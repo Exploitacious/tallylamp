@@ -47,7 +47,7 @@ func (s *Store) Renumber(ctx context.Context, moves map[model.SourceID]model.Sou
 				}
 			}
 		}
-		tables := []string{"history"}
+		tables := []string{"history", "saved_programs"}
 		for _, t := range keyed {
 			tables = append(tables, t.table)
 		}

@@ -6,6 +6,7 @@
   import { Button, EmptyState, Field, Icon, IconButton, menu, type IconName } from '../../lib/ui';
   import { router } from '../../router';
   import Item from './Item.svelte';
+  import Logs from './Logs.svelte';
   import Password from './Password.svelte';
   import { first, trustName, trustOptions } from './trust';
   import { later } from '../../lib/api/later';
@@ -133,6 +134,17 @@
     note="Open Tallylamp on it. It shows a code, or asks for the house password."
   >
     <div><Button icon="plus" href={router.href('pair')}>Type its code</Button></div>
+  </Item>
+</section>
+
+<section>
+  <h2 class="t-head">For trouble</h2>
+  <Item
+    id="logs"
+    title="Logs from screens"
+    note="Addresses and passwords are taken out as they arrive. They stay here for a month and are sent nowhere."
+  >
+    <Logs />
   </Item>
 </section>
 

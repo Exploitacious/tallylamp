@@ -31,6 +31,7 @@ import {
 } from './device.svelte';
 import { nativeEngine, type Choice, type Engine } from './engine';
 import { Lineup } from './lineup.svelte';
+import { readHouse } from './house';
 import { keepLeft, night, shapes, trackKey, tracks, volumeKept, type Left, type Shape } from './memory';
 import { Hold } from './scrub';
 import { Sleep } from './sleep.svelte';
@@ -100,6 +101,7 @@ export interface Facts {
 const hls = () => import('./hls');
 /** Subtitles somebody opened from a file, beside those the title came with. */
 const OWN_TEXT = 9000;
+const HOUSE = 1_000_000; // as in house.ts
 const NO_FACTS: Facts = {
   width: 0,
   height: 0,
@@ -397,7 +399,7 @@ class Player {
           ...(last ? { last } : {}),
           ...(opts.again ? { again: true, ...(this.#last ? { ago: this.#since(this.#last) } : {}) } : {}),
           ...(this.#safe === target.key ? { safe: true } : {}),
-          ...(look.still !== undefined ? { still: look.still } : {}),
+          ...(look.still! < 0 ? { stillMinutes: -look.still! } : { still: look.still }),
         },
         { signal: stop.signal, deadline: asks ? ASK + 30_000 : 40_000 },
       );
@@ -594,6 +596,7 @@ class Player {
     this.textNow = -1;
     this.textTrack = undefined;
     this.#textAsked = false;
+    this.#house.clear();
     if (this.#own?.of !== this.target?.key) this.#own = undefined;
     else if (this.#own) this.openText(this.#own.name, this.#own.cues); // the same film, opened again at another place
   }
@@ -604,6 +607,21 @@ class Player {
     this.#own = { of: this.target?.key, name, cues };
     this.text = [...this.text.filter((t) => t.id !== OWN_TEXT), { id: OWN_TEXT, label: name, lang: '' }];
     this.setText(OWN_TEXT, false);
+  }
+
+  /** The house's subtitles as they are now (house.ts). What the session brought of them is replaced. */
+  #house = new Map<number, VTTCue[]>();
+  setHouse(list: { id: number; label: string; lang: string; cues: VTTCue[] }[], pick?: number): void {
+    this.#house = new Map(list.map((t) => [t.id, t.cues]));
+    this.text = [...this.text.filter((t) => t.id < HOUSE), ...list.map(({ id, label, lang }) => ({ id, label, lang }))];
+    if (pick !== undefined) return this.setText(pick);
+    if (this.textNow < HOUSE) return this.#preferText();
+    if (this.#house.has(this.textNow)) this.textTrack = this.#houseTrack(this.textNow);
+    else this.setText(-1, false);
+  }
+  #houseTrack(id: number): TextTrack {
+    this.#engine?.setText(-1);
+    return { cues: this.#house.get(id) ?? [] } as unknown as TextTrack; // only read from (cues.ts)
   }
 
   #retire(id: string): void {
@@ -784,7 +802,10 @@ class Player {
       },
       text: (list: Choice[]) => {
         if (run !== this.#run) return;
-        this.text = [...list, ...this.text.filter((t) => t.id === OWN_TEXT)];
+        const more = this.text.filter(
+          (t) => t.id === OWN_TEXT || (this.#house.has(t.id) && !list.some((x) => x.id === t.id)),
+        );
+        this.text = [...list.filter((t) => t.id < HOUSE || !this.#house.size || this.#house.has(t.id)), ...more];
         this.#preferText();
       },
       textFailed: () => {
@@ -1295,7 +1316,7 @@ class Player {
       this.textTrack = { cues: this.#own?.cues ?? [] } as unknown as TextTrack; // only read from (cues.ts)
       return;
     }
-    this.textTrack = this.#engine?.setText(id);
+    this.textTrack = this.#house.has(id) ? this.#houseTrack(id) : this.#engine?.setText(id);
     const t = this.text.find((x) => x.id === id);
     if (!chosen) return;
     this.#remember({ text: t ? { lang: t.lang, label: t.label } : null });
@@ -1322,7 +1343,7 @@ class Player {
     if (this.textNow === OWN_TEXT) return;
     if (this.textNow >= 0) {
       // Listed again with more in it. The one that is on may have been filled meanwhile.
-      this.textTrack = this.#engine?.setText(this.textNow) ?? this.textTrack;
+      if (!this.#house.has(this.textNow)) this.textTrack = this.#engine?.setText(this.textNow) ?? this.textTrack;
       return;
     }
     if (this.#textAsked) return;
@@ -1465,6 +1486,10 @@ class Player {
       events.on('stage', (e) => this.#stage(e.session, e.stage, e.say, e.trouble, e.usual)),
       events.on('stopped', (e) => this.#stopped(e)),
       events.on('back', () => this.#back()),
+      // The house's subtitles of what plays changed, or one was fetched by itself.
+      events.on('title', (e) => {
+        if (this.session?.key.startsWith(e.key)) void readHouse(this).catch((err) => console.warn('subtitles', err));
+      }),
       this.other.watch(video),
       followTurns(() => this.atPlayer && this.on),
     ];

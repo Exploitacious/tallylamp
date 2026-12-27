@@ -1,7 +1,7 @@
 <script lang="ts">
   import { data, session } from '../../lib/api';
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
-  import { stillChoices } from '../../lib/format/still';
+  import { stillChoices } from '../../lib/format/choices';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
   import GuideLists from './GuideLists.svelte';
   import Item from './Item.svelte';
@@ -189,9 +189,9 @@
   <Item id="still">
     <Select
       label="Still watching?"
-      value={String(p.stillHours)}
+      value={String(p.stillMinutes ? -p.stillMinutes : p.stillHours)}
       options={stillChoices}
-      onchange={(v) => set({ stillHours: Number(v) })}
+      onchange={(v) => set(Number(v) < 0 ? { stillMinutes: -Number(v) } : { stillHours: Number(v), stillMinutes: 0 })}
     />
     <p class="t-small ink-2">
       Asked when nobody has pressed anything for that long, and it stops unless somebody answers.

@@ -61,6 +61,7 @@ func (p *Playback) Routes(s *api.Server) {
 	s.Handle("DELETE /api/play/{id}", p.end)
 	s.Handle("POST /api/play/{id}", p.lastBeat)
 
+	p.secondRoutes(s)
 	s.Handle("GET /api/line", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return api.WriteJSON(w, r, http.StatusOK, p.play.LineNow(r.Context(), who.Viewer()))
 	})
@@ -76,6 +77,7 @@ func (p *Playback) Routes(s *api.Server) {
 	s.Handle("PUT /api/recordings/{id}", p.editRecording)
 	s.Handle("POST /api/recordings/{id}/stop", p.stopRecording)
 	s.Handle("DELETE /api/recordings/{id}", p.byID(p.keep.Remove))
+	s.Handle("PUT /api/recordings/{id}/goes", p.goAfter)
 	p.seriesRoutes(s)
 
 	media := func(w http.ResponseWriter, r *http.Request, _ api.Who) error {
@@ -119,7 +121,11 @@ func (p *Playback) postPlay(w http.ResponseWriter, r *http.Request, who api.Who)
 	if in.Still != nil && (*in.Still < 0 || *in.Still > api.MaxStillHours) {
 		return bad("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
 	}
+	if m := in.StillMinutes; m != nil && *m != 0 && *m != 15 && *m != 30 {
+		return bad(api.StillMinutesSay)
+	}
 	s, c, err := p.play.Play(r.Context(), who.Viewer(), who.Away, in)
+	reachable(s, who)
 	return played(w, r, s, c, err)
 }
 
@@ -132,6 +138,7 @@ func (p *Playback) seek(w http.ResponseWriter, r *http.Request, who api.Who) err
 		return bad("Say which moment.")
 	}
 	s, c, err := p.play.Seek(r.Context(), who.Viewer(), r.PathValue("id"), in.Start, in.Last)
+	reachable(s, who)
 	return played(w, r, s, c, err)
 }
 
@@ -291,6 +298,23 @@ func (p *Playback) editRecording(w http.ResponseWriter, r *http.Request, who api
 		return err
 	}
 	rec, err := p.keep.Update(r.Context(), who.Viewer(), id, in)
+	if err != nil {
+		return said(err)
+	}
+	return api.WriteJSON(w, r, http.StatusOK, rec)
+}
+
+// goAfter is how many days one recording stays.
+func (p *Playback) goAfter(w http.ResponseWriter, r *http.Request, who api.Who) error {
+	id, err := number(r)
+	if err != nil {
+		return err
+	}
+	var in api.GoesRequest
+	if err := api.ReadJSON(w, r, &in); err != nil {
+		return err
+	}
+	rec, err := p.keep.GoAfter(r.Context(), who.Viewer(), id, in.Days)
 	if err != nil {
 		return said(err)
 	}

@@ -11,7 +11,8 @@ import {
 } from '../../lib/api';
 import { span } from '../../lib/format/time';
 import { ask } from '../../lib/series/ask';
-import type { MenuItems } from '../../lib/ui';
+import { menu, type MenuItems } from '../../lib/ui';
+import { keepFor, keepSaid } from '../../lib/format/choices';
 import { batches, idOf } from './batches.svelte';
 import { asked, later } from '../../lib/api/later';
 
@@ -82,7 +83,7 @@ export async function endSeries(s: Series): Promise<boolean> {
   if (!(await opened(s))) return false;
   marks.remove({
     id: `series/${s.id}`,
-    say: `New episodes of ${s.title} are not recorded anymore. What is here stays.`,
+    say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} ${s.rule.minutes ? 'is' : 'are'} not recorded anymore. What is here stays.`,
     send: (o) => later.endSeries(s.id, o),
     stale: STALE,
   });
@@ -120,6 +121,27 @@ export function stopNow(r: Recording): void {
   );
 }
 
+/** After how many days one recording goes by itself. */
+function chooseAge(r: Recording): void {
+  menu.open(
+    keepFor(r.goAfter ?? 0, true).map((o) => ({
+      label: o.label,
+      checked: (r.goAfter ?? 0) === o.value,
+      run: () => void setAge(r, o.value),
+    })),
+    { at: { x: innerWidth / 2, y: innerHeight / 2 }, title: 'Delete by itself' },
+  );
+}
+async function setAge(r: Recording, days: number): Promise<void> {
+  try {
+    const now = await later.goAfter(r.id, days);
+    invalidate(...STALE);
+    notices.say(now.goes ? `${now.goes}.` : 'It stays until somebody deletes it.', { kind: 'good' });
+  } catch (err) {
+    notices.fail(err);
+  }
+}
+
 export function recordingMenu(r: Recording, series?: Series): MenuItems {
   const c: Card = r.card;
   const grown = !session.kid;
@@ -141,6 +163,16 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
         label: r.keep ? 'Let it go in its turn' : 'Keep this one',
         icon: 'lock',
         run: () => void hold(r, !r.keep),
+      },
+    grown &&
+      own &&
+      !r.series &&
+      !r.keep && {
+        label: 'Delete by itself',
+        icon: 'clock',
+        note: keepSaid(r.goAfter ?? 0),
+        // Once the first menu has gone.
+        run: () => void setTimeout(() => chooseAge(r)),
       },
     grown && null,
     grown &&

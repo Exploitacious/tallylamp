@@ -1,9 +1,12 @@
 import { openSeries } from '../series/open';
-import { api, invalidate, notices, session, type Card, type Recording } from './api';
+import { api, data, invalidate, notices, session, type Card, type Recording } from './api';
 import { later } from './api/later';
 import { clock } from './clock.svelte';
 
-/** Recording from a card: a program, every episode of it, or a game. */
+/**
+ * Recording from a card: a program, every episode of it, or a game. And a program saved for later, which is here so that it is no
+ * file of its own for the first script to name.
+ */
 const STALE = ['recordings', 'series', 'library', 'program', 'events'];
 
 /** Every episode of it: the form opens with what is known. A program's card goes by its channel. */
@@ -56,5 +59,27 @@ export async function recordEvent(e: { key: string; title: string; begins: numbe
     notices.say(`${e.title} will be recorded.`, { kind: 'good' });
   } catch (err) {
     notices.fail(err);
+  }
+}
+
+/** Programs saved for later: a channel and a start. What waits for this loads with whoever offers it. */
+export const programKey = (channel: string, start: number) => `${channel}@${start}`;
+
+const LISTED = ['library', 'program', 'search', 'watchlist'];
+
+export async function saveProgram(channel: string, start: number, title: string, save: boolean): Promise<boolean> {
+  const key = programKey(channel, start);
+  try {
+    await (save ? later.saveProgram(key) : later.removeProgram(key));
+    invalidate(...LISTED);
+    void data.library().refresh();
+    notices.say(save ? `${title} is on your watchlist.` : `${title} is off your watchlist.`, {
+      kind: save ? 'good' : 'info',
+      action: { label: 'Undo', run: () => void saveProgram(channel, start, title, !save) },
+    });
+    return true;
+  } catch (err) {
+    notices.fail(err);
+    return false;
   }
 }

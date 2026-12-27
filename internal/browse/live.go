@@ -782,6 +782,8 @@ func (b *Browse) Program(ctx context.Context, who model.Viewer, key string, star
 		return &api.ProgramDetail{Channel: v.channel(i), Program: v.veil(p), Actions: []api.Action{}}, nil
 	}
 	out := &api.ProgramDetail{Channel: v.channel(i), Program: p, Desc: p.Desc, Year: p.Year, Aired: p.Aired, Rating: p.Rating, Actions: v.actions(c, p)}
+	out.Saved = v.p.saved[savedKey(c.Key, p.Start)]
+	out.Savable = v.savable(i, p)
 	if v.im != nil {
 		out.Art = v.im.Register(img.Still, p.Art)
 	}

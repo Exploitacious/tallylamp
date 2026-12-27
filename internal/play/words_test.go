@@ -108,6 +108,11 @@ func TestWordsAreThoseOfTheDoc(t *testing.T) {
 		"due, first":          sayRecordingDueApp("Jeopardy", Clock(seven, false), "Living room TV"),
 		"another box's app":   sayAppHas("Guest room TV", "ESPN"),
 		"switch, over a tape": saySwitchTo("CNN"),
+		"second needs line":   sayNeedsLine,
+		"four pictures":       sayFourPictures,
+		"one conversion":      sayOneConversion,
+		"feed gone":           sayFeedGone("ESPN"),
+		"no room":             sayNoRoom,
 	} {
 		if !strings.Contains(doc, say) {
 			t.Errorf("%s: %q is not in docs/LINE.md", name, say)

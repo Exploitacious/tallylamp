@@ -3,6 +3,7 @@
   import { marks, type Card } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { look } from '../../lib/look.svelte';
+  import { saveProgram } from '../../lib/record';
   import { IconButton, menu } from '../../lib/ui';
 
   /** What can be done with an answer without opening it. A pointer shows them; keys have the menu. */
@@ -13,6 +14,27 @@
   const reminded = $derived(marks.reminded(card.kind === 'event' ? card.key : reminderKey(card.key, card.starts ?? 0)));
   const fav = $derived(marks.fav(card));
   const listed = $derived(marks.listed(card));
+  /** A program is saved by its channel and start; what was just pressed stands until the answers are new. */
+  let pressed = $state<boolean>();
+  const program = $derived(card.kind === 'program' && !!card.starts);
+  const saved = $derived(pressed ?? !!card.listed);
+  const save = async () => {
+    const yes = !saved;
+    pressed = yes;
+    if (!(await saveProgram(card.key, card.starts ?? 0, card.title, yes))) pressed = undefined;
+  };
+  const more = () => [
+    ...cardMenu(card),
+    ...(program
+      ? [
+          {
+            label: saved ? 'Take off the watchlist' : 'Save for later',
+            icon: saved ? ('check' as const) : ('plus' as const),
+            run: () => void save(),
+          },
+        ]
+      : []),
+  ];
 </script>
 
 {#if !look.tv}
@@ -53,13 +75,20 @@
             onclick={() => void recordProgram(card)}
           />{/if}
       {/if}
+      {#if program}<IconButton
+          size="s"
+          tabindex={-1}
+          icon={saved ? 'check' : 'plus'}
+          label={saved ? 'Take off the watchlist' : 'Save for later'}
+          onclick={() => void save()}
+        />{/if}
     {/if}
     <IconButton
       size="s"
       tabindex={-1}
       icon="more"
       label="More for {card.title}"
-      onclick={(e) => menu.open(cardMenu(card), { at: e.currentTarget, title: card.title })}
+      onclick={(e) => menu.open(more(), { at: e.currentTarget, title: card.title })}
     />
   </span>
 {/if}

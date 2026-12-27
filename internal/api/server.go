@@ -71,6 +71,10 @@ type SourceTester interface {
 // Parts are what the rest of the program plugs in. Any may be nil.
 type Parts struct {
 	Catalog  CatalogView
+	Programs ProgramView
+	// Secrets are words that are taken out of what a screen writes down, beside what the store holds:
+	// the provider's own login and address.
+	Secrets  func() []string
 	Line     LineView
 	Home     HomeView
 	Playing  PlayingView
@@ -167,7 +171,8 @@ func (w Who) Sees() string {
 
 // Viewer is Who as the other packages name people.
 func (w Who) Viewer() model.Viewer {
-	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box, Shut: w.Shut, Opened: w.Opened}
+	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box, Shut: w.Shut, Opened: w.Opened,
+		Private: w.Screen.Private && w.Adult()}
 	if w.Profile != nil {
 		v.Profile, v.Name = w.Profile.ID, w.Profile.Name
 	}
@@ -257,6 +262,7 @@ func New(c Config) (*Server, error) {
 	s.dataRoutes()
 	s.outsideRoutes()
 	s.lockRoutes()
+	s.logRoutes()
 	return s, nil
 }
 

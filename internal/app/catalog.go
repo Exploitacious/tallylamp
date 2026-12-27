@@ -252,6 +252,7 @@ func (c *Catalog) detailed(key string) {
 // Parts plugs the catalog side into the server.
 func (c *Catalog) Parts(p *api.Parts) {
 	p.Catalog, p.Home, p.Regrouped = catalogView{c}, homeView{c}, c.Rebuild
+	p.Programs = c.Browse
 	p.Locked, p.Shut, p.Imported = func() bool { return c.Current().Live.Locks() }, c.Browse.Shut, c.Edited
 }
 

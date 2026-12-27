@@ -33,6 +33,7 @@ type Detail struct {
 	Genres   []string
 	Runtime  int // minutes
 	Year     int
+	TMDB     string // the work's number there, when the copies asked about agree
 	Trailer  string // a link people can open
 	Poster   string // references, resolved only by img
 	Backdrop string
@@ -48,6 +49,7 @@ func (d *Detail) Over(t model.Title) model.Title {
 	t.Director = cmp.Or(d.Director, t.Director)
 	t.RuntimeMin = cmp.Or(d.Runtime, t.RuntimeMin)
 	t.Year = cmp.Or(t.Year, d.Year)
+	t.TMDB = cmp.Or(t.TMDB, d.TMDB)
 	if len(d.Cast) > 0 {
 		t.Cast = d.Cast
 	}
@@ -572,6 +574,7 @@ func (d *details) ask(ctx context.Context, key string) (*Detail, error) {
 	out := &Detail{Key: t.Key, Fetched: c.now()}
 	full := model.Title{Key: t.Key, Kind: t.Kind, Name: t.Name, Year: t.Year, Genres: t.Genres}
 	infos := map[model.SourceID]model.RawSeriesInfo{}
+	var numbers []string
 	var failed error
 	answered := false
 	for _, x := range list {
@@ -598,6 +601,7 @@ func (d *details) ask(ctx context.Context, key string) (*Detail, error) {
 				continue
 			}
 			infos[x.Source] = info
+			numbers = append(numbers, info.Series.TMDB)
 			eps := make([]*model.Facts, len(info.Episodes))
 			for i := range info.Episodes {
 				eps[i] = info.Episodes[i].Facts
@@ -616,6 +620,7 @@ func (d *details) ask(ctx context.Context, key string) (*Detail, error) {
 			continue
 		}
 		answered = true
+		numbers = append(numbers, info.TMDB)
 		d.learn(ctx, x.Source, info.Facts)
 		full = curate.Enrich(full, info)
 		out.Trailer = cmp.Or(out.Trailer, trailer(info.Trailer))
@@ -628,6 +633,7 @@ func (d *details) ask(ctx context.Context, key string) (*Detail, error) {
 	}
 	out.Plot, out.Cast, out.Director, out.Runtime, out.Year = full.Plot, full.Cast, full.Director, full.RuntimeMin, full.Year
 	out.Genres, out.Poster, out.Backdrop = full.Genres, full.PosterRef, full.BackdropRef
+	out.TMDB = curate.OneNumber(numbers...)
 	if t.Kind == model.Show {
 		out.Episodes = curate.Episodes(*t, infos)
 	}

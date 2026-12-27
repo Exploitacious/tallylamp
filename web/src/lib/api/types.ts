@@ -192,6 +192,11 @@ export interface Prefs {
    */
   stillHours: number /* int */;
   /**
+   * StillMinutes is 15 or 30 for somebody who wants to be asked sooner than in an hour, and then
+   * counts before StillHours; 0 goes by the hours. Changing the hours alone sets it back to 0.
+   */
+  stillMinutes?: number /* int */;
+  /**
    * GroupsBy is the order of the groups in the guide for this person: "" as the house has it, else as
    * GroupRules.By. With "hand" Groups are the ids of scopes, in order; what is not named follows.
    */
@@ -205,6 +210,10 @@ export interface Prefs {
    * WatchedFrom is from when on watching counts for the sort "watched", unix seconds: "start over".
    */
   watchedFrom?: number /* int64 */;
+  /**
+   * HistoryPlayable leaves what can no longer be played out of their history.
+   */
+  historyPlayable?: boolean;
 }
 /**
  * ProfileRequest is the body of POST and PUT /api/profiles.
@@ -225,6 +234,7 @@ export interface Screen {
   kind: string; // "desktop", "phone", "tablet", "tv"
   trust?: string; // "personal", "shared", "kid"
   first?: boolean; // it always comes first: it gets the line without a question (docs/LINE.md)
+  private?: boolean; // nothing watched on it is written down; told only to the screen itself
   lastSeen?: number /* int64 */;
   online?: boolean;
   playing?: Card;
@@ -784,6 +794,12 @@ export interface ProgramDetail {
   actions: Action[]; // what can be done with it, best first
   also?: Card[]; // other airings
   title?: Card; // the same show or film in the library
+  /**
+   * Saved: it is on this person's list. Savable: it can be put there, because it is still to come or
+   * can still be played (PUT /api/watchlist/{channel}@{start}).
+   */
+  saved?: boolean;
+  savable?: boolean;
 }
 /**
  * Action is something a button can do, decided by the server.
@@ -1027,10 +1043,33 @@ export interface Results {
   hidden?: number /* int */; // matches left out by language or lineup
 }
 export interface ResultGroup {
-  id: string; // "channels", "on-now", "upcoming", "events", "films", "shows", "people"
+  /**
+   * "past" are programs that have been on and can still be played, from the archive or a recording.
+   */
+  id: string; // "channels", "on-now", "past", "upcoming", "events", "films", "shows", "people"
   title: string;
   cards: Card[];
   total: number /* int */;
+}
+/**
+ * ScreenLogRequest is POST /api/screens/{id}/logs: the app on a screen leaves its log with the house,
+ * its own only. Text is 256 KB at most (the end of it is kept), About a line. Addresses, logins and
+ * tokens are taken out before it is stored, and it goes nowhere from the server.
+ */
+export interface ScreenLogRequest {
+  about?: string;
+  text: string;
+}
+/**
+ * ScreenLog is one in GET /api/logs (a grown-up). GET /api/logs/{id} is its text.
+ */
+export interface ScreenLog {
+  id: number /* int64 */;
+  screen: string; // its id
+  name: string; // what it was called
+  at: number /* int64 */;
+  about?: string;
+  size: number /* int */; // bytes
 }
 /**
  * SeenRequest is PUT /api/seen: many marks in one go, such as every episode up to
@@ -1046,7 +1085,11 @@ export interface SeenRequest {
  */
 export interface Library {
   continue: Card[];
-  watchlist: Card[];
+  watchlist: Card[]; // films and shows
+  /**
+   * Programs are the programs on their list, the last saved first.
+   */
+  programs: SavedProgram[];
   favorites: Card[]; // channels, in the person's order
   shows: Card[]; // shows in progress
   lists: Scope[]; // channel lists
@@ -1054,13 +1097,42 @@ export interface Library {
   recordings: Recording[];
   inHouse: Card[];
 }
+/**
+ * SavedProgram is a program on somebody's list: PUT and DELETE /api/watchlist/{channel}@{start}.
+ */
+export interface SavedProgram {
+  key: string; // channel@start, for DELETE
+  channel: string;
+  start: number /* int64 */;
+  stop: number /* int64 */;
+  /**
+   * Card is of kind "program", or "recording" when a recording is what plays it. Card.play is what plays now: the channel when it is on, a recording, or
+   * the archive from its start; left out while there is nothing to play.
+   */
+  card: Card;
+  /**
+   * State is "coming", "on", "recorded", "archive" or "gone" (nothing in the house or the archive can
+   * play it). An app treats a word it does not know as "gone".
+   */
+  state: string;
+  until?: number /* int64 */; // "archive": the provider has it until then
+  goes?: string; // "gone": when it leaves the list by itself
+}
+/**
+ * WatchlistEmptied answers DELETE /api/watchlist?kind= and POST /api/watchlist/restore?kind=: how
+ * many left the list, or came back. kind is "films", "shows", "programs" or "all".
+ */
+export interface WatchlistEmptied {
+  count: number /* int */;
+}
 export interface Team {
   key: string;
   name: string;
   next?: Card;
 }
 /**
- * History is GET /api/history?before=.
+ * History is GET /api/history?before=&playable=. playable=1 leaves out what can no longer be played,
+ * playable=0 does not; left out it goes by Prefs.historyPlayable. A page stays full either way.
  */
 export interface History {
   items: HistoryItem[];
@@ -1072,6 +1144,12 @@ export interface HistoryItem {
   secs: number /* float64 */; // time watched
   card: Card;
   where?: string;
+  /**
+   * Then is the program that was on when a channel was watched, and Replay what plays it again: the
+   * archive from its start, or a recording. Both are left out when that is not to be had.
+   */
+  then?: string;
+  replay?: Target;
 }
 /**
  * Recording is one kept or scheduled recording.
@@ -1093,7 +1171,12 @@ export interface Recording {
   aired?: string; // first shown, YYYY-MM-DD, when the guide says so
   about?: string; // what the guide said about it
   keep?: boolean; // stays, however long its series keeps episodes
-  goes?: string; // when its series lets go of it: "Goes on January 9"
+  goes?: string; // when it goes by itself: "Deleted on January 9"
+  /**
+   * GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it
+   * (House.recordDays), -1 until somebody deletes it.
+   */
+  goAfter?: number /* int */;
   plan?: string; // what happens when the line is in use at that hour
   /**
    * Since is from when a running recording has a picture; left out while it is still
@@ -1110,6 +1193,14 @@ export interface Recording {
  */
 export interface KeepRequest {
   keep: boolean;
+}
+/**
+ * GoesRequest is PUT /api/recordings/{id}/goes (adults): after how many days a single recording goes by
+ * itself; 0 as the house has it, -1 never. The days count from the end of it, or from this choice when
+ * that is later.
+ */
+export interface GoesRequest {
+  days: number /* int */;
 }
 /**
  * SeriesRule says which showings of a show are recorded: POST /api/series and PUT /api/series/{id} (adults), and
@@ -1130,6 +1221,11 @@ export interface SeriesRule {
    * At is about when, "23:00" in the household's time: an hour before to an hour and a half after. Empty: at any hour.
    */
   at?: string;
+  /**
+   * Minutes makes it a rule by the clock: on those nights from At on for this long, whatever the guide has there.
+   * Title is only what the recordings are called then, and Every, Names and Either say nothing.
+   */
+  minutes?: number /* int */;
   every?: boolean; // repeats too, as long as they are not here already
   /**
    * Names are who or what the guide has to name: a host, a team, a word. Any of them will do.
@@ -1338,6 +1434,31 @@ export interface PlayRequest {
    * is sent with every play. Absent: the person's (Prefs.StillHours).
    */
   still?: number /* int */;
+  /**
+   * StillMinutes is the same in minutes, 15 or 30, and counts before Still.
+   */
+  stillMinutes?: number /* int */;
+  /**
+   * Beside says that this picture stands next to another one of the same screen: the id of one of
+   * its sessions. Neither ends the other; Replace still ends the one it names. At most four, and at
+   * most one of them may cause anything to come in: what would need the line besides is refused
+   * (422 "needs_line", "pictures_full", "cannot_convert_both"), never with a sheet, and takes nothing
+   * from anybody (docs/LINE.md, "A second picture"). A picture that is one of several sends it with
+   * every play.
+   */
+  beside?: string;
+  /**
+   * Private: nothing of it is written down, and others do not read what it is (docs/LINE.md,
+   * "Watching privately"). A kid can't. A screen may also be private until that is turned off
+   * (PUT /api/private).
+   */
+  private?: boolean;
+  /**
+   * External asks for an address that another app on the same box opens, such as VLC: complete,
+   * good without a cookie, and alive only while it is fetched from (docs/API.md, "Another app plays it").
+   * Such a session sends no beats.
+   */
+  external?: boolean;
 }
 /**
  * Session is 200 from POST /api/play.
@@ -1400,6 +1521,8 @@ export interface Session {
   line?: string;
   here?: string;
   chapters?: model.Chapter[];
+  private?: boolean; // nothing of it is written down
+  external?: boolean; // url is for another app; no beats
 }
 /**
  * TracksChoice is the sound and the subtitles somebody picked: languages as in
@@ -1412,6 +1535,11 @@ export interface TracksChoice {
 }
 export interface TextTrack extends model.Track {
   url?: string; // WebVTT when not carried in the playlist
+  /**
+   * House is set for subtitles the house keeps beside the title (GET /api/titles/{key}/subtitles):
+   * its number there. Their ids start at a million.
+   */
+  house?: number /* int64 */;
 }
 /**
  * LiveInfo anchors the player's clock to the wall clock.
@@ -1431,6 +1559,27 @@ export interface LiveInfo {
    * and a channel changes under way, as from a program in 5.1 to commercials in stereo.
    */
   comes?: Comes;
+  /**
+   * Before and After are what comes next to a stretch of the past (and before what the reel of a
+   * live channel holds): what to ask for to go on, across programs, up to where live is.
+   */
+  before?: Stretch;
+  after?: Stretch;
+  /**
+   * Room is said once to a screen, in one answer, when the disk is so full that live TV can't be wound
+   * back as far as usual. In words.
+   */
+  room?: string;
+}
+/**
+ * Stretch is where a picture goes on when it reaches an end of what it has: POST /api/play with
+ * Target, with "beside" set to the session that is on to have it ready before that one is over, then
+ * DELETE that one.
+ */
+export interface Stretch {
+  target: Target;
+  at: number /* int64 */; // the moment to go on at, unix seconds
+  live?: boolean; // what comes next is the channel as it is now
 }
 /**
  * Comes is what a channel sends and what this screen gets of it.
@@ -1796,6 +1945,17 @@ export interface House {
    */
   expires?: number /* int64 */;
   /**
+   * Connections is how many connections the subscription allows, by the provider's own login, as
+   * Expires is; left out when it has not said. Read only.
+   */
+  connections?: number /* int */;
+  /**
+   * RecordDays is after how many days a single recording goes by itself; 0 never. RecordSince is
+   * since when that is so (read only): no recording goes before that many days from then.
+   */
+  recordDays: number /* int */;
+  recordSince?: number /* int64 */;
+  /**
    * Ear is why the house cannot listen to films whose files name no language, in a sentence;
    * empty when it can. Never saved.
    */
@@ -1868,6 +2028,11 @@ export interface Disk {
   filmBytes: number /* int64 */;
   keepBytes: number /* int64 */;
   freeBytes: number /* int64 */;
+  /**
+   * Short says in words that the disk is so full that the reel is shorter than it is set to be;
+   * empty when it is not.
+   */
+  short?: string;
 }
 /**
  * PushState is GET /api/push. Key is empty where notifications are not for this screen.
@@ -1948,4 +2113,192 @@ export interface Do {
 export interface Health {
   ok: boolean;
   version: string;
+}
+/**
+ * Beside is GET /api/play/{id}/beside: what can stand next to what plays on this screen now, in
+ * rows for a picker. Play one with PlayRequest.Beside and the card's Play (or its key). Nothing in
+ * it would be refused as things are.
+ */
+export interface Beside {
+  rows: Row[];
+  full?: string; // why nothing more can stand beside, in words
+}
+/**
+ * PrivateRequest is PUT /api/private: watching privately on this screen, until it is turned off.
+ */
+export interface PrivateRequest {
+  on: boolean;
+}
+/**
+ * Subtitle is one the house keeps beside a film or an episode.
+ */
+export interface Subtitle {
+  id: number /* int64 */;
+  lang?: string; // two letters
+  name: string;
+  lines: number /* int */;
+  shift?: number /* int */; // milliseconds it is shown later; negative: sooner
+  hearing?: boolean; // for people who don't hear it
+  machine?: boolean; // translated by a machine
+  online?: boolean; // fetched from OpenSubtitles
+}
+/**
+ * Subtitles is GET /api/titles/{key}/subtitles.
+ */
+export interface Subtitles {
+  items: Subtitle[];
+  /**
+   * Change says that this viewer may add, change and remove them.
+   */
+  change?: boolean;
+  /**
+   * Find says that they can be searched for online (…/subtitles/find).
+   */
+  find?: boolean;
+  /**
+   * Languages are the person's, the first one first.
+   */
+  languages: string[];
+}
+/**
+ * SubtitleUpload is POST /api/titles/{key}/subtitles: a .srt, .vtt, .ass or .ssa file of up to 5 MB.
+ */
+export interface SubtitleUpload {
+  name: string; // the file's name
+  /**
+   * Lang is what it is in. Empty: the file's name says ("Film.de.srt"), else the person's first
+   * language; "none": nobody says.
+   */
+  lang: string;
+  data: string; // the file, base64
+}
+/**
+ * SubtitleEdit is PUT /api/subtitles/{id}; a field left out stays as it is.
+ */
+export interface SubtitleEdit {
+  name?: string;
+  lang?: string;
+  shift?: number /* int */; // milliseconds, at most an hour either way
+}
+/**
+ * SubtitleOffers is GET /api/titles/{key}/subtitles/find?lang=&source=: what OpenSubtitles has.
+ */
+export interface SubtitleOffers {
+  items: SubtitleOffer[];
+  /**
+   * Left and Allowed are the downloads of today, when the service has said; Reset is when they
+   * start over, unix seconds.
+   */
+  left?: number /* int */;
+  allowed?: number /* int */;
+  reset?: number /* int64 */;
+}
+/**
+ * SubtitleOffer is one of them.
+ */
+export interface SubtitleOffer {
+  id: string;
+  lang: string;
+  release: string;
+  downloads: number /* int */;
+  hearing?: boolean;
+  machine?: boolean;
+  ai?: boolean; // translated by a model
+  foreign?: boolean; // only what is said in another language
+  match?: boolean; // made for this very file
+  fps?: number /* float64 */; // set when it differs from the file's
+  kept?: number /* int64 */; // it is in the house already, under this number
+}
+/**
+ * SubtitleFetch is POST /api/titles/{key}/subtitles/find: one of the offers. It costs one of the day.
+ */
+export interface SubtitleFetch {
+  id: string;
+}
+/**
+ * Services is GET /api/services (settings): the two services the house can use. Secrets are never
+ * sent; an empty one in a change keeps what is there.
+ */
+export interface Services {
+  subtitles: SubtitleService;
+  trakt: TraktHouse;
+}
+/**
+ * SubtitleService is the house's account at OpenSubtitles.
+ */
+export interface SubtitleService {
+  on: boolean;
+  hasKey?: boolean;
+  username?: string;
+  hasPassword?: boolean;
+  auto?: boolean; // fetch in somebody's language when a film has none
+  left?: number /* int */;
+  allowed?: number /* int */;
+  reset?: number /* int64 */;
+  /**
+   * Problem is what the service said when it was last asked, in a sentence.
+   */
+  problem?: string;
+}
+/**
+ * SubtitleServiceEdit is PUT /api/services/opensubtitles. SignOut forgets the user name and password.
+ */
+export interface SubtitleServiceEdit {
+  key?: string;
+  username?: string;
+  password?: string;
+  signOut?: boolean;
+  auto?: boolean;
+}
+/**
+ * TraktHouse is the app the house registered at Trakt, and who uses it.
+ */
+export interface TraktHouse {
+  on: boolean;
+  clientId?: string;
+  hasSecret?: boolean;
+  people: string[]; // the names of those who connected an account
+}
+/**
+ * TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out.
+ */
+export interface TraktHouseEdit {
+  clientId: string;
+  clientSecret?: string; // left out: kept
+}
+/**
+ * Trakt is GET /api/trakt: the account of whoever is on the screen.
+ */
+export interface Trakt {
+  available: boolean; // a grown-up set up the house's app
+  connected?: boolean;
+  name?: string;
+  playing?: boolean; // tell what plays now
+  watchlist?: boolean; // bring the watchlist in
+  waiting?: number /* int */; // watched here and not yet told
+  synced?: number /* int64 */;
+  problem?: string;
+  code?: TraktCode; // a sign-in that waits for somebody
+}
+/**
+ * TraktCode is what to type where.
+ */
+export interface TraktCode {
+  code: string;
+  url: string;
+  expires: number /* int64 */;
+}
+/**
+ * TraktEdit is PUT /api/trakt; a field left out stays as it is.
+ */
+export interface TraktEdit {
+  playing?: boolean;
+  watchlist?: boolean;
+}
+/**
+ * TraktGone is DELETE /api/trakt. Revoked is false when Trakt could not be told: the app can be
+ * removed on the account there.
+ */
+export interface TraktGone {
+  revoked: boolean;
 }

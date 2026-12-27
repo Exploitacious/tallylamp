@@ -243,7 +243,7 @@ func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*ap
 			defer done()
 			defer context.AfterFunc(s.ctx, done)()
 			a := p.ask(ctx, []string{s.who.Screen}, api.Prompt{
-				Title:   sayWants(who.Name, p.titleFor(p.asNow(s.who), it.key, it.title)),
+				Title:   sayWants(who.Name, p.askedFor(who, p.asNow(s.who), it)),
 				Options: []api.PromptOption{{ID: "let", Label: sayLetThem}, {ID: "keep", Label: sayKeep}},
 				Default: "keep",
 			}, askFor)
@@ -276,6 +276,14 @@ func (p *Player) askHolder(ctx context.Context, who model.Viewer, it *item) (*ap
 	return nil, nil
 }
 
+// askedFor is what somebody wants, as the person who is asked to give way may read it.
+func (p *Player) askedFor(wants, asked model.Viewer, it *item) string {
+	if wants.Private {
+		return something
+	}
+	return p.titleFor(asked, it.key, it.title)
+}
+
 // minding lists who would mind losing a source, besides the person who wants it.
 func (p *Player) minding(who model.Viewer, src model.SourceID) []*session {
 	now := time.Now()
@@ -295,6 +303,9 @@ func (p *Player) restIsWaiting(s *session, line model.LineStatus) {
 	h := p.hear(p.asNow(s.who), line.Use)
 	p.mu.Lock()
 	it, src := s.item, s.src
+	if p.besides(s) {
+		h.ask = false // with other pictures beside it, the line is taken from nobody for this one
+	}
 	p.mu.Unlock()
 	opts := []api.PromptOption{}
 	switch {
