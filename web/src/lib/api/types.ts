@@ -1193,6 +1193,17 @@ export interface Recording {
    */
   padStart?: number /* int */;
   padStop?: number /* int */;
+  /**
+   * Say is what will really happen, in a sentence, in the answer to whoever has just asked for this recording or changed it
+   * (POST and PUT /api/recordings, POST /api/series/{id}/record). Show it instead of a sentence of the app's own: "will be
+   * recorded" is not true of one that something else has the time of. Warn: it is not simply what was asked for.
+   */
+  say?: string;
+  warn?: boolean;
+  /**
+   * Had: it was there before this was asked, so there is nothing of it to undo.
+   */
+  had?: boolean;
 }
 /**
  * KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1320,6 +1331,11 @@ export interface Series {
   wait?: string; // when nothing is coming
   archive?: boolean; // what the line has no room for is fetched later
   bytes?: number /* int64 */; // on the disk
+  /**
+   * Warn is in the answer to POST and PUT /api/series when something of what the rule will record has no room: which, and
+   * why, in sentences to show after Say.
+   */
+  warn?: string;
 }
 export interface RecordRequest {
   channel: string;

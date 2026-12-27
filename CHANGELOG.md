@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Asking for a recording answers with what the server will really do: a conflict and which one has priority, a later save from catch-up, or that something else is streaming. The Activity sheet no longer names a recording that has no room as the next one.
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
 - A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.

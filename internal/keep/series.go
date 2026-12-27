@@ -125,7 +125,7 @@ func (k *Keeper) AddSeries(ctx context.Context, who model.Viewer, q api.SeriesRu
 	}
 	k.follow(ctx, r.ID, true)
 	k.nudge()
-	return k.OneSeries(who, r.ID, h24)
+	return k.madeSeries(who, r.ID, h24)
 }
 
 // ruleFrom is "every episode of this", said about one program: any night, about the hour it begins, new
@@ -191,7 +191,16 @@ func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q a
 	k.tidy(ctx, time.Now())
 	k.o.Changed()
 	k.nudge()
-	return k.OneSeries(who, id, h24)
+	return k.madeSeries(who, id, h24)
+}
+
+// madeSeries is OneSeries in the answer to whoever has just made or changed the rule: with what of it has no room.
+func (k *Keeper) madeSeries(who model.Viewer, id int64, h24 bool) (api.Series, error) {
+	s, err := k.OneSeries(who, id, h24)
+	if err == nil {
+		s.Warn = k.overlaps(who, s.Coming)
+	}
+	return s, err
 }
 
 // sameRule finds the rule there is for a show on a channel.
@@ -711,7 +720,7 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 				continue
 			}
 			if o.State != Skipped && o.State != Missed {
-				return k.one(who, o.ID)
+				return k.told(who, o.ID, true, false)
 			}
 			if err := k.forget(ctx, o.ID); err != nil {
 				return api.Recording{}, err
@@ -728,7 +737,7 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 			}
 		}
 		k.nudge()
-		return k.one(who, r.ID)
+		return k.told(who, r.ID, false, false)
 	}
 	return api.Recording{}, errNotThere
 }
