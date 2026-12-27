@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: the form for one recording no longer says that late-night programs get at least 10 minutes. The server does that for what repeats, and the form now says it only there.
 - In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.
 - Fixed in the TV app: a sheet with nothing to choose in it (no other TV to copy from, nothing hidden or locked, no activity, no airings) has a Close button under the ring, instead of leaving the remote with nowhere to go.
 - In the TV app all the sections of Settings stand whole beside their settings, "Same as last time" names every picture it brings back, a sheet over the picture is no longer read through by the words of the small picture, and the row of recent channels speaks of removing one only where there is one.
@@ -28,7 +29,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Found by using the TV app like somebody who comes from another one, and fixed there: one press of Left or Right no longer takes away or sets every favorite, or hides every channel, while channels are ticked (all and none are in the menu of a held OK, with Undo that brings
   back their order too); where nothing is on, or a channel does not come, no key opens a bar that nobody sees, and Play goes on with the last channel; the button for watching privately goes off when it is turned off; the history opens on its newest line; Back from an episode
   leads to the one that was on, and the player says which one that is ("S1 E3"); a movie that is over is not offered to be resumed.
-- In the TV app the menu of a held OK has "Add to favorites" right behind Watch, what a household changes about a channel is behind one line, Up from the first line leads to the last, and Left and Right go from part to part. The PIN pad says when to press the tick. Hidden channels can be shown
+- In the TV app the menu of a held OK has "Add to favorites" right behind Watch, what a household changes about a channel is behind one line, Up from the first line leads to the last, and Left and Right go from part to part. The PIN pad says when to press the check mark. Hidden channels can be shown
   again all at once.
 - Fixed in the TV app: Undo of a change to many channels, or to a group, goes back to how it was and not to the opposite of the change, and a locked group that is deleted and brought back is locked again.
 - Fixed in the TV app, about locks and watching privately: a channel that a PIN had opened "until the app starts again" is closed before anything plays at the next start; a PIN for the start that was set meanwhile stops what had come on; the pad cannot be passed with Home and a pulled cable;

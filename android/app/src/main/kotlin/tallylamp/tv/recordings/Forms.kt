@@ -139,7 +139,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
         if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), "Name: ${form.copy(name = "").title(says)}")
         if (!reminds) {
             ChoiceRow("Start early", early(form.before), { open { Pick("Start early", paddingChoices(BEFORE, form.before), form.before, ::early, { sharedSays(it, shared?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
-            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { sharedSays(it, shared?.padStop, LATE_TOO) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"))
+            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { afterSays(it, shared?.padStop, form) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"))
             if (keeping.grown) SwitchRow(MUST, form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"), MUST_ABOUT)
         }
     }
@@ -152,11 +152,14 @@ private fun early(n: Int?) = when (n) {
 }
 
 /** Under "Default" in the list: what the household's setting comes to now. */
-private fun sharedSays(chosen: Int?, shared: Int?, more: String = ""): String =
-    if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.many(shared, "minute")}$more"
+private fun sharedSays(chosen: Int?, shared: Int?): String =
+    if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.many(shared, "minute")}"
 
-/** The server's rule for what starts late in the evening (docs/API.md): it gets ten minutes whatever is chosen for the household. */
-private const val LATE_TOO = ". Late-night programs get at least 10 minutes."
+/** The same under "End late". Ten minutes for what starts late in the evening are the server's rule for what repeats (internal/keep): one recording ends as the household has it. */
+internal fun afterSays(chosen: Int?, shared: Int?, form: OwnTime): String =
+    sharedSays(chosen, shared).let { if (it.isEmpty() || form.nights == null) it else "$it. $LATE_TOO" }
+
+internal const val LATE_TOO = "Late-night programs get at least 10 minutes."
 
 private val BEFORE = listOf(0, 1, 2, 5, 10, 15, 30)
 private val AFTER = listOf(0, 1, 5, 10, 15, 30, 60, 120)
