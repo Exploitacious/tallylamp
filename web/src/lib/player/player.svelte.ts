@@ -1610,7 +1610,9 @@ class Player {
     // anything else: "A grown-up locked this" or "Sam turned it off" must not be lost to a press that was on its way.
     if (this.#posting && this.#sent && this.target?.key !== this.session.key) return false;
     const say = e.title.replace(/([^.])$/, '$1.');
-    this.#halt('stopped', e.saved && !/saved/.test(say) ? `${say} Your place is saved.` : say, e.resume, e.options);
+    // The server leaves that sentence off the title and sends `saved` instead: the words of a title, which can be a
+    // program's, say nothing about it.
+    this.#halt('stopped', e.saved ? `${say} Your place is saved.` : say, e.resume, e.options);
     return true;
   }
 

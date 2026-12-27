@@ -20,7 +20,7 @@
   import type { SeriesFind, SeriesRule, SeriesShow, SeriesShowing, SeriesTry } from '../lib/api/types';
   import { clock } from '../lib/clock.svelte';
   import { mustSays } from '../lib/format/choices';
-  import { clockTime, duration, midway, when } from '../lib/format/time';
+  import { clockTime, duration, hourTime, midway, when } from '../lib/format/time';
   import { ask } from '../lib/series/ask';
   import { keepChoices, keepOf, keepValue, namesOf, NIGHTS, nightName, proper } from '../lib/series/shelf';
   import { Button, Chips, Field, Icon, Plate, Select, Sheet, Stepper, Switch } from '../lib/ui';
@@ -75,6 +75,8 @@
   let minutes = $state(begin.minutes);
 
   const h24 = $derived(session.prefs.clock24);
+  /** Where a day of television ends (internal/keep/rule.go), as this person's clock writes it. */
+  const fiveAM = $derived(hourTime(new Date(2026, 0, 1, 5).getTime() / 1000, h24));
   const now = $derived(clock.minute);
   const editing = $derived(seed.series?.id);
 
@@ -279,7 +281,7 @@
             label="Start time"
             type="time"
             bind:value={at}
-            hint={at && at < '05:00' ? 'Times before 5 AM count toward the previous day.' : undefined}
+            hint={at && at < '05:00' ? `Times before ${fiveAM} count toward the previous day.` : undefined}
           />
           <Select label="Duration" bind:value={minutes} options={lengths(minutes)} />
         {:else}
@@ -470,6 +472,11 @@
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     gap: var(--s16);
     align-items: start;
+  }
+  /* A choice beside a field is laid out like one: a settings row's own air would set its name lower than the name next to it. */
+  .two > :global(.setting) {
+    min-height: 0;
+    padding-block: 0;
   }
   .more {
     display: flex;

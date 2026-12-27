@@ -64,7 +64,7 @@
     <Step n={1} title="Connect your provider" state={of(1)} sum={sums[1] ?? 'Connected'}>
       <Connect ondone={() => void go(2, `Connected. ${session.profile?.name ?? 'You'} is the first profile.`)} />
     </Step>
-    <Step n={2} title="Languages and countries" state={of(2)} sum={sums[2]} onchange={() => void go(2)}>
+    <Step n={2} title="Languages and regions" state={of(2)} sum={sums[2]} onchange={() => void go(2)}>
       <Lineup ondone={(sum) => void go(3, sum)} />
     </Step>
     <Step n={3} title="Your city" state={of(3)} sum={sums[3]} onchange={() => void go(3)}>

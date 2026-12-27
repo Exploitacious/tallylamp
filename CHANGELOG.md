@@ -80,6 +80,13 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - A preference changed twice keeps the later choice, also when a reload sends the two saves beside each other and the older one reaches the server last.
 - With Data saver, or with 720p or 480p chosen, a converted movie never takes more than its original. One just over 3.5 Mbps could be sent at up to 4.5.
 - The web app's tests of the PIN pad and of Home no longer ask anything of localhost:3000.
+- Versions says which one is selected by default, where it said "Playing now" over a title nobody had started, and marks a recording made in a movie theater again. The server says it in a field of its own.
+- With the 24-hour clock on, the download schedule reads "02:00" where it read "02", and the recording and scheduling hints and the question of who gets the connection say their times the same way.
+- Importing favorites puts each choice beside its name, without a second heading and line. Settings, Storage and recording keeps what is used with its limit, "Show all" is as wide as its words, and Trakt's Save waits until something changed.
+- Names are the same in every place: "Start early" and "End late", "Use device theme", "Sign out of this device", "TV app username", and in first run "Languages and regions", "Default languages" and "Channel regions".
+- Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
+- Over the player, Other devices reads again what each plays when it is opened. In TV mode the hints and channel names before a search are no longer cut.
+
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
 - In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
 - A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.

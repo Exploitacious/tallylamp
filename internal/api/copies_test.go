@@ -80,3 +80,15 @@ func TestTheWordsOfAPlayerThatOpensFiles(t *testing.T) {
 		}
 	}
 }
+
+// A copy made in a movie theater says so twice: in its name, in the words the reason for the order uses, and as a field a
+// screen can go by.
+func TestACopyRecordedInATheater(t *testing.T) {
+	line := CopyOf(&copies.Choice{Copy: copies.Copy{Source: "a", Lang: "en", Tags: []string{copies.TagCAM}}, Lang: "en"}, copies.Wish{Languages: []string{"en"}})
+	if !line.Theater || line.Label != "English, recorded in a movie theater" {
+		t.Errorf("%v %q", line.Theater, line.Label)
+	}
+	if other := CopyOf(&copies.Choice{Copy: copies.Copy{Source: "b", Lang: "en"}}, copies.Wish{}); other.Theater {
+		t.Error("nothing says this one was recorded in a theater")
+	}
+}

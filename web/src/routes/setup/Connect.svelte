@@ -142,8 +142,8 @@
         Enter the TV app's Dispatcharr login. When the TV app starts playing, Tallylamp stops its own stream.
       </p>
       <div class="two">
-        <Field bind:value={source.tvUsername} label="TV app's username" />
-        <Field bind:value={source.tvPassword} label="TV app's password" type="password" autocomplete="off" />
+        <Field bind:value={source.tvUsername} label="TV app username" />
+        <Field bind:value={source.tvPassword} label="TV app password" type="password" autocomplete="off" />
       </div>
       <Field
         bind:value={source.adminKey}

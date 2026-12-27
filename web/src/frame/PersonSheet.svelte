@@ -45,7 +45,7 @@
         wrap
         value={session.prefs.theme}
         chips={[
-          { value: 'auto', label: 'Match device' },
+          { value: 'auto', label: 'Use device theme' },
           { value: 'dark', label: 'Dark' },
           { value: 'light', label: 'Light' },
           { value: 'black', label: 'Black' },
@@ -66,7 +66,7 @@
           Keyboard shortcuts
         </Button>{/if}
       {#if !session.kid}<Button wide kind="quiet" icon="signOut" onclick={() => void signOut()}>
-          Sign out this device
+          Sign out of this device
         </Button>{/if}
     </div>
   </div>

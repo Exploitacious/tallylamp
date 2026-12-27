@@ -1291,6 +1291,8 @@ data class CopyLine(
     val slow: Boolean = false,
     /** this person chose it */
     val picked: Boolean = false,
+    /** Theater: a camera in a movie theater made it. A screen says so beside it, and Label says it in words. */
+    val theater: Boolean = false,
 )
 
 /** Results is GET /api/search?q=&all=. Top is the single best answer; Enter plays or opens it. */
@@ -1480,6 +1482,11 @@ data class Recording(
     val goAfter: Int = 0,
     /** what happens when the line is in use at that hour */
     val plan: String = "",
+    /**
+     * Later: another recording wants that hour too, and this one is saved from catch-up afterwards, so Plan says of an
+     * overlap that costs nothing.
+     */
+    val later: Boolean = false,
     /**
      * Since is from when a running recording has a picture; left out while it is still
      * waiting for the first one.

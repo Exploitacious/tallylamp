@@ -16,10 +16,24 @@
     options: Option[];
     /** Say the label inside the button ("Sort: New") instead of above it. */
     inline?: boolean;
+    /**
+     * The button alone, where the name already stands beside it: a table of names with a choice for each. The label is still
+     * what the button is called. A row of its own there would say the name twice and draw its line across half the table.
+     */
+    alone?: boolean;
     disabled?: boolean;
     onchange?: (value: V) => void;
   }
-  let { value = $bindable(), label, note, options, inline = false, disabled = false, onchange }: Props = $props();
+  let {
+    value = $bindable(),
+    label,
+    note,
+    options,
+    inline = false,
+    alone = false,
+    disabled = false,
+    onchange,
+  }: Props = $props();
   let button = $state<HTMLElement>();
   const uid = $props.id();
   const now = $derived(options.find((o) => o.value === value));
@@ -67,7 +81,7 @@
   </button>
 {/snippet}
 
-{#if inline}
+{#if inline || alone}
   <div class="select inline">
     <span id="{uid}-l" class="vh">{label}</span>
     {@render choice()}

@@ -58,6 +58,7 @@
         {:else if r.how === 'none'}<span class="t-small ink-3">No match</span>
         {:else}
           <Select
+            alone
             label="Match “{r.said}” to a channel"
             value={chosen[rowId(at, k)] ?? '?'}
             options={[
@@ -128,6 +129,8 @@
     margin-top: var(--s12);
   }
   ul {
+    display: grid;
+    gap: var(--s8);
     margin: 0;
     padding: 0;
     list-style: none;

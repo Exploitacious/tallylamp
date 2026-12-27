@@ -42,7 +42,7 @@ test('a person sees what the copies are, gets the right one with subtitles, and 
   await compare.click();
   const sheet = page.getByRole('dialog', { name: 'Versions' });
   const english = sheet.getByRole('region', { name: 'English' });
-  await expect(english.getByText(/playing now\. includes surround audio/i)).toBeVisible();
+  await expect(english.getByText(/selected by default\. includes surround audio/i)).toBeVisible();
   await expect(english.getByText('Converted to 1080p without HDR')).toBeVisible();
   await expect(sheet.getByRole('region', { name: 'German' }).getByText(/labeled 4K, actually 1080p/i)).toBeVisible({
     timeout: 45_000,

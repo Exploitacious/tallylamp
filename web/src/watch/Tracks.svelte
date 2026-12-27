@@ -153,7 +153,7 @@
         <Switch
           checked={player.nightSound}
           label="Night mode"
-          note="Reduces the difference between loud and quiet sounds"
+          note="Reduces the difference between loud and quiet sounds."
           onchange={(on) => void player.setNight(on)}
         />
       {/if}
