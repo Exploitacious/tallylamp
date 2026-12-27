@@ -249,10 +249,10 @@ class WatchZapTest {
         Hands.hold(KEYCODE_DPAD_CENTER)
         val many = Hands.onMain { desk.buttons(state) }
         repeat(many.size - 1) { Hands.press(KEYCODE_DPAD_RIGHT) }
-        Hands.focusOn("Leave the app")
+        Hands.focusOn(tallylamp.core.settings.MenuButton.LEAVE.label)
         Hands.shot("z24-all-buttons")
         Hands.press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
-        Hands.focusOn("Shows")
+        Hands.focusOn(tallylamp.core.settings.MenuButton.SHOWS.label)
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("from the picture to the shows, with the picture small") { tv.pages.top == Page.Shows && state.phase == Phase.PLAYING }
         Hands.press(KEYCODE_BACK)

@@ -162,7 +162,7 @@ class WatchBarTest {
         assertEquals("and for all, by one press more", PictureShape.ZOOM, tv.settings.now[All.Picture.shape])
         Hands.onMain { tv.settings.choose(All.Picture.shape, PictureShape.FIT) }
         Evening.shut()
-        Hands.focusOn("Picture: A little larger") // back in the bar, on the button it came from
+        Hands.focusOn("Picture: ${PictureShape.ZOOM.label}") // back in the bar, on the button it came from
         Evening.shut()
 
         opens("sound", tallylamp.core.settings.All.Picture.soundDelay.label)

@@ -97,7 +97,7 @@ class WatchFilmTest {
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         Hands.until("subtitles, with one press") { tallylamp.tv.watch.wordsOf(tv.player.state.value).any { it.chosen } }
         val size = Evening.hub.prefs!!.subtitleSize
-        while (!Hands.focused.contains("Size of subtitles")) Hands.press(KEYCODE_DPAD_DOWN)
+        while (!Hands.focused.contains(tallylamp.core.settings.Person.subtitleSize.label)) Hands.press(KEYCODE_DPAD_DOWN)
         Hands.press(KEYCODE_DPAD_RIGHT)
         Hands.until("larger, for this person everywhere") { (runBlocking { Evening.hub.client.prefs() } as Good).value.subtitleSize == size + 25 }
         Hands.shot("f15-larger-subtitles")
