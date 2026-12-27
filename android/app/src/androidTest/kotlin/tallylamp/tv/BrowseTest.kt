@@ -621,7 +621,7 @@ class BrowseTest {
         on("Watch")
         Hands.walk(KEYCODE_DPAD_DOWN, "Stop recording")
         ok()
-        on("Go on recording")
+        on("Keep recording")
         press(KEYCODE_DPAD_RIGHT)
         on("Stop and keep")
         ok()

@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import tallylamp.tv.kit.each
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.pages.Page
+import tallylamp.core.tune.Phase
 import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
@@ -57,7 +59,7 @@ fun RecordedPage(id: String) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (show == null) {
                     if (keeping.all == null) Waiting() else {
-                        Empty("That show is gone", "It is not recorded any more, and nothing of it is here.", icon = Icon.LOOP)
+                        Empty("Series not found", "It is no longer recorded, and no episodes are saved.", icon = Icon.LOOP)
                         LaunchedEffect(Unit) { looked = null }
                     }
                     return@Column
@@ -69,7 +71,7 @@ fun RecordedPage(id: String) {
                     if (next != null) Button(playing(show, next, says, now), { keeping.play(next) }, Modifier.focusName("do/play", begins = true), Weight.PRIMARY, Icon.PLAY)
                     val s = show.series
                     if (s != null && keeping.grown) {
-                        Button("Change", { if (s.rule.minutes > 0) keeping.ownTime(OwnTime.of(s, now, says)) else keeping.show(s) }, Modifier.focusName("do/rule", begins = next == null), icon = Icon.EDIT)
+                        Button("Edit", { if (s.rule.minutes > 0) keeping.ownTime(OwnTime.of(s, now, says)) else keeping.show(s) }, Modifier.focusName("do/rule", begins = next == null), icon = Icon.EDIT)
                     }
                     if (keeping.grown) Button("More", { tv.sheets.show("show") { ShowMenu(show) } }, Modifier.focusName("do/more", begins = next == null && s == null), icon = Icon.MORE)
                 }
@@ -81,24 +83,24 @@ fun RecordedPage(id: String) {
                     if (s != null) {
                         item("h/next") { Heading("Next") }
                         each(coming, { "c/${it.id}" }) { _, it -> if (it.state == "recording") RunningRow(it, rows) else RecordingRow(it, rows) }
-                        if (coming.isEmpty()) item("wait") { Words(s.wait.ifEmpty { "Nothing on the schedule yet." }, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 2) }
+                        if (coming.isEmpty()) item("wait") { Words(s.wait.ifEmpty { "No upcoming recordings." }, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 2) }
                         if (s.leftOut.isNotEmpty()) {
-                            item("h/out") { Heading("Left out") }
+                            item("h/out") { Heading("Skipped episodes") }
                             each(s.leftOut, { "o/${it.start}" }) { _, x ->
                                 ListRow(
-                                    x.why.ifEmpty { "Left out" }, { if (keeping.grown) keeping.anyway(s.id, x.start, x.title) }, Modifier.focusName("o/${x.start}"),
-                                    listOf(says.time(x.start, now), x.sub, x.code).filter { it.isNotEmpty() }.joinToString(", "), end = if (keeping.grown) "OK records it" else "",
+                                    x.why.ifEmpty { "Skipped" }, { if (keeping.grown) keeping.anyway(s.id, x.start, x.title) }, Modifier.focusName("o/${x.start}"),
+                                    listOf(says.time(x.start, now), x.sub, x.code).filter { it.isNotEmpty() }.joinToString(", "), end = if (keeping.grown) "OK to record" else "",
                                 )
                             }
                         }
                     }
                     item("h/here") { Heading("Episodes") }
                     recordings(show.episodes, rows)
-                    if (show.episodes.isEmpty()) item("none") { Words("None is here yet.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2) }
+                    if (show.episodes.isEmpty()) item("none") { Words("No episodes saved yet.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2) }
                 }
             }
             Column(Modifier.width(SIDE).fillMaxHeight().padding(top = look.space.gutterY), Arrangement.spacedBy(look.space.s16)) {
-                SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
+                if (hub.tuner.state.collectAsState().value.let { it.card != null && it.phase != Phase.IDLE }) SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
                 looked?.asIn(tv.keeping.kept())?.let { Told(it) }
             }
         }

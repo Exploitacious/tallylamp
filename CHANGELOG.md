@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Recordings in the TV app are worded plainly ("Record a series", "Schedule a recording", "Start early", "End late"). The page keeps the tab that was chosen when others come and go, "Show all upcoming" keeps what is being recorded in view, and a start, an end or a number of days that was set on another device is among the choices.
 - The TV app names what a remote button does in plain words ("Preview next channel", "Audio delay", "Playback statistics"), so each still reads whole in the list of them.
 - The TV app has locks: a channel, a group or many of them are locked from their menus and in Settings, and ask for a grown-up's PIN, on one pad for everything. After it the same request goes out again by itself, so one press leads to the picture. For the arrows a locked channel
   is a stop like any other; whoever picks one and leaves the pad has lost nothing. A PIN can be asked for when the app opens, with nothing of the house behind it, and before the settings; what it opens stays open for that once, for 10 minutes to 2 hours, or until the app

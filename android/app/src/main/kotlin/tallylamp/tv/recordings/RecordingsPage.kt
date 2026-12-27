@@ -21,12 +21,13 @@ import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.ChoiceList
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import tallylamp.core.keep.Show
 import tallylamp.core.keep.isAhead
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
+import tallylamp.core.tune.Phase
 import tallylamp.core.wire.Recording
 import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
@@ -57,7 +59,7 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
-private enum class Part(val label: String) { ALL("Everything"), COMING("To come"), SHOWS("Shows"), SINGLE("Single"), MISSED("Missed") }
+private enum class Part(val label: String) { ALL("All"), COMING("Upcoming"), SHOWS("Series"), SINGLE("One-time"), MISSED("Missed") }
 
 /** How many of what is to come stand on the first part; the rest is one step to the side. */
 private const val FEW = 4
@@ -77,13 +79,17 @@ fun RecordingsPage() {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val keeping = tv.keeping
+    val playing = hub.tuner.state.collectAsState().value.let { it.card != null && it.phase != Phase.IDLE }
     LaunchedEffect(hub) { keeping.follow(hub) }
     val kept = keeping.kept()
-    var part by rememberSaveable { mutableIntStateOf(0) }
+    // By its name and not by its place: the parts that have nothing are left out, so a place is another part as soon as one empties or fills.
+    var part by rememberSaveable { mutableStateOf(Part.ALL) }
     var looked by remember { mutableStateOf<Looked?>(null) }
     var ticked by remember { mutableStateOf<Set<Long>?>(null) }
     val parts = Part.entries.filter { it == Part.ALL || kept != null && it.has(kept) }
-    val at = parts.getOrElse(part) { Part.ALL }
+    val at = if (part in parts) part else Part.ALL
+    // What it showed is gone: it does not jump back there when such a thing comes again.
+    if (kept != null && part !in parts) SideEffect { part = Part.ALL }
 
     val first = kept?.let { k -> if (k.isEmpty) "empty" else (k.running + k.coming).firstOrNull()?.let { "r/${it.id}" } ?: k.shows.firstOrNull()?.let { "s/${it.id}" } ?: "r/${(k.single + k.missed).first().id}" }
     val begins = remember { first } // null while the house has not said anything yet
@@ -96,28 +102,43 @@ fun RecordingsPage() {
         onSeveral = { r -> ticked = setOf(r.id) },
         begins = begins,
     )
+    // The button under the first few goes away with the press: the ring goes to the first of all that is to come.
+    var goesTo by remember { mutableStateOf<String?>(null) }
+    val memory = LocalFocusMemory.current
+    LaunchedEffect(goesTo) {
+        val to = goesTo ?: return@LaunchedEffect
+        for (n in 0 until 24) {
+            withFrameNanos { }
+            if (memory?.go(to) == true) break
+        }
+        goesTo = null
+    }
     Box(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX - look.space.s32 + look.space.s12, end = look.space.gutterX), Arrangement.spacedBy(look.space.s24)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Head("Recordings", room(kept, keeping)) {
-                    if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Order: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, Modifier.focusName("do/order"), named = false)
-                    if (keeping.grown) Button("Record a show", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
-                    Button("A time of my own", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
+                    if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Sort: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, Modifier.focusName("do/order"), named = false)
+                    if (keeping.grown) Button("Record a series", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
+                    Button("Schedule a recording", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
                 }
                 when {
-                    kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Asking what is recorded")
+                    kept == null -> keeping.trouble?.let { no -> Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH) { hub.did("recordings") }), Modifier.padding(look.space.s24)) } ?: Waiting("Loading recordings")
                     kept.isEmpty -> Empty(
-                        "Nothing recorded yet", "Press Record on anything in the guide, or name a show that is recorded every time it is on. It doesn't have to be on today.", icon = Icon.RECORD,
+                        "No recordings", "To record one program, choose Record in the guide. To record a series or a set time, use the buttons above.", icon = Icon.RECORD,
                         answer = Answer("Open the guide", icon = Icon.GUIDE) { tv.open(Page.Guide) },
                     )
                     else -> {
-                        if (parts.size > 2) Tabs(parts.map { it.label }, parts.indexOf(at), { part = it }, Modifier.padding(bottom = look.space.s4))
-                        Listed(at, kept, rows, Modifier.weight(1f)) { part = parts.indexOf(Part.COMING) }
+                        // With one part beside "All" they say the same, unless that part was opened from the button under the first few: then these lead back.
+                        if (parts.size > 2 || at != Part.ALL || kept.coming.size > FEW) Tabs(parts.map { it.label }, parts.indexOf(at), { part = parts[it] }, Modifier.padding(bottom = look.space.s4))
+                        Listed(at, kept, rows, Modifier.weight(1f)) {
+                            goesTo = "r/${kept.coming.first().id}"
+                            part = Part.COMING
+                        }
                     }
                 }
             }
             Column(Modifier.width(SIDE).fillMaxHeight().padding(top = look.space.gutterY), Arrangement.spacedBy(look.space.s16)) {
-                SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
+                if (playing) SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
                 val several = ticked
                 if (several != null) Several(several, kept) { ticked = null } else looked?.asIn(kept)?.let { Told(it) }
             }
@@ -129,7 +150,7 @@ fun RecordingsPage() {
 /** In which order shows and single ones stand. It is the setting, so it stays. */
 private fun sorts(tv: tallylamp.tv.box.Tv) = tv.sheets.show("order") {
     val now = tv.settings.state.collectAsState().value[All.Recordings.order]
-    SideSheet("Recordings are listed") {
+    SideSheet("Sort recordings") {
         ChoiceList(tallylamp.core.settings.RecordingOrder.entries, now, { it.label }) { tv.sheets.close("order"); tv.settings.choose(All.Recordings.order, it) }
     }
 }
@@ -178,21 +199,18 @@ private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll:
         fun head(name: String) = item("h/$name") { Heading(name) }
         when (part) {
             Part.ALL -> {
-                if (k.running.isNotEmpty()) {
-                    head("On the air")
-                    each(k.running, { "on/${it.id}" }) { _, it -> RunningRow(it, rows) }
-                }
+                running(k, rows)
                 if (k.coming.isNotEmpty()) {
-                    head("To come")
+                    head("Upcoming")
                     recordings(k.coming.take(FEW), rows)
-                    if (k.coming.size > FEW) item("more") { Button("All ${k.coming.size}", onAll, Modifier.padding(start = look.space.s12, top = look.space.s4).focusName("more"), Weight.QUIET, Icon.RIGHT) }
+                    if (k.coming.size > FEW) item("more") { Button("Show all ${k.coming.size} upcoming", onAll, Modifier.padding(start = look.space.s12, top = look.space.s4).focusName("more"), Weight.QUIET, Icon.RIGHT) }
                 }
                 if (k.shows.isNotEmpty()) {
-                    head("By show")
+                    head("By series")
                     each(k.shows, { "s/${it.id}" }) { _, it -> ShowRow(it, rows) }
                 }
                 if (k.single.isNotEmpty()) {
-                    head("Single")
+                    head("One-time recordings")
                     recordings(k.single, rows)
                 }
                 if (k.missed.isNotEmpty()) {
@@ -200,7 +218,12 @@ private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll:
                     recordings(k.missed, rows)
                 }
             }
-            Part.COMING -> recordings(k.coming, rows)
+            // What is being recorded stays where it was: who asked for all that is to come has not asked for it to go.
+            Part.COMING -> {
+                running(k, rows)
+                if (k.running.isNotEmpty() && k.coming.isNotEmpty()) head("Upcoming")
+                recordings(k.coming, rows)
+            }
             Part.SHOWS -> each(k.shows, { "s/${it.id}" }) { _, it -> ShowRow(it, rows) }
             Part.SINGLE -> recordings(k.single, rows)
             Part.MISSED -> recordings(k.missed, rows)
@@ -209,6 +232,12 @@ private fun Listed(part: Part, k: Kept, rows: RowsOf, modifier: Modifier, onAll:
 }
 
 internal fun LazyListScope.recordings(list: List<Recording>, rows: RowsOf) = each(list, { "r/${it.id}" }) { _, it -> RecordingRow(it, rows) }
+
+private fun LazyListScope.running(k: Kept, rows: RowsOf) {
+    if (k.running.isEmpty()) return
+    item("h/Recording now") { Heading("Recording now") }
+    each(k.running, { "on/${it.id}" }) { _, it -> RunningRow(it, rows) }
+}
 
 @Composable
 internal fun Heading(name: String) = Words(name, Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.head, look.tones.ink2)
@@ -280,7 +309,7 @@ internal fun Told(at: Looked) {
         is Looked.Of -> Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
             Words(at.s.title, style = look.type.head, lines = 3)
             Words(ruleOf(at.s), style = look.type.small, color = look.tones.ink2, lines = 6)
-            Words("OK opens it. Hold OK for the rule.", Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3, lines = 2)
+            Words("OK to open. Long press OK for options.", Modifier.padding(top = look.space.s4), look.type.small, look.tones.ink3, lines = 2)
         }
     }
 }
@@ -289,11 +318,11 @@ internal fun Told(at: Looked) {
 internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.title}, ")?.replaceFirstChar { it.uppercase() } ?: "On ${s.channel}. New episodes are not recorded."
 
 private fun hintOf(r: Recording) = when {
-    r.state == "recording" && r.since > 0 -> "OK plays it from the start. Hold OK to stop it."
-    r.state == "recording" -> "OK shows the channel. Hold OK to stop it."
-    r.isAhead -> "OK to change it or call it off."
-    r.state == "missed" -> "OK for other showings."
-    else -> "OK plays it. Hold OK for more."
+    r.state == "recording" && r.since > 0 -> "OK to watch from the beginning. Long press OK for options."
+    r.state == "recording" -> "OK to watch the channel. Long press OK for options."
+    r.isAhead -> "OK to change or cancel."
+    r.state == "missed" -> "OK for other airings."
+    else -> "OK to play. Long press OK for more."
 }
 
 /** Several at once, instead of the words about one. */
@@ -303,8 +332,8 @@ private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
     val memory = LocalFocusMemory.current
     val all = k?.let { it.coming + it.shows.flatMap { s -> s.episodes } + it.single + it.missed }.orEmpty().filter { it.id in ids }
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
-        Words("${all.size} chosen", style = look.type.head)
-        Words(all.sumOf { it.bytes }.let { if (it > 0) Say.size(it) else "OK takes one in or out." }, style = look.type.small, color = look.tones.ink2)
+        Words("${all.size} selected", style = look.type.head)
+        Words(all.sumOf { it.bytes }.let { if (it > 0) Say.size(it) else "Press OK to select or clear." }, style = look.type.small, color = look.tones.ink2)
         Button(
             "Delete ${all.size}", {
                 // This button goes with them, and focus back to the list, to the first one that stays.
@@ -314,6 +343,6 @@ private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
             },
             Modifier.focusName("several/delete"), Weight.PLAIN, Icon.TRASH, wide = true,
         )
-        Button("Never mind", done, Modifier.focusName("several/done"), Weight.QUIET, wide = true)
+        Button("Cancel", done, Modifier.focusName("several/done"), Weight.QUIET, wide = true)
     }
 }
