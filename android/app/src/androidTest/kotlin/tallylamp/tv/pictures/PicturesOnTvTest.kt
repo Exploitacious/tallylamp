@@ -293,6 +293,33 @@ class PicturesOnTvTest {
         Hands.eventually("and gives the line back") { line() == null }
     }
 
+    @Test
+    fun g_somethingElseInItsPlaceAndPause() {
+        small()
+        val large = state.session!!.id
+        button("corner")
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
+        Hands.walk(KEYCODE_DPAD_DOWN, "Show something else here")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Show here instead")
+        Hands.sees(films[1].title)
+        Hands.shot("p60-something-else")
+        Hands.walk(KEYCODE_DPAD_DOWN, films[1].title)
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("the other movie, in the same place") { desk.all.size == 2 && desk.small?.let { plays(it) && it.state.session?.key == films[1].key } == true }
+        assertEquals("the large one has not noticed", large, state.session?.id)
+        Hands.onMain { desk.beside() }
+        Hands.until("both beside each other") { tv.pages.top == Page.Pictures && desk.all.all(::plays) }
+        ringOn(films[1].title)
+        Hands.until("and the sound is where the ring is") { desk.seconds[0].glass.loud && !tv.player.glass!!.loud }
+        Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
+        Hands.until("the one with the ring stands, and the other goes on") { desk.seconds[0].state.paused && !state.paused }
+        Hands.shot("p61-one-is-paused")
+        Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
+        Hands.until("and on") { !desk.seconds[0].state.paused }
+    }
+
     companion object {
         /** Two movies that are all here. The provider's are small, and come in within seconds. */
         val films: List<Card> by lazy {

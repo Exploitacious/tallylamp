@@ -554,6 +554,7 @@ class PicturesDesk(private val tv: Tv) {
         if (main?.state?.session == null) return say("Nothing is on that something could stand beside")
         ring = Ringed.On(list.indexOfFirst { it === small }.coerceAtLeast(0))
         tv.open(Page.Pictures)
+        follows()
         if (!several) {
             ring = Ringed.More
             if (!offersLast) picks(null)
