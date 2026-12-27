@@ -98,6 +98,11 @@ type Config struct {
 	// opened that.
 	LimitOutside bool
 
+	// What the account says of the subscription: the days that are left of it (0: three months), and the
+	// connections it allows (0: as many as the line has, which is what holds whatever is said here).
+	ExpiresIn   int
+	Connections int
+
 	Log *slog.Logger
 }
 

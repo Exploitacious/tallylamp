@@ -55,6 +55,8 @@ func run(args []string) error {
 	fs.StringVar(&cfg.AdminKey, "admin-key", "", "serve Dispatcharr-shaped admin endpoints with this API key")
 	fs.BoolVar(&cfg.ShareLive, "share-live", false, "let two accounts share one live channel, as Dispatcharr does")
 	fs.BoolVar(&cfg.LimitOutside, "limit-outside", false, "one stream for the outside account: what it opens ends what it had, as Dispatcharr's user limit does")
+	fs.IntVar(&cfg.ExpiresIn, "expires", 0, "days until the subscription ends, as the account says it (default three months)")
+	fs.IntVar(&cfg.Connections, "connections", 0, "connections the account says it allows (default 1); the line has one all the same")
 	firstByte := fs.Duration("first-byte", 0, "live first-byte delay (default 2.3s, fast 50ms)")
 	movieFirstByte := fs.Duration("movie-first-byte", 0, "film first-byte delay (default 700ms, fast 20ms)")
 	burst := fs.Duration("burst", 0, "media sent at once when a live stream opens (default 15s, fast 6s)")

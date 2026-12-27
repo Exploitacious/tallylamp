@@ -235,3 +235,26 @@ func (c *canvas) block(t *typeface, lines []string, x, y, leading float64, a ali
 	}
 	return y + float64(len(lines)-1)*t.size*leading
 }
+
+// Lines are a few lines of words, each in the middle of the picture they make, with a margin around them: for subtitles that are pictures.
+func Lines(lines []string, size float64) *image.Alpha {
+	t := typefaceFor(faceBodyBold, size, 0)
+	pad, w := int(size*0.4), 0
+	for _, l := range lines {
+		w = max(w, int(t.width(l)))
+	}
+	step := int(size * 1.3)
+	out := image.NewAlpha(image.Rect(0, 0, w+int(size*0.3)+2*pad, step*len(lines)+2*pad))
+	for i, l := range lines {
+		m, _ := t.mask(l, 0)
+		x, y := (out.Rect.Dx()-m.Rect.Dx())/2, pad+i*step
+		for my := range m.Rect.Dy() {
+			for mx := range m.Rect.Dx() {
+				if p := image.Pt(x+mx, y+my); p.In(out.Rect) {
+					out.Pix[out.PixOffset(p.X, p.Y)] = max(out.AlphaAt(p.X, p.Y).A, m.AlphaAt(mx, my).A)
+				}
+			}
+		}
+	}
+	return out
+}

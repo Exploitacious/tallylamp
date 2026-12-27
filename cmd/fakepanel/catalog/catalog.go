@@ -81,6 +81,7 @@ type Video struct {
 	HLG        bool          // HDR as broadcasters send it
 	Breaks     time.Duration // the sound is 5.1 and stereo in turns of this length
 	Langs      []string      // of its sound tracks; the ones after the first are stereo AAC
+	Said       string        // words to read along: "captions", "unnamed" or "beside" (media.SaidCaptions and so on)
 }
 
 // Brand is one real channel behind one or more rows: shared logo and guide.

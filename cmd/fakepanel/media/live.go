@@ -32,6 +32,7 @@ type LiveSpec struct {
 	// Langs are the languages of its sound tracks. Those after the first are stereo AAC; without any there is one
 	// track that says nothing about its language.
 	Langs []string
+	Said  string // words to read along (SaidCaptions and so on), of a picture in H.264
 }
 
 // ptsWrap is where a 33-bit 90 kHz clock wraps, in seconds.
@@ -64,6 +65,9 @@ func (g *Generator) Live(ctx context.Context, s LiveSpec, kind Kind, from time.T
 	}
 	if s.Breaks > 0 {
 		return newSplice(p, s.Codec, s.Audio, s.Breaks), nil
+	}
+	if s.Said != "" {
+		return newSaid(p, s, from), nil
 	}
 	return p, nil
 }
