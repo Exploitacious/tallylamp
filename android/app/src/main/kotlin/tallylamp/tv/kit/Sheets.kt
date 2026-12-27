@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -103,7 +104,10 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
             }
             // A group of its own where there is a foot: an arrow down goes through all of the rows first, also those that are not yet on the screen, and only then to the button.
             Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
-            if (foot != null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8), content = foot)
+            if (foot != null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8)) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(look.tones.line)) // what is above it scrolls
+                foot()
+            }
         }
     }
 }

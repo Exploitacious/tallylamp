@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app what a switch does is read whole in every sheet, a long name in a reminder has three lines, and Delete is where the ring goes when several recordings are chosen.
 - With large words in the TV app the banner keeps room for the name of the episode.
 - In the TV app the forms for a recording and a series keep what they come to and their button at the foot while the rest scrolls, so the button is never cut off.
 - On the Recordings page of the TV app "Record a series" and "Schedule a recording" have a line of their own, so neither is cut.

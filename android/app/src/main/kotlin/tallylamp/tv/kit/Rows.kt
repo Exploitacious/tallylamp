@@ -118,7 +118,7 @@ fun NameAndValue(name: String, value: String, ink: Color, quiet: Color, modifier
 /** On or off: OK turns it over. */
 @Composable
 fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, about: String = "") =
-    ListRow(label, { onChange(!on) }, modifier, about, subLines = 2, after = { ink -> SwitchMark(on, inFocus = ink == look.tones.onFocus) })
+    ListRow(label, { onChange(!on) }, modifier, about, subLines = 4, after = { ink -> SwitchMark(on, inFocus = ink == look.tones.onFocus) }) // what a switch does is read whole
 
 /** One of several: it says which, and OK opens the list of them ([ChoiceSheet]). */
 @Composable
@@ -148,7 +148,7 @@ fun NumberRow(label: String, value: Int, kind: Kind.Number, onChange: (Int) -> U
             if (e.type == KeyEventType.KeyDown) step(by)
             true // also at the ends: a key that was held too long must not leave the row
         },
-        about, subLines = 2,
+        about, subLines = 3,
         after = { ink ->
             Row(horizontalArrangement = Arrangement.spacedBy(look.space.s4), verticalAlignment = Alignment.CenterVertically) {
                 Drawing(Icon.LEFT, size = 12.dp, color = ink)

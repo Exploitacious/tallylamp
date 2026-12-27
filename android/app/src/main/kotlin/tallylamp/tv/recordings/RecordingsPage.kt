@@ -30,6 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.kit.each
 import tallylamp.core.keep.Kept
@@ -334,7 +338,9 @@ private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
     val tv = LocalTv.current
     val memory = LocalFocusMemory.current
     val all = k?.let { it.coming + it.shows.flatMap { s -> s.episodes } + it.single + it.missed }.orEmpty().filter { it.id in ids }
-    Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
+    // Coming from the list the ring goes to the first button, wherever it stands: with no picture above them both are near the top.
+    val first = remember { FocusRequester() }
+    Column(Modifier.focusRestorer(first).focusGroup(), Arrangement.spacedBy(look.space.s12)) {
         Words("${all.size} selected", style = look.type.head)
         Words(all.sumOf { it.bytes }.let { if (it > 0) Say.size(it) else "Press OK to select or clear." }, style = look.type.small, color = look.tones.ink2)
         Button(
@@ -344,7 +350,7 @@ private fun Several(ids: Set<Long>, k: Kept?, done: () -> Unit) {
                 done()
                 if (all.isNotEmpty()) tv.keeping.remove(all)
             },
-            Modifier.focusName("several/delete"), Weight.PLAIN, Icon.TRASH, wide = true,
+            Modifier.focusRequester(first).focusName("several/delete"), Weight.PLAIN, Icon.TRASH, wide = true,
         )
         Button("Cancel", done, Modifier.focusName("several/done"), Weight.QUIET, wide = true)
     }

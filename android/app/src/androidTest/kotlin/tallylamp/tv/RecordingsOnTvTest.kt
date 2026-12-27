@@ -332,9 +332,9 @@ class RecordingsOnTvTest {
         Hands.until("all of it is there") { tv.keeping.kept()?.let { it.coming.size == 6 && it.running.size == 1 && it.shows.size == 1 && it.single.size == 1 } == true }
         h.goTo("Show all 6 upcoming")
         h.ok()
-        Hands.sees("Coming Hour 5")
         Hands.sees("The Running One") // asking for all of what is to come takes nothing away
         h.shot("r-50-all-upcoming")
+        h.goTo("Coming Hour 5") // the last of them is below the edge of the screen
 
         h.goTo("Upcoming", KEYCODE_DPAD_UP)
         h.goTo("Series", KEYCODE_DPAD_RIGHT, 3)

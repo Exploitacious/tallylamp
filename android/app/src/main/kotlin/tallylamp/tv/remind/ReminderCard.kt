@@ -73,7 +73,7 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
             if (!quiet) Plate(due.of.channelName.ifEmpty { due.of.title }, due.of.logo, due.of.plate, due.of.hue, 64.dp)
             Column(Modifier.weight(1f)) {
-                Words(title, style = look.type.label, lines = 2)
+                Words(title, style = look.type.label, lines = 3) // a long name of a program, and when
                 Words(sub, style = look.type.small, color = look.tones.ink2, lines = 2)
             }
             Ring(left / (due.until * 1000f - from).coerceAtLeast(1f), ((left + 999) / 1000).toInt())
