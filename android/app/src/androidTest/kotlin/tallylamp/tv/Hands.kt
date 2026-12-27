@@ -81,6 +81,16 @@ object Hands {
                 ?.let { n -> says(n).trim().ifEmpty { "?" } }.orEmpty()
         }
 
+    /** Words that do not fit where they stand, as the app itself laid them out: each whole. */
+    val cut: Set<String>
+        get() = onMain {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.mapNotNull { n ->
+                val laid = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+                n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
+                laid.firstOrNull()?.takeIf { t -> (0 until t.lineCount).any(t::isLineEllipsized) || t.getLineEnd(t.lineCount - 1) < t.layoutInput.text.length }?.layoutInput?.text?.text
+            }.toSet()
+        }
+
     private fun roots(v: View): List<RootForTest> = listOfNotNull(v as? RootForTest) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { roots(g.getChildAt(it)) } }.orEmpty())
     private fun says(n: SemanticsNode): String =
         (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ") + n.children.joinToString("") { " " + says(it) }

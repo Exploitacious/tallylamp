@@ -335,11 +335,15 @@ class ListsOnTvTest {
         Hands.sees("Hold OK on one")
         Hands.picture("list-18-versions")
         press(KEYCODE_BACK)
+        Hands.walkTo("Change this channel")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("for everybody here")
+        Hands.picture("list-19-change")
         Hands.walkTo("Where its programs come from")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Only the provider's own")
         Hands.picture("list-19-listings")
-        press(KEYCODE_BACK, KEYCODE_BACK)
+        press(KEYCODE_BACK, KEYCODE_BACK, KEYCODE_BACK)
         // A name is typed on the box's keyboard, or as here on a real one.
         Hands.onMain { desk.sheet("name") { NameSheet("Name of the new list", "") { name -> desk.closing { desk.deeds.newList(name, listOf(c.key)) } } } }
         Hands.focusOn("OK opens the keyboard")

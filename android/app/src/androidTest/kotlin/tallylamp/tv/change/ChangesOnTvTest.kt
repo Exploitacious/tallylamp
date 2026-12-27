@@ -33,6 +33,11 @@ class ChangesOnTvTest {
     private fun <T> phone(what: suspend tallylamp.core.house.HouseClient.() -> tallylamp.core.house.Answer<T>): T = runBlocking { e.ok(e.phone.what()) }
     private fun menu(what: String) {
         e.hold(KEYCODE_DPAD_CENTER)
+        if (what in setOf("Rename", "Number", "Logo", "Time offset", "Where its programs come from")) { // what is done once in years stands behind one line
+            Hands.walkTo("Change this channel")
+            press(KEYCODE_DPAD_CENTER)
+            Hands.sees("for everybody here")
+        }
         Hands.walkTo(what)
         press(KEYCODE_DPAD_CENTER)
     }
@@ -247,7 +252,9 @@ class ChangesOnTvTest {
         Hands.sees("Kids")
         press(KEYCODE_DPAD_CENTER)
         until("its own name") { desk.groups.first { it.id == "kids" }.name == "Kids" }
-        menu("Time offset")
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.walkTo("Time offset") // of the group, which has it in its own menu
+        press(KEYCODE_DPAD_CENTER)
         Hands.sees("This would be on")
         press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
         Hands.sees("1 h earlier")
