@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: when a reminder comes while the card says who has the stream, the two stand beside each other and neither covers the other.
 - Fixed in the TV app: with Android's own corner picture a reminder stands over the other app in full, not as a sliver as narrow as the corner; where Android lets nothing lie over other apps, the box says it in a line of its own.
 - Fixed in the TV app: captions, teletext and subtitles never lie over the banner or the bar, at either edge, also while it fades; subtitles that are pictures shrink to stand clear instead of being covered.
 - Fixed in the TV app: after the settings' PIN has run out, Household, the recording defaults, the activity log, the program guides and copying another TV's settings ask for the PIN and then show what was asked, instead of repeating "unavailable"; deleting a group or changing many channels asks before it starts, so that Undo still brings everything back.

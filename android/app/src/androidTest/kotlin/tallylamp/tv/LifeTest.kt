@@ -121,6 +121,27 @@ class LifeTest {
         Hands.until("it is there", 20_000) { tv.isShown }
         Hands.until("and leaves the line to who has it", 20_000) { h.state.trouble?.code == "busy" || h.state.question != null }
         h.shot("l-04-busy")
+        // A reminder comes meanwhile: its card stands in the lower right corner, and neither lies over the other.
+        val at = System.currentTimeMillis() / 1000 + 6
+        kotlinx.coroutines.runBlocking {
+            assertTrue(h.phone.remind("${b.key}@$at", tallylamp.core.wire.ReminderRequest(b.key, at, "The Loud One", 0)) is Good)
+            tv.reminders.looksAgain()
+        }
+        Hands.until("the card", 40_000) { tv.reminders.card != null }
+        h.shot("l-04-busy-and-reminded")
+        fun boundsOf(what: String): android.graphics.Rect {
+            fun find(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+                if (n == null || !n.refresh()) return null
+                if (what in (n.text ?: n.contentDescription ?: "")) return n
+                return (0 until n.childCount).firstNotNullOfOrNull { find(n.getChild(it)) }
+            }
+            return android.graphics.Rect().also { checkNotNull(find(h.runner.uiAutomation.rootInActiveWindow)) { "$what is nowhere: ${Hands.words}" }.getBoundsInScreen(it) }
+        }
+        val said = boundsOf("Up and Down change channels")
+        val card = boundsOf("The Loud One starts")
+        // The card begins with its padding and the channel's plate, some 96 dp before its words.
+        assertTrue("$said lies beside $card", said.right < card.left - 96 * h.app.resources.displayMetrics.density)
+        Hands.onMain { tv.reminders.notNow() }
         assertEquals("the phone watches on", b.key, (kotlinx.coroutines.runBlocking { h.phone.line() } as Good).value.card?.key)
         Hands.onMain { h.hub.tuner.dismiss() }
         kotlinx.coroutines.runBlocking { h.phone.end(theirs, null) }

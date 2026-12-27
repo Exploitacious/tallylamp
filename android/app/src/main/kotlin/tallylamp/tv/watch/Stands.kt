@@ -30,6 +30,7 @@ import tallylamp.core.tune.TunerState
 import tallylamp.core.wire.Card
 import tallylamp.core.words.Say
 import tallylamp.tv.box.BoxClock
+import tallylamp.tv.frame.CORNER_WIDE
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
@@ -108,7 +109,9 @@ internal fun TroubleOf(s: TunerState) {
     if (t.code == Failed.LOCKED) return LockedStop(s)
     val first = t.options.map { o -> Answer(if (t.armed == o.id) o.confirm else o.label) { hub.tuner.choose(o.id) } }
         .ifEmpty { listOfNotNull(t.resume?.let { Answer(if (t.code == "stopped" || t.code == "busy") "Resume" else "Try again", icon = Icon.REFRESH) { hub.tuner.resume() } }) }
-    Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
+    // A reminder's card stands in the lower right corner meanwhile, and neither may lie over the other: this one moves into what is left beside it.
+    val beside = if (tv.reminders.card != null) look.space.gutterX + CORNER_WIDE else 0.dp
+    Box(Modifier.fillMaxSize().background(look.tones.veil).padding(end = beside), Alignment.Center) {
         // On glass, because the picture under it may be a bright one.
         Box(Modifier.background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(look.space.s24)) {
             val channel = t.resume?.kind.let { it == "channel" || it == "event" }
