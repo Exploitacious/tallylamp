@@ -34,8 +34,8 @@ class LogOnTvTest {
         Hands.onMain { tv.watch(c) }
         h.plays("a channel", c.key)
         Hands.onMain { tv.open(Page.Settings(Group.ABOUT.name)) }
-        Thread.sleep(700)
-        Hands.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        Hands.focusOn("About")
+        for (n in 0 until 8) if (Hands.focused.trim() == "About") Hands.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT).also { Thread.sleep(400) }
         h.goTo("Leave a log with the house")
         h.ok()
         h.goTo("Read it first")
