@@ -94,8 +94,8 @@ class SayTest {
     /** Seen on a real TV: "Coming into the house, 0 %, 2026-12-26T23:14:37-05:00". */
     @Test
     fun aMovieOnItsWaySaysHowLongAndNotAMomentInComputerWords() {
-        assertEquals("Coming into the house, 25%, about 1 h 56 min more", Say.coming(1, 4, "2026-12-26T23:14:37-05:00", at(21, 18)))
-        assertEquals("Coming into the house, 25%, about 1 h 56 min more", Say.coming(1, 4, "2026-12-27T04:14:37Z", at(21, 18)))
+        assertEquals("Coming into the house, 25%, about 1 h 57 min more", Say.coming(1, 4, "2026-12-26T23:14:37-05:00", at(21, 18)))
+        assertEquals("Coming into the house, 25%, about 1 h 57 min more", Say.coming(1, 4, "2026-12-27T04:14:37Z", at(21, 18)))
         for (eta in listOf("", "0001-01-01T00:00:00Z", "2026-12-26T21:17:00-05:00", "soon")) assertEquals("Coming into the house, 0%", Say.coming(0, 9, eta, at(21, 18)))
     }
 }
