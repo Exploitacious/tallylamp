@@ -250,7 +250,7 @@ class NeatOnTvTest {
             }
             page(Page.Recordings, "Over Noon")
             look("Recordings")
-            Hands.shot("m8-recordings-${size.id}")
+            Hands.shot("neat-recordings-${size.id}")
 
             page(Page.Home, "Home")
             look("Home")
@@ -351,11 +351,11 @@ class NeatOnTvTest {
             Evening.alone()
             Hands.press(KEYCODE_INFO)
             Thread.sleep(900)
-            Hands.shot("m9-banner-stands")
+            Hands.shot("neat-banner-stands")
             animations(20f)
             Hands.press(KEYCODE_INFO)
             Thread.sleep(900)
-            Hands.keep("m9-banner-goes", Hands.now())
+            Hands.keep("neat-banner-goes", Hands.now())
             animations(1f)
         } finally {
             Hands.onMain { hub.prefer { it.copy(subtitleSize = 100) } }
@@ -369,7 +369,7 @@ class NeatOnTvTest {
         Hands.onMain(opens)
         val end = System.currentTimeMillis() + 20_000
         while (want !in Hands.ringOn && System.currentTimeMillis() < end) Thread.sleep(200)
-        Hands.shot("m4-$name")
+        Hands.shot("neat-sheet-$name")
         if (want !in Hands.ringOn) cut += "$name: the ring is on \"${Hands.ringOn}\""
     }
 
@@ -416,7 +416,7 @@ class NeatOnTvTest {
 
     private fun asksForThePin(what: String) {
         Hands.sees("This needs a PIN")
-        Hands.shot("m5-$what-pad")
+        Hands.shot("neat-pin-$what")
         types("2468")
         Hands.until("the pad is gone", 30_000) { tv.locks.asks == null }
         Thread.sleep(1200)
@@ -466,14 +466,14 @@ class NeatOnTvTest {
 
             settings(Group.HOUSE, "Provider connection")
             Hands.walkTo("Program guides")
-            Hands.shot("m5-guides-locked")
+            Hands.shot("neat-pin-guides-locked")
             Hands.press(KEYCODE_DPAD_CENTER)
             asksForThePin("guides")
             Hands.sees("Provider guide")
 
             settings(Group.RECORDINGS, "Set a custom reminder")
             Hands.walkTo("Recording defaults")
-            Hands.shot("m5-recording-defaults-locked")
+            Hands.shot("neat-pin-recording-defaults-locked")
             Hands.press(KEYCODE_DPAD_CENTER)
             asksForThePin("recording-defaults")
             Hands.sees("Start early")
@@ -515,7 +515,7 @@ class NeatOnTvTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("remembers it for this title")
         Thread.sleep(800)
-        Hands.shot("m6-versions")
+        Hands.shot("neat-versions")
         val rows = texts().map { it.says }.filter { ". " in it }
         assertTrue("rows to read", rows.isNotEmpty())
         val wrong = rows.filter { row ->
@@ -553,7 +553,7 @@ class NeatOnTvTest {
         Hands.walk(KEYCODE_DPAD_RIGHT, "Select all")
         Hands.press(KEYCODE_DPAD_CENTER)
         Thread.sleep(600)
-        Hands.shot("m13-all-selected")
+        Hands.shot("neat-watchlist-all-selected")
         assertTrue("one movie can be taken off: ${Hands.words}", "Remove 1" in Hands.words && "Remove 2" !in Hands.words)
         Hands.press(KEYCODE_BACK)
         Thread.sleep(700)
@@ -571,7 +571,7 @@ class NeatOnTvTest {
             Hands.onMain { hub.prefer { it.copy(historyPlayable = true) } }
             page(Page.History(), "History")
             Thread.sleep(1500)
-            Hands.shot("m15-history-filtered")
+            Hands.shot("neat-empty-history-filtered")
             assertFalse("a filter is on: ${Hands.words}", "Nothing watched yet" in Hands.words)
             Hands.sees("Nothing matches")
             Hands.walkTo("Show everything")
@@ -583,7 +583,7 @@ class NeatOnTvTest {
             Hands.onMain { hub.stale() }
             page(Page.Shows, "Everything")
             Thread.sleep(2500)
-            Hands.shot("m15-shows-all-passed-over")
+            Hands.shot("neat-empty-shows-all-passed-over")
             val total = ask { phone.browse("shows", limit = 1) }.total
             if (total > 0) assertFalse("there are $total shows: ${Hands.words}", "Your provider has nothing" in Hands.words)
         } finally {
@@ -616,12 +616,12 @@ class NeatOnTvTest {
         Hands.sees("Meridian")
         for (i in 0 until 8) Hands.press(KEYCODE_DPAD_DOWN)
         Thread.sleep(700)
-        Hands.shot("m3-at-the-foot")
+        Hands.shot("neat-guides-at-the-foot")
         assertTrue("the last line leads to the code: ${Hands.ringOn}", "Add a program guide" in Hands.ringOn)
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("Scan with a phone")
         Thread.sleep(500)
-        Hands.shot("m3-code")
+        Hands.shot("neat-guides-code")
         val code = Hands.onMain { nodes(merged = false).last { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it.startsWith("Code for a phone") } }.let { n -> n.layoutInfo.coordinates.localToWindow(Offset.Zero).y to n.size.height } }
         assertTrue("the whole code is on the screen: $code", code.first >= 0 && code.first + code.second <= runner.targetContext.resources.displayMetrics.heightPixels)
         Hands.press(KEYCODE_BACK)
@@ -630,7 +630,7 @@ class NeatOnTvTest {
         Hands.walk(KEYCODE_DPAD_UP, "Remove unused guides")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("Remove Meridian?")
-        Hands.shot("m3-sure")
+        Hands.shot("neat-guides-sure")
         Hands.focusOn("Cancel")
         Hands.press(KEYCODE_DPAD_CENTER)
         Thread.sleep(1000)
@@ -673,7 +673,7 @@ class NeatOnTvTest {
             says("minutes")
             val words = texts().map { it.says }
             if ("h" in words || "min" in words) missing += "the wheel says h and min"
-            Hands.shot("w-duration")
+            Hands.shot("neat-words-duration")
             Hands.onMain { tv.sheets.clear() }
 
             Hands.onMain { tv.settings.choose(All.About.keys, true) }
@@ -697,7 +697,7 @@ class NeatOnTvTest {
                 Thread.sleep(300)
             }
             says("Sleep timer: At the end of this movie", 4000)
-            Hands.shot("w-sleep")
+            Hands.shot("neat-words-sleep")
             Hands.onMain { tv.watch.sleeps(tallylamp.core.watch.SleepAt.Never) }
         } finally {
             Hands.onMain { hub.prefer { it.copy(clock24 = false) }; tv.sheets.clear() }
