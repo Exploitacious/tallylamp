@@ -134,8 +134,8 @@ test('the server gone is said, at the door and in the middle, and unsaid when it
   // And gone while somebody is looking.
   await server.stop();
   await expect(said).toBeVisible({ timeout: 70_000 });
-  // What the browser says of the parts it could not fetch meanwhile. (A part asked for then is not asked for again until
-  // the page is loaded again, where there is no service worker: Open, and reported.)
+  // What the browser says of the parts of the app it could not fetch meanwhile. Open: by the code (frame/Frame.svelte
+  // has no `catch` on them) such a part may stay away until the page is loaded again. Not tried.
   mistakes.length = 0;
 });
 
