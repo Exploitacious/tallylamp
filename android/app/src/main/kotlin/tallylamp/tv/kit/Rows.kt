@@ -2,7 +2,6 @@ package tallylamp.tv.kit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +17,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import tallylamp.core.settings.Kind
 import tallylamp.core.settings.Named
@@ -34,9 +37,9 @@ fun ListRow(
     icon: Icon? = null,
     /** It is the one that is on, or was chosen. */
     chosen: Boolean = false,
-    /** What stands at the end, in quiet words. */
+    /** What is chosen, at the right or under the name ([NameAndValue]). */
     end: String = "",
-    subLines: Int = 1,
+    subLines: Int = 2,
     /** Both are given the color of quiet words, which is another one while the row has focus. */
     before: @Composable (RowScope.(Color) -> Unit)? = null,
     after: @Composable (RowScope.(Color) -> Unit)? = null,
@@ -46,20 +49,68 @@ fun ListRow(
     Pressable(onPress, modifier.fillMaxWidth(), onHold, ring = false) { focused ->
         Row(
             Modifier.fillMaxWidth().background(if (focused) tones.focus else tones.glass0.copy(alpha = 0f), RoundedCornerShape(space.control))
-                .heightIn(min = 40.dp).padding(horizontal = space.s12, vertical = space.s8),
+                .heightIn(min = space.menuRow).padding(horizontal = space.s12, vertical = space.s8),
             Arrangement.spacedBy(space.s12), Alignment.CenterVertically,
         ) {
             val ink = if (focused) tones.onFocus else tones.ink1
             val quiet = if (focused) tones.onFocus else tones.ink2
             before?.invoke(this, quiet)
             if (icon != null) Drawing(icon, size = 18.dp, color = ink)
-            Column(Modifier.weight(1f)) {
-                Words(title, style = look.type.label, color = ink)
-                if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = quiet, lines = subLines)
-            }
-            if (end.isNotEmpty()) Words(end, style = look.type.small, color = quiet)
+            NameAndValue(title, end, ink, quiet, Modifier.weight(1f), sub, subLines)
             if (chosen) Drawing(Icon.CHECK, size = 16.dp, color = ink)
             after?.invoke(this, quiet)
+        }
+    }
+}
+
+/** How wide what is chosen may be beside its name. */
+private val VALUE_MOST = 160.dp
+
+/**
+ * A name, a quieter line under it, and what is chosen. The name has two lines, and the value stands at the right in two lines at most. A value that needs more, or that would leave the name no room
+ * for its two lines, stands under the name instead: nothing of a name or a choice is cut off.
+ */
+@Composable
+fun NameAndValue(name: String, value: String, ink: Color, quiet: Color, modifier: Modifier = Modifier, sub: String = "", subLines: Int = 2) {
+    val type = look.type
+    val gap = look.space.s12
+    val measurer = rememberTextMeasurer()
+    Layout(
+        contents = listOf<@Composable () -> Unit>(
+            { Words(name, style = type.label, color = ink, lines = 2) },
+            { if (sub.isNotEmpty()) Words(sub, style = type.small, color = quiet, lines = subLines) },
+            // At the end also with two lines. One that stands under the name is only as wide as its words, and so begins where the name does.
+            { if (value.isNotEmpty()) Words(value, style = type.value, color = quiet, lines = 2, align = TextAlign.End) },
+        ),
+        modifier = modifier,
+    ) { (names, subs, values), constraints ->
+        val wide = constraints.maxWidth
+        val free = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+        val most = minOf(VALUE_MOST.roundToPx(), wide)
+        var besides = 0
+        if (value.isNotEmpty()) {
+            val choice = measurer.measure(value, type.value, constraints = Constraints(maxWidth = most))
+            val left = wide - choice.size.width - gap.roundToPx()
+            if (choice.lineCount <= 2 && left > 0 && measurer.measure(name, type.label, constraints = Constraints(maxWidth = left)).lineCount <= 2) besides = choice.size.width
+        }
+        val narrow = free.copy(maxWidth = if (besides > 0) wide - besides - gap.roundToPx() else wide)
+        val title = names.first().measure(narrow)
+        val under = subs.firstOrNull()?.measure(narrow)
+        val chosen = values.firstOrNull()?.measure(free.copy(maxWidth = if (besides > 0) besides else wide))
+        val beside = chosen.takeIf { besides > 0 }
+        val below = chosen.takeIf { besides == 0 }
+        val tall = title.height + (below?.height ?: 0) + (under?.height ?: 0)
+        val high = maxOf(tall, beside?.height ?: 0, constraints.minHeight)
+        layout(wide, high) {
+            var y = (high - tall) / 2
+            title.placeRelative(0, y)
+            y += title.height
+            below?.let {
+                it.placeRelative(0, y)
+                y += it.height
+            }
+            under?.placeRelative(0, y)
+            beside?.let { it.placeRelative(wide - it.width, (high - it.height) / 2) }
         }
     }
 }
@@ -101,7 +152,7 @@ fun NumberRow(label: String, value: Int, kind: Kind.Number, onChange: (Int) -> U
         after = { ink ->
             Row(horizontalArrangement = Arrangement.spacedBy(look.space.s4), verticalAlignment = Alignment.CenterVertically) {
                 Drawing(Icon.LEFT, size = 12.dp, color = ink)
-                Words(kind.say(value), style = look.type.label, color = ink)
+                Words(kind.say(value), style = look.type.value, color = ink)
                 Drawing(Icon.RIGHT, size = 12.dp, color = ink)
             }
         },

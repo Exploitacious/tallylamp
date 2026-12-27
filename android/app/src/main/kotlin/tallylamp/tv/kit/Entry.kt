@@ -71,7 +71,7 @@ fun Entry(
     val value = remember(typing) { TextFieldState(text) } // begins behind what is there
     val had = remember(typing) { booleanArrayOf(false) } // the focus, since it was opened
     val shape = RoundedCornerShape(space.control)
-    val frame = Modifier.fillMaxWidth().height(40.dp)
+    val frame = Modifier.fillMaxWidth().height(space.menuRow)
 
     @Composable
     fun Inside(content: @Composable () -> Unit) = Row(Modifier.padding(horizontal = space.s12), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
@@ -172,7 +172,7 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
         Column(verticalArrangement = Arrangement.spacedBy(space.s8)) {
             for (line in listOf("123", "456", "789", "<0>")) Row(horizontalArrangement = Arrangement.spacedBy(space.s8)) {
                 for (c in line) {
-                    val name = when (c) { '<' -> "Take one back"; '>' -> "Done"; else -> "$c" }
+                    val name = when (c) { '<' -> "Delete last digit"; '>' -> "Done"; else -> "$c" }
                     Pressable(
                         { when (c) { '<' -> pin = pin.dropLast(1); '>' -> if (pin.length >= 4 && !busy) onPin(pin); else -> digit(c) } },
                         Modifier.size(64.dp, 40.dp).focusName("pin/$c", begins = c == '1'), says = name, align = Alignment.Center,

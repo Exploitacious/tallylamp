@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.look.look
@@ -58,7 +59,7 @@ fun Button(
         ) {
             if (icon != null) Drawing(icon, size = 18.dp, color = ink)
             Column {
-                Words(label, style = look.type.label, color = ink)
+                Words(label, style = look.type.button, color = ink)
                 if (note.isNotEmpty()) Words(note, style = look.type.small, color = if (weight == Weight.PRIMARY) ink else tones.ink2)
             }
         }
@@ -80,7 +81,7 @@ fun IconButton(icon: Icon, name: String, onPress: () -> Unit, modifier: Modifier
                 Drawing(icon, size = 20.dp, color = if (on) tones.onFocus else tones.ink1)
             }
         }
-        if (named) Words(if (state.value) name else "", Modifier.height(16.dp), look.type.small, tones.ink2, align = TextAlign.Center)
+        if (named) Words(if (state.value) name else "", Modifier.height(with(LocalDensity.current) { look.type.small.lineHeight.toDp() }), look.type.small, tones.ink2, align = TextAlign.Center)
     }
 }
 
