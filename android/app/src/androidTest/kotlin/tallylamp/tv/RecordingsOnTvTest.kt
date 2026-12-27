@@ -9,8 +9,11 @@ import org.junit.Rule
 import org.junit.Test
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.keep.OwnTime
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
+import tallylamp.core.settings.Settings
+import tallylamp.core.settings.Size
 import tallylamp.core.tune.Phase
 import tallylamp.core.wire.RecordRequest
 import tallylamp.core.wire.Recording
@@ -19,6 +22,7 @@ import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.KeyOutcome
 import tallylamp.core.keys.Press
+import tallylamp.tv.recordings.LATE_TOO
 
 /** Recordings with the keys of a remote, against the real house, which records what the pretend provider sends (app/evening.sh tallylamp.tv.RecordingsOnTvTest). */
 class RecordingsOnTvTest {
@@ -45,6 +49,31 @@ class RecordingsOnTvTest {
     private fun open() {
         Hands.onMain { tv.open(Page.Recordings) }
         Hands.sees("Recordings")
+    }
+
+    /**
+     * With large words and margins the two buttons of the page do not fit beside each other. And under "Default" stands what that comes to, for a repeating recording with the rule of the late
+     * evening after it: two sentences, which then are three lines.
+     */
+    @Test
+    fun thePageAndWhatTheDefaultComesToReadWholeWithLargeWordsAndMargins() {
+        Hands.onMain { tv.settings.change { Settings().with(All.Look.text, Size.LARGE).with(All.ThisTv.sides, 8).with(All.ThisTv.ends, 8) } }
+        try {
+            open()
+            Hands.sees("No recordings")
+            Thread.sleep(500)
+            h.shot("r-00-margins")
+            assertEquals("no words of the page are cut", emptySet<String>(), Hands.cut)
+            Hands.onMain { tv.keeping.ownTime(OwnTime.empty(now, tv.keeping.says, h.channels[0]).copy(nights = emptySet())) }
+            h.goTo("End late")
+            h.ok()
+            Hands.sees(LATE_TOO)
+            Thread.sleep(500)
+            h.shot("r-00-end-late")
+            assertEquals("no words are cut", emptySet<String>(), Hands.cut)
+        } finally {
+            Hands.onMain { tv.sheets.clear(); tv.settings.change { Settings() } }
+        }
     }
 
     @Test

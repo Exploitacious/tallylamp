@@ -170,6 +170,13 @@ class SettingsOnTvTest {
                 h.shot("s-50-start-${opens.name.lowercase()}-$margin-${of.id}")
                 cut += Hands.cut.map { "$opens, margin $margin, ${of.id}: ${it.take(70)}" }
             }
+            // The longest help of the household's part has a code for a phone under it.
+            open(Group.HOUSE)
+            Hands.press(KEYCODE_DPAD_RIGHT)
+            h.goTo("Automatic backups")
+            Thread.sleep(800)
+            h.shot("s-50-start-${opens.name.lowercase()}-$margin-backups")
+            cut += Hands.cut.map { "margin $margin, backups: ${it.take(70)}" }
         }
         assertEquals("no words are cut", emptyList<String>(), cut.toList())
     }

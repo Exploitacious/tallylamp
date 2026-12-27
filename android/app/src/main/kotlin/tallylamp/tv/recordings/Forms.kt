@@ -81,7 +81,7 @@ internal fun <T> Pick(title: String, of: List<T>, chosen: T, say: (T) -> String,
             ListRow(say(o), {
                 tv.sheets.close(PICK)
                 onChoose(o)
-            }, Modifier.focusName("pick/$i", begins = o == chosen), sub(o), chosen = o == chosen)
+            }, Modifier.focusName("pick/$i", begins = o == chosen), sub(o), chosen = o == chosen, subLines = 3) // two sentences under "Default", with large words
         }
     }
 }
