@@ -25,8 +25,8 @@ func TestDevicesInSentences(t *testing.T) {
 		{"My TV", "my TV", "on my TV"},
 		{"This computer", "this computer", "on this computer"},
 		{"  Bed   room ", "the bed room", "in the bed room"},
-		{"Another app", "the other app", "in the house"},
-		{"", "the other app", "in the house"},
+		{"Another app", "the other app", "on another app"},
+		{"", "the other app", "on another app"},
 		{"the", "the", "on the"}, // nobody calls it that, and nothing breaks when they do
 	} {
 		if got := InSentence(c[0]); got != c[1] {
@@ -36,7 +36,7 @@ func TestDevicesInSentences(t *testing.T) {
 			t.Errorf("WhereOn(%q) = %q, want %q", c[0], got, c[2])
 		}
 	}
-	for name, want := range map[string]string{"The TV": "On the TV", "Living room TV": "On in the living room", "Upstairs TV": "On upstairs", "Mila's phone": "On Mila's phone", "": "On in the house"} {
+	for name, want := range map[string]string{"The TV": "On the TV", "Living room TV": "On in the living room", "Upstairs TV": "On upstairs", "Mila's phone": "On Mila's phone", "": "On another app"} {
 		if got := OnWhere(name, false); got != want {
 			t.Errorf("OnWhere(%q) = %q, want %q", name, got, want)
 		}

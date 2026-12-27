@@ -55,7 +55,7 @@ func (h hub) Send(screen, event string, data any) {
 }
 
 // CallAdults implements play.Caller.
-func (h hub) CallAdults(ctx context.Context, title, body string, until time.Time) int {
+func (h hub) CallAdults(ctx context.Context, say func(profile string) (title, body string), until time.Time) int {
 	if h.out == nil {
 		return 0
 	}
@@ -69,6 +69,7 @@ func (h hub) CallAdults(ctx context.Context, title, body string, until time.Time
 	n := 0
 	for _, p := range people {
 		if p.Kind == store.Adult {
+			title, body := say(p.ID) // each as they read a clock
 			n += h.out.ToProfile(ctx, p.ID, push.Note{Title: title, Body: body, Tag: "question", Until: until})
 		}
 	}

@@ -297,7 +297,7 @@ func (p *Player) Beside(ctx context.Context, who model.Viewer, id string) (api.B
 			cards = append(cards, card(it, t))
 		}
 	}
-	add("on", "On now in the house", "wide", cards)
+	add("on", "Playing on other devices", "wide", cards)
 
 	// The hours of channels that are on the disk.
 	cards = nil

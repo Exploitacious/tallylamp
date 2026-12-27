@@ -164,7 +164,7 @@ func TestTheFeedAPictureLivesOff(t *testing.T) {
 		if got := h.on("desk"); !slices.Equal(got, []string{"c:us:cnn", "c:us:espn"}) {
 			t.Fatalf("on: %v, %+v", got, h.p.whyStopped("desk", second.ID))
 		}
-		if n := got[api.Notice](h.hub, "desk"); len(n) == 0 || !strings.HasPrefix(n[len(n)-1].Say, "ESPN isn't coming in any more.") {
+		if n := got[api.Notice](h.hub, "desk"); len(n) == 0 || !strings.HasPrefix(n[len(n)-1].Say, "The live stream for ESPN ended.") {
 			t.Errorf("notices %+v", n)
 		}
 		if use := h.line.Status().Use; use.Channel != "c:us:cnn" {
@@ -543,7 +543,7 @@ func TestOneConversionBesideAnother(t *testing.T) {
 		if h.p.of(sam, second.ID) != nil {
 			t.Error("the second picture goes on converting")
 		}
-		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "This server can't convert two pictures") {
+		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "The server is already converting a video.") {
 			t.Errorf("stopped %+v", n)
 		}
 	})
@@ -671,7 +671,7 @@ func TestAConversionFoundAfterTheAnswer(t *testing.T) {
 		if h.p.of(sam, first.ID) == nil {
 			t.Error("the first picture went")
 		}
-		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "This server can't convert two pictures") {
+		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "The server is already converting a video.") {
 			t.Errorf("stopped %+v", n)
 		}
 	})

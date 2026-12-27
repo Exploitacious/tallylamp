@@ -193,7 +193,8 @@ type fakeHub struct {
 	away   int // grown-ups' screens where the app is closed
 }
 
-func (h *fakeHub) CallAdults(_ context.Context, title, body string, _ time.Time) int {
+func (h *fakeHub) CallAdults(_ context.Context, say func(string) (string, string), _ time.Time) int {
+	title, body := say("")
 	h.Send("away", "push", title+" "+body)
 	return h.away
 }
@@ -377,6 +378,7 @@ func (c *fakeCatalog) InHouse(string, int) []api.Card {
 type fakeStore struct {
 	mu       sync.Mutex
 	prefs    api.Prefs
+	clock24  map[string]bool // profiles that read a 24-hour clock, beside what prefs says
 	places   map[string]Place // profile and key
 	saves    int
 	sittings map[string]Sitting
@@ -435,7 +437,11 @@ func (s *fakeStore) SaveScreenChannel(_ context.Context, screen, channel string,
 	s.screens = append(s.screens, screen+" "+channel)
 	return nil
 }
-func (s *fakeStore) Prefs(context.Context, string) (api.Prefs, error) { return s.prefs, nil }
+func (s *fakeStore) Prefs(_ context.Context, profile string) (api.Prefs, error) {
+	p := s.prefs
+	p.Clock24 = p.Clock24 || s.clock24[profile]
+	return p, nil
+}
 func (s *fakeStore) Place(_ context.Context, profile, key string) (Place, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -52,7 +52,7 @@ func TestTheTVWaitsForTheLine(t *testing.T) {
 	inHome(t, func(h *home) {
 		s := takes(t, h, &knocking{asks: "live:espn1"})
 		on := h.p.LineFor(sam).Taken
-		if on == nil || !on.Waiting || !on.Back || on.Say != "Living room TV is waiting" || on.Note != "It keeps asking for the line and is turned away." {
+		if on == nil || !on.Waiting || !on.Back || on.Say != "Living room TV is waiting" || on.Note != "It keeps trying to stream while the connection is busy." {
 			t.Fatalf("Sam sees %+v", on)
 		}
 		if kid := h.p.LineFor(mila).Taken; kid == nil || !kid.Waiting || kid.Back {
@@ -65,7 +65,7 @@ func TestTheTVWaitsForTheLine(t *testing.T) {
 				told = append(told, n)
 			}
 		}
-		if len(told) != 1 || told[0].Say != "Living room TV is waiting for the line." {
+		if len(told) != 1 || told[0].Say != "Living room TV is waiting to stream." {
 			t.Errorf("Sam was told %+v", told)
 		}
 		if q := h.open("desk"); q != nil {
@@ -73,7 +73,7 @@ func TestTheTVWaitsForTheLine(t *testing.T) {
 		}
 		h.watch(sam, s, 0, 25*time.Minute)
 		q := h.open("desk")
-		if q == nil || q.Title != "News at Nine is over. Living room TV is waiting for the line." || q.Default != "back" || h.open("sofa") != nil {
+		if q == nil || q.Title != "News at Nine is over. Living room TV is waiting to stream." || q.Default != "back" || h.open("sofa") != nil {
 			t.Fatalf("asked %+v", q)
 		}
 		if err := h.p.Answer(sam, q.ID, "keep"); err != nil {
@@ -90,7 +90,7 @@ func TestTheTVWaitsForTheLine(t *testing.T) {
 		}
 		h.watch(sam, s, 0, 40*time.Second)
 		time.Sleep(20 * time.Second)
-		if st := stopped(t, h, "desk"); st == nil || st.Title != "Tallylamp gave the line back to the living room TV" || !st.Saved {
+		if st := stopped(t, h, "desk"); st == nil || st.Title != "Tallylamp returned the connection to the living room TV" || !st.Saved {
 			t.Errorf("Sam was told %+v", st)
 		}
 		if h.line.Status().Grant != "" {
@@ -109,10 +109,10 @@ func TestGivingTheLineBack(t *testing.T) {
 			t.Errorf("another holder: %v", err)
 		}
 		b, err := h.p.GiveBack(ada, h.p.LineFor(ada).Holder)
-		if err != nil || b.Say != "Living room TV can have the line again." {
+		if err != nil || b.Say != "Living room TV can stream again." {
 			t.Fatalf("%+v, %v", b, err)
 		}
-		if st := stopped(t, h, "desk"); st == nil || st.Title != "Ada gave the line back to the living room TV" {
+		if st := stopped(t, h, "desk"); st == nil || st.Title != "Ada returned the connection to the living room TV" {
 			t.Errorf("Sam was told %+v", st)
 		}
 		if _, err := h.p.GiveBack(ada, ""); !errors.Is(err, errNotKept) {
@@ -125,7 +125,7 @@ func TestGivingTheLineBack(t *testing.T) {
 func TestTheTVMayNotBeWaiting(t *testing.T) {
 	inHome(t, func(h *home) {
 		s := takes(t, h, &knocking{})
-		if on := h.p.LineFor(sam).Taken; on == nil || on.Waiting || on.Say != "Taken from the living room TV" || on.Note != sayHasNotAsked {
+		if on := h.p.LineFor(sam).Taken; on == nil || on.Waiting || on.Say != "Playback on the living room TV was interrupted." || on.Note != sayHasNotAsked {
 			t.Errorf("%+v", on)
 		}
 		h.watch(sam, s, 0, 32*time.Minute)
@@ -139,7 +139,7 @@ func TestTheTVMayNotBeWaiting(t *testing.T) {
 			t.Errorf("%+v", on)
 		}
 		h.watch(sam, s, 0, 30*time.Minute)
-		if q := h.open("desk"); q == nil || q.Title != "News at Nine is over. The line was taken from the living room TV." {
+		if q := h.open("desk"); q == nil || q.Title != "News at Nine is over. Playback on the living room TV was interrupted." {
 			t.Errorf("asked %+v", q)
 		}
 	})

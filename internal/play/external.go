@@ -168,13 +168,13 @@ func (p *Player) allowedOutside(now time.Time) {
 		who, on := screens.On(s.who.Screen)
 		switch {
 		case !on || who.Profile != s.who.Profile || s.who.Adult && !who.Adult:
-			p.finish(s, "Somebody else is on this screen now")
+			p.finish(s, sayAnotherProfile)
 		case !let && (p.shut(who, x.channel) || it.way == wayKept && p.shut(who, it.key)): // as a beat does
-			p.finish(s, "A grown-up locked this")
+			p.finish(s, sayLockedNow)
 		case !who.Adult && (!p.d.Catalog.Allowed(who.Profile, it.key) || it.way == wayKept && !p.d.Recordings.May(who, it.rec.ID)):
-			p.finish(s, "This is for grown-ups")
+			p.finish(s, sayForAdults)
 		case (it.way == wayLive) && p.guard(who, x.channel, it.title, now) != nil:
-			p.finish(s, "What comes now is for grown-ups")
+			p.finish(s, sayNextForAdults)
 		}
 	}
 }
