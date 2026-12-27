@@ -129,7 +129,10 @@ test('record what is on, stop, keep a part of the reel, and play it back', async
   await app.page.getByRole('menuitem', { name: /save a clip/i }).click();
   const keep = app.page.getByRole('region', { name: 'Save a clip' });
   await expect(keep).toBeVisible();
-  await keep.getByRole('button', { name: /^save clip/i }).last().click();
+  await keep
+    .getByRole('button', { name: /^save clip/i })
+    .last()
+    .click();
   await expect(keep).toBeHidden();
 
   await app.close();
