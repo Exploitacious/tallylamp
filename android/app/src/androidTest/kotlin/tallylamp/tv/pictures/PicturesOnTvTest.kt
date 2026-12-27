@@ -304,6 +304,7 @@ class PicturesOnTvTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("Replace this picture")
         Hands.sees(films[1].title)
+        assertFalse("nothing of the small picture is read through the sheet: ${Hands.words}", "Arrows move it" in Hands.words)
         Hands.shot("p60-something-else")
         Hands.walk(KEYCODE_DPAD_DOWN, films[1].title)
         Hands.press(KEYCODE_DPAD_CENTER)

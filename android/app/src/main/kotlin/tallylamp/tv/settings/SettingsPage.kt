@@ -175,7 +175,7 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
         val space = look.space
         Row(Modifier.fillMaxSize().padding(start = space.rail + space.gutterX - space.s32 + space.s12, end = space.gutterX), Arrangement.spacedBy(space.s16)) {
             Column(Modifier.width(CATEGORIES).padding(top = space.gutterY)) {
-                Words("Settings", Modifier.padding(start = space.s12, bottom = space.s12), look.type.title)
+                Words("Settings", Modifier.padding(start = space.s12, bottom = space.s8), look.type.title)
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.gutterY).focusGroup().onPreviewKeyEvent { e ->
                         if (e.key != Key.DirectionRight) return@onPreviewKeyEvent false
@@ -273,7 +273,8 @@ private fun GroupRow(g: Group, here: Boolean, begins: Boolean, onFocus: (press: 
     Pressable({ onFocus(true) }, Modifier.fillMaxWidth().focusName("group/$g", begins).onFocusChanged { if (it.isFocused) onFocus(false) }, ring = false) { focused ->
         Row(
             Modifier.fillMaxWidth().background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control))
-                .heightIn(min = look.space.controlHeight).padding(horizontal = look.space.s12, vertical = look.space.s4),
+                // A shade lower than a button, so that all thirteen stand whole on the screen at the usual text size.
+                .heightIn(min = look.space.controlHeight - look.space.s2).padding(horizontal = look.space.s12, vertical = look.space.s2),
             Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically,
         ) {
             Drawing(g.icon(), size = 17.dp, color = if (focused) tones.onFocus else tones.ink2)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -119,23 +120,27 @@ fun PicturesPage() {
             Modifier.fillMaxWidth().offset(y = a.spots.maxOf { it.y + it.height }.dp + 44.dp), Arrangement.spacedBy(space.s12), Alignment.CenterHorizontally,
         ) {
             if (desk.offersMore) Pill(Icon.PLUS, "Add a picture", desk.ring == Ringed.More)
-            if (desk.offersLast) Pill(Icon.REFRESH, "Same as last time: ${LastSet.say(desk.lastTime)}", desk.ring == Ringed.LastTime)
+            if (desk.offersLast) Pill(Icon.REFRESH, "Same as last time", desk.ring == Ringed.LastTime, LastSet.say(desk.lastTime))
         }
         val hint = remember { tv.hints("pictures") }
         if (hint && a.spots.all { it.y > 60 }) Words("OK for full screen. Long press OK for options. Back to watch one.", Modifier.align(Alignment.TopCenter), look.type.small, look.tones.ink2)
     }
 }
 
-/** A button of the page, which has no focus of Compose: the ring is the desk's. */
+/** A button of the page, which has no focus of Compose: the ring is the desk's. [note]: a second line, where the first cannot hold it all. */
 @Composable
-private fun Pill(icon: Icon, says: String, focus: Boolean) {
+private fun Pill(icon: Icon, says: String, focus: Boolean, note: String = "") {
     val tones = look.tones
     Row(
-        Modifier.widthIn(max = 560.dp).has(focus, says).ring(focus, look.space.control).background(if (focus) tones.glass3 else tones.glass2, RoundedCornerShape(look.space.control)).height(look.space.controlHeight).padding(horizontal = look.space.s16),
+        Modifier.widthIn(max = 560.dp).has(focus, if (note.isEmpty()) says else "$says: $note").ring(focus, look.space.control).background(if (focus) tones.glass3 else tones.glass2, RoundedCornerShape(look.space.control))
+            .heightIn(min = look.space.controlHeight).padding(horizontal = look.space.s16, vertical = if (note.isEmpty()) 0.dp else look.space.s8),
         Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically,
     ) {
         Drawing(icon, size = 18.dp)
-        Words(says, style = look.type.label)
+        Column {
+            Words(says, style = look.type.label)
+            if (note.isNotEmpty()) Words(note, style = look.type.small, color = tones.ink2, lines = 2)
+        }
     }
 }
 
@@ -256,7 +261,8 @@ internal fun BoxScope.SmallOver() {
                 Drawing(Icon.VOLUME, size = 13.dp, color = tones.overInk)
             }
             val stands = s.waiting != null || s.trouble != null && s.shut == null || s.paused && s.tuning == null
-            if ((desk.entered || fresh) && !stands || hint) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(tones.over, RoundedCornerShape(bottomStart = look.space.tube, bottomEnd = look.space.tube)).padding(horizontal = look.space.s8, vertical = look.space.s4)) {
+            // A sheet's glass over the picture is see-through: what stands in the corner under one would be read through the sheet's own words.
+            if (!tv.sheets.any && ((desk.entered || fresh) && !stands || hint)) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(tones.over, RoundedCornerShape(bottomStart = look.space.tube, bottomEnd = look.space.tube)).padding(horizontal = look.space.s8, vertical = look.space.s4)) {
                 Words(name, style = look.type.small, color = tones.overInk)
                 if (hint) Words("Arrows move it. OK swaps. Long press OK for options.", style = look.type.small, color = tones.overInk2, lines = 2)
             }

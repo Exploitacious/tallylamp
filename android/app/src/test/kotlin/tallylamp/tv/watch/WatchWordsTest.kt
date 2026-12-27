@@ -54,4 +54,11 @@ class WatchWordsTest {
         assertTrue("${steps.last()}", steps.last() <= -40f)
         assertEquals("half of it is heard as half", -10f, quieter(0.5f), 0.2f)
     }
+
+    @Test
+    fun `removing a channel is spoken of only where the row has one`() {
+        assertEquals("Up for the timeline, Down for more. Long press OK to remove a channel.", recentsHint(channels = true))
+        assertEquals("Up for the timeline, Down for more.", recentsHint(channels = false))
+    }
+
 }

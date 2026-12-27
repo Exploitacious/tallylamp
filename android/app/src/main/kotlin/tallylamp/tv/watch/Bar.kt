@@ -288,9 +288,12 @@ private fun Recents(s: TunerState) {
                 }
             }
         }
-        if (hint) Words("Up for the timeline, Down for more. Long press OK to remove a channel.", style = look.type.small, color = look.tones.overInk2)
+        if (hint) Words(recentsHint(tiles.any { it is RecentTile.Of }), style = look.type.small, color = look.tones.overInk2)
     }
 }
+
+/** What the row of recent channels says of itself, the first few times. Only where a channel stands in it can one be taken out of it. */
+internal fun recentsHint(channels: Boolean) = "Up for the timeline, Down for more." + if (channels) " Long press OK to remove a channel." else ""
 
 private fun Modifier.wider(by: Dp) = layout { it, room ->
     val more = by.roundToPx()
