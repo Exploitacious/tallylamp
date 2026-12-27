@@ -20,6 +20,8 @@
   const line = $derived(house.line);
   const now = $derived(clock.minute);
   const card = $derived(line.state === 'busy' ? line.card : undefined);
+  /** What is being saved from earlier is not what that channel has on now. */
+  const on = $derived(line.use === 'fetch' ? undefined : card?.on);
   const live = $derived(card?.kind === 'channel' || card?.kind === 'event');
   const others = $derived(house.screens.filter((s) => !s.this));
   const adult = $derived(session.profile?.kind !== 'kid');
@@ -66,8 +68,6 @@
             />{:else}<Poster {card} width={64} />{/if}
         </span>
         <div class="what">
-          <!-- What is being saved from earlier is not what that channel has on now. -->
-          {@const on = line.use === 'fetch' ? undefined : card.on}
           <p class="t-head cut-2">{on?.title ?? card.title}</p>
           {#if card.kind === 'episode' && card.sub}<p class="t-body ink-2 cut num">{card.sub}</p>{/if}
           <p class="t-label ink-2 state">
