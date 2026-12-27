@@ -58,6 +58,9 @@ object Hands {
     /** What has focus says this, with everything in it. */
     val focused: String get() = nodes().lastOrNull { it.isFocused }?.says().orEmpty()
 
+    /** Something has the keys. The guide says nothing of what it draws, so this is all one can ask there. */
+    val anything: Boolean get() = nodes().any { it.isFocused }
+
     fun sees(what: String, ms: Long = 20_000) = wait({ "\"$what\" on the screen, where there is: $words" }, ms) { what in words }
     fun find(what: Regex): String? = what.find(words)?.value
     fun focusOn(what: String, ms: Long = 5000) = wait({ "$what has focus, and not \"$focused\"" }, ms) { Regex("(^| )${Regex.escape(what)}( |$)").containsMatchIn(focused) }
