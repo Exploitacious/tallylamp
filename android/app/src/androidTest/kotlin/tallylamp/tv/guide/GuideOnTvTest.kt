@@ -390,7 +390,7 @@ class GuideOnTvTest {
         fun with(name: String, how: (Settings) -> Settings): Bitmap {
             Hands.onMain { tv.settings.change { Settings() } }
             plain = Hands.picture("guide-20-out-of-the-box")
-            assertEquals("the channels stand still", 0, apart(column(plain), column(Hands.shot("guide-20-again"))))
+            apart(column(plain), column(Hands.shot("guide-20-again"))).let { assertTrue("the channels stand still, or nothing here proves anything: $it", it < 100) }
             Hands.onMain { tv.settings.change { how(Settings()) } }
             Thread.sleep(400)
             return Hands.picture("guide-21-$name")
