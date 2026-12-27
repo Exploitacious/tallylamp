@@ -67,6 +67,7 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
         recents = been.recents,
         left = left?.takeIf { phase == Phase.IDLE }?.let { it.card.at(it.target) },
         away = gone != null || unheard > 1,
+        private = coming?.private ?: mine?.private ?: false,
     )
 }
 

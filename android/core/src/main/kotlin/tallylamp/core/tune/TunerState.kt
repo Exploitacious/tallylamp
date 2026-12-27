@@ -50,6 +50,8 @@ data class TunerState(
     val left: Card? = null,
     /** Nobody answers. It keeps playing what it has, and this is no reason to say anything before that runs out. */
     val away: Boolean = false,
+    /** What is on, or on its way, is watched privately: it is in no history, and nothing on this box may write down what it is. */
+    val private: Boolean = false,
 ) {
     val isLive get() = session?.live != null
 
@@ -165,4 +167,8 @@ data class TuneSettings(
     val recents: Int = 12,
     /** After how many hours without a key this screen is asked "Still watching?", 0 never. Null: as the person has it (Prefs.stillHours). */
     val still: Int? = null,
+    /** The same in minutes, 15 or 30: it counts before [still]. */
+    val stillMinutes: Int? = null,
+    /** Somebody watches privately here, as the house has it (Boot.screen.private). */
+    val private: Boolean = false,
 )
