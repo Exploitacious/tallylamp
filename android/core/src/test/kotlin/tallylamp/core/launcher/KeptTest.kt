@@ -102,6 +102,24 @@ class KeptTest {
     }
 
     @Test
+    fun `however long they do not watch more of it, it stays off`() {
+        val day = 24 * 3600L
+        val begun = tile("m:a", updated = 100)
+        var k = Kept().with(sam, Tiles(listOf(begun)), token = token).took(listOf("next/m:a"), now = 0)
+        for (d in 1..200L) {
+            // The house lists it for as long as nobody goes on with it, so each time it is chosen, and left out.
+            val (held, offered) = listOf(begun).partition { k.isOff(it, d * day) }
+            k = k.with(sam, Tiles(offered), now = d * day, token = token).tidied(d * day, held)
+            assertEquals("on day $d", emptyList<Tile>(), k.tiles.next)
+        }
+        assertFalse("then they do", k.isOff(tile("m:a", updated = 101), 201 * day))
+        assertEquals("three months after the house has it no more it is forgotten", emptyMap<String, Any>(), k.with(sam, Tiles(), token = token).tidied(291 * day).off)
+
+        val row = Kept().with(sam, tiles("c:x"), token = token).took(listOf("row/c:x"), now = 0)
+        assertFalse("a tile of the row is offered again after a month, also when it was left out every day", row.tidied(29 * day, listOf(tile("c:x", Place.ROW))).copy(whose = sam).isOff(tile("c:x", Place.ROW), 31 * day))
+    }
+
+    @Test
     fun `a tile of the row that was taken off is not offered again for a month`() {
         val k = Kept().with(sam, tiles("c:x"), token = token).took(listOf("row/c:x"), now = 1000)
         assertTrue(k.isOff(tile("c:x", Place.ROW), 1000 + 29 * 24 * 3600))

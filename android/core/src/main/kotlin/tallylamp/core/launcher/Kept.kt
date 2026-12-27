@@ -24,7 +24,7 @@ data class Made(val name: String, val face: Face, val whole: Boolean, val style:
 
 /**
  * Somebody has taken a tile off in the launcher. It stays off until they watch more of it, here or anywhere: [card] is what the tile would have played, [updated] how far the house knew they
- * were, [since] when that was noticed.
+ * were, [since] when that was noticed, or in Watch Next when the house last had something that was left out because of it.
  */
 @Serializable
 data class Off(val card: String, val updated: Long, val since: Long) {
@@ -91,10 +91,14 @@ data class Kept(
 
     fun isOff(t: Tile, now: Long): Boolean = off[whose?.person]?.get(t.key)?.holds(t, now) == true
 
-    /** What is back, or was over a month ago, is not remembered any more. */
-    fun tidied(now: Long): Kept {
+    /**
+     * What is back is not remembered any more, nor what nobody has met for three months. [held]: what the house has and was left out just now, because somebody had taken it off. In Watch Next that holds
+     * for as long as the house has it, which may be years. In the row it is a month from when it was taken off, whatever the house has.
+     */
+    fun tidied(now: Long, held: Collection<Tile> = emptyList()): Kept {
         val person = whose?.person ?: return this
-        val mine = off[person].orEmpty().filter { (key, o) -> now - o.since < 90 * 24 * 3600L && tiles.all.none { it.key == key } }
+        val met = held.filter { it.place == Place.NEXT }.map { it.key }.toSet()
+        val mine = off[person].orEmpty().mapValues { (key, o) -> if (key in met) o.copy(since = now) else o }.filter { (key, o) -> now - o.since < 90 * 24 * 3600L && tiles.all.none { it.key == key } }
         return copy(off = if (mine.isEmpty()) off - person else off + (person to mine))
     }
 }

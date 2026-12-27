@@ -46,6 +46,7 @@ import tallylamp.core.launcher.Line
 import tallylamp.core.launcher.Names
 import tallylamp.core.launcher.Place
 import tallylamp.core.launcher.Said
+import tallylamp.core.launcher.Tile
 import tallylamp.core.launcher.Tiles
 import tallylamp.core.launcher.Whose
 import tallylamp.core.launcher.timed
@@ -201,10 +202,11 @@ class LauncherDesk(private val tv: Tv) {
         val now = boot?.now ?: (System.currentTimeMillis() / 1000)
         val off = there.off()
         val had = (if (kept.whose?.person == whose.person && kept.whose?.address == whose.address) kept else kept.empty()).copy(whose = whose).took(off.values, now)
-        val tiles = boot?.let { said(house, it) }?.let { chosen(house, it, had) }?.only(whose.places)
+        val held = ArrayList<Tile>()
+        val tiles = boot?.let { said(house, it) }?.let { s -> chosen(house, s, had) { t -> had.isOff(t, s.now).also { if (it) held += t } } }?.only(whose.places)
         // When the house does not answer, what is there stays, and what is over goes.
         val next = if (tiles == null) had.with(whose, had.tiles.at(now).without { had.isOff(it, now) }, there.byHand(), now, ::token)
-        else had.with(whose, tiles, there.byHand(), now, ::token).tidied(now).let { k -> k.copy(pictures = withContext(quietly) { pictures.make(k.all, had.pictures, house) }) }
+        else had.with(whose, tiles, there.byHand(), now, ::token).tidied(now, held).let { k -> k.copy(pictures = withContext(quietly) { pictures.make(k.all, had.pictures, house) }) }
         // Somebody may have taken one off while the pictures were drawn.
         val done = put(whose) { at -> next.took((at.off() - off.keys).values, now).let { k -> k.with(whose, k.tiles.without { k.isOff(it, now) }, at.byHand(), now, ::token) } }
         if (!done) return if (whose() == whose) Tiles.LATEST.seconds else null
@@ -250,11 +252,11 @@ class LauncherDesk(private val tv: Tv) {
     }
 
     /** What stands there, with what had to be asked for it: about each thing once, and then it is known here for weeks. */
-    private suspend fun chosen(house: HouseClient, said: Said, had: Kept): Tiles? {
+    private suspend fun chosen(house: HouseClient, said: Said, had: Kept, off: (Tile) -> Boolean): Tiles? {
         val file = tv.files.launcherFacts
         val before = facts ?: withContext(Dispatchers.IO) { file.read() } ?: Facts()
         var known = before.of(checkNotNull(had.whose))
-        fun choose(asking: Boolean) = Choosing(said, known, Say(said.boot.prefs?.clock24 == true), tv.settings.now[All.Titles.stills], { had.isOff(it, said.now) }, asking)
+        fun choose(asking: Boolean) = Choosing(said, known, Say(said.boot.prefs?.clock24 == true), tv.settings.now[All.Titles.stills], off, asking)
         /** A few at a time: a house has other things to do than to paint a launcher. */
         suspend fun ask(keys: Collection<String>): Boolean {
             for (some in keys.chunked(4)) for ((key, fact) in coroutineScope { some.map { async { it to fact(house, it, said.now) } }.awaitAll() }) known = known.with(key, fact ?: return false)
