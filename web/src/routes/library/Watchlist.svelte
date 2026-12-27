@@ -53,6 +53,7 @@
         invalidate('library');
         void data.library().refresh();
       } catch (err) {
+        off = off.filter((k) => k !== p.key); // it is still on the list
         notices.fail(err);
       }
     } else if (!(await saveProgram(p.channel, p.start, name, false))) off = off.filter((k) => k !== p.key);

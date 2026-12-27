@@ -29,12 +29,15 @@
   let renaming = $state<string>();
   let name = $state('');
   let out = $state<string>();
-  async function run(work: () => Promise<Screen[]>) {
+  /** False when the server did not take it, which has been said: then nothing is closed and nothing is called done. */
+  async function run(work: () => Promise<Screen[]>): Promise<boolean> {
     try {
       house.screens = await work();
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);
+      return false;
     }
   }
   function more(s: Screen, at: Element) {
@@ -67,8 +70,7 @@
   async function remove(s: Screen) {
     out = undefined;
     if (s.this) return void signOut();
-    await run(() => later.removeScreen(s.id));
-    notices.say(`${s.name} is signed out.`);
+    if (await run(() => later.removeScreen(s.id))) notices.say(`${s.name} is signed out.`);
   }
 
   // TV apps: only an address and the name we gave it. Nothing else is known about them.
@@ -95,7 +97,9 @@
               onsubmit={(e) => {
                 e.preventDefault();
                 if (name.trim())
-                  void run(() => later.saveScreen(s.id, { name: name.trim() })).then(() => (renaming = undefined));
+                  void run(() => later.saveScreen(s.id, { name: name.trim() })).then((ok) => {
+                    if (ok) renaming = undefined;
+                  });
               }}
             >
               <Field bind:value={name} label="Name" quiet maxlength={40} autofocus />

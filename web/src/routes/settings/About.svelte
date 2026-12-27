@@ -89,7 +89,7 @@
       </span>
     </p>
   </Item>
-  <Item id="curator" read title="What was tidied up">
+  <Item id="curator" read title="What was tidied up" also={learned && !learned.of ? 'learned' : ''}>
     <CatalogLine />
     {#if tidy.length && w}
       <ul class="tidy num">

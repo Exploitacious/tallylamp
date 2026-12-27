@@ -8,6 +8,7 @@
   import { setTaste, startOver, tasteData } from '../../lib/taste/say';
   import { Button, Chips, EmptyState, RowCard, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
+  import { landing } from './landing';
 
   /** What the picks go by: what they watch most, the genres they leave out, and what they said about single titles. */
   const taste = tasteData();
@@ -58,7 +59,7 @@
         </Button>
       </div>
     </Item>
-    <Item id="watched-genres" title="What the picks go by" read>
+    <Item id="watched-genres" title="What the picks go by" read also={t.allGenres.length ? '' : 'without'}>
       <p class="t-body ink-2">
         {t.genres.length ? `${listWords(t.genres.map((g) => g.name))}.` : 'Nothing to go by yet.'}
       </p>
@@ -83,7 +84,7 @@
       </Item>
     {/if}
   </section>
-  <section data-setting="said">
+  <section data-setting="said" {@attach landing(lists.every((l) => !l.cards.length) ? 'said start-over' : 'said')}>
     <h2 class="t-head">What you said</h2>
     {#each lists as l (l.id)}
       {#if l.cards.length}

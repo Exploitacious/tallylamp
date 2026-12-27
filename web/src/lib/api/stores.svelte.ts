@@ -44,14 +44,17 @@ class Notices {
       );
     return id;
   }
-  /** A failure, in the words it came with. */
-  fail(err: unknown, action?: NoticeItem['action']): number {
+  /**
+   * A failure, in the words it came with. An arrow, so that it can be handed to a promise as it is: as a method it lost what
+   * it belongs to there, and the failure was never said.
+   */
+  fail = (err: unknown, action?: NoticeItem['action']): number => {
     if (!(err instanceof ApiError)) console.error(err);
     return this.say(err instanceof ApiError ? err.message : "That didn't work. Try again in a moment.", {
       kind: 'warn',
       action,
     });
-  }
+  };
   close(id: number): void {
     clearTimeout(this.#timers.get(id));
     this.#timers.delete(id);

@@ -103,7 +103,8 @@ class Programs {
       m.openSeries({ title: p.t, start: p.s, channel: { ...on, title: on.name } }),
     );
   }
-  async record(on: On, p: Program): Promise<void> {
+  /** False when the server did not take it, which has been said. */
+  async record(on: On, p: Program): Promise<boolean> {
     const key = reminderKey(on.key, p.s);
     this.#over.set(key, true);
     try {
@@ -126,9 +127,11 @@ class Programs {
       // A channel without an archive: when the TV has the line at that hour, somebody has to say what goes first.
       if (!session.kid && /asked first/.test(r.plan ?? ''))
         offerClosed('If another app has the line then, you are asked here while Tallylamp is open.');
+      return true;
     } catch (err) {
       this.#over.delete(key);
       notices.fail(err);
+      return false;
     }
   }
 

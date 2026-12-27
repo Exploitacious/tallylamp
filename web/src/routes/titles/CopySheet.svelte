@@ -69,7 +69,7 @@
       open = false;
       onplay();
     });
-  async function correct(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>) {
+  async function correct(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>): Promise<boolean> {
     const old = () => invalidate('title', 'browse', 'shelves', 'search', 'home');
     busy = true;
     try {
@@ -79,8 +79,10 @@
         kind: 'good',
         action: { label: 'Undo', run: () => void back().then(old, (e: unknown) => notices.fail(e)) },
       });
+      return true;
     } catch (err) {
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
@@ -88,11 +90,12 @@
   const regroup = (c: CopyLine, verb: string, to?: string) =>
     later.regroup('titles', { source: c.source, verb, ...(to ? { key: to } : {}) });
   async function join(to: Card) {
-    await correct(
+    const done = await correct(
       () => Promise.all(page.copies.map((c) => regroup(c, 'join', to.key))),
       `They are one ${noun} now: ${to.title}.`,
       () => Promise.all(page.copies.map((c) => regroup(c, 'join', key))),
     );
+    if (!done) return;
     open = false;
     router.go(router.href('title', { key: to.key }), { replace: true });
   }
