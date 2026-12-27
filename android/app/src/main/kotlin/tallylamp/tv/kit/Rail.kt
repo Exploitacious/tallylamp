@@ -60,7 +60,8 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
     BackHandler(open) { onBack?.invoke() ?: leaves() }
     val inside = space.gutterX - space.s32 // the margin somebody set
     // With large words or margins the rows are a little lower than a button, so that all of them and the lamp under them stand whole. What says two lines while the menu is open keeps room for both.
-    val two = with(LocalDensity.current) { look.type.small.lineHeight.toDp() * 2 }
+    val small = with(LocalDensity.current) { look.type.small.lineHeight.toDp() }
+    val two = small + small
     val rows = places.size + if (person != null) 1 else 0
     val under = listOf(holds != null, lampSays.isNotEmpty() || lamp != LampState.UNKNOWN).count { it }
     val row = minOf(space.controlHeight, (LocalConfiguration.current.screenHeightDp.dp - space.gutterY * 2 - space.s4 * (rows + under) - two * under) / rows)
