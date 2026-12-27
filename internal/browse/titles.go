@@ -453,6 +453,19 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 	for _, slug := range genres[lead:min(len(genres), shelfGenres)] {
 		genre(slug)
 	}
+	if len(rows) == 0 {
+		// Too few, or too little known about them, for any shelf. The wall has them all the same, as a
+		// child's handful of shows: a page that stayed empty would say there is nothing.
+		all, err := b.Wall(ctx, who, WallAsk{Kind: kind, Limit: shelfCards})
+		if err != nil || len(all.Cards) == 0 {
+			return rows, err
+		}
+		name := "All movies"
+		if kind == model.Show {
+			name = "All shows"
+		}
+		return append(rows, api.Row{ID: "all", Title: name, Shape: "poster", Cards: all.Cards, More: path + "sort=new"}), nil
+	}
 	lists := make([][]api.Card, len(rows))
 	for i := range rows {
 		lists[i] = rows[i].Cards
