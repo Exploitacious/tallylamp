@@ -106,7 +106,7 @@ private fun TheBoard() {
     val on = Board.When.entries[tab]
     val asked = acts.catalogue.events(on.id)
     val answer = asked.now()
-    val no by asked.no.collectAsState()
+    val no = asked.why()
     val s by hub.tuner.state.collectAsState()
     var head by remember { mutableStateOf<EventCard?>(null) }
     val teams = acts.catalogue.library.now()?.teams.orEmpty()
@@ -225,7 +225,10 @@ private fun teams(acts: Acts) = acts.tv.sheets.show("teams") {
         val now = LocalNow.current
         val all = acts.catalogue.library.now()?.teams.orEmpty()
         SideSheet("Your teams", if (all.isEmpty()) "" else "OK follows or stops following. Their games come first here and on Home.") {
-            if (all.isEmpty()) Words("Hold OK on a game and choose a team to follow. Its games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
+            if (all.isEmpty()) {
+                Words("Hold OK on a game and choose a team to follow. Its games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
+                ListRow("OK", { acts.tv.sheets.close("teams") }, Modifier.focusName("team/none", begins = true)) // a sheet without a place for the ring looks as if the remote had died
+            }
             all.forEachIndexed { i, t ->
                 val on = marked.has(Of.FOLLOWED, t.key, true)
                 val next = t.next

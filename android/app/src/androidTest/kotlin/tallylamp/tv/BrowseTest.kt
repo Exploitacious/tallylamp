@@ -384,6 +384,31 @@ class BrowseTest {
         Hands.shot("events-4-week")
     }
 
+    /** Back at a part of the board that was open before, its own games are there at once, and not those of the part they came from. */
+    @Test
+    fun aPartOfTheBoardHasItsOwnGames() {
+        page(Page.Events, "Today")
+        Hands.walk(KEYCODE_DPAD_UP, "Today")
+        val parts = listOf("today", "week", "undated")
+        for (p in parts) {
+            Hands.until("the games of $p") { catalogue.events(p).value.value != null }
+            Thread.sleep(300)
+            if (p != parts.last()) press(KEYCODE_DPAD_RIGHT)
+        }
+        Hands.focusOn("No time given")
+        press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
+        Hands.focusOn("Today")
+        Thread.sleep(500)
+        assertTrue("something is on today: ${Hands.words}", LIVE.containsMatchIn(Hands.words))
+        press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
+        Hands.focusOn("No time given")
+        Thread.sleep(500)
+        Hands.shot("events-5-undated")
+        assertTrue("nobody knows when these are, so none of them is on: ${Hands.words}", !LIVE.containsMatchIn(Hands.words))
+    }
+
+    private val LIVE = Regex("""\d (min|h) in\b""")
+
     // ---- search ----
 
     @Test

@@ -66,7 +66,7 @@ internal fun Landing(kind: Kind) {
     val page = if (kind == Kind.FILMS) Page.Movies else Page.Shows
     val asked = acts.catalogue.shelves(kind)
     val fresh = asked.now()
-    val no by asked.no.collectAsState()
+    val no = asked.why()
     // The wall of everything opens with this page of it, and it has the count and the genres.
     val wall = remember(kind) { acts.catalogue.wall(kind, Filters()) }
     wall.version

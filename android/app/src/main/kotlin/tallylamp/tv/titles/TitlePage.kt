@@ -91,7 +91,7 @@ private fun TheTitle(key: String) {
     val marked = LocalMarked.current
     val asked = acts.catalogue.title(key)
     val page = asked.now()
-    val no by asked.no.collectAsState()
+    val no = asked.why()
     val head = remember { Head() }
     // The house says when the rest is here. It is asked as well, for the word that was lost with the network.
     LaunchedEffect(page?.pending, page?.looking) {

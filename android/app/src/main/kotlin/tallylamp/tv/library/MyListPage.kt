@@ -71,7 +71,7 @@ private fun TheList() {
     val space = look.space
     val asked = acts.catalogue.library
     val library = asked.now()
-    val no by asked.no.collectAsState()
+    val no = asked.why()
     val lineup by hub.lineup.collectAsState()
     val head = remember { Head() }
     val memory = LocalFocusMemory.current
