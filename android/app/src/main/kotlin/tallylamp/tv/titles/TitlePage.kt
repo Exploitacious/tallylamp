@@ -178,7 +178,7 @@ private fun fetched(page: Told?): String? {
         page.card.inHouse || f?.complete == true -> "In the house, so it plays without the line"
         f == null -> null
         f.waiting == "disk" -> "There is no room in the house for it"
-        f.fetching && f.total > 0 -> "Coming into the house, ${100 * f.have / f.total} %" + if (f.eta.isNotEmpty()) ", ${f.eta}" else ""
+        f.fetching && f.total > 0 -> Say.coming(f.have, f.total, f.eta, System.currentTimeMillis() / 1000)
         f.queued -> "It comes into the house when nobody needs the line"
         else -> null
     }
