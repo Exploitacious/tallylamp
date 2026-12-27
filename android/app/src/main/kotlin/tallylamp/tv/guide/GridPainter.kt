@@ -322,7 +322,12 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         val seen = c.x + c.width - gap - pad - (at - channels) - (c.fullEnd - c.fullStart - 2 * pad - before - room)
         if (seen < 8.dp.toPx()) return
         if (before > 0f) drawRect(tones.bar(color).mark, Offset(at - before, y + (h - square) / 2), Size(square, square))
-        val laid = if (seen >= room - 1) texts.get(p, title, p.title, room.toInt()) else {
+        // Three letters of a name say more than dots alone.
+        if (room < 40.dp.toPx()) {
+            clipRect(at, y, minOf(at + room, at + seen) + pad / 2, y + h) { words(texts.get(p, long, p.title, 4000), at, y, h, ink) }
+            if (!lit || c.progress <= 0) return
+        }
+        val laid = if (room < 40.dp.toPx()) null else if (seen >= room - 1) texts.get(p, title, p.title, room.toInt()) else {
             val whole = if (moves) texts.get(p, title, p.title, room.toInt()) else texts.had(p, title)
             if (whole != null && whole.size.width <= seen) whole else if (!moves) texts.get(p, part, p.title, seen.toInt()) else {
                 clipRect(at, y, at + seen, y + h) { words(whole, at, y, h, ink) }

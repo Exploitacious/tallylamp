@@ -135,6 +135,7 @@ private fun Guide(desk: GuideDesk) {
         val painter = remember(texts, words, settings) { GridPainter(drawn, settings, density, words, texts, desk.room.logos()) }
         // The groups come in at the left of the channels, as they do over the picture: whoever goes through the groups looks for a channel by its name. The hours give the room.
         val aside = desk.on == On.GROUPS || desk.on == On.MENU
+        SideEffect { desk.narrows(aside) }
         val groupsAt = if (desk.on == On.MENU) space.railWide + space.gutterX - 32.dp else left - 4.dp
         val gridAt = if (aside) groupsAt + GROUPS_WIDE + 6.dp else left
         Box(

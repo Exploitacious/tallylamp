@@ -95,6 +95,27 @@ class HoldsTest {
         assertTrue("the search key leads past the PIN: ${tv.pages.top}", tv.pages.top.gate)
     }
 
+    /** The disk is full: what the house gives this TV cannot be written down. It goes on with it all the same, and says that it will not remember. */
+    @Test fun aBoxWithoutRoomGoesOn() {
+        val part = java.io.File(h.app.noBackupFilesDir, "tallylamp/sign-in.part")
+        part.delete()
+        part.mkdirs() // nothing can be written where a directory is
+        try {
+            Hands.onMain { h.hub.came(h.hub.boot.value!!.copy(state = "signed-out", profile = null)) }
+            Hands.until("it has to be let in") { tv.pages.top == Page.Pairing }
+            assertFalse("and does not think that it is", tv.files.signedIn)
+            h.begin()
+            assertTrue("it is in", tv.files.signedIn)
+            Hands.sees("no room to remember")
+            Hands.shot("b-no-room")
+            Hands.onMain { tv.watch(h.channels[0]) }
+            h.plays("and plays", h.channels[0].key)
+        } finally {
+            part.deleteRecursively()
+            Hands.onMain { tv.files.cookies.write(tv.files.cookies.read()!!) }
+        }
+    }
+
     /** Another app on the box sends whatever it likes, also something nobody here can read. */
     @Test fun anotherAppHasNoSay() {
         val (a, b) = h.channels

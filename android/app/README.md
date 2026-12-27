@@ -41,7 +41,10 @@ What holds on every page:
 - **Focus.** Something always has it. Give what can be pressed a name (`Modifier.focusName("season/2")`) and it has focus again when somebody comes back, also after the page was away. `begins = true` is
   where a page starts; `Shelf` does all that by itself. Scroll state goes into `rememberSaveable`, as `rememberLazyListState` does.
 - **Keys.** On a page they move focus. A place that is driven by keys says so with `TakesKeys(Place.GUIDE) { run -> … }` and is given actions from the table a person can change; return true for what you did, and
-  everything else is done as everywhere (`Deeds`). A place of `null` gives the keys back to focus, for a list over the picture.
+  everything else is done as everywhere (`Deeds`). A place of `null` gives the keys back to focus, for a list over the picture; `leaves` are single keys that focus has all the same, as OK for a button over the picture.
+- **The question who is watching.** While `pages.top.gate`, `Tv.open`, `Tv.watch` and `Deeds` do nothing: no key, phone, reminder or other app leads past it. What somebody wanted waits and comes after the answer.
+- **What this app says to itself** as it comes to the front is `Tv.comes`, and never an extra of an intent: every app on the box can start `MainActivity`, and nothing is read from what it sends.
+- **A child** changes what goes with them (`Person`) and how one channel looks (`Door.childMay`), and nothing that holds for this TV: `SettingsKeeper.may` asks for every change, wherever it is made, and `choose` says whether it holds.
 - **What lies over a page** is a sheet: `tv.sheets.show("menu") { SideSheet("Harbor News") { ListRow(…) } }`. Back closes it and focus goes back. Holding OK opens one, everywhere.
 - **No colors and no sizes of letters** in a page: `look.tones`, `look.type`, `look.space`. What the kit lacks goes into the kit, with a place in the gallery.
 - **Words** follow docs/DESIGN.md. A failure is `Failed.say`, as it came. Something done is `tv.notices.say(…)`; something taken away is `tv.notices.undo(…)` and really goes six seconds later.
@@ -168,6 +171,11 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.guide.GuideOnTvTest t
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.BrowseTest  # home, movies, shows, games, search and my list
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LongWallTest      # a wall as long as a real provider's, with frame times and memory in the log (tag LongWall)
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.RecordingsOnTvTest,tallylamp.tv.SettingsOnTvTest,tallylamp.tv.RemindersOnTvTest,tallylamp.tv.LifeTest
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
+app/evening.sh -s emulator-5554 tallylamp.tv.HoldsTest                 # the gate, the windows, Undo and the line, whatever else happens on the box
+app/evening.sh -s emulator-5554 tallylamp.tv.ChildTest                 # a child and a grown-up on one TV; alone, because it leaves a child in the house
+app/evening.sh -s emulator-5554 -c full tallylamp.tv.LargeGroupTest    # the arrows in a group of thousands
+app/evening.sh -l                                                      # the lock on the settings, also without a network
 app/evening.sh -r tallylamp.tv.BeforeARestartTest                      # the box is really started anew, and the app has to be in front
 app/evening.sh -u newer.apk tallylamp.tv.UpdateTest                    # an update through the box's own Install, with one built with -PversionCode=2
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.LongEveningTest   # what a household does on one evening, across all pages; the first thing to run after a merge

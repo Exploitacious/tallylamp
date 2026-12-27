@@ -485,7 +485,8 @@ class TvPlayer(
 
         fun release() {
             session?.release()
-            exo.clearVideoSurface()
+            // Stopped first, and the surface is let go of by release() itself: taking it away from a decoder that runs left some graphics buffers open each time.
+            exo.stop()
             exo.release()
         }
 

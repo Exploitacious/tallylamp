@@ -232,6 +232,18 @@ class ZapTest {
     }
 
     @Test
+    fun `up, down and up again still leads back to the one that was picked`() = evening {
+        watching(1)
+        for ((by, n) in listOf(1 to 2, -1 to 1, 1 to 2)) {
+            tuner.zap(by)
+            settle()
+            gives(live(channel(n)))
+            pass(3000)
+        }
+        assertEquals(channel(1), state.previous)
+    }
+
+    @Test
     fun `from a game the arrows go on from the last channel`() = evening {
         watching(3, long = 40.seconds)
         val game = Card(key = "e:20291231:ashford-harbor-city", kind = "event", title = "Ashford at Harbor City")

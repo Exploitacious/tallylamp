@@ -8,14 +8,14 @@ internal enum class By { PICK, PASSING, PREVIOUS }
 
 /** The channels somebody has been on: the one before this, the recent ones, and the last. */
 internal class Been(private val desk: Desk, private val settings: () -> TuneSettings, private val changed: () -> Unit) {
-    var previous: Card? = null
+    var previous: Card?
+        get() = trail.firstOrNull()
         set(it) {
-            if (it?.key != field?.key) older = field
-            field = it
+            if (it != null) trail = (listOf(it) + trail.filter { c -> c.key != it.key }).take(TRAIL)
         }
 
-    /** The one before that, for whoever comes back to [previous] by another way than its key: a look at the next channel, and back. */
-    private var older: Card? = null
+    /** The last ones somebody was on, newest first. More than one, for whoever comes back to the last of them by another way than its key: a look at the next channel, and back. */
+    private var trail: List<Card> = emptyList()
     var recents: List<Card> = emptyList()
         private set
 
@@ -27,8 +27,7 @@ internal class Been(private val desk: Desk, private val settings: () -> TuneSett
 
     fun read(it: Remembered?) {
         stopCounting()
-        previous = it?.previous
-        older = null
+        trail = listOfNotNull(it?.previous)
         recents = it?.recents.orEmpty()
         last = it?.last
     }
@@ -40,7 +39,6 @@ internal class Been(private val desk: Desk, private val settings: () -> TuneSett
 
     fun on(card: Card) {
         if (counting?.first != card.key) stopCounting()
-        if (previous?.key == card.key) previous = older?.takeIf { it.key != card.key }
         if (card.kind == "channel") last = card // a game is over tomorrow
     }
 
@@ -63,14 +61,18 @@ internal class Been(private val desk: Desk, private val settings: () -> TuneSett
     }
 
     /** The one to go back to from [here]. Where nobody knows any more which that was, one that was on for a while. */
-    fun before(here: String?): Card? = previous?.takeIf { it.key != here } ?: recents.firstOrNull { it.key != here }
+    fun before(here: String?): Card? = trail.firstOrNull { it.key != here } ?: recents.firstOrNull { it.key != here }
 
     /** Channels of which one may be in a list, for somebody who is somewhere else: the last first. */
-    val all get() = (listOfNotNull(last, previous) + recents).distinctBy { it.key }
+    val all get() = (listOfNotNull(last) + trail + recents).distinctBy { it.key }
 
     fun forget(key: String) {
         recents = recents.filter { it.key != key }
         changed()
+    }
+
+    private companion object {
+        const val TRAIL = 4
     }
 }
 

@@ -37,7 +37,9 @@ class RemindersOnTvTest {
     }
 
     @After
-    fun end() = Hands.onMain { tv.settings.change { Settings() } }
+    fun end() {
+        Hands.onMain { tv.settings.change { Settings() } }
+    }
 
     /** Somebody adds it on a phone: it begins in [secs] seconds, and is told [before] minutes before that. */
     private fun remind(c: Card, title: String, secs: Long, before: Int = 0): String {
