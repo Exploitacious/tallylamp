@@ -58,6 +58,12 @@ class ShelfTest {
     }
 
     @Test
+    fun `a part that rounds to the whole length is not said twice`() {
+        assertEquals("1 minute", lengthOf(rec(1, 100, state = "partial") { it.copy(stop = 160, secs = 50) }))
+        assertEquals("1 minute of 1 hour", lengthOf(rec(1, 100, state = "partial") { it.copy(stop = 3700, secs = 60) }))
+    }
+
+    @Test
     fun `the order is the one somebody chose`() {
         val all = listOf(rec(1, 10, "Zebra", channel = "c:1", bytes = 9), rec(2, 90, "The Apple", channel = "c:2", bytes = 1), rec(3, 50, "Mango", channel = "c:3", bytes = 5))
         fun ids(o: RecordingOrder) = shelve(all, emptyList(), o).single.map { it.id }

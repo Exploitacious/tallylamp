@@ -3,6 +3,7 @@ package tallylamp.tv.library
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Good
 import tallylamp.core.house.Failed
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -101,6 +102,9 @@ private fun TheList() {
     val saved = library.programs.filter { marked.has(Of.LISTED, it.key, true) }.let(Saved::ordered)
     val rows = rowsOf(library, saved.map { p -> Saved.card(p, say, now).let { c -> lineup?.get(c.key)?.let { on -> c.copy(sub = on.title, logo = on.logo, plate = on.plate, hue = c.hue.ifEmpty { on.hue }) } ?: c } }, tv.keeping.told, marked, now) { key -> lineup?.get(key) }
     val picks = ticked
+    // A protected recording is on no list that this could take it off: it stays or goes on the page of recordings.
+    val choosable = rows.filter { it.id != KEPT }
+    BackHandler(picks != null && !tv.sheets.any) { ticked = null }
     val doors = StackRow("doors", "door/0") {
         LazyRow(
             Modifier.focusRestorer().focusGroup().onFocusChanged { if (it.hasFocus) head.rests() },
@@ -109,11 +113,11 @@ private fun TheList() {
             if (picks == null) {
                 item { Button("History", { tv.open(Page.History()) }, Modifier.focusName("door/0", begins = true), icon = Icon.CLOCK) }
                 item { Button("Recordings", { tv.open(Page.Recordings) }, Modifier.focusName("door/1"), icon = Icon.RECORD) }
-                if (rows.isNotEmpty()) item { Button("Select multiple", { ticked = emptySet(); memory?.instead("${rows[0].id}/${rows[0].cards[0].id}") }, Modifier.focusName("door/2"), icon = Icon.CHECK) }
+                if (choosable.isNotEmpty()) item { Button("Select multiple", { ticked = emptySet(); memory?.instead("${choosable[0].id}/${choosable[0].cards[0].id}") }, Modifier.focusName("door/2"), icon = Icon.CHECK) }
                 if (rows.any { it.id in KINDS }) item { Button("Clear", { emptiesWhat(acts, rows) }, Modifier.focusName("door/3"), icon = Icon.TRASH) }
             } else {
                 item { Button(if (picks.isEmpty()) "Nothing selected" else "Remove ${picks.size}", { if (picks.isNotEmpty()) takeOff(acts, rows, picks); ticked = null }, Modifier.focusName("door/0", begins = true), if (picks.isEmpty()) Weight.PLAIN else Weight.PRIMARY, Icon.TRASH) }
-                item { Button("Select all", { ticked = rows.flatMap { it.cards }.map { it.id }.toSet() }, Modifier.focusName("door/1")) }
+                item { Button("Select all", { ticked = choosable.flatMap { it.cards }.map { it.id }.toSet() }, Modifier.focusName("door/1")) }
                 item { Button("Done", { ticked = null }, Modifier.focusName("door/2")) }
             }
         }
@@ -121,8 +125,8 @@ private fun TheList() {
     val shelves = rows.map { r ->
         StackRow(r.id, "${r.id}/${r.cards[0].id}") {
             CardRow(
-                r, head, over = if (picks == null) null else { c -> Tick(c.id in picks) },
-                onPress = if (picks != null) { c -> ticked = if (c.id in picks) picks - c.id else picks + c.id }
+                r, head, over = if (picks == null || r.id == KEPT) null else { c -> Tick(c.id in picks) },
+                onPress = if (picks != null) { c -> if (r.id != KEPT) ticked = if (c.id in picks) picks - c.id else picks + c.id }
                 // One that was recorded, or that the archive has, plays from its beginning; one that is still to come, or is gone, says what can be done.
                 else if (r.id == PROGRAMS) { c -> saved.firstOrNull { it.key == c.id && Saved.plays(it) }?.let { tv.watch(it.card) } ?: acts.menu(c) } else null,
             )
@@ -157,6 +161,7 @@ private fun Tick(on: Boolean) {
 }
 
 private const val PROGRAMS = "list-programs"
+private const val KEPT = "list-kept"
 private const val WATCHLIST = "Watchlist"
 
 /** What can be emptied at once, and what the house calls it. */
@@ -201,7 +206,7 @@ private fun rowsOf(l: Library, programs: List<Card>, told: List<Reminder>, m: Ma
         row("list-shows", "Shows", "poster", list.filter { it.kind == "show" }),
         row("list-told", "Upcoming reminders", "event", coming),
         row("list-channels", "Favorite channels", "channel", l.favorites.filter { m.star(it.copy(fav = true)) }.map { it.copy(fav = true) }),
-        row("list-kept", "Protected recordings", "wide", l.recordings.filter { it.keep && it.state in setOf("done", "partial") }.map { it.card }),
+        row(KEPT, "Protected recordings", "wide", l.recordings.filter { it.keep && it.state in setOf("done", "partial") }.map { it.card }),
     )
 }
 

@@ -284,6 +284,36 @@ class KeptOnTvTest {
     }
 
     @Test
+    fun choosingSeveralLeavesProtectedRecordingsAloneAndBackEndsIt() {
+        val a = h.channels[0]
+        house { h.phone.favorite(a.key, true) }
+        val r = house { h.phone.record(RecordRequest(a.key, 0, now + 900, "The Kept One", fromReel = true)) }
+        Hands.eventually("it has a picture", 60_000) { house { h.phone.recordings() }.first { it.id == r.id }.since > 0 }
+        Thread.sleep(5000)
+        house { h.phone.stopRecording(r.id) }
+        house { h.phone.keepRecording(r.id, true) }
+        try {
+            Hands.onMain { tv.open(Page.MyList) }
+            Hands.sees("Protected recordings")
+            h.goTo("History", KEYCODE_DPAD_UP, 6)
+            h.goTo("Select multiple", KEYCODE_DPAD_RIGHT, 4)
+            h.ok()
+            Hands.sees("Nothing selected")
+            h.goTo("Nothing selected", KEYCODE_DPAD_UP, 4)
+            h.goTo("Select all", KEYCODE_DPAD_RIGHT, 3)
+            h.ok()
+            Hands.sees("Remove 1") // the channel, and not the recording that stays whatever is pressed here
+            h.shot("k-15-several")
+            h.back()
+            Hands.until("Back ends the choosing, and only that") { "Select all" !in Hands.words }
+            assertEquals(Page.MyList, tv.pages.top)
+        } finally {
+            house { h.phone.removeRecording(r.id) }
+            house { h.phone.favorite(a.key, false) }
+        }
+    }
+
+    @Test
     fun undoOfAResetLeavesWhatWasChosenSince() {
         Hands.onMain { tv.open(Page.Settings(Group.GUIDE.name)) }
         Hands.sees("Show channel numbers")

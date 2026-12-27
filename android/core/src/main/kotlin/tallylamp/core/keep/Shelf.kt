@@ -149,7 +149,10 @@ fun goesSay(days: Int, house: Int = 0): String = when (days) {
 }
 
 /** How long it is, and of one that misses something how much is here: "18 minutes of 1 hour". */
-fun lengthOf(r: Recording): String = Say.span(r.stop - r.start).let { all -> if (r.state == "partial" && r.secs > 0) "${Say.span(r.secs)} of $all" else all }
+fun lengthOf(r: Recording): String = Say.span(r.stop - r.start).let { all ->
+    val have = if (r.state == "partial" && r.secs > 0) Say.span(r.secs) else all
+    if (have == all) all else "$have of $all" // "1 minute of 1 minute" says nothing, and the row has its mark for a part that is missing
+}
 
 /** The episode, where the guide names one. */
 fun episodeOf(r: Recording): String = r.card.sub.takeIf { it != r.channelName }.orEmpty()

@@ -227,7 +227,13 @@ class Keeping(private val tv: Tv) {
         val r = answer.here()
         all = all.orEmpty().filter { it.id != r.id } + r
         val words = r.say.ifEmpty { sayOf(r, everyEpisode) }
-        if (r.warn || r.clash.isNotEmpty()) explains(if (r.clash.isNotEmpty()) "Recording conflict" else "Check this recording", words) else good(words)
+        // An overlap that costs nothing is read there too: it names two programs and what happens to one of them.
+        when {
+            r.clash.isNotEmpty() -> explains("Recording conflict", words)
+            r.later -> explains("Recording overlap", words)
+            r.warn -> explains("Check this recording", words)
+            else -> good(words)
+        }
     }
 
     /** For a house that does not say what will happen. */

@@ -141,8 +141,8 @@ class RecordingsOnTvTest {
         h.goTo("Save")
         h.shot("r-13-times")
         h.ok()
-        // It overlaps the other one: the house's words say which wins, in a sheet that has room for all of them.
-        Hands.sees("Recording conflict for")
+        // It overlaps the other one: the house's words say what becomes of it, in a sheet that has room for all of them.
+        Hands.sees("saved from catch-up later")
         Hands.focusOn("OK")
         h.shot("r-13b-conflict")
         h.ok()
