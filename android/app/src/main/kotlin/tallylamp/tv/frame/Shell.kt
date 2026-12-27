@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.TunerState
+import tallylamp.core.watch.isStill
 import tallylamp.player.PictureFrame
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Standing
@@ -121,7 +122,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
     }
     key(top.id) {
         kept.SaveableStateProvider(top.id) {
-            FocusArea(Modifier.fillMaxSize().leadsToUndo(tv.notices), active = !covered) { PageOf(top, hub) }
+            FocusArea(Modifier.fillMaxSize().leadsToUndo(tv.notices), active = !covered, shows = top) { PageOf(top, hub) }
         }
     }
     // A sheet is opened by a page and has what a page has.
@@ -132,6 +133,12 @@ private fun Everything(tv: Tv, hub: Hub?) {
     tv.sheets.all.lastOrNull()?.let { key(it.id) { TakesKeys(null, Layer.SHEET) { false } } }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
     if (hub != null && !tooOld) Corner(tv, hub)
+    // What somebody had gone to in the corner is over: while it counted as entered the page would stay covered, with nothing under the ring.
+    if (hub != null && tv.corner.entered) {
+        val prompt = hub.tuner.state.collectAsState().value.prompt
+        val stands = prompt?.let { !isStill(it) } ?: (tv.reminders.card?.due != null && tv.isShown)
+        if (!stands) LaunchedEffect(Unit) { tv.corner.leaves() }
+    }
     if (hub != null) AsksForLocked(tv, hub)
     LockPad(tv)
     // Over the full picture the bottom is the banner's. What is said in passing keeps off the pad and off the sheet on top.
