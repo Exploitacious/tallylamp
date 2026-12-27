@@ -412,7 +412,7 @@ class BrowseTest {
         else assertTrue("the week has tomorrow: ${Hands.words}", "Tomorrow" in Hands.words)
     }
 
-    private val LIVE = Regex("""\d (min|h) in\b""")
+    private val LIVE = Regex("""\d (minutes?|hours?) in\b""")
 
     // ---- search ----
 
@@ -602,7 +602,7 @@ class BrowseTest {
         hold()
         on("Play")
         val all = house.ask { title(show.key) }.seasons.flatMap { it.episodes }.all { it.seen } // it may have more than one season
-        Hands.walk(KEYCODE_DPAD_DOWN, "Mark the whole show as ${if (all) "not watched" else "watched"}")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Mark the whole show as ${if (all) "unwatched" else "watched"}")
         ok()
         Hands.eventually("the whole of it") { house.ask { title(show.key) }.seasons.flatMap { it.episodes }.all { it.seen != all } }
     }
@@ -728,7 +728,7 @@ class BrowseTest {
         Hands.sees(show.title) // not on a channel this moment, so it stays
         Hands.walk(KEYCODE_DPAD_RIGHT, "Clear", most = 2)
         ok()
-        Hands.focusOn("Keep")
+        Hands.focusOn("Cancel")
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.eventually("nothing is left of it") { house.ask { history() }.items.isEmpty() }
         Hands.sees("Nothing watched yet")
