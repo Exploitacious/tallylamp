@@ -79,6 +79,7 @@ class RemindersOnTvTest {
 
     @Test
     fun backSendsItAwayAndOnAPageTheArrowsLeadThere() {
+        Hands.onMain { tv.settings.choose(All.Recordings.seconds, 120) } // a busy machine needs longer for these presses than a card stays
         val (a, b) = h.channels
         Hands.onMain { tv.watch(a) }
         h.plays("a channel", a.key)

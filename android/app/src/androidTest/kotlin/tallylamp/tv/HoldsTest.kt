@@ -333,6 +333,7 @@ class HoldsTest {
 
     /** The same, and back after a moment. Who wants to begin at Home is at Home then too, and what they put on from there plays, and ends when the app is left. */
     @Test fun opensWithHomeIsLeftAndComesBack() {
+        Hands.onMain { h.hub.tuner.stop() } // on Home with a picture in the corner it would be as it was
         Hands.onMain { tv.settings.change { it.with(All.ThisTv.opens, tallylamp.core.settings.Opens.HOME).with(All.ThisTv.asLeft, 5) } }
         val a = h.channels[1]
         for (n in 1..2) {

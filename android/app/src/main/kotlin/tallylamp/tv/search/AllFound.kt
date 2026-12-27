@@ -83,9 +83,9 @@ internal fun AllFound(kind: String, words: String, all: Boolean, first: List<Car
     val across = if (poster) 5 else 3
     val state = rememberLazyListState()
     LaunchedEffect(list) { snapshotFlow { state.layoutInfo.visibleItemsInfo.let { v -> (v.firstOrNull()?.index ?: 0) * across to ((v.lastOrNull()?.index ?: 0) + 1) * across } }.collect { (a, b) -> list.sees(a, b) } }
-    // Whoever came from the shelf is on the first of them, which was there already.
+    // Whoever came from the end of the shelf is on the first of them, which was there already. Whoever comes back from one of them is on that one, as everywhere.
     val memory = LocalFocusMemory.current
-    LaunchedEffect(list) { if (memory?.last?.startsWith("$kind/") == true) memory.goSoon("$kind/${first[0].id}") }
+    LaunchedEffect(list) { if (memory?.last == "$kind/$MORE") memory.goSoon("$kind/${first[0].id}") }
     val space = look.space
     LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(top = 5.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s16)) {
         // A line is known by its place: the same card may come twice from the house, and none of them is asked to move.
