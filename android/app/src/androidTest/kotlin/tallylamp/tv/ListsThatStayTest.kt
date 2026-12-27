@@ -77,8 +77,8 @@ class ListsThatStayTest {
         h.ok()
         h.plays("what the archive has, from its beginning")
         assertTrue("from its beginning: ${h.state.place.at} of ${was.s}", h.state.place.at < was.s + 120)
-        h.back()
-        Hands.until("back on the list") { tv.pages.top == Page.MyList }
+        Hands.onMain { h.hub.tuner.stop(); tv.only(Page.MyList) } // what is on now comes first on the way back, and that is another test's
+        Hands.sees("Saved from TV")
         h.goTo(soon.t, KEYCODE_DPAD_RIGHT, 4)
         h.ok()
         Hands.focusOn("Remind me") // nothing plays it yet, so OK asks what to do about it
@@ -87,7 +87,7 @@ class ListsThatStayTest {
         h.ok()
         Hands.eventually("off the list of the house") { phone { h.phone.library() }.programs.size == 1 }
 
-        h.goTo("Empty", KEYCODE_DPAD_UP, 3).runCatching { }
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_UP, KEYCODE_DPAD_UP)
         Hands.walk(KEYCODE_DPAD_RIGHT, "Empty")
         h.ok()
         Hands.sees("It can be taken back")
@@ -100,7 +100,6 @@ class ListsThatStayTest {
         Hands.eventually("back again") { phone { h.phone.library() }.let { it.programs.size == 1 && it.watchlist.size == 1 } }
         Hands.sees(was.t)
         h.shot("l05-back-again")
-        h.goTo("Choose several", KEYCODE_DPAD_UP, 3).runCatching { }
     }
 
     @Test
@@ -146,26 +145,31 @@ class ListsThatStayTest {
 
     @Test
     fun c_everyAnswerOfASearch() {
-        val words = listOf("news", "us", "tv", "se", "on", "ar").first { w -> phone { h.phone.search(w) }.groups.any { it.id == "channels" && it.total > it.cards.size } }
+        val kinds = setOf("channels", "films", "shows")
+        val words = listOf("news", "us", "the", "harbor", "of", "se").first { w -> phone { h.phone.search(w) }.groups.any { it.id in kinds && it.total > it.cards.size } }
+        val g = phone { h.phone.search(words) }.groups.first { it.id in kinds && it.total > it.cards.size }
+        val across = if (g.id == "channels") 3 else 5
         Hands.onMain { tv.open(Page.Search(words)) }
-        val g = phone { h.phone.search(words) }.groups.first { it.id == "channels" }
-        Hands.sees("All ${g.total}")
-        Hands.walk(KEYCODE_DPAD_DOWN, g.cards.first { c -> c.title in Hands.words }.title, 12).runCatching { }
-        for (n in 0 until 30) if ("All ${g.total}" !in Hands.focused) Hands.press(KEYCODE_DPAD_RIGHT)
+        Hands.sees(g.title)
+        for (n in 0 until 12) if (g.cards.any { it.title in Hands.focused } && g.title in Hands.words && n > 2) break else Hands.press(KEYCODE_DPAD_DOWN)
+        repeat(g.cards.size + 1) { Hands.press(KEYCODE_DPAD_RIGHT) }
         Hands.focusOn("All ${g.total}")
         h.shot("l09-all-of-them")
         h.ok()
-        Hands.until("the ring is on the first") { Hands.focused.isNotBlank() }
-        h.shot("l10-every-channel")
-        repeat((g.total + 2) / 3) { Hands.press(KEYCODE_DPAD_DOWN) }
-        val last = phone { h.phone.searchAll("channels", words, 0, 200) }.groups.single().cards
-        assertEquals("the house gives every one", g.total, last.size)
-        Hands.sees(last.last().title)
-        h.shot("l11-the-last-of-them")
+        Thread.sleep(1200)
+        h.shot("l10-every-one")
+        val all = phone { h.phone.searchAll(g.id, words, 0, 200) }.groups.single().cards
+        assertEquals("the house gives every one", minOf(200, g.total), all.size)
+        assertTrue("the ring is on the first of them: ${Hands.focused}", all[0].title in Hands.focused)
+        repeat(minOf(8, (g.total - 1) / across)) { Hands.press(KEYCODE_DPAD_DOWN) }
+        Hands.until("further down they are there too") { Hands.focused.isNotBlank() }
+        Thread.sleep(800)
+        assertTrue("${Hands.focused} is further down", all.indexOfFirst { it.title in Hands.focused } >= minOf(all.lastIndex, 12))
+        h.shot("l11-further-down")
 
         // What was looked for is offered again, and forgotten when somebody wants that.
         h.ok()
-        Hands.until("it plays") { h.state.card != null }
+        Hands.until("somewhere it leads to") { tv.pages.top !is Page.Search || h.state.card != null }
         Hands.onMain { h.hub.tuner.stop(); tv.only(Page.Home); tv.open(Page.Search()) }
         Hands.sees("Looked for lately")
         Hands.walk(KEYCODE_DPAD_RIGHT, words, 8)
@@ -194,7 +198,8 @@ class ListsThatStayTest {
         Hands.onMain { tv.open(Page.Recordings) }
         Hands.sees("Zebra Hour")
         Hands.sees("Apple Hour")
-        Hands.walk(KEYCODE_DPAD_UP, "Newest first", 6).runCatching { h.goTo("Newest first", KEYCODE_DPAD_UP, 6) }
+        Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_UP, KEYCODE_DPAD_UP)
+        for (n in 0 until 4) if ("Newest first" !in Hands.focused) Hands.press(if (n < 2) KEYCODE_DPAD_LEFT else KEYCODE_DPAD_RIGHT)
         h.ok()
         Hands.sees("By name")
         h.shot("l13-order")

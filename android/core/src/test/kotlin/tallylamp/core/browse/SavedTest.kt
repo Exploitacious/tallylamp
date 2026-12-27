@@ -44,5 +44,7 @@ class SavedTest {
         assertEquals("what the house cannot keep is not offered", null, of(later))
         assertEquals("Save for later", of(later.copy(savable = true))?.label)
         assertEquals("Take off my list", of(later.copy(savable = true, saved = true))?.label)
+        val film = later.copy(savable = true, title = Card("m:quiz", "film", "Quiz"))
+        assertEquals("two lists would be a riddle", listOf("Save for later", "Add the movie to my list"), Menus.program(film, Marked(), now, May()).filter { it.does == Do.SAVE || it.does == Do.LIST }.map { it.label })
     }
 }

@@ -103,7 +103,9 @@ object Menus {
             if (p.saved) add(Entry(Do.SAVE, "Take off my list", on = true)) else if (p.savable) add(Entry(Do.SAVE, "Save for later", "It waits in My list"))
             p.title?.let { t ->
                 val named = if (t.title == p.name) "" else t.title
-                add(list(m.listed(t), named))
+                // Beside the line for the program itself it says that this one is about all of it.
+                val whole = if (t.kind == "show") "the show" else "the movie"
+                add(list(m.listed(t), named).let { e -> if (p.saved || p.savable) e.copy(label = if (e.on) "Take $whole off my list" else "Add $whole to my list") else e })
                 add(Entry(Do.OPEN, "In the library", listOf(t.title, if (t.year > 0) "${t.year}" else "").filter { it.isNotEmpty() }.joinToString(", ")))
             }
             if (!inGuide) add(Entry(Do.IN_GUIDE, "Show it in the guide"))

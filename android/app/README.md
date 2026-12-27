@@ -14,6 +14,10 @@
 | `kit` | what pages are made of: buttons, tiles, shelves, rows, sheets, the PIN pad, notices, the tuning card, QR codes |
 | `cards` | what every page of films, games and channels shares: `Catalogue` (what the house was asked, and what was said here since), `Acts` (what OK and holding OK do with a card), the tiles, and `Stack` |
 | `remind` | reminders: the box's alarms, the card, the same card over another app |
+| `words` | the subtitles sheet, and `WordsDesk`: the subtitles the house keeps for what is on, also as they come and go meanwhile |
+| `services` | what the house has on the internet, for Settings, House: Trakt and OpenSubtitles |
+| `logs` | `Diary` (what the app notes about itself), `Ends` (how it ended the last time), `LogDesk` (what of that gets to the house, and when) |
+| `licenses` | what the app is made with, and `Reader` for any long text |
 | `watch`, `guide`, `home`, `titles`, `search`, `library`, `recordings`, `settings`, `people` | the pages, each in a package of its own |
 
 `MainActivity` has the window and the surface and nothing that has to outlive them.
@@ -106,6 +110,21 @@ one. A slot goes with its page.
 `watch/WatchDesk` holds everything that lies over the picture and says what each key does there; there is one for as long as the process lives (`tv.watch`), and the page only draws it. Its rules without Android are
 in `core/watch`. The bar has a focus of its own and not Compose's: a press is a new value of `Over`, so it is answered before anything is drawn, and can be tried on the JVM.
 
+## Words over the picture
+
+`tv.words` holds what the house keeps for the film or the episode that is on. The player draws those beside the picture (`TvPlayer.lay`), so one that is added, moved or taken away is no reason to open the film anew. `BoxPlayer.lay` makes their
+addresses, and gives one that has changed another mark, so that it is read again. A sheet at the right, the banner and the bar tell the frame how much of it they cover (`PictureFrame.aside`, `under`), and words stand clear of it.
+
+## The log
+
+What goes into it is said with `tv.logs.diary.note(…)`: a kind, a number, a state. **Never a title, a channel, an address or a person**, and nothing at all of what is watched in private; words of a failure go through `Told.plain`, which leaves
+out whatever might be a name. How the app ended is written down in its last moment (`Ends.watch`) or told by Android from version 11 on, and sent at the next start only to a house in this network (`Told.atHome`).
+
+## Licenses
+
+`assets/licenses/used.tsv` has a line for everything that is packed into the app. The build looks through its packages before the tests run and stops at one that no line stands for (`checkLicenses`). The project's own license and what the
+house is made with come from the top of the repo with every build (`notices`).
+
 ## One way to do one thing
 
 What can be done with something is written once, so that it is called the same and does the same wherever it is met:
@@ -174,6 +193,9 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.RecordingsOnTvTest,ta
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
 app/evening.sh -s emulator-5554 tallylamp.tv.HoldsTest                 # the gate, the windows, Undo and the line, whatever else happens on the box
 app/evening.sh -s emulator-5554 tallylamp.tv.ChildTest                 # a child and a grown-up on one TV; alone, because it leaves a child in the house
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.WordsOnTvTest,tallylamp.tv.ListsThatStayTest   # captions, teletext, subtitles from elsewhere; what stays on lists
+app/evening.sh -s emulator-5554 -o /tmp/shots -x 9 tallylamp.tv.ServicesOnTvTest   # the subscription that ends in nine days, Trakt, OpenSubtitles, licenses
+app/evening.sh -s emulator-5554 -k                                     # the log: by hand, and after the box has ended the app
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LargeGroupTest    # the arrows in a group of thousands
 app/evening.sh -l                                                      # the lock on the settings, also without a network
 app/evening.sh -r tallylamp.tv.BeforeARestartTest                      # the box is really started anew, and the app has to be in front
