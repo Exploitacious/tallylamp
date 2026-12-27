@@ -64,9 +64,10 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, who Who) err
 			return err
 		}
 	}
-	err = s.st.Import(r.Context(), bytes.NewReader(body))
-	// Once the file is in, a client that stops listening must not leave the server with the household before.
+	// The file is here whole, and from here a client that stops listening changes nothing. One that left just after the
+	// commit would have Import report an error for a file that is in, and leave the server with the household before.
 	ctx := context.WithoutCancel(r.Context())
+	err = s.st.Import(ctx, bytes.NewReader(body))
 	if err != nil {
 		err = errors.Join(err, done(ctx, false))
 	}
