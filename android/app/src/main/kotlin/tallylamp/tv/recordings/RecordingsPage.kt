@@ -17,6 +17,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.ChoiceList
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -96,6 +99,7 @@ fun RecordingsPage() {
         Row(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX - look.space.s32 + look.space.s12, end = look.space.gutterX), Arrangement.spacedBy(look.space.s24)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Head("Recordings", room(kept, keeping)) {
+                    if (kept != null && kept.shows.size + kept.single.size > 1) Button(tv.settings.state.collectAsState().value[All.Recordings.order].label, { sorts(tv) }, Modifier.focusName("do/order"), icon = Icon.SORT)
                     if (keeping.grown) Button("Record a show", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
                     Button("A time of my own", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
                 }
@@ -118,6 +122,14 @@ fun RecordingsPage() {
             }
         }
         MainRail(Page.Recordings)
+    }
+}
+
+/** In which order shows and single ones stand. It is the setting, so it stays. */
+private fun sorts(tv: tallylamp.tv.box.Tv) = tv.sheets.show("order") {
+    val now = tv.settings.state.collectAsState().value[All.Recordings.order]
+    SideSheet("Recordings are listed") {
+        ChoiceList(tallylamp.core.settings.RecordingOrder.entries, now, { it.label }) { tv.sheets.close("order"); tv.settings.choose(All.Recordings.order, it) }
     }
 }
 

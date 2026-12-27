@@ -92,7 +92,7 @@ fun shelve(all: List<Recording>, series: List<Series>, order: RecordingOrder = R
 }
 
 /** What can be done with a recording, in the order a menu has it. */
-enum class Does { LIVE, FROM_START, RESUME, PLAY, SEEN, UNSEEN, HOLD, LET_GO, COMES_FIRST, GIVES_WAY, TIMES, STOP, SHOW, AGAIN, END_SERIES, CANCEL, DROP, OFF_LIST, DELETE }
+enum class Does { LIVE, FROM_START, RESUME, PLAY, SEEN, UNSEEN, GOES, HOLD, LET_GO, COMES_FIRST, GIVES_WAY, TIMES, STOP, SHOW, AGAIN, END_SERIES, CANCEL, DROP, OFF_LIST, DELETE }
 
 /** [grown]: only a grown-up changes, stops or takes away; the house refuses it from a child, so a child is not offered it. */
 fun does(r: Recording, grown: Boolean): List<Does> = buildList {
@@ -107,6 +107,8 @@ fun does(r: Recording, grown: Boolean): List<Does> = buildList {
             add(Does.FROM_START)
         } else add(Does.PLAY)
         add(if (r.card.seen) Does.UNSEEN else Does.SEEN)
+        // An episode goes by the rule of its show, and everything else after some days, or never.
+        if (grown && r.series == 0L && !r.keep && r.state != "waiting") add(Does.GOES)
         if (grown && (r.goes.isNotEmpty() || r.keep)) add(if (r.keep) Does.LET_GO else Does.HOLD)
     }
     if (r.series > 0) add(Does.SHOW)
@@ -124,6 +126,16 @@ fun does(r: Recording, grown: Boolean): List<Does> = buildList {
             else -> Does.DELETE
         },
     )
+}
+
+/** After how many days a single one goes: as the house has it, never, or in so many. */
+val GOES_AFTER = listOf(0, 1, 2, 3, 5, 7, 14, 30, 60, 90, -1)
+
+/** [house]: what the house does with those nobody has chosen anything for, 0 for nothing. */
+fun goesSay(days: Int, house: Int = 0): String = when (days) {
+    0 -> if (house > 0) "As the house has it: after ${Say.many(house, "day")}" else "As the house has it: never"
+    -1 -> "Never"
+    else -> "After ${Say.many(days, "day")}"
 }
 
 /** How long it is, and of one that misses something how much is here: "18 min of 1 h". */

@@ -11,10 +11,10 @@ enum class Do {
     PLAY, RESTART, OPEN, EPISODES, ANYWAY, FEED, LIST, SEEN, FORGET, MORE, LESS, FOLLOW, SEARCH, FORGET_ENTRY,
 
     // Of a program.
-    REMIND, RECORD, RECORD_ALL, TIMES, IN_GUIDE, ABOUT,
+    REMIND, RECORD, RECORD_ALL, TIMES, SAVE, IN_GUIDE, ABOUT,
 
     // Of a channel.
-    STAR, PROGRAMS, LISTS, VERSIONS, LISTINGS, REMIND_AT, START, HIDE,
+    STAR, PROGRAMS, LISTS, VERSIONS, LISTINGS, REMIND_AT, RECORD_AT, START, HIDE,
 }
 
 /** One line of the menu. [on]: it is so already, and pressing takes it back. [arg]: which feed, or which team. */
@@ -28,6 +28,8 @@ data class ProgramNow(
     val name: String, val start: Long, val stop: Long, val kept: Boolean = false, val here: Boolean = false, val told: Boolean = false, val recording: Recording? = null, val title: Card? = null,
     /** Minutes before its beginning at which somebody is told. */
     val before: Int = 5,
+    /** It is on their list, or can be put there. */
+    val saved: Boolean = false, val savable: Boolean = false,
 )
 
 /** How things stand with a channel. [starts]: the app opens on it. [hidden]: somebody looks at what is hidden. */
@@ -98,6 +100,7 @@ object Menus {
                     add(Entry(Do.TIMES, "Record with other times"))
                 }
             }
+            if (p.saved) add(Entry(Do.SAVE, "Take off my list", on = true)) else if (p.savable) add(Entry(Do.SAVE, "Save for later", "It waits in My list"))
             p.title?.let { t ->
                 val named = if (t.title == p.name) "" else t.title
                 add(list(m.listed(t), named))
@@ -116,6 +119,7 @@ object Menus {
         Entry(Do.VERSIONS, "Other versions"),
         Entry(Do.LISTINGS, "Where its programs come from").takeIf { may.grown },
         Entry(Do.REMIND_AT, "Remind me at a time"),
+        Entry(Do.RECORD_AT, "Record at a time", "Once, or again and again").takeIf { may.record },
         (if (c.starts) Entry(Do.START, "Start with the last channel again", on = true) else Entry(Do.START, "Start with this channel")).takeIf { may.grown },
         if (c.hidden) Entry(Do.HIDE, "Show it again", on = true) else Entry(Do.HIDE, "Hide this channel", "Search still finds it"),
     )

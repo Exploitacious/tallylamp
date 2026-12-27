@@ -87,7 +87,7 @@ class MenusTest {
 
     @Test
     fun aChannelHasTheSameMenuEverywhere() {
-        assertEquals(listOf(Do.STAR, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE), Menus.channel(ChannelNow(false), May()).map { it.does })
+        assertEquals(listOf(Do.STAR, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.RECORD_AT, Do.START, Do.HIDE), Menus.channel(ChannelNow(false), May()).map { it.does })
         assertTrue("a child leaves the guides of the house alone", Menus.channel(ChannelNow(false), May(record = false, grown = false)).none { it.does == Do.LISTINGS })
         assertEquals(listOf("Take off favorites", "Start with the last channel again", "Show it again"), Menus.channel(ChannelNow(favorite = true, starts = true, hidden = true), May()).filter { it.on }.map { it.label })
     }

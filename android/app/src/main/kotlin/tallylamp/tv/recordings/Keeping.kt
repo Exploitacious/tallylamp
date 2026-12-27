@@ -334,6 +334,14 @@ class Keeping(private val tv: Tv) {
         hub.client.seen(r.card.key, yes).or { all = all?.map { if (it.id == r.id) it.copy(card = it.card.copy(seen = yes)) else it } }
     }
 
+    /** After so many days it goes by itself: 0 as the house has it, -1 never. */
+    fun goes(r: Recording, days: Int) = does { hub ->
+        hub.client.recordingGoes(r.id, days).or { now ->
+            all = all?.map { if (it.id == r.id) now else it }
+            good(now.goes.ifEmpty { "${r.card.title} stays until somebody deletes it." })
+        }
+    }
+
     // ---- watching them ----
 
     fun play(r: Recording, fromStart: Boolean = false) {
@@ -353,6 +361,7 @@ class Keeping(private val tv: Tv) {
             Does.HOLD, Does.LET_GO -> does { hub ->
                 hub.client.keepRecording(r.id, what == Does.HOLD).or { good(if (what == Does.HOLD) "It stays until somebody deletes it." else "It goes when its time comes.") }
             }
+            Does.GOES -> tv.sheets.show("goes") { GoesAfter(r) }
             Does.COMES_FIRST -> change(r, { it.must(true) }, "It takes the line when it begins. Places are kept.")
             Does.GIVES_WAY -> change(r, { it.must(false) }, "If somebody is watching then, they win.")
             Does.TIMES -> ownTime(OwnTime.of(r, says))

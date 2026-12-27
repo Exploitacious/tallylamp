@@ -170,7 +170,7 @@ class Acts(val tv: Tv, val hub: Hub) {
             Do.SEARCH -> tv.open(Page.Search(c.title))
             Do.FEED, Do.FOLLOW, Do.FORGET_ENTRY -> Unit // a game's and the history's: they have what it takes
             // A channel's and a program's, which the lead of Home and the best answer of a search offer too.
-            Do.RECORD_ALL, Do.TIMES, Do.IN_GUIDE, Do.ABOUT, Do.STAR, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE -> OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
+            Do.SAVE, Do.RECORD_AT, Do.RECORD_ALL, Do.TIMES, Do.IN_GUIDE, Do.ABOUT, Do.STAR, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE -> OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
         }
     }
 
@@ -208,6 +208,12 @@ class Acts(val tv: Tv, val hub: Hub) {
         val on = !marked.listed(c)
         marks.set(Of.LISTED, c.titleKey, Marked.of(on)) { client.watchlist(c.titleKey, on) }
         tv.notices.say(if (on) "${nameOf(c)} is on your list" else "${nameOf(c)} is off your list", Notices.Kind.GOOD)
+    }
+
+    /** A program of TV, by its channel and its hour (Saved.key). */
+    fun save(key: String, name: String, on: Boolean) {
+        marks.set(Of.LISTED, key, Marked.of(on)) { client.watchlist(key, on) }
+        tv.notices.say(if (on) "$name is on your list" else "$name is off your list", Notices.Kind.GOOD)
     }
 
     /** Of a film, an episode, a season ("<show>/<n>") or a show. */
@@ -301,7 +307,7 @@ fun nameOf(c: Card): String = if (c.kind == "episode") listOf(c.title, Say.episo
 /** The parts of a menu: watching, keeping, and what somebody thinks of it. */
 private fun partOf(d: Do) = when (d) {
     Do.FEED -> 1
-    Do.LIST, Do.SEEN, Do.FORGET, Do.FORGET_ENTRY -> 2
+    Do.LIST, Do.SAVE, Do.SEEN, Do.FORGET, Do.FORGET_ENTRY -> 2
     Do.MORE, Do.LESS, Do.FOLLOW -> 3
     else -> 0
 }
@@ -320,14 +326,14 @@ fun iconOf(e: Entry): Icon = when (e.does) {
     Do.RECORD -> if (e.on) Icon.STOP else Icon.RECORD
     Do.RECORD_ALL -> Icon.LOOP
     Do.TIMES -> Icon.EDIT
-    Do.REMIND_AT -> Icon.CLOCK
+    Do.REMIND_AT, Do.RECORD_AT -> Icon.CLOCK
     Do.LISTS -> Icon.PLUS
     Do.VERSIONS -> Icon.QUALITY
     Do.START -> Icon.TV
     Do.REMIND -> if (e.on) Icon.BELL_ON else Icon.BELL
     Do.ANYWAY -> Icon.TV
     Do.FEED -> Icon.CHANNELS
-    Do.LIST -> if (e.on) Icon.CHECK else Icon.PLUS
+    Do.LIST, Do.SAVE -> if (e.on) Icon.CHECK else Icon.PLUS
     Do.SEEN -> Icon.CHECK
     Do.MORE -> if (e.on) Icon.CHECK else Icon.THUMB
     Do.LESS -> if (e.on) Icon.CHECK else Icon.THUMB_DOWN

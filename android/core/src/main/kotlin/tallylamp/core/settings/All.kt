@@ -197,6 +197,7 @@ object All {
     object About : Part(Group.ABOUT) {
         val keys = add("debug.keys", "Show what the remote sends", false, Switch, "For a key that does nothing, or the wrong thing.")
         val facts = add("debug.facts", "Playback facts over the picture", false, Switch)
+        val tells = add("log.tells", "Tell the house when the app ends by itself", true, Switch, "What this app wrote down about itself before that goes to your own house, and nowhere else. It names nobody and nothing that was watched.")
     }
 
     /** All of them, for the page, for search and for the tests. */

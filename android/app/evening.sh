@@ -7,14 +7,15 @@
 #   app/evening.sh -r tallylamp.tv.BeforeARestartTest           the box is started anew after that, and the app has to be in front by itself
 #   app/evening.sh -c full tallylamp.tv.LongWallTest            a provider with 157,000 movie rows, for what has to hold with the lists of a real one
 #   app/evening.sh -l                                           the lock on the settings, over a process that is ended while it stands there, with a network and without one
+#   app/evening.sh -k                                           the log: left by hand, and after the box has ended the app by itself
 #   app/evening.sh -m 60 tallylamp.tv.HourTest                  an hour of going around, with the memory of the app in the log (tag Hour)
 #   app/evening.sh -x 9 tallylamp.tv.ServicesOnTvTest           the subscription ends in nine days, which the house says to every grown-up's screen
 #   app/evening.sh -m 30 -S 7 tallylamp.tv.RandomKeysTest      any key at any moment for half an hour, and the same ones again with the same seed; the log has them (tag Keys)
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" seed="" ends=0
-while getopts s:o:p:u:b:c:m:S:x:rl o; do case $o in x) ends=$OPTARG ;; l) locks=1 ;; S) seed=$OPTARG ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" seed="" ends=0 kills=""
+while getopts s:o:p:u:b:c:m:S:x:rlk o; do case $o in k) kills=1 ;; x) ends=$OPTARG ;; l) locks=1 ;; S) seed=$OPTARG ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -57,12 +58,22 @@ ask -o /dev/null -d '{"name":"Ada","kind":"adult","color":"docs","pin":"1357"}' 
 tests=$*
 morning=""
 [ -z "$locks" ] || tests=tallylamp.tv.DoorTest#a_locks
+[ -z "$kills" ] || tests=tallylamp.tv.LogOnTvTest#a_leftByHand
 [ -n "$tests" ] || { tests=tallylamp.tv.EveningTest; morning=tallylamp.tv.MorningTest; }
 run() { "${adb[@]}" shell am instrument -w -e class "${tests// /,}" -e house "http://10.0.2.2:$port" -e minutes "$minutes" ${seed:+-e seed "$seed"} $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/said"; }
 run
 if [ -n "$morning" ]; then # each run is a process of its own, and what the last one left on the box is there
 	grep -q '^OK (' "$work/said"
 	tests=$morning
+	run
+fi
+if [ -n "$kills" ]; then # it is started as somebody starts it, and fails on its own main thread
+	grep -q '^OK (' "$work/said"
+	"${adb[@]}" shell am start -W -n $app/tallylamp.tv.MainActivity >/dev/null
+	sleep 5
+	"${adb[@]}" shell am crash $app
+	sleep 5
+	tests=tallylamp.tv.LogOnTvTest#b_theHouseWasTold
 	run
 fi
 if [ -n "$locks" ]; then

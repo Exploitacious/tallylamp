@@ -61,6 +61,7 @@ import tallylamp.tv.cards.CardTile
 import tallylamp.tv.cards.Facts
 import tallylamp.tv.cards.Form
 import tallylamp.tv.cards.LocalActs
+import tallylamp.tv.cards.MoreTile
 import tallylamp.tv.cards.LocalMarked
 import tallylamp.tv.cards.PosterTile
 import tallylamp.tv.cards.chosen
@@ -340,6 +341,9 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
         if (kinds.size > 2 || only != Answers.Only.ALL) LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = space.s12, end = space.gutterX, top = 5.dp, bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             each(kinds, { it.first.name }) { _, (k, n) -> Kind(k.label + if (k == Answers.Only.ALL) "" else "  ${Say.count(n)}", k == only, Modifier.focusName("only/${k.name}")) { choose(k) } }
         }
+        // One kind alone, and there are more of it than an answer has: every one of them, a page at a time.
+        val whole = rows.singleOrNull()?.takeIf { only != Answers.Only.ALL && it.id in PAGED && it.total > it.cards.size }
+        if (whole != null) return AllFound(whole.id, f.to, f.all, whole.cards, whole.total, press)
         LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), PaddingValues(top = 4.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s16)) {
             val top = a.top
             if (top != null && only == Answers.Only.ALL) item("top") { Best(top, press, used) }
@@ -358,8 +362,10 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
                         Words(r.title, style = look.type.head)
                         Words(Say.count(r.total), style = look.type.small, color = look.tones.ink3)
                     }
-                    Shelf(r.id, "", r.cards, {}, side = space.s12) { c, m ->
+                    val more = r.id in PAGED && r.total > r.cards.size
+                    Shelf(r.id, "", if (more) r.cards + Card(MORE, "more", "All ${Say.count(r.total)}") else r.cards, {}, side = space.s12) { c, m ->
                         when (c.kind) {
+                            "more" -> MoreTile(if (r.id == "channels") Form.CHANNEL else Form.POSTER, { choose(if (r.id == "channels") Answers.Only.CHANNELS else if (r.id == "films") Answers.Only.MOVIES else Answers.Only.SHOWS) }, m, c.title, if (r.id == "channels") Form.CHANNEL.width else POSTER)
                             "film", "show" -> PosterTile(c, POSTER, { press(c) }, { hold(c) }, m)
                             "channel" -> CardTile(c, Form.CHANNEL, { press(c) }, { hold(c) }, m)
                             "event", "program" -> CardTile(c, Form.EVENT, { press(c) }, { hold(c) }, m)
@@ -378,6 +384,9 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
     }
 }
 
+/** The kinds of which the house gives every one, and not only the best. */
+private val PAGED = setOf("channels", "films", "shows")
+private const val MORE = "all"
 private val POSTER = 98.dp
 private val LIVE = setOf("channel", "program", "event")
 
