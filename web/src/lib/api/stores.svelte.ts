@@ -221,11 +221,12 @@ class Session {
     if (boot.prefs) {
       // What the page before this one had on the way counts over the answer, and is saved again once there is a server.
       const left = onTheWay(boot.profile?.id ?? '');
-      this.prefs = this.chosen(boot.profile?.id, { ...boot.prefs, ...left });
+      const server = boot.prefs;
+      this.prefs = this.chosen(boot.profile?.id, { ...server, ...left });
       look.follow(this.prefs);
       if (left && live)
         void import('./acts').then(
-          (acts) => acts.setPrefs(left),
+          (acts) => acts.setPrefs(left, server),
           (err: unknown) => console.warn('a choice on its way could not be saved again', err),
         );
     }

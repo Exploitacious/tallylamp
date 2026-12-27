@@ -151,13 +151,17 @@ const nextPress = () => (lastPress = Math.max(Date.now(), lastPress + 1));
 const PAGES = /lang|follow|without|home|pict|sound|subtitles\b|When/i;
 const GUIDE = /favsFirst|groups|watchedFrom/;
 
-/** Changes preferences: at once here, then on the server. False when the server did not take it, which has then been said. */
-export function setPrefs(change: Partial<T.Prefs>): Promise<boolean> {
+/**
+ * Changes preferences: at once here, then on the server. False when the server did not take it, which has then been said.
+ * `server`: what the server has, where the screen already shows something else (a choice carried over a reload), so that a
+ * refusal goes back to that and not to what is on screen.
+ */
+export function setPrefs(change: Partial<T.Prefs>, server?: T.Prefs): Promise<boolean> {
   const who = session.profile?.id ?? '';
   const waiting = queues.get(who);
   const q = waiting ?? { unsent: {}, sent: {}, had: {}, press: 0, done: Promise.resolve(true) };
   for (const k of Object.keys(change) as (keyof T.Prefs)[])
-    if (!(k in q.had)) Object.assign(q.had, { [k]: session.prefs[k] });
+    if (!(k in q.had)) Object.assign(q.had, { [k]: (server ?? session.prefs)[k] });
   Object.assign(q.unsent, change);
   q.press = nextPress();
   show({ ...session.prefs, ...change });

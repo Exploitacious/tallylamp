@@ -41,6 +41,7 @@ vi.mock('./later', async () => {
 
 const { prefsSaved, chooseProfile, setPrefs } = await import('./acts');
 const { DEFAULT_PREFS, notices, session } = await import('./stores.svelte');
+const { leave } = await import('./leftover');
 
 const boot = (profile: string, prefs: T.Prefs): T.Boot =>
   ({
@@ -159,6 +160,16 @@ describe('a preference that is chosen', () => {
     second.ok(); // and may get there first: the server goes by the numbers
     first.ok();
     await prefsSaved();
+  });
+
+  it('goes back to what the server has when the choice a reload carried over is refused', async () => {
+    leave('sam', { subtitleSize: 150 }); // the page before this one had it on the way, and the server never got it
+    session.apply(boot('sam', { ...server }));
+    expect(session.prefs.subtitleSize, 'shown at once').toBe(150);
+    (await next()).refuse('That size was not saved.');
+    await prefsSaved();
+    expect(session.prefs.subtitleSize, 'the screen keeps a size the server does not have').toBe(100);
+    expect(notices.items.map((n) => n.say)).toEqual(['That size was not saved.']);
   });
 
   it('is sent without waiting its turn when the page goes away', async () => {
