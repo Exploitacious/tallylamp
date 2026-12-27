@@ -193,7 +193,7 @@ private fun NotSetUp() {
     val tv = LocalTv.current
     val at = LocalHub.current.client.page("settings/online")
     QuestionSheet(
-        "OpenSubtitles needs a key", "The key is free and shared by the household. Scan with a phone for step-by-step setup.",
+        "OpenSubtitles needs an API key", "The API key is free and shared by the household. Scan with a phone for step-by-step setup.",
         listOf(Answer("Close", primary = true) { tv.sheets.close("words/find") }),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {

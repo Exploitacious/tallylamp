@@ -369,7 +369,7 @@ class LongEveningTest {
         Hands.onMain { tv.open(Page.Settings(tallylamp.core.settings.Group.BANNER.name)) }
         Hands.focusOn("Banner and lists")
         press(KEYCODE_DPAD_RIGHT)
-        while ("Customize player controls" !in Hands.focused) press(KEYCODE_DPAD_DOWN)
+        while ("Buttons in the bar" !in Hands.focused) press(KEYCODE_DPAD_DOWN)
         ok()
         Hands.sees("OK takes one in or out")
         val first = Hands.focused.trim()

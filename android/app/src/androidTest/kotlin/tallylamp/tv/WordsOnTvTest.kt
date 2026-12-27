@@ -151,7 +151,7 @@ class WordsOnTvTest {
         walkTo("Search online")
         Hands.sees("OpenSubtitles is not set up yet")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("OpenSubtitles needs a key")
+        Hands.sees("OpenSubtitles needs an API key")
         Hands.shot("w08-no-key-yet")
         Hands.press(KEYCODE_DPAD_CENTER)
         phone { Evening.phone.saveSubtitleService(SubtitleServiceEdit(key = "stand-in-key", username = "stand-in-user", password = "stand-in-password")) }

@@ -237,7 +237,7 @@ class WatchBarTest {
     @Test
     fun g_recordingWhatIsOn() {
         opens("record", "Next 2 hours")
-        Hands.sees("with what is here of it already")
+        Hands.sees("including what is in the live TV buffer")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("it is recorded", 40_000) { desk.records(a.key)?.state == "recording" }
         Hands.until("the sheet has gone") { !tv.sheets.any }

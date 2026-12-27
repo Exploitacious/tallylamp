@@ -118,6 +118,9 @@ fun RecordingsPage() {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Head("Recordings", room(kept, keeping)) {
                     if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Sort: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, Modifier.focusName("do/order"), named = false)
+                }
+                // A line of their own: beside the name of the page the second one was cut at its edge.
+                Row(Modifier.padding(start = look.space.s12, bottom = look.space.s8), Arrangement.spacedBy(look.space.s12)) {
                     if (keeping.grown) Button("Record a series", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
                     Button("Schedule a recording", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
                 }

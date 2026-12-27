@@ -254,13 +254,13 @@ class SettingsOnTvTest {
         h.ok()
         Hands.sees("Press the key you mean")
         Hands.press(KEYCODE_BUTTON_12)
-        Hands.sees("Key 199")
+        Hands.sees("Button 199")
         h.ok()
         h.goTo("Search")
         h.ok()
         Hands.until("it does something now") { s.keys.action(Place.WATCHING, Key("code:199"), Press.SHORT) == Action.SEARCH }
         h.back()
-        Hands.focusOn("Key 199")
+        Hands.focusOn("Button 199")
         h.shot("s-36-added")
         Hands.onMain { tv.watch(h.channels[0]) }
         h.plays("a channel")
