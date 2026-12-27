@@ -4,7 +4,7 @@
   import { daysOn, floorHalf, HALF, midnight, timeOn } from '../lib/guide/axis';
   import { programs, type On } from '../lib/guide/programs.svelte';
   import { session } from '../lib/api';
-  import { Button, Field, Select, Sheet } from '../lib/ui';
+  import { Button, Field, Pending, Select, Sheet } from '../lib/ui';
 
   /** For when the guide says nothing, or says it wrong: a day and two times. */
   interface Props {
@@ -56,18 +56,19 @@
           : '',
   );
 
+  const pending = new Pending();
   async function save(e: SubmitEvent) {
     e.preventDefault();
     if (wrong || busy) return;
     busy = true;
     const name = title.trim() || `${on.name}, ${clockTime(start, session.prefs.clock24)}`;
-    const done = await programs().record(on, { s: start, e: stop, t: name });
+    const done = await pending.track(programs().record(on, { s: start, e: stop, t: name }));
     busy = false;
     if (done) open = false; // else the day, the times and the name stay as they were typed
   }
 </script>
 
-<Sheet bind:open title="Schedule a recording" size="s">
+<Sheet bind:open title="Schedule a recording" size="s" settle={pending.settle}>
   <form id="by-time" onsubmit={save}>
     <Select label="Day" bind:value={day} options={days} />
     <div class="times">

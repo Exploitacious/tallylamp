@@ -23,7 +23,7 @@
   import { clockTime, duration, midway, when } from '../lib/format/time';
   import { ask } from '../lib/series/ask';
   import { keepChoices, keepOf, keepValue, namesOf, NIGHTS, nightName, proper } from '../lib/series/shelf';
-  import { Button, Chips, Field, Icon, Plate, Select, Sheet, Stepper, Switch } from '../lib/ui';
+  import { Button, Chips, Field, Icon, Pending, Plate, Select, Sheet, Stepper, Switch } from '../lib/ui';
   import { router } from '../router';
   import type { Seed } from './open';
 
@@ -177,21 +177,32 @@
   const coming = $derived(tried?.coming.slice(0, 3) ?? []);
   const leftOut = $derived(tried?.leftOut.slice(0, 2) ?? []);
 
-  async function save(e: SubmitEvent) {
+  const pending = new Pending();
+  function save(e: SubmitEvent) {
     e.preventDefault();
     if (!rule || busy || exists) return;
+    void pending.track(send(rule));
+  }
+  async function send(rule: SeriesRule): Promise<boolean> {
     busy = true;
+    let taken = false;
     try {
       const s = editing ? await ask.change(editing, rule) : await ask.add(rule);
       laterData.series().patch((all) => [...all.filter((x) => x.id !== s.id), s]);
       invalidate('recordings', 'series', 'library', 'program');
       open = false;
-      notices.say(s.say, { kind: 'good' });
+      // The rule, what there is of it on the schedule, and what of that has no room.
+      notices.say([s.say, s.wait, s.warn].filter(Boolean).join(' '), {
+        kind: s.warn ? 'warn' : 'good',
+        stay: s.warn || s.wait ? 12_000 : undefined,
+      });
       if (editing === undefined && router.match?.name === 'library') router.query({ show: `${s.id}` });
+      taken = true;
     } catch (err) {
       notices.fail(err);
     }
     busy = false;
+    return taken;
   }
   const toggle = (v: string) => {
     if (v === '') nights = [];
@@ -229,6 +240,7 @@
   bind:open
   title={editing ? 'Edit recording' : clocked ? 'Schedule a recording' : 'Record a series'}
   size="m"
+  settle={pending.settle}
   {onclose}
 >
   <form id="series" onsubmit={save}>

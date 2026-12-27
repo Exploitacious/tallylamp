@@ -1,6 +1,6 @@
 <script lang="ts">
   import { marks, type Card } from '../api';
-  import { Button, EmptyState, Icon, Poster, Sheet, Skeleton } from '../ui';
+  import { Button, EmptyState, Icon, Pending, Poster, Sheet, Skeleton } from '../ui';
   import { setTaste, tasteData } from './say';
 
   /** "Choose titles you like": well-known titles of many kinds. A tap says "more" at once, a second tap takes it back. */
@@ -18,9 +18,14 @@
   const liked = $derived(new Set(taste.data?.more.map((c) => c.key)));
   const on = (c: Card) => marks.taste({ key: c.key, taste: liked.has(c.key) ? 'more' : '' }) === 'more';
   const chosen = $derived(offer?.filter(on).length ?? 0);
+  /** Done and Esc wait for the taps: one that the server refuses has to be seen here, where its tick goes back. */
+  const pending = new Pending();
+  async function done() {
+    if (await pending.settle()) open = false;
+  }
 </script>
 
-<Sheet bind:open title="Choose titles you like" size="l" {onclose}>
+<Sheet bind:open title="Choose titles you like" size="l" {onclose} settle={pending.settle}>
   <p class="t-body ink-2">Select movies and shows you like. Home suggests more based on them and on what you watch.</p>
   {#if offer?.length}
     <ul data-nav="grid">
@@ -30,7 +35,7 @@
             type="button"
             aria-pressed={on(c)}
             data-autofocus={i === 0 ? '' : undefined}
-            onclick={() => setTaste(c, on(c) ? '' : 'more', true)}
+            onclick={() => void pending.track(setTaste(c, on(c) ? '' : 'more', true))}
           >
             <span class="shot">
               <Poster card={c} width={160} />
@@ -55,7 +60,7 @@
   {/if}
   {#snippet actions()}
     <span class="count t-small ink-2 num" role="status">{chosen ? `${chosen} selected` : ''}</span>
-    <Button kind="primary" onclick={() => (open = false)}>Done</Button>
+    <Button kind="primary" onclick={() => void done()}>Done</Button>
   {/snippet}
 </Sheet>
 

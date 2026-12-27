@@ -83,7 +83,7 @@ export class Router<R extends Record<string, RouteDef>> {
   #routes: { name: string; def: RouteDef; compiled: Compiled }[];
   #entries = new Map<string, Entry>();
   #savers = new Map<string, () => unknown>();
-  #layers: { close: () => void }[] = [];
+  #layers: { close: (back?: boolean) => void }[] = [];
   #dead = 0; // layers closed on screen whose history entry is still there
   #timer: ReturnType<typeof setTimeout> | undefined;
   #popping = false; // we asked the browser to drop such entries and wait for it
@@ -271,9 +271,10 @@ export class Router<R extends Record<string, RouteDef>> {
 
   /**
    * Opens something above the page that Back should close. Returns the function that closes it from our side.
-   * `close` is called once, whoever closes it.
+   * `close` is called once, whoever closes it. `back`: a Back press on this page did, which what has a reason to stay can
+   * answer with a new layer; otherwise the page under it is going away.
    */
-  pushLayer(close: () => void): () => void {
+  pushLayer(close: (back?: boolean) => void): () => void {
     const layer = { close };
     this.#layers.push(layer);
     const depth = this.#layers.length;
@@ -355,7 +356,7 @@ export class Router<R extends Record<string, RouteDef>> {
         this.#run++;
         this.going = null;
       }
-      for (const l of this.#layers.splice(layer).reverse()) l.close();
+      for (const l of this.#layers.splice(layer).reverse()) l.close(true);
       this.#address(this.entryId);
       return;
     }

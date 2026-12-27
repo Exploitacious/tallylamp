@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { data, type Scope } from '../lib/api';
+  import { data, marks, type Scope } from '../lib/api';
   import { many } from '../lib/format/words';
   import { addList, renameList, setInList } from '../lib/guide/scopes.svelte';
-  import { Button, EmptyState, Field, Icon, Sheet } from '../lib/ui';
+  import { Button, EmptyState, Field, Icon, Pending, Sheet } from '../lib/ui';
 
   interface Props {
     open: boolean;
@@ -14,6 +14,7 @@
   let { open = $bindable(), channel, list, onmade }: Props = $props();
 
   const lists = $derived(open && channel ? data.lists() : undefined);
+  const shown = $derived((lists?.data ?? []).filter((l) => !marks.gone(`list/${l.id}`)));
   let name = $state('');
   let busy = $state(false);
   let adding = $state(false);
@@ -26,24 +27,30 @@
 
   const has = (l: Scope) => !!channel && !!l.keys?.includes(channel.key);
 
+  const pending = new Pending();
   async function save(e: SubmitEvent) {
     e.preventDefault();
     const to = name.trim();
     if (!to || busy) return;
     busy = true;
-    if (list) {
-      if (await renameList(list.id, to)) open = false;
-    } else {
-      const made = await addList(to, channel ? [channel.key] : []);
-      if (made && channel) {
-        adding = false;
-        name = '';
-      } else if (made) {
-        open = false;
-        onmade?.(made);
-      }
-    }
+    await pending.track(send(to));
     busy = false;
+  }
+  async function send(to: string): Promise<boolean> {
+    if (list) {
+      const done = await renameList(list.id, to);
+      if (done) open = false;
+      return done;
+    }
+    const made = await addList(to, channel ? [channel.key] : []);
+    if (made && channel) {
+      adding = false;
+      name = '';
+    } else if (made) {
+      open = false;
+      onmade?.(made);
+    }
+    return !!made;
   }
 </script>
 
@@ -51,16 +58,17 @@
   bind:open
   title={channel ? `Channel lists with ${channel.name}` : list ? 'Rename list' : 'New channel list'}
   size="s"
+  settle={pending.settle}
 >
-  {#if channel && lists?.data?.length}
+  {#if channel && shown.length}
     <div class="lists" data-nav="list">
-      {#each lists.data as l (l.id)}
+      {#each shown as l (l.id)}
         <button
           type="button"
           class="list t-label"
           role="switch"
           aria-checked={has(l)}
-          onclick={() => void setInList(l, channel!.key, !has(l))}
+          onclick={() => void pending.track(setInList(l, channel!.key, !has(l)))}
         >
           <span class="tick">
             {#if has(l)}<Icon name="check" size={1.25} />{/if}

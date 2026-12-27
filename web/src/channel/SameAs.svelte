@@ -1,6 +1,6 @@
 <script lang="ts">
   import { data, invalidate, notices, type Card, type ChannelDetail } from '../lib/api';
-  import { Button, EmptyState, Field, Plate, Sheet } from '../lib/ui';
+  import { Button, EmptyState, Field, Pending, Plate, Sheet } from '../lib/ui';
   import { router } from '../router';
   import { later } from '../lib/api/later';
 
@@ -30,8 +30,9 @@
     (answer?.data?.groups.find((g) => g.id === 'channels')?.cards ?? []).filter((x) => x.key !== c.card.key),
   );
 
-  async function join() {
-    if (!to || busy) return;
+  const pending = new Pending();
+  const join = () => void (to && !busy && pending.track(send(to)));
+  async function send(to: Card): Promise<boolean> {
     busy = true;
     try {
       for (const v of c.channel.variants)
@@ -40,15 +41,17 @@
       notices.say(`${c.card.title} is now a feed of ${to.title}.`, { kind: 'good' });
       open = false;
       router.go(router.href('channel', { key: to.key }), { replace: true });
+      return true;
     } catch (err) {
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
   }
 </script>
 
-<Sheet bind:open title="Merge with another channel" size="s">
+<Sheet bind:open title="Merge with another channel" size="s" settle={pending.settle}>
   <div class="all">
     <p class="t-body ink-2">
       {c.card.title} becomes one of the feeds of the channel you choose. Its favorites and recordings move with it.
@@ -72,7 +75,7 @@
   </div>
   {#snippet actions()}
     <Button onclick={() => (open = false)}>Cancel</Button>
-    <Button kind="primary" disabled={!to} {busy} onclick={() => void join()}>
+    <Button kind="primary" disabled={!to} {busy} onclick={join}>
       {to ? `Merge with ${to.title}` : 'Merge'}
     </Button>
   {/snippet}

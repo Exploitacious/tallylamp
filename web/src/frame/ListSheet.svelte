@@ -3,7 +3,7 @@
   import { many } from '../lib/format/words';
   import { createList, saveList } from '../lib/api/acts';
   import { lists } from '../lib/lists.svelte';
-  import { Button, Field, Icon, Sheet } from '../lib/ui';
+  import { Button, Field, Icon, Pending, Sheet } from '../lib/ui';
 
   /** Two small questions about lists: which one a channel goes on, and what a list is called. */
   const library = data.library();
@@ -23,14 +23,17 @@
     const next = out
       ? keys.filter((k) => !adding.keys.includes(k))
       : [...keys, ...adding.keys.filter((k) => !keys.includes(k))];
-    void saveList(l, next);
+    void pending.track(saveList(l, next));
   }
+  const pending = new Pending();
   async function create(e: SubmitEvent) {
     e.preventDefault();
     const called = name.trim();
     if (!called || !adding || busy) return;
     busy = true;
-    const made = await createList(called, adding.keys);
+    const sent = createList(called, adding.keys);
+    void pending.track(sent.then(Boolean));
+    const made = await sent;
     busy = false;
     if (!made) return;
     notices.say(adding.keys.length ? `Added ${adding.what} to ${called}.` : `Created ${called}.`, { kind: 'good' });
@@ -44,7 +47,7 @@
     if (!called || !list || busy) return;
     if (called !== list.name) {
       busy = true;
-      const done = await saveList(list, list.keys ?? [], called);
+      const done = await pending.track(saveList(list, list.keys ?? [], called));
       busy = false;
       if (!done) return; // the sheet stays, with the name that was typed
     }
@@ -56,6 +59,7 @@
   bind:open={() => !!adding, (v) => !v && (lists.adding = undefined)}
   title={adding?.keys.length ? `Add ${adding.what} to a list` : 'New channel list'}
   size="s"
+  settle={pending.settle}
 >
   {#if adding?.keys.length && all.length}
     <div class="all" data-nav="list">
@@ -83,7 +87,12 @@
     </Button>
   </form>
 </Sheet>
-<Sheet bind:open={() => !!naming, (v) => !v && (lists.naming = undefined)} title="Rename list" size="s">
+<Sheet
+  bind:open={() => !!naming, (v) => !v && (lists.naming = undefined)}
+  title="Rename list"
+  size="s"
+  settle={pending.settle}
+>
   <form onsubmit={rename}>
     <Field bind:value={name} label="List name" maxlength={60} autofocus />
     <Button kind="primary" type="submit" disabled={!name.trim()}>Rename</Button>

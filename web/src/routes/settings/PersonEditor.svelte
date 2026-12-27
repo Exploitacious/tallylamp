@@ -1,7 +1,7 @@
 <script lang="ts">
   import Avatar from '../../frame/Avatar.svelte';
   import { ApiError, invalidate, notices, session, type Profile, type ProfileRequest } from '../../lib/api';
-  import { Button, Chips, Field, PinPad, Sheet } from '../../lib/ui';
+  import { Button, Chips, Field, Pending, PinPad, Sheet } from '../../lib/ui';
   import { later } from '../../lib/api/later';
 
   /**
@@ -73,7 +73,9 @@
     kind === 'kid' ? people.filter((p) => p.kind === 'adult' && !p.hasPin && p.id !== person?.id) : [],
   );
 
-  async function run(work: () => Promise<unknown>): Promise<boolean> {
+  const pending = new Pending();
+  const run = (work: () => Promise<unknown>): Promise<boolean> => pending.track(send(work));
+  async function send(work: () => Promise<unknown>): Promise<boolean> {
     busy = true;
     wrong = undefined;
     try {
@@ -125,7 +127,7 @@
   }
 </script>
 
-<Sheet bind:open title={person ? person.name : 'New profile'}>
+<Sheet bind:open title={person ? person.name : 'New profile'} settle={pending.settle}>
   {#if setting}
     <div class="pin">
       <PinPad

@@ -38,6 +38,7 @@ export { default as WideCard } from './WideCard.svelte';
 export { default as Wordmark } from './Wordmark.svelte';
 export { contextMenu, menu, type MenuItem, type MenuItems } from './menu.svelte';
 export { tip } from './tip.svelte';
+export { Pending } from './pending';
 export { Span, rem } from './virtual.svelte';
 export type { IconName } from './icons';
 // TuningCard, MenuHost, NoticeHost and TipHost belong to the frame, which draws one of each.
