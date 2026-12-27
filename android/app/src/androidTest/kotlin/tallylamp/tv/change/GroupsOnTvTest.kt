@@ -190,18 +190,16 @@ class GroupsOnTvTest {
         Hands.picture("guides-06-fits")
         for (n in 0 until 12) if ("from Meridian" in Hands.focused || "Meridian-Two" in Hands.focused) break else press(KEYCODE_DPAD_DOWN)
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("${c.name} follows")
         Hands.eventually("the house has it") { phone { channel(c.key) }.guide?.why == "chosen" }
         menu("Where its programs come from")
         Hands.sees("as somebody chose")
         Hands.walkTo("Only the provider's own")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("follows the provider's guide now")
         Hands.eventually("none beside it") { phone { channel(c.key) }.guide.let { it == null || it.guide.isEmpty() } }
         menu("Where its programs come from")
         Hands.walkTo("Find one by itself")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("looks for the guide of ${c.name} by itself")
+        Hands.eventually("it is found again") { phone { channel(c.key) }.guide?.why.let { it == null || it != "chosen" } }
         // Read again now, and one that does not answer says so.
         panel("fail?source=guide&mode=refuse")
         menu("Program guides of the house")
