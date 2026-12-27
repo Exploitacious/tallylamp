@@ -1,5 +1,6 @@
 import { able } from './able';
 import type * as T from './types';
+import { saving } from './saving.svelte';
 
 /**
  * The routes in docs/API.md, typed. Nothing else in the app calls fetch. Those that nothing on the first screen asks are in
@@ -68,6 +69,28 @@ export async function call<R>(
   body: unknown,
   opts: CallOptions,
   headers: Record<string, string> = {},
+): Promise<R> {
+  // What changes something is said to be on its way (saving.svelte.ts). A picture that is on is no setting.
+  if ((method !== 'PUT' && method !== 'DELETE') || path.startsWith('play'))
+    return send<R>(method, path, query, body, opts, headers);
+  const settled = saving.start();
+  try {
+    const answer = await send<R>(method, path, query, body, opts, headers);
+    settled(true);
+    return answer;
+  } catch (err) {
+    settled(false);
+    throw err;
+  }
+}
+
+async function send<R>(
+  method: string,
+  path: string,
+  query: Values | undefined,
+  body: unknown,
+  opts: CallOptions,
+  headers: Record<string, string>,
 ): Promise<R> {
   const stop = new AbortController();
   const forward = () => stop.abort(opts.signal?.reason);

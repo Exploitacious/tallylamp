@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, type Component } from 'svelte';
   import { house, session } from '../lib/api';
+  import { saving } from '../lib/api/saving.svelte';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { Button, EmptyState, Field, Icon, Skeleton } from '../lib/ui';
@@ -173,7 +174,10 @@
     <div class="page" bind:this={content} data-nav={look.tv ? 'column' : undefined} data-enter="first">
       {#if open}
         <header>
-          <h2 class="t-title">{open.name}</h2>
+          <div class="named">
+            <h2 class="t-title">{open.name}</h2>
+            <span class="t-small ink-2" role="status">{saving.words}</span>
+          </div>
           {#if open.scope}<p class="t-body ink-2">{SCOPE[open.scope]}</p>{/if}
         </header>
         {#if broke}
@@ -271,6 +275,13 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
     margin-bottom: calc(-1 * var(--s8));
+  }
+  .named {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s4) var(--s16);
   }
   .page :global(section) {
     display: grid;
