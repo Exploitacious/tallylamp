@@ -91,10 +91,21 @@ class LauncherDesk(private val tv: Tv) {
         }, "launcher")
     }.apply { allowCoreThreadTimeOut(true) }.asCoroutineDispatcher()
 
+    /** One at a time makes it. Two that draw at once would each take what the other has just drawn for pictures that nobody needs. */
+    private val making = Mutex()
+
     /** One at a time writes. */
     private val one = Mutex()
     private var work: Job? = null
-    private var madeAt: Long? = null
+
+    /** How often what stands there was given up, for somebody else or for nobody. Whatever was begun before that comes to nothing. */
+    @Volatile private var given = 0
+
+    /** What was given up, for as long as nobody has looked at what somebody had taken off of it in the launcher. */
+    private var last: Kept? = null
+
+    /** By [BoxClock], and null when it never was or the house did not answer. The tests say that it was long ago. */
+    internal var madeAt: Long? = null
 
     /** When the box is to call, while it has not. */
     private var due: Long? = null
@@ -106,6 +117,7 @@ class LauncherDesk(private val tv: Tv) {
     /** For the tests: what the last one has taken off in the launcher is no concern of the next. */
     internal fun forgetsWhatWasTakenOff() {
         kept = kept.copy(off = emptyMap())
+        last = null
     }
 
     /** Whose tiles there are to be. Nobody's while the house wants to know first who is there. */
@@ -123,13 +135,28 @@ class LauncherDesk(private val tv: Tv) {
     fun adjust(begins: Boolean = false) {
         val now = whose()
         val was = kept.whose
-        if (now == was && (now != null || !kept.there)) return
+        // Something of ours may stand there and we know of nothing: that is what a cut of the power leaves between our file and the box's list.
+        val half = kept.there && kept.all.isEmpty()
+        if (now == was && !(half && (begins || now == null))) return
         work?.cancel()
-        kept = if (now != null && now.address == was?.address && now.person == was.person) kept.only(now) else kept.empty(left = was != null && was.address != tv.known.address)
-        tv.scope.launch { put(now, same = true) { at -> if (now == null) kept else kept.with(now, kept.tiles, at.byHand(), token = ::token) } }
-        if (now != null) return if (begins) Unit else makes(after = 2.seconds)
-        scheduler.cancel(JOB)
-        due = null
+        val left = was != null && was.address != tv.known.address
+        gives(if (now != null && now.address == was?.address && now.person == was.person) kept.only(now) else kept.empty(left), left)
+        val mine = given
+        if (now == null && was != null) soon(1.minutes) // in case this process ends before the last of it is gone: nobody else would look
+        tv.scope.launch {
+            val done = put(now, mine) { at -> if (now == null) kept else seconds().let { t -> kept.with(now, kept.tiles.without { kept.isOff(it, t) }, at.byHand(), token = ::token) } }
+            if (now != null || !done || given != mine) return@launch
+            scheduler.cancel(JOB)
+            due = null
+        }
+        if (now != null && !(begins && tv.isInFront)) makes(after = 2.seconds)
+    }
+
+    /** What stood there is not wanted any more, and [next] is what is known from now on. In a house that was [left] nobody has taken anything off. */
+    private fun gives(next: Kept, left: Boolean) {
+        given++
+        last = if (left) null else last ?: kept
+        kept = next
     }
 
     /** The app is left, or its picture has gone into a corner. The house hears first where somebody stopped, because that is what Watch Next is about. */
@@ -185,35 +212,54 @@ class LauncherDesk(private val tv: Tv) {
 
     // ---- making it ----
 
-    /** Asks the house, and puts what it says in the launcher. In how long that is worth another look, or null when there is nobody to do it for. */
-    internal suspend fun make(): Duration? {
+    /** Asks the house, and puts what it says in the launcher. In how long that is worth another look, or null when there is nobody to do it for. Of two that want it at once the second has little left to do. */
+    internal suspend fun make(): Duration? = making.withLock {
+        try {
+            asksAndPuts()
+        } finally {
+            val names = kept.names
+            withContext(NonCancellable + Dispatchers.IO) { pictures.settles(names) }
+        }
+    }
+
+    private suspend fun asksAndPuts(): Duration? {
         val whose = whose() ?: return null.also { adjust() }
-        val there = withContext(Dispatchers.IO) { listing.read() } ?: return null // a box without such a list
+        val mine = given
+        val there = one.withLock { looks() } ?: return null // a box without such a list
         val house = (tv.hub.value ?: whose.address.toHttpUrlOrNull()?.let(tv::belongsTo) ?: return null).client
         val answer = house.boot(home = true)
-        if (whose() != whose) return null // whoever is there now has asked for theirs
+        if (given != mine || whose() != whose) return null // whoever is there now has asked for theirs
         val signedOut = answer is Good && answer.value.state == "signed-out" || answer is Failed.Refused && answer.signedOut
         if (signedOut || answer is Good && (answer.value.state != "ready" || answer.value.profile?.id != whose.person)) {
-            kept = kept.empty(left = signedOut)
-            put(whose) { kept }
+            gives(kept.empty(left = signedOut), left = signedOut)
+            put(whose, given) { kept }
             return null
         }
         val boot = answer.orNull()
-        val now = boot?.now ?: (System.currentTimeMillis() / 1000)
+        val now = boot?.now ?: seconds()
         val off = there.off()
         val had = (if (kept.whose?.person == whose.person && kept.whose?.address == whose.address) kept else kept.empty()).copy(whose = whose).took(off.values, now)
         val held = ArrayList<Tile>()
         val tiles = boot?.let { said(house, it) }?.let { s -> chosen(house, s, had) { t -> had.isOff(t, s.now).also { if (it) held += t } } }?.only(whose.places)
         // When the house does not answer, what is there stays, and what is over goes.
         val next = if (tiles == null) had.with(whose, had.tiles.at(now).without { had.isOff(it, now) }, there.byHand(), now, ::token)
-        else had.with(whose, tiles, there.byHand(), now, ::token).tidied(now, held).let { k -> k.copy(pictures = withContext(quietly) { pictures.make(k.all, had.pictures, house) }) }
+        else had.with(whose, tiles, there.byHand(), now, ::token).tidied(now, held).let { k -> k.copy(pictures = withContext(quietly) { pictures.make(k.all, had.pictures, house) { given == mine } }) }
         // Somebody may have taken one off while the pictures were drawn.
-        val done = put(whose) { at -> next.took((at.off() - off.keys).values, now).let { k -> k.with(whose, k.tiles.without { k.isOff(it, now) }, at.byHand(), now, ::token) } }
-        if (!done) return if (whose() == whose) Tiles.LATEST.seconds else null
+        val done = put(whose, mine) { at -> next.took((at.off() - off.keys).values, now).let { k -> k.with(whose, k.tiles.without { k.isOff(it, now) }, at.byHand(), now, ::token) } }
+        if (!done) return if (given == mine && whose() == whose) Tiles.LATEST.seconds else null
         times++
         if (tiles != null) madeAt = BoxClock.now
         Log.i(TAG, "launcher: ${kept.tiles.next.size} in Watch Next, ${kept.tiles.row.size} in the row${if (tiles == null) ", and the house does not answer" else ""}")
         return (if (tiles == null) Tiles.SOONEST else kept.tiles.nextLook(now)).seconds + 5.seconds
+    }
+
+    private fun seconds() = System.currentTimeMillis() / 1000
+    private val Kept.names get() = pictures.values.map { it.name }.toSet()
+
+    /** What stands there now. What somebody has taken off of something that was given up since is noted for them first: this is the last time that anybody can see it. */
+    private suspend fun looks(): Map<Place, List<Line>>? = withContext(Dispatchers.IO) { listing.read() }?.also { there ->
+        last?.let { kept = kept.copy(off = it.took(there.off().values, seconds()).off) }
+        last = null
     }
 
     /** What somebody has taken off in the launcher. A copy that they had put into Watch Next themselves is only gone from there. */
@@ -223,22 +269,26 @@ class LauncherDesk(private val tv: Tv) {
 
     /**
      * What is to be there is written down here first, and then the box is told. In this order nothing in the launcher ever has a word that means nothing, and whatever a crash leaves half done is made good
-     * the next time. The pictures that nobody needs any more go last. False when somebody else is there by now, or the box would not have it.
+     * the next time. The pictures that nobody needs any more go last. On a full disk nothing can be written down: then nothing new is told, but what is not wanted any more goes all the same.
      *
-     * [same]: nothing has been asked, and what stands there is only put right. A tile that somebody has just taken off is left as it is then, for [make] to notice.
+     * [of]: what [given] was as this was begun. False when somebody else is there by now, or not all of it could be done.
      */
-    private suspend fun put(whose: Whose?, same: Boolean = false, what: (Map<Place, List<Line>>) -> Kept): Boolean = withContext(NonCancellable) {
+    private suspend fun put(whose: Whose?, of: Int, what: (Map<Place, List<Line>>) -> Kept): Boolean = withContext(NonCancellable) {
         one.withLock {
-            val there = withContext(Dispatchers.IO) { listing.read() } ?: return@withLock false
-            if (whose() != whose) return@withLock false
-            val next = what(there).let { it.copy(there = it.there || it.tiles.all.isNotEmpty() || there.values.any { l -> l.isNotEmpty() }) }
+            val there = looks() ?: return@withLock false
+            fun over() = given != of || whose() != whose
+            if (over()) return@withLock false
+            val next = what(there).let { it.copy(there = it.there || it.all.isNotEmpty() || there.values.any { l -> l.isNotEmpty() }) }
             kept = next
             val file = tv.files.launcher
-            val leave = if (same) next.tiles.all.map { it.key }.toSet() intersect there.off().values.toSet() else emptySet()
             val done = withContext(Dispatchers.IO) {
-                (file.writeNow(next) && listing.write(next, there, leave) { whose() != whose }).also { if (it) pictures.only(next.pictures.values.map { p -> p.name }.toSet()) }
+                val written = file.writeNow(next)
+                val told = listing.write(next, there, less = !written, stop = ::over)
+                // What was not told still has the pictures it had.
+                if (told && (written || next.all.isEmpty())) pictures.only(next.names)
+                written && told
             }
-            if (done && next.there && next.tiles.all.isEmpty()) kept = next.copy(there = false).also { withContext(Dispatchers.IO) { file.writeNow(it) } }
+            if (done && kept === next && next.there && next.all.isEmpty()) kept = next.copy(there = false).also { withContext(Dispatchers.IO) { file.writeNow(it) } }
             done
         }
     }

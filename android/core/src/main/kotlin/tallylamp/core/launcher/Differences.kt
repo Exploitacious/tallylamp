@@ -6,6 +6,9 @@ data class Line(val row: Long, val key: String, val shown: Boolean, val says: Ma
 /** What has to be written so that a list says what it should. */
 data class Changes(val gone: List<Long>, val changed: Map<Long, Map<String, String?>>, val new: List<Map<String, String?>>) {
     val none get() = gone.isEmpty() && changed.isEmpty() && new.isEmpty()
+
+    /** Only what is taken away. */
+    val less get() = Changes(gone, emptyMap(), emptyList())
 }
 
 /**

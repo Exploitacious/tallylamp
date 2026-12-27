@@ -34,13 +34,20 @@ internal fun random() = ByteArray(16).also(dice::nextBytes)
 internal class Pictures(private val app: Context) {
     private val dir = TilePictures.dir(app)
 
-    /** Draws what is new among [tiles], and keeps what is as it was. Of a house that has gone in the middle of it the pictures that did not come are drawn without, and tried again the next time. */
-    suspend fun make(tiles: List<Tile>, had: Map<String, Made>, house: HouseClient): Map<String, Made> {
+    /** Drawn, and perhaps in no launcher yet. */
+    private val new = HashSet<String>()
+
+    /**
+     * Draws what is new among [tiles], and keeps what is as it was. Of a house that has gone in the middle of it the pictures that did not come are drawn without, and tried again the next time. It
+     * stops when nobody has a use for them any more ([wanted]).
+     */
+    suspend fun make(tiles: List<Tile>, had: Map<String, Made>, house: HouseClient, wanted: () -> Boolean): Map<String, Made> {
         val http = house.http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
         val easel by lazy { Easel(app) }
         return buildMap {
             for (t in tiles) {
                 currentCoroutineContext().ensureActive()
+                if (!wanted()) return emptyMap()
                 val old = had[t.key]?.takeIf { it.face == t.face && it.style == Easel.STYLE && File(dir, it.name).length() > 0 }
                 val it = if (old?.whole == true) old else {
                     val art = Art(house, http)
@@ -55,15 +62,23 @@ internal class Pictures(private val app: Context) {
     /** Its name, or null when the disk is full: a tile without a picture has its name under it all the same. */
     private fun keep(it: Bitmap): String? = try {
         dir.mkdirs()
-        Names.picture(random()).also { name -> File(dir, name).outputStream().use { out -> it.compress(Bitmap.CompressFormat.JPEG, 94, out) } }
+        Names.picture(random()).also(new::add).also { name -> File(dir, name).outputStream().use { out -> it.compress(Bitmap.CompressFormat.JPEG, 94, out) } }
     } catch (e: IOException) {
         Log.w(TAG, "launcher: a picture is not kept", e)
         null
     }
 
     /** Whatever is not among [names] is needed by nobody any more. */
-    fun only(names: Set<String>) {
-        for (f in dir.listFiles().orEmpty()) if (f.name !in names && !f.delete()) Log.w(TAG, "launcher: a picture is not deleted")
+    fun only(names: Set<String>) = gone(dir.listFiles().orEmpty().filter { it.name !in names })
+
+    /** The making is over. What was drawn for it and is not among [names] has come to nothing: somebody has gone in the middle of it. */
+    fun settles(names: Set<String>) {
+        gone(new.filter { it !in names }.map { File(dir, it) }.filter { it.exists() })
+        new.clear()
+    }
+
+    private fun gone(files: List<File>) {
+        for (f in files) if (!f.delete()) Log.w(TAG, "launcher: a picture is not deleted")
     }
 
     /** The house's pictures for one tile. */

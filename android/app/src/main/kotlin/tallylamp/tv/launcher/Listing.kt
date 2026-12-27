@@ -23,7 +23,6 @@ import tallylamp.core.launcher.Kind
 import tallylamp.core.launcher.Line
 import tallylamp.core.launcher.Place
 import tallylamp.core.launcher.Tile
-import tallylamp.core.launcher.Tiles
 import tallylamp.core.launcher.changes
 import tallylamp.core.launcher.weights
 import tallylamp.tv.MainActivity
@@ -41,23 +40,23 @@ internal class Listing(private val app: Context) {
     fun read(): Map<Place, List<Line>>? = guarded { mapOf(Place.NEXT to lines(WatchNextPrograms.CONTENT_URI, NEXT), Place.ROW to lines(PreviewPrograms.CONTENT_URI, ROW)) }
 
     /**
-     * Makes both places say what [kept] has, but for the tiles in [leave]. All of it is one step for the box, so no launcher sees half of it. False when the box would not have it, and [stop] is asked at
-     * the last moment: somebody else may be there by now.
+     * Makes both places say what [kept] has. All of it is one step for the box, so no launcher sees half of it. False when the box would not have it, and [stop] is asked at the last moment: somebody
+     * else may be there by now. [less]: nothing new and nothing else is said, and only what [kept] does not have any more is taken away.
      */
-    fun write(kept: Kept, has: Map<Place, List<Line>>, leave: Set<String>, stop: () -> Boolean): Boolean = guarded {
-        val there = has.mapValues { (_, lines) -> lines.filter { it.key !in leave } }
-        val tiles = Tiles(kept.tiles.next.filter { it.key !in leave }, kept.tiles.row.filter { it.key !in leave })
-        val row = if (tiles.row.isEmpty()) 0 else channel()
+    fun write(kept: Kept, there: Map<Place, List<Line>>, less: Boolean, stop: () -> Boolean): Boolean = guarded {
+        val tiles = kept.tiles
+        val row = if (tiles.row.isEmpty() || less) 0 else channel()
         // What somebody has put there by hand says what it says in the row. Of what kind it is and when that was is the box's.
         val byHand = there.getValue(Place.NEXT).filter { it.shown }.map { it.key }.let { keys -> kept.added.filter { it.key in keys }.associate { it.key to says(it, kept) } }
         val next = changes(there.getValue(Place.NEXT), byHand + tiles.next.associate { it.key to says(it, kept) + mapOf(WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE to "${if (it.next) WatchNextPrograms.WATCH_NEXT_TYPE_NEXT else WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE}", WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS to "${it.watched * 1000}") })
         val had = there.getValue(Place.ROW).filter { it.shown }.associateBy { it.key }
         val heavy = weights(tiles.row.map { had[it.key]?.says?.get(PreviewPrograms.COLUMN_WEIGHT)?.toIntOrNull() })
         val ours = changes(there.getValue(Place.ROW), tiles.row.withIndex().associate { (i, it) -> it.key to says(it, kept) + mapOf(PreviewPrograms.COLUMN_CHANNEL_ID to "$row", PreviewPrograms.COLUMN_WEIGHT to "${heavy[i]}") })
-        val all = steps(WatchNextPrograms.CONTENT_URI, next) + steps(PreviewPrograms.CONTENT_URI, ours)
+        val both = listOf(next, ours).map { if (less) it.less else it }
+        val all = steps(WatchNextPrograms.CONTENT_URI, both[0]) + steps(PreviewPrograms.CONTENT_URI, both[1])
         if (all.isEmpty() || stop()) return@guarded all.isEmpty()
         box.applyBatch(TvContract.AUTHORITY, ArrayList(all))
-        Log.i(TAG, "launcher: ${next.new.size + ours.new.size} new, ${next.changed.size + ours.changed.size} changed, ${next.gone.size + ours.gone.size} gone")
+        Log.i(TAG, "launcher: ${both.sumOf { it.new.size }} new, ${both.sumOf { it.changed.size }} changed, ${both.sumOf { it.gone.size }} gone")
         true
     } == true
 

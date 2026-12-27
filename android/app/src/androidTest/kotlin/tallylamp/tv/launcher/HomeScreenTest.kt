@@ -86,6 +86,14 @@ class HomeScreenTest {
     private fun row() = read(PreviewPrograms.CONTENT_URI).sortedByDescending { it[PreviewPrograms.COLUMN_WEIGHT]!!.toInt() }
     private fun files() = TilePictures.dir(app).list().orEmpty().toSet()
 
+    /** Every tile has its picture, and there is no picture that no tile has. */
+    private fun eachHasItsPicture(why: String) {
+        val all = next() + row()
+        val there = files()
+        assertEquals("$why: tiles without a picture, of ${all.size}", emptyList<Entry>(), all.filter { it[PreviewPrograms.COLUMN_POSTER_ART_URI]?.let(Uri::parse)?.lastPathSegment !in there })
+        assertEquals("$why: pictures that nobody needs", emptySet<String>(), there - all.map { it.picture.lastPathSegment }.toSet())
+    }
+
     /** Home on the remote, and then the few seconds until the launcher has it. */
     private fun leaves() {
         val was = desk.times
@@ -228,26 +236,38 @@ class HomeScreenTest {
 
     private val googles get() = "tvlauncher" in Hands.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
 
-    /** To the tile, as somebody goes there: Watch Next is under the apps, and our row further down. What a tile of ours is about stands under the one with focus, and a row remembers which that was. */
+    /**
+     * To the tile, as somebody goes there: Watch Next is under the apps, and our row further down. What a tile of ours is about stands under the one with focus, and a row remembers which that was. On a
+     * busy machine the launcher may say that so late that our row is passed: then it is gone down once more.
+     */
     private fun goTo(e: Entry) {
+        if (!goes(e) && !goes(e)) throw AssertionError("no way to $e in the launcher, only to ${Hands.words}")
+    }
+
+    private fun goes(e: Entry): Boolean {
         shell(KEYCODE_HOME)
         Thread.sleep(4000)
         val all = next()
         if (all.any { it.row == e.row && it.id == e.id }) {
             shell(KEYCODE_DPAD_DOWN)
-            for (i in 0 until all.size + 2) if (e.title in Hands.focused) return else shell(KEYCODE_DPAD_RIGHT)
+            for (i in 0 until all.size + 2) if (e.title in Hands.focused) return true else shell(KEYCODE_DPAD_RIGHT)
         } else for (i in 0 until 14) {
             val row = row()
             val to = row.indexOfFirst { it.id == e.id }
             for (n in 0 until 40) {
-                val at = row.indexOfFirst { it.about.take(60) in Hands.words }
+                var at = -1
+                for (look in 0 until if (n == 0) 2 else 6) { // in our row it is only a matter of time
+                    at = Hands.words.let { words -> row.indexOfFirst { it.about.take(60) in words } }
+                    if (at >= 0) break
+                    Thread.sleep(500)
+                }
                 if (at < 0) break
-                if (at == to) return
+                if (at == to) return true
                 shell(if (at < to) KEYCODE_DPAD_RIGHT else KEYCODE_DPAD_LEFT)
             }
             shell(KEYCODE_DPAD_DOWN)
         }
-        throw AssertionError("no way to $e in the launcher, only to ${Hands.words}")
+        return false
     }
 
     /** The menu of the launcher for the tile with focus, which holding OK opens there too. [down]: which of its lines that is. */
@@ -286,6 +306,38 @@ class HomeScreenTest {
         Hands.until("the same with a tile of the row", 10_000) { row().none { it.id == tile.id && it[PreviewPrograms.COLUMN_BROWSABLE] != "0" } }
         make()
         assertTrue(row().none { it.id == tile.id })
+    }
+
+    @Test
+    fun whatIsTakenOffIsNotForgottenWhenAnotherPersonComesBeforeAnybodyHasLooked() {
+        if (!googles) return
+        val film = anEvening()[0]
+        leaves()
+        goTo(next().first { it.id == film.key })
+        chooses("Remove from Play Next")
+        Hands.until("the box has it as taken off", 10_000) { next().none { it.id == film.key && it[WatchNextPrograms.COLUMN_BROWSABLE] != "0" } }
+        // The box calls in a minute, and that comes to nothing while the app is in front.
+        house.open()
+        val all = house.ask { boot() }.profiles
+        fun comes(name: String, pin: String = "") = assertNull(runBlocking(kotlinx.coroutines.Dispatchers.Main) { tv.hub.value!!.choose(all.first { it.name == name }.id, pin) })
+        comes("Ada", "1357")
+        Hands.until("Sam's are gone") { next().none { it.id == film.key } }
+        comes("Sam")
+        leaves()
+        assertTrue("Sam has the rest of it: ${next()}", next().isNotEmpty())
+        assertTrue("and not what he has taken off", next().none { it.id == film.key })
+
+        // The same with a switch: off, and on again.
+        val show = next().first()
+        goTo(show)
+        chooses("Remove from Play Next")
+        Hands.until("the box has it as taken off", 10_000) { next().none { it.id == show.id && it[WatchNextPrograms.COLUMN_BROWSABLE] != "0" } }
+        house.open()
+        Hands.onMain { tv.settings.choose(All.ThisTv.watchNext, false) }
+        Hands.until("Watch Next is empty", 10_000) { next().isEmpty() }
+        Hands.onMain { tv.settings.choose(All.ThisTv.watchNext, true) }
+        leaves()
+        assertTrue("nor when it was switched off meanwhile: ${next()}", next().none { it.id == show.id || it.id == film.key })
     }
 
     @Test
@@ -404,6 +456,72 @@ class HomeScreenTest {
         Hands.onMain { tv.hub.value!!.greet() }
         nothingIsThere("signed out")
         assertEquals(Page.Pairing, tv.pages.top)
+    }
+
+    private fun waits() = app.getSystemService(android.app.job.JobScheduler::class.java).getPendingJob(2)
+
+    /** The power goes after our file says that these are gone, and before the box's list was told. This is the next start: a file without tiles, and a list with all of them. */
+    @Test
+    fun whatACutOfThePowerHasLeftHalfDoneIsMadeGoodAtTheNextStart() {
+        anEvening()
+        leaves()
+        assertTrue(row().size > 5)
+        house.open()
+        assertTrue(tv.files.launcher.writeNow(desk.kept.empty().copy(whose = desk.kept.whose)))
+        Hands.onMain { LauncherDesk(tv).adjust(begins = true) }
+        Hands.until("the last one's are gone, with the app in front", 10_000) { next().isEmpty() && row().isEmpty() && files().isEmpty() }
+        leaves()
+        eachHasItsPicture("they are there again")
+
+        // Where there is nobody after it, nothing else would ever look: so the box calls until it is done.
+        assertNotNull("the box calls", Hands.onMain { tv.settings.choose(All.Locks.ask, true); waits() })
+        nothingIsThere("they are asked at every start")
+        Hands.until("and not any more after that") { waits() == null }
+    }
+
+    /** A file that cannot be written, as when the disk is full. */
+    private fun onAFullDisk(what: () -> Unit) {
+        val part = java.io.File(app.noBackupFilesDir, "tallylamp/launcher.json.part")
+        part.delete()
+        assertTrue(part.mkdir())
+        try {
+            what()
+        } finally {
+            assertTrue(part.delete())
+        }
+    }
+
+    @Test
+    fun aFullDiskKeepsNothingThereThatIsNotWantedAnyMore() {
+        anEvening()
+        leaves()
+        house.open()
+        onAFullDisk {
+            Hands.onMain { tv.settings.choose(All.ThisTv.watchNext, false) }
+            Hands.until("Watch Next is empty", 10_000) { next().isEmpty() }
+            assertTrue("the row has what it had: ${row()}", row().size > 5 && row().all { it.picture.lastPathSegment in files() })
+            Hands.onMain { tv.settings.choose(All.Locks.ask, true) }
+            Hands.until("nothing is there where they are asked at every start", 10_000) { next().isEmpty() && row().isEmpty() && files().isEmpty() }
+        }
+        Hands.onMain { tv.settings.change { tallylamp.core.settings.Settings() } }
+        Hands.until("with room again everything is back", 20_000) { next().isNotEmpty() && row().isNotEmpty() }
+    }
+
+    @Test
+    fun whatIsStillBeingMadeAsTheyGoLeavesNothingBehind() {
+        val films = anEvening()
+        leaves()
+        for ((round, after) in listOf(400L, 900L, 1600L, 2500L).withIndex()) {
+            other(films, round)
+            val job = Hands.onMain { desk.called {} }
+            Thread.sleep(after)
+            Hands.onMain { tv.settings.choose(All.Locks.ask, true) }
+            runBlocking { job.join() }
+            Thread.sleep(500)
+            nothingIsThere("after $after ms")
+            Hands.onMain { tv.settings.choose(All.Locks.ask, false) }
+            Hands.until("there again", 30_000) { next().isNotEmpty() && row().isNotEmpty() }
+        }
     }
 
     @Test
@@ -555,7 +673,31 @@ class HomeScreenTest {
 
     // ---- without anybody ----
 
-    private fun waits() = app.getSystemService(android.app.job.JobScheduler::class.java).getPendingJob(2)
+    /** Other channels and other films than in the last [round], each with a picture that has to be drawn. */
+    private fun other(films: List<Card>, round: Int) {
+        val l = house.ask { library() }
+        for (c in l.favorites) house.ask { favorite(c.key, false) }
+        for (c in l.watchlist) house.ask { watchlist(c.key, false) }
+        for (c in house.channels().drop(3 + round * 3).take(3)) house.ask { favorite(c.key, true) }
+        for (c in films.slice(6 + round * 4..9 + round * 4)) house.ask { watchlist(c.key, true) }
+    }
+
+    /** As after a night in standby: the screen goes on, and what the box should have called for long ago runs at the same moment. */
+    @Test
+    fun theScreenGoesOnAndTheBoxCallsAtTheSameMoment() {
+        val films = anEvening()
+        leaves()
+        for (round in 0 until 4) {
+            other(films, round)
+            val was = desk.times
+            Hands.onMain { desk.madeAt = null; desk.awake() }
+            Thread.sleep(200L * round)
+            val job = Hands.onMain { desk.called {} }
+            Hands.until("both have been", 60_000) { desk.times >= was + 2 && job.isCompleted }
+            Thread.sleep(500)
+            eachHasItsPicture("round $round")
+        }
+    }
 
     private fun inACorner() = Hands.onMain { listOf(Stage.RESUMED, Stage.PAUSED, Stage.STOPPED).flatMap(ActivityLifecycleMonitorRegistry.getInstance()::getActivitiesInStage).any { it is MainActivity && it.isInPictureInPictureMode } }
 

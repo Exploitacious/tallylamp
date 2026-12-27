@@ -139,7 +139,7 @@ decided in `tallylamp.core.launcher` out of three answers of the house (`/api/bo
 
 | | |
 |---|---|
-| `LauncherDesk` | when it is made and what is asked for it: a few seconds after the app is left or its picture has gone into a corner, when the person, the sign-in or a switch changes, at the start of the box, after an update, when the launcher asks, and while the app is closed every ten to thirty minutes, as the first of what is on now ends. It never asks for the line, does not listen to the house and does not touch the player |
+| `LauncherDesk` | when it is made and what is asked for it: a few seconds after the app is left or its picture has gone into a corner, when the person, the sign-in or a switch changes, at the start of the box, after an update, when the launcher asks, and while the app is closed every ten to thirty minutes, as the first of what is on now ends. One at a time makes it, and what is begun for somebody who goes in the middle of it comes to nothing. It never asks for the line, does not listen to the house and does not touch the player |
 | `Listing` | the box's list. It is read each time and only what is different is written, all in one step, so no launcher jumps or blinks |
 | `Easel`, `Pictures` | the pictures, 640 by 360, drawn here with the title in them, because a launcher shows pictures alone. A picture that is made of the same is not drawn again (`Face`). After a change of how they look, `Easel.STYLE` rises |
 | `TilePictures` | hands the pictures to the launcher, by names nobody can guess, to be read and nothing else |
@@ -152,7 +152,9 @@ decided in `tallylamp.core.launcher` out of three answers of the house (`/api/bo
   Without favorites the row has the channels they were on themselves, by what this box remembers of each person: `Boot.recent` is what the screen was on, whoever sat in front of it.
 - **For adults, hidden.** Home's rows have none of that. Favorites, the watchlist, recordings and Continue watching may, because somebody asked for those by name, and a launcher asks nobody. So each channel and title from there is looked up
   once (`Fact`, kept for three weeks), and what cannot be told stays out. Whoever builds locks for channels leaves those out in `Choosing` too.
-- **Taken off** in the launcher, an entry of Watch Next stays off until they watch more of it, here or on another screen, and a tile of the row for a month. What somebody adds to Watch Next by hand stays until they take it off or it is over.
+- **Taken off** in the launcher, an entry of Watch Next stays off until they watch more of it, here or on another screen, however long that is, and a tile of the row for a month. It is each person's own, and noted before another one's tiles take its place. What somebody adds to Watch Next by hand stays until they take it off or it is over.
+- **What is taken away waits for nothing.** Our file is written first and the box's list after it, so that no tile ever has a word that means nothing. When the file cannot be written (a full disk) nothing new is put there, but what is not
+  wanted any more goes all the same. When the power goes between the two, the next start puts it right.
 - A launcher that lists no rows, or a box without this list, has none of it, and nothing else changes.
 
 To see what the box has: only the app may read its lines, so a test does (`HomeScreenTest`), or the log says how many there are (tag `Tallylamp`). `adb shell cmd jobscheduler run -f io.github.exploitacious.tallylamp 2` makes them anew.
