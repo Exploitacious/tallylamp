@@ -378,7 +378,7 @@ func (c *fakeCatalog) InHouse(string, int) []api.Card {
 type fakeStore struct {
 	mu       sync.Mutex
 	prefs    api.Prefs
-	clock24  map[string]bool // profiles that read a 24-hour clock, beside what prefs says
+	clock24  map[string]bool  // profiles that read a 24-hour clock, beside what prefs says
 	places   map[string]Place // profile and key
 	saves    int
 	sittings map[string]Sitting

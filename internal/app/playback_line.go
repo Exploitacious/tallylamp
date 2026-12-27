@@ -227,7 +227,7 @@ func (w watchers) names() string {
 
 // kids is what every child goes by in the house log. It settles arguments between grown-ups;
 // it is no record of what a child does.
-const kids = "Kids"
+const kids = "Children"
 
 func inLog(v model.Viewer) string {
 	if v.Adult || v.External {
@@ -248,7 +248,7 @@ func entry(use model.LineUse, on watchers) store.LineEntry {
 	switch use.Use {
 	case model.UseFetch:
 		e.Who = "Tallylamp"
-		e.Why = "Fetched for later"
+		e.Why = "Saved for later"
 	case model.UseRecording:
 		e.Who = "Recording"
 	}
@@ -276,7 +276,7 @@ func whyEnded(st model.LineStatus) string {
 	case time.Since(e.At) > 10*time.Second:
 		return "" // it was let go, not taken
 	case e.To != nil:
-		return e.To.Client + " asked for the line"
+		return e.To.Client + " started streaming"
 	case e.For.Priority == model.PriPerson && e.For.Who.Private:
 		return inLog(e.By) + " switched to something private"
 	case e.For.Priority == model.PriPerson && e.For.Title != "":

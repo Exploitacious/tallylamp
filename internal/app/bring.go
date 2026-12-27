@@ -482,9 +482,9 @@ func (a *App) matchBrought(w http.ResponseWriter, r *http.Request, _ api.Who) er
 	}
 	switch {
 	case n == 0:
-		return bad("There is no channel in that. Paste names or numbers, one a line, an M3U playlist, or JSON.")
+		return bad("No channels found. Paste one name or number per line, an M3U playlist or JSON.")
 	case n > mostBrought:
-		return bad("That is more than 5,000 channels. Bring only what you want to keep.")
+		return bad("That's more than 5,000 channels. Import only the ones you want to keep.")
 	}
 	s := a.Catalog.Current()
 	m := a.newMatcher(s, t, func(i int) api.Card {
@@ -519,7 +519,7 @@ func (a *App) bring(w http.ResponseWriter, r *http.Request, who api.Who) error {
 	}
 	in.Profile = cmp.Or(in.Profile, who.Profile.ID)
 	if _, err := a.cfg.Store.Profile(r.Context(), in.Profile); err != nil {
-		return isGone("That person")
+		return isGone("That profile")
 	}
 	n := len(in.Favorites) + len(in.Hidden)
 	b := store.Brought{Favorites: a.items(in.Favorites), Hidden: a.items(in.Hidden)}
@@ -529,18 +529,18 @@ func (a *App) bring(w http.ResponseWriter, r *http.Request, who api.Who) error {
 			return err
 		}
 		if name == "" {
-			return bad("Give the list a name.")
+			return bad("Enter a list name.")
 		}
 		n += len(l.Keys)
 		b.Lists = append(b.Lists, store.List{Name: name, Items: a.items(l.Keys)})
 		in.Favorites = append(in.Favorites, l.Keys...)
 	}
 	if n == 0 || n > mostBrought {
-		return bad("Choose what to bring, 5,000 channels at most.")
+		return bad("Choose up to 5,000 channels to import.")
 	}
 	for _, k := range slices.Concat(in.Favorites, in.Hidden) {
 		if !strings.HasPrefix(k, "c:") && !(strings.HasPrefix(k, "group:") && slices.Contains(in.Hidden, k)) || len(k) > 300 {
-			return bad("Only channels and groups can be brought along.")
+			return bad("Only channels and groups can be imported.")
 		}
 	}
 	if err := a.cfg.Store.Bring(r.Context(), in.Profile, b); err != nil {

@@ -145,7 +145,7 @@ func TestAnEpisodeUnderAnotherNumber(t *testing.T) {
 		sam.do(http.MethodGet, "/api/line", nil, &l, http.StatusOK)
 		return l.Use == model.UseFetch
 	})
-	if l.Card == nil || l.Card.Title != show.Name || l.Fetch == nil || l.Fetch.Card.Title != show.Name || !strings.HasPrefix(l.Say, "Bringing in "+show.Name) {
+	if l.Card == nil || l.Card.Title != show.Name || l.Fetch == nil || l.Fetch.Card.Title != show.Name || !strings.HasPrefix(l.Say, "Saving "+show.Name+" to server") {
 		t.Errorf("the lamp says %q about %+v", l.Say, l.Card)
 	}
 	h.noTwo()

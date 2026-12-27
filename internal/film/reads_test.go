@@ -85,7 +85,7 @@ func TestTheFileGoesOnlyToAReaderThatTakesIt(t *testing.T) {
 				}
 			}
 			return entry
-		}, mode: AsHLS, path: "sound converted"},
+		}, mode: AsHLS, path: "audio converted"},
 
 		// Matroska in the wrapping of Windows: the reader knows DIVX, H263 and WVC1 there.
 		{name: "Xvid", file: old, track: 1, change: vfw("XVID"), mode: AsHLS, path: "converted"},

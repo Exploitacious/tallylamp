@@ -27,7 +27,7 @@
     },
     {
       "id": "record-series",
-      "label": "Record every episode",
+      "label": "Record series",
       "target": {
         "key": "c:us:harbor-news",
         "start": 1931122800,

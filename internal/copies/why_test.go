@@ -12,8 +12,8 @@ import (
 // claims are what the reasons say, and when that is true of the first copy of a list; next is the one
 // after it.
 var claims = map[string]func(first, next *Choice, all []Choice, w Wish, s Screen) bool{
-	"Only version available.":                func(_, _ *Choice, all []Choice, _ Wish, _ Screen) bool { return len(all) == 1 },
-	"You selected this version.":                func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return first.Source == "picked" },
+	"Only version available.":       func(_, _ *Choice, all []Choice, _ Wish, _ Screen) bool { return len(all) == 1 },
+	"You selected this version.":    func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return first.Source == "picked" },
 	"Matches a preferred language.": func(first, _ *Choice, _ []Choice, w Wish, _ Screen) bool { return speaks(first, w) },
 	"Matches your first preferred language.": func(first, next *Choice, _ []Choice, w Wish, _ Screen) bool {
 		return speaks(first, w) && speaks(next, w) && first.Lang != next.Lang
@@ -48,7 +48,7 @@ var claims = map[string]func(first, next *Choice, all []Choice, w Wish, s Screen
 	"Your device supports this version's HDR format.": func(first, _ *Choice, _ []Choice, _ Wish, s Screen) bool {
 		return first.Facts.HDR() && s.HDR && !first.Way.Convert
 	},
-	"Another version would lose HDR during playback.":       func(_, next *Choice, _ []Choice, _ Wish, _ Screen) bool { return next.Facts.HDR() && next.Way.Convert },
+	"Another version would lose HDR during playback.": func(_, next *Choice, _ []Choice, _ Wish, _ Screen) bool { return next.Facts.HDR() && next.Way.Convert },
 	"Your screen can't show the other version's HDR.": func(_, next *Choice, _ []Choice, _ Wish, s Screen) bool { return next.Facts.HDR() && !s.HDR },
 	"This version is made for screens without HDR, like yours.": func(first, _ *Choice, _ []Choice, _ Wish, s Screen) bool {
 		return first.Facts.Range == model.RangeSDR && !s.HDR
@@ -61,8 +61,8 @@ var claims = map[string]func(first, next *Choice, all []Choice, w Wish, s Screen
 		return slices.ContainsFunc(first.Facts.Text, func(t model.Words) bool { return t.Lang == w.Text && t.Pictures })
 	},
 	"The provider lists multiple subtitle languages.": func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return slices.Contains(first.Tags, TagSubs) },
-	"Your preferred subtitles may be available.":   func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return !first.Facts.Whole() },
-	"Already saved on the server.":           func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return first.InHouse },
+	"Your preferred subtitles may be available.":      func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return !first.Facts.Whole() },
+	"Already saved on the server.":                    func(first, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return first.InHouse },
 	"The provider sends this version fast enough.": func(first, next *Choice, _ []Choice, _ Wish, _ Screen) bool {
 		return first.Facts.Kbps > 0 && !first.Slow && next.Slow
 	},
@@ -71,7 +71,7 @@ var claims = map[string]func(first, next *Choice, all []Choice, w Wish, s Screen
 		return !first.Way.Convert && first.Way.Path != "audio converted"
 	},
 	"Another version requires audio conversion.": func(_, next *Choice, _ []Choice, _ Wish, _ Screen) bool { return next.Way.Path == "audio converted" },
-	"Best match based on available information.":   func(_, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return true }, // it is an order
+	"Best match based on available information.": func(_, _ *Choice, _ []Choice, _ Wish, _ Screen) bool { return true }, // it is an order
 	"This version looks sharper on this device.": func(first, next *Choice, _ []Choice, _ Wish, s Screen) bool {
 		return Picture(first.Facts) > Unknown && Picture(next.Facts) > Unknown && shown(first.Copy, first.Way, s) > shown(next.Copy, next.Way, s)
 	},

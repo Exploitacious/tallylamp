@@ -449,7 +449,7 @@ func (s *Server) route(rule Rule) http.HandlerFunc {
 			}
 			h := s.handlers[rule.Pattern]
 			if h == nil {
-				return fail(http.StatusNotImplemented, "not_built", "This build of Tallylamp can't do that yet.")
+				return fail(http.StatusNotImplemented, "not_built", "This version of Tallylamp can't do that yet.")
 			}
 			return h(w, r, who)
 		}()
@@ -508,8 +508,8 @@ func (s *Server) setCookie(w http.ResponseWriter, client auth.Client, token stri
 }
 
 var (
-	errNeedProfile = fail(http.StatusForbidden, "profile_needed", "Pick who's watching first.")
-	errNeedAdult   = fail(http.StatusForbidden, "adult_needed", "Ask a grown-up: switch to an adult profile to do this.")
+	errNeedProfile = fail(http.StatusForbidden, "profile_needed", "Choose who's watching first.")
+	errNeedAdult   = fail(http.StatusForbidden, "adult_needed", "Switch to an adult profile to do this.")
 )
 
 // permit applies a route's level.

@@ -22,9 +22,9 @@ import (
 
 // What it says in Settings when it cannot.
 const (
-	earMissing = "This server has nothing to listen with, so a movie whose file names no language stays unsorted."
-	earCannot  = "This server's processor is too old to listen with, so a movie whose file names no language stays unsorted."
-	earFailed  = "Listening failed and is off until the server starts again."
+	earMissing = "Audio language detection is unavailable on this server. Movies without a language tag may be missing from filtered lists."
+	earCannot  = "This server's processor doesn't support audio language detection. Movies without a language tag may be missing from filtered lists."
+	earFailed  = "Audio language detection failed. It will try again when the server restarts."
 )
 
 // listenLine is how long a listen may hold the line at most.

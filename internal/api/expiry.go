@@ -77,7 +77,7 @@ func (s *Server) warnExpiry(ctx context.Context) error {
 		if !l.Adult || t.Screens[l.Screen] {
 			continue
 		}
-		s.hub.ToScreen(l.Screen, "notice", Notice{Say: "The TV subscription ends " + when + ", on " + on + ".", Kind: "warn"})
+		s.hub.ToScreen(l.Screen, "notice", Notice{Say: "Your provider subscription ends " + when + ", on " + on + ".", Kind: "warn"})
 		if t.Screens == nil {
 			t.Screens = map[string]bool{}
 		}
@@ -89,7 +89,7 @@ func (s *Server) warnExpiry(ctx context.Context) error {
 			return err
 		}
 		for _, p := range people {
-			if p.Kind == store.Adult && s.parts.Push.ToProfile(ctx, p.ID, push.Note{Title: "TV subscription", Body: "Ends " + when + ", on " + on,
+			if p.Kind == store.Adult && s.parts.Push.ToProfile(ctx, p.ID, push.Note{Title: "Provider subscription", Body: "Ends " + when + ", on " + on,
 				Path: "settings/connection", Tag: "expiry", Until: ends}) > 0 {
 				t.Pushed, news = true, true
 			}

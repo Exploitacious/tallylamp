@@ -144,7 +144,7 @@ func (v *view) ordered(ctx context.Context, scope string, list []int32, by strin
 	}
 	all, known := v.s.Order(by)
 	if !known && by != sortWatched && by != store.ByHand {
-		return nil, bad("The guide has no such order.")
+		return nil, bad("Unknown sort order.")
 	}
 	switch {
 	case ownOrder(scope):
@@ -392,7 +392,7 @@ func (v *view) listed(ctx context.Context, q GuideAsk) (list []int32, held int, 
 	case !ownOrder(q.Scope) && (q.Favs == "first" || q.Favs == "" && v.p.prefs.FavsFirst):
 		list = v.favsFirst(list, false)
 	case q.Favs != "" && q.Favs != "first" && q.Favs != "mixed":
-		return nil, 0, bad("Favorites come first, mixed with the others, or alone.")
+		return nil, 0, bad("Choose favorites first, mixed or only.")
 	}
 	if q.Bare {
 		list = slices.DeleteFunc(slices.Clone(list), func(i int32) bool { return v.s.EPG(int(i)) != "" || v.s.Live.Channels[i].Type == model.SlotChan })
@@ -474,7 +474,7 @@ func (b *Browse) Guide(ctx context.Context, who model.Viewer, q GuideAsk) (*api.
 // the first with a number. Offset and limit mean nothing to it.
 func (b *Browse) Place(ctx context.Context, who model.Viewer, q GuideAsk, key string, number int) (*api.GuidePlace, error) {
 	if (key == "") == (number <= 0) {
-		return nil, bad("Say which channel: its key or its number.")
+		return nil, bad("Choose a channel by its key or number.")
 	}
 	v, err := b.view(ctx, who)
 	if err != nil {
@@ -518,14 +518,14 @@ func (b *Browse) Sync(ctx context.Context, who model.Viewer, q GuideAsk) (*api.G
 		q.Hours = syncHours
 	}
 	if q.Hours > guideLong {
-		return nil, tooMuch(fmt.Sprintf("A copy of the guide is for %d hours at most.", guideLong))
+		return nil, tooMuch(fmt.Sprintf("You can save up to %d hours of the guide at once.", guideLong))
 	}
 	list, _, err := v.listed(ctx, q)
 	if err != nil {
 		return nil, err
 	}
 	if most := min(syncChannels, int(syncCells/q.Hours)); len(list) > most {
-		return nil, tooMuch(fmt.Sprintf("That list has %d channels, and a copy of the guide for so many hours holds %d at most. Take a smaller list or fewer hours.", len(list), most))
+		return nil, tooMuch(fmt.Sprintf("This list has %d channels, but only %d fit with that many hours of the guide. Choose a smaller list or fewer hours.", len(list), most))
 	}
 	if q.From == 0 {
 		q.From = v.now - v.now%1800
@@ -812,7 +812,7 @@ func (v *view) actions(c *model.Channel, p model.Program) []api.Action {
 			out = append(out, api.Action{ID: "start-over", Label: "Start over", Target: whole})
 		}
 	case past && back:
-		out = append(out, api.Action{ID: "catchup", Label: "Watch from the start", Target: whole})
+		out = append(out, api.Action{ID: "catchup", Label: "Watch from beginning", Target: whole})
 	}
 	if past {
 		return out
@@ -826,7 +826,7 @@ func (v *view) actions(c *model.Channel, p model.Program) []api.Action {
 			}
 		}
 		if scheduled != nil {
-			label := "Don't record"
+			label := "Cancel recording"
 			if scheduled.State == "recording" {
 				label = "Stop recording"
 			}
@@ -835,14 +835,14 @@ func (v *view) actions(c *model.Channel, p model.Program) []api.Action {
 			out = append(out, api.Action{ID: "record", Label: "Record", Target: whole})
 		}
 		if !series {
-			out = append(out, api.Action{ID: "record-series", Label: "Record every episode", Target: whole})
+			out = append(out, api.Action{ID: "record-series", Label: "Record series", Target: whole})
 		}
 	}
 	if p.Start > v.now {
 		key := c.Key + "@" + strconv.FormatInt(p.Start, 10)
 		reminded := slices.ContainsFunc(v.p.reminders, func(r store.Reminder) bool { return r.Key == key || r.Channel == c.Key && r.Start == p.Start })
 		if reminded {
-			out = append(out, api.Action{ID: "cancel-remind", Label: "Don't remind me", Target: &api.Target{Key: key}})
+			out = append(out, api.Action{ID: "cancel-remind", Label: "Cancel reminder", Target: &api.Target{Key: key}})
 		} else {
 			out = append(out, api.Action{ID: "remind", Label: "Remind me", Target: whole})
 		}
@@ -905,7 +905,7 @@ func (b *Browse) Tune(ctx context.Context, who model.Viewer, digits string) ([]a
 	}
 	n, err := strconv.Atoi(digits)
 	if err != nil || n <= 0 || len(digits) > 5 {
-		return nil, bad("Type a channel number.")
+		return nil, bad("Enter a channel number.")
 	}
 	var found []int32
 	add := func(i int32) {

@@ -1,6 +1,6 @@
 package api
 
-// Taking the household's choices out as a file, and putting them back.
+// Taking the household's choices out as a backup file, and putting them back.
 
 import (
 	"bytes"
@@ -51,13 +51,13 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, who Who) err
 	var tooBig *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooBig):
-		return fail(http.StatusRequestEntityTooLarge, "too_big", "That file is too large to be a Tallylamp export. Nothing was changed.")
+		return fail(http.StatusRequestEntityTooLarge, "too_big", "This file is too large to be a Tallylamp backup. Nothing changed.")
 	case errors.Is(err, store.ErrImportPIN):
-		return fail(http.StatusConflict, "locks_need_pin", "That file would leave something locked without a grown-up's PIN. Take the locks off first or choose another file. Nothing was changed.")
+		return fail(http.StatusConflict, "locks_need_pin", "This file would leave PIN protection on without an adult PIN. Turn off PIN protection first or choose another file. Nothing changed.")
 	case errors.Is(err, store.ErrNotExport):
 		s.log.Info("import refused", "err", err)
 		return fail(http.StatusUnprocessableEntity, "not_an_export",
-			"That isn't an export this Tallylamp can read, or there is no adult in it. Nothing was changed.")
+			"This isn't a Tallylamp backup this version can read, or it has no adult profile. Nothing changed.")
 	case err != nil:
 		return err
 	}

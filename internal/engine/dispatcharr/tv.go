@@ -30,11 +30,11 @@ func (e *Engine) TVReady(ctx context.Context, user string) (problem string, err 
 			continue
 		}
 		if found = true; u.Limit != 1 {
-			return "Set the Stream Limit of the TV's user to 1 in Dispatcharr.", nil
+			return "Set the Stream Limit of the TV app's user to 1 in Dispatcharr.", nil
 		}
 	}
 	if !found {
-		return "Dispatcharr has no user with the TV's user name.", nil
+		return "Dispatcharr has no user with the TV app's username.", nil
 	}
 	var settings []struct {
 		Key   flex.String `json:"key"`

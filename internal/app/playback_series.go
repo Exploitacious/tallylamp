@@ -100,7 +100,7 @@ func (p *Playback) channelCard(me model.Viewer, channel string) api.Card {
 		}
 		return c
 	}
-	return api.Card{Key: channel, Kind: "channel", Title: "A channel that is gone"}
+	return api.Card{Key: channel, Kind: "channel", Title: "Unavailable channel"}
 }
 
 // clock24 is how this person reads a clock. Without an answer it is the way most people here do.

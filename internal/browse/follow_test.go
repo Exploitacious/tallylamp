@@ -113,7 +113,7 @@ func TestWhatSomebodyCannotFollowLeavesTheLists(t *testing.T) {
 		}
 	}
 	w.prefer(w.sam, func(p *api.Prefs) { p.Follow = "read" })
-	for key, want := range map[string]string{ferry: "Korean. No English sound or subtitles in it", quay: "Turkish with English subtitles", orchard: ""} {
+	for key, want := range map[string]string{ferry: "Korean. No English audio or subtitles", quay: "Turkish with English subtitles", orchard: ""} {
 		p, err := w.b.Title(ctx, w.sam, key, copies.Ask{})
 		w.ok(err)
 		if p.Speech != want {

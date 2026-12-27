@@ -3,7 +3,7 @@
 //	tallylamp [flags]              serve
 //	tallylamp [flags] export       write what people saved to standard output
 //	tallylamp [flags] import FILE  replace it from an export
-//	tallylamp [flags] password     read a new house password from standard input
+//	tallylamp [flags] password     read a new household password from standard input
 package main
 
 import (
@@ -72,7 +72,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) (err erro
 		return st.Import(ctx, f)
 	case rest[0] == "password" && len(rest) == 1:
 		if cfg.Password != "" {
-			return errors.New("The house password is set in TALLYLAMP_PASSWORD, which wins at every start. Change it there, and start Tallylamp again.")
+			return errors.New("The household password is set in TALLYLAMP_PASSWORD, which applies at every start. Change it there and restart Tallylamp.")
 		}
 		return setPassword(ctx, st, os.Stdin, stderr)
 	case rest[0] == "password":

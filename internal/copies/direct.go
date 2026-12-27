@@ -132,7 +132,7 @@ func (d *Decision) repackaging(f File, ask Ask) {
 	c := ask.Caps
 	why := ""
 	if lacksDV(f, c) {
-		why = "This screen doesn't support Dolby Vision, so the movie is repackaged without it. "
+		why = "Your screen doesn't support Dolby Vision, so the movie is repackaged without it. "
 	} else if l := lost(f, ask); l != "" {
 		why = l + ", so it is repackaged. "
 	}

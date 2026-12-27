@@ -76,11 +76,11 @@ func (b *Browse) Wall(ctx context.Context, who model.Viewer, q WallAsk) (*api.Br
 	case "title":
 		f.Sort = catalog.ByName
 	default:
-		return nil, bad("Sort by new, rating, year or title.")
+		return nil, bad("Choose New, Rating, Year or Title.")
 	}
 	if q.Decade != "" {
 		if f.Decade, err = strconv.Atoi(strings.TrimSuffix(q.Decade, "s")); err != nil {
-			return nil, bad("A decade is a year such as 1990.")
+			return nil, bad("Choose a decade, such as 1990.")
 		}
 	}
 	switch q.Lang {
