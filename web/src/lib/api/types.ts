@@ -66,6 +66,11 @@ export interface Boot {
   recent?: Card[];
   away: boolean; // this browser reaches us from outside the house network
   now: number /* int64 */;
+  /**
+   * Zone is the household's time zone, "America/New_York": the hours and days of a recording rule are in it. A screen in
+   * another one needs it to say them on its own clock.
+   */
+  zone?: string;
   demo?: boolean;
   /**
    * The TV app's side of the contract, told to everybody, also before signing in: a build that
@@ -1222,6 +1227,14 @@ export interface Recording {
    * Had: it was there before this was asked, so there is nothing of it to undo.
    */
   had?: boolean;
+  /**
+   * ClashTimed, PlanTimed, NoteTimed and SayTimed are Clash, Plan, Note and Say with each time of day left as the moment
+   * ("Times in sentences", docs/API.md). Left out where the sentence names no time.
+   */
+  clashTimed?: string;
+  planTimed?: string;
+  noteTimed?: string;
+  sayTimed?: string;
 }
 /**
  * KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1292,6 +1305,10 @@ export interface SeriesShowing {
   code?: string;
   why?: string; // why it is left out: "A repeat from December 7"
   note?: string; // when it is recorded although the guide does not list it
+  /**
+   * WhyTimed is Why with its times of day as moments, when it names one.
+   */
+  whyTimed?: string;
 }
 /**
  * SeriesTry is what a rule would do.
@@ -1302,6 +1319,10 @@ export interface SeriesTry {
   coming: SeriesShowing[];
   leftOut: SeriesShowing[];
   wait?: string; // when nothing is coming: "Nothing on the schedule yet. The guide reaches Saturday."
+  /**
+   * WaitTimed is Wait with its time of day as the moment, when it names one.
+   */
+  waitTimed?: string;
   archive?: boolean; // what the line has no room for can be fetched later
   exists?: number /* int64 */; // the series that records this show already
 }
@@ -1354,6 +1375,11 @@ export interface Series {
    * why, in sentences to show after Say.
    */
   warn?: string;
+  /**
+   * WarnTimed and WaitTimed are Warn and Wait with each time of day, and the day it falls on, as the moment.
+   */
+  warnTimed?: string;
+  waitTimed?: string;
 }
 export interface RecordRequest {
   channel: string;
@@ -1734,6 +1760,10 @@ export interface BeatReply {
 export interface Conflict {
   id: string; // names the exact holder this answer is about
   title: string; // "The living room TV is watching ESPN"
+  /**
+   * TitleTimed is Title with its time of day as the moment, when it names one: "Recording Jeopardy until <moment>".
+   */
+  titleTimed?: string;
   body: string;
   holder: Line;
   options: ConflictOption[];
@@ -1831,6 +1861,10 @@ export interface FetchLine {
 export interface Prompt {
   id: string;
   title: string;
+  /**
+   * TitleTimed is Title with its time of day as the moment, when it names one.
+   */
+  titleTimed?: string;
   body?: string;
   options: PromptOption[];
   deadline: number /* int64 */;
@@ -1839,6 +1873,10 @@ export interface Prompt {
 export interface PromptOption {
   id: string;
   label: string;
+  /**
+   * LabelTimed is Label with its time of day as the moment, when it names one.
+   */
+  labelTimed?: string;
   note?: string; // what it costs: "Stops the TV"
   play?: Target; // the app plays this when the option is chosen, or is the default at the deadline
 }

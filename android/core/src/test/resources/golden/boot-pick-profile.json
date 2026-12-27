@@ -75,5 +75,6 @@
     "this": true,
     "trust": "shared"
   },
-  "state": "pick-profile"
+  "state": "pick-profile",
+  "zone": "America/New_York"
 }

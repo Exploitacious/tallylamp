@@ -478,6 +478,13 @@ func Minutes(d time.Duration) string {
 	return fmt.Sprint(n, " minutes")
 }
 
+// Mark stands around a moment that a sentence leaves in place of a time of day, for an app that writes it on its own clock
+// (docs/API.md, "Times in sentences"). No name holds it.
+const Mark = "\x1f"
+
+// Stamp is a moment as such a sentence holds it.
+func Stamp(at time.Time) string { return Mark + strconv.FormatInt(at.Unix(), 10) + Mark }
+
 // Clock is a time of day as the person has it, "7:00 PM" or "19:00". Without the PM a time that
 // is written into a sentence cannot be told from the morning one.
 func Clock(t time.Time, h24 bool) string {

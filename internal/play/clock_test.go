@@ -21,13 +21,31 @@ func TestARecordingIsAskedByEachPersonsClock(t *testing.T) {
 		synctest.Wait()
 		for screen, at := range map[string]string{sam.Screen: "7:00 PM", ada.Screen: "19:00"} {
 			want := "Jeopardy records at " + at + ", but the living room TV is streaming."
-			if q := h.open(screen); q == nil || q.Title != want {
+			q := h.open(screen)
+			if q == nil || q.Title != want {
 				t.Errorf("%s reads %+v, want %q", screen, q, want)
+				continue
+			}
+			// And the moment beside it, for a screen in another time zone.
+			if moment := "Jeopardy records at " + Stamp(start) + ", but the living room TV is streaming."; q.TitleTimed != moment {
+				t.Errorf("%s reads the moment as %q, want %q", screen, q.TitleTimed, moment)
 			}
 		}
 		if err := h.p.Answer(ada, h.open(ada.Screen).ID, "skip"); err != nil {
 			t.Fatal(err)
 		}
 		<-out
+	})
+}
+
+// Whoever finds the provider connection taken by a recording is told until when, also by the moment.
+func TestARecordingInTheWaySaysItsEndByTheMomentToo(t *testing.T) {
+	half := time.Date(2000, 1, 1, 7, 32, 0, 0, time.UTC)
+	withTVs(t, func(h *home) {
+		defer h.record(abc, "Jeopardy", half)()
+		c := h.sheet(tv, cnn, unasked)
+		if c == nil || c.TitleTimed != "Recording Jeopardy until "+Stamp(half) {
+			t.Errorf("sheet %+v", c)
+		}
 	})
 }

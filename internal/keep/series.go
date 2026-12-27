@@ -198,7 +198,7 @@ func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q a
 func (k *Keeper) madeSeries(who model.Viewer, id int64, h24 bool) (api.Series, error) {
 	s, err := k.OneSeries(who, id, h24)
 	if err == nil {
-		s.Warn = k.overlaps(who, s.Coming)
+		s.Warn, s.WarnTimed = k.overlaps(s.Coming)
 	}
 	return s, err
 }
@@ -811,7 +811,7 @@ func (k *Keeper) OneSeries(who model.Viewer, id int64, h24 bool) (api.Series, er
 	ps := k.d.Guide.Listings(r.Channel, now.Add(-guideBehind), now.Add(guideAhead))
 	_, s.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now, h24, z)
 	if len(s.Coming) == 0 {
-		s.Wait = r.waits(ps, name, now, z, h24)
+		s.Wait, s.WaitTimed = r.waits(ps, name, now, z, h24)
 	}
 	return s, nil
 }
@@ -830,7 +830,7 @@ func (k *Keeper) TrySeries(who model.Viewer, q api.SeriesRule, h24 bool) (api.Se
 	ps := k.d.Guide.Listings(r.Channel, now.Add(-guideBehind), now.Add(guideAhead))
 	out.Coming, out.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now, h24, z)
 	if len(out.Coming) == 0 {
-		out.Wait = r.waits(ps, ch.Name, now, z, h24)
+		out.Wait, out.WaitTimed = r.waits(ps, ch.Name, now, z, h24)
 	}
 	return out, nil
 }
@@ -839,6 +839,9 @@ func wirePicks(picks []pick, now time.Time, h24 bool, z *time.Location) (wanted,
 	wanted, out = []api.SeriesShowing{}, []api.SeriesShowing{}
 	for _, x := range picks {
 		s := api.SeriesShowing{Start: x.p.Start, Stop: x.p.Stop, Title: x.p.Title, Sub: x.p.Sub, Code: x.p.Code, Why: written(x.why, h24, z)}
+		if strings.Contains(x.why, mark) {
+			s.WhyTimed = x.why
+		}
 		switch {
 		case x.why == "":
 			if x.clock {
@@ -852,11 +855,12 @@ func wirePicks(picks []pick, now time.Time, h24 bool, z *time.Location) (wanted,
 	return wanted, out
 }
 
-// waits says why nothing is on the schedule: "No upcoming recordings. The guide goes up to Saturday."
-func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.Location, h24 bool) string {
+// waits says why nothing is on the schedule: "No upcoming recordings. The guide goes up to Saturday." timed is that with
+// the moment, where it names a time of day.
+func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.Location, h24 bool) (say, timed string) {
 	const nothing = "No upcoming recordings. "
 	if r.Span > 0 {
-		return nothing + "This week's recordings were removed." // the guide has no say in it
+		return nothing + "This week's recordings were removed.", "" // the guide has no say in it
 	}
 	reach := now
 	for _, p := range ps {
@@ -867,22 +871,26 @@ func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.
 		if r.At != anytime {
 			say += " It records by time."
 		}
-		return say
+		return say, ""
 	}
-	return nothing + "The guide goes up to " + until(reach, now, z, h24) + "."
+	word, clocked := until(reach, now, z, h24)
+	if clocked {
+		timed = nothing + "The guide goes up to " + play.Stamp(reach) + "."
+	}
+	return nothing + "The guide goes up to " + word + ".", timed
 }
 
-// until is a moment ahead as people name it: "11 PM tonight", "tomorrow", "Saturday", "January 4".
-func until(t, now time.Time, z *time.Location, h24 bool) string {
+// until is a moment ahead as people name it: "11 PM tonight", "tomorrow", "Saturday", "January 4". clocked: it names the time.
+func until(t, now time.Time, z *time.Location, h24 bool) (word string, clocked bool) {
 	switch days := int(evening(t, z).Sub(evening(now, z)) / (24 * time.Hour)); {
 	case days == 0 && minute(t, z) < 17*60:
-		return oclock(t.In(z), h24) + " today"
+		return oclock(t.In(z), h24) + " today", true
 	case days == 0:
-		return oclock(t.In(z), h24) + " tonight"
+		return oclock(t.In(z), h24) + " tonight", true
 	case days == 1:
-		return "tomorrow"
+		return "tomorrow", false
 	case days < 7:
-		return evening(t, z).Format("Monday")
+		return evening(t, z).Format("Monday"), false
 	}
-	return evening(t, z).Format("January 2")
+	return evening(t, z).Format("January 2"), false
 }

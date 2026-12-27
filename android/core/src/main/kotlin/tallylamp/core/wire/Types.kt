@@ -59,6 +59,11 @@ data class Boot(
     /** this browser reaches us from outside the house network */
     val away: Boolean,
     val now: Long,
+    /**
+     * Zone is the household's time zone, "America/New_York": the hours and days of a recording rule are in it. A screen in
+     * another one needs it to say them on its own clock.
+     */
+    val zone: String = "",
     val demo: Boolean = false,
     /**
      * The TV app's side of the contract, told to everybody, also before signing in: a build that
@@ -1516,6 +1521,14 @@ data class Recording(
     val warn: Boolean = false,
     /** Had: it was there before this was asked, so there is nothing of it to undo. */
     val had: Boolean = false,
+    /**
+     * ClashTimed, PlanTimed, NoteTimed and SayTimed are Clash, Plan, Note and Say with each time of day left as the moment
+     * ("Times in sentences", docs/API.md). Left out where the sentence names no time.
+     */
+    val clashTimed: String = "",
+    val planTimed: String = "",
+    val noteTimed: String = "",
+    val sayTimed: String = "",
 )
 
 /** KeepRequest is PUT /api/recordings/{id}/keep (adults). */
@@ -1589,6 +1602,8 @@ data class SeriesShowing(
     val why: String = "",
     /** when it is recorded although the guide does not list it */
     val note: String = "",
+    /** WhyTimed is Why with its times of day as moments, when it names one. */
+    val whyTimed: String = "",
 )
 
 /** SeriesTry is what a rule would do. */
@@ -1602,6 +1617,8 @@ data class SeriesTry(
     @EncodeDefault val leftOut: List<SeriesShowing> = emptyList(),
     /** when nothing is coming: "Nothing on the schedule yet. The guide reaches Saturday." */
     val wait: String = "",
+    /** WaitTimed is Wait with its time of day as the moment, when it names one. */
+    val waitTimed: String = "",
     /** what the line has no room for can be fetched later */
     val archive: Boolean = false,
     /** the series that records this show already */
@@ -1671,6 +1688,9 @@ data class Series(
      * why, in sentences to show after Say.
      */
     val warn: String = "",
+    /** WarnTimed and WaitTimed are Warn and Wait with each time of day, and the day it falls on, as the moment. */
+    val warnTimed: String = "",
+    val waitTimed: String = "",
 )
 
 @Serializable
@@ -2126,6 +2146,8 @@ data class Conflict(
     val id: String,
     /** "The living room TV is watching ESPN" */
     val title: String,
+    /** TitleTimed is Title with its time of day as the moment, when it names one: "Recording Jeopardy until <moment>". */
+    val titleTimed: String = "",
     val body: String,
     val holder: Line,
     @EncodeDefault val options: List<ConflictOption> = emptyList(),
@@ -2238,6 +2260,8 @@ data class FetchLine(
 data class Prompt(
     val id: String,
     val title: String,
+    /** TitleTimed is Title with its time of day as the moment, when it names one. */
+    val titleTimed: String = "",
     val body: String = "",
     @EncodeDefault val options: List<PromptOption> = emptyList(),
     val deadline: Long,
@@ -2249,6 +2273,8 @@ data class Prompt(
 data class PromptOption(
     val id: String,
     val label: String,
+    /** LabelTimed is Label with its time of day as the moment, when it names one. */
+    val labelTimed: String = "",
     /** what it costs: "Stops the TV" */
     val note: String = "",
     /** the app plays this when the option is chosen, or is the default at the deadline */

@@ -74,6 +74,9 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 	if s.parts.Catalog != nil {
 		b.Catalog = s.parts.Catalog.Status()
 	}
+	if s.parts.Zone != nil {
+		b.Zone = s.parts.Zone()
+	}
 	if s.parts.Features != nil {
 		b.Features = s.parts.Features()
 		if !who.Adult() {

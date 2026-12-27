@@ -60,7 +60,10 @@ type Boot struct {
 	Recent []Card `json:"recent,omitempty"`
 	Away   bool   `json:"away"` // this browser reaches us from outside the house network
 	Now    int64  `json:"now"`
-	Demo   bool   `json:"demo,omitempty"`
+	// Zone is the household's time zone, "America/New_York": the hours and days of a recording rule are in it. A screen in
+	// another one needs it to say them on its own clock.
+	Zone string `json:"zone,omitempty"`
+	Demo bool   `json:"demo,omitempty"`
 	// The TV app's side of the contract, told to everybody, also before signing in: a build that
 	// is too old has to update before it can.
 	API       int       `json:"api"`           // APILevel
@@ -1083,6 +1086,12 @@ type Recording struct {
 	Warn bool   `json:"warn,omitempty"`
 	// Had: it was there before this was asked, so there is nothing of it to undo.
 	Had bool `json:"had,omitempty"`
+	// ClashTimed, PlanTimed, NoteTimed and SayTimed are Clash, Plan, Note and Say with each time of day left as the moment
+	// ("Times in sentences", docs/API.md). Left out where the sentence names no time.
+	ClashTimed string `json:"clashTimed,omitempty"`
+	PlanTimed  string `json:"planTimed,omitempty"`
+	NoteTimed  string `json:"noteTimed,omitempty"`
+	SayTimed   string `json:"sayTimed,omitempty"`
 }
 
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1135,6 +1144,8 @@ type SeriesShowing struct {
 	Code  string `json:"code,omitempty"`
 	Why   string `json:"why,omitempty"`  // why it is left out: "A repeat from December 7"
 	Note  string `json:"note,omitempty"` // when it is recorded although the guide does not list it
+	// WhyTimed is Why with its times of day as moments, when it names one.
+	WhyTimed string `json:"whyTimed,omitempty"`
 }
 
 // SeriesTry is what a rule would do.
@@ -1143,9 +1154,11 @@ type SeriesTry struct {
 	Say     string          `json:"say"`  // the rule in a sentence
 	Coming  []SeriesShowing `json:"coming"`
 	LeftOut []SeriesShowing `json:"leftOut"`
-	Wait    string          `json:"wait,omitempty"`    // when nothing is coming: "Nothing on the schedule yet. The guide reaches Saturday."
-	Archive bool            `json:"archive,omitempty"` // what the line has no room for can be fetched later
-	Exists  int64           `json:"exists,omitempty"`  // the series that records this show already
+	Wait    string          `json:"wait,omitempty"` // when nothing is coming: "Nothing on the schedule yet. The guide reaches Saturday."
+	// WaitTimed is Wait with its time of day as the moment, when it names one.
+	WaitTimed string `json:"waitTimed,omitempty"`
+	Archive   bool   `json:"archive,omitempty"` // what the line has no room for can be fetched later
+	Exists    int64  `json:"exists,omitempty"`  // the series that records this show already
 }
 
 // SeriesRecord is POST /api/series/{id}/record (adults): a showing that the series leaves out is recorded all the same.
@@ -1191,6 +1204,9 @@ type Series struct {
 	// Warn is in the answer to POST and PUT /api/series when something of what the rule will record has no room: which, and
 	// why, in sentences to show after Say.
 	Warn string `json:"warn,omitempty"`
+	// WarnTimed and WaitTimed are Warn and Wait with each time of day, and the day it falls on, as the moment.
+	WarnTimed string `json:"warnTimed,omitempty"`
+	WaitTimed string `json:"waitTimed,omitempty"`
 }
 
 type RecordRequest struct {
@@ -1498,12 +1514,14 @@ type BeatReply struct {
 
 // Conflict is 409 from POST /api/play. The words are final: the app shows them as they are.
 type Conflict struct {
-	ID      string           `json:"id"`    // names the exact holder this answer is about
-	Title   string           `json:"title"` // "The living room TV is watching ESPN"
-	Body    string           `json:"body"`
-	Holder  Line             `json:"holder"`
-	Options []ConflictOption `json:"options"`
-	Free    []Card           `json:"free,omitempty"` // playable right now without the line
+	ID    string `json:"id"`    // names the exact holder this answer is about
+	Title string `json:"title"` // "The living room TV is watching ESPN"
+	// TitleTimed is Title with its time of day as the moment, when it names one: "Recording Jeopardy until <moment>".
+	TitleTimed string           `json:"titleTimed,omitempty"`
+	Body       string           `json:"body"`
+	Holder     Line             `json:"holder"`
+	Options    []ConflictOption `json:"options"`
+	Free       []Card           `json:"free,omitempty"` // playable right now without the line
 }
 
 type ConflictOption struct {
@@ -1582,19 +1600,23 @@ type FetchLine struct {
 // Prompt asks this screen something. Answer with POST /api/prompts/{id}. The same
 // id again replaces it; a deadline that has passed takes it away.
 type Prompt struct {
-	ID       string         `json:"id"`
-	Title    string         `json:"title"`
-	Body     string         `json:"body,omitempty"`
-	Options  []PromptOption `json:"options"`
-	Deadline int64          `json:"deadline"`
-	Default  string         `json:"default"` // what happens at the deadline
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// TitleTimed is Title with its time of day as the moment, when it names one.
+	TitleTimed string         `json:"titleTimed,omitempty"`
+	Body       string         `json:"body,omitempty"`
+	Options    []PromptOption `json:"options"`
+	Deadline   int64          `json:"deadline"`
+	Default    string         `json:"default"` // what happens at the deadline
 }
 
 type PromptOption struct {
-	ID    string  `json:"id"`
-	Label string  `json:"label"`
-	Note  string  `json:"note,omitempty"` // what it costs: "Stops the TV"
-	Play  *Target `json:"play,omitempty"` // the app plays this when the option is chosen, or is the default at the deadline
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	// LabelTimed is Label with its time of day as the moment, when it names one.
+	LabelTimed string  `json:"labelTimed,omitempty"`
+	Note       string  `json:"note,omitempty"` // what it costs: "Stops the TV"
+	Play       *Target `json:"play,omitempty"` // the app plays this when the option is chosen, or is the default at the deadline
 }
 
 // ---- server-sent events: GET /api/stream ----

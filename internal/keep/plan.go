@@ -224,9 +224,7 @@ func noteTaken(at time.Time, who string) string {
 func noteRest(why string) string {
 	return strings.TrimSpace(why + " The rest is saved from catch-up later.")
 }
-func noteClash(title string, at time.Time, h24 bool) string {
-	return "Overlaps " + title + " at " + play.Clock(at, h24)
-}
+func noteClash(title, at string) string { return "Overlaps " + title + " at " + at }
 
 // capital begins a sentence: "something else" may.
 func capital(s string) string {

@@ -81,6 +81,8 @@ type Parts struct {
 	Playing  PlayingView
 	Source   SourceTester
 	Features func() Features
+	// Zone is the household's time zone by name (Boot.Zone).
+	Zone func() string
 	// OnStream adds events a screen should get as it connects, such as a
 	// prompt still waiting for it.
 	OnStream func(who Who) []Message

@@ -34,9 +34,9 @@ type prompt struct {
 	about string            // the channel its title names something on
 	plain string            // and the title for a screen that may not hear of that, "" when there is no such thing
 	read  map[string]string // the title each screen has; needs Player.mu
-	// timed writes the title, and the plain one, with a time of day the way its reader reads a clock. Nil when
-	// the title names no time.
-	timed func(h24 bool) (title, plain string)
+	// timed writes the title, and the plain one, with the time of day as clock writes it: the way its reader reads a
+	// clock, or as the moment (Prompt.TitleTimed). Nil when the title names no time.
+	timed func(clock func(time.Time) string) (title, plain string)
 }
 
 // titles are the two titles as one person writes their times.
@@ -44,7 +44,8 @@ func (p *Player) titles(pr *prompt, who model.Viewer) (title, plain string) {
 	if pr.timed == nil {
 		return pr.Title, pr.plain
 	}
-	return pr.timed(p.clock24(who))
+	h24 := p.clock24(who)
+	return pr.timed(func(t time.Time) string { return Clock(t.In(p.o.Zone()), h24) })
 }
 
 // titled is a question as a viewer may read it.
@@ -52,8 +53,16 @@ func (p *Player) titled(pr *prompt, who model.Viewer) api.Prompt {
 	q := pr.Prompt
 	title, plain := p.titles(pr, who)
 	q.Title = title
-	if plain != "" && !p.may(who, pr.about) {
+	hidden := plain != "" && !p.may(who, pr.about)
+	if hidden {
 		q.Title = plain
+	}
+	if pr.timed != nil {
+		timed, timedPlain := pr.timed(Stamp)
+		q.TitleTimed = timed
+		if hidden {
+			q.TitleTimed = timedPlain
+		}
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -552,13 +561,14 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 		if p.forKids(use.Key) {
 			note = sayStopsKids(where)
 		}
-		say := func(h24 bool) (string, string) {
-			at := Clock(d.Start.In(p.o.Zone()), h24)
+		say := func(clock func(time.Time) string) (string, string) {
+			at := clock(d.Start)
 			return sayRecordingDueApp(d.Title, at, where), sayRecordingDueApp("", at, where)
 		}
-		title, plain := say(false)
+		title, plain := say(func(t time.Time) string { return Clock(t.In(p.o.Zone()), false) })
+		moment, _ := say(Stamp)
 		a := p.askAdults(ctx, &prompt{about: d.Channel, plain: plain, timed: say, Prompt: api.Prompt{
-			Title: title,
+			Title: title, TitleTimed: moment,
 			Options: []api.PromptOption{
 				{ID: "record", Label: sayRecordIt, Note: note}, {ID: "skip", Label: saySkip},
 			},
@@ -582,10 +592,15 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 			def = "switch"
 		}
 		h := p.hear(o, use)
+		say := func(clock func(time.Time) string) (string, string) {
+			at := clock(d.Start)
+			return sayRecordingDue(d.Title, at, d.On, h.channel), sayRecordingDue("", at, "", h.channel)
+		}
+		title, plain := say(func(time.Time) string { return at })
 		q := api.Prompt{
-			Title: sayRecordingDue(d.Title, at, d.On, h.channel),
+			Title: title,
 			Options: []api.PromptOption{
-				{ID: "switch", Label: saySwitchAt(d.On, at)}, {ID: "skip", Label: saySkipRec},
+				{ID: "switch", Label: saySwitchAt(d.On, at), LabelTimed: saySwitchAt(d.On, Stamp(d.Start))}, {ID: "skip", Label: saySkipRec},
 			},
 			Default: def,
 		}
@@ -597,7 +612,7 @@ func (p *Player) AskAboutRecording(ctx context.Context, d Due) (v Verdict, by []
 			}
 		}
 		p.spawn(func() {
-			answers <- p.put(ctx, &prompt{Prompt: q, screens: []string{o.Screen}, profile: o.Profile, about: d.Channel, plain: sayRecordingDue("", at, "", h.channel)}, []model.Viewer{o}, wait)
+			answers <- p.put(ctx, &prompt{Prompt: q, screens: []string{o.Screen}, profile: o.Profile, about: d.Channel, plain: plain, timed: say}, []model.Viewer{o}, wait)
 		})
 	}
 	// Everybody watching has to agree to switch; one of them can skip it.

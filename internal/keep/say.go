@@ -4,6 +4,7 @@ package keep
 // do with it as things stand. An app shows the sentence as it is, so that what decides it stays here, in one place.
 
 import (
+	"cmp"
 	"strconv"
 	"time"
 
@@ -23,14 +24,30 @@ func (k *Keeper) told(who model.Viewer, id int64, had, series bool) (api.Recordi
 	slots := plan(all, k.fromArchive(all))
 	out := k.wire(who, r, slots[id])
 	out.Had = had
-	out.Say, out.Warn = k.promise(who, r, out, slots[id])
-	if other := k.beats(who, r, all, slots); other != "" {
-		out.Say, out.Warn = out.Say+" "+other, true
-	}
-	if series {
-		out.Say += " New episodes will be recorded too."
+	out.Say, out.Warn = k.tells(who, r, out, all, slots, series)
+	if timed, _ := k.tells(who, r, withMoments(out), all, slots, series); timed != out.Say {
+		out.SayTimed = timed
 	}
 	return out, nil
+}
+
+// withMoments is the recording with its sentences as an app that writes its own times reads them.
+func withMoments(r api.Recording) api.Recording {
+	r.Clash, r.Plan, r.Note = cmp.Or(r.ClashTimed, r.Clash), cmp.Or(r.PlanTimed, r.Plan), cmp.Or(r.NoteTimed, r.Note)
+	return r
+}
+
+// tells is what is said of one that was asked for: what becomes of it, and what becomes of another because of it.
+func (k *Keeper) tells(who model.Viewer, r Rec, out api.Recording, all []Rec, slots map[int64]slot, series bool) (say string, warn bool) {
+	say, warn = k.promise(who, r, out, slots[r.ID])
+	if other := k.beats(who, r, all, slots); other != "" {
+		say, warn = say+" "+other, true
+	}
+	if series {
+		// Not "every new episode will be recorded": a rule cannot promise that.
+		say += " A rule for new episodes is saved."
+	}
+	return say, warn
 }
 
 // promise is what will happen to it. warn: that is not simply what was asked for.
@@ -91,9 +108,9 @@ func (k *Keeper) beats(who model.Viewer, r Rec, all []Rec, slots map[int64]slot)
 	return ""
 }
 
-// overlaps says of a rule that was just made or changed which of what it will record has no room.
-func (k *Keeper) overlaps(who model.Viewer, coming []api.Recording) string {
-	var say string
+// overlaps says of a rule that was just made or changed which of what it will record has no room. timed is the same with
+// moments in place of the day and the times, which a screen in another time zone writes on its own clock.
+func (k *Keeper) overlaps(coming []api.Recording) (say, timed string) {
 	more := 0
 	for _, c := range coming {
 		if c.Clash == "" {
@@ -105,12 +122,18 @@ func (k *Keeper) overlaps(who model.Viewer, coming []api.Recording) string {
 		}
 		day := time.Unix(c.Start, 0).In(k.o.Zone()).Format("Monday")
 		say = "Recording conflict for " + day + "'s episode. " + c.Clash + ". " + c.Plan
+		m := withMoments(c)
+		timed = "Recording conflict for the episode at " + play.Stamp(time.Unix(c.Start, 0)) + ". " + m.Clash + ". " + m.Plan
 	}
-	switch more {
-	case 0:
-		return say
-	case 1:
-		return say + " 1 more episode overlaps another recording."
+	rest := ""
+	switch {
+	case more == 1:
+		rest = " 1 more episode overlaps another recording."
+	case more > 1:
+		rest = " " + strconv.Itoa(more) + " more episodes overlap other recordings."
 	}
-	return say + " " + strconv.Itoa(more) + " more episodes overlap other recordings."
+	if say == "" {
+		return "", ""
+	}
+	return say + rest, timed + rest
 }

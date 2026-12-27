@@ -825,13 +825,17 @@ const sayLocked = "Locked"
 
 func keyOf(id int64) string { return "r:" + strconv.FormatInt(id, 10) }
 
+// sayMust is what "Record even if someone is watching" does: the same words as beside the switch in both apps (web
+// mustSays, TV MUST_ABOUT), which TestTheThreePlacesSayWhatPriorityDoes holds them to.
+const sayMust = "Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording."
+
 // ifBusy is what happens when somebody has the line at that hour, told in advance.
 func (k *Keeper) ifBusy(r Rec) string {
 	switch {
 	case k.archived(r, r.Stop):
 		return "If something else is streaming then, this is saved from catch-up later."
 	case r.Must:
-		return "Takes priority over live viewing here. It asks before stopping the TV."
+		return sayMust
 	}
 	return "If something else is streaming then, viewers are asked first. This channel doesn't have catch-up."
 }
@@ -843,14 +847,19 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	if ch, ok := k.d.Guide.Channel(r.Channel); ok {
 		name, logo, hue = ch.Name, ch.LogoID, ch.Hue
 	}
-	note, h24 := r.Note, false
+	// A sentence that names a time of day goes out twice: written for this viewer, and with the moment, for an app that
+	// writes it on its own clock (Recording.ClashTimed and its neighbors).
+	note, noteTimed, h24 := r.Note, "", false
 	if s.clash != nil || strings.Contains(note, mark) {
 		h24 = k.clock24(who)
+		if strings.Contains(note, mark) {
+			noteTimed = note
+		}
 		note = written(note, h24, k.o.Zone())
 	}
 	out := api.Recording{
 		ID: r.ID, Channel: r.Channel, Name: name, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: note,
-		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held,
+		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held, NoteTimed: noteTimed,
 		Card: api.Card{Key: keyOf(r.ID), Kind: "recording", Title: r.Title, Sub: name, Logo: logo, Hue: hue, Starts: r.Start.Unix()},
 	}
 	if r.Sub != "" {
@@ -860,15 +869,20 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 		out.PadStart, out.PadStop = int(r.PadStart/time.Minute), int(r.PadStop/time.Minute)
 	}
 	if s.clash != nil {
-		over, first := "Overlaps another recording", "the other one"
+		over, first, overTimed := "Overlaps another recording", "the other one", ""
 		if k.sees(who, *s.clash) && !k.closed(who, *s.clash) {
-			over, first = noteClash(s.clash.Title, s.clash.Start.In(k.o.Zone()), h24), s.clash.Title
+			first = s.clash.Title
+			over = noteClash(first, play.Clock(s.clash.Start.In(k.o.Zone()), h24))
+			overTimed = noteClash(first, stamp(s.clash.Start))
 		}
 		if s.later {
 			out.Later = true
 			out.Plan = over + ", so it is saved from catch-up later."
+			if overTimed != "" {
+				out.PlanTimed = overTimed + ", so it is saved from catch-up later."
+			}
 		} else {
-			out.Clash = over
+			out.Clash, out.ClashTimed = over, overTimed
 			out.Plan = "Only one can be recorded, and " + first + " has priority."
 		}
 	} else if r.State == Scheduled {

@@ -306,5 +306,6 @@
     "this": true,
     "trust": "shared"
   },
-  "state": "ready"
+  "state": "ready",
+  "zone": "America/New_York"
 }

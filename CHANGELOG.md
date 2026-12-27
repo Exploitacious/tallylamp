@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A screen in another time zone than the household can say a recording's times on its own clock: every server sentence that names a time of day also goes out with the moment (`clashTimed`, `sayTimed` and the others, docs/API.md "Times in sentences"), and `Boot.zone` names the household's zone.
+- "Record even if someone is watching" says the same in the web app, the TV app and the server, and asking for a series no longer says that every new episode will be recorded.
 - In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.
 - Fixed in the TV app: a sheet with nothing to choose in it (no other TV to copy from, nothing hidden or locked, no activity, no airings) has a Close button under the ring, instead of leaving the remote with nowhere to go.
 - In the TV app all the sections of Settings stand whole beside their settings, "Same as last time" names every picture it brings back, a sheet over the picture is no longer read through by the words of the small picture, and the row of recent channels speaks of removing one only where there is one.

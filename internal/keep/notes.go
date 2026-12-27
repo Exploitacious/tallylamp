@@ -12,9 +12,9 @@ import (
 // A note is written once and read by everybody, and they do not all read a clock alike. So where a note
 // names a time of day it keeps the moment, between two marks that no name holds, and the time is written
 // out for whoever reads the note. Notes that were kept before this have their time as words and no mark.
-const mark = "\x1f"
+const mark = play.Mark
 
-func stamp(at time.Time) string { return mark + strconv.FormatInt(at.Unix(), 10) + mark }
+func stamp(at time.Time) string { return play.Stamp(at) }
 
 // written is a note with its moments as times of day.
 func written(note string, h24 bool, zone *time.Location) string {
