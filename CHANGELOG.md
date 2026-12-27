@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Where a device asks for an adult PIN for household settings, no page under Household shows anything until it is typed, and the backup download asks first instead of saving the refusal as the file.
 - The server can give back exactly what a press wrote over, in one step: with `?undo=1` a watched mark, or a favorite, watchlist entry, rating or followed team that is taken off, answers with an id for `POST /api/undo/{id}`. Without it nothing changes for an app.
 - Asking for a recording answers with what the server will really do: a conflict and which one has priority, a later save from catch-up, or that something else is streaming. The Activity sheet no longer names a recording that has no room as the next one.
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.

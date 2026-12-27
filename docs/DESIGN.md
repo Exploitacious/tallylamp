@@ -314,7 +314,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 **Online services** holds the two keys, OpenSubtitles and Trakt, both off until one is entered. Each says in plain words what leaves your server and to whom. **Trakt** (under the profile) is that person's own account: a code to type at Trakt, then what to send and bring in, Sync now, and Disconnect with a second press.
 
-**An adult's PIN** (This device): how long one is remembered, whether the app asks before it opens, and whether the shared settings do. A device that asks at its start shows "Hello" and the pad, and nothing else.
+**An adult's PIN** (This device): how long one is remembered, whether the app asks before it opens, and whether the shared settings do. Where they do, a page under Household shows nothing until the PIN is typed: the pad comes by itself, and behind it stands a button. A device that asks at its start shows "Hello" and the pad, and nothing else.
 
 **Devices** also has the logs that the app on a device left (Read, Download, Delete with Undo), with a line that says what was taken out of them and that they are sent nowhere.
 
