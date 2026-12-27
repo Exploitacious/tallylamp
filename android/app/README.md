@@ -47,6 +47,9 @@ fun MoviesPage() {
 
 What holds on every page:
 
+- **Sheets that ask the server** use `asksFor` (`kit/Sheets.kt`): while it is on its way `Waiting`, after a failure `Unavailable` with "Try again" (`Pending` does both), and `NothingHere` where the answer is empty. `orNull()` in a sheet
+  hides a failure behind a spinner that never ends. What is under the last line that can have the ring is never seen on a TV: it is a line, or it stands in the sheet's `foot`.
+- **Room for the ring.** It lies outside its thing, and a row or list that scrolls cuts what reaches over its ends: it keeps `look.space.ringRoom` free there.
 - **Focus.** Something always has it. Give what can be pressed a name (`Modifier.focusName("season/2")`) and it has focus again when somebody comes back, also after the page was away. `begins = true` is
   where a page starts; `Shelf` does all that by itself. Scroll state goes into `rememberSaveable`, as `rememberLazyListState` does.
 - **Keys.** On a page they move focus. A place that is driven by keys says so with `TakesKeys(Place.GUIDE) { run -> … }` and is given actions from the table a person can change; return true for what you did, and
@@ -140,7 +143,7 @@ in its own package (`androidTest/java`), which fetches what it is given with not
 ## Words over the picture
 
 `tv.words` holds what the house keeps for the film or the episode that is on. The player draws those beside the picture (`TvPlayer.lay`), so one that is added, moved or taken away is no reason to open the film anew. `BoxPlayer.lay` makes their
-addresses, and gives one that has changed another mark, so that it is read again. A sheet at the right, the banner and the bar tell the frame how much of it they cover (`PictureFrame.aside`, `under`), and words stand clear of it.
+addresses, and gives one that has changed another mark, so that it is read again. A sheet at the right, the banner and the bar tell the frame how much of it they cover (`PictureFrame.aside`, `under`), and words stand clear of it. The banner counts as there until its fade is over (`wordsClearOf`), and `NeatOnTvTest` looks at every frame.
 
 ## The log
 
@@ -194,6 +197,8 @@ What is locked, who may open it and for how long is the house's (`Boot.locks`, d
 - **Nothing asks for a PIN by itself.** Every request that changes something goes through `HouseClient.past`: when the house answers `locked` or `settings_locked`, the pad comes, and after the PIN the very same request goes out again. Whoever leaves the pad gets a `Failed`
   with the code `left` and no words, which `Notices` does not show. What is only read says that it is locked and asks nobody; where somebody pressed for that, wrap it: `client.past { client.groups() }`.
 - **Playing** is the tuner's: `TunerState.shut` while somebody who picked a locked channel is asked (what was on goes on under it), and `trouble` with the code `locked` where the arrows came to one. A second picture (`PicturesDesk`) and another app (`Outside`) ask on the same pad.
+- **What was read to be undone** (a group's channels before it is deleted) is read through `past` too, before the change: otherwise the pad comes only for the change, and Undo has nothing to bring back.
+- **What could not be read** says "Locked" where the settings' PIN is why, and unavailable with the server's words otherwise (`lacking` in `settings/Panels.kt`).
 - **What is told later**, such as deleting with Undo, asks at the press: `tv.locks.opens(LockDesk.CHANNELS, key, name) { … }`.
 - **Drawing.** `ChannelRow.shut` and `Card.lock == LockShut`: the plate and the name stay, and where a program would be it says "Locked" with the small lock. Never "No listings".
 - **Reading again.** A lock, a name or a number is in nearly every answer, so `Hub.stale()` has everything on the screen read again. It comes by itself with the house's word (`channels`, `locks`, `profiles`, and any word this app does not know) and when the time of a PIN is over.
@@ -277,6 +282,7 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.RecordingsOnTvTest,ta
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SteadyTest  # what a real box had shown to be missing: the other app's keys, waking up, a slow sender, the box's screen saver
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SeenTest    # radio, a picture that freezes, a channel that ends, a provider that says nothing, and what is chosen rarely; each is looked at
 app/evening.sh -A -o /tmp/shots tallylamp.tv.AwkwardTest               # every page, menu and sheet in a house where nothing is as one expects it; run it after building a page, and with -c empty instead of -A too
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.NeatOnTvTest  # nothing cut, lost or said twice: rings, times, captions and the banner, failed sheets, the PIN, words
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.pictures.PicturesOnTvTest,tallylamp.tv.outside.OutsideOnTvTest,tallylamp.tv.OnAndOnTest   # several pictures, another app, the archive across programs, over other apps
 app/evening.sh -s emulator-5554 -w tallylamp.tv.AfterPrivateTest tallylamp.tv.WatchPrivatelyTest   # privately, and what a new start knows of it
