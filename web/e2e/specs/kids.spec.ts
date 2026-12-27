@@ -10,7 +10,7 @@ test('a child finds and plays their own things, and nothing else', async ({ app,
   const theo = await otherScreen("Theo's tablet", 'tablet', 'Theo');
 
   await theo.search(news.name);
-  await expect(theo.searchPanel.getByText(/^No results for/)).toBeVisible();
+  await expect(theo.searchPanel.getByRole('heading', { name: /^No results for/ })).toBeVisible();
   await theo.page.keyboard.press('Escape');
   await theo.page.waitForTimeout(500); // the search's step in the browser's history is on its way out
 
