@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a tile of the app's row that was copied to Watch Next by hand leaves the box's home screen once its channel is locked or hidden, or its movie turns out to be for adults.
 - Fixed in the TV app: the form for one recording no longer says that late-night programs get at least 10 minutes. The server does that for what repeats, and the form now says it only there.
 - In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.
 - Fixed in the TV app: a sheet with nothing to choose in it (no other TV to copy from, nothing hidden or locked, no activity, no airings) has a Close button under the ring, instead of leaving the remote with nowhere to go.

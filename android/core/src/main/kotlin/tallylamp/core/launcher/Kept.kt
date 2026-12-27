@@ -72,12 +72,12 @@ data class Kept(
      * These stand there from now on. What stood there before keeps its token, and nothing else has one.
      *
      * [byHand]: the tiles of the row that somebody has put into Watch Next themselves, which the box does with a copy of them. They stay there, with their word and their picture, also when the row has
-     * them no more: until they are taken off again, are over at [now], or stand there by themselves.
+     * them no more: until they are taken off again, are over at [now], stand there by themselves, or are [refused] ([Choosing.refused]).
      */
-    fun with(whose: Whose, next: Tiles, byHand: Collection<String> = emptyList(), now: Long = 0, token: () -> String): Kept {
+    fun with(whose: Whose, next: Tiles, byHand: Collection<String> = emptyList(), now: Long = 0, refused: Set<String> = emptySet(), token: () -> String): Kept {
         val same = whose.person == this.whose?.person && whose.address == this.whose.address
         val had = if (same) this else Kept()
-        val stays = if (Place.NEXT !in whose.places) emptyList() else (next.row + had.tiles.row + had.added).distinctBy { it.key }.filter { t -> t.key in byHand && (t.until == 0L || t.until > now) && next.next.none { it.id == t.id } }
+        val stays = if (Place.NEXT !in whose.places) emptyList() else (next.row + had.tiles.row + had.added).distinctBy { it.key }.filter { t -> t.key in byHand && t.key !in refused && (t.until == 0L || t.until > now) && next.next.none { it.id == t.id } }
         val it = copy(whose = whose, tiles = next, added = stays)
         return it.copy(tokens = it.all.associate { t -> t.key to (had.tokens[t.key] ?: token()) }, pictures = had.pictures.filterKeys { key -> it.all.any { t -> t.key == key } })
     }

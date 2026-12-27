@@ -245,12 +245,15 @@ class LauncherDesk(private val tv: Tv) {
         val off = there.off()
         val had = (if (kept.whose?.person == whose.person && kept.whose?.address == whose.address) kept else kept.empty()).copy(whose = whose).took(off.values, now)
         val held = ArrayList<Tile>()
-        val tiles = boot?.let { said(house, it) }?.let { s -> chosen(house, s, had) { t -> had.isOff(t, s.now).also { if (it) held += t } } }?.only(whose.places)
+        val hand = there.byHand().toSet()
+        val copied = (had.tiles.row + had.added).distinctBy { it.key }.filter { it.key in hand }
+        val choice = boot?.let { said(house, it) }?.let { s -> chosen(house, s, had, copied) { t -> had.isOff(t, s.now).also { if (it) held += t } } }
+        val tiles = choice?.first?.only(whose.places)
         // When the house does not answer, what is there stays, and what is over goes.
-        val next = if (tiles == null) had.with(whose, had.tiles.at(now).without { had.isOff(it, now) }, there.byHand(), now, ::token)
-        else had.with(whose, tiles, there.byHand(), now, ::token).tidied(now, held).let { k -> k.copy(pictures = withContext(quietly) { pictures.make(k.all, had.pictures, house) { given == mine } }) }
+        val next = if (tiles == null) had.with(whose, had.tiles.at(now).without { had.isOff(it, now) }, there.byHand(), now, token = ::token)
+        else had.with(whose, tiles, there.byHand(), now, choice?.second.orEmpty(), ::token).tidied(now, held).let { k -> k.copy(pictures = withContext(quietly) { pictures.make(k.all, had.pictures, house) { given == mine } }) }
         // Somebody may have taken one off while the pictures were drawn.
-        val done = put(whose, mine) { at -> next.took((at.off() - off.keys).values, now).let { k -> k.with(whose, k.tiles.without { k.isOff(it, now) }, at.byHand(), now, ::token) } }
+        val done = put(whose, mine) { at -> next.took((at.off() - off.keys).values, now).let { k -> k.with(whose, k.tiles.without { k.isOff(it, now) }, at.byHand(), now, token = ::token) } }
         if (!done) return if (given == mine && whose() == whose) Tiles.LATEST.seconds else null
         times++
         if (tiles != null) madeAt = BoxClock.now
@@ -312,12 +315,12 @@ class LauncherDesk(private val tv: Tv) {
         Said(boot, library.await() ?: return@coroutineScope null, hidden.await() ?: return@coroutineScope null, been, feeds.await())
     }
 
-    /** What stands there, with what had to be asked for it: about each thing once, and then it is known here for weeks. */
-    private suspend fun chosen(house: HouseClient, said: Said, had: Kept, off: (Tile) -> Boolean): Tiles? {
+    /** What stands there, with what had to be asked for it: about each thing once, and then it is known here for weeks. And which of the tiles that were [copied] to Watch Next by hand are not to stay. */
+    private suspend fun chosen(house: HouseClient, said: Said, had: Kept, copied: List<Tile>, off: (Tile) -> Boolean): Pair<Tiles, Set<String>>? {
         val file = tv.files.launcherFacts
         val before = facts ?: withContext(Dispatchers.IO) { file.read() } ?: Facts()
         var known = before.of(checkNotNull(had.whose)).let { if (said.boot.locks?.any == true) it.withoutChannels() else it }
-        fun choose(asking: Boolean) = Choosing(said, known, Say(said.boot.prefs?.clock24 == true), tv.settings.now[All.Titles.stills], off, asking)
+        fun choose(asking: Boolean) = Choosing(said, known, Say(said.boot.prefs?.clock24 == true), tv.settings.now[All.Titles.stills], off, asking, copied)
         /** A few at a time: a house has other things to do than to paint a launcher. */
         suspend fun ask(keys: Collection<String>): Boolean {
             for (some in keys.chunked(4)) for ((key, fact) in coroutineScope { some.map { async { it to fact(house, it, said.now) } }.awaitAll() }) known = known.with(key, fact ?: return false)
@@ -345,7 +348,7 @@ class LauncherDesk(private val tv: Tv) {
         val was = had.tiles.next.associateBy { it.key }
         val seen = if (untimed(chosen.tiles.next, was)) house.history().orNull()?.items.orEmpty().groupBy { it.card.titleKey }.mapValues { (_, all) -> all.maxOf { it.at } } else emptyMap()
         // The box puts what is in the future wherever it likes, and its own clock says what that is.
-        return chosen.tiles.copy(next = timed(chosen.tiles.next, minOf(said.now, System.currentTimeMillis() / 1000), was, seen))
+        return chosen.tiles.copy(next = timed(chosen.tiles.next, minOf(said.now, System.currentTimeMillis() / 1000), was, seen)) to chosen.refused
     }
 
     /** Null when the house does not answer. */
