@@ -24,6 +24,7 @@
   import { second } from '../watch/second/second.svelte';
   import { recordMenu, canRecord, running } from '../watch/record.svelte';
   import { stage, type Panel } from '../watch/stage.svelte';
+  import { named } from '../lib/focus/named';
   import { louder, playPause, skip, skipBy } from '../watch/surface';
   import Timeline from '../watch/Timeline.svelte';
   import Titles from '../watch/Titles.svelte';
@@ -52,6 +53,7 @@
   let pane = $state<HTMLElement>();
   /** On a TV nothing shows a tooltip: the name of the button in focus stands above it. */
   let focused = $state({ say: '', x: 0 });
+  let unname: (() => void) | undefined;
   /** The channel before this one, offered for a few seconds after a change. */
   let offer = $state.raw<Card>();
   const recordings = data.recordings();
@@ -457,10 +459,15 @@
       {...holds('bottom')}
       onfocusin={(e) => {
         const el = (e.target as HTMLElement).closest('button[aria-label]');
-        const r = el?.getBoundingClientRect();
-        focused = { say: el?.getAttribute('aria-label') ?? '', x: r ? r.left + r.width / 2 : 0 };
+        unname?.();
+        if (!el) return void (focused = { say: '', x: 0 });
+        const r = el.getBoundingClientRect();
+        unname = named(el, (say) => (focused = { say, x: r.left + r.width / 2 }));
       }}
-      onfocusout={() => (focused = { say: '', x: 0 })}
+      onfocusout={() => {
+        unname?.();
+        focused = { say: '', x: 0 };
+      }}
     >
       {#if player.tune?.how !== 'card' && !player.failure?.opening}
         <div class={{ idle: !usable }} inert={!usable}><Timeline /></div>

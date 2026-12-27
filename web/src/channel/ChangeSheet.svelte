@@ -104,11 +104,7 @@
         </div>
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="fields"
-        onfocusout={save}
-        onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}
-      >
+      <div class="fields" onfocusout={save} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}>
         <Field value={nameNow} oninput={(e) => (name = e.currentTarget.value)} label="Name" maxlength={60} />
         <Field
           value={numberNow}
