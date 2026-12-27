@@ -55,7 +55,7 @@
 
 <Item id="log">
   <p class="t-body ink-2">
-    Only one stream can come from your provider at a time. These are the last 30 days: who watched, what played and why
+    Tallylamp plays one stream from your provider at a time. These are the last 30 days: who watched, what played and why
     it ended. Only adults see this, and a child's entries don't say which child.
   </p>
   {#if days.length}

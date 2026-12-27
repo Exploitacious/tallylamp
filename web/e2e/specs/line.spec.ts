@@ -149,7 +149,7 @@ test.describe('another app has the line', () => {
     await panel.hold(`live:${id}`, 'Living room TV');
     await app.enter(other.name);
     await expect(app.sheet).toContainText(/Living room TV is watching .+/);
-    await expect(app.sheet).toContainText('Your provider allows one stream at a time.');
+    await expect(app.sheet).toContainText('Tallylamp plays one stream from your provider at a time.');
   }
 
   test('join the stream', async ({ app, panel }) => {

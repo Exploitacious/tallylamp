@@ -22,7 +22,7 @@ import (
 // ---- somebody has it ----
 
 const (
-	sayOnlyOne     = "Your provider allows one stream at a time."
+	sayOnlyOne     = "Tallylamp plays one stream from your provider at a time." // ours, whatever the account allows (rule T1)
 	sayLittleOne   = "A child may be watching."
 	sayAsk         = "Ask to switch"
 	saySwitchNow   = "Switch now"
