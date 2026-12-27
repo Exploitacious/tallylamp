@@ -93,7 +93,7 @@ fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
     val now = at.room.clock.now()
     if (p == null) return AboutPane("", "", c.name, "", "", "This channel has no listings.") { ListRow("OK", { at.tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
     val facts = listOfNotNull(
-        d?.year?.takeIf { it > 0 }?.toString(), d?.rating?.ifEmpty { null },
+        Say.year(d?.year ?: 0).ifEmpty { null }, d?.rating?.ifEmpty { null },
         "Live".takeIf { p.flags and FlagLive != 0 }, "First showing".takeIf { p.flags and FlagPremiere != 0 }, "New".takeIf { p.flags and FlagNew != 0 && p.flags and FlagPremiere == 0 }, "Seen before".takeIf { p.flags and FlagRepeat != 0 },
         Say.left(p.start, p.stop, now).ifEmpty { null },
     ).joinToString(", ")

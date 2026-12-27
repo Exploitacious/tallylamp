@@ -106,6 +106,11 @@ one. A slot goes with its page.
 `watch/WatchDesk` holds everything that lies over the picture and says what each key does there; there is one for as long as the process lives (`tv.watch`), and the page only draws it. Its rules without Android are
 in `core/watch`. The bar has a focus of its own and not Compose's: a press is a new value of `Over`, so it is answered before anything is drawn, and can be tried on the JVM.
 
+## Keys, all at once
+
+`core/keys/Presets.kt` has the ways to have all keys at once: ours, and those of the app many people come from, as the presses in which it differs. A press that a preset gives another meaning is one line there, and the sheet that says what
+changes, the way back and the test of both come with it. Play is the one key with a second meaning when held (Live) that does not wait for the finger: it answers as it goes down, and going to live makes good for that (`KeyEngine`).
+
 ## One way to do one thing
 
 What can be done with something is written once, so that it is called the same and does the same wherever it is met:
@@ -171,6 +176,9 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.guide.GuideOnTvTest t
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.BrowseTest  # home, movies, shows, games, search and my list
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LongWallTest      # a wall as long as a real provider's, with frame times and memory in the log (tag LongWall)
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.RecordingsOnTvTest,tallylamp.tv.SettingsOnTvTest,tallylamp.tv.RemindersOnTvTest,tallylamp.tv.LifeTest
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SteadyTest  # what a real box had shown to be missing: the other app's keys, waking up, a slow sender, the box's screen saver
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SeenTest    # radio, a picture that freezes, a channel that ends, a provider that says nothing, and what is chosen rarely; each is looked at
+app/evening.sh -a -o /tmp/shots tallylamp.tv.AwkwardTest               # every page, menu and sheet in a house where nothing is as one expects it; run it after building a page, and with -c empty instead of -a too
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
 app/evening.sh -s emulator-5554 tallylamp.tv.HoldsTest                 # the gate, the windows, Undo and the line, whatever else happens on the box
 app/evening.sh -s emulator-5554 tallylamp.tv.ChildTest                 # a child and a grown-up on one TV; alone, because it leaves a child in the house

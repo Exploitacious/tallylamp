@@ -78,7 +78,8 @@ class AwkwardTest {
 
     /** After every press: something has the focus. A page that is still being fetched has a moment for that. */
     private fun look(at: String) {
-        for (i in 0 until 60) if (Hands.anything) return else Thread.sleep(50)
+        if (Hands.onMain { !tv.sheets.any && tv.keys.place != null }) return // the guide and the picture are led by the keys themselves
+        for (i in 0 until 40) if (Hands.ringOn.isNotEmpty() || i % 10 == 9 && Hands.anything) return else Thread.sleep(75)
         lost += "$where, $at"
         Hands.shot("lost-${lost.size}")
         Hands.onMain { tv.sheets.clear() }
@@ -91,7 +92,7 @@ class AwkwardTest {
         var was = ""
         for (n in 0 until most) {
             look("$what, line $n")
-            val now = Hands.focused
+            val now = Hands.ringOn
             if (now == was && n > 0) return n
             was = now
             press(KEYCODE_DPAD_DOWN)
@@ -110,8 +111,9 @@ class AwkwardTest {
         val lines = down("$name, the menu")
         for (n in 0 until lines) {
             Hands.onMain { tv.sheets.clear(); if (tv.pages != at) tv.only(at.top) }
+            Thread.sleep(400)
             again()
-            if (!Hands.onMain { tv.sheets.any }) return
+            if (!Hands.onMain { tv.sheets.any }) return Log.i("Awkward", "$where, $name: line $n could not be tried").let { }
             repeat(n) { press(KEYCODE_DPAD_DOWN) }
             val line = Hands.focused.trim().take(24)
             val sheets = Hands.onMain { tv.sheets.all.map { it.id } }
@@ -150,11 +152,14 @@ class AwkwardTest {
     /** Down through all of a page, to the side in each row, and one picture of every screenful. */
     private fun through(name: String, rows: Int = 14, across: Int = 3) {
         for (r in 1..rows) {
+            var moved = 0 // no further back than it went, or the menu at the side opens
             repeat(across) {
+                val was = Hands.ringOn
                 press(KEYCODE_DPAD_RIGHT)
                 look("row $r, ${it + 1} to the right")
+                if (Hands.ringOn != was) moved++
             }
-            repeat(across) { press(KEYCODE_DPAD_LEFT) }
+            repeat(moved) { press(KEYCODE_DPAD_LEFT) }
             if (Hands.onMain { tv.sheets.any }) Hands.onMain { tv.sheets.clear() }
             press(KEYCODE_DPAD_DOWN)
             look("row $r")

@@ -1,5 +1,6 @@
 package tallylamp.tv.kit
 
+import tallylamp.core.words.Say
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,7 @@ fun Tile(card: Card, shape: Shape, onPress: () -> Unit, modifier: Modifier = Mod
 }
 
 /** The quiet line under a poster: "1972, 9.2, Korean". */
-fun factsOf(c: Card): String = listOfNotNull(c.year.takeIf { it > 0 }?.toString(), c.rating.takeIf { it > 0 }?.let { "%.1f".format(java.util.Locale.US, it) }, c.speech.ifEmpty { null } ?: c.badges.firstOrNull()).joinToString(", ")
+fun factsOf(c: Card): String = listOfNotNull(Say.year(c.year).ifEmpty { null }, Say.rating(c.rating).ifEmpty { null }, c.speech.ifEmpty { null } ?: c.badges.firstOrNull()).joinToString(", ")
 
 /** A channel: its plate, its name, what is on and how much of that is over. */
 @Composable

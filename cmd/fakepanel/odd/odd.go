@@ -29,7 +29,7 @@ const Word = "wobbly-new-word"
 // house is not among them: an app that does not know that one has to say that it is too old, which is another test.
 var words = map[string]bool{
 	"kind": true, "hue": true, "plate": true, "use": true, "lock": true, "taste": true, "stage": true, "role": true, "view": true,
-	"what": true, "why": true, "path": true, "codec": true, "video": true, "range": true, "way": true, "standing": true, "reason": true,
+	"what": true, "path": true, "codec": true, "video": true, "range": true, "way": true, "standing": true,
 	"badge": true, "sort": true, "order": true, "theme": true, "sound": true, "subtitles": true, "follow": true, "waiting": true,
 	"quality": true, "type": true, "level": true, "status": true, "tone": true, "result": true, "icon": true,
 }
@@ -44,7 +44,7 @@ var numbers = map[string]bool{
 }
 
 // texts are fields people read.
-var texts = map[string]bool{"title": true, "sub": true, "name": true, "desc": true, "plot": true, "label": true, "cast": true, "say": true, "body": true}
+var texts = map[string]bool{"title": true, "sub": true, "name": true, "desc": true, "plot": true, "label": true, "cast": true, "say": true, "body": true, "why": true, "note": true, "reason": true}
 
 // chance is the same for the same field with the same value, so an answer that is asked for twice is the same.
 func chance(of int, parts ...string) (yes bool, n int) {

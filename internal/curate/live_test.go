@@ -123,3 +123,12 @@ func TestOtherCoastListingsStayOut(t *testing.T) {
 		t.Errorf("in the west: %v %v", c.EPGIDs, c.Variants[0].Label)
 	}
 }
+
+// A provider lists rows whose name is empty now and then. They play like any other, and somebody has to be able to say which.
+func TestAChannelWithoutAName(t *testing.T) {
+	out := Run(liveInput("USA | NEWS >  ", "USA | NEWS > US - CNN HD"))
+	names := show(out)
+	if !strings.Contains(names, "= Channel 1 ") || !strings.Contains(names, "= CNN ") {
+		t.Errorf("got\n%s", names)
+	}
+}

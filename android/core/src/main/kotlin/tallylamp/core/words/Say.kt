@@ -170,7 +170,11 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
             if (gb >= 100) "${gb.roundToLong()} GB" else if (gb >= 1) "%.1f GB".format(Locale.US, gb) else "${max(1, (bytes / 1e6).roundToLong())} MB"
         }
 
-        fun rating(r: Double): String = "%.1f".format(Locale.US, r)
+        /** Of ten; empty where there is none, or one that cannot be. */
+        fun rating(r: Double): String = if (r > 0 && r <= 10) "%.1f".format(Locale.US, r) else ""
+
+        /** Empty for a year in which nothing was filmed. */
+        fun year(y: Int): String = if (y in 1870..2200) "$y" else ""
 
         /** The same words in the middle of a sentence: "Beacon, started 5 min ago". */
         fun midway(words: String): String = words.replace(Regex("^(?:Started|Starting|Just|Tomorrow|Yesterday|Today|In)\\b")) { it.value.lowercase() }

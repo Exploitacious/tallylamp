@@ -101,7 +101,7 @@ fun PosterTile(card: Card, width: Dp, onPress: () -> Unit, onHold: () -> Unit, m
 }
 
 private fun quiet(c: Card, ratings: Boolean): String = c.why.ifEmpty {
-    listOfNotNull(c.year.takeIf { it > 0 }?.toString(), Say.rating(c.rating).takeIf { ratings && c.rating > 0 }, c.speech.ifEmpty { null } ?: c.badges.firstOrNull()).joinToString(", ").ifEmpty { c.sub }
+    listOfNotNull(Say.year(c.year).ifEmpty { null }, Say.rating(c.rating).takeIf { ratings && it.isNotEmpty() }, c.speech.ifEmpty { null } ?: c.badges.firstOrNull()).joinToString(", ").ifEmpty { c.sub }
 }
 
 /** What somebody did with it, in the corner of its picture, on a dark disc: it is read over a bright poster too. */
@@ -237,7 +237,7 @@ fun factsOf(c: Card, m: Marked, say: Say, now: Long, genres: List<String> = empt
     "person" -> listOf(c.sub).filter { it.isNotEmpty() }
     else -> listOfNotNull(
         Say.episode(c.play?.key?.takeIf { c.kind == "show" && c.progress != null } ?: c.key).ifEmpty { null },
-        c.year.takeIf { it > 0 }?.toString(),
+        Say.year(c.year).ifEmpty { null },
         runtime.takeIf { it > 0 }?.let { Say.span(it * 60L) },
         genres.take(2).joinToString(" and ").ifEmpty { null },
         c.speech.ifEmpty { null },

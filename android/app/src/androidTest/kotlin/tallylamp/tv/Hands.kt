@@ -61,6 +61,9 @@ object Hands {
     /** Something has the keys. The guide says nothing of what it draws, so this is all one can ask there. */
     val anything: Boolean get() = nodes().any { it.isFocused }
 
+    /** The same without reading all of the screen, for a test that looks after every press. Empty: nothing has it, or nobody says. */
+    val ringOn: String get() = runner.uiAutomation.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.refresh() }?.let { it.says().ifEmpty { it.toString() } }.orEmpty()
+
     fun sees(what: String, ms: Long = 20_000) = wait({ "\"$what\" on the screen, where there is: $words" }, ms) { what in words }
     fun find(what: Regex): String? = what.find(words)?.value
     fun focusOn(what: String, ms: Long = 5000) = wait({ "$what has focus, and not \"$focused\"" }, ms) { Regex("(^| )${Regex.escape(what)}( |$)").containsMatchIn(focused) }

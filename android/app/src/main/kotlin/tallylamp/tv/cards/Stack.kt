@@ -278,7 +278,7 @@ private const val RESTS = 800L
 fun Facts(c: Card, genres: List<String> = emptyList(), runtime: Int = 0, modifier: Modifier = Modifier) {
     val tones = look.tones
     Row(modifier.height(20.dp), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
-        if (c.rating > 0 && c.kind in setOf("film", "show", "episode")) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (Say.rating(c.rating).isNotEmpty() && c.kind in setOf("film", "show", "episode")) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
             Words(Say.rating(c.rating), style = look.type.label)
         }
@@ -323,7 +323,8 @@ private const val ALL = "all"
 /** The rows of the house as rows of a page. */
 @Composable
 fun stackOf(rows: List<Shelved>, head: Head, begins: Boolean, onPress: (Shelved) -> ((Card) -> Unit)? = { null }): List<StackRow> =
-    rows.mapIndexed { i, r -> StackRow(r.id, "${r.id}/${r.cards.first().id}") { CardRow(r, head, begins && i == 0, onPress = onPress(r)) } }
+    // A row without anything in it is none: there would be nothing to give the focus to.
+    rows.filter { it.cards.isNotEmpty() }.mapIndexed { i, r -> StackRow(r.id, "${r.id}/${r.cards.first().id}") { CardRow(r, head, begins && i == 0, onPress = onPress(r)) } }
 
 /** "Hold OK for more", the first three times somebody comes to a page of cards. */
 @Composable

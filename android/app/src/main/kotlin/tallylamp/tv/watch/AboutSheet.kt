@@ -55,7 +55,7 @@ private fun TitleAbout(s: TunerState, card: Card) {
     val t = page?.title
     AboutPane(
         page?.card?.wide.orEmpty().ifEmpty { card.wide }, if (recording) rec?.channelName.orEmpty() else "", card.title, e?.let { "S${it.season} E${it.number}  ${it.name}" } ?: card.sub,
-        listOfNotNull(t?.year?.takeIf { it > 0 }?.toString(), t?.runtimeMin?.takeIf { it > 0 }?.let { Say.span(it * 60.0) }, t?.genres?.take(3)?.joinToString(", ")?.ifEmpty { null }).joinToString(", "),
+        listOfNotNull(Say.year(t?.year ?: 0).ifEmpty { null }, t?.runtimeMin?.takeIf { it > 0 }?.let { Say.span(it * 60.0) }, t?.genres?.take(3)?.joinToString(", ")?.ifEmpty { null }).joinToString(", "),
         e?.plot.orEmpty().ifEmpty { t?.plot.orEmpty() }.ifEmpty { rec?.about.orEmpty() },
     ) {
         val cast = t?.cast.orEmpty()

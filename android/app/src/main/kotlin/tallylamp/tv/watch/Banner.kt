@@ -199,7 +199,7 @@ internal fun TitleBanner(s: TunerState, card: Card, modifier: Modifier = Modifie
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(look.space.s16), Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Row(Modifier.height(20.dp), Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically) {
-                Words(card.sub.ifEmpty { if (card.year > 0) "${card.year}" else "" }, Modifier.weight(1f, fill = false), look.type.label, tones.overInk2)
+                Words(card.sub.ifEmpty { Say.year(card.year) }, Modifier.weight(1f, fill = false), look.type.label, tones.overInk2)
                 s.tuning?.let { SevenBars(rememberBars(it) { BoxClock.now }) }
             }
             Words(card.title, style = look.type.display, color = tones.overInk)

@@ -4,6 +4,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app has "Buttons as in TiviMate" beside its own, in Settings under Remote: one press shows what would change, and another changes it. Play held goes back to live, and a short press of Play still answers as the key goes down.
+- In the TV app a box that slept with a movie on the screen shows it again where it was, standing, whatever became of its session meanwhile (the house started anew, the address expired), and one press goes on. A movie that waits longer lies on
+  its own picture with Resume and Back to TV. It takes no line that somebody has.
+- In the TV app the first picture of a channel stands a moment longer where the sender is slower than it plays in its first seconds, and then goes on without another stop. Ten seconds back are there at once, because what was just played stays in
+  memory, and a far jump in a large movie ends at the nearest whole picture instead of fetching up to ten seconds of it for one frame.
+- In the TV app the list of groups can begin with the provider's, right after Favorites, Recent and All (Settings, Channels).
+- An app of ours that was ended, or replaced by another one, on the same box is not asked about any more ("Sam is watching ESPN on the old app"): its session ends after the first beat that does not come.
+- `cmd/fakepanel` can be awkward (`-awkward`: rows twice, names that are empty, endless or in any script, impossible times, pictures of 8000 pixels, 400 episodes), empty (`-scale empty`), and stand in front of a house and answer with words nobody
+  knows (`-house`). It also sends radio, two pictures in one stream, a picture that freezes and a channel that is slow in its first seconds. `app/evening.sh -a` goes through every page, menu and sheet of the TV app in that house.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.
