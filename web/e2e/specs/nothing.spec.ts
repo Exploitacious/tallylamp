@@ -54,7 +54,10 @@ test('a child sees the few shows there are for them, on every size and in both t
       await expect(main.getByRole('link', { name: `See all ${shows.length} shows` })).toBeVisible();
       // A shelf draws what is in sight and a little more: across a desk that is all of them.
       for (const show of size.name === 'desk' ? shows : shows.slice(0, 2))
-        await expect(main.getByRole('link', { name: literal(show) }).first(), `${show} on a ${size.name}`).toBeVisible();
+        await expect(
+          main.getByRole('link', { name: literal(show) }).first(),
+          `${show} on a ${size.name}`,
+        ).toBeVisible();
       await expect(missing(page), `on a ${size.name}, ${theme}`).toHaveCount(0);
     }
 });

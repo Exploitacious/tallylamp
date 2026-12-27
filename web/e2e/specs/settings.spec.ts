@@ -254,6 +254,20 @@ test('the tabs of Channels and the list they work on are in the address, so a re
   await expect(page.getByRole('button', { name: /^List News/ })).toBeVisible();
 });
 
+test('Automatic says what it is doing only while nothing else is chosen', async ({ app }) => {
+  const { page } = app;
+  await app.visit('settings/screen');
+  const row = page.locator('[data-setting="lean"]').getByRole('button');
+  const automatic = page.getByRole('menuitemradio', { name: /^Automatic/ });
+  await row.click();
+  await expect(automatic).toContainText('Adjusts visual effects to suit this device. Now full.');
+  await page.getByRole('menuitemradio', { name: /^Reduced/ }).click();
+  await row.click();
+  // Reduced was chosen by hand: it says nothing of the device.
+  await expect(automatic).toContainText('Adjusts visual effects to suit this device.');
+  await expect(automatic).not.toContainText(/slow|Now/);
+});
+
 test('a hit lands also while its page is open already, and from its address', async ({ app }) => {
   const { page } = app;
   const entry = (id: string) => ENTRIES.find((e) => e.id === id)!;
