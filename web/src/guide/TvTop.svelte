@@ -46,7 +46,7 @@
       <p class="on t-label ink-2">
         <span class="cut">{p.channel.name}</span>{#if p.channel.number}<span class="num">{p.channel.number}</span>{/if}
       </p>
-      <p class="t-display name">{program?.t ?? p.channel.name}</p>
+      <p class="t-title name">{program?.t ?? p.channel.name}</p>
       <p class="t-label facts num">
         {#if records}<span class="lamp"></span>{phase === 'on' ? 'Recording' : 'Will be recorded'}{/if}
         {#if told}<Icon name="bellOn" size={1} />{/if}
@@ -91,6 +91,11 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+    overflow: hidden;
+  }
+  /* Where a window is too low for all of it, the description gives way: nothing is squeezed into what stands under it. */
+  .what > :global(:not(.desc)) {
+    flex: none;
   }
   .on {
     display: flex;

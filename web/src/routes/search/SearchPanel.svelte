@@ -318,6 +318,12 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s16);
   }
+  /* Its chips reach as far as the answers do, not to the edge of the window: the panel is not as wide as a page. */
+  .panel :global(.chips) {
+    margin-inline: 0;
+    padding-inline: var(--s8);
+    scroll-padding-inline: var(--s8);
+  }
   .said {
     display: flex;
     align-items: center;

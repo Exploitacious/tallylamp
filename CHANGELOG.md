@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In TV mode what the guide says about a program fits above the grid (six rows now), times stay on one line, the Settings names each keep a line, and a channel's name stays in sight.
+- On a phone a row of tabs or chips fades where it goes on, and long program lengths no longer cut program names.
 - Home says "Recording now" over a recording, where it said a bare "On".
 - Events shows when a running game started, so team names stay readable; on a computer all of Settings is in sight beside the page; the watchlist counts its programs too.
 - An empty part of the disk reads "0 MB", and Online services says "Not set up yet" where it said "Off".

@@ -1,5 +1,6 @@
 <script lang="ts" generics="V extends string">
   import { count } from '../format/words';
+  import { edges } from './edges';
 
   interface Tab {
     value: V;
@@ -35,6 +36,7 @@
   data-nav="row"
   data-enter="current"
   {@attach center}
+  {@attach edges}
 >
   {#each tabs as t (t.value)}
     {#if t.href}

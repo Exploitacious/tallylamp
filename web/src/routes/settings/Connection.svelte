@@ -240,6 +240,9 @@
   .status > :global(.button) {
     flex: none;
   }
+  .status {
+    margin-bottom: var(--s8);
+  }
   form {
     display: contents;
   }

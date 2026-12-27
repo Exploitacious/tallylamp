@@ -201,7 +201,7 @@ whatever is open, and then does what was pressed.
 
 **Phone.** A list, not a squeezed grid. Scope chips across the top, then rows of 72 px: plate, channel name, what is on in `label`, minutes left as a bar, what is next in `small`. Tap plays. The button at the end of a row opens the day's schedule of that channel (past with catch-up above now, future below). A swipe moves the list half an hour, holding a row opens its menu. A time control at the top moves the whole list ("Now", "8 PM", "Tomorrow").
 
-**TV.** The picture keeps playing top right, details of the focused program top left, seven large rows below. Left from the first column opens scopes. OK watches, hold OK for the menu, channel keys page.
+**TV.** The picture keeps playing top right, details of the focused program top left, six large rows below. Left from the first column opens scopes. OK watches, hold OK for the menu, channel keys page.
 
 ## Events
 

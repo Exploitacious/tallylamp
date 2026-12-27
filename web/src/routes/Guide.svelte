@@ -420,7 +420,8 @@
   .tv {
     --above: calc(var(--bar) + 0.75rem);
     --inset: 0rem;
-    grid-template-rows: minmax(0, 1fr) 24.75rem;
+    /* Six rows and the ruler: with text read from the sofa, what a program is about needs the rest. */
+    grid-template-rows: minmax(0, 1fr) 21.5rem;
     height: calc(100vh - var(--above) - 1.5rem);
     margin: calc(-1 * var(--s16)) calc(-1 * var(--gutter)) -30vh;
     padding: 0 var(--gutter);

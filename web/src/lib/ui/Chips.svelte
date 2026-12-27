@@ -1,6 +1,7 @@
 <script lang="ts" generics="V extends string">
   import type { model } from '../api';
   import { count } from '../format/words';
+  import { edges } from './edges';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
 
@@ -48,6 +49,7 @@
   data-nav={wrap ? 'grid' : 'row'}
   data-enter="last"
   {@attach center}
+  {@attach edges}
 >
   {#each chips as c (c.value)}
     {#if c.href}

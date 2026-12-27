@@ -249,3 +249,14 @@ svg {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* A row that goes on past its edge fades there (lib/ui/edges.ts). */
+[data-after] {
+  mask-image: linear-gradient(to right, var(--video) calc(100% - 2rem), transparent);
+}
+[data-before] {
+  mask-image: linear-gradient(to left, var(--video) calc(100% - 2rem), transparent);
+}
+[data-before][data-after] {
+  mask-image: linear-gradient(to right, transparent, var(--video) 2rem, var(--video) calc(100% - 2rem), transparent);
+}

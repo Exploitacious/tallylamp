@@ -138,86 +138,89 @@
 {#if c && on}
   <div class={['page', look.frame]}>
     <div class="main">
-      <header>
-        <Plate
-          name={c.card.title}
-          logo={c.card.logo}
-          plate={c.card.plate}
-          hue={c.card.hue}
-          width={look.frame === 'phone' ? 5 : 7.5}
-        />
-        <div class="who">
-          <h1 class="t-title cut-2">{c.card.title}</h1>
-          <p class="t-label ink-2 num facts">
-            {#each facts as f (f)}<span>{f}</span>{/each}
-          </p>
-        </div>
-        <div class="tools">
-          <IconButton
-            icon={fav ? 'starOn' : 'star'}
-            label={fav ? 'Remove from favorites' : 'Add to favorites'}
-            pressed={fav}
-            onclick={() => marks.setFavorite(c.card.key, !fav, c.card.title)}
+      <!-- One thing to a remote: with a button of the card in focus, the channel's name stays in sight. -->
+      <div data-reveal>
+        <header>
+          <Plate
+            name={c.card.title}
+            logo={c.card.logo}
+            plate={c.card.plate}
+            hue={c.card.hue}
+            width={look.frame === 'phone' ? 5 : 7.5}
           />
-          <IconButton icon="more" label="More" onclick={more} />
-        </div>
-      </header>
-
-      <section class="now tube" data-hue={current?.h ?? c.card.hue} aria-label="On now">
-        {#if current}
-          <p class="t-label ink-2 num">
-            {whenOf(current, now, h24)}{#if flagOf(current)}, <span class="flag">{flagOf(current)}</span>{/if}
-          </p>
-          <h2 class="t-title cut-3">{current.t}</h2>
-          {#if current.sub}<p class="t-label ink-2">{current.sub}</p>{/if}
-          <p class="t-body desc">{about?.desc ?? ''}</p>
-          <div class="time">
-            <Progress value={through(current.s, current.e, now)} hue label={left(current.e - now)} />
-            <span class="t-small num">{left(current.e - now)}</span>
+          <div class="who">
+            <h1 class="t-title cut-2">{c.card.title}</h1>
+            <p class="t-label ink-2 num facts">
+              {#each facts as f (f)}<span>{f}</span>{/each}
+            </p>
           </div>
-        {:else}
-          <h2 class="t-title">
-            {c.card.lock === 'shut' ? 'Locked' : list.length ? 'Between programs' : 'No program information'}
-          </h2>
-          <p class="t-body desc ink-2">
-            {c.card.lock === 'shut'
-              ? 'Enter an adult PIN to watch it and see its programs.'
-              : list.length
-                ? 'No program information for this time.'
-                : 'You can still watch this channel, or schedule a recording.'}
-          </p>
-        {/if}
-        <div class="do" data-nav="row">
-          {#if acts.length}
-            {#each acts as a (a.id)}
-              <Button
-                kind={a.first ? 'primary' : 'plain'}
-                icon={a.icon}
-                pressed={a.on}
-                data-autofocus={a.first ? '' : undefined}
-                onclick={() => {
-                  if (!/^re(?:cord|mind)/.test(a.id)) start();
-                  a.run();
-                }}
-              >
-                {a.label}
-              </Button>
-            {/each}
+          <div class="tools">
+            <IconButton
+              icon={fav ? 'starOn' : 'star'}
+              label={fav ? 'Remove from favorites' : 'Add to favorites'}
+              pressed={fav}
+              onclick={() => marks.setFavorite(c.card.key, !fav, c.card.title)}
+            />
+            <IconButton icon="more" label="More" onclick={more} />
+          </div>
+        </header>
+
+        <section class="now tube" data-hue={current?.h ?? c.card.hue} aria-label="On now">
+          {#if current}
+            <p class="t-label ink-2 num">
+              {whenOf(current, now, h24)}{#if flagOf(current)}, <span class="flag">{flagOf(current)}</span>{/if}
+            </p>
+            <h2 class="t-title cut-3">{current.t}</h2>
+            {#if current.sub}<p class="t-label ink-2">{current.sub}</p>{/if}
+            <p class="t-body desc">{about?.desc ?? ''}</p>
+            <div class="time">
+              <Progress value={through(current.s, current.e, now)} hue label={left(current.e - now)} />
+              <span class="t-small num">{left(current.e - now)}</span>
+            </div>
           {:else}
-            <Button kind="primary" icon="play" data-autofocus onclick={() => (start(), watch(on))}>Watch</Button>
+            <h2 class="t-title">
+              {c.card.lock === 'shut' ? 'Locked' : list.length ? 'Between programs' : 'No program information'}
+            </h2>
+            <p class="t-body desc ink-2">
+              {c.card.lock === 'shut'
+                ? 'Enter an adult PIN to watch it and see its programs.'
+                : list.length
+                  ? 'No program information for this time.'
+                  : 'You can still watch this channel, or schedule a recording.'}
+            </p>
           {/if}
-          {#if reel}
-            <Button
-              icon="rewind"
-              note="From the live TV buffer"
-              onclick={() => (start(), play({ key: c.card.key, start: reel }, cardOf(on, current)))}
-            >
-              Rewind to {clockTime(reel, h24).replace(/ [AP]M$/, '')}
-            </Button>
-          {/if}
-        </div>
-        {#if next}<p class="t-small ink-2 num then">Then {next.t} at {clockTime(next.s, h24)}</p>{/if}
-      </section>
+          <div class="do" data-nav="row">
+            {#if acts.length}
+              {#each acts as a (a.id)}
+                <Button
+                  kind={a.first ? 'primary' : 'plain'}
+                  icon={a.icon}
+                  pressed={a.on}
+                  data-autofocus={a.first ? '' : undefined}
+                  onclick={() => {
+                    if (!/^re(?:cord|mind)/.test(a.id)) start();
+                    a.run();
+                  }}
+                >
+                  {a.label}
+                </Button>
+              {/each}
+            {:else}
+              <Button kind="primary" icon="play" data-autofocus onclick={() => (start(), watch(on))}>Watch</Button>
+            {/if}
+            {#if reel}
+              <Button
+                icon="rewind"
+                note="From the live TV buffer"
+                onclick={() => (start(), play({ key: c.card.key, start: reel }, cardOf(on, current)))}
+              >
+                Rewind to {clockTime(reel, h24).replace(/ [AP]M$/, '')}
+              </Button>
+            {/if}
+          </div>
+          {#if next}<p class="t-small ink-2 num then">Then {next.t} at {clockTime(next.s, h24)}</p>{/if}
+        </section>
+      </div>
 
       {#if list.length}
         <section class="schedule" aria-label="Schedule">

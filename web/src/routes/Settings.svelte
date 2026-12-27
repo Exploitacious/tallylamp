@@ -205,6 +205,10 @@
   .split.phone {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Read from the sofa the names are larger, and each still has its line. */
+  :global([data-tv]) .split {
+    grid-template-columns: 19rem minmax(0, 44rem);
+  }
   aside {
     position: sticky;
     top: calc(var(--bar) + var(--s12));

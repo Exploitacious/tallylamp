@@ -48,7 +48,7 @@
         </span>
         <span class="what">
           <span class="t-label cut">{name(r)}</span>
-          <span class="t-small ink-2 cut">{about(r)}</span>
+          <span class="t-small ink-2 cut-2">{about(r)}</span>
           {#if r.clash}<span class="clash t-small">
               <Icon name="warn" size={0.9375} /><span>{r.clash}. {r.plan}</span>
             </span>

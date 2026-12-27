@@ -110,7 +110,8 @@
   }
   .at {
     flex: none;
-    width: 4.75rem;
+    width: 5.25em; /* "12:30 AM" at whatever size a time has here */
+    white-space: nowrap;
     color: var(--ink-2);
   }
   .words {

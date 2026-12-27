@@ -49,4 +49,11 @@
     background: var(--glass-1);
     box-shadow: inset 0 0 0 1px var(--line-2);
   }
+  /* What has no room of its own at its sides lights up around itself, so its words do not touch the line. */
+  :global([data-lit]:not(.item)) {
+    border-radius: var(--round);
+    box-shadow:
+      0 0 0 var(--s8) var(--glass-1),
+      0 0 0 calc(var(--s8) + 1px) var(--line-2);
+  }
 </style>

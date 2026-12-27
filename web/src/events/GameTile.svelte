@@ -105,10 +105,11 @@
   .game:focus-visible {
     transform: scale(var(--lift));
   }
+  /* The names keep their room: in a narrow column it is what stands beside them that takes two lines. */
   .who {
     display: grid;
     align-content: center;
-    flex: 1;
+    flex: 1 0 7.5rem;
     gap: 0.125rem;
     min-width: 0;
   }
@@ -120,11 +121,10 @@
     flex-direction: column;
     align-items: flex-end;
     justify-content: space-between;
-    flex: none;
+    flex: 0 1 auto;
     max-width: 55%;
     color: var(--ink-2);
   }
-  /* In a narrow column the words take a second line: they never run over the names. */
   .state {
     display: inline-flex;
     align-items: center;
