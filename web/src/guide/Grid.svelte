@@ -468,7 +468,9 @@
       row: Math.round(size.row * r),
       minute: size.minute * r,
       ruler: Math.round(2 * r),
-      letter: 0.43 * r,
+      // About a letter of the cell role (styles/tokens.css), which is larger across the room. It decides what is cut
+      // with an ellipsis, so a guess that is too small lets a title run into the next box.
+      letter: (look.tv ? 0.65 : 0.47) * r,
     };
   };
   let placed = false;
@@ -741,9 +743,10 @@
     top: 0.5rem;
     padding-left: 0.5rem;
     color: var(--ink-2);
-    font-size: var(--t-small);
-    line-height: var(--t-small-l);
-    font-stretch: 92%;
+    font-size: var(--t-cell);
+    line-height: var(--t-cell-l);
+    font-stretch: var(--t-cell-w);
+    font-weight: var(--t-cell-wt);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -760,7 +763,7 @@
   }
   .ruler :global(.day) {
     color: var(--ink-1);
-    font-weight: 600;
+    font-weight: var(--t-button-wt);
   }
   /* The time, where the line begins. */
   .tag {
@@ -774,7 +777,7 @@
     border-radius: var(--cell);
     background: var(--lamp);
     color: var(--on-lamp);
-    font-weight: 620;
+    font-weight: var(--t-button-wt);
     white-space: nowrap;
   }
 
@@ -818,11 +821,12 @@
     }
     .number {
       flex: none;
-      width: 1.875rem;
+      width: 2.25em; /* four digits, at whatever size a number has here */
       color: var(--ink-3);
-      font-size: var(--t-small);
+      font-size: var(--t-cell);
       line-height: 1;
-      font-stretch: 84%;
+      font-stretch: var(--t-cell-w);
+      font-weight: var(--t-cell-wt);
       font-variant-numeric: tabular-nums;
       text-align: right;
     }
@@ -871,8 +875,8 @@
       min-width: 0;
       font-size: var(--t-cell);
       line-height: var(--t-cell-l);
-      font-stretch: 84%;
-      font-weight: 520;
+      font-stretch: var(--t-cell-w);
+      font-weight: var(--t-cell-wt);
       overflow-wrap: break-word;
     }
     .name.long {
@@ -967,14 +971,14 @@
     /* One block with one or two lines, so there is one thing to lay out and at most one to clip. */
     .in {
       padding: calc((var(--high) - 2px - var(--t-cell-l)) / 2) 0.5rem 0;
-      font-size: var(--t-small);
-      line-height: var(--t-small-l);
-      font-stretch: 86%;
-      font-weight: 440;
+      font-size: var(--t-cell);
+      line-height: var(--t-cell-l);
+      font-stretch: var(--t-cell-w);
+      font-weight: var(--t-small-wt); /* the second line is lighter than the title above it */
       white-space: pre;
     }
     .two .in {
-      padding-top: calc((var(--high) - 2px - var(--t-cell-l) - var(--t-small-l)) / 2);
+      padding-top: calc((var(--high) - 2px - 2 * var(--t-cell-l)) / 2);
     }
     .long .in {
       overflow: hidden;
@@ -984,10 +988,7 @@
       visibility: hidden;
     }
     .title {
-      font-size: var(--t-cell);
-      line-height: var(--t-cell-l);
-      font-stretch: 84%;
-      font-weight: 520;
+      font-weight: var(--t-cell-wt);
     }
     .sub {
       color: var(--ink-2);

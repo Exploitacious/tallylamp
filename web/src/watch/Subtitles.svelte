@@ -77,10 +77,10 @@
     margin-top: 0.15em;
     font-size: 1.25rem; /* tokens-ok: for browsers without container units */
     font-size: calc(
-      clamp(0.6875rem, 5.4cqh, 4.6cqw) * var(--size)
+      clamp(0.8125rem, 5.4cqh, 4.6cqw) * var(--size)
     ); /* tokens-ok: the person's own size, of this picture */
     line-height: 1.28;
-    font-weight: 540;
+    font-weight: var(--t-label-wt);
     text-wrap: balance;
   }
   span {

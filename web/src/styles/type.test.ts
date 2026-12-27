@@ -19,31 +19,15 @@ const DRAWINGS = [
   'lib/ui/TuningCard.svelte', // a test card, scaled whole
   'frame/Avatar.svelte', // an initial drawn to its box
 ];
-/** A size somebody chose for themselves. */
+/** What has a size of its own for a reason, value by value. */
 const THEIRS: Record<string, string[]> = {
-  'routes/settings/You.svelte': ['calc(var(--t-body) * var(--size))'], // the sample of the subtitle size being chosen
+  // the sample of the subtitle size being chosen
+  'routes/settings/You.svelte': ['calc(var(--t-body) * var(--size))'],
+  // the words on the picture: as large as the person chose, of the picture they stand on
+  'watch/Subtitles.svelte': ['1.25rem', 'calc( clamp(0.8125rem, 5.4cqh, 4.6cqw) * var(--size) )'],
+  // a channel without a logo: its short name drawn as one, fitted to the plate
+  'guide/Grid.svelte': ['0.75rem', 'min(0.94rem, calc(3.64rem / var(--n)))', '660', '118%'],
 };
-/*
- * Pages that are moved to the roles on a branch of their own. Each must still have something to move, so that this list only
- * gets shorter: take a file off it when it is done.
- */
-const PENDING: string[] = [
-  'events/Board.svelte',
-  'frame/PairCode.svelte',
-  'guide/Grid.svelte',
-  'guide/Reader.svelte',
-  'routes/Channel.svelte',
-  'routes/Pair.svelte',
-  'routes/search/SearchPanel.svelte',
-  'routes/search/Start.svelte',
-  'routes/titles/EpisodeRow.svelte',
-  'watch/Banner.svelte',
-  'watch/Company.svelte',
-  'watch/Numbers.svelte',
-  'watch/Subtitles.svelte',
-  'watch/Titles.svelte',
-];
-
 const ROLE = /^var\(--t-(?:display|title|head|label|value|body|small|cell|digits|digits-s)(?:-w|-wt)?\)$/;
 const ALLOWED = [ROLE, /^var\(--t-button-wt\)$/, /^inherit$/, /^max\(var\(--t-value\), 16px\)$/];
 
@@ -90,11 +74,6 @@ describe('how text is set', () => {
   });
 
   it('takes a role and sets no size, width or weight of its own', () => {
-    expect(files.filter(([name]) => !PENDING.includes(name)).flatMap(([name, code]) => off(name, code))).toEqual([]);
-  });
-
-  it('keeps no page on the list of those still to move once it has', () => {
-    const done = PENDING.filter((p) => !off(p, files.find(([name]) => name === p)?.[1] ?? '').length);
-    expect(done).toEqual([]);
+    expect(files.flatMap(([name, code]) => off(name, code))).toEqual([]);
   });
 });
