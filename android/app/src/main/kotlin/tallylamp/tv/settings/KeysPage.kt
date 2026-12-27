@@ -163,7 +163,7 @@ private fun KeyRow(key: Key, place: Place, map: KeyMap, onLook: () -> Unit, onPr
         ) {
             val ink = if (focused) tones.onFocus else tones.ink1
             val quiet = if (focused) tones.onFocus else tones.ink2
-            Words(key.label, Modifier.width(96.dp), look.type.label, ink)
+            Words(key.label, Modifier.width(96.dp), look.type.label, ink, lines = 2)
             Does(map.action(place, key, Press.SHORT), key, Modifier.weight(1f), ink)
             Does(map.action(place, key, Press.HOLD), key, Modifier.weight(1f), quiet, held = true)
             Words(if (map.isChanged(place, key)) "Changed" else "", Modifier.width(60.dp), look.type.small, quiet)

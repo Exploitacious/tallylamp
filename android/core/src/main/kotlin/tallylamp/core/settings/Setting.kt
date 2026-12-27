@@ -100,6 +100,9 @@ sealed class Kind<T : Any> {
         override fun write(value: Int) = JsonPrimitive(value)
         override fun say(value: Int) = words(value)
 
+        /** What to choose from when [now] holds: one that was chosen elsewhere, such as on the web, stands among them, so that it is seen and can be kept. */
+        fun choices(now: Int): List<Int> = if (!isScale || now in offered) offered else (offered + now).sorted()
+
         /** One step on, for left and right. It stops at the ends. */
         fun beside(value: Int, by: Int): Int =
             if (!isScale) offered.getOrNull(offered.indexOf(value) + if (by > 0) 1 else -1) ?: value

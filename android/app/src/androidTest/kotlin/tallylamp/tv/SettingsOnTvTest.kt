@@ -27,7 +27,6 @@ import tallylamp.tv.settings.ANDROIDS
 import tallylamp.tv.settings.END_LATE
 import tallylamp.tv.settings.FIRST
 import tallylamp.tv.settings.IDENTIFY
-import tallylamp.tv.settings.LOCKED
 import tallylamp.tv.settings.LONG
 import tallylamp.tv.settings.MOVES
 import tallylamp.tv.settings.NEEDS_PIN
@@ -374,7 +373,7 @@ class SettingsOnTvTest {
         fresh()
         Thread.sleep(1000) // it closes behind whoever leaves
         Hands.onMain { tv.open(Page.Settings()) }
-        Hands.sees(LOCKED)
+        Hands.sees("Settings are locked") // the pad says it
         h.shot("s-53-door")
         Hands.press(KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.sees("That PIN isn't right")
@@ -387,7 +386,7 @@ class SettingsOnTvTest {
         rules(30, true)
         Hands.until("the TV knows") { h.hub.boot.value!!.locks!!.minutes == 30 }
         Hands.onMain { tv.open(Page.Settings()) }
-        Hands.sees(LOCKED) // the time begins with the PIN
+        Hands.sees("Settings are locked") // the time begins with the PIN
         Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8, KEYCODE_DPAD_CENTER)
         Hands.focusOn(Group.THIS_TV.label)
         fresh()

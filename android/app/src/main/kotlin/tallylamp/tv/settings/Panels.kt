@@ -311,11 +311,11 @@ private fun recordings(s: Settings): List<Line> {
     val h = house.house
     val shared = when {
         h != null -> listOf(
-            Line.Does("house/before", START_EARLY, minutesSay(h.padStart), about = "Added before each new recording. One recording or series can have its own.", holds = Holds.EVERYONE, onPress = picks("pad", START_EARLY, h.padStart, listOf(0, 1, 2, 5, 10, 15, 30), ::minutesSay) { it, n -> it.copy(padStart = n) }),
-            Line.Does("house/after", END_LATE, minutesSay(h.padStop), about = "Added after the end the guide gives. A series that starts from 10 PM to before 5 AM gets at least 10 minutes unless you set it.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
+            Line.Does("house/before", START_EARLY, minutesSay(h.padStart), sub = FOR_EVERYONE, about = "Added before each new recording. One recording or series can have its own.", holds = Holds.EVERYONE, onPress = picks("pad", START_EARLY, h.padStart, listOf(0, 1, 2, 5, 10, 15, 30), ::minutesSay) { it, n -> it.copy(padStart = n) }),
+            Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Added after the end the guide gives. A series that starts from 10 PM to before 5 AM gets at least 10 minutes unless you set it.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
             Line.Does(
-                "house/goes", GOES, daysSay(h.recordDays), about = "For single recordings; a series has its own rule, and one recording can have another number of days: hold OK on it. One you're in the middle of stays.", holds = Holds.EVERYONE,
-                onPress = picks("goes", GOES, h.recordDays, listOf(0, 7, 14, 30, 60, 90, 180), ::daysSay, "Nothing is deleted right away: the days count from today.") { it, n -> it.copy(recordDays = n) },
+                "house/goes", GOES, daysSay(h.recordDays), sub = FOR_EVERYONE, about = "For single recordings; a series has its own rule, and one recording can have another number of days: hold OK on it. One you're in the middle of stays.", holds = Holds.EVERYONE,
+                onPress = picks("goes", GOES, h.recordDays, listOf(0, 7, 14, 30, 60, 90, 180), ::daysSay, "Single recordings older than this are deleted. Nothing goes right away: the days count from today.") { it, n -> it.copy(recordDays = n) },
             ),
         )
         house.known.why.isNotEmpty() -> listOf(house.missing("house/missing", "Recording defaults"))
@@ -327,6 +327,9 @@ private fun recordings(s: Settings): List<Line> {
     val timed = Line.Does("remind/at", "Set a custom reminder", about = "Pick a channel and a time.", holds = Holds.PROFILE) { tv.keeping.remindAt() }
     return own.take(at) + shared + own.drop(at) + needs + timed
 }
+
+/** Under what holds for everybody, so that nobody takes it for their own. */
+private const val FOR_EVERYONE = "For everyone"
 
 internal const val START_EARLY = "Start early"
 internal const val END_LATE = "End late"

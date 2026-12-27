@@ -54,6 +54,20 @@ class SettingsTest {
     }
 
     @Test
+    fun `every setting that a line of its own has, says what it does`() {
+        val silent = All.screen.filter { it.kind != Kind.Keys && it.id !in OWN && it.about.isBlank() }.map { it.id } + Person.all.filter { it.about.isBlank() }.map { it.id }
+        assertEquals(emptyList<String>(), silent)
+    }
+
+    @Test
+    fun `a number that was chosen elsewhere stands among what can be chosen`() {
+        val size = Person.subtitleSize.kind as Kind.Number
+        assertEquals("130%", size.say(130))
+        assertTrue(130 in size.choices(130) && size.choices(130) == size.choices(130).sorted())
+        assertEquals(size.offered, size.choices(150))
+    }
+
+    @Test
     fun `only what somebody chose is written down`() {
         val some = none.with(All.Banner.seconds, 8).with(All.Guide.numbers, true)
         assertEquals(setOf("banner.seconds", "guide.numbers"), some.entries.keys)

@@ -216,9 +216,10 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
                 }
             }
             Column(Modifier.width(SIDE).fillMaxHeight().padding(top = space.gutterY), Arrangement.spacedBy(space.s16)) {
-                SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
                 // A line that is drawn anew says what it says now, such as how many are hidden.
                 val of = said?.takeIf { l -> inChoices || inside != null && l.id == inside?.from }?.let { l -> lines.firstOrNull { it.id == l.id } ?: l }
+                // A code for a phone takes the room of the picture: with large words both would not fit, and the address under the code would be cut off.
+                if ((of as? Line.Does)?.phone == null) SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
                 if (of != null) About(of, s) else Words(aboutOf(at), Modifier.padding(horizontal = space.s4), look.type.body, look.tones.ink2, lines = 8)
             }
         }
@@ -340,7 +341,7 @@ private fun <T : Any> opens(of: Setting<T>, desk: Desk) {
         }
         is Kind.Number -> {
             @Suppress("UNCHECKED_CAST") val it = of as Setting<Int>
-            if (k.offered.size <= 8 || !k.isScale) desk.inside(of.id) { Choose(it.label, k.offered, { s -> s[it] }, k::say, desk, stays) { n -> tv.settings.choose(it, n) } }
+            if (k.offered.size <= 8 || !k.isScale) desk.inside(of.id) { Choose(it.label, k.choices(tv.settings.now[it]), { s -> s[it] }, k::say, desk, stays) { n -> tv.settings.choose(it, n) } }
             else desk.inside(of.id) { Dial(it.label, k, { s -> s[it] }, it.default, desk) { n -> tv.settings.choose(it, n) } }
         }
         else -> if (of.id == All.ThisTv.channel.id) startChannel(tv)
@@ -374,7 +375,7 @@ private fun <T : Any> MineLine(of: PersonSetting<T>, prefs: Prefs, desk: Desk) {
             Row2(of.label, { desk.inside(of.id) { Choose(of.label, all, { of.get(hub.boot.collectAsState().value?.prefs ?: prefs) }, { of.kind.say(it) }, desk, true) { v -> choose(v) } } }, Modifier.focusName(of.id), end = of.kind.say(now))
         }
         is Kind.Number -> {
-            @Suppress("UNCHECKED_CAST") val all = k.offered as List<T>
+            @Suppress("UNCHECKED_CAST") val all = k.choices(now as Int) as List<T>
             Row2(of.label, { desk.inside(of.id) { Choose(of.label, all, { of.get(hub.boot.collectAsState().value?.prefs ?: prefs) }, { of.kind.say(it) }, desk, true) { v -> choose(v) } } }, Modifier.focusName(of.id), end = of.kind.say(now))
         }
     }
