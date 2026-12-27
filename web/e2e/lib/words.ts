@@ -24,6 +24,16 @@ export const recordings = {
   stopAndDelete: 'Stop and delete',
   delete: 'Delete',
   takeOff: 'Take off the list',
+  markWatched: 'Mark as watched',
+  goesByItself: /^Delete by itself/,
+  /** The choices of how long one recording stays, and of what the house does. */
+  asTheHouse: 'As the house does',
+  never: 'Never',
+  afterDays: (days: number) => `After ${days} days`,
+  /** One show's page. */
+  episodes: 'Episodes',
+  deleteWatched: /^Delete \d+ watched episode/,
+  stopShow: /^Stop recording this show/,
   /** The round buttons of a row, named after what they act on. */
   moreFor: (title: string) => `More for ${title}`,
   takeOffNamed: (title: string) => `Take ${title} off the list`,
