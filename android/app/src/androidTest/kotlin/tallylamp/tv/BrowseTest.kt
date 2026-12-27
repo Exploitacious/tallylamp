@@ -590,7 +590,8 @@ class BrowseTest {
         on("Stop and keep")
         ok()
         // What ran before anybody pressed may still be fetched from the archive of the channel.
-        fun open() = house.ask { recordings() }.filter { it.channel == first.key && it.state in setOf("recording", "scheduled") }
+        // And another evening of the same program may be planned by another test.
+        fun open() = house.ask { recordings() }.filter { it.channel == first.key && it.state in setOf("recording", "scheduled") && it.card.starts <= System.currentTimeMillis() / 1000 }
         try {
             Hands.eventually("and does not any more") { open().isEmpty() }
         } catch (it: AssertionError) {

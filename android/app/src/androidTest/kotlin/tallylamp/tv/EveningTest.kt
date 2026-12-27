@@ -59,13 +59,13 @@ class EveningTest {
         open()
         Hands.shot("01-where")
         seen("Let this TV in")
-        val shown = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
         Hands.shot("02-code")
-        // OK by mistake leads to another address, and Back to the code again.
+        // OK by mistake leads to another address, and Back to a code again.
         Hands.press(KEYCODE_DPAD_CENTER)
         seen("Where is your Tallylamp?")
         Hands.press(KEYCODE_BACK)
         seen("Let this TV in")
+        val shown = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
         runBlocking { assertTrue(phone.approve(shown.replace(" ", ""), first = true) is Good) }
 
         // ---- who is watching: Ada has a PIN ----

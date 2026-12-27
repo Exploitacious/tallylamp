@@ -299,7 +299,7 @@ class HoldsTest {
         Hands.shot("b-pin-panel")
         val panel = Hands.words.substringAfter("Press a key").substringBefore("Settings ask")
         assertFalse("the digits of a PIN stand on the screen: $panel", Regex("KEYCODE_[2468]|, [2468] |(^| )[2468],").containsMatchIn(panel))
-        assertTrue(panel, "a digit" in panel)
+        assertTrue(panel, "A digit of a PIN" in panel)
         say("the panel beside the PIN pad: ${Hands.words.substringBefore("Settings ask").take(300)} ... ${Hands.words.takeLast(300)}")
         Hands.onMain { tv.settings.change { Settings() }; tv.only(Page.Home) }
     }
