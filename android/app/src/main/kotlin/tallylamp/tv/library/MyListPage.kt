@@ -1,5 +1,6 @@
 package tallylamp.tv.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -97,7 +98,10 @@ private fun TheList() {
     val say = LocalSay.current
     val saved = library.programs.filter { marked.has(Of.LISTED, it.key, true) }.let(Saved::ordered)
     val rows = rowsOf(library, saved.map { p -> Saved.card(p, say, now).let { c -> lineup?.get(c.key)?.let { on -> c.copy(sub = on.title, logo = on.logo, plate = on.plate, hue = c.hue.ifEmpty { on.hue }) } ?: c } }, tv.keeping.told, marked, now) { key -> lineup?.get(key) }
-    val picks = ticked
+    // A protected recording is not taken off a list: it stays or goes on the page of recordings, so it is not among what can be chosen.
+    val takes = rows.filter { it.id != PROTECTED }
+    val picks = ticked?.let { had -> had intersect takes.flatMap { it.cards }.map { it.id }.toSet() }
+    BackHandler(ticked != null && !tv.sheets.any) { ticked = null }
     val doors = StackRow("doors", "door/0") {
         LazyRow(
             Modifier.focusRestorer().focusGroup().onFocusChanged { if (it.hasFocus) head.rests() },
@@ -106,16 +110,16 @@ private fun TheList() {
             if (picks == null) {
                 item { Button("History", { tv.open(Page.History()) }, Modifier.focusName("door/0", begins = true), icon = Icon.CLOCK) }
                 item { Button("Recordings", { tv.open(Page.Recordings) }, Modifier.focusName("door/1"), icon = Icon.RECORD) }
-                if (rows.isNotEmpty()) item { Button("Select multiple", { ticked = emptySet(); memory?.instead("${rows[0].id}/${rows[0].cards[0].id}") }, Modifier.focusName("door/2"), icon = Icon.CHECK) }
+                if (takes.isNotEmpty()) item { Button("Select multiple", { ticked = emptySet(); memory?.instead("${takes[0].id}/${takes[0].cards[0].id}") }, Modifier.focusName("door/2"), icon = Icon.CHECK) }
                 if (rows.any { it.id in KINDS }) item { Button("Clear", { emptiesWhat(acts, rows) }, Modifier.focusName("door/3"), icon = Icon.TRASH) }
             } else {
                 item { Button(if (picks.isEmpty()) "Nothing selected" else "Remove ${picks.size}", { if (picks.isNotEmpty()) takeOff(acts, rows, picks); ticked = null }, Modifier.focusName("door/0", begins = true), if (picks.isEmpty()) Weight.PLAIN else Weight.PRIMARY, Icon.TRASH) }
-                item { Button("Select all", { ticked = rows.flatMap { it.cards }.map { it.id }.toSet() }, Modifier.focusName("door/1")) }
+                item { Button("Select all", { ticked = takes.flatMap { it.cards }.map { it.id }.toSet() }, Modifier.focusName("door/1")) }
                 item { Button("Done", { ticked = null }, Modifier.focusName("door/2")) }
             }
         }
     }
-    val shelves = rows.map { r ->
+    val shelves = (if (picks == null) rows else takes).map { r ->
         StackRow(r.id, "${r.id}/${r.cards[0].id}") {
             CardRow(
                 r, head, over = if (picks == null) null else { c -> Tick(c.id in picks) },
@@ -154,6 +158,7 @@ private fun Tick(on: Boolean) {
 }
 
 private const val PROGRAMS = "list-programs"
+private const val PROTECTED = "list-kept"
 private const val WATCHLIST = "Watchlist"
 
 /** What can be emptied at once, and what the house calls it. */
@@ -198,7 +203,7 @@ private fun rowsOf(l: Library, programs: List<Card>, told: List<Reminder>, m: Ma
         row("list-shows", "Shows", "poster", list.filter { it.kind == "show" }),
         row("list-told", "Upcoming reminders", "event", coming),
         row("list-channels", "Favorite channels", "channel", l.favorites.filter { m.star(it.copy(fav = true)) }.map { it.copy(fav = true) }),
-        row("list-kept", "Protected recordings", "wide", l.recordings.filter { it.keep && it.state in setOf("done", "partial") }.map { it.card }),
+        row(PROTECTED, "Protected recordings", "wide", l.recordings.filter { it.keep && it.state in setOf("done", "partial") }.map { it.card }),
     )
 }
 
@@ -217,6 +222,7 @@ private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
         }
     }
     val told = gone.filter { (row, _) -> row == "list-told" }.map { (_, c) -> c.id }
+    if (all.isEmpty() && told.isEmpty()) return // nothing went: nothing is said to have
     all.forEach { (of, key, _) -> marks.show(of, key, Marked.NO) }
     val back = acts.tv.keeping.hides(told)
     acts.tv.notices.undo("Removed ${Say.count(all.size + told.size)} from your watchlist", { all.forEach { (of, key, _) -> marks.show(of, key, null) }; back() }) {

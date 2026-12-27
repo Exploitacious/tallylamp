@@ -107,10 +107,15 @@ internal fun Landing(kind: Kind) {
         }
         val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
             val loading = hub.boot.collectAsState().value?.catalog?.state == "loading"
-            Empty(
+            val icon = if (kind == Kind.FILMS) Icon.MOVIES else Icon.SHOWS
+            // Rows need a few titles each, and leave out what somebody turned off or passed over: with titles on the wall, "nothing" would not be true.
+            if (total != null && total > 0 && !loading) Empty(
+                "Nothing to suggest", "Everything lists all ${Say.many(total, kind.one)}.", icon = icon,
+                answer = Answer("Everything") { tv.open(Page.Wall(kind.id)) },
+            ) else if (total == null && !loading) Waiting() else Empty(
                 "No ${kind.label.lowercase()} yet",
                 if (loading) "Still loading from your provider. Titles appear here as they arrive." else "Your provider has nothing in your languages. Other languages may have more.",
-                icon = if (kind == Kind.FILMS) Icon.MOVIES else Icon.SHOWS,
+                icon = icon,
                 answer = Answer("Show all languages") { tv.open(Page.Wall(kind.id, Filters(mapOf("lang" to "any")))) },
             )
         }) else emptyList()

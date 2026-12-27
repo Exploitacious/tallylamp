@@ -141,9 +141,22 @@ private fun TheHistory(page: Page.History) {
                     Holder()
                     Waiting(modifier = Modifier.padding(start = space.s8))
                 }
+                // What "only still available" leaves out, the server does not send at all: an empty answer under it does not mean that nothing was watched.
+                shown.isEmpty() && list.items.isEmpty() && list.renewing -> Waiting(modifier = Modifier.padding(start = space.s8))
+                shown.isEmpty() && list.items.isEmpty() && !onlyPlayable -> Empty(
+                    "Nothing watched yet", "Channels appear after 2 minutes of watching, movies after 30 seconds.", Modifier.padding(start = space.s8), Icon.CLOCK,
+                    answer = Answer("Home", icon = Icon.HOME) { tv.open(Page.Home) },
+                )
                 shown.isEmpty() -> Empty(
-                    if (list.items.isEmpty()) "Nothing watched yet" else "Nothing matches", if (list.items.isEmpty()) "Channels appear after 2 minutes of watching, movies after 30 seconds." else "Try a longer period, or show everything.",
-                    Modifier.padding(start = space.s8), Icon.CLOCK, answer = if (list.items.isEmpty()) Answer("Home", icon = Icon.HOME) { tv.open(Page.Home) } else Answer("Everything") { kind = ""; withoutNow = false },
+                    "Nothing matches", if (onlyPlayable && list.items.isEmpty()) "Nothing you watched can still be played." else "Try a longer period, or show everything.",
+                    Modifier.padding(start = space.s8), Icon.CLOCK,
+                    answer = Answer("Show everything") {
+                        kind = ""
+                        withoutNow = false
+                        if (onlyPlayable) hub.prefer { it.copy(historyPlayable = false) }
+                        val longest = (All.Banner.historyDays.kind as tallylamp.core.settings.Kind.Number).offered.max()
+                        if (days < longest) tv.settings.choose(All.Banner.historyDays, longest)
+                    },
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = space.gutterX - space.s12, end = space.gutterX, bottom = space.s48)) {
                     byDay(shown, now, say).forEachIndexed { d, day ->
