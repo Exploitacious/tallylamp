@@ -2,7 +2,7 @@
   import { data, session } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
-  import { stillChoices, subtitleSizeStepper } from '../../lib/format/choices';
+  import { stillChoices, subtitleSizeStepper as size } from '../../lib/format/choices';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
   import { shows } from './facts.svelte';
   import GuideLists from './GuideLists.svelte';
@@ -137,7 +137,15 @@
     </div>
   {/if}
   <Item id="subtitle-size">
-    <Stepper {...subtitleSizeStepper} value={p.subtitleSize} onchange={(subtitleSize) => set({ subtitleSize })} />
+    <Stepper
+      label={size.label}
+      min={size.min}
+      max={size.max}
+      step={size.step}
+      words={size.words}
+      value={p.subtitleSize}
+      onchange={(subtitleSize) => set({ subtitleSize })}
+    />
   </Item>
   <Item id="subtitle-back">
     <Select

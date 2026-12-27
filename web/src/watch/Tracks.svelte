@@ -1,7 +1,7 @@
 <script lang="ts">
   import { notices, session } from '../lib/api';
   import { setPrefs } from '../lib/api/acts';
-  import { subtitleSizeStepper } from '../lib/format/choices';
+  import { subtitleSizeStepper as size } from '../lib/format/choices';
   import { langName } from '../lib/format/langs';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
@@ -99,7 +99,11 @@
     {#if player.textNow >= 0}
       <section class="looks">
         <Stepper
-          {...subtitleSizeStepper}
+          label={size.label}
+          min={size.min}
+          max={size.max}
+          step={size.step}
+          words={size.words}
           value={session.prefs.subtitleSize}
           onchange={(subtitleSize) => setPrefs({ subtitleSize })}
         />
