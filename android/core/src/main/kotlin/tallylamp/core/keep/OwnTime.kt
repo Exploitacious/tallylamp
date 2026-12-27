@@ -56,22 +56,25 @@ data class OwnTime(
 
     fun title(says: Say): String = name.trim().ifEmpty { "${channel?.title.orEmpty()} ${says.ofDay(from)}" }
 
-    /** Why it cannot be done like this, or null. */
-    fun wrong(zone: ZoneId, now: Long): String? = when {
+    /** Why it cannot be done like this, or null. [reminds]: it is an alert, which is of no use once its moment has passed, however long the hidden duration would still run. */
+    fun wrong(zone: ZoneId, now: Long, reminds: Boolean = false): String? = when {
         channel == null -> "Choose a channel"
-        nights == null && stop(zone) <= now -> "That time has already passed"
+        nights == null && (if (reminds) start(zone) else stop(zone)) <= now -> "That time has already passed"
         else -> null
     }
 
     fun write(says: Say) = RecordWrite(channel!!.key, start(says.zone), stop(says.zone), title(says), before, after, must, if (recording == 0L) start(says.zone) < System.currentTimeMillis() / 1000 else null)
 
-    /** Again and again it is a rule by the clock. */
-    fun rule(says: Say) = SeriesRule(
-        channel = channel!!.key, title = title(says), nights = nights.orEmpty().sorted(), at = "%02d:%02d".format(from / 60, from % 60), minutes = minutes, padStart = before, padStop = after, must = must,
+    /** Again and again it is a rule by the clock, which is kept on the household's ([home]): what was chosen here is this screen's. */
+    fun rule(says: Say, home: ZoneId, now: Long) = RuleClock.chosen(
+        SeriesRule(channel = channel!!.key, title = title(says), minutes = minutes, padStart = before, padStop = after, must = must), from, nights.orEmpty(), home, says.zone, now,
     )
 
     companion object {
         const val LONGEST = 12 * 60
+
+        /** "Record even if someone is watching", beside every switch and line that says it: the web app and the server have the same words (internal/keep, sayMust). */
+        const val MUST_ABOUT = "Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording."
 
         /** Steps of five minutes, from the next one on. */
         fun empty(now: Long, says: Say, channel: Card? = null): OwnTime {
@@ -87,9 +90,9 @@ data class OwnTime(
             before = r.padStart, after = r.padStop, must = r.must, recording = r.id, runs = r.state == "recording",
         )
 
-        fun of(s: Series, now: Long, says: Say): OwnTime {
-            val (h, m) = s.rule.at.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } ?: listOf(20, 0)
-            return OwnTime(s.card, s.title, says.date(now), h * 60 + m, s.rule.minutes, s.rule.nights.toSet(), s.rule.padStart, s.rule.padStop, s.must, rule = s.id)
+        fun of(s: Series, now: Long, says: Say, home: ZoneId): OwnTime {
+            val wall = RuleClock.shown(s.rule, home, says.zone, now) ?: Wall(20 * 60, s.rule.nights.toSet())
+            return OwnTime(s.card, s.title, says.date(now), wall.at, s.rule.minutes, wall.nights, s.rule.padStart, s.rule.padStop, s.must, rule = s.id)
         }
 
         private fun minuteOf(t: Long, says: Say) = java.time.Instant.ofEpochSecond(t).atZone(says.zone).let { it.hour * 60 + it.minute }

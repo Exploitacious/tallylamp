@@ -39,6 +39,8 @@ import tallylamp.core.house.Lineup
 import tallylamp.core.house.around
 import tallylamp.core.locks.Door
 import tallylamp.core.settings.All
+import tallylamp.core.settings.PrefsSaves
+import tallylamp.core.settings.with
 import tallylamp.core.tune.Ring
 import tallylamp.core.tune.TuneSettings
 import tallylamp.core.tune.Tuner
@@ -111,6 +113,11 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     val changed: SharedFlow<String> = news.asSharedFlow()
 
     private val asks = Channel<Unit>(Channel.CONFLATED)
+    private val saves = PrefsSaves(scope, System::currentTimeMillis, { client.savePrefs(it) }) { no, back ->
+        booted.value = booted.value?.let { b -> b.copy(prefs = b.prefs?.with(back)) }
+        tv.player.adjust()
+        tv.notices.say(no.say, Notices.Kind.WARN)
+    }
     private var unkeptSaid = false
     private var listening: Job? = null
     private var awake = false
@@ -259,7 +266,9 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** The answer to that, also when it came another way: somebody was let in, or chosen. */
     fun came(boot: Boot) {
         silent.value = null
-        booted.value = boot
+        // Another person's preferences are another matter; what is still on its way stands over the house's answer.
+        if (booted.value?.profile?.id != boot.profile?.id) saves.forget()
+        booted.value = boot.copy(prefs = boot.prefs?.let(saves::over))
         lineIs.value = boot.line ?: lineIs.value
         tv.updates.hears(boot, client)
         stands.value = when {
@@ -534,28 +543,25 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         else -> Notices.Kind.INFO
     }
 
-    /** What goes with the person to every screen. It holds here at once, and is put back when the house does not take it. */
-    fun prefer(how: (Prefs) -> Prefs) {
+    /**
+     * What goes with the person to every screen. It holds here at once; only what was chosen is told to the house, and what it does not take is put back, alone. [yes]: the house has it.
+     */
+    fun prefer(yes: () -> Unit = {}, how: (Prefs) -> Prefs) {
         val was = booted.value ?: return
-        val now = how(was.prefs ?: return)
-        if (now == was.prefs) return
+        val before = was.prefs ?: return
+        val now = how(before)
+        if (now == before) return
         booted.value = was.copy(prefs = now)
         tv.player.adjust()
-        scope.launch {
-            val no = client.savePrefs(now) as? Failed ?: return@launch
-            if (booted.value?.prefs == now) booted.value = booted.value?.copy(prefs = was.prefs)
-            tv.player.adjust()
-            tv.notices.say(no.say, Notices.Kind.WARN)
-        }
+        saves.change(before, now, yes)
     }
 
     /** Whether a channel has a star: what was said here a moment ago, else what the list of the arrows knows, else the card. */
     fun isFavorite(card: Card): Boolean = catalogue.marks.all.value.star(lists.value?.get(card.key)?.let { card.copy(fav = it.fav) } ?: card)
 
-    /** The star of a channel, from wherever it is pressed: there in the frame of the press, and taken back when the house says no. */
+    /** The star of a channel, from wherever it is pressed: there in the frame of the press, said when the house has it, and taken back when the house says no. */
     fun star(card: Card) {
         val on = !isFavorite(card)
-        catalogue.marks.set(Of.STAR, card.key, Marked.of(on)) { client.favorite(card.key, on) }
-        tv.notices.say(if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites.", Notices.Kind.GOOD)
+        catalogue.marks.set(Of.STAR, card.key, Marked.of(on), { tv.notices.say(if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites.", Notices.Kind.GOOD) }) { client.favorite(card.key, on) }
     }
 }

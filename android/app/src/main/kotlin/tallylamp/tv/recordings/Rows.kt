@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.episodeOf
@@ -90,9 +91,10 @@ internal fun RecordingRow(r: Recording, rows: RowsOf) {
         if (r.series > 0 && r.isAhead && !rows.own) Mark(Icon.LOOP, "Part of a series", quiet)
         if (r.keep) Mark(Icon.LOCK, "Protected from auto-delete", quiet)
         if (r.card.seen) Mark(Icon.CHECK, "Watched", quiet)
+        // Hours that cross noon or midnight are longer than the column is wide: they take a second line and are not cut.
         if (r.isAhead) Column(Modifier.width(112.dp), horizontalAlignment = Alignment.End) {
             Words(if (r.state == "waiting") "Waiting" else says.day(r.start, now), style = look.type.label, color = ink)
-            Words(says.range(r.start, r.stop), style = look.type.small, color = quiet)
+            Words(says.times(r.start, r.stop), style = look.type.small, color = quiet, lines = 2, align = TextAlign.End)
         }
     }
 }
@@ -120,7 +122,7 @@ internal fun RunningRow(r: Recording, rows: RowsOf) {
             Passed(((now - r.start).toFloat() / (r.stop - r.start).coerceAtLeast(1)).coerceIn(0f, 1f), if (ink == look.tones.onFocus) ink else look.tones.bar(r.card.hue).mark, Modifier.padding(top = 2.dp).fillMaxWidth(), track = restOn(ink))
         }
         Column(Modifier.width(112.dp), horizontalAlignment = Alignment.End) {
-            Words("Until ${says.clock(r.stop)}", style = look.type.label, color = ink)
+            Words("Until ${says.on(r.stop, now)}", style = look.type.label, color = ink, lines = 2, align = TextAlign.End)
             Words(Say.left((r.stop - now).coerceAtLeast(0)), style = look.type.small, color = quiet)
         }
     }

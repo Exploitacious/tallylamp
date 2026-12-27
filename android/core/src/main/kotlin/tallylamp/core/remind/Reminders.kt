@@ -86,6 +86,19 @@ fun mayChange(line: Line?, screen: String, channel: String): Boolean = when {
     else -> line.use == "fetch" || line.mine && line.viewers.isNotEmpty() && line.viewers.all { it.screen == screen }
 }
 
+/**
+ * What somebody is told when the house has taken their reminder: the moment it really alerts them. One that is nearer than its warning alerts them at once, and saying "5 minutes before" would promise a moment that is gone.
+ */
+fun alertSays(title: String, start: Long, before: Int, now: Long, says: Say): String {
+    val at = start - before * 60L
+    return when {
+        start <= now -> "$title is starting now."
+        before == 0 -> "You'll be reminded at ${says.on(start, now)}, when $title starts."
+        at <= now -> "$title starts in ${Say.span(start - now)}, so you're reminded right away."
+        else -> "You'll be reminded at ${says.on(at, now)}, ${Say.span(before * 60L)} before $title."
+    }
+}
+
 /** "Harbor Derby starts in 5 minutes". */
 fun says(title: String, start: Long, now: Long): String = when {
     start - now >= 45 -> "$title starts in ${Say.span(start - now)}"

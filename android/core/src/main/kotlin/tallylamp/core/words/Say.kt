@@ -36,6 +36,9 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
     /** The same, [minutes] after midnight. */
     fun ofDay(minutes: Int): String = clock(minutes / 60 % 24, minutes % 60)
 
+    /** The same as a rule is said: the full hour needs no zeros, "11 PM". */
+    fun oclock(minutes: Int): String = ofDay(minutes).replace(":00 ", " ")
+
     // A guide says dozens of these in a frame, so there is no format in it that has to be read each time.
     private fun clock(hour: Int, minute: Int): String = if (h24) "${two(hour)}:${two(minute)}" else "${(hour + 11) % 12 + 1}:${two(minute)} ${if (hour < 12) "AM" else "PM"}"
 
@@ -90,8 +93,22 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
     /** The same in a sentence: "today at 7:30 PM", "Friday at 7:30 PM". */
     fun at(t: Long, now: Long): String = "${midway(day(t, now))} at ${clock(t)}"
 
+    /** A moment, with its day where that is another one than [from]'s: "8:00 PM", "12:15 AM tomorrow", "8:00 PM Friday". */
+    fun on(t: Long, from: Long): String = day(t, from).let { if (it == "Today") clock(t) else "${clock(t)} ${midway(it)}" }
+
+    /**
+     * The hours of a recording: "8:00 to 9:30 PM", and over midnight with the day it ends on, "11:15 PM to 12:15 AM Wed". One that ends as the day does says nothing more.
+     */
+    fun times(start: Long, stop: Long): String = range(start, stop).let { if (date(start) == date(stop - 1)) it else "$it ${named(date(stop).dayOfWeek).take(3)}" }
+
     /** "8:00 to 9:00 PM", with the day in front when it is not today. */
-    fun whenOf(start: Long, stop: Long, now: Long): String = day(start, now).let { if (it == "Today") range(start, stop) else "$it, ${range(start, stop)}" }
+    fun whenOf(start: Long, stop: Long, now: Long): String = day(start, now).let { if (it == "Today") times(start, stop) else "$it, ${times(start, stop)}" }
+
+    /**
+     * A sentence of the server, written on this clock: where it named a time of day it sends the moment as well (docs/API.md, "Times in sentences"), and this screen may stand in another time zone than the household.
+     * [moments] is that twin, "" where the sentence names no time; [from] is the day the reader already knows of, and another one is said.
+     */
+    fun written(moments: String, plain: String, from: Long): String = if (moments.isEmpty()) plain else moments.replace(MOMENT) { on(it.groupValues[1].toLong(), from) }
 
     /** Around now: "In 42 minutes", "Just started", "Started 25 minutes ago", else the time. */
     fun around(t: Long, now: Long): String {
@@ -121,6 +138,11 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
         private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
         private fun two(n: Int) = if (n < 10) "0$n" else "$n"
         private fun named(d: DayOfWeek) = d.name.lowercase().replaceFirstChar { it.uppercase() }
+
+        private val MOMENT = Regex("\u001f(-?\\d+)\u001f")
+
+        /** What a clock somewhere is called: "New York time". */
+        fun zoneName(zone: ZoneId): String = zone.id.substringAfterLast('/').replace('_', ' ') + " time"
 
         /** How long something is or takes, by the clock: never "0 minutes" for what has only just begun. */
         fun span(secs: Long): String = length(max(1, (secs / 60.0).roundToInt()))

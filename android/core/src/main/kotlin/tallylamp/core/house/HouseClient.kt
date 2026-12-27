@@ -18,6 +18,7 @@ import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dispatcher
@@ -127,7 +128,8 @@ class HouseClient(
     suspend fun savePerson(id: String, who: ProfileRequest): Answer<Profile> = change(Profile.serializer(), "PUT", body(ProfileRequest.serializer(), who), "profiles", id)
 
     suspend fun prefs(): Answer<Prefs> = get(Prefs.serializer(), "prefs")
-    suspend fun savePrefs(prefs: Prefs): Answer<Prefs> = send(Prefs.serializer(), "PUT", body(Prefs.serializer(), prefs), "prefs")
+    /** Only what is in [fields] changes, with the press they came from (tallylamp.core.settings.PrefsSaves). */
+    suspend fun savePrefs(fields: JsonObject): Answer<Prefs> = send(Prefs.serializer(), "PUT", fields.toString().encodeToByteArray(), "prefs")
 
     // ---- live ----
 
@@ -274,6 +276,18 @@ class HouseClient(
     suspend fun restoreWatchlist(kind: String): Answer<WatchlistEmptied> = send(WatchlistEmptied.serializer(), "POST", null, "watchlist", "restore", query = mapOf("kind" to kind))
     suspend fun seen(key: String, on: Boolean): Answer<Unit> = mark("seen", key, on)
     suspend fun seen(keys: List<String>, on: Boolean): Answer<Unit> = tell("PUT", body(SeenRequest.serializer(), SeenRequest(keys, on)), "seen")
+    // The same with a way back (docs/API.md, "Undo"): the answer names the press, and [undo] gives back all that it wrote over, as the house had it.
+
+    suspend fun seenUndoable(key: String, on: Boolean): Answer<Undoable> = past { undoable(if (on) "PUT" else "DELETE", null, "seen", key) }
+    suspend fun seenUndoable(keys: List<String>, on: Boolean): Answer<Undoable> = past { undoable("PUT", body(SeenRequest.serializer(), SeenRequest(keys, on)), "seen") }
+    suspend fun unwatchUndoable(key: String): Answer<Undoable> = past { undoable("DELETE", null, "watchlist", key) }
+    suspend fun unfavoriteUndoable(key: String): Answer<Undoable> = past { undoable("DELETE", null, "favorites", key) }
+    suspend fun undo(press: String): Answer<Unit> = tell("POST", null, "undo", press)
+
+    /** Asked once: sent twice, the second would take the first one's doing for what was there. A house that knows no Undo says nothing, and then there is none to offer. */
+    private suspend fun undoable(method: String, body: ByteArray?, vararg path: String): Answer<Undoable> =
+        ask(change(method, body, url(*path, query = mapOf("undo" to true))), DEADLINE) { if (it.code == 204) Good(Undoable("")) else understand(Undoable.serializer(), it) }
+
     suspend fun hidden(key: String, on: Boolean): Answer<Unit> = mark("hidden", key, on)
     suspend fun hidden(keys: List<String>, on: Boolean): Answer<Unit> = tell("PUT", body(HideRequest.serializer(), HideRequest(keys, on)), "hidden")
     suspend fun follow(team: String, on: Boolean): Answer<Unit> = mark("follows", team, on)

@@ -19,6 +19,7 @@ import tallylamp.core.settings.Elsewhere
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Session
 import tallylamp.core.wire.Target
+import tallylamp.tv.recordings.here
 import tallylamp.tv.box.Tv
 import tallylamp.tv.cards.nameOf
 import tallylamp.tv.frame.LocalTv
@@ -111,7 +112,7 @@ class Outside(private val tv: Tv) {
             }
             when (a) {
                 is PlayAnswer.Playing -> if (!opens(app, a.session, target)) tv.notices.say("${app.name} didn't open", Notices.Kind.WARN)
-                is PlayAnswer.Asked -> tv.notices.say(a.conflict.title, Notices.Kind.WARN)
+                is PlayAnswer.Asked -> tv.notices.say(a.conflict.here(tv.keeping.says, System.currentTimeMillis() / 1000).title, Notices.Kind.WARN)
                 is PlayAnswer.Not -> tv.notices.say(a.why.say, Notices.Kind.WARN)
             }
         }

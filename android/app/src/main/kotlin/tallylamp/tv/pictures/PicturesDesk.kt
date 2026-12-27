@@ -39,6 +39,7 @@ import tallylamp.core.watch.Way
 import tallylamp.core.wire.Beside
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Target
+import tallylamp.tv.recordings.here
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
@@ -209,7 +210,7 @@ class PicturesDesk(private val tv: Tv) {
         if (p is SecondPicture) {
             if (p !in list || turns) return
             s.shut?.let { return asksFor(p, it) }
-            val no = s.question?.conflict?.let { c -> listOf(c.title.trimEnd('.'), c.body).filter { it.isNotEmpty() }.joinToString(". ") } ?: s.trouble?.say
+            val no = s.question?.conflict?.here(tv.keeping.says, System.currentTimeMillis() / 1000)?.let { c -> listOf(c.title.trimEnd('.'), c.body).filter { it.isNotEmpty() }.joinToString(". ") } ?: s.trouble?.say
             if (no != null) return close(p, if (p.came || s.card == null) "${p.card?.title}: $no".takeIf { p.card != null } ?: no else no)
             if (s.phase == Phase.ENDED && (s.place.live?.ends ?: 0) > 0) return p.tuner.onward()
             if (s.session != null && s.phase != Phase.TUNING && !p.came) {

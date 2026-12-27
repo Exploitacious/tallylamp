@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tallylamp.core.keep.RuleClock
+import tallylamp.core.keep.Wall
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.settings.All
@@ -313,10 +315,12 @@ private fun recordings(s: Settings): List<Line> {
         }
     }
     val h = house.house
+    // The server's late evening is the household's: said here as this TV's clock has it.
+    fun late(household: Int) = tv.keeping.let { k -> k.says.oclock(RuleClock.here(Wall(household, emptySet()), k.home, k.says.zone, System.currentTimeMillis() / 1000).at) }
     val shared = when {
         h != null -> listOf(
             Line.Does("house/before", START_EARLY, minutesSay(h.padStart), sub = FOR_EVERYONE, about = "Added before each new recording. One recording or series can have its own.", holds = Holds.EVERYONE, onPress = picks("pad", START_EARLY, h.padStart, listOf(0, 1, 2, 5, 10, 15, 30), ::minutesSay) { it, n -> it.copy(padStart = n) }),
-            Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Added after the end the guide gives. A series that starts from 10 PM to before 5 AM gets at least 10 minutes unless you set it.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
+            Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Add time after the scheduled end. Series starting from ${late(22 * 60)} until just before ${late(5 * 60)} get at least 10 extra minutes unless you choose a different value for that series.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
             Line.Does(
                 "house/goes", GOES, daysSay(h.recordDays), sub = FOR_EVERYONE, about = "For single recordings; a series has its own rule, and one recording can have another number of days: long press OK on it. One you're partway through stays.", holds = Holds.EVERYONE,
                 onPress = picks("goes", GOES, h.recordDays, listOf(0, 7, 14, 30, 60, 90, 180), ::daysSay, "Single recordings older than this are deleted. Nothing goes right away: the days count from today.") { it, n -> it.copy(recordDays = n) },

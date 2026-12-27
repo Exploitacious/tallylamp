@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: every time of a recording is on this TV's clock, with the day where it differs, also when the household is in another time zone and over a change to daylight saving time; a repeat says when it comes next. A rule by the clock no longer offers "Never", which made one more recording and left the rule running.
+- The TV app says of a recording what the server says will happen (a conflict is read in full, and the priority choice warns before OK), calls nothing saved, added, marked or canceled before the server has taken it, takes a refused change back alone, gets exact watched marks and watchlist entries back with Undo, sets no alert for a moment that has passed, and saves only the preferences that were changed.
 - A screen in another time zone than the household can say a recording's times on its own clock: every server sentence that names a time of day also goes out with the moment (`clashTimed`, `sayTimed` and the others, docs/API.md "Times in sentences"), and `Boot.zone` names the household's zone.
 - "Record even if someone is watching" says the same in the web app, the TV app and the server, and asking for a series no longer says that every new episode will be recorded.
 - In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.

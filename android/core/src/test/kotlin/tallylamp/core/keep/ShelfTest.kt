@@ -114,6 +114,80 @@ class ShelfTest {
     }
 }
 
+class RuleClockTest {
+    private val ny = ZoneId.of("America/New_York")
+    private val gmt = ZoneId.of("GMT")
+    private val london = ZoneId.of("Europe/London")
+    private fun t(text: String, zone: ZoneId = ny) = java.time.LocalDateTime.parse(text).atZone(zone).toEpochSecond()
+    private val now = t("2026-12-26T12:00:00") // a Saturday
+    private val weekdays = setOf(1, 2, 3, 4, 5)
+
+    @Test
+    fun `a screen in the household's zone says an evening rule as it stands`() {
+        assertEquals(Wall(18 * 60 + 15, weekdays), RuleClock.here(Wall(18 * 60 + 15, weekdays), ny, ny, now))
+        assertEquals(Wall(18 * 60 + 15, weekdays), RuleClock.there(Wall(18 * 60 + 15, weekdays), ny, ny, now))
+    }
+
+    @Test
+    fun `after midnight the household counts the evening before, and a screen the calendar's day`() {
+        // Chosen on the screen: a quarter past midnight on weekdays. The server's evening of Sunday to Thursday.
+        val sent = RuleClock.there(Wall(15, weekdays), ny, ny, now)
+        assertEquals(Wall(15, setOf(0, 1, 2, 3, 4)), sent)
+        assertEquals(Wall(15, weekdays), RuleClock.here(sent, ny, ny, now))
+        assertEquals("every day stays every day", Wall(15, emptySet()), RuleClock.there(Wall(15, emptySet()), ny, ny, now))
+    }
+
+    @Test
+    fun `a screen in another zone says and sends its own hour and days`() {
+        // 2 AM on Monday in GMT is 9 PM on Sunday in New York.
+        assertEquals(Wall(21 * 60, setOf(0)), RuleClock.there(Wall(2 * 60, setOf(1)), gmt, ny, now))
+        assertEquals(Wall(2 * 60, setOf(1)), RuleClock.here(Wall(21 * 60, setOf(0)), ny, gmt, now))
+        assertEquals(Wall(18 * 60 + 15, weekdays), RuleClock.here(Wall(13 * 60 + 15, weekdays), ny, gmt, now))
+        assertEquals(Wall(13 * 60 + 15, weekdays), RuleClock.there(Wall(18 * 60 + 15, weekdays), gmt, ny, now))
+    }
+
+    @Test
+    fun `over a change to daylight saving time the rule keeps the household's hour and the screen says what that is then`() {
+        val rule = Wall(20 * 60, emptySet())
+        // New York goes forward on March 14 2027, London on March 28: between, they are four hours apart and not five.
+        assertEquals(Wall(1 * 60, emptySet()), RuleClock.here(rule, ny, london, t("2027-03-01T12:00:00")))
+        assertEquals(Wall(0, emptySet()), RuleClock.here(rule, ny, london, t("2027-03-20T12:00:00")))
+        val moments = RuleClock.next(rule, ny, t("2027-03-13T12:00:00"))
+        assertEquals("the hour of the wall is the same, the day in between an hour short", listOf(t("2027-03-13T20:00:00"), t("2027-03-14T20:00:00")), moments.take(2))
+        assertEquals(23 * 3600L, moments[1] - moments[0])
+    }
+
+    @Test
+    fun `the server's sentence stands where this clock agrees, and is written here where it does not`() {
+        val says = Say(zone = gmt)
+        val rule = SeriesRule("c:a", "Lumen 6 PM", nights = listOf(1, 2, 3, 4, 5), at = "13:15", minutes = 60)
+        val server = "Lumen 6 PM, Mondays to Fridays from 1:15 PM to 2:15 PM on Lumen, keeps all episodes."
+        assertEquals(server, RuleClock.says(rule, server, "Lumen", Say(zone = ny), ny, now))
+        assertEquals("Lumen 6 PM, Mondays to Fridays from 6:15 PM to 7:15 PM on Lumen, keeps all episodes.", RuleClock.says(rule, server, "Lumen", says, ny, now))
+        val show = SeriesRule("c:a", "Porch Light", nights = listOf(1, 3), at = "23:00", keep = "last", keepN = 5, must = true)
+        assertEquals(
+            "Porch Light, Tuesdays and Thursdays around 4 AM on Lumen, new episodes, keeps the latest 5, records even if someone is watching",
+            RuleClock.says(show, "Porch Light, Mondays and Wednesdays around 11 PM on Lumen, new episodes, keeps the latest 5", "Lumen", says, ny, now),
+        )
+        val named = SeriesRule("c:a", "Porch Light", names = listOf("Ada Park"), at = "20:00", every = true)
+        assertEquals("Porch Light, any night with Ada Park around 01:00 on Lumen, including repeats, keeps all episodes", RuleClock.says(named, "x", "Lumen", Say(h24 = true, zone = gmt), ny, now))
+        assertEquals("a rule for any time names no hour", "as it was", RuleClock.says(SeriesRule("c:a", "Porch Light"), "as it was", "Lumen", says, ny, now))
+    }
+
+    @Test
+    fun `recording hours over midnight say the day they end on, and a moment of another day says which`() {
+        val says = Say(zone = ny)
+        assertEquals("8:00 to 9:00 PM", says.times(t("2026-12-26T20:00:00"), t("2026-12-26T21:00:00")))
+        assertEquals("11:00 PM to 12:00 AM", says.times(t("2026-12-26T23:00:00"), t("2026-12-27T00:00:00")))
+        assertEquals("11:15 PM to 12:15 AM Sun", says.times(t("2026-12-26T23:15:00"), t("2026-12-27T00:15:00")))
+        val stamp = "\u001f" + t("2026-12-27T00:15:00") + "\u001f"
+        assertEquals("Stopped at 12:15 AM tomorrow.", says.written("Stopped at $stamp.", "Stopped at 5:15 AM.", now))
+        assertEquals("Stopped at 12:15 AM.", says.written("Stopped at $stamp.", "", t("2026-12-27T00:05:00")))
+        assertEquals("a sentence with no time is shown as it is", "Deletes on January 9", says.written("", "Deletes on January 9", now))
+        assertEquals("New York time", Say.zoneName(ny))
+    }
+}
+
 class OwnTimeTest {
     private val ny = ZoneId.of("America/New_York")
     private val says = Say(zone = ny)
@@ -134,6 +208,14 @@ class OwnTimeTest {
     }
 
     @Test
+    fun `an alert whose moment has passed cannot be set, however long the hidden duration would run`() {
+        val o = OwnTime(Card("c:a", "channel", "Lumen"), day = LocalDate.of(2026, 12, 26), from = 11 * 60 + 40) // twenty minutes ago, for an hour
+        assertNull("a recording still has something to keep", o.wrong(ny, now))
+        assertEquals("That time has already passed", o.wrong(ny, now, reminds = true))
+        assertNull(o.copy(from = 12 * 60 + 5).wrong(ny, now, reminds = true))
+    }
+
+    @Test
     fun `the form begins with what it was opened from`() {
         val c = Card("c:a", "channel", "Lumen")
         assertEquals(LocalDate.of(2026, 12, 26) to 12 * 60 + 5, OwnTime.empty(now + 7, says, c).let { it.day to it.from })
@@ -142,9 +224,9 @@ class OwnTimeTest {
         val r = OwnTime.of(rec(9, t("2026-12-27T09:00:00-05:00"), "Early", state = "scheduled") { it.copy(padStart = 3, padStop = 0, must = true) }, says)
         assertEquals(9L to 0, r.recording to r.after)
         assertEquals("a zero is said, and not left out", """{"channel":"c:a","start":${r.start(ny)},"stop":${r.stop(ny)},"title":"Early","padStart":3,"padStop":0,"must":true}""", WireJson.encodeToString(RecordWrite.serializer(), r.write(says)))
-        val rule = p.copy(nights = setOf(3, 1), before = 0).rule(says)
+        val rule = p.copy(nights = setOf(3, 1), before = 0).rule(says, ny, now)
         assertEquals(listOf<Any?>("21:00", 75, listOf(1, 3), 0, null), listOf(rule.at, rule.minutes, rule.nights, rule.padStart, rule.padStop))
-        val back = OwnTime.of(Series(4, "Porch Light", "c:a", "Lumen", c, kept = 0, rule = rule, say = ""), now, says)
+        val back = OwnTime.of(Series(4, "Porch Light", "c:a", "Lumen", c, kept = 0, rule = rule, say = ""), now, says, ny)
         assertEquals(listOf<Any?>(21 * 60, 75, setOf(1, 3), 4L), listOf(back.from, back.minutes, back.nights, back.rule))
     }
 

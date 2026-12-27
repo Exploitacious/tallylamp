@@ -29,6 +29,7 @@ import tallylamp.core.tune.Phase
 import tallylamp.core.tune.TunerState
 import tallylamp.core.wire.Card
 import tallylamp.core.words.Say
+import tallylamp.tv.recordings.here
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
@@ -53,6 +54,7 @@ import tallylamp.tv.look.look
 @Composable
 internal fun LineQuestion(s: TunerState) {
     val hub = LocalHub.current
+    val tv = LocalTv.current
     val q = s.question ?: return
     val until = q.askingUntil
     var left by remember(until) { mutableStateOf(20) }
@@ -64,7 +66,7 @@ internal fun LineQuestion(s: TunerState) {
     }
     val answers = q.conflict.options.map { o -> Answer(if (q.armed == o.id) o.confirm else o.label, o.note, o.primary) { hub.tuner.choose(o.id) } }
     QuestionSheet(
-        q.conflict.title, if (until != null) "Asking them now. They have ${Say.many(left, "second")} to answer." else q.conflict.body,
+        q.conflict.here(tv.keeping.says, System.currentTimeMillis() / 1000).title, if (until != null) "Asking them now. They have ${Say.many(left, "second")} to answer." else q.conflict.body,
         if (until != null) listOf(Answer("Cancel") { hub.tuner.dismiss() }) else answers.ifEmpty { listOf(Answer("Close") { hub.tuner.dismiss() }) },
         after = { if (until == null && q.conflict.free.isNotEmpty()) Free(q.conflict.free) },
     )

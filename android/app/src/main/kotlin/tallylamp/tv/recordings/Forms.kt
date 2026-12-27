@@ -32,6 +32,8 @@ import tallylamp.tv.kit.each
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Keeping as Stays
 import tallylamp.core.keep.OwnTime
+import tallylamp.core.keep.RuleClock
+import tallylamp.core.keep.Wall
 import tallylamp.core.keep.paddingChoices
 import tallylamp.core.wire.House
 import tallylamp.core.wire.Card
@@ -98,20 +100,26 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
     var form by remember { mutableStateOf(first) }
     val shared = sharedSettings()
     val now = System.currentTimeMillis() / 1000
+    val home = keeping.home
     fun open(content: @Composable () -> Unit) = tv.sheets.show(PICK, content = content)
     val fixed = form.recording > 0
     val title = if (reminds) "Set a custom reminder" else if (form.runs) "Change end time" else if (fixed) "Change times" else if (form.rule > 0) "Edit recording rule" else "Schedule a recording"
-    val wrong = form.wrong(says.zone, now)
-    val comes = if (form.nights != null) "${Say.nights(form.nights!!)}, ${says.ofDay(form.from)}" else "${says.day(form.start(says.zone), now)}, ${if (reminds) says.ofDay(form.from) else says.range(form.start(says.zone), form.stop(says.zone))}"
+    val wrong = form.wrong(says.zone, now, reminds)
+    // A repeat says when it comes next; a household in another zone keeps it by its own clock, which its changes to daylight saving time go by.
+    val next = form.nights?.let { RuleClock.upcoming(Wall(form.from, it), says.zone, now) }
+    val comes = if (next != null) "${Say.nights(form.nights!!)}, ${says.ofDay(form.from)}. Next: ${says.whenOf(next, next + form.minutes * 60L, now)}" +
+        (if (home.rules != says.zone.rules) ". Repeats follow your household's clock (${Say.zoneName(home)})" else "")
+    else "${says.day(form.start(says.zone), now)}, ${if (reminds) says.ofDay(form.from) else says.times(form.start(says.zone), form.stop(says.zone))}"
+    // The household's late evening is what the server's rule goes by, for a repeat and for nothing else.
+    val late = !reminds && form.nights != null && isLate(RuleClock.there(Wall(form.from, form.nights!!), says.zone, home, now).at)
     val save = @Composable {
-        Words(wrong ?: "${form.title(says)}. $comes.", Modifier.padding(horizontal = look.space.s12), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 3)
+        Words(wrong ?: "${form.title(says)}. $comes.", Modifier.padding(horizontal = look.space.s12), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 4)
         Button(
             if (reminds) "Set reminder" else if (fixed || form.rule > 0) "Save" else "Schedule recording", {
                 if (wrong != null) tv.notices.say("$wrong.")
-                else if (reminds) {
-                    keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says))
-                    tv.sheets.close("own-time")
-                } else keeping.save(form) { tv.sheets.close("own-time") }
+                // The form stays, with what was typed, until the house has said yes.
+                else if (reminds) keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says)) { tv.sheets.close("own-time") }
+                else keeping.save(form) { tv.sheets.close("own-time") }
             },
             Modifier.padding(horizontal = 6.dp).focusName("own/save"), Weight.PRIMARY, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
         )
@@ -128,19 +136,22 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
                 }, Modifier.focusName("own/day", begins = form.channel != null))
             }
             val starts = if (reminds) "Time" else "Start time"
-            ChoiceRow(starts, says.ofDay(form.from), { open { Clock(starts, form.from, { says.ofDay(it) }) { form = form.copy(from = it) } } }, Modifier.focusName("own/from", begins = form.nights != null))
+            // An alert cannot be set for a moment that has passed, so none is taken here either.
+            val passed = { m: Int -> if (reminds) form.copy(from = m).wrong(says.zone, System.currentTimeMillis() / 1000, reminds = true).orEmpty() else "" }
+            ChoiceRow(starts, says.ofDay(form.from), { open { Clock(starts, form.from, { says.ofDay(it) }, passed) { form = form.copy(from = it) } } }, Modifier.focusName("own/from", begins = form.nights != null))
         }
         if (!reminds) {
             ChoiceRow("Duration", Say.span(form.minutes * 60L), {
-                open { Length(form.minutes, { "Ends at ${says.clock(form.copy(minutes = it).stop(says.zone))}" }) { form = form.copy(minutes = it) } }
-            }, Modifier.focusName("own/long", begins = form.runs), "Ends at ${says.clock(form.stop(says.zone))}")
-            if (!fixed) ChoiceRow("Repeat", form.nights?.let(Say::nights) ?: "Never", { open { Nights(form.nights) { form = form.copy(nights = it) } } }, Modifier.focusName("own/again"))
+                open { Length(form.minutes, { "Ends at ${says.on(form.copy(minutes = it).stop(says.zone), form.start(says.zone))}" }) { form = form.copy(minutes = it) } }
+            }, Modifier.focusName("own/long", begins = form.runs), "Ends at ${says.on(form.stop(says.zone), form.start(says.zone))}")
+            // A rule that is there keeps repeating: "Never" would have made one recording and left the rule as it was. It is ended where that is said.
+            if (!fixed) ChoiceRow("Repeat", form.nights?.let(Say::nights) ?: "Never", { open { Nights(form.nights, once = form.rule == 0L) { form = form.copy(nights = it) } } }, Modifier.focusName("own/again"), if (form.rule > 0) ENDS_ELSEWHERE else "")
         }
         if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), "Name: ${form.copy(name = "").title(says)}")
         if (!reminds) {
             ChoiceRow("Start early", early(form.before), { open { Pick("Start early", paddingChoices(BEFORE, form.before), form.before, ::early, { sharedSays(it, shared?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
-            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { sharedSays(it, shared?.padStop, LATE_TOO) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"))
-            if (keeping.grown) SwitchRow(MUST, form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"), MUST_ABOUT)
+            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { sharedSays(it, shared?.padStop, if (late) LATE_TOO else "") }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"), if (late && form.after == null) LATE_ABOUT else "")
+            if (keeping.grown) SwitchRow(MUST, form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"), OwnTime.MUST_ABOUT)
         }
     }
 }
@@ -155,8 +166,12 @@ private fun early(n: Int?) = when (n) {
 private fun sharedSays(chosen: Int?, shared: Int?, more: String = ""): String =
     if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.many(shared, "minute")}$more"
 
-/** The server's rule for what starts late in the evening (docs/API.md): it gets ten minutes whatever is chosen for the household. */
-private const val LATE_TOO = ". Late-night programs get at least 10 minutes."
+/** The server's rule for a series that starts late in the evening (internal/keep/rule.go, lateStop): it gets ten minutes whatever is chosen for the household. */
+private const val LATE_ABOUT = "Late-night series get at least 10 extra minutes by default."
+private const val LATE_TOO = ". $LATE_ABOUT"
+private fun isLate(householdMinutes: Int) = householdMinutes >= 22 * 60 || householdMinutes < 5 * 60
+
+private const val ENDS_ELSEWHERE = "To end this series, use Stop recording this series."
 
 private val BEFORE = listOf(0, 1, 2, 5, 10, 15, 30)
 private val AFTER = listOf(0, 1, 5, 10, 15, 30, 60, 120)
@@ -165,16 +180,18 @@ private val AFTER = listOf(0, 1, 5, 10, 15, 30, 60, 120)
 private const val AROUND = "Includes airings up to 1 hour earlier or 90 minutes later."
 
 private const val MUST = "Record even if someone is watching"
-private const val MUST_ABOUT = "Other streams may stop, and viewers keep their place. Other TV apps are asked first."
 
-/** Hours and minutes beside each other: Left and Right go between them, Up and Down turn them, OK is done. Nobody has to go through a hundred lines for a quarter past nine. */
+/** Hours and minutes beside each other: Left and Right go between them, Up and Down turn them, OK is done. Nobody has to go through a hundred lines for a quarter past nine. [no]: why a time cannot be taken, "" when it can. */
 @Composable
-internal fun Clock(title: String, at: Int, say: (Int) -> String, onDone: (Int) -> Unit) {
+internal fun Clock(title: String, at: Int, say: (Int) -> String, no: (Int) -> String = { "" }, onDone: (Int) -> Unit) {
     val tv = LocalTv.current
     var now by remember { mutableStateOf(at) }
+    val wrong = no(now)
     val done = {
-        tv.sheets.close(PICK)
-        onDone(now)
+        if (no(now).isEmpty()) {
+            tv.sheets.close(PICK)
+            onDone(now)
+        }
     }
     SideSheet(title, say(now)) {
         Row(Modifier.fillMaxWidth().padding(vertical = look.space.s24), Arrangement.spacedBy(look.space.s12, Alignment.CenterHorizontally), Alignment.CenterVertically) {
@@ -183,6 +200,7 @@ internal fun Clock(title: String, at: Int, say: (Int) -> String, onDone: (Int) -
             Wheel("own/minute", "%02d".format(now % 60), "Minute ${now % 60}", false, { now = ((now / 5 + it) * 5).mod(24 * 60) }, done)
             say(now).substringAfter(' ', "").let { half -> if (half.isNotEmpty()) Wheel("own/half", half, half, false, { now = (now + 12 * 60) % (24 * 60) }, done) }
         }
+        if (wrong.isNotEmpty()) Words("$wrong.", Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.warn, lines = 2)
         Words(TURNS, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
     }
 }
@@ -232,7 +250,7 @@ private fun Wheel(name: String, shows: String, says: String, begins: Boolean, on
     }
 }
 
-/** Once, or on which days again. Days are ticked in and out, and the sheet stays until Back. */
+/** Once, or on which days again. Days are ticked in and out, and the sheet stays until Back. Where there is no "once", the last day stays ticked: unticking it would mean either nothing or every day. */
 @Composable
 internal fun Nights(at: Set<Int>?, once: Boolean = true, sheet: String = PICK, onChange: (Set<Int>?) -> Unit) {
     val tv = LocalTv.current
@@ -247,7 +265,8 @@ internal fun Nights(at: Set<Int>?, once: Boolean = true, sheet: String = PICK, o
         ListRow("Weekdays", { to(setOf(1, 2, 3, 4, 5)); tv.sheets.close(sheet) }, Modifier.focusName("night/week"), chosen = now == setOf(1, 2, 3, 4, 5))
         for (d in Say.NIGHTS) ListRow(Say.night(d), {
             val n = now.orEmpty()
-            to((if (d in n) n - d else n + d).ifEmpty { null } ?: if (once) null else emptySet())
+            val next = if (d in n) n - d else n + d
+            if (next.isNotEmpty()) to(next) else if (once) to(null) else tv.notices.say("Choose at least one day.")
         }, Modifier.focusName("night/$d", begins = now?.singleOrNull() == d), chosen = now?.contains(d) == true)
     }
 }
@@ -293,7 +312,7 @@ internal fun FindShow() {
     }
     fun on(title: String, c: Card, at: String = "", names: List<String> = emptyList()) = tv.sheets.show(PICK) { RuleSheet(0, SeriesRule(c.key, title, at = at, names = names), c) }
     val now = System.currentTimeMillis() / 1000
-    SideSheet("Record a series", "Records every new episode. It doesn't need to be in today's guide.") {
+    SideSheet("Record a series", "Choose a show and which episodes to record. You can enter a show even if it isn\u2019t in today\u2019s guide.") {
         Entry(words, { words = it }, { words = it }, Modifier.padding(vertical = look.space.s4).focusName("find/words", begins = true), "Show title", Icon.SEARCH)
         val f = found?.takeIf { words.trim().length >= 2 }
         f?.shows?.forEachIndexed { i, s ->
@@ -317,10 +336,14 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
     val hub = tv.hub.value ?: return
     val keeping = tv.keeping
     val says = keeping.says
+    // The rule is as the house keeps it, on the household's clock. What is shown and chosen is this screen's.
     var rule by remember { mutableStateOf(first) }
     var tried by remember { mutableStateOf<SeriesTry?>(null) }
     var wrong by remember { mutableStateOf("") }
     val now = System.currentTimeMillis() / 1000
+    val home = keeping.home
+    val shown = RuleClock.shown(rule, home, says.zone, now)
+    val nights = shown?.nights ?: rule.nights.toSet()
     LaunchedEffect(rule) {
         delay(200)
         when (val a = hub.client.trySeries(rule)) {
@@ -340,7 +363,7 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
         when {
             wrong.isNotEmpty() -> Words(wrong, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.warn, lines = 3)
             t == null -> Waiting()
-            else -> Words(if (exists != null) "This series is already recorded from this channel." else t.say, Modifier.padding(horizontal = look.space.s12), look.type.small, lines = 4)
+            else -> Words(if (exists != null) "This series is already recorded from this channel." else RuleClock.says(t.rule, t.say, channel?.title.orEmpty(), says, home, now), Modifier.padding(horizontal = look.space.s12), look.type.small, lines = 4)
         }
         Button(
             if (id > 0) "Save" else "Record series", {
@@ -356,22 +379,23 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
         )
     }
     SideSheet(rule.title, channel?.title.orEmpty(), foot = foot, width = FORM) {
-        ChoiceRow("Days of the week", if (rule.nights.isEmpty()) "Any" else Say.nights(rule.nights), {
-            tv.sheets.show(PICK + "n") { Nights(rule.nights.toSet(), once = false, sheet = PICK + "n") { rule = rule.copy(nights = it.orEmpty().sorted()) } }
+        ChoiceRow("Days of the week", if (nights.isEmpty()) "Any" else Say.nights(nights), {
+            tv.sheets.show(PICK + "n") { Nights(nights, once = false, sheet = PICK + "n") { rule = RuleClock.chosen(rule, shown?.at, it.orEmpty(), home, says.zone, now) } }
         }, Modifier.focusName("rule/nights", begins = true))
-        val at = rule.at.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 }?.let { it[0] * 60 + it[1] }
+        val at = shown?.at
         val usual = remember { at ?: (20 * 60) }
         ChoiceRow("Start time", at?.let(says::ofDay) ?: "Any time", {
-            pick("Start time", listOf(null) + (listOfNotNull(at, usual) + (0 until 24 * 60 step 30)).distinct().sorted(), at, { it?.let(says::ofDay) ?: "Any time" }, AROUND) { m -> rule = rule.copy(at = m?.let { "%02d:%02d".format(it / 60, it % 60) }.orEmpty()) }
+            pick("Start time", listOf(null) + (listOfNotNull(at, usual) + (0 until 24 * 60 step 30)).distinct().sorted(), at, { it?.let(says::ofDay) ?: "Any time" }, AROUND) { m -> rule = RuleClock.chosen(rule, m, nights, home, says.zone, now) }
         }, Modifier.focusName("rule/at"), if (at == null) "" else AROUND)
         SwitchRow("Include reruns", rule.every, { rule = rule.copy(every = it) }, Modifier.focusName("rule/every"))
         val stays = Stays.of(rule)
         ChoiceRow("Keep episodes", stays.label, { pick("Keep episodes", Stays.choices(stays), stays, { it.label }) { rule = rule.copy(keep = it.keep, keepN = it.n) } }, Modifier.focusName("rule/keep"))
         ChoiceRow("Start early", early(rule.padStart), { pick("Start early", paddingChoices(BEFORE, rule.padStart), rule.padStart, ::early) { rule = rule.copy(padStart = it) } }, Modifier.focusName("rule/before"))
-        ChoiceRow("End late", early(rule.padStop), { pick("End late", paddingChoices(AFTER, rule.padStop), rule.padStop, ::early) { rule = rule.copy(padStop = it) } }, Modifier.focusName("rule/after"))
-        SwitchRow(MUST, rule.must, { rule = rule.copy(must = it) }, Modifier.focusName("rule/must"), MUST_ABOUT)
+        val late = RuleClock.minutes(rule.at)?.let(::isLate) == true
+        ChoiceRow("End late", early(rule.padStop), { pick("End late", paddingChoices(AFTER, rule.padStop), rule.padStop, ::early, if (late) LATE_ABOUT else "") { rule = rule.copy(padStop = it) } }, Modifier.focusName("rule/after"), if (late && rule.padStop == null) LATE_ABOUT else "")
+        SwitchRow(MUST, rule.must, { rule = rule.copy(must = it) }, Modifier.focusName("rule/must"), OwnTime.MUST_ABOUT)
         tried?.takeIf { wrong.isEmpty() }?.let { t ->
-            val next = t.coming.take(3).joinToString(". ") { says.time(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { t.wait }
+            val next = t.coming.take(3).joinToString(". ") { says.time(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { says.written(t.waitTimed, t.wait, now) }
             Words(next, Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), look.type.small, look.tones.ink2, lines = 4)
         }
     }

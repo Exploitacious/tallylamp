@@ -71,7 +71,7 @@ fun RecordedPage(id: String) {
                     if (next != null) Button(playing(show, next, says, now), { keeping.play(next) }, Modifier.focusName("do/play", begins = true), Weight.PRIMARY, Icon.PLAY)
                     val s = show.series
                     if (s != null && keeping.grown) {
-                        Button("Edit", { if (s.rule.minutes > 0) keeping.ownTime(OwnTime.of(s, now, says)) else keeping.show(s) }, Modifier.focusName("do/rule", begins = next == null), icon = Icon.EDIT)
+                        Button("Edit", { if (s.rule.minutes > 0) keeping.ownTime(OwnTime.of(s, now, says, keeping.home)) else keeping.show(s) }, Modifier.focusName("do/rule", begins = next == null), icon = Icon.EDIT)
                     }
                     if (keeping.grown) Button("More", { tv.sheets.show("show") { ShowMenu(show) } }, Modifier.focusName("do/more", begins = next == null && s == null), icon = Icon.MORE)
                 }
@@ -88,7 +88,7 @@ fun RecordedPage(id: String) {
                             item("h/out") { Heading("Skipped episodes") }
                             each(s.leftOut, { "o/${it.start}" }) { _, x ->
                                 ListRow(
-                                    x.why.ifEmpty { "Skipped" }, { if (keeping.grown) keeping.anyway(s.id, x.start, x.title) }, Modifier.focusName("o/${x.start}"),
+                                    x.why.ifEmpty { "Skipped" }, { if (keeping.grown) keeping.anyway(s.id, x.start) }, Modifier.focusName("o/${x.start}"),
                                     listOf(says.time(x.start, now), x.sub, x.code).filter { it.isNotEmpty() }.joinToString(", "), end = if (keeping.grown) "OK to record" else "",
                                 )
                             }

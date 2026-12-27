@@ -5,11 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import tallylamp.core.guide.Marks
@@ -20,16 +22,20 @@ import tallylamp.core.keep.Does
 import tallylamp.core.keep.Kept
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.RecordWrite
+import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.isAhead
 import tallylamp.core.keep.recordHere
 import tallylamp.core.keep.runningOn
 import tallylamp.core.keep.shelve
 import tallylamp.core.pages.Page
+import tallylamp.core.remind.alertSays
 import tallylamp.core.settings.All
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.Conflict
 import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.EventCard
 import tallylamp.core.wire.Program
+import tallylamp.core.wire.Prompt
 import tallylamp.core.wire.RecordRequest
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Reminder
@@ -40,12 +46,17 @@ import tallylamp.core.wire.Target
 import tallylamp.core.words.Say
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
+import tallylamp.tv.kit.Answer as Press
+import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.locks.LockDesk
 
 /**
  * Everything somebody does about recordings and reminders, from wherever they do it, and what is known of them: the guide's marks, the red dot over the picture, the bells on tiles and the page of
  * recordings all read it here. The house records and reminds; here it is asked for, said in one sentence, and taken back for six seconds where something goes away.
+ *
+ * Every time here is on this TV's clock, also where the house stands in another time zone: what comes from it with a time in words is written anew as it arrives, so that no page has to think of it.
  */
 class Keeping(private val tv: Tv) {
     private val hub: Hub? get() = tv.hub.value
@@ -92,6 +103,8 @@ class Keeping(private val tv: Tv) {
                             if (who != null) knows(hub)
                         }
                     }
+                    // The times in what was read are written by this person's clock and the household's zone.
+                    launch { hub.boot.map { it?.prefs?.clock24 to it?.zone }.distinctUntilChanged().drop(1).collect { knows(hub); if (series.isNotEmpty()) asks(hub) } }
                     launch { hub.changed.collect { if (it in setOf("recordings", "series", "reminders", "seen", "progress", "all")) knows(hub) } }
                 }
             }
@@ -109,7 +122,7 @@ class Keeping(private val tv: Tv) {
     private suspend fun knows(hub: Hub) {
         when (val a = hub.client.recordings()) {
             is Good -> {
-                all = a.value
+                all = a.value.map { it.here() }
                 trouble = null
             }
             is Failed -> trouble = a // what was known stands; a child is told nothing about them, and then there is nothing to draw
@@ -118,6 +131,23 @@ class Keeping(private val tv: Tv) {
     }
 
     val says get() = Say(hub?.prefs?.clock24 == true)
+
+    /** The household's time zone, in which the hours of a rule are. */
+    val home: ZoneId get() = hub?.boot?.value?.zone?.takeIf { it.isNotEmpty() }?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: says.zone
+    private val now get() = System.currentTimeMillis() / 1000
+
+    /** With the times in its words on this clock. */
+    private fun Recording.here(): Recording = says.let { says ->
+        copy(clash = says.written(clashTimed, clash, start), plan = says.written(planTimed, plan, start), note = says.written(noteTimed, note, start), say = says.written(sayTimed, say, now))
+    }
+
+    private fun Series.here(): Series = says.let { says ->
+        copy(
+            say = RuleClock.says(rule, say, channelName, says, home, now), wait = says.written(waitTimed, wait, now), warn = says.written(warnTimed, warn, now),
+            next = next?.here(), coming = coming.map { it.here() }, leftOut = leftOut.map { it.copy(why = says.written(it.whyTimed, it.why, it.start)) },
+        )
+    }
+
     val grown get() = hub?.boot?.value?.profile?.kind != "kid"
 
     /** Read this in a page: it is drawn anew when any of it changes. */
@@ -131,7 +161,7 @@ class Keeping(private val tv: Tv) {
     }
 
     private suspend fun asks(hub: Hub) = coroutineScope {
-        launch { (hub.client.series() as? Good)?.let { series = it.value } }
+        launch { (hub.client.series() as? Good)?.let { series = it.value.map { s -> s.here() } } }
         if (grown) launch { (hub.client.houseSettings() as? Good)?.let { free = it.value.disk.freeBytes } }
     }
 
@@ -145,9 +175,10 @@ class Keeping(private val tv: Tv) {
     }
 
     private fun good(words: String) = tv.notices.say(words, Notices.Kind.GOOD)
+    private fun warns(no: Failed) = tv.notices.say(no.say, Notices.Kind.WARN)
     private fun <T> Answer<T>.or(good: (T) -> Unit) = when (this) {
         is Good -> good(value)
-        is Failed -> tv.notices.say(say, Notices.Kind.WARN)
+        is Failed -> warns(this)
     }
 
     // ---- making them ----
@@ -161,7 +192,6 @@ class Keeping(private val tv: Tv) {
 
     /** The same for any program of any channel, such as the one somebody is on in the guide. */
     fun press(channel: Card, p: Program?, watched: Boolean = false) {
-        val now = System.currentTimeMillis() / 1000
         val r = if (p == null) runningOn(channel.key) else marks.recording(channel.key, p.s, p.e) ?: runningOn(channel.key)?.takeIf { p.s <= now && p.e > now }
         when {
             !grown -> tv.notices.say("Only adults can record.")
@@ -183,96 +213,134 @@ class Keeping(private val tv: Tv) {
      * goes on for half an hour after the end that is expected.
      */
     fun record(channel: String, start: Long, stop: Long, title: String, everyEpisode: Boolean = false, game: String = "") = does { hub ->
-        val now = System.currentTimeMillis() / 1000
         // Of what is on, the house takes what it has. By its beginning it would find the part that somebody has recorded and stopped before, and nothing would go on.
         val it = if (start <= now && stop > now && game.isEmpty()) recordHere(channel, title, stop, everyEpisode)
         else RecordRequest(channel = channel, start = start, stop = stop, title = title, fromReel = start <= now, series = everyEpisode)
         hub.client.record(if (game.isEmpty()) it else it.copy(padStart = 2, padStop = 30, event = game)).or { r -> knows(r, everyEpisode) }
     }
 
-    /** It is marked before the list has come again. */
-    private fun knows(r: Recording, everyEpisode: Boolean = false) {
+    /**
+     * It is marked before the list has come again, and said in the house's words of what will really happen. What is not simply what was asked for (something else has that hour, the connection is taken) is read in
+     * a sheet, which has room for all of it: two lines of a notice have not.
+     */
+    private fun knows(answer: Recording, everyEpisode: Boolean = false) {
+        val r = answer.here()
         all = all.orEmpty().filter { it.id != r.id } + r
-        val words = sayOf(r, everyEpisode)
-        if (r.clash.isEmpty()) good(words) else tv.notices.say(words, Notices.Kind.WARN)
+        val words = r.say.ifEmpty { sayOf(r, everyEpisode) }
+        if (r.warn || r.clash.isNotEmpty()) explains(if (r.clash.isNotEmpty()) "Recording conflict" else "Check this recording", words) else good(words)
     }
 
-    /** What the house says in advance stands in the same sentence: that something is in the way is no news for later. */
-    private fun sayOf(r: Recording, everyEpisode: Boolean = false): String {
-        val now = System.currentTimeMillis() / 1000
+    /** For a house that does not say what will happen. */
+    private fun sayOf(r: Recording, everyEpisode: Boolean): String {
         val what = when {
-            everyEpisode -> "Every new episode of ${r.card.title} will be recorded."
             r.state == "done" || r.state == "partial" -> "${r.card.title} is saved."
             r.stop <= now -> "${r.card.title} will be saved."
-            r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.clock(r.stop)}."
-            else -> "${r.card.title} will be recorded ${says.at(r.start, now)}."
+            r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.on(r.stop, now)}."
+            else -> "${r.card.title} is scheduled ${says.at(r.start, now)}."
         }
-        return if (r.clash.isEmpty()) what else "$what ${r.clash}."
+        return listOf(what, if (r.clash.isEmpty()) "" else "${r.clash}. ${r.plan}", if (everyEpisode) "A rule for new episodes is saved." else "").filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
+    private fun explains(title: String, words: String) = tv.sheets.show("told") {
+        val close: () -> Unit = { tv.sheets.close("told") }
+        val there = tv.pages.top.let { it == Page.Recordings || it is Page.Recorded }
+        QuestionSheet(
+            title, words,
+            listOfNotNull(
+                Press("OK", primary = true, onPress = close),
+                if (there) null else Press("Open Recordings", icon = Icon.RECORD) { tv.sheets.clear(); tv.open(Page.Recordings) },
+            ),
+        )
     }
 
     /** From the form for a time of one's own, new or changed. */
     fun save(form: OwnTime, done: () -> Unit) = does { hub ->
-        val answer: Answer<String> = when {
-            form.nights != null && form.rule > 0 -> hub.client.saveSeries(form.rule, form.rule(says)).said { it.say }
-            form.nights != null -> hub.client.addSeries(form.rule(says)).said { it.say }
-            form.recording > 0 -> hub.client.saveRecording(form.recording, form.write(says)).said(::sayOf)
-            else -> hub.client.record(form.write(says)).said(::sayOf)
-        }
-        answer.or {
-            good(it)
+        // A rule that is changed stays a rule: it never falls through to one more recording beside the one that goes on.
+        if (form.nights != null || form.rule > 0) save(hub, form.rule, form.rule(says, home, now)) { done() }
+        else (if (form.recording > 0) hub.client.saveRecording(form.recording, form.write(says)) else hub.client.record(form.write(says))).or {
             done()
+            knows(it)
         }
     }
 
-    private fun <T> Answer<T>.said(how: (T) -> String): Answer<String> = when (this) {
-        is Good -> Good(how(value))
-        is Failed -> this
-    }
+    fun save(id: Long, rule: SeriesRule, done: (Series) -> Unit) = does { hub -> save(hub, id, rule, done) }
 
-    fun save(id: Long, rule: SeriesRule, done: (Series) -> Unit) = does { hub ->
-        (if (id > 0) hub.client.saveSeries(id, rule) else hub.client.addSeries(rule)).or {
-            good(it.say)
-            done(it)
-        }
+    private suspend fun save(hub: Hub, id: Long, rule: SeriesRule, done: (Series) -> Unit) = (if (id > 0) hub.client.saveSeries(id, rule) else hub.client.addSeries(rule)).or {
+        val s = it.here()
+        done(s) // first: it puts the form away, and what follows may be a sheet of its own
+        val words = "Recording rule saved for ${s.title}."
+        if (s.warn.isEmpty()) good(words) else explains("Recording conflict", "$words ${s.warn}")
     }
 
     /** One that a rule leaves out, all the same. */
-    fun anyway(series: Long, start: Long, title: String) = does { hub -> hub.client.recordShowing(series, start).or { good("$title will be recorded.") } }
+    fun anyway(series: Long, start: Long) = does { hub -> hub.client.recordShowing(series, start).or { knows(it) } }
 
-    /** [id]: of a game its key; of a program it is made of the channel and the hour. */
-    fun remind(channel: String, start: Long, title: String, before: Int = tv.settings.now[All.Recordings.before], id: String = Marks.key(channel, start)) {
+    // ---- reminders ----
+
+    /**
+     * [id]: of a game its key; of a program it is made of the channel and the hour. The bell is there at once, but nothing is promised before the house has said yes: until then it says that it is being saved, and a
+     * refused one is taken back alone. [done]: the house has it.
+     */
+    fun remind(channel: String, start: Long, title: String, before: Int = tv.settings.now[All.Recordings.before], id: String = Marks.key(channel, start), done: () -> Unit = {}) {
         val hub = hub ?: return
-        val was = told
+        val had = told.firstOrNull { it.key == id }
         told = told.filter { it.key != id } + Reminder(id, channel, start, title, before)
-        good(if (before == 0) "You'll be reminded when $title starts." else "You'll be reminded ${Say.span(before * 60L)} before $title.")
-        tells(hub, { told = was }) { hub.client.remind(id, ReminderRequest(channel, start, title, before)) }
+        tv.notices.say("Saving reminder\u2026")
+        tv.scope.launch {
+            when (val it = hub.client.remind(id, ReminderRequest(channel, start, title, before))) {
+                is Good -> {
+                    done()
+                    good(alertSays(title, start, before, now, says))
+                }
+                is Failed -> {
+                    told = told.filter { r -> r.key != id } + listOfNotNull(had)
+                    warns(it)
+                }
+            }
+            hub.did("reminders")
+        }
     }
 
+    /** It leaves the screen at once. Said, and offered back, when the house has taken it off. */
     fun forgetReminder(id: String) {
         val hub = hub ?: return
-        val it = told.firstOrNull { it.key == id } ?: return
-        told = told - it
-        tv.notices.say("Reminder for ${it.title} canceled.")
-        tells(hub, { told = told + it }) { hub.client.forgetReminder(id) }
-    }
-
-    /** Several at once leave the screen now, and the house when nobody took it back. The sentence, with its Undo, is whoever's who took them away. */
-    internal fun hides(ids: Collection<String>): () -> Unit {
-        val was = told.filter { it.key in ids }
-        told = told - was.toSet()
-        return { told = told + was }
-    }
-
-    internal fun drops(ids: Collection<String>) {
-        val hub = hub ?: return
-        for (id in ids) tells(hub, {}) { hub.client.forgetReminder(id) }
-    }
-
-    private fun tells(hub: Hub, no: () -> Unit, what: suspend () -> Answer<*>) {
+        val one = told.firstOrNull { it.key == id } ?: return
+        told = told - one
         tv.scope.launch {
-            (what() as? Failed)?.let {
-                no()
-                tv.notices.say(it.say, Notices.Kind.WARN)
+            when (val it = hub.client.forgetReminder(id)) {
+                is Good -> tv.notices.show("Reminder for ${one.title} canceled.", Notices.Kind.INFO, Notices.UNDO, { remind(one.channel, one.start, one.title, one.before, one.key) })
+                is Failed -> {
+                    told = told.filter { r -> r.key != id } + one
+                    warns(it)
+                }
+            }
+            hub.did("reminders")
+        }
+    }
+
+    /**
+     * Several at once, as part of something larger whose sentence is the caller's: they leave the screen now, what the house would not take off stands again, and what it took comes back for the Undo, with what the
+     * house said against the others.
+     */
+    internal suspend fun cancels(ids: Collection<String>): Pair<List<Reminder>, Failed?> {
+        val hub = hub ?: return emptyList<Reminder>() to null
+        val these = told.filter { it.key in ids }
+        told = told - these.toSet()
+        val answers = these.map { it to hub.client.forgetReminder(it.key) }
+        val refused = answers.filter { it.second is Failed }
+        told = told.filter { r -> refused.none { it.first.key == r.key } } + refused.map { it.first }
+        if (these.isNotEmpty()) hub.did("reminders")
+        return (answers - refused.toSet()).map { it.first } to refused.firstOrNull()?.second as? Failed
+    }
+
+    /** The Undo of that: they are there again, and each that the house would not take back is said. */
+    internal fun restores(them: List<Reminder>) {
+        val hub = hub ?: return
+        told = told.filter { r -> them.none { it.key == r.key } } + them
+        for (r in them) tv.scope.launch {
+            (hub.client.remind(r.key, ReminderRequest(r.channel, r.start, r.title, r.before)) as? Failed)?.let {
+                told = told.filter { t -> t.key != r.key }
+                warns(it)
             }
             hub.did("reminders")
         }
@@ -295,8 +363,8 @@ class Keeping(private val tv: Tv) {
     fun stops(r: Recording) = tv.sheets.show("stops") { StopQuestion(r, { stop(r) }) { tv.sheets.close("stops") } }
 
     private fun RecordWrite.must(yes: Boolean) = copy(must = yes)
-    private fun change(r: Recording, how: (RecordWrite) -> RecordWrite, words: String) = does { hub ->
-        hub.client.saveRecording(r.id, how(RecordWrite(r.channel, r.start, r.stop, r.card.title, must = r.must))).or { good(words) }
+    private fun change(r: Recording, how: (RecordWrite) -> RecordWrite) = does { hub ->
+        hub.client.saveRecording(r.id, how(RecordWrite(r.channel, r.start, r.stop, r.card.title, must = r.must))).or { knows(it) }
     }
 
     /** What is told to the house only when nobody has taken it back asks for a PIN at the press, and not six seconds later over something else. The channel's opens all of its recordings. */
@@ -313,30 +381,33 @@ class Keeping(private val tv: Tv) {
         val ids = which.map { it.id }
         gone += ids
         val r = which.singleOrNull()
+        // The house has not been asked, and Undo means that it never is: so this says what is about to happen, and not that it has.
         val say = words ?: when {
-            r == null -> "${Say.many(ids.size, "recording")} deleted."
-            r.isAhead -> "${r.card.title} won't be recorded."
-            r.state == "missed" -> "Removed ${r.card.title} from the list."
-            else -> "Deleted the recording of ${r.card.title}."
+            r == null -> "Deleting ${Say.many(ids.size, "recording")}."
+            r.isAhead -> "Canceling the recording of ${r.card.title}."
+            r.state == "missed" -> "Removing ${r.card.title} from the list."
+            else -> "Deleting the recording of ${r.card.title}."
         }
         tv.notices.undo(say, back = { gone -= ids.toSet() }, gone = {
             does { hub ->
-                val no = ids.mapNotNull { hub.client.removeRecording(it) as? Failed }.filter { (it as? Failed.Refused)?.status != 404 }
-                all = all?.filter { it.id !in ids || no.isNotEmpty() }
+                val no = ids.mapNotNull { id -> (hub.client.removeRecording(id) as? Failed)?.takeUnless { (it as? Failed.Refused)?.status == 404 }?.let { id to it } }
+                // What was refused is back, alone: the others are gone.
+                val kept = no.map { it.first }.toSet()
+                all = all?.filter { it.id !in ids || it.id in kept }
                 gone -= ids.toSet()
-                no.firstOrNull()?.let { tv.notices.say(it.say, Notices.Kind.WARN) }
+                no.firstOrNull()?.let { warns(it.second) }
             }
         })
     }
 
     fun end(s: Series) {
         ended += s.id
-        tv.notices.undo("${s.title} won't be recorded anymore. What was recorded stays.", back = { ended -= s.id }, gone = {
+        tv.notices.undo("Ending the series ${s.title}. What was recorded stays.", back = { ended -= s.id }, gone = {
             does { hub ->
                 val no = hub.client.endSeries(s.id) as? Failed
                 if (no == null) series = series.filter { it.id != s.id }
                 ended -= s.id
-                no?.let { tv.notices.say(it.say, Notices.Kind.WARN) }
+                no?.let(::warns)
             }
         })
     }
@@ -375,8 +446,8 @@ class Keeping(private val tv: Tv) {
             Does.BESIDE -> tv.pictures.add(r.card)
             Does.ELSEWHERE -> tv.outside.asks(r.card.play ?: Target(r.card.key), r.card)
             Does.GOES -> tv.sheets.show("goes") { GoesAfter(r) }
-            Does.COMES_FIRST -> change(r, { it.must(true) }, "Other streams stop when it starts. Viewers keep their place.")
-            Does.GIVES_WAY -> change(r, { it.must(false) }, "Anyone watching then keeps their stream.")
+            Does.COMES_FIRST -> change(r) { it.must(true) }
+            Does.GIVES_WAY -> change(r) { it.must(false) }
             Does.TIMES -> ownTime(OwnTime.of(r, says))
             Does.STOP -> stops(r)
             Does.SHOW -> tv.open(Page.Recorded("${r.series}"))
@@ -404,3 +475,9 @@ class Keeping(private val tv: Tv) {
     /** A show by its rule. [of]: change that one; otherwise it begins with a name to look for. */
     fun show(of: Series? = null, rule: SeriesRule? = null) = tv.sheets.show("rule") { if (of != null || rule != null) RuleSheet(of?.id ?: 0, rule ?: of!!.rule, of?.card) else FindShow() }
 }
+
+/** A question of the house with its times on this clock. */
+internal fun Prompt.here(says: Say, now: Long): Prompt = copy(title = says.written(titleTimed, title, now), options = options.map { it.copy(label = says.written(it.labelTimed, it.label, now)) })
+
+/** The same for who has the provider connection and until when. */
+internal fun Conflict.here(says: Say, now: Long): Conflict = copy(title = says.written(titleTimed, title, now))

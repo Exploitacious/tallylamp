@@ -58,6 +58,7 @@ import tallylamp.core.settings.Edge
 import tallylamp.core.tune.Phase
 import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.Shows
+import tallylamp.tv.recordings.here
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.frame.Layer
 import tallylamp.tv.frame.LocalPictureRoom
@@ -195,7 +196,7 @@ private fun BoxScope.Coming(s: TunerState, name: String, logo: String, plate: St
         SevenBars(rememberBars(tuning) { BoxClock.now })
     }
     if (s.shut != null) return // the pad over it says so
-    val say = s.waiting ?: s.trouble?.say ?: s.question?.conflict?.title ?: if (s.paused && tuning == null) "Paused" else if (s.phase == Phase.ENDED) "Ended" else return
+    val say = s.waiting ?: s.trouble?.say ?: s.question?.conflict?.here(LocalTv.current.keeping.says, System.currentTimeMillis() / 1000)?.title ?: if (s.paused && tuning == null) "Paused" else if (s.phase == Phase.ENDED) "Ended" else return
     Row(Modifier.align(Alignment.BottomStart).padding(look.space.s8).background(tones.over, RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s8, vertical = look.space.s4), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
         if (s.paused && s.waiting == null) Drawing(Icon.PAUSE, size = 12.dp, color = tones.overInk)
         Words(say, style = look.type.small, color = tones.overInk, lines = 2)

@@ -105,3 +105,16 @@ class RemindersTest {
         assertEquals("Harbor Derby has started", says("Harbor Derby", start, start + 90))
     }
 }
+
+class AlertSaysTest {
+    private val says = tallylamp.core.words.Say(zone = java.time.ZoneId.of("GMT"))
+    private val now = java.time.LocalDateTime.parse("2026-12-26T12:00:00").toEpochSecond(java.time.ZoneOffset.UTC)
+
+    @org.junit.Test
+    fun `a reminder is promised for the moment it really alerts`() {
+        org.junit.Assert.assertEquals("You'll be reminded at 12:55 PM, 5 minutes before The Harbor Game.", alertSays("The Harbor Game", now + 3600, 5, now, says))
+        org.junit.Assert.assertEquals("You'll be reminded at 1:00 PM, when The Harbor Game starts.", alertSays("The Harbor Game", now + 3600, 0, now, says))
+        org.junit.Assert.assertEquals("The Harbor Game starts in 3 minutes, so you're reminded right away.", alertSays("The Harbor Game", now + 180, 5, now, says))
+        org.junit.Assert.assertEquals("The Harbor Game is starting now.", alertSays("The Harbor Game", now, 5, now, says))
+    }
+}

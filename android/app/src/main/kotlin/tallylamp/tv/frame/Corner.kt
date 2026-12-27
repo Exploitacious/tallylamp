@@ -28,6 +28,7 @@ import tallylamp.core.watch.STRAY
 import tallylamp.core.watch.Shows
 import tallylamp.core.watch.isStill
 import tallylamp.core.wire.Prompt
+import tallylamp.tv.recordings.here
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
@@ -135,7 +136,8 @@ internal fun CornerCard(modifier: Modifier = Modifier, content: @Composable () -
 @Composable
 internal fun Corner(tv: Tv, hub: Hub) {
     val desk = tv.corner
-    val prompt = hub.tuner.state.collectAsState().value.prompt
+    // With its times on this clock: the house writes them by its own.
+    val prompt = hub.tuner.state.collectAsState().value.prompt?.let { it.here(tv.keeping.says, System.currentTimeMillis() / 1000) }
     if (prompt != null && isStill(prompt)) return StillThere(prompt)
     val due = tv.reminders.card?.due
     if (prompt == null && (due == null || !tv.isShown)) return

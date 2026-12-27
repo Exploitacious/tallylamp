@@ -1,5 +1,8 @@
 package tallylamp.tv.library
 
+import kotlinx.coroutines.launch
+import tallylamp.core.house.Good
+import tallylamp.core.house.Failed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -202,7 +205,9 @@ private fun rowsOf(l: Library, programs: List<Card>, told: List<Reminder>, m: Ma
     )
 }
 
-/** They go at once, and are really gone when nobody took it back. */
+/**
+ * They leave the page at once. When the house has taken them off, that is said, with Undo: the house gives each back where it was, which putting it on again would not. What it would not take off is back, alone.
+ */
 private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
     val marks = acts.catalogue.marks
     val client = acts.hub.client
@@ -210,17 +215,31 @@ private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
     // A recording is not taken off a list by this: it stays or goes on the page of recordings.
     val all = gone.mapNotNull { (row, c) ->
         when (row) {
-            PROGRAMS -> Triple(Of.LISTED, c.id, suspend { client.watchlist(c.id, false) })
-            "list-films", "list-shows" -> Triple(Of.LISTED, c.key, suspend { client.watchlist(c.key, false) })
-            "list-channels" -> Triple(Of.STAR, c.key, suspend { client.favorite(c.key, false) })
+            PROGRAMS -> Triple(Of.LISTED, c.id, suspend { client.unwatchUndoable(c.id) })
+            "list-films", "list-shows" -> Triple(Of.LISTED, c.key, suspend { client.unwatchUndoable(c.key) })
+            "list-channels" -> Triple(Of.STAR, c.key, suspend { client.unfavoriteUndoable(c.key) })
             else -> null
         }
     }
     val told = gone.filter { (row, _) -> row == "list-told" }.map { (_, c) -> c.id }
     all.forEach { (of, key, _) -> marks.show(of, key, Marked.NO) }
-    val back = acts.tv.keeping.hides(told)
-    acts.tv.notices.undo("Removed ${Say.count(all.size + told.size)} from your watchlist", { all.forEach { (of, key, _) -> marks.show(of, key, null) }; back() }) {
-        all.forEach { (of, key, send) -> marks.tell(of, key, null, send) }
-        acts.tv.keeping.drops(told)
+    acts.tv.scope.launch {
+        val answers = all.map { (of, key, send) -> Triple(of, key, send()) }
+        val refused = answers.filter { it.third is Failed }
+        refused.forEach { marks.show(it.first, it.second, null) }
+        val (canceled, not) = acts.tv.keeping.cancels(told)
+        val taken = answers.mapNotNull { (of, key, a) -> (a as? Good)?.let { Triple(of, key, it.value.undo) } }
+        fun changed() = listOf(Of.LISTED, Of.STAR).filter { of -> taken.any { it.first == of } }.forEach { acts.hub.did(it.what) }
+        changed()
+        (refused.firstOrNull()?.third as? Failed ?: not)?.let { acts.tv.notices.say(it.say, Notices.Kind.WARN) }
+        val many = taken.size + canceled.size
+        if (many == 0) return@launch
+        acts.tv.notices.show("Removed ${Say.count(many)} from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
+            acts.tv.keeping.restores(canceled)
+            for ((of, key, press) in taken) if (press.isNotEmpty()) acts.ask({ client.undo(press) }) {
+                marks.show(of, key, null)
+                acts.hub.did(of.what)
+            }
+        })
     }
 }

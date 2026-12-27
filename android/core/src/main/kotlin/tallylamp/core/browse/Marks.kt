@@ -75,19 +75,23 @@ class Marks(private val scope: CoroutineScope, private val no: (Failed) -> Unit,
     /** Shown at once and not told yet: something that is taken away can be taken back for a moment. */
     fun show(of: Of, key: String, value: String?) = now.update { it.with(of, key, value) }
 
-    fun set(of: Of, key: String, value: String, send: suspend () -> Answer<Unit>) {
+    /** [yes]: the house has it, and it is still what was said last. Only then is there something to say about it, and something to offer to undo. */
+    fun <T> set(of: Of, key: String, value: String, yes: (T) -> Unit = {}, send: suspend () -> Answer<T>) {
         val was = now.value[of, key]
         show(of, key, value)
-        tell(of, key, was, send)
+        tell(of, key, was, yes, send)
     }
 
     /** What is shown already goes to the house. [was]: what it is again when the house says no. */
-    fun tell(of: Of, key: String, was: String?, send: suspend () -> Answer<Unit>) {
+    fun <T> tell(of: Of, key: String, was: String?, yes: (T) -> Unit = {}, send: suspend () -> Answer<T>) {
         val before = last[of to key]
         last[of to key] = scope.launch {
             before?.join()
             when (val it = send()) {
-                is Good -> told(of)
+                is Good -> {
+                    told(of)
+                    if (last[of to key] === coroutineContext[Job]) yes(it.value)
+                }
                 is Failed -> {
                     if (last[of to key] === coroutineContext[Job]) show(of, key, was) // somebody has pressed again since, and that is told next
                     no(it)

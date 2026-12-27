@@ -30,6 +30,7 @@ import tallylamp.core.settings.All
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.EventCard
 import tallylamp.core.wire.Target
+import tallylamp.core.wire.Undoable
 import tallylamp.core.words.Say
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
@@ -218,48 +219,44 @@ class Acts(val tv: Tv, val hub: Hub) {
 
     // ---- marks ----
 
-    fun list(c: Card) {
-        val on = !marked.listed(c)
-        marks.set(Of.LISTED, c.titleKey, Marked.of(on)) { client.watchlist(c.titleKey, on) }
-        tv.notices.say(listed(nameOf(c), on), Notices.Kind.GOOD)
-    }
+    // Nothing here says that something is done before the house has said yes, and nothing offers to undo it before then. The mark alone changes at once, and a refused one goes back by itself.
 
-    /** A program of TV, by its channel and its hour (Saved.key). */
-    fun save(key: String, name: String, on: Boolean) {
-        marks.set(Of.LISTED, key, Marked.of(on)) { client.watchlist(key, on) }
-        tv.notices.say(listed(name, on), Notices.Kind.GOOD)
-    }
+    fun list(c: Card) = save(c.titleKey, nameOf(c), !marked.listed(c))
+
+    /** A film or a show by its key, a program of TV by its channel and its hour (Saved.key). */
+    fun save(key: String, name: String, on: Boolean) = marks.set<Unit>(Of.LISTED, key, Marked.of(on), { tv.notices.say(listed(name, on), Notices.Kind.GOOD) }) { client.watchlist(key, on) }
 
     /** Of a film, an episode, a season ("<show>/<n>") or a show. */
-    fun seen(key: String, name: String, on: Boolean, was: Boolean) {
-        fun set(to: Boolean) = marks.set(Of.SEEN, key, Marked.of(to)) { client.seen(key, to) }
-        set(on)
-        tv.notices.show("Marked $name as ${if (on) "watched" else "unwatched"}", Notices.Kind.GOOD, if (was != on) "Undo" else null, { set(!on) })
-    }
+    fun seen(key: String, name: String, on: Boolean, was: Boolean) =
+        marks.set(Of.SEEN, key, Marked.of(on), { watched("Marked $name as ${if (on) "watched" else "unwatched"}", it, listOf(key), was != on) }) { client.seenUndoable(key, on) }
 
     /** Many at once, such as everything up to this episode. */
     fun seen(keys: List<String>, on: Boolean, say: String) {
         if (keys.isEmpty()) return
-        fun set(to: Boolean) {
-            keys.forEach { marks.show(Of.SEEN, it, Marked.of(to)) }
-            marks.tell(Of.SEEN, keys[0], null) { client.seen(keys, to).also { a -> if (a is Failed) keys.forEach { marks.show(Of.SEEN, it, null) } } }
-        }
-        set(on)
-        tv.notices.show(say, Notices.Kind.GOOD, "Undo", { set(!on) })
+        keys.forEach { marks.show(Of.SEEN, it, Marked.of(on)) }
+        marks.tell(Of.SEEN, keys[0], null, { watched(say, it, keys, true) }) { client.seenUndoable(keys, on).also { a -> if (a is Failed) keys.forEach { marks.show(Of.SEEN, it, null) } } }
     }
 
-    /**
-     * "Not for me" takes it off every shelf, so like everything that takes something away it is told to the house only when Undo has passed. Said of an episode, it is said of its show.
-     */
+    /** Undo is the house giving back all it wrote over: the marks and places of every episode under what was marked, which no screen could list and write again. */
+    private fun watched(say: String, press: Undoable, keys: List<String>, changed: Boolean) =
+        tv.notices.show(say, Notices.Kind.GOOD, if (changed && press.undo.isNotEmpty()) Notices.UNDO else null, {
+            ask({ client.undo(press.undo) }) {
+                keys.forEach { marks.show(Of.SEEN, it, null) }
+                hub.did(Of.SEEN.what)
+            }
+        })
+
+    /** "Not for me" takes it off every shelf, and Undo says what was said of it before. Said of an episode, it is said of its show. */
     fun judge(c: Card, verdict: String) {
         val key = (if (c.kind == "program") c.about else c.titleKey)
-        val was = marked[Of.TASTE, key]
-        fun tell(v: String, before: String?) = marks.tell(Of.TASTE, key, before) { client.judge(key, v.ifEmpty { null }) }
-        marks.show(Of.TASTE, key, verdict)
-        when (verdict) {
-            Marked.LESS -> tv.notices.undo("${nameOf(c)} won't be suggested anymore", { marks.show(Of.TASTE, key, was) }, { tell(verdict, was) })
-            Marked.MORE -> tell(verdict, was).also { tv.notices.say("You'll see more like ${nameOf(c)}", Notices.Kind.GOOD) }
-            else -> tell("", was).also { tv.notices.say("Rating removed: ${nameOf(c)}") }
+        val was = marked[Of.TASTE, key] ?: c.taste
+        fun tell(v: String, yes: () -> Unit) = marks.set<Unit>(Of.TASTE, key, v, { yes() }) { client.judge(key, v.ifEmpty { null }) }
+        tell(verdict) {
+            when (verdict) {
+                Marked.LESS -> tv.notices.show("${nameOf(c)} won't be suggested anymore", Notices.Kind.INFO, Notices.UNDO, { tell(was) {} })
+                Marked.MORE -> tv.notices.say("You'll see more like ${nameOf(c)}", Notices.Kind.GOOD)
+                else -> tv.notices.say("Rating removed: ${nameOf(c)}")
+            }
         }
     }
 
@@ -267,30 +264,23 @@ class Acts(val tv: Tv, val hub: Hub) {
     fun likes(c: Card, on: Boolean) {
         val was = marked[Of.TASTE, c.titleKey]
         marks.show(Of.TASTE, c.titleKey, if (on) Marked.MORE else "")
-        marks.tell(Of.TASTE, c.titleKey, was) { client.judge(c.titleKey, if (on) Marked.MORE else null) }
+        marks.tell<Unit>(Of.TASTE, c.titleKey, was) { client.judge(c.titleKey, if (on) Marked.MORE else null) }
     }
 
-    /** A show in progress stands for the episode it would play. */
+    /** A show in progress stands for the episode it would play. The house has no way back for a place, so it is told only when Undo has passed: the sentence says what is about to happen. */
     private fun forget(c: Card) {
         val key = c.play?.key ?: c.key
         marks.show(Of.FORGOTTEN, key, Marked.YES)
-        tv.notices.undo("Removed ${nameOf(c)} from Continue watching", { marks.show(Of.FORGOTTEN, key, null) }) { marks.tell(Of.FORGOTTEN, key, null) { client.forgetPlace(key) } }
+        tv.notices.undo("Removing ${nameOf(c)} from Continue watching.", { marks.show(Of.FORGOTTEN, key, null) }) { marks.tell<Unit>(Of.FORGOTTEN, key, null) { client.forgetPlace(key) } }
     }
 
-    fun follow(team: String, name: String, on: Boolean) {
-        marks.set(Of.FOLLOWED, team, Marked.of(on)) { client.follow(team, on) }
-        tv.notices.say(if (on) "You follow $name, and their games come first" else "You don't follow $name anymore", Notices.Kind.GOOD)
-    }
+    fun follow(team: String, name: String, on: Boolean) =
+        marks.set<Unit>(Of.FOLLOWED, team, Marked.of(on), { tv.notices.say(if (on) "You follow $name, and their games come first" else "You don't follow $name anymore", Notices.Kind.GOOD) }) { client.follow(team, on) }
 
     // ---- what is to come ----
 
-    /** [id]: of a game its key, of a program its channel and its hour (Menus.reminder). A canceled one can be taken back while its sentence stands there, and the house hears of it after that. */
-    fun remind(id: String, channel: String, title: String, start: Long, on: Boolean) {
-        if (on) return tv.keeping.remind(channel, start, title, id = id)
-        val had = tv.keeping.told.firstOrNull { it.key == id } ?: return
-        val back = tv.keeping.hides(listOf(id))
-        tv.notices.undo("Reminder for ${had.title} canceled", back) { tv.keeping.drops(listOf(id)) }
-    }
+    /** [id]: of a game its key, of a program its channel and its hour (Menus.reminder). */
+    fun remind(id: String, channel: String, title: String, start: Long, on: Boolean) = if (on) tv.keeping.remind(channel, start, title, id = id) else tv.keeping.forgetReminder(id)
 
     private fun recordGame(key: String, title: String, begins: Long, ends: Long, feed: String? = null) {
         val start = if (begins > 0) begins else now
