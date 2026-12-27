@@ -45,7 +45,7 @@ describe('the board of games', () => {
     expect(cols.map((c) => c.title)).toEqual(['On now', 'Soon', '9 PM']);
     expect(cols[0]!.bunches.map((b) => b.label)).toEqual(['NHL', 'Junior hockey']);
     expect(cols[2]!.bunches.map((b) => b.label)).toEqual(['Junior hockey', 'NHL', 'Darts']);
-    expect(cols[2]!.note).toBe('in 48 min');
+    expect(cols[2]!.note).toBe('in 48 minutes');
   });
   it('shows a tournament once, its mats in counting order', () => {
     const mat = (i: number) =>

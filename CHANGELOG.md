@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The web app writes every length of time in full, as the server does: "42 minutes left", "Started 25 minutes ago", "2 hours ago".
+- A program's actions are called the same everywhere in the web app and the server: "Record series" and "Watch from beginning".
+- Settings says "Saving…" while a change is on its way to the server and "Saved" when it is there.
 - In the web app nothing leaves a narrow phone at twice the normal text size or with the largest subtitles: fields, steppers, long titles and chips wrap, and the Settings list scrolls to the open section also in TV mode.
 
 - Every page of the web app's Settings speaks plain US English: sections are renamed (Appearance and playback, Recommendations, This device, Profiles, Devices, Languages and regions, Provider connection, Integrations, Activity log, Data and history), each says once whose its settings are, and the search still finds them by their old names.

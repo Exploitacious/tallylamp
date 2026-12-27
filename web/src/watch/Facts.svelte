@@ -12,7 +12,7 @@
   const f = $derived(player.facts);
   const q = $derived(s?.quality);
   const row = $derived(s?.variants?.find((v) => v.source === s.source) ?? s?.variants?.find((v) => v.best));
-  const secs = (ms: number | undefined) => (ms === undefined ? undefined : `${(ms / 1000).toFixed(2)} s`);
+  const secs = (ms: number | undefined) => (ms === undefined ? undefined : `${(ms / 1000).toFixed(2)} seconds`);
   const rows = $derived.by(() => {
     if (!s || !q) return [];
     const out: [string, string | undefined][] = [

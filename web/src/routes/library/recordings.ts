@@ -25,7 +25,7 @@ const STALE = ['recordings', 'series', 'library', 'home', 'program'];
 export function lengthOf(r: Recording): string {
   const all = span(r.stop - r.start);
   if (r.state !== 'partial' || r.secs === undefined) return all;
-  return `${r.secs < 60 ? `${r.secs} sec` : span(r.secs)} of ${all}`;
+  return `${r.secs < 60 ? `${r.secs} seconds` : span(r.secs)} of ${all}`;
 }
 export const channelOf = (r: Recording) => r.channelName ?? r.card.sub ?? '';
 
@@ -148,7 +148,7 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
   const part = c.progress;
   return [
     r.state === 'recording' && { label: 'Watch live', icon: 'tv', run: () => play({ key: r.channel }) },
-    r.state === 'recording' && { label: 'Watch from the start', icon: 'play', run: () => startOver(c) },
+    r.state === 'recording' && { label: 'Watch from beginning', icon: 'play', run: () => startOver(c) },
     own && { label: part ? 'Resume' : 'Play', icon: 'play', run: () => playCard(c) },
     own && part && { label: 'Start over', icon: 'restart', run: () => startOver(c) },
     own && {
