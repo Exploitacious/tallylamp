@@ -211,7 +211,7 @@ class ChangesOnTvTest {
         phone { favorite(c.key, true) }
         until("a star") { desk.grid.listings.channel(4)?.favorite == true }
         menu("Sort channels")
-        Hands.walkTo("Favorites first")
+        Hands.walkTo(tallylamp.core.settings.All.Channels.favoritesFirst.label)
         press(KEYCODE_DPAD_CENTER)
         Hands.picture("change-13-favorites-first")
         press(KEYCODE_BACK, KEYCODE_BACK)
@@ -220,7 +220,7 @@ class ChangesOnTvTest {
         Hands.onMain { e.hub.zapThrough("news") }
         until("the list of the arrows") { e.hub.lineup.value?.let { it.scope == "news" && it.first()?.key == c.key } == true }
         menu("Sort channels")
-        Hands.walkTo("Favorites only")
+        Hands.walkTo(tallylamp.core.settings.All.Channels.favoritesOnly.label)
         press(KEYCODE_DPAD_CENTER, KEYCODE_BACK, KEYCODE_BACK)
         until("alone") { desk.grid.listings.total == 1 }
         Hands.picture("change-14-favorites-only")

@@ -321,8 +321,8 @@ fun SortSheet(at: Where, g: Scope) {
         }, Modifier.focusName("order/anew"), icon = Icon.RESTART)
         if (g.id != "all" || at.room.grownUp) {
             MenuPart("Favorites")
-            SwitchRow("Favorites first", settings[All.Channels.favoritesFirst, g.id], { at.tv.settings.choose(All.Channels.favoritesFirst, it, g.id) }, Modifier.focusName("favs/first"))
-            SwitchRow("Favorites only", settings[All.Channels.favoritesOnly, g.id], { at.tv.settings.choose(All.Channels.favoritesOnly, it, g.id) }, Modifier.focusName("favs/only"))
+            SwitchRow(All.Channels.favoritesFirst.label, settings[All.Channels.favoritesFirst, g.id], { at.tv.settings.choose(All.Channels.favoritesFirst, it, g.id) }, Modifier.focusName("favs/first"))
+            SwitchRow(All.Channels.favoritesOnly.label, settings[All.Channels.favoritesOnly, g.id], { at.tv.settings.choose(All.Channels.favoritesOnly, it, g.id) }, Modifier.focusName("favs/only"))
         }
         if (now != Order.HAND) {
             MenuPart("All groups")
