@@ -275,6 +275,21 @@ describe('a picture that will not decode', () => {
   });
 });
 
+describe('a program that is still on, from the archive', () => {
+  it('is not live, however little is missing', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const live = { windowStart: now - 1300, edge: now - 60, now, catchup: 3, programs: [] };
+    h.play.mockResolvedValueOnce({ ...film('a1'), key: 'c:us:abc', kind: 'catchup', start: 5, live });
+    void player.play({ key: 'c:us:abc', start: now - 1300 });
+    await settle();
+    screen.show();
+    await settle();
+    expect(player.growing).toBe(false);
+    expect(player.atEdge).toBe(false);
+    await player.stop();
+  });
+});
+
 describe('what the server hears', () => {
   it('stays stopped when somebody stopped it, also if this screen did not hear of it', async () => {
     await watching();

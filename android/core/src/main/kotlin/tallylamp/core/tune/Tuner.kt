@@ -1111,7 +1111,8 @@ class Tuner(
             is PlayerReport.Moves -> moves(o)
             is PlayerReport.Starves -> if (o.pictured && !o.paused && !o.held && o.starving == null) {
                 o.starving = clock.now
-                if (!ranOut(o)) starve(o)
+                starve(o)
+                if (o.archive) telling.beat() // whether more of it is on its way, only the house knows
             }
             is PlayerReport.Arrived -> {
                 if (o.held || o.trip) return@act
@@ -1240,7 +1241,13 @@ class Tuner(
             val behind = seat.edge(o) - o.seen.at
             if (behind < FOLLOWS) o.lag = maxOf(0.0, behind) else o.following = false // it stalled so often that this is not live any more
         }
-        if (o.moves && o.aim == null && seat.toPlay(o) < NEARLY_OUT) ranOut(o)
+        ends(o)
+    }
+
+    /** The archive has given what it has, and little of that is left to play. While it still comes in, as in its first seconds, being near its end says nothing. */
+    private fun ends(o: On) {
+        val given = o.archive && o.dry && clock.now - o.grew > GIVEN.inWholeMilliseconds
+        if (given && !o.paused && !o.held && !o.finished && o.aim == null && seat.toPlay(o) < NEARLY_OUT) ranOut(o)
     }
 
     /**
@@ -1387,6 +1394,7 @@ class Tuner(
             if (!o.dry) o.grew = clock.now
             o.live = live
             o.edgeSince = clock.now
+            if (o.pictured) ends(o)
             live.comes?.let { c -> o.session = o.session.copy(quality = c.quality, rate = c.rate, path = c.path, line = c.line, here = c.here, audio = c.audio, text = c.text) }
         }
         if (r.fetch != null) o.film = r.fetch
@@ -1494,6 +1502,9 @@ class Tuner(
         /** So few seconds before the end of what is here, the channel is asked for: about as long as that takes. */
         const val NEARLY_OUT = 6.0
         const val A_LITTLE = 2.0
+
+        /** An archive that has sent nothing for so long has sent all it has for now: it comes in many times faster than it plays. */
+        val GIVEN = 3.seconds
 
         /** Presses this close to each other belong together. */
         val TAPS = 2.seconds

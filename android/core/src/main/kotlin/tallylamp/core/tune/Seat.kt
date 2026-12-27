@@ -60,7 +60,7 @@ internal class Seat(private val clock: TuneClock, private val time: HouseTime, p
     fun edge(o: On): Double = (o.live ?: return 0.0).let { if (o.archive) it.now else it.edge } + if (o.growing) (clock.now - o.edgeSince) / 1000.0 else 0.0
 
     /** Seconds that are here and not played yet. The list may have grown since the house last said so, and then the player has it. */
-    fun toPlay(o: On): Double = maxOf((o.live ?: return 0.0).edge - o.seen.at, o.seen.ahead)
+    fun toPlay(o: On): Double = maxOf((o.live ?: return 0.0).edge - o.seen.at, if (o.starving != null) 0.0 else o.seen.ahead)
 
     /** Nothing new of a channel has come for longer than it ever takes: the provider has stopped sending. */
     fun silent(o: On) = o.dry && o.growing && !o.archive && clock.now - o.grew > SILENT

@@ -83,6 +83,23 @@ class ArchiveTest {
     }
 
     @Test
+    fun `what has only begun to come in is not at its end`() = evening {
+        player.ahead = 0.5
+        startedOver(ago = 100, here = 3, every = 30)
+        pass(4.seconds)
+        assertEquals("three seconds were here, and the rest is on its way", 2, house.calls.size)
+        player.starve()
+        settle()
+        pass(1.seconds)
+        assertEquals("also when it has to be waited for", 2, house.calls.size)
+        player.stuck = false
+        player.play()
+        pass(20.seconds)
+        assertEquals(2, house.calls.size)
+        assertFalse(state.place.newest)
+    }
+
+    @Test
     fun `it goes on live also when the picture stands already`() = evening {
         startedOver(ago = 100, here = 55)
         pass(50.seconds)

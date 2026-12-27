@@ -261,10 +261,10 @@ class Player {
   });
 
   isLive = $derived(!!this.session?.live);
-  /** The reel is still growing: there is a now to go to. A stretch from the past has an end instead. */
-  growing = $derived(!!this.live && this.live.edge > clock.minute - 150);
+  /** The reel is still growing: there is a now to go to. A stretch from the past has an end instead, and what comes from an archive has no now, however new it is. */
+  growing = $derived(!!this.live && !this.live.now && this.live.edge > clock.minute - 150);
   /** Seconds behind live; 0 at the edge. */
-  behind = $derived(this.live ? Math.max(0, this.live.edge - this.position) : 0);
+  behind = $derived(this.live ? Math.max(0, (this.live.now ?? this.live.edge) - this.position) : 0);
   atEdge = $derived(this.growing && this.behind < this.#lag + 10);
   on = $derived(this.status !== 'idle');
   slot = $state.raw<HTMLElement | undefined>();
