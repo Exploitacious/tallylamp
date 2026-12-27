@@ -5,6 +5,26 @@
  * word here.
  */
 
+/** The places of the bar, in app.ts's own words: what every spec presses to get about. */
+export const nav = {
+  home: 'Home',
+  guide: 'Guide',
+  events: 'Events',
+  movies: 'Movies',
+  shows: 'Shows',
+  library: 'Library',
+} as const;
+
+/** What app.ts looks for on the way to what a spec is about. */
+export const frame = {
+  search: 'Search',
+  bestAnswer: 'Best answer',
+  /** The player's bar says where in the thing it is. */
+  place: /^place/i,
+  smallPlayer: 'Small player',
+  stop: 'Stop',
+};
+
 /** Said on many pages. */
 export const common = {
   undo: 'Undo',
@@ -128,8 +148,6 @@ export const player = {
   sleepTimer: /^Sleep timer/,
   off: 'Off',
   minutes15: '15 minutes',
-  small: 'Small player',
-  stop: 'Stop',
   backToPicture: 'Back to the picture',
   /** Still watching, in Look and playing and on This screen. */
   hours2: 'After 2 hours',

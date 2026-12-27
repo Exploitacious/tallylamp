@@ -154,7 +154,7 @@ test('with no server from the start there is a way to try again', async ({ app }
 test('a page that did not load offers to load it again, and does', async ({ app, mistakes }) => {
   const part = /\/assets\/Events-[^/]*\.js$/;
   await app.page.route(part, (route) => route.abort('connectionrefused'));
-  await app.nav('Events').click();
+  await app.nav(words.nav.events).click();
   const again = app.page.getByRole('main').getByRole('button');
   await expect(again).toHaveCount(1);
   await app.page.unroute(part);
@@ -168,12 +168,12 @@ test('a page that breaks leaves the rest of the app working', async ({ app, mist
   // An answer no server of ours gives: a list with nothing where a recording should be.
   const nothing = { sports: [], counts: { now: 0, today: 0, week: 0, undated: 0 }, events: [null] };
   await app.page.route(api('events'), (route) => route.fulfill({ json: nothing }));
-  await app.nav('Events').click();
+  await app.nav(words.nav.events).click();
   const again = app.page.getByRole('main').getByRole('button');
   await expect(again).toHaveCount(1);
   await expect(app.page.getByRole('navigation').first()).toBeVisible();
   expect(mistakes.length, 'what broke is in the console').toBeGreaterThan(0);
-  await app.nav('Home').click();
+  await app.nav(words.nav.home).click();
   await expect(app.page.locator('a.tile').first()).toBeVisible();
   mistakes.length = 0;
 });

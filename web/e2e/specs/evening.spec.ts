@@ -139,7 +139,7 @@ test('the small player on a phone: a little push stays, a swipe across stops it 
   await phone.page.goto(phone.url);
   await phone.page.getByRole('banner').waitFor();
   // Loaded again, the small picture is there again.
-  const small = phone.page.getByRole('region', { name: words.player.small, exact: true });
+  const small = phone.page.getByRole('region', { name: words.frame.smallPlayer, exact: true });
   await expect(small).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => lineHeld(panel)).toBe(1);
   const touch = await phone.page.context().newCDPSession(phone.page);
@@ -163,7 +163,7 @@ test('the small player on a phone: a little push stays, a swipe across stops it 
   await waitForPicture(phone.page, 30_000);
   await phone.page.goBack();
   await expect(small).toBeVisible();
-  await small.getByRole('button', { name: words.player.stop, exact: true }).click();
+  await small.getByRole('button', { name: words.frame.stop, exact: true }).click();
   await expect(small).toHaveCount(0);
   await expect.poll(() => lineHeld(panel), { timeout: 20_000 }).toBe(0);
 });
@@ -239,7 +239,7 @@ test("from the sheet, somebody else's picture is brought here, moved there and s
   // And stopped there from here.
   await app.page.keyboard.press('Escape');
   await app.small.hover();
-  await app.small.getByRole('button', { name: words.player.stop, exact: true }).click();
+  await app.small.getByRole('button', { name: words.frame.stop, exact: true }).click();
   await waitForPicture(sofa.page);
   await open();
   await sheet.getByRole('button', { name: words.house.control('Sofa'), exact: true }).click();
