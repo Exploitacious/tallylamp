@@ -28,8 +28,8 @@ class ChoosingTest {
     private fun <T> golden(name: String, of: kotlinx.serialization.KSerializer<T>): T = WireJson.decodeFromString(of, checkNotNull(javaClass.getResource("/golden/$name.json")).readText())
     private val ready = golden("boot-ready-home", Boot.serializer())
 
-    private fun house(rows: List<Row> = emptyList(), lead: Lead? = null, recent: List<Card> = emptyList(), library: Library = Library(), hidden: Hidden = Hidden()) =
-        Said(ready.copy(now = now, home = Home(lead, rows), recent = recent), library, hidden)
+    private fun house(rows: List<Row> = emptyList(), lead: Lead? = null, recent: List<Card> = emptyList(), library: Library = Library(), hidden: Hidden = Hidden(), been: List<String> = recent.map { it.key }) =
+        Said(ready.copy(now = now, home = Home(lead, rows), recent = recent), library, hidden, been)
 
     private fun row(id: String, vararg cards: Card) = Row(id, id, "wide", cards.toList())
     private fun row(id: String, cards: List<Card>) = Row(id, id, "wide", cards)
@@ -169,6 +169,9 @@ class ChoosingTest {
         assertEquals(listOf("c:us:x", "c:us:y"), choose(house(listOf(starters), recent = listOf(channel("x"), channel("y")))).row.ids)
         assertEquals("with favorites it is those alone", listOf("c:us:a"), choose(house(listOf(starters), recent = listOf(channel("x")), library = Library(favorites = listOf(channel("a"))))).row.ids)
         assertEquals("a new person has none", emptyList<String>(), choose(house(listOf(starters))).row.ids)
+        val screens = listOf(channel("x"), channel("y"), channel("z"))
+        assertEquals("nor has one before whom somebody else watched here", emptyList<String>(), choose(house(listOf(starters), recent = screens, been = emptyList())).row.ids)
+        assertEquals("only what they were on themselves, the last first", listOf("c:us:z", "c:us:x"), choose(house(listOf(starters), recent = screens, been = listOf("c:us:z", "c:us:gone", "c:us:x"))).row.ids)
     }
 
     @Test

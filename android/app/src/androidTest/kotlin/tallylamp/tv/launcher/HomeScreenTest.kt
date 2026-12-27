@@ -329,6 +329,11 @@ class HomeScreenTest {
     @Test
     fun itIsEmptyWhereTheAppWouldAskWhoIsWatchingAndForTheNextPerson() {
         anEvening()
+        // The house remembers what this screen was on, whoever sat in front of it.
+        val c = house.channels()[7]
+        fun screens() = runBlocking { (tv.hub.value!!.client.boot() as tallylamp.core.house.Good).value.recent.map { it.key } }
+        Hands.onMain { tv.watch(c) }
+        Hands.eventually("Sam was on a channel here") { c.key in screens() }
         leaves()
         val sams = (next() + row())
         assertTrue(sams.size > 5)
@@ -359,7 +364,15 @@ class HomeScreenTest {
         assertEquals("nothing of Sam's a moment after Ada is there", emptySet<String?>(), seen intersect words)
         leaves()
         assertTrue("Ada is in the middle of nothing: ${next()}", next().isEmpty())
-        assertTrue("and has none of the favorites of Sam", row().none { it.id.startsWith("c:") && '@' !in it.id })
+        fun channels() = row().map { it.id }.filter { it.startsWith("c:") && '@' !in it }
+        assertEquals("and has no channel that is a favorite of Sam's or that he was on", emptyList<String>(), channels())
+        house.open()
+        val d = house.channels()[8]
+        Hands.onMain { tv.settings.choose(All.Banner.recentAfter, 5); tv.watch(d) }
+        Hands.until("Ada is on one herself") { house.state.recents.any { it.key == d.key } }
+        Hands.eventually("and the house knows it") { d.key in screens() }
+        leaves()
+        assertEquals("that one is hers", listOf(d.key), channels())
         house.open()
         val sam = house.ask { boot() }.profiles.first { it.name == "Sam" }
         assertNull(runBlocking(kotlinx.coroutines.Dispatchers.Main) { tv.hub.value!!.choose(sam.id) })

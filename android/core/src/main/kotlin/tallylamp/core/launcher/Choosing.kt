@@ -13,8 +13,11 @@ import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Target
 import tallylamp.core.words.Say
 
-/** What the house said about one person at one moment: who is on this screen, with Home, and what that person keeps. */
-class Said(val boot: Boot, val library: Library, val hidden: Hidden = Hidden()) {
+/**
+ * What the house said about one person at one moment: who is on this screen, with Home, and what that person keeps. [been]: the channels this person was on here, the last first, as this box remembers
+ * them. The house knows only which ones this screen was on ([Boot.recent]), whoever sat in front of it.
+ */
+class Said(val boot: Boot, val library: Library, val hidden: Hidden = Hidden(), val been: List<String> = emptyList()) {
     val now get() = boot.now
     internal fun row(id: String): List<Card> = boot.home?.rows?.firstOrNull { it.id == id }?.cards.orEmpty()
 }
@@ -108,7 +111,8 @@ class Choosing(
         // A program for them may be on a channel that is a favorite too. That channel is there already.
         val there = map { it.card.key }.toSet()
         val favorites = said.library.favorites.filter { it.kind == "channel" }
-        val theirs = favorites.ifEmpty { said.boot.recent.filter { it.kind == "channel" } }.filter { it.key !in there && it.play != null }.map { it.copy(on = Settle.on(it.on, now)) }
+        val screens = said.boot.recent.filter { it.kind == "channel" }.associateBy { it.key }
+        val theirs = favorites.ifEmpty { said.been.mapNotNull(screens::get) }.filter { it.key !in there && it.play != null }.map { it.copy(on = Settle.on(it.on, now)) }
         // One that says what is on is worth more here than one that has no listings, however dear.
         some(6 - size, theirs.sortedBy { it.on == null }.asSequence().filter { it.on?.title != GROWN_UPS && fine(it.key) }.map(::channel))
         // What is about the same film or show is no second tile of it.

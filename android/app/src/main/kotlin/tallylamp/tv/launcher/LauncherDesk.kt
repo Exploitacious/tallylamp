@@ -248,7 +248,8 @@ class LauncherDesk(private val tv: Tv) {
     private suspend fun said(house: HouseClient, boot: Boot): Said? = coroutineScope {
         val library = async { house.library().orNull() }
         val hidden = async { house.hiddenThings().orNull() }
-        Said(boot, library.await() ?: return@coroutineScope null, hidden.await() ?: return@coroutineScope null)
+        val been = tv.hub.value?.tuner?.state?.value?.recents.orEmpty().map { it.key }
+        Said(boot, library.await() ?: return@coroutineScope null, hidden.await() ?: return@coroutineScope null, been)
     }
 
     /** What stands there, with what had to be asked for it: about each thing once, and then it is known here for weeks. */
