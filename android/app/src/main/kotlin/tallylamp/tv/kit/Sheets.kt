@@ -1,5 +1,13 @@
 package tallylamp.tv.kit
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +45,10 @@ import tallylamp.tv.look.look
 @Stable
 class Sheets {
     /** [id]: opened twice it is there once. [closed] is told when it goes, whoever closed it. */
-    class Sheet(val id: String, val closed: () -> Unit, val content: @Composable () -> Unit)
+    class Sheet(val id: String, val closed: () -> Unit, val content: @Composable () -> Unit) {
+        /** Where it lies on the screen, once it has said so ([covers]). */
+        var panel by mutableStateOf<Rect?>(null)
+    }
 
     private val open = mutableStateListOf<Sheet>()
     val all: List<Sheet> get() = open
@@ -66,9 +77,22 @@ fun SheetHost(sheets: Sheets, focused: Boolean = true) {
     all.forEachIndexed { i, sheet ->
         key(sheet.id) {
             // Sheets are glass, and of two that lie over each other only the upper one can be read: the lower one waits unseen.
-            FocusArea(Modifier.fillMaxSize().graphicsLayer { alpha = if (i == all.lastIndex) 1f else 0f }, active = focused && i == all.lastIndex, closed = true) { sheet.content() }
+            CompositionLocalProvider(LocalPanel provides { sheet.panel = it }) {
+                FocusArea(Modifier.fillMaxSize().graphicsLayer { alpha = if (i == all.lastIndex) 1f else 0f }, active = focused && i == all.lastIndex, closed = true) { sheet.content() }
+            }
         }
     }
+}
+
+/** Where what lies over a page is told to the frame, so that nothing is laid on it in passing. */
+val LocalPanel = staticCompositionLocalOf<(Rect?) -> Unit> { {} }
+
+/** This is the part of a sheet that is read and pressed. */
+@Composable
+fun Modifier.covers(): Modifier {
+    val says = LocalPanel.current
+    DisposableEffect(Unit) { onDispose { says(null) } }
+    return onGloballyPositioned { says(it.boundsInRoot()) }
 }
 
 /** What is under the sheets is a page and not the picture: nobody has to see it through them, and words of a page would show between those of a menu. */
@@ -92,7 +116,7 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
             Modifier.graphicsLayer {
                 alpha = in_.value
                 translationX = (1 - in_.value) * 24.dp.toPx()
-            }.fillMaxHeight().width(width + space.gutterX - space.s24)
+            }.covers().fillMaxHeight().width(width + space.gutterX - space.s24)
                 .background(if (solid) look.tones.glass1 else look.tones.over, shape)
                 .then(if (solid) Modifier.border(1.dp, look.tones.lineStrong, shape) else Modifier)
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
@@ -125,7 +149,7 @@ fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, /** W
     val space = look.space
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 460.dp).background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s24),
+            Modifier.covers().widthIn(max = 460.dp).background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s24),
             Arrangement.spacedBy(space.s16),
         ) {
             Words(title, style = look.type.title, lines = 3)

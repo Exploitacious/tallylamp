@@ -34,6 +34,9 @@ class LockDesk(private val tv: Tv) {
     var asks by mutableStateOf<Ask?>(null)
         private set
 
+    /** Where the pad lies, for what has to keep off it. */
+    var panel by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+
     /** Why the last PIN was not it. */
     var wrong by mutableStateOf("")
         private set

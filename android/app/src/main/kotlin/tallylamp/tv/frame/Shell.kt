@@ -134,7 +134,8 @@ private fun Everything(tv: Tv, hub: Hub?) {
     if (hub != null && !tooOld) Corner(tv, hub)
     if (hub != null) AsksForLocked(tv, hub)
     LockPad(tv)
-    NoticeHost(tv.notices, top = top == Page.Watching) // over the full picture the bottom is the banner's
+    // Over the full picture the bottom is the banner's. What is said in passing keeps off the pad and off the sheet on top.
+    NoticeHost(tv.notices, top = top == Page.Watching, over = if (tv.locks.asks != null) tv.locks.panel else tv.sheets.all.lastOrNull()?.panel)
     if (tv.settings.state.collectAsState().value[All.About.keys]) KeyPanel(tv.keys.heard, Modifier.padding(16.dp))
     LaunchedEffect(updates, top) { if (!tooOld) offersUpdate(tv, updates) }
 }

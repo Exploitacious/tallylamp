@@ -146,7 +146,7 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
         }
     }
     Column(
-        Modifier.onPreviewKeyEvent { e ->
+        Modifier.covers().onPreviewKeyEvent { e ->
             val code = e.nativeKeyEvent.keyCode
             val d = when (code) {
                 in 7..16 -> '0' + (code - 7) // KEYCODE_0 to KEYCODE_9

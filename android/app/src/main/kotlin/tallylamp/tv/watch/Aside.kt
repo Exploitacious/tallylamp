@@ -1,5 +1,8 @@
 package tallylamp.tv.watch
 
+import tallylamp.core.settings.Edge
+import tallylamp.core.watch.After
+import tallylamp.core.watch.Shows
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
@@ -121,6 +124,14 @@ internal fun BoxScope.Facts(s: TunerState) {
     val tv = LocalTv.current
     val settings by tv.settings.state.collectAsState()
     if (!settings[All.About.facts] || s.card == null) return
+    // Never over what somebody is reading or choosing from: the bar and its rows, a list, a sheet, a question, the pad, a banner at the top, or the digits that come in the same corner.
+    val desk = tv.watch
+    val shows = desk.over.shows
+    if (shows == Shows.BAR || desk.list != null || tv.sheets.any || tv.locks.asks != null || s.question != null || s.trouble != null || desk.after is After.Over) return
+    if (shows == Shows.BANNER && settings[All.Banner.edge] == Edge.TOP) return
+    // A clock in the corner at the left is read too: then these stand at the right.
+    val right = settings[All.Banner.corner] && settings[All.Banner.cornerAt] == Corner.TOP_LEFT && shows != Shows.BANNER
+    if (right && s.typed != null) return
     val p by tv.player.state.collectAsState()
     // How many frames were dropped in the last seconds, and not since it began.
     val drops by produceState(0, p.tag) {
@@ -134,8 +145,7 @@ internal fun BoxScope.Facts(s: TunerState) {
     }
     val tones = look.tones
     Column(
-        // A list lies at the left: then these stand at the right, where nothing has to be read.
-        Modifier.align(if (tv.watch.list != null) Alignment.TopEnd else Alignment.TopStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).widthIn(max = 500.dp).background(tones.over, RoundedCornerShape(look.space.control)).padding(look.space.s12),
+        Modifier.align(if (right) Alignment.TopEnd else Alignment.TopStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).widthIn(max = 500.dp).background(tones.over, RoundedCornerShape(look.space.control)).padding(look.space.s12),
         Arrangement.spacedBy(3.dp),
     ) {
         for ((name, value) in factLines(s, p, drops)) Row {

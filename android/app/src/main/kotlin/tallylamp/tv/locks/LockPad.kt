@@ -1,5 +1,7 @@
 package tallylamp.tv.locks
 
+import tallylamp.tv.kit.LocalPanel
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +57,7 @@ internal fun LockPad(tv: Tv) {
     FocusArea(Modifier.fillMaxSize(), closed = true) {
         Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
             Box(Modifier.background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(horizontal = look.space.s32, vertical = look.space.s24)) {
-                key(ask) { PinPad(ask.title, desk::types, desk.wrong, desk.busy, ask.sub, desk.tries) }
+                CompositionLocalProvider(LocalPanel provides { desk.panel = it }) { key(ask) { PinPad(ask.title, desk::types, desk.wrong, desk.busy, ask.sub, desk.tries) } }
             }
         }
     }
