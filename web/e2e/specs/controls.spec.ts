@@ -80,6 +80,39 @@ test('the player steps the subtitle size as Settings does, from a size that was 
   await expect(more).toBeFocused();
 });
 
+test('long team names are read in full on the events board, on a computer and on a TV', async ({ app }) => {
+  const { page } = app;
+  await page.route(/\/api\/events(\?|$)/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { events: { home?: { name: string }; away?: { name: string } }[] };
+    for (const e of body.events)
+      if (e.home && e.away) {
+        e.away.name = 'Arkansas-Pine Bluff Golden Lions';
+        e.home.name = 'Saint Francis Brooklyn Terriers';
+      }
+    await route.fulfill({ response: res, json: body });
+  });
+  for (const [width, height, tv] of [
+    [1440, 900, false],
+    [1920, 1080, true],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((on) => localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', tv: on })), tv);
+    await page.goto(`${app.url}/events/week`);
+    const names = page.locator('[data-item] .who > span:not(.small)');
+    await expect(names.filter({ hasText: 'Terriers' }).first()).toBeVisible();
+    // Neither at the side nor below: every name is all there.
+    const cut = await names.evaluateAll((all) =>
+      all
+        // Teams' names. A tournament's title is another matter: it can be a sentence.
+        .filter((e) => /Lions$|Terriers$/.test(e.textContent ?? ''))
+        .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+        .map((e) => e.textContent),
+    );
+    expect(cut, `${width} wide`).toEqual([]);
+  }
+});
+
 test('who else is watching is a list, not something to press', async ({ app, otherScreen }) => {
   await app.watch(news.name);
   const sofa = await otherScreen('Sofa');
