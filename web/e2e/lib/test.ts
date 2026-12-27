@@ -31,7 +31,7 @@ interface Fixtures {
   mistakes: string[];
 }
 
-function listen(page: Page, into: string[]) {
+export function listen(page: Page, into: string[]) {
   page.on('pageerror', (e) => into.push(`${e.name}: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() === 'error' && !EXPECTED.test(m.text())) into.push(m.text());

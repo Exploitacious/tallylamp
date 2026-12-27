@@ -77,3 +77,25 @@ export const pin = {
   lockAgain: 'Lock again now',
   askSettings: /^Ask before the house's settings/,
 };
+
+/** Signing in, letting a new screen in, and Settings, Screens. */
+export const screens = {
+  housePassword: 'House password',
+  screenName: 'What to call this screen',
+  usePhone: "Use a phone that's already in",
+  typeInstead: 'Type the house password instead',
+  /** The code on a new screen is read out as "Code A B C D E F". */
+  codeShown: /^Code ([A-Z] ){5}[A-Z]$/,
+  codeField: 'The code on the new screen',
+  newCode: 'Show a new code',
+  alwaysFirst: /^Always comes first/,
+  moreFor: (name: string) => `More for ${name}`,
+  signItOut: 'Sign it out',
+  signThisOut: 'Sign this one out',
+  rename: 'Rename',
+  name: 'Name',
+  changePassword: 'Change the house password',
+  oldPassword: 'The password now',
+  newPassword: 'The new one',
+  signOthersOut: /^Sign all other screens out/,
+};
