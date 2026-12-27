@@ -76,7 +76,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         if (c.catchupDays > 0) with(clock) { at(x, y + (lineHeight - size) / 2, tones.ink3) }
         y += lineHeight + 5.dp.toPx()
 
-        val name = p?.title ?: when (cell.kind) {
+        val name = p?.title ?: if (c.shut) c.name else when (cell.kind) {
             CellKind.NO_LISTINGS -> c.name
             CellKind.GAP -> "Nothing in the guide"
             else -> ""

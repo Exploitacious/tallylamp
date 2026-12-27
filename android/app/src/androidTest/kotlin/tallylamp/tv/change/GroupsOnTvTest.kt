@@ -97,6 +97,8 @@ class GroupsOnTvTest {
         // Whoever is in one finds it under the thumb with one press, and its neighbor with the next.
         Hands.onMain { desk.choose(provider[2]) }
         until("in it") { desk.group.id == provider[2].id && desk.grid.channel != null }
+        press(KEYCODE_BACK) // into the channels, and back to the groups with one press
+        until("the channels") { desk.on == On.GRID }
         groups()
         assertEquals(provider[2].id, desk.groups[desk.roll.index].id)
         press(KEYCODE_DPAD_DOWN)
@@ -168,7 +170,7 @@ class GroupsOnTvTest {
         // Channels nobody has listings of, and a guide for one of them.
         Hands.walkTo("Channels without a guide")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("OK looks for a guide")
+        Hands.sees("Every channel of My channels has listings") // the demo's everyday lineup has them all
         Hands.walkTo("Also those that are not in My channels")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Channel ")
@@ -268,7 +270,6 @@ class GroupsOnTvTest {
         press(KEYCODE_DPAD_RIGHT)
         Hands.walkTo("Kinds of movies that are shown")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Search still finds it")
         Hands.sees("Hide all")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         Hands.eventually("one kind is out") { phone { hiddenThings() }.groups.count { it.key.startsWith("films:") } == 1 }

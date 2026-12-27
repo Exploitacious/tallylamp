@@ -48,7 +48,7 @@ internal fun KindsSheet(shelf: String) {
             hub.did("hidden")
         }
     }
-    SideSheet(if (shelf == "films") "Kinds of movies" else "Kinds of shows", "What is off is in none of your lists. Search still finds it.") {
+    SideSheet(if (shelf == "films") "Kinds of movies" else "Kinds of shows", "What is off is in none of your lists") {
         if (why.isNotEmpty()) return@SideSheet Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
         val it = all ?: return@SideSheet Waiting()
         ListRow("Show all", { set(it.filter { k -> !k.third }.map { k -> k.first }, true) }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
