@@ -431,7 +431,7 @@ class SettingsOnTvTest {
             h.ok()
             Hands.sees(PERMISSION)
             h.shot("s-27-permission")
-            h.goTo("Cancel")
+            h.goTo("Cancel", KEYCODE_DPAD_RIGHT) // two answers stand beside each other
             h.ok()
             assertFalse("not without the leave", s[All.ThisTv.boot])
             h.goTo(All.ThisTv.boot.label)

@@ -35,7 +35,7 @@ class SmokeTest {
     @Test
     fun itIsLetInAndShowsTheHouse() {
         app.startActivity(Intent().setClassName(app, "tallylamp.tv.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        Hands.sees("Let this TV in", 40_000)
+        Hands.sees("Pair this TV", 40_000)
         val code = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
         assertEquals(said, 200, phone("/api/signin", """{"password":"evening-lamp","screen":"Phone","kind":"phone"}"""))
         val sam = checkNotNull(Regex(""""id":"([^"]+)","name":"Sam"""").find(said)) { said }.groupValues[1]
