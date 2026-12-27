@@ -71,8 +71,9 @@ fun WatchPage() {
     val keeps = if (!open || s.typed != null) emptySet() else if ((s.trouble?.options?.size ?: 0) > 1) setOf(Key.OK, Key.BACK, Key.LEFT, Key.RIGHT) else setOf(Key.OK, Key.BACK)
     TakesKeys(if (asks) null else desk.place(s), leaves = keeps) { run -> desk.takes(run) }
     BackHandler(s.question != null || s.trouble != null) {
+        val missed = s.trouble?.let { isChannel(it.resume?.kind) } == true // before that is taken away
         hub.tuner.dismiss()
-        if (hub.tuner.state.value.card == null) tv.back()
+        if (hub.tuner.state.value.card == null) tv.back(missed)
     }
     DisposableEffect(desk) { onDispose { desk.leaves() } }
     Box(Modifier.fillMaxSize()) {

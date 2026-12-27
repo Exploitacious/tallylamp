@@ -323,21 +323,21 @@ class HoldsTest {
         assertTrue("a reminder leads past the PIN: ${tv.pages.top}", tv.pages.top.gate && h.state.session == null)
     }
 
-    /** The same, and back within the five minutes in which it comes up as it was. */
+    /** The same, and back after a moment. Who wants to begin at Home is at Home then too, and what they put on from there plays, and ends when the app is left. */
     @Test fun opensWithHomeIsLeftAndComesBack() {
-        Hands.onMain { tv.settings.change { it.with(All.ThisTv.opens, tallylamp.core.settings.Opens.HOME).with(All.ThisTv.asLeft, 0) } }
-        h.home()
-        h.open()
-        Hands.until("Home") { tv.pages.top == Page.Home }
+        Hands.onMain { tv.settings.change { it.with(All.ThisTv.opens, tallylamp.core.settings.Opens.HOME).with(All.ThisTv.asLeft, 5) } }
         val a = h.channels[1]
-        Hands.onMain { tv.watch(a); tv.settings.choose(All.ThisTv.asLeft, 5) }
-        h.plays("a channel", a.key)
+        for (n in 1..2) {
+            h.home()
+            h.open()
+            Hands.until("Home, time $n") { tv.pages.top == Page.Home }
+            Thread.sleep(1500)
+            assertTrue("nothing begins by itself: ${h.state.phase}", h.state.phase == Phase.IDLE)
+            Hands.onMain { tv.watch(a) }
+            h.plays("a channel", a.key)
+        }
         h.home()
-        Thread.sleep(4000)
-        h.open()
-        Thread.sleep(15_000)
-        dump("15 s after coming back")
-        Hands.shot("b-black")
-        assertEquals("the picture is there again", tallylamp.player.Phase.PLAYING, tv.player.state.value.phase)
+        Hands.until("it is given back") { h.state.phase == Phase.IDLE }
+        dump("after leaving")
     }
 }

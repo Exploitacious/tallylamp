@@ -116,7 +116,7 @@ class LifeTest {
         began()
         Thread.sleep(3000)
         assertFalse("nobody has asked for it", tv.isShown)
-        Hands.onMain { tv.settings.choose(All.ThisTv.boot, true); tv.settings.choose(All.ThisTv.asLeft, 0) }
+        Hands.onMain { tv.settings.choose(All.ThisTv.boot, true); tv.settings.choose(All.ThisTv.asLeft, 0); tv.settings.choose(All.ThisTv.opens, Opens.LAST) }
         began()
         Hands.until("it is there", 20_000) { tv.isShown }
         Hands.until("and leaves the line to who has it", 20_000) { h.state.trouble?.code == "busy" || h.state.question != null }

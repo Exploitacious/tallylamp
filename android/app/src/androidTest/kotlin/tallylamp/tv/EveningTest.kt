@@ -79,7 +79,7 @@ class EveningTest {
         seen("That PIN isn't right")
         Hands.shot("04-wrong-pin")
         Hands.press(KEYCODE_1, KEYCODE_3, KEYCODE_5, KEYCODE_7, KEYCODE_DPAD_CENTER)
-        Hands.until("she is in, and nothing was on here yet") { tv.pages == Pages(Page.Guide) }
+        Hands.until("she is in, at Home") { tv.pages == Pages(Page.Home) }
         assertEquals("Ada", tv.hub.value!!.boot.value!!.profile!!.name)
         assertTrue("a phone said that this TV comes first", tv.hub.value!!.boot.value!!.screen!!.first)
 
@@ -215,7 +215,8 @@ class EveningTest {
         Hands.until("stopped") { state.phase == Phase.IDLE }
 
         // ---- nobody leaves by one press ----
-        Hands.onMain { tv.settings.choose(All.ThisTv.asLeft, 0) } // for the morning after (MorningTest)
+        // For the morning after (MorningTest): this household wants its last channel.
+        Hands.onMain { tv.settings.choose(All.ThisTv.asLeft, 0); tv.settings.choose(All.ThisTv.opens, tallylamp.core.settings.Opens.LAST) }
         Hands.onMain { tv.open(Page.Home) }
         for (i in 0 until 12) if (tv.pages.all.size > 1) Hands.press(KEYCODE_BACK)
         Hands.press(KEYCODE_BACK)

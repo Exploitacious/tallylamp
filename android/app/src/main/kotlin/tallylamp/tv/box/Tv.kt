@@ -364,10 +364,13 @@ class Tv(val app: Application) {
         goes(Pages(page))
     }
 
-    /** One step back: a sheet, then the page. Out of the app only with a second press, unless somebody does not want that. */
-    fun back() {
+    /**
+     * One step back: a sheet, then the page. Out of the app only with a second press, unless somebody does not want that. [missed]: it leaves a channel that did not come, and that is left as any
+     * other is: the guide opens at it.
+     */
+    fun back(missed: Boolean = false) {
         if (sheets.close()) return
-        when (val to = pages.back(running)) {
+        when (val to = pages.back(if (missed && pages.top == Page.Watching) Running.CHANNEL else running)) {
             is Back.To -> {
                 // Whoever leaves a movie does not want to miss any of it, nor to hear it on every page: it waits, with its place, until they go on with it.
                 if (pages.top == Page.Watching && running == Running.TITLE && hub.value?.tuner?.state?.value?.paused == false) hub.value?.tuner?.pause()
