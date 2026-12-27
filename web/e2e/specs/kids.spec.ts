@@ -36,7 +36,10 @@ test('a child finds and plays their own things, and nothing else', async ({ app,
 
   // Settings of the house are not theirs, and leaving the profile on a shared screen takes a PIN.
   await theo.page.goto(`${theo.url}/settings`);
-  await expect(theo.page.getByRole('main').getByText('Provider connection', { exact: true })).toHaveCount(0);
+  // Their own places first: a page that is not there yet has no Connection on it either.
+  const places = theo.page.getByRole('main').getByRole('navigation');
+  await expect(places.locator('a[href$="/settings/you"]')).toBeVisible();
+  await expect(places.locator('a[href$="/settings/connection"]')).toHaveCount(0);
   await theo.page.getByRole('button', { name: /^Theo: people/ }).click();
   await theo.sheet.getByRole('button', { name: /Sam/ }).click();
   await expect(theo.says(/PIN/)).toBeVisible();
