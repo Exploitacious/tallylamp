@@ -829,8 +829,8 @@ class Tuner(
                     if (wait.isPositive() || opening != null) return@act
                     fail(
                         when (stage) {
-                            "picture" -> Trouble("no_picture", "The picture is here, but it did not reach this screen in time.", resume = o.card)
-                            "bytes" -> Trouble("no_picture", "It arrived, but no picture came out of it.", resume = o.card)
+                            "picture" -> Trouble("no_picture", "The video didn't reach this device in time.", resume = o.card)
+                            "bytes" -> Trouble("no_picture", "The stream arrived, but it had no video.", resume = o.card)
                             else -> Trouble("provider", "The provider isn't answering.", resume = o.card)
                         },
                         o.want,
@@ -1095,7 +1095,7 @@ class Tuner(
                     safe = target.key
                     open(again)
                 } else {
-                    fail(Trouble("broken", "This doesn't play on this screen. Another copy may.", resume = o.card), again)
+                    fail(Trouble("broken", "This doesn't play on this device. Another version may.", resume = o.card), again)
                 }
             else -> if (lately) fail(Trouble("gone", "This isn't available right now.", resume = o.card), again) else open(again)
         }
@@ -1450,7 +1450,7 @@ class Tuner(
     private fun ranOut(o: On, all: Boolean = false): Boolean {
         if (!o.archive || o.ranOut || seat.busy() || lost != null || o.over || !all && seat.edge(o) - o.seen.at > NOT_YET) return false
         o.ranOut = true
-        say("That is all the archive has so far. On with what is live.", "info")
+        say("That's all catch-up has so far. Continuing with live TV.", "info")
         open(Want(Target(seat.channelOf(o), source = o.want.target.source), o.card, o.want.by, again = true, retried = true, acted = o.acted, private = o.private, since = clock.now))
         return true
     }

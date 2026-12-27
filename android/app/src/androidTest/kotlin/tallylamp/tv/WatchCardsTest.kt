@@ -84,7 +84,7 @@ class WatchCardsTest {
         val session = (asks(switch.id, sheet.id) as PlayAnswer.Playing).session
         Hands.until("this screen is told") { state.trouble != null }
         Hands.shot("c03-taken")
-        Hands.focusOn("Go on")
+        Hands.focusOn("Resume")
         Hands.press(KEYCODE_BACK)
         Hands.until("the guide, or nothing on") { state.trouble == null }
         Hands.onMain { tv.watch(Evening.channels[1]) }
@@ -103,13 +103,13 @@ class WatchCardsTest {
         fun does(c: Command) = runBlocking { assertTrue(Evening.phone.command(here, c) is Good) }
         does(Command("pause"))
         Hands.until("it stands") { state.paused }
-        Hands.sees("Mila's phone paused it")
+        Hands.sees("Mila's phone paused playback")
         assertEquals("and is seen to", BarRow.PLAY to Shows.BAR, desk.over.row to desk.over.shows)
         Hands.shot("c05-paused-by-a-phone")
         does(Command("toggle"))
         Hands.until("it goes on") { !state.paused }
         does(Command("volume", value = 0.4))
-        Hands.sees("set the volume to 40 %")
+        Hands.sees("set the volume to 40%")
         Evening.alone()
         does(Command("key", key = "right"))
         does(Command("play", target = Target(far.key)))
@@ -117,21 +117,21 @@ class WatchCardsTest {
         assertEquals("its name is in the banner", Shows.BANNER, desk.over.shows)
         does(Command("stop"))
         Hands.until("stopped") { state.card == null }
-        Hands.sees("Nothing is on")
+        Hands.sees("Nothing playing")
         Hands.shot("c06-nothing-on")
     }
 
     @Test
     fun d_theSleepTimer() {
         Hands.onMain { desk.sleeps(SleepAt.Time(BoxClock.now + 55_000, 15)) }
-        Hands.sees("It stops in a moment")
+        Hands.sees("Sleep timer ending soon")
         Hands.shot("c07-sleep")
         Thread.sleep(900)
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("OK gives half an hour more") { (desk.sleep as? SleepAt.Time)?.minutes == 30 && desk.dozes == null }
         Hands.onMain { desk.sleeps(SleepAt.Time(BoxClock.now + 7_000, 15)) }
         Hands.until("it stops", 12_000) { state.card == null }
-        Hands.sees("The sleep timer stopped ${a.title}")
+        Hands.sees("Sleep timer stopped ${a.title}")
         Hands.shot("c08-slept")
         assertTrue("the line is free", runBlocking { (Evening.phone.line() as Good).value.state } != "busy")
         Hands.press(KEYCODE_DPAD_CENTER)

@@ -34,9 +34,9 @@ class PickActivity : ComponentActivity() {
             val stubs = all.filter { it.packageName in STUBS }.toTypedArray()
             val real = all.filter { it.packageName !in STUBS }
             // The box would offer the one that is none beside the others.
-            picks.launch(if (real.size == 1) ask().setComponent(real[0]) else Intent.createChooser(ask(), "Choose the subtitles with").putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, stubs))
+            picks.launch(if (real.size == 1) ask().setComponent(real[0]) else Intent.createChooser(ask(), "Choose subtitles with").putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, stubs))
         } catch (_: ActivityNotFoundException) {
-            tv.notices.say("There is no app on this TV that chooses files. Send it from a phone.", Notices.Kind.WARN)
+            tv.notices.say("This TV has no file picker. Send the file from a phone.", Notices.Kind.WARN)
             over()
         }
     }
@@ -63,7 +63,7 @@ class PickActivity : ComponentActivity() {
             over()
             val no = when {
                 data == null -> "That file can't be read."
-                data.size > MOST -> "That file is too large for subtitles. 5 MB is the most."
+                data.size > MOST -> "That file is too large for subtitles. The limit is 5 MB."
                 else -> box.words.file(name, data)?.say
             }
             if (no != null) box.notices.say(no, Notices.Kind.WARN) else box.sheets.close(WordsDesk.FROM_FILE)

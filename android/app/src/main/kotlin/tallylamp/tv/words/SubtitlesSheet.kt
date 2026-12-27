@@ -76,7 +76,7 @@ internal fun SubtitlesSheet(s: TunerState) {
     val title = s.session?.kind == "film" || s.session?.kind == "episode"
     val grown = boot?.profile?.kind != "kid"
     BesideTheWords()
-    SideSheet("Subtitles", if (all.isEmpty() && removed.isEmpty()) "There are none here." + if (title && grown) " They can be had." else "" else "") {
+    SideSheet("Subtitles", if (all.isEmpty() && removed.isEmpty()) "No subtitles available." + if (title && grown) " You can find some below." else "" else "") {
         ListRow("Off", { tv.watch.read(null) }, Modifier.focusName("off", begins = chosen == null), chosen = chosen == null)
         // One line for each, whatever becomes of it: what is taken away and brought back is under the same ring.
         val lines = all.map { it.id } + removed.map { WordsDesk.trackOf(it.id) }
@@ -87,24 +87,24 @@ internal fun SubtitlesSheet(s: TunerState) {
             ListRow(
                 if (t != null) wordsName(t, all.indexOf(t) + 1) else languageOf(own?.lang.orEmpty()).ifEmpty { own?.name.orEmpty() },
                 { if (away) desk.removes(own) else if (t != null && (t.playable || t.beside)) tv.watch.read(t) },
-                Modifier.focusName("words/$id", begins = id == chosen?.id), if (away) "Removed. OK brings it back" else t?.let { about(it, own) }.orEmpty(), chosen = id == chosen?.id, subLines = 2,
+                Modifier.focusName("words/$id", begins = id == chosen?.id), if (away) "Removed. Press OK to undo." else t?.let { about(it, own) }.orEmpty(), chosen = id == chosen?.id, subLines = 2,
                 onHold = if (own != null && !away && kept.change) ({ tv.sheets.show("words/one") { OneOfOurs(own) } }) else null,
             )
         }
         // The captions of a channel are there only once somebody says something.
-        if (!title) SwitchRow(All.Picture.captions.label, settings[All.Picture.captions], { tv.settings.choose(All.Picture.captions, it) }, Modifier.focusName("captions"), "Of every channel that has them")
+        if (!title) SwitchRow(All.Picture.captions.label, settings[All.Picture.captions], { tv.settings.choose(All.Picture.captions, it) }, Modifier.focusName("captions"), "On every channel that has captions")
         if (title && kept?.change == true) {
-            MenuPart("Get others")
+            MenuPart("Find more")
             ListRow("Search online", { if (kept.find) tv.sheets.show("words/find") { FindSheet(s) } else tv.sheets.show("words/find") { NotSetUp() } }, Modifier.focusName("find"), if (kept.find) "OpenSubtitles" else "OpenSubtitles is not set up yet", icon = Icon.SEARCH)
             ListRow("From a file", { fromFile(tv) }, Modifier.focusName("file"), "From a phone or a computer", icon = Icon.PHONE)
         }
         val prefs = boot?.prefs
         if (prefs != null) {
-            MenuPart("How they look")
+            MenuPart("Subtitle appearance")
             NumberRow(Person.subtitleSize.label, prefs.subtitleSize, Person.subtitleSize.kind as Kind.Number, { v -> hub.prefer { Person.subtitleSize.set(it, v) } }, Modifier.focusName("size"))
             Turns(Person.subtitleBack, prefs)
         }
-        if (all.isNotEmpty()) NumberHere(All.Picture.wordsDelay, s.session?.key.orEmpty(), "For ${if (s.session?.kind == "episode") "this episode" else thisOne(s)} alone.")
+        if (all.isNotEmpty()) NumberHere(All.Picture.wordsDelay, s.session?.key.orEmpty(), "For ${if (s.session?.kind == "episode") "this episode" else thisOne(s)} only.")
     }
 }
 
@@ -132,12 +132,12 @@ internal fun WordsAbove(high: Int) {
 }
 
 private fun about(t: Track, own: Subtitle?): String = when {
-    t.beside && !t.playable -> "They did not load. OK tries again"
-    !t.playable -> "This box cannot show them"
+    t.beside && !t.playable -> "Couldn't load. OK to try again."
+    !t.playable -> "This device can't display this subtitle format"
     own != null -> SubtitleWords.of(own)
-    t.kind == Track.Kind.CAPTIONS -> if (t.silent) "Nothing has been said in them yet" else if (t.codec == "cea708") "Digital captions" else "Captions"
+    t.kind == Track.Kind.CAPTIONS -> if (t.silent) "Waiting for the first caption" else if (t.codec == "cea708") "Digital captions" else "Captions"
     t.codec == "teletext" -> "Teletext"
-    t.kind == Track.Kind.SUBTITLE_PICTURES -> "Pictures: their size stays as it is"
+    t.kind == Track.Kind.SUBTITLE_PICTURES -> "Image subtitles have a fixed size"
     else -> ""
 }
 
@@ -149,7 +149,7 @@ private fun OneOfOurs(it: Subtitle) {
         ListRow("Remove", {
             tv.sheets.close("words/one")
             tv.words.removes(it)
-        }, Modifier.focusName("one/remove", begins = true), "From the house, for everybody", icon = Icon.TRASH)
+        }, Modifier.focusName("one/remove", begins = true), "Removes it for everyone", icon = Icon.TRASH)
     }
 }
 
@@ -172,15 +172,15 @@ private fun FromFile() {
     }
     QuestionSheet(
         "Send a file from a phone",
-        if ('/' in key) "Scan this, open the menu of ${Say.episode(key)} there and choose Subtitles. They are on here as soon as they have come."
-        else "Scan this and choose the file there: .srt, .vtt, .ass or .ssa. They are on here as soon as they have come.",
+        if ('/' in key) "Scan with a phone, open the menu for ${Say.episode(key)} and choose Subtitles. They turn on here when they arrive."
+        else "Scan with a phone and choose the file (.srt, .vtt, .ass or .ssa). They turn on here when they arrive.",
         listOfNotNull(
             Answer("Close", primary = true) { tv.sheets.close(WordsDesk.FROM_FILE) },
-            if (picks) Answer("On this box", icon = Icon.OUTSIDE) { desk.picksFor(key); tv.app.startActivity(Intent(tv.app, PickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else null,
+            if (picks) Answer("On this TV", icon = Icon.OUTSIDE) { desk.picksFor(key); tv.app.startActivity(Intent(tv.app, PickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else null,
         ),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
-            QrCode(at.toString(), 168.dp, "Code for a phone: $at")
+            QrCode(at.toString(), 168.dp, "QR code: $at")
             Words(at.toString(), style = look.type.small, color = look.tones.ink2, lines = 3)
         }
     }
@@ -193,11 +193,11 @@ private fun NotSetUp() {
     val tv = LocalTv.current
     val at = LocalHub.current.client.page("settings/online")
     QuestionSheet(
-        "OpenSubtitles needs a key", "It is free, and belongs to the house. Scan this with a phone: what to do stands there, step by step.",
+        "OpenSubtitles needs a key", "The key is free and shared by the household. Scan with a phone for step-by-step setup.",
         listOf(Answer("Close", primary = true) { tv.sheets.close("words/find") }),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(look.space.s12)) {
-            QrCode(at.toString(), 168.dp, "Code for a phone: $at")
+            QrCode(at.toString(), 168.dp, "QR code: $at")
             Words(at.toString(), style = look.type.small, color = look.tones.ink2, lines = 2)
         }
     }
@@ -255,14 +255,14 @@ private fun FindSheet(s: TunerState) {
                 Words(no, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
                 ListRow("Try again", { found = null; turn++ }, Modifier.focusName("again"), icon = Icon.REFRESH)
             }
-            f == null -> Waiting("Asking OpenSubtitles")
-            f.items.isEmpty() -> Words(if (lang == "all") "Nobody has made any for it." else "Nobody has made any in ${nameOf(lang)}. Another language may have some.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+            f == null -> Waiting("Searching OpenSubtitles")
+            f.items.isEmpty() -> Words(if (lang == "all") "No subtitles found." else "No subtitles found in ${nameOf(lang)}. Try another language.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
             else -> f.items.take(MOST).forEachIndexed { i, o ->
                 val here = o.kept > 0
                 val plays = here && on == WordsDesk.trackOf(o.kept)
                 ListRow(
                     SubtitleWords.named(o.release).ifBlank { nameOf(o.lang) }, { get(o) }, Modifier.focusName("offer/${o.id}", begins = i == 0),
-                    SubtitleWords.of(o), end = if (gets == o.id) "Getting it" else if (here && !plays) "Here" else "", chosen = plays, subLines = 2,
+                    SubtitleWords.of(o), end = if (gets == o.id) "Downloading" else if (here && !plays) "Downloaded" else "", chosen = plays, subLines = 2,
                 )
             }
         }

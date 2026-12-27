@@ -174,7 +174,7 @@ class PicturesDesk(private val tv: Tv) {
     fun add(c: Card, target: Target = can(c) ?: c.play ?: Target(c.key)) {
         val hub = hub ?: return
         if (main?.state?.session == null) return tv.watch(c.copy(play = target))
-        if (list.size >= Tiles.MOST) return say("Four pictures are on this screen already", Notices.Kind.WARN)
+        if (list.size >= Tiles.MOST) return say("Multiview is full: four pictures is the most", Notices.Kind.WARN)
         // Several stand beside each other as soon as there are more than fit into a corner.
         val page = tv.pages.all.any { it == Page.Pictures } || several
         val one = SecondPicture.of(++ids, tv, hub) ?: return
@@ -328,7 +328,7 @@ class PicturesDesk(private val tv: Tv) {
     internal fun swap(p: SecondPicture, alone: Boolean = false, done: () -> Unit = {}) {
         val mine = main ?: return
         if (turns) return
-        if (!p.tuner.canLift) return say("It isn't there yet")
+        if (!p.tuner.canLift) return say("That picture is still loading")
         handing = true
         val old = if (mine.tuner.canLift) mine.tuner.lifts() else null
         if (old == null) mine.tuner.stop()
@@ -369,7 +369,7 @@ class PicturesDesk(private val tv: Tv) {
     /** One of the page has the whole screen, in the frame of the press. Back leads to the others again. */
     private fun full(p: Picture) {
         if (p is SecondPicture) {
-            if (!p.tuner.canLift || turns) return say("It isn't there yet")
+            if (!p.tuner.canLift || turns) return say("That picture is still loading")
             covers = p
             swap(p)
         }
@@ -388,7 +388,7 @@ class PicturesDesk(private val tv: Tv) {
         }
         for (o in others) close(o)
         tv.stays(Pages(tv.pages.all.filter { it != Page.Pictures && it != Page.Watching } + Page.Watching))
-        if (had) say("The other pictures are closed. The button for several pictures brings them back")
+        if (had) say("Closed the other pictures. Choose Multiview to bring them back")
     }
 
     // ---- what is seen, and heard ----
@@ -443,8 +443,8 @@ class PicturesDesk(private val tv: Tv) {
             val s = p.strain ?: Strain(drawn(first)).also { p.strain = it }
             when (s.look(BoxClock.now, drawn(first), p.drawn)) {
                 Verdict.FINE -> Unit
-                Verdict.FIRST_SUFFERS -> return close(p, "This box can't play both without stuttering, so the second picture is gone.")
-                Verdict.SECOND_FAILS -> return close(p, "This box can't keep up with a second picture like this one.")
+                Verdict.FIRST_SUFFERS -> return close(p, "This device can't play both smoothly, so the second picture was closed.")
+                Verdict.SECOND_FAILS -> return close(p, "This device can't play a second picture like this one.")
             }
         }
     }
@@ -566,7 +566,7 @@ class PicturesDesk(private val tv: Tv) {
 
     /** The page of several pictures. With one alone it asks at once which is to stand beside it. */
     fun beside() {
-        if (main?.state?.session == null) return say("Nothing is on that something could stand beside")
+        if (main?.state?.session == null) return say("Play something first, then add a picture")
         ring = Ringed.On(list.indexOfFirst { it === small }.coerceAtLeast(0))
         tv.open(Page.Pictures)
         follows()

@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Everything over the picture in the TV app is worded plainly, from the control bar and its sheets to several pictures, subtitles and other apps. The sheet of versions says when there are none and its button closes it, a sheet about what was on closes when nothing is, the button for the audio delay opens at the delay, and what plays at once during a conflict is shown as cards of one size.
 - A reminder in the TV app is seen with the picture in the box's corner too: it stands over the other app, and OK on it brings the channel to the whole screen. It says "Remind at start" and "Dismiss".
 - Recordings in the TV app are worded plainly ("Record a series", "Schedule a recording", "Start early", "End late"). The page keeps the tab that was chosen when others come and go, "Show all upcoming" keeps what is being recorded in view, and a start, an end or a number of days that was set on another device is among the choices.
 - The TV app names what a remote button does in plain words ("Preview next channel", "Audio delay", "Playback statistics"), so each still reads whole in the list of them.

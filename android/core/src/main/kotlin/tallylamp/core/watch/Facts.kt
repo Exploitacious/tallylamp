@@ -61,7 +61,7 @@ fun soundOf(codec: String, channels: Int): String {
     return "$by $many".trim()
 }
 
-fun megabits(kbps: Int): String = "%.1f Mb/s".format(Locale.US, kbps / 1000.0)
+fun megabits(kbps: Int): String = "%.1f Mbps".format(Locale.US, kbps / 1000.0)
 
 /** "English" for "en", "eng" and "en-US"; empty when nobody knows. */
 fun languageOf(code: String): String {
@@ -86,15 +86,15 @@ private val BY_THREE: Map<String, String> by lazy {
     }
 }
 
-/** What one sound is called in a list: "English", "Spanish, says what is seen", "Sound 2". */
-fun soundName(h: Heard, nth: Int): String = listOf(languageOf(h.lang).ifEmpty { h.name.ifEmpty { "Sound $nth" } }, roleOf(h.role)).filter { it.isNotEmpty() }.joinToString(", ")
+/** What one audio track is called in a list: "English", "Spanish, audio description", "Audio 2". */
+fun soundName(h: Heard, nth: Int): String = listOf(languageOf(h.lang).ifEmpty { h.name.ifEmpty { "Audio $nth" } }, roleOf(h.role)).filter { it.isNotEmpty() }.joinToString(", ")
 
 fun roleOf(role: String): String = when (role) {
-    "described" -> "says what is seen"
+    "described" -> "audio description"
     "hearing" -> "for the hard of hearing"
     "commentary" -> "commentary"
     "effects" -> "music and effects"
-    "dialogue" -> "clear voices"
+    "dialogue" -> "clear dialog"
     "emergency" -> "emergency"
     "voiceover" -> "voice-over"
     else -> ""

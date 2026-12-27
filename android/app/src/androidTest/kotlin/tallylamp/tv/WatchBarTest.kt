@@ -16,6 +16,10 @@ import tallylamp.core.settings.PictureShape
 import tallylamp.core.tune.Phase
 import tallylamp.core.watch.BarRow
 import tallylamp.core.watch.Shows
+import tallylamp.core.keys.Action
+import tallylamp.core.keys.Key
+import tallylamp.core.keys.KeyOutcome
+import tallylamp.core.keys.Press
 
 /** The line of time on a live channel, the round buttons, and the sheets they open, with the picture running under them. */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -55,7 +59,7 @@ class WatchBarTest {
 
         Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
         Hands.until("it stands") { state.paused }
-        Hands.focusOn("Go on")
+        Hands.focusOn("Resume")
         Thread.sleep(3000)
         Hands.shot("b03-paused")
         Evening.alone()
@@ -81,7 +85,7 @@ class WatchBarTest {
         var runs = 0
         Hands.hold(KEYCODE_MEDIA_REWIND, ms = 4500, after = 1200) { if (desk.runs != null) runs++ }
         assertEquals("the place runs ahead of the picture", 1, runs)
-        Hands.sees("This goes back to")
+        Hands.sees("You can rewind to")
         Hands.until("and the picture is there when the finger is gone") { desk.runs == null && state.phase == Phase.PLAYING }
         Hands.shot("b05-the-beginning")
     }
@@ -96,14 +100,14 @@ class WatchBarTest {
         Hands.focusOn("Add to favorites")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("is a favorite")
-        Hands.focusOn("Take it out of favorites")
+        Hands.focusOn("Remove from favorites")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.focusOn("Add to favorites")
 
         // Moved by two places, and left out.
         val first = Hands.onMain { desk.buttons(state).map { it.id } }
         Hands.hold(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("Move it")
+        Hands.focusOn("Move button")
         Hands.shot("b07-one-button")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("the bar again") { !tv.sheets.any }
@@ -117,12 +121,12 @@ class WatchBarTest {
         Hands.until("left out") { "favorite" !in desk.buttons(state).map { it.id } }
         Hands.hold(KEYCODE_DPAD_CENTER)
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
-        Hands.sees("Those that are off are left out")
+        Hands.sees("Choose the buttons to show during playback")
         Hands.shot("b09-which-buttons")
         Hands.press(KEYCODE_BACK)
-        Hands.focusOn("Choose the buttons")
+        Hands.focusOn("Customize player controls")
         Hands.press(KEYCODE_DPAD_DOWN)
-        Hands.focusOn("As they were at first")
+        Hands.focusOn("Restore defaults")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("as they were at first") { desk.buttons(state).map { it.id } == first }
     }
@@ -147,13 +151,13 @@ class WatchBarTest {
 
     @Test
     fun d_theSheets() {
-        opens("picture", "It is seen at once")
+        opens("picture", "Changes apply right away")
         Hands.focusOn("Whole picture")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         assertEquals("for this channel alone", PictureShape.ZOOM to PictureShape.FIT, tv.settings.now[All.Picture.shape, a.key] to tv.settings.now[All.Picture.shape])
         Hands.sees("How much larger")
         Hands.shot("b10-picture")
-        while (!Hands.focused.contains("Use it for everything")) Hands.press(KEYCODE_DPAD_DOWN)
+        while (!Hands.focused.contains("Set as default")) Hands.press(KEYCODE_DPAD_DOWN)
         Hands.press(KEYCODE_DPAD_CENTER)
         assertEquals("and for all, by one press more", PictureShape.ZOOM, tv.settings.now[All.Picture.shape])
         Hands.onMain { tv.settings.choose(All.Picture.shape, PictureShape.FIT) }
@@ -169,7 +173,7 @@ class WatchBarTest {
         assertEquals("quieter, for this channel alone", -2 to 0, tv.settings.now[All.Picture.gain, a.key] to tv.settings.now[All.Picture.gain])
         Evening.shut()
 
-        opens("subtitles", "How they look")
+        opens("subtitles", "Subtitle appearance")
         Hands.focusOn("Off")
         Hands.shot("b12-subtitles")
         Evening.shut()
@@ -177,20 +181,20 @@ class WatchBarTest {
         opens("sleep", "In 15 min")
         Hands.shot("b13-sleep")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
-        Hands.sees("It stops in 30 min")
+        Hands.sees("Playback stops in 30 min")
         Hands.focusOn("Sleep timer: 30 min left")
         Hands.onMain { desk.sleeps(tallylamp.core.watch.SleepAt.Never) }
 
-        opens("screens", "Screens")
+        opens("screens", "Devices")
         Hands.sees("Mila's phone")
         Hands.shot("b14-screens")
         Evening.shut()
 
-        opens("record", "Two hours from now")
+        opens("record", "Next 2 hours")
         Hands.shot("b15-record")
         Evening.shut()
 
-        opens("facts", "Comes in")
+        opens("facts", "Source video")
         Evening.alone()
         Thread.sleep(1500)
         Hands.shot("b16-facts")
@@ -220,7 +224,7 @@ class WatchBarTest {
         val many = Evening.channels.firstOrNull { c -> kotlinx.coroutines.runBlocking { (Evening.hub.client.channel(c.key) as tallylamp.core.house.Good).value.channel.variants.size > 1 } } ?: error("no channel here has two versions")
         Evening.watch(many)
         val was = state.session!!.source
-        opens("versions", "Other versions")
+        opens("versions", "Channel feeds")
         Hands.shot("b18-versions")
         Hands.press(KEYCODE_DPAD_DOWN)
         if (state.session!!.variants.first().source != was) Hands.press(KEYCODE_DPAD_UP)
@@ -232,19 +236,19 @@ class WatchBarTest {
 
     @Test
     fun g_recordingWhatIsOn() {
-        opens("record", "Two hours from now")
+        opens("record", "Next 2 hours")
         Hands.sees("with what is here of it already")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("it is recorded", 40_000) { desk.records(a.key)?.state == "recording" }
         Hands.until("the sheet has gone") { !tv.sheets.any }
         Evening.alone()
         Hands.press(KEYCODE_INFO)
-        Hands.sees("REC")
+        Hands.sees("Recording")
         Hands.shot("b20-recording")
         Hands.press(KEYCODE_BACK)
         // What runs is asked about, and the first answer lets it go on.
         opens("record", "Stop recording")
-        Hands.focusOn("Go on recording")
+        Hands.focusOn("Keep recording")
         Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.until("and ended", 40_000) { desk.records(a.key) == null }
         assertEquals("the channel plays on", a.key to Phase.PLAYING, state.card?.key to state.phase)
@@ -264,9 +268,31 @@ class WatchBarTest {
             Hands.press(KEYCODE_DPAD_CENTER)
             Hands.until("the phone is told what to play") { told.any { it.`do` == "play" && it.target?.key == a.key } }
             Hands.until("and here it stops, so that the line is free") { state.card == null }
-            Hands.sees("goes on at Mila's phone")
+            Hands.sees("continues on Mila's phone")
         } finally {
             phone.cancel()
         }
+    }
+
+    @Test
+    fun i_theKeyOfTheDelayBeginsAtTheDelay() {
+        // A key that somebody has given to the delay: the sheet of the tracks, with the ring where they meant to go.
+        Hands.onMain { desk.takes(KeyOutcome.Run(Action.AUDIO_DELAY, Key("code:999"), Press.SHORT)) }
+        Hands.focusOn(All.Picture.soundDelay.label)
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        assertEquals(50, tv.settings.now[All.Picture.soundDelay, a.key])
+        Hands.focusOn(All.Picture.soundDelay.label)
+        Evening.shut()
+    }
+
+    @Test
+    fun j_aSheetGoesWithWhatItWasAbout() {
+        Hands.hold(KEYCODE_DPAD_RIGHT)
+        Hands.until("the page about it") { tv.sheets.any }
+        Hands.onMain { Evening.hub.tuner.stop() } // a phone does the same
+        Hands.until("nothing is on") { state.card == null }
+        Hands.until("and no sheet is left to hold the keys") { !tv.sheets.any }
+        Hands.sees("Nothing playing")
+        Hands.focusOn("Guide")
     }
 }

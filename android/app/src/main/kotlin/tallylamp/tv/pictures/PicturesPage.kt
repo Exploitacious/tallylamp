@@ -119,10 +119,10 @@ fun PicturesPage() {
             Modifier.fillMaxWidth().offset(y = a.spots.maxOf { it.y + it.height }.dp + 44.dp), Arrangement.spacedBy(space.s12), Alignment.CenterHorizontally,
         ) {
             if (desk.offersMore) Pill(Icon.PLUS, "Add a picture", desk.ring == Ringed.More)
-            if (desk.offersLast) Pill(Icon.REFRESH, "As last time: ${LastSet.say(desk.lastTime)}", desk.ring == Ringed.LastTime)
+            if (desk.offersLast) Pill(Icon.REFRESH, "Same as last time: ${LastSet.say(desk.lastTime)}", desk.ring == Ringed.LastTime)
         }
         val hint = remember { tv.hints("pictures") }
-        if (hint && a.spots.all { it.y > 60 }) Words("OK for the full screen, hold OK for more, Back to go on with one.", Modifier.align(Alignment.TopCenter), look.type.small, look.tones.ink2)
+        if (hint && a.spots.all { it.y > 60 }) Words("OK for full screen. Long press OK for options. Back to watch one.", Modifier.align(Alignment.TopCenter), look.type.small, look.tones.ink2)
     }
 }
 
@@ -161,7 +161,7 @@ private fun TileOf(p: Picture, at: Spot, focus: Boolean) {
     val heard = (desk.heard ?: desk.all.firstOrNull { it.main }) === p
     val on = s.program?.t ?: card?.on?.title ?: card?.sub.orEmpty()
     val name = card?.title.orEmpty()
-    val says = listOf(name, on, if (heard && desk.several) "with the sound" else "", if (s.paused) "paused" else "").filter { it.isNotEmpty() }.joinToString(", ")
+    val says = listOf(name, on, if (heard && desk.several) "audio on" else "", if (s.paused) "paused" else "").filter { it.isNotEmpty() }.joinToString(", ")
     Column(Modifier.offset(at.x.dp, at.y.dp).size(at.width.dp, (at.height + 24).dp)) {
         RoomFor(p, Modifier.size(at.width.dp, at.height.dp).has(focus, says).ring(focus, look.space.tubeLarge), look.space.tubeLarge) { Coming(s, card?.title.orEmpty(), card?.logo.orEmpty(), card?.plate.orEmpty(), card?.hue.orEmpty()) }
         Row(Modifier.fillMaxWidth().height(24.dp).padding(start = look.space.s4, top = 5.dp), Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically) {
@@ -189,7 +189,7 @@ private fun BoxScope.Coming(s: TunerState, name: String, logo: String, plate: St
         Plate(name, logo, plate, hue, 96.dp)
         SevenBars(rememberBars(tuning) { BoxClock.now })
     }
-    val say = s.waiting ?: s.trouble?.say ?: s.question?.conflict?.title ?: if (s.paused && tuning == null) "Paused" else if (s.phase == Phase.ENDED) "It is over" else return
+    val say = s.waiting ?: s.trouble?.say ?: s.question?.conflict?.title ?: if (s.paused && tuning == null) "Paused" else if (s.phase == Phase.ENDED) "Ended" else return
     Row(Modifier.align(Alignment.BottomStart).padding(look.space.s8).background(tones.over, RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s8, vertical = look.space.s4), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
         if (s.paused && s.waiting == null) Drawing(Icon.PAUSE, size = 12.dp, color = tones.overInk)
         Words(say, style = look.type.small, color = tones.overInk, lines = 2)
@@ -236,7 +236,7 @@ internal fun BoxScope.SmallOver() {
     val hint = remember(desk.entered) { desk.entered && tv.hints("small") }
     Box(
         Modifier.align(side).padding(horizontal = look.space.gutterX - CASE, vertical = look.space.gutterY - CASE).padding(top = if (low) 0.dp else away, bottom = if (low) away else 0.dp)
-            .has(desk.entered, "Small picture: $name${if (heard) ", with the sound" else ""}").ring(desk.entered, case)
+            .has(desk.entered, "Small picture: $name${if (heard) ", audio on" else ""}").ring(desk.entered, case)
             .drawBehind {
                 val inside = CASE.toPx()
                 val body = Path().apply {
@@ -257,7 +257,7 @@ internal fun BoxScope.SmallOver() {
             val stands = s.waiting != null || s.paused && s.tuning == null
             if ((desk.entered || fresh) && !stands || hint) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(tones.over, RoundedCornerShape(bottomStart = look.space.tube, bottomEnd = look.space.tube)).padding(horizontal = look.space.s8, vertical = look.space.s4)) {
                 Words(name, style = look.type.small, color = tones.overInk)
-                if (hint) Words("Arrows move it, OK swaps, hold OK for more", style = look.type.small, color = tones.overInk2, lines = 2)
+                if (hint) Words("Arrows move it. OK swaps. Long press OK for options.", style = look.type.small, color = tones.overInk2, lines = 2)
             }
         }
     }

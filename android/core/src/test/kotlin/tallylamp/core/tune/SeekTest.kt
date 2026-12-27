@@ -110,7 +110,7 @@ class SeekTest {
         tuner.seek(900.0)
         settle()
         assertEquals(Phase.WAITING, state.phase)
-        assertEquals("Going there as soon as it is here", state.waiting)
+        assertEquals("Jumping there as soon as it has loaded", state.waiting)
         assertEquals(900.0, state.place.going!!, 0.0)
         assertEquals("told at once, for nobody knows whether they see it", listOf("seek", 900.0), house.beats.last().second.let { listOf(it.act, it.pos) })
         pass(5.seconds)

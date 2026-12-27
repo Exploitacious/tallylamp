@@ -463,10 +463,10 @@ class LineTest {
         assertEquals("what is here plays", Phase.PLAYING, state.phase)
         player.starve()
         pass(1.seconds)
-        assertEquals("Channel 1 has stopped sending. Trying again.", state.waiting)
+        assertEquals("Channel 1 stopped sending. Trying again.", state.waiting)
         pass(40.seconds)
         assertEquals("it is not opened anew: that would play the last seconds once more", 1, house.calls.size)
-        assertEquals("and that is said all the time", "Channel 1 has stopped sending. Trying again.", state.waiting)
+        assertEquals("and that is said all the time", "Channel 1 stopped sending. Trying again.", state.waiting)
     }
 
     @Test

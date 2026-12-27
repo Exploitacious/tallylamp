@@ -132,8 +132,8 @@ class LongEveningTest {
         // The record key asks as it does over the picture, and with the same words.
         press(KEYCODE_MEDIA_RECORD)
         Hands.focusOn(p.title)
-        Hands.sees("Every episode")
-        Hands.sees("Other times")
+        Hands.sees("Record series")
+        Hands.sees("Custom schedule")
         Hands.shot("long-04-what-to-record")
         ok()
         Hands.sees("${p.title} will be recorded")
@@ -179,15 +179,15 @@ class LongEveningTest {
         val a = Evening.channels[2]
         Evening.begin(a)
         press(KEYCODE_MEDIA_RECORD)
-        Hands.sees("Two hours from now")
+        Hands.sees("Next 2 hours")
         ok()
         Hands.until("it runs", 40_000) { tv.keeping.runningOn(a.key) != null }
         press(android.view.KeyEvent.KEYCODE_INFO)
-        Hands.sees("REC")
+        Hands.sees("Recording")
         Hands.shot("long-09-recording")
         back()
         press(KEYCODE_MEDIA_RECORD)
-        Hands.focusOn("Go on recording")
+        Hands.focusOn("Keep recording")
         Hands.shot("long-10-stop")
         press(KEYCODE_DPAD_RIGHT)
         Hands.focusOn("Stop and keep")
@@ -196,7 +196,7 @@ class LongEveningTest {
         Hands.until("the keys are the picture's") { !tv.sheets.any }
         // Whoever stops one by mistake presses the key again, and the rest of the program is recorded.
         press(KEYCODE_MEDIA_RECORD)
-        Hands.sees("Two hours from now")
+        Hands.sees("Next 2 hours")
         ok()
         Hands.until("it goes on", 40_000) { tv.keeping.runningOn(a.key) != null }
         Hands.onMain { tv.keeping.stop(tv.keeping.runningOn(a.key)!!) }
@@ -369,7 +369,7 @@ class LongEveningTest {
         Hands.onMain { tv.open(Page.Settings(tallylamp.core.settings.Group.BANNER.name)) }
         Hands.focusOn("Banner and lists")
         press(KEYCODE_DPAD_RIGHT)
-        while ("Buttons in the bar" !in Hands.focused) press(KEYCODE_DPAD_DOWN)
+        while ("Customize player controls" !in Hands.focused) press(KEYCODE_DPAD_DOWN)
         ok()
         Hands.sees("OK takes one in or out")
         val first = Hands.focused.trim()

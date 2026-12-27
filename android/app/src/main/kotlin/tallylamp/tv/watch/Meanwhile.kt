@@ -58,9 +58,9 @@ internal fun GoOnWith(s: TunerState, left: Card) = OnItsPicture(left) {
     val tv = LocalTv.current
     val hub = LocalHub.current
     Words(left.title, style = look.type.display, lines = 2)
-    Words("It waits where you left it.", color = look.tones.ink2)
+    Words("Saved where you left off.", color = look.tones.ink2)
     Row(Modifier.padding(top = look.space.s8), Arrangement.spacedBy(look.space.s12)) {
         Button("Resume", { hub.tuner.resume() }, Modifier.focusName("left/on", begins = true), Weight.PRIMARY, Icon.PLAY)
-        if (s.previous != null || hub.lineup.value != null) Button("Back to TV", { tv.watch.toTv() }, Modifier.focusName("left/tv"), icon = Icon.TV)
+        if (s.previous != null || hub.lineup.value != null) Button("Back to live TV", { tv.watch.toTv() }, Modifier.focusName("left/tv"), icon = Icon.TV)
     }
 }

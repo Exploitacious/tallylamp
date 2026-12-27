@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.pages.Page
@@ -35,6 +38,7 @@ import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Empty
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Plate
+import tallylamp.tv.kit.Poster
 import tallylamp.tv.kit.Pressable
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.Trouble
@@ -60,28 +64,37 @@ internal fun LineQuestion(s: TunerState) {
     }
     val answers = q.conflict.options.map { o -> Answer(if (q.armed == o.id) o.confirm else o.label, o.note, o.primary) { hub.tuner.choose(o.id) } }
     QuestionSheet(
-        q.conflict.title, if (until != null) "They are asked now. An answer comes within $left s." else q.conflict.body,
-        if (until != null) listOf(Answer("Never mind") { hub.tuner.dismiss() }) else answers.ifEmpty { listOf(Answer("OK") { hub.tuner.dismiss() }) },
+        q.conflict.title, if (until != null) "Asking them now. They have ${Say.many(left, "second")} to answer." else q.conflict.body,
+        if (until != null) listOf(Answer("Cancel") { hub.tuner.dismiss() }) else answers.ifEmpty { listOf(Answer("Close") { hub.tuner.dismiss() }) },
         after = { if (until == null && q.conflict.free.isNotEmpty()) Free(q.conflict.free) },
     )
 }
 
-/** What plays right now without taking anything from anybody. */
+/** What plays right now without taking anything from anybody. All of one size: a picture of what it is, and its name under it. */
 @Composable
 private fun Free(cards: List<Card>) {
     val hub = LocalHub.current
+    val twoLines = with(LocalDensity.current) { (look.type.label.lineHeight * 2).toDp() }
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
-        Words("Plays right now", style = look.type.small, color = look.tones.ink2)
+        Words("Available without interrupting anyone", style = look.type.small, color = look.tones.ink2)
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
             for (c in cards.take(3)) Pressable({ hub.tuner.play(c) }, Modifier.focusName("free/${c.key}"), says = c.title) {
-                Row(Modifier.background(look.tones.glass2, RoundedCornerShape(look.space.control)).widthIn(max = 128.dp).padding(look.space.s8), Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically) {
-                    if (c.kind == "channel") Plate(c.title, c.logo, c.plate, c.hue, 40.dp)
-                    Words(c.title, style = look.type.cell, lines = 2)
+                Column(Modifier.background(look.tones.glass2, RoundedCornerShape(look.space.control)).width(128.dp).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {
+                    Box(Modifier.height(THUMB), Alignment.CenterStart) {
+                        when {
+                            c.kind == "channel" -> Plate(c.title, c.logo, c.plate, c.hue, THUMB * 16 / 10)
+                            c.poster.isNotEmpty() -> Poster(c, THUMB * 2 / 3)
+                            else -> Drawing(Icon.MOVIES, size = 24.dp, color = look.tones.ink2)
+                        }
+                    }
+                    Box(Modifier.height(twoLines)) { Words(c.title, style = look.type.label, lines = 2) }
                 }
             }
         }
     }
 }
+
+private val THUMB = 42.dp
 
 /**
  * It does not play: the last picture dims, one sentence, and at most two buttons. When somebody took the line, those are to watch along and to take it back. A channel that does not come is one among others, so
@@ -94,15 +107,15 @@ internal fun TroubleOf(s: TunerState) {
     val t = s.trouble ?: return
     if (t.code == Failed.LOCKED) return LockedStop(s)
     val first = t.options.map { o -> Answer(if (t.armed == o.id) o.confirm else o.label) { hub.tuner.choose(o.id) } }
-        .ifEmpty { listOfNotNull(t.resume?.let { Answer(if (t.code == "stopped" || t.code == "busy") "Go on" else "Try again", icon = Icon.REFRESH) { hub.tuner.resume() } }) }
+        .ifEmpty { listOfNotNull(t.resume?.let { Answer(if (t.code == "stopped" || t.code == "busy") "Resume" else "Try again", icon = Icon.REFRESH) { hub.tuner.resume() } }) }
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
         // On glass, because the picture under it may be a bright one.
         Box(Modifier.background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(look.space.s24)) {
             val channel = t.resume?.kind.let { it == "channel" || it == "event" }
             val hint = when {
                 !channel || first.size > 1 -> ""
-                t.again -> "It is tried again by itself. Up and Down go on to other channels."
-                else -> "Up and Down go on to other channels."
+                t.again -> "Trying again automatically. Up and Down change channels."
+                else -> "Up and Down change channels."
             }
             Trouble(t.say, (if (channel && first.isNotEmpty()) first else first + Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) }).take(2), title = t.resume?.title.orEmpty(), hint = hint)
         }
@@ -119,8 +132,8 @@ internal fun NothingOn(s: TunerState) = Box(Modifier.fillMaxSize().background(lo
     if (s.phase != Phase.IDLE) return@Box
     if (slept == null && left != null) return@Box GoOnWith(s, left)
     when {
-        slept != null -> Empty("The sleep timer stopped ${slept.title}", "The line is free for everybody.", icon = Icon.MOON, answer = Answer("Go on", icon = Icon.PLAY) { hub.tuner.play(slept) })
-        else -> Empty("Nothing is on", "Pick a channel in the guide.", icon = Icon.TV, answer = Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) })
+        slept != null -> Empty("Sleep timer stopped ${slept.title}", "Nothing is streaming on this TV.", icon = Icon.MOON, answer = Answer("Resume", icon = Icon.PLAY) { hub.tuner.play(slept) })
+        else -> Empty("Nothing playing", "Choose a channel in the guide.", icon = Icon.TV, answer = Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) })
     }
 }
 
@@ -128,7 +141,7 @@ internal fun NothingOn(s: TunerState) = Box(Modifier.fillMaxSize().background(lo
 @Composable
 internal fun BoxScope.Mark(s: TunerState) {
     val behind = s.place.live != null && s.place.live?.ends == 0L && !s.place.newest && s.place.behind >= 1
-    val say = s.waiting ?: if (s.paused && s.tuning == null) if (behind) "Paused, ${Say.place(s.place.behind)} behind" else "Paused" else return
+    val say = s.waiting ?: if (s.paused && s.tuning == null) if (behind) "Paused, ${Say.place(s.place.behind)} behind live" else "Paused" else return
     val tones = look.tones
     Row(
         Modifier.align(Alignment.BottomStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).background(tones.over, RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s12, vertical = look.space.s8),

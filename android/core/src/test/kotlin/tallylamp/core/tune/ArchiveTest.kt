@@ -76,7 +76,7 @@ class ArchiveTest {
         assertEquals("with a few seconds left it asks for the channel", Target("c:us:1"), house.last.request.target)
         assertTrue("nobody pressed anything", house.last.request.again)
         assertTrue("and what is here plays on", player.playing)
-        assertTrue(state.said!!.say, "archive" in state.said!!.say)
+        assertTrue(state.said!!.say, "catch-up" in state.said!!.say)
         gives(live(channel(1), catchup = 3))
         assertEquals(Phase.PLAYING, state.phase)
         assertTrue(state.place.newest)
@@ -117,7 +117,7 @@ class ArchiveTest {
         pass(5.seconds)
         assertEquals("nothing else is asked for", 2, house.calls.size)
         assertEquals(Phase.WAITING, state.phase)
-        assertEquals("The archive is still sending this part.", state.waiting)
+        assertEquals("Catch-up is still loading this part.", state.waiting)
     }
 
     @Test

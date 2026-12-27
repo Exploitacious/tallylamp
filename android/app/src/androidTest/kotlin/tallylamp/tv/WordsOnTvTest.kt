@@ -57,7 +57,7 @@ class WordsOnTvTest {
         Hands.hold(KEYCODE_DPAD_CENTER)
         Hands.walk(KEYCODE_DPAD_RIGHT, "Subtitles")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("How they look")
+        Hands.sees("Subtitle appearance")
     }
 
     /** The line of the moment, out of those that cmd/fakepanel has in a language (media.SaidAt), ends with the time that the picture shows. */
@@ -207,7 +207,7 @@ class WordsOnTvTest {
         Hands.shot("w15-one-of-ours")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("it leaves the film at once") { one.id in tv.words.gone }
-        Hands.focusOn("Removed. OK brings it back") // without a picture of it: there are six seconds, and a busy machine needs some of them to draw
+        Hands.focusOn("Removed. Press OK to undo.") // without a picture of it: there are six seconds, and a busy machine needs some of them to draw
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("back again") { one.id !in tv.words.gone && tv.player.state.value.tracks.any { it.id == "beside:house/${one.id}" } }
         Thread.sleep(6500)
@@ -234,7 +234,7 @@ class WordsOnTvTest {
         opens()
         walkTo("From a file")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("On this box")
+        Hands.sees("On this TV")
         Hands.shot("w17-on-this-box")
         val at = Evening.state.place.at
         Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)

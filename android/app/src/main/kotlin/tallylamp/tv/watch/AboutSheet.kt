@@ -59,12 +59,12 @@ private fun TitleAbout(s: TunerState, card: Card) {
         e?.plot.orEmpty().ifEmpty { t?.plot.orEmpty() }.ifEmpty { rec?.about.orEmpty() },
     ) {
         val cast = t?.cast.orEmpty()
-        if (cast.isNotEmpty()) Words("With ${cast.take(6).joinToString(", ")}", Modifier.padding(start = look.space.s12, end = look.space.s12, bottom = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
+        if (cast.isNotEmpty()) Words("Cast: ${cast.take(6).joinToString(", ")}", Modifier.padding(start = look.space.s12, end = look.space.s12, bottom = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
         val line = s.session?.line.orEmpty()
         if (line.isNotEmpty()) Words(listOf(line, s.session?.here.orEmpty()).filter { it.isNotEmpty() }.joinToString(". "), Modifier.padding(start = look.space.s12, end = look.space.s12, bottom = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
         if (recording) ListRow("Recordings", { tv.open(Page.Recordings) }, Modifier.focusName("page", begins = true), icon = Icon.RECORD)
-        else ListRow("The whole page", { tv.open(Page.Title(show)) }, Modifier.focusName("page", begins = true), icon = Icon.INFO)
-        ListRow("Watch from the start", {
+        else ListRow("View details", { tv.open(Page.Title(show)) }, Modifier.focusName("page", begins = true), icon = Icon.INFO)
+        ListRow("Watch from beginning", {
             tv.sheets.close()
             hub.tuner.startOver()
         }, Modifier.focusName("again"), icon = Icon.RESTART)

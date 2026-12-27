@@ -89,10 +89,10 @@ class WatchFilmTest {
         Hands.until("one and a half times") { tv.player.state.value.speed == 1.5f }
         Hands.shot("f05-speed")
         Hands.press(KEYCODE_BACK)
-        Hands.focusOn("Speed: 1.5 times")
+        Hands.focusOn("Speed: 1.5x")
         to("SUBTITLES")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("How they look")
+        Hands.sees("Subtitle appearance")
         Hands.shot("f06-subtitles")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         Hands.until("subtitles, with one press") { tallylamp.tv.watch.wordsOf(tv.player.state.value).any { it.chosen } }
@@ -112,7 +112,7 @@ class WatchFilmTest {
         Hands.press(KEYCODE_BACK)
         to("ABOUT")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("The whole page")
+        Hands.sees("View details")
         Hands.shot("f08-about")
         Hands.press(KEYCODE_BACK)
         to("TV")
@@ -147,7 +147,7 @@ class WatchFilmTest {
         assertEquals(Page.Watching, tv.pages.top)
         Hands.onMain { Evening.hub.tuner.seek(state.place.duration - 1) }
         Hands.until("the end") { state.phase == Phase.ENDED }
-        Hands.focusOn("Play it")
+        Hands.focusOn("Play next")
         Hands.shot("f11-the-end-of-an-episode")
         Thread.sleep(1500)
         assertEquals("closed once, nothing begins by itself", 0f, desk.counted)

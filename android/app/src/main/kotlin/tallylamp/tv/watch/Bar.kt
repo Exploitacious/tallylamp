@@ -158,21 +158,21 @@ private fun nameOf(key: PlayKey, s: TunerState, desk: WatchDesk): String {
     val player by tv.player.state.collectAsState()
     return when (key) {
         PlayKey.LIVE -> "Live"
-        PlayKey.PLAY -> if (s.paused) "Go on" else "Pause"
-        PlayKey.BACK -> "Back ${prefs?.skipBack ?: 10} s"
-        PlayKey.AHEAD -> "Ahead ${prefs?.skipAhead ?: 30} s"
+        PlayKey.PLAY -> if (s.paused) "Resume" else "Pause"
+        PlayKey.BACK -> "Back ${prefs?.skipBack ?: 10} seconds"
+        PlayKey.AHEAD -> "Forward ${prefs?.skipAhead ?: 30} seconds"
         PlayKey.RESTART -> "Start over"
         PlayKey.RECORD -> if (desk.records(s.card?.key) != null) "Stop recording" else "Record"
         PlayKey.EPISODES -> "Episodes"
         PlayKey.PREVIOUS -> "Back to ${s.session?.prev?.let { it.sub.ifEmpty { it.title } }.orEmpty()}"
         PlayKey.NEXT -> "Next: ${s.session?.next?.let { it.sub.ifEmpty { it.title } }.orEmpty()}"
         PlayKey.SUBTITLES -> "Subtitles: ${subtitlesNow(player)}"
-        PlayKey.SOUND -> "Sound: ${soundNow(tv)}"
+        PlayKey.SOUND -> "Audio: ${soundNow(tv)}"
         PlayKey.SPEED -> "Speed: ${speedOf(player.speed)}"
         PlayKey.PICTURE -> "Picture: ${tv.settings.state.collectAsState().value[All.Picture.shape, keyOf(s)].label}"
         PlayKey.VERSION -> "Version: ${desk.versions(s).firstOrNull { it.source == s.session?.source }?.let { it.spec.ifEmpty { it.label } }.orEmpty()}"
-        PlayKey.ABOUT -> "About"
-        PlayKey.TV -> "Back to TV"
+        PlayKey.ABOUT -> "Details"
+        PlayKey.TV -> "Back to live TV"
     }
 }
 
@@ -187,7 +187,7 @@ private fun TimeLineOf(s: TunerState, line: TimeLine?, at: Double, here: Boolean
     val type = look.type
     val live = s.place.live != null
     val times = desk.times
-    if (line == null) return Box(Modifier.height(50.dp)) { Words(if (s.tuning != null) "It is on its way" else "", style = type.small, color = tones.overInk2) }
+    if (line == null) return Box(Modifier.height(50.dp)) { Words(if (s.tuning != null) "Loading" else "", style = type.small, color = tones.overInk2) }
     val hue = line.part(at)?.hue.orEmpty()
     val passed = if (live) tones.bar(hue).mark else tones.ink1
     val edge = if (live && (s.place.live?.ends ?: 0L) == 0L) s.place.edge else null
@@ -271,7 +271,7 @@ private fun Recents(s: TunerState) {
                 }
             }
         }
-        if (hint) Words("Up for the time bar, Down for more. Hold OK to take a channel out of the row.", style = look.type.small, color = look.tones.overInk2)
+        if (hint) Words("Up for the timeline, Down for more. Long press OK to remove a channel.", style = look.type.small, color = look.tones.overInk2)
     }
 }
 
@@ -307,7 +307,7 @@ private fun RecentTileOf(card: Card, focus: Boolean) {
             Plate(card.title, card.logo, card.plate, card.hue, 48.dp)
             if (settings[All.Banner.recentNames]) Words(card.title, Modifier.weight(1f), look.type.cell, tones.ink1, lines = 2)
         }
-        Words(if (card.lock == LockShut) "Locked" else on?.title ?: "No listings", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
+        Words(if (card.lock == LockShut) "Locked" else on?.title ?: "No information", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
         Box(Modifier.padding(top = 5.dp).height(3.dp)) { if (on != null && on.stop > on.start) Passed((now - on.start).toFloat() / (on.stop - on.start), bar.mark, Modifier.fillMaxWidth()) }
     }
 }
@@ -334,8 +334,8 @@ private fun Buttons(s: TunerState) {
             buttons.forEachIndexed { i, b -> Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts] || b == MenuButton.PRIVATE && isPrivate(), carried = desk.over.carries == b.id) }
         }
         val name = buttons.getOrNull(at)?.let { sayOf(it, s) }.orEmpty()
-        Under(if (desk.over.carries != null) "Left and Right move it, OK puts it down" else name, (ROUND + GAP) * at + ROUND / 2 - with(LocalDensity.current) { shift.toDp() })
-        if (hint) Words("Hold OK on a button to move it or leave it out.", Modifier.padding(top = space.s12), look.type.small, look.tones.overInk2)
+        Under(if (desk.over.carries != null) "Move with Left or Right. Press OK to finish." else name, (ROUND + GAP) * at + ROUND / 2 - with(LocalDensity.current) { shift.toDp() })
+        if (hint) Words("Long press OK on a button to move or hide it.", Modifier.padding(top = space.s12), look.type.small, look.tones.overInk2)
     }
 }
 
@@ -371,24 +371,24 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
     val player by tv.player.state.collectAsState()
     val settings by tv.settings.state.collectAsState()
     return when (b) {
-        MenuButton.FAVORITE -> if (s.card?.let(desk::isFavorite) == true) "Take it out of favorites" else "Add to favorites"
+        MenuButton.FAVORITE -> if (s.card?.let(desk::isFavorite) == true) "Remove from favorites" else "Add to favorites"
         MenuButton.RECORD -> if (desk.records(s.card?.key) != null) "Stop recording" else b.label
         MenuButton.SUBTITLES -> "${b.label}: ${subtitlesNow(player)}"
         MenuButton.SOUND -> "${b.label}: ${soundNow(tv)}"
         MenuButton.PICTURE -> "${b.label}: ${settings[All.Picture.shape, keyOf(s)].label}"
         MenuButton.VERSIONS -> s.session?.takeIf { it.quality.measured && it.quality.height > 0 }?.let { "${b.label}: ${lines(it.quality)} ${rateOf(it.rate)}".trim() } ?: b.label
         MenuButton.SLEEP -> "${b.label}: ${sleepNow(desk.sleep, tallylamp.tv.box.BoxClock.now + LocalNow.current * 0)}"
-        MenuButton.FACTS -> if (settings[All.About.facts]) "Hide the facts" else b.label
+        MenuButton.FACTS -> if (settings[All.About.facts]) "Hide playback statistics" else b.label
         MenuButton.PRIVATE -> if (isPrivate()) "Stop watching privately" else b.label
-        MenuButton.CORNER -> if (tv.pictures.small != null) "To the small picture" else b.label
+        MenuButton.CORNER -> if (tv.pictures.small != null) "Select the small picture" else b.label
         else -> b.label
     }
 }
 
 internal fun sleepNow(at: SleepAt, now: Long): String = when (at) {
-    SleepAt.Never -> "off"
+    SleepAt.Never -> "Off"
     is SleepAt.Time -> Say.left((at.until - now) / 1000.0)
-    is SleepAt.End -> "when this is over"
+    is SleepAt.End -> "at the end"
 }
 
 /** What a choice for this one thing alone is kept under: the channel, or the film, or the show of an episode. */
