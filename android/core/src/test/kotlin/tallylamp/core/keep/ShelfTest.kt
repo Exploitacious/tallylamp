@@ -101,7 +101,7 @@ class ShelfTest {
         assertEquals("beside what is on, and in another app", others, does(rec(1, 10, state = "done"), grown = false, beside = true, elsewhere = true).toSet() intersect others)
         assertEquals("only what is here", emptySet<Does>(), does(rec(1, 10, state = "scheduled"), grown = true, beside = true, elsewhere = true).toSet() intersect others)
         assertEquals("a part of it is here", listOf(Does.PLAY, Does.SEEN, Does.DELETE), of("waiting") { it.copy(card = it.card.copy(play = Target("r:1"))) })
-        assertEquals("18 min of 1 h", lengthOf(rec(1, 0, state = "partial") { it.copy(secs = 1080) }))
+        assertEquals("18 minutes of 1 hour", lengthOf(rec(1, 0, state = "partial") { it.copy(secs = 1080) }))
     }
 
     @Test

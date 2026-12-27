@@ -48,7 +48,7 @@ private fun PresetSheet(tv: Tv, to: KeyPreset, from: KeyMap) {
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
         Column(Modifier.width(780.dp).background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s24), Arrangement.spacedBy(space.s12)) {
             Words(to.label, style = look.type.title)
-            if (to.makesArrowsWait(from)) Words("Up and Down get a long press. A short press then happens as you let go, a moment later than now, and holding them no longer runs through the channels.", color = look.tones.ink2, lines = 4)
+            if (to.makesArrowsWait(from)) Words("Up and Down get a long press. A short press then happens as you let go, a moment later than now, and a long press on them no longer runs through the channels.", color = look.tones.ink2, lines = 4)
             Column {
                 changes.take(SHOWN).forEachIndexed { i, c -> Change(c, c.place != changes.getOrNull(i - 1)?.place) }
                 if (changes.size > SHOWN) Words("And ${changes.size - SHOWN} more", Modifier.padding(top = space.s4), look.type.small, look.tones.ink3)

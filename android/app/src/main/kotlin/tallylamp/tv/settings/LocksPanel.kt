@@ -52,7 +52,7 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
     fun save(next: LockRules) = saveLocks(tv, hub, l, next)
     val rules = LockRules(l.minutes, l.start, l.settings)
     return buildList {
-        add(Line.Does("lock/things", LOCKED_THINGS, if (l.any) "" else "None", about = "Hold OK on a channel or a group and choose Lock. A locked one asks for an adult's PIN here before it plays or shows its schedule.", holds = Holds.EVERYONE) {
+        add(Line.Does("lock/things", LOCKED_THINGS, if (l.any) "" else "None", about = "Long press OK on a channel or a group and choose Lock. A locked one asks for an adult's PIN here before it plays or shows its schedule.", holds = Holds.EVERYONE) {
             tv.sheets.show("locked") { LockedThings() }
         })
         if (l.open) add(Line.Does("lock/again", "Lock now", if (l.until > 0) "Open until ${tv.keeping.says.clock(l.until)}" else "Open", about = "A PIN opened what is locked here. This locks it again now.", opens = false, holds = Holds.TV) {
@@ -145,7 +145,7 @@ private fun LockedThings() {
     SideSheet(LOCKED_THINGS, "Press OK to unlock one, and again to lock it.") {
         val it = all ?: return@SideSheet Waiting()
         if (why.isNotEmpty()) Unavailable(why) { again++ }
-        else if (it.isEmpty()) Words("Nothing is locked. Hold OK on a channel or a group and choose Lock.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+        else if (it.isEmpty()) Words("Nothing is locked. Long press OK on a channel or a group and choose Lock.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
         fun turn(x: Locked) {
             val on = x.key in off
             off = if (on) off - x.key else off + x.key

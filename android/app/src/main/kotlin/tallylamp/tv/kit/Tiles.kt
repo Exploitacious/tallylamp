@@ -80,7 +80,7 @@ fun ChannelTile(card: Card, onPress: () -> Unit, modifier: Modifier = Modifier, 
                 if (card.fav) Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
             }
             val on = card.on
-            Words(if (card.lock == LockShut) "Locked" else on?.title ?: "No listings", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
+            Words(if (card.lock == LockShut) "Locked" else on?.title ?: "No program information", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
             if (on != null && now > 0 && on.stop > on.start) Passed((now - on.start).toFloat() / (on.stop - on.start), bar.mark, Modifier.fillMaxWidth()) else Box(Modifier.height(3.dp))
         }
     }

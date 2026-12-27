@@ -65,7 +65,7 @@ class Ticking(
  * OK ticks a channel, and nothing happens with that: what is to be done with all of them is asked for by holding OK ([tallylamp.tv.change.ManySheet]), and told to the house in one piece.
  */
 class Marking(override val title: String, override val list: WholeList) : Editing, Ticks {
-    override val say = "OK selects a channel. Left clears all, Right selects all. Hold OK for actions. Press Back when done."
+    override val say = "OK selects a channel. Left clears all, Right selects all. Long press OK for actions. Press Back when done."
     private val ticked = mutableStateMapOf<String, Boolean>()
 
     /** Those that are ticked, in the order of the list. */
@@ -97,7 +97,7 @@ class Ordering(override val title: String, override val list: WholeList, interna
         private set
     val carries get() = hand != null
     override val say
-        get() = if (carries) "Up and Down move it, a long press jumps a page. Left and Right go to the top and end, digits to a position. OK drops it, Back cancels." else "Press OK to pick up a channel and move it. Press Back when done."
+        get() = if (carries) "Up and Down move it, a long press jumps a page. Left and Right go to the top and end, digits to a position. OK places it, Back cancels." else "Press OK to pick up a channel and move it. Press Back when done."
     private var told = list.keys
 
     /** [at]: the row somebody is on. [page]: rows in sight. */

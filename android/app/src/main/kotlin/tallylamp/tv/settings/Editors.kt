@@ -138,7 +138,7 @@ internal fun Dial(title: String, kind: Kind.Number, value: (Settings) -> Int, fi
             }) { Box(Modifier.padding(vertical = look.space.s8)) }
         }
     }
-    Words("Use Left or Right to adjust, and hold to go faster. Press OK when done.", Modifier.padding(look.space.s12), look.type.body, look.tones.ink2, lines = 3)
+    Words("Use Left or Right to adjust, and long press to go faster. Press OK when done.", Modifier.padding(look.space.s12), look.type.body, look.tones.ink2, lines = 3)
 }
 
 /** What is carried has moved under the finger, and focus goes with it. A list keeps the line at its top in place, which would hide what stands before that one now. */

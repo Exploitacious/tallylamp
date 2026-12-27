@@ -161,7 +161,7 @@ internal fun ShowMenu(s: Show) {
     }
 }
 
-/** "Resume Ada Park, 24 min left". With one episode its name says nothing. */
+/** "Resume Ada Park, 24 minutes left". With one episode its name says nothing. */
 internal fun playing(s: Show, r: Recording, says: Say, now: Long): String {
     val p = r.card.progress
     val what = if (s.episodes.size > 1) " " + tallylamp.core.keep.episodeOf(r).ifEmpty { Say.midway(says.day(r.start, now)) } else ""

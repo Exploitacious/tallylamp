@@ -86,7 +86,7 @@ fun mayChange(line: Line?, screen: String, channel: String): Boolean = when {
     else -> line.use == "fetch" || line.mine && line.viewers.isNotEmpty() && line.viewers.all { it.screen == screen }
 }
 
-/** "Harbor Derby starts in 5 min". */
+/** "Harbor Derby starts in 5 minutes". */
 fun says(title: String, start: Long, now: Long): String = when {
     start - now >= 45 -> "$title starts in ${Say.span(start - now)}"
     now - start < 60 -> "$title starts now"

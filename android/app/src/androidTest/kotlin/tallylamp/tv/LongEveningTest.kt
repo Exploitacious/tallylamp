@@ -382,7 +382,7 @@ class LongEveningTest {
         press(KEYCODE_DPAD_RIGHT)
         while (tallylamp.tv.settings.BUTTONS_NAME !in Hands.focused) press(KEYCODE_DPAD_DOWN)
         ok()
-        Hands.sees("OK takes one in or out")
+        Hands.sees("Press OK to show or hide one")
         val first = Hands.focused.trim()
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         Hands.shot("long-23-buttons")
@@ -526,7 +526,7 @@ class LongEveningTest {
         Hands.shot("long-36-menu-of-a-child")
         back()
         press(KEYCODE_MEDIA_RECORD)
-        Hands.sees("grown-up")
+        Hands.sees("Only adults can record.")
         Hands.onMain { tv.open(Page.Settings()) }
         Hands.focusOn(tallylamp.core.settings.Group.AUDIO.label) // what goes with a child, and not how this TV works for everybody
         for (of in listOf(tallylamp.core.settings.Group.HOUSE, tallylamp.core.settings.Group.THIS_TV, tallylamp.core.settings.Group.CHANNELS)) assertFalse("nor is there a ${of.label} to settle", of.label in Hands.words.split(" | "))
@@ -536,7 +536,7 @@ class LongEveningTest {
         Hands.sees("Who's watching?")
         Hands.walk(KEYCODE_DPAD_LEFT, sam, most = 4)
         ok()
-        Hands.sees("PIN of Sam")
+        Hands.sees("Enter Sam's PIN")
         press(*"2468".map { android.view.KeyEvent.KEYCODE_0 + (it - '0') }.toIntArray())
         Hands.focusOn("Done")
         ok()

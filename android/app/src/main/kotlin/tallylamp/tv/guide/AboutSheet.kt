@@ -91,7 +91,7 @@ fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
     val m = at.marked()
     val words = at.room.words
     val now = at.room.clock.now()
-    if (p == null) return AboutPane("", "", c.name, "", "", "No program information for this channel.") { ListRow("OK", { at.tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
+    if (p == null) return AboutPane("", "", c.name, "", "", "No program information for this channel.") { ListRow("Close", { at.tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
     val facts = listOfNotNull(
         Say.year(d?.year ?: 0).ifEmpty { null }, d?.rating?.ifEmpty { null },
         "Live".takeIf { p.flags and FlagLive != 0 }, "Premiere".takeIf { p.flags and FlagPremiere != 0 }, "New".takeIf { p.flags and FlagNew != 0 && p.flags and FlagPremiere == 0 }, "Repeat".takeIf { p.flags and FlagRepeat != 0 },

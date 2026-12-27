@@ -51,7 +51,7 @@ suspend fun fetchApp(http: OkHttpClient, at: HttpUrl, app: AppOffer, to: File, f
         val call = http.newCall(Request.Builder().url(at).build())
         val hash = MessageDigest.getInstance("SHA-256")
         runInterruptible { call.execute() }.use { answer ->
-            if (!answer.isSuccessful) throw IOException("the house answers ${answer.code}")
+            if (!answer.isSuccessful) throw IOException("the server answers ${answer.code}")
             val from = answer.body.byteStream()
             part.outputStream().use { out ->
                 val some = ByteArray(64 * 1024)

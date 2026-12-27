@@ -94,7 +94,7 @@ fun GuidesSheet(at: Where) {
         if (unused.isNotEmpty()) ListRow("Remove unused guides", { remove(unused) }, Modifier.focusName("unused"), unused.joinToString(", ") { it.name }, icon = Icon.TRASH)
         ListRow("Channels without a guide", { at.sheet("bare") { BareSheet(at) } }, Modifier.focusName("bare"), "Find a guide for them", icon = Icon.CHANNELS)
         ListRow("Clear saved guide data", { at.closing { at.room.forgetBox(); at.tv.notices.say("Downloading the guide and logos again", Notices.Kind.GOOD) } }, Modifier.focusName("forget"), "The guide and logos kept on this TV are downloaded again", icon = Icon.CLOSE, subLines = 2)
-        MenuPart("Add a guide")
+        MenuPart("Add a program guide")
         Row(Modifier.fillMaxWidth().padding(look.space.s12), Arrangement.spacedBy(look.space.s16), Alignment.CenterVertically) {
             QrCode(client.page("settings/guides").toString(), 96.dp, "QR code to open on a phone")
             Words("Scan this code with a phone to add free guides or your own.", color = look.tones.ink2, lines = 4)

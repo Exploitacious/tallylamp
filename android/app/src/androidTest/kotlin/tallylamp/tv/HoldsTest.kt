@@ -106,7 +106,7 @@ class HoldsTest {
             assertFalse("and does not think that it is", tv.files.signedIn)
             h.begin()
             assertTrue("it is in", tv.files.signedIn)
-            Hands.sees("no room to remember")
+            Hands.sees("its storage is full")
             Hands.shot("b-no-room")
             Hands.onMain { tv.watch(h.channels[0]) }
             h.plays("and plays", h.channels[0].key)

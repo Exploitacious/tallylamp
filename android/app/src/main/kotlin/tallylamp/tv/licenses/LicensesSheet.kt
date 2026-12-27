@@ -34,11 +34,11 @@ internal fun LicensesSheet() {
         val text by produceState<String?>(null, file) { value = withContext(Dispatchers.IO) { listOf(head, context.license(file)).filter { it.isNotEmpty() }.joinToString("\n\n") } }
         Reader(title, text)
     }
-    SideSheet("Licenses", "OK opens one in full.") {
+    SideSheet("Licenses", "Press OK to read a license.") {
         ListRow("Tallylamp", { open("Tallylamp", "", "LICENSE.txt") }, Modifier.focusName("license/own", begins = true), "MIT License")
         MenuPart("This app is made with")
         all.forEachIndexed { i, u -> ListRow(u.name, { open(u.name, "Copyright ${u.by}", u.file) }, Modifier.focusName("license/$i"), u.license, subLines = 2) }
-        MenuPart("The house")
-        ListRow("Third-party notices", { open("Third-party notices of the house", "", "THIRD_PARTY_NOTICES.md") }, Modifier.focusName("license/house"), "The server, the web app and what listens at night", subLines = 2)
+        MenuPart("Your server")
+        ListRow("Third-party notices", { open("Server third-party notices", "", "THIRD_PARTY_NOTICES.md") }, Modifier.focusName("license/house"), "The server, the web app, and speech and text recognition", subLines = 2)
     }
 }

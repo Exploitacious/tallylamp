@@ -330,12 +330,12 @@ fun stackOf(rows: List<Shelved>, head: Head, begins: Boolean, onPress: (Shelved)
     // A row without anything in it is none: there would be nothing to give the focus to.
     rows.filter { it.cards.isNotEmpty() }.mapIndexed { i, r -> StackRow(r.id, "${r.id}/${r.cards.first().id}") { CardRow(r, head, begins && i == 0, onPress = onPress(r)) } }
 
-/** "Hold OK for more", the first three times somebody comes to a page of cards. */
+/** "Long press OK for more", the first three times somebody comes to a page of cards. */
 @Composable
 fun HoldHint() {
     val tv = LocalTv.current
     LaunchedEffect(Unit) {
         delay(2500)
-        if (tv.hints("hold")) tv.notices.say("Hold OK on anything for more options")
+        if (tv.hints("hold")) tv.notices.say("Long press OK on anything for more options")
     }
 }

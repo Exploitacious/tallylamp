@@ -25,7 +25,7 @@ class BoardTest {
         )
         assertEquals(listOf("On now", "Soon", "8 PM", "10 PM"), all.map { it.title })
         assertEquals("the big league first", listOf("NHL", "College hockey"), all[2].bunches.map { it.label })
-        assertEquals("In 50 min", all[2].note)
+        assertEquals("In 50 minutes", all[2].note)
         assertTrue(all[0].live)
     }
 

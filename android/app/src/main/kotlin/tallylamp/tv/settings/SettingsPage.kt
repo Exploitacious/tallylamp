@@ -229,7 +229,7 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
 
 /** The rest is for grown-ups, and they get to it as themselves. */
 private fun asksForGrownUp(at: Group, tv: Tv): List<Line> = if (at == Group.ABOUT || at == Group.PEOPLE) emptyList() else listOf(
-    Line.Does("own/more", "Switch to an adult profile", about = "Only an adult profile can change what holds for this TV and for everyone.") { tv.open(Page.People) },
+    Line.Does("own/more", "Switch to an adult profile", about = "Only an adult profile can change settings for this TV and for everyone.") { tv.open(Page.People) },
 )
 
 /** Something that is just being drawn has focus as soon as it is there, which mostly is the next frame: a key that comes after the one that opened it finds it already. */
@@ -429,7 +429,7 @@ private fun About(l: Line, s: Settings) = Column(Modifier.padding(horizontal = l
             val apart = s.entries.keys.count { it.startsWith(l.of.id + "@") }
             if (apart > 0) Words("Changed for ${Say.many(apart, "channel or title", "channels and titles")}.", style = look.type.small, color = quiet, lines = 2)
             Note(Holds.TV.says)
-            Note("Hold OK to reset it.")
+            Note("Long press OK to reset it.")
         }
         is Line.Mine -> {
             Name(l.of.label)

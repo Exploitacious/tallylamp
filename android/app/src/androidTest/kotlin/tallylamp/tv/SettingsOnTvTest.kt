@@ -376,7 +376,7 @@ class SettingsOnTvTest {
         Hands.sees("Settings are locked") // the pad says it
         h.shot("s-53-door")
         Hands.press(KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
-        Hands.sees("That PIN isn't right")
+        Hands.sees("Incorrect PIN")
         Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8, KEYCODE_DPAD_CENTER)
         Hands.focusOn(Group.THIS_TV.label)
         fresh()

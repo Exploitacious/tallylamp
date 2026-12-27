@@ -36,6 +36,8 @@ class OutWordsTest {
         """\bcome in\b|\blet (it|this TV|the TV) in\b|\blet in\b""" to "Sign in, Pair this TV",
         """\blabelled\b|\bGrey\b|\bany more\b|\d %|\bUser name\b""" to "labeled, Gray, anymore, 100%, Username",
         """\b(timeout|offset|gain|debugger|transition)\b""" to "plain words",
+        """\bhold(ing)? (OK|Back|Left|Right|Up|Down|a button)\b""" to "long press",
+        """(\d|…) (min|h)\b""" to "minutes and hours, written out",
     ).mapKeys { (word, _) -> Regex(word, if (word.startsWith("""\b(Evening""") || word.startsWith("^Look") || word.startsWith("""\bAnd""")) emptySet() else setOf(RegexOption.IGNORE_CASE)) }
 
     @Test

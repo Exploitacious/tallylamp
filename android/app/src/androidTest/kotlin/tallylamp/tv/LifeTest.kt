@@ -56,21 +56,21 @@ class LifeTest {
         Hands.onMain { tv.open(Page.Settings("THIS_TV")) }
         Hands.focusOn("This TV")
         Hands.press(KEYCODE_DPAD_RIGHT)
-        h.goTo("Open when the box wakes up")
+        h.goTo(All.ThisTv.wake.label)
         h.ok()
-        Hands.sees("This TV has to allow it first")
+        Hands.sees(tallylamp.tv.settings.PERMISSION)
         h.shot("l-00-allow")
-        Hands.focusOn("Open that list")
+        Hands.focusOn("Open Android settings")
         h.ok()
         Hands.until("the box's own list", 20_000) { !tv.isShown || h.runner.uiAutomation.rootInActiveWindow?.packageName != pack }
         Thread.sleep(1500)
         h.shot("l-01-the-box")
         Hands.shell("appops set $pack SYSTEM_ALERT_WINDOW allow") // the one press there that is the box's
         Hands.shell("input keyevent $KEYCODE_BACK")
-        Hands.sees("This TV allows it", 15_000)
+        Hands.sees("Permission granted", 15_000)
         h.shot("l-02-allowed")
         h.ok()
-        Hands.focusOn("Open when the box wakes up")
+        Hands.focusOn(All.ThisTv.wake.label)
         assertTrue(tv.settings.now[All.ThisTv.wake])
     }
 
@@ -221,12 +221,12 @@ class LifeTest {
             Hands.focusOn("Sam")
             h.shot("l-07-who")
             h.ok()
-            Hands.sees("PIN of Sam")
+            Hands.sees("Enter Sam's PIN")
             Hands.focusOn("1")
             Hands.press(KEYCODE_9, KEYCODE_9, KEYCODE_9, KEYCODE_9)
             Hands.focusOn("Done") // digits of the remote leave only OK to press
             Hands.press(KEYCODE_DPAD_CENTER)
-            Hands.sees("That PIN isn't right") // although he was here before, and the house knows him
+            Hands.sees("Incorrect PIN") // although he was here before, and the house knows him
             Hands.press(KEYCODE_2, KEYCODE_4, KEYCODE_6, KEYCODE_8)
             Hands.focusOn("Done")
             Hands.press(KEYCODE_DPAD_CENTER)

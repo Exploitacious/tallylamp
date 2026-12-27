@@ -78,7 +78,7 @@ class TogetherTest {
         Evening.plays("the movie", film.key)
         Hands.until("a channel may come in, also one that is locked") { desk.offers?.free == true && desk.can(Evening.hub.lineup.value!!.get(b.key)!!) != null }
         Evening.button("corner")
-        Hands.sees("so one channel can come in")
+        Hands.sees("You can add one more live channel.")
         Hands.walkTo(b.title)
         assertTrue("it says so before anybody presses: ${Hands.focused}", "Locked" in Hands.focused)
         Hands.shot("t01-a-locked-one-beside")
@@ -142,7 +142,7 @@ class TogetherTest {
         fun menu(): List<String> {
             Hands.hold(KEYCODE_DPAD_CENTER)
             Hands.until("its menu") { tv.sheets.any }
-            Hands.sees("Put it beside what is on")
+            Hands.sees("Add to multiview")
             Hands.sees("Play in another app")
             val lines = Hands.words.split(" | ")
             Evening.shut()
@@ -152,9 +152,9 @@ class TogetherTest {
         Hands.shot("t20-recordings")
         // The same on any other page that has a card of it.
         Hands.onMain { tallylamp.tv.cards.Acts(tv, Evening.hub).menu(tv.keeping.all!!.first { it.id == r.id }.card) }
-        Hands.sees("Put it beside what is on")
+        Hands.sees("Add to multiview")
         Hands.shot("t21-anywhere-else")
-        for (line in listOf("Play", "Mark as watched", "Play in another app", "Keep it for some days", "Delete")) {
+        for (line in listOf("Play", "Mark as watched", "Play in another app", "Auto-delete", "Delete")) {
             assertTrue("$line: $here", line in here)
             assertTrue("$line on any other page", line in Hands.words.split(" | "))
         }
@@ -189,7 +189,7 @@ class TogetherTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("This needs a PIN")
         types("1357")
-        Hands.sees("OpenSubtitles needs a key")
+        Hands.sees(tallylamp.tv.services.OS_NEEDS_KEY)
         Evening.shut()
     }
 }

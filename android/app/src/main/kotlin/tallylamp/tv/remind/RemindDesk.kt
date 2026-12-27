@@ -258,7 +258,7 @@ class RemindDesk(private val tv: Tv) {
         return has.list.any { it.channel == to && now >= it.at - 60 }
     }
 
-    /** What the card says: "Harbor Derby begins in 5 min", and what will happen. */
+    /** What the card says: "Harbor Derby begins in 5 minutes", and what will happen. */
     internal fun words(d: Due, at: Long): Pair<String, String> {
         val clock = Say(tv.hub.value?.prefs?.clock24 == true)
         val where = listOfNotNull(d.of.channelName.ifEmpty { null }, clock.clock(d.of.start)).joinToString(", ")

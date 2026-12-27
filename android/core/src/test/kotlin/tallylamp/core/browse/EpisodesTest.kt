@@ -32,7 +32,7 @@ class EpisodesTest {
         assertEquals("the specials are no beginning", "Play S1 E1", Episodes.primary(page(season(0, 2), season(1, 3)), asIs)?.label)
         val next = Card("s:x/1/2", "episode", "Harbor Lights", progress = Progress(640.0, 2700.0, 0))
         val resume = Episodes.primary(page(season(1, 3, seen = 1), resume = next), asIs)!!
-        assertEquals("Resume S1 E2, 34 min left", resume.label)
+        assertEquals("Resume S1 E2, 34 minutes left", resume.label)
         assertEquals("s:x/1/2", resume.episode)
         val over = Episodes.primary(page(season(1, 2, seen = 2), season(0, 1)), asIs)!!
         assertEquals("Watch again from S1 E1", over.label)

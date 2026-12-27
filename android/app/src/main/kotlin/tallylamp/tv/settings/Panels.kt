@@ -317,7 +317,7 @@ private fun recordings(s: Settings): List<Line> {
             Line.Does("house/before", START_EARLY, minutesSay(h.padStart), sub = FOR_EVERYONE, about = "Added before each new recording. One recording or series can have its own.", holds = Holds.EVERYONE, onPress = picks("pad", START_EARLY, h.padStart, listOf(0, 1, 2, 5, 10, 15, 30), ::minutesSay) { it, n -> it.copy(padStart = n) }),
             Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Added after the end the guide gives. A series that starts from 10 PM to before 5 AM gets at least 10 minutes unless you set it.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
             Line.Does(
-                "house/goes", GOES, daysSay(h.recordDays), sub = FOR_EVERYONE, about = "For single recordings; a series has its own rule, and one recording can have another number of days: hold OK on it. One you're in the middle of stays.", holds = Holds.EVERYONE,
+                "house/goes", GOES, daysSay(h.recordDays), sub = FOR_EVERYONE, about = "For single recordings; a series has its own rule, and one recording can have another number of days: long press OK on it. One you're partway through stays.", holds = Holds.EVERYONE,
                 onPress = picks("goes", GOES, h.recordDays, listOf(0, 7, 14, 30, 60, 90, 180), ::daysSay, "Single recordings older than this are deleted. Nothing goes right away: the days count from today.") { it, n -> it.copy(recordDays = n) },
             ),
         )
@@ -402,7 +402,7 @@ private fun banner(s: Settings, desk: Desk): List<Line> {
     val all = ordered(s[All.Banner.buttons])
     val own = linesOf(Group.BANNER, s, leaveOut = setOf(All.Banner.buttons.id, All.Banner.buttonsOff.id))
     val at = own.indexOfFirst { it is Line.Head && it.name == CHANNEL_LIST }.let { if (it < 0) own.size else it }
-    val buttons = Line.Does(BUTTONS, BUTTONS_NAME, "${all.count { it.id !in s[All.Banner.buttonsOff] }} of ${all.size}", about = "Choose and reorder the player controls. Hold OK while watching, or press Down in the controls, to use them.", holds = Holds.TV) {
+    val buttons = Line.Does(BUTTONS, BUTTONS_NAME, "${all.count { it.id !in s[All.Banner.buttonsOff] }} of ${all.size}", about = "Choose and reorder the player controls. Long press OK while watching, or press Down in the controls, to use them.", holds = Holds.TV) {
         desk.inside(BUTTONS) {
             val now by tv.settings.state.collectAsState()
             Ordered(BUTTONS_NAME, ordered(now[All.Banner.buttons]).map { it.id to it.label }, { it !in now[All.Banner.buttonsOff] }, { id -> tv.settings.choose(All.Banner.buttonsOff, now[All.Banner.buttonsOff].let { if (id in it) it - id else it + id }) }) {
@@ -434,7 +434,7 @@ private fun HiddenThings() {
             is Failed -> return@SideSheet Unavailable(it.say) { again++ }
             is Good -> it.value
         }
-        if (f.groups.isEmpty() && f.channels.isEmpty()) Words("Nothing is hidden. Hold OK on a channel to hide it.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+        if (f.groups.isEmpty() && f.channels.isEmpty()) Words("Nothing is hidden. Long press OK on a channel to hide it.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
         fun turn(key: String, name: String) {
             val was = shown
             val hide = key in was

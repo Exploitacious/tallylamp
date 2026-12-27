@@ -44,25 +44,25 @@ class SayTest {
         assertEquals("8:00 to 9:00 PM", say.whenOf(at(20), at(21), now))
         assertEquals("tomorrow at 7:00 AM", say.at(at(7, 0, day = 27), now))
         assertEquals("Dec 27, 2026", say.full(at(7, 0, day = 27)))
-        assertEquals("2 h ago", say.ago(now - 7200, now))
+        assertEquals("2 hours ago", say.ago(now - 7200, now))
     }
 
     @Test
     fun aroundNowItIsMinutesAndLaterATime() {
-        assertEquals("In 42 min", say.around(at(19, 42), now))
+        assertEquals("In 42 minutes", say.around(at(19, 42), now))
         assertEquals("Starting now", say.around(now + 20, now))
-        assertEquals("Started 25 min ago", say.around(at(18, 35), now))
+        assertEquals("Started 25 minutes ago", say.around(at(18, 35), now))
         assertEquals("9:00 PM", say.around(at(21), now))
-        assertEquals("50 min left", Say.left(at(18, 30), at(19, 50), now))
-        assertEquals("in 1 h 20 min", Say.left(at(20, 20), at(21), now))
+        assertEquals("50 minutes left", Say.left(at(18, 30), at(19, 50), now))
+        assertEquals("in 1 hour 20 minutes", Say.left(at(20, 20), at(21), now))
         assertEquals("over", "", Say.left(at(17), at(18), now))
     }
 
     @Test
     fun lengthsPlacesAndNumbers() {
-        assertEquals("42 min left", Say.left(42 * 60))
-        assertEquals("1 h 5 min", Say.span(65 * 60))
-        assertEquals(listOf("1 min left", "24 min left", "2 h left", "1 h 10 min left"), listOf(20.0, 1440.0, 7200.0, 4200.0).map { Say.left(it) })
+        assertEquals("42 minutes left", Say.left(42 * 60))
+        assertEquals("1 hour 5 minutes", Say.span(65 * 60))
+        assertEquals(listOf("1 minute left", "24 minutes left", "2 hours left", "1 hour 10 minutes left"), listOf(20.0, 1440.0, 7200.0, 4200.0).map { Say.left(it) })
         assertEquals("1:14:22", Say.place(4462.0))
         assertEquals("0:09", Say.place(9.0))
         assertEquals("4:18", Say.place(258.9))
@@ -94,8 +94,8 @@ class SayTest {
     /** Seen on a real TV: "Saving to server, 0 %, 2026-12-26T23:14:37-05:00". */
     @Test
     fun aMovieOnItsWaySaysHowLongAndNotAMomentInComputerWords() {
-        assertEquals("Saving to server, 25%, about 1 h 57 min left", Say.coming(1, 4, "2026-12-26T23:14:37-05:00", at(21, 18)))
-        assertEquals("Saving to server, 25%, about 1 h 57 min left", Say.coming(1, 4, "2026-12-27T04:14:37Z", at(21, 18)))
+        assertEquals("Saving to server, 25%, about 1 hour 57 minutes left", Say.coming(1, 4, "2026-12-26T23:14:37-05:00", at(21, 18)))
+        assertEquals("Saving to server, 25%, about 1 hour 57 minutes left", Say.coming(1, 4, "2026-12-27T04:14:37Z", at(21, 18)))
         for (eta in listOf("", "0001-01-01T00:00:00Z", "2026-12-26T21:17:00-05:00", "soon")) assertEquals("Saving to server, 0%", Say.coming(0, 9, eta, at(21, 18)))
     }
 }

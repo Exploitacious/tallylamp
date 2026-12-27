@@ -226,8 +226,8 @@ private fun teams(acts: Acts) = acts.tv.sheets.show("teams") {
         val all = acts.catalogue.library.now()?.teams.orEmpty()
         SideSheet("Your teams", if (all.isEmpty()) "" else "Press OK to follow or unfollow. Their games come first here and on Home.") {
             if (all.isEmpty()) {
-                Words("Hold OK on a game to follow one of its teams. Their games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
-                ListRow("OK", { acts.tv.sheets.close("teams") }, Modifier.focusName("team/none", begins = true)) // a sheet without a place for the ring looks as if the remote had died
+                Words("Long press OK on a game to follow one of its teams. Their games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
+                ListRow("Close", { acts.tv.sheets.close("teams") }, Modifier.focusName("team/none", begins = true)) // a sheet without a place for the ring looks as if the remote had died
             }
             all.forEachIndexed { i, t ->
                 val on = marked.has(Of.FOLLOWED, t.key, true)

@@ -12,9 +12,9 @@ class ShiftTest {
     @Test
     fun `it is said as a person says it`() {
         assertEquals("No change", Shift.say(0))
-        assertEquals("30 min later", Shift.say(30))
-        assertEquals("2 h 30 min earlier", Shift.say(-150))
-        assertEquals("5 h later", Shift.say(300))
+        assertEquals("30 minutes later", Shift.say(30))
+        assertEquals("2 hours 30 minutes earlier", Shift.say(-150))
+        assertEquals("5 hours later", Shift.say(300))
     }
 
     @Test

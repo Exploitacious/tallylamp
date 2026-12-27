@@ -100,7 +100,7 @@ class RemindersTest {
 
     @Test
     fun `it says when`() {
-        assertEquals("Harbor Derby starts in 5 min", says("Harbor Derby", start, start - 300))
+        assertEquals("Harbor Derby starts in 5 minutes", says("Harbor Derby", start, start - 300))
         assertEquals("Harbor Derby starts now", says("Harbor Derby", start, start - 10))
         assertEquals("Harbor Derby has started", says("Harbor Derby", start, start + 90))
     }

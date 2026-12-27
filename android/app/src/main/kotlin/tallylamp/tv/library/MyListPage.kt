@@ -126,7 +126,7 @@ private fun TheList() {
         }
     }
     val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
-        Empty("Your watchlist is empty", "Hold OK on a movie, show, program, or channel to save it here on all your devices.", Modifier.padding(start = space.s8), icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
+        Empty("Your watchlist is empty", "Long press OK on a movie, show, program, or channel to save it here on all your devices.", Modifier.padding(start = space.s8), icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
     }) else emptyList()
     Stack(Page.MyList, listOf(doors) + shelves + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
     HoldHint()

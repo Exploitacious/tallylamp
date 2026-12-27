@@ -112,7 +112,7 @@ class OnAndOnTest {
         Hands.onMain { tv.open(Page.Settings("THIS_TV")) }
         Hands.focusOn("This TV")
         Hands.press(KEYCODE_DPAD_RIGHT)
-        Hands.walk(KEYCODE_DPAD_DOWN, "Ask whether anybody still watches", 30)
+        Hands.walk(KEYCODE_DPAD_DOWN, tallylamp.core.settings.All.ThisTv.still.label, 30)
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees("After 15 minutes")
         Hands.shot("t20-how-long")

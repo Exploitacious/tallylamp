@@ -72,11 +72,11 @@ class EveningTest {
         seen("Who's watching?")
         Hands.shot("03-people")
         Hands.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
-        seen("PIN of Ada")
+        seen("Enter Ada's PIN")
         Hands.focusOn("1")
         Hands.press(KEYCODE_1, KEYCODE_1, KEYCODE_1, KEYCODE_1)
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
-        seen("That PIN isn't right")
+        seen("Incorrect PIN")
         Hands.shot("04-wrong-pin")
         Hands.press(KEYCODE_1, KEYCODE_3, KEYCODE_5, KEYCODE_7, KEYCODE_DPAD_CENTER)
         Hands.until("she is in, at Home") { tv.pages == Pages(Page.Home) }

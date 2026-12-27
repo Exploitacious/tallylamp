@@ -135,7 +135,7 @@ class BrowseTest {
         Hands.walkTo("Not for me")
         ok()
         on(shelf[2].title) // the one that moves up has the ring
-        Hands.sees("off your shelves")
+        Hands.sees("won't be suggested anymore")
         Hands.shot("movies-3-gone")
         assertNull("the house is told when nobody took it back", house.ask { taste() }.less.firstOrNull { it.key == shelf[1].key })
         press(KEYCODE_DPAD_DOWN)
@@ -348,7 +348,7 @@ class BrowseTest {
         Hands.walk(KEYCODE_DPAD_RIGHT, "Trailer")
         Hands.shot("title-8-trailer")
         ok()
-        Hands.eventually("somebody else's app, or a word that there is none") { !tv.isShown || "There is no app on this TV" in Hands.words }
+        Hands.eventually("somebody else's app, or a word that there is none") { !tv.isShown || "No app on this TV can play trailers" in Hands.words }
         if (!tv.isShown) house.open()
         Hands.until("and the page is still there") { top() == Page.Title(film.key) }
     }
@@ -534,7 +534,7 @@ class BrowseTest {
         press(KEYCODE_SEARCH)
         Hands.until("pressed again on the page it listens again") { ear.on }
         Hands.onMain { ear.no("Didn't hear anything. Press the microphone and speak.") }
-        Hands.sees("Nothing was heard")
+        Hands.sees("Didn't hear anything")
     }
 
     // ---- what somebody keeps ----
@@ -548,7 +548,7 @@ class BrowseTest {
         page(Page.MyList, "4 movies, 1 show, 3 channels")
         Hands.shot("list-1")
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
-        on("Choose several")
+        on("Select multiple")
         ok()
         val first = films.last().title // the newest is first
         on(first)
@@ -557,8 +557,8 @@ class BrowseTest {
         ok()
         Hands.shot("list-2-several")
         press(KEYCODE_DPAD_UP)
-        Hands.sees("Take off 2")
-        Hands.walk(KEYCODE_DPAD_LEFT, "Take off 2", most = 2)
+        Hands.sees("Remove 2")
+        Hands.walk(KEYCODE_DPAD_LEFT, "Remove 2", most = 2)
         ok()
         Hands.sees("2 movies, 1 show, 3 channels")
         Hands.eventually("the house is told after six seconds", 15_000) { house.ask { library() }.watchlist.size == 3 }
@@ -660,7 +660,7 @@ class BrowseTest {
         page(Page.Home, "Choose titles you like")
         Hands.walk(KEYCODE_DPAD_DOWN, "Choose titles")
         ok()
-        Hands.sees("Press OK on what you like")
+        Hands.sees("Press OK on titles you like")
         Thread.sleep(800)
         ok()
         press(KEYCODE_DPAD_RIGHT)
@@ -723,7 +723,7 @@ class BrowseTest {
         Hands.until("thirty days") { tv.settings.now[All.Banner.historyDays] == 30 }
         Hands.focusOn("30")
         press(KEYCODE_DPAD_RIGHT)
-        Hands.focusOn("Not on now")
+        Hands.focusOn("Hide what's on now")
         ok()
         Hands.sees(show.title) // not on a channel this moment, so it stays
         Hands.walk(KEYCODE_DPAD_RIGHT, "Clear", most = 2)

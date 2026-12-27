@@ -88,10 +88,13 @@ internal fun LockedStop(s: TunerState) {
                 Words("Locked", color = tones.ink2)
             }
             Button("Enter the PIN", { tv.locks.opens(LockDesk.CHANNELS, t.key, name) { hub.tuner.unlocked() } }, Modifier.focusName("locked", begins = true), Weight.PRIMARY, Icon.LOCK)
-            if (card?.kind == "channel") Words("Up and Down go on to other channels.", style = look.type.small, color = tones.ink2)
+            if (card?.kind == "channel") Words("Press Up or Down for other channels.", style = look.type.small, color = tones.ink2)
         }
     }
 }
+
+/** The pad's title before the app opens, which tests go by. */
+internal const val PIN_TO_CONTINUE = "Enter a PIN to continue"
 
 /** This TV asks for a PIN before it opens: the pad and the time, and nothing of the house behind it. */
 @Composable
@@ -108,7 +111,7 @@ fun ClosedPage() {
     Row(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), Alignment.Center) {
             // Without the house nobody can say whether a PIN is right. It is asked again by itself, and until then this says why nothing goes on.
-            PinPad("Enter a PIN to go on", { pin ->
+            PinPad(PIN_TO_CONTINUE, { pin ->
                 busy = true
                 tv.scope.launch {
                     when (val answer = hub.client.unlock(pin, LockDesk.APP)) {

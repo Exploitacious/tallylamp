@@ -148,7 +148,7 @@ fun goesSay(days: Int, house: Int = 0): String = when (days) {
     else -> "After ${Say.many(days, "day")}"
 }
 
-/** How long it is, and of one that misses something how much is here: "18 min of 1 h". */
+/** How long it is, and of one that misses something how much is here: "18 minutes of 1 hour". */
 fun lengthOf(r: Recording): String = Say.span(r.stop - r.start).let { all -> if (r.state == "partial" && r.secs > 0) "${Say.span(r.secs)} of $all" else all }
 
 /** The episode, where the guide names one. */

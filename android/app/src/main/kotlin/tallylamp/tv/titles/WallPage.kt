@@ -306,7 +306,7 @@ private fun FilterRow(kind: Kind, f: Filters, genres: List<Facet>, decades: List
         }
         item("lang") {
             Choice("lang", f[Narrow.LANG]?.let { Filters.word(Narrow.LANG, it) } ?: "Language", null, f.has(Narrow.LANG)) {
-                val mine = Triple<String?, String, String>(null, "My languages", "")
+                val mine = Triple<String?, String, String>(null, "Preferred languages", "")
                 pick("Language", f[Narrow.LANG], listOf(mine, Triple("any", "Any language", if (held > 0) "${Say.count(held)} more" else "")) + langs.map { Triple(it.id, it.name, Say.count(it.count)) }) { to(f.with(Narrow.LANG, it)) }
             }
         }

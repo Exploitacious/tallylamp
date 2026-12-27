@@ -1,6 +1,7 @@
 package tallylamp.core.guide
 
 import kotlin.math.abs
+import tallylamp.core.words.Say
 
 /** Listings that are moved, because a guide has them too early or too late: how it is said, and what would be on now if they were. In minutes. */
 object Shift {
@@ -12,13 +13,8 @@ object Shift {
 
     fun step(now: Int, by: Int): Int = (now + by * STEP).coerceIn(-MOST, MOST)
 
-    /** "2 h 30 min later". */
-    fun say(minutes: Int): String {
-        if (minutes == 0) return "No change"
-        val h = abs(minutes) / 60
-        val m = abs(minutes) % 60
-        return listOf(if (h > 0) "$h h" else "", if (m > 0) "$m min" else "").filter { it.isNotEmpty() }.joinToString(" ") + if (minutes > 0) " later" else " earlier"
-    }
+    /** "2 hours 30 minutes later". */
+    fun say(minutes: Int): String = if (minutes == 0) "No change" else Say.length(abs(minutes)) + if (minutes > 0) " later" else " earlier"
 
     /**
      * What would be on at [now] when listings that are moved by [had] minutes already, as [schedule] has them, were moved by [to]. Null where they say nothing for that moment.

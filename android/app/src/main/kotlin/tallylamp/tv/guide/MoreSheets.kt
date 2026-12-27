@@ -51,7 +51,7 @@ fun VersionsSheet(at: Where, c: ChannelRow) {
     }
     val d = said
     val all = d?.channel?.variants?.sortedBy { it.rank }.orEmpty()
-    SideSheet("Channel feeds", if (at.room.grownUp && all.size > 1) "${c.name}. Hold OK on a feed to try it first." else c.name) {
+    SideSheet("Channel feeds", if (at.room.grownUp && all.size > 1) "${c.name}. Long press OK on a feed to try it first." else c.name) {
         if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         all.forEachIndexed { i, v ->
             val measured = d?.measured?.get(v.source).orEmpty()

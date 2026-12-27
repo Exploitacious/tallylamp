@@ -73,13 +73,13 @@ class Ends(private val app: Application, private val dir: File) {
     /** Only what somebody has not done by hand: Home, a swipe, an update and a box that is switched off are no news. */
     @RequiresApi(Build.VERSION_CODES.R)
     private fun why(i: ApplicationExitInfo): String? = when (i.reason) {
-        ApplicationExitInfo.REASON_CRASH -> "It failed"
-        ApplicationExitInfo.REASON_CRASH_NATIVE -> "It failed in the box's own code"
-        ApplicationExitInfo.REASON_ANR -> "It did not answer any more"
-        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "It did not come up"
-        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "The box ended it for using too much"
+        ApplicationExitInfo.REASON_CRASH -> "The app crashed"
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> "The app crashed in system code"
+        ApplicationExitInfo.REASON_ANR -> "The app stopped responding"
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "The app didn't start"
+        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "Android closed the app for using too much"
         // A television takes the memory of what nobody sees, and that is as it should be.
-        ApplicationExitInfo.REASON_LOW_MEMORY -> if (i.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) "The box had no memory left while somebody watched" else null
+        ApplicationExitInfo.REASON_LOW_MEMORY -> if (i.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) "The TV ran out of memory during playback" else null
         else -> null
     }
 

@@ -172,7 +172,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         // What a held OK does is nowhere to be seen, so it is said the first three times.
         if (form == Form.PAGE) hint = room.scope.launch {
             delay(1500)
-            if (!tv.sheets.any && tv.notices.now == null && tv.hints("hold-ok")) tv.notices.say("Hold OK for more options")
+            if (!tv.sheets.any && tv.notices.now == null && tv.hints("hold-ok")) tv.notices.say("Long press OK for more options")
         }
     }
 
@@ -260,10 +260,10 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         if (hub.boot.value?.catalog?.channels == 0) return "No channels yet. They come from your provider."
         store.problem?.let { return (it as? NoGuide)?.why?.say ?: "The guide isn't responding. Trying again." }
         return if (!store.ready) null else when {
-            group.id == "fav" -> "Hold OK on a channel and choose Add to favorites to see it here."
+            group.id == "fav" -> "Long press OK on a channel and choose Add to favorites to see it here."
             group.id == RECENT -> "Channels you watched recently appear here."
-            group.id.startsWith(OWN_LIST) -> "Hold OK on a channel and choose Add to list to see it here."
-            room.favsOf(group.id) == "only" -> "No favorites in this group. Hold OK and choose Sort channels to show all of them."
+            group.id.startsWith(OWN_LIST) -> "Long press OK on a channel and choose Add to list to see it here."
+            room.favsOf(group.id) == "only" -> "No favorites in this group. Long press OK and choose Sort channels to show all of them."
             else -> "No channels in this group."
         }
     }

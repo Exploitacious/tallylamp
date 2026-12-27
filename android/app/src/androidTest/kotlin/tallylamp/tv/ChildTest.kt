@@ -57,7 +57,7 @@ class ChildTest {
             Hands.onMain { assertFalse("nor by any other way", tv.settings.choose(All.Remote.upIsNext, false)) }
             assertTrue(tv.settings.now[All.Remote.upIsNext])
             Hands.onMain { assertTrue("how one channel fills the screen is", tv.settings.choose(All.Picture.shape, PictureShape.ZOOM, last.key)) }
-            Hands.sees("A grown-up can change that")
+            Hands.sees("Only an adult can change this.")
             Hands.onMain { tv.open(Page.People) }
             Hands.sees("Who's watching?")
             Hands.shot("k-2-faces")

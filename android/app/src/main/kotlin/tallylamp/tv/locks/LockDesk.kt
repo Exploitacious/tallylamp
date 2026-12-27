@@ -90,13 +90,13 @@ class LockDesk(private val tv: Tv) {
     /** For how long, so that nobody is surprised by what is open afterwards. */
     private fun subOf(what: String, it: String): String {
         val l = locks
-        val opens = "A grown-up's PIN opens $it"
+        val opens = "An adult's PIN opens $it"
         if (what == SETTINGS && l != null && Door.closesBehind(l, tv.settings.now[All.Locks.channelsOnly])) return opens
         return when (val m = l?.minutes ?: 0) {
             0 -> if (what == SETTINGS) opens else "$opens this once"
-            -1 -> "$opens until the app starts again"
-            60 -> "$opens for an hour"
-            120 -> "$opens for two hours"
+            -1 -> "$opens until the app restarts"
+            60 -> "$opens for 1 hour"
+            120 -> "$opens for 2 hours"
             else -> "$opens for $m minutes"
         }
     }

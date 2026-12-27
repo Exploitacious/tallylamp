@@ -93,7 +93,7 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
     /** "8:00 to 9:00 PM", with the day in front when it is not today. */
     fun whenOf(start: Long, stop: Long, now: Long): String = day(start, now).let { if (it == "Today") range(start, stop) else "$it, ${range(start, stop)}" }
 
-    /** Around now: "In 42 min", "Just started", "Started 25 min ago", else the time. */
+    /** Around now: "In 42 minutes", "Just started", "Started 25 minutes ago", else the time. */
     fun around(t: Long, now: Long): String {
         val d = t - now
         return when {
@@ -106,13 +106,13 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
         }
     }
 
-    /** Long ago in few words: "5 min ago", "2 h ago", "Yesterday", "Tue Dec 1". */
+    /** Long ago in few words: "5 minutes ago", "2 hours ago", "Yesterday", "Tue Dec 1". */
     fun ago(t: Long, now: Long): String {
         val d = now - t
         return when {
             d < 60 -> "Just now"
-            d < 3600 -> "${(d / 60.0).roundToInt()} min ago"
-            days(t, now) == 0 -> "${(d / 3600.0).roundToInt()} h ago"
+            d < 3600 -> "${many((d / 60.0).roundToInt(), "minute")} ago"
+            days(t, now) == 0 -> "${many((d / 3600.0).roundToInt(), "hour")} ago"
             else -> day(t, now)
         }
     }
@@ -122,11 +122,11 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
         private fun two(n: Int) = if (n < 10) "0$n" else "$n"
         private fun named(d: DayOfWeek) = d.name.lowercase().replaceFirstChar { it.uppercase() }
 
-        /** "42 min", "1 h 5 min", "3 h". */
-        fun span(secs: Long): String {
-            val m = max(1, (secs / 60.0).roundToInt())
-            return if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60} h ${m % 60} min"
-        }
+        /** How long something is or takes, by the clock: never "0 minutes" for what has only just begun. */
+        fun span(secs: Long): String = length(max(1, (secs / 60.0).roundToInt()))
+
+        /** A length in full words, as the server and the web app write it: "30 minutes", "1 hour", "1 hour 5 minutes". Units are written the same wherever they are met. */
+        fun length(minutes: Int): String = listOfNotNull((minutes / 60).takeIf { it > 0 }?.let { many(it, "hour") }, (minutes % 60).takeIf { it > 0 }?.let { many(it, "minute") }).joinToString(" ")
 
         fun span(secs: Double): String = span(secs.roundToLong())
 
@@ -136,11 +136,11 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
             return "Saving to server, ${100 * have / total}%" + if (rest != null && rest > 5) ", about ${span(rest)} left" else ""
         }
 
-        /** "18 min left". */
+        /** "18 minutes left". */
         fun left(secs: Long) = "${span(secs)} left"
         fun left(secs: Double) = left(secs.roundToLong())
 
-        /** How it stands with a program: "18 min left", "in 40 min"; nothing for what is over or a long way off. */
+        /** How it stands with a program: "18 minutes left", "in 40 minutes"; nothing for what is over or a long way off. */
         fun left(start: Long, stop: Long, now: Long): String = when {
             now in start until stop -> left(stop - now)
             start > now && start - now < 6 * HOUR -> "in ${span(start - now)}"
@@ -176,7 +176,7 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
         /** Empty for a year in which nothing was filmed. */
         fun year(y: Int): String = if (y in 1870..2200) "$y" else ""
 
-        /** The same words in the middle of a sentence: "Beacon, started 5 min ago". */
+        /** The same words in the middle of a sentence: "Beacon, started 5 minutes ago". */
         fun midway(words: String): String = words.replace(Regex("^(?:Started|Starting|Just|Tomorrow|Yesterday|Today|In)\\b")) { it.value.lowercase() }
 
         /** "English", "English and French", "English, French or Spanish". */

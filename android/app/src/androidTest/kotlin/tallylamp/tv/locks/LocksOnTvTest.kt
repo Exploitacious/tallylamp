@@ -316,7 +316,7 @@ class LocksOnTvTest {
         Hands.shell("input keyevent $KEYCODE_HOME")
         Hands.until("the app is left") { !tv.isShown }
         opens()
-        Hands.sees("Enter a PIN to go on")
+        Hands.sees(tallylamp.tv.locks.PIN_TO_CONTINUE)
         Hands.picture("lock-18-closed")
         val words = Hands.words
         assertFalse("nothing of the house behind it: $words", three[0].title in words || "Sam" in words)

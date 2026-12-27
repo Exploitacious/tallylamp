@@ -567,7 +567,7 @@ class HouseClient(
             Good(WireJson.decodeFromString(type, text))
         } catch (_: SerializationException) {
             // Which of the two it is, only the first letter tells: a page of somebody else's, or an answer from another time.
-            if (text.trimStart().firstOrNull() in listOf('{', '[')) Failed.Garbled(response.code, "not_understood", "This app and the house don't understand each other. One of them needs an update.")
+            if (text.trimStart().firstOrNull() in listOf('{', '[')) Failed.Garbled(response.code, "not_understood", "This app and your server don't understand each other. One of them needs an update.")
             else Failed.Garbled(response.code, "not_json", STRANGER)
         }
     }
@@ -594,8 +594,8 @@ class HouseClient(
         private val JSON = "application/json".toMediaType()
         private val EMPTY = "{}".encodeToByteArray()
         private const val STRANGER = "Something between here and Tallylamp answered instead of it. Check the address."
-        private val NOBODY = Failed.Unreachable(Failed.GONE, "Can't reach Tallylamp. Check that it's running and that this TV is on the house network.")
-        private val TOO_LATE = Failed.Unreachable(Failed.LATE, "Tallylamp is taking too long to answer. Trying again may help.")
+        private val NOBODY = Failed.Unreachable(Failed.GONE, "Can't reach Tallylamp. Check that it's running and that this TV is on your home network.")
+        private val TOO_LATE = Failed.Unreachable(Failed.LATE, "Tallylamp is taking too long to answer. Try again in a moment.")
 
         /**
          * What somebody typed as the address of the house: "192.168.1.5", "tallylamp.local:9292" or a whole URL. In the order in

@@ -77,8 +77,8 @@ class LogDesk(private val tv: Tv, private val ends: Ends) {
         else listOfNotNull(
             t.phase.name.lowercase(), t.session?.kind, t.session?.mode, t.session?.path,
             p.picture.takeIf { it.codec.isNotEmpty() && !p.old }?.let { "${it.codec} ${it.width}x${it.height} at ${"%.2f".format(java.util.Locale.US, p.screen?.hz ?: 0f)} Hz by ${it.decoder}" },
-            p.sound.codec.ifEmpty { null }?.let { if (p.sound.passed) "$it passed on" else "$it by ${p.sound.decoder}" },
-            p.trouble?.let { "trouble ${it.kind} ${it.status} ${Told.plain(it.detail)}" }, if (p.repairs > 0) "helped itself ${p.repairs} times" else null,
+            p.sound.codec.ifEmpty { null }?.let { if (p.sound.passed) "$it passthrough" else "$it by ${p.sound.decoder}" },
+            p.trouble?.let { "error ${it.kind} ${it.status} ${Told.plain(it.detail)}" }, if (p.repairs > 0) "recovered ${p.repairs} times" else null,
         ).joinToString(", ")
     }.distinctUntilChanged().collect { if (it != null) diary.note(it) }
 
@@ -86,7 +86,7 @@ class LogDesk(private val tv: Tv, private val ends: Ends) {
 
     /** What is sent, whole: what this box is, how the app ended, and its log. */
     suspend fun text(ended: String? = null): String = withContext(Dispatchers.IO) {
-        listOfNotNull("Tallylamp for Android TV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${facts()}\n", ended?.let { "\nHow it ended the last time\n\n$it\n" }, "\nLog\n\n${diary.read()}").joinToString("")
+        listOfNotNull("Tallylamp for Android TV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${facts()}\n", ended?.let { "\nHow the app closed last time\n\n$it\n" }, "\nLog\n\n${diary.read()}").joinToString("")
     }
 
     private suspend fun tellsHowItEnded() {
@@ -97,7 +97,7 @@ class LogDesk(private val tv: Tv, private val ends: Ends) {
             hub.standing.first { it == Standing.In }
             if (!tv.settings.now[All.About.tells] || !Told.atHome(hub.address.host)) return@collectLatest
             val screen = hub.boot.filterNotNull().first { it.screen != null }.screen!!.id
-            if (hub.client.leaveLog(screen, "The app ended by itself", text(how)) is Good) withContext(Dispatchers.IO) { ends.told() }
+            if (hub.client.leaveLog(screen, CLOSED_BY_ITSELF, text(how)) is Good) withContext(Dispatchers.IO) { ends.told() }
         }
     }
 
@@ -105,12 +105,12 @@ class LogDesk(private val tv: Tv, private val ends: Ends) {
     fun leave() {
         val hub = tv.hub.value ?: return
         tv.scope.launch {
-            val screen = hub.boot.value?.screen?.id ?: return@launch tv.notices.say("The house doesn't answer. Try again in a moment.", Notices.Kind.WARN)
+            val screen = hub.boot.value?.screen?.id ?: return@launch tv.notices.say("Your server isn't answering. Try again in a moment.", Notices.Kind.WARN)
             val how = withContext(Dispatchers.IO) { ends.last() }
-            when (val a = hub.client.leaveLog(screen, "Left by hand", text(how))) {
+            when (val a = hub.client.leaveLog(screen, SENT_BY_HAND, text(how))) {
                 is Good -> {
                     withContext(Dispatchers.IO) { ends.told() }
-                    tv.notices.say("The house has it. On a phone it is under Settings, About.", Notices.Kind.GOOD)
+                    tv.notices.say(LOG_SENT, Notices.Kind.GOOD)
                 }
                 is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
             }
@@ -118,16 +118,22 @@ class LogDesk(private val tv: Tv, private val ends: Ends) {
     }
 }
 
+/** Words that tests go by; the first two are also how a log is listed on the server. */
+internal const val SENT_BY_HAND = "Sent by hand"
+internal const val CLOSED_BY_ITSELF = "The app closed unexpectedly"
+internal const val LOG_SENT = "Sent to your server. On a phone, find it under Settings, About."
+internal const val SEND_LOG = "Send a log to your server"
+
 /** The line in Settings, About. */
 internal fun leaveLogLine(tv: Tv) = Line.Does(
-    "about/log", "Leave a log with the house", about = "What this app has written down about itself, for whoever looks after the house: versions, connections, decoders and failures. It names nobody and nothing that was watched.", icon = Icon.OUTSIDE, phone = "settings/about",
+    "about/log", SEND_LOG, about = "What the app recorded about itself: versions, connections, decoders and errors. It holds no names and nothing you watched.", icon = Icon.OUTSIDE, phone = "settings/about",
 ) { tv.sheets.show("log") { LeaveLog(tv) } }
 
 @Composable
-private fun LeaveLog(tv: Tv) = SideSheet("Leave a log with the house", "Your own house, and nobody else.") {
-    ListRow("Send it", { tv.sheets.close("log"); tv.logs.leave() }, Modifier.focusName("log/send", begins = true), "The last days of what this app did", icon = Icon.OUTSIDE)
-    ListRow("Read it first", { tv.sheets.show("read") { LogText(tv) } }, Modifier.focusName("log/read"), "Every word that would be sent", icon = Icon.INFO)
-    Words("It names nobody and nothing that was watched. The house keeps four of each screen, for thirty days.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 4)
+private fun LeaveLog(tv: Tv) = SideSheet(SEND_LOG, "It goes to your server and nowhere else.") {
+    ListRow("Send", { tv.sheets.close("log"); tv.logs.leave() }, Modifier.focusName("log/send", begins = true), "What the app did in the last few days", icon = Icon.OUTSIDE)
+    ListRow("Read it first", { tv.sheets.show("read") { LogText(tv) } }, Modifier.focusName("log/read"), "Everything that would be sent", icon = Icon.INFO)
+    Words("It holds no names and nothing you watched. Your server keeps 4 logs from each device for 30 days.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 4)
 }
 
 @Composable

@@ -51,7 +51,7 @@ internal fun NewGroupSheet(at: Where, keys: List<String>) {
     fun make(all: Boolean) {
         if (name.isNotBlank()) at.closing { Changes(at).newGroup(name.trim(), keys, all) }
     }
-    SideSheet("New group", if (keys.isEmpty()) "Hold OK on a channel to add it" else Say.many(keys.size, "channel")) {
+    SideSheet("New group", if (keys.isEmpty()) "Long press OK on a channel to add it" else Say.many(keys.size, "channel")) {
         Entry(name, { name = it }, { name = it }, Modifier.focusName("name", begins = true).padding(top = look.space.s4, bottom = look.space.s8), hint = "Group name", icon = Icon.EDIT, opens = true)
         ListRow("Only for me", { make(false) }, Modifier.focusName("mine"), "On all your devices", icon = Icon.PERSON)
         if (at.room.grownUp) ListRow("For the household", { make(true) }, Modifier.focusName("all"), "Children see only the channels meant for them", icon = Icon.PEOPLE, subLines = 2)
@@ -112,7 +112,7 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
     SideSheet(if (keys.isEmpty()) "Edit channels" else "$n selected", if (keys.isEmpty()) "Nothing selected yet" else "In ${g.name}") {
         if (keys.isEmpty()) {
             Ticks(desk, mode, begins = true)
-            Words("Press OK to select channels, then hold OK to come back here.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+            Words("Press OK to select channels, then long press OK to come back here.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
             return@SideSheet
         }
         run {

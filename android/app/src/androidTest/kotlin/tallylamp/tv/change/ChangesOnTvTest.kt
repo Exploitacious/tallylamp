@@ -150,11 +150,11 @@ class ChangesOnTvTest {
         Hands.sees("Left and Right change by 30 minutes")
         val before = Hands.words
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
-        Hands.sees("1 h 30 min later")
+        Hands.sees("1 hour 30 minutes later")
         assertTrue("what would be on is another program, or at another time", Hands.words != before)
         Hands.picture("change-08-offset")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Listings for ${c.name} now show 1 h 30 min later")
+        Hands.sees("Listings for ${c.name} now show 1 hour 30 minutes later")
         Hands.eventually("the house has it") { phone { channel(c.key) }.edit?.shift == 90 }
         undo()
         Hands.eventually("and not any more") { (phone { channel(c.key) }.edit?.shift ?: 0) == 0 }
@@ -251,10 +251,10 @@ class ChangesOnTvTest {
         menu(Menus.SHIFT_TIMES)
         Hands.sees("with this change")
         press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
-        Hands.sees("1 h earlier")
+        Hands.sees("1 hour earlier")
         Hands.picture("change-17-group-offset")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("now show 1 h earlier")
+        Hands.sees("now show 1 hour earlier")
         val some = phone { guide("kids", limit = 3) }.channels.map { it.key }
         Hands.eventually("every one of them") { some.all { phone { channel(it) }.edit?.shift == -60 } }
         undo()
@@ -329,7 +329,7 @@ class ChangesOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Left and Right change by 30 minutes")
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
-        Hands.sees("listed 30 min later")
+        Hands.sees("listed 30 minutes later")
         Hands.eventually("the house has them") { phone { changedChannels() }.count { it.edit.shift == 30 } == total - 1 }
         undo()
         Hands.eventually("and lets go of them") { phone { changedChannels() }.none { it.edit.shift != 0 } }

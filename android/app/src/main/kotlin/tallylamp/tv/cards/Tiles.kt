@@ -129,7 +129,7 @@ fun StillTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modifier: Mod
     }
 }
 
-/** "S2 E4, 18 min left". */
+/** "S2 E4, 18 minutes left". */
 fun leftOf(c: Card): String {
     val left = c.progress?.takeIf { it.dur > it.pos }?.let { Say.left((it.dur - it.pos).toLong()) }
     val what = Say.episode(c.play?.key?.takeIf { c.kind == "show" } ?: c.key).ifEmpty { if (left == null) c.sub else "" }

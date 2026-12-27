@@ -508,7 +508,7 @@ data class Lead(
     /** the button: "Resume", "Join", "Play next" */
     val action: String,
     val plot: String = "",
-    /** "41 min left" */
+    /** "41 minutes left" */
     val left: String = "",
 )
 

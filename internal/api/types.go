@@ -386,7 +386,7 @@ type Lead struct {
 	Reason string `json:"reason"` // "On in the living room", "Continue", "Next episode"
 	Action string `json:"action"` // the button: "Resume", "Join", "Play next"
 	Plot   string `json:"plot,omitempty"`
-	Left   string `json:"left,omitempty"` // "41 min left"
+	Left   string `json:"left,omitempty"` // "41 minutes left"
 }
 
 // Row is a shelf.

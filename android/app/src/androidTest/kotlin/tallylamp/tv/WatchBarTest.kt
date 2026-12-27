@@ -146,7 +146,7 @@ class WatchBarTest {
             Hands.shot("failed-$button")
             throw AssertionError("${e.message}, after ${Hands.onMain { tv.keys.heard.map { "${it.key.id}(${it.repeat}): ${it.became}" } }}")
         }
-        assertFalse("the bar makes way for the picture", "Hold OK on a button" in Hands.words)
+        assertFalse("the bar makes way for the picture", "Long press OK on a button" in Hands.words)
     }
 
     @Test
@@ -178,11 +178,11 @@ class WatchBarTest {
         Hands.shot("b12-subtitles")
         Evening.shut()
 
-        opens("sleep", "In 15 min")
+        opens("sleep", "In 15 minutes")
         Hands.shot("b13-sleep")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
-        Hands.sees("Playback stops in 30 min")
-        Hands.focusOn("Sleep timer: 30 min left")
+        Hands.sees("Playback stops in 30 minutes")
+        Hands.focusOn("Sleep timer: 30 minutes left")
         Hands.onMain { desk.sleeps(tallylamp.core.watch.SleepAt.Never) }
 
         opens("screens", "Devices")

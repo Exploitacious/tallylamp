@@ -340,7 +340,7 @@ class ListsOnTvTest {
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Channel feeds")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Hold OK on one")
+        Hands.sees("Long press OK on a feed")
         Hands.picture("list-18-versions")
         press(KEYCODE_BACK)
         Hands.walkTo("Program guide source")

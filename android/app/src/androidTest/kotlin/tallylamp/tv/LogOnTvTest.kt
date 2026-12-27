@@ -1,5 +1,9 @@
 package tallylamp.tv
 
+import tallylamp.tv.logs.CLOSED_BY_ITSELF
+import tallylamp.tv.logs.LOG_SENT
+import tallylamp.tv.logs.SEND_LOG
+import tallylamp.tv.logs.SENT_BY_HAND
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import org.junit.Assert.assertTrue
@@ -36,7 +40,7 @@ class LogOnTvTest {
         Hands.onMain { tv.open(Page.Settings(Group.ABOUT.name)) }
         Hands.focusOn("About")
         for (n in 0 until 8) if (Hands.focused.trim() == "About") Hands.press(android.view.KeyEvent.KEYCODE_DPAD_RIGHT).also { Thread.sleep(400) }
-        h.goTo("Leave a log with the house")
+        h.goTo(SEND_LOG)
         h.ok()
         h.goTo("Read it first")
         h.shot("g01-leave-a-log")
@@ -46,10 +50,10 @@ class LogOnTvTest {
         h.shot("g02-read-it-first")
         h.back()
         Hands.focusOn("Read it first")
-        h.goTo("Send it", android.view.KeyEvent.KEYCODE_DPAD_UP)
+        h.goTo("Send", android.view.KeyEvent.KEYCODE_DPAD_UP)
         h.ok()
-        Hands.sees("The house has it")
-        val it = logs().first { l -> l.about == "Left by hand" }
+        Hands.sees(LOG_SENT)
+        val it = logs().first { l -> l.about == SENT_BY_HAND }
         val text = raw("/api/logs/${it.id}")
         assertTrue(text, "Tallylamp for Android TV" in text && "playing" in text && "h264" in text)
         for (no in listOf(c.title, c.key, "10.0.2.2", "Sam", "Living room")) assertTrue("nobody and nothing is named: $no in $text", !text.contains(no, ignoreCase = true))
@@ -59,9 +63,9 @@ class LogOnTvTest {
     @Test
     fun b_theHouseWasTold() {
         h.begin()
-        Hands.eventually("the house was told without anybody pressing", 40_000) { logs().any { it.about == "The app ended by itself" } }
-        val text = raw("/api/logs/${logs().first { it.about == "The app ended by itself" }.id}")
-        assertTrue(text, "How it ended the last time" in text && "A failure in main" in text && "RemoteServiceException" in text && "  at android." in text)
+        Hands.eventually("the house was told without anybody pressing", 40_000) { logs().any { it.about == CLOSED_BY_ITSELF } }
+        val text = raw("/api/logs/${logs().first { it.about == CLOSED_BY_ITSELF }.id}")
+        assertTrue(text, "How the app closed last time" in text && "A failure in main" in text && "RemoteServiceException" in text && "  at android." in text)
         assertTrue("nothing is waiting any more", runBlocking { (h.app.applicationContext as tallylamp.tv.box.TvApp).ends.last() } == null)
     }
 }

@@ -66,8 +66,8 @@ internal fun Reader(title: String, text: String?, end: Boolean = false) {
         Column(Modifier.fillMaxSize().padding(horizontal = space.gutterX + space.s24).padding(top = space.gutterY)) {
             Row(Modifier.fillMaxWidth().padding(bottom = space.s12), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Words(title, Modifier.weight(1f), look.type.title)
-                Pressable({ tv.sheets.close() }, Modifier.focusName("reader", begins = true), ring = false, says = "$title. Up and Down read on, OK closes it") {
-                    Words("Up and Down read on. OK or Back closes it.", Modifier.padding(space.s4), look.type.small, look.tones.ink2)
+                Pressable({ tv.sheets.close() }, Modifier.focusName("reader", begins = true), ring = false, says = "$title. Press Up or Down to scroll. OK closes it") {
+                    Words("Press Up or Down to scroll. OK or Back closes it.", Modifier.padding(space.s4), look.type.small, look.tones.ink2)
                 }
             }
             if (text == null) Waiting() else LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(space.s12)) {

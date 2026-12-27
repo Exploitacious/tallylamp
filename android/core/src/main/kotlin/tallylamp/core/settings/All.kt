@@ -31,7 +31,7 @@ abstract class Part(val group: Group) {
 object All {
     object ThisTv : Part(Group.THIS_TV) {
         val opens = add("start.opens", "Start screen", Opens.HOME, One(Opens.entries), "What opens when Tallylamp starts.")
-        val channel = add("start.channel", "Startup channel", "", Kind.Text, "The channel to watch when Tallylamp starts. You can also hold OK on a channel and choose Set as startup channel.")
+        val channel = add("start.channel", "Startup channel", "", Kind.Text, "The channel to watch when Tallylamp starts. You can also long press OK on a channel and choose Set as startup channel.")
         val asLeft = add(
             "start.as-left-minutes", "Restore the last screen within", 5, Number(listOf(0, 5, 15, 30, 60)) { if (it == 0) "Never" else minutes(it) },
             "Come back within this time and you are where you left off. With Home as the start screen, a video that filled the screen doesn't come back.",
@@ -55,7 +55,7 @@ object All {
         val watchNext = add("launcher.watch-next", "Show in Watch Next", true, Switch, "What you are partway through shows in Watch Next on the TV's home screen.")
         val row = add("launcher.row", "Tallylamp row on the home screen", true, Switch, "A row with what is on for you, new recordings, and suggestions.")
         val updates = add("update.look", "Notify me about app updates", true, Switch, "Asks when your server has a newer version of this app.")
-        val hints = add("hints", "Show remote tips", true, Switch, "Short tips on what holding a button does. Each one appears up to three times.")
+        val hints = add("hints", "Show remote tips", true, Switch, "Short tips about what a long press does. Each one appears up to three times.")
     }
 
     object Picture : Part(Group.PICTURE) {
@@ -101,7 +101,7 @@ object All {
 
     object Remote : Part(Group.REMOTE) {
         val upIsNext = add("zap.up-is-next", "Up changes to the next channel", true, Switch, "Turn off to swap Up and Down when changing channels.")
-        val hold = add("key.hold", "Long press duration", 500, Number(listOf(300, 400, 500, 700, 900), ::tenths), "How long you hold a button for its long press.")
+        val hold = add("key.hold", "Long press duration", 500, Number(listOf(300, 400, 500, 700, 900), ::tenths), "How long a button must stay down to count as a long press.")
         val barBack = add("seek.bar-back", "Timeline skip back", 30, Number(listOf(10, 15, 30, 60, 120, 300), inSeconds), "How far Left moves while the timeline is selected.")
         val barAhead = add("seek.bar-ahead", "Timeline skip forward", 30, Number(listOf(10, 15, 30, 60, 120, 300), inSeconds), "How far Right moves while the timeline is selected.")
         val sides = add("seek.sides", "Skip with Left and Right", true, Switch, "In movies, recordings and programs that already aired, Left skips back and Right skips forward.")
@@ -113,7 +113,7 @@ object All {
 
     object Guide : Part(Group.GUIDE) {
         val ok = add("guide.ok", "Press OK on a live program", FirstOk.WINDOW, One(FirstOk.entries), "What OK does in the guide on a program that is on now.")
-        val left = add("guide.left", "Press Left on the current program", FromNow.GROUPS, One(FromNow.entries), "Holding Left goes back one day with either choice.")
+        val left = add("guide.left", "Press Left on the current program", FromNow.GROUPS, One(FromNow.entries), "A long press on Left goes back a day with either choice.")
         val backToNow = add("guide.back-to-now", "Back returns to now first", true, Switch, "When you have moved to another time, Back returns to now before it closes the guide.")
         val idle = add("guide.idle", "Return to full screen after", 120, Number(listOf(0, 30, 60, 120, 180, 300), inSeconds), "Closes the guide after this long without a button press while something is playing.")
         val hours = add("guide.hours", "Hours shown", 3, Number(listOf(2, 3, 4, 6)) { "$it hours" }, "How many hours the guide shows across. Fewer while the channel groups are open.")
@@ -173,7 +173,7 @@ object All {
         val order = add("channel.order", "Channel order", Order.NUMBER, One(Order.entries), "The order of channels in the guide and the channel lists. A group can have its own.", Apart.GROUP)
         val favoritesFirst = add("channel.favorites-first", "Show favorites first", false, Switch, "Favorite channels move to the top of each group.", Apart.GROUP)
         val favoritesOnly = add("channel.favorites-only", "Show favorites only", false, Switch, "Leaves out every channel that is no favorite.", Apart.GROUP)
-        val groupsBy = add("group.by", "Group order", GroupsBy.OURS, One(GroupsBy.entries), "Favorites, Recent and All always come first. Hold OK on a group in the guide to move it yourself.")
+        val groupsBy = add("group.by", "Group order", GroupsBy.OURS, One(GroupsBy.entries), "Favorites, Recent and All always come first. Long press OK on a group in the guide to move it yourself.")
         val groups = add("group.order", "Channel groups order", emptyList(), Kind.Keys)
         val groupsOff = add("group.off", "Hidden channel groups", emptyList(), Kind.Keys)
         val counts = add("group.counts", "Show channel counts", true, Switch, "Shows how many channels each group has.")

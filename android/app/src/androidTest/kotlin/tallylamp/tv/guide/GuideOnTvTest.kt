@@ -471,7 +471,7 @@ class GuideOnTvTest {
         e.guide()
         until("no favorites") { desk.groups.firstOrNull { it.id == "fav" }?.count == 0 }
         Hands.onMain { desk.choose(desk.groups.first { it.id == "fav" }) }
-        Hands.sees("Hold OK on a channel and choose Add to favorites")
+        Hands.sees("Long press OK on a channel and choose Add to favorites")
         Hands.picture("guide-24-no-favorites")
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Show or hide groups")

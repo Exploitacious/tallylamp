@@ -442,7 +442,7 @@ export interface Lead {
   reason: string; // "On in the living room", "Continue", "Next episode"
   action: string; // the button: "Resume", "Join", "Play next"
   plot?: string;
-  left?: string; // "41 min left"
+  left?: string; // "41 minutes left"
 }
 /**
  * Row is a shelf.

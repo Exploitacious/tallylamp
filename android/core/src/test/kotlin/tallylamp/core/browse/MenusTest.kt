@@ -113,7 +113,7 @@ class MenusTest {
     fun theBigButtonOfAnAnswer() {
         fun says(c: Card) = Menus.first(c, Marked(), now).label
         assertEquals("Watch", says(Card("c:a", "channel", "A")))
-        assertEquals("Resume S1 E2, 34 min left", says(Card("s:a/1/2", "episode", "A", progress = Progress(640.0, 2700.0, 0))))
+        assertEquals("Resume S1 E2, 34 minutes left", says(Card("s:a/1/2", "episode", "A", progress = Progress(640.0, 2700.0, 0))))
         assertEquals("Remind me", says(Card("e:a", "event", "A", starts = 5000)))
         // It says what a press does, and not how things stand: that stands beside it.
         assertEquals(Menus.CANCEL_REMINDER, Menus.first(Card("e:a", "event", "A", starts = 5000), Marked(), now, reminded = true).label)

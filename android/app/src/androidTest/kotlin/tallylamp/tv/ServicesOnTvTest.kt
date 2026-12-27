@@ -1,5 +1,10 @@
 package tallylamp.tv
 
+import tallylamp.tv.services.CONNECT_TRAKT
+import tallylamp.tv.services.DOWNLOAD_MISSING
+import tallylamp.tv.services.OS_NEEDS_KEY
+import tallylamp.tv.services.REMOVE_OS
+import tallylamp.tv.services.SHARE_PLAYBACK
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
@@ -65,53 +70,53 @@ class ServicesOnTvTest {
         h.goTo("Trakt")
         Hands.sees("Not set up")
         h.ok()
-        Hands.sees("Trakt isn't set up for this house")
+        Hands.sees("Trakt isn't set up yet")
         h.shot("s03-no-trakt-yet")
         h.ok()
         raw("PUT", "/api/services/trakt", """{"clientId":"stand-in-app"}""")
         Hands.sees("Not connected")
         h.ok()
-        Hands.focusOn("Connect")
+        Hands.focusOn(CONNECT_TRAKT)
         h.shot("s04-connect")
         h.ok()
-        Hands.sees("Type this at")
+        Hands.sees("Enter this code at")
         h.shot("s05-the-code")
         val code = checkNotNull(Hands.find(Regex("CODE\\d+"))) { Hands.words }
         OkHttpClient().newCall(Request.Builder().url(h.phone.address.newBuilder().port(h.phone.address.port + 1).build().resolve("/_fake/trakt/_approve?code=$code")!!).build()).execute().use { assertTrue(it.isSuccessful) }
         Hands.sees("Connected as stand-in-viewer")
-        h.goTo("Show what I'm watching now")
+        h.goTo(SHARE_PLAYBACK)
         val was = (runBlocking { h.phone.trakt() } as Good).value.playing
         h.ok()
         Hands.eventually("kept for the person") { (runBlocking { h.phone.trakt() } as Good).value.playing != was }
         h.shot("s06-connected")
-        h.goTo("Look now")
+        h.goTo("Sync now")
         h.ok()
-        Hands.sees("Trakt is asked")
+        Hands.sees("Syncing with Trakt")
         h.goTo("Disconnect")
         h.ok()
-        Hands.focusOn("Stay")
+        Hands.focusOn("Cancel")
         h.shot("s07-disconnect")
         Hands.press(KEYCODE_DPAD_RIGHT)
         h.ok()
         Hands.eventually("disconnected") { !(runBlocking { h.phone.trakt() } as Good).value.connected }
-        Hands.sees("With a code, on a phone")
+        Hands.sees("Uses a code on your phone")
         h.back()
 
         h.goTo("OpenSubtitles")
         runBlocking { h.phone.saveSubtitleService(SubtitleServiceEdit(key = "stand-in-key", username = "stand-in-user", password = "stand-in-password")) }
         h.ok()
         Hands.sees("Signed in as stand-in-user")
-        Hands.focusOn("Get them by itself")
+        Hands.focusOn(DOWNLOAD_MISSING)
         h.ok()
         Hands.eventually("it looks by itself") { (runBlocking { h.phone.services() } as Good).value.subtitles.auto }
         h.shot("s08-opensubtitles")
-        h.goTo("Disconnect")
+        h.goTo(REMOVE_OS)
         h.ok()
-        Hands.focusOn("Stay")
+        Hands.focusOn("Cancel")
         Hands.press(KEYCODE_DPAD_RIGHT)
         h.ok()
         Hands.eventually("the key is gone") { !(runBlocking { h.phone.services() } as Good).value.subtitles.hasKey }
-        Hands.sees("OpenSubtitles needs a key")
+        Hands.sees(OS_NEEDS_KEY)
         h.back()
         h.shot("s09-as-before")
     }
@@ -133,7 +138,7 @@ class ServicesOnTvTest {
         h.back()
         h.goTo("Third-party notices")
         h.ok()
-        Hands.sees("Third-party notices of the house")
+        Hands.sees("Server third-party notices")
         val at = System.currentTimeMillis()
         Hands.hold(KEYCODE_DPAD_DOWN, ms = 3000)
         h.shot("s13-the-house")

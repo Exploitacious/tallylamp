@@ -19,7 +19,7 @@ object Board {
     /** [label]: a league, or the time in a column of a whole day. */
     data class Bunch(val label: String, val games: List<Game>)
 
-    /** [note]: "In 42 min", under a time. [at]: the moment they all start, so that the tiles need not say it. */
+    /** [note]: "In 42 minutes", under a time. [at]: the moment they all start, so that the tiles need not say it. */
     data class Column(val id: String, val title: String, val bunches: List<Bunch>, val note: String = "", val live: Boolean = false, val at: Long = 0) {
         val count get() = bunches.sumOf { b -> b.games.sumOf { maxOf(1, it.parts.size) } }
     }
@@ -66,7 +66,7 @@ object Board {
         if (on == When.TODAY) {
             for ((slot, list) in ahead.groupBy { say.slot(it.begins) }.toSortedMap()) {
                 val wait = list.minOf { it.begins } - now
-                // The hour that has begun is not "8 PM, in 10 min".
+                // The hour that has begun is not "8 PM, in 10 minutes".
                 out += Column("$slot", if (slot <= now) "Soon" else say.hour(slot), byLeague(list, follows), if (wait < 3 * 3600) "In ${Say.span(wait)}" else "", at = slot)
             }
             return out

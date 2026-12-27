@@ -75,10 +75,10 @@ class SteadyTest {
         preset("Buttons as in TiviMate")
         Hands.shot("st-01-two-ways")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Change them")
+        Hands.sees("Change buttons")
         Hands.shot("st-02-what-changes")
         assertEquals("nothing has changed yet", KeyMap.DEFAULT, tv.settings.now.keys)
-        Hands.focusOn("Change them")
+        Hands.focusOn("Change buttons")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("they are changed") { tv.settings.now.keys == KeyPreset.TIVIMATE.keys }
         Hands.shot("st-03-in-use")
@@ -140,7 +140,7 @@ class SteadyTest {
 
         preset("Default buttons")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("Change them")
+        Hands.focusOn("Change buttons")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("all as it was") { tv.settings.now.keys == KeyMap.DEFAULT }
     }
