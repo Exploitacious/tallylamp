@@ -195,10 +195,9 @@ class FailingFileTest {
         Hands.shell("setprop debug.tallylamp.pick 9") // the one whose app fails (Shelf)
         Hands.onMain { Evening.tv.words.picksFor(film.key) }
         Hands.onMain { Evening.tv.app.startActivity(Intent(Evening.tv.app, tallylamp.tv.words.PickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        Thread.sleep(8000)
+        Hands.sees("That file can't be read") // said for a few seconds, so it is looked for at once
         Hands.shell("setprop debug.tallylamp.pick 7")
         Hands.until("the app is in front again") { Evening.tv.isShown }
-        Hands.sees("That file can't be read")
     }
 }
 
