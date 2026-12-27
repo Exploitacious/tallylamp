@@ -178,7 +178,9 @@ private fun PersonSheet(id: String) {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     val boot by hub.boot.collectAsState()
-    val p = boot?.profiles?.firstOrNull { it.id == id } ?: return
+    val p = boot?.profiles?.firstOrNull { it.id == id }
+    // Deleted on a phone meanwhile: the sheet goes with them, and not on standing there with nothing in it.
+    if (p == null) return LaunchedEffect(Unit) { tv.sheets.close("person") }
     val here = p.id == boot?.profile?.id
     SideSheet(p.name, if (p.kind == "kid") "Child" else "Adult") {
         if (!here) ListRow("Switch to ${p.name}", {

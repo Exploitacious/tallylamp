@@ -152,3 +152,13 @@ fun NothingHere(say: String, close: () -> Unit) {
     Words(say, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
     ListRow("Close", close, Modifier.focusName("close", begins = true))
 }
+
+/** A sheet whose content is still on its way. A remote whose keys lead nowhere looks dead, so a way out is under the ring until then. */
+@Composable
+fun SheetWaiting(say: String = "Still looking", close: () -> Unit) {
+    Waiting(say)
+    ListRow("Close", close, Modifier.focusName("${WAITING}close"))
+}
+
+/** What the names of such rows begin with: when the content comes, the ring goes to where the sheet begins ([FocusMemory]). */
+internal const val WAITING = "waiting/"

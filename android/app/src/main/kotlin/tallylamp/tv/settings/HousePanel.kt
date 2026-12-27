@@ -1,5 +1,6 @@
 package tallylamp.tv.settings
 
+import tallylamp.tv.kit.SheetWaiting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -191,8 +192,8 @@ private fun WhoHadIt() {
     }
     SideSheet(ACTIVITY_LOG, "The last 30 days") {
         when (val l = log) {
-            null -> Waiting()
-            is Failed -> Unavailable(l.say) { again++ }
+            null -> SheetWaiting { tv.sheets.close() }
+            is Failed -> Unavailable(l.say, { tv.sheets.close() }) { again++ }
             is Good -> {
                 if (l.value.entries.isEmpty()) NothingHere("No activity yet.") { tv.sheets.close() }
                 l.value.entries.take(60).forEachIndexed { i, e ->

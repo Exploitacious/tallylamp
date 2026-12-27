@@ -105,7 +105,7 @@ class FocusMemory(private val saved: MutableState<String?>) {
         if (lost !== gone) return // somebody has put it elsewhere meanwhile
         lost = null
         if (!open) return
-        (gone.name.takeIf { it in here } ?: gone.at?.let { nearest(it, gone.name.startsWith(MENU)) })?.let(::go)
+        (gone.name.takeIf { it in here } ?: if (standsIn(gone.name)) first else gone.at?.let { nearest(it, gone.name.startsWith(MENU)) })?.let(::go)
     }
 
     internal fun has(name: String) {
@@ -166,9 +166,12 @@ class FocusMemory(private val saved: MutableState<String?>) {
             if (to != null && n < GONE_AFTER) continue
             if (to != null && alive) return
             if (n < PATIENCE - 1 && first?.startsWith(MENU) != false && last?.startsWith(MENU) != false) continue
-            if (spot?.let { nearest(it, last?.startsWith(MENU) == true) }?.let(::go) == true || first?.let(::go) == true || alive) return
+            if (spot?.takeUnless { standsIn(to.orEmpty()) }?.let { nearest(it, last?.startsWith(MENU) == true) }?.let(::go) == true || first?.let(::go) == true || alive) return
         }
     }
+
+    /** What is only there until the thing itself is: what comes in its place is begun as a page is, and not looked for where it stood. */
+    private fun standsIn(name: String) = name == "holder" || name == "again" || name == "empty" || name.startsWith("trouble/") || name.startsWith(WAITING)
 
     private companion object {
         const val PATIENCE = 60

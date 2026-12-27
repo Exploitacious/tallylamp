@@ -1,5 +1,7 @@
 package tallylamp.tv.services
 
+import tallylamp.tv.settings.Unavailable
+import tallylamp.tv.kit.SheetWaiting
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -36,7 +38,6 @@ import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
-import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -129,7 +130,9 @@ private fun TraktSheet() {
             delay(3.seconds) // somebody types the code on a phone, or this screen is not the only one
         }
     }
-    val t = at ?: return SideSheet("Trakt") { if (no.isEmpty()) Waiting() else Words(no, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4) }
+    val t = at ?: return SideSheet("Trakt") {
+        if (no.isEmpty()) SheetWaiting { tv.sheets.close("trakt") } else Unavailable(no, { tv.sheets.close("trakt") }) { asks({ hub.client.trakt() }) { at = it; no = "" } }
+    }
     val code = t.code
     if (!t.available) return QuestionSheet(
         "Trakt isn't set up yet", "An adult sets it up once on a phone. Then each profile can connect its own account.", listOf(Press("Close", primary = true) { tv.sheets.close("trakt") }),
@@ -146,12 +149,20 @@ private fun TraktSheet() {
         Words("What you finish here is added to your Trakt history, and what you watched elsewhere is marked as watched here. Channels and private watching are never sent.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 6)
     }
     SideSheet("Trakt", listOf("Connected as ${t.name.ifEmpty { "you" }}", t.problem).filter { it.isNotEmpty() }.joinToString(". ")) {
-        fun edit(e: TraktEdit, seen: Trakt) {
+        fun edit(e: TraktEdit, seen: Trakt, back: (Trakt) -> Trakt) {
             at = seen
-            asks({ hub.client.saveTrakt(e) }) { at = it }
+            scope.launch {
+                when (val a = hub.client.saveTrakt(e)) {
+                    is Good -> at = a.value
+                    is Failed -> {
+                        at = at?.let(back)
+                        tv.notices.say(a.say, Notices.Kind.WARN)
+                    }
+                }
+            }
         }
-        SwitchRow(SHARE_PLAYBACK, t.playing, { edit(TraktEdit(playing = it), t.copy(playing = it)) }, Modifier.focusName("trakt/playing", begins = true), "Tells Trakt when you play or pause a movie or episode.")
-        SwitchRow("Import my Trakt watchlist", t.watchlist, { edit(TraktEdit(watchlist = it), t.copy(watchlist = it)) }, Modifier.focusName("trakt/watchlist"), "Adds its titles that are available here to your watchlist.")
+        SwitchRow(SHARE_PLAYBACK, t.playing, { on -> edit(TraktEdit(playing = on), t.copy(playing = on)) { it.copy(playing = !on) } }, Modifier.focusName("trakt/playing", begins = true), "Tells Trakt when you play or pause a movie or episode.")
+        SwitchRow("Import my Trakt watchlist", t.watchlist, { on -> edit(TraktEdit(watchlist = on), t.copy(watchlist = on)) { it.copy(watchlist = !on) } }, Modifier.focusName("trakt/watchlist"), "Adds its titles that are available here to your watchlist.")
         ListRow(
             "Sync now", { asks({ hub.client.syncTrakt() }) { tv.notices.say("Syncing with Trakt", Notices.Kind.GOOD) } }, Modifier.focusName("trakt/sync"),
             listOf(if (t.synced > 0) "Synced ${Say.midway(says.ago(t.synced, now))}" else "", if (t.waiting > 0) "${Say.many(t.waiting, "title")} pending sync" else "", if (t.unknown > 0) "Trakt couldn't match ${Say.many(t.unknown, "title")}" else "").filter { it.isNotEmpty() }.joinToString(", "), icon = Icon.REFRESH, subLines = 2,
@@ -190,7 +201,10 @@ private fun SubtitleServiceSheet() {
             asks()
         }
     }
-    val s = at?.subtitles ?: return SideSheet("OpenSubtitles") { if (no.isEmpty()) Waiting() else Words(no, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4) }
+    val s = at?.subtitles ?: return SideSheet("OpenSubtitles") {
+        if (no.isEmpty()) SheetWaiting { tv.sheets.close("subtitles-service") }
+        else Unavailable(no, { tv.sheets.close("subtitles-service") }) { scope.launch { no = ""; takes(hub.client.services()) } }
+    }
     if (!s.hasKey) return QuestionSheet(OS_NEEDS_KEY, OS_KEY_SAYS, listOf(Press("Close", primary = true) { tv.sheets.close("subtitles-service") })) { Code("settings/online") }
     fun edit(e: SubtitleServiceEdit) = scope.launch {
         when (val a = hub.client.saveSubtitleService(e)) {

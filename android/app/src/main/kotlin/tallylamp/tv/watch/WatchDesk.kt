@@ -163,6 +163,14 @@ class WatchDesk(private val tv: Tv) {
                 feeds.clear()
                 if (hub == null) return@collectLatest
                 launch { hub.tuner.state.collect(::sees) }
+                // A tile or a button that is turned off while the bar is up takes its place with it, and the ring goes to what stays.
+                launch {
+                    tv.settings.state.collect {
+                        if (over.shows != Shows.BAR) return@collect
+                        over = over.settled(rows(state))
+                        rings(state)
+                    }
+                }
                 launch { hub.catalogue.marks.all.collect { said = it } }
                 launch {
                     hub.changed.collect {
@@ -632,7 +640,8 @@ class WatchDesk(private val tv: Tv) {
         put(BarRow.TIME, Things(emptyList()))
         put(BarRow.PLAY, Things(playKeys(s).map { it.second }, first = 1))
         if (tv.running != Running.TITLE) put(BarRow.RECENTS, recents(s).let { all -> Things(all.map { true }, first = all.indexOfFirst { it is RecentTile.Of }.coerceAtLeast(0)) })
-        put(BarRow.BUTTONS, Things(buttons(s).map { true }))
+        // With every button left out, one stands there that leads to the list of them: the way back is where they were.
+        put(BarRow.BUTTONS, Things(buttons(s).map { true }.ifEmpty { listOf(true) }))
     }
 
     /** OK on what has the focus. */
@@ -647,7 +656,7 @@ class WatchDesk(private val tv: Tv) {
                 is RecentTile.Of -> tune(now(tile.card, System.currentTimeMillis() / 1000))
                 null -> Unit
             }
-            BarRow.BUTTONS -> if (over.carries != null) over = over.copy(carries = null) else buttons(s).getOrNull(over.at())?.let(::does)
+            BarRow.BUTTONS -> if (over.carries != null) over = over.copy(carries = null) else buttons(s).getOrNull(over.at())?.let(::does) ?: sheet(WatchSheet.BUTTONS)
         }
     }
 
@@ -662,7 +671,7 @@ class WatchDesk(private val tv: Tv) {
                 over = over.settled(rows(state))
                 rings(state)
             }
-            BarRow.BUTTONS -> buttons(s).getOrNull(over.at())?.let { sheet(WatchSheet.BUTTON) }
+            BarRow.BUTTONS -> sheet(if (buttons(s).isEmpty()) WatchSheet.BUTTONS else WatchSheet.BUTTON)
         }
         stays()
     }

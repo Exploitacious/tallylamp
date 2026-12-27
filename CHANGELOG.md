@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app no row of the bar, group of the guide or sheet is left with nothing to select: an empty row of recent channels is passed over, a row with every button left out has "Customize player controls", an empty group puts the ring on the groups, and a sheet that is loading, or could not, has Close (and Try again) under it.
+- In the TV app a Trakt switch, a genre or a hidden channel that the server refuses goes back by itself, and what was chosen meanwhile stays.
 - In the TV app the ring stays on something whatever goes away: a warning that takes the place of an Undo gives the ring back to what it came from, and a row or a line that is taken away hands it to the nearest one that stays, not to the first.
 - In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.
 - Fixed in the TV app: a sheet with nothing to choose in it (no other TV to copy from, nothing hidden or locked, no activity, no airings) has a Close button under the ring, instead of leaving the remote with nowhere to go.

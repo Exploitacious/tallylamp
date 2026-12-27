@@ -1,5 +1,6 @@
 package tallylamp.tv.settings
 
+import tallylamp.tv.kit.SheetWaiting
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,6 @@ import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
-import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -244,8 +244,8 @@ private fun CopyFrom() {
     }
     SideSheet("Copy settings from another TV", "Replaces this TV's settings.") {
         when (val f = found) {
-            null -> Waiting("Loading TVs…")
-            is Failed -> Unavailable(f.say) { again++ }
+            null -> SheetWaiting("Loading TVs…") { tv.sheets.close("copy") }
+            is Failed -> Unavailable(f.say, { tv.sheets.close("copy") }) { again++ }
             is Good -> {
                 val others = f.value.filter { !it.`this` }
                 if (others.isEmpty()) NothingHere("No other TV has saved settings to copy.") { tv.sheets.close("copy") }
@@ -270,9 +270,10 @@ private fun CopyFrom() {
 
 /** In a sheet: what the house said when it could not say, and a line that asks again. */
 @Composable
-internal fun Unavailable(why: String, again: () -> Unit) {
+internal fun Unavailable(why: String, close: (() -> Unit)? = null, again: () -> Unit) {
     Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
     ListRow("Try again", again, Modifier.focusName("again", begins = true))
+    if (close != null) ListRow("Close", close, Modifier.focusName("close"))
 }
 
 @Composable
@@ -431,19 +432,18 @@ private fun HiddenThings() {
     }
     SideSheet(HIDDEN, "Press OK to show one again.") {
         val f = when (val it = found) {
-            null -> return@SideSheet Waiting()
-            is Failed -> return@SideSheet Unavailable(it.say) { again++ }
+            null -> return@SideSheet SheetWaiting { tv.sheets.close() }
+            is Failed -> return@SideSheet Unavailable(it.say, { tv.sheets.close() }) { again++ }
             is Good -> it.value
         }
         if (f.groups.isEmpty() && f.channels.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
         fun turn(key: String, name: String) {
-            val was = shown
-            val hide = key in was
-            shown = if (hide) was - key else was + key
+            val hide = key in shown
+            shown = if (hide) shown - key else shown + key
             tv.scope.launch {
                 val no = hub.client.hidden(key, hide) as? Failed
                 if (no != null) {
-                    shown = was
+                    shown = if (hide) shown + key else shown - key
                     tv.notices.say(no.say, Notices.Kind.WARN)
                 } else tv.notices.say(if (hide) "$name is hidden." else "$name is shown again.", Notices.Kind.GOOD)
                 hub.did("hidden")

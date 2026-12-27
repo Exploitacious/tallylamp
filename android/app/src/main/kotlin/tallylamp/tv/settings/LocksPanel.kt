@@ -1,5 +1,6 @@
 package tallylamp.tv.settings
 
+import tallylamp.tv.kit.SheetWaiting
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +34,6 @@ import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
-import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
@@ -144,8 +144,8 @@ private fun LockedThings() {
             (channels as? Good)?.value.orEmpty().filter { it.edit.locked }.map { Locked(it.card.key, it.card.title, if (it.gone) "Not in any list right now" else if (it.card.number > 0) "Channel ${it.card.number}" else "", false) }
     }
     SideSheet(LOCKED_THINGS, "Press OK to unlock one, and again to lock it.") {
-        val it = all ?: return@SideSheet Waiting()
-        if (why.isNotEmpty()) Unavailable(why) { again++ }
+        val it = all ?: return@SideSheet SheetWaiting { tv.sheets.close() }
+        if (why.isNotEmpty()) Unavailable(why, { tv.sheets.close() }) { again++ }
         else if (it.isEmpty()) NothingHere("Nothing is locked. Long press OK on a channel or a group and choose Lock.") { tv.sheets.close() }
         fun turn(x: Locked) {
             val on = x.key in off

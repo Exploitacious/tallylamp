@@ -57,6 +57,11 @@ class WatchTest {
         assertEquals("nobody has been on another channel yet", 0, Over().bar(BarRow.RECENTS, 1).settled(rows + (BarRow.RECENTS to Things(listOf(true)))).at())
         assertEquals("the last tile was taken out: the one beside it", 1, Over().bar(BarRow.RECENTS, 2).settled(rows + (BarRow.RECENTS to Things(listOf(true, true)))).at())
         assertEquals("Live, just reached, cannot be pressed any more", 1, Over().bar(BarRow.PLAY, 0).settled(rows).at())
+        // No guide, no history and nobody has been anywhere: the row would be there with nothing in it and no ring.
+        val none = rows + (BarRow.RECENTS to Things(emptyList()))
+        assertEquals("a row with nothing in it is not opened", BarRow.PLAY to 1, Over().bar(BarRow.RECENTS, 0).settled(none).run { row to at() })
+        assertEquals("nor one that has just lost its last", BarRow.PLAY, Over().bar(BarRow.RECENTS, 2).settled(none).row)
+        assertEquals("and no arrow stops in it", BarRow.BUTTONS, Over().bar(BarRow.PLAY, 1).moved(DOWN, none).row)
     }
 
     @Test

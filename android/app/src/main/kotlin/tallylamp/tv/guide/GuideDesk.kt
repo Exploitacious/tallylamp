@@ -231,12 +231,14 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             grid.arrived()
             grid.cursor.focus(grid.here)
             empty = emptied()
+            ringLeaves()
             again()
             rest(0)
         }
         grid.hours(hours)
         grid.show(store, key = key)
         empty = emptied()
+        ringLeaves()
         moved(sideways = false, key = false)
         finding?.cancel()
         if (key != null && grid.waits) finding = room.scope.launch {
@@ -251,6 +253,11 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             }
             again()
         }
+    }
+
+    /** A group with nothing in it has no row for the ring: it goes to the groups, from which another one is a press away. */
+    private fun ringLeaves() {
+        if (empty != null && on == On.GRID && editing == null && groups.isNotEmpty()) toGroups()
     }
 
     private fun emptied(): String? {
@@ -461,7 +468,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         when {
             carries != null -> carries = null.also { column.again() }
             on == On.PROGRAMS -> fromPrograms()
-            on != On.GRID -> toGrid()
+            // With nothing in the group there is no grid to go back to from the groups, and Back leads on from the guide.
+            on != On.GRID && !(on == On.GROUPS && empty != null) -> toGrid()
             editing != null -> {
                 val carried = (editing as? Ordering)?.takeIf { it.carries } ?: return done()
                 grid.cursor.toChannel(carried.putsBack(grid.cursor.channel))
@@ -517,6 +525,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         preview?.cancel()
         carries = null
         on = On.GRID
+        ringLeaves()
         again()
     }
 
@@ -558,7 +567,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             }
             Action.SECTIONS, Action.MOVE_LEFT, Action.EARLIER -> menuAside()
             Action.OPTIONS, Action.MENU -> here?.let { sheet("menu") { GroupMenu(this, it) } }
-            Action.BACK -> toGrid()
+            Action.BACK -> back()
             Action.GROUPS_OVER, Action.GROUPS_BESIDE -> toGrid()
             Action.GUIDE_BESIDE -> toGrid()
             else -> return false
