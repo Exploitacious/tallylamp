@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +58,9 @@ import tallylamp.tv.look.look
 
 private const val PICK = "pick"
 
+/** How wide the sheet of a form is. */
+private val FORM = 400.dp
+
 /** What the keys do on a wheel. */
 private const val TURNS = "Up and Down change the value. Left and Right move between them. Press OK to confirm."
 
@@ -97,7 +101,22 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
     fun open(content: @Composable () -> Unit) = tv.sheets.show(PICK, content = content)
     val fixed = form.recording > 0
     val title = if (reminds) "Set a custom reminder" else if (form.runs) "Change end time" else if (fixed) "Change times" else if (form.rule > 0) "Edit recording rule" else "Schedule a recording"
-    SideSheet(title, if (fixed) form.name else "") {
+    val wrong = form.wrong(says.zone, now)
+    val comes = if (form.nights != null) "${Say.nights(form.nights!!)}, ${says.ofDay(form.from)}" else "${says.day(form.start(says.zone), now)}, ${if (reminds) says.ofDay(form.from) else says.range(form.start(says.zone), form.stop(says.zone))}"
+    val save = @Composable {
+        Words(wrong ?: "${form.title(says)}. $comes.", Modifier.padding(horizontal = look.space.s12), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 3)
+        Button(
+            if (reminds) "Set reminder" else if (fixed || form.rule > 0) "Save" else "Schedule recording", {
+                if (wrong != null) tv.notices.say("$wrong.")
+                else if (reminds) {
+                    keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says))
+                    tv.sheets.close("own-time")
+                } else keeping.save(form) { tv.sheets.close("own-time") }
+            },
+            Modifier.padding(horizontal = 6.dp).focusName("own/save"), Weight.PRIMARY, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
+        )
+    }
+    SideSheet(title, if (fixed) form.name else "", foot = { save() }, width = FORM) {
         if (!fixed) ChoiceRow("Channel", form.channel?.title ?: "Choose", {
             open { ChannelPicker(form.channel?.key.orEmpty()) { tv.sheets.close(PICK); form = form.copy(channel = it) } }
         }, Modifier.focusName("own/channel", begins = form.channel == null))
@@ -123,19 +142,6 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
             ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { sharedSays(it, shared?.padStop, LATE_TOO) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"))
             if (keeping.grown) SwitchRow(MUST, form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"), MUST_ABOUT)
         }
-        val wrong = form.wrong(says.zone, now)
-        val when_ = if (form.nights != null) "${Say.nights(form.nights!!)}, ${says.ofDay(form.from)}" else "${says.day(form.start(says.zone), now)}, ${if (reminds) says.ofDay(form.from) else says.range(form.start(says.zone), form.stop(says.zone))}"
-        Words(wrong ?: "${form.title(says)}. $when_.", Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), look.type.small, if (wrong != null) look.tones.warn else look.tones.ink2, lines = 3)
-        Button(
-            if (reminds) "Set reminder" else if (fixed || form.rule > 0) "Save" else "Schedule recording", {
-                if (wrong != null) tv.notices.say("$wrong.")
-                else if (reminds) {
-                    keeping.remind(form.channel!!.key, form.start(says.zone), form.title(says))
-                    tv.sheets.close("own-time")
-                } else keeping.save(form) { tv.sheets.close("own-time") }
-            },
-            Modifier.padding(6.dp).focusName("own/save"), Weight.PRIMARY, if (reminds) Icon.BELL else Icon.RECORD, wide = true,
-        )
     }
 }
 
@@ -329,7 +335,27 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
         }
     }
     val exists = tried?.exists?.takeIf { it > 0 && it != id }
-    SideSheet(rule.title, channel?.title.orEmpty()) {
+    val foot: @Composable ColumnScope.() -> Unit = {
+        val t = tried
+        when {
+            wrong.isNotEmpty() -> Words(wrong, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.warn, lines = 3)
+            t == null -> Waiting()
+            else -> Words(if (exists != null) "This series is already recorded from this channel." else t.say, Modifier.padding(horizontal = look.space.s12), look.type.small, lines = 4)
+        }
+        Button(
+            if (id > 0) "Save" else "Record series", {
+                if (exists != null) {
+                    tv.sheets.clear()
+                    tv.open(tallylamp.core.pages.Page.Recorded("$exists"))
+                } else keeping.save(id, rule) {
+                    tv.sheets.clear()
+                    if (id == 0L) tv.open(tallylamp.core.pages.Page.Recorded("${it.id}"))
+                }
+            },
+            Modifier.padding(horizontal = 6.dp).focusName("rule/save"), Weight.PRIMARY, Icon.RECORD, wide = true,
+        )
+    }
+    SideSheet(rule.title, channel?.title.orEmpty(), foot = foot, width = FORM) {
         ChoiceRow("Days of the week", if (rule.nights.isEmpty()) "Any" else Say.nights(rule.nights), {
             tv.sheets.show(PICK + "n") { Nights(rule.nights.toSet(), once = false, sheet = PICK + "n") { rule = rule.copy(nights = it.orEmpty().sorted()) } }
         }, Modifier.focusName("rule/nights", begins = true))
@@ -344,28 +370,9 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
         ChoiceRow("Start early", early(rule.padStart), { pick("Start early", paddingChoices(BEFORE, rule.padStart), rule.padStart, ::early) { rule = rule.copy(padStart = it) } }, Modifier.focusName("rule/before"))
         ChoiceRow("End late", early(rule.padStop), { pick("End late", paddingChoices(AFTER, rule.padStop), rule.padStop, ::early) { rule = rule.copy(padStop = it) } }, Modifier.focusName("rule/after"))
         SwitchRow(MUST, rule.must, { rule = rule.copy(must = it) }, Modifier.focusName("rule/must"), MUST_ABOUT)
-        Column(Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), Arrangement.spacedBy(look.space.s4)) {
-            val t = tried
-            when {
-                wrong.isNotEmpty() -> Words(wrong, style = look.type.small, color = look.tones.warn, lines = 3)
-                t == null -> Waiting()
-                else -> {
-                    Words(if (exists != null) "This series is already recorded from this channel." else t.say, style = look.type.small, lines = 5)
-                    Words(t.coming.take(3).joinToString(". ") { says.time(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { t.wait }, style = look.type.small, color = look.tones.ink2, lines = 4)
-                }
-            }
+        tried?.takeIf { wrong.isEmpty() }?.let { t ->
+            val next = t.coming.take(3).joinToString(". ") { says.time(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { t.wait }
+            Words(next, Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), look.type.small, look.tones.ink2, lines = 4)
         }
-        Button(
-            if (id > 0) "Save" else "Record series", {
-                if (exists != null) {
-                    tv.sheets.clear()
-                    tv.open(tallylamp.core.pages.Page.Recorded("$exists"))
-                } else keeping.save(id, rule) {
-                    tv.sheets.clear()
-                    if (id == 0L) tv.open(tallylamp.core.pages.Page.Recorded("${it.id}"))
-                }
-            },
-            Modifier.padding(6.dp).focusName("rule/save"), Weight.PRIMARY, Icon.RECORD, wide = true,
-        )
     }
 }

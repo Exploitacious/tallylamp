@@ -3,6 +3,7 @@ package tallylamp.tv.kit
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.look.look
 
@@ -71,9 +73,12 @@ fun SheetHost(sheets: Sheets, focused: Boolean = true) {
 /** What is under the sheets is a page and not the picture: nobody has to see it through them, and words of a page would show between those of a menu. */
 val LocalSolid = staticCompositionLocalOf { false }
 
-/** A panel at the right, over the picture or the page: a menu, choices, facts. */
+/**
+ * A panel at the right, over the picture or the page: a menu, choices, facts. [foot]: what stays at its foot while the rest scrolls, such as what a form comes to and the button that does it, so that the button is never cut at
+ * the edge of the screen. [width]: wider for a form, whose rows have a name and a value each.
+ */
 @Composable
-fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnScope.() -> Unit) {
+fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnScope.() -> Unit)? = null, width: Dp = look.space.sheetWidth, content: @Composable ColumnScope.() -> Unit) {
     val space = look.space
     val in_ = remember { Animatable(0f) }
     val move = look.move
@@ -86,7 +91,7 @@ fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnS
             Modifier.graphicsLayer {
                 alpha = in_.value
                 translationX = (1 - in_.value) * 24.dp.toPx()
-            }.fillMaxHeight().width(space.sheetWidth + space.gutterX - space.s24)
+            }.fillMaxHeight().width(width + space.gutterX - space.s24)
                 .background(if (solid) look.tones.glass1 else look.tones.over, shape)
                 .then(if (solid) Modifier.border(1.dp, look.tones.lineStrong, shape) else Modifier)
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
@@ -96,7 +101,9 @@ fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnS
                 Words(title, style = look.type.head, lines = 3)
                 if (sub.isNotEmpty()) Words(sub, style = look.type.body, color = look.tones.ink2, lines = 4)
             }
-            Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+            // A group of its own where there is a foot: an arrow down goes through all of the rows first, also those that are not yet on the screen, and only then to the button.
+            Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+            if (foot != null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8), content = foot)
         }
     }
 }

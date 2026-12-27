@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app the forms for a recording and a series keep what they come to and their button at the foot while the rest scrolls, so the button is never cut off.
 - On the Recordings page of the TV app "Record a series" and "Schedule a recording" have a line of their own, so neither is cut.
 - In the TV app the name of the button in focus stands on a plate of its own, a row of more buttons than fit moves by whole ones with an arrow for the rest, and why a picture stands is said on a solid ground.
 - Everything over the picture in the TV app is worded plainly, from the control bar and its sheets to several pictures, subtitles and other apps. The sheet of versions says when there are none and its button closes it, a sheet about what was on closes when nothing is, the button for the audio delay opens at the delay, and what plays at once during a conflict is shown as cards of one size.

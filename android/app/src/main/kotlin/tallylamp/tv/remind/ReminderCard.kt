@@ -78,7 +78,8 @@ internal fun ReminderCard(desk: RemindDesk, due: Due, hint: String) {
             }
             Ring(left / (due.until * 1000f - from).coerceAtLeast(1f), ((left + 999) / 1000).toInt())
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
+        // Close together: with large words the three of them fill the card to its edge.
+        Row(horizontalArrangement = Arrangement.spacedBy(space.s8)) {
             if (!quiet) Button("Watch", desk::watch, Modifier.focusName("remind/watch", begins = true), if (hint.isNotEmpty()) Weight.PLAIN else Weight.PRIMARY)
             if (!quiet && due.of.start * 1000 - now > 20_000 && !due.switches) Button("Remind at start", { desk.later() }, Modifier.focusName("remind/later"))
             Button("Dismiss", { desk.notNow() }, Modifier.focusName("remind/no", begins = quiet))
