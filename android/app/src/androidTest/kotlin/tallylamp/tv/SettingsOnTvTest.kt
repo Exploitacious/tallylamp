@@ -348,7 +348,7 @@ class SettingsOnTvTest {
         open(Group.HOUSE)
         Hands.press(KEYCODE_DPAD_RIGHT)
         h.ok()
-        Hands.sees("Streaming activity")
+        Hands.sees(tallylamp.tv.settings.ACTIVITY_LOG)
         h.shot("s-43-log")
         h.back()
         // The same page for a child: nothing in it that the house would refuse.

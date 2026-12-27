@@ -78,7 +78,7 @@ internal fun house(desk: Desk): List<Line> {
         add(Line.Head("Provider connection"))
         add(
             Line.Does(
-                "house/line", lineSays(line), sub = line?.taken?.say.orEmpty(), about = "Everyone in your household shares the connection to your provider. Press OK to see recent activity.",
+                "house/line", lineSays(line), sub = line?.taken?.say.orEmpty(), about = "Everyone in your household shares the connection to your provider. Press OK to see the activity log.",
                 phone = "settings/log", trail = { Lamp(lampOf(line), Modifier.padding(horizontal = 3.dp)) }, holds = Holds.EVERYONE,
             ) { tv.sheets.show("line") { WhoHadIt() } },
         )
@@ -159,6 +159,9 @@ internal fun house(desk: Desk): List<Line> {
 }
 
 internal const val REFRESH_LISTS = "Refresh channels and movies"
+
+/** Who streamed what, when and where. */
+internal const val ACTIVITY_LOG = "Activity log"
 internal const val REEL = "Live TV buffer"
 
 /** What the provider connection is doing, in the server's words. Only a server that says that it is free is believed to be so. */
@@ -186,12 +189,12 @@ private fun WhoHadIt() {
         value = null
         value = hub.client.lineLog()
     }
-    SideSheet("Streaming activity", "The last 30 days") {
+    SideSheet(ACTIVITY_LOG, "The last 30 days") {
         when (val l = log) {
             null -> Waiting()
             is Failed -> Unavailable(l.say) { again++ }
             is Good -> {
-                if (l.value.entries.isEmpty()) NothingHere("No streaming activity yet.") { tv.sheets.close() }
+                if (l.value.entries.isEmpty()) NothingHere("No activity yet.") { tv.sheets.close() }
                 l.value.entries.take(60).forEachIndexed { i, e ->
                     val time = says.day(e.at, now) + " " + if (e.until > 0) says.range(e.at, e.until) else "since ${says.clock(e.at)}"
                     val said = entrySays(time, e)
