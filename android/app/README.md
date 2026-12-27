@@ -220,7 +220,8 @@ decided in `tallylamp.core.launcher` out of three answers of the house (`/api/bo
   which a launcher does because it lists the apps.
 - **An intent says nothing.** Any app on the box can start ours, with whatever in it. So a tile has only a random word, and what it means stands in a file of the app, for one person of one house. Any other word is an ordinary start.
   `OpensActivity` tells `Tv.comes` what the app is wanted for and starts it with an empty intent, so nothing is opened a second time by a rotation, a crash or the list of recent apps.
-- **Whose it is.** The person who is chosen on this screen. Where the app asks at every start or for a PIN before it opens, where nobody is chosen and where it is signed out there is nothing: no tile, no word, no picture (`Whose`).
+- **Whose it is.** The person who is chosen on this screen. Where the app asks at every start or for a PIN before it opens, where nobody is chosen and where it is signed out there is nothing: no tile, no word, no picture (`Whose`). A PIN
+  rule set from a phone while the app is closed empties it at the next look; one lifted that way fills it again once the app has been opened.
   Without favorites the row has the channels they were on themselves, by what this box remembers of each person: `Boot.recent` is what the screen was on, whoever sat in front of it. What is watched privately is not among them, also while
   it lasts (`Tuner.openRecents`).
 - **For adults, hidden.** Home's rows have none of that. Favorites, the watchlist, recordings and Continue watching may, because somebody asked for those by name, and a launcher asks nobody. So each channel and title from there is looked up

@@ -725,19 +725,24 @@ class HomeScreenTest {
                 assertTrue("$why: what is not locked is there: $there", there.any { it.id == other.key })
             }
             none("shut")
-            // A grown-up types the PIN, and for half an hour nothing is shut here.
+            // A grown-up types the PIN, and for half an hour nothing is shut here. Once something is locked the phone needs a PIN too before it changes how a screen asks.
+            house.ask { unlock("1357", "settings") }
             house.ask { saveLocks(screen, LockRules(30, start = false, settings = false)) }
             assertTrue(runBlocking { tv.hub.value!!.client.unlock("1357", "channels") } is tallylamp.core.house.Good)
             none("open")
 
             // Where the app asks for a PIN before it opens, there is nothing at all.
             house.ask { saveLocks(screen, LockRules(30, start = true, settings = false)) }
+            make() // as the box does it while the app is closed, and has not heard of the rule
             nothingIsThere("a PIN before the app opens")
         } finally {
-            house.ask { saveLocks(screen, LockRules(0, start = false, settings = false)) }
-            runBlocking { house.phone.unlock("1357", "settings") }
-            for (key in listOf(kept.key, taped.key)) house.ask { restoreChannel(key) }
+            runBlocking {
+                house.phone.unlock("1357", "settings")
+                for (key in listOf(kept.key, taped.key)) house.phone.restoreChannel(key)
+                house.phone.saveLocks(screen, LockRules(0, start = false, settings = false))
+            }
         }
+        house.open() // the app hears that nothing is asked any more
         Hands.until("there again once nothing is asked", 30_000) { !tv.known.closed }
 
         // Privately: with no favorites the row has the channels they were on themselves.
@@ -748,6 +753,7 @@ class HomeScreenTest {
         for (c in listOf(a, b)) {
             Hands.onMain { tv.watch(c) }
             Hands.until("${c.title} counts") { house.state.recents.firstOrNull()?.key == c.key }
+            Hands.eventually("and the house knows it") { runBlocking { (tv.hub.value!!.client.boot() as tallylamp.core.house.Good).value.recent.any { it.key == c.key } } }
         }
         fun mine() = row().map { it.id }.filter { it == a.key || it == b.key }
         leaves()

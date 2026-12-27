@@ -231,6 +231,9 @@ class LauncherDesk(private val tv: Tv) {
         val house = (tv.hub.value ?: whose.address.toHttpUrlOrNull()?.let(tv::belongsTo) ?: return null).client
         val answer = house.boot(home = true)
         if (given != mine || whose() != whose) return null // whoever is there now has asked for theirs
+        // Somebody has set the app to ask for a PIN before it opens, while it was closed and could not hear of it: what it knows says so from now on, and that empties the launcher.
+        val locks = (answer as? Good)?.value?.locks
+        if (locks != null && locks.start && locks.pin) return null.also { tv.knows(tv.known.copy(closed = true)) }
         val signedOut = answer is Good && answer.value.state == "signed-out" || answer is Failed.Refused && answer.signedOut
         if (signedOut || answer is Good && (answer.value.state != "ready" || answer.value.profile?.id != whose.person)) {
             gives(kept.empty(left = signedOut), left = signedOut)
