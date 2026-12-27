@@ -281,7 +281,7 @@ func (p *Player) finish(s *session, why string) {
 	if w.live && w.beaten {
 		card.Play.Start = int64(w.pos)
 	}
-	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: true, Resume: &card, Lost: s.dropped}
+	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: !private, Resume: &card, Lost: s.dropped}
 	if s.lostTo != nil {
 		out.Options = p.afterTheTV(p.asNow(s.who), *s.lostTo, card.Play)
 	}

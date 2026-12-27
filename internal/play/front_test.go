@@ -2,6 +2,7 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +104,26 @@ func TestAChannelMayStillComeIn(t *testing.T) {
 		}
 		if st := h.line.Status(); st.State == model.LineFree {
 			t.Errorf("the line is %+v", st)
+		}
+	})
+}
+
+// Nothing of what is watched privately is kept, so nobody is told that its place was.
+func TestAPrivatePictureIsNotSaidToBeSaved(t *testing.T) {
+	inHome(t, func(h *home) {
+		for _, how := range []struct {
+			opt   func(*api.PlayRequest)
+			saved bool
+		}{{func(*api.PlayRequest) {}, true}, {private, false}} {
+			s := h.play(sam, "c:us:espn", how.opt)
+			h.alive(sam, 15*time.Second, s)
+			if err := h.p.StopLine(t.Context(), ada, h.p.LineFor(ada).Holder); err != nil {
+				t.Fatal(err)
+			}
+			why := h.p.whyStopped("desk", s.ID)
+			if why == nil || why.Saved != how.saved || strings.Contains(why.Title, "saved") {
+				t.Errorf("saved %v: %+v", how.saved, why)
+			}
 		}
 	})
 }
