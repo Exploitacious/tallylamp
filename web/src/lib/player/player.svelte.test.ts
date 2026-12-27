@@ -334,6 +334,17 @@ describe('what the server hears', () => {
     expect(player.status).toBe('idle');
     expect(player.session).toBeUndefined();
   });
+  // The answer to what was asked for is thrown away then. Given up, the server opens nothing for it, and holds no line
+  // for a screen that will never play it (internal/app/playback_givenup_test.go).
+  it.each([false, true])('gives up what it has asked for when that stops it, on the player page: %s', async (at) => {
+    await asking({});
+    player.atPlayer = at;
+    const sent = h.play.mock.calls.at(-1)![1] as { signal: AbortSignal };
+    expect(sent.signal.aborted).toBe(false);
+    h.told.get('stopped')!({ session: 's1', title: 'A grown-up locked this', saved: true });
+    expect(sent.signal.aborted).toBe(true);
+    player.atPlayer = false;
+  });
   // The watchdog asks the house about the old session while the new one is being asked for.
   it('still ends the wait for what was sent here, when the old one is found to have ended', async () => {
     await asking({ sent: true });
