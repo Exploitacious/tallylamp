@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app the ring stays on something whatever goes away: a warning that takes the place of an Undo gives the ring back to what it came from, and a row or a line that is taken away hands it to the nearest one that stays, not to the first.
 - In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.
 - Fixed in the TV app: a sheet with nothing to choose in it (no other TV to copy from, nothing hidden or locked, no activity, no airings) has a Close button under the ring, instead of leaving the remote with nowhere to go.
 - In the TV app all the sections of Settings stand whole beside their settings, "Same as last time" names every picture it brings back, a sheet over the picture is no longer read through by the words of the small picture, and the row of recent channels speaks of removing one only where there is one.

@@ -83,6 +83,7 @@ class Notices(private val scope: CoroutineScope) {
     fun show(words: String, kind: Kind, action: String?, onAction: () -> Unit, gone: () -> Unit = {}) {
         if (words.isEmpty()) return // whoever left a PIN pad knows what they did (Failed.LEFT)
         now?.gone?.invoke() // the next one takes its place, and nobody can take that back any more
+        held = false // its button goes with it: the page has the ring again where it was, and the new one's time runs
         // A whole sentence, as everywhere in the house, whoever wrote it.
         now = Notice(++ids, if (words.isEmpty() || words.last() in ".!?") words else "$words.", kind, action, onAction, gone)
         waits()
