@@ -24,16 +24,15 @@ data class Start(val pages: Pages, val plays: Plays) {
     companion object {
         /**
          * [known]: the house lets this screen in. [person]: somebody was chosen on it. [last]: a channel was on here before. [left] is null when that is unknown. [title]: the last thing on was a
-         * movie or a recording that somebody was in the middle of.
+         * movie or a recording that somebody was in the middle of. [closed]: this TV asks for a PIN before it opens.
          * The picture comes first: nothing here waits for an answer of the house.
          */
-        fun of(settings: Settings, known: Boolean, person: Boolean, last: Boolean, left: LeftAt?, now: Long, boot: Int, title: Boolean = false): Start {
+        fun of(settings: Settings, known: Boolean, person: Boolean, last: Boolean, left: LeftAt?, now: Long, boot: Int, title: Boolean = false, closed: Boolean = false): Start {
             if (!known) return Start(Pages(Page.Pairing), Plays.Nothing)
+            if (closed && begins(settings, left, now, boot)) return Start(Pages(Page.Closed), Plays.Nothing)
             if (!person || settings[All.Locks.ask]) return Start(Pages(Page.People), Plays.Nothing)
             val opens = settings[All.ThisTv.opens]
-            val within = settings[All.ThisTv.asLeft] * 60_000L
-            // The clock begins anew with the box, so what was left before that was left long ago.
-            val lately = left != null && left.boot == boot && now - left.at in 0 until within
+            val lately = !begins(settings, left, now, boot)
             val pages = left?.pages?.takeUnless { it.top.gate }
             // Who wants to begin at Home never lands in a picture, also when they were away for a moment only. What they were in the middle of is the first thing there.
             if (opens == Opens.HOME && (!lately || pages == null || pages.top == Page.Watching)) return Start(Pages(Page.Home), Plays.Nothing)
@@ -48,6 +47,12 @@ data class Start(val pages: Pages, val plays: Plays) {
                 Opens.LAST, Opens.AS_LEFT -> onLast(last)
             }
         }
+
+        /**
+         * Whether the app begins, and does not only come back from a moment away: a PIN that opened something "until the app starts again" is over with this, and where one is asked for at the start it is asked for
+         * now. The clock begins anew with the box, so what was left before that was left long ago.
+         */
+        fun begins(settings: Settings, left: LeftAt?, now: Long, boot: Int): Boolean = left == null || left.boot != boot || now - left.at !in 0 until settings[All.ThisTv.asLeft] * 60_000L
 
         /** Where nothing was on yet, the guide is where one finds something. */
         private fun onLast(last: Boolean) = if (last) Start(Pages(Page.Watching), Plays.Last) else Start(Pages(Page.Guide), Plays.Nothing)

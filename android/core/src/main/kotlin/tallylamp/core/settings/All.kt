@@ -139,10 +139,12 @@ object All {
         val order = add("channel.order", "Channels are listed", Order.NUMBER, One(Order.entries), apart = Apart.GROUP)
         val favoritesFirst = add("channel.favorites-first", "Favorites first", false, Switch, apart = Apart.GROUP)
         val favoritesOnly = add("channel.favorites-only", "Favorites only", false, Switch, apart = Apart.GROUP)
+        val groupsBy = add("group.by", "Groups are listed", GroupsBy.OURS, One(GroupsBy.entries), "The provider's own order is the one its lists have. Hold OK on a group to move it by hand.")
         val groups = add("group.order", "Groups, in this order", emptyList(), Kind.Keys)
         val groupsOff = add("group.off", "Groups left out", emptyList(), Kind.Keys)
         val counts = add("group.counts", "How many channels a group has", true, Switch)
         val prefixes = add("group.prefixes", "Country codes before a group's name", false, Switch)
+        val adult = add("group.adult", "Groups for adults", false, Switch, "Out of sight until this is on. A child never has them.")
         val held = add("channel.held", "Channels in other languages too", false, Switch)
     }
 
@@ -169,19 +171,10 @@ object All {
         val stays = add("search.stays", "Stay on the page after a channel is chosen", false, Switch)
     }
 
+    /** What is locked, and how this TV asks for a PIN, is the house's: it checks the PIN, and nothing on the box can take a lock off (Boot.locks, tallylamp.core.locks). */
     object Locks : Part(Group.PEOPLE) {
         val ask = add("lock.at-start", "Ask who is watching at every start", false, Switch)
-        val things = add("lock.things", "Locked channels and groups", emptyList(), Kind.Keys, "Hold OK on one and choose Lock.")
-        val open = add("lock.open", "Once a PIN was given", 0, Number(listOf(-2, -1, 0, 10, 30, 60, 120)) {
-            when (it) {
-                -2 -> "It is open until another channel"
-                -1 -> "It is open until the app starts anew"
-                0 -> "The next one is asked for again"
-                else -> "It is open for ${minutes(it)}"
-            }
-        })
-        val channelsOnly = add("lock.channels-only", "That is for channels, settings ask again", false, Switch)
-        val settings = add("lock.settings", "Settings ask for a PIN", false, Switch)
+        val channelsOnly = add("lock.channels-only", "That is for channels, settings ask again", false, Switch, "Settings are closed again as soon as somebody leaves them.")
         val private = add("history.private", "Leave no traces for now", false, Switch, "What is watched here goes into no history.")
     }
 

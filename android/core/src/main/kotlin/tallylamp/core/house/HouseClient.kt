@@ -61,13 +61,39 @@ class HouseClient(
     /** What a browser says in Origin: without it the server takes a change for another site's doing (docs/API.md). */
     private val origin = this.address.newBuilder().encodedPath("/").query(null).fragment(null).build().toString().removeSuffix("/")
 
+    // ---- locks (docs/API.md, "Locks and the PIN") ----
+
+    /**
+     * What stands before something that is locked, and lets somebody past it with a PIN. Everything that is changed goes through here: when the house wants a PIN for it, this asks for one, and the very same
+     * request goes out again. What is only read says that it is locked, because mostly nobody has pressed anything for it; for what somebody did press there is [past].
+     */
+    var door: Doorkeeper? = null
+
+    suspend fun <T> past(ask: suspend () -> Answer<T>): Answer<T> {
+        while (true) {
+            val answer = ask()
+            val no = answer as? Failed.Refused ?: return answer
+            val door = door?.takeIf { no.code == Failed.LOCKED || no.code == Failed.SETTINGS_LOCKED } ?: return answer
+            if (!door.opens(no)) return no.copy(code = Failed.LEFT, say = "")
+        }
+    }
+
+    /** [what]: "channels", "settings" or "app". [key]: as the refusal has it. Refused with `wrong_pin` or `pin_locked`, whose words have the tries that are left, and with `no_pin`. */
+    suspend fun unlock(pin: String, what: String, key: String = ""): Answer<Locks> = send(Locks.serializer(), "POST", body(Unlock.serializer(), Unlock(pin, what, key)), "unlock")
+
+    /** Closes what a PIN has opened here: the settings alone, or everything. */
+    suspend fun lockAgain(settings: Boolean = false): Answer<Unit> = tell("DELETE", null, "unlock", query = mapOf("what" to if (settings) "settings" else ""))
+
+    /** Grown-ups: how a screen asks for a PIN. */
+    suspend fun saveLocks(screen: String, rules: LockRules): Answer<LockRules> = past { send(LockRules.serializer(), "PUT", body(LockRules.serializer(), rules), "screens", screen, "locks") }
+
     // ---- signing in ----
 
     suspend fun health(): Answer<Health> = get(Health.serializer(), "health", deadline = 5.seconds)
 
-    /** [home]: with what the first screen shows, so that opening the app is one question. */
-    override suspend fun boot(home: Boolean): Answer<Boot> =
-        get(Boot.serializer(), "boot", query = if (home) mapOf("with" to "home") else emptyMap())
+    /** [home]: with what the first screen shows, so that opening the app is one question. [start]: the app has just begun, which closes what a PIN had opened until then. */
+    override suspend fun boot(home: Boolean, start: Boolean): Answer<Boot> =
+        get(Boot.serializer(), "boot", query = mapOf("with" to if (home) "home" else "", "start" to start))
 
     suspend fun signIn(password: String, screen: String, kind: String = "tv"): Answer<Boot> =
         send(Boot.serializer(), "POST", body(SignInRequest.serializer(), SignInRequest(password, screen, kind)), "signin")
@@ -97,8 +123,8 @@ class HouseClient(
         send(Boot.serializer(), "POST", body(SelectProfile.serializer(), SelectProfile(profile, pin)), "profile")
 
     /** Grown-ups: a new person, or something about one. */
-    suspend fun addPerson(who: ProfileRequest): Answer<Profile> = send(Profile.serializer(), "POST", body(ProfileRequest.serializer(), who), "profiles")
-    suspend fun savePerson(id: String, who: ProfileRequest): Answer<Profile> = send(Profile.serializer(), "PUT", body(ProfileRequest.serializer(), who), "profiles", id)
+    suspend fun addPerson(who: ProfileRequest): Answer<Profile> = change(Profile.serializer(), "POST", body(ProfileRequest.serializer(), who), "profiles")
+    suspend fun savePerson(id: String, who: ProfileRequest): Answer<Profile> = change(Profile.serializer(), "PUT", body(ProfileRequest.serializer(), who), "profiles", id)
 
     suspend fun prefs(): Answer<Prefs> = get(Prefs.serializer(), "prefs")
     suspend fun savePrefs(prefs: Prefs): Answer<Prefs> = send(Prefs.serializer(), "PUT", body(Prefs.serializer(), prefs), "prefs")
@@ -109,26 +135,27 @@ class HouseClient(
     suspend fun scopes(): Answer<List<Scope>> = get(ListSerializer(Scope.serializer()), "scopes")
 
     /**
-     * Rows of the guide: 100 channels and 48 hours at most. [sort]: number, name, provider, added or watched; without one the list as it is.
-     * [all] has also what this person hid and what is in no language of theirs.
+     * Rows of the guide: 100 channels and 48 hours at most. [sort]: number, numbers, hand, name, provider, added or watched; without one as this person wants that list.
+     * [all] has also what this person hid and what is in no language of theirs. [favs]: first, only or mixed. [bare]: channels without any listings.
      */
     suspend fun guide(
-        scope: String, offset: Int = 0, limit: Int = 0, from: Long = 0, hours: Double = 0.0, words: String = "", sort: String = "", all: Boolean = false,
+        scope: String, offset: Int = 0, limit: Int = 0, from: Long = 0, hours: Double = 0.0, words: String = "", sort: String = "", all: Boolean = false, favs: String = "",
+        bare: Boolean = false,
     ): Answer<GuideWindow> = get(
         GuideWindow.serializer(), "guide",
-        query = mapOf("scope" to scope, "offset" to offset, "limit" to limit, "from" to from, "hours" to hours, "q" to words, "sort" to sort, "all" to all),
+        query = mapOf("scope" to scope, "offset" to offset, "limit" to limit, "from" to from, "hours" to hours, "q" to words, "sort" to sort, "all" to all, "favs" to favs, "bare" to bare),
     )
 
     /** Which row of that list a channel is on, by its key or by its number. Refused with 404 when it is on none. */
-    suspend fun place(scope: String, channel: String = "", number: Int = 0, sort: String = "", all: Boolean = false): Answer<GuidePlace> =
-        get(GuidePlace.serializer(), "guide", "place", query = mapOf("scope" to scope, "channel" to channel, "number" to number, "sort" to sort, "all" to all))
+    suspend fun place(scope: String, channel: String = "", number: Int = 0, sort: String = "", all: Boolean = false, favs: String = ""): Answer<GuidePlace> =
+        get(GuidePlace.serializer(), "guide", "place", query = mapOf("scope" to scope, "channel" to channel, "number" to number, "sort" to sort, "all" to all, "favs" to favs))
 
     /**
      * A whole list with its listings, for a copy on the box: 48 hours and 1,000 channels at most (422 `too_large`). [since] is the [GuideSync.tag] of the
      * copy there is; null is the answer that it is still true. It is not kept here: whoever asks keeps it.
      */
-    suspend fun guideSync(scope: String, from: Long = 0, hours: Int = 0, sort: String = "", all: Boolean = false, since: String = ""): Answer<GuideSync?> {
-        val url = url("guide", "sync", query = mapOf("scope" to scope, "from" to from, "hours" to hours, "sort" to sort, "all" to all, "since" to since))
+    suspend fun guideSync(scope: String, from: Long = 0, hours: Int = 0, sort: String = "", all: Boolean = false, since: String = "", favs: String = ""): Answer<GuideSync?> {
+        val url = url("guide", "sync", query = mapOf("scope" to scope, "from" to from, "hours" to hours, "sort" to sort, "all" to all, "since" to since, "favs" to favs))
         val request = Request.Builder().url(url).header("Accept", "application/json").build()
         return twice { ask<GuideSync?>(request, 30.seconds) { if (it.code == 304) Good(null, same = true) else understand(GuideSync.serializer(), it) } }
     }
@@ -142,13 +169,13 @@ class HouseClient(
 
     /** Grown-ups: which feed of a channel is tried first; null leaves it to the house again. */
     suspend fun firstFeed(channel: String, source: SourceID?): Answer<Unit> =
-        if (source == null) tell("DELETE", null, "channels", channel, "first") else tell("PUT", body(FirstVariant.serializer(), FirstVariant(source)), "channels", channel, "first")
+        past { if (source == null) tell("DELETE", null, "channels", channel, "first") else tell("PUT", body(FirstVariant.serializer(), FirstVariant(source)), "channels", channel, "first") }
 
     /** Grown-ups: guides this channel could follow, and which it does. */
     suspend fun listingsFor(channel: String, words: String = ""): Answer<List<GuideOption>> =
         get(ListSerializer(GuideOption.serializer()), "channels", channel, "guide", query = mapOf("q" to words))
     suspend fun follow(channel: String, listings: GuideChoice?): Answer<Unit> =
-        if (listings == null) tell("DELETE", null, "channels", channel, "guide") else tell("PUT", body(GuideChoice.serializer(), listings), "channels", channel, "guide")
+        past { if (listings == null) tell("DELETE", null, "channels", channel, "guide") else tell("PUT", body(GuideChoice.serializer(), listings), "channels", channel, "guide") }
 
     /** What a typed number means, best first. */
     override suspend fun numbers(digits: String): Answer<List<Card>> = get(cards, "tune", query = mapOf("n" to digits), deadline = 5.seconds)
@@ -156,6 +183,35 @@ class HouseClient(
     /** [on]: now, today, week or undated. */
     suspend fun games(on: String = "", sport: String = "", words: String = ""): Answer<Events> =
         get(Events.serializer(), "events", query = mapOf("when" to on, "sport" to sport, "q" to words))
+
+    // ---- what the house changes about channels and groups, for grown-ups (docs/API.md, "What a household changes") ----
+
+    /** Any part of a channel: what is null stays as it is, and an empty name or logo and a 0 are the lists' own again. */
+    suspend fun changeChannel(key: String, set: ChannelChange): Answer<ChannelsChanged> = change(ChannelsChanged.serializer(), "PUT", body(ChannelChange.serializer(), set), "channels", key)
+
+    /** Everything about it as the lists have it. */
+    suspend fun restoreChannel(key: String): Answer<ChannelsChanged> = change(ChannelsChanged.serializer(), "DELETE", null, "channels", key)
+
+    /** Many at once, all of it or nothing. With [ChannelsChange.try] it only says how many that would be. */
+    suspend fun changeChannels(what: ChannelsChange): Answer<ChannelsChanged> = change(ChannelsChanged.serializer(), "POST", body(ChannelsChange.serializer(), what), "channels", "edit")
+
+    /** Every channel the house has changed, those among them that are in no list just now. */
+    suspend fun changedChannels(): Answer<List<EditedChannel>> = get(ChannelEdits.serializer(), "channels", "edits").map { it.channels }
+
+    /** Every list that is the house's and not one person's, also what whoever asks has hidden. */
+    suspend fun groups(): Answer<Groups> = get(Groups.serializer(), "groups")
+    suspend fun addGroup(name: String, keys: List<String>): Answer<Group> = change(Group.serializer(), "POST", body(GroupChange.serializer(), GroupChange(name, keys = keys)), "groups")
+    suspend fun saveGroup(id: String, how: GroupChange): Answer<Group> = change(Group.serializer(), "PUT", body(GroupChange.serializer(), how), "groups", id)
+
+    /** A group of the house is gone after this; any other has its own name again, and no lock. */
+    suspend fun removeGroup(id: String): Answer<Unit> = past { tell("DELETE", null, "groups", id) }
+
+    /** How this person sorts a list, on every screen, and the order they made by hand. */
+    suspend fun sortScope(id: String, how: ScopeChoice): Answer<Unit> = tell("PUT", body(ScopeChoice.serializer(), how), "scopes", id)
+
+    /** Channels by their name, for a wall of logos. */
+    suspend fun findChannels(words: String, limit: Int = 60): Answer<List<Card>> =
+        get(Results.serializer(), "search", query = mapOf("q" to words, "kind" to "channels", "limit" to limit, "all" to true)).map { it.groups.firstOrNull()?.cards.orEmpty() }
 
     // ---- films and shows; `shelf` is "films" or "shows" ----
 
@@ -193,6 +249,7 @@ class HouseClient(
     suspend fun seen(key: String, on: Boolean): Answer<Unit> = mark("seen", key, on)
     suspend fun seen(keys: List<String>, on: Boolean): Answer<Unit> = tell("PUT", body(SeenRequest.serializer(), SeenRequest(keys, on)), "seen")
     suspend fun hidden(key: String, on: Boolean): Answer<Unit> = mark("hidden", key, on)
+    suspend fun hidden(keys: List<String>, on: Boolean): Answer<Unit> = tell("PUT", body(HideRequest.serializer(), HideRequest(keys, on)), "hidden")
     suspend fun follow(team: String, on: Boolean): Answer<Unit> = mark("follows", team, on)
 
     /** [verdict]: "more", "less", or null to take it back. */
@@ -213,23 +270,23 @@ class HouseClient(
     // ---- recordings ----
 
     suspend fun recordings(): Answer<List<Recording>> = get(ListSerializer(Recording.serializer()), "recordings")
-    suspend fun record(request: RecordRequest): Answer<Recording> = send(Recording.serializer(), "POST", body(RecordRequest.serializer(), request), "recordings")
+    suspend fun record(request: RecordRequest): Answer<Recording> = change(Recording.serializer(), "POST", body(RecordRequest.serializer(), request), "recordings")
     /** The same with times of one's own, or a change of one that is planned (grown-ups). What is not said stays as it is, or is as the house has it. */
-    suspend fun record(write: RecordWrite): Answer<Recording> = send(Recording.serializer(), "POST", body(RecordWrite.serializer(), write), "recordings")
-    suspend fun saveRecording(id: Long, write: RecordWrite): Answer<Recording> = send(Recording.serializer(), "PUT", body(RecordWrite.serializer(), write), "recordings", id.toString())
-    suspend fun stopRecording(id: Long): Answer<Recording> = send(Recording.serializer(), "POST", null, "recordings", id.toString(), "stop")
-    suspend fun keepRecording(id: Long, keep: Boolean): Answer<Recording> = send(Recording.serializer(), "PUT", body(KeepRequest.serializer(), KeepRequest(keep)), "recordings", id.toString(), "keep")
-    suspend fun removeRecording(id: Long): Answer<Unit> = tell("DELETE", null, "recordings", id.toString())
+    suspend fun record(write: RecordWrite): Answer<Recording> = change(Recording.serializer(), "POST", body(RecordWrite.serializer(), write), "recordings")
+    suspend fun saveRecording(id: Long, write: RecordWrite): Answer<Recording> = change(Recording.serializer(), "PUT", body(RecordWrite.serializer(), write), "recordings", id.toString())
+    suspend fun stopRecording(id: Long): Answer<Recording> = change(Recording.serializer(), "POST", null, "recordings", id.toString(), "stop")
+    suspend fun keepRecording(id: Long, keep: Boolean): Answer<Recording> = change(Recording.serializer(), "PUT", body(KeepRequest.serializer(), KeepRequest(keep)), "recordings", id.toString(), "keep")
+    suspend fun removeRecording(id: Long): Answer<Unit> = past { tell("DELETE", null, "recordings", id.toString()) }
     suspend fun series(): Answer<List<Series>> = get(ListSerializer(Series.serializer()), "series")
-    suspend fun trySeries(rule: SeriesRule): Answer<SeriesTry> = send(SeriesTry.serializer(), "POST", body(SeriesRule.serializer(), rule), "series", "try")
-    suspend fun addSeries(rule: SeriesRule): Answer<Series> = send(Series.serializer(), "POST", body(SeriesRule.serializer(), rule), "series")
-    suspend fun saveSeries(id: Long, rule: SeriesRule): Answer<Series> = send(Series.serializer(), "PUT", body(SeriesRule.serializer(), rule), "series", id.toString())
-    suspend fun endSeries(id: Long): Answer<Unit> = tell("DELETE", null, "series", id.toString())
+    suspend fun trySeries(rule: SeriesRule): Answer<SeriesTry> = change(SeriesTry.serializer(), "POST", body(SeriesRule.serializer(), rule), "series", "try")
+    suspend fun addSeries(rule: SeriesRule): Answer<Series> = change(Series.serializer(), "POST", body(SeriesRule.serializer(), rule), "series")
+    suspend fun saveSeries(id: Long, rule: SeriesRule): Answer<Series> = change(Series.serializer(), "PUT", body(SeriesRule.serializer(), rule), "series", id.toString())
+    suspend fun endSeries(id: Long): Answer<Unit> = past { tell("DELETE", null, "series", id.toString()) }
     suspend fun findSeries(words: String): Answer<SeriesFind> = get(SeriesFind.serializer(), "series", "find", query = mapOf("q" to words))
 
     /** One that the rule leaves out, all the same. */
     suspend fun recordShowing(series: Long, start: Long): Answer<Recording> =
-        send(Recording.serializer(), "POST", body(SeriesRecord.serializer(), SeriesRecord(start)), "series", series.toString(), "record")
+        change(Recording.serializer(), "POST", body(SeriesRecord.serializer(), SeriesRecord(start)), "series", series.toString(), "record")
 
     // ---- playing and the line ----
 
@@ -255,7 +312,7 @@ class HouseClient(
     override suspend fun reply(prompt: String, option: String): Answer<Unit> = tell("POST", body(PromptAnswer.serializer(), PromptAnswer(option)), "prompts", prompt)
 
     suspend fun screens(): Answer<List<Screen>> = get(ListSerializer(Screen.serializer()), "screens")
-    suspend fun editScreen(screen: String, edit: ScreenEdit): Answer<Unit> = tell("PUT", body(ScreenEdit.serializer(), edit), "screens", screen)
+    suspend fun editScreen(screen: String, edit: ScreenEdit): Answer<Unit> = past { tell("PUT", body(ScreenEdit.serializer(), edit), "screens", screen) }
     suspend fun command(screen: String, command: Command): Answer<Unit> = tell("POST", body(Command.serializer(), command), "screens", screen, "command")
 
     // ---- what this app keeps for its screen (docs/API.md, "A screen's own settings") ----
@@ -273,18 +330,18 @@ class HouseClient(
     // ---- the house, for grown-ups ----
 
     suspend fun houseSettings(): Answer<House> = get(House.serializer(), "house")
-    suspend fun saveHouse(house: House): Answer<House> = send(House.serializer(), "PUT", body(House.serializer(), house), "house")
+    suspend fun saveHouse(house: House): Answer<House> = change(House.serializer(), "PUT", body(House.serializer(), house), "house")
 
     /** Reads the provider's lists and guide anew. */
-    suspend fun refresh(): Answer<Unit> = tell("POST", null, "house", "refresh")
+    suspend fun refresh(): Answer<Unit> = past { tell("POST", null, "house", "refresh") }
     suspend fun guides(): Answer<Guides> = get(Guides.serializer(), "guides")
 
     /** [GuideRequest.on] and [GuideRequest.name]: what is left out stays as it is. A new one, by its address or from the offers, is for a phone. */
-    suspend fun saveGuide(id: String, change: GuideRequest): Answer<Guides> = send(Guides.serializer(), "PUT", body(GuideRequest.serializer(), change), "guides", id)
+    suspend fun saveGuide(id: String, change: GuideRequest): Answer<Guides> = change(Guides.serializer(), "PUT", body(GuideRequest.serializer(), change), "guides", id)
 
     /** Its server is asked now, at most every ten minutes. */
-    suspend fun checkGuide(id: String): Answer<Guides> = send(Guides.serializer(), "POST", null, "guides", id, "check")
-    suspend fun removeGuide(id: String): Answer<Unit> = tell("DELETE", null, "guides", id)
+    suspend fun checkGuide(id: String): Answer<Guides> = change(Guides.serializer(), "POST", null, "guides", id, "check")
+    suspend fun removeGuide(id: String): Answer<Unit> = past { tell("DELETE", null, "guides", id) }
     suspend fun lineLog(before: Long = 0): Answer<LineLog> = get(LineLog.serializer(), "line", "log", query = mapOf("before" to before))
 
     // ---- addresses ----
@@ -381,6 +438,9 @@ class HouseClient(
         return if (method == "PUT") twice { ask(request, deadline) { understand(type, it) } } else ask(request, deadline) { understand(type, it) }
     }
 
+    /** The same for what somebody changes, which may ask for a PIN first. */
+    private suspend fun <T> change(type: DeserializationStrategy<T>, method: String, body: ByteArray?, vararg path: String): Answer<T> = past { send(type, method, body, *path) }
+
     private suspend fun tell(method: String, body: ByteArray?, vararg path: String, query: Map<String, Any?> = emptyMap(), deadline: Duration = DEADLINE): Answer<Unit> {
         val request = change(method, body, url(*path, query = query))
         val read = { r: Response -> if (r.isSuccessful) Good(Unit) else refusal(r) }
@@ -465,7 +525,7 @@ class HouseClient(
         } catch (_: SerializationException) {
             return Failed.Garbled(response.code, "not_json", STRANGER)
         }
-        return Failed.Refused(response.code, said.code, said.message, response.header("Retry-After")?.toLongOrNull()?.seconds)
+        return Failed.Refused(response.code, said.code, said.message, response.header("Retry-After")?.toLongOrNull()?.seconds, said.key)
     }
 
     companion object {
@@ -505,6 +565,11 @@ class HouseClient(
         /** Where the server listens when nobody said otherwise. */
         const val PORT = 9292
     }
+}
+
+/** Asks for a PIN where the house wants one, and says whether it was given: then the same request goes out once more. */
+fun interface Doorkeeper {
+    suspend fun opens(no: Failed.Refused): Boolean
 }
 
 /** The same as words, for [HouseClient.title] (docs/API.md, `on`). */

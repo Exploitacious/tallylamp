@@ -44,8 +44,11 @@ sealed interface Page {
     /** The house does not know this screen yet, or this screen not the house. */
     @Serializable @SerialName("pairing") data object Pairing : Page { override val id get() = "pairing" }
 
+    /** The app waits for a PIN before anything of the house is seen. */
+    @Serializable @SerialName("closed") data object Closed : Page { override val id get() = "closed" }
+
     /** Nothing leads past it: who has to answer here cannot go back to where they were. */
-    val gate: Boolean get() = this == People || this == Pairing
+    val gate: Boolean get() = this == People || this == Pairing || this == Closed
 }
 
 /** What the one player has, as far as Back cares. */

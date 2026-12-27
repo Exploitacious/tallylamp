@@ -22,7 +22,7 @@ class PickedGuide(private val house: HouseClient, private val keys: List<Pair<St
                 is Failed -> throw NoGuide(answer)
             }
             if (it == null) ChannelRow(key, name) to emptyList()
-            else it.card.let { c -> ChannelRow(c.key, c.title, c.number, c.logo, c.plate, it.channel.hue, it.channel.catchup, c.fav) } to
+            else it.card.let { c -> ChannelRow(c.key, c.title, c.number, c.logo, c.plate, it.channel.hue, it.channel.catchup, c.fav, lock = c.lock) } to
                 it.schedule.filter { p -> p.e > request.from && p.s < request.to }.map(::programOf)
         }
         return GuidePage(minOf(request.offset, keys.size), keys.size, rows.map { it.first }, rows.map { it.second }, version = keys.hashCode().toLong())

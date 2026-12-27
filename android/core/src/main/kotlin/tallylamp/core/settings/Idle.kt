@@ -6,7 +6,6 @@ package tallylamp.core.settings
  */
 val IDLE: Set<String> = setOf(
     "play.elsewhere", // the session ends when this app is left, so another player would lose its address
-    "channel.favorites-first", "channel.favorites-only", "channel.held", "lock.things", // wait for the server (feat/channel-edits)
     "history.private", // the house has no way to leave a session out of the history yet
 )
 

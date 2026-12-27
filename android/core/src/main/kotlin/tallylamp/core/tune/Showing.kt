@@ -59,6 +59,7 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
             else -> "Catching up"
         },
         question = q,
+        shut = shut?.first,
         prompt = prompt,
         trouble = trouble,
         said = said,

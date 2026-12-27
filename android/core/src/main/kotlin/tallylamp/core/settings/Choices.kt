@@ -60,11 +60,20 @@ enum class FromNow(override val id: String, override val label: String) : Named 
 }
 
 enum class Order(override val id: String, override val label: String) : Named {
-    NUMBER("number", "By number"),
+    NUMBER("number", "As the house lists them"),
+    NUMBERS("numbers", "By number"),
     NAME("name", "By name"),
     PROVIDER("provider", "As the provider lists them"),
     ADDED("added", "Newest first"),
     WATCHED("watched", "Most watched first"),
+    HAND("hand", "By hand"),
+}
+
+/** The order of the groups themselves, where nobody has moved them by hand. */
+enum class GroupsBy(override val id: String, override val label: String) : Named {
+    OURS("ours", "Kinds and countries first"),
+    PROVIDER("provider", "The provider's groups first"),
+    NAME("name", "By name"),
 }
 
 enum class When(override val id: String, override val label: String) : Named {

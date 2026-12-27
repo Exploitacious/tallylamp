@@ -16,6 +16,9 @@ internal class Seat(private val clock: TuneClock, private val time: HouseTime, p
     /** What the question is about. */
     var asked: Want? = null
     var failure: Failure? = null
+
+    /** What waits for a PIN, and what was wanted with it. */
+    var shut: Pair<Shut, Want>? = null
     var lost: Lost? = null
 
     /** The channel under the finger in a run of presses. */
@@ -37,7 +40,7 @@ internal class Seat(private val clock: TuneClock, private val time: HouseTime, p
     fun same(want: Want, o: On) = want.renews || o.live == null && want.target.key == o.key
 
     /** They are on their way to something else, or being asked: what becomes of what is on waits for that. */
-    fun busy() = opening != null || passing != null || question != null || muted
+    fun busy() = opening != null || passing != null || question != null || shut != null || muted
 
     /** Where they are, as something to play. */
     fun here(): Target? {

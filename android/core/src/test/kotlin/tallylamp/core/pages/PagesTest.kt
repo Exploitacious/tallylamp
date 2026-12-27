@@ -96,8 +96,8 @@ class PagesTest {
 
     /** As a TV box does it: up on the last channel. Out of the box ours begins at Home, which has tests of its own. */
     private val none = Settings().with(All.ThisTv.opens, Opens.LAST)
-    private fun start(s: Settings = none, known: Boolean = true, person: Boolean = true, last: Boolean = true, left: LeftAt? = null, now: Long = 1_000_000, boot: Int = 3) =
-        Start.of(s, known, person, last, left, now, boot)
+    private fun start(s: Settings = none, known: Boolean = true, person: Boolean = true, last: Boolean = true, left: LeftAt? = null, now: Long = 1_000_000, boot: Int = 3, closed: Boolean = false) =
+        Start.of(s, known, person, last, left, now, boot, closed = closed)
 
     @Test
     fun `it comes up on the last channel, and a new box in the guide`() {
@@ -106,6 +106,17 @@ class PagesTest {
         assertEquals(Start(Pages(Pairing), Start.Plays.Nothing), start(known = false))
         assertEquals(Start(Pages(People), Start.Plays.Nothing), start(person = false))
         assertEquals("asked every time", Start(Pages(People), Start.Plays.Nothing), start(none.with(All.Locks.ask, true)))
+    }
+
+    @Test
+    fun `where a PIN is asked for at the start nothing else is seen before it`() {
+        assertEquals(Start(Pages(Closed), Start.Plays.Nothing), start(closed = true))
+        assertEquals("also before the question who is watching", Start(Pages(Closed), Start.Plays.Nothing), start(none.with(All.Locks.ask, true), closed = true))
+        val left = LeftAt(Pages(Home, Movies), at = 1_000_000 - 4 * 60_000, boot = 3)
+        assertEquals("back from a moment away is no start", left.pages, start(left = left, closed = true).pages)
+        assertEquals("and after an hour it is", Pages(Closed), start(left = left.copy(at = 0), now = 3_600_000, closed = true).pages)
+        assertTrue(Closed.gate)
+        assertEquals("through it to where they begin", Pages(Watching), Pages(Closed).through(Watching))
     }
 
     @Test

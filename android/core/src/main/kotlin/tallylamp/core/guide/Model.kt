@@ -26,7 +26,15 @@ data class ChannelRow(
     val favorite: Boolean = false,
     /** The measured picture, "1080p60", when somebody measured it. */
     val spec: String = "",
-)
+    /** The house locked it: "shut" while it needs a PIN here, and then nobody says what is on; "open" while one has opened it. */
+    val lock: String = "",
+) {
+    val shut: Boolean get() = lock == SHUT
+
+    companion object {
+        const val SHUT = "shut"
+    }
+}
 
 /** One entry of a channel's listings. The description is asked for one program at a time, not here. */
 @Serializable
