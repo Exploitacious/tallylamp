@@ -58,3 +58,6 @@ private suspend fun ProducerScope<FoundHouse>.ask(address: InetAddress, port: In
 /** Whether a Tallylamp lives at this address. Null when something else does, or nobody. */
 suspend fun isHouse(address: HttpUrl): FoundHouse? =
     ((HouseClient(address, CookiesInMemory()).boot() as? Good)?.value)?.takeIf { it.name == "Tallylamp" }?.let { FoundHouse(address, it.state) }
+
+/** The server a new box goes to without being told: the only one there is, unless somebody [asked] to choose another or is [typed]ing an address. */
+fun takenByItself(found: List<FoundHouse>, asked: Boolean, typed: String): FoundHouse? = found.singleOrNull().takeIf { !asked && typed.isEmpty() }

@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +26,17 @@ import tallylamp.core.wire.GuideWindow
 
 /** Finding a house on the network, and what it gives before anybody is let in. */
 class FindingTest {
+    @Test
+    fun `the one server on the network is taken only when nobody asked to choose`() {
+        val one = FoundHouse("http://192.168.1.5:9292".toHttpUrl(), "ready")
+        val two = FoundHouse("http://192.168.1.6:9292".toHttpUrl(), "ready")
+        assertEquals("a new box, one server", one, takenByItself(listOf(one), asked = false, typed = ""))
+        assertNull("somebody pressed Change server", takenByItself(listOf(one), asked = true, typed = ""))
+        assertNull("there is something to choose", takenByItself(listOf(one, two), asked = false, typed = ""))
+        assertNull("somebody is typing an address", takenByItself(listOf(one), asked = false, typed = "192.168"))
+        assertNull(takenByItself(emptyList(), asked = false, typed = ""))
+    }
+
     private fun golden(name: String) = checkNotNull(javaClass.getResource("/golden/$name.json")).readText()
     private val servers = mutableListOf<HttpServer>()
 
