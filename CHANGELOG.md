@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- "Record by time" stays open when the server does not take it, with the day, the times and the name as typed. It closed and threw them away.
 - A screen that agrees to give way to a recording now goes on with that channel. It could stop on the card that says its picture was taken, while the line stayed held for the new one.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
