@@ -7,6 +7,9 @@ import type { Panel } from './panel.ts';
 export const news = { name: 'Meridian News', rows: /^US - MERIDIAN NEWS (UHD\+|UHD|HD)\b/ };
 export const other = { name: 'Lumen', rows: /^US - LUMEN (UHD\+|UHD|HD)\b/ };
 
+/** The provider keeps nothing of it: what is missed cannot be fetched afterwards, so a recording there has to ask. */
+export const unkept = { name: 'Harbor World News', rows: /^US - HARBOR WORLD NEWS\b/ };
+
 /** Has a nightly talk show and, on one of its rows, an archive. */
 export const nightly = { name: 'Marigold', rows: /^US - MARIGOLD (UHD\+|UHD|HD)\b/ };
 
