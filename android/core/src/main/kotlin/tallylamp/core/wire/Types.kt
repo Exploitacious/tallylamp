@@ -1797,6 +1797,12 @@ data class PlayRequest(
      */
     val beside: String = "",
     /**
+     * Front says that of several pictures this is the one the screen is on, whatever it stands beside or
+     * takes the place of: it gets the line, and the sheets about it, as a picture that is alone does, and the
+     * others stand beside it from then on. Without it, what takes the place of a second picture is one.
+     */
+    val front: Boolean = false,
+    /**
      * Private: nothing of it is written down, and others do not read what it is (docs/LINE.md,
      * "Watching privately"). A kid can't. A screen may also be private until that is turned off
      * (PUT /api/private).
@@ -2030,6 +2036,11 @@ data class Beat(
      * It is remembered for the show, or for the film or channel.
      */
     val chose: TracksChoice? = null,
+    /**
+     * Front says that of several pictures this is the one the screen is on, because somebody has made the
+     * small one the large one: from now on the others stand beside it (PlayRequest.Front).
+     */
+    val front: Boolean = false,
 )
 
 /** SeekRequest is POST /api/play/{id}/seek. */
@@ -2646,6 +2657,11 @@ data class Beside(
     @EncodeDefault val rows: List<Row> = emptyList(),
     /** why nothing more can stand beside, in words */
     val full: String = "",
+    /**
+     * Free says that nobody has the line and no picture of this screen brings anything in: any channel
+     * can stand beside too, and it is what comes in then.
+     */
+    val free: Boolean = false,
 )
 
 /** PrivateRequest is PUT /api/private: watching privately on this screen, until it is turned off. */

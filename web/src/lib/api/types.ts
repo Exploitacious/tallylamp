@@ -1453,6 +1453,12 @@ export interface PlayRequest {
    */
   beside?: string;
   /**
+   * Front says that of several pictures this is the one the screen is on, whatever it stands beside or
+   * takes the place of: it gets the line, and the sheets about it, as a picture that is alone does, and the
+   * others stand beside it from then on. Without it, what takes the place of a second picture is one.
+   */
+  front?: boolean;
+  /**
    * Private: nothing of it is written down, and others do not read what it is (docs/LINE.md,
    * "Watching privately"). A kid can't. A screen may also be private until that is turned off
    * (PUT /api/private).
@@ -1645,6 +1651,11 @@ export interface Beat {
    * It is remembered for the show, or for the film or channel.
    */
   chose?: TracksChoice;
+  /**
+   * Front says that of several pictures this is the one the screen is on, because somebody has made the
+   * small one the large one: from now on the others stand beside it (PlayRequest.Front).
+   */
+  front?: boolean;
 }
 /**
  * SeekRequest is POST /api/play/{id}/seek.
@@ -2151,6 +2162,11 @@ export interface Health {
 export interface Beside {
   rows: Row[];
   full?: string; // why nothing more can stand beside, in words
+  /**
+   * Free says that nobody has the line and no picture of this screen brings anything in: any channel
+   * can stand beside too, and it is what comes in then.
+   */
+  free?: boolean;
 }
 /**
  * PrivateRequest is PUT /api/private: watching privately on this screen, until it is turned off.

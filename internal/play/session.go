@@ -61,6 +61,9 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 		s.touchAt = now
 	}
 	s.there = s.there || b.Touch || b.Act != ""
+	if b.Front && s.guest {
+		p.fronts(s)
+	}
 	s.gave = s.gave && b.Act == ""
 	settled := s.state != b.State || b.Act != "" // pausing, resuming, going somewhere and ending are worth keeping at once
 	s.state = b.State

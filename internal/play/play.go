@@ -229,7 +229,8 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	if req.External {
 		req.Beside = "" // the box hands over to the other app
 	}
-	if req.Beside != "" {
+	second := req.Beside != "" && !req.Front
+	if second {
 		switch req.Choice {
 		case "switch", "start-now", "ask", "after", "notify", "stop-recording":
 			req.Choice = "" // nothing is taken for a second picture, and nobody is asked for one
@@ -247,7 +248,7 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 		return nil, nil, err
 	}
 	p.upTo(who, it)
-	if req.Beside != "" && !p.inHouseOnly(who.Screen, it) {
+	if second && !p.inHouseOnly(who.Screen, it) {
 		return nil, nil, errNeedsLine
 	}
 	if err := p.opened(ctx, who, it, req, now); err != nil {
@@ -256,7 +257,7 @@ func (p *Player) Play(ctx context.Context, who model.Viewer, away bool, req api.
 	p.mu.Lock()
 	p.views[who.Screen] = View{Caps: req.Caps}
 	p.mu.Unlock()
-	if req.Beside == "" {
+	if !second {
 		p.dropWait(who.Screen) // they are doing something else now
 	}
 	take := false
@@ -462,7 +463,7 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 		got: make(chan struct{}), opened: make(chan struct{}), pressed: it.pressed, there: !it.pressed.IsZero(),
 		seenAt: now, touchAt: now, beatAt: now, state: "opening", still: still,
 		run:   watching{live: it.way == wayLive || it.way == wayReel || it.way == wayCatchup, dur: it.dur, pos: it.at},
-		guest: req.Beside != "", private: who.Private, external: req.External,
+		guest: req.Beside != "" && !req.Front, private: who.Private, external: req.External,
 	}
 	s.begins(it)
 	if !s.private {
@@ -473,7 +474,7 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	p.mu.Lock()
 	stays := p.stays(s, req.Beside, req.Replace)
 	// What takes the small picture's place is the small one, whether or not it says what it stands beside.
-	if o := p.sessions[req.Replace]; o != nil && o.who.Screen == who.Screen && o.guest && len(stays) > 0 {
+	if o := p.sessions[req.Replace]; !req.Front && o != nil && o.who.Screen == who.Screen && o.guest && len(stays) > 0 {
 		s.guest = true
 	}
 	s.corner = s.guest
@@ -491,7 +492,7 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	if s.after != "" {
 		room++ // the next stretch stands beside the one it takes the place of, until that one is dropped
 	}
-	if s.guest && len(stays) >= room {
+	if (s.guest || req.Front) && len(stays) >= room {
 		p.mu.Unlock()
 		s.cancel()
 		return nil, nil, errFull
@@ -543,6 +544,9 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 		err = ctx.Err()
 	}
 	s.replied = trouble == nil && err == nil
+	if s.replied && req.Front {
+		p.fronts(s)
+	}
 	for _, o := range goes {
 		if !s.replied && o.leaving == s { // and not a newer one by now
 			o.leaving = nil

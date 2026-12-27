@@ -67,6 +67,15 @@ func (p *Player) stays(s *session, beside, replace string) []*session {
 	return out
 }
 
+// fronts needs p.mu. It makes a session the one its screen is on, and the others there second pictures: that is what
+// decides who gets the line, who is converted for, and which channel the screen comes up with.
+func (p *Player) fronts(s *session) {
+	s.guest, s.corner = false, false
+	for _, o := range p.pictures(s.who.Screen, s) {
+		o.guest, o.corner = true, true
+	}
+}
+
 // follows needs p.mu. It is the picture of this screen whose next or previous stretch a new one is: it was
 // named as what the new one stands beside, and offered that very target (stretch.go).
 func (p *Player) follows(s *session, beside string, t api.Target) *session {
@@ -298,6 +307,7 @@ func (p *Player) Beside(ctx context.Context, who model.Viewer, id string) (api.B
 		}
 	}
 	add("on", "On now in the house", "wide", cards)
+	out.Free = !brings && p.quiet()
 
 	// The hours of channels that are on the disk.
 	cards = nil

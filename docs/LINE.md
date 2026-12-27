@@ -128,6 +128,8 @@ screen that comes first either. What it can show is what is in the house: a reco
 | A fifth picture | Not opened | "Four pictures are on this screen already." |
 | A second picture whose picture would have to be converted while another is | Not opened: it could make the first one stutter. When the first one turns out to need converting, also after it has answered, the second one stops instead | "This server can't convert two pictures at once, so pick one that plays as it is." |
 | The first picture changes channel while a second one shows the same channel | The second one stays, with what is on the disk | "*ESPN* isn't coming in any more. This picture plays what is here." |
+| The small picture is made the large one (`front`) | From then on it is the first one, which gets the line like any press, and what was large is a second picture | none |
+| It then changes to a channel while the small one had the line | The channel comes in for it; the small one plays what is on the disk | "*ESPN* isn't coming in any more. This picture plays what is here." |
 | The first picture ends while a second one shows the same channel | It goes on coming in for the second one, which now counts as the one that brings it in | none |
 | Another screen takes the line | The pictures that needed it end, with the words that screen would read; recordings and films go on | as for any screen |
 | A second picture of a film whose rest has yet to come in | Refused while another picture of the screen brings something in or somebody else has the line: only what is all here stands beside | the sentence for needing the line |
