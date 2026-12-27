@@ -68,7 +68,7 @@ class ThumbTest {
         Hands.sees("Watching privately")
         Thread.sleep(400)
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("saved to history again")
+        Hands.sees("Private watching is off") // also where what plays stays private
         Thread.sleep(600)
         Hands.shot("thumb-b-turned-off")
         val says = Hands.focused.trim()
