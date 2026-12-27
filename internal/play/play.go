@@ -181,6 +181,7 @@ type session struct {
 	took    string         // the other app the try under way took the line from
 	said    int            // how far the words of this step are
 	lostTo  *model.LineUse // the TV that got the line: another app, or a screen here that comes first
+	dropped bool           // the provider stopped sending what it shows
 }
 
 // playing needs Player.mu. It is the source the session settled on.

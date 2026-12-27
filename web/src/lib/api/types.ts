@@ -1161,6 +1161,12 @@ export interface LiveInfo {
   programs: model.Program[];
   catchup?: number /* int */;
   /**
+   * Now is set while something comes from the provider's archive that is still on. Edge is then how far the archive has
+   * been brought in, which is always a minute or two behind, and this is the present: how late somebody is counts from
+   * here. The newest picture is not in this session. For that, play the channel without a start.
+   */
+  now?: number /* int64 */;
+  /**
    * Comes replaces the fields of the same names in the Session: what comes in is known once it does,
    * and a channel changes under way, as from a program in 5.1 to commercials in stereo.
    */
@@ -1393,6 +1399,11 @@ export interface Stage {
   ms: number /* int64 */; // since the request
   say: string;
   /**
+   * At is the moment an archive is wound on to, unix seconds. Say has it by the clock of the house; a screen that writes
+   * its times itself says it as it says all others.
+   */
+  at?: number /* int64 */;
+  /**
    * Usual is how long the provider usually takes to send the first bytes here, in
    * milliseconds; left out while nothing is known.
    */
@@ -1412,6 +1423,11 @@ export interface Stopped {
   title: string; // "Kitchen iPad switched to CNN"
   saved: boolean; // the place was kept
   resume?: Card;
+  /**
+   * Lost: nobody did that. The provider stopped sending it, and a screen may look by itself whether it is back
+   * (PlayRequest.again), as long as somebody is there and the line is free.
+   */
+  lost?: boolean;
   /**
    * Options are what can be done about it, when that is more than resuming: another app, or a screen
    * that always comes first, took the line. Each has its target; its ID is sent as PlayRequest.Choice.

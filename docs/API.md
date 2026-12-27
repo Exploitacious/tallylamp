@@ -135,6 +135,9 @@ Playing, in detail:
   (the playlist is then complete, and the player gets an ordinary `ended`), and its `next` is the program that followed. Seeking to a moment that is in the playlist is
   the player's own business; for one that is not here yet, POST `seek`, which answers with a new session.
 - `LiveInfo.ends` is set while something from the past is replayed: where it is over. A moment between `edge` and `ends` is still coming in; wait for it, or POST `seek`.
+- `LiveInfo.now` is set while a program that is still on is played from the provider's archive ("Start over" on a channel somebody has just come to). `edge` is then how far the archive has been brought in, never the present: that is `now`,
+  and how far behind somebody is counts from it. The archive has a moment a minute or two after it was on air, so the newest picture is not in this session. To be live, play the channel without a `start`. Whoever comes to the end of what
+  the archive has, less than some three minutes behind, does the same.
 - `Beat.chose` says once which sound or subtitle language somebody picked. It comes back as `Session.choice` for every episode of that show, or for that
   film or channel.
 - "Still watching?" is asked when nobody has touched the player for `Prefs.stillHours` (1 to 8, 0 never; 4 unless somebody chose), or for

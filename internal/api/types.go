@@ -1031,6 +1031,10 @@ type LiveInfo struct {
 	Ends     int64           `json:"ends,omitempty"`
 	Programs []model.Program `json:"programs"`
 	Catchup  int             `json:"catchup,omitempty"`
+	// Now is set while something comes from the provider's archive that is still on. Edge is then how far the archive has
+	// been brought in, which is always a minute or two behind, and this is the present: how late somebody is counts from
+	// here. The newest picture is not in this session. For that, play the channel without a start.
+	Now int64 `json:"now,omitempty"`
 	// Comes replaces the fields of the same names in the Session: what comes in is known once it does,
 	// and a channel changes under way, as from a program in 5.1 to commercials in stereo.
 	Comes *Comes `json:"comes,omitempty"`
@@ -1243,6 +1247,9 @@ type Stage struct {
 	Stage   string `json:"stage"`
 	Ms      int64  `json:"ms"` // since the request
 	Say     string `json:"say"`
+	// At is the moment an archive is wound on to, unix seconds. Say has it by the clock of the house; a screen that writes
+	// its times itself says it as it says all others.
+	At int64 `json:"at,omitempty"`
 	// Usual is how long the provider usually takes to send the first bytes here, in
 	// milliseconds; left out while nothing is known.
 	Usual int64 `json:"usual,omitempty"`
@@ -1261,6 +1268,9 @@ type Stopped struct {
 	Title   string `json:"title"` // "Kitchen iPad switched to CNN"
 	Saved   bool   `json:"saved"` // the place was kept
 	Resume  *Card  `json:"resume,omitempty"`
+	// Lost: nobody did that. The provider stopped sending it, and a screen may look by itself whether it is back
+	// (PlayRequest.again), as long as somebody is there and the line is free.
+	Lost bool `json:"lost,omitempty"`
 	// Options are what can be done about it, when that is more than resuming: another app, or a screen
 	// that always comes first, took the line. Each has its target; its ID is sent as PlayRequest.Choice.
 	Options []ConflictOption `json:"options,omitempty"`

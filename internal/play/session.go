@@ -234,7 +234,7 @@ func (p *Player) finish(s *session, why string) {
 	if w.live && w.beaten {
 		card.Play.Start = int64(w.pos)
 	}
-	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: true, Resume: &card}
+	out := api.Stopped{Session: s.id, Title: strings.TrimSuffix(strings.TrimSuffix(why, sayPlaceHeld), ". "), Saved: true, Resume: &card, Lost: s.dropped}
 	if s.lostTo != nil {
 		out.Options = p.afterTheTV(s.who, *s.lostTo, card.Play)
 	}
@@ -492,7 +492,8 @@ func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on 
 	if s.goneAt.IsZero() {
 		s.goneAt = now
 	}
-	return "The provider stopped sending " + s.item.title + ". " + sayPlaceHeld, now.Sub(s.goneAt) >= goneFor
+	s.dropped = now.Sub(s.goneAt) >= goneFor
+	return "The provider stopped sending " + s.item.title + ". " + sayPlaceHeld, s.dropped
 }
 
 // askStill asks a screen where nothing has moved for a long time, and stops it

@@ -612,8 +612,11 @@ func (p *Player) liveInfo(r model.LiveReader, channel string, days int, it *item
 		}
 	}
 	l := &api.LiveInfo{WindowStart: start.Unix(), Edge: edge.Unix(), Catchup: days}
-	if (it.way == wayCatchup || it.way == wayReel) && !it.to.IsZero() && it.to.Before(now) {
+	switch past := it.way == wayCatchup || it.way == wayReel; {
+	case past && !it.to.IsZero() && it.to.Before(now):
 		l.Ends = max(l.Edge, it.to.Unix())
+	case past:
+		l.Now = now.Unix()
 	}
 	l.Programs = p.d.Catalog.Programs(channel, start, edge.Add(3*time.Hour))
 	l.Comes = comes(r, it.caps)
@@ -714,7 +717,10 @@ var words = map[string]int{sayChanging: 1, slowProvider: 2, sayWaking: 2, saySti
 
 // stageTo reports a step once; the words of a step may change while it lasts. Trying
 // something else begins the step again.
-func (p *Player) stageTo(s *session, stage, say string) {
+func (p *Player) stageTo(s *session, stage, say string) { p.stageAt(s, stage, say, time.Time{}) }
+
+// stageAt is stageTo with the moment the words are about.
+func (p *Player) stageAt(s *session, stage, say string, at time.Time) {
 	n := stages[stage]
 	other := say == sayOtherSource || say == sayBackup || say == sayOnceMore
 	p.mu.Lock()
@@ -725,9 +731,11 @@ func (p *Player) stageTo(s *session, stage, say string) {
 	s.stage, s.said = n, words[say]
 	usual := p.paces[s.item.way.pace()]
 	p.mu.Unlock()
-	p.send(s.who.Screen, "stage", api.Stage{
-		Session: s.id, Stage: stage, Ms: time.Since(s.began).Milliseconds(), Say: say, Usual: int64(usual.Usual * 1000),
-	})
+	out := api.Stage{Session: s.id, Stage: stage, Ms: time.Since(s.began).Milliseconds(), Say: say, Usual: int64(usual.Usual * 1000)}
+	if !at.IsZero() {
+		out.At = at.Unix()
+	}
+	p.send(s.who.Screen, "stage", out)
 }
 
 // stagesFromLine passes on how far the opening has come at the provider's end.
@@ -763,7 +771,7 @@ func (p *Player) stagesFromLine(st model.LineStatus) {
 		case model.StepBytes:
 			p.stageTo(s, "opening", waiting[s]) // in case it went by too fast to see
 			if at, ok := going[s]; ok {         // the archive begins on a minute, and winds on to the moment
-				p.stageTo(s, "bytes", sayWinding(Clock(at.In(p.o.Zone()), p.clock24(s.who))))
+				p.stageAt(s, "bytes", sayWinding(Clock(at.In(p.o.Zone()), p.clock24(s.who))), at)
 				continue
 			}
 			p.stageTo(s, "bytes", sayFirstBytes)

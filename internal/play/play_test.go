@@ -282,6 +282,23 @@ func TestAMomentThatHasPassed(t *testing.T) {
 		if o.Kind != "catchup" || o.Duration != 3600 {
 			t.Errorf("%+v", o)
 		}
+		if o.Live.Ends == 0 || o.Live.Now != 0 {
+			t.Errorf("something that is over has an end: %+v", o.Live)
+		}
+		// From the archive as well, and still on: what has come in of it is not the present.
+		o = h.play(sam, abc, from(time.Now().Add(-20*time.Minute).Unix()))
+		if o.Kind != "catchup" || o.Live.Ends != 0 || o.Live.Now != time.Now().Unix() {
+			t.Errorf("a program that is still on: %+v", o.Live)
+		}
+		time.Sleep(5 * time.Second)
+		if l := h.beat(sam, o, api.Beat{Pos: float64(time.Now().Add(-20 * time.Minute).Unix()), State: "playing"}).Live; l.Now != time.Now().Unix() {
+			t.Errorf("a beat says what time it is by now: %+v", l)
+		}
+		h.p.Stop(sam, o.ID)
+		// What is on now is live, and says nothing of it.
+		if o = h.play(sam, abc); o.Live.Now != 0 {
+			t.Errorf("%+v", o.Live)
+		}
 		// Nowhere.
 		for _, key := range []string{cnn, abc} {
 			if _, _, err := h.press(sam, key, from(time.Now().Add(-100*time.Hour).Unix())); err != errNotHere {
