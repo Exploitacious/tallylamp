@@ -1,0 +1,215 @@
+/**
+ * Controls that did not do what they looked like doing. A refused request is made up here with a sentence of its own, so that the
+ * test goes by that sentence and by the structure of the page, not by the app's words.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { news } from '../lib/catalog.ts';
+import { waitForPicture } from '../lib/picture.ts';
+import { expect, test } from '../lib/test.ts';
+import type { App } from '../lib/app.ts';
+
+const NO = 'The test refused this one.';
+
+/** From here on the server says no to this, and why. */
+async function refuse(page: Page, method: string, url: string) {
+  await page.route(url, (route) =>
+    route.request().method() === method
+      ? route.fulfill({ status: 500, json: { error: { code: 'test', message: NO } } })
+      : route.fallback(),
+  );
+}
+const said = (page: Page) => page.getByText(NO).first();
+/**
+ * A sheet that closed over the refusal is gone a quarter of a second later, and until then everything in it still reads as
+ * before: looked at any sooner, this would pass whether it stayed or not.
+ */
+async function stillOpen(page: Page, field: Locator, value: string) {
+  await expect(said(page)).toBeVisible();
+  await page.waitForTimeout(1_500);
+  await expect(field).toHaveValue(value);
+}
+/** What stands at the bottom of the screen: the sentences after something was done. */
+const notices = (page: Page) => page.locator('[role=status][popover]');
+/** The rows of the menu that is open, in the order they stand. */
+const rows = (page: Page) => page.locator('dialog.menu [role^=menuitem]');
+const channel = async (app: App) =>
+  (await app.api<{ channels: { key: string }[] }>('GET', 'guide?scope=mine&limit=1')).channels[0]!.key;
+
+test('the list of keys names the skips with the seconds somebody chose', async ({ app }) => {
+  const prefs = await app.api<object>('GET', 'prefs');
+  await app.api('PUT', 'prefs', { ...prefs, skipBack: 25, skipAhead: 45 });
+  await app.page.goto(`${app.url}/settings/about`);
+  const keys = app.page.locator('[data-setting="keys"]');
+  await expect(keys).toContainText(/\b25\b/);
+  await expect(keys).toContainText(/\b45\b/);
+});
+
+test('a subtitle size from elsewhere is shown as the nearest step and is not changed by looking', async ({ app }) => {
+  const prefs = await app.api<object>('GET', 'prefs');
+  await app.api('PUT', 'prefs', { ...prefs, subtitleSize: 150 });
+  await app.page.goto(`${app.url}/settings/you`);
+  const size = app.page.locator('[data-setting="subtitle-size"]');
+  await expect(size.locator('output')).toContainText('130');
+  await app.page.waitForTimeout(1_000); // a change of preference is sent a moment after it was made
+  expect((await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(150);
+  // Pressing goes one step from what is shown.
+  await size.locator('button').first().click();
+  await expect(size.locator('output')).toContainText('100');
+  await expect.poll(async () => (await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(100);
+});
+
+test('who else is watching is a list, not something to press', async ({ app, otherScreen }) => {
+  await app.watch(news.name);
+  const sofa = await otherScreen('Sofa');
+  await sofa.enter(news.name);
+  await waitForPicture(sofa.page);
+  await app.wake();
+  const who = app.page.locator('.who button');
+  await expect(who).toBeVisible({ timeout: 20_000 });
+  await who.click();
+  await expect(rows(app.page)).toHaveCount(1);
+  await expect(app.page.locator('dialog.menu button')).toHaveCount(0);
+  // Forced: it says of itself that it is not to be pressed, and a finger does not ask.
+  await rows(app.page).first().click({ force: true });
+  await expect(rows(app.page)).toHaveCount(1); // nothing to do, so nothing is done
+});
+
+test("a screen's new name that was refused stays typed", async ({ app }) => {
+  const { page } = app;
+  await page.goto(`${app.url}/settings/screens`);
+  await refuse(page, 'PUT', '**/api/screens/*');
+  const screens = page.locator('[data-setting="screens"]');
+  await screens.locator('li button').first().click();
+  // Rename stands before signing out.
+  await page.locator('dialog.menu [role=menuitem]').first().click();
+  await screens.locator('input').fill('Study');
+  await screens.locator('input').press('Enter');
+  await stillOpen(page, screens.locator('input'), 'Study');
+});
+
+/** A list called Evenings, which the server will not rename. */
+async function stubborn(app: App) {
+  const key = await channel(app);
+  const list = await app.api<{ id: string }>('POST', 'lists', { name: 'Evenings', keys: [key] });
+  await refuse(app.page, 'PUT', '**/api/lists/*');
+  return list.id;
+}
+async function rename(page: Page, to: string) {
+  // Changing the name stands first in a list's menu.
+  await page.locator('dialog.menu [role=menuitem]').first().click();
+  const field = page.locator('dialog[open] input');
+  await expect(field).toHaveValue('Evenings');
+  await field.fill(to);
+  await field.press('Enter');
+  await stillOpen(page, field, to);
+}
+
+test("a list's new name that was refused in the guide stays typed", async ({ app }) => {
+  const id = await stubborn(app);
+  await app.page.goto(`${app.url}/guide`);
+  await app.page.locator(`[data-fk="scope:${id}"]`).click({ button: 'right' });
+  await rename(app.page, 'Mornings');
+});
+
+test("a list's new name that was refused in the library stays typed", async ({ app }) => {
+  const id = await stubborn(app);
+  await app.page.goto(`${app.url}/library/favorites?list=${encodeURIComponent(id)}`);
+  await app.page.getByRole('button', { name: /Evenings/ }).click();
+  await rename(app.page, 'Nights');
+});
+
+test('a screen that could not be signed out is not called signed out', async ({ app, otherScreen }) => {
+  await otherScreen('Sofa');
+  const { page } = app;
+  await page.goto(`${app.url}/settings/screens`);
+  await refuse(page, 'DELETE', '**/api/screens/*');
+  const row = page.locator('[data-setting="screens"] li').filter({ hasText: 'Sofa' });
+  await row.locator('button').click();
+  await page.locator('dialog.menu [role=menuitem]').nth(1).click();
+  await row.locator('button').first().click(); // yes
+  await expect(said(page)).toBeVisible();
+  // Read once: a sentence that was said goes away by itself, so one that is waited out would pass.
+  expect(await notices(page).textContent()).not.toContain('Sofa');
+  await expect(row).toBeVisible();
+});
+
+test('locking again that did not happen is said', async ({ app }) => {
+  const { page } = app;
+  const boot = await app.api<{ profile: { id: string; name: string }; screen: { id: string } }>('GET', 'boot');
+  await app.api('PUT', `profiles/${boot.profile.id}`, {
+    name: boot.profile.name,
+    kind: 'adult',
+    color: 'news',
+    pin: '2468',
+  });
+  await app.api('PUT', `screens/${boot.screen.id}/locks`, { settings: true, minutes: 10, start: false });
+  await app.api('POST', 'unlock', { pin: '2468', what: 'settings' });
+  await page.goto(`${app.url}/settings/screen`);
+  await refuse(page, 'DELETE', '**/api/unlock');
+  await page.locator('section:has([data-setting="pin-settings"]) > button').click();
+  await expect(said(page)).toBeVisible();
+});
+
+test('a recording by time that was refused keeps its form', async ({ app }) => {
+  const { page } = app;
+  await page.goto(`${app.url}/channel/${encodeURIComponent(await channel(app))}`);
+  await refuse(page, 'POST', '**/api/recordings');
+  await page.locator('main header button').last().click();
+  // By time stands last before hiding the channel.
+  await page.locator('dialog.menu [role=menuitem]').nth(-2).click();
+  const name = page.locator('#by-time input:not([type=time])');
+  await name.fill('Harbor News');
+  await name.press('Enter');
+  await stillOpen(page, name, 'Harbor News');
+});
+
+test('two movies that could not be made one stay where they were', async ({ app, panel }) => {
+  const { page } = app;
+  const films = (await app.api<{ cards: { key: string; title: string }[] }>('GET', 'browse/films?limit=2')).cards;
+  expect((await panel.movies()).length).toBeGreaterThan(1);
+  const at = `${app.url}/title/${encodeURIComponent(films[0]!.key)}`;
+  await page.goto(at);
+  await refuse(page, 'POST', '**/api/titles/regroup');
+  await page.locator('main .copy').click();
+  await page.locator('dialog[open] footer button, dialog[open] .actions button').last().click();
+  await page.locator('dialog[open] input').fill(films[1]!.title);
+  await page.locator('dialog[open] .other').first().click();
+  await stillOpen(page, page.locator('dialog[open] input'), films[1]!.title);
+  await expect(page).toHaveURL(at);
+});
+
+test('a program that could not be taken off the watchlist stays on it', async ({ app }) => {
+  const { page } = app;
+  const guide = await app.api<{ channels: { key: string }[]; rows: { s: number }[][] }>(
+    'GET',
+    'guide?scope=mine&limit=1&hours=12',
+  );
+  const next = guide.rows[0]!.find((p) => p.s > Date.now() / 1000 + 600)!;
+  await app.api('PUT', `watchlist/${encodeURIComponent(guide.channels[0]!.key)}@${next.s}`);
+  // One that is not to be had anymore is taken off without a way back.
+  await page.route('**/api/library', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { programs?: { state: string }[] };
+    for (const p of body.programs ?? []) p.state = 'gone';
+    await route.fulfill({ response: res, json: body });
+  });
+  await refuse(page, 'DELETE', '**/api/watchlist/*');
+  await page.goto(`${app.url}/library/watchlist`);
+  const row = page.locator('section[aria-labelledby="w-programs"] button');
+  await row.last().click();
+  await expect(said(page)).toBeVisible();
+  await expect(row.first()).toBeVisible();
+});
+
+test('a page of settings that did not load says why', async ({ app }) => {
+  const { page } = app;
+  for (const [section, path] of [
+    ['programs', 'tokens'],
+    ['online', 'services'],
+    ['trakt', 'trakt'],
+  ] as const) {
+    await refuse(page, 'GET', `**/api/${path}`);
+    await page.goto(`${app.url}/settings/${section}`);
+    await expect(said(page), section).toBeVisible();
+  }
+});
