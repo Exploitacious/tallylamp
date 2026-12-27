@@ -416,7 +416,8 @@
         Open
       </Button>
     {:else}
-      <Button kind="primary" icon="record" type="submit" form="series" disabled={!rule || !!wrong} {busy}>
+      <!-- No drawing beside the words: with it a phone cuts "Schedule recording". -->
+      <Button kind="primary" type="submit" form="series" disabled={!rule || !!wrong} {busy}>
         {editing ? 'Save' : clocked ? 'Schedule recording' : 'Record series'}
       </Button>
     {/if}
