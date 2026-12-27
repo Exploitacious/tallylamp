@@ -248,6 +248,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     private fun emptied(): String? {
         val store = grid.listings as? GuideStore ?: return null
         if (store.total > 0) return null
+        // A house that was set up a minute ago, or whose provider sent nothing: then no list is to blame.
+        if (hub.boot.value?.catalog?.channels == 0) return "There are no channels yet. They come with the provider's lists."
         store.problem?.let { return (it as? NoGuide)?.why?.say ?: "The guide isn't answering. It is asked again." }
         return if (!store.ready) null else when {
             group.id == "fav" -> "Hold OK on a channel and add it to your favorites to find it here."
