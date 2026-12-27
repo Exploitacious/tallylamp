@@ -23,7 +23,8 @@ export interface MenuItem {
   hint?: string;
   /** How many there are of it, at the right. */
   count?: number | undefined;
-  run: () => void;
+  /** Left out: the row only says something, such as who else is watching. It is not drawn as something to press. */
+  run?: (() => void) | undefined;
 }
 /** `null` draws a line between groups. */
 export type MenuItems = (MenuItem | null | false | undefined)[];
@@ -94,7 +95,7 @@ class MenuStore {
     });
   }
   choose(item: MenuItem): void {
-    if (item.disabled) return;
+    if (item.disabled || !item.run) return;
     this.close();
     item.run();
   }

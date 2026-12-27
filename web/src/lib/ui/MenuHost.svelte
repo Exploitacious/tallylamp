@@ -30,10 +30,12 @@
       };
     }
     void tick().then(() => {
-      if (look.touch && !look.tv) return el.querySelector<HTMLElement>('[role=menu]')?.focus();
-      (
-        el.querySelector<HTMLElement>('[aria-checked=true]') ?? el.querySelector<HTMLElement>('[role^=menuitem]')
-      )?.focus();
+      const to =
+        el.querySelector<HTMLElement>('[aria-checked=true]') ??
+        el.querySelector<HTMLElement>('button[role^=menuitem], [data-item]');
+      // With a finger, or with nothing to press, the menu itself has the focus, so that its keys still arrive.
+      if ((look.touch && !look.tv) || !to) el.querySelector<HTMLElement>('[role=menu]')?.focus();
+      else to.focus();
     });
   });
 
@@ -58,6 +60,21 @@
   const role = (i: MenuItem) => (i.checked === undefined ? 'menuitem' : 'menuitemradio');
 </script>
 
+{#snippet inside(item: MenuItem)}
+  {#if ticks}
+    <span class="tick">
+      {#if item.checked}<Icon name="check" size={1.125} />{/if}
+    </span>
+  {:else if item.icon}
+    <Icon name={item.icon} size={1.25} />
+  {/if}
+  <span class="words">
+    <span>{item.label}</span>{#if item.note}<span class="t-small ink-2">{item.note}</span>{/if}
+  </span>
+  {#if item.hint && !sheet && !look.tv}<KeyHint keys={item.hint} />{/if}
+  {#if item.count !== undefined}<span class="t-small num ink-2">{count(item.count)}</span>{/if}
+{/snippet}
+
 {#if open}
   <dialog
     bind:this={box}
@@ -79,7 +96,7 @@
     <div class="in" role="menu" tabindex="-1" data-nav="list">
       {#if open.title && (sheet || look.tv)}<p class="title t-head cut">{open.title}</p>{/if}
       {#each open.items as item, i (i)}
-        {#if item}
+        {#if item?.run}
           <button
             type="button"
             class="item t-label"
@@ -89,19 +106,19 @@
             onclick={() => menu.choose(item)}
             onpointermove={(e) => e.pointerType === 'mouse' && e.currentTarget.focus({ preventScroll: true })}
           >
-            {#if ticks}
-              <span class="tick">
-                {#if item.checked}<Icon name="check" size={1.125} />{/if}
-              </span>
-            {:else if item.icon}
-              <Icon name={item.icon} size={1.25} />
-            {/if}
-            <span class="words">
-              <span>{item.label}</span>{#if item.note}<span class="t-small ink-2">{item.note}</span>{/if}
-            </span>
-            {#if item.hint && !sheet && !look.tv}<KeyHint keys={item.hint} />{/if}
-            {#if item.count !== undefined}<span class="t-small num ink-2">{count(item.count)}</span>{/if}
+            {@render inside(item)}
           </button>
+        {:else if item}
+          <!-- Nothing to press. A remote still has to stand on it, or a long list could not be read to its end. -->
+          <div
+            class="item t-label"
+            role="menuitem"
+            aria-disabled="true"
+            tabindex={look.tv ? -1 : undefined}
+            data-item={look.tv ? '' : undefined}
+          >
+            {@render inside(item)}
+          </div>
         {:else}
           <hr />
         {/if}
