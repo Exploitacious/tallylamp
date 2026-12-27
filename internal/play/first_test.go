@@ -398,7 +398,7 @@ func TestAFirstScreenThatWakesUp(t *testing.T) {
 	})
 	withTVs(t, func(h *home) { // the other app of the TV has not gone for one that woke up behind it
 		h.tvIsOn("live:espn1", espn, "ESPN")
-		expect(t, h.sheet(tv, cnn, unasked), "Living room TV is watching ESPN", "Your provider allows one stream at a time.",
+		expect(t, h.sheet(tv, cnn, unasked), "Living room TV is watching ESPN", "Your server streams one thing at a time.",
 			"join|Watch ESPN too", "switch|Switch to CNN|Stops the living room TV", "notify|Notify me when available")
 	})
 }
@@ -586,12 +586,12 @@ func TestAnAppElsewhereIsStoppedByOnePress(t *testing.T) {
 		h.tv.set(on)
 		h.line.Look(h.t.Context())
 		c := h.sheet(tv, cnn)
-		expect(t, c, "Guest room TV is watching ESPN", "Your provider allows one stream at a time.",
+		expect(t, c, "Guest room TV is watching ESPN", "Your server streams one thing at a time.",
 			"join|Watch ESPN too", "switch|Switch to CNN|Stops the guest room TV", "notify|Notify me when available")
 		if len(confirms(c)) != 0 {
 			t.Errorf("and a second one: %q", confirms(c))
 		}
-		expect(t, h.sheet(bed, cnn, choose("switch")), "Guest room TV is watching ESPN", "Your provider allows one stream at a time.",
+		expect(t, h.sheet(bed, cnn, choose("switch")), "Guest room TV is watching ESPN", "Your server streams one thing at a time.",
 			"join|Watch ESPN too", "notify|Notify me when available")
 		h.sheet(tv, cnn)
 		h.play(tv, cnn, choose("switch"))

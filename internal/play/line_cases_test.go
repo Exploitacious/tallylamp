@@ -113,9 +113,9 @@ func TestJoinsWhenTheTVComesOnUnseen(t *testing.T) {
 func TestAnotherAppHasIt(t *testing.T) {
 	inHome(t, func(h *home) {
 		h.tvIsOn("live:espn1", espn, "ESPN")
-		expect(t, h.sheet(sam, cnn), "Living room TV is watching ESPN", "Your provider allows one stream at a time.",
+		expect(t, h.sheet(sam, cnn), "Living room TV is watching ESPN", "Your server streams one thing at a time.",
 			"join|Watch ESPN too", "switch|Switch to CNN|Stops the living room TV", "notify|Notify me when available")
-		expect(t, h.sheet(mila, cnn), "Living room TV is watching ESPN", "Your provider allows one stream at a time.",
+		expect(t, h.sheet(mila, cnn), "Living room TV is watching ESPN", "Your server streams one thing at a time.",
 			"join|Watch ESPN too", "notify|Notify me when available")
 		if c := h.sheet(mila, cnn, choose("switch")); c.Title != "Living room TV is watching ESPN" {
 			t.Errorf("a kid took it: %+v", c)
@@ -145,13 +145,13 @@ func TestAShowOnTheTV(t *testing.T) {
 		h.tv.set(on)
 		h.line.Look(h.t.Context())
 		c := h.sheet(sam, cnn)
-		expect(t, c, "The Lamp S1 E2 is on the living room TV", "A child may be watching. Your provider allows one stream at a time.",
+		expect(t, c, "The Lamp S1 E2 is on the living room TV", "A child may be watching. Your server streams one thing at a time.",
 			"switch|Switch to CNN|Stops the children's show on the living room TV", "notify|Notify me when available")
 		if c.Holder.Card == nil || c.Holder.Card.Key != on.Key || c.Holder.Card.Sub != "S1 E2" || c.Holder.Say != "Living room TV: The Lamp S1 E2" {
 			t.Errorf("the lamp %+v, %+v", c.Holder, c.Holder.Card)
 		}
 		// Mila hears the same without being told about little ones.
-		expect(t, h.sheet(mila, cnn), "The Lamp S1 E2 is on the living room TV", "Your provider allows one stream at a time.", "notify|Notify me when available")
+		expect(t, h.sheet(mila, cnn), "The Lamp S1 E2 is on the living room TV", "Your server streams one thing at a time.", "notify|Notify me when available")
 		h.hide(on.Key)
 		if c := h.sheet(mila, cnn); c.Title != "Living room TV is watching something" || c.Holder.Card != nil {
 			t.Errorf("a kid heard what is on: %+v", c)

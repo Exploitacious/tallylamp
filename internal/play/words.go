@@ -22,7 +22,8 @@ import (
 // ---- somebody has it ----
 
 const (
-	sayOnlyOne     = "Your provider allows one stream at a time."
+	// Of the server, which uses one connection: a subscription may well allow more (Settings shows how many).
+	sayOnlyOne     = "Your server streams one thing at a time."
 	sayLittleOne   = "A child may be watching."
 	sayAsk         = "Ask to switch"
 	saySwitchNow   = "Switch now"
