@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- "In the house" reads again what the other screens play when it is opened and while it is open. A screen that had joined what was already on could stand there as "Nothing on", with no way to stop it.
 - "Lock again now" says so when it did not work. It said nothing, and what a PIN had opened stayed open.
 - "Record by time" stays open when the server does not take it, with the day, the times and the name as typed. It closed and threw them away.
 - A screen that agrees to give way to a recording now goes on with that channel. It could stop on the card that says its picture was taken, while the line stayed held for the new one.
