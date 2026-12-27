@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app a link that looks like a button passes its press and its attributes on: on a locked device Download backup now asks for the PIN, and after pairing a device Done has the focus.
 - On a phone, buttons under a sheet that do not fit beside each other take a second row, where each was squeezed until its words stood on three lines.
 - In the web app a long notice, such as a recording conflict, has its words across its width and Undo under them; on a phone they stood in a narrow column.
 - The web app's first script is within its size budget again: the subtitle size stepper no longer brings a helper into it.

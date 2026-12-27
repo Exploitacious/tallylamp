@@ -240,6 +240,20 @@ test('household settings ask for the PIN before they are shown', async ({ app })
     .click()
     .catch(() => undefined);
   await expect(add).toBeVisible();
-  await app.page.reload();
+  // Loaded again, once the closed pad has taken its step back in the history: a reload meanwhile is given up.
+  await app.visit('settings/people');
   await expect(add, 'the PIN holds for its time').toBeVisible();
+
+  // The backup is a link: closed again, it asks before anything is saved, where it saved the refusal as the file.
+  await app.api('DELETE', 'unlock');
+  await app.visit('settings/data');
+  const saved = app.page.waitForEvent('download');
+  await app.page.getByRole('main').getByRole('link', { name: 'Download backup' }).click();
+  await expect(pad).toBeVisible();
+  for (const d of '2468') await pad.getByRole('button', { name: d, exact: true }).click();
+  await pad
+    .getByRole('button', { name: /^(OK|Unlock)$/ })
+    .click()
+    .catch(() => undefined);
+  expect((await saved).suggestedFilename()).toMatch(/^tallylamp-\d{4}-\d{2}-\d{2}\.json$/);
 });
