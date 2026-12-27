@@ -58,6 +58,8 @@ class LocksOnTvTest {
         pin("Sam", "2468")
         rules()
         until("the TV knows") { e.hub.boot.value?.locks?.let { it.pin && !it.any && !it.settings && !it.start } == true }
+        Hands.onMain { e.hub.zapThrough("mine") } // and not through the group the last test has picked from
+        until("the list the arrows go through") { e.hub.lineup.value?.scope == "mine" }
     }
 
     private fun open() {
