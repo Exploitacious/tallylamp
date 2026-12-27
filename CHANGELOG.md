@@ -33,7 +33,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   Video quality and in the player, what a restore replaces, what OpenSubtitles receives, when the recording times apply to games, and whose limit of one stream it is ("Tallylamp plays one stream from your provider at a time.").
 - Two preferences saved at the same moment are both kept.
 - A menu no longer opens with a stray line above its first item, such as the one of a scheduled recording.
-- In TV mode favorite channels no longer lie over each other, the arrows reach "Select all" in Channels and the settings search from every section, and a press between the two lines of Home's title opens the title.
+- In TV mode favorite channels no longer lie over each other, the arrows reach "Select all" in Channels and the settings search from every section, and a press between the two lines of Home's title opens the title. The list of places in the Library keeps to its own column.
 - Episodes on the Saved on server wall say which they are, and can be filtered.
 - Subtitles stand above the player's controls, the title of a new channel and the next-episode card, measured as they are.
 - The live bar reads left to right: where the buffer begins, the time on the knob when you are behind, and live at the right end.

@@ -115,6 +115,10 @@
     gap: var(--s32);
     align-items: start;
   }
+  /* Read from across the room the names are larger beside the rem (tokens.css), and "Continue watching" keeps its line. */
+  .tv {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
   .rail {
     position: sticky;
     top: calc(var(--bar) + var(--s16));
