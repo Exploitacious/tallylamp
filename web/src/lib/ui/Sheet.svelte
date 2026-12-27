@@ -127,7 +127,7 @@
         onpointercancel={up}
       >
         {#if frame === 'phone'}<span class="grip"></span>{/if}
-        <h2 id="{uid}-t" class={['t-title', { vh: plain }]}>{title}</h2>
+        <h2 id="{uid}-t" class={['t-head', { vh: plain }]}>{title}</h2>
         {#if !plain && frame === 'desktop'}<IconButton
             icon="close"
             label="Close"
@@ -278,10 +278,6 @@
   }
   .desktop.over header {
     padding: var(--s16) var(--s16) var(--s8) var(--s24);
-  }
-  .desktop.over h2 {
-    font-size: var(--t-head);
-    line-height: calc(var(--control) - 0.5rem);
   }
 
   /* A phone on its side: at the edge, so the picture stays in sight. */

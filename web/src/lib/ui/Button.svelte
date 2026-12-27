@@ -85,6 +85,7 @@
     min-height: var(--control);
     padding: 0 var(--s16);
     border-radius: var(--round);
+    font-weight: var(--t-button-wt);
     white-space: nowrap;
     user-select: none;
     transition: transform var(--quick) var(--ease);
@@ -96,7 +97,7 @@
     padding-left: var(--s12);
   }
   .s {
-    min-height: calc(var(--control) - 0.5rem);
+    min-height: max(calc(var(--control) - 0.5rem), var(--hit));
     padding-inline: var(--s12);
     gap: 0.375rem;
   }
@@ -133,7 +134,6 @@
   .primary {
     background: var(--ink-1);
     color: var(--on-ink);
-    font-weight: 600;
   }
   .plain {
     background: var(--glass-2);
@@ -159,14 +159,23 @@
     opacity: 0.45;
     cursor: default;
   }
+  /*
+   * A main button that cannot be pressed yet steps back. Faded white is still the brightest thing on a dark page, so it
+   * takes the ground of a plain button and quiet ink instead.
+   */
+  .primary:disabled {
+    background: var(--glass-2);
+    color: var(--ink-3);
+    opacity: 1;
+  }
   @media (hover: hover) {
-    .primary:hover {
+    .primary:not(:disabled):hover {
       background: var(--ink-hover);
     }
-    .plain:not([aria-pressed='true']):hover {
+    .plain:not([aria-pressed='true'], :disabled):hover {
       background: var(--glass-3);
     }
-    .quiet:hover {
+    .quiet:not(:disabled):hover {
       background: var(--glass-2);
       color: var(--ink-1);
     }

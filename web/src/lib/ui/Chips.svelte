@@ -96,7 +96,7 @@
     align-items: center;
     flex: none;
     gap: 0.4375rem;
-    min-height: calc(var(--control) - 0.375rem);
+    min-height: max(calc(var(--control) - 0.375rem), var(--hit));
     padding: 0 0.75rem;
     border-radius: var(--round);
     background: var(--glass-2);

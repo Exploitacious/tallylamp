@@ -128,6 +128,8 @@
   /* what a page keeps at its lower edge: messages and the small picture stand on it */
   --foot: 0rem;
   --control: 2.5rem;
+  /* The least height of anything that is pressed. Nothing with a mouse, 44 px under a finger. */
+  --hit: 0rem;
   --row: 3rem;
   --focus: 2px;
   --focus-gap: 2px;
@@ -138,21 +140,54 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --lift: 1;
 
-  /* type: size, line, width, weight */
+  /*
+   * Type: the roles of docs/DESIGN.md "Type" and no others: size, line (-l), width (-w), weight (-wt). These are a
+   * computer's; a phone and TV mode are further down. A component takes a role's class (.t-label) and sets no size, width
+   * or weight of its own; lib/type.test.ts holds that. Nothing is under 13 px but the letters inside a logo or an avatar.
+   */
   --t-display: 2.5rem;
-  --t-display-l: 2.625rem;
-  --t-title: 1.625rem;
-  --t-title-l: 1.875rem;
-  --t-head: 1.125rem;
-  --t-head-l: 1.5rem;
+  --t-display-l: 2.8125rem;
+  --t-display-w: 112%;
+  --t-display-wt: 640;
+  --t-title: 1.6875rem;
+  --t-title-l: 2.0625rem;
+  --t-title-w: 108%;
+  --t-title-wt: 620;
+  --t-head: 1.1875rem;
+  --t-head-l: 1.5625rem;
+  --t-head-w: 103%;
+  --t-head-wt: 610;
+  --t-label: 0.9375rem;
+  --t-label-l: 1.3125rem;
+  --t-label-w: 100%;
+  --t-label-wt: 550;
+  /* A button is a label, a little heavier. */
+  --t-button-wt: 590;
+  --t-value: 0.9375rem;
+  --t-value-l: 1.3125rem;
+  --t-value-w: 100%;
+  --t-value-wt: 500;
   --t-body: 0.9375rem;
   --t-body-l: 1.375rem;
-  --t-label: 0.875rem;
-  --t-label-l: 1.125rem;
-  --t-cell: 0.84375rem;
-  --t-cell-l: 1.0625rem;
-  --t-small: 0.78125rem;
-  --t-small-l: 1rem;
+  --t-body-w: 100%;
+  --t-body-wt: 435;
+  --t-small: 0.875rem;
+  --t-small-l: 1.25rem;
+  --t-small-w: 100%;
+  --t-small-wt: 445;
+  --t-cell: 0.875rem;
+  --t-cell-l: 1.125rem;
+  --t-cell-w: 92%;
+  --t-cell-wt: 520;
+  /* large numbers: a channel being typed, a pairing code. Display's size, except across the room. */
+  --t-digits: var(--t-display);
+  --t-digits-l: var(--t-display-l);
+  --t-digits-w: var(--t-display-w);
+  --t-digits-wt: var(--t-display-wt);
+  --t-digits-s: var(--t-display);
+  --t-digits-s-l: var(--t-display-l);
+  --t-digits-s-w: var(--t-display-w);
+  --t-digits-s-wt: var(--t-display-wt);
 }
 
 [data-theme='light'] {
@@ -259,9 +294,22 @@
     --bar: 3.25rem;
     --tabs: calc(3.625rem + env(safe-area-inset-bottom, 0px));
     --t-display: 1.875rem;
-    --t-display-l: 2.125rem;
-    --t-title: 1.375rem;
-    --t-title-l: 1.625rem;
+    --t-display-l: 2.1875rem;
+    --t-display-w: 108%;
+    --t-title: 1.4375rem;
+    --t-title-l: 1.8125rem;
+    --t-title-w: 106%;
+    --t-head: 1.125rem;
+    --t-head-l: 1.5rem;
+    --t-head-w: 102%;
+    --t-label: 1rem;
+    --t-label-l: 1.375rem;
+    --t-value: 1rem;
+    --t-value-l: 1.375rem;
+    --t-body: 1rem;
+    --t-body-l: 1.4375rem;
+    --t-cell: 0.84375rem;
+    --t-cell-l: 1.0625rem;
   }
 }
 
@@ -271,9 +319,18 @@
   --row: 3.75rem;
 }
 
+/* A finger needs 44 px whatever spacing was chosen. */
+@media (pointer: coarse) {
+  :root:not([data-tv]) {
+    --control: 2.75rem;
+    --hit: 2.75rem;
+  }
+}
+
 /*
- * Across the room. Everything is sized in rem, so the type scale of 1.5 and the spacing move together, and a TV browser
- * that reports 1280 wide draws the same picture as one that reports 1920.
+ * Across the room. Everything is sized in rem and the rem is a share of the window, so a TV browser that reports 1280 wide
+ * draws the same picture as one that reports 1920. Spacing grows by half; text takes the TV app's own sizes, because it is
+ * read from the same sofa: 2 px for each of its points at 1920, which is a twelfth of a rem for each.
  */
 [data-tv] {
   font-size: calc(100vw / 80);
@@ -284,9 +341,33 @@
   --focus: 0.1875rem;
   --focus-gap: 0.1875rem;
   --lift: 1.04;
-  --t-small: 0.8334rem;
-  --t-small-l: 1.0834rem;
-  --t-cell: 0.84375rem;
+  --t-display: 2.6667rem;
+  --t-display-l: 3.0833rem;
+  --t-title: 2.0833rem;
+  --t-title-l: 2.5rem;
+  --t-head: 1.5rem;
+  --t-head-l: 1.9167rem;
+  --t-head-wt: 620;
+  --t-label: 1.3333rem;
+  --t-label-l: 1.75rem;
+  --t-label-wt: 560;
+  --t-value: 1.25rem;
+  --t-value-l: 1.6667rem;
+  --t-body: 1.25rem;
+  --t-body-l: 1.75rem;
+  --t-body-wt: 440;
+  --t-small: 1.1667rem;
+  --t-small-l: 1.5833rem;
+  --t-small-wt: 470;
+  --t-cell: 1.2083rem;
+  --t-cell-l: 1.5rem;
+  --t-cell-w: 90%;
+  --t-digits: 3.5rem;
+  --t-digits-l: 3.8333rem;
+  --t-digits-s: 2.6667rem;
+  --t-digits-s-l: 3rem;
+  --t-digits-s-w: 110%;
+  --t-digits-s-wt: 620;
   --tube: 1rem;
   --tube-s: 0.75rem;
   --tube-l: 1.5rem;

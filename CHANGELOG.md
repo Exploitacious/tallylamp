@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The web app's text has one set of sizes on a computer, a phone and in TV mode, where it now matches the TV app. Nothing is set under 13 px, small text is no longer narrowed, links inside sentences are underlined, a button that cannot be pressed yet steps back, settings stand in one kind of row with the control beside the name (below it on a phone), and everything pressed with a finger is at least 44 px high.
 - Settings, About names the skip keys with your own seconds, as the list of keys over the player already did.
 - Subtitle size has the same five steps (75 to 220 %) in Settings and in the player. A size set elsewhere shows as the nearest step and stays as it is until you press.
 - Who else is watching is shown as a list; its rows no longer look like something to press.

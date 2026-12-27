@@ -157,7 +157,7 @@
     display: flex;
     align-items: center;
     gap: var(--s12);
-    min-height: 2.25rem;
+    min-height: max(2.25rem, var(--hit));
     padding: 0.3125rem 0.625rem;
     border-radius: 6px;
     color: var(--ink-1);

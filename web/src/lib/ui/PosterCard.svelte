@@ -126,10 +126,6 @@
   .said ~ .spec {
     display: none;
   }
-  /* What is known to be in the file: a word, never a stamp on the picture. */
-  .spec {
-    font-weight: 560;
-  }
   .rate {
     display: inline-flex;
     align-items: center;

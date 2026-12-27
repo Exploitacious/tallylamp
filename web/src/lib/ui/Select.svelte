@@ -1,6 +1,7 @@
 <script lang="ts" generics="V extends string | number">
   import Icon from './Icon.svelte';
   import { menu } from './menu.svelte';
+  import Row from './Row.svelte';
 
   interface Option {
     value: V;
@@ -10,13 +11,15 @@
   interface Props {
     value: V;
     label: string;
+    /** What the choice changes, where the name does not say it all. */
+    note?: string | undefined;
     options: Option[];
     /** Say the label inside the button ("Sort: New") instead of above it. */
     inline?: boolean;
     disabled?: boolean;
     onchange?: (value: V) => void;
   }
-  let { value = $bindable(), label, options, inline = false, disabled = false, onchange }: Props = $props();
+  let { value = $bindable(), label, note, options, inline = false, disabled = false, onchange }: Props = $props();
   let button = $state<HTMLElement>();
   const uid = $props.id();
   const now = $derived(options.find((o) => o.value === value));
@@ -38,14 +41,14 @@
   }
 </script>
 
-<div class={['select', { inline }]}>
-  <span id="{uid}-l" class={['t-label', { vh: inline }]}>{label}</span>
+{#snippet choice()}
   <button
     bind:this={button}
     type="button"
-    class="t-label"
+    class="value t-value"
     aria-haspopup="menu"
     aria-labelledby="{uid}-l {uid}-v"
+    aria-describedby={note ? `${uid}-n` : undefined}
     {disabled}
     onclick={open}
     onkeydown={(e) => {
@@ -61,31 +64,40 @@
     </span>
     <Icon name="down" size={1} />
   </button>
-</div>
+{/snippet}
+
+{#if inline}
+  <div class="select inline">
+    <span id="{uid}-l" class="vh">{label}</span>
+    {@render choice()}
+  </div>
+{:else}
+  <Row {label} {note} {uid} control={15}>{@render choice()}</Row>
+{/if}
 
 <style>
-  .select {
+  .inline {
     display: grid;
-    gap: 0.375rem;
     min-width: 0;
   }
-  button {
+  .value {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--s8);
+    min-width: 0;
     min-height: var(--control);
     padding: 0 0.625rem 0 var(--s12);
     border-radius: var(--round);
     background: var(--glass-2);
   }
-  button:hover {
+  .value:hover {
     background: var(--glass-3);
   }
-  button > :global(svg) {
+  .value > :global(svg) {
     color: var(--ink-2);
   }
-  button:disabled {
+  .value:disabled {
     opacity: 0.45;
     cursor: default;
   }
