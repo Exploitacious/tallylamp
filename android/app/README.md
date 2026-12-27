@@ -19,7 +19,7 @@
 | `pictures` | the pictures beside the large one: small in a corner, or up to four on a page |
 | `outside` | other apps of the box that play |
 | `words` | the subtitles sheet, and `WordsDesk`: the subtitles the house keeps for what is on, also as they come and go meanwhile |
-| `services` | what the house has on the internet, for Settings, House: Trakt and OpenSubtitles |
+| `services` | what the house has on the internet, for Settings, Household: Trakt and OpenSubtitles |
 | `logs` | `Diary` (what the app notes about itself), `Ends` (how it ended the last time), `LogDesk` (what of that gets to the house, and when) |
 | `licenses` | what the app is made with, and `Reader` for any long text |
 | `watch`, `guide`, `home`, `titles`, `search`, `library`, `recordings`, `settings`, `people` | the pages, each in a package of its own |
@@ -182,7 +182,7 @@ What can be done about a recording, and in which words it is said, is `tv.keepin
 forms send is in `tallylamp.core.keep`, tested without a TV.
 
 A reminder is the house's; when it rings is the box's own alarm, set anew with every change (`reminders` on the event stream), at the start of the box and every half hour. `tallylamp.core.remind` decides which card is due and what
-happens when nobody answers. With "And then: the channel changes" it changes as the program begins, never minutes before, and never when somebody else would lose the picture.
+happens when nobody answers. With "When the program starts: Switch to the channel" it changes as the program begins, never minutes before, and never when somebody else would lose the picture.
 
 ## Locks and the PIN
 
@@ -203,7 +203,7 @@ which has the house count first, and `Ordering` carries one row (`Hand` in core:
 
 ## Settings
 
-The page draws `All` by its groups and `Kind`; `Panels.kt` adds what belongs to the house or the box. **A setting that nothing reads is not shown.** Those stand in `core/settings/Idle.kt`, and actions no page does yet in
+The page draws `All` by its groups and `Kind`; `Panels.kt` adds what belongs to the house or the box. Each line says in the help column what it does and whom it holds for (`Holds`); a setting that means nothing until another one is on stands only then (`NEEDS` in `Lines.kt`). **A setting that nothing reads is not shown.** Those stand in `core/settings/Idle.kt`, and actions no page does yet in
 `core/keys/Offers.kt`. `SettingsInUseTest` looks through the sources and says what to take out when somebody has built on: after a merge that is the first thing to run.
 
 No arrow changes anything on that page: Left always leads back to the groups. One of several, or a number, opens in the middle of the page beside the picture; a long row of numbers is a dial. A lock on the settings is the house's
