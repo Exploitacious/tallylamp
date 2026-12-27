@@ -88,7 +88,7 @@ internal class Changes(private val at: Where) {
             val by = d?.lockedBy.orEmpty()
             if (!on && d?.edit?.locked != true && by.isNotEmpty()) return@does at.sheet("locked-by") { LockedBySheet(at, c, by) }
             ask({ client.changeChannel(c.key, ChannelChange(locked = on)) }, { client.changeChannel(c.key, ChannelChange(locked = !on)) }) {
-                if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked by the ${by.first()} group." else "${c.name} is unlocked."
+                if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked by the ${by.first()} group." else "${c.name} is unlocked for everyone."
             }
         }
     }
@@ -100,7 +100,7 @@ internal class Changes(private val at: Where) {
     ) { if (name.isEmpty()) "${g.name} has its original name again." else "Renamed ${g.name} to $name." }
 
     fun lockGroup(id: String, name: String, on: Boolean) = needsPin(at.tv, !on) {
-        ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }) { if (on) "Locked $name and everything in it." else "Unlocked $name." }
+        ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }) { if (on) "Locked $name and everything in it." else "Unlocked $name for everyone." }
     }
 
     /** Everything in it by the same, whatever each was moved by before; Undo gives each its own back. */

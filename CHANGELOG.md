@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app the player for one channel or title is a choice of three (same as other videos, Tallylamp, another app) that says where it will open, also when everything else goes to another app.
+- In the TV app "Visible groups on this TV" turns the same thing off and on again; groups hidden for your profile stand apart, are restored there, and say so when the server refuses.
+- In the TV app taking a lock off says that it is for everyone before it is done, a child or group lock says what it asks of a shared TV, and a PIN of one's own is offered as one of two ways where another adult has one.
 - In the TV app a name, a number or a PIN that was typed stays in its form until your server has it: a refusal is said under it and it can be sent again. A read that fails (a channel, a group, its feeds, its guide, a channel or show search, an episode list, your own lists) says so with Try again, and is no longer shown as nothing found.
 - In the TV app no row of the bar, group of the guide or sheet is left with nothing to select: an empty row of recent channels is passed over, a row with every button left out has "Customize player controls", an empty group puts the ring on the groups, and a sheet that is loading, or could not, has Close (and Try again) under it.
 - In the TV app a Trakt switch, a genre or a hidden channel that the server refuses goes back by itself, and what was chosen meanwhile stays.

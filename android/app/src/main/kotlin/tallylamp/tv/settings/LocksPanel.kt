@@ -67,7 +67,7 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
                 }
             }
         })
-        add(Line.Does("lock/open", PIN_FOR, TIMES.firstOrNull { it.first == l.minutes }?.second ?: Say.many(l.minutes, "minute"), about = "Ask every time: a PIN opens the one channel. A time: it opens everything that is locked for that long.", holds = Holds.TV) {
+        add(Line.Does("lock/open", PIN_FOR, TIMES.firstOrNull { it.first == l.minutes }?.second ?: Say.many(l.minutes, "minute"), about = "Ask every time opens one channel. A time limit keeps locked channels open on this TV. Settings can still ask each time you enter.", holds = Holds.TV) {
             desk.inside("lock/open") {
                 val now by hub.boot.collectAsState()
                 Choose(PIN_FOR, TIMES.map { it.first }, { now?.locks?.minutes ?: 0 }, { m -> TIMES.first { it.first == m }.second }, desk, stays = false) { save(rules.copy(minutes = it)) }
@@ -104,6 +104,9 @@ private fun saveLocks(tv: Tv, hub: Hub, was: Locks, next: LockRules) {
 
 internal const val NEEDS_PIN = "Set a PIN first"
 
+/** Where another grown-up has a PIN already, a PIN of one's own is one of two ways. */
+internal const val PIN_OPTION = "Choose a PIN option"
+
 /** A lock is put on only by somebody who can open it again: without a PIN the way to one is the first step. [on]: it is there already, and taking it off needs none of that. */
 internal fun needsPin(tv: Tv, on: Boolean = false, then: () -> Unit) {
     val boot = tv.hub.value?.boot?.value
@@ -114,11 +117,12 @@ internal fun needsPin(tv: Tv, on: Boolean = false, then: () -> Unit) {
     val other = boot.profiles.firstOrNull { it.kind != "kid" && it.hasPin && it.id != me.id }
     tv.sheets.show("needs-pin") {
         QuestionSheet(
-            NEEDS_PIN, if (other == null) "Add a PIN to your profile first, so that you can open what you lock." else "You need your own PIN to open what you lock. So far only ${other.name}'s PIN would.",
+            if (other == null) NEEDS_PIN else PIN_OPTION,
+            if (other == null) "Add a PIN to your profile first, so that you can open what you lock." else "Set your own PIN or continue with ${other.name}'s PIN. You'll need an adult's PIN to open locked channels on a shared TV.",
             listOf(Answer("Set PIN", primary = true, icon = Icon.LOCK) {
                 tv.sheets.close("needs-pin")
                 newPin(tv, me, then)
-            }, if (other != null) Answer("Use ${other.name}'s PIN") { tv.sheets.close("needs-pin"); then() } else Answer("Cancel") { tv.sheets.close("needs-pin") }),
+            }, if (other != null) Answer("Continue with ${other.name}'s PIN") { tv.sheets.close("needs-pin"); then() } else Answer("Cancel") { tv.sheets.close("needs-pin") }),
         )
     }
 }
@@ -143,7 +147,7 @@ private fun LockedThings() {
         all = (groups as? Good)?.value?.groups.orEmpty().filter { it.locked }.map { Locked(it.id, it.name, if (it.gone) "Your provider no longer has this group" else Say.many(it.count, "channel"), true) } +
             (channels as? Good)?.value.orEmpty().filter { it.edit.locked }.map { Locked(it.card.key, it.card.title, if (it.gone) "Not in any list right now" else if (it.card.number > 0) "Channel ${it.card.number}" else "", false) }
     }
-    SideSheet(LOCKED_THINGS, "Press OK to unlock one, and again to lock it.") {
+    SideSheet(LOCKED_THINGS, "OK removes the lock for everyone. Press OK again to put it back.") {
         val it = all ?: return@SideSheet SheetWaiting { tv.sheets.close() }
         if (why.isNotEmpty()) Unavailable(why, { tv.sheets.close() }) { again++ }
         else if (it.isEmpty()) NothingHere("Nothing is locked. Long press OK on a channel or a group and choose Lock.") { tv.sheets.close() }

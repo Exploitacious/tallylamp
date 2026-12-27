@@ -275,6 +275,6 @@ internal fun LockedBySheet(at: Where, c: ChannelRow, by: List<String>) {
     val groups = at.room.scopes.filter { it.name in by }
     QuestionSheet(
         "${c.name} is locked by a group", "${by.joinToString(" and ")} ${if (by.size == 1) "is" else "are"} locked, and so is every channel in ${if (by.size == 1) "it" else "them"}.",
-        groups.take(2).map { g -> Answer("Unlock ${g.name}") { at.closing { Changes(at).lockGroup(g.id, g.name, on = false) } } } + Answer("Cancel") { at.tv.sheets.close("locked-by") },
+        groups.take(2).map { g -> Answer("Unlock ${g.name} for everyone") { at.closing { Changes(at).lockGroup(g.id, g.name, on = false) } } } + Answer("Cancel") { at.tv.sheets.close("locked-by") },
     )
 }
