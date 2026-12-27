@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Home says "Recording now" over a recording, where it said a bare "On".
+- Events shows when a running game started, so team names stay readable; on a computer all of Settings is in sight beside the page; the watchlist counts its programs too.
+- An empty part of the disk reads "0 MB", and Online services says "Not set up yet" where it said "Off".
 - On a phone, names on the Saved on server and Watchlist walls take a second line instead of being cut.
 - Settings, This device says when the channels and the household settings a PIN opened lock again, each with its own time.
 - The web app writes every length of time in full, as the server does: "42 minutes left", "Started 25 minutes ago", "2 hours ago".
