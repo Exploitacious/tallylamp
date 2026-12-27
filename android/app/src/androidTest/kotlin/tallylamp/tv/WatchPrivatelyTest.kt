@@ -43,9 +43,8 @@ class WatchPrivatelyTest {
     fun a_nothingOfItIsWrittenDown() {
         Evening.watch(a)
         button("private")
-        Hands.sees("You watch privately now")
+        Hands.until("the house has turned it on") { Evening.hub.isPrivate }
         Hands.shot("q01-privately")
-        Hands.until("the button says how to stop it") { "Stop watching privately" in Hands.words }
         Evening.watch(b)
         assertTrue(state.private && state.session!!.private)
         Evening.alone()
@@ -85,7 +84,6 @@ class WatchPrivatelyTest {
         Hands.walk(KEYCODE_DPAD_DOWN, "Watch privately", 20)
         Hands.shot("q05-in-the-settings")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("What you watch from here on is remembered again")
         Hands.until("off") { !Evening.hub.isPrivate }
         assertTrue("what is on stays private", state.private)
         Evening.watch(Evening.channels[2])

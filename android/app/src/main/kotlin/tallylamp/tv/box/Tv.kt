@@ -236,7 +236,10 @@ class Tv(val app: Application) {
         val left = files.left.takeIf { !began }?.read() ?: leftAt
         began = true
         val title = hub?.tuner?.state?.value?.left?.let { it.kind !in CHANNELS } == true
-        val start = Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title)
+        // From the app that played it for us they come back to where they were, whatever this one begins with otherwise.
+        val back = left.takeIf { lent && !slept && hub != null }
+        lent = false
+        val start = if (back != null) Start(back.pages, Start.Plays.AsItWas) else Start.of(settings.now, hub != null && files.signedIn, known.person.isNotEmpty(), hub?.tuner?.hasLast == true, left, BoxClock.now, boots(), title)
         asksWho = start.pages.top == Page.People && known.person.isNotEmpty()
         // Somebody was reminded over another app and said yes, or this TV may do that by itself. Whoever has to say first who they are gets it after that.
         val on = came?.on
@@ -285,6 +288,9 @@ class Tv(val app: Application) {
     internal fun resumed() {
         came()?.on?.let(::watch)
     }
+
+    /** Another app has the screen because it plays something for us. */
+    internal var lent = false
 
     /** What somebody wanted to watch, for when they have said who they are. */
     private var waits: Card? = null

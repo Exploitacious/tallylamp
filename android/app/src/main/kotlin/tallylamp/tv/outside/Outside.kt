@@ -118,6 +118,7 @@ class Outside(private val tv: Tv) {
         if (at > 0 && s.live == null) if (app.pack.startsWith("org.videolan")) intent.putExtra("position", at) else intent.putExtra("position", at.toInt())
         for (type in listOf(intent.type, FILM)) try {
             tv.app.startActivity(intent.setDataAndType(intent.data, type))
+            tv.lent = true
             return true
         } catch (_: ActivityNotFoundException) {
             continue // it knows no lists by that name: as any other video it may

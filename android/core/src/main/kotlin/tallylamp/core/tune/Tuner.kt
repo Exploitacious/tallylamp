@@ -1229,8 +1229,11 @@ class Tuner(
         if (!o.paused) player.play()
     }
 
-    private fun far(o: On, to: Double) {
+    private fun far(o: On, wish: Double) {
         if (on !== o || opening != null || o.over || muted) return
+        // The house gives what it has when only some seconds of it are missing at the beginning. Asked for a moment just before this stretch it would give this very stretch again, and nobody would ever get back over the border.
+        val border = o.live?.takeIf { it.before != null }?.windowStart?.toDouble()
+        val to = if (border != null && wish < border && border - wish < OVER_THE_BORDER) border - OVER_THE_BORDER else wish
         val told = telling.tell(o, last = true)
         val say = if (to < o.seen.at) "Going back" else "Going there"
         val want = Want(o.want.target.copy(key = seat.channelOf(o), start = floor(to).toLong()), o.card, o.want.by, runsOn = o.growing, paused = o.paused, acted = o.acted, say = say, private = o.private, since = clock.now)
@@ -1752,6 +1755,9 @@ class Tuner(
         /** Seconds before the end of a stretch of the past at which what follows it is asked for: longer than an archive takes to begin. */
         const val SOON = 20.0
         const val LONG_BEFORE = 60.0
+
+        /** Seconds before the beginning of a stretch, from which on the house looks for what was before it (docs/API.md: more than 10 s). */
+        const val OVER_THE_BORDER = 12.0
 
         /** Seconds before it, from which on the moment is waited for in which the player is given the next one, and how much earlier that is than the end: about as long as it takes to fetch its first piece. */
         const val JUST_BEFORE = 1.6

@@ -373,7 +373,7 @@ class PicturesDesk(private val tv: Tv) {
         }
         for (o in others) close(o)
         tv.stays(Pages(tv.pages.all.filter { it != Page.Pictures && it != Page.Watching } + Page.Watching))
-        if (had) tv.notices.show("The other pictures are closed", Notices.Kind.INFO, "Bring them back", ::again)
+        if (had) say("The other pictures are closed. The button for several pictures brings them back")
     }
 
     // ---- what is seen, and heard ----
@@ -572,7 +572,8 @@ class PicturesDesk(private val tv: Tv) {
         if (of == null) add(c, target) else of.tuner.play(target, c)
     }
 
-    fun menu(p: Picture) = tv.sheets.show("picture") { PictureSheet(this, p) }
+    /** The ring is still on the small one when its menu is closed, and stays there as if somebody had just come to it. */
+    fun menu(p: Picture) = tv.sheets.show("picture", closed = { if (entered) idles() }) { PictureSheet(this, p) }
 
     fun now(p: Picture): PictureNow {
         val s = p.state

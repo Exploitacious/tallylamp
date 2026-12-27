@@ -73,9 +73,11 @@ class OnAndOnTest {
         assertEquals(card.key, state.card?.key)
         Hands.eventually("the house has one picture of this screen, and not two") { (runBlocking { Evening.phone.line() } as Good).value.viewers.size <= 1 }
         // Back over the same border: to the program before, at its end.
-        Hands.press(KEYCODE_MEDIA_REWIND)
+        while (Hands.onMain { state.place.at } > p.e + 8) Hands.press(KEYCODE_MEDIA_REWIND)
         Hands.press(KEYCODE_MEDIA_REWIND)
         Hands.until("before the border again", 60_000) { state.phase == Phase.PLAYING && state.place.at < p.e }
+        android.util.Log.i("OnAndOn", "at ${state.place.at}, border ${p.e}, live ${state.place.live}")
+        Hands.until("the program before it, by its name", 15_000) { state.program?.e == p.e }
         Hands.shot("t02-and-back")
     }
 

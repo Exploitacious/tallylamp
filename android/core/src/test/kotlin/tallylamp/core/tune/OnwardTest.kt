@@ -140,6 +140,23 @@ class OnwardTest {
     }
 
     @Test
+    fun `some seconds back over the border lead over it`() = evening {
+        val s = past()
+        house.beating = { _, _ -> Good(BeatReply(ok = true, live = s.live!!.copy(catchup = 2, before = Onward(Target("c:us:1", start = from - 600, stop = from), from)))) }
+        pass(6.seconds)
+        player.listed = from.toDouble()..to.toDouble()
+        tuner.seek(from + 8.0)
+        pass(1.seconds)
+        tuner.skip(-10.0)
+        pass(1.seconds)
+        assertEquals("the house gives this very stretch again for a moment two seconds before it", from - 12, house.last.seek!!.start)
+        gives(live(channel(1), start = 12.0, windowStart = from - 12, ends = from, here = from, catchup = 2).let { it.copy(live = it.live!!.copy(now = 0)) })
+        tuner.seek(from - 300.0)
+        pass(1.seconds)
+        assertEquals("any other moment is that moment", from - 300, house.last.seek!!.start)
+    }
+
+    @Test
     fun `without a word about what follows it goes on as before`() = evening {
         tuner.play(Target("c:us:1", start = from, stop = to), channel(1))
         settle()

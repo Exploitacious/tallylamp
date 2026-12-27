@@ -42,6 +42,7 @@ class PrivateTest {
         house.beating = { _, _ -> nobody }
         house.ending = { _, _ -> nobody }
         pass(30.seconds)
+        assertFalse("nor its place while the house does not answer: $written", "lantern" in written)
         tuner.appHidden()
         settle()
         assertFalse(written, "Channel 2" in written || "Lantern" in written)

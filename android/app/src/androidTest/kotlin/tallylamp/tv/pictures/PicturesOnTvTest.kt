@@ -140,11 +140,13 @@ class PicturesOnTvTest {
         Hands.until("the small one is heard, and only that") { desk.small!!.glass.loud && !tv.player.glass!!.loud }
         Hands.shot("p12-the-small-one-is-heard")
         Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
         Hands.walk(KEYCODE_DPAD_DOWN, "Larger")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("larger") { tv.settings.now[All.Picture.besideLarge] }
         Hands.shot("p13-larger")
         Hands.hold(KEYCODE_DPAD_CENTER)
+        Hands.until("its menu") { tv.sheets.any }
         Hands.walk(KEYCODE_DPAD_DOWN, "Only this one")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("the channel alone, full") { !desk.several && state.session?.id == large && state.phase == Phase.PLAYING }
