@@ -164,6 +164,35 @@ test('a page that did not load offers to load it again, and does', async ({ app,
   mistakes.length = 0; // the browser's own words about the part it could not fetch
 });
 
+test('a sheet that did not load says so, and the next press opens it', async ({ app }) => {
+  // Its styles alone, which the browser asks for again: what a server that was away for a moment leaves behind.
+  const part = /\/assets\/HouseSheet-[^/]*\.css$/;
+  await app.page.route(part, (route) => route.abort('connectionrefused'));
+  await app.page.reload();
+  const lamp = app.page.getByRole('button', { name: words.house.lamp });
+  const notice = app.page.getByRole('status').getByRole('group');
+  await lamp.click();
+  await expect(notice.getByRole('button').first(), 'it is said, with a way out').toBeVisible();
+  await expect(app.page.getByRole('dialog')).toHaveCount(0);
+  await app.page.unroute(part);
+  await lamp.click();
+  await expect(app.page.getByRole('dialog', { name: words.house.sheet })).toBeVisible();
+});
+
+test('a part whose code did not come can be loaded again from what says so', async ({ app }) => {
+  const part = /\/assets\/HouseSheet-[^/]*\.js$/;
+  await app.page.route(part, (route) => route.abort('connectionrefused'));
+  await app.page.reload();
+  const lamp = app.page.getByRole('button', { name: words.house.lamp });
+  await lamp.click();
+  const way = app.page.getByRole('status').getByRole('group').getByRole('button').first();
+  await expect(way).toBeVisible();
+  await app.page.unroute(part);
+  await Promise.all([app.page.waitForEvent('load'), way.click()]);
+  await lamp.click();
+  await expect(app.page.getByRole('dialog', { name: words.house.sheet })).toBeVisible();
+});
+
 test('a page that breaks leaves the rest of the app working', async ({ app, mistakes }) => {
   // An answer no server of ours gives: a list with nothing where a recording should be.
   const nothing = { sports: [], counts: { now: 0, today: 0, week: 0, undated: 0 }, events: [null] };
