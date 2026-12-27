@@ -113,18 +113,19 @@ test('somebody is added, changed and removed; leaving the form, keeping them and
   // Removing asks first. Keeping them keeps them; a failing server keeps them; then they are gone.
   await face(app, 'Ada').click();
   const sheet = form(app, 'Ada');
-  const remove = sheet.getByRole('button', { name: words.people.remove('Ada'), exact: true });
+  const remove = sheet.getByRole('button', { name: words.people.remove, exact: true });
   await remove.click();
-  await sheet.getByRole('button', { name: words.people.keep, exact: true }).click();
+  // The first of two: the other one leaves the form.
+  await sheet.getByRole('button', { name: words.people.keep, exact: true }).first().click();
   await expect(remove).toBeVisible();
   expect(await names(app)).toEqual(['Ada', 'Sam']);
   await remove.click();
   const still = await breaks(app.page, 'DELETE', api('profiles/\\w+'));
-  await sheet.getByRole('button', { name: words.people.confirmRemove('Ada'), exact: true }).click();
+  await sheet.getByRole('button', { name: words.people.confirmRemove, exact: true }).click();
   await expect(sheet.getByRole('alert')).toContainText(FAILED);
   expect(await names(app)).toEqual(['Ada', 'Sam']);
   await still.mend();
-  await sheet.getByRole('button', { name: words.people.confirmRemove('Ada'), exact: true }).click();
+  await sheet.getByRole('button', { name: words.people.confirmRemove, exact: true }).click();
   await expect.poll(() => names(app)).toEqual(['Sam']);
   await expect(face(app, 'Ada')).toHaveCount(0);
 });

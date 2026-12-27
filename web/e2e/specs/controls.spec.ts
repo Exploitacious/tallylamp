@@ -221,10 +221,13 @@ test('the words of the wait for a picture can be read on a phone', async ({ app,
   // Long enough for the card to stand with its words.
   await panel.config({ firstByteMs: 15_000 });
   await page.goto(`${app.url}/watch/${encodeURIComponent(key)}`);
-  const texts = page.locator('.tuning p');
+  const texts = page.locator('.tuning p, .tuning p *');
   await expect.poll(async () => (await texts.allTextContents()).join('').length).toBeGreaterThan(0);
+  // The size of what holds the letters: the line around them only says where they stand.
   const sizes = await texts.evaluateAll((all) =>
-    all.filter((p) => p.textContent?.trim()).map((p) => parseFloat(getComputedStyle(p).fontSize)),
+    all
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+      .map((e) => parseFloat(getComputedStyle(e).fontSize)),
   );
   expect(sizes.length).toBeGreaterThan(0);
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);

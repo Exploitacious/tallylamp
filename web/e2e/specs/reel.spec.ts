@@ -85,7 +85,8 @@ test('a rewind over a break in the channel stays on the reel', async ({ app, pan
   await waitForPicture(app.page, 30_000);
 });
 
-const recording = (app: App) => app.button(/^(Recording|Waiting to record) /);
+// The button that offers to record is "Recording options": that is not yet a recording.
+const recording = (app: App) => app.button(/^(Recording(?! options)|Waiting to record) /);
 
 test('a recording can be stopped before anything of it is here, and after', async ({ app, panel }) => {
   await app.watch(news.name);

@@ -231,7 +231,7 @@ test('a page that breaks leaves the rest of the app working', async ({ app, mist
   await app.page.route(api('events'), (route) => route.fulfill({ json: nothing }));
   await app.nav(words.nav.events).click();
   const again = app.page.getByRole('main').getByRole('button');
-  await expect(again).toHaveCount(1);
+  await expect(again).toHaveCount(2); // Try again, and the way to Home
   await expect(app.page.getByRole('navigation').first()).toBeVisible();
   expect(mistakes.length, 'what broke is in the console').toBeGreaterThan(0);
   await app.nav(words.nav.home).click();
