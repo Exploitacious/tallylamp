@@ -6,6 +6,7 @@ import android.content.Intent
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -30,7 +31,8 @@ object Evening {
     val tv: Tv by lazy { Hands.onMain { app.tv } } // not as this object is made: the main thread would wait for that, and this for the main thread
     val hub get() = tv.hub.value!!
     val state: TunerState get() = hub.tuner.state.value
-    val phone = HouseClient(address, CookiesInMemory())
+    private val kept = CookiesInMemory()
+    val phone = HouseClient(address, kept)
     private var signedIn = false
 
     /** The app is in front, somebody is chosen, and there is a list for the arrows. Settings are as they are out of the box. */
@@ -123,6 +125,18 @@ object Evening {
     /** Nothing that an earlier test has left on the phone holds the line. */
     fun phoneStops() = runBlocking {
         (phone.line() as? Good)?.value?.let { if (it.state == "busy") phone.stopLine(it.holder) }
+    }
+
+    /** Signs every other device out, as somebody does in Devices and sign-in, the phone last: the TV is the only one there is. The next [begins] lets the phone in anew. */
+    fun onlyTheTv() {
+        val own = Hands.onMain { hub.boot.value!!.screen!!.id }
+        val others = runBlocking { (phone.screens() as Good).value }.filter { it.id != own }.sortedBy { it.`this` }
+        val cookies = kept.text.lines().drop(1).mapNotNull { Cookie.parse(address, it) }.joinToString("; ") { "${it.name}=${it.value}" }
+        for (s in others) {
+            val delete = Request.Builder().url(address.newBuilder().addPathSegments("api/screens").addPathSegment(s.id).build()).delete().header("Cookie", cookies).header("Origin", address.toString().removeSuffix("/")).build()
+            OkHttpClient().newCall(delete).execute().use { check(it.isSuccessful) { "the house said ${it.code} to signing ${s.name} out: ${it.body.string()}" } }
+        }
+        signedIn = false
     }
 
     /** Makes the provider of this evening slow, or fail (cmd/fakepanel). */

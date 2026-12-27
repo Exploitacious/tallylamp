@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,6 +50,7 @@ import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.iconOf
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.NumberRow
 import tallylamp.tv.kit.SideSheet
@@ -58,6 +60,7 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 import tallylamp.tv.settings.BUTTONS_NAME
+import tallylamp.tv.settings.Unavailable
 
 /** The sheets at the right of the running picture. What is chosen in them holds at once, and where trying makes sense they stay open for it. */
 internal enum class WatchSheet { ABOUT, BUTTON, BUTTONS, EPISODES, SUBTITLES, SOUND, DELAY, SPEED, PICTURE, VERSIONS, SLEEP, SCREENS }
@@ -294,7 +297,8 @@ private fun ScreensSheet(s: TunerState) {
     val scope = rememberCoroutineScope()
     var all by remember { mutableStateOf<List<Screen>?>(null) }
     var trouble by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(again) {
         while (true) {
             when (val it = hub.client.screens()) {
                 is Good -> all = it.value.filter { x -> !x.`this` }
@@ -305,9 +309,13 @@ private fun ScreensSheet(s: TunerState) {
     }
     val here = s.card
     val there = all.orEmpty().filter { it.online }
-    SideSheet("Devices", if (all != null && there.isEmpty()) "No other devices are online." else "") {
-        if (all == null) return@SideSheet if (trouble.isEmpty()) Waiting() else Words(trouble, color = look.tones.ink2, lines = 3)
-        val play = there.filter { it.playing != null }
+    val away = all.orEmpty().filter { !it.online }
+    val play = there.filter { it.playing != null }
+    // Nothing to choose: nobody else is there, or they are and there is nothing to send them or to bring here. It still has a place for the ring, or the remote looks as if it had died.
+    val nothing = all != null && play.isEmpty() && away.isEmpty() && (here == null || there.isEmpty())
+    SideSheet("Devices", if (all != null && !nothing && there.isEmpty()) "No other devices are online." else "") {
+        if (all == null) return@SideSheet if (trouble.isEmpty()) Waiting() else Unavailable(trouble) { trouble = ""; again++ }
+        if (nothing) return@SideSheet NothingHere(if (there.isEmpty()) "No other devices are online." else "Nothing is playing on your other devices.") { tv.sheets.close() }
         if (play.isNotEmpty()) {
             MenuPart("Play here")
             play.forEachIndexed { i, x -> ListRow(x.playing!!.title, { scope.launch { bringHere(tv, x) } }, Modifier.focusName("from/${x.id}", begins = i == 0), "Playing on ${x.name}", icon = iconOf(x.kind)) }
@@ -316,7 +324,6 @@ private fun ScreensSheet(s: TunerState) {
             MenuPart("Send ${here.title} to")
             there.forEachIndexed { i, x -> ListRow(x.name, { scope.launch { sendTo(tv, x, s, here) } }, Modifier.focusName("to/${x.id}", begins = i == 0 && play.isEmpty()), x.playing?.let { "Playing ${it.title}" }.orEmpty(), icon = iconOf(x.kind)) }
         }
-        val away = all.orEmpty().filter { !it.online }
         if (away.isNotEmpty()) {
             MenuPart("Offline devices")
             for (x in away) ListRow(x.name, { tv.notices.say("Open Tallylamp on ${x.name} first") }, Modifier.focusName("away/${x.id}", begins = there.isEmpty() && x == away.first()), icon = iconOf(x.kind))

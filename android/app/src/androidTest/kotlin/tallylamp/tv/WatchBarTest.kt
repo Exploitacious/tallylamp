@@ -295,4 +295,16 @@ class WatchBarTest {
         Hands.sees("Nothing playing")
         Hands.focusOn("Guide")
     }
+
+    /** Last: it signs the others out. A sheet with no place for the ring looks as if the remote had died. */
+    @Test
+    fun z_theDevicesSheetWithNoOtherDevice() {
+        Evening.onlyTheTv()
+        opens("screens", "Devices")
+        Hands.sees("No other devices are online.")
+        Hands.focusOn("Close")
+        Hands.shot("b17-devices-alone")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("OK closes it") { !tv.sheets.any }
+    }
 }
