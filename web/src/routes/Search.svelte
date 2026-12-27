@@ -59,5 +59,10 @@
     :global(:root:not([data-tv])) .page > :global(.panel) {
       margin-inline: calc(-1 * var(--s8));
     }
+    /* The row of kinds reaches to the edges of the window, and the panel is already wider than the page by that much. */
+    :global(:root:not([data-tv])) .page > :global(.panel .chips) {
+      margin-inline: calc(var(--s8) - var(--gutter));
+      padding-inline: calc(var(--gutter) - var(--s8));
+    }
   }
 </style>

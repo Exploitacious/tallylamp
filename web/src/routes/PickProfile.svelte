@@ -44,7 +44,7 @@
     <div class="ask">
       <Avatar profile={{ ...who.asking, hasPin: false }} size={5} />
       <PinPad label={pinLabel(who.asking)} onpin={who.pin} />
-      <Button kind="quiet" onclick={who.stop}>Someone else</Button>
+      <Button kind="quiet" onclick={who.stop}>Choose another profile</Button>
     </div>
   {:else}
     <h1 class="t-display">Who's watching?</h1>

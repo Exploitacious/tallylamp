@@ -69,7 +69,8 @@
     </div>
   {/if}
 
-  <div class="part">
+  <!-- A column of its own for the arrows, as in Settings: Up from a row finds the buttons above it, not the places beside it. -->
+  <div class="part" data-nav={look.tv ? 'column' : undefined}>
     {#if place?.id === 'history'}
       <History />
     {:else if l}
@@ -82,19 +83,19 @@
       {:else if place.id === 'watchlist'}<Watchlist cards={l.watchlist} programs={l.programs} />
       {:else}
         <Posters
-          title="In the house"
+          title="Saved on server"
           name="in-house"
           cards={l.inHouse}
-          about="These have arrived. They play at once, on as many screens as you like, whatever the line is doing."
+          about="These play right away, on any number of devices, without using your provider connection."
           empty={{
-            title: 'Nothing has come in yet',
-            say: 'A movie you start is kept here for a while, and then plays without the provider.',
+            title: 'No videos saved on the server',
+            say: 'Movies you watch are kept here for a while and play without using your provider connection.',
             icon: 'inHouse',
           }}
         />
       {/if}
     {:else if answer.error}
-      <EmptyState title="Your library didn't load" say={answer.error.message} icon="refresh">
+      <EmptyState title="Couldn't load your library" say={answer.error.message} icon="refresh">
         <Button kind="primary" busy={answer.busy} onclick={() => void answer.refresh()}>Try again</Button>
       </EmptyState>
     {:else}
@@ -113,6 +114,10 @@
     grid-template-columns: 13rem minmax(0, 1fr);
     gap: var(--s32);
     align-items: start;
+  }
+  /* Read from across the room the names are larger beside the rem (tokens.css), and "Continue watching" keeps its line. */
+  .tv {
+    grid-template-columns: 17rem minmax(0, 1fr);
   }
   .rail {
     position: sticky;

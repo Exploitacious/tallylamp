@@ -1,5 +1,6 @@
 import { able } from './able';
 import type * as T from './types';
+import { saving } from './saving.svelte';
 
 /**
  * The routes in docs/API.md, typed. Nothing else in the app calls fetch. Those that nothing on the first screen asks are in
@@ -69,6 +70,28 @@ export async function call<R>(
   opts: CallOptions,
   headers: Record<string, string> = {},
 ): Promise<R> {
+  // What changes something is said to be on its way (saving.svelte.ts). A picture that is on is no setting.
+  if ((method !== 'PUT' && method !== 'DELETE') || path.startsWith('play'))
+    return send<R>(method, path, query, body, opts, headers);
+  const settled = saving.start();
+  try {
+    const answer = await send<R>(method, path, query, body, opts, headers);
+    settled(true);
+    return answer;
+  } catch (err) {
+    settled(false);
+    throw err;
+  }
+}
+
+async function send<R>(
+  method: string,
+  path: string,
+  query: Values | undefined,
+  body: unknown,
+  opts: CallOptions,
+  headers: Record<string, string>,
+): Promise<R> {
   const stop = new AbortController();
   const forward = () => stop.abort(opts.signal?.reason);
   if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
@@ -112,7 +135,7 @@ export async function call<R>(
       throw new ApiError(
         res.status,
         'not_json',
-        "Something between here and Tallylamp answered instead of it. Check the address you're using.",
+        "Another server answered instead of Tallylamp. Check the address you're using.",
       );
     }
     if (res.ok) return data as R;
@@ -124,16 +147,16 @@ export async function call<R>(
     throw new ApiError(
       res.status,
       err?.code ?? `http_${res.status}`,
-      err?.message ?? 'Tallylamp could not do that. Try again in a moment.',
+      err?.message ?? 'The request failed. Try again in a moment.',
     );
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    if (late) throw new ApiError(0, 'deadline', 'Tallylamp is taking too long to answer. Trying again may help.');
+    if (late) throw new ApiError(0, 'deadline', 'The server took too long to respond. Try again.');
     if (isAbort(err)) throw err;
     throw new ApiError(
       0,
       'unreachable',
-      "Can't reach Tallylamp. Check that it's running and that you're on the house network.",
+      "Can't reach Tallylamp. Check your network connection and that the server is running.",
     );
   } finally {
     clearTimeout(timer);

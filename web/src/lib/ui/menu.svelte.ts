@@ -65,6 +65,9 @@ class MenuStore {
     const show = (all: MenuItems): boolean => {
       const list = all.filter((i): i is MenuItem | null => i !== false && i !== undefined);
       if (!list.some(Boolean)) return false;
+      // A line stands between two groups: none where the group above or below it has nothing in it for this one.
+      while (list[0] === null) list.shift();
+      while (list.at(-1) === null) list.pop();
       this.close();
       this.now = { items: list, title: opts.title ?? '', at, point, match: opts.match ?? false, back };
       this.#drop = router.pushLayer(() => this.#closed());

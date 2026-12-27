@@ -95,7 +95,7 @@ test('going on from Home does not start the app again', async ({ app }) => {
   await page.goto(app.url);
   await expect(lead(page)).toBeVisible();
   for (const place of ['Guide', 'Movies', 'Home', 'Library']) {
-    await page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: place }).click();
+    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: place }).click();
     await expect(page.locator('main h1')).toHaveText(new RegExp(place, 'i'));
   }
   // Back while a page is still on its way: it does not come after all.
@@ -103,7 +103,7 @@ test('going on from Home does not start the app again', async ({ app }) => {
     await new Promise((done) => setTimeout(done, 1500));
     await r.continue();
   });
-  await page.getByRole('navigation', { name: 'Places' }).getByRole('link', { name: 'Events' }).click();
+  await page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Events' }).click();
   await page.goBack();
   await page.waitForTimeout(2000);
   await expect(page.locator('main h1')).toHaveText(/Library/);

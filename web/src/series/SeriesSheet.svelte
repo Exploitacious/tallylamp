@@ -5,7 +5,7 @@
   const lengths = (now: number) =>
     (LENGTHS.includes(now) ? LENGTHS : [...LENGTHS, now].sort((a, b) => a - b)).map((value) => ({
       value,
-      label: value < 60 || value % 30 ? `${value} min` : `${value / 60} h`,
+      label: duration(value),
     }));
   function timeToday(at: string): number {
     const [h, m] = at.split(':').map(Number);
@@ -19,7 +19,8 @@
   import { laterData } from '../lib/api/later';
   import type { SeriesFind, SeriesRule, SeriesShow, SeriesShowing, SeriesTry } from '../lib/api/types';
   import { clock } from '../lib/clock.svelte';
-  import { clockTime, midway, when } from '../lib/format/time';
+  import { mustSays } from '../lib/format/choices';
+  import { clockTime, duration, midway, when } from '../lib/format/time';
   import { ask } from '../lib/series/ask';
   import { keepChoices, keepOf, keepValue, namesOf, NIGHTS, nightName, proper } from '../lib/series/shelf';
   import { Button, Chips, Field, Icon, Plate, Select, Sheet, Stepper, Switch } from '../lib/ui';
@@ -137,7 +138,7 @@
 
   // ---- what it would do ----
   /** What the recordings are called when nobody says. */
-  const usual = $derived(channel && at ? `${channel.title} at ${clockTime(timeToday(at), h24)}` : 'Its name');
+  const usual = $derived(channel && at ? `${channel.title} at ${clockTime(timeToday(at), h24)}` : 'Show title');
   const rule = $derived<SeriesRule | undefined>(
     channel && (clocked ? at : title.trim())
       ? {
@@ -201,23 +202,23 @@
 
 {#snippet who()}
   <Field
-    label="Whom or what the guide has to name"
+    label="Keywords in the listing"
     bind:value={names}
-    placeholder="A host, a team"
+    placeholder="A host or a team"
     maxlength={300}
     autocomplete="off"
     hint={names && !nights.length
-      ? 'Guides often leave this out. Choose nights as well, and either is enough.'
+      ? 'Guides may leave names out. Also choose days, and either one will match.'
       : undefined}
   />
   {#if names.trim() && nights.length}
     <Chips
-      label="Nights and names"
+      label="Match rules"
       wrap
       value={either ? 'either' : 'both'}
       chips={[
-        { value: 'either', label: 'The night or the name' },
-        { value: 'both', label: 'Only when both are right' },
+        { value: 'either', label: 'Day or keyword' },
+        { value: 'both', label: 'Day and keyword' },
       ]}
       onchange={(v) => (either = v === 'either')}
     />
@@ -226,7 +227,7 @@
 
 <Sheet
   bind:open
-  title={editing ? 'Change what is recorded' : clocked ? 'Record by the clock' : 'Record a show'}
+  title={editing ? 'Edit recording' : clocked ? 'Schedule a recording' : 'Record a series'}
   size="m"
   {onclose}
 >
@@ -237,16 +238,16 @@
         wrap
         value={clocked ? 'clock' : 'show'}
         chips={[
-          { value: 'show', label: 'A show, whenever it is on' },
-          { value: 'clock', label: 'A time, whatever is on' },
+          { value: 'show', label: 'Series' },
+          { value: 'clock', label: 'By date and time' },
         ]}
         onchange={(v) => (clocked = v === 'clock')}
       />
     {/if}
     <Field
-      label={clocked ? 'Name' : 'Show'}
+      label={clocked ? 'Name' : 'Show title'}
       bind:value={title}
-      placeholder={clocked ? usual : 'Its name'}
+      placeholder={clocked ? usual : 'Show title'}
       maxlength={200}
       autocomplete="off"
       clear
@@ -256,52 +257,54 @@
     {#if channel}
       <div class="on">
         <Plate name={channel.title} logo={channel.logo} plate={channel.plate} hue={channel.hue} width={4} />
-        <span class="what"><span class="t-small ink-2">On</span><span class="t-label cut">{channel.title}</span></span>
-        <Button size="s" kind="quiet" onclick={() => ((channel = undefined), (where = ''))}>Another channel</Button>
+        <span class="what">
+          <span class="t-small ink-2">Channel</span><span class="t-label cut">{channel.title}</span>
+        </span>
+        <Button size="s" kind="quiet" onclick={() => ((channel = undefined), (where = ''))}>Change channel</Button>
       </div>
 
       <fieldset>
-        <legend class="t-label">Nights</legend>
+        <legend class="t-label">Days</legend>
         <Chips
-          label="Nights"
+          label="Days"
           wrap
           value={nights.length ? nights.map(String) : ['']}
-          chips={[{ value: '', label: 'Every night' }, ...NIGHTS.map((n) => ({ value: `${n}`, label: nightName(n) }))]}
+          chips={[{ value: '', label: 'Every day' }, ...NIGHTS.map((n) => ({ value: `${n}`, label: nightName(n) }))]}
           onchange={toggle}
         />
       </fieldset>
       <div class="two">
         {#if clocked}
           <Field
-            label="From"
+            label="Start time"
             type="time"
             bind:value={at}
-            hint={at && at < '05:00' ? 'The small hours belong to the evening before.' : undefined}
+            hint={at && at < '05:00' ? 'Times before 5 AM count toward the previous day.' : undefined}
           />
-          <Select label="For" bind:value={minutes} options={lengths(minutes)} />
+          <Select label="Duration" bind:value={minutes} options={lengths(minutes)} />
         {:else}
           <Field
-            label="About"
+            label="Approximate start time"
             type="time"
             bind:value={at}
             clear
-            hint={at ? 'An hour early or 90 minutes late still counts.' : 'At any hour.'}
+            hint={at ? 'Includes airings up to 1 hour earlier or 90 minutes later.' : 'Leave empty for any time.'}
           />
         {/if}
-        <Select label="Keep" bind:value={keep} options={keepChoices(keep)} />
+        <Select label="Keep episodes" bind:value={keep} options={keepChoices(keep)} />
       </div>
       {#if !clocked}
         <Switch
           bind:checked={fresh}
           label="New episodes only"
-          note="Repeats are told apart as well as the guide lets us."
+          note="Reruns may be included if the guide doesn't identify them."
         />
         {#if named}{@render who()}{/if}
       {/if}
 
       <section class="would" aria-live="polite">
         {#if exists}
-          <p class="t-label">{tried?.rule.title} on {channel.title} is recorded already.</p>
+          <p class="t-label">{tried?.rule.title} on {channel.title} is already set to record.</p>
         {:else if wrong}
           <p class="t-label wrong">{wrong}</p>
         {:else if tried}
@@ -316,7 +319,7 @@
             </ul>
           {:else if tried.wait}<p class="t-small ink-2">{tried.wait}</p>{/if}
           {#each leftOut as s (s.start)}
-            <p class="t-small ink-2 num">Not {midway(day(s))}. {s.why}.</p>
+            <p class="t-small ink-2 num">Not {midway(day(s))}: {s.why}.</p>
           {/each}
         {:else}<p class="t-small ink-2">&nbsp;</p>{/if}
       </section>
@@ -324,31 +327,27 @@
       {#if more}
         {#if !named && !clocked}{@render who()}{/if}
         <Stepper
-          label="Begin early"
+          label="Start early"
           value={before ?? tried?.rule.padStart ?? 1}
           min={0}
           max={30}
-          words={(n) => (n ? `${n} min` : 'On time')}
+          words={(n) => (n ? duration(n) : 'None')}
           onchange={(n) => (before = n)}
         />
         <Stepper
-          label="Go on after the end"
-          note="Late at night programs run over."
+          label="End late"
+          note="Late-night programs often run long."
           value={after ?? tried?.rule.padStop ?? 5}
           min={0}
           max={90}
           step={5}
-          words={(n) => (n ? `${n} min` : 'Stop on time')}
+          words={(n) => (n ? duration(n) : 'None')}
           onchange={(n) => (after = n)}
         />
-        <Switch
-          bind:checked={must}
-          label="Record it whoever is watching here"
-          note="Their place is kept. The TV is never stopped without asking."
-        />
+        <Switch bind:checked={must} label="Record even if someone is watching" note={mustSays} />
       {:else}
         <button type="button" class="more t-label" onclick={() => (more = true)}>
-          <Icon name="down" size={1.125} />{clocked ? 'Earlier, later and more' : 'A host, longer endings and more'}
+          <Icon name="down" size={1.125} />More options
         </button>
       {/if}
     {:else}
@@ -367,7 +366,7 @@
                 <span class="t-label cut">{s.title}</span>
                 <span class="t-small ink-2 cut num">
                   {s.channel.title}{s.at ? `, about ${clockTime(timeToday(s.at), h24)}` : ''}{s.series
-                    ? '. Recorded already'
+                    ? '. Already recording'
                     : ''}
                 </span>
               </span>
@@ -378,10 +377,10 @@
       {#if clocked || title.trim().length > 1}
         <Field
           label={clocked
-            ? 'On which channel?'
+            ? 'Channel'
             : found && !found.shows.length
-              ? 'The guide does not have it now. On which channel is it?'
-              : 'Or on another channel'}
+              ? 'No listings found. Choose a channel.'
+              : 'Or choose a channel'}
           bind:value={where}
           icon="search"
           placeholder="Search channels"
@@ -411,11 +410,12 @@
           router.go(router.href('library', { tab: 'recordings' }, { show: `${exists}` }));
         }}
       >
-        Open it
+        Open
       </Button>
     {:else}
-      <Button kind="primary" icon="record" type="submit" form="series" disabled={!rule || !!wrong} {busy}>
-        {editing ? 'Save' : 'Record it'}
+      <!-- No drawing beside the words: with it a phone cuts "Schedule recording". -->
+      <Button kind="primary" type="submit" form="series" disabled={!rule || !!wrong} {busy}>
+        {editing ? 'Save' : clocked ? 'Schedule recording' : 'Record series'}
       </Button>
     {/if}
   {/snippet}

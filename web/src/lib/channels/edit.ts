@@ -31,4 +31,4 @@ export async function doing(work: () => Promise<ChannelsChanged>, say?: string):
 export const change = (key: string, c: ChannelChange, say?: string) => doing(() => later.changeChannel(key, c), say);
 export const changeMany = (c: ChannelsChange, say?: string) => doing(() => later.changeChannels(c), say);
 export const restore = (key: string, name: string) =>
-  doing(() => later.restoreChannel(key), `${name} is as the provider has it again.`);
+  doing(() => later.restoreChannel(key), `${name} is back to the provider's settings.`);

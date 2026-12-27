@@ -92,7 +92,7 @@ export const playerParts = ({ open, until, ok, wait }) => {
       const bar = await page.locator('.scrub').boundingBox();
       await page.mouse.move(bar.x + 210, bar.y + bar.height / 2);
       ok('the bar names the program under the pointer', (await page.locator('.peek').innerText()).length > 6);
-      await page.getByRole('button', { name: /from the start$/ }).click();
+      await page.getByRole('button', { name: /from (the )?beginning$/ }).click();
       await d.picture('the program from its start');
       await until('at its start', async () => {
         const v = await d.read();

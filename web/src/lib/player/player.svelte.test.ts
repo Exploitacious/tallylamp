@@ -302,6 +302,46 @@ describe('what the server hears', () => {
     expect(player.session).toBeUndefined(); // the small picture goes, and a notice says who it was
     expect(h.play).toHaveBeenCalledTimes(asked);
   });
+  // A screen that agreed to go over to a recording is sent there, and then told that what it was playing has ended. The
+  // second word arrives while the first is being asked for: it is about what is being left, and must not stop what comes.
+  const next = () =>
+    film('s2', { key: 'm:arrival-2016', card: { key: 'm:arrival-2016', kind: 'film', title: 'Arrival' } });
+  const ended = { session: 's1', title: 'Recording Dune now', saved: true };
+  /** Something else is asked for over what is on, and not answered until `answer` is called. */
+  async function asking(how: { sent?: boolean }) {
+    await watching();
+    let answer!: (s: Session) => void;
+    h.play.mockReturnValueOnce(new Promise<Session>((done) => (answer = done)));
+    void player.play({ key: 'm:arrival-2016' }, how);
+    await settle();
+    return () => answer(next());
+  }
+  it('does not stop what was sent here when the old one is said to have ended', async () => {
+    const answer = await asking({ sent: true });
+    h.told.get('stopped')!(ended);
+    answer();
+    await settle();
+    screen.show();
+    await settle();
+    expect(player.failure).toBeUndefined();
+    expect(player.session?.id).toBe('s2');
+  });
+  it('stops, also while somebody here has pressed for something else', async () => {
+    const answer = await asking({});
+    h.told.get('stopped')!({ session: 's1', title: 'A grown-up locked this', saved: true });
+    answer();
+    await settle();
+    expect(player.status).toBe('idle');
+    expect(player.session).toBeUndefined();
+  });
+  // The watchdog asks the house about the old session while the new one is being asked for.
+  it('still ends the wait for what was sent here, when the old one is found to have ended', async () => {
+    await asking({ sent: true });
+    h.beat.mockResolvedValue({ ok: false, stopped: ended });
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(player.tune).toBeUndefined();
+    expect(player.failure?.code).toBe('no_answer');
+  });
   it('is numbered, says when somebody is there, and an ended session is opened again', async () => {
     await watching();
     await vi.advanceTimersByTimeAsync(5100);
@@ -509,5 +549,55 @@ describe('moving around', () => {
     await settle();
     expect(h.play).toHaveBeenCalledTimes(1);
     expect(player.status).toBe('playing');
+  });
+});
+
+describe('a channel without listings', () => {
+  const channel = (id: string, programs: unknown): Session => ({
+    ...film(id),
+    key: 'e:harbor-ashford',
+    kind: 'event',
+    mode: 'live',
+    card: { key: 'e:harbor-ashford', kind: 'event', title: 'Harbor City at Ashford' },
+    start: 0,
+    duration: 0,
+    live: {
+      windowStart: 1_800_000_000,
+      edge: 1_800_000_600,
+      ...(programs === 'missing' ? {} : { programs }),
+    } as Session['live'],
+  });
+  const one = { t: 'The game', s: 1_799_999_000, e: 1_800_003_000 };
+
+  it.each([
+    ['no list', 'missing', undefined],
+    ['null', null, undefined],
+    ['an empty list', [], undefined],
+    ['a list', [one], 'The game'],
+  ])('plays with %s, again and again', async (_, programs, title) => {
+    for (const id of ['s1', 's2']) {
+      h.play.mockResolvedValueOnce(channel(id, programs));
+      void player.play({ key: 'e:harbor-ashford' });
+      await settle();
+      screen.show();
+      await settle();
+      expect(player.live?.programs.length).toBe(title ? 1 : 0);
+      expect(player.program?.t).toBe(title);
+      expect(player.failure).toBeUndefined();
+      await player.stop();
+    }
+  });
+
+  it('keeps an empty list when a beat brings none', async () => {
+    h.play.mockResolvedValueOnce(channel('s1', null));
+    void player.play({ key: 'e:harbor-ashford' });
+    await settle();
+    screen.show();
+    await settle();
+    h.beat.mockResolvedValue({ ok: true, live: { windowStart: 1_800_000_000, edge: 1_800_000_900, programs: null } });
+    screen.pause();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(player.live?.edge).toBeGreaterThanOrEqual(1_800_000_900);
+    expect(player.program).toBeUndefined();
   });
 });

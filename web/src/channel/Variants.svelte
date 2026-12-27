@@ -38,7 +38,7 @@
     try {
       await later.regroup('channels', { source: v.source, verb: 'apart' });
       invalidate('channel', 'guide', 'scopes', 'home', 'search');
-      notices.say(`${v.rawName} will stand on its own from now on.`, {
+      notices.say(`${v.rawName} is now a separate channel.`, {
         action: {
           label: 'Undo',
           run: () =>
@@ -55,18 +55,18 @@
   const more = (v: Variant, at: Element) =>
     menu.open(
       [
-        { label: 'Watch this one', icon: 'play', run: () => watch(v) },
+        { label: 'Watch this feed', icon: 'play', run: () => watch(v) },
         adult &&
           variants.length > 1 && {
-            label: 'Not the same channel',
+            label: 'Split into a separate channel',
             icon: 'close',
-            note: 'Takes it out and gives it a place of its own',
+            note: 'This feed gets its own channel',
             run: () => void apart(v),
           },
         adult && {
-          label: 'Same as another channel',
+          label: 'Merge with another channel',
           icon: 'plus',
-          note: 'Moves all of these there',
+          note: 'All of these feeds move to that channel',
           run: () => (same = true),
         },
       ],
@@ -81,19 +81,19 @@
 <div
   class="all"
   role={adult && variants.length > 1 ? 'radiogroup' : undefined}
-  aria-label="Which one to try first"
+  aria-label="Preferred feed"
   data-nav="grid"
 >
   {#if variants.length > 1}
     <p class="t-small ink-2">
       {adult
-        ? 'The provider lists this channel more than once. We try the one with the best picture first, unless you choose.'
-        : 'The provider lists this channel more than once.'}
+        ? 'Your provider has several feeds of this channel. The best video plays first unless you choose one.'
+        : 'Your provider has several feeds of this channel.'}
     </p>
   {/if}
   {#if adult && variants.length > 1}
     <button type="button" class="one auto" role="radio" aria-checked={!first} onclick={() => void choose(undefined)}>
-      <span class="dot"></span><span class="t-label">Whichever looks best</span>
+      <span class="dot"></span><span class="t-label">Automatic</span>
     </button>
   {/if}
   {#each variants as v (v.source)}
@@ -108,18 +108,18 @@
         {#if adult && variants.length > 1}<span class="dot"></span>{/if}
         <span class="words">
           <span class="t-label">
-            {v.label || 'Only one'}<span class="is t-small">{pictureWords(v, c.measured?.[v.source])}</span>
+            {v.label || 'Provider feed'}<span class="is t-small">{pictureWords(v, c.measured?.[v.source])}</span>
           </span>
           <span class="t-small ink-3 raw">{v.rawName}</span>
-          {#if v.catchup}<span class="t-small ink-2">Plays back the last {many(v.catchup, 'day')}</span>{/if}
+          {#if v.catchup}<span class="t-small ink-2">Catch-up for {many(v.catchup, 'day')}</span>{/if}
         </span>
       </button>
-      <IconButton icon="play" label="Watch this one" size="s" onclick={() => watch(v)} />
-      <IconButton icon="more" label="More about {claimWords(v)}" size="s" onclick={(e) => more(v, e.currentTarget)} />
+      <IconButton icon="play" label="Watch this feed" size="s" onclick={() => watch(v)} />
+      <IconButton icon="more" label="More for {claimWords(v)}" size="s" onclick={(e) => more(v, e.currentTarget)} />
     </div>
   {/each}
   {#if adult && variants.length === 1}
-    <Button kind="quiet" size="s" icon="plus" onclick={() => (same = true)}>Same as another channel</Button>
+    <Button kind="quiet" size="s" icon="plus" onclick={() => (same = true)}>Merge with another channel</Button>
   {/if}
 </div>
 <SameAs bind:open={same} {c} />

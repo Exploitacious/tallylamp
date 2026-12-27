@@ -84,7 +84,7 @@
   }
 </script>
 
-<section class="top" data-hue={card.hue} aria-label="Best answer" {@attach contextMenu(items, () => card.title)}>
+<section class="top" data-hue={card.hue} aria-label="Top result" {@attach contextMenu(items, () => card.title)}>
   <a class="art {art}" href={cardHref(card)} onclick={(e) => cardPress(card, e)} tabindex="-1" aria-hidden="true">
     {#if event?.sides}
       <Plate name={teamCode(event.sides[0])} hue={card.hue} width={phone ? 3.5 : 4.5} />
@@ -106,10 +106,10 @@
       {#each facts.filter(Boolean) as f, i (i)}<span class="cut">{f}</span>{/each}
       {#if card.rating}<span class="rate"><Icon name="starOn" size={0.8125} />{card.rating.toFixed(1)}</span>{/if}
       {#if card.badges?.includes('4K')}<span>4K</span>{/if}
-      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />In the house</span>{/if}
+      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />Saved on server</span>{/if}
     </p>
     {#if card.kind === 'channel'}
-      <p class="t-label cut">{on?.title ?? 'No listings'}</p>
+      <p class="t-label cut">{on?.title ?? 'No program information'}</p>
       {#if on?.stop}
         <div class="rail t-small num">
           <Progress value={through(on.start, on.stop, now)} hue label={left(on.stop - now)} />
@@ -137,7 +137,7 @@
     {:else if card.kind === 'film' || card.kind === 'show'}
       <IconButton
         icon={kept ? 'check' : 'plus'}
-        label={kept ? 'Take off the watchlist' : 'Add to watchlist'}
+        label={kept ? 'Remove from watchlist' : 'Add to watchlist'}
         pressed={kept}
         onclick={() => marks.setListed(card.key, !kept, card.title)}
       />

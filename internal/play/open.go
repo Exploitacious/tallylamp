@@ -683,7 +683,8 @@ func (p *Player) liveInfo(r model.LiveReader, channel string, days int, it *item
 	case past:
 		l.Now = now.Unix()
 	}
-	l.Programs = p.d.Catalog.Programs(channel, start, edge.Add(3*time.Hour))
+	// Never null on the wire: the web app looks through the list, and a channel without listings has an empty one.
+	l.Programs = append([]model.Program{}, p.d.Catalog.Programs(channel, start, edge.Add(3*time.Hour))...)
 	l.Comes = comes(r, it.caps)
 	return l
 }

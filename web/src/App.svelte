@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { again } from './lib/again';
   import { session } from './lib/api';
   import { look } from './lib/look.svelte';
-  import { Button, Wordmark } from './lib/ui';
+  import { Button, EmptyState, Wordmark } from './lib/ui';
+  import { loadLatest } from './lib/update';
   import Frame from './frame/Frame.svelte';
   import { router } from './router';
 
@@ -39,7 +41,16 @@
 {#if inside}
   {#if router.ready}<Frame />{/if}
 {:else if gate}
-  {#await gate() then m}<m.default />{/await}
+  {#await again(gate) then m}<m.default />{:catch}
+    <!-- Nothing else is on screen yet: without this it stayed empty. -->
+    <EmptyState
+      title="This page didn't load"
+      say="The connection dropped, or a new version just arrived."
+      icon="refresh"
+    >
+      <Button kind="primary" onclick={() => void loadLatest()}>Load it again</Button>
+    </EmptyState>
+  {/await}
 {:else}
   <!-- Only the very first visit, or a server that is away, gets here. -->
   <div class="wait">

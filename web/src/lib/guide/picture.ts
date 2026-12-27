@@ -11,15 +11,15 @@ export function claimWords(v: Pick<Variant, 'label' | 'claimed'>): string {
 }
 
 /**
- * The provider's word beside what playing it showed: "Says 4K, is 720p50". A label that tells the truth gets one word, not two.
+ * The provider's word beside what playing it showed: "Labeled 4K, really 720p50". A label that tells the truth is not said twice.
  * `measured` is the server's short form, "1080p60".
  */
 export function pictureWords(v: Pick<Variant, 'label' | 'claimed'>, measured: string | undefined): string {
   const says = claimWords(v);
   const claims = v.claimed.height ?? 0;
-  if (!measured) return claims ? `Says ${says}, not tried yet` : 'Not tried yet';
+  if (!measured) return claims ? `Labeled ${says}, not checked yet` : 'Not checked yet';
   const is = Number(/^\d+/.exec(measured)?.[0] ?? 0);
-  if (!claims || !is) return `Is ${measured}`;
+  if (!claims || !is) return measured;
   // Pictures are cut to odd heights: 1088 and 1072 lines are both Full HD.
-  return Math.abs(is - claims) <= claims * 0.06 ? `${measured}, as it says` : `Says ${says}, is ${measured}`;
+  return Math.abs(is - claims) <= claims * 0.06 ? measured : `Labeled ${says}, actually ${measured}`;
 }

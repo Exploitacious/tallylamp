@@ -1,12 +1,12 @@
-/** Whose screen a screen is, in words. What each means is the server's rule (internal/auth/people.go). */
+/** Who uses a device, in words. What each means is the server's rule (internal/auth/people.go). */
 export const trustOptions = [
-  { value: 'personal', label: "One person's", note: 'Does not ask for a PIN, except to leave a kid' },
-  { value: 'shared', label: "Everybody's", note: 'Asks for a PIN where a person has one' },
-  { value: 'kid', label: "A kid's", note: 'Asks for a PIN before any change of person' },
+  { value: 'personal', label: 'Personal', note: 'Skips profile PINs, except when leaving a child profile.' },
+  { value: 'shared', label: 'Shared', note: 'Asks for a PIN when switching to a protected profile.' },
+  { value: 'kid', label: "Child's device", note: 'Requires a PIN for every profile change.' },
 ];
 /** The TV of the living room. What happens then, and to whom, is docs/LINE.md, "A screen that comes first". */
 export const first = {
-  label: 'Always comes first',
-  note: 'What somebody plays on it starts at once, and whoever was watching something else keeps their place and is told.',
+  label: 'Give this device priority',
+  note: 'Starting a different stream here can stop playback on another device without asking. The other viewer gets a message and keeps their place.',
 };
-export const trustName = (t: string | undefined) => trustOptions.find((o) => o.value === t)?.label ?? "Everybody's";
+export const trustName = (t: string | undefined) => trustOptions.find((o) => o.value === t)?.label ?? 'Shared';

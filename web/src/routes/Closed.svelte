@@ -3,7 +3,7 @@
   import { later } from '../lib/api/later';
   import { PinPad } from '../lib/ui';
 
-  /** This screen asks for a grown-up's PIN before the app opens (Settings, This screen). */
+  /** This device asks for an adult's PIN before the app opens (Settings, This device). */
   async function open(pin: string) {
     try {
       await later.unlock({ pin, what: 'app' });
@@ -16,5 +16,5 @@
   }
 </script>
 
-<h1 class="t-display">Hello</h1>
-<PinPad label="A grown-up's PIN opens Tallylamp on this screen." onpin={open} />
+<h1 class="t-display">Unlock Tallylamp</h1>
+<PinPad label="Enter an adult profile's PIN." onpin={open} />

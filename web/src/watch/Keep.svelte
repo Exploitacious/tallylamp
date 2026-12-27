@@ -45,7 +45,7 @@
     program && { value: 'program', label: program.t, from: program.s, to: program.e },
     { value: '5', label: 'Last 5 minutes', from: was.at - 300, to: was.at },
     { value: '30', label: 'Last 30 minutes', from: was.at - 1800, to: was.at },
-    { value: 'all', label: 'Everything here', from: lo, to: hi },
+    { value: 'all', label: 'Full buffer', from: lo, to: hi },
   ].filter((p) => !!p);
   const pick = $derived(PICKS.find((p) => Math.abs(clip(p.from) - a) < 1 && Math.abs(clip(p.to) - b) < 1)?.value);
   function choose(v: string) {
@@ -123,7 +123,7 @@
         ...(channel.startsWith('e:') ? { event: channel } : {}),
       });
       invalidate('recordings', 'library', 'home');
-      notices.say(`${length(b - a)} of ${name || 'this'} is kept. It's in your Library.`, { kind: 'good' });
+      notices.say(`Saved ${length(b - a)} of ${name || 'this'} to your recordings.`, { kind: 'good' });
       close();
     } catch (err) {
       notices.fail(err);
@@ -149,18 +149,18 @@
   ></span>
 {/snippet}
 
-<section class="keep" aria-label="Keep a part of what was on" data-layer>
+<section class="keep" aria-label="Save a clip" data-layer>
   <div class="row">
-    <h2 class="t-head">Keep {place(b - a)}</h2>
+    <h2 class="t-head">Save clip, {place(b - a)}</h2>
     <span class="chips">
       <Chips
-        label="How much"
+        label="Clip length"
         chips={PICKS.map((p) => ({ value: p.value, label: p.label }))}
         value={pick}
         onchange={choose}
       />
     </span>
-    <IconButton icon="close" label="Close without keeping" kind="bare" onclick={close} />
+    <IconButton icon="close" label="Close without saving" kind="bare" onclick={close} />
   </div>
 
   <div
@@ -183,23 +183,29 @@
     {/each}
     <i class="chosen" style:left="{partOf(view, a) * 100}%" style:width="{(partOf(view, b) - partOf(view, a)) * 100}%"
     ></i>
-    {@render edge('a', a, 'Starts')}
-    {@render edge('b', b, 'Ends')}
+    {@render edge('a', a, 'Clip start')}
+    {@render edge('b', b, 'Clip end')}
   </div>
 
   <div class="row foot">
     <div class="from" data-nav="row">
       <span class="t-label num">{exact(a)}</span>
-      <Button kind="over" size="s" aria-label="Start 5 seconds earlier" onclick={() => set('a', a - 5)}>− 5 s</Button>
-      <Button kind="over" size="s" aria-label="Start 5 seconds later" onclick={() => set('a', a + 5)}>+ 5 s</Button>
+      <Button kind="over" size="s" aria-label="Start 5 seconds earlier" onclick={() => set('a', a - 5)}>
+        − 5 seconds
+      </Button>
+      <Button kind="over" size="s" aria-label="Start 5 seconds later" onclick={() => set('a', a + 5)}>
+        + 5 seconds
+      </Button>
     </div>
-    <div class="name"><Field bind:value={name} label="What to call it" quiet placeholder="What to call it" /></div>
+    <div class="name"><Field bind:value={name} label="Clip title" quiet placeholder="Clip title" /></div>
     <div class="from" data-nav="row">
-      <Button kind="over" size="s" aria-label="End 5 seconds earlier" onclick={() => set('b', b - 5)}>− 5 s</Button>
-      <Button kind="over" size="s" aria-label="End 5 seconds later" onclick={() => set('b', b + 5)}>+ 5 s</Button>
+      <Button kind="over" size="s" aria-label="End 5 seconds earlier" onclick={() => set('b', b - 5)}>
+        − 5 seconds
+      </Button>
+      <Button kind="over" size="s" aria-label="End 5 seconds later" onclick={() => set('b', b + 5)}>+ 5 seconds</Button>
       <span class="t-label num">{exact(b)}</span>
     </div>
-    <Button kind="primary" icon="reel" {busy} onclick={() => void save()}>Keep it</Button>
+    <Button kind="primary" icon="reel" {busy} onclick={() => void save()}>Save clip</Button>
   </div>
 </section>
 

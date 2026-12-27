@@ -35,7 +35,7 @@
   }
 </script>
 
-<Sheet bind:open title="A grown-up's PIN" size="s" over onclose={() => ondone(right)}>
+<Sheet bind:open title="Adult PIN" size="s" over onclose={() => ondone(right)}>
   <div class="pin"><PinPad {label} onpin={tried} /></div>
 </Sheet>
 

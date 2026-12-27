@@ -1,7 +1,7 @@
 import { house, notices, session } from '../api';
 import { clock } from '../clock.svelte';
 import { keys } from '../focus';
-import { clockTime, midway, span, when } from '../format/time';
+import { clockTime, duration, midway, span, when } from '../format/time';
 import { look } from '../look.svelte';
 import { player } from '../player';
 import type { IconName } from '../ui';
@@ -62,13 +62,13 @@ function snooze(minutes: number | 'end', ends = 0): Command {
   const at = clockTime(minutes === 'end' ? ends : clock.now() + minutes * 60, h24());
   return {
     id: `sleep-${minutes}`,
-    label: minutes === 'end' ? 'Stop when this ends' : `Stop in ${span(minutes * 60)}`,
+    label: minutes === 'end' ? 'Stop when this ends' : `Stop in ${duration(minutes)}`,
     note: `At ${at}`,
     icon: 'moon',
     words: 'sleep timer good night',
     run: () => {
       player.sleep.set(minutes);
-      notices.say(`This stops at ${at}.`, {
+      notices.say(`Playback stops at ${at}.`, {
         kind: 'good',
         action: { label: 'Undo', run: () => player.sleep.set('off') },
       });
@@ -89,10 +89,10 @@ function every(): Command[] {
   const on = player.on;
   const ends = player.program?.e ?? (player.duration ? now + player.duration - player.position : 0);
   const themes = [
-    ['dark', 'Evening colors', 'moon', 'dark night'],
-    ['light', 'Daylight colors', 'sun', 'light day bright'],
-    ['black', 'Black background', 'moon', 'oled dark'],
-    ['auto', 'Colors like the device', 'desktop', 'auto system'],
+    ['dark', 'Dark theme', 'moon', 'dark night'],
+    ['light', 'Light theme', 'sun', 'light day bright'],
+    ['black', 'Black theme', 'moon', 'oled dark'],
+    ['auto', 'Match device theme', 'desktop', 'auto system'],
   ] as const;
   const places = [
     ['Recordings', 'record', router.href('library', { tab: 'recordings' }), 'dvr'],
@@ -111,14 +111,14 @@ function every(): Command[] {
     },
     on && {
       id: 'mute',
-      label: player.muted ? 'Sound on' : 'Mute',
+      label: player.muted ? 'Unmute' : 'Mute',
       icon: player.muted ? 'volume' : 'mute',
       words: 'volume',
       run: () => player.toggleMute(),
     },
     on && {
       id: 'stats',
-      label: 'What the picture really is',
+      label: 'Playback statistics',
       note: 'Resolution, bitrate, buffer',
       icon: 'info',
       words: 'stats nerd debug',
@@ -129,7 +129,7 @@ function every(): Command[] {
     },
     player.sleep.choice !== 'off' && {
       id: 'sleep-off',
-      label: 'Turn the sleep timer off',
+      label: 'Turn off sleep timer',
       note: player.sleep.left ? `${span(player.sleep.left)} left` : undefined,
       icon: 'moon',
       words: 'cancel good night',
@@ -142,7 +142,7 @@ function every(): Command[] {
     ...themes.map(([theme, label, icon, words]): Command => ({
       id: `theme-${theme}`,
       label,
-      note: session.prefs.theme === theme ? 'What it is now' : undefined,
+      note: session.prefs.theme === theme ? 'Current' : undefined,
       icon,
       words: `theme look ${words}`,
       run: () => setPrefs({ theme }),
@@ -150,7 +150,7 @@ function every(): Command[] {
     {
       id: 'tv',
       label: look.tv ? 'Leave TV mode' : 'TV mode',
-      note: 'Large type, everything by arrows and OK',
+      note: 'Larger text and controls for a TV remote',
       icon: 'tv',
       words: 'big screen remote',
       run: () => look.setTv(!look.tv),
@@ -164,21 +164,21 @@ function every(): Command[] {
     })),
     {
       id: 'house',
-      label: 'What the house is watching',
+      label: 'Activity',
       note: house.line.say || undefined,
       icon: 'house',
-      words: 'line screens lamp who',
+      words: 'activity streaming devices who',
       run: () => void keys.run('house'),
     },
     !session.kid && {
       id: 'refresh',
-      label: 'Refresh the lists',
-      note: 'Asks the provider for its channels, guide and movies again',
+      label: 'Refresh channels and movies',
+      note: 'Gets the latest channels, guide and movies from your provider',
       icon: 'refresh',
       words: 'reload update catalog',
       run: () =>
         void later.refreshCatalog().then(
-          () => notices.say('Asking the provider for its lists. This takes a minute or two.', { kind: 'good' }),
+          () => notices.say('Refreshing channels and movies. This takes a minute or two.', { kind: 'good' }),
           (err: unknown) => notices.fail(err),
         ),
     },
@@ -195,7 +195,13 @@ function every(): Command[] {
             (err: unknown) => notices.fail(err),
           ),
       })),
-    { id: 'keys', label: 'Every key', icon: 'keyboard', words: 'help shortcuts', run: () => void keys.run('help') },
+    {
+      id: 'keys',
+      label: 'Keyboard shortcuts',
+      icon: 'keyboard',
+      words: 'help shortcuts',
+      run: () => void keys.run('help'),
+    },
   ];
   return list.filter((c): c is Command => !!c);
 }

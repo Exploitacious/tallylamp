@@ -23,7 +23,8 @@
   }
   let { cards, label, onorder, menuFor, choosing = $bindable(), chosen }: Props = $props();
 
-  const HEIGHT = 4.25;
+  /** Of a row, in rem. Read from across the room its three lines are larger beside the rem (tokens.css). */
+  const height = $derived(look.tv ? 5 : 4.25);
   let list = $state<HTMLElement>();
   let said = $state('');
 
@@ -112,7 +113,7 @@
   function follow() {
     if (!drag) return;
     const by = pointer + scrollY - start;
-    const to = Math.max(0, Math.min(keys.length - 1, drag.from + Math.round(by / (HEIGHT * rem()))));
+    const to = Math.max(0, Math.min(keys.length - 1, drag.from + Math.round(by / (height * rem()))));
     drag = { ...drag, by, to };
   }
   /** Near the top or the bottom of the window the page comes along. */
@@ -136,7 +137,7 @@
   function shift(key: string, i: number): string | null {
     if (!drag) return null;
     if (key === drag.key) return `translateY(${drag.by}px)`;
-    const step = HEIGHT * rem();
+    const step = height * rem();
     if (i > drag.from && i <= drag.to) return `translateY(${-step}px)`;
     if (i < drag.from && i >= drag.to) return `translateY(${step}px)`;
     return 'translateY(0)';
@@ -173,7 +174,7 @@
     <li
       data-key={card.key}
       class={{ lifted: drag?.key === card.key || held === card.key, chosen: choosing && chosen.has(card.key) }}
-      style:height="{HEIGHT}rem"
+      style:height="{height}rem"
       style:transform={shift(card.key, i)}
       onclickcapture={(e) => choose(e, card.key)}
     >

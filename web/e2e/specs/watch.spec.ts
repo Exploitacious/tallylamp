@@ -24,7 +24,7 @@ test('a misspelled name still finds it', async ({ app }) => {
 test('favorite a channel and find it again', async ({ app }) => {
   await app.watch(news.name);
   await app.key('b'); // docs/DESIGN.md: B favorite
-  await expect(app.says(`${news.name} is a favorite`)).toBeVisible();
+  await expect(app.says(`Added ${news.name} to Favorites`)).toBeVisible();
   await app.close();
 
   await app.nav('Home').click();

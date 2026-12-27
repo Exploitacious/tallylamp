@@ -24,6 +24,7 @@
   import { second } from '../watch/second/second.svelte';
   import { recordMenu, canRecord, running } from '../watch/record.svelte';
   import { stage, type Panel } from '../watch/stage.svelte';
+  import { named } from '../lib/focus/named';
   import { louder, playPause, skip, skipBy } from '../watch/surface';
   import Timeline from '../watch/Timeline.svelte';
   import Titles from '../watch/Titles.svelte';
@@ -52,6 +53,7 @@
   let pane = $state<HTMLElement>();
   /** On a TV nothing shows a tooltip: the name of the button in focus stands above it. */
   let focused = $state({ say: '', x: 0 });
+  let unname: (() => void) | undefined;
   /** The channel before this one, offered for a few seconds after a change. */
   let offer = $state.raw<Card>();
   const recordings = data.recordings();
@@ -234,14 +236,14 @@
     if (!canRecord() || !bottom) return;
     deck.poke();
     const at = bottom.querySelector('[aria-label^="Record"]') ?? bottom;
-    menu.open(recordMenu(running(recordings.data)), { at, title: 'Record or keep' });
+    menu.open(recordMenu(running(recordings.data)), { at, title: 'Recording options' });
   }
   function star() {
     const c = player.card;
     if (!c || c.kind !== 'channel') return false;
     const on = !marks.fav(c);
     marks.setFavorite(c.key, on, c.title);
-    if (on) stage.say({ kind: 'say', say: `${c.title} is a favorite` });
+    if (on) stage.say({ kind: 'say', say: `Added ${c.title} to Favorites` });
   }
   function skipOrList() {
     if (skipTo) return void player.seek(skipTo.to);
@@ -339,14 +341,14 @@
       type="button"
       class="pane"
       data-autofocus
-      aria-label="{player.card?.title ?? 'The picture'}. Press OK for the controls"
+      aria-label="{player.card?.title ?? 'Video'}. Press OK for the controls"
       onclick={wake}
     ></button>{/if}
 
   <header class={['top', { gone: !shown }]} inert={!shown} {...holds('top')}>
     <IconButton
       icon={stacked ? 'down' : 'back'}
-      label={stacked ? 'Make it small' : 'Back'}
+      label={stacked ? 'Minimize player' : 'Back'}
       hint="Escape"
       kind="bare"
       onclick={() => router.back()}
@@ -373,7 +375,7 @@
         />{/if}
       {#if !stacked}<IconButton
           icon="info"
-          label="What the picture really is"
+          label="Playback statistics"
           hint="i"
           kind="bare"
           pressed={stage.nerd}
@@ -385,14 +387,14 @@
           kind="bare"
           onclick={() => void player.toggleFull()}
         />{/if}
-      {#if session.screen?.private || player.session?.private}<span class="t-label private">Private</span>{/if}
+      {#if session.screen?.private || player.session?.private}<span class="t-label private">Private viewing</span>{/if}
       {#if tv || player.isFull}<span class="t-head num clock">
           {clockTime(clock.minute, session.prefs.clock24)}
         </span>{/if}
     </div>
   </header>
 
-  {#if stage.nerd}<div class="facts"><Facts /></div>{/if}
+  {#if stage.nerd && !stacked}<div class="facts"><Facts /></div>{/if}
 
   <div class="over">
     <Flash />
@@ -437,12 +439,14 @@
   <NextUp raised={up && !stacked} />
 
   {#if stacked}
-    <div class="under">
+    <div class={['under', { stats: stage.nerd }]}>
       <div class="lead"><Titles roomy /></div>
       <div class={{ idle: !usable }} inert={!usable}><Timeline under /></div>
       <div inert={!player.session}><Buttons part="transport" block /></div>
       <Buttons part="tools" block />
-      {#if channel}
+      {#if stage.nerd}
+        <div class="facts"><Facts /></div>
+      {:else if channel}
         {#await strip() then m}<m.default inline />{/await}
       {:else if player.card?.kind === 'episode'}
         <div class="list">{#await list() then m}<m.default />{/await}</div>
@@ -451,15 +455,21 @@
   {:else}
     <footer
       bind:this={bottom}
+      {@attach stage.under.covers('controls', (el) => el.offsetHeight - parseFloat(getComputedStyle(el).paddingTop))}
       class={['bottom', { gone: noFoot }]}
       inert={noFoot}
       {...holds('bottom')}
       onfocusin={(e) => {
         const el = (e.target as HTMLElement).closest('button[aria-label]');
-        const r = el?.getBoundingClientRect();
-        focused = { say: el?.getAttribute('aria-label') ?? '', x: r ? r.left + r.width / 2 : 0 };
+        unname?.();
+        if (!el) return void (focused = { say: '', x: 0 });
+        const r = el.getBoundingClientRect();
+        unname = named(el, (say) => (focused = { say, x: r.left + r.width / 2 }));
       }}
-      onfocusout={() => (focused = { say: '', x: 0 })}
+      onfocusout={() => {
+        unname?.();
+        focused = { say: '', x: 0 };
+      }}
     >
       {#if player.tune?.how !== 'card' && !player.failure?.opening}
         <div class={{ idle: !usable }} inert={!usable}><Timeline /></div>
@@ -475,7 +485,7 @@
   {/if}
 
   {#if stage.panel === 'strip' && !stacked}
-    <button type="button" class="aside" tabindex="-1" aria-label="Close the channels" onclick={() => (stage.panel = '')}
+    <button type="button" class="aside" tabindex="-1" aria-label="Close channel list" onclick={() => (stage.panel = '')}
     ></button>
     {#await strip() then m}<m.default />{/await}
   {/if}
@@ -691,19 +701,6 @@
     bottom: auto;
     height: var(--pic);
   }
-  /* Under the picture it is about, over the words it repeats. */
-  .stacked .facts {
-    top: calc(3.25rem + env(safe-area-inset-top, 0px) + var(--pic));
-    inset-inline: 0;
-    display: grid;
-    padding: var(--s8);
-    background: var(--glass-0);
-  }
-  .stacked .facts > :global(aside) {
-    width: 100%;
-    max-width: none;
-    background: var(--glass-1);
-  }
   .stacked .skip,
   .stacked .last {
     right: var(--s8);
@@ -744,5 +741,34 @@
   .under > :global(.strip) {
     box-shadow: 0 -1px var(--line-1);
     padding-top: var(--s12);
+  }
+  /*
+   * Playback statistics have the room of the list until they are closed: laid over the page they took the title and the
+   * buttons with it. What does not fit scrolls, on a short screen the whole lower half.
+   */
+  .under.stats {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .under > .facts {
+    position: static;
+    flex: 1;
+    min-height: 9rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline: var(--s8);
+    padding-bottom: calc(var(--s8) + env(safe-area-inset-bottom, 0px));
+  }
+  .under > .facts > :global(aside) {
+    width: 100%;
+    max-width: none;
+    background: var(--glass-1);
+  }
+  /* Two columns on a tablet; a row is not split between them. */
+  .under > .facts :global(dl) {
+    columns: 19rem;
+  }
+  .under > .facts :global(dl > div) {
+    break-inside: avoid;
   }
 </style>

@@ -70,13 +70,13 @@ export function filterWord(k: Narrowing, f: Filters, names: Names = {}): string 
     case 'hdr':
       return 'HDR';
     case 'surround':
-      return '5.1 sound';
+      return '5.1 audio';
     case 'subs':
       return 'Subtitles';
     case 'unseen':
-      return 'Not watched';
+      return 'Unwatched';
     case 'house':
-      return 'In the house';
+      return 'Saved on server';
     case 'q':
       return `"${f.q}"`;
   }
@@ -92,8 +92,8 @@ export function heldWords(held: number, follow: string, mine: readonly string[])
     follow === 'spoken'
       ? `not spoken in ${which || 'your languages'}`
       : which
-        ? `no ${which} sound or subtitles`
-        : 'no sound or subtitles in your languages';
+        ? `no ${which} audio or subtitles`
+        : 'no audio or subtitles in your languages';
   return `${count(held)} left out: ${why}`;
 }
 
@@ -129,10 +129,10 @@ export function wallWords(
     [f.uhd && '4K', f.hdr && 'HDR'].filter(Boolean).length
       ? `in ${[f.uhd && '4K', f.hdr && 'HDR'].filter(Boolean).join(' ')}`
       : '',
-    f.surround ? 'with 5.1 sound' : '',
+    f.surround ? 'with 5.1 audio' : '',
     f.subs ? 'with subtitles' : '',
-    f.unseen ? 'not watched yet' : '',
-    f.house ? 'already in the house' : '',
+    f.unseen ? 'unwatched' : '',
+    f.house ? 'saved on server' : '',
   ].filter(Boolean);
   return [parts.filter(Boolean).join(' '), ...tail].join(', ');
 }
@@ -142,6 +142,6 @@ export function knownWords(shelf: ShelfKind, page: { of?: number; known?: number
   if (!page?.of || !FORMATS.some((k) => f[k])) return '';
   const what = many(page.of, shelf === 'films' ? 'movie' : 'show');
   if ((page.known ?? 0) >= page.of) return '';
-  const label = f.uhd || f.subs ? ' The rest go by their label.' : ' There may be more among the rest.';
-  return `What is in the file is known for ${many(page.known ?? 0, '').trim()} of ${what} so far.${label}`;
+  const label = f.uhd || f.subs ? ' The rest are matched by their label.' : ' There may be more among the rest.';
+  return `Checked ${many(page.known ?? 0, '').trim()} of ${what} so far.${label}`;
 }

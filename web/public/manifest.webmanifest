@@ -1,7 +1,7 @@
 {
   "name": "Tallylamp",
   "short_name": "Tallylamp",
-  "description": "The house TV: live channels, guide, movies and shows on one line.",
+  "description": "Live TV, the guide, recordings, movies and shows for your household.",
   "id": "tallylamp",
   "start_url": "./",
   "scope": "./",
@@ -20,6 +20,6 @@
   "shortcuts": [
     { "name": "Guide", "url": "./guide", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Search", "url": "./search", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Events on now", "url": "./events", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Events", "url": "./events", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

@@ -1,4 +1,4 @@
-/* Page basics and the seven type classes. Everything else is scoped to its component. */
+/* Page basics and the type classes, one for each role of docs/DESIGN.md "Type". Everything else is scoped to its component. */
 
 *,
 *::before,
@@ -21,6 +21,14 @@ body {
   min-height: 100dvh;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+  /* What takes no role of its own is prose. A ratio for the line: larger text inside keeps its own distance. */
+  font-size: var(--t-body);
+  line-height: 1.45;
+  font-weight: var(--t-body-wt);
+}
+b,
+strong {
+  font-weight: var(--t-label-wt);
 }
 h1,
 h2,
@@ -41,6 +49,13 @@ ol {
 a {
   color: inherit;
   text-decoration: none;
+}
+/* A link inside a sentence is underlined: it has the sentence's size, and nothing else would give it away. */
+:is(.t-body, .t-small) a:not([class]) {
+  color: var(--ink-1);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 button,
 input,
@@ -94,55 +109,85 @@ svg {
 .t-head,
 .t-body,
 .t-label,
+.t-value,
 .t-cell,
-.t-small {
+.t-small,
+.t-digits,
+.t-digits-s {
   letter-spacing: 0;
 }
 .t-display {
   font-size: var(--t-display);
   line-height: var(--t-display-l);
-  font-stretch: 116%;
-  font-weight: 640;
+  font-stretch: var(--t-display-w);
+  font-weight: var(--t-display-wt);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
 .t-title {
   font-size: var(--t-title);
   line-height: var(--t-title-l);
-  font-stretch: 112%;
-  font-weight: 620;
+  font-stretch: var(--t-title-w);
+  font-weight: var(--t-title-wt);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
 .t-head {
   font-size: var(--t-head);
   line-height: var(--t-head-l);
-  font-stretch: 106%;
-  font-weight: 600;
+  font-stretch: var(--t-head-w);
+  font-weight: var(--t-head-wt);
 }
 .t-body {
   font-size: var(--t-body);
   line-height: var(--t-body-l);
-  font-stretch: 100%;
-  font-weight: 420;
+  font-stretch: var(--t-body-w);
+  font-weight: var(--t-body-wt);
 }
 .t-label {
   font-size: var(--t-label);
   line-height: var(--t-label-l);
-  font-stretch: 100%;
-  font-weight: 520;
+  font-stretch: var(--t-label-w);
+  font-weight: var(--t-label-wt);
+}
+.t-value {
+  font-size: var(--t-value);
+  line-height: var(--t-value-l);
+  font-stretch: var(--t-value-w);
+  font-weight: var(--t-value-wt);
 }
 .t-cell {
   font-size: var(--t-cell);
   line-height: var(--t-cell-l);
-  font-stretch: 84%;
-  font-weight: 520;
+  font-stretch: var(--t-cell-w);
+  font-weight: var(--t-cell-wt);
 }
 .t-small {
   font-size: var(--t-small);
   line-height: var(--t-small-l);
-  font-stretch: 92%;
-  font-weight: 460;
+  font-stretch: var(--t-small-w);
+  font-weight: var(--t-small-wt);
+}
+.t-digits {
+  font-size: var(--t-digits);
+  line-height: var(--t-digits-l);
+  font-stretch: var(--t-digits-w);
+  font-weight: var(--t-digits-wt);
+  font-variant-numeric: tabular-nums;
+}
+.t-digits-s {
+  font-size: var(--t-digits-s);
+  line-height: var(--t-digits-s-l);
+  font-stretch: var(--t-digits-s-w);
+  font-weight: var(--t-digits-s-wt);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A long word in a large role breaks before it leaves the page, at 200% text on a phone for one. */
+.t-display,
+.t-title,
+.t-head {
+  overflow-wrap: anywhere;
 }
 
 .ink-2 {
@@ -203,4 +248,15 @@ svg {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* A row that goes on past its edge fades there (lib/ui/edges.ts). */
+[data-after] {
+  mask-image: linear-gradient(to right, var(--video) calc(100% - 2rem), transparent);
+}
+[data-before] {
+  mask-image: linear-gradient(to left, var(--video) calc(100% - 2rem), transparent);
+}
+[data-before][data-after] {
+  mask-image: linear-gradient(to right, transparent, var(--video) 2rem, var(--video) calc(100% - 2rem), transparent);
 }

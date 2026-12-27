@@ -8,7 +8,7 @@ import { App } from './app.ts';
 import { Panel } from './panel.ts';
 import { type Proc, startPanel, startServer } from './stack.ts';
 
-async function attachLog(testInfo: TestInfo, name: string, proc: Proc) {
+export async function attachLog(testInfo: TestInfo, name: string, proc: Proc) {
   if (testInfo.status !== testInfo.expectedStatus) {
     const file = testInfo.outputPath(name);
     await writeFile(file, proc.log());
@@ -31,7 +31,7 @@ interface Fixtures {
   mistakes: string[];
 }
 
-function listen(page: Page, into: string[]) {
+export function listen(page: Page, into: string[]) {
   page.on('pageerror', (e) => into.push(`${e.name}: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() === 'error' && !EXPECTED.test(m.text())) into.push(m.text());

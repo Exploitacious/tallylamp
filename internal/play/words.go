@@ -22,7 +22,7 @@ import (
 // ---- somebody has it ----
 
 const (
-	sayOnlyOne     = "Your provider allows one stream at a time."
+	sayOnlyOne     = "Tallylamp plays one stream from your provider at a time." // ours, whatever the account allows (rule T1)
 	sayLittleOne   = "A child may be watching."
 	sayAsk         = "Ask to switch"
 	saySwitchNow   = "Switch now"
@@ -49,7 +49,7 @@ const (
 	sayRecordIt    = "Start recording"
 	sayNotNow      = "Not now"
 	sayBlind       = "Other apps' streaming activity unavailable"
-	sayFree        = "Available"
+	sayFree        = "Nothing is streaming"
 	sayPlaceHeld   = "Your place is saved."
 	something      = "something"      // what somebody is not to know: "Noor is watching something"
 	somethingElse  = "something else" // the same after another thing: "Noor switched to something else"

@@ -352,6 +352,12 @@ func (d *Decision) size(f File, ask Ask, wish string) {
 	if ask.Away && ask.AwayKbps > 0 {
 		d.Kbps = max(min(d.Kbps, ask.AwayKbps-192), 300) // the sound takes its share
 	}
+	// Whoever saves data, or asks for a smaller picture, is never sent more than the file itself takes, sound included; a
+	// file of hardly any rate keeps half of it for the picture. A conversion nobody asked for keeps its cap: H.264 needs
+	// more than HEVC or AV1 to look the same.
+	if f.Kbps > 0 && (ask.Save || wish == "720" || wish == "480") {
+		d.Kbps = min(d.Kbps, max(f.Kbps-192, f.Kbps/2))
+	}
 }
 
 var names = map[string]string{

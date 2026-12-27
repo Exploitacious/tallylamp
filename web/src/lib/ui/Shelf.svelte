@@ -156,7 +156,7 @@
 {#if items.length}
   <section class="shelf" aria-labelledby="{uid}-t" data-reveal {@attach approach}>
     <header>
-      <h2 id="{uid}-t" class="t-head cut">
+      <h2 id="{uid}-t" class="t-head cut-2">
         {#if href && !look.tv}<a {href}>{title}</a>{:else}{title}{/if}
       </h2>
       {#if note}<span class="t-small ink-2 num cut">{note}</span>{/if}

@@ -10,7 +10,7 @@
   import { router } from '../../../router';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
 
-  /** Many channels at once: into a group, out of sight, locked, or their listings moved. */
+  /** Many channels at once: into a group, hidden, locked, or their listings moved. */
   const scopes = data.scopes();
   let scope = $state(router.match?.query.get('list') ?? 'all');
   // Somebody may have taken "All channels" out of their lists.
@@ -58,45 +58,61 @@
     const lists = (scopes.data ?? []).filter((s) => s.id.startsWith('list:'));
     menu.open(
       [
-        { label: 'Your favorites', icon: 'star', run: () => void run({ set: {}, into: ['fav'] }, `${said} added.`) },
+        {
+          label: 'Favorites',
+          icon: 'star',
+          run: () => void run({ set: {}, into: ['fav'] }, `Added ${said} to Favorites.`),
+        },
         ...lists.map((l) => ({
           label: l.name,
-          note: 'Yours',
-          run: () => void run({ set: {}, into: [l.id] }, `${said} copied to ${l.name}.`),
+          note: 'Your channel list',
+          run: () => void run({ set: {}, into: [l.id] }, `Added ${said} to ${l.name}.`),
         })),
         ...(groups.data?.groups ?? [])
           .filter((g) => g.kind === 'house')
           .map((g) => ({
             label: g.name,
-            note: 'For everybody',
-            run: () => void run({ set: {}, into: [g.id] }, `${said} copied to ${g.name}.`),
+            note: 'Household group',
+            run: () => void run({ set: {}, into: [g.id] }, `Added ${said} to ${g.name}.`),
           })),
       ],
-      { at, title: 'Copy to' },
+      { at, title: 'Add to' },
     );
   }
   function more(at: Element) {
     menu.open(
       [
-        { label: 'Hide them for me', icon: 'close', run: () => void run({ set: { hidden: true } }, `${said} hidden.`) },
-        { label: 'Bring them back', run: () => void run({ set: { hidden: false } }, `${said} back in your lists.`) },
+        {
+          label: 'Hide for my profile',
+          icon: 'close',
+          run: () => void run({ set: { hidden: true } }, `Hid ${said} for your profile.`),
+        },
+        {
+          label: 'Show for my profile',
+          run: () => void run({ set: { hidden: false } }, `Showing ${said} again.`),
+        },
         null,
-        { label: 'Lock them', icon: 'lock', run: () => void run({ set: { locked: true } }, `${said} locked.`) },
-        { label: 'Take the lock off', run: () => void run({ set: { locked: false } }, `${said} open again.`) },
+        { label: 'Lock channels', icon: 'lock', run: () => void run({ set: { locked: true } }, `Locked ${said}.`) },
+        { label: 'Unlock channels', run: () => void run({ set: { locked: false } }, `Unlocked ${said}.`) },
         null,
-        ...[60, 30, -30, -60].map((m) => ({
-          label: `Listings ${Math.abs(m)} min ${m > 0 ? 'later' : 'earlier'}`,
-          run: () => void run({ set: { shift: m } }, `The listings of ${said} are moved.`),
+        ...[
+          { m: 60, say: '1 hour later' },
+          { m: 30, say: '30 minutes later' },
+          { m: -30, say: '30 minutes earlier' },
+          { m: -60, say: '1 hour earlier' },
+        ].map((s) => ({
+          label: `Move listings ${s.say}`,
+          run: () => void run({ set: { shift: s.m } }, `Moved the listings of ${said}.`),
         })),
         {
-          label: 'Listings as the guide has them',
-          run: () => void run({ set: { shift: 0 } }, 'The listings are back.'),
+          label: 'Reset listing times',
+          run: () => void run({ set: { shift: 0 } }, `Reset the listing times of ${said}.`),
         },
         null,
         {
-          label: 'Back to the original',
-          note: 'Name, number, logo, listings and lock',
-          run: () => void run({ set: {}, reset: true }, `${said} as the provider has them again.`),
+          label: 'Restore channel defaults',
+          note: 'Resets name, number, logo, listing times and lock.',
+          run: () => void run({ set: {}, reset: true }, `Restored the defaults of ${said}.`),
         },
       ],
       { at, title: said },
@@ -114,16 +130,16 @@
     options={(scopes.data ?? []).map((s) => ({ value: s.id, label: s.name, note: count(s.count) }))}
   />
   <Field bind:value={words} label="Filter" quiet icon="search" placeholder="Name, number or city" clear />
-  <Switch bind:checked={bare} label="Only channels without listings" />
+  <Switch bind:checked={bare} label="Show only channels without listings" />
 </div>
 <div class="bar">
-  <span class="t-label" role="status">{choice.count ? `${said} chosen` : many(load.total, 'channel')}</span>
+  <span class="t-label" role="status">{choice.count ? `${said} selected` : many(load.total, 'channel')}</span>
   {#if choice.count}
-    <Button size="s" icon="plus" onclick={(e) => into(e.currentTarget)}>Copy to</Button>
+    <Button size="s" icon="plus" onclick={(e) => into(e.currentTarget)}>Add to</Button>
     <Button size="s" onclick={(e) => more(e.currentTarget)}>More</Button>
-    <Button size="s" kind="quiet" onclick={() => choice.clear()}>None</Button>
+    <Button size="s" kind="quiet" onclick={() => choice.clear()}>Clear selection</Button>
   {:else if load.total}
-    <Button size="s" onclick={() => choice.all()}>Choose all {count(load.total)}</Button>
+    <Button size="s" onclick={() => choice.all()}>Select all {count(load.total)}</Button>
   {/if}
 </div>
 {#key `${scope} ${q} ${bare} ${stale}`}
@@ -151,15 +167,10 @@
             </span>
             <Plate name={c.name} logo={c.logo} plate={c.plate} hue={c.hue} width={3.5} />
             <span class="num t-small ink-3">{c.number || ''}</span>
-            <span class="t-label cut">{c.name}</span>
+            <span class="t-label cut-2">{c.name}</span>
             {#if c.lock}<Icon name="lock" size={0.875} />{/if}
           </button>
-          <IconButton
-            icon="edit"
-            label="Change {c.name}"
-            {tabindex}
-            onclick={() => ((one = c.key), (changing = true))}
-          />
+          <IconButton icon="edit" label="Edit {c.name}" {tabindex} onclick={() => ((one = c.key), (changing = true))} />
         {/if}
       </div>
     {/snippet}
@@ -170,6 +181,7 @@
 <style>
   .top {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s12);
   }
   .bar {
@@ -183,6 +195,11 @@
     min-height: 3.25rem;
     padding: var(--s8) 0;
     background: var(--glass-0);
+  }
+  /* The arrows of a remote travel down the left edge: a button alone at the far end is passed by on the way down and up. */
+  :global([data-tv]) .bar > span {
+    order: 1;
+    margin: 0;
   }
   .bar > span {
     margin-right: auto;

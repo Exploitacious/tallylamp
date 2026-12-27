@@ -64,7 +64,7 @@
   });
 
   function told(c: Command) {
-    if (c.do === 'play' && c.target) play(c.target);
+    if (c.do === 'play' && c.target) play(c.target, undefined, undefined, { sent: true });
     else if (c.do === 'play') player.resume();
     else if (c.do === 'pause') player.pause();
     else if (c.do === 'toggle') player.toggle();

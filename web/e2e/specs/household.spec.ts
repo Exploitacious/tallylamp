@@ -7,7 +7,7 @@ test('a TV app nobody has named is asked about once', async ({ app, otherScreen,
   await panel.hold(`live:${id}`, 'TiviMate');
   await expect(app.says('What is this TV?')).toBeVisible({ timeout: 20_000 });
   await app.button('Living room TV').click();
-  await expect(app.says("It's called Living room TV from now on.")).toBeVisible();
+  await expect(app.says('Named Living room TV.')).toBeVisible();
   await expect(app.says('What is this TV?')).toHaveCount(0);
   await expect(app.page.getByRole('banner')).toContainText(/^.*Living room TV: /, { timeout: 15_000 });
   const sofa = await otherScreen('Sofa');
@@ -19,7 +19,7 @@ test('a password that the server is started with is not offered to be changed he
   // The house of these tests is set up from the environment, which wins at every start.
   await app.page.goto(`${app.url}/settings/screens?at=password`);
   await expect(app.says(/set where the server is started \(TALLYLAMP_PASSWORD\)/)).toBeVisible();
-  await expect(app.page.getByRole('button', { name: 'Change the house password' })).toHaveCount(0);
+  await expect(app.page.getByRole('button', { name: 'Change household password' })).toHaveCount(0);
 });
 
 test('the house log says who switched, keeps children out of it, and can be cleared', async ({ app, otherScreen }) => {
@@ -32,11 +32,11 @@ test('the house log says who switched, keeps children out of it, and can be clea
   await expect(theo.says(/^Sam switched to/)).toBeVisible({ timeout: 20_000 });
   await app.page.goto(`${app.url}/settings/log`);
   const log = app.page.getByRole('main');
-  await expect(log).toContainText(new RegExp(`Kids, for .*\\. Sam switched to ${other.name}`));
+  await expect(log).toContainText(new RegExp(`Children, for .*\\. Sam switched to ${other.name}`));
   await expect(log).not.toContainText('Theo');
-  await app.button('Clear the log').click();
-  await app.button('Yes, clear it').click();
-  await expect(log).not.toContainText('Kids, for');
+  await app.button('Clear log').click();
+  await app.button('Clear log').click();
+  await expect(log).not.toContainText('Children, for');
   const res = await theo.page.context().request.get(`${theo.url}/api/line/log`);
   expect(res.status()).toBe(403);
 });
@@ -71,15 +71,15 @@ test('nothing somebody saw stays in the browser when they or the screen are gone
   await expect.poll(ofSam).toBeGreaterThan(1);
   await expect.poll(async () => (await kept()).pictures).toBeGreaterThan(0);
 
-  await sofa.page.getByRole('button', { name: /^Sam: people/ }).click();
+  await sofa.page.getByRole('button', { name: /^Sam: profiles/ }).click();
   await sofa.sheet.getByRole('button', { name: /Robin/ }).click();
-  await expect(sofa.page.getByRole('button', { name: /^Robin: people/ })).toBeVisible();
+  await expect(sofa.page.getByRole('button', { name: /^Robin: profiles/ })).toBeVisible();
   await expect.poll(ofSam).toBe(0);
 
   // Sam takes the screen out of the house from another one. It hears of it by itself.
   const list = await app.api<{ id: string; name: string }[]>('GET', 'screens');
   await app.api('DELETE', `screens/${list.find((s) => s.name === 'Sofa')!.id}`);
-  await expect(sofa.page.getByLabel('House password')).toBeVisible({ timeout: 20_000 });
+  await expect(sofa.page.getByLabel('Household password')).toBeVisible({ timeout: 20_000 });
   await expect.poll(async () => (await kept()).pictures).toBe(0);
   expect((await kept()).names.filter((k) => /^tl(:[^:]|-(shapes|tracks|left)$)/.test(k))).toEqual([]);
 });

@@ -90,8 +90,8 @@
           <Progress value={through(on.start, on.stop, now)} hue />
         </span>{/if}
     </span>
-    {#if card.inHouse && art === 'poster'}<span class="ink-2" title="In the house">
-        <Icon name="inHouse" size={1.125} /><span class="vh">In the house</span>
+    {#if card.inHouse && art === 'poster'}<span class="ink-2" title="Saved on server">
+        <Icon name="inHouse" size={1.125} /><span class="vh">Saved on server</span>
       </span>{/if}
     {#if star && card.kind === 'channel' && marks.fav(card)}<span class="ink-2">
         <Icon name="starOn" size={1} />

@@ -33,22 +33,22 @@ test("a kids' show on the TV has its name, and is let go of when it is over", as
   });
   await app.enter(news.name);
   await expect(app.sheet).toContainText(`${show.title} S1 E1 is on the living room TV`);
-  await expect(app.sheet).toContainText('A little one may be watching.');
-  await expect(app.sheet).toContainText("Stops the kids' show on the living room TV");
+  await expect(app.sheet).toContainText('A child may be watching.');
+  await expect(app.sheet).toContainText("Stops the children's show on the living room TV");
   await app.page.keyboard.press('Escape');
 
   // Over: the stats still list it, and nobody is asked.
   await panel.release();
   await panel.hold(source, 'TiviMate/5.3.3', false, { still: '60', over: '1' });
-  await expect(app.page.getByRole('button', { name: /^Free/ })).toBeVisible({ timeout: 30_000 });
+  await expect(app.page.getByRole('button', { name: /^Nothing is streaming/ })).toBeVisible({ timeout: 30_000 });
   await app.enter(news.name);
   await waitForPicture(app.page);
 });
 
 test('another program looks and acts with a key', async ({ app }) => {
   await app.page.goto(`${app.url}/settings/programs`);
-  await app.page.getByLabel('Who is it for').fill('Home Assistant');
-  await app.page.getByRole('button', { name: 'Make a key' }).waitFor();
+  await app.page.getByLabel('Integration name').fill('Home Assistant');
+  await app.page.getByRole('button', { name: 'Create API key' }).waitFor();
   const { secret } = await app.api<{ secret: string }>('POST', 'tokens', { name: 'Home Assistant', scope: 'control' });
   const call = (path: string, body?: unknown) =>
     fetch(`${app.url}/api/${path}`, {

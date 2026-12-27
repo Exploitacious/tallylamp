@@ -54,8 +54,8 @@
 {:else if !season}
   <EmptyState
     small
-    title="The episodes didn't come"
-    say={page.error?.message ?? 'The provider lists none for this show.'}
+    title="Couldn't load episodes"
+    say={page.error?.message ?? 'Your provider lists no episodes for this show.'}
     icon="shows"
   />
 {:else}

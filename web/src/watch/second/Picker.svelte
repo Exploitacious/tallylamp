@@ -38,15 +38,15 @@
   }
 </script>
 
-<Sheet bind:open={() => stage.panel === 'second', (v) => v || (stage.panel = '')} title="Second picture" over>
+<Sheet bind:open={() => stage.panel === 'second', (v) => v || (stage.panel = '')} title="Second video" over>
   {#if !rows}
     <Skeleton w="70%" /><Skeleton w="55%" />
   {:else if full}
     <p class="t-body">{full}</p>
   {:else if rows.length === 0}
     <p class="t-body">
-      Nothing else is in the house right now. A recording, a movie that has come in, or what somebody else is watching
-      can stand beside this.
+      Nothing else is available right now. You can add a recording, a video saved on the server, or what someone else is
+      watching.
     </p>
   {:else}
     {#each rows as row (row.id)}

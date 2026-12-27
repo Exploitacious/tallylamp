@@ -22,7 +22,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
         if (!worker || !navigator.serviceWorker.controller) return;
         notices.say('A new version of Tallylamp is ready.', {
           stay: 0,
-          action: { label: 'Load it', run: () => void loadLatest() },
+          action: { label: 'Update', run: () => void loadLatest() },
         });
       };
       if (reg.waiting) offer(reg.waiting);

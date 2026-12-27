@@ -6,7 +6,8 @@
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
-  import { Button, IconButton, Wide } from '../lib/ui';
+  import { Button, IconButton, Wide, rem } from '../lib/ui';
+  import { stage } from './stage.svelte';
   import { upNext } from './upnext.svelte';
 
   interface Props {
@@ -37,7 +38,12 @@
 </script>
 
 {#if upNext.shown && next}
-  <section bind:this={box} class={['next', { raised }]} aria-label={program ? 'What came next' : 'Next episode'}>
+  <section
+    bind:this={box}
+    class={['next', { raised }]}
+    aria-label={program ? 'Up next' : 'Next episode'}
+    {@attach stage.under.covers('next', (el) => el.offsetHeight + (raised ? 8 : 2) * rem())}
+  >
     <button type="button" class="still" tabindex="-1" aria-hidden="true" onclick={() => upNext.now()}>
       <Wide card={{ ...next, progress: undefined }} width={176} eager />
     </button>
@@ -49,7 +55,9 @@
           <Button kind="primary" size="s" icon="play" data-autofocus onclick={() => upNext.now()}>Play now</Button>
           {#if upNext.counts}<span class="time"><i style:transform="scaleX({upNext.part})"></i></span>{/if}
         </span>
-        {#if upNext.counts}<span class="t-small two num" role="timer" aria-live="off">in {upNext.left} s</span>{/if}
+        {#if upNext.counts}<span class="t-small two num" role="timer" aria-live="off">
+            in {upNext.left === 1 ? '1 second' : `${upNext.left} seconds`}
+          </span>{/if}
       </div>
     </div>
     <span class="no">

@@ -48,6 +48,14 @@ describe('a menu whose items are still on their way', () => {
   });
 });
 
+describe('a line between groups', () => {
+  it('is not drawn above the first item or under the last, where a group came out empty', () => {
+    const [a, b] = ['Watch', 'Delete'].map((label) => ({ label, run: () => undefined }));
+    menu.open([false, null, a, null, b, null, undefined], { at });
+    expect(shown()).toEqual(['Watch', undefined, 'Delete']);
+  });
+});
+
 describe('a row with nothing to run', () => {
   it('is drawn as words and not as something to press, and pressing it does nothing', async () => {
     const target = document.body.appendChild(document.createElement('div'));

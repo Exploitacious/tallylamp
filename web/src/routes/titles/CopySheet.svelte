@@ -7,7 +7,7 @@
   import { later } from '../../lib/api/later';
 
   /**
-   * Every copy the provider has of one title, side by side: what is in it, and whether this screen plays it as it is. The words are the
+   * Every version the provider has of one title, side by side: what is in it, and whether this device plays it as it is. The words are the
    * server's. Pressing one plays it and keeps it for this title. This is also where an adult puts right what the curator put together.
    */
   interface Props {
@@ -26,11 +26,11 @@
   const groups = $derived.by(() => {
     const by = new Map<string, CopyLine[]>();
     for (const c of page.copies) by.set(c.lang ?? '', [...(by.get(c.lang ?? '') ?? []), c]);
-    return [...by].map(([lang, list]) => ({ name: lang ? langName(lang) : 'Language not given', list }));
+    return [...by].map(([lang, list]) => ({ name: lang ? langName(lang) : 'Unknown language', list }));
   });
   const marks = (c: CopyLine) =>
     [
-      c.inHouse ? 'In the house' : '',
+      c.inHouse ? 'Saved on server' : '',
       c.slow ? 'The provider may be too slow for it' : '',
       /filmed in a cinema/.test(c.label) ? 'Filmed in a cinema' : '',
     ].filter(Boolean);
@@ -69,7 +69,7 @@
       open = false;
       onplay();
     });
-  async function correct(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>) {
+  async function correct(run: () => Promise<unknown>, say: string, back: () => Promise<unknown>): Promise<boolean> {
     const old = () => invalidate('title', 'browse', 'shelves', 'search', 'home');
     busy = true;
     try {
@@ -79,8 +79,10 @@
         kind: 'good',
         action: { label: 'Undo', run: () => void back().then(old, (e: unknown) => notices.fail(e)) },
       });
+      return true;
     } catch (err) {
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
@@ -88,11 +90,12 @@
   const regroup = (c: CopyLine, verb: string, to?: string) =>
     later.regroup('titles', { source: c.source, verb, ...(to ? { key: to } : {}) });
   async function join(to: Card) {
-    await correct(
+    const done = await correct(
       () => Promise.all(page.copies.map((c) => regroup(c, 'join', to.key))),
-      `They are one ${noun} now: ${to.title}.`,
+      `Merged into ${to.title}.`,
       () => Promise.all(page.copies.map((c) => regroup(c, 'join', key))),
     );
+    if (!done) return;
     open = false;
     router.go(router.href('title', { key: to.key }), { replace: true });
   }
@@ -100,13 +103,13 @@
     menu.open(
       [
         {
-          label: `Not the same ${noun}`,
+          label: `Split into a separate ${noun}`,
           icon: 'close',
-          note: 'Takes this copy out and gives it a page of its own',
+          note: 'This version gets its own page',
           run: () =>
             void correct(
               () => regroup(c, 'apart'),
-              `"${c.rawName}" is a ${noun} of its own now.`,
+              `“${c.rawName}” is now a separate ${noun}.`,
               () => regroup(c, 'join', key),
             ),
         },
@@ -116,11 +119,11 @@
   }
 </script>
 
-<Sheet bind:open title={joining ? `The same ${noun} as` : 'Copies'} size={joining ? 'm' : 'l'}>
+<Sheet bind:open title={joining ? `Merge with another ${noun}` : 'Versions'} size={joining ? 'm' : 'l'}>
   {#if joining}
     <div class="join">
       <p class="t-body ink-2">
-        Find the {noun} this one belongs with. Its copies move there, for everybody, and come back with Undo.
+        Find the {noun} these belong with. Its versions move there for everyone, and Undo brings them back.
       </p>
       <Field bind:value={q} label="Name" quiet icon="search" clear placeholder="Name of the other {noun}" autofocus />
       <ul data-nav="list">
@@ -136,7 +139,7 @@
         {:else}
           {#if found?.data}<EmptyState
               small
-              title="Nothing called that"
+              title="No matches"
               say="Try fewer letters, or its name in another language."
             />{/if}
         {/each}
@@ -144,8 +147,9 @@
     </div>
   {:else}
     <p class="lead t-body ink-2">
-      {show ? 'What most episodes of each have.' : 'What is in each file.'} Pressing one plays it and keeps it for this {noun}.
-      {#if page.looking}<span role="status">Still looking at some of them.</span>{/if}
+      {show ? 'What most episodes of each version have.' : 'What is in each version.'} Choose one to play it and keep it for
+      this {noun}.
+      {#if page.looking}<span role="status">Still checking some of them.</span>{/if}
     </p>
     {#each groups as g (g.name)}
       <section aria-label={g.name}>
@@ -163,15 +167,15 @@
               >
                 <span class="head">
                   <span class="t-label num">
-                    {#if c.best}<Icon name="check" size={1.125} />{/if}{c.line || 'Nothing is known about it yet'}
+                    {#if c.best}<Icon name="check" size={1.125} />{/if}{c.line || 'Not checked yet'}
                   </span>
                   {#if c.here}<span class={['t-label', 'here', c.way]}>{c.here}</span>{/if}
                 </span>
-                {#if c.best}<span class="t-small ink-2">{c.way === 'no' ? '' : 'Plays now. '}{c.why}</span>{/if}
-                {#if c.labelled}<span class="t-small">{c.labelled}, but the sound that is known is {g.name}.</span>{/if}
+                {#if c.best}<span class="t-small ink-2">{c.way === 'no' ? '' : 'Playing now. '}{c.why}</span>{/if}
+                {#if c.labelled}<span class="t-small">{c.labelled}, but the audio found is {g.name}.</span>{/if}
                 <span class="grid t-small num">
-                  <span><span class="ink-3">Picture</span>{c.picture}</span>
-                  <span><span class="ink-3">Sound</span>{c.sound}</span>
+                  <span><span class="ink-3">Video</span>{c.picture}</span>
+                  <span><span class="ink-3">Audio</span>{c.sound}</span>
                   <span><span class="ink-3">Subtitles</span>{c.words}</span>
                   {#if c.size}<span><span class="ink-3">Size</span>{c.size}</span>{/if}
                 </span>
@@ -189,10 +193,10 @@
     {/each}
   {/if}
   {#snippet actions()}
-    {#if joining}<Button onclick={() => (joining = false)}>Back to the copies</Button>
+    {#if joining}<Button onclick={() => (joining = false)}>Back to versions</Button>
     {:else}
-      {#if picked}<Button {busy} onclick={() => void choose(undefined)}>Choose for me again</Button>{/if}
-      {#if adult}<Button kind="quiet" onclick={() => (joining = true)}>Same as another {noun}</Button>{/if}
+      {#if picked}<Button {busy} onclick={() => void choose(undefined)}>Use automatic selection</Button>{/if}
+      {#if adult}<Button kind="quiet" onclick={() => (joining = true)}>Merge with another {noun}</Button>{/if}
     {/if}
   {/snippet}
 </Sheet>

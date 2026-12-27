@@ -45,7 +45,7 @@ describe('the board of games', () => {
     expect(cols.map((c) => c.title)).toEqual(['On now', 'Soon', '9 PM']);
     expect(cols[0]!.bunches.map((b) => b.label)).toEqual(['NHL', 'Junior hockey']);
     expect(cols[2]!.bunches.map((b) => b.label)).toEqual(['Junior hockey', 'NHL', 'Darts']);
-    expect(cols[2]!.note).toBe('in 48 min');
+    expect(cols[2]!.note).toBe('in 48 minutes');
   });
   it('shows a tournament once, its mats in counting order', () => {
     const mat = (i: number) =>
@@ -74,10 +74,10 @@ describe('the board of games', () => {
 describe('what a label promises and what it is', () => {
   const v = (label: string, height: number) => ({ label, claimed: { height, measured: false } });
   it('puts both side by side only when they differ', () => {
-    expect(pictureWords(v('UHD', 2160), '720p50')).toBe('Says 4K, is 720p50');
-    expect(pictureWords(v('FHD', 1080), '1080p60')).toBe('1080p60, as it says');
-    expect(pictureWords(v('FHD', 1080), '1072p25')).toBe('1072p25, as it says');
-    expect(pictureWords(v('HD', 720), undefined)).toBe('Says HD, not tried yet');
-    expect(pictureWords({ label: 'Backup', claimed: { measured: false } }, '576i25')).toBe('Is 576i25');
+    expect(pictureWords(v('UHD', 2160), '720p50')).toBe('Labeled 4K, actually 720p50');
+    expect(pictureWords(v('FHD', 1080), '1080p60')).toBe('1080p60');
+    expect(pictureWords(v('FHD', 1080), '1072p25')).toBe('1072p25');
+    expect(pictureWords(v('HD', 720), undefined)).toBe('Labeled HD, not checked yet');
+    expect(pictureWords({ label: 'Backup', claimed: { measured: false } }, '576i25')).toBe('576i25');
   });
 });

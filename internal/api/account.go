@@ -4,7 +4,9 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -598,25 +600,84 @@ func (s *Server) getPrefs(w http.ResponseWriter, r *http.Request, who Who) error
 	return WriteJSON(w, r, http.StatusOK, p)
 }
 
-func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error {
-	// Decoded over the current values, so a field left out stays as it was.
-	p, err := s.prefs(r.Context(), who.Profile.ID)
-	if err != nil {
-		return err
+// pressKept is how long the number of a press counts against an older one. Saves overtake each other only within moments; held
+// longer, a device whose clock was set back would have every change it makes after that ignored.
+const pressKept = time.Minute
+
+// pressKey is one preference of one person as one screen sets it.
+type pressKey struct{ screen, profile, field string }
+
+// pressed is the press that set it last, and when that got here.
+type pressed struct {
+	press int64
+	at    time.Time
+}
+
+// layPrefs lays what was sent over what is kept, so a field left out stays as it was. One change at a time: a page that is closed
+// sends what still waits while the save before it is on its way, and both laid over the old ones would lose the first. Either of the
+// two can get here first, so a save may say which press it came from (`press`, ever growing on a device; older apps leave it out),
+// and what a later press of the same screen has set is not set back.
+// ponytail: one lock for every profile; one each if a household ever saves enough to wait for another's.
+func (s *Server) layPrefs(ctx context.Context, screen, profile string, sent json.RawMessage) (had, p Prefs, err error) {
+	var from struct{ Press int64 }
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(sent, &fields) != nil || json.Unmarshal(sent, &from) != nil {
+		return had, p, badRequest(sayUnread)
 	}
-	had := p
+	delete(fields, "press")
+	s.prefsMu.Lock()
+	defer s.prefsMu.Unlock()
+	now := s.now()
+	maps.DeleteFunc(s.presses, func(_ pressKey, was pressed) bool { return now.Sub(was.at) >= pressKept })
+	_, minutes := fields["stillMinutes"]
+	if from.Press > 0 {
+		maps.DeleteFunc(fields, func(field string, _ json.RawMessage) bool {
+			return from.Press < s.presses[pressKey{screen, profile, field}].press
+		})
+	}
+	_, kept := fields["stillMinutes"]
+	overtaken := minutes && !kept // a later press chose the minutes, or took them away
+	rest, err := json.Marshal(fields)
+	if err != nil {
+		return had, p, err
+	}
+	if p, err = s.prefs(ctx, profile); err != nil {
+		return had, p, err
+	}
+	had = p
 	had.Groups = slices.Clone(p.Groups)
-	if err := ReadJSON(w, r, &p); err != nil {
-		return err
+	if json.Unmarshal(rest, &p) != nil {
+		return had, p, badRequest(sayUnread)
 	}
 	// Somebody who chose hours, on an app that knows only those, is not asked after minutes they chose before.
-	if p.StillHours != had.StillHours && p.StillMinutes == had.StillMinutes {
+	if !overtaken && p.StillHours != had.StillHours && p.StillMinutes == had.StillMinutes {
 		p.StillMinutes = 0
 	}
 	if err := checkPrefs(p); err != nil {
+		return had, p, err
+	}
+	if err := s.st.SetPrefs(ctx, profile, p); err != nil {
+		return had, p, err
+	}
+	if from.Press > 0 {
+		if s.presses == nil {
+			s.presses = map[pressKey]pressed{}
+		}
+		for field := range fields {
+			s.presses[pressKey{screen, profile, field}] = pressed{from.Press, now}
+		}
+	}
+	return had, p, nil
+}
+
+func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error {
+	// Taken in before the lock, so that a slow sender holds nobody up.
+	var sent json.RawMessage
+	if err := ReadJSON(w, r, &sent); err != nil {
 		return err
 	}
-	if err := s.st.SetPrefs(r.Context(), who.Profile.ID, p); err != nil {
+	had, p, err := s.layPrefs(r.Context(), who.Screen.ID, who.Profile.ID, sent)
+	if err != nil {
 		return err
 	}
 	s.changed(who, "prefs", "")

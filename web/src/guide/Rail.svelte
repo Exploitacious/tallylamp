@@ -23,8 +23,8 @@
   const menuFor = (s: Scope) => (): MenuItems =>
     s.id.startsWith('list:')
       ? [
-          { label: 'Change the name', icon: 'edit', run: () => onlist(s) },
-          { label: 'Delete this list', icon: 'trash', run: () => ondrop(s) },
+          { label: 'Rename list', icon: 'edit', run: () => onlist(s) },
+          { label: 'Delete list', icon: 'trash', run: () => ondrop(s) },
           null,
           ...scopeMenu(s),
         ]
@@ -54,7 +54,7 @@
     {#each parts.mine as s (s.id)}{@render one(s)}{/each}
     {#each parts.lists as s (s.id)}{@render one(s)}{/each}
     <button type="button" class="scope new t-label" onclick={() => onlist()}>
-      <Icon name="plus" size={1} /><span class="cut">New list</span>
+      <Icon name="plus" size={1} /><span class="cut">New channel list</span>
     </button>
     <hr />
     {#each parts.kinds as s (s.id)}{@render one(s)}{/each}

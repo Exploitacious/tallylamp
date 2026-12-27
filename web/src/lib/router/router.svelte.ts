@@ -1,4 +1,5 @@
 import { onDestroy, tick, type Component } from 'svelte';
+import { again } from '../again';
 import { afterFrame } from '../quiet';
 import { compile, queryString, type Compiled, type Params, type Query } from './paths';
 
@@ -387,11 +388,7 @@ export class Router<R extends Record<string, RouteDef>> {
   async #load(m: Match): Promise<Component> {
     const have = this.#loaded.get(m.name);
     if (have) return have;
-    // A connection that blinks fails one file: ask once more before saying the page did not load.
-    const mod = await m.def.load().catch(async () => {
-      await new Promise((done) => setTimeout(done, 600));
-      return m.def.load();
-    });
+    const mod = await again(m.def.load);
     this.#loaded.set(m.name, mod.default);
     return mod.default;
   }

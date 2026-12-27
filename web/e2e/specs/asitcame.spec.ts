@@ -45,7 +45,7 @@ test('old broadcast formats play in a browser at the rate they were filmed', asy
   await waitForPicture(app.page);
 
   await app.key('q');
-  await expect(app.sheet).toContainText('The picture is converted for this screen');
+  await expect(app.sheet).toContainText('Video converted for this device');
   expect(await panel.ours()).toHaveLength(1);
 });
 

@@ -6,6 +6,8 @@ export const count = (n: number) => String(Math.round(n)).replace(/\B(?=(?:\d{3}
 export const many = (n: number, one: string, more = `${one}s`) => `${count(n)} ${n === 1 ? one : more}`;
 /** "4.2 GB" */
 export function size(bytes: number): string {
+  // Nothing is nothing: "1 MB" is for the little that is there.
+  if (bytes <= 0) return '0 MB';
   const gb = bytes / 1e9;
   return gb >= 100
     ? `${Math.round(gb)} GB`
@@ -49,4 +51,14 @@ export function teamCode(name: string): string {
 export function episodeCode(key: string): string {
   const [, s, e] = key.split('/');
   return s && e ? `S${s} E${e}` : '';
+}
+
+/**
+ * A wall of posters draws four episodes of one show alike: the line under each says which it is. A pick's line already says why it
+ * is there, and keeps saying that.
+ */
+export function toldApart<C extends { kind: string; key: string; sub?: string; why?: string }>(card: C): C {
+  if (card.kind !== 'episode' || card.why) return card;
+  const why = [episodeCode(card.key), card.sub].filter(Boolean).join(', ');
+  return why ? { ...card, why } : card;
 }

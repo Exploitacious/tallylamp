@@ -780,6 +780,8 @@ data class Locks(
     val until: Long = 0L,
     /** the settings are open */
     val door: Boolean = false,
+    /** and until then; left out where no lock holds them, or until the app starts again */
+    val doorUntil: Long = 0L,
     /** a grown-up of the house has a PIN; without one nothing can be locked */
     val pin: Boolean,
     /** the house has locked something */

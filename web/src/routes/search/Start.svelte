@@ -34,10 +34,11 @@
     const word = film?.title.split(/\s+/).slice(-1)[0]?.toLowerCase();
     const numbered = channels.find((c) => c.number);
     const out: { q: string; say: string }[] = [];
-    if (side) out.push({ q: side, say: 'A team finds its games, tonight and later' });
-    if (word) out.push({ q: word, say: 'Any part of a title will do' });
-    if (numbered) out.push({ q: String(numbered.number), say: `A number is a channel: this one is ${numbered.title}` });
-    if (!look.touch && !look.tv) out.push({ q: '>', say: 'Commands: sleep timer, theme, guide at 8 PM' });
+    if (side) out.push({ q: side, say: 'A team shows its upcoming games' });
+    if (word) out.push({ q: word, say: 'Part of a title works' });
+    if (numbered)
+      out.push({ q: String(numbered.number), say: `A channel number goes to it: this is ${numbered.title}` });
+    if (!look.touch && !look.tv) out.push({ q: '>', say: 'Commands for the sleep timer, theme and guide' });
     return out;
   });
   function ask(q: string) {
@@ -53,7 +54,7 @@
 <div class="start">
   {#if channels.length}
     <section aria-labelledby="s-channels">
-      <header><h2 id="s-channels" class="t-label">Channels you watch</h2></header>
+      <header><h2 id="s-channels" class="t-head">Channels you watch</h2></header>
       <div class="plates" data-nav="grid">
         {#each channels as c (c.key)}
           <a
@@ -65,7 +66,7 @@
             )}
           >
             <Plate name={c.title} logo={c.logo} plate={c.plate} hue={c.hue} width={phone ? 5.5 : 6} />
-            <span class="t-small cut">{c.title}</span>
+            <span class="t-small cut-2">{c.title}</span>
           </a>
         {/each}
       </div>
@@ -76,7 +77,7 @@
       {#if recent.list.length}
         <section data-nav="list" aria-labelledby="s-recent">
           <header>
-            <h2 id="s-recent" class="t-label">Looked for lately</h2>
+            <h2 id="s-recent" class="t-head">Recent searches</h2>
             <Button kind="quiet" size="s" onclick={() => recent.clear()}>Clear</Button>
           </header>
           {#each recent.list.slice(0, 5) as q (q)}
@@ -84,13 +85,19 @@
               <button type="button" class="ask t-label" onclick={() => ask(q)}>
                 <Icon name="clock" size={1.125} /><span class="cut">{q}</span>
               </button>
-              <IconButton icon="close" label="Forget {q}" size="s" tabindex={-1} onclick={() => recent.remove(q)} />
+              <IconButton
+                icon="close"
+                label="Remove {q} from recent searches"
+                size="s"
+                tabindex={-1}
+                onclick={() => recent.remove(q)}
+              />
             </div>
           {/each}
         </section>
       {/if}
       <section data-nav="list" aria-labelledby="s-try">
-        <header><h2 id="s-try" class="t-label">{recent.list.length ? 'Also works' : 'Try one of these'}</h2></header>
+        <header><h2 id="s-try" class="t-head">Try searching for</h2></header>
         {#each tries as t (t.q)}
           <button type="button" class="ask" onclick={() => ask(t.q)}>
             <span class="q t-label cut">{t.q}</span><span class="t-small ink-2 cut">{t.say}</span>
@@ -100,7 +107,7 @@
     </div>
     {#if going.length}
       <section data-nav="list" aria-labelledby="s-going">
-        <header><h2 id="s-going" class="t-label">Continue watching</h2></header>
+        <header><h2 id="s-going" class="t-head">Continue watching</h2></header>
         {#each going as c (c.key)}
           <RowCard card={c} shape="wide">{#snippet trailing()}<RowTools card={c} />{/snippet}</RowCard>
         {/each}
@@ -128,9 +135,6 @@
     justify-content: space-between;
     min-height: 2rem;
     padding: 0 0 0 var(--s8);
-  }
-  h2 {
-    font-weight: 640;
   }
   .line {
     display: flex;

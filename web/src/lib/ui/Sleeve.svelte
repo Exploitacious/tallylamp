@@ -65,7 +65,7 @@
   .title {
     position: relative;
     font-size: 1rem; /* tokens-ok: drawn like a cover, sized to the sleeve */
-    font-size: calc(var(--size) * 1cqw); /* tokens-ok */
+    font-size: max(var(--size) * 1cqw, 0.8125rem); /* tokens-ok: and never under 13 px */
     line-height: 1.04;
     font-weight: 660;
     font-stretch: 116%;
@@ -82,14 +82,21 @@
     display: flex;
     align-items: center;
     gap: 3.5cqw;
-    font-size: 0.75rem; /* tokens-ok */
-    font-size: max(7.5cqw, 0.6875rem); /* tokens-ok */
+    font-size: 0.8125rem; /* tokens-ok */
+    font-size: max(7.5cqw, 0.8125rem); /* tokens-ok */
     font-weight: 560;
     line-height: 1;
   }
   .wide .foot {
     gap: 2cqw;
-    font-size: max(4.4cqw, 0.6875rem); /* tokens-ok */
+    font-size: max(4.4cqw, 0.8125rem); /* tokens-ok */
+  }
+  /* A thumbnail in a row cannot hold words that can be read, and the row says them beside it: the sleeve keeps its colors. */
+  @container (width < 6rem) {
+    .title,
+    .foot .num {
+      visibility: hidden;
+    }
   }
   .tape {
     width: 9cqw;

@@ -4,12 +4,14 @@
   import { clockTime, place, placeSpoken } from '../lib/format/time';
   import { player } from '../lib/player';
   import {
+    beginsAt,
     chapterPieces,
     Drag,
     joined,
     momentAt,
     partOf,
     programPieces,
+    reelSpan,
     within,
     type Piece,
   } from '../lib/player/scrub';
@@ -20,7 +22,7 @@
    * of a channel that is on the reel. Gaps are chapters, or programs. Pulling a finger away from the bar moves slower.
    */
   interface Props {
-    /** How far back it goes, in words. Shown where that is on the bar. */
+    /** Where the buffer begins, in words. Shown where that is on the bar, when the bar goes back further than that. */
     back?: string;
   }
   let { back = '' }: Props = $props();
@@ -34,21 +36,9 @@
 
   const live = $derived(player.live);
   const h24 = $derived(session.prefs.clock24);
-  /**
-   * The reel, and at least ten minutes so that a channel that just came on has a bar and not a dot. Where the provider keeps the
-   * past, the program that is on is on the bar from its start.
-   */
-  const span = $derived.by(() => {
-    if (!live) return { from: 0, to: Math.max(1, player.duration) };
-    let from = Math.min(live.windowStart, live.edge - 600);
-    const on = live.programs.find((p) => p.s <= live.edge && live.edge < p.e);
-    if (live.catchup && player.growing && on && live.edge - on.s < 4 * 3600) from = Math.min(from, on.s);
-    if (player.growing) return { from: Math.min(from, player.position), to: live.edge };
-    // Something from the past: the program, whole, however much of it has come in.
-    const past = live.programs.find((p) => p.s <= player.position && player.position < p.e);
-    from = live.catchup && past ? Math.min(past.s, live.windowStart) : live.windowStart;
-    return { from: Math.min(from, player.position), to: Math.max(live.edge, live.ends ?? 0) };
-  });
+  const span = $derived(
+    live ? reelSpan(live, player.position, player.growing) : { from: 0, to: Math.max(1, player.duration) },
+  );
   const pieces = $derived<Piece[]>(
     live ? programPieces(span, live.programs) : chapterPieces(span.to, player.session?.chapters ?? []),
   );
@@ -67,7 +57,7 @@
   const lookPiece = $derived(look === undefined ? undefined : pieces.find((p) => look >= p.from && look < p.to));
   const time = (t: number) => (live ? clockTime(t, h24) : place(t));
   const gone = $derived(
-    look !== undefined && live && look < live.windowStart - 2 ? (live.catchup ? '' : 'Not here anymore') : '',
+    look !== undefined && live && look < live.windowStart - 2 ? (live.catchup ? '' : 'No longer available') : '',
   );
 
   const x = (e: PointerEvent) => e.clientX - (bar?.getBoundingClientRect().left ?? 0);
@@ -119,6 +109,20 @@
       : `${placeSpoken(at)} of ${placeSpoken(span.to)}`,
   );
   let peek = $state(0);
+  let nowWide = $state(0);
+  /** Over the knob, and never past an end of the bar. */
+  const over = $derived(Math.min(width - nowWide / 2, Math.max(nowWide / 2, partOf(span, at) * width)));
+  let backWide = $state(0);
+  const backAt = $derived(
+    live
+      ? beginsAt(
+          partOf(span, live.windowStart) * width,
+          backWide,
+          width,
+          player.atEdge ? undefined : { at: over, wide: nowWide },
+        )
+      : undefined,
+  );
   /** Over the place it speaks of, and never past an end of the bar. */
   const tip = $derived(
     look === undefined ? 0 : Math.min(width - peek / 2, Math.max(peek / 2, partOf(span, look) * width)),
@@ -131,7 +135,7 @@
   class={['scrub', { live, dragging: drag, busy: player.seeking }]}
   role="slider"
   tabindex="0"
-  aria-label={live ? 'Place on the reel' : 'Place'}
+  aria-label={live ? 'Live TV timeline' : 'Timeline'}
   aria-valuemin={Math.floor(span.from)}
   aria-valuemax={Math.floor(span.to)}
   aria-valuenow={Math.floor(at)}
@@ -156,7 +160,25 @@
     <span class="head" style:transform="translateX({partOf(span, at) * width}px)"><i></i></span>
   </div>
   {#if back && look === undefined && live && !stage.stacked}
-    <span class="back t-small num" style:left={pct(live.windowStart)}>{back}</span>
+    <span
+      bind:clientWidth={backWide}
+      class="back t-small num"
+      style:left="{backAt ?? 0}px"
+      style:visibility={backAt === undefined ? 'hidden' : null}
+    >
+      {back}
+    </span>
+  {/if}
+  <!-- Behind live, the time of what is on screen rides on the knob: the two ends of the bar say where it begins and ends. -->
+  {#if look === undefined && live && !player.atEdge}
+    <span
+      bind:clientWidth={nowWide}
+      class="now t-small num"
+      style:transform="translateX({over - nowWide / 2}px)"
+      aria-hidden="true"
+    >
+      {clockTime(at, h24)}
+    </span>
   {/if}
   {#if look !== undefined}
     <div
@@ -238,6 +260,14 @@
     bottom: calc(50% + 0.75rem);
     padding-left: 0.125rem;
     color: var(--over-ink-2);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .now {
+    position: absolute;
+    bottom: calc(50% + 0.75rem);
+    left: 0;
+    color: var(--over-ink);
     white-space: nowrap;
     pointer-events: none;
   }

@@ -4,7 +4,7 @@
 
 ## A key
 
-An adult makes one in Settings, Other programs. It is shown once; only its hash is kept. It can **look**, or **look and act**. Taking it back works at once. Signing a screen out leaves it alone; a new house
+An adult makes one in Settings, Integrations. It is shown once; only its hash is kept. It has **Read only** or **Read and control** access. Revoking it works at once. Signing a screen out leaves it alone; a new house
 password with "Sign all other screens out" takes every key back. A key opens the two routes on
 this page and nothing else, sees what the adult who made it may see, and may ask 120 times a minute.
 

@@ -4,7 +4,7 @@
   import { setHidden } from '../lib/api/acts';
   import type { Program } from '../lib/api/model';
   import { clock } from '../lib/clock.svelte';
-  import { clockTime, dayName, left, through } from '../lib/format/time';
+  import { clockTime, dayName, left, through, within } from '../lib/format/time';
   import { many } from '../lib/format/words';
   import { play } from '../lib/actions';
   import { midnight } from '../lib/guide/axis';
@@ -104,15 +104,15 @@
     if (!c) return;
     menu.open(
       [
-        { label: 'Add to a list', icon: 'plus', run: () => (lists = true) },
-        series && { label: `Record every ${current?.t}`, icon: 'loop', run: series.run },
+        { label: 'Add to list', icon: 'plus', run: () => (lists = true) },
+        series && { label: 'Record series', note: current?.t, icon: 'loop', run: series.run },
         session.features?.recording !== false && {
-          label: 'Record by time',
+          label: 'Schedule a recording',
           icon: 'record',
-          note: 'When the guide has it wrong',
+          note: 'Choose the start and end times yourself',
           run: () => (byTime = true),
         },
-        look.frame === 'phone' && { label: 'Versions', icon: 'quality', run: () => (versions = true) },
+        look.frame === 'phone' && { label: 'Feeds', icon: 'quality', run: () => (versions = true) },
         null,
         {
           label: 'Hide this channel',
@@ -128,7 +128,7 @@
       ? [
           c.card.number ? `Channel ${c.card.number}` : '',
           c.channel.market ?? '',
-          c.channel.catchup ? `Plays back ${many(c.channel.catchup, 'day')}` : '',
+          c.channel.catchup ? `Catch-up for ${many(c.channel.catchup, 'day')}` : '',
           look.frame === 'phone' ? '' : (spec ?? ''),
         ].filter(Boolean)
       : [],
@@ -138,86 +138,89 @@
 {#if c && on}
   <div class={['page', look.frame]}>
     <div class="main">
-      <header>
-        <Plate
-          name={c.card.title}
-          logo={c.card.logo}
-          plate={c.card.plate}
-          hue={c.card.hue}
-          width={look.frame === 'phone' ? 5 : 7.5}
-        />
-        <div class="who">
-          <h1 class="t-title cut-2">{c.card.title}</h1>
-          <p class="t-label ink-2 num facts">
-            {#each facts as f (f)}<span>{f}</span>{/each}
-          </p>
-        </div>
-        <div class="tools">
-          <IconButton
-            icon={fav ? 'starOn' : 'star'}
-            label={fav ? 'Remove from favorites' : 'Add to favorites'}
-            pressed={fav}
-            onclick={() => marks.setFavorite(c.card.key, !fav, c.card.title)}
+      <!-- One thing to a remote: with a button of the card in focus, the channel's name stays in sight. -->
+      <div data-reveal>
+        <header>
+          <Plate
+            name={c.card.title}
+            logo={c.card.logo}
+            plate={c.card.plate}
+            hue={c.card.hue}
+            width={look.frame === 'phone' ? 5 : 7.5}
           />
-          <IconButton icon="more" label="More" onclick={more} />
-        </div>
-      </header>
-
-      <section class="now tube" data-hue={current?.h ?? c.card.hue} aria-label="On now">
-        {#if current}
-          <p class="t-label ink-2 num">
-            {whenOf(current, now, h24)}{#if flagOf(current)}<span class="flag">{flagOf(current)}</span>{/if}
-          </p>
-          <h2 class="t-title cut-3">{current.t}</h2>
-          {#if current.sub}<p class="t-label ink-2">{current.sub}</p>{/if}
-          <p class="t-body desc">{about?.desc ?? ''}</p>
-          <div class="time">
-            <Progress value={through(current.s, current.e, now)} hue label={left(current.e - now)} />
-            <span class="t-small num">{left(current.e - now)}</span>
+          <div class="who">
+            <h1 class="t-title cut-2">{c.card.title}</h1>
+            <p class="t-label ink-2 num facts">
+              {#each facts as f (f)}<span>{f}</span>{/each}
+            </p>
           </div>
-        {:else}
-          <h2 class="t-title">
-            {c.card.lock === 'shut' ? 'Locked' : list.length ? 'Between programs' : 'No listings'}
-          </h2>
-          <p class="t-body desc ink-2">
-            {c.card.lock === 'shut'
-              ? "A grown-up's PIN opens it, and says what is on."
-              : list.length
-                ? 'The guide has nothing for this moment.'
-                : 'The guide has nothing for this channel. It can still be watched, and recorded by time.'}
-          </p>
-        {/if}
-        <div class="do" data-nav="row">
-          {#if acts.length}
-            {#each acts as a (a.id)}
-              <Button
-                kind={a.first ? 'primary' : 'plain'}
-                icon={a.icon}
-                pressed={a.on}
-                data-autofocus={a.first ? '' : undefined}
-                onclick={() => {
-                  if (!/^re(?:cord|mind)/.test(a.id)) start();
-                  a.run();
-                }}
-              >
-                {a.label}
-              </Button>
-            {/each}
+          <div class="tools">
+            <IconButton
+              icon={fav ? 'starOn' : 'star'}
+              label={fav ? 'Remove from favorites' : 'Add to favorites'}
+              pressed={fav}
+              onclick={() => marks.setFavorite(c.card.key, !fav, c.card.title)}
+            />
+            <IconButton icon="more" label="More" onclick={more} />
+          </div>
+        </header>
+
+        <section class="now tube" data-hue={current?.h ?? c.card.hue} aria-label="On now">
+          {#if current}
+            <p class="t-label ink-2 num">
+              {whenOf(current, now, h24)}{#if flagOf(current)}, <span class="flag">{flagOf(current)}</span>{/if}
+            </p>
+            <h2 class="t-title cut-3">{current.t}</h2>
+            {#if current.sub}<p class="t-label ink-2">{current.sub}</p>{/if}
+            <p class="t-body desc">{about?.desc ?? ''}</p>
+            <div class="time">
+              <Progress value={through(current.s, current.e, now)} hue label={left(current.e - now)} />
+              <span class="t-small num">{left(current.e - now)}</span>
+            </div>
           {:else}
-            <Button kind="primary" icon="play" data-autofocus onclick={() => (start(), watch(on))}>Watch</Button>
+            <h2 class="t-title">
+              {c.card.lock === 'shut' ? 'Locked' : list.length ? 'Between programs' : 'No program information'}
+            </h2>
+            <p class="t-body desc ink-2">
+              {c.card.lock === 'shut'
+                ? 'Enter an adult PIN to watch it and see its programs.'
+                : list.length
+                  ? 'No program information for this time.'
+                  : 'You can still watch this channel, or schedule a recording.'}
+            </p>
           {/if}
-          {#if reel}
-            <Button
-              icon="rewind"
-              note="Kept in the house"
-              onclick={() => (start(), play({ key: c.card.key, start: reel }, cardOf(on, current)))}
-            >
-              Back to {clockTime(reel, h24).replace(/ [AP]M$/, '')}
-            </Button>
-          {/if}
-        </div>
-        {#if next}<p class="t-small ink-2 num then">Then {next.t} at {clockTime(next.s, h24)}</p>{/if}
-      </section>
+          <div class="do" data-nav="row">
+            {#if acts.length}
+              {#each acts as a (a.id)}
+                <Button
+                  kind={a.first ? 'primary' : 'plain'}
+                  icon={a.icon}
+                  pressed={a.on}
+                  data-autofocus={a.first ? '' : undefined}
+                  onclick={() => {
+                    if (!/^re(?:cord|mind)/.test(a.id)) start();
+                    a.run();
+                  }}
+                >
+                  {a.label}
+                </Button>
+              {/each}
+            {:else}
+              <Button kind="primary" icon="play" data-autofocus onclick={() => (start(), watch(on))}>Watch</Button>
+            {/if}
+            {#if reel}
+              <Button
+                icon="rewind"
+                note="From the live TV buffer"
+                onclick={() => (start(), play({ key: c.card.key, start: reel }, cardOf(on, current)))}
+              >
+                Rewind to {clockTime(reel, h24).replace(/ [AP]M$/, '')}
+              </Button>
+            {/if}
+          </div>
+          {#if next}<p class="t-small ink-2 num then">Then {next.t} at {clockTime(next.s, h24)}</p>{/if}
+        </section>
+      </div>
 
       {#if list.length}
         <section class="schedule" aria-label="Schedule">
@@ -231,7 +234,7 @@
           </div>
           {#if past && !showPast}
             <Button kind="quiet" icon="up" onclick={() => void earlier()}>
-              Earlier, back to {dayName(days[0] ?? now, now)}
+              Earlier programs, back to {within(dayName(days[0] ?? now, now))}
             </Button>
           {/if}
           <Schedule
@@ -248,21 +251,21 @@
     </div>
     {#if look.frame !== 'phone'}
       <aside>
-        <h2 class="t-head">{c.channel.variants.length > 1 ? 'Versions' : 'Where it comes from'}</h2>
+        <h2 class="t-head">{c.channel.variants.length > 1 ? 'Feeds' : 'Source'}</h2>
         <Variants {c} onplay={start} />
         <GuideLine {c} />
         {#if !session.kid}
-          <Button size="s" icon="edit" onclick={() => (changing = true)}>Change this channel</Button>
+          <div><Button size="s" icon="edit" onclick={() => (changing = true)}>Edit channel</Button></div>
         {/if}
       </aside>
     {/if}
   </div>
 
   {#if look.frame === 'phone'}
-    <Sheet bind:open={versions} title="Versions">
+    <Sheet bind:open={versions} title="Feeds">
       <Variants {c} onplay={start} /><GuideLine {c} />
       {#if !session.kid}
-        <Button icon="edit" onclick={() => ((versions = false), (changing = true))}>Change this channel</Button>
+        <Button icon="edit" onclick={() => ((versions = false), (changing = true))}>Edit channel</Button>
       {/if}
     </Sheet>
   {/if}
@@ -274,14 +277,14 @@
   {/if}
 {:else if page.error}
   <EmptyState
-    title={page.error.status === 404 ? "This channel isn't here" : "This channel didn't load"}
+    title={page.error.status === 404 ? 'Channel not found' : "Couldn't load this channel"}
     say={page.error.status === 404
-      ? 'The provider may have taken it away or changed its name. Search may find it.'
+      ? 'Your provider may have removed or renamed it. Try searching for it.'
       : page.error.message}
     icon={page.error.status === 404 ? 'tv' : 'refresh'}
   >
     {#if page.error.status === 404}
-      <Button kind="primary" onclick={() => router.go(router.href('guide'))}>Go to the guide</Button>
+      <Button kind="primary" onclick={() => router.go(router.href('guide'))}>Open the guide</Button>
       <Button onclick={() => router.go(router.href('search'))}>Search</Button>
     {:else}
       <Button kind="primary" onclick={() => void page.refresh()}>Try again</Button>
@@ -351,9 +354,7 @@
     padding: var(--s16);
   }
   .flag {
-    margin-left: 0.625rem;
     color: var(--ink-1);
-    font-weight: 600;
   }
   .desc {
     max-width: 42rem;

@@ -44,14 +44,17 @@ class Notices {
       );
     return id;
   }
-  /** A failure, in the words it came with. */
-  fail(err: unknown, action?: NoticeItem['action']): number {
+  /**
+   * A failure, in the words it came with. An arrow, so that it can be handed to a promise as it is: as a method it lost what
+   * it belongs to there, and the failure was never said.
+   */
+  fail = (err: unknown, action?: NoticeItem['action']): number => {
     if (!(err instanceof ApiError)) console.error(err);
     return this.say(err instanceof ApiError ? err.message : "That didn't work. Try again in a moment.", {
       kind: 'warn',
       action,
     });
-  }
+  };
   close(id: number): void {
     clearTimeout(this.#timers.get(id));
     this.#timers.delete(id);
@@ -128,6 +131,8 @@ class Session {
   /** Why the first answer has not come. */
   problem = $state.raw<ApiError | undefined>(undefined);
   prefs = $state.raw<T.Prefs>(DEFAULT_PREFS);
+  /** Lays what was chosen here, and is not on the server yet, over what an answer says. Set by acts.ts, which saves it. */
+  chosen: (profile: string | undefined, prefs: T.Prefs) => T.Prefs = (_, prefs) => prefs;
   /** First run is not finished on this screen: the house exists, but languages, city and favorites are still being chosen. */
   settling = $state(readNow<boolean>('screen:settling')?.value ?? false);
   /** A newer version of the app is on the server. */
@@ -213,8 +218,8 @@ class Session {
     const { home, ...rest } = boot;
     this.boot = rest;
     if (boot.prefs) {
-      this.prefs = boot.prefs;
-      look.follow(boot.prefs);
+      this.prefs = this.chosen(boot.profile?.id, boot.prefs);
+      look.follow(this.prefs);
     }
     if (!live) return;
     if (home) data.home().put(home); // before the line: they belong together
@@ -349,21 +354,21 @@ class Marks {
     void this.set('fav', key, on, () => api.setFavorite(key, on), ['library', 'home', 'scopes', 'guide']);
     if (!name) return;
     if (on)
-      notices.say(`${name} is a favorite.`, {
+      notices.say(`Added ${name} to Favorites.`, {
         kind: 'good',
         action: { label: 'Undo', run: () => this.setFavorite(key, false) },
       });
-    else this.undo(`${name} is no longer a favorite.`, () => this.setFavorite(key, true));
+    else this.undo(`Removed ${name} from Favorites.`, () => this.setFavorite(key, true));
   }
   setListed(key: string, on: boolean, name?: string): void {
     void this.set('listed', key, on, () => api.setWatchlist(key, on), ['library', 'home', 'title']);
     if (name) {
       if (on)
-        notices.say(`${name} is on your watchlist.`, {
+        notices.say(`Added ${name} to your watchlist.`, {
           kind: 'good',
           action: { label: 'Undo', run: () => this.setListed(key, false) },
         });
-      else this.undo(`${name} is off your watchlist.`, () => this.setListed(key, true));
+      else this.undo(`Removed ${name} from your watchlist.`, () => this.setListed(key, true));
     }
   }
   setReminder(key: string, r: Parameters<typeof api.remind>[1] | null, name?: string): void {
@@ -374,7 +379,7 @@ class Marks {
       'reminders',
     ]);
     if (name && r)
-      notices.say(`You'll get a reminder before ${name}.`, {
+      notices.say(`Reminder set for ${name}.`, {
         kind: 'good',
         action: { label: 'Undo', run: () => this.setReminder(key, null) },
       });

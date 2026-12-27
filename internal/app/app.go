@@ -59,6 +59,7 @@ type Config struct {
 	GPU        string           // render node; empty: none
 	Dial       upstream.Config  // deadlines, for tests; the address and login are the household's
 	ArchiveLag time.Duration    // for tests: how long after its end the provider's archive has a program
+	StillAfter time.Duration    // for tests: see config.Config.TestStillAfter
 	Now        func() time.Time // for tests: the clock the lists and pages go by; nil: the clock
 }
 
@@ -123,7 +124,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	a.Playback, err = NewPlayback(ctx, PlaybackConfig{
 		Subtitles: a.online, Watcher: a.online,
 		Store: cfg.Store, Hub: a.hub, Catalog: a.Catalog.Playable(), Media: cfg.MediaDir, BasePath: cfg.BasePath,
-		Log: cfg.Log, FFmpeg: cfg.FFmpeg, GPU: cfg.GPU, Dial: cfg.Dial, Provider: cfg.Provider, Typed: homes, Push: a.push, ArchiveLag: cfg.ArchiveLag,
+		Log: cfg.Log, FFmpeg: cfg.FFmpeg, GPU: cfg.GPU, Dial: cfg.Dial, Provider: cfg.Provider, Typed: homes, Push: a.push, ArchiveLag: cfg.ArchiveLag, StillAfter: cfg.StillAfter,
 	})
 	if err != nil {
 		return a, err

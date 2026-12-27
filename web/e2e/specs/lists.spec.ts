@@ -1,7 +1,14 @@
+import type { Page } from '@playwright/test';
+import path from 'node:path';
 import { expect, test } from '../lib/test.ts';
 import { beacon, waitForPicture } from '../lib/picture.ts';
 import { film, literal, nightly } from '../lib/catalog.ts';
 import type { App } from '../lib/app.ts';
+
+/** Pictures of the pages, when somebody asks for them by naming a folder (E2E_SHOTS), as in second.spec.ts. */
+async function shot(page: Page, name: string, how: { fullPage?: boolean } = {}) {
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, `${name}.png`), ...how });
+}
 
 interface Window {
   channels: { key: string; name: string; catchup?: number }[];
@@ -36,8 +43,8 @@ test('a program is saved for later, played from the list, taken off and brought 
     .getByRole('button')
     .first()
     .click();
-  await app.sheet.getByRole('button', { name: 'Save for later' }).click();
-  await expect(app.sheet.getByRole('button', { name: 'Saved for later' })).toBeVisible();
+  await app.sheet.getByRole('button', { name: 'Add to watchlist' }).click();
+  await expect(app.sheet.getByRole('button', { name: 'Remove from watchlist' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // One that has been on, found by the search in its own group.
@@ -46,21 +53,21 @@ test('a program is saved for later, played from the list, taken off and brought 
   await expect(already).toBeVisible({ timeout: 30_000 });
   const found = already.locator('.row').first();
   await found.hover();
-  await found.getByRole('button', { name: 'Save for later' }).click();
-  await expect(found.getByRole('button', { name: 'Take off the watchlist' })).toBeVisible();
+  await found.getByRole('button', { name: 'Add to watchlist' }).click();
+  await expect(found.getByRole('button', { name: 'Remove from watchlist' })).toBeVisible();
 
   await app.nav('Library').click();
   await tab(app, /^Watchlist/).click();
   const programs = page.getByRole('region', { name: 'Programs' });
   await expect(programs).toContainText(c.ahead.t);
   await expect(programs).toContainText(/\. On (at )?/);
-  await expect(programs).toContainText(/There until /);
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/watchlist.png', fullPage: true });
+  await expect(programs).toContainText(/Available until /);
+  await shot(page, 'watchlist', { fullPage: true });
 
   // What has been on plays from the archive.
   await programs
     .getByRole('link')
-    .filter({ hasText: /There until/ })
+    .filter({ hasText: /Available until/ })
     .first()
     .click();
   await waitForPicture(page, 30_000);
@@ -69,7 +76,7 @@ test('a program is saved for later, played from the list, taken off and brought 
   await page.goBack();
 
   // Emptying the programs, and having them back.
-  await page.getByRole('button', { name: 'Empty', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear watchlist', exact: true }).click();
   await page.getByRole('menuitem', { name: '2 programs' }).click();
   await expect(programs).toBeHidden();
   await page.getByRole('button', { name: 'Undo' }).last().click();
@@ -113,14 +120,14 @@ test('the history leaves out what can no longer be played', async ({ app, panel 
   await expect(days).toContainText(literal(title));
   await app.api('DELETE', `recordings/${rec.id}`);
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/prefs') && r.request().method() === 'PUT');
-  await page.getByRole('switch', { name: /Only what can still be played/ }).click();
+  await page.getByRole('switch', { name: /Show playable items only/ }).click();
   await expect(days).not.toContainText('Porch Hour');
   await saved;
   await expect(days).toContainText(literal(title));
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/history.png', fullPage: true });
+  await shot(page, 'history', { fullPage: true });
   // The person's choice: it holds after a reload.
   await page.reload();
-  await expect(page.getByRole('switch', { name: /Only what can still be played/ })).toBeChecked();
+  await expect(page.getByRole('switch', { name: /Show playable items only/ })).toBeChecked();
   await expect(days).not.toContainText('Porch Hour');
 });
 
@@ -146,26 +153,26 @@ test('on a phone the history still offers to watch a program again', async ({ ap
     true,
   );
   const days = page.locator('.days');
-  await expect(days.getByRole('button', { name: 'Watch it again' }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(days.getByRole('button', { name: 'Watch again' }).first()).toBeVisible({ timeout: 30_000 });
   await expect(days.locator('.tools').first()).toHaveCSS('opacity', '1'); // a transparent button counts as visible
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/history-phone.png', fullPage: true });
+  await shot(page, 'history-phone', { fullPage: true });
 });
 
 test('a time is recorded every day, and a single recording is given days', async ({ app }) => {
   const { page } = app;
   await app.nav('Library').click();
   await tab(app, /^Recordings/).click();
-  await page.getByRole('button', { name: 'Record a time' }).first().click();
+  await page.getByRole('button', { name: 'Schedule a recording' }).first().click();
   await app.sheet.getByPlaceholder('Search channels').fill(nightly.name);
   await app.sheet.getByRole('button', { name: nightly.name, exact: true }).click();
   const soon = new Date(Date.now() + 2 * 3600_000).toTimeString().slice(0, 5);
-  await app.sheet.getByLabel('From', { exact: true }).fill(soon);
+  await app.sheet.getByLabel('Start time', { exact: true }).fill(soon);
   await expect(app.sheet.getByText(/every day from .* to .* on Marigold/)).toBeVisible();
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/by-the-clock-form.png' });
-  await app.choose('Record it');
+  await shot(page, 'by-the-clock-form');
+  await app.choose('Schedule recording');
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${nightly.name} at`) })).toBeVisible();
   await expect(page.getByText(/from .* to .* on Marigold/).first()).toBeVisible();
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/by-the-clock.png', fullPage: true });
+  await shot(page, 'by-the-clock', { fullPage: true });
 
   // A recording of its own: given some days, the list says when it goes.
   const news = await app.api<{ top: { key: string } }>('GET', `search?q=${encodeURIComponent(nightly.name)}`);
@@ -191,15 +198,15 @@ test('a time is recorded every day, and a single recording is given days', async
     .getByRole('button', { name: /^More for / })
     .last()
     .click();
-  await page.getByRole('menuitem', { name: /Delete by itself/ }).click();
+  await page.getByRole('menuitem', { name: /Auto-delete/ }).click();
   await page
     .getByRole('menuitemcheckbox', { name: 'After 7 days' })
     .or(page.getByRole('menuitem', { name: 'After 7 days' }))
     .or(page.getByRole('menuitemradio', { name: 'After 7 days' }))
     .first()
     .click();
-  await expect(page.getByText(/Deleted on /).first()).toBeVisible();
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/recordings.png', fullPage: true });
+  await expect(page.getByText(/Deletes on /).first()).toBeVisible();
+  await shot(page, 'recordings', { fullPage: true });
 });
 
 test('a screen leaves its log, the connections are said, and the search lists all of a kind', async ({ app }) => {
@@ -211,17 +218,17 @@ test('a screen leaves its log, the connections are said, and the search lists al
   });
   await page.goto(`${app.url}/settings/screens`);
   await expect(page.getByText('Desk: The picture stopped')).toBeVisible();
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/logs.png', fullPage: true });
-  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await shot(page, 'logs', { fullPage: true });
+  await page.getByRole('button', { name: 'View log', exact: true }).click();
   await expect(app.sheet).toContainText('player: stopped');
   await expect(app.sheet).not.toContainText('provider.example');
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/log-read.png' });
+  await shot(page, 'log-read');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Delete the log from Desk' }).click();
   await expect(page.getByText('Desk: The picture stopped')).toBeHidden();
 
   await page.goto(`${app.url}/settings/connection`);
-  await expect(page.getByText('The provider allows 1 connection on it at once.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('The provider allows 1 connection at once.')).toBeVisible({ timeout: 30_000 });
 
   // A word that more answer than a shelf holds.
   let found: { q: string; id: string; total: number } | undefined;
@@ -239,5 +246,5 @@ test('a screen leaves its log, the connections are said, and the search lists al
   const shelf = page.getByRole('region', { name: found!.id === 'films' ? /^Movies/ : /^Channels/ }).first();
   await shelf.getByRole('button', { name: new RegExp(`^All [\\d,]+ ${what}$`) }).click();
   await expect.poll(async () => shelf.locator('.row').count()).toBeGreaterThan(13);
-  await page.screenshot({ path: '/tmp/claude-lists-e2e/search-all.png' });
+  await shot(page, 'search-all');
 });

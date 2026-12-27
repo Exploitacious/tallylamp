@@ -109,23 +109,23 @@ export function gameMenu(e: EventCard, among: readonly EventCard[], about: () =>
     live && { label: 'Watch', icon: 'play', run: () => playGame(e, among) },
     !live &&
       e.begins > now && {
-        label: told ? "Don't remind me" : 'Remind me',
+        label: told ? 'Cancel reminder' : 'Remind me',
         icon: told ? 'bellOn' : 'bell',
         run: () => games.remind(e, !told),
       },
     session.features?.recording !== false &&
       !(records && session.kid) && {
-        label: records ? "Don't record" : 'Record',
+        label: records ? (live ? 'Stop and delete recording' : 'Cancel recording') : 'Record',
         icon: 'record',
         run: () => void games.record(e, !records),
       },
     !live && {
-      label: 'Tune anyway',
+      label: 'Try channel',
       icon: 'tv',
-      note: 'It may be dark until it starts',
+      note: 'May show nothing until it starts',
       run: () => playGame(e, among),
     },
-    { label: 'All about it', icon: 'info', run: about },
+    { label: 'Event details', icon: 'info', run: about },
     e.feeds.length > 1 ? null : undefined,
     ...(e.feeds.length > 1
       ? e.feeds.map((f) => ({

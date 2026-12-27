@@ -12,7 +12,7 @@ import {
 import { span } from '../../lib/format/time';
 import { ask } from '../../lib/series/ask';
 import { menu, type MenuItems } from '../../lib/ui';
-import { keepFor, keepSaid } from '../../lib/format/choices';
+import { keepFor, keepSaid, mustSays } from '../../lib/format/choices';
 import { batches, idOf } from './batches.svelte';
 import { setSeen } from '../../lib/api/acts';
 import { asked, later } from '../../lib/api/later';
@@ -25,7 +25,7 @@ const STALE = ['recordings', 'series', 'library', 'home', 'program'];
 export function lengthOf(r: Recording): string {
   const all = span(r.stop - r.start);
   if (r.state !== 'partial' || r.secs === undefined) return all;
-  return `${r.secs < 60 ? `${r.secs} sec` : span(r.secs)} of ${all}`;
+  return `${r.secs < 60 ? `${r.secs} seconds` : span(r.secs)} of ${all}`;
 }
 export const channelOf = (r: Recording) => r.channelName ?? r.card.sub ?? '';
 
@@ -47,10 +47,10 @@ export async function remove(r: Recording): Promise<void> {
     id: idOf(r),
     say:
       r.state === 'scheduled' || r.state === 'waiting'
-        ? `${what} will not be recorded.`
+        ? `${what.charAt(0).toUpperCase()}${what.slice(1)} won't be recorded.` // "Something on …" starts the sentence
         : r.state === 'missed'
-          ? `${what} is off the list.`
-          : `The recording of ${what} is deleted.`,
+          ? `Removed ${what}.`
+          : `Deleted the recording of ${what}.`,
     send: (o) => later.removeRecording(r.id, o),
     stale: STALE,
   });
@@ -63,7 +63,7 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
   batches.add(id);
   marks.remove({
     id,
-    say: `${list.length === 1 ? 'One episode' : `${list.length} episodes`} of ${what} ${list.length === 1 ? 'is' : 'are'} deleted.`,
+    say: `Deleted ${list.length === 1 ? '1 episode' : `${list.length} episodes`} of ${what}.`,
     send: async (o) => {
       for (const r of list) await later.removeRecording(r.id, o);
     },
@@ -74,7 +74,7 @@ async function hold(r: Recording, yes: boolean): Promise<void> {
   try {
     await ask.keep(r.id, yes);
     invalidate(...STALE);
-    notices.say(yes ? 'It stays until somebody deletes it.' : 'It goes when its time comes.', { kind: 'good' });
+    notices.say(yes ? 'Kept until someone deletes it.' : 'It will be deleted automatically.', { kind: 'good' });
   } catch (err) {
     notices.fail(err);
   }
@@ -84,7 +84,7 @@ export async function endSeries(s: Series): Promise<boolean> {
   if (!(await opened(s))) return false;
   marks.remove({
     id: `series/${s.id}`,
-    say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} ${s.rule.minutes ? 'is' : 'are'} not recorded anymore. What is here stays.`,
+    say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} won't be recorded anymore. What was recorded stays.`,
     send: (o) => later.endSeries(s.id, o),
     stale: STALE,
   });
@@ -103,7 +103,7 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
       ...what,
     });
     invalidate(...STALE);
-    notices.say(say, { kind: 'good' });
+    notices.say(say, { kind: 'good', stay: 9000 }); // two sentences are not read in the usual time
   } catch (err) {
     notices.fail(err);
   }
@@ -113,8 +113,8 @@ export function stopNow(r: Recording): void {
   later.stopRecording(r.id).then(
     ({ secs }) => {
       invalidate(...STALE);
-      if (secs) notices.say(`Kept ${span(secs)} of ${named(r)}.`, { kind: 'good' });
-      else notices.say(`Nothing had come in yet, so nothing of ${named(r)} is kept.`);
+      if (secs) notices.say(`Saved ${span(secs)} of ${named(r)}.`, { kind: 'good' });
+      else notices.say(`Nothing was recorded yet, so ${named(r)} wasn't saved.`);
     },
     (err: unknown) => notices.fail(err),
   );
@@ -128,14 +128,14 @@ function chooseAge(r: Recording): void {
       checked: (r.goAfter ?? 0) === o.value,
       run: () => void setAge(r, o.value),
     })),
-    { at: { x: innerWidth / 2, y: innerHeight / 2 }, title: 'Delete by itself' },
+    { at: { x: innerWidth / 2, y: innerHeight / 2 }, title: 'Auto-delete' },
   );
 }
 async function setAge(r: Recording, days: number): Promise<void> {
   try {
     const now = await later.goAfter(r.id, days);
     invalidate(...STALE);
-    notices.say(now.goes ? `${now.goes}.` : 'It stays until somebody deletes it.', { kind: 'good' });
+    notices.say(now.goes ? `${now.goes}.` : 'Kept until someone deletes it.', { kind: 'good' });
   } catch (err) {
     notices.fail(err);
   }
@@ -147,19 +147,19 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
   const own = r.state === 'done' || r.state === 'partial';
   const part = c.progress;
   return [
-    r.state === 'recording' && { label: 'Watch it live', icon: 'tv', run: () => play({ key: r.channel }) },
-    r.state === 'recording' && { label: 'Watch from the start', icon: 'play', run: () => startOver(c) },
+    r.state === 'recording' && { label: 'Watch live', icon: 'tv', run: () => play({ key: r.channel }) },
+    r.state === 'recording' && { label: 'Watch from beginning', icon: 'play', run: () => startOver(c) },
     own && { label: part ? 'Resume' : 'Play', icon: 'play', run: () => playCard(c) },
     own && part && { label: 'Start over', icon: 'restart', run: () => startOver(c) },
     own && {
-      label: marks.seen(c) ? 'Mark as not watched' : 'Mark as watched',
+      label: marks.seen(c) ? 'Mark as unwatched' : 'Mark as watched',
       icon: 'check',
       run: () => setSeen(c.key, !marks.seen(c), c.title),
     },
     grown &&
       own &&
       !!(r.goes || r.keep) && {
-        label: r.keep ? 'Let it go in its turn' : 'Keep this one',
+        label: r.keep ? 'Allow auto-delete' : 'Protect from auto-delete',
         icon: 'lock',
         run: () => void hold(r, !r.keep),
       },
@@ -167,7 +167,7 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
       own &&
       !r.series &&
       !r.keep && {
-        label: 'Delete by itself',
+        label: 'Auto-delete',
         icon: 'clock',
         note: keepSaid(r.goAfter ?? 0),
         // Once the first menu has gone.
@@ -176,23 +176,18 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
     grown && null,
     grown &&
       r.state === 'scheduled' && {
-        label: r.must ? 'Give way to whoever is watching' : 'Record it whoever is watching',
+        label: r.must ? 'Let viewers keep watching' : 'Record even if someone is watching',
         icon: r.must ? 'people' : 'lock',
-        run: () =>
-          void change(
-            r,
-            { must: !r.must },
-            r.must ? 'If somebody is watching then, they win.' : 'It takes the line when it starts. Places are kept.',
-          ),
+        run: () => void change(r, { must: !r.must }, r.must ? 'Anyone watching then keeps their stream.' : mustSays),
       },
     grown && r.state === 'recording' && { label: 'Stop and keep', icon: 'stop', run: () => stopNow(r) },
     grown && series && { label: 'Stop recording this series', icon: 'loop', run: () => void endSeries(series) },
     grown && {
       label:
         r.state === 'scheduled' || r.state === 'waiting'
-          ? 'Cancel this recording'
+          ? 'Cancel recording'
           : r.state === 'missed'
-            ? 'Take off the list'
+            ? 'Remove from list'
             : r.state === 'recording'
               ? 'Stop and delete'
               : 'Delete',

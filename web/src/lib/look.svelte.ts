@@ -159,4 +159,4 @@ export const look = new LookStore();
 
 /** How a channel becomes a favorite on this screen: a remote has no way to a small star, it holds OK for the menu. */
 export const starHint = () =>
-  look.tv ? 'Hold OK on a channel to keep it here' : 'Press the star on a channel to keep it here';
+  look.tv ? 'Long press OK on a channel to add it to Favorites' : 'Select the star on a channel to add it to Favorites';

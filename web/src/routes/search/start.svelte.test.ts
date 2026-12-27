@@ -20,7 +20,7 @@ describe('before a word is typed', () => {
     const target = document.body;
     const page = mount(Start, { target, props: { ondone: () => undefined } });
     flushSync();
-    expect(target.textContent).toContain('A team finds its games');
+    expect(target.textContent).toContain('A team shows its upcoming games');
     expect(target.textContent).toContain('Comets');
     void unmount(page);
   });

@@ -94,34 +94,137 @@ export function removeList(list: T.Scope): void {
 
 // ---- who is here, how they like it, and the line ----
 
-let saving: ReturnType<typeof setTimeout> | undefined;
-/** Changes a preference: at once here, a moment later on the server. */
-export function setPrefs(change: Partial<T.Prefs>): void {
-  const before = session.prefs;
-  session.prefs = { ...before, ...change };
-  look.follow(session.prefs);
-  clearTimeout(saving);
-  saving = setTimeout(async () => {
+/**
+ * Preferences are saved one after another for each profile, and only what was chosen, which the server lays over the rest.
+ * So an answer can never put back an older choice: what is chosen while a save is on its way goes with the next one, and
+ * stays on screen over whatever any answer says until the server has it. Only a page that is left sends two beside each other
+ * (`leaving`): each save says which press it came from, so that the server can tell the older one whichever gets there first.
+ */
+interface Queue {
+  /** Chosen and not yet sent. */
+  unsent: Partial<T.Prefs>;
+  /** On its way. */
+  sent: Partial<T.Prefs>;
+  /** What the server has for everything above: where a refused choice goes back to. */
+  had: Partial<T.Prefs>;
+  /** The number of the latest press among what was chosen. */
+  press: number;
+  done: Promise<boolean>;
+}
+const queues = new Map<string, Queue>();
+
+/** Ever growing on this device, also from one load of the page to the next and from tab to tab: the time, never twice. */
+let lastPress = 0;
+const nextPress = () => (lastPress = Math.max(Date.now(), lastPress + 1));
+
+/** Whose lists and pages change with which preference. How things look changes none of them. */
+const PAGES = /lang|follow|without|home|pict|sound|subtitles\b|When/i;
+const GUIDE = /favsFirst|groups|watchedFrom/;
+
+/** Changes preferences: at once here, then on the server. False when the server did not take it, which has then been said. */
+export function setPrefs(change: Partial<T.Prefs>): Promise<boolean> {
+  const who = session.profile?.id ?? '';
+  const waiting = queues.get(who);
+  const q = waiting ?? { unsent: {}, sent: {}, had: {}, press: 0, done: Promise.resolve(true) };
+  for (const k of Object.keys(change) as (keyof T.Prefs)[])
+    if (!(k in q.had)) Object.assign(q.had, { [k]: session.prefs[k] });
+  Object.assign(q.unsent, change);
+  q.press = nextPress();
+  show({ ...session.prefs, ...change });
+  if (!waiting) {
+    queues.set(who, q);
+    watchLeaving();
+    q.done = drain(who, q);
+  }
+  return q.done;
+}
+
+function show(prefs: T.Prefs): void {
+  session.prefs = prefs;
+  look.follow(prefs);
+}
+
+/** An answer's preferences, with what was chosen here and is not there yet. */
+function chosen(profile: string | undefined, prefs: T.Prefs): T.Prefs {
+  const q = queues.get(profile ?? '');
+  return q ? { ...prefs, ...q.sent, ...q.unsent } : prefs;
+}
+
+async function drain(who: string, q: Queue): Promise<boolean> {
+  let all = true;
+  await Promise.resolve(); // what one press changes goes together
+  while (Object.keys(q.unsent).length) {
+    if ((session.profile?.id ?? '') !== who) {
+      // The server would give it to whoever is here now.
+      notices.say("Your change wasn't saved, because the profile changed.", { kind: 'warn' });
+      all = false;
+      break;
+    }
+    q.sent = q.unsent;
+    q.unsent = {};
+    const keys = Object.keys(q.sent) as (keyof T.Prefs)[];
     try {
-      session.prefs = await later.savePrefs(session.prefs);
-      if (session.boot) session.boot = { ...session.boot, prefs: session.prefs };
-      // Only how things look does not change what is on the pages.
-      if (/lang|follow|without|home|pict|sound|subtitles\b|When/.test(Object.keys(change).join()))
-        invalidate('home', 'browse', 'shelves', 'events', 'search', 'title', 'scopes');
+      const body = { ...q.sent, press: q.press };
+      const saved = await later.savePrefs(body, { keepalive: true });
+      q.sent = {};
+      for (const k of keys)
+        if (k in q.unsent) Object.assign(q.had, { [k]: saved[k] });
+        else delete q.had[k];
+      if ((session.profile?.id ?? '') === who) {
+        show(chosen(who, saved));
+        if (session.boot) session.boot = { ...session.boot, prefs: session.prefs };
+      }
+      const said = keys.join();
+      if (PAGES.test(said)) invalidate('home', 'browse', 'shelves', 'events', 'search', 'title', 'scopes');
+      if (GUIDE.test(said)) invalidate('scopes', 'guide');
     } catch (err) {
-      session.prefs = before;
-      look.follow(before);
+      all = false;
+      q.sent = {};
+      const back: Partial<T.Prefs> = {};
+      // What was chosen again meanwhile is still on its way and stays.
+      for (const k of keys)
+        if (!(k in q.unsent)) {
+          Object.assign(back, { [k]: q.had[k] });
+          delete q.had[k];
+        }
+      if ((session.profile?.id ?? '') === who) show({ ...session.prefs, ...back });
       notices.fail(err);
     }
-  }, 400);
+  }
+  queues.delete(who);
+  return all;
 }
+
+/** Every change that is on its way or waiting is with the server, or has been said not to be. */
+export async function prefsSaved(): Promise<void> {
+  await Promise.all([...queues.values()].map((q) => q.done));
+}
+
+/** A reload or a closed tab: what still waits its turn is sent now, and the browser finishes it without the page. */
+function leaving(): void {
+  const q = queues.get(session.profile?.id ?? '');
+  if (!q || !Object.keys(q.unsent).length) return;
+  const body = { ...q.unsent, press: q.press };
+  later.savePrefs(body, { keepalive: true }).catch((err: unknown) => notices.fail(err));
+  q.sent = { ...q.sent, ...q.unsent };
+  q.unsent = {};
+}
+let watching = false;
+function watchLeaving(): void {
+  session.chosen = chosen;
+  if (watching) return;
+  watching = true;
+  addEventListener('pagehide', leaving);
+}
+
 export async function chooseProfile(id: string, pin?: string): Promise<void> {
-  await marks.flush(); // what still waits for Undo is this person's: the server has it before the next one is there
+  // What still waits is this person's: the server has it before the next one is there.
+  await Promise.all([marks.flush(), prefsSaved()]);
   const boot = await later.chooseProfile(pin === undefined ? { id } : { id, pin });
   session.apply(boot);
 }
 export async function signOut(): Promise<void> {
-  await marks.flush();
+  await Promise.all([marks.flush(), prefsSaved()]);
   try {
     await later.signOut();
   } catch (err) {

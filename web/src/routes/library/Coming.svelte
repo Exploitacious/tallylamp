@@ -48,7 +48,7 @@
         </span>
         <span class="what">
           <span class="t-label cut">{name(r)}</span>
-          <span class="t-small ink-2 cut">{about(r)}</span>
+          <span class="t-small ink-2 cut-2">{about(r)}</span>
           {#if r.clash}<span class="clash t-small">
               <Icon name="warn" size={0.9375} /><span>{r.clash}. {r.plan}</span>
             </span>
@@ -57,8 +57,8 @@
         {#if r.series && !own}<span class="ink-2" title="Part of a series">
             <Icon name="loop" size={1.125} /><span class="vh">Part of a series</span>
           </span>{/if}
-        {#if r.must}<span class="ink-2" title="Records whoever is watching">
-            <Icon name="lock" size={1.125} /><span class="vh">Records whoever is watching</span>
+        {#if r.must}<span class="ink-2" title="Records even if someone is watching">
+            <Icon name="lock" size={1.125} /><span class="vh">Records even if someone is watching</span>
           </span>{/if}
       </button>
       {#if !session.kid}<IconButton

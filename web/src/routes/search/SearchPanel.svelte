@@ -177,7 +177,7 @@
   const say = $derived.by(() => {
     if (!finder.words || finder.command || !finder.current || !laid) return '';
     const n = (laid.top ? 1 : 0) + laid.columns.flat().reduce((sum, s) => sum + s.total, 0);
-    return laid.top ? `${many(n, 'result')}. ${laid.top.title} is first.` : 'Nothing found.';
+    return laid.top ? `${many(n, 'result')}. ${laid.top.title} is first.` : 'No results.';
   });
 </script>
 
@@ -200,19 +200,19 @@
   {:else if laid}
     {#if finder.error}
       <div class="said t-label">
-        <p>{finder.error.message} These are the answers for “{finder.answers?.q}”.</p>
+        <p>{finder.error.message} Showing results for “{finder.answers?.q}”.</p>
         <Button size="s" onclick={() => finder.retry()}>Try again</Button>
       </div>
     {:else if finder.found?.fixed}
       <p class="said t-label">
         <span>
-          Nothing is called “{finder.answers?.q}”. This is what there is for <b>{finder.found.fixed}</b>.
+          No results for “{finder.answers?.q}”. Showing results for <b>{finder.found.fixed}</b>.
         </span>
       </p>
     {/if}
     {#if kinds.length > 1}
       <Chips
-        label="What to show"
+        label="Result type"
         chips={[
           { value: '', label: 'Everything' },
           ...kinds.map((s) => ({ value: s.id, label: s.title, count: s.total })),
@@ -230,7 +230,7 @@
           <div class="col">
             {#each col as s, i (s.id)}
               <section aria-labelledby="g-{s.id}">
-                <h2 id="g-{s.id}" class="t-label">
+                <h2 id="g-{s.id}" class="t-head">
                   {s.title}<span class="t-small ink-2 num">{count(s.total)}</span>
                 </h2>
                 <div class="rows" data-nav="grid">
@@ -263,40 +263,40 @@
     {:else if !laid.top}
       <div class="none">
         <EmptyState
-          title="Nothing called “{finder.answers?.q}”"
-          say="Fewer letters find more. Half a word is enough, and so is an actor's name."
+          title="No results for “{finder.answers?.q}”"
+          say="Try fewer letters, or an actor's name."
           icon="search"
         >
           {#if hidden}<Button kind="primary" onclick={() => finder.everything(true)}>
               Show {many(hidden, 'match', 'matches')} from other languages and countries
             </Button>
-          {:else if !finder.all}<Button onclick={() => finder.everything(true)}>Look in every language</Button>{/if}
-          {#if wishable}<Button icon="record" onclick={wish}>Record it when it is on</Button>{/if}
+          {:else if !finder.all}<Button onclick={() => finder.everything(true)}>Show all languages</Button>{/if}
+          {#if wishable}<Button icon="record" onclick={wish}>Record it when it airs</Button>{/if}
         </EmptyState>
       </div>
     {/if}
     {#if (laid.top || laid.columns.length) && wishable}
       <div class="more">
-        <span class="t-small ink-2">Nothing by that name is on in the coming days.</span>
-        <Button kind="quiet" size="s" icon="record" onclick={wish}>Record it when it is</Button>
+        <span class="t-small ink-2">No upcoming programs match your search.</span>
+        <Button kind="quiet" size="s" icon="record" onclick={wish}>Record it when it airs</Button>
       </div>
     {/if}
     {#if (laid.top || laid.columns.length) && (hidden > 0 || finder.all)}
       <div class="more">
         {#if finder.all}
-          <span class="t-small ink-2">Every language, every country, and empty event channels.</span>
-          <Button kind="quiet" size="s" onclick={() => finder.everything(false)}>Only the usual</Button>
+          <span class="t-small ink-2">Showing every language and country, including empty event channels.</span>
+          <Button kind="quiet" size="s" onclick={() => finder.everything(false)}>Show my usual results</Button>
         {:else}
           <span class="t-small ink-2">
             {many(hidden, 'more match', 'more matches')} in other languages and countries.
           </span>
-          <Button kind="quiet" size="s" onclick={() => finder.everything(true)}>Show everything</Button>
+          <Button kind="quiet" size="s" onclick={() => finder.everything(true)}>Show all</Button>
         {/if}
       </div>
     {/if}
   {:else if finder.error}
     <div class="none">
-      <EmptyState title="Search didn't answer" say={finder.error.message} icon="refresh">
+      <EmptyState title="Search failed" say={finder.error.message} icon="refresh">
         <Button kind="primary" onclick={() => finder.retry()}>Try again</Button>
       </EmptyState>
     </div>
@@ -318,15 +318,18 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s16);
   }
+  /* Its chips reach as far as the answers do, not to the edge of the window: the panel is not as wide as a page. */
+  .panel :global(.chips) {
+    margin-inline: 0;
+    padding-inline: var(--s8);
+    scroll-padding-inline: var(--s8);
+  }
   .said {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--s16);
     padding: 0 var(--s8);
-  }
-  .said b {
-    font-weight: 680;
   }
   .cols {
     display: grid;
@@ -344,7 +347,6 @@
     align-items: baseline;
     gap: var(--s8);
     padding: 0 var(--s8) var(--s4);
-    font-weight: 640;
   }
   .rows {
     display: grid;

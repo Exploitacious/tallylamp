@@ -24,9 +24,9 @@
   {#if look.frame !== 'phone'}<span class="waits t-label">
       <Lamp state="asking" size={0.75} /><span class="cut">{house.line.taken.say}</span>
     </span>{/if}
-  <Button size="s" kind="over" aria-label="{house.line.taken.say}. Give it back" onclick={() => void giveBack()}>
+  <Button size="s" kind="over" aria-label="{house.line.taken.say}. Return connection" onclick={() => void giveBack()}>
     <span class="back">
-      {#if look.frame === 'phone'}<Lamp state="asking" size={0.75} />{/if}Give it back
+      {#if look.frame === 'phone'}<Lamp state="asking" size={0.75} />{/if}Return connection
     </span>
   </Button>
 {/if}
@@ -77,7 +77,6 @@
     background: var(--over-ink);
     color: var(--over-solid);
     text-align: center;
-    font-weight: 640;
     pointer-events: none;
   }
 </style>

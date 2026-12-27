@@ -33,7 +33,7 @@
     const target = p.options.find((o) => o.id === p.default)?.play;
     house.withdraw(p.id);
     // Not for a question from before this page was open: its time ran out without anybody seeing it.
-    if (target && whole > 1) play(target, undefined, undefined, true);
+    if (target && whole > 1) play(target, undefined, undefined, { again: true });
   });
   function answer(p: Prompt, o: PromptOption) {
     void answerPrompt(p, o);
@@ -70,7 +70,7 @@
       </div>
       {#if rest !== undefined}
         <p class="t-small ink-2 num foot">
-          <Lamp state="asking" size={0.625} />In {rest} s: {fallback?.replace(/^\w/, (c) => c.toLowerCase())}
+          <Lamp state="asking" size={0.625} />In {rest} seconds: {fallback?.replace(/^\w/, (c) => c.toLowerCase())}
         </p>
         <span class="drain" style:transform="scaleX({rest / whole})"></span>
       {/if}

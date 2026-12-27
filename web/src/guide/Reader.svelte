@@ -56,12 +56,12 @@
             </span>{/if}{:else}{p.channel.name}{/if}
       </p>
       <p class="t-small ink-2 num cut">
-        {facts}{#if program && flagOf(program)}<span class="flag">{flagOf(program)}</span>{/if}
+        {facts}{#if program && flagOf(program)}, <span class="flag">{flagOf(program)}</span>{/if}
       </p>
     </div>
     <p class="desc t-small ink-2">
-      {#if program}{about?.desc ?? ''}{:else if p.cell?.bare}The guide has no listings for this channel. It can still be
-        watched.{:else}The guide says nothing about these hours.{/if}
+      {#if program}{about?.desc ?? ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No
+        program information for this time.{/if}
     </p>
     <div class="do">
       {#if program}
@@ -76,7 +76,7 @@
             {a.label}
           </Button>
         {/each}
-        <IconButton icon="info" label="All about it" hint="i" size="s" onclick={() => onopen(p)} />
+        <IconButton icon="info" label="Program details" hint="i" size="s" onclick={() => onopen(p)} />
       {:else}
         <Button size="s" kind="primary" icon="play" onclick={() => watch(p.channel)}>Watch</Button>
       {/if}
@@ -114,9 +114,7 @@
     margin-left: 0.625rem;
   }
   .flag {
-    margin-left: 0.625rem;
     color: var(--ink-1);
-    font-weight: 600;
   }
   .desc {
     display: -webkit-box;
@@ -126,12 +124,13 @@
     max-width: 34rem;
     overflow: hidden;
   }
-  /* As wide as it gets, so that the words beside it stay where they are. */
+  /* As wide as it gets, so that the words beside it stay where they are. Three long names take a second line: none is cut. */
   .do {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.375rem;
+    gap: 0.25rem 0.375rem;
   }
   .picture {
     grid-template-columns: minmax(14rem, 0.9fr) minmax(8rem, 1fr) 24rem 14.6667rem;

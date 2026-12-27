@@ -1,4 +1,5 @@
 import type { Program } from '../api/model';
+import type { LiveInfo } from '../api/types';
 
 /**
  * The arithmetic of moving through something that plays: a bar under a finger, a key that is held, the pieces a bar is drawn from.
@@ -17,9 +18,9 @@ export const momentAt = (s: Span, part: number): number => s.from + clip(part, 0
 
 /** Pulling away from the bar makes the same movement count for less, so a two hour film can be set to the second with a thumb. */
 export const FINE = [
-  { away: 200, rate: 0.05, say: 'Second by second' },
-  { away: 120, rate: 0.2, say: 'Slow' },
-  { away: 56, rate: 0.5, say: 'Half speed' },
+  { away: 200, rate: 0.05, say: 'Fine seeking' },
+  { away: 120, rate: 0.2, say: 'Slow seeking' },
+  { away: 56, rate: 0.5, say: 'Half speed seeking' },
 ] as const;
 export const fineness = (away: number): { rate: number; say: string } =>
   FINE.find((f) => away >= f.away) ?? { rate: 1, say: '' };
@@ -69,6 +70,21 @@ export class Hold {
     const held = now - this.#since;
     return base * (held < 1200 ? 1 : held < 3000 ? 3 : held < 6000 ? 6 : 12);
   }
+}
+
+/**
+ * What the bar of live television covers: what can be played, at least ten minutes so that a channel that just came on has a bar
+ * and not a dot, and where the provider keeps the past, the program that is on from its start. Its two ends are said beside it.
+ */
+export function reelSpan(live: LiveInfo, position: number, growing: boolean): Span {
+  let from = Math.min(live.windowStart, live.edge - 600);
+  const on = live.programs.find((p) => p.s <= live.edge && live.edge < p.e);
+  if (live.catchup && growing && on && live.edge - on.s < 4 * 3600) from = Math.min(from, on.s);
+  if (growing) return { from: Math.min(from, position), to: live.edge };
+  // Something from the past: the program, whole, however much of it has come in.
+  const past = live.programs.find((p) => p.s <= position && position < p.e);
+  from = live.catchup && past ? Math.min(past.s, live.windowStart) : live.windowStart;
+  return { from: Math.min(from, position), to: Math.max(live.edge, live.ends ?? 0) };
 }
 
 export interface Piece extends Span {
@@ -141,3 +157,19 @@ export function joined(a: readonly (readonly [number, number])[], slack = 0.01):
 /** Everything in `a` that is also between `from` and `to`. */
 export const within = (a: readonly (readonly [number, number])[], s: Span): [number, number][] =>
   a.map(([x, y]): [number, number] => [Math.max(x, s.from), Math.min(y, s.to)]).filter(([x, y]) => y > x);
+
+/**
+ * Where the words about where the buffer begins stand over the bar, kept inside it; nothing when the time on the knob is
+ * there already, because two times printed over each other say neither.
+ */
+export function beginsAt(
+  start: number,
+  wide: number,
+  bar: number,
+  knob: { at: number; wide: number } | undefined,
+): number | undefined {
+  const at = Math.max(0, Math.min(bar - wide, start));
+  const room = 8;
+  if (knob && at < knob.at + knob.wide / 2 + room && knob.at - knob.wide / 2 < at + wide + room) return undefined;
+  return at;
+}

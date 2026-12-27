@@ -132,10 +132,10 @@
   }
   .act {
     flex: none;
-    min-height: 2rem;
+    min-height: max(2rem, var(--hit));
     padding: 0 0.625rem;
     border-radius: 6px;
-    font-weight: 640;
+    font-weight: var(--t-button-wt);
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.25em;

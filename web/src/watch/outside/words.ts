@@ -6,5 +6,5 @@ import type { Session } from '../../lib/api/types';
  */
 export function unused(s: Pick<Session, 'kind' | 'live'>): string {
   const m = s.kind !== 'catchup' && s.live && !s.live.ends ? 2 : 10;
-  return `Open it within ${m} minutes. It stops ${m} minutes after the other app stops playing.`;
+  return `Open it within ${m} minutes. The URL stops working ${m} minutes after the other app stops playing.`;
 }
