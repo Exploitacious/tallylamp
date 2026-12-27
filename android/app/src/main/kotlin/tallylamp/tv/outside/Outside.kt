@@ -1,5 +1,7 @@
 package tallylamp.tv.outside
 
+import tallylamp.tv.kit.ChoiceList
+import tallylamp.tv.kit.ChoiceRow
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -27,7 +29,6 @@ import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.SideSheet
-import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.locks.LockDesk
 
@@ -65,8 +66,8 @@ class Outside(private val tv: Tv) {
     /** The one that was taken last. */
     private val last: OtherApp? get() = tv.settings.now[All.Picture.elsewhereApp].let { id -> apps.firstOrNull { it.pack == id } }
 
-    /** Whether somebody has chosen that this always plays elsewhere: for this channel or show, or for movies, or for everything. */
-    private fun wants(card: Card?, target: Target): Boolean {
+    /** Whether this plays elsewhere, by what was chosen: for this channel or show, or for movies, or for everything. */
+    internal fun wants(card: Card?, target: Target): Boolean {
         val s = tv.settings.now
         return when (s[All.Picture.elsewhere, target.key.substringBefore('/')]) {
             Elsewhere.NEVER -> false
@@ -148,7 +149,7 @@ private fun ElsewhereSheet(of: Outside, target: Target, card: Card?, last: Other
     val settings by tv.settings.state.collectAsState()
     val key = target.key.substringBefore('/')
     val name = card?.let(::nameOf).orEmpty()
-    SideSheet("Play in another app", "The other app won't save your place, play the next episode or show Tallylamp messages.") {
+    SideSheet("Play in another app", "While you watch there, Tallylamp can't save your place, start the next episode or show alerts.") {
         of.apps.forEachIndexed { i, a ->
             ListRow(a.name, {
                 tv.sheets.close("elsewhere")
@@ -156,9 +157,39 @@ private fun ElsewhereSheet(of: Outside, target: Target, card: Card?, last: Other
             }, Modifier.focusName("app/${a.pack}", begins = a == last || last == null && i == 0), if (a == last) "Used last time" else "", icon = Icon.OUTSIDE)
         }
         MenuPart("From now on")
-        val always = settings.apart(All.Picture.elsewhere, key) == Elsewhere.ALWAYS
-        SwitchRow("Always for ${card?.title?.ifEmpty { null } ?: name.ifEmpty { "this" }}", always, { tv.settings.choose(All.Picture.elsewhere, if (it) Elsewhere.ALWAYS else settings[All.Picture.elsewhere], key) }, Modifier.focusName("always"))
-        val now = settings[All.Picture.elsewhere]
-        ListRow("Use another app by default", { tv.settings.choose(All.Picture.elsewhere, Elsewhere.entries.let { all -> all[(all.indexOf(now) + 1) % all.size] }) }, Modifier.focusName("which"), end = now.label)
+        // What holds for this one, said as it will happen: an exception of its own, or what all others do.
+        val whose = card?.title?.ifEmpty { null } ?: name.ifEmpty { "this" }
+        val mine = settings.apart(All.Picture.elsewhere, key)
+        val goes = mine ?: if (of.wants(card, target)) Elsewhere.ALWAYS else Elsewhere.NEVER
+        val usual = if (of.wants(card, target)) "another app" else "Tallylamp"
+        ChoiceRow("Player for $whose", if (mine == null) "Default: $usual" else playerSays(goes), {
+            tv.sheets.show("player-for") {
+                val now by tv.settings.state.collectAsState()
+                val chosen = now.apart(All.Picture.elsewhere, key)
+                SideSheet("Player for $whose", "Choose which player to use for this title or channel.") {
+                    ChoiceList(listOf(null, Elsewhere.NEVER, Elsewhere.ALWAYS), chosen, { if (it == null) "Same as other videos" else playerSays(it) }) { to ->
+                        tv.sheets.close("player-for")
+                        tv.settings.change { if (to == null) it.without(All.Picture.elsewhere, key) else it.with(All.Picture.elsewhere, to, key, said = true) }
+                    }
+                }
+            }
+        }, Modifier.focusName("player-for"))
+        ChoiceRow("Default player for other videos", playerSays(settings[All.Picture.elsewhere]), {
+            tv.sheets.show("player-all") {
+                val now by tv.settings.state.collectAsState()
+                SideSheet("Default player for other videos") {
+                    ChoiceList(Elsewhere.entries, now[All.Picture.elsewhere], ::playerSays) { to ->
+                        tv.sheets.close("player-all")
+                        tv.settings.choose(All.Picture.elsewhere, to)
+                    }
+                }
+            }
+        }, Modifier.focusName("which"))
     }
+}
+
+private fun playerSays(it: Elsewhere) = when (it) {
+    Elsewhere.NEVER -> "Tallylamp"
+    Elsewhere.TITLES -> "Another app for movies and shows"
+    Elsewhere.ALWAYS -> "Another app"
 }

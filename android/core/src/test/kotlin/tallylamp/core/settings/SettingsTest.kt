@@ -54,6 +54,14 @@ class SettingsTest {
     }
 
     @Test
+    fun `what was said for one channel holds when the general choice changes, also when both were the same`() {
+        val here = none.with(All.Picture.elsewhere, Elsewhere.NEVER, "c:us:lumen", said = true)
+        assertEquals("said for this one", Elsewhere.NEVER, here.apart(All.Picture.elsewhere, "c:us:lumen"))
+        assertEquals(Elsewhere.NEVER, here.with(All.Picture.elsewhere, Elsewhere.ALWAYS)[All.Picture.elsewhere, "c:us:lumen"])
+        assertNull("and back to what holds for all", here.without(All.Picture.elsewhere, "c:us:lumen").apart(All.Picture.elsewhere, "c:us:lumen"))
+    }
+
+    @Test
     fun `every setting that a line of its own has, says what it does`() {
         val silent = All.screen.filter { it.kind != Kind.Keys && it.id !in OWN && it.about.isBlank() }.map { it.id } + Person.all.filter { it.about.isBlank() }.map { it.id }
         assertEquals(emptyList<String>(), silent)
