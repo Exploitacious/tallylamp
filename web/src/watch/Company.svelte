@@ -77,7 +77,6 @@
     background: var(--over-ink);
     color: var(--over-solid);
     text-align: center;
-    font-weight: 640;
     pointer-events: none;
   }
 </style>

@@ -230,7 +230,7 @@
           <div class="col">
             {#each col as s, i (s.id)}
               <section aria-labelledby="g-{s.id}">
-                <h2 id="g-{s.id}" class="t-label">
+                <h2 id="g-{s.id}" class="t-head">
                   {s.title}<span class="t-small ink-2 num">{count(s.total)}</span>
                 </h2>
                 <div class="rows" data-nav="grid">
@@ -325,9 +325,6 @@
     gap: var(--s16);
     padding: 0 var(--s8);
   }
-  .said b {
-    font-weight: 680;
-  }
   .cols {
     display: grid;
     grid-template-columns: repeat(var(--n), minmax(0, 1fr));
@@ -344,7 +341,6 @@
     align-items: baseline;
     gap: var(--s8);
     padding: 0 var(--s8) var(--s4);
-    font-weight: 640;
   }
   .rows {
     display: grid;

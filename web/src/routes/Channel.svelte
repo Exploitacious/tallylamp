@@ -166,7 +166,7 @@
       <section class="now tube" data-hue={current?.h ?? c.card.hue} aria-label="On now">
         {#if current}
           <p class="t-label ink-2 num">
-            {whenOf(current, now, h24)}{#if flagOf(current)}<span class="flag">{flagOf(current)}</span>{/if}
+            {whenOf(current, now, h24)}{#if flagOf(current)}, <span class="flag">{flagOf(current)}</span>{/if}
           </p>
           <h2 class="t-title cut-3">{current.t}</h2>
           {#if current.sub}<p class="t-label ink-2">{current.sub}</p>{/if}
@@ -351,9 +351,7 @@
     padding: var(--s16);
   }
   .flag {
-    margin-left: 0.625rem;
     color: var(--ink-1);
-    font-weight: 600;
   }
   .desc {
     max-width: 42rem;

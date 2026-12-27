@@ -50,3 +50,13 @@ export function episodeCode(key: string): string {
   const [, s, e] = key.split('/');
   return s && e ? `S${s} E${e}` : '';
 }
+
+/**
+ * A wall of posters draws four episodes of one show alike: the line under each says which it is. A pick's line already says why it
+ * is there, and keeps saying that.
+ */
+export function toldApart<C extends { kind: string; key: string; sub?: string; why?: string }>(card: C): C {
+  if (card.kind !== 'episode' || card.why) return card;
+  const why = [episodeCode(card.key), card.sub].filter(Boolean).join(', ');
+  return why ? { ...card, why } : card;
+}

@@ -7,6 +7,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - The web app's pages, player and dialogs speak plain English: "stream" and "provider connection", "Saved on server", "Activity", "device", "Dark" and "Light", full names for each button. A button that takes a reminder or a recording away says so.
 - A channel or a game without listings plays, opens again and again, and says "No program information". A page that cannot be drawn shows one message with a way to Home.
 - Escape closes the sheet on top also while you are typing in one of its fields.
+- Name and number of a channel are saved at once, like the rest of that sheet.
+- Episodes on the Saved on server wall say which they are, and can be filtered.
+- Subtitles stand above the player's controls, the title of a new channel and the next-episode card, measured as they are.
 - The live bar reads left to right: where the buffer begins, the time on the knob when you are behind, and live at the right end.
 - Settings, About names the skip keys with your own seconds, as the list of keys over the player already did.
 - Subtitle size has the same five steps (75 to 220 %) in Settings and in the player. A size set elsewhere shows as the nearest step and stays as it is until you press.

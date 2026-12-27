@@ -159,7 +159,6 @@
   }
   .mark {
     color: var(--ink-1);
-    font-weight: 640;
   }
   .here {
     display: inline-flex;

@@ -3,7 +3,7 @@
   import { look } from '../../lib/look.svelte';
   import { Button, CardShelf, EmptyState, Icon } from '../../lib/ui';
   import { router } from '../../router';
-  import { many } from '../../lib/format/words';
+  import { many, toldApart } from '../../lib/format/words';
   import Coming from './Coming.svelte';
   import { PLACES } from './places';
   import { isGone } from './recordings';
@@ -51,7 +51,13 @@
           cards: l.teams.flatMap((t) => (t.next && marks.followed(t.key, true) ? [t.next] : [])),
           more: more('teams'),
         },
-        { id: 'in-house', title: 'Saved on server', shape: 'poster', cards: l.inHouse, more: more('in-house') },
+        {
+          id: 'in-house',
+          title: 'Saved on server',
+          shape: 'poster',
+          cards: l.inHouse.map(toldApart),
+          more: more('in-house'),
+        },
       ] satisfies Row[]
     ).filter((r) => r.cards.length),
   );

@@ -43,15 +43,20 @@
     busy = false;
     return ok;
   }
+  /**
+   * Name and number are saved as the rest of this sheet is: at once, when the field is left or on Enter. A button of their own
+   * halfway down let "Done" drop what had been typed. An emptied field goes back to what it was.
+   */
   async function save() {
-    if (!of || !c || !dirty) return;
+    if (!of || !c || busy) return;
     const next = nameNow.trim();
+    if (!next || !numberNow) return void (name = number = undefined);
+    if (!dirty) return;
     const set = {
       ...(next !== title ? { name: next } : {}),
       ...(Number(numberNow) !== (c.card.number ?? 0) ? { number: Number(numberNow) } : {}),
     };
-    if (await run(() => change(of, set, next && next !== title ? `Renamed to ${next}.` : undefined)))
-      name = number = undefined;
+    if (await run(() => change(of, set, next !== title ? `Renamed to ${next}.` : undefined))) name = number = undefined;
   }
   const setLogo = async (v: string) => {
     if (of && (await run(() => change(of, { logo: v })))) logo = '';
@@ -86,7 +91,12 @@
           <p class="t-small ink-2">{told.length ? told.join(', ') : 'Provider default'}</p>
         </div>
       </div>
-      <form onsubmit={(e) => (e.preventDefault(), void save())}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="fields"
+        onfocusout={() => void save()}
+        onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), void save())}
+      >
         <Field value={nameNow} oninput={(e) => (name = e.currentTarget.value)} label="Name" maxlength={60} />
         <Field
           value={numberNow}
@@ -96,8 +106,7 @@
           maxlength={5}
           hint="If another channel has this number, that channel moves to a free one."
         />
-        <Button kind="primary" type="submit" disabled={!dirty} {busy}>Save</Button>
-      </form>
+      </div>
       <div class="row">
         <span class="t-label">Logo</span>
         <Button size="s" onclick={(e) => logos(e.currentTarget)}>Choose logo</Button>
@@ -156,7 +165,8 @@
         Reset to provider default
       </Button>
     {/if}
-    <Button onclick={() => (open = false)}>Done</Button>
+    <!-- A phone's browser may not take the focus to a button: what was typed is saved by this press as well. -->
+    <Button onclick={() => (void save(), (open = false))}>Done</Button>
   {/snippet}
 </Sheet>
 
@@ -170,12 +180,14 @@
     align-items: center;
     gap: var(--s12);
   }
-  form {
+  form,
+  .fields {
     display: grid;
     gap: var(--s12);
     justify-items: start;
   }
-  form > :global(:not(button)) {
+  form > :global(:not(button)),
+  .fields > :global(*) {
     width: 100%;
   }
   .row {

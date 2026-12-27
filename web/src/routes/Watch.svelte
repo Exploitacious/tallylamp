@@ -451,6 +451,7 @@
   {:else}
     <footer
       bind:this={bottom}
+      {@attach stage.under.covers('controls', (el) => el.offsetHeight - parseFloat(getComputedStyle(el).paddingTop))}
       class={['bottom', { gone: noFoot }]}
       inert={noFoot}
       {...holds('bottom')}

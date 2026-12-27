@@ -194,6 +194,11 @@
   .chips {
     min-width: 0;
   }
+  /* What goes on past the edge fades there: a word cut in half reads as a mistake. */
+  .chips :global(.chips) {
+    padding-right: var(--s32);
+    mask-image: linear-gradient(to right, var(--video) calc(100% - 2rem), transparent);
+  }
   .find {
     display: flex;
     align-items: center;

@@ -97,7 +97,7 @@
     background: var(--over);
     color: var(--over-ink);
     display: flex;
-    gap: var(--s4);
+    gap: var(--s12);
     pointer-events: auto;
   }
   dl {

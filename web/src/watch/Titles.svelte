@@ -110,7 +110,6 @@
   }
   .when {
     margin-left: var(--s12);
-    font-weight: 440;
   }
   @media (hover: hover) {
     a:hover .t-head,

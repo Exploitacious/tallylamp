@@ -141,7 +141,7 @@
   <video bind:this={video} playsinline preload="auto" disableremoteplayback={false}></video>
   <canvas bind:this={canvas} class={{ show: player.still }} aria-hidden="true"></canvas>
   {#if view === 'full'}<div class="glass" {@attach touches(onPicture)}></div>{/if}
-  <Subtitles {video} lift={view === 'full' && !stacked && stage.deck.shown ? (look.tv ? 8.5 : 7.25) : 0} />
+  <Subtitles {video} lift={view === 'full' && !stacked ? stage.under.reach(stage.deck.shown) : 0} />
   <TuningCard
     name={card?.title ?? ''}
     {sub}

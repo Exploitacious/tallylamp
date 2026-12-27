@@ -286,12 +286,19 @@
   .how > :global(.quiet ~ .quiet) {
     margin-left: 0;
   }
+  /* What the version is and the way to the others stand under each other where one line has no room for both. */
   .how > :global(.copy) {
     flex-shrink: 1;
     min-width: 0;
+    padding-block: var(--s4);
+    white-space: normal;
+    text-align: start;
   }
-  .line {
-    margin-right: var(--s8);
+  .how > :global(.copy .cut) {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--s8);
+    white-space: normal;
   }
   .told {
     width: 100%;
@@ -388,8 +395,6 @@
       padding: var(--s8) 0;
       background: none;
       color: var(--ink-1);
-      font-size: var(--t-small);
-      line-height: var(--t-small-l);
     }
     :global(:root:not([data-tv])) .side > :global(.button[aria-pressed='true']) {
       background: var(--glass-2);

@@ -115,7 +115,6 @@
   }
   .flag {
     color: var(--ink-1);
-    font-weight: 600;
   }
   .desc {
     display: -webkit-box;

@@ -266,8 +266,11 @@
     padding-left: var(--gutter);
     overflow: hidden;
   }
+  /* What goes on past the edge fades there: a word cut in half reads as a mistake. */
   .line :global(.chips) {
     margin-right: 0;
+    padding-right: var(--s32);
+    mask-image: linear-gradient(to right, var(--video) calc(100% - 2rem), transparent);
   }
   .mine {
     margin-top: var(--s16);

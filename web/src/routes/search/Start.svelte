@@ -54,7 +54,7 @@
 <div class="start">
   {#if channels.length}
     <section aria-labelledby="s-channels">
-      <header><h2 id="s-channels" class="t-label">Channels you watch</h2></header>
+      <header><h2 id="s-channels" class="t-head">Channels you watch</h2></header>
       <div class="plates" data-nav="grid">
         {#each channels as c (c.key)}
           <a
@@ -77,7 +77,7 @@
       {#if recent.list.length}
         <section data-nav="list" aria-labelledby="s-recent">
           <header>
-            <h2 id="s-recent" class="t-label">Recent searches</h2>
+            <h2 id="s-recent" class="t-head">Recent searches</h2>
             <Button kind="quiet" size="s" onclick={() => recent.clear()}>Clear</Button>
           </header>
           {#each recent.list.slice(0, 5) as q (q)}
@@ -97,7 +97,7 @@
         </section>
       {/if}
       <section data-nav="list" aria-labelledby="s-try">
-        <header><h2 id="s-try" class="t-label">Try searching for</h2></header>
+        <header><h2 id="s-try" class="t-head">Try searching for</h2></header>
         {#each tries as t (t.q)}
           <button type="button" class="ask" onclick={() => ask(t.q)}>
             <span class="q t-label cut">{t.q}</span><span class="t-small ink-2 cut">{t.say}</span>
@@ -107,7 +107,7 @@
     </div>
     {#if going.length}
       <section data-nav="list" aria-labelledby="s-going">
-        <header><h2 id="s-going" class="t-label">Continue watching</h2></header>
+        <header><h2 id="s-going" class="t-head">Continue watching</h2></header>
         {#each going as c (c.key)}
           <RowCard card={c} shape="wide">{#snippet trailing()}<RowTools card={c} />{/snippet}</RowCard>
         {/each}
@@ -135,9 +135,6 @@
     justify-content: space-between;
     min-height: 2rem;
     padding: 0 0 0 var(--s8);
-  }
-  h2 {
-    font-weight: 640;
   }
   .line {
     display: flex;

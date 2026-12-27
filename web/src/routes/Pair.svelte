@@ -72,7 +72,7 @@
         autofocus
       />
     {:else}
-      <p class="code" aria-label="Code {code.split('').join(' ')}">
+      <p class="code t-display num" aria-label="Code {code.split('').join(' ')}">
         <span>{code.slice(0, 3)}</span><span>{code.slice(3)}</span>
       </p>
       <p class="t-body ink-2">
@@ -107,11 +107,6 @@
   .code {
     display: flex;
     gap: 0.9rem;
-    font-size: var(--t-display);
-    line-height: var(--t-display-l);
-    font-weight: 680;
-    font-stretch: 118%;
-    letter-spacing: 0.06em;
   }
   .do {
     display: flex;
