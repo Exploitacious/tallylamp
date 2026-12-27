@@ -50,6 +50,12 @@
         <p class="t-label ink-2">
           {[leagueOf(e), game?.parts ? `${game.parts.length} events at once` : e.note].filter(Boolean).join(', ')}
         </p>
+        <!-- The buttons say what a press does; what is already set is said here. -->
+        {#if told || records}<p class="t-label" role="status">
+            {[told ? 'Reminder set' : '', records ? (live ? 'Recording' : 'Will be recorded') : '']
+              .filter(Boolean)
+              .join(', ')}
+          </p>{/if}
       </div>
       {#if live && e.ends}
         <div class="bar">

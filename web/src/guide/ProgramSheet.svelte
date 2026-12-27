@@ -32,6 +32,12 @@
       : '',
   );
   const phase = $derived(of ? phaseOf(of.p, now) : 'on');
+  const set = $derived(
+    acts
+      .filter((a) => a.on && (a.id === 'record' || a.id === 'remind'))
+      .map((a) => (a.id === 'remind' ? 'Reminder set' : phase === 'on' ? 'Recording' : 'Will be recorded'))
+      .join(', '),
+  );
   /** These answer on the button itself; the others lead away. */
   const stays = (id: string) => /^(?:record|remind|save)/.test(id);
   const channelCard = $derived<Card | undefined>(
@@ -51,6 +57,8 @@
             {[whenOf(of.p, now, session.prefs.clock24), flagOf(of.p)].filter(Boolean).join(', ')}
           </p>
           {#if facts}<p class="t-small ink-2 num">{facts}</p>{/if}
+          <!-- The buttons say what a press does; what is already set is said here. -->
+          {#if set}<p class="t-label" role="status">{set}</p>{/if}
         </div>
         {#if about?.art}<div class="art"><Art id={about.art} width={160} fit="cover" /></div>{/if}
       </div>
