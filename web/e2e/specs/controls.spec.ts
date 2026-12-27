@@ -44,18 +44,18 @@ test('the list of keys names the skips with the seconds somebody chose', async (
   await expect(keys).toContainText(/\b45\b/);
 });
 
-test('a subtitle size from elsewhere is shown as the nearest step and is not changed by looking', async ({ app }) => {
+test('a subtitle size from elsewhere is shown as it is in Settings and is not changed by looking', async ({ app }) => {
   const prefs = await app.api<object>('GET', 'prefs');
   await app.api('PUT', 'prefs', { ...prefs, subtitleSize: 150 });
   await app.page.goto(`${app.url}/settings/you`);
   const size = app.page.locator('[data-setting="subtitle-size"]');
-  await expect(size.locator('output')).toContainText('130');
+  await expect(size.locator('output')).toContainText('150');
   await app.page.waitForTimeout(1_000); // a change of preference is sent a moment after it was made
   expect((await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(150);
   // Pressing goes one step from what is shown.
   await size.locator('button').first().click();
-  await expect(size.locator('output')).toContainText('100');
-  await expect.poll(async () => (await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(100);
+  await expect(size.locator('output')).toContainText('125');
+  await expect.poll(async () => (await app.api<{ subtitleSize: number }>('GET', 'prefs')).subtitleSize).toBe(125);
 });
 
 test('who else is watching is a list, not something to press', async ({ app, otherScreen }) => {
