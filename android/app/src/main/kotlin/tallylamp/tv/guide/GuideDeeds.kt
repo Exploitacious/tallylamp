@@ -10,6 +10,7 @@ import tallylamp.core.guide.RECENT
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.house.orNull
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Opens
@@ -123,7 +124,9 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
 
     fun renameList(id: String, name: String) {
         room.scope.launch {
-            val list = room.lists().firstOrNull { it.id == id } ?: return@launch say("That list doesn't exist anymore.", Notices.Kind.WARN)
+            val all = room.askLists()
+            if (all is Failed) return@launch failed(all)
+            val list = all.orNull()?.firstOrNull { it.id == id } ?: return@launch say("That list doesn't exist anymore.", Notices.Kind.WARN)
             ask({ hub.client.saveList(id, name, list.keys) }, did = "lists") { say("Renamed the list to $name.", Notices.Kind.GOOD) }
         }
     }

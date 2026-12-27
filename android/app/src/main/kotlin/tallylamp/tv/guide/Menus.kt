@@ -17,8 +17,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import tallylamp.tv.kit.NothingHere
-import tallylamp.tv.kit.each
 import tallylamp.core.browse.ChannelNow
 import tallylamp.core.browse.Do
 import tallylamp.core.browse.Entry
@@ -26,8 +24,8 @@ import tallylamp.core.browse.Marked
 import tallylamp.core.browse.May
 import tallylamp.core.browse.Menus
 import tallylamp.core.browse.Of
-import tallylamp.core.browse.Saved
 import tallylamp.core.browse.ProgramNow
+import tallylamp.core.browse.Saved
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.DAY
 import tallylamp.core.guide.Marks
@@ -37,7 +35,6 @@ import tallylamp.core.guide.Program
 import tallylamp.core.guide.RECENT
 import tallylamp.core.guide.facts
 import tallylamp.core.guide.ownOrder
-import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.programOf
@@ -47,11 +44,10 @@ import tallylamp.core.settings.All
 import tallylamp.core.settings.Opens
 import tallylamp.core.settings.Order
 import tallylamp.core.wire.Card
-import tallylamp.core.wire.Target
-import tallylamp.core.wire.ChannelDetail
 import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
 import tallylamp.core.wire.ScopeChoice
+import tallylamp.core.wire.Target
 import tallylamp.core.words.Say
 import tallylamp.tv.cards.Acts
 import tallylamp.tv.cards.iconOf
@@ -68,12 +64,16 @@ import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
-import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.asksFor
+import tallylamp.tv.kit.each
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.Pending
+import tallylamp.tv.settings.Unavailable
 
 /** The lines of a menu, as core has them (Menus): the same words and the same signs wherever the thing is met. */
 @Composable
@@ -261,13 +261,12 @@ fun ComingSheet(at: Where, c: ChannelRow, p: Program) {
 /** All programs of a channel, from any page: the days it keeps, what is on, and what is to come. It opens on what is on. */
 @Composable
 fun ProgramsSheet(at: Where, c: ChannelRow) {
-    val answer by produceState<Answer<ChannelDetail>?>(null, c.key) { value = at.room.hub.client.channel(c.key) }
+    val said = asksFor(c.key) { at.room.hub.client.channel(c.key) }
     val words = at.room.words
     val now = at.room.clock.now()
     SideSheet(c.name, Menus.SCHEDULE) {
-        when (val it = answer) {
-            null -> Waiting()
-            is Failed -> NothingHere(it.say) { at.tv.sheets.close() }
+        when (val it = said.answer) {
+            null, is Failed -> Pending(said)
             is Good -> {
                 val row = c.copy(catchupDays = it.value.channel.catchup)
                 val all = remember(it) { it.value.schedule.filter { p -> p.e > now || row.catchupDays > 0 && p.s > now - row.catchupDays * DAY }.map(::programOf) }
@@ -314,11 +313,11 @@ fun SortSheet(at: Where, g: Scope) {
         for (o in Order.entries) ListRow(
             o.label, { choose(o) }, Modifier.focusName("order/${o.id}", begins = o == now), if (o == Order.HAND) if (now == o) "Press OK to keep arranging" else "Picks up the current channel" else "", chosen = o == now,
         )
-        if (now == Order.WATCHED && prefs != null) ListRow("Reset watch counts", {
+        if (now == Order.WATCHED && prefs != null) ListRow("Reset channel watch time", {
             val was = prefs.watchedFrom
             at.room.hub.prefer { it.copy(watchedFrom = at.room.clock.now()) }
-            at.tv.notices.undo("Watch counts were reset.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {})
-        }, Modifier.focusName("order/anew"), icon = Icon.RESTART)
+            at.tv.notices.undo("Channel watch time was reset.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {})
+        }, Modifier.focusName("order/anew"), "Viewing history stays.", icon = Icon.RESTART)
         if (g.id != "all" || at.room.grownUp) {
             MenuPart("Favorites")
             SwitchRow(All.Channels.favoritesFirst.label, settings[All.Channels.favoritesFirst, g.id], { at.tv.settings.choose(All.Channels.favoritesFirst, it, g.id) }, Modifier.focusName("favs/first"))
@@ -338,9 +337,8 @@ fun SortSheet(at: Where, g: Scope) {
 @Composable
 fun GroupsSheet(at: Where) {
     val settings by at.tv.settings.state.collectAsState()
-    val hidden by produceState(emptyList<Pair<String, String>>(), at.room.every) {
-        value = at.room.hub.client.hiddenThings().let { it as? Good }?.value?.groups?.map { it.key to it.name }.orEmpty()
-    }
+    val said = asksFor(at.room.every) { at.room.hub.client.hiddenThings() }
+    val hidden = (said.answer as? Good)?.value?.groups?.map { it.key to it.name }.orEmpty()
     val off = settings[All.Channels.groupsOff]
     val every = at.room.every
     SideSheet("Visible groups") {
@@ -351,6 +349,7 @@ fun GroupsSheet(at: Where) {
             val on = g.id !in off
             SwitchRow(g.name, on, { if (it) at.deeds.showGroup(g.id, g.name) else at.tv.settings.choose(All.Channels.groupsOff, off + g.id) }, Modifier.focusName("group/${g.id}"))
         }
+        (said.answer as? Failed)?.let { Unavailable(it.say, begins = false, again = said.again) }
         if (hidden.isNotEmpty()) MenuPart("Hidden provider groups")
         for ((id, name) in hidden) SwitchRow(name, false, { at.deeds.showGroup(id, name) }, Modifier.focusName("group/$id"))
     }

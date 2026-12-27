@@ -410,7 +410,7 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
         MenuButton.SOUND -> "${b.label}: ${soundNow(tv)}"
         MenuButton.PICTURE -> "${b.label}: ${settings[All.Picture.shape, keyOf(s)].label}"
         MenuButton.VERSIONS -> versionsName(s).let { name -> s.session?.takeIf { it.quality.measured && it.quality.height > 0 }?.let { "$name: ${lines(it.quality)} ${rateOf(it.rate)}".trim() } ?: name }
-        MenuButton.SLEEP -> "${b.label}: ${sleepNow(desk.sleep, tallylamp.tv.box.BoxClock.now + LocalNow.current * 0)}"
+        MenuButton.SLEEP -> "${b.label}: ${sleepNow(desk.sleep, tallylamp.tv.box.BoxClock.now + LocalNow.current * 0, s)}"
         MenuButton.FACTS -> if (settings[All.About.facts]) "Hide playback statistics" else b.label
         MenuButton.PRIVATE -> if (isPrivate()) "Stop watching privately" else b.label
         MenuButton.CORNER -> if (tv.pictures.small != null) "Select the small picture" else b.label
@@ -421,10 +421,18 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
 /** A channel has feeds, a movie or a show has versions (docs/DESIGN.md, "Words"). */
 internal fun versionsName(s: TunerState): String = if (s.place.live != null) "Channel feeds" else "Versions"
 
-internal fun sleepNow(at: SleepAt, now: Long): String = when (at) {
+internal fun sleepNow(at: SleepAt, now: Long, s: TunerState): String = when (at) {
     SleepAt.Never -> "Off"
     is SleepAt.Time -> Say.left((at.until - now) / 1000.0)
-    is SleepAt.End -> "at the end"
+    is SleepAt.End -> atTheEnd(s)
+}
+
+/** The sleep timer's choice that goes by what is on, named after what that is. */
+internal fun atTheEnd(s: TunerState): String = "At the end of this" + when {
+    s.place.live != null && s.place.live?.ends == 0L -> " program"
+    s.session?.kind == "episode" -> " episode"
+    s.session?.kind == "film" -> " movie"
+    else -> ""
 }
 
 /** What a choice for this one thing alone is kept under: the channel, or the film, or the show of an episode. */

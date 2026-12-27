@@ -78,15 +78,6 @@ class LockDesk(private val tv: Tv) {
     /** A PIN is good for one thing at a time here. */
     private val alone get() = (locks?.minutes ?: 0) == 0
 
-    private fun titleOf(what: String, key: String, name: String) = when {
-        what == SETTINGS && name.isNotEmpty() -> "$name are locked"
-        what == SETTINGS -> "This needs a PIN"
-        name.isNotEmpty() && name != LOCKED -> "$name is locked"
-        key.startsWith("r:") -> "This recording is locked"
-        key.startsWith("e:") -> "This game is locked"
-        else -> "This channel is locked"
-    }
-
     /** For how long, so that nobody is surprised by what is open afterwards. */
     private fun subOf(what: String, it: String): String {
         val l = locks
@@ -127,6 +118,17 @@ class LockDesk(private val tv: Tv) {
     }
 
     companion object {
+        /** What the pad says is locked. */
+        internal fun titleOf(what: String, key: String, name: String) = when {
+            what == SETTINGS && name == "Settings" -> "Settings are locked"
+            what == SETTINGS && name.isNotEmpty() -> "$name is locked"
+            what == SETTINGS -> "This needs a PIN"
+            name.isNotEmpty() && name != LOCKED -> "$name is locked"
+            key.startsWith("r:") -> "This recording is locked"
+            key.startsWith("e:") -> "This game is locked"
+            else -> "This channel is locked"
+        }
+
         const val CHANNELS = "channels"
         const val SETTINGS = "settings"
         const val APP = "app"

@@ -1,39 +1,35 @@
 package tallylamp.tv.guide
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import tallylamp.core.words.Say
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.wire.GuideRequest
 import tallylamp.core.wire.GuideSource
 import tallylamp.core.wire.Guides
+import tallylamp.core.words.Say
 import tallylamp.tv.change.BareSheet
 import tallylamp.tv.change.NameEntry
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
-import tallylamp.tv.kit.QrCode
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchMark
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.OnPhone
 
 /** What the house knows of its program guides, for grown-ups: which there are, how they do, and the few things one does from a sofa. An address is typed on a phone. */
 @Composable
@@ -48,20 +44,36 @@ fun GuidesSheet(at: Where) {
         is Good -> all = it.value
         is Failed -> at.tv.notices.say(it.say, Notices.Kind.WARN)
     }
-    suspend fun read() = when (val it = client.past { client.guides() }) {
-        is Good -> all = it.value
+    fun read(it: Answer<Guides>) = when (it) {
+        is Good -> {
+            all = it.value
+            why = ""
+        }
         is Failed -> why = it.say
     }
-    LaunchedEffect(Unit) {
-        read()
-        at.room.hub.changed.collect { if (it == "guides" || it == "all") read() }
+    var turn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(turn) {
+        // The sheet was pressed for, so the pad may come; what only changed somewhere else is read without one.
+        val first = client.past { client.guides() }
+        if ((first as? Failed)?.code == Failed.LEFT) return@LaunchedEffect Unit.also { at.tv.sheets.close("guides") }
+        read(first)
+        at.room.hub.changed.collect { if (it == "guides" || it == "all") read(client.guides()) }
+    }
+    /** Taken away for good, once nobody has taken it back. */
+    fun really(those: List<GuideSource>) {
+        at.room.scope.launch {
+            for (s in those) {
+                val no = client.removeGuide(s.id) as? Failed ?: continue
+                at.tv.notices.say(no.say, Notices.Kind.WARN)
+                if (no.code == Failed.LEFT) break // one pad was left: the next one is not asked for
+            }
+            read(client.guides())
+        }
     }
     fun remove(those: List<GuideSource>) {
         all = all?.let { g -> g.copy(sources = g.sources - those.toSet()) }
-        at.room.scope.launch {
-            for (s in those) (client.removeGuide(s.id) as? Failed)?.let { at.tv.notices.say(it.say, Notices.Kind.WARN) }
-            read()
-        }
+        val said = those.singleOrNull()?.let { "Removed ${it.name}." } ?: "Removed ${Say.many(those.size, "guide")}."
+        at.tv.notices.undo(said, back = { at.room.scope.launch { read(client.guides()) } }, gone = { really(those) })
     }
     val boot = at.room.hub.boot.value
     val read = boot?.catalog?.guide ?: 0
@@ -74,7 +86,7 @@ fun GuidesSheet(at: Where) {
                     at.room.scope.launch {
                         when (val it = client.refresh()) {
                             is Good -> at.tv.notices.say("Refreshing channels and guides. This takes a few minutes.", Notices.Kind.GOOD)
-                            is Failed -> at.tv.notices.say(it.say, Notices.Kind.WARN)
+                            is Failed -> return@launch at.tv.notices.say(it.say, Notices.Kind.WARN) // whoever left the pad is not asked again for each guide
                         }
                         for (s in all?.sources.orEmpty()) if (s.on) client.checkGuide(s.id) // one that was asked a moment ago says so, and that is as good
                     }
@@ -94,11 +106,8 @@ fun GuidesSheet(at: Where) {
         if (unused.isNotEmpty()) ListRow("Remove unused guides", { remove(unused) }, Modifier.focusName("unused"), unused.joinToString(", ") { it.name }, icon = Icon.TRASH)
         ListRow("Channels without a guide", { at.sheet("bare") { BareSheet(at) } }, Modifier.focusName("bare"), "Find a guide for them", icon = Icon.CHANNELS)
         ListRow("Clear saved guide data", { at.closing { at.room.forgetBox(); at.tv.notices.say("Downloading the guide and logos again", Notices.Kind.GOOD) } }, Modifier.focusName("forget"), "The guide and logos kept on this TV are downloaded again", icon = Icon.CLOSE, subLines = 2)
-        MenuPart("Add a program guide")
-        Row(Modifier.fillMaxWidth().padding(look.space.s12), Arrangement.spacedBy(look.space.s16), Alignment.CenterVertically) {
-            QrCode(client.page("settings/guides").toString(), 96.dp, "QR code to open on a phone")
-            Words("Scan this code with a phone to add free guides or your own.", color = look.tones.ink2, lines = 4)
-        }
+        // A line and not a code under the lines: what is under the last line that can be reached is cut off, and no key brings it up.
+        ListRow("Add a program guide", { at.sheet("phone") { OnPhone("Add a program guide", "settings/guides") } }, Modifier.focusName("add"), "Free guides or your own, from a phone", icon = Icon.PHONE, subLines = 2)
     }
 }
 

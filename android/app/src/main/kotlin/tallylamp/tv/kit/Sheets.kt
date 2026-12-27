@@ -21,6 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -31,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import tallylamp.core.house.Answer as Served
+import tallylamp.core.house.Failed
+import tallylamp.core.house.Good
 import tallylamp.tv.look.look
 
 /** What lies over a page, the last one on top. Back closes it ([SheetHost]); focus goes back to where it was under it. */
@@ -143,6 +150,27 @@ fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, /** W
             if (few) Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) { buttons() } else Column(verticalArrangement = Arrangement.spacedBy(space.s12)) { buttons() }
             after()
         }
+    }
+}
+
+/** What a sheet asked the server for: null while it is on its way. [again] asks anew, for the button under the words of a failure. */
+class Reply<T>(val answer: Served<T>?, val again: () -> Unit)
+
+/**
+ * Asks for what a sheet shows, and again when [keys] change or somebody presses "Try again". What was here once stays through a later failure. [left]: whoever was asked for a PIN on the way thought
+ * better of it, and then there is nothing for the sheet to be about.
+ */
+@Composable
+fun <T> asksFor(vararg keys: Any?, left: () -> Unit = {}, ask: suspend () -> Served<T>): Reply<T> {
+    var turn by remember { mutableIntStateOf(0) }
+    var answer by remember { mutableStateOf<Served<T>?>(null) }
+    LaunchedEffect(*keys, turn) {
+        val a = ask()
+        if ((a as? Failed)?.code == Failed.LEFT) left() else if (a is Good || answer !is Good) answer = a
+    }
+    return Reply(answer) {
+        answer = null
+        turn++
     }
 }
 

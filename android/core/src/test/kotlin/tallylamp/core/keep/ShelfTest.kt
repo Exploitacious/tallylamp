@@ -102,6 +102,8 @@ class ShelfTest {
         assertEquals("only what is here", emptySet<Does>(), does(rec(1, 10, state = "scheduled"), grown = true, beside = true, elsewhere = true).toSet() intersect others)
         assertEquals("a part of it is here", listOf(Does.PLAY, Does.SEEN, Does.DELETE), of("waiting") { it.copy(card = it.card.copy(play = Target("r:1"))) })
         assertEquals("18 minutes of 1 hour", lengthOf(rec(1, 0, state = "partial") { it.copy(secs = 1080) }))
+        // A minute that misses some seconds is not "1 minute of 1 minute".
+        assertEquals("1 minute, partial", lengthOf(rec(1, 0, state = "partial") { it.copy(stop = it.start + 60, secs = 45) }))
     }
 
     @Test
@@ -177,5 +179,6 @@ class OwnTimeTest {
         assertTrue(Does.GOES !in does(r.copy(series = 7), grown = true))
         assertTrue(Does.GOES !in does(r, grown = false))
         assertEquals(listOf("Default: never", "Default: after 14 days", "Never", "After 1 day"), listOf(goesSay(0), goesSay(0, 14), goesSay(-1, 14), goesSay(1)))
+        assertEquals("what could not be read is not said to be anything", "Default", goesSay(0, null))
     }
 }

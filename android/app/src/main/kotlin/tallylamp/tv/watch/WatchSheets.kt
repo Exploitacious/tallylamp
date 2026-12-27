@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -12,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tallylamp.core.browse.sentence
+import tallylamp.core.browse.versionNotes
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.pages.Page
@@ -36,7 +39,6 @@ import tallylamp.core.wire.Card
 import tallylamp.core.wire.Command
 import tallylamp.core.wire.Screen
 import tallylamp.core.wire.Target
-import tallylamp.core.wire.TitlePage
 import tallylamp.core.words.Say
 import tallylamp.player.PlayerState
 import tallylamp.player.Track
@@ -46,18 +48,22 @@ import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Icon
-import tallylamp.tv.kit.iconOf
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.NumberRow
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.iconOf
 import tallylamp.tv.look.look
 import tallylamp.tv.settings.BUTTONS_NAME
+import tallylamp.tv.settings.Pending
+import tallylamp.tv.settings.Unavailable
 
 /** The sheets at the right of the running picture. What is chosen in them holds at once, and where trying makes sense they stay open for it. */
 internal enum class WatchSheet { ABOUT, BUTTON, BUTTONS, EPISODES, SUBTITLES, SOUND, DELAY, SPEED, PICTURE, VERSIONS, SLEEP, SCREENS }
@@ -243,8 +249,8 @@ private fun VersionsSheet(s: TunerState) {
     ) {
         for (v in all) {
             val name = listOf(v.spec.ifEmpty { v.picture }, v.label).filter { it.isNotEmpty() }.distinct().joinToString(", ")
-            val more = listOf(v.line.takeIf { !live }.orEmpty(), v.here, if (v.slow) "Recent streams from this $one have been slow" else "", v.why).filter { it.isNotEmpty() }.joinToString(". ")
-            ListRow(name.ifEmpty { v.rawName }, { if (v.source != on) hub.tuner.useSource(v.source) }, Modifier.focusName("version/${v.source}", begins = v.source == on), more, end = v.size, chosen = v.source == on, subLines = 3)
+            val more = versionNotes(v.line.takeIf { !live }.orEmpty(), v.here, if (v.slow) "Recent streams from this $one have been slow" else "", v.why)
+            ListRow(name.ifEmpty { v.rawName }, { if (v.source != on) hub.tuner.useSource(v.source) }, Modifier.focusName("version/${v.source}", begins = v.source == on), more, end = sentence(v.size), chosen = v.source == on, subLines = 3)
         }
         // Until something else is on it stays with what was picked, also when that one fails.
         if (!s.target?.source.isNullOrEmpty()) ListRow("Automatic", { hub.tuner.useSource("") }, Modifier.focusName("any"), "The server picks the best one that works", icon = Icon.REFRESH, subLines = 2)
@@ -269,15 +275,15 @@ private fun SleepSheet(s: TunerState) {
     fun does(what: () -> Unit) {
         what()
         tv.sheets.close()
-        val left = sleepNow(desk.sleep, BoxClock.now)
+        val left = sleepNow(desk.sleep, BoxClock.now, s)
         tv.notices.say(if (desk.sleep == SleepAt.Never) "Sleep timer is off" else if (desk.sleep is SleepAt.Time) "Playback stops in ${left.removeSuffix(" left")}" else "Playback stops when this ends")
     }
-    SideSheet("Sleep timer", if (at == SleepAt.Never) "Fades out and stops playback when the time is up." else if (at is SleepAt.Time) "Playback stops in ${sleepNow(at, now).removeSuffix(" left")}." else "Playback stops when this ends.") {
+    SideSheet("Sleep timer", if (at == SleepAt.Never) "Fades out and stops playback when the time is up." else if (at is SleepAt.Time) "Playback stops in ${sleepNow(at, now, s).removeSuffix(" left")}." else "Playback stops when this ends.") {
         ListRow("Off", { does { desk.sleeps(SleepAt.Never) } }, Modifier.focusName("off", begins = at == SleepAt.Never), chosen = at == SleepAt.Never)
         val live = s.place.live != null && s.place.live?.ends == 0L
         val program = s.program
         if (!live || program != null) ListRow(
-            if (live) "At the end of this program" else if (s.session?.kind == "episode") "At the end of this episode" else if (s.session?.kind == "film") "At the end of this movie" else "At the end of this",
+            atTheEnd(s),
             { does { desk.sleepsWithThis() } }, Modifier.focusName("end", begins = at is SleepAt.End), if (live) "${program!!.t}, at ${desk.times.clock(program.e)}" else "", chosen = at is SleepAt.End,
         )
         for (m in SLEEP_CHOICES) ListRow("In ${Say.span(m * 60.0)}", { does { desk.sleepsIn(m) } }, Modifier.focusName("sleep/$m", begins = at is SleepAt.Time && at.minutes == m), "At ${desk.times.clock(LocalNow.current + m * 60)}", chosen = at is SleepAt.Time && at.minutes == m)
@@ -294,7 +300,9 @@ private fun ScreensSheet(s: TunerState) {
     val scope = rememberCoroutineScope()
     var all by remember { mutableStateOf<List<Screen>?>(null) }
     var trouble by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
+    var turn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(turn) {
+        trouble = ""
         while (true) {
             when (val it = hub.client.screens()) {
                 is Good -> all = it.value.filter { x -> !x.`this` }
@@ -305,22 +313,24 @@ private fun ScreensSheet(s: TunerState) {
     }
     val here = s.card
     val there = all.orEmpty().filter { it.online }
-    SideSheet("Devices", if (all != null && there.isEmpty()) "No other devices are online." else "") {
-        if (all == null) return@SideSheet if (trouble.isEmpty()) Waiting() else Words(trouble, color = look.tones.ink2, lines = 3)
-        val play = there.filter { it.playing != null }
+    val away = all.orEmpty().filter { !it.online }
+    val play = there.filter { it.playing != null }
+    val sends = here != null && there.isNotEmpty()
+    SideSheet("Devices", if (there.isEmpty() && away.isNotEmpty()) "No other devices are online." else "") {
+        if (all == null) return@SideSheet if (trouble.isEmpty()) Waiting() else Unavailable(trouble) { turn++ }
         if (play.isNotEmpty()) {
             MenuPart("Play here")
             play.forEachIndexed { i, x -> ListRow(x.playing!!.title, { scope.launch { bringHere(tv, x) } }, Modifier.focusName("from/${x.id}", begins = i == 0), "Playing on ${x.name}", icon = iconOf(x.kind)) }
         }
-        if (here != null && there.isNotEmpty()) {
+        if (here != null && sends) {
             MenuPart("Send ${here.title} to")
             there.forEachIndexed { i, x -> ListRow(x.name, { scope.launch { sendTo(tv, x, s, here) } }, Modifier.focusName("to/${x.id}", begins = i == 0 && play.isEmpty()), x.playing?.let { "Playing ${it.title}" }.orEmpty(), icon = iconOf(x.kind)) }
         }
-        val away = all.orEmpty().filter { !it.online }
         if (away.isNotEmpty()) {
             MenuPart("Offline devices")
-            for (x in away) ListRow(x.name, { tv.notices.say("Open Tallylamp on ${x.name} first") }, Modifier.focusName("away/${x.id}", begins = there.isEmpty() && x == away.first()), icon = iconOf(x.kind))
+            for (x in away) ListRow(x.name, { tv.notices.say("Open Tallylamp on ${x.name} first") }, Modifier.focusName("away/${x.id}", begins = play.isEmpty() && !sends && x == away.first()), icon = iconOf(x.kind))
         }
+        if (play.isEmpty() && !sends && away.isEmpty()) NothingHere(if (there.isEmpty()) "No other devices are online." else "Nothing is playing on your other devices.") { tv.sheets.close() }
     }
 }
 
@@ -380,7 +390,7 @@ private fun ButtonSheet(s: TunerState) {
             tv.sheets.close()
         }, Modifier.focusName("out"), icon = Icon.CLOSE)
         ListRow(BUTTONS_NAME, { desk.sheet(WatchSheet.BUTTONS) }, Modifier.focusName("all"), icon = Icon.CHANNELS)
-        ListRow("Restore defaults", {
+        ListRow("Reset to default", {
             tv.settings.choose(All.Banner.buttons, All.Banner.buttons.default)
             tv.settings.choose(All.Banner.buttonsOff, All.Banner.buttonsOff.default)
             tv.sheets.close()
@@ -408,16 +418,8 @@ private fun EpisodesSheet(s: TunerState) {
     val hub = LocalHub.current
     val key = s.session?.key.orEmpty()
     val show = key.substringBefore('/')
-    var page by remember { mutableStateOf<TitlePage?>(null) }
-    var trouble by remember { mutableStateOf("") }
-    LaunchedEffect(show) {
-        when (val it = hub.client.title(show)) {
-            is Good -> page = it.value
-            is Failed -> trouble = it.say
-        }
-    }
-    val at = page
-    if (at == null) return SideSheet("Episodes", trouble) { if (trouble.isEmpty()) Waiting() else ListRow("Close", { tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
+    val said = asksFor(show) { hub.client.title(show) }
+    val at = (said.answer as? Good)?.value ?: return SideSheet("Episodes") { Pending(said) }
     val seasons = at.seasons.sortedBy { x -> if (x.number == 0) Int.MAX_VALUE else x.number }
     val now = key.split('/').getOrNull(1)?.toIntOrNull()
     var open by remember { mutableStateOf(now ?: seasons.firstOrNull()?.number ?: 1) }

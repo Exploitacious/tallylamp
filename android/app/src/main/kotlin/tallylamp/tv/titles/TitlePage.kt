@@ -36,10 +36,11 @@ import tallylamp.core.browse.Do
 import tallylamp.core.browse.Episodes
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Menus
+import tallylamp.core.browse.id
+import tallylamp.core.browse.versionNotes
 import tallylamp.core.house.Failed
 import tallylamp.core.pages.Page
 import tallylamp.core.tune.Phase
-import tallylamp.core.browse.id
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Row as Shelved
 import tallylamp.core.wire.Target
@@ -221,7 +222,7 @@ private fun Buttons(key: String, page: Told?) {
         item("list") { Button("Watchlist", { acts.list(c) }, Modifier.focusName("list"), icon = if (listed) Icon.CHECK else Icon.PLUS) }
         val seen = marked.seen(c)
         item("seen") { Button(if (seen) "Watched" else "Mark as watched", { acts.seen(c.key, c.title, !seen, c.seen) }, Modifier.focusName("seen"), icon = if (seen) Icon.CHECK else null) }
-        if (page.copies.size > 1 || page.note != null) item("copies") { Button(Say.many(page.copies.size, "version"), { copies(acts, page) }, Modifier.focusName("copies"), icon = Icon.QUALITY) }
+        if (page.copies.size > 1 || page.copies.isNotEmpty() && page.note != null) item("copies") { Button(Say.many(page.copies.size, "version"), { copies(acts, page) }, Modifier.focusName("copies"), icon = Icon.QUALITY) }
         item("more") { IconButton(Icon.MORE, "More", hold, Modifier.focusName("more"), named = false) }
     }
 }
@@ -241,7 +242,8 @@ private fun menu(acts: Acts, page: Told) = acts.tv.sheets.show("title") {
         SideSheet(c.title) {
             for ((i, e) in entries.withIndex()) ListRow(e.label, { close(); acts.does(e, if (e.does == Do.FORGET) page.resume ?: c else c) }, Modifier.focusName("m/$i", begins = i == 0), icon = iconOf(e))
             Episodes.primary(page) { k, was -> m.seen(k, was) }?.let { acts.Others(c.copy(play = it.target), close) } // what the large button plays
-            ListRow("Versions", { close(); copies(acts, page) }, Modifier.focusName("m/copies"), "Choose which one plays", icon = Icon.QUALITY)
+            // A show has none of its own, and an empty list is not a thing to offer.
+            if (page.copies.isNotEmpty()) ListRow("Versions", { close(); copies(acts, page) }, Modifier.focusName("m/copies"), "Choose which one plays", icon = Icon.QUALITY)
             if (c.kind == "film" && !c.inHouse) bring(acts, page.title.key, c.title, page.fetch?.let { it.fetching || it.queued } == true, close)
             ListRow("Watch history", { close(); acts.tv.open(Page.History(if (c.kind == "show") "show" else "film")) }, Modifier.focusName("m/history"), icon = Icon.CLOCK)
         }
@@ -273,7 +275,8 @@ private fun copies(acts: Acts, page: Told) = acts.tv.sheets.show("copies") {
                 ListRow(
                     it.line.ifEmpty { listOf(it.label, it.spec).filter { w -> w.isNotEmpty() }.joinToString(", ") },
                     { acts.tv.sheets.close("copies"); pick(it.source, "This version plays from now on") }, Modifier.focusName("copy/$i", begins = i == 0),
-                    listOf(it.label.takeIf { _ -> it.line.isNotEmpty() }.orEmpty(), it.size, it.here, it.labelled, if (it.inHouse) SAVED else "", if (it.line.isEmpty() && it.spec.isEmpty()) "Not checked yet" else "", if (it.best) it.why else "").filter { w -> w.isNotEmpty() }.distinct().joinToString(". ") { w -> w.removeSuffix(".") }, chosen = it.best, subLines = 4,
+                    // Not [CopyLine.labelled]: the server has that in the name already.
+                    versionNotes(it.label.takeIf { _ -> it.line.isNotEmpty() }.orEmpty(), it.size, it.here, if (it.inHouse) SAVED else "", if (it.line.isEmpty() && it.spec.isEmpty()) "Not checked yet" else "", if (it.best) it.why else ""), chosen = it.best, subLines = 4,
                 )
             }
         }

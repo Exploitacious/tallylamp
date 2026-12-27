@@ -133,7 +133,7 @@ internal fun KeysPage() {
                     item("more") { Words("Additional remote buttons", Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.head, look.tones.ink2) }
                     each(others, { it.id }) { _, it -> KeyRow(it, place, map, { lit = it }) { open(it) } }
                     item("reset") {
-                        ListRow(RESET_ALL, { tv.sheets.show("reset") { ResetQuestion() } }, Modifier.padding(top = look.space.s12).focusName("keys/reset"), "Restores every button, in every section", icon = Icon.RESTART)
+                        ListRow(RESET_ALL, { tv.sheets.show("reset") { ResetQuestion() } }, Modifier.padding(top = look.space.s12).focusName("keys/reset"), "Resets every button, in every section", icon = Icon.RESTART)
                     }
                 }
             }

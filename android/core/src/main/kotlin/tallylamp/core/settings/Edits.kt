@@ -9,8 +9,11 @@ import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 
-/** What a page knows of something the house keeps: it is being asked for, it cannot be had ([why]), or it is here ([value]). */
-data class Known<T : Any>(val value: T? = null, val why: String = "")
+/** What a page knows of something the house keeps: it is being asked for, it cannot be had ([why], with the server's [code]), or it is here ([value]). */
+data class Known<T : Any>(val value: T? = null, val why: String = "", val code: String = "") {
+    /** It cannot be had before an adult's PIN: what a page says then, and what OK brings, is another thing than after a failure. */
+    val locked get() = code == Failed.SETTINGS_LOCKED
+}
 
 /**
  * Something the house keeps that is changed from here, such as how long before a program recordings begin. A change is seen at once. They are saved one after the other, each on top of what the house
@@ -24,19 +27,23 @@ class Edits<T : Any>(private val ask: suspend () -> Answer<T>, private val save:
     private val waiting = ArrayDeque<(T) -> T>()
     private val turns = Mutex()
 
-    private fun shows(why: String = "") {
-        said.value = Known(there?.let { waiting.fold(it) { v, change -> change(v) } }, why)
+    private fun shows(why: String = "", code: String = "") {
+        said.value = Known(there?.let { waiting.fold(it) { v, change -> change(v) } }, why, code)
     }
 
-    /** Asks the house, the first time and again after it could not say. */
-    suspend fun asks() {
+    /**
+     * Asks the house, the first time and again after it could not say. [how]: for somebody who pressed for it, so that the PIN pad may come first. Whoever leaves that pad has changed nothing, and what the
+     * page said before stands.
+     */
+    suspend fun asks(how: suspend () -> Answer<T> = ask) {
+        val before = said.value
         shows() // without the last "why": it is being asked
-        when (val a = ask()) {
+        when (val a = how()) {
             is Good -> {
                 there = a.value
                 shows()
             }
-            is Failed -> shows(a.say)
+            is Failed -> if (a.code == Failed.LEFT) said.value = before else shows(a.say, a.code)
         }
     }
 

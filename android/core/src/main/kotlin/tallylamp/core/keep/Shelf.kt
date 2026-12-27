@@ -141,15 +141,21 @@ fun goesChoices(now: Int): List<Int> = if (now in GOES_AFTER) GOES_AFTER else (G
 /** Minutes to start early or to end late: null is the shared setting. A value that was set elsewhere stands among them, as with [goesChoices]. */
 fun paddingChoices(usual: List<Int>, now: Int?): List<Int?> = listOf<Int?>(null) + (usual + listOfNotNull(now)).distinct().sorted()
 
-/** [house]: what the house does with those nobody has chosen anything for, 0 for nothing. */
-fun goesSay(days: Int, house: Int = 0): String = when (days) {
-    0 -> if (house > 0) "Default: after ${Say.many(house, "day")}" else "Default: never"
+/** [house]: what the house does with those nobody has chosen anything for, 0 for nothing; null where that cannot be read, as before the settings' PIN. */
+fun goesSay(days: Int, house: Int? = 0): String = when (days) {
+    0 -> if (house == null) "Default" else if (house > 0) "Default: after ${Say.many(house, "day")}" else "Default: never"
     -1 -> "Never"
     else -> "After ${Say.many(days, "day")}"
 }
 
 /** How long it is, and of one that misses something how much is here: "18 minutes of 1 hour". */
-fun lengthOf(r: Recording): String = Say.span(r.stop - r.start).let { all -> if (r.state == "partial" && r.secs > 0) "${Say.span(r.secs)} of $all" else all }
+fun lengthOf(r: Recording): String {
+    val all = Say.span(r.stop - r.start)
+    if (r.state != "partial" || r.secs <= 0) return all
+    val here = Say.span(r.secs)
+    // Lengths are said in whole minutes, so what misses only seconds would read "1 minute of 1 minute".
+    return if (here == all) "$all, partial" else "$here of $all"
+}
 
 /** The episode, where the guide names one. */
 fun episodeOf(r: Recording): String = r.card.sub.takeIf { it != r.channelName }.orEmpty()

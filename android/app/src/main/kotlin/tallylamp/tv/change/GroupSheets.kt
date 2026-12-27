@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -14,7 +15,6 @@ import tallylamp.core.browse.Menus
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
-import tallylamp.core.house.orNull
 import tallylamp.core.house.programOf
 import tallylamp.core.house.rowOf
 import tallylamp.core.settings.All
@@ -31,13 +31,18 @@ import tallylamp.tv.kit.Entry
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.OnPhone
+import tallylamp.tv.settings.Pending
+import tallylamp.tv.settings.Unavailable
 
 @Composable
 internal fun RenameGroupSheet(at: Where, g: Scope) = NameEntry(if (g.takesChannels) "Rename" else "Rename this group", g.name, g.was) { name ->
@@ -72,7 +77,7 @@ internal fun GroupsBySheet(at: Where, g: Scope?) {
     SideSheet("Group order", "On this TV") {
         for (by in GroupsBy.entries) ListRow(
             by.label, { choose(by) }, Modifier.focusName("by/${by.id}", begins = by == s[All.Channels.groupsBy]),
-            when (by) { GroupsBy.OURS -> "News, sports, movies, countries"; GroupsBy.PROVIDER -> "Provider order, after Favorites, Recent, and All"; GroupsBy.NAME -> "" }, chosen = !hand && by == s[All.Channels.groupsBy], subLines = 2,
+            when (by) { GroupsBy.OURS -> "News, sports, movies, countries"; GroupsBy.PROVIDER -> "Provider order, after Favorites, Recent and My channels"; GroupsBy.NAME -> "" }, chosen = !hand && by == s[All.Channels.groupsBy], subLines = 2,
         )
         val desk = at as? GuideDesk
         if (desk != null && g != null) ListRow("Custom order", { at.closing { desk.carry(g.id) } }, Modifier.focusName("by/hand"), "Move ${g.name} with Up and Down, then press OK", icon = Icon.GRIP, chosen = hand, subLines = 2)
@@ -82,12 +87,15 @@ internal fun GroupsBySheet(at: Where, g: Scope?) {
 /** All programs of a group moved by the same: tried on the channel somebody is on, or on the first of the group. */
 @Composable
 internal fun ShiftGroupSheet(at: Where, g: Scope) {
-    val first by produceState<ChannelRow?>(null) {
-        value = (at as? GuideDesk)?.takeIf { it.group.id == g.id }?.grid?.channel ?: at.room.hub.client.guide(g.id, 0, 1, hours = 1.0).orNull()?.channels?.firstOrNull()?.let(::rowOf)
+    val here = remember { (at as? GuideDesk)?.takeIf { it.group.id == g.id }?.grid?.channel }
+    val window = if (here != null) null else asksFor(g.id) { at.room.hub.client.guide(g.id, 0, 1, hours = 1.0) }
+    val first = here ?: (window?.answer as? Good)?.value?.channels?.firstOrNull()?.let(::rowOf)
+    val c = first ?: return SideSheet(Menus.SHIFT_TIMES, g.name) {
+        if (window?.answer is Good) NothingHere("This group has no channels.") { at.tv.sheets.close() } else if (window != null) Pending(window)
     }
-    val d by produceState<tallylamp.core.wire.ChannelDetail?>(null, first) { value = first?.let { at.room.hub.client.channel(it.key).orNull() } }
-    val c = first ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { Waiting() }
-    ShiftDial(g.name, c.name, d?.edit?.shift ?: 0, d?.schedule?.map(::programOf), at.room.words, at.room.clock.now()) { to -> at.closing { Changes(at).shiftGroup(g, to) } }
+    val said = asksFor(c.key) { at.room.hub.client.channel(c.key) }
+    val d = (said.answer as? Good)?.value ?: return SideSheet(Menus.SHIFT_TIMES, g.name) { Pending(said) }
+    ShiftDial(g.name, c.name, d.edit?.shift ?: 0, d.schedule.map(::programOf), at.room.words, at.room.clock.now()) { to -> at.closing { Changes(at).shiftGroup(g, to) } }
 }
 
 /** What can be done with everything that was ticked. The house counts first, and nothing happens before somebody has read how many that is. */
@@ -101,7 +109,9 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
         val said by produceState<Any?>(null) { value = changes.counts(keys) }
         when (val it = said) {
             null -> Unit
-            is Failed -> QuestionSheet("That didn't work", it.say, listOf(Answer("OK", primary = true) { desk.tv.sheets.close("sure") }))
+            // Whoever left the PIN pad asked for nothing after all.
+            is Failed -> if (it.code == Failed.LEFT) LaunchedEffect(Unit) { desk.tv.sheets.close("sure") }
+            else QuestionSheet("That didn't work", it.say, listOf(Answer("OK", primary = true) { desk.tv.sheets.close("sure") }))
             is Good<*> -> (it.value as tallylamp.core.wire.ChannelsChanged).count.let { count ->
                 QuestionSheet(title.replace("#", Say.many(count, "channel")), body, listOf(Answer(yes, primary = true) { desk.closing(does) }, Answer("Cancel") { desk.tv.sheets.close("sure") }))
             }
@@ -125,8 +135,9 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
         if (g.takesChannels) ListRow("Remove from ${g.name}", { sure("Remove # from ${g.name}?", "They stay in your other lists.", "Remove") { changes.manyOutOf(keys, g, desk::marked) } }, Modifier.focusName("out"), icon = Icon.TRASH)
         run {
             ListRow(Menus.SHIFT_TIMES, { desk.sheet("many-shift") {
-                val d by produceState<tallylamp.core.wire.ChannelDetail?>(null) { value = desk.room.hub.client.channel(keys.first()).orNull() }
-                ShiftDial(n, d?.card?.title.orEmpty(), d?.edit?.shift ?: 0, d?.schedule?.map(::programOf), desk.room.words, desk.room.clock.now()) { to ->
+                val said = asksFor(keys.first()) { desk.room.hub.client.channel(keys.first()) }
+                val d = (said.answer as? Good)?.value
+                if (d == null) SideSheet(Menus.SHIFT_TIMES, n) { Pending(said) } else ShiftDial(n, d.card.title, d.edit?.shift ?: 0, d.schedule.map(::programOf), desk.room.words, desk.room.clock.now()) { to ->
                     desk.closing { set(ChannelChange(shift = to)) { moved(count(it), to) } }
                 }
             } }, Modifier.focusName("shift"), "The same change for all of them", icon = Icon.CLOCK)
@@ -161,8 +172,10 @@ internal fun BareSheet(at: Where) {
     var total by remember { mutableStateOf(0) }
     var every by remember { mutableStateOf(false) }
     var why by remember { mutableStateOf("") }
-    LaunchedEffect(every) {
+    var turn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(every, turn) {
         all = null
+        why = ""
         val out = ArrayList<ChannelRow>()
         while (out.size < MOST) when (val it = at.room.hub.client.guide(if (every) "all" else "mine", out.size, 100, hours = 1.0, bare = true, all = every)) {
             is Good -> {
@@ -180,10 +193,11 @@ internal fun BareSheet(at: Where) {
     SideSheet("Channels without a guide", if (all == null) "" else if (total == 0) "None" else "${Say.many(total, "channel")}. Press OK on one to find a guide.") {
         SwitchRow("Include all channels", every, { every = it }, Modifier.focusName("every", begins = true))
         val it = all ?: return@SideSheet Waiting()
-        if (why.isNotEmpty()) Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+        if (why.isNotEmpty()) Unavailable(why, begins = false) { turn++ }
         else if (it.isEmpty()) Words("Every channel ${if (every) "" else "of My channels "}has listings.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)
         for (c in it) ListRow(c.name, { at.sheet("listings") { ListingsSheet(at, c) } }, Modifier.focusName("bare/${c.key}"), if (c.number > 0) "Channel ${c.number}" else "")
-        if (it.size in 1 until total) Words("${total - it.size} more. Use a phone to see all of them.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 2)
+        // A line and not words under the list: what is under the last line that can be reached is never seen.
+        if (it.size in 1 until total) ListRow("${Say.count(total - it.size)} more", { at.sheet("phone") { OnPhone("Edit channels on your phone", "settings/channels?at=many") } }, Modifier.focusName("bare/more"), "Use a phone to see all of them.", icon = Icon.PHONE)
     }
 }
 

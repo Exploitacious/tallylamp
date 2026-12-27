@@ -173,7 +173,7 @@ object All {
         val order = add("channel.order", "Channel order", Order.NUMBER, One(Order.entries), "The order of channels in the guide and the channel lists. A group can have its own.", Apart.GROUP)
         val favoritesFirst = add("channel.favorites-first", "Show favorites first", false, Switch, "Favorite channels move to the top of each group.", Apart.GROUP)
         val favoritesOnly = add("channel.favorites-only", "Show favorites only", false, Switch, "Leaves out every channel that is no favorite.", Apart.GROUP)
-        val groupsBy = add("group.by", "Group order", GroupsBy.OURS, One(GroupsBy.entries), "Favorites, Recent and All always come first. Long press OK on a group in the guide to move it yourself.")
+        val groupsBy = add("group.by", "Group order", GroupsBy.OURS, One(GroupsBy.entries), "Favorites, Recent and My channels always come first. Long press OK on a group in the guide to move it yourself.")
         val groups = add("group.order", "Channel groups order", emptyList(), Kind.Keys)
         val groupsOff = add("group.off", "Hidden channel groups", emptyList(), Kind.Keys)
         val counts = add("group.counts", "Show channel counts", true, Switch, "Shows how many channels each group has.")

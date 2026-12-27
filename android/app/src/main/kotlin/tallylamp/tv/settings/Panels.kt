@@ -43,6 +43,8 @@ import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.UpdateSheet
 import tallylamp.tv.guide.GuideRoom
 import tallylamp.tv.guide.OnPage
+import tallylamp.tv.kit.asksFor
+import tallylamp.tv.kit.Reply
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.NothingHere
@@ -94,20 +96,26 @@ private fun browsing(s: Settings, desk: Desk): List<Line> {
 }
 
 /** What the house keeps about itself ([Edits]): for grown-ups. */
-internal class HouseSettings(val known: Known<House>, private val tv: Tv, private val edits: Edits<House>) {
+internal class HouseSettings(val known: Known<House>, private val tv: Tv, private val edits: Edits<House>, private val pressed: suspend () -> tallylamp.core.house.Answer<House>) {
     val house get() = known.value
 
     fun change(how: (House) -> House) {
         tv.scope.launch { edits.change(how)?.let { tv.notices.say(it.say, Notices.Kind.WARN) } }
     }
 
+    /** Somebody pressed for it: where the PIN's time is over the pad comes first. */
     fun again() {
-        tv.scope.launch { edits.asks() }
+        tv.scope.launch { edits.asks { pressed() } }
     }
 
     /** One line that says that it could not be had, and asks again. */
-    fun missing(id: String, what: String): Line.Does = Line.Does(id, "$what unavailable", sub = known.why, about = "Press OK to try again.", opens = false, onPress = ::again)
+    fun missing(id: String, what: String): Line.Does = lacking(id, what, known.why, known.locked, ::again)
 }
+
+/** The line that stands where something of the server's could not be had: locked, with the pad behind OK, or unavailable, with what the server said. */
+internal fun lacking(id: String, what: String, why: String, locked: Boolean, press: () -> Unit): Line.Does =
+    if (locked) Line.Does(id, what, "Locked", about = "OK asks for the PIN.", opens = false, onPress = press)
+    else Line.Does(id, "$what unavailable", sub = why, about = "Press OK to try again.", opens = false, onPress = press)
 
 @Composable
 internal fun rememberHouse(): HouseSettings {
@@ -116,7 +124,7 @@ internal fun rememberHouse(): HouseSettings {
     val edits = remember(hub) { Edits<House>({ hub.client.houseSettings() }, { hub.client.saveHouse(it) }) }
     val known by edits.state.collectAsState()
     LaunchedEffect(edits) { edits.asks() }
-    return HouseSettings(known, tv, edits)
+    return HouseSettings(known, tv, edits) { hub.client.past { hub.client.houseSettings() } }
 }
 
 // ---- this TV ----
@@ -153,12 +161,8 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
             add(l)
             if (l is Line.Screen && l.of == All.ThisTv.wake && (s[All.ThisTv.wake] || s[All.ThisTv.boot]) && !may) add(permission(tv))
         }
-        val news = when (val u = updates) {
-            is Updates.State.Offered -> "Version ${u.app.versionName} available"
-            Updates.State.None -> BuildConfig.VERSION_NAME
-            else -> "Updating"
-        }
-        add(Line.Does("tv/version", "TV app version", news, about = "Updates come from your server and install in one step. Press OK to check.", holds = Holds.TV) {
+        // Which version runs is in About; here the line stands while there is one to put in, so that it is not said twice.
+        if (updates != Updates.State.None) add(Line.Does("tv/version", "TV app update", appVersion(updates), about = "Updates come from your server and install in one step.", holds = Holds.TV) {
             hub.greet()
             tv.sheets.show("update") { UpdateSheet() }
         })
@@ -237,15 +241,11 @@ private fun CopyFrom() {
     val tv = LocalTv.current
     val hub = LocalTv.current.hub.value ?: return
     val says = tv.keeping.says
-    var again by remember { mutableIntStateOf(0) }
-    val found by produceState<tallylamp.core.house.Answer<List<ScreenSetup>>?>(null, again) {
-        value = null
-        value = hub.client.configs()
-    }
+    val found = asksFor(left = { tv.sheets.close("copy") }) { hub.client.past { hub.client.configs() } }
     SideSheet("Copy settings from another TV", "Replaces this TV's settings.") {
-        when (val f = found) {
+        when (val f = found.answer) {
             null -> Waiting("Loading TVs…")
-            is Failed -> Unavailable(f.say) { again++ }
+            is Failed -> Unavailable(f.say, again = found.again)
             is Good -> {
                 val others = f.value.filter { !it.`this` }
                 if (others.isEmpty()) NothingHere("No other TV has saved settings to copy.") { tv.sheets.close("copy") }
@@ -268,11 +268,19 @@ private fun CopyFrom() {
     }
 }
 
-/** In a sheet: what the house said when it could not say, and a line that asks again. */
+/** In a sheet: what the house said when it could not say, and a line that asks again. [close]: a line that leaves, for a sheet with nothing else in it. [begins]: false where the sheet has another line to begin with. */
 @Composable
-internal fun Unavailable(why: String, again: () -> Unit) {
+internal fun Unavailable(why: String, close: (() -> Unit)? = null, begins: Boolean = true, again: () -> Unit) {
     Words(why, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4)
-    ListRow("Try again", again, Modifier.focusName("again", begins = true))
+    ListRow("Try again", again, Modifier.focusName("again", begins))
+    if (close != null) ListRow("Close", close, Modifier.focusName("close"))
+}
+
+/** All of a sheet while what it is about is not here: a word after a moment, or what the server said against it, with the line that asks again. */
+@Composable
+internal fun <T> Pending(reply: Reply<T>) = when (val it = reply.answer) {
+    is Failed -> Unavailable(it.say, again = reply.again)
+    else -> Waiting()
 }
 
 @Composable
@@ -316,7 +324,7 @@ private fun recordings(s: Settings): List<Line> {
     val shared = when {
         h != null -> listOf(
             Line.Does("house/before", START_EARLY, minutesSay(h.padStart), sub = FOR_EVERYONE, about = "Added before each new recording. One recording or series can have its own.", holds = Holds.EVERYONE, onPress = picks("pad", START_EARLY, h.padStart, listOf(0, 1, 2, 5, 10, 15, 30), ::minutesSay) { it, n -> it.copy(padStart = n) }),
-            Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Added after the end the guide gives. A series that starts from 10 PM to before 5 AM gets at least 10 minutes unless you set it.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
+            Line.Does("house/after", END_LATE, minutesSay(h.padStop), sub = FOR_EVERYONE, about = "Added after the end the guide gives. A series that starts from ${tv.keeping.says.ofDay(22 * 60)} to before ${tv.keeping.says.ofDay(5 * 60)} gets at least 10 minutes unless you set it.", holds = Holds.EVERYONE, onPress = picks("pad", END_LATE, h.padStop, listOf(0, 1, 5, 10, 15, 30, 60), ::minutesSay) { it, n -> it.copy(padStop = n) }),
             Line.Does(
                 "house/goes", GOES, daysSay(h.recordDays), sub = FOR_EVERYONE, about = "For single recordings; a series has its own rule, and one recording can have another number of days: long press OK on it. One you're partway through stays.", holds = Holds.EVERYONE,
                 onPress = picks("goes", GOES, h.recordDays, listOf(0, 7, 14, 30, 60, 90, 180), ::daysSay, "Single recordings older than this are deleted. Nothing goes right away: the days count from today.") { it, n -> it.copy(recordDays = n) },
@@ -454,15 +462,26 @@ private fun HiddenThings() {
     }
 }
 
+/** This TV's app, as far as there is anything to say: the version that runs, the one the server has, or that it is on its way. */
+private fun appVersion(u: Updates.State) = when (u) {
+    is Updates.State.Offered -> "Version ${u.app.versionName} available"
+    Updates.State.None -> BuildConfig.VERSION_NAME
+    else -> "Updating"
+}
+
 @Composable
 private fun about(s: Settings): List<Line> {
     val tv = LocalTv.current
     val hub = LocalHub.current
+    val updates by tv.updates.state.collectAsState()
     val boot by hub.boot.collectAsState()
     val health by produceState<String?>(null) { value = (hub.client.health() as? Good)?.value?.version ?: "Unavailable" }
     val c = boot?.catalog
     return listOf(
-        Line.Does("about/app", "TV app version", BuildConfig.VERSION_NAME, about = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}, on ${Build.MODEL} with Android ${Build.VERSION.RELEASE}. Press OK to check for updates.") { tv.sheets.show("update") { UpdateSheet() } },
+        Line.Does("about/app", "TV app version", appVersion(updates), about = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}, on ${Build.MODEL} with Android ${Build.VERSION.RELEASE}. Press OK to check for updates.") {
+            hub.greet()
+            tv.sheets.show("update") { UpdateSheet() }
+        },
         Line.Does("about/house", "Server version", health.orEmpty(), about = "Your server at ${hub.address.host}." + if (c != null) " ${Say.many(c.channels, "channel")}, ${Say.many(c.films, "movie")}, ${Say.many(c.shows, "show")}." else "") {
             tv.sheets.show("phone") { OnPhone("Your server on a phone", "settings/about") }
         },

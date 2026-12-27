@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -28,13 +29,12 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import tallylamp.tv.kit.each
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Keeping as Stays
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.paddingChoices
-import tallylamp.core.wire.House
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.House
 import tallylamp.core.wire.SeriesFind
 import tallylamp.core.wire.SeriesRule
 import tallylamp.core.wire.SeriesTry
@@ -53,8 +53,10 @@ import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.each
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.Unavailable
 
 private const val PICK = "pick"
 
@@ -200,9 +202,9 @@ internal fun Length(at: Int, say: (Int) -> String, onDone: (Int) -> Unit) {
     SideSheet("Duration", say(now)) {
         Row(Modifier.fillMaxWidth().padding(vertical = look.space.s24), Arrangement.spacedBy(look.space.s12, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Wheel("own/hours", "${now / 60}", "${now / 60} hours", true, { to(now + it * 60) }, done)
-            Words("h", style = look.type.head, color = look.tones.ink2)
+            Words("hours", style = look.type.head, color = look.tones.ink2)
             Wheel("own/minutes", "%02d".format(now % 60), "${now % 60} minutes", false, { to((now / 5 + it) * 5) }, done)
-            Words("min", style = look.type.head, color = look.tones.ink2)
+            Words("minutes", style = look.type.head, color = look.tones.ink2)
         }
         Words(TURNS, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
     }
@@ -259,18 +261,26 @@ fun ChannelPicker(at: String, onChoose: (Card) -> Unit) {
     val hub = tv.hub.value ?: return
     var words by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<List<Card>?>(null) }
+    var no by remember { mutableStateOf("") }
+    var turn by remember { mutableIntStateOf(0) }
     val all = remember { hub.lineup.value?.let { l -> generateSequence(l.first()) { l.beside(it.key, 1) }.take(l.size).toList() }.orEmpty() }
-    LaunchedEffect(words) {
+    LaunchedEffect(words, turn) {
+        no = ""
         if (words.isBlank()) return@LaunchedEffect Unit.also { found = null }
         delay(250)
-        found = (hub.client.search(words) as? Good)?.value?.groups?.firstOrNull { it.id == "channels" }?.cards.orEmpty()
+        when (val a = hub.client.search(words)) {
+            is Good -> found = a.value.groups.firstOrNull { it.id == "channels" }?.cards.orEmpty()
+            is tallylamp.core.house.Failed -> no = a.say
+        }
     }
-    val list = found ?: all
+    // A search that failed found nothing out: it does not say that no channel has that name.
+    val list = if (no.isEmpty()) found ?: all else emptyList()
     // It opens where the channel is, with a few before it, and takes in the rest as somebody goes there: a sheet of four hundred rows would be slow to open.
     val here = list.indexOfFirst { it.key == at }.coerceAtLeast(0)
     SideSheet("Channel") {
         Entry(words, { words = it }, { words = it }, Modifier.padding(bottom = look.space.s4).focusName("channel/words"), "Search channels", Icon.SEARCH)
-        if (list.isEmpty()) Words(if (found != null) "No channel matches that name." else "Type or say a channel name.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)
+        if (no.isNotEmpty()) Unavailable(no, begins = false) { turn++ }
+        else if (list.isEmpty()) Words(if (found != null) "No channel matches that name." else "Type or say a channel name.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(400.dp), androidx.compose.foundation.lazy.rememberLazyListState((here - 2).coerceAtLeast(0))) {
             each(list, { it.key }) { i, c ->
                 ListRow(c.title, { onChoose(c) }, Modifier.focusName("channel/${c.key}", begins = i == here), c.on?.title.orEmpty(), chosen = c.key == at, end = if (c.number > 0) "${c.number}" else "", before = { Plate(c.title, c.logo, c.plate, c.hue, 44.dp) })
@@ -286,16 +296,23 @@ internal fun FindShow() {
     val hub = tv.hub.value ?: return
     var words by remember { mutableStateOf("") }
     var found by remember { mutableStateOf<SeriesFind?>(null) }
-    LaunchedEffect(words) {
+    var no by remember { mutableStateOf("") }
+    var turn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(words, turn) {
+        no = ""
         if (words.trim().length < 2) return@LaunchedEffect
         delay(300)
-        (hub.client.findSeries(words.trim()) as? Good)?.let { found = it.value }
+        when (val a = hub.client.findSeries(words.trim())) {
+            is Good -> found = a.value
+            is tallylamp.core.house.Failed -> no = a.say
+        }
     }
     fun on(title: String, c: Card, at: String = "", names: List<String> = emptyList()) = tv.sheets.show(PICK) { RuleSheet(0, SeriesRule(c.key, title, at = at, names = names), c) }
     val now = System.currentTimeMillis() / 1000
     SideSheet("Record a series", "Records every new episode. It doesn't need to be in today's guide.") {
         Entry(words, { words = it }, { words = it }, Modifier.padding(vertical = look.space.s4).focusName("find/words", begins = true), "Show title", Icon.SEARCH)
-        val f = found?.takeIf { words.trim().length >= 2 }
+        if (no.isNotEmpty()) Unavailable(no, begins = false) { turn++ }
+        val f = found?.takeIf { no.isEmpty() && words.trim().length >= 2 }
         f?.shows?.forEachIndexed { i, s ->
             ListRow(
                 s.title, { if (s.series > 0) tv.keeping.series.firstOrNull { it.id == s.series }?.let { tv.sheets.clear(); tv.open(tallylamp.core.pages.Page.Recorded("${it.id}")) } else on(s.title, s.channel, s.at, f.names) },
@@ -340,7 +357,11 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
         when {
             wrong.isNotEmpty() -> Words(wrong, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.warn, lines = 3)
             t == null -> Waiting()
-            else -> Words(if (exists != null) "This series is already recorded from this channel." else t.say, Modifier.padding(horizontal = look.space.s12), look.type.small, lines = 4)
+            else -> {
+                Words(if (exists != null) "This series is already recorded from this channel." else t.say, Modifier.padding(horizontal = look.space.s12), look.type.small, lines = 4)
+                val next = t.coming.take(3).joinToString(". ") { says.time(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { t.wait }
+                if (next.isNotEmpty()) Words(next, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
+            }
         }
         Button(
             if (id > 0) "Save" else "Record series", {
@@ -370,9 +391,5 @@ internal fun RuleSheet(id: Long, first: SeriesRule, channel: Card?) {
         ChoiceRow("Start early", early(rule.padStart), { pick("Start early", paddingChoices(BEFORE, rule.padStart), rule.padStart, ::early) { rule = rule.copy(padStart = it) } }, Modifier.focusName("rule/before"))
         ChoiceRow("End late", early(rule.padStop), { pick("End late", paddingChoices(AFTER, rule.padStop), rule.padStop, ::early) { rule = rule.copy(padStop = it) } }, Modifier.focusName("rule/after"))
         SwitchRow(MUST, rule.must, { rule = rule.copy(must = it) }, Modifier.focusName("rule/must"), MUST_ABOUT)
-        tried?.takeIf { wrong.isEmpty() }?.let { t ->
-            val next = t.coming.take(3).joinToString(". ") { says.time(it.start, now) + if (it.sub.isNotEmpty()) ", ${it.sub}" else "" }.ifEmpty { t.wait }
-            Words(next, Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), look.type.small, look.tones.ink2, lines = 4)
-        }
     }
 }

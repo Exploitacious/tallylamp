@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.kit.once
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.Unavailable
 
 /** So many channels are named here. Any other one is put beside from its own menu, in the guide or in a search. */
 private const val CHANNELS = 40
@@ -47,7 +49,9 @@ internal fun BesideSheet(desk: PicturesDesk) {
     val of = remember { desk.changes }
     var asked by remember { mutableStateOf(false) }
     var no by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) {
+    var turn by remember { mutableIntStateOf(0) }
+    LaunchedEffect(turn) {
+        asked = false
         no = desk.refresh()?.say.orEmpty()
         asked = true
     }
@@ -60,7 +64,8 @@ internal fun BesideSheet(desk: PicturesDesk) {
     SideSheet(if (of == null) "Add a picture" else "Replace this picture", if (offers != null && offers.full.isEmpty()) say else "") {
         when {
             offers == null && !asked -> return@SideSheet Waiting("Looking for options")
-            offers == null -> return@SideSheet Nothing(no.ifEmpty { "Play something first, then add a picture." })
+            offers == null && no.isNotEmpty() -> return@SideSheet Unavailable(no) { turn++ }
+            offers == null -> return@SideSheet Nothing("Play something first, then add a picture.")
             offers.full.isNotEmpty() && of == null -> return@SideSheet Nothing(offers.full)
         }
         val channels = if (any) channels(desk, hub.tuner.state.value.recents) else emptyList()

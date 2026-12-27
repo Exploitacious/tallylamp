@@ -37,6 +37,12 @@ internal class Changes(private val at: Where) {
         at.room.scope.launch { what() }
     }
 
+    /**
+     * How something was, read before it is changed so that Undo can bring it back. Where the PIN's time is over the pad comes here, and not only for the change: without this the change would go through
+     * with nothing to bring back. Null when somebody left the pad, and then nothing is to be changed.
+     */
+    private suspend fun <T> before(read: suspend () -> Answer<T>): Answer<T>? = client.past(read).takeUnless { (it as? Failed)?.code == Failed.LEFT }
+
     /** [back]: how it was, for Undo; null where nothing can bring that back. */
     private fun <T> ask(what: suspend () -> Answer<T>, back: (suspend () -> Answer<*>)?, done: () -> Unit = {}, words: (T) -> String) = does {
         when (val it = what()) {
@@ -92,7 +98,7 @@ internal class Changes(private val at: Where) {
 
     /** Everything in it by the same, whatever each was moved by before; Undo gives each its own back. */
     fun shiftGroup(g: Scope, minutes: Int) = does {
-        val had = client.changedChannels()
+        val had = before { client.changedChannels() } ?: return@does
         val all = ChannelFilter(scope = g.id, all = true)
         ask({ client.changeChannels(ChannelsChange(where = all, set = ChannelChange(shift = minutes))) }, (had as? Good)?.let { h ->
             suspend {
@@ -124,7 +130,10 @@ internal class Changes(private val at: Where) {
     }
 
     fun removeGroup(g: Scope) = does {
-        val keys = (client.groups() as? Good)?.value?.groups?.firstOrNull { it.id == g.id }?.keys.orEmpty()
+        val had = before { client.groups() } ?: return@does
+        // A group that cannot be read is not deleted: there would be nothing to make it again from.
+        if (had is Failed) return@does warn(had)
+        val keys = (had as Good).value.groups.firstOrNull { it.id == g.id }?.keys.orEmpty()
         ask({ client.removeGroup(g.id) }, { client.addGroup(g.name, keys) }) { "Deleted ${g.name}." }
     }
 
@@ -145,7 +154,7 @@ internal class Changes(private val at: Where) {
     suspend fun counts(keys: List<String>): Answer<ChannelsChanged> = client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), `try` = true))
 
     fun many(keys: List<String>, set: ChannelChange, done: () -> Unit, words: (Int) -> String) = does {
-        val had = (client.changedChannels() as? Good)?.value?.associate { it.card.key to it.edit }
+        val had = ((before { client.changedChannels() } ?: return@does) as? Good)?.value?.associate { it.card.key to it.edit }
         val undo: (suspend () -> Answer<*>)? = had?.let { h ->
             suspend {
                 val was = keys.associateWith { h[it] ?: ChannelEdit() }

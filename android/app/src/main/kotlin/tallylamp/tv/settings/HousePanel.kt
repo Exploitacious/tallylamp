@@ -35,20 +35,21 @@ import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.lampOf
+import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.ChoiceList
 import tallylamp.tv.kit.Icon
-import tallylamp.tv.kit.NothingHere
-import tallylamp.tv.kit.iconOf
 import tallylamp.tv.kit.Lamp
 import tallylamp.tv.kit.ListRow
-import tallylamp.tv.kit.Answer
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.iconOf
 import tallylamp.tv.look.look
 
 /** What a grown-up wants to know about the house from the sofa: each in a line, with what can be done about it in one press, and the rest behind a code for a phone. */
@@ -62,6 +63,15 @@ internal fun house(desk: Desk): List<Line> {
     val line by hub.line.collectAsState()
     val shared = rememberHouse()
     var again by remember { mutableIntStateOf(0) }
+    // A line that somebody pressed goes through the pad where the PIN's time is over, and then everything here that waited for it is asked anew.
+    fun <T> presses(ask: suspend () -> HouseSays<T>): () -> Unit = {
+        tv.scope.launch {
+            if ((hub.client.past(ask) as? Failed)?.code != Failed.LEFT) {
+                again++
+                shared.again()
+            }
+        }
+    }
     val screens by produceState<HouseSays<List<Screen>>?>(null, again) {
         suspend fun asks() {
             value = hub.client.screens()
@@ -73,7 +83,7 @@ internal fun house(desk: Desk): List<Line> {
     val c = boot?.catalog
     val services = tallylamp.tv.services.serviceLines(desk)
     fun phone(title: String, page: String) = { tv.sheets.show("phone") { OnPhone(title, page) } }
-    fun missing(id: String, what: String, why: String) = Line.Does(id, "$what unavailable", sub = why, about = "Press OK to try again.", opens = false) { again++ }
+    fun <T> missing(id: String, what: String, no: Failed, ask: suspend () -> HouseSays<T>) = lacking(id, what, no.say, no.code == Failed.SETTINGS_LOCKED, presses(ask))
     return buildList {
         add(Line.Head("Provider connection"))
         add(
@@ -107,7 +117,7 @@ internal fun house(desk: Desk): List<Line> {
         when (val g = guides) {
             is Failed -> {
                 add(Line.Head("Program guides"))
-                add(missing("guide/missing", "Program guides", g.say))
+                add(missing("guide/missing", "Program guides", g) { hub.client.guides() })
             }
             is Good -> {
                 add(Line.Head("Program guides"))
@@ -144,7 +154,7 @@ internal fun house(desk: Desk): List<Line> {
         addAll(services)
         add(Line.Head("Devices"))
         when (val of = screens) {
-            is Failed -> add(missing("screen/missing", "Devices", of.say))
+            is Failed -> add(missing("screen/missing", "Devices", of) { hub.client.screens() })
             is Good -> for (it in of.value) add(
                 Line.Does(
                     "screen/${it.id}", it.name, if (it.first) "Priority on" else "", listOfNotNull(if (it.`this`) "This TV" else null, if (it.playing != null) "watching ${it.playing!!.title}" else if (it.online) "on" else if (it.lastSeen > 0) "last seen ${Say.midway(says.ago(it.lastSeen, now))}" else null).joinToString(", ").replaceFirstChar { c -> c.uppercase() },
@@ -184,15 +194,11 @@ private fun WhoHadIt() {
     val hub = tv.hub.value ?: return
     val says = tv.keeping.says
     val now = System.currentTimeMillis() / 1000
-    var again by remember { mutableIntStateOf(0) }
-    val log by produceState<HouseSays<LineLog>?>(null, again) {
-        value = null
-        value = hub.client.lineLog()
-    }
+    val log = asksFor(left = { tv.sheets.close("line") }) { hub.client.past { hub.client.lineLog() } }
     SideSheet(ACTIVITY_LOG, "The last 30 days") {
-        when (val l = log) {
+        when (val l = log.answer) {
             null -> Waiting()
-            is Failed -> Unavailable(l.say) { again++ }
+            is Failed -> Unavailable(l.say, again = log.again)
             is Good -> {
                 if (l.value.entries.isEmpty()) NothingHere("No activity yet.") { tv.sheets.close() }
                 l.value.entries.take(60).forEachIndexed { i, e ->
