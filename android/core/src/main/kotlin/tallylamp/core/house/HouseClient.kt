@@ -245,6 +245,12 @@ class HouseClient(
     override suspend fun end(session: String, last: Beat?): Answer<Unit> =
         tell("POST", last?.let { body(Beat.serializer(), it) }, "play", session, query = mapOf("end" to 1), deadline = 8.seconds)
 
+    /** What can stand next to what plays on this screen under [session], or why nothing can. */
+    suspend fun beside(session: String): Answer<Beside> = get(Beside.serializer(), "play", session, "beside")
+
+    /** This screen watches privately from now on, or not any more. Refused for a child's (403 `kid_screen`). */
+    suspend fun private(on: Boolean): Answer<Unit> = tell("PUT", body(PrivateRequest.serializer(), PrivateRequest(on)), "private")
+
     override suspend fun now(): Answer<Long> = get(Boot.serializer(), "boot", deadline = 6.seconds).map { it.now }
 
     override suspend fun line(): Answer<Line> = get(Line.serializer(), "line", deadline = 6.seconds)

@@ -51,7 +51,7 @@ class PrivateTest {
 
     @Test
     fun `afterwards nothing on this TV knows of it`() = evening {
-        watching(1, long = 1.minutes)
+        watching(1, long = 5.seconds) // too short to be one of the recent ones, and the way back leads there all the same
         privately(true)
         tuner.play(channel(2))
         settle()

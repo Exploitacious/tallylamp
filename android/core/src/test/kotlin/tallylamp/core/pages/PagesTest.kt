@@ -33,6 +33,14 @@ class PagesTest {
     }
 
     @Test
+    fun `from one of several pictures that has the whole screen it goes back to all of them`() {
+        val full = Pages(Page.Home, Page.Watching).open(Page.Pictures).open(Page.Watching)
+        assertEquals(Page.Pictures, full.backs(Running.CHANNEL).top)
+        assertEquals("a movie among them is no other than a channel", Page.Pictures, full.backs(Running.TITLE).top)
+        assertEquals("without them it is the guide, as always", Page.Guide, Pages(Page.Home, Page.Watching).backs(Running.CHANNEL).top)
+    }
+
+    @Test
     fun `a film goes back to the page it was started from`() {
         assertEquals(Pages(Movies, Title("m:a")), Pages(Movies, Title("m:a"), Watching).backs(TITLE))
         assertEquals("one that the app came up with", Pages(Guide), Pages(Watching).backs(TITLE))

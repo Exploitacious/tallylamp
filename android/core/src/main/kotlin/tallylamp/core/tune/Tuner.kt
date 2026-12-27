@@ -354,6 +354,26 @@ class Tuner(
         return Lifted(o)
     }
 
+    /** Nobody sees it for now, such as one of several while another has the whole screen: it stands still, and that is nobody's doing. */
+    fun rests() = act(person = false) {
+        val o = on?.takeIf { it.pictured && !it.paused && !it.over && !it.finished } ?: return@act
+        stands(o)
+        o.byItself = true
+        player.pause()
+        telling.beat()
+    }
+
+    /** It is seen again and goes on where it stood; a channel that was live is live. Not when somebody has paused it. */
+    fun wakesUp() = act(person = false) {
+        val o = on?.takeIf { it.paused && it.byItself } ?: return@act
+        val live = o.growing && !o.archive
+        if (o.over || live) {
+            o.byItself = false
+            o.paused = false
+            if (o.over) seat.here()?.let { open(renewal(o, if (live) Target(seat.channelOf(o), source = it.source) else it)) } else live(o)
+        } else wentOn(o, person = false).also { player.play() }
+    }
+
     /** Goes on here with what another picture had. [instead]: what was here until now, as far as going back to a channel is concerned. */
     fun puts(it: Lifted, instead: Lifted? = null) = act(person = false) {
         val o = it.on
@@ -366,7 +386,7 @@ class Tuner(
         val at = seat.placeOf(o, player = false)
         o.media = ++medias
         o.want = o.want.copy(target = if (o.live == null) o.want.target.copy(key = o.key, at = at) else o.want.target, since = clock.now, choice = "", conflict = "")
-        o.tuning = Tuning(stage = "picture", since = clock.now, again = true)
+        o.tuning = Tuning(stage = "picture", since = clock.now, again = true, quiet = true)
         o.trip = false
         o.held = false
         o.aim = null
@@ -971,6 +991,8 @@ class Tuner(
         val was = before?.takeIf { !settings.private && !next.private && !session.private } ?: return false
         been.stopCounting()
         been.read(was)
+        // The last channel before all that is the one before this.
+        was.last?.takeIf { it.key != session.card.key }?.let { been.leaves(it, stood = true, By.PICK) }
         before = null
         return true
     }
@@ -1451,7 +1473,7 @@ class Tuner(
                 val gone = o.session.id
                 scope.launch { house.end(gone, last.beat) } // it was opened beside this one, and not in its place
                 o.over = true
-                took(Opening(ready.want.copy(since = clock.now), Tuning(stage = "picture", since = clock.now, again = true)), ready.session!!)
+                took(Opening(ready.want.copy(since = clock.now), Tuning(stage = "picture", since = clock.now, again = true, quiet = true)), ready.session!!)
             }
             after != null -> open(Want(after.target, o.card, o.want.by, again = true, acted = o.acted, private = o.private, since = clock.now))
             o.session.next != null -> o.session.next!!.let { open(Want(it.play ?: Target(it.key), it, again = true, acted = o.acted, private = o.private, since = clock.now)) }

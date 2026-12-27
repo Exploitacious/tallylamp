@@ -140,6 +140,36 @@ class BesideTest {
     }
 
     @Test
+    fun `what nobody sees stands still, and goes on when it is seen again`() = evening {
+        watching(1, long = 5.seconds)
+        val two = Two(this)
+        two.plays(film(), movie(start = 600.0))
+        pass(10.seconds)
+        two.tuner.rests()
+        settle()
+        assertFalse(two.player.playing)
+        assertEquals("nobody has pressed Pause", "", house.beats.last().second.act)
+        pass(5.minutes)
+        two.tuner.wakesUp()
+        settle()
+        assertTrue(two.player.playing)
+        assertEquals("nothing of it was missed", 610.0, two.state.place.at, 1.5)
+        two.tuner.pause()
+        two.tuner.rests()
+        two.tuner.wakesUp()
+        settle()
+        assertFalse("what somebody paused stays paused", two.player.playing)
+
+        val live = Two(this)
+        live.plays(channel(4), live(channel(4)))
+        live.tuner.rests()
+        pass(3.minutes)
+        live.tuner.wakesUp()
+        settle()
+        assertTrue("a channel is live again", live.state.place.newest && live.player.playing)
+    }
+
+    @Test
     fun `another app gets an address, and what was on waits here`() = evening {
         val s = watchingFilm(start = 600.0)
         pass(20.seconds)

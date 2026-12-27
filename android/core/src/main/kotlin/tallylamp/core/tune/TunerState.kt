@@ -93,6 +93,8 @@ data class Tuning(
     val again: Boolean = false,
     /** The moment an archive is on its way to, in unix seconds; [say] has it by the clock of the house. */
     val at: Long = 0,
+    /** It is on already, in another picture of this screen, and only changes its player: there is nothing to wait for that anybody would have to read of. */
+    val quiet: Boolean = false,
 )
 
 /** Where they are. Seconds of a film, or unix seconds on a channel. */
