@@ -12,11 +12,13 @@
   type Part = 'many' | 'groups' | 'changed' | 'bring';
   const PART: Record<string, Part> = { many: 'many', groups: 'groups', changed: 'changed', bring: 'bring' };
   let part = $state<Part>('many');
-  // Every time the search leads here, also while the page is already open.
+  // The tab is in the address, so that a reload shows what was on screen: `tab` once one was pressed, `at` when the search
+  // led here, also while the page is already open.
   $effect.pre(() => {
-    const at = router.match?.name === 'settings' ? router.match.query.get('at') : null;
+    const query = router.match?.name === 'settings' ? router.match.query : undefined;
     // A setting inside a tab is named for it: groups-own is on the groups.
-    part = (at && PART[at.split('-')[0]!]) || untrack(() => part);
+    const at = query?.get('tab') ?? query?.get('at')?.split('-')[0];
+    part = (at && PART[at]) || untrack(() => part);
   });
 </script>
 
@@ -29,7 +31,7 @@
     { value: 'bring', label: 'Import' },
   ]}
   value={part}
-  onchange={(p) => (part = p)}
+  onchange={(tab) => router.query({ tab, at: undefined })}
 />
 <section {@attach landing(part)}>
   {#if part === 'many'}<Many />{:else if part === 'groups'}<Groups />{:else if part === 'changed'}<Changed

@@ -127,6 +127,7 @@
   <Select
     label="List"
     bind:value={scope}
+    onchange={(list) => router.query({ list: list === 'all' ? undefined : list, at: undefined })}
     options={(scopes.data ?? []).map((s) => ({ value: s.id, label: s.name, note: count(s.count) }))}
   />
   <Field bind:value={words} label="Filter" quiet icon="search" placeholder="Name, number or city" clear />
