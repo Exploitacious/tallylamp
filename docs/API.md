@@ -69,18 +69,19 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | GET `/api/library` P | | Library |
 | GET `/api/history` P | before, playable | History |
 | DELETE `/api/history[/{id}]` P | | 204 |
-| PUT, DELETE `/api/favorites/{key}` P | | 204 |
+| PUT, DELETE `/api/favorites/{key}` P | DELETE with `?undo=1` | 204; with `?undo=1` Undoable ("Undo", below) |
 | PUT `/api/favorites` P | {keys} (order) | 204 |
-| PUT, DELETE `/api/watchlist/{key}` P | a film, a show, or a program as `{channel}@{start}` | 204 |
+| PUT, DELETE `/api/watchlist/{key}` P | a film, a show, or a program as `{channel}@{start}`; DELETE with `?undo=1` | 204; with `?undo=1` Undoable |
 | DELETE `/api/watchlist` P | kind=films, shows, programs or all | WatchlistEmptied |
 | POST `/api/watchlist/restore` P | kind | WatchlistEmptied: what was last emptied of that kind is back, for a day |
 | GET `/api/taste` P | | Taste: what the picks go by |
-| PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it |
+| PUT, DELETE `/api/taste/{key}` P | TasteChoice, for a film or a show; DELETE with `?undo=1` | 204; "more" like it, or "less": it leaves the shelves, and so does some of what is like it. DELETE with `?undo=1`: Undoable |
 | DELETE `/api/taste` P | | 204; forgets everything they said |
-| PUT, DELETE `/api/seen/{key}` P | film, episode, season (`<show>/<n>`) or show | 204. DELETE on a season or a show starts it over: the places in it go too |
-| PUT `/api/seen` P | {keys, seen} | 204 (many at once, such as every episode up to this one) |
+| PUT, DELETE `/api/seen/{key}` P | film, episode, season (`<show>/<n>`) or show; `?undo=1` | 204, or with `?undo=1` Undoable. It replaces the marks below the key; watched also clears the places there, as does DELETE on a season or a show, which starts it over |
+| PUT `/api/seen` P | {keys, seen}; `?undo=1` | 204, or Undoable (many at once, such as every episode up to this one; with `?undo=1` all of them or none) |
+| POST `/api/undo/{undo}` P | | 204: what that press wrote over is back; 410 `gone`, 409 `changed_since` ("Undo", below) |
 | DELETE `/api/progress/{key}` P | | 204 (remove from Continue watching) |
-| PUT, DELETE `/api/follows/{team}` P | | 204 |
+| PUT, DELETE `/api/follows/{team}` P | DELETE with `?undo=1` | 204; with `?undo=1` Undoable |
 | GET `/api/push` P | | PushState: whether this screen is told things while the app is closed, and the key to subscribe with |
 | PUT `/api/push` A; DELETE `/api/push` A | PushRequest | 204 |
 | GET, POST `/api/tokens` S; DELETE `/api/tokens/{id}` S | {name, scope} | []AccessToken; the new one with its secret, once. DELETE revokes at once and cannot be undone, so an app says before it what stops working |
@@ -92,15 +93,15 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
 | PUT `/api/hidden` P | HideRequest | 204; many at once, 20,000 at most |
 | PUT, DELETE `/api/hidden/{key}` P | channel, `group:<name>`, `scope:<id>` (a list that is there by itself), `films:<genre>`, `shows:<genre>` or `films:c-<collection>` | 204 |
-| GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording |
+| GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording; the answer to POST and PUT has `say`, `warn` and `had` ("What a recording will do", below) |
 | PUT `/api/recordings/{id}/goes` A | GoesRequest | Recording; 409 `series_governs` for days on an episode of a series |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
 | POST `/api/recordings/{id}/stop` A | | Recording: it ends now, by the server's clock, and `secs` says how much is kept; `missed` with none means nothing had come in and nothing is left |
 | GET `/api/series` P | | []Series |
-| POST `/api/series` A; PUT `/api/series/{id}` A | SeriesRule | Series; 409 `exists` when that show is recorded from that channel already |
+| POST `/api/series` A; PUT `/api/series/{id}` A | SeriesRule | Series, with `warn` when something of it has no room; 409 `exists` when that show is recorded from that channel already |
 | POST `/api/series/try` A | SeriesRule | SeriesTry: what that rule would record and leave out |
 | GET `/api/series/find` P | q | SeriesFind: shows by that name in the guide |
-| POST `/api/series/{id}/record` A | SeriesRecord | Recording: a showing the series left out |
+| POST `/api/series/{id}/record` A | SeriesRecord | Recording: a showing the series left out, with `say` and `warn` |
 | DELETE `/api/series/{id}` A | | 204 (ends a series; what was recorded stays) |
 | POST `/api/play` P | PlayRequest | Session, or 409 Conflict |
 | POST `/api/play/{id}/beat` P | Beat | BeatReply; `stopped` says who ended a session that is over, and then it is not to be opened again unasked |
@@ -354,6 +355,20 @@ What a household changes, in detail. It is kept by the key of a channel and laid
   countries, and its `stream_id` (or the number in its address) is not that of another one here; with several that are, they count for nothing, because then the other app is numbered some other way. A `stream_id` without a name is that row. A number with nothing
   beside it may be the number a channel has here, the one it has in the provider's list, or a row's: `sure` only when these are one channel. Everything else is `unsure`, with what it may be. `cards` have the number and the city or country: show them beside
   a sure one too, because several channels go by one name. The text is neither kept nor logged: a playlist holds the provider's login.
+
+Undo, in detail. A mark on a show clears the marks and places of every episode under it, which no app could list and write again, and a favorite that is put back would go to the end of the list. So the server keeps what a press wrote over:
+
+- Ask with `?undo=1` and the answer is `{"undo": "<id>"}` in place of 204: `PUT` and `DELETE /api/seen/{key}`, `PUT /api/seen`, and `DELETE` on a favorite, a watchlist entry (a film, a show or a program), a verdict or a followed team.
+  Without it nothing changes, so an app that knows nothing of this is answered as it always was.
+- `POST /api/undo/{id}` gives it all back in one step: every mark, place and former place under what was marked, or the entry with the position and date it had. What has been written again since stays as it is (somebody is further
+  into an episode by now). When the very thing that was pressed has been marked again since, nothing is written: 409 `changed_since`.
+- An id works once, for the profile that pressed, for 10 minutes; a restart of the server forgets them: 410 `gone`. The last 20 of a profile are kept.
+- Send a press that asks for an id once, without retrying it by itself: sent twice, the second one's "what was there before" is the first one's doing.
+- What an app offers to undo it offers after the answer, never before: a refused press has changed nothing.
+
+What a recording will do. `POST /api/recordings`, `PUT /api/recordings/{id}` and `POST /api/series/{id}/record` answer with `say`, a sentence or three of what will really happen, as the recorder decides it: it will be recorded; something
+else has that hour and which one has priority; it is saved from catch-up later; something is streaming now, so it isn't being recorded yet. An app shows it as it is, in place of a sentence of its own. `warn` is set when it is not simply
+what was asked for. `had` says that it was there before this press, so there is nothing to undo. `POST` and `PUT /api/series` answer with the rule in `say`, `wait` when nothing is on the schedule, and `warn` when something of it has no room.
 
 Locks and the PIN, in detail:
 

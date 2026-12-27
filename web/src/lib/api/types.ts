@@ -1081,6 +1081,14 @@ export interface SeenRequest {
   seen: boolean;
 }
 /**
+ * Undoable is what a press that can be taken back answers when it is asked with ?undo=1: PUT and DELETE /api/seen, and
+ * DELETE on a favorite, a watchlist entry, a verdict or a followed team. POST /api/undo/{undo} gives back what was there.
+ * Without ?undo=1 they answer 204.
+ */
+export interface Undoable {
+  undo: string;
+}
+/**
  * Library is GET /api/library. A card in Shows is a show somebody is in the middle of: Sub names the episode to watch next
  * ("S2 E5, The Long Night"), Play plays it, and Progress is there when it has been started.
  */

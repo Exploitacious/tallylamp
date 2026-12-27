@@ -74,6 +74,13 @@ func (s *Server) removeListed(w http.ResponseWriter, r *http.Request, who Who) e
 	if !ok {
 		return s.unsave("watchlist", s.st.RemoveWatch)(w, r, who)
 	}
+	if undoWanted(r) {
+		id, err := s.st.RemoveProgramUndoable(r.Context(), who.Profile.ID, channel, start)
+		if err != nil {
+			return err
+		}
+		return s.doneUndoable(w, r, who, "watchlist", r.PathValue("key"), id)
+	}
 	if err := s.st.RemoveProgram(r.Context(), who.Profile.ID, channel, start); err != nil {
 		return err
 	}

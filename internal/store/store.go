@@ -48,6 +48,7 @@ type Store struct {
 	// writes rises after every write, so that what was read can be kept until the next one.
 	writes atomic.Uint64
 	places placesKept
+	undos  undos
 
 	now func() time.Time
 }
