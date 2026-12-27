@@ -78,7 +78,7 @@ class TogetherTest {
         Evening.plays("the movie", film.key)
         Hands.until("a channel may come in, also one that is locked") { desk.offers?.free == true && desk.can(Evening.hub.lineup.value!!.get(b.key)!!) != null }
         Evening.button("corner")
-        Hands.sees("Channels")
+        Hands.sees("so one channel can come in")
         Hands.walkTo(b.title)
         assertTrue("it says so before anybody presses: ${Hands.focused}", "Locked" in Hands.focused)
         Hands.shot("t01-a-locked-one-beside")
