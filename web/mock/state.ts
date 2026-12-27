@@ -984,7 +984,7 @@ export class Room {
       options: [
         {
           id: 'from-start',
-          label: 'Watch it from the start',
+          label: 'Watch from beginning',
           primary: true,
           target: { key: h.card.key, start: h.since },
         },

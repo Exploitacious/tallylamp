@@ -254,10 +254,10 @@ test.describe('a recording has the line', () => {
   }
 
   for (const [option, kind] of [
-    [/watch it from the start/i, 'reel'],
+    [/watch from beginning/i, 'reel'],
     [/watch it live/i, 'live'],
   ] as const)
-    test(`${kind === 'live' ? 'watch it live' : 'watch it from the start'}`, async ({ app, otherScreen, panel }) => {
+    test(`${kind === 'live' ? 'watch it live' : 'watch from beginning'}`, async ({ app, otherScreen, panel }) => {
       const tablet = await recording(app, otherScreen);
       const opens = (await panel.state()).opens;
       await tablet.choose(option);
@@ -275,9 +275,9 @@ test.describe('a recording has the line', () => {
     expect(kept.map((r) => r.state)).toEqual([expect.stringMatching(/done|partial/)]);
   });
 
-  test("tell me when it's done", async ({ app, otherScreen }) => {
+  test('notify me when it ends', async ({ app, otherScreen }) => {
     const tablet = await recording(app, otherScreen);
-    await tablet.choose(/tell me when/i);
+    await tablet.choose(/notify me when/i);
     await expect(tablet.says(/we'll tell you when/i)).toBeVisible();
   });
 });

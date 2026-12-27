@@ -136,7 +136,7 @@
       {#if fromStart && !small}
         <IconButton
           icon="restart"
-          label="Watch {fromStart.t} from the start"
+          label="Watch {fromStart.t} from the beginning"
           kind="bare"
           disabled={!ready}
           onclick={() => player.seek(fromStart.s + 1)}

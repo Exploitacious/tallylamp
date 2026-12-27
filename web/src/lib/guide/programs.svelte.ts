@@ -265,7 +265,7 @@ export function actsOf(
           hint: 'r',
         },
       );
-    if (!records) add('record-series', 'Record every episode', () => mine.series(on, p));
+    if (!records) add('record-series', 'Record series', () => mine.series(on, p));
   }
   if (phase === 'ahead')
     add('remind', told ? 'Cancel reminder' : 'Remind me', () => mine.remind(on, p, !told), {

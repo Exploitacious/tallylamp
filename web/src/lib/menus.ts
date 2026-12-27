@@ -112,7 +112,7 @@ export function programMenu(c: Card): MenuItems {
       run: () => remindProgram(c, !reminded),
     },
     { label: 'Record', icon: 'record', run: () => recordProgram(c) },
-    { label: 'Record every episode', icon: 'loop', run: () => void recording().then((m) => m.recordShow(c)) },
+    { label: 'Record series', icon: 'loop', run: () => void recording().then((m) => m.recordShow(c)) },
     null,
     {
       label: c.sub ? `Schedule for ${c.sub}` : 'Channel schedule',

@@ -90,7 +90,7 @@ export function recordMenu(now: Recording | undefined): MenuItems {
           run: () => program(false),
         },
     p && !player.session?.key.startsWith('e:')
-      ? { label: 'Record every episode', icon: 'loop', run: () => program(true) }
+      ? { label: 'Record series', icon: 'loop', run: () => program(true) }
       : undefined,
     {
       label: 'Save a clip',
