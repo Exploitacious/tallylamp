@@ -81,6 +81,9 @@ object Hands {
                 ?.let { n -> says(n).trim().ifEmpty { "?" } }.orEmpty()
         }
 
+    /** How high each thing on the screen stands that is heard as one of [names], in pixels. */
+    fun heights(vararg names: String): Map<String, Int> = nodes().filter { it.contentDescription?.toString() in names }.associate { n -> "${n.contentDescription}" to android.graphics.Rect().also(n::getBoundsInScreen).height() }
+
     /** Words that do not fit where they stand, as the app itself laid them out: each whole. */
     val cut: Set<String>
         get() = onMain {

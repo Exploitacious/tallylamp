@@ -30,7 +30,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.wire.Profile
 import tallylamp.tv.look.look
@@ -56,6 +59,11 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
     }
     BackHandler(open) { onBack?.invoke() ?: leaves() }
     val inside = space.gutterX - space.s32 // the margin somebody set
+    // With large words or margins the rows are a little lower than a button, so that all of them and the lamp under them stand whole. What says two lines while the menu is open keeps room for both.
+    val two = with(LocalDensity.current) { look.type.small.lineHeight.toDp() * 2 }
+    val rows = places.size + if (person != null) 1 else 0
+    val under = listOf(holds != null, lampSays.isNotEmpty() || lamp != LampState.UNKNOWN).count { it }
+    val row = minOf(space.controlHeight, (LocalConfiguration.current.screenHeightDp.dp - space.gutterY * 2 - space.s4 * (rows + under) - two * under) / rows)
     val wide by animateDpAsState((if (open) space.railWide else space.rail) + inside, look.move.calm(), label = "rail")
     Column(
         modifier.fillMaxHeight().width(wide).clipToBounds().background(if (open) tones.glass1 else tones.glass0).onFocusChanged { open = it.hasFocus }
@@ -71,20 +79,20 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
             .padding(start = inside + 6.dp, end = 6.dp, top = space.gutterY, bottom = space.gutterY),
         Arrangement.spacedBy(space.s4),
     ) {
-        if (person != null) RailRow(person.name, open, onPerson, "person", at == "people", if (at == "people") here else null) { Face(person, 26.dp) }
-        for (p in places) RailRow(p.name, open, if (p.id == at) ({ onHere?.invoke() ?: leaves() }) else p.onPress, p.id, p.id == at, if (p.id == at) here else null) { ink -> Drawing(p.icon, size = 20.dp, color = ink) }
+        if (person != null) RailRow(person.name, open, onPerson, "person", at == "people", if (at == "people") here else null, row) { Face(person, 26.dp) }
+        for (p in places) RailRow(p.name, open, if (p.id == at) ({ onHere?.invoke() ?: leaves() }) else p.onPress, p.id, p.id == at, if (p.id == at) here else null, row) { ink -> Drawing(p.icon, size = 20.dp, color = ink) }
         Box(Modifier.weight(1f))
-        if (holds != null) RailRow(holds.name, open, holds.onPress, holds.id, false, null, lines = 2) { ink -> Drawing(holds.icon, size = 18.dp, color = ink) }
-        if (lampSays.isNotEmpty() || lamp != LampState.UNKNOWN) RailRow(lampSays.ifEmpty { if (lamp == LampState.FREE) "Nothing is streaming" else "" }, open, onLamp, "lamp", false, null, lines = 2) { Lamp(lamp) }
+        if (holds != null) RailRow(holds.name, open, holds.onPress, holds.id, false, null, row, lines = 2) { ink -> Drawing(holds.icon, size = 18.dp, color = ink) }
+        if (lampSays.isNotEmpty() || lamp != LampState.UNKNOWN) RailRow(lampSays.ifEmpty { if (lamp == LampState.FREE) "Nothing is streaming" else "" }, open, onLamp, "lamp", false, null, row, lines = 2) { Lamp(lamp) }
     }
 }
 
 @Composable
-private fun RailRow(name: String, open: Boolean, onPress: () -> Unit, id: String, here: Boolean, entry: FocusRequester?, lines: Int = 1, mark: @Composable (androidx.compose.ui.graphics.Color) -> Unit) {
+private fun RailRow(name: String, open: Boolean, onPress: () -> Unit, id: String, here: Boolean, entry: FocusRequester?, high: Dp, lines: Int = 1, mark: @Composable (androidx.compose.ui.graphics.Color) -> Unit) {
     val tones = look.tones
     Pressable(onPress, Modifier.fillMaxWidth().focusName("rail/$id", begins = here).then(if (entry != null) Modifier.focusRequester(entry) else Modifier), ring = false, says = name) { focused ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = look.space.controlHeight).background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)),
+            Modifier.fillMaxWidth().heightIn(min = high).background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ink = if (focused) tones.onFocus else if (here) tones.ink1 else tones.ink2
@@ -99,7 +107,7 @@ private fun RailRow(name: String, open: Boolean, onPress: () -> Unit, id: String
 fun Face(person: Profile, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val bar = look.tones.bar(person.color)
     Box(modifier.size(size).background(bar.mark, CircleShape), Alignment.Center) {
-        val letters = with(androidx.compose.ui.platform.LocalDensity.current) { (size * 0.46f).toSp() }
+        val letters = with(LocalDensity.current) { (size * 0.46f).toSp() }
         Words(person.name.take(1).uppercase(), style = look.type.head.copy(fontSize = letters, lineHeight = letters), color = look.tones.plateLightInk)
     }
 }
