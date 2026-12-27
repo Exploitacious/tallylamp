@@ -13,12 +13,15 @@ export const SORTS = [
   { value: 'watched', label: 'Most watched first' },
 ];
 
-async function choose(work: () => Promise<unknown>): Promise<void> {
+/** True when the server took it; otherwise why not has been said, and nothing else may be. */
+async function choose(work: () => Promise<unknown>): Promise<boolean> {
   try {
     await work();
     invalidate('scopes', 'guide', 'library', 'channel', 'home');
+    return true;
   } catch (err) {
     notices.fail(err);
+    return false;
   }
 }
 
@@ -39,10 +42,12 @@ export function scopeMenu(s: Scope): MenuItems {
       label: 'Hide list',
       icon: 'close' as const,
       run: () =>
-        void choose(() => later.chooseScope(s.id, { hidden: true })).then(() =>
-          notices.say(`${s.name} is hidden.`, {
-            action: { label: 'Undo', run: () => void choose(() => later.chooseScope(s.id, { hidden: false })) },
-          }),
+        void choose(() => later.chooseScope(s.id, { hidden: true })).then(
+          (ok) =>
+            ok &&
+            notices.say(`${s.name} is hidden.`, {
+              action: { label: 'Undo', run: () => void choose(() => later.chooseScope(s.id, { hidden: false })) },
+            }),
         ),
     },
     !session.kid &&

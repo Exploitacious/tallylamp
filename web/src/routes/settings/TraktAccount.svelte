@@ -19,14 +19,16 @@
     return () => clearInterval(again);
   });
 
-  async function doing(run: () => Promise<Trakt | void>) {
+  async function doing(run: () => Promise<Trakt | void>): Promise<boolean> {
     busy = true;
     sure = false;
     try {
       t = (await run()) ?? (await later.trakt());
+      return true;
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);
+      return false;
     } finally {
       busy = false;
     }
@@ -91,13 +93,13 @@
           checked={!!t.playing}
           label="Share current playback"
           note="Tells Trakt when you play or pause a movie or episode."
-          onchange={(playing) => void doing(() => later.saveTrakt({ playing }))}
+          save={(playing) => doing(() => later.saveTrakt({ playing }))}
         />
         <Switch
           checked={!!t.watchlist}
           label="Import my Trakt watchlist"
           note="Adds the titles on it that are available here to your Tallylamp watchlist."
-          onchange={(watchlist) => void doing(() => later.saveTrakt({ watchlist }))}
+          save={(watchlist) => doing(() => later.saveTrakt({ watchlist }))}
         />
         <div class="row">
           <Button {busy} icon="refresh" onclick={() => void sync()}>Sync now</Button>

@@ -67,11 +67,9 @@ function snooze(minutes: number | 'end', ends = 0): Command {
     icon: 'moon',
     words: 'sleep timer good night',
     run: () => {
+      const back = player.sleep.keep();
       player.sleep.set(minutes);
-      notices.say(`Playback stops at ${at}.`, {
-        kind: 'good',
-        action: { label: 'Undo', run: () => player.sleep.set('off') },
-      });
+      notices.say(`Playback stops at ${at}.`, { kind: 'good', action: { label: 'Undo', run: back } });
     },
   };
 }

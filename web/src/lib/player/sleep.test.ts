@@ -27,6 +27,22 @@ describe('the sleep timer', () => {
     s.tick(undefined, 16 * 60_000);
     expect(said).toHaveLength(2);
   });
+  it('gives back the timer that was running, with the time it had left, for an Undo', () => {
+    const now = Date.now();
+    s.set(60, now - 30 * 60_000);
+    const back = s.keep();
+    s.set(15, now);
+    back();
+    expect(s.choice).toBe(60);
+    expect(s.left).toBeGreaterThanOrEqual(30 * 60 - 2);
+    expect(s.left).toBeLessThanOrEqual(30 * 60);
+    s.tick(undefined, now + 30 * 60_000);
+    expect(said).toContain('stop');
+    const off = s.keep();
+    s.set(15, now);
+    off();
+    expect(s.choice).toBe('off');
+  });
   it('follows the end of what is on, also when somebody goes back', () => {
     s.set('end', 0);
     s.tick(undefined, 0); // not known yet

@@ -173,7 +173,8 @@ What a person keeps. A rail on a wide screen and on a TV, doors on a phone; ever
   "Add to watchlist" is on a program's sheet, in the guide's menus and beside a program in the search.
 - **Schedule a recording** (beside "Record a series"): the same form "By date and time": name, channel, nights, from, for how long. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
 
-Nothing is deleted at once: it leaves the screen, says so with Undo for six seconds, and only then goes. Clearing the whole history asks first.
+Nothing is deleted at once: it leaves the screen, says what is about to happen ("Deleting the recording of …") with Undo for six seconds, and only then goes. Clearing the whole history asks first.
+A change is shown the moment it is pressed, and said to be done, with its Undo, only when the server has taken it: a refused one goes back and only why is said. Undo gives back exactly what was there ([API.md](API.md), "Undo").
 On a TV the first Down after such a notice goes to Undo.
 
 ## Guide

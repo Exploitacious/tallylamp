@@ -41,14 +41,14 @@ export const later = {
   history: (before?: number, o?: CallOptions, playable?: 0 | 1) => get<T.History>('history', { before, playable }, o),
   // My list's programs, by channel@start, and a whole kind of the list at once.
   saveProgram: (k: string) => put<void>(`watchlist/${key(k)}`),
-  removeProgram: (k: string) => del<void>(`watchlist/${key(k)}`),
+  removeProgram: (k: string) => del<T.Undoable>(`watchlist/${key(k)}?undo=1`),
   emptyList: (kind: ListKind) => del<T.WatchlistEmptied>(`watchlist?kind=${kind}`),
   restoreList: (kind: ListKind) => post<T.WatchlistEmptied>(`watchlist/restore?kind=${kind}`),
   goAfter: (rid: number, days: number) => put<T.Recording>(`recordings/${rid}/goes`, { days }),
   searchPage: (q: string, all: boolean, kind: string, offset: number) =>
     get<T.Results>('search', { q, all: all || undefined, kind, offset }),
   logs: (o?: CallOptions) => get<T.ScreenLog[]>('logs', undefined, o),
-  removeLog: (lid: number) => del<void>(`logs/${lid}`),
+  removeLog: (lid: number, o?: CallOptions) => del<void>(`logs/${lid}`, o),
   series: (o?: CallOptions) => get<T.Series[]>('series', undefined, o),
   reminders: (o?: CallOptions) => get<T.Reminder[]>('reminders', undefined, o),
   push: (o?: CallOptions) => get<T.PushState>('push', undefined, o),
@@ -110,7 +110,7 @@ export const later = {
   previewGroups: (r: T.GroupRules) => post<T.GroupName[]>('groups/preview', r),
   addGroup: (g: T.GroupChange) => post<T.Group>('groups', g),
   changeGroup: (g: string, c: T.GroupChange) => put<T.Group>(`groups/${key(g)}`, c),
-  dropGroup: (g: string) => del<void>(`groups/${key(g)}`),
+  dropGroup: (g: string, o?: CallOptions) => del<void>(`groups/${key(g)}`, o),
   chooseScope: (s: string, c: T.ScopeChoice) => put<void>(`scopes/${key(s)}`, c),
   hideMany: (keys: string[], hidden: boolean) => put<void>('hidden', { keys, hidden }),
   hidden: () => get<T.Hidden>('hidden'),
@@ -144,12 +144,16 @@ export const later = {
   chooseProfile: (req: T.SelectProfile, o?: CallOptions) => post<T.Boot>('profile', req, o),
   /** Only what is given changes: the server keeps the rest as it was. */
   savePrefs: (p: Partial<T.Prefs>, o?: CallOptions) => put<T.Prefs>('prefs', p, o),
-  setSeen: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`seen/${key(k)}`, undefined, o) : del<void>(`seen/${key(k)}`, o),
-  setSeenAll: (keys: string[], seen: boolean, o?: CallOptions) => put<void>('seen', { keys, seen }, o),
+  // Marks answer with the name of the press for `api.undo`. Never sent twice: the second would take "watched" for what was there.
+  setSeen: (k: string, on: boolean) =>
+    on
+      ? put<T.Undoable>(`seen/${key(k)}?undo=1`, undefined, { twice: false })
+      : del<T.Undoable>(`seen/${key(k)}?undo=1`),
+  setSeenAll: (keys: string[], seen: boolean) => put<T.Undoable>('seen?undo=1', { keys, seen }, { twice: false }),
   forgetProgress: (k: string, o?: CallOptions) => del<void>(`progress/${key(k)}`, o),
   setFollow: (team: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
+  unfollow: (team: string) => del<T.Undoable>(`follows/${key(team)}?undo=1`),
   setHidden: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`hidden/${key(k)}`, undefined, o) : del<void>(`hidden/${key(k)}`, o),
   removeList: (list: string, o?: CallOptions) => del<void>(`lists/${id(list)}`, o),

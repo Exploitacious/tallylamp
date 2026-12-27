@@ -17,16 +17,19 @@
     const wait = setTimeout(() => void session.refresh(), Math.max(0, Math.min(...times) - clock.now()) * 1000 + 1000);
     return () => clearTimeout(wait);
   });
-  async function set(r: Partial<LockRules>) {
+  async function set(r: Partial<LockRules>): Promise<boolean> {
     const me = session.screen?.id;
-    if (!me) return;
+    if (!me) return false;
+    let taken = true;
     try {
       await later.setLocks(me, r);
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);
+      taken = false;
     }
     await session.refresh();
+    return taken;
   }
   /** Said when it did not work: whoever pressed it walks away believing that what they opened is shut. */
   async function relock() {
@@ -58,7 +61,7 @@
         note="With Ask every time, a PIN opens one channel. Household settings still stay open for 10 minutes."
         value={String(l.minutes)}
         options={LOCK_TIMES}
-        onchange={(v) => void set({ minutes: Number(v) })}
+        save={(v) => set({ minutes: Number(v) })}
       />
     </Item>
     <Item id="pin-start">
@@ -66,7 +69,7 @@
         checked={l.start}
         label="Require a PIN at startup"
         note="Asks for an adult PIN before Tallylamp opens on this device."
-        onchange={(on) => void set({ start: on })}
+        save={(on) => set({ start: on })}
       />
     </Item>
     <Item id="pin-settings">
@@ -74,7 +77,7 @@
         checked={l.settings}
         label="Require a PIN for household settings"
         note="Asks for an adult PIN before the settings under Household open on this device."
-        onchange={(on) => void set({ settings: on })}
+        save={(on) => set({ settings: on })}
       />
     </Item>
     {#if open.length}

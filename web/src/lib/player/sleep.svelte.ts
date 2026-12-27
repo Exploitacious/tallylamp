@@ -36,6 +36,18 @@ export class Sleep {
     this.#does.fade(1);
   }
 
+  /** A way back to the timer as it is now, for an Undo: the one that was running goes on to its own time, not a new one. */
+  keep(): () => void {
+    const choice = this.choice;
+    const until = this.#until;
+    return () => {
+      this.set(choice);
+      if (typeof choice !== 'number') return;
+      this.#until = until;
+      this.left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    };
+  }
+
   /** Once a second. `end` is how many seconds what is on still has, when that is known. */
   tick(end: number | undefined, now = Date.now()): void {
     if (this.choice === 'off') return;

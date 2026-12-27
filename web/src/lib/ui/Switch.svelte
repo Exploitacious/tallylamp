@@ -9,8 +9,20 @@
     note?: string | undefined;
     disabled?: boolean;
     onchange?: (on: boolean) => void;
+    /**
+     * For a change that writes to the server and can be refused: false, and the switch goes back. What a switch shows is its
+     * own until what it is bound to changes, and a refused change changes nothing there.
+     */
+    save?: (on: boolean) => Promise<boolean>;
   }
-  let { checked = $bindable(), label, note, disabled = false, onchange }: Props = $props();
+  let { checked = $bindable(), label, note, disabled = false, onchange, save }: Props = $props();
+
+  async function flip() {
+    const on = !checked;
+    checked = on; // shown at once
+    onchange?.(on);
+    if (save && !(await save(on)) && checked === on) checked = !on;
+  }
 </script>
 
 <Row
@@ -23,10 +35,7 @@
   beside
   aria-checked={checked}
   {disabled}
-  onclick={() => {
-    checked = !checked;
-    onchange?.(checked);
-  }}
+  onclick={() => void flip()}
 >
   <span class="track"><span class="knob"></span></span>
 </Row>

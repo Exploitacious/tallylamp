@@ -5,6 +5,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { focusFirst } from '../../lib/focus';
   import { clockTime, dayName, left } from '../../lib/format/time';
+  import { toldRecording } from '../../lib/record';
   import { many, size } from '../../lib/format/words';
   import { look } from '../../lib/look.svelte';
   import { ask } from '../../lib/series/ask';
@@ -57,13 +58,13 @@
   });
 
   let asking = $state<number>();
-  async function anyway(start: number, title: string) {
+  async function anyway(start: number) {
     if (!s) return;
     asking = start;
     try {
-      await ask.anyway(s.id, start);
+      const rec = await ask.anyway(s.id, start);
       invalidate('recordings', 'series', 'library', 'program');
-      notices.say(`${title} will be recorded.`, { kind: 'good' });
+      toldRecording(rec);
     } catch (err) {
       notices.fail(err);
     }
@@ -133,7 +134,7 @@
                     {[x.sub, x.code].filter(Boolean).join(', ')}
                   </span>{/if}
               </span>
-              {#if grown}<Button size="s" busy={asking === x.start} onclick={() => void anyway(x.start, x.title)}>
+              {#if grown}<Button size="s" busy={asking === x.start} onclick={() => void anyway(x.start)}>
                   Record anyway
                 </Button>{/if}
             </li>

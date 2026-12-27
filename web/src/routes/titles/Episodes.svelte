@@ -71,7 +71,7 @@
       {
         label: seen ? 'Mark as unwatched' : 'Mark as watched',
         icon: 'check',
-        run: () => setSeen(e.key, !seen),
+        run: () => setSeen(e.key, !seen, e.name || `Episode ${e.number}`),
       },
       before.length > (seen ? 0 : 1) && {
         label: 'Mark this and earlier as watched',

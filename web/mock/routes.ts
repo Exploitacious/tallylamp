@@ -632,9 +632,24 @@ function record(c: Call, series?: number): Recording {
     rec.series = sid;
   }
   if (series) rec.series = series;
+  // One provider connection: the one that was asked for first has its hour.
+  const first = c.room.recordings.find(
+    (o) =>
+      (o.state === 'scheduled' || o.state === 'recording') &&
+      o.channel !== rec.channel &&
+      o.start < rec.stop &&
+      rec.start < o.stop,
+  );
+  let say = rec.state === 'recording' ? `${b.title} is being recorded.` : `${b.title} will be recorded.`;
+  if (first) {
+    const at = new Date(first.start * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    rec.clash = `Overlaps ${first.card.title} at ${at}`;
+    rec.plan = `Only one can be recorded, and ${first.card.title} has priority.`;
+    say = `Recording conflict for ${b.title}. ${rec.clash}. ${rec.plan}`;
+  }
   c.room.recordings.unshift(rec);
   c.room.send('changed', { what: 'recordings' });
-  return rec;
+  return { ...rec, say, ...(first ? { warn: true } : {}) };
 }
 
 const flip = (c: Call, set: Set<string>, key: string, what?: string) => {
@@ -672,6 +687,17 @@ function coming(p: Playing, film: string): FilmStatus {
 export type Route = [method: string, path: RegExp, run: (c: Call, a: string, b: string) => unknown];
 // The files that answer for a part of the house come first.
 const ROUTES: Route[] = [
+  [
+    'POST',
+    /^undo\/(.+)$/,
+    (c, press) => {
+      const back = c.room.undos.get(press);
+      if (!back) throw new Refuse(410, 'gone', "It's too late to undo this.");
+      c.room.undos.delete(press);
+      back();
+      return NO_CONTENT;
+    },
+  ],
   ...PEOPLE,
   ...TITLES,
   ...editRoutes,
@@ -1159,6 +1185,25 @@ export function apply(r: Room, text: string): void {
   }
 }
 
+/** What a press may write over, as it is now; calling it puts that back. */
+function snapshot(r: Room): () => void {
+  const sets = [r.seen, r.watchlist, r.programs, r.follows].map((s) => [s, [...s]] as const);
+  const maps = [r.taste, r.progress].map((m) => [m as Map<string, unknown>, [...m]] as const);
+  const favorites = [...r.favorites];
+  return () => {
+    for (const [set, had] of sets) {
+      set.clear();
+      for (const k of had) set.add(k);
+    }
+    for (const [map, had] of maps) {
+      map.clear();
+      for (const [k, v] of had) map.set(k, v);
+    }
+    r.favorites = favorites;
+    for (const what of ['seen', 'progress', 'favorites', 'watchlist', 'follows', 'taste']) r.send('changed', { what });
+  };
+}
+
 export async function answer(req: IncomingMessage, res: ServerResponse, url: URL, name: string): Promise<boolean> {
   const path = url.pathname.replace(/^\//, '');
   const r = room(name);
@@ -1189,7 +1234,14 @@ export async function answer(req: IncomingMessage, res: ServerResponse, url: URL
       if (method === '*' && c.method === 'GET') continue;
       const hit = re.exec(rest);
       if (!hit) continue;
-      const out = await run(c, decodeURIComponent(hit[1] ?? ''), decodeURIComponent(hit[2] ?? ''));
+      const back = c.q.get('undo') === '1' ? snapshot(r) : undefined;
+      let out = await run(c, decodeURIComponent(hit[1] ?? ''), decodeURIComponent(hit[2] ?? ''));
+      // As the server does: a press that can be taken back answers with its name instead of nothing.
+      if (back && out === NO_CONTENT) {
+        const undo = id('u');
+        r.undos.set(undo, back);
+        out = { undo };
+      }
       if (out === TAKEN) return true;
       if (out === NO_CONTENT) res.writeHead(204).end();
       else if (out === ACCEPTED) res.writeHead(202).end();
