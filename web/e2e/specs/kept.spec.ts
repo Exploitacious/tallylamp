@@ -67,7 +67,7 @@ test('Undo after marking a whole show gives back every episode mark and place', 
   const rows = app.page.getByRole('region', { name: 'Episodes' });
   await expect(rows.getByRole('listitem').first()).toBeVisible();
   const all = await episodes(app, key);
-  const [first, second, third] = all;
+  const [first, , third] = all;
 
   await app.api('PUT', `seen/${first!.key.split('/').map(encodeURIComponent).join('/')}`);
   await partWay(app, third!.key, 95);
