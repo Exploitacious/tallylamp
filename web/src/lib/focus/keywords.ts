@@ -47,3 +47,14 @@ export const KEYWORDS: Record<ActionId, { group: string; label: string }> = {
   live: { group: 'Channels', label: 'Jump to live' },
   info: { group: 'Playing', label: 'What the picture really is' },
 };
+
+/**
+ * What a key does, as the lists of keys say it. The seconds a skip goes are the person's own, so both lists, the sheet of the
+ * player and Settings, take their words from here.
+ */
+export const keyLabel = (id: ActionId, own: { skipBack: number; skipAhead: number }): string =>
+  id === 'skipBack'
+    ? `Back ${own.skipBack} seconds`
+    : id === 'skipAhead'
+      ? `Ahead ${own.skipAhead} seconds`
+      : KEYWORDS[id].label;

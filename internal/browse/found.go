@@ -32,9 +32,9 @@ func (b *Browse) SearchPage(ctx context.Context, who model.Viewer, q string, all
 	want, ok := pageKinds[kind]
 	switch {
 	case !ok:
-		return nil, bad("Only channels, movies and shows can be listed in full.")
+		return nil, bad("Show all works only for channels, movies and shows.")
 	case offset < 0 || limit < 0:
-		return nil, bad("offset and limit count from 0.")
+		return nil, bad("Paging numbers start at 0.")
 	}
 	if limit == 0 {
 		limit = pageSize
@@ -49,7 +49,7 @@ func (b *Browse) SearchPage(ctx context.Context, who model.Viewer, q string, all
 		return out, nil
 	}
 	if len(q) > 200 {
-		return nil, bad("That is a lot to search for. Try a few words.")
+		return nil, bad("That search is too long. Try fewer words.")
 	}
 	o := v.searchOptions(all, v.holds())
 	o.Every = &want

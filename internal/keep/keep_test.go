@@ -215,7 +215,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			time.Sleep(time.Minute)
 			d.expect(id, Recording, "")
 			time.Sleep(20 * time.Minute)
-			d.expect(id, Partial, "Starts 11 minutes late. Mila had the line.")
+			d.expect(id, Partial, "Starts 11 minutes late. Mila was streaming.")
 		})
 	})
 	t.Run("no answer all along", func(t *testing.T) {
@@ -223,7 +223,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			d.watch(mila, "c:espn")
 			id := d.in("c:abc", 20*time.Minute, 30*time.Minute)
 			time.Sleep(51 * time.Minute)
-			d.expect(id, Missed, "Mila had the line.")
+			d.expect(id, Missed, "Mila was streaming.")
 		})
 	})
 	t.Run("no answer, but it is a must", func(t *testing.T) {
@@ -284,7 +284,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			stop := d.watch(mila, "c:espn")
 			id := d.in("c:arc", 15*time.Minute, 30*time.Minute)
 			time.Sleep(20 * time.Minute)
-			d.expect(id, Waiting, "Will be fetched from catch-up when nobody is watching")
+			d.expect(id, Waiting, "Will be saved from catch-up when nothing is streaming")
 			time.Sleep(time.Hour)
 			if _, n := d.reeled(); d.asked() != 0 || n != 0 {
 				t.Errorf("asked %d times, fetched %d times", d.asked(), n)
@@ -292,7 +292,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			stop()
 			time.Sleep(90 * time.Second) // half of it, at ten times the speed
 			stop = d.watch(mila, "c:espn")
-			d.expect(id, Waiting, "Will be fetched from catch-up when nobody is watching")
+			d.expect(id, Waiting, "Will be saved from catch-up when nothing is streaming")
 			time.Sleep(10 * time.Minute)
 			stop()
 			time.Sleep(5 * time.Minute)
@@ -307,7 +307,7 @@ func TestSomebodyIsInTheWay(t *testing.T) {
 			d.watch(mila, "c:espn")
 			id := d.in("c:arc", 15*time.Minute, 30*time.Minute)
 			time.Sleep(49 * time.Hour)
-			d.expect(id, Missed, "It left the archive before the line was free.")
+			d.expect(id, Missed, "It expired from catch-up before it could be saved.")
 		})
 	})
 }
@@ -361,7 +361,7 @@ func TestInterruptions(t *testing.T) {
 			time.Sleep(time.Minute)
 			d.expect(id, Recording, "")
 			time.Sleep(20 * time.Minute)
-			d.expect(id, Partial, "Misses 3 minutes after 10 minutes. Tallylamp was off at the time.")
+			d.expect(id, Partial, "Misses 3 minutes after 10 minutes. Tallylamp wasn't running then.")
 		})
 	})
 	t.Run("the server was off all along", func(t *testing.T) {
@@ -371,7 +371,7 @@ func TestInterruptions(t *testing.T) {
 			time.Sleep(time.Hour)
 			d.start()
 			time.Sleep(time.Second)
-			d.expect(id, Missed, "Tallylamp was off at the time.")
+			d.expect(id, Missed, "Tallylamp wasn't running then.")
 		})
 	})
 	t.Run("the provider drops it, and one variant is broken", func(t *testing.T) {
@@ -394,7 +394,7 @@ func TestInterruptions(t *testing.T) {
 			d.reel.breakOff("live:ABC2")
 			id := d.in("c:abc", time.Minute, 30*time.Minute)
 			time.Sleep(32 * time.Minute)
-			d.expect(id, Missed, "The provider isn't answering.")
+			d.expect(id, Missed, "Couldn't reach the provider.")
 			if n, _ := d.reeled(); n > 80 {
 				t.Errorf("knocked %d times", n)
 			}
@@ -408,9 +408,9 @@ func TestInterruptions(t *testing.T) {
 				t.Fatal(err)
 			}
 			d.watch(mila, "c:espn") // the line is free the moment it returns
-			d.expect(id, Partial, "Ends 19 minutes early. Stopped at 12:12.")
+			d.expect(id, Partial, "Ends 19 minutes early. Stopped at 12:12 AM.")
 			time.Sleep(30 * time.Minute)
-			d.expect(id, Partial, "Ends 19 minutes early. Stopped at 12:12.")
+			d.expect(id, Partial, "Ends 19 minutes early. Stopped at 12:12 AM.")
 		})
 	})
 	t.Run("it is stopped by hand", func(t *testing.T) {
@@ -506,7 +506,7 @@ func TestInterruptions(t *testing.T) {
 			time.Sleep(time.Minute)
 			d.expect(id, Waiting, "Waiting for Sam to finish")
 			time.Sleep(20 * time.Minute)
-			d.expect(id, Partial, "Ends 20 minutes early. Sam had the line.")
+			d.expect(id, Partial, "Ends 20 minutes early. Sam was streaming.")
 			if l := d.k.List(sam); len(l) != 1 || l[0].Secs < 9*60 || l[0].Secs > 12*60 {
 				t.Errorf("says there are %d s, of ten minutes", l[0].Secs)
 			}
@@ -584,10 +584,10 @@ func TestInterruptions(t *testing.T) {
 			time.Sleep(11 * time.Minute)
 			d.reel.setRoom(1 << 30)
 			time.Sleep(time.Minute)
-			d.expect(id, Partial, "Ends 20 minutes early. The disk is full.")
+			d.expect(id, Partial, "Ends 20 minutes early. Server storage is full.")
 			late := d.in("c:abc", time.Minute, 30*time.Minute)
 			time.Sleep(2 * time.Minute)
-			d.expect(late, Missed, "The disk is full.")
+			d.expect(late, Missed, "Server storage is full.")
 		})
 	})
 	t.Run("the end moves while it runs", func(t *testing.T) {
@@ -611,7 +611,7 @@ func TestTwoAtOnce(t *testing.T) {
 		a := d.in("c:abc", 10*time.Minute, 30*time.Minute, pad)
 		b := d.in("c:espn", 40*time.Minute, 30*time.Minute, pad)
 		c := d.in("c:espn", 20*time.Minute, 5*time.Minute)
-		if r := d.expect(c, Scheduled, ""); r.Clash != "Overlaps Jeopardy at 12:10" {
+		if r := d.expect(c, Scheduled, ""); r.Clash != "Overlaps Jeopardy at 12:10 AM" {
 			t.Errorf("clash %q", r.Clash)
 		}
 		if r := d.expect(b, Scheduled, ""); r.Clash != "" {
@@ -620,7 +620,7 @@ func TestTwoAtOnce(t *testing.T) {
 		time.Sleep(76 * time.Minute)
 		d.expect(a, Done, "")
 		d.expect(b, Done, "")
-		d.expect(c, Missed, "Jeopardy had the line.")
+		d.expect(c, Missed, "Jeopardy was streaming.")
 		if d.asked() != 0 {
 			t.Error("people were asked about two recordings")
 		}

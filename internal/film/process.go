@@ -71,7 +71,7 @@ func (p *process) said() string {
 		return ""
 	}
 	if p.secret != "" {
-		s = strings.ReplaceAll(s, p.secret, "the house copy")
+		s = strings.ReplaceAll(s, p.secret, "the server's file")
 	}
 	return ": " + s
 }

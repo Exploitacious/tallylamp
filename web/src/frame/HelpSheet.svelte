@@ -1,6 +1,6 @@
 <script lang="ts">
   import { keys, type ActionId, type Binding } from '../lib/focus';
-  import { KEYWORDS } from '../lib/focus/keywords';
+  import { keyLabel, KEYWORDS } from '../lib/focus/keywords';
   import { session } from '../lib/api';
   import { look } from '../lib/look.svelte';
   import { KeyHint, Sheet } from '../lib/ui';
@@ -20,13 +20,6 @@
     }
     return [...by];
   });
-  /** The seconds are the person's own. */
-  const words = (b: Binding) =>
-    b.id === 'skipBack'
-      ? `Back ${session.prefs.skipBack} seconds`
-      : b.id === 'skipAhead'
-        ? `Ahead ${session.prefs.skipAhead} seconds`
-        : KEYWORDS[b.id as ActionId].label;
   const FINGERS = [
     ['Tap', 'Controls, on or off'],
     ['Tap twice at a side', 'Skip; every further tap skips again'],
@@ -67,7 +60,7 @@
         <dl>
           {#each list as b (b.id)}
             <div>
-              <dt class="t-label">{words(b)}</dt>
+              <dt class="t-label">{keyLabel(b.id as ActionId, session.prefs)}</dt>
               <dd>
                 {#each shown(b) as k, i (k)}{#if i > 0}<span class="t-small ink-3">
                       {b.id === 'digit' ? 'to' : 'or'}

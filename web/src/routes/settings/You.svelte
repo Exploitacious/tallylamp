@@ -2,7 +2,7 @@
   import { data, session } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
-  import { stillChoices } from '../../lib/format/choices';
+  import { stillChoices, subtitleSizes, subtitleStep } from '../../lib/format/choices';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
   import GuideLists from './GuideLists.svelte';
   import Item from './Item.svelte';
@@ -138,12 +138,11 @@
   <Item id="subtitle-size">
     <Stepper
       label="Subtitle size"
-      value={p.subtitleSize}
-      min={50}
-      max={250}
-      step={25}
-      words={(v) => `${v}%`}
-      onchange={(subtitleSize) => set({ subtitleSize })}
+      value={subtitleStep(p.subtitleSize)}
+      min={0}
+      max={subtitleSizes.length - 1}
+      words={(i) => `${subtitleSizes[i]!.percent}%`}
+      onchange={(i) => set({ subtitleSize: subtitleSizes[i]!.percent })}
     />
     <div class="sample" aria-hidden="true"><span style:--size={p.subtitleSize / 100}>This is how they look.</span></div>
   </Item>
@@ -197,14 +196,6 @@
     <p class="t-small ink-2">
       Asked when nobody has pressed anything for that long, and it stops unless somebody answers.
     </p>
-  </Item>
-  <Item id="spoilers">
-    <Switch
-      checked={p.spoilers}
-      label="Show scores"
-      note="Off: results are taken out of the names of games"
-      onchange={(spoilers) => set({ spoilers })}
-    />
   </Item>
 </section>
 <GuideLists />

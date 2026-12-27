@@ -1074,7 +1074,7 @@ func (rd *Reader) Rate() float64 {
 	return rate
 }
 
-// Path says what happens to the stream on its way: "as is", "repackaged", "sound converted", "converted" or
+// Path says what happens to the stream on its way: "as is", "repackaged", "audio converted", "converted" or
 // "converted (GPU)".
 func (rd *Reader) Path() string {
 	rd.r.mu.Lock()
@@ -1090,9 +1090,9 @@ func (rd *Reader) Path() string {
 	case picture, rd.in != nil && rd.in.path != direct:
 		return "converted"
 	case w.voice != nil:
-		return "sound converted"
+		return "audio converted"
 	case w.rung != nil:
-		return "sound only"
+		return "audio only"
 	case w.mp4:
 		return "repackaged"
 	}

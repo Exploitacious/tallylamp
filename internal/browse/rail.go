@@ -203,7 +203,7 @@ func (b *Browse) SortScope(ctx context.Context, who model.Viewer, id string, c a
 		return gone("That list")
 	}
 	if id == "hidden" && c.Hidden != nil {
-		return bad("That list is there for as long as something is hidden.")
+		return bad("The Hidden list appears only while something is hidden.")
 	}
 	sort, sorts := v.p.sorts[id], c.Sort != nil || c.Keys != nil
 	if sorts {
@@ -211,7 +211,7 @@ func (b *Browse) SortScope(ctx context.Context, who model.Viewer, id string, c a
 			sort = *c.Sort
 		}
 		if ownOrder(id) {
-			return bad("That list has the order you gave it.")
+			return bad("This list already keeps your order.")
 		}
 		if sort == sortNumber {
 			sort = ""

@@ -160,7 +160,7 @@ type Prefs struct {
 	SkipBack      int      `json:"skipBack"`
 	SkipAhead     int      `json:"skipAhead"`
 	ResumeLive    bool     `json:"resumeLive"` // open on the last channel
-	Spoilers      bool     `json:"spoilers"`   // true: show scores and results in names
+	Spoilers      bool     `json:"spoilers"`   // nothing reads it and the web app offers no switch: still taken and given back, so that older apps go on working
 	HomeRows      []string `json:"homeRows,omitempty"`
 	Clock24       bool     `json:"clock24"`
 	// StillHours is after how long without anybody touching the player it asks "Still
@@ -907,7 +907,7 @@ type CopyLine struct {
 
 	// Films and episodes only.
 	Lang     string       `json:"lang,omitempty"`     // what is spoken, as far as anybody knows
-	Labelled string       `json:"labelled,omitempty"` // "Labelled English", when that is not what is spoken
+	Labelled string       `json:"labelled,omitempty"` // "Labeled English", when that is not what is spoken
 	Facts    *model.Facts `json:"facts,omitempty"`    // absent: nobody has looked yet
 	Line     string       `json:"line,omitempty"`     // "4K HDR, 5.1, English subtitles"
 	Picture  string       `json:"picture,omitempty"`

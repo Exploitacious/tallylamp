@@ -27,7 +27,7 @@
     },
     {
       "id": "record-series",
-      "label": "Record every episode",
+      "label": "Record series",
       "target": {
         "key": "c:us:lantern-movies",
         "start": 1931121000,

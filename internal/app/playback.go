@@ -161,7 +161,11 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 		return err
 	}
 	if p.keep, err = keep.New(ctx, keep.Deps{Line: p.line, Reel: p.reel, Guide: p.c.Catalog, Store: recordings{p.c.Store}},
-		keep.Options{Zone: p.zone, Pads: p.pads, Age: p.age, ArchiveLag: p.c.ArchiveLag, Log: p.log, Changed: func() { p.c.Hub.Broadcast("changed", api.Changed{What: "recordings"}) }}); err != nil {
+		keep.Options{Zone: p.zone, Pads: p.pads, Age: p.age, ArchiveLag: p.c.ArchiveLag, Log: p.log, Changed: func() { p.c.Hub.Broadcast("changed", api.Changed{What: "recordings"}) }, Clock24: func(profile string) bool {
+			asked, done := context.WithTimeout(p.ctx, storeWait)
+			defer done()
+			return p.clock24(asked, model.Viewer{Profile: profile})
+		}}); err != nil {
 		return err
 	}
 	p.play = play.New(play.Deps{
@@ -318,7 +322,7 @@ func (p *Playback) pads() (before, after time.Duration) {
 func (p *Playback) disk() (api.Disk, error) {
 	d := api.Disk{ReelBytes: p.reel.Usage(), FilmBytes: p.film.Bytes(), KeepBytes: p.reel.kept.Bytes()}
 	if p.reel.Tight() {
-		d.Short = "The disk of the server is nearly full, so live TV can be wound back less far than it is set to."
+		d.Short = "Server storage is almost full. You can rewind less live TV than usual."
 	}
 	var err error
 	d.FreeBytes, err = p.reel.Room()

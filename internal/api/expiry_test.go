@@ -79,14 +79,14 @@ func TestGrownUpsHearThatTheSubscriptionEnds(t *testing.T) {
 	check("nobody said when", now)
 	ends = time.Date(2026, 12, 20, 3, 0, 0, 0, ny)
 	check("19 days before", now)
-	check("two weeks before", time.Date(2026, 12, 6, 0, 5, 0, 0, ny), "The TV subscription ends in 14 days, on December 20.")
+	check("two weeks before", time.Date(2026, 12, 6, 0, 5, 0, 0, ny), "Your provider subscription ends in 14 days, on December 20.")
 	check("the next day", time.Date(2026, 12, 7, 12, 0, 0, 0, ny))
 	later := listen(w.sam.ID, true)
 	check("another screen of a grown-up opens", time.Date(2026, 12, 8, 12, 0, 0, 0, ny))
-	if got := later(); !slices.Equal(got, []string{"The TV subscription ends in 12 days, on December 20."}) {
+	if got := later(); !slices.Equal(got, []string{"Your provider subscription ends in 12 days, on December 20."}) {
 		t.Errorf("the screen that opened later: %q", got)
 	}
-	check("three days before", time.Date(2026, 12, 17, 23, 0, 0, 0, ny), "The TV subscription ends in 3 days, on December 20.")
+	check("three days before", time.Date(2026, 12, 17, 23, 0, 0, 0, ny), "Your provider subscription ends in 3 days, on December 20.")
 	check("the day before", time.Date(2026, 12, 19, 8, 0, 0, 0, ny))
 	check("over", time.Date(2026, 12, 21, 8, 0, 0, 0, ny))
 	if got := mila(); len(got) != 0 {
@@ -99,5 +99,5 @@ func TestGrownUpsHearThatTheSubscriptionEnds(t *testing.T) {
 	// Paid again: nothing to say until the next end comes near.
 	ends = time.Date(2027, 1, 20, 3, 0, 0, 0, ny)
 	check("renewed", time.Date(2026, 12, 21, 9, 0, 0, 0, ny))
-	check("and on the last day of the next one", time.Date(2027, 1, 20, 1, 0, 0, 0, ny), "The TV subscription ends today, on January 20.")
+	check("and on the last day of the next one", time.Date(2027, 1, 20, 1, 0, 0, 0, ny), "Your provider subscription ends today, on January 20.")
 }

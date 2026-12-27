@@ -150,11 +150,11 @@ func (c *connection) say(problem string) { c.tvProblem.Store(&problem) }
 func noTV(src store.Source) string {
 	switch {
 	case src.TVUsername == "" && src.TVPassword == "":
-		return "The TV app's own user name and password are not set."
+		return "The TV app's username and password are not set."
 	case src.TVPassword == "":
-		return "The password that goes with the TV app's user name is not set."
+		return "The password for the TV app's username is not set."
 	}
-	return "The user name that goes with the TV app's password is not set."
+	return "The username for the TV app's password is not set."
 }
 
 // watcher is the engine as the line wants it: nil, not a nil pointer, when it cannot
@@ -175,7 +175,7 @@ func (c *connection) checkTV(ctx context.Context) error {
 	problem, err := c.tvIs(ctx)
 	if err != nil {
 		if !c.tvWorks.Load() {
-			c.say("The engine didn't say whether this works. It is asked again.")
+			c.say("The provider didn't confirm that this works. Tallylamp will check again.")
 		}
 		return err
 	}
@@ -186,10 +186,10 @@ func (c *connection) checkTV(ctx context.Context) error {
 
 func (c *connection) tvIs(ctx context.Context) (problem string, err error) {
 	if c.engine == nil {
-		return "This needs the engine's admin key too: without it Tallylamp can't see when the TV is on.", nil
+		return "Also add the provider's admin API key. Without it Tallylamp can't tell when the TV is streaming.", nil
 	}
 	if c.src.TVUsername == c.src.Username {
-		return "The TV needs a user of its own, not the one Tallylamp signs in with.", nil
+		return "The TV app needs its own username, not the one Tallylamp uses.", nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, tvLimit)
 	defer cancel()
@@ -197,7 +197,7 @@ func (c *connection) tvIs(ctx context.Context) (problem string, err error) {
 		return problem, err
 	}
 	if _, err := c.tv.Account(ctx); errors.Is(err, model.ErrDenied) {
-		return "The engine refused the TV's user name or password.", nil
+		return "The provider rejected the TV app's username or password.", nil
 	} else if err != nil {
 		return "", err
 	}
@@ -343,14 +343,14 @@ func (p *Playback) Test(ctx context.Context, src store.Source) (api.Catalog, err
 	out.RawRows = out.Channels + out.Films + out.Shows
 	if c.engine != nil {
 		if _, err := c.engine.InUse(ctx); errors.Is(err, model.ErrDenied) {
-			out.Problem = "The engine refused the admin key."
+			out.Problem = "The provider rejected the admin API key."
 		} else if err != nil {
-			out.Problem = "The engine's admin address didn't answer."
+			out.Problem = "Can't reach the provider admin URL."
 		}
 	}
 	if out.Problem == "" && c.tv != nil {
 		if out.Problem, err = c.tvIs(ctx); err != nil {
-			out.Problem = "The engine didn't say whether the TV's login works."
+			out.Problem = "The provider didn't confirm that the TV app's login works."
 		}
 	}
 	return out, nil

@@ -162,7 +162,7 @@ func TestTheQuestionAboutARecordingOfALockedChannel(t *testing.T) {
 		go func() { h.p.AskAboutRecording(h.t.Context(), d) }()
 		synctest.Wait()
 	}
-	const plain, named = "A recording starts at 12:10 but the living room TV has the line.", "The Big Fight records at 12:10 but the living room TV has the line."
+	const plain, named = "A recording starts at 12:10 AM, but the living room TV is streaming.", "The Big Fight records at 12:10 AM, but the living room TV is streaming."
 	inHome(t, func(h *home) {
 		room := ada
 		room.Shut = true

@@ -22,23 +22,23 @@
       "best": true,
       "label": "English",
       "lang": "en",
-      "picture": "Not looked at yet",
+      "picture": "Not checked yet",
       "rawName": "EN - The Lantern - 1978",
-      "sound": "Not looked at yet",
+      "sound": "Audio details unavailable until playback",
       "source": "movie:1",
       "way": "as-is",
-      "why": "It is in a language you understand.",
-      "words": "Known once the file was opened"
+      "why": "Matches a preferred language.",
+      "words": "Subtitle details unavailable until playback"
     },
     {
       "label": "French",
       "lang": "fr",
-      "picture": "Not looked at yet",
+      "picture": "Not checked yet",
       "rawName": "FR - The Lantern - 1978",
-      "sound": "Not looked at yet",
+      "sound": "Audio details unavailable until playback",
       "source": "movie:3",
       "way": "as-is",
-      "words": "Known once the file was opened"
+      "words": "Subtitle details unavailable until playback"
     }
   ],
   "onTv": [

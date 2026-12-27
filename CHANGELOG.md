@@ -63,6 +63,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   nobody can read has its name on it; years and ratings that cannot be are left out; a sheet about what is on does not open when nothing is. The house calls a channel without a name "Channel 1234".
 - `cmd/fakepanel` can be awkward (`-awkward`: rows twice, names that are empty, endless or in any script, impossible times, pictures of 8000 pixels, 400 episodes), empty (`-scale empty`), and stand in front of a house and answer with words nobody
   knows (`-house`). It also sends radio, two pictures in one stream, a picture that freezes and a channel that is slow in its first seconds. `app/evening.sh -A` goes through every page, menu and sheet of the TV app in that house.
+- Everything the server says is in plain US English, in the same words as the apps: the provider connection and streams instead of "the line", your server and the household instead of "the house", versions and feeds instead of copies, devices,
+  adults and children. The sheets that ask before something is stopped, the lamp, recordings, errors and notifications say what happens and what to do. A test keeps the old words from coming back.
+- Times in the server's sentences say AM or PM, or follow your 24-hour clock, in the household's time zone: recording questions and notifications (each person by their own clock), "Stopped at 7:20 PM", overlaps and what comes back later.
+  Lengths read "46 minutes" and "1 hour 46 minutes".
+- Fixed: a live event without a schedule opened twice could break the web player, because the server sent an empty list as nothing. Every list in every answer is now a list.
+- Settings, About names the skip keys with your own seconds, as the list of keys over the player already did.
+- Subtitle size has the same five steps (75 to 220 %) in Settings and in the player. A size set elsewhere shows as the nearest step and stays as it is until you press.
+- Who else is watching is shown as a list; its rows no longer look like something to press.
+- The web app no longer offers "Show scores" in Settings: nothing ever read it, and the listings carry no scores. The server still takes and gives the field, so that older apps go on working.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.

@@ -29,7 +29,7 @@ const (
 )
 
 // ErrNoPIN refuses a lock that nobody could open.
-var ErrNoPIN = refuse(http.StatusConflict, "no_pin", "No grown-up here has a PIN yet. Give one a PIN first, under People in Settings.")
+var ErrNoPIN = refuse(http.StatusConflict, "no_pin", "Set a PIN for an adult profile first, in Settings under Profiles.")
 
 // Asks reports whether what the house locked needs a PIN on a screen, as things are.
 func Asks(d store.Device, adult bool) bool { return d.Trust != store.TrustPersonal || !adult }
@@ -133,7 +133,7 @@ func (s *Service) Started(ctx context.Context, d store.Device) (store.Device, er
 // settings. A change from another screen grants nobody on this one that time.
 func (s *Service) SetLocks(ctx context.Context, screen, by string, l store.Locks) (store.Device, error) {
 	if !slices.Contains([]int{store.UntilStart, 0, 10, 30, 60, 120}, l.Minutes) {
-		return store.Device{}, refuse(http.StatusBadRequest, "bad_minutes", "A PIN is good for one channel, 10, 30, 60 or 120 minutes, or until the app starts again.")
+		return store.Device{}, refuse(http.StatusBadRequest, "bad_minutes", "Choose one channel, 10 minutes, 30 minutes, 1 hour, 2 hours or until the app restarts.")
 	}
 	s.people.Lock()
 	defer s.people.Unlock()

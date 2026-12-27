@@ -1,6 +1,7 @@
 <script lang="ts">
   import { notices, session } from '../lib/api';
   import { setPrefs } from '../lib/api/acts';
+  import { subtitleSizes, subtitleStep } from '../lib/format/choices';
   import { langName } from '../lib/format/langs';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
@@ -13,19 +14,7 @@
 
   // Subtitles and voices. What is chosen here is remembered for the show; how it looks belongs to the person.
   let open = $derived(stage.panel === 'tracks');
-  const SIZES = ['75', '100', '130', '170', '220'];
-  const size = $derived(
-    SIZES.reduce((a, b) =>
-      Math.abs(+b - session.prefs.subtitleSize) < Math.abs(+a - session.prefs.subtitleSize) ? b : a,
-    ),
-  );
-  const NAMES: Record<string, string> = {
-    '75': 'Small',
-    '100': 'Normal',
-    '130': 'Large',
-    '170': 'Larger',
-    '220': 'Huge',
-  };
+  const size = $derived(String(subtitleSizes[subtitleStep(session.prefs.subtitleSize)]!.percent));
   const BACKS = [
     { value: 'box', label: 'Shaded' },
     { value: 'solid', label: 'Black' },
@@ -116,7 +105,7 @@
           <Chips
             label="Size of subtitles"
             wrap
-            chips={SIZES.map((s) => ({ value: s, label: NAMES[s]! }))}
+            chips={subtitleSizes.map((s) => ({ value: String(s.percent), label: s.name }))}
             value={size}
             onchange={(s) => setPrefs({ subtitleSize: Number(s) })}
           />

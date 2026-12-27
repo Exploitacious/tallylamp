@@ -116,13 +116,13 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 	var (
 		listen  = fs.String("listen", env("LISTEN", ":9292"), "address to listen on (TALLYLAMP_LISTEN)")
 		data    = fs.String("data", env("DATA", "./data"), "database and cache directory (TALLYLAMP_DATA)")
-		media   = fs.String("media", env("MEDIA", "./media"), "reel, film and recording directory (TALLYLAMP_MEDIA)")
+		media   = fs.String("media", env("MEDIA", "./media"), "live TV buffer, movie and recording folder (TALLYLAMP_MEDIA)")
 		appDir  = fs.String("app-dir", env("APP_DIR", ""), "folder with tallylamp.apk, the TV app to give; \"app\" in the data directory when empty (TALLYLAMP_APP_DIR)")
 		base    = fs.String("base-path", env("BASE_PATH", ""), "path the app is served under (TALLYLAMP_BASE_PATH)")
 		public  = fs.String("public-url", env("PUBLIC_URL", ""), "address people type, such as https://tv.example.net (TALLYLAMP_PUBLIC_URL)")
 		hosts   = fs.String("hosts", env("HOSTS", ""), "extra host names to answer to, comma separated (TALLYLAMP_HOSTS)")
 		proxies = fs.String("trusted-proxies", env("TRUSTED_PROXIES", ""), "proxy addresses or CIDRs whose forwarded headers count (TALLYLAMP_TRUSTED_PROXIES)")
-		nets    = fs.String("house-nets", env("HOUSE_NETS", ""), "CIDRs that count as inside the house; default is private ranges (TALLYLAMP_HOUSE_NETS)")
+		nets    = fs.String("house-nets", env("HOUSE_NETS", ""), "CIDRs that count as your home network; default is private ranges (TALLYLAMP_HOUSE_NETS)")
 		level   = fs.String("log-level", env("LOG_LEVEL", "info"), "debug, info, warn or error (TALLYLAMP_LOG_LEVEL)")
 		gpu     = fs.String("gpu", env("GPU", ""), "render node for converting video, such as /dev/dri/renderD128; found by itself when empty, \"none\" to do without (TALLYLAMP_GPU)")
 		demo    = fs.Bool("demo", truthy(env("DEMO", "")), "mark this install as a demo (TALLYLAMP_DEMO)")
@@ -170,7 +170,7 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 		fail("Trusted proxies: %w", err)
 	}
 	if c.HouseNets, err = prefixes(*nets); err != nil {
-		fail("House networks: %w", err)
+		fail("Home networks: %w", err)
 	}
 
 	if *public != "" {
@@ -248,9 +248,9 @@ func HTTPURL(s string) (*url.URL, error) {
 	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "":
 		return nil, errors.New("needs to start with http:// or https:// and name a host.")
 	case u.User != nil:
-		return nil, errors.New("can't carry a username or password; they have their own fields.")
+		return nil, errors.New("can't include a username or password. Use their own fields.")
 	case u.RawQuery != "" || u.Fragment != "":
-		return nil, errors.New("can't carry a query or a # part.")
+		return nil, errors.New("can't include a ? or # part.")
 	}
 	return u, nil
 }

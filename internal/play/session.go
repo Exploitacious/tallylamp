@@ -74,17 +74,17 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	// The evening's cartoons end, and a small child is still sitting there.
 	if it.kind == "channel" || it.kind == "catchup" {
 		if p.guard(who, x.channel, it.title, time.Unix(int64(b.Pos), 0)) != nil {
-			p.finish(s, "What comes now is for grown-ups")
+			p.finish(s, sayNextForAdults)
 			return api.BeatReply{}, nil
 		}
 	} else if it.way == wayKept && !who.Adult && !p.d.Recordings.May(who, it.rec.ID) {
 		// The guide may have rated the hour since the recording started.
-		p.finish(s, "This is for grown-ups")
+		p.finish(s, sayForAdults)
 		return api.BeatReply{}, nil
 	}
 	// Somebody locked it just now. What was opened with a PIN plays on, also when its time is over.
 	if !let && p.shut(who, x.channel) {
-		p.finish(s, "A grown-up locked this")
+		p.finish(s, sayLockedNow)
 		return api.BeatReply{}, nil
 	}
 	err := p.keep(ctx, s, settled)

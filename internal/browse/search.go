@@ -36,7 +36,7 @@ func (b *Browse) search(ctx context.Context, who model.Viewer, q string, all, na
 		return out, nil
 	}
 	if len(q) > 200 {
-		return nil, bad("That is a lot to search for. Try a few words.")
+		return nil, bad("That search is too long. Try fewer words.")
 	}
 	holds := v.holds()
 	if named {

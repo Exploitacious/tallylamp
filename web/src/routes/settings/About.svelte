@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, session, type DetailsWork } from '../../lib/api';
   import { KEYMAP, type ActionId, type Binding } from '../../lib/focus';
-  import { KEYWORDS } from '../../lib/focus/keywords';
+  import { keyLabel, KEYWORDS } from '../../lib/focus/keywords';
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
   import { look } from '../../lib/look.svelte';
@@ -132,7 +132,7 @@
             <dl>
               {#each list as b (`${b.scope}${b.id}`)}
                 <div>
-                  <dt class="t-label">{KEYWORDS[b.id as ActionId].label}</dt>
+                  <dt class="t-label">{keyLabel(b.id as ActionId, session.prefs)}</dt>
                   <dd>
                     {#each shown(b) as k (k)}<KeyHint keys={k} />{/each}
                   </dd>

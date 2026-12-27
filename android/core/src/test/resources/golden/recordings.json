@@ -14,7 +14,7 @@
     "id": 1,
     "padStart": 1,
     "padStop": 5,
-    "plan": "If somebody has the line then, it is fetched from the archive afterwards.",
+    "plan": "If something else is streaming then, this is saved from catch-up later.",
     "start": 1931130000,
     "state": "scheduled",
     "stop": 1931130000

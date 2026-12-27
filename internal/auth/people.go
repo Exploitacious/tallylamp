@@ -11,6 +11,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/model"
 	"github.com/Exploitacious/tallylamp/internal/store"
+	"github.com/Exploitacious/tallylamp/internal/text"
 )
 
 // The rules here:
@@ -36,13 +37,13 @@ const (
 var hues = []model.Hue{model.HueNews, model.HueSport, model.HueFilm, model.HueKids, model.HueDocs, model.HueMusic, model.HueGeneral}
 
 var (
-	errNoProfile = refuse(http.StatusNotFound, "no_such_profile", "That profile isn't here anymore.")
+	errNoProfile = refuse(http.StatusNotFound, "no_such_profile", "This profile no longer exists. Choose another profile.")
 	errNeedPINs  = refuse(http.StatusConflict, "adults_need_pins",
-		"While there is a child's profile or screen, every adult profile needs a PIN, so a child can't switch to one.")
+		"Every adult profile needs a PIN while a child profile or device exists.")
 	errLocks = refuse(http.StatusConflict, "locks_need_pin",
-		"Something here is locked, and this is the last PIN that opens it. Take the locks off first, or give another adult a PIN.")
+		"This is the last adult PIN. Turn off PIN protection or set a PIN for another adult first.")
 	errLastAdult = refuse(http.StatusConflict, "last_adult", "Keep at least one adult profile.")
-	errKidFirst  = refuse(http.StatusConflict, "kids_screen", "A kid's screen can't be the one that always comes first.")
+	errKidFirst  = refuse(http.StatusConflict, "kids_screen", "A child's device can't have streaming priority.")
 )
 
 // ProfileEdit is a create or change. A nil PIN keeps the current one; an empty
@@ -57,7 +58,7 @@ type ProfileEdit struct {
 
 func profileName(n string) (string, error) {
 	if n = cleanName(n, 32); n == "" {
-		return "", refuse(http.StatusBadRequest, "name_needed", "Give the profile a name.")
+		return "", refuse(http.StatusBadRequest, "name_needed", "Enter a profile name.")
 	}
 	return n, nil
 }
@@ -69,7 +70,7 @@ func (s *Service) apply(ctx context.Context, p *store.Profile, e ProfileEdit, ot
 	}
 	p.Name = name
 	if e.Kind != store.Adult && e.Kind != store.Kid {
-		return refuse(http.StatusBadRequest, "bad_kind", "A profile is for an adult or a kid.")
+		return refuse(http.StatusBadRequest, "bad_kind", "Choose Adult or Child.")
 	}
 	p.Kind = e.Kind
 	switch {
@@ -78,14 +79,14 @@ func (s *Service) apply(ctx context.Context, p *store.Profile, e ProfileEdit, ot
 	case e.Sees == store.SeesKids || e.Sees == store.SeesFamily:
 		p.Sees = e.Sees
 	case e.Sees != "":
-		return refuse(http.StatusBadRequest, "bad_sees", "A kid sees kids' things or everything for the family.")
+		return refuse(http.StatusBadRequest, "bad_sees", "Choose Kids and family titles or All except adult content.")
 	case p.Sees == "":
 		p.Sees = store.SeesKids // the narrow one until an adult widens it
 	}
 	switch {
 	case e.Color != "":
 		if !slices.Contains(hues, model.Hue(e.Color)) {
-			return refuse(http.StatusBadRequest, "bad_color", "Pick one of the profile colors.")
+			return refuse(http.StatusBadRequest, "bad_color", "Choose one of the profile colors.")
 		}
 		p.Color = e.Color
 	case p.Color == "": // a color nobody has, so faces differ
@@ -102,7 +103,7 @@ func (s *Service) apply(ctx context.Context, p *store.Profile, e ProfileEdit, ot
 		p.PINHash = ""
 		if pin != "" {
 			if len(pin) < 4 || len(pin) > 8 || slices.ContainsFunc([]byte(pin), func(b byte) bool { return b < '0' || b > '9' }) {
-				return refuse(http.StatusBadRequest, "bad_pin", "A PIN is 4 to 8 digits.")
+				return refuse(http.StatusBadRequest, "bad_pin", "Enter a PIN with 4 to 8 digits.")
 			}
 			if p.PINHash, err = s.Hash(ctx, pin); err != nil {
 				return err
@@ -167,7 +168,7 @@ func (s *Service) SaveProfile(ctx context.Context, id string, e ProfileEdit) (st
 		}
 		p = profiles[at]
 	} else if len(profiles) >= 24 {
-		return p, refuse(http.StatusConflict, "too_many_profiles", "That is enough profiles for one house. Remove one first.")
+		return p, refuse(http.StatusConflict, "too_many_profiles", "Profile limit reached. Delete a profile to add another.")
 	}
 	if err := s.apply(ctx, &p, e, profiles); err != nil {
 		return p, err
@@ -248,7 +249,7 @@ func (s *Service) EditScreen(ctx context.Context, id, name, trust string, first 
 			d.Profile = ""
 		}
 	default:
-		return d, refuse(http.StatusBadRequest, "bad_trust", "A screen is personal, shared or a kid's.")
+		return d, refuse(http.StatusBadRequest, "bad_trust", "Choose Personal, Shared or Child's device.")
 	}
 	if first != nil {
 		d.First = *first
@@ -320,13 +321,13 @@ func (s *Service) SelectProfile(ctx context.Context, d store.Device, id, pin str
 
 // locked refuses for a while, on this screen or on all where stranger's PIN was never right.
 func locked(wait time.Duration, stranger string) *Error {
-	in := fmt.Sprintf("%.0f min", math.Ceil(wait.Minutes()))
+	in := text.Length(int(math.Ceil(wait.Minutes())))
 	if wait > 2*time.Hour {
-		in = fmt.Sprintf("%.0f hours", math.Ceil(wait.Hours()))
+		in = text.Length(60 * int(math.Ceil(wait.Hours())))
 	}
-	say := "Too many wrong tries on this screen. Try again in " + in + ". Other screens still work."
+	say := "Too many incorrect PIN attempts. Try again on this device in " + in + ". Other devices still work."
 	if stranger != "" {
-		say = "Too many wrong tries for " + stranger + ". Try again in " + in + ", or on a screen where this PIN was right before."
+		say = "Too many incorrect PIN attempts for " + stranger + ". Try again in " + in + " or use a device where this PIN worked before."
 	}
 	e := refuse(http.StatusTooManyRequests, "pin_locked", say)
 	e.RetryAfter = wait
@@ -382,7 +383,7 @@ func (s *Service) tryPIN(ctx context.Context, screen string, target store.Profil
 		owners = withPIN(profiles)
 	}
 	if len(owners) == 0 {
-		return refuse(http.StatusForbidden, "pin_unset", "An adult profile needs a PIN before this screen can switch.")
+		return refuse(http.StatusForbidden, "pin_unset", "Set a PIN for an adult profile before switching profiles on this device.")
 	}
 	return s.checkPIN(ctx, screen, target, owners, pin)
 }
@@ -442,11 +443,11 @@ func (s *Service) checkPIN(ctx context.Context, screen string, target store.Prof
 			left = max(left, strangerTries-counts.strangers[p.ID].Fails)
 		}
 	}
-	say := "That PIN isn't right."
+	say := "Incorrect PIN. Try again."
 	if shut != nil { // it may well be right, and somebody's we did not look at
-		say = "That PIN isn't right, or has to wait after too many wrong ones."
+		say = "Incorrect PIN or too many attempts. Wait a moment and try again."
 	}
-	return refuse(http.StatusForbidden, "wrong_pin", fmt.Sprintf("%s Tries left: %d.", say, min(left, pinTries-had.Fails)))
+	return refuse(http.StatusForbidden, "wrong_pin", fmt.Sprintf("%s Attempts left: %d.", say, min(left, pinTries-had.Fails)))
 }
 
 // rightPIN notes that owner's PIN opened target on a screen. The wrong ones just before were the

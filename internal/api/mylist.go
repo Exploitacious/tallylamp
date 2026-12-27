@@ -62,7 +62,7 @@ func (s *Server) putListed(w http.ResponseWriter, r *http.Request, who Who) erro
 		return err
 	}
 	if err := s.st.SaveProgram(r.Context(), p); errors.Is(err, store.ErrFull) {
-		return fail(http.StatusConflict, "list_full", "That list is full. Take some programs off it first.")
+		return fail(http.StatusConflict, "list_full", "Your Watchlist is full. Remove some programs first.")
 	} else if err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func listKinds(r *http.Request) ([]string, error) {
 	case "all":
 		return []string{store.ListFilms, store.ListShows, store.ListPrograms}, nil
 	}
-	return nil, badRequest("Say what to empty: films, shows, programs or all.")
+	return nil, badRequest("Choose what to remove: movies, shows, programs or all.")
 }
 
 func (s *Server) emptyList(w http.ResponseWriter, r *http.Request, who Who) error {
@@ -130,7 +130,7 @@ func (s *Server) playableOnly(r *http.Request, profile string) (bool, error) {
 		p, err := s.prefs(r.Context(), profile)
 		return p.HistoryPlayable, err
 	}
-	return false, badRequest("playable is 1 or 0.")
+	return false, badRequest("Playable must be 1 or 0.")
 }
 
 // historyFrom reads a page of somebody's history from before a moment. Entries are left out for a child,
@@ -170,7 +170,7 @@ func (s *Server) historyFrom(ctx context.Context, who Who, before int64, only bo
 			if now := replays[i].Card; now != nil {
 				card = *now
 			} else if card.Title == "" && strings.HasPrefix(row.Key, "r:") {
-				card = Card{Key: row.Key, Kind: "recording", Title: "A recording that was deleted"}
+				card = Card{Key: row.Key, Kind: "recording", Title: "Deleted recording"}
 			}
 			if card.Play == nil {
 				card.Play = &Target{Key: row.Key}

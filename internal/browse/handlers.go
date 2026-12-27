@@ -113,7 +113,7 @@ func (b *Browse) Routes(s *api.Server) {
 	s.Handle("GET /img/{id}/{width}", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		im := b.images()
 		if im == nil || !who.Adult() && b.cat.Current().HidesPicture(Reach(store.Kid, who.Sees()), r.PathValue("id")) {
-			return gone("That picture")
+			return gone("That image")
 		}
 		im.ServeHTTP(w, r)
 		return nil
@@ -162,7 +162,7 @@ func (p *params) number(name string) float64 {
 	}
 	n, err := strconv.ParseFloat(s, 64)
 	if err != nil || n != n || n < 0 || n > 1e12 {
-		p.err = bad(name + " is a number.")
+		p.err = bad(name + " must be a number.")
 		return 0
 	}
 	return n

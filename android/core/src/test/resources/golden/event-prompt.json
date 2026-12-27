@@ -6,7 +6,7 @@
     "options": [
       {
         "id": "let",
-        "label": "Let them"
+        "label": "Allow switch"
       },
       {
         "id": "keep",

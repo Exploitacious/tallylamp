@@ -355,11 +355,11 @@ func (s *Service) Add(ctx context.Context, preset, name, addr string) error {
 		return err
 	}
 	if len(all) >= mostHave {
-		return &Refusal{"That is as many guides as there is room for. Remove one first."}
+		return &Refusal{"Guide limit reached. Remove a guide first."}
 	}
 	name = strings.TrimSpace(name)
 	if len(name) > mostName {
-		return &Refusal{"That name is too long."}
+		return &Refusal{"Enter a shorter guide name."}
 	}
 	g := store.Guide{On: true, Added: s.now()}
 	if n := len(all); n > 0 && !g.Added.After(all[n-1].Added) {
@@ -368,16 +368,16 @@ func (s *Service) Add(ctx context.Context, preset, name, addr string) error {
 	if preset != "" {
 		p := presetByID(preset)
 		if p == nil {
-			return &Refusal{"That guide isn't offered anymore."}
+			return &Refusal{"That guide is no longer offered."}
 		}
 		g.ID, g.Preset, g.Country, g.Name = p.ID, p.ID, p.Country, cmp.Or(name, p.Name)
 	} else {
 		u, err := parseAddress(addr)
 		if err != nil {
-			return &Refusal{"Type the whole address of an XMLTV file, beginning with http:// or https://."}
+			return &Refusal{"Enter the full URL of an XMLTV file, starting with http:// or https://."}
 		}
 		if g.Home, err = inside(ctx, u); err != nil {
-			return &Refusal{"There is no server by that name. Check the address."}
+			return &Refusal{"No server has that name. Check the URL."}
 		}
 		id := make([]byte, 6)
 		_, _ = rand.Read(id) // never fails; see crypto/rand
@@ -385,7 +385,7 @@ func (s *Service) Add(ctx context.Context, preset, name, addr string) error {
 	}
 	for i := range all {
 		if all[i].ID == g.ID || g.URL != "" && all[i].URL == g.URL {
-			return &Refusal{"That guide is here already."}
+			return &Refusal{"This guide is already added."}
 		}
 	}
 	if err := s.cfg.Store.SaveGuide(ctx, g); err != nil {
@@ -403,7 +403,7 @@ func (s *Service) Edit(ctx context.Context, id string, name *string, on *bool) e
 	}
 	if name != nil {
 		if g.Name = strings.TrimSpace(*name); g.Name == "" || len(g.Name) > mostName {
-			return &Refusal{"Give the guide a short name."}
+			return &Refusal{"Enter a short guide name."}
 		}
 	}
 	if on != nil {
@@ -481,7 +481,7 @@ func (s *Service) Can(c Choice) (store.GuideChoice, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.last == nil || !slices.ContainsFunc(s.last.Named[c.Guide], func(n guide.Named) bool { return n.ID == c.ID }) {
-		return store.GuideChoice{}, &Refusal{"That guide doesn't have this channel anymore."}
+		return store.GuideChoice{}, &Refusal{"That guide no longer lists this channel."}
 	}
 	return store.GuideChoice{Guide: c.Guide, Channel: c.ID}, nil
 }
@@ -572,23 +572,23 @@ func (s *Service) Options(c *Channel, words string) []Option {
 func say(err error) string {
 	switch {
 	case errors.Is(err, errTyped):
-		return "That isn't the address of a file."
+		return "That isn't a file URL."
 	case errors.Is(err, errNoFile):
-		return "There is no guide at that address anymore."
+		return "No guide is at that URL anymore."
 	case errors.Is(err, errRefused):
-		return "Its server wants a login, or doesn't let us in."
+		return "The guide server requires a sign-in or refused access."
 	case errors.Is(err, model.ErrTooLarge): // on its way here, or unpacked in memory
-		return "The file is larger than any guide should be, so it wasn't used."
+		return "The guide file is too large, so it wasn't used."
 	case errors.Is(err, errPacking):
-		return "The file is packed in a way that can't be read. Use the .xml or .xml.gz one."
+		return "This compression isn't supported. Use the .xml or .xml.gz file."
 	case errors.Is(err, netguard.ErrPrivate), errors.Is(err, netguard.ErrRedirect):
-		return "The address leads somewhere it shouldn't, so it wasn't followed. If the file is in your own network, add its own address."
+		return "That URL leads to a private address, so it wasn't followed. For a file on your network, enter its URL directly."
 	case errors.Is(err, os.ErrPermission), errors.Is(err, syscall.ENOSPC):
-		return "There is no room on the disk to keep it."
+		return "Not enough server storage to save it."
 	case errors.Is(err, errEmpty), errors.Is(err, guide.ErrNotGuide):
-		return "What came isn't an XMLTV guide."
+		return "That file isn't an XMLTV guide."
 	case errors.Is(err, io.ErrUnexpectedEOF):
-		return "The file broke off, so it wasn't used."
+		return "The download stopped early, so the file wasn't used."
 	}
-	return "Its server isn't answering."
+	return "Can't reach the guide server."
 }

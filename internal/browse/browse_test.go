@@ -197,7 +197,7 @@ func TestTheLead(t *testing.T) {
 	w.at = evening
 	w.watch("m:the-lantern-1978", 0.4, 20*time.Hour)
 	expect("Continue | Resume | m:the-lantern-1978")
-	if l := w.home().Lead; l.Left != "27 min left" {
+	if l := w.home().Lead; l.Left != "27 minutes left" {
 		t.Errorf("left: %q", l.Left)
 	}
 	w.watch("s:ninth-floor-2020/1/1", 0.99, time.Hour)
@@ -459,7 +459,7 @@ func TestCopiesInPlainWords(t *testing.T) {
 	w.b.cat.Learn(ctx, "movie:1", model.Facts{From: model.FromProvider, Video: "hevc", Depth: 10, Width: 3840, Height: 1600, Range: model.RangeHDR10, Audio: []model.Sound{{Codec: "ac3", Channels: 6, Lang: "en"}}})
 	w.h.films = []model.FilmStatus{{Source: "movie:2", Complete: true}}
 	p = see(copies.Ask{Caps: copies.Screen{MSE: true}})
-	if p.Line != "4K HDR, 5.1" || p.Copies[0].Way != "changed" || p.Copies[0].Here != "This screen gets 1080p without HDR" || p.Copies[0].Why == "" || !p.Copies[1].InHouse {
+	if p.Line != "4K HDR, 5.1" || p.Copies[0].Way != "changed" || p.Copies[0].Here != "Converted to 1080p without HDR" || p.Copies[0].Why == "" || !p.Copies[1].InHouse {
 		t.Errorf("on a screen without HEVC: %q %+v", p.Line, p.Copies)
 	}
 	if c := p.Card; !slices.Equal(c.Badges, []string{"4K", "HDR"}) {

@@ -30,7 +30,7 @@ func (f films) Open(ctx context.Context, ask play.FilmAsk) (play.Film, error) {
 		return nil, &play.Problem{Status: http.StatusUnprocessableEntity, Code: "cannot_play", Message: no.Say}
 	}
 	if errors.Is(err, film.ErrNoRoom) {
-		return nil, &play.Problem{Status: http.StatusInsufficientStorage, Code: "no_room", Message: "The disk of the server is full, so this can't come in."}
+		return nil, &play.Problem{Status: http.StatusInsufficientStorage, Code: "no_room", Message: "Server storage is full, so this can't be saved."}
 	}
 	if err != nil {
 		return nil, err

@@ -185,19 +185,19 @@ func say(l feed, err error) string {
 	what := [lists]string{liveList: "channel list", guideList: "guide", titleList: "movie list"}[l]
 	switch {
 	case errors.Is(err, errShort):
-		return "The engine sent only a small part of its " + what + ", so it wasn't used."
+		return "The provider sent only a small part of its " + what + ", so it wasn't used."
 	case errors.Is(err, model.ErrTooLarge):
-		return "The engine sent a larger " + what + " than this server can hold, so it wasn't used."
+		return "The provider's " + what + " is too large for this server, so it wasn't used."
 	case errors.Is(err, model.ErrDenied):
-		return "The engine refused the login. Check it in Settings."
+		return "The provider rejected the username or password. Check them in Settings under Provider connection."
 	case errors.Is(err, model.ErrGone):
-		return "The engine has no " + what + " at that address. Check it in Settings."
+		return "The provider has no " + what + " at that URL. Check it in Settings under Provider connection."
 	case errors.Is(err, model.ErrLineBusy):
-		return "The engine is too busy to send its " + what + "."
+		return "The provider is too busy to send its " + what + "."
 	case errors.Is(err, netguard.ErrPrivate):
-		return "The engine led to an address in your own network that isn't the one you typed, so it wasn't followed. If the engine has moved there, save its address again in Settings."
+		return "The provider pointed to another address on your network, so it wasn't followed. If the provider moved there, save its URL again in Settings under Provider connection."
 	case errors.Is(err, model.ErrUnavailable), errors.Is(err, context.DeadlineExceeded):
-		return "The engine isn't answering."
+		return "Can't reach the provider."
 	}
-	return "The engine's " + what + " couldn't be read."
+	return "The provider's " + what + " couldn't be read."
 }

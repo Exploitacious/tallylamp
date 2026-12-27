@@ -119,7 +119,7 @@ func (p *Playback) postPlay(w http.ResponseWriter, r *http.Request, who api.Who)
 		return err
 	}
 	if in.Still != nil && (*in.Still < 0 || *in.Still > api.MaxStillHours) {
-		return bad("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
+		return bad(api.StillHoursSay)
 	}
 	if m := in.StillMinutes; m != nil && *m != 0 && *m != 15 && *m != 30 {
 		return bad(api.StillMinutesSay)
@@ -135,7 +135,7 @@ func (p *Playback) seek(w http.ResponseWriter, r *http.Request, who api.Who) err
 		return err
 	}
 	if in.Start <= 0 {
-		return bad("Say which moment.")
+		return bad("Choose a time.")
 	}
 	s, c, err := p.play.Seek(r.Context(), who.Viewer(), r.PathValue("id"), in.Start, in.Last)
 	reachable(s, who)
@@ -217,7 +217,7 @@ func (p *Playback) nameDevice(w http.ResponseWriter, r *http.Request, _ api.Who)
 	}
 	name := strings.Join(strings.Fields(in.Name), " ")
 	if _, err := netip.ParseAddr(in.Addr); err != nil || len(name) > 60 {
-		return bad("Give the device a name of up to 60 letters.")
+		return bad("Enter a device name of up to 60 characters.")
 	}
 	var err error
 	if name == "" {
@@ -256,7 +256,7 @@ func (p *Playback) answer(w http.ResponseWriter, r *http.Request, who api.Who) e
 func number(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "That isn't here."}
+		return 0, &api.Fail{Status: http.StatusNotFound, Code: "not_found", Message: "This is no longer available."}
 	}
 	return id, nil
 }

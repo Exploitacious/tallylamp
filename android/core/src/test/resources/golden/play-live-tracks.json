@@ -2,7 +2,7 @@
   "actions": [
     {
       "id": "record",
-      "label": "Record it",
+      "label": "Start recording",
       "note": "A Program",
       "target": {
         "key": "c:int:lantern-square",

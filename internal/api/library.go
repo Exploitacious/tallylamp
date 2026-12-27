@@ -60,7 +60,7 @@ const (
 // checkKey refuses anything that could not be a key of one of the given kinds.
 func checkKey(key string, kinds ...string) error {
 	if key == "" || len(key) > 300 || !utf8.ValidString(key) || strings.ContainsFunc(key, unicode.IsControl) {
-		return badRequest("That isn't a key.")
+		return badRequest("That key isn't valid.")
 	}
 	if len(kinds) > 0 && !slices.ContainsFunc(kinds, func(k string) bool { return strings.HasPrefix(key, k) && len(key) > len(k) }) {
 		return badRequest("That can't be saved here.")
@@ -68,7 +68,7 @@ func checkKey(key string, kinds ...string) error {
 	return nil
 }
 
-var errNotYours = fail(http.StatusNotFound, "not_found", "That isn't here.")
+var errNotYours = fail(http.StatusNotFound, "not_found", "This is no longer available.")
 
 // snapshot looks a key up for this viewer and returns what to keep of it. A
 // child can only save what the catalog shows them; an adult can save a key the
@@ -175,7 +175,7 @@ func (s *Server) hideMany(w http.ResponseWriter, r *http.Request, who Who) error
 		return err
 	}
 	if len(in.Keys) == 0 || len(in.Keys) > maxHides {
-		return badRequest("Say which ones, 20,000 at most.")
+		return badRequest("Choose up to 20,000 items.")
 	}
 	items := make([]store.Item, len(in.Keys))
 	for i, key := range in.Keys {
@@ -201,14 +201,14 @@ func (s *Server) judge(w http.ResponseWriter, r *http.Request, who Who) error {
 		return err
 	}
 	if strings.Contains(key, "/") {
-		return badRequest("Say it about the show, not about an episode.")
+		return badRequest("Rate the show, not an episode.")
 	}
 	var in TasteChoice
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
 	}
 	if in.Verdict != "more" && in.Verdict != "less" {
-		return badRequest("The verdict is more or less.")
+		return badRequest("Choose more or less.")
 	}
 	snap, err := s.snapshot(who, key)
 	if err != nil {
@@ -233,7 +233,7 @@ func (s *Server) orderFavorites(w http.ResponseWriter, r *http.Request, who Who)
 		return err
 	}
 	if len(in.Keys) > maxKeys {
-		return badRequest("That is too many favorites.")
+		return badRequest("You can have up to 2,000 favorites.")
 	}
 	if err := s.st.OrderFavorites(r.Context(), who.Profile.ID, in.Keys); err != nil {
 		return err
@@ -249,7 +249,7 @@ func (s *Server) markMany(w http.ResponseWriter, r *http.Request, who Who) error
 		return err
 	}
 	if len(in.Keys) == 0 || len(in.Keys) > maxMarks {
-		return badRequest("Say which ones, 1,000 at most.")
+		return badRequest("Choose up to 1,000 items.")
 	}
 	for _, key := range in.Keys {
 		if err := s.mark(r.Context(), who, key, in.Seen); err != nil {
@@ -349,11 +349,11 @@ func (s *Server) putReminder(w http.ResponseWriter, r *http.Request, who Who) er
 	in.Title = strings.TrimSpace(in.Title)
 	switch {
 	case in.Title == "" || len(in.Title) > 300:
-		return badRequest("A reminder needs a title.")
+		return badRequest("Enter a title for the reminder.")
 	case in.Start < now.Add(-time.Hour).Unix() || in.Start > now.AddDate(0, 0, 60).Unix():
-		return badRequest("A reminder is for something in the next two months.")
+		return badRequest("You can set reminders up to 60 days ahead.")
 	case in.Before < 0 || in.Before > 720:
-		return badRequest("Warning time runs from 0 to 720 minutes.")
+		return badRequest("Choose a reminder from 0 to 720 minutes before the start.")
 	}
 	snap, err := s.snapshot(who, in.Channel)
 	if err != nil {
@@ -412,10 +412,10 @@ func (s *Server) saveList(w http.ResponseWriter, r *http.Request, who Who) error
 	}
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || utf8.RuneCountInString(in.Name) > 60 || strings.ContainsFunc(in.Name, unicode.IsControl) {
-		return badRequest("Give the list a name of up to 60 characters.")
+		return badRequest("Enter a list name of up to 60 characters.")
 	}
 	if len(in.Keys) > maxKeys {
-		return badRequest("That is too many channels for one list.")
+		return badRequest("A channel list can hold up to 2,000 channels.")
 	}
 	var items []store.Item
 	seen := map[string]bool{}
@@ -461,7 +461,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, who Who) error 
 	if q := r.URL.Query().Get("before"); q != "" {
 		var err error
 		if before, err = strconv.ParseInt(q, 10, 64); err != nil || before < 0 {
-			return badRequest("before is a time in seconds.")
+			return badRequest("Before must be a time in seconds.")
 		}
 	}
 	only, err := s.playableOnly(r, who.Profile.ID)

@@ -22,7 +22,7 @@ const (
 	maxLogAbout = 200
 )
 
-var errNoLog = fail(http.StatusNotFound, "not_found", "That log isn't here anymore.")
+var errNoLog = fail(http.StatusNotFound, "not_found", "This log no longer exists.")
 
 func (s *Server) logRoutes() {
 	s.Handle("POST /api/screens/{id}/logs", s.leaveLog)
@@ -82,14 +82,14 @@ func tail(text string, most int) string {
 
 func (s *Server) leaveLog(w http.ResponseWriter, r *http.Request, who Who) error {
 	if r.PathValue("id") != who.Screen.ID {
-		return fail(http.StatusForbidden, "other_screen", "A screen leaves its own log and no other.")
+		return fail(http.StatusForbidden, "other_screen", "A device can only send its own log.")
 	}
 	var in ScreenLogRequest
 	if err := readJSON(w, r, &in, maxLogBody); err != nil {
 		return err
 	}
 	if strings.TrimSpace(in.Text) == "" {
-		return badRequest("There is nothing in that log.")
+		return badRequest("That log is empty.")
 	}
 	secrets, err := s.secrets(r)
 	if err != nil {

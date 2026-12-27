@@ -205,7 +205,7 @@ func TestTheOneInTheWayHasNoNameWhereItIsShut(t *testing.T) {
 			put(nil, err)
 			return string(b)
 		}
-		if s := said(open); !strings.Contains(s, "Overlaps Forbidden Evening") || !strings.Contains(s, "Forbidden Evening comes first") {
+		if s := said(open); !strings.Contains(s, "Overlaps Forbidden Evening") || !strings.Contains(s, "Forbidden Evening has priority") {
 			t.Fatalf("the test needs two that want the same hour: %s", s)
 		}
 		d.guide.locked, d.guide.hidden = "c:abc", "c:abc"

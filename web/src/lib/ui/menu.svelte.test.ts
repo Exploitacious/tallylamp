@@ -1,5 +1,7 @@
+import { mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { router } from '../../router';
+import MenuHost from './MenuHost.svelte';
 import { menu, type MenuItems } from './menu.svelte';
 
 const items = (label: string): MenuItems => [{ label, run: () => undefined }];
@@ -43,5 +45,25 @@ describe('a menu whose items are still on their way', () => {
     await slow.items;
     expect(menu.now).toBeNull();
     router.entryId = was;
+  });
+});
+
+describe('a row with nothing to run', () => {
+  it('is drawn as words and not as something to press, and pressing it does nothing', async () => {
+    const target = document.body.appendChild(document.createElement('div'));
+    const host = mount(MenuHost, { target });
+    menu.open([{ label: 'Somebody' }, { label: 'Watch', run: () => undefined }], { at });
+    await tick();
+    const rows = [...target.querySelectorAll<HTMLElement>('[role=menuitem]')];
+    expect(rows.map((r) => [r.tagName, r.getAttribute('aria-disabled')])).toEqual([
+      ['DIV', 'true'],
+      ['BUTTON', null],
+    ]);
+    rows[0]!.click();
+    expect(menu.now).not.toBeNull();
+    menu.choose(menu.now!.items[0]!);
+    expect(menu.now).not.toBeNull();
+    await unmount(host);
+    target.remove();
   });
 });

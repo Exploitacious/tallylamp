@@ -183,7 +183,7 @@ export interface Prefs {
   skipBack: number /* int */;
   skipAhead: number /* int */;
   resumeLive: boolean; // open on the last channel
-  spoilers: boolean; // true: show scores and results in names
+  spoilers: boolean; // nothing reads it and the web app offers no switch: still taken and given back, so that older apps go on working
   homeRows?: string[];
   clock24: boolean;
   /**
@@ -1019,7 +1019,7 @@ export interface CopyLine {
    * Films and episodes only.
    */
   lang?: string; // what is spoken, as far as anybody knows
-  labelled?: string; // "Labelled English", when that is not what is spoken
+  labelled?: string; // "Labeled English", when that is not what is spoken
   facts?: model.Facts; // absent: nobody has looked yet
   line?: string; // "4K HDR, 5.1, English subtitles"
   picture?: string;

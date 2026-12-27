@@ -204,7 +204,7 @@ data class Prefs(
     val skipAhead: Int,
     /** open on the last channel */
     val resumeLive: Boolean,
-    /** true: show scores and results in names */
+    /** nothing reads it and the web app offers no switch: still taken and given back, so that older apps go on working */
     val spoilers: Boolean,
     val homeRows: List<String> = emptyList(),
     val clock24: Boolean,
@@ -1268,7 +1268,7 @@ data class CopyLine(
      * what is spoken, as far as anybody knows
      */
     val lang: String = "",
-    /** "Labelled English", when that is not what is spoken */
+    /** "Labeled English", when that is not what is spoken */
     val labelled: String = "",
     /** absent: nobody has looked yet */
     val facts: Facts? = null,

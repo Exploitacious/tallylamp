@@ -158,7 +158,7 @@ func TestProgramsOnMyList(t *testing.T) {
 		}
 	}
 	sweep()
-	if got := states(); len(got) != 2 || got[0] != "gone" || !strings.HasPrefix(got[1], "Leaves the list ") {
+	if got := states(); len(got) != 2 || got[0] != "gone" || !strings.HasPrefix(got[1], "Will be removed on ") {
 		t.Fatalf("%v", got)
 	}
 	if err := h.st.LoseProgram(ctx, h.ids["sam"], toons, old, time.Now().Add(-8*24*time.Hour).Unix()); err != nil {
@@ -292,7 +292,7 @@ func TestSearchThePastAndAllOfAKind(t *testing.T) {
 	}
 	people := h.do("GET", "/api/search?kind=people&q=x", "sam", "")
 	refusedWith(t, people, 400, "bad_request")
-	if !strings.Contains(people.Body.String(), "Only channels, movies and shows can be listed in full.") {
+	if !strings.Contains(people.Body.String(), "Show all works only for channels, movies and shows.") {
 		t.Errorf("%s", people.Body)
 	}
 	h.want(200, "PUT", "/api/channels/"+news, "sam", `{"locked":true}`, nil)

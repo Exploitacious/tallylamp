@@ -70,7 +70,7 @@ func TestExtraGuides(t *testing.T) {
 	if r := rows("sam"); strings.Join(r[news], ",") != "Forbidden Tomorrow,NHL Hockey" || strings.Join(r[toons], ",") != "Harbor Pups at Sea,Forbidden Night" {
 		t.Errorf("tomorrow: %v", r)
 	}
-	if r := rows("mila"); strings.Join(r[toons], ",") != "Harbor Pups at Sea,For grown-ups" || r[news] != nil {
+	if r := rows("mila"); strings.Join(r[toons], ",") != "Harbor Pups at Sea,Adults only" || r[news] != nil {
 		t.Errorf("tomorrow for a kid: %v", r)
 	}
 	var p api.ProgramDetail

@@ -205,7 +205,7 @@
     ]
   },
   "line": {
-    "say": "Can't see other apps on the line",
+    "say": "Other apps' streaming activity unavailable",
     "state": "unknown"
   },
   "locks": {

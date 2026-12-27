@@ -68,7 +68,7 @@ func (s *Service) PairStart(ctx context.Context, addr netip.Addr, name, kind str
 	if ok, err := s.SetUp(ctx); err != nil {
 		return "", "", expires, err
 	} else if !ok {
-		return "", "", expires, refuse(http.StatusConflict, "not_set_up", "This Tallylamp isn't set up yet.")
+		return "", "", expires, refuse(http.StatusConflict, "not_set_up", "Finish setting up Tallylamp before pairing a device.")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -85,7 +85,7 @@ func (s *Service) PairStart(ctx context.Context, addr netip.Addr, name, kind str
 		s.makeRoom()
 	}
 	if len(s.pairs) >= pairsMax || same >= pairsPerNet {
-		return "", "", expires, refuse(http.StatusTooManyRequests, "too_many_codes", "Too many codes are waiting. Try again in a few minutes.")
+		return "", "", expires, refuse(http.StatusTooManyRequests, "too_many_codes", "Too many active pairing codes. Try again in a few minutes.")
 	}
 	for shown = code(letters, codeLength); taken[shown]; {
 		shown = code(letters, codeLength)
@@ -109,7 +109,7 @@ func (s *Service) PairApprove(entered string, first bool) error {
 			return nil
 		}
 	}
-	return refuse(http.StatusNotFound, "no_such_code", "That code isn't waiting. Check the screen and try again.")
+	return refuse(http.StatusNotFound, "no_such_code", "That pairing code is wrong or has expired. Check the new device's code or get a new one.")
 }
 
 // PairPoll reports a pairing. The first poll after approval gets the session

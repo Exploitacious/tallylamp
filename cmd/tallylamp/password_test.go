@@ -26,7 +26,7 @@ func TestSetPassword(t *testing.T) {
 	running := open()
 	au := auth.New(running, auth.Options{Params: &auth.Params{Time: 1, Memory: 64, Threads: 1}})
 	var said bytes.Buffer
-	if err := setPassword(ctx, open(), strings.NewReader("correct horse battery\n"), &said); err == nil || !strings.Contains(err.Error(), "isn't set up") {
+	if err := setPassword(ctx, open(), strings.NewReader("correct horse battery\n"), &said); err == nil || !strings.Contains(err.Error(), "Finish setting up") {
 		t.Errorf("before setup: %v", err)
 	}
 	if _, err := au.Setup(ctx, "the first one", "Sam", store.Source{}); err != nil {

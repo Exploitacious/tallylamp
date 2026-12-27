@@ -81,15 +81,15 @@ func TestJudge(t *testing.T) {
 		"all of it, and the padding":    {k(-5, 65), "", Done, ""},
 		"two halves":                    {k(30, 60, -5, 30), "", Done, ""},
 		"overlapping stretches":         {k(-5, 40, 20, 65), "", Done, ""},
-		"nothing":                       {k(), "", Missed, "Nothing came in."},
+		"nothing":                       {k(), "", Missed, "No video was received."},
 		"nothing, and why":              {k(), "Skipped.", Missed, "Skipped."},
-		"only padding":                  {k(-5, 0), "", Missed, "Nothing came in."},
-		"late":                          {k(12, 65), "Mila had the line.", Partial, "Starts 12 minutes late. Mila had the line."},
-		"early":                         {k(-5, 20), "Stopped at 7:20.", Partial, "Ends 40 minutes early. Stopped at 7:20."},
+		"only padding":                  {k(-5, 0), "", Missed, "No video was received."},
+		"late":                          {k(12, 65), "Mila was streaming.", Partial, "Starts 12 minutes late. Mila was streaming."},
+		"early":                         {k(-5, 20), "Stopped at 7:20 AM.", Partial, "Ends 40 minutes early. Stopped at 7:20 AM."},
 		"a hole":                        {k(-5, 10, 13, 65), "", Partial, "Misses 3 minutes after 10 minutes."},
 		"late, with a hole, and early":  {k(5, 10, 12, 50), "", Partial, "Starts 5 minutes late. Misses 2 minutes after 10 minutes. Ends 10 minutes early."},
 		"a reconnect is nobody's loss":  {Kept{Stretches: []model.Stretch{{From: clock(18, 55), To: clock(19, 10)}, {From: clock(19, 10).Add(20 * time.Second), To: clock(20, 5)}}}, "", Done, ""},
-		"a stretch of something before": {k(-60, -30), "", Missed, "Nothing came in."},
+		"a stretch of something before": {k(-60, -30), "", Missed, "No video was received."},
 	} {
 		if s, n := judge(r, c.kept, c.why); s != c.state || n != c.note {
 			t.Errorf("%s: %s %q, want %s %q", name, s, n, c.state, c.note)

@@ -117,7 +117,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		}
 		r.key = [...]int{
 			flag(!r.Picked), flag(r.Foreign), flag(c.Failed), lang, flag(slices.Contains(c.Tags, TagCAM)), way, picture(c, r.Way, w, ask.Caps), bright(f, r.Way, ask.Caps),
-			flag(!w.Stereo && f.Channels() < 6), words, flag(!c.InHouse), flag(r.Slow), flag(r.Way.Path == "sound converted"), c.Rank,
+			flag(!w.Stereo && f.Channels() < 6), words, flag(!c.InHouse), flag(r.Slow), flag(r.Way.Path == "audio converted"), c.Rank,
 		}
 		all[i] = r
 	}
@@ -127,7 +127,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		out[i] = all[i].Choice
 	}
 	if len(all) == 1 {
-		out[0].Why = "It is the only copy."
+		out[0].Why = "Only version available."
 	} else if len(all) > 1 {
 		at := 0
 		for at < len(all[0].key)-1 && all[0].key[at] == all[1].key[at] {
@@ -312,35 +312,35 @@ func Better(list []Choice) (name string, src model.SourceID) {
 	return "", ""
 }
 
-// Here says how a copy comes to a screen, for the comparison: "Plays as it is here".
+// Here says how a copy comes to a screen, for the comparison: "Plays without conversion".
 func Here(f *model.Facts, d Decision) string {
 	switch {
 	case d.Mode == "":
 		return d.Say
 	case d.Silent:
-		return "Sound only"
+		return "Audio only"
 	case d.Convert:
 		return remade(f, d.Height, f.HDR())
 	}
 	out := ""
 	if f.HDR() && !d.Caps.HDR {
-		out = "This screen shows it without HDR"
+		out = "Plays without HDR"
 	}
-	if d.Path == "sound converted" {
-		sound := "the sound is converted"
+	if d.Path == "audio converted" {
+		sound := "audio converted"
 		switch {
 		case f.Channels() >= 6 && d.Stereo:
-			sound = "the sound becomes stereo"
+			sound = "audio converted to stereo"
 		case f.Channels() >= 6:
-			sound = "the sound is converted and stays 5.1"
+			sound = "audio converted to 5.1 surround"
 		}
 		if out == "" {
-			return "The picture as it is, " + sound
+			return "Original video, " + sound
 		}
 		return out + ", " + sound
 	}
 	if out != "" {
 		return out
 	}
-	return "Plays as it is here"
+	return "Plays without conversion"
 }

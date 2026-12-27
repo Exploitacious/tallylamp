@@ -603,7 +603,7 @@ func Explain(err error) (status int, body api.ErrorBody) {
 	}
 	if errors.Is(err, ErrSuperseded) || errors.Is(err, context.Canceled) {
 		// Not 409: from POST /api/play that is a Conflict.
-		return http.StatusGone, api.ErrorBody{Code: "superseded", Message: "This screen asked for something else."}
+		return http.StatusGone, api.ErrorBody{Code: "superseded", Message: "This device asked for something else."}
 	}
-	return http.StatusInternalServerError, api.ErrorBody{Code: "internal", Message: "Something went wrong here. Try again."}
+	return http.StatusInternalServerError, api.ErrorBody{Code: "internal", Message: "Something went wrong. Try again."}
 }

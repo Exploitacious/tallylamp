@@ -282,7 +282,7 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 			c.About = f.about
 			if c.On != nil && s.late(v.now) {
 				c.Play = &api.Target{Key: c.Key, Start: s.start, Stop: s.stop}
-				f.why = "From the start. " + f.why
+				f.why = "From the beginning. " + f.why
 			}
 		}
 		c.Why = f.why

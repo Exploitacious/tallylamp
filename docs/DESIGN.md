@@ -207,7 +207,7 @@ Games and shows found in the provider's slot names. Tabs: On now, Today, This we
 The page is a board, read from left to right: *On now*, then a column for every hour ("9 PM, in 42 min"), and in each the games league by
 league, the big leagues first. *On now* has a column for every sport, *This week* one for every day. All columns are in sight; what does not
 fit shares the last one. On a phone they stand below each other. A tournament with a slot for every mat is one tile that opens to its mats.
-Leftovers of earlier days are folded away under *No time given*. The star follows a team, not a slot. Pressing an upcoming event offers Remind me, Record, and Tune anyway. No scores, ever, unless spoilers are on and the name has one.
+Leftovers of earlier days are folded away under *No time given*. The star follows a team, not a slot. Pressing an upcoming event offers Remind me, Record, and Tune anyway. No scores, ever.
 
 ## Movies and Shows
 

@@ -42,7 +42,6 @@
             label: v.name || v.where,
             icon: v.external ? ('tv' as const) : ('person' as const),
             note: v.name && v.where && v.name !== v.where ? `On ${v.where}` : v.external ? 'Another app' : undefined,
-            run: () => undefined,
           })),
           { at: e.currentTarget, title: 'Also watching' },
         )}

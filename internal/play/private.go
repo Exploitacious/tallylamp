@@ -16,7 +16,7 @@ import (
 // held up until the session was over, also over a restart, still writes nothing.
 const privateMark = "p."
 
-var errKidPrivate = &Problem{403, "not_allowed", "A kid's profile can't watch privately."}
+var errKidPrivate = &Problem{403, "not_allowed", "Private viewing isn't available on a child's profile."}
 
 // Private makes what a screen plays now private, when its switch is turned on. Turned off, what plays stays as it
 // is, and what is played next is written down again.
@@ -86,7 +86,7 @@ func hidden(who model.Viewer, use model.LineUse) bool { return use.Private && !o
 
 // anotherScreen is what a screen that watches privately goes by beside people who watch the same openly: that
 // it would be stopped with them is said, and not that it is on this.
-const anotherScreen = "another screen"
+const anotherScreen = "another device"
 
 // veiled is what has the line as who may hear of its viewers.
 func veiled(who model.Viewer, use model.LineUse) model.LineUse {

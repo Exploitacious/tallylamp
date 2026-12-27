@@ -26,19 +26,19 @@ type Problem struct {
 func (p *Problem) Error() string { return "play: " + p.Code }
 
 var (
-	errGone       = &Problem{http.StatusNotFound, "gone", "That isn't in the list any more."}
-	errNotAllowed = &Problem{http.StatusForbidden, "not_allowed", "Ask a grown-up to put this on."}
-	errNotHere    = &Problem{http.StatusNotFound, "part_gone", "That part isn't here any more."}
-	errEmpty      = &Problem{http.StatusNotFound, "no_episodes", "There is nothing to play here yet."}
-	errSource     = &Problem{http.StatusBadRequest, "not_a_source", "That copy doesn't belong to this title."}
-	errNoFilm     = &Problem{http.StatusBadRequest, "not_a_film", "Only movies and episodes can be brought in for later."}
-	errChanged    = &Problem{http.StatusConflict, "changed", "Something else is on by now. Look again before stopping it."}
+	errGone       = &Problem{http.StatusNotFound, "gone", "This title is no longer available."}
+	errNotAllowed = &Problem{http.StatusForbidden, "not_allowed", "Ask an adult to play this."}
+	errNotHere    = &Problem{http.StatusNotFound, "part_gone", "This part of the video is no longer available."}
+	errEmpty      = &Problem{http.StatusNotFound, "no_episodes", "No episodes available yet."}
+	errSource     = &Problem{http.StatusBadRequest, "not_a_source", "This version belongs to another title. Choose a different version."}
+	errNoFilm     = &Problem{http.StatusBadRequest, "not_a_film", "Only movies and episodes can be saved on the server for later."}
+	errChanged    = &Problem{http.StatusConflict, "changed", "The active stream changed. Check what's playing before stopping it."}
 	errNotYet     = &Problem{http.StatusUnprocessableEntity, "not_yet", "This recording hasn't started."}
-	errNotOn      = &Problem{http.StatusUnprocessableEntity, "not_yet", "That hasn't been on yet."}
+	errNotOn      = &Problem{http.StatusUnprocessableEntity, "not_yet", "This program hasn't aired yet."}
 )
 
 // ErrShut: the house locked it, and nobody typed a PIN on this screen.
-var ErrShut = &Problem{http.StatusForbidden, "locked", "This is locked. A grown-up's PIN opens it."}
+var ErrShut = &Problem{http.StatusForbidden, "locked", "Enter an adult PIN to unlock this."}
 
 // locked is ErrShut with the key a PIN is to be typed for.
 type locked struct{ key string }
@@ -156,7 +156,7 @@ func (it *item) tracksKey() string {
 
 // ErrBehind: a part of a channel has to be converted for this screen, and that took longer than a request can wait. The
 // work goes on, so whoever asks again gets it, or has less to wait for.
-var ErrBehind = &Problem{http.StatusServiceUnavailable, "not_ready", "This server is still converting that part."}
+var ErrBehind = &Problem{http.StatusServiceUnavailable, "not_ready", "The server is still converting this part."}
 
 // CannotShow is the Code of a Problem with a source that comes in and that this screen cannot be given.
 const CannotShow = "cannot_show"
@@ -315,11 +315,11 @@ func (p *Player) guard(who model.Viewer, channel, name string, at time.Time) err
 		return nil
 	}
 	if !now {
-		return &Problem{http.StatusForbidden, "not_allowed", "That program is for grown-ups."}
+		return &Problem{http.StatusForbidden, "not_allowed", "This program requires an adult profile."}
 	}
-	say := "What's on " + name + " now is for grown-ups."
+	say := "The current program on " + name + " requires an adult profile."
 	if left := time.Until(until); !until.IsZero() && left < 14*time.Hour {
-		say += " There is something for you at " + until.In(p.o.Zone()).Format("3:04 PM") + "."
+		say += " Something for you starts at " + Clock(until.In(p.o.Zone()), p.clock24(who)) + "."
 	}
 	return &Problem{http.StatusForbidden, "not_allowed", say}
 }

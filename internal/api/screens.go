@@ -21,8 +21,8 @@ const (
 )
 
 var (
-	errOtherScreen = fail(http.StatusForbidden, "other_screen", "Ask a grown-up: only they can see or change another screen's settings.")
-	errNoScreen    = fail(http.StatusNotFound, "not_found", "That screen isn't here.")
+	errOtherScreen = fail(http.StatusForbidden, "other_screen", "Only an adult can see or change another device's settings.")
+	errNoScreen    = fail(http.StatusNotFound, "not_found", "That device no longer exists.")
 )
 
 func (s *Server) screenRoutes() {
@@ -85,10 +85,10 @@ func (s *Server) getScreenConfig(w http.ResponseWriter, r *http.Request, who Who
 func object(raw json.RawMessage) (string, error) {
 	var b bytes.Buffer
 	if err := json.Compact(&b, raw); err != nil || b.Len() == 0 || b.Bytes()[0] != '{' {
-		return "", badRequest("A screen's settings are a JSON object.")
+		return "", badRequest("Device settings must be a JSON object.")
 	}
 	if b.Len() > maxScreenConfig {
-		return "", fail(http.StatusRequestEntityTooLarge, "too_big", "A screen's settings can be 64 KB at most.")
+		return "", fail(http.StatusRequestEntityTooLarge, "too_big", "Device settings can be up to 64 KB.")
 	}
 	return b.String(), nil
 }
@@ -103,7 +103,7 @@ func (s *Server) putScreenConfig(w http.ResponseWriter, r *http.Request, who Who
 		return err
 	}
 	if (in.Config == nil) == (in.From == "") {
-		return badRequest("Send either the settings or the screen to copy them from.")
+		return badRequest("Send either the settings or the device to take them from.")
 	}
 	d, err := s.st.Device(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -127,7 +127,7 @@ func (s *Server) putScreenConfig(w http.ResponseWriter, r *http.Request, who Who
 	}
 	c, err := s.st.SaveScreenConfig(ctx, store.ScreenConfig{Screen: d.ID, Name: d.Name, Kind: d.Kind, Body: body}, in.Rev)
 	if errors.Is(err, store.ErrStale) {
-		return fail(http.StatusConflict, "changed", "Somebody else changed these settings in the meantime. Load them again.")
+		return fail(http.StatusConflict, "changed", "These settings changed on another device. Load them again.")
 	}
 	if err != nil {
 		return err
