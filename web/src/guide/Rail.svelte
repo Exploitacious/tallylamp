@@ -43,7 +43,7 @@
   >
     {#if s.id === 'fav'}<Icon name="starOn" size={1} />{:else if s.hue && s.hue !== 'general'}<span class="bar"
       ></span>{:else if s.kind === 'genre'}<span class="bar plain"></span>{/if}
-    <span class="cut">{s.name}</span>
+    <span class="name cut-2">{s.name}</span>
     {#if s.lock}<Icon name="lock" size={0.875} />{/if}
     <span class="n t-small num">{count(s.count)}</span>
   </button>
@@ -54,7 +54,7 @@
     {#each parts.mine as s (s.id)}{@render one(s)}{/each}
     {#each parts.lists as s (s.id)}{@render one(s)}{/each}
     <button type="button" class="scope new t-label" onclick={() => onlist()}>
-      <Icon name="plus" size={1} /><span class="cut">New channel list</span>
+      <Icon name="plus" size={1} /><span class="name">New channel list</span>
     </button>
     <hr />
     {#each parts.kinds as s (s.id)}{@render one(s)}{/each}
@@ -66,7 +66,7 @@
       <hr />
       <button type="button" class="scope t-label" aria-expanded={groups} onclick={() => (all = !groups)}>
         <Icon name={groups ? 'down' : 'right'} size={1} />
-        <span class="cut">All provider groups</span>
+        <span class="name">All provider groups</span>
         <span class="n t-small num">{parts.groups.length}</span>
       </button>
       {#if groups}{#each parts.groups as s (s.id)}{@render one(s)}{/each}{/if}
@@ -94,10 +94,16 @@
     flex: none;
     gap: 0.5rem;
     min-height: calc(var(--control) - 0.375rem);
-    padding: 0 var(--s8) 0 var(--s12);
+    padding: var(--s4) var(--s8) var(--s4) var(--s12);
     border-radius: var(--round);
     color: var(--ink-2);
     outline-offset: calc(-1 * var(--focus)) !important;
+  }
+  /* A list's name takes a second line before it loses its end. */
+  .name {
+    min-width: 0;
+    overflow-wrap: break-word;
+    text-align: left;
   }
   .scope > :global(svg) {
     flex: none;

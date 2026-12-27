@@ -274,7 +274,7 @@ test.describe('a recording has the line', () => {
     await app.watch(news.name);
     await app.key('r');
     await app.page.getByRole('menuitem', { name: /^record (?!series)/i }).click();
-    await expect(app.says(/^Recording .* until/)).toBeVisible();
+    await expect(app.says(/is being recorded until \d/)).toBeVisible();
     await app.page.waitForTimeout(2_000);
     await app.close();
     const tablet = await otherScreen('Kitchen iPad', 'tablet');

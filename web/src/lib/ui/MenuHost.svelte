@@ -80,6 +80,7 @@
     bind:this={box}
     class={['menu', { sheet }]}
     data-layer
+    data-over-picture
     aria-label={open.title || 'More'}
     style:transform-origin={sheet ? null : place.from}
     style:left={sheet ? null : `${place.x}px`}

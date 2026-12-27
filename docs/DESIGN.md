@@ -176,7 +176,7 @@ What a person keeps. A rail on a wide screen and on a TV, doors on a phone; ever
 - **Teams**: each with its next game. **History**: by day, with the hours of the last seven days, and a switch, "Only what can still be played". A line whose program can still be had offers "Watch it again".
 - **Watchlist**: programs saved for later above the movies and shows, each saying "On now", when it comes, "Recorded", "There until Monday", or that it is not to be had and when it goes. **Empty** takes off a kind, or everything, at once and offers Undo.
   "Add to watchlist" is on a program's sheet, in the guide's menus and beside a program in the search.
-- **Schedule a recording** (beside "Record a series"): the same form "By date and time": name, channel, nights, from, for how long. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
+- **Set a weekly schedule** (beside "Record a series"): the same form "By day and time": name, channel, days, from, for how long. It repeats, and says so before anything is entered; one date and time is "Schedule a recording" under More on a channel's page. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
 
 Nothing is deleted at once: it leaves the screen, says what is about to happen ("Deleting the recording of …") with Undo for six seconds, and only then goes. Clearing the whole history asks first.
 A change is shown the moment it is pressed, and said to be done, with its Undo, only when the server has taken it: a refused one goes back and only why is said. Undo gives back exactly what was there ([API.md](API.md), "Undo").
@@ -269,6 +269,8 @@ The video is alone until the pointer moves, a key is pressed or the screen is ta
 - **On through the archive**: when a stretch from the past is over, the next one begins by itself, up to live.
 - **Nerd panel** (key I): real resolution, frame rate, codecs, bitrate, buffer, dropped frames, how it is delivered, time from press to picture, what the provider claimed. Hidden until asked for.
 
+**Captions** stand clear of every control over the picture: whatever can be pressed there says so (`data-over-picture`), and the captions measure it, moving or shrinking to fit (`web/src/watch/clear.ts`).
+
 Touch: tap for controls, double tap left or right third to skip (every further tap skips again), double tap the middle to pause, drag down to the mini player,
 pinch to fill. Hold for 2x speed on movies. Pulling a finger away from the bar while dragging makes the same movement count for less, down to seconds.
 
@@ -307,7 +309,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 **What a setting says.** Its name says what it is; a switch reads as what is true when it is on ("Show channel logos"). A description says what changes for the person, in one or two sentences, and is left out where the name says it all. The same setting has the same words in both apps and in the server's sentences.
 
-**What holds everywhere.** A setting that depends on another stands under it, indented or hidden, and a hidden one is not found by search. Which settings are for this device, your profile or everyone is said once in each section. Saved, saving and failed look different, and what was typed stays after a failure. Done, Escape and Back wait for the last save of a sheet, and a refused one keeps the sheet, what was typed and the cursor. Changes apply at once and go back, with a sentence, when the server refuses them; only the provider connection is tested first and then saved. Nothing destroys, revokes or replaces without saying what, and Undo is offered wherever the server can give it back. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
+**What holds everywhere.** A setting that depends on another stands under it, indented or hidden, and a hidden one is not found by search. The search offers a setting only where its row is, and the pages and summaries go by the same conditions (`web/src/routes/settings/facts.svelte.ts`). Which settings are for this device, your profile or everyone is said once in each section. Saved, saving and failed look different, and what was typed stays after a failure. Done, Escape and Back wait for the last save of a sheet, and a refused one keeps the sheet, what was typed and the cursor. Changes apply at once and go back, with a sentence, when the server refuses them; only the provider connection is tested first and then saved. Nothing destroys, revokes or replaces without saying what, and Undo is offered wherever the server can give it back. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
 
 **Web, computer.** The page is centered, about 1080 px: the sections at the left, about 248 px, with a visible scroll bar and the current one always in sight; the content up to 704 px. One row for a setting: name and description at the left (the description 4 px under the name), control at the right (a switch, a 240 px select, a stepper), with hairlines between rows. A picker with many parts gets the full width under its name.
 
@@ -329,7 +331,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 **Devices** also has the logs that the app on a device left (Read, Download, Delete with Undo), with a line that says what was taken out of them and that they are sent nowhere.
 
-**Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), community guides for the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Files a volunteer collects and gives away. Nobody here runs it: it may be wrong, or gone tomorrow." First run offers them with one switch that is off. A channel's page says under its feeds where its listings come from and why, with "Not right?" for adults.
+**Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), community guides for the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Volunteers collect these listings from <source>. Listings may be inaccurate or stop updating." First run offers them with one switch that is off. A channel's page says under its feeds where its listings come from and why, with "Not right?" for adults.
 
 ## Words
 
@@ -358,7 +360,7 @@ Plain US English that a person on a sofa understands without help. Sentence case
 | And then, it goes away | "When the program starts": "Dismiss the reminder" or "Switch to the channel" |
 | Begin early, Start recording early, Run over, Stop recording late, Go on after the end; Not a minute | "Start early", "End late"; "None" |
 | Whoever is watching gives way | "Record even if someone is watching", with who and what stops |
-| a time of my own, record a show | "Schedule a recording", "Record a series" |
+| a time of my own, record a show | "Set a weekly schedule" (it repeats) or "Schedule a recording" (one date), "Record a series" |
 | My list | "Watchlist" for titles; a person's own channel lists are "channel lists", the provider's are "groups" |
 | TV (in the TV app's menu) | "Guide" |
 | key, held, pressed | "button", "long press", "short press"; on a computer "keyboard shortcut" |
@@ -376,7 +378,9 @@ These stay: Favorites, Watchlist, Sleep timer, and "Catch-up" for watching what 
 
 Where the server knows something only from its own listening or looking, it says how: "by the sound of it", "in the picture". Say what happened and what to do: "The provider isn't answering. Trying again in 5 seconds." Buttons say what they do. Name people and rooms: "Kitchen iPad", not "client 2". Inside a sentence a device of another app takes its article ("the living room TV", "the Samsung TV", "Mila's phone"), our devices go by their name, and the reader is "you", except on a device that always comes first: nobody knows who sits there, so it is called by its name too; the rules are `internal/text/device.go`, the finished sentences `internal/play/words_test.go`. Never: tuner, slot, stream error, invalid, oops, buffering (say "Catching up").
 
-Empty states teach one action: "Press the star on a channel to keep it here."
+Empty states teach one action: "Press the star on a channel to keep it here." A page says that there is nothing only of an answer the server has just given (not of one the device kept, nor of a list on its way), and gives a cause only when it knows one: a child's short list, one sport or one language filtered to nothing is not the provider having none.
+
+A button's words are never cut off: where there is no room for one line they take a second (`web/e2e/specs/narrow.spec.ts`).
 
 ## Accessibility
 

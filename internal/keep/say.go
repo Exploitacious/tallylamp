@@ -53,6 +53,10 @@ func (k *Keeper) tells(who model.Viewer, r Rec, out api.Recording, all []Rec, sl
 // promise is what will happen to it. warn: that is not simply what was asked for.
 func (k *Keeper) promise(who model.Viewer, r Rec, out api.Recording, s slot) (say string, warn bool) {
 	title := out.Card.Title
+	// While it runs, until when: the same moment the sheet names that asks another screen about the provider connection.
+	running := func() string {
+		return title + " is being recorded until " + play.Clock(s.to.In(k.o.Zone()), k.clock24(who)) + "."
+	}
 	switch r.State {
 	case Done:
 		return title + " is saved.", false
@@ -69,7 +73,7 @@ func (k *Keeper) promise(who model.Viewer, r Rec, out api.Recording, s slot) (sa
 	case s.later:
 		return title + " will be recorded. " + out.Plan, false
 	case r.State == Recording:
-		return title + " is being recorded.", false
+		return running(), false
 	case r.State == Waiting:
 		return title + " isn't being recorded yet. " + out.Note + ".", true
 	case time.Now().Before(s.from):
@@ -78,11 +82,11 @@ func (k *Keeper) promise(who model.Viewer, r Rec, out api.Recording, s slot) (sa
 	// It is due: the recorder asks for the provider connection in a moment. What it will meet there is known now.
 	use := k.d.Line.Status().Use
 	if use.Use != model.UseLive && use.Use != model.UseExternal || use.Channel == r.Channel {
-		return title + " is being recorded.", false
+		return running(), false
 	}
 	switch {
 	case r.Must && use.Use == model.UseLive && use.First() == nil:
-		return title + " is being recorded. It takes priority over what was streaming here.", true
+		return running() + " It takes priority over what was streaming here.", true
 	case k.archived(r, r.Stop):
 		return "Something else is streaming, so " + title + " will be saved from catch-up later.", false
 	}

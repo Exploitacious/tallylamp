@@ -41,6 +41,8 @@ export const mustSays =
 /**
  * The size of subtitles, in percent of the normal one: one stepper in Settings and in the player, with the steps of the TV app
  * (android settings/All.kt). A size set elsewhere, in between, is shown as it is and moves to a step only when it is pressed.
+ * Both pass these by name and do not spread them: one spread into a component, however late it loads, puts Svelte's helper
+ * for it into the first script, which has a size budget.
  */
 export const subtitleSizeStepper = {
   label: 'Subtitle size',

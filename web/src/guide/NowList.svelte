@@ -24,6 +24,7 @@
   } from '../lib/ui';
   import { router } from '../router';
   import DaySheet from './DaySheet.svelte';
+  import NoChannels from './NoChannels.svelte';
   import ScopeChips from './ScopeChips.svelte';
 
   /** The guide in a hand: a list of what is on and what comes next, and one control that moves the whole list in time. */
@@ -157,7 +158,7 @@
     else queueMicrotask(() => field?.focus());
   }
   onMount(() => source.warm());
-  const empty = $derived(source.ready && source.total === 0);
+  const empty = $derived(source.ready && source.total === 0 && source.confirmed);
 </script>
 
 <div class="top" data-fixed>
@@ -190,24 +191,8 @@
 </div>
 
 {#if empty}
-  {#if source.q}
-    <EmptyState title="No matching channels" say="Search covers everything your provider offers." icon="search">
-      <Button kind="primary" onclick={() => router.go(router.href('search', {}, { q: source.q }))}>
-        Search for “{source.q}”
-      </Button>
-    </EmptyState>
-  {:else}
-    <EmptyState
-      title={scope === 'fav' ? 'No favorite channels' : 'No channels here'}
-      say={scope === 'fav'
-        ? 'Long press a channel and choose Add to favorites.'
-        : 'This list has no channels right now.'}
-      icon={scope === 'fav' ? 'star' : 'tv'}
-    >
-      <Button kind="primary" onclick={() => onpick('mine')}>Go to My channels</Button>
-    </EmptyState>
-  {/if}
-{:else if source.problem && !source.ready}
+  <NoChannels {scope} q={source.q} star="Long press a channel and choose Add to favorites." {onpick} />
+{:else if source.problem && (!source.ready || (!source.confirmed && !source.total))}
   <EmptyState title="Couldn't load the guide" say={source.problem.message} icon="refresh">
     <Button kind="primary" onclick={() => source.retry()}>Try again</Button>
   </EmptyState>

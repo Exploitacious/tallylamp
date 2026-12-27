@@ -56,6 +56,8 @@ export class GuideSource {
   change = $state(0);
   /** The first answer is here. */
   ready = $state(false);
+  /** The server has said what is here now, not what the last visit left or a change has made old: only then is nothing nothing. */
+  confirmed = $state(false);
   problem = $state.raw<ApiError | undefined>(undefined);
   extent: Extent = $state.raw(extent(clock.now()));
 
@@ -148,7 +150,8 @@ export class GuideSource {
     const out = new Map<string, { rows: number; time: number; first: number }>();
     const tall = v.row1 - v.row0;
     const wide = v.t1 - v.t0;
-    const top = this.ready ? this.total : Infinity;
+    // An empty list that is only remembered is asked about again, or it would stay empty for good.
+    const top = !this.ready ? Infinity : this.confirmed ? this.total : Math.max(this.total, 1);
     const add = (r0: number, r1: number, t0: number, t1: number, first: number) => {
       const lastRow = Math.min(top, r1) - 1;
       for (let r = Math.floor(Math.max(0, r0) / ROWS); r <= Math.floor(lastRow / ROWS); r++)
@@ -225,6 +228,7 @@ export class GuideSource {
       if (stop.signal.aborted) return;
       this.problem = undefined;
       this.#take(w);
+      this.confirmed = true;
       if (!this.q && a.rows === 0 && w.from <= clock.now() && w.to > clock.now()) writeNow('guide:first', w);
     } catch (err) {
       if (aborted(err)) return;
@@ -303,6 +307,7 @@ export class GuideSource {
 
   /** What is here is old. It stays, and what is in sight is asked for again. */
   expire(): void {
+    this.confirmed = false;
     for (const k of this.#have) this.#old.add(k);
     for (const a of this.#asked.values()) a.stop.abort(); // asked before the change
     this.#asked.clear();

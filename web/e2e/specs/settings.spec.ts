@@ -1,32 +1,57 @@
 /**
  * The field that finds a setting: every hit opens its page, shows its control and puts the focus there. Every entry of the index is
- * pressed, in a house with nothing set up yet and in one with everything, by a grown-up and a child, on a desk, a phone and a TV.
- * Nothing here goes by the words on screen: a setting is typed by the name the index has, and its hit is known by its address.
+ * typed by a grown-up with nothing set up, by one with something of each and by a child, on a desk, a phone and a TV. A setting is
+ * typed by the name the index has, and its hit is known by its address; its row has to show that name.
  */
 import type { Locator, Page } from '@playwright/test';
 import { ENTRIES, type Entry } from '../../src/routes/settings/entries.ts';
 import type { App } from '../lib/app.ts';
+import { literal } from '../lib/catalog.ts';
 import { expect, test } from '../lib/test.ts';
+import { Watch } from '../lib/walk.ts';
 
 /** Tabs of the channels page: the whole tab is the place. */
 const TABS = ['many', 'groups', 'changed', 'bring'];
 
-/** Settings that are not on their page because of another setting are not offered either: here, with subtitles automatic. */
-const HIDDEN = ['subtitles-when'];
+/** Sections only a grown-up has (routes/settings/index.ts). */
+const HOUSEHOLD = [
+  'trakt',
+  'people',
+  'screens',
+  'channels',
+  'lineup',
+  'guides',
+  'connection',
+  'storage',
+  'online',
+  'programs',
+  'log',
+];
 
-/** Where a hit lands when the setting has no row of its own in a house with nothing set up. */
-const NOTHING_YET: Record<string, string> = {
-  // The house of a test has not set out to learn anything yet.
-  learned: 'curator',
-  'hidden-lists': 'groups-by',
-  'start-over': 'said',
-  reach: 'add',
+/**
+ * What a row says when it is not the words of its name. A row found by one name and showing another would be the wrong row, so
+ * each of these is said here, and every other row must show its own name.
+ */
+const SHOWS: Record<string, RegExp> = {
+  'trakt-account': /trakt/i,
+  opensubtitles: /opensubtitles/i,
+  'trakt-app': /trakt/i,
+  skip: /skip back[\s\S]*skip forward/i,
+  'still-screen': /inactivity timer on this device/i,
+  reach: /allowed content/i,
+  people: /add profile|, you/i,
+  'guides-list': /provider's guide|your channels|downloading/i,
+  padding: /start recording early[\s\S]*stop recording late/i,
+  version: /version/i,
+  disk: /free/i,
+  refresh: /refresh/i,
 };
 
-/** The hit of the search for one setting, on whatever page of Settings is open. */
+/** The hit of the search for one setting, once what it depends on is known. */
 async function hit(page: Page, e: Entry): Promise<Locator> {
   // The one field above the places.
   await page.locator('main input').first().fill(e.name);
+  await expect(page.locator('main ul[data-nav=list]').first()).not.toHaveAttribute('aria-busy', 'true');
   return page.locator(`main a[href$="/settings/${e.section}?at=${e.id}"]`);
 }
 
@@ -43,13 +68,55 @@ async function landed(page: Page, e: { id: string; section: string }, row?: stri
   return place;
 }
 
-/** Presses every hit from a page where the field is at hand, and says where each one must be. */
-async function walk(page: Page, entries: Entry[], standIns: Record<string, string>) {
-  for (const e of entries) {
+/** What a reader sees and hears of a row: its words, the names of its controls and the heading over its part of the page. */
+const said = (place: Locator) =>
+  place.evaluate((n) =>
+    [
+      n.closest('section')?.querySelector('h2')?.textContent ?? '',
+      (n as HTMLElement).innerText,
+      ...[...n.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')),
+    ].join(' '),
+  );
+
+/**
+ * Types every setting's name. One that is there is found, lands on its own row, and the row shows the name it was found by.
+ * One that is not is not found, and its page has no row for it either: the search and the page go by the same.
+ */
+async function walk(app: App, absent: Set<string>, phone: boolean, child: boolean) {
+  const { page } = app;
+  await open(app);
+  for (const e of ENTRIES.filter((x) => !absent.has(x.id))) {
     const link = await hit(page, e);
-    await link.press('Enter');
-    const row = standIns[e.id] ?? (TABS.includes(e.id) || e.id === 'reach' ? undefined : e.id);
-    await landed(page, e, row);
+    await expect(link, `${e.id} is not offered`).toHaveCount(1);
+    await (phone ? link.tap() : link.press('Enter'));
+    // A tab is a place of its own; what a child may see is chosen on the child.
+    const row = TABS.includes(e.id) || e.id === 'reach' ? undefined : e.id;
+    const place = await landed(page, e, row);
+    if (!TABS.includes(e.id))
+      await expect
+        .soft(async () => expect(await said(place), `${e.id} is not named`).toMatch(SHOWS[e.id] ?? literal(e.name)))
+        .toPass({ timeout: 2_000 });
+    if (phone) {
+      await page.goBack();
+      await expect(page).toHaveURL(/\/settings$/);
+    }
+  }
+  for (const e of ENTRIES.filter((x) => absent.has(x.id)))
+    await expect(await hit(page, e), `${e.id} is offered`).toHaveCount(0);
+  // And the pages themselves: none has a row that the search does not offer.
+  const watch = new Watch(page, page.viewportSize()!.width);
+  const sections = [...new Set(ENTRIES.map((e) => e.section))].filter((x) => !child || !HOUSEHOLD.includes(x));
+  for (const section of sections) {
+    await app.visit(`settings/${section}`);
+    const now = new Set(await learning(app, []));
+    // Channels has tabs, and what they hold.
+    await expect(page.locator('main [data-setting], main [role=tab]').first()).toBeVisible();
+    await watch.settle();
+    // Details are fetched in the server's own time: a house that had none at the start may have some by now.
+    for (const e of ENTRIES.filter(
+      (x) => x.section === section && absent.has(x.id) && (x.id !== 'learned' || now.has(x.id)),
+    ))
+      await expect(page.locator(`main [data-setting="${e.id}"]`), `${e.id} has a row`).toHaveCount(0);
   }
 }
 
@@ -58,96 +125,147 @@ async function open(app: App) {
   await expect(app.page.locator('main input').first()).toBeVisible();
 }
 
-test('every hit lands on its control, in a house with nothing set up yet', async ({ app }) => {
-  test.setTimeout(300_000);
-  await open(app);
-  for (const id of HIDDEN)
-    await expect(
+/** What has no row for whom, apart from the list of keys, which a screen that is only touched does not have. */
+const rows = {
+  /** A grown-up in a house with nothing set up yet. */
+  nothing: ['subtitles-when', 'hidden-lists', 'start-over', 'trakt-playing', 'trakt-watchlist', 'reach'],
+  /** A child with nothing watched, saved or said. */
+  child: [
+    ...ENTRIES.filter((e) => HOUSEHOLD.includes(e.section) || e.needs?.includes('adult')).map((e) => e.id),
+    'subtitles-when',
+    'hidden-lists',
+    'picker',
+    'without',
+    'start-over',
+  ],
+};
+
+/** Title details are fetched in the server's own time: whether their row is there is the server's answer. */
+async function learning(app: App, ids: string[]): Promise<string[]> {
+  const boot = await app.api<{ catalog: { details?: { of: number } } }>('GET', 'boot');
+  return boot.catalog.details?.of ? ids : [...ids, 'learned'];
+}
+
+type Size = 'desk' | 'phone' | 'tv';
+
+/** A screen of one size for somebody, with what a person would find there. */
+async function screen(other: (n: string, k?: string, p?: string) => Promise<App>, size: Size, who: string) {
+  const it = await other(`${who} ${size}`, size === 'phone' ? 'phone' : 'desktop', who);
+  if (size === 'tv') {
+    await it.page.setViewportSize({ width: 1920, height: 1080 });
+    await it.page.evaluate(() =>
+      localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', density: 'auto', tv: true })),
+    );
+    await open(it);
+    await expect(it.page.locator('html[data-tv]')).toHaveCount(1);
+  }
+  return it;
+}
+
+for (const size of ['desk', 'phone', 'tv'] as const) {
+  const keys = size === 'phone' ? ['keys'] : [];
+
+  test(`every setting offered on a ${size} has its row, for a grown-up with nothing set up`, async ({
+    otherScreen,
+  }) => {
+    test.setTimeout(600_000);
+    const it = await screen(otherScreen, size, 'Sam');
+    await walk(it, new Set(await learning(it, [...rows.nothing, ...keys])), size === 'phone', false);
+  });
+
+  test(`every setting offered on a ${size} has its row, for a child with nothing`, async ({ app, otherScreen }) => {
+    test.setTimeout(600_000);
+    await app.addPerson('June', 'kid', 'kids');
+    const it = await screen(otherScreen, size, 'June');
+    await walk(it, new Set(await learning(it, [...rows.child, ...keys])), size === 'phone', true);
+  });
+
+  test(`every setting offered on a ${size} has its row, for a grown-up with something of each`, async ({
+    app,
+    otherScreen,
+    panel,
+  }) => {
+    test.setTimeout(600_000);
+    // Signed in while nobody is asked for a PIN yet, which a household with a child does.
+    const it = await screen(otherScreen, size, 'Sam');
+    await app.addPerson('Theo', 'kid', 'kids');
+    const prefs = await app.api<object>('GET', 'prefs');
+    await app.api('PUT', 'prefs', { ...prefs, subtitles: 'es' });
+    const list = (await app.api<{ id: string; kind: string }[]>('GET', 'scopes')).find((s) => s.kind === 'group');
+    await app.api('PUT', `scopes/${encodeURIComponent(list!.id)}`, { hidden: true });
+    const film = (await app.api<{ cards: { key: string }[] }>('GET', 'browse/films?limit=1')).cards[0]!.key;
+    await app.api('PUT', `taste/${encodeURIComponent(film)}`, { verdict: 'more' });
+    // A Trakt account, connected with a code at the stand-in.
+    await app.api('PUT', 'services/trakt', { clientId: 'stand-in-app' });
+    const { code } = await app.api<{ code: { code: string } }>('POST', 'trakt/connect');
+    expect((await fetch(`${panel.url}/_fake/trakt/_approve?code=${code.code}`)).ok).toBe(true);
+    await expect.poll(async () => (await app.api<{ connected?: boolean }>('GET', 'trakt')).connected).toBe(true);
+
+    await walk(it, new Set(await learning(it, keys)), size === 'phone', false);
+    // What a child may see is chosen on the child.
+    await open(it);
+    await (
       await hit(
-        app.page,
-        ENTRIES.find((e) => e.id === id)!,
-      ),
-      id,
-    ).toHaveCount(0);
-  await walk(
-    app.page,
-    ENTRIES.filter((e) => !HIDDEN.includes(e.id)),
-    NOTHING_YET,
-  );
+        it.page,
+        ENTRIES.find((e) => e.id === 'reach')!,
+      )
+    ).press('Enter');
+    await expect(it.page.locator('main [data-found="reach"]')).toContainText('Theo');
+  });
+}
+
+test('a list of sections on a phone promises only what is on its pages', async ({ app, otherScreen }) => {
+  // Signed in while nobody is asked for a PIN yet.
+  const sam = await otherScreen('Phone', 'phone');
+  await app.addPerson('June', 'kid', 'kids');
+  const june = await otherScreen("June's phone", 'phone', 'June');
+  await open(june);
+  const list = june.page.getByRole('navigation', { name: 'Settings' });
+  await expect(list.getByText('Device name, TV mode and visual effects')).toBeVisible();
+  await expect(list.getByText('Viewing history and local cache', { exact: true })).toBeVisible();
+  await expect(list.getByText('Version, catalog and licenses')).toBeVisible();
+  await expect(list).not.toContainText(/backup|PIN|privacy|shortcut|hidden genres/i);
+
+  await open(sam);
+  const own = sam.page.getByRole('navigation', { name: 'Settings' });
+  await expect(own.getByText('Name, privacy, PINs, TV mode and performance')).toBeVisible();
+  await expect(own.getByText('Backups, viewing history and local cache')).toBeVisible();
+  await expect(own.getByText('Version, catalog and licenses')).toBeVisible();
 });
 
-test('every hit lands on its own row once there is something to show in it', async ({ app }) => {
-  test.setTimeout(300_000);
-  await app.addPerson('Theo', 'kid', 'kids');
-  const prefs = await app.api<object>('GET', 'prefs');
-  await app.api('PUT', 'prefs', { ...prefs, subtitles: 'es' });
-  const list = (await app.api<{ id: string; kind: string }[]>('GET', 'scopes')).find((s) => s.kind === 'group');
-  await app.api('PUT', `scopes/${encodeURIComponent(list!.id)}`, { hidden: true });
-  const film = (await app.api<{ cards: { key: string }[] }>('GET', 'browse/films?limit=1')).cards[0]!.key;
-  await app.api('PUT', `taste/${encodeURIComponent(film)}`, { verdict: 'more' });
-
+test('the tabs of Channels and the list they work on are in the address, so a reload keeps them', async ({ app }) => {
+  const { page } = app;
   await open(app);
-  await walk(app.page, ENTRIES, { learned: NOTHING_YET.learned! });
-  // What a kid may see is chosen on the kid.
   await (
     await hit(
-      app.page,
-      ENTRIES.find((e) => e.id === 'reach')!,
+      page,
+      ENTRIES.find((e) => e.id === 'groups')!,
     )
   ).press('Enter');
-  await expect(app.page.locator('main [data-found="reach"]')).toContainText('Theo');
+  const tabs = page.locator('main [role=tab]');
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await tabs.nth(3).click();
+  await page.reload();
+  await expect(tabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+  await tabs.nth(0).click();
+  await page.getByRole('button', { name: /^List/ }).click();
+  await page.getByRole('menuitemradio', { name: /^News/ }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^List News/ })).toBeVisible();
 });
 
-test('a child is offered hits that land, and only those', async ({ app, otherScreen }) => {
-  test.setTimeout(300_000);
-  await app.addPerson('Theo', 'kid', 'kids');
-  const theo = await otherScreen("Theo's desk", 'desktop', 'Theo');
-  await open(theo);
-  let offered = 0;
-  for (const e of ENTRIES) {
-    const link = await hit(theo.page, e);
-    if (!(await link.count())) continue;
-    offered++;
-    await link.press('Enter');
-    await landed(theo.page, e);
-  }
-  // Their look, their screen and their data: none of the house.
-  expect(offered).toBeGreaterThan(20);
-  expect(offered).toBeLessThan(ENTRIES.length / 2);
-});
-
-test('every hit lands on a TV, from where the arrows go on', async ({ app }) => {
-  test.setTimeout(300_000);
+test('Automatic says what it is doing only while nothing else is chosen', async ({ app }) => {
   const { page } = app;
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.evaluate(() =>
-    localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', density: 'auto', tv: true })),
-  );
-  await open(app);
-  await expect(page.locator('html[data-tv]')).toHaveCount(1);
-  for (const e of ENTRIES.filter((x) => !HIDDEN.includes(x.id))) {
-    await (await hit(page, e)).press('Enter');
-    await landed(page, e, NOTHING_YET[e.id] ?? (TABS.includes(e.id) ? undefined : e.id));
-  }
-});
-
-test('every hit lands on a phone, and Back returns to the field', async ({ otherScreen }) => {
-  test.setTimeout(300_000);
-  const phone = await otherScreen('Phone', 'phone');
-  const { page } = phone;
-  await open(phone);
-  for (const e of ENTRIES.filter((x) => !HIDDEN.includes(x.id))) {
-    const link = await hit(page, e);
-    // A screen that is only touched has no keys to list.
-    if (e.keyboard) {
-      await expect(link).toHaveCount(0);
-      continue;
-    }
-    await link.tap();
-    await landed(page, e);
-    await page.goBack();
-    await expect(page).toHaveURL(/\/settings$/);
-  }
+  await app.visit('settings/screen');
+  const row = page.locator('[data-setting="lean"]').getByRole('button');
+  const automatic = page.getByRole('menuitemradio', { name: /^Automatic/ });
+  await row.click();
+  await expect(automatic).toContainText('Adjusts visual effects to suit this device. Now full.');
+  await page.getByRole('menuitemradio', { name: /^Reduced/ }).click();
+  await row.click();
+  // Reduced was chosen by hand: it says nothing of the device.
+  await expect(automatic).toContainText('Adjusts visual effects to suit this device.');
+  await expect(automatic).not.toContainText(/slow|Now/);
 });
 
 test('a hit lands also while its page is open already, and from its address', async ({ app }) => {

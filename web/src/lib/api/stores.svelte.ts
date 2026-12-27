@@ -4,6 +4,7 @@ import { look } from '../look.svelte';
 import { api, ApiError } from './client';
 import { clearCache, invalidate, resync } from './cache.svelte';
 import { events } from './events.svelte';
+import { onTheWay } from './leftover';
 import { forgetAll, forgetOthers, persistFor, readNow, writeNow } from './persist';
 import { data } from './resources';
 import type * as T from './types';
@@ -218,8 +219,16 @@ class Session {
     const { home, ...rest } = boot;
     this.boot = rest;
     if (boot.prefs) {
-      this.prefs = this.chosen(boot.profile?.id, boot.prefs);
+      // What the page before this one had on the way counts over the answer, and is saved again once there is a server.
+      const left = onTheWay(boot.profile?.id ?? '');
+      const server = boot.prefs;
+      this.prefs = this.chosen(boot.profile?.id, { ...server, ...left });
       look.follow(this.prefs);
+      if (left && live)
+        void import('./acts').then(
+          (acts) => acts.setPrefs(left, server),
+          (err: unknown) => console.warn('a choice on its way could not be saved again', err),
+        );
     }
     if (!live) return;
     if (home) data.home().put(home); // before the line: they belong together

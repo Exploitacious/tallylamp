@@ -53,7 +53,7 @@
   }
 </script>
 
-<Item id="log">
+<Item id="log" title="Streaming activity">
   <p class="t-body ink-2">
     Tallylamp plays one stream from your provider at a time. These are the last 30 days: who watched, what played and
     why it ended. Only adults see this, and a child's entries don't say which child.

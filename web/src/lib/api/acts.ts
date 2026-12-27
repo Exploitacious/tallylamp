@@ -2,6 +2,7 @@ import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
 import { later } from './later';
+import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
 import type * as T from './types';
@@ -150,13 +151,17 @@ const nextPress = () => (lastPress = Math.max(Date.now(), lastPress + 1));
 const PAGES = /lang|follow|without|home|pict|sound|subtitles\b|When/i;
 const GUIDE = /favsFirst|groups|watchedFrom/;
 
-/** Changes preferences: at once here, then on the server. False when the server did not take it, which has then been said. */
-export function setPrefs(change: Partial<T.Prefs>): Promise<boolean> {
+/**
+ * Changes preferences: at once here, then on the server. False when the server did not take it, which has then been said.
+ * `server`: what the server has, where the screen already shows something else (a choice carried over a reload), so that a
+ * refusal goes back to that and not to what is on screen.
+ */
+export function setPrefs(change: Partial<T.Prefs>, server?: T.Prefs): Promise<boolean> {
   const who = session.profile?.id ?? '';
   const waiting = queues.get(who);
   const q = waiting ?? { unsent: {}, sent: {}, had: {}, press: 0, done: Promise.resolve(true) };
   for (const k of Object.keys(change) as (keyof T.Prefs)[])
-    if (!(k in q.had)) Object.assign(q.had, { [k]: session.prefs[k] });
+    if (!(k in q.had)) Object.assign(q.had, { [k]: (server ?? session.prefs)[k] });
   Object.assign(q.unsent, change);
   q.press = nextPress();
   show({ ...session.prefs, ...change });
@@ -221,6 +226,7 @@ async function drain(who: string, q: Queue): Promise<boolean> {
     }
   }
   queues.delete(who);
+  arrived();
   return all;
 }
 
@@ -243,6 +249,12 @@ function watchLeaving(): void {
   session.chosen = chosen;
   if (watching) return;
   watching = true;
+  // What waits and what is on its way, for the page that opens next: a reload asks before either has landed.
+  addEventListener('pagehide', () => {
+    const who = session.profile?.id ?? '';
+    const q = queues.get(who);
+    if (q) leave(who, { ...q.sent, ...q.unsent });
+  });
   addEventListener('pagehide', leaving);
 }
 

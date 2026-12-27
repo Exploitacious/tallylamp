@@ -1,12 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { marks, notices, session, type Card } from '../../lib/api';
+  import { notices, session, type Card } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
   import { recover } from '../../lib/focus';
   import { listWords } from '../../lib/format/langs';
   import Picker from '../../lib/taste/Picker.svelte';
   import { setTaste, startOver, tasteData } from '../../lib/taste/say';
   import { Button, Chips, EmptyState, RowCard, Skeleton } from '../../lib/ui';
+  import { rated, shows } from './facts.svelte';
   import Item from './Item.svelte';
   import { landing } from './landing';
 
@@ -16,11 +17,9 @@
   const without = $derived(session.prefs.without ?? []);
   const flip = (id: string) =>
     setPrefs({ without: without.includes(id) ? without.filter((g) => g !== id) : [...without, id] });
-  const said = (list: Card[] | undefined, is: string) =>
-    (list ?? []).filter((c) => marks.taste({ key: c.key, taste: c.taste ?? is }) === is);
   const lists = $derived([
-    { id: 'more', title: 'More like this', cards: said(t?.more, 'more') },
-    { id: 'less', title: 'Not for me', cards: said(t?.less, 'less') },
+    { id: 'more', title: 'More like this', cards: rated(t?.more ?? [], 'more') },
+    { id: 'less', title: 'Not for me', cards: rated(t?.less ?? [], 'less') },
   ]);
 
   let picking = $state(false);
@@ -45,30 +44,32 @@
 {#if t}
   <section>
     <h2 class="t-head">Personalize Home</h2>
-    <Item
-      id="picker"
-      title="Choose titles you like"
-      note="Your choices and what you watch decide which movies and shows Home recommends."
-    >
-      <div>
-        <Button
-          icon="thumb"
-          aria-haspopup="dialog"
-          onclick={() => {
-            picked = true;
-            picking = true;
-          }}
-        >
-          Choose titles
-        </Button>
-      </div>
-    </Item>
-    <Item id="watched-genres" title="Genres you watch" read also={t.allGenres.length ? '' : 'without'}>
+    {#if shows('picker')}
+      <Item
+        id="picker"
+        title="Choose titles you like"
+        note="Your choices and what you watch decide which movies and shows Home recommends."
+      >
+        <div>
+          <Button
+            icon="thumb"
+            aria-haspopup="dialog"
+            onclick={() => {
+              picked = true;
+              picking = true;
+            }}
+          >
+            Choose titles
+          </Button>
+        </div>
+      </Item>
+    {/if}
+    <Item id="watched-genres" title="Genres you watch" read>
       <p class="t-body ink-2">
         {t.genres.length ? `${listWords(t.genres.map((g) => g.name))}.` : 'No viewing history yet.'}
       </p>
     </Item>
-    {#if t.allGenres.length}
+    {#if shows('without')}
       <Item
         id="without"
         title="Hide genres from recommendations"
@@ -88,7 +89,7 @@
       </Item>
     {/if}
   </section>
-  <section data-setting="said" {@attach landing(lists.every((l) => !l.cards.length) ? 'said start-over' : 'said')}>
+  <section data-setting="said" {@attach landing('said')}>
     <h2 class="t-head">Your feedback</h2>
     {#each lists as l (l.id)}
       {#if l.cards.length}
@@ -109,7 +110,7 @@
         </Item>
       {/if}
     {/each}
-    {#if lists.every((l) => !l.cards.length)}
+    {#if !shows('start-over')}
       <Item id="said-none" read>
         <p class="t-body ink-2">
           No ratings yet. Choose More like this or Not for me in the menu of a movie or show, or on its page.

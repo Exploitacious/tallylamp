@@ -46,7 +46,7 @@
 {#snippet inside()}
   {#if icon}<Icon name={icon} {n} size={size === 's' ? 1.125 : 1.25} />{/if}
   <span class="words">
-    <span class="cut">{@render children()}</span>
+    <span class="says">{@render children()}</span>
     {#if note}<span class="note t-small">{note}</span>{/if}
   </span>
 {/snippet}
@@ -83,10 +83,10 @@
     gap: var(--s8);
     max-width: 100%;
     min-height: var(--control);
-    padding: 0 var(--s16);
+    padding: var(--s4) var(--s16);
     border-radius: var(--round);
     font-weight: var(--t-button-wt);
-    white-space: nowrap;
+    text-align: center;
     user-select: none;
     transition: transform var(--quick) var(--ease);
   }
@@ -115,11 +115,17 @@
     display: grid;
     min-width: 0;
   }
+  /* What a button does is never cut off: where there is no room for one line it takes a second. */
+  .says {
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
   /* One choice of several under each other: they line up on the left. */
   .wide {
     display: flex;
     justify-content: flex-start;
     width: 100%;
+    text-align: left;
   }
   .note {
     opacity: 0.74;
@@ -128,7 +134,7 @@
   .button.note {
     opacity: 1;
     padding-block: 0.5rem;
-    white-space: normal;
+    text-align: left;
   }
 
   .primary {

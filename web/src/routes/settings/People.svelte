@@ -18,9 +18,7 @@
   const about = (p: Profile) =>
     [
       p.kind === 'kid'
-        ? p.sees === 'family'
-          ? 'Child, all except adult content'
-          : 'Child, children and family titles'
+        ? `Child. Allowed content: ${p.sees === 'family' ? 'all except adult content' : 'children and family titles'}`
         : 'Adult',
       p.hasPin ? 'PIN set' : '',
     ]
@@ -45,7 +43,7 @@
       {/each}
     </ul>
   </Item>
-  <Item id="add" also={kid ? '' : 'reach'}>
+  <Item id="add">
     <Button icon="plus" onclick={() => edit(undefined)}>Add profile</Button>
   </Item>
 </section>

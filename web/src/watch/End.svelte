@@ -24,7 +24,7 @@
 {#if shown}
   <section bind:this={box} class={['end', { small: stage.stacked }]} aria-label="The end">
     {#if !stage.stacked}<p class="t-title">{card?.title}</p>{/if}
-    <div class="do" data-nav="row">
+    <div class="do" data-nav="row" data-over-picture>
       <Button kind={upNext.shown ? 'over' : 'primary'} icon="restart" data-autofocus onclick={() => player.resume()}>
         Replay
       </Button>

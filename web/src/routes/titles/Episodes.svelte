@@ -166,16 +166,22 @@
 {/if}
 
 <style>
+  /* The action stands beside the count where both have room, and on a line of its own where not. */
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--s16);
+    gap: var(--s4) var(--s16);
     min-height: var(--control);
     margin: var(--s12) 0 var(--s8);
   }
+  .head > p {
+    flex: 1 1 14rem;
+  }
   .head > :global(.button) {
-    margin-right: calc(-1 * var(--s12));
+    flex: none;
+    margin-inline: calc(-1 * var(--s12));
   }
   ul {
     display: grid;

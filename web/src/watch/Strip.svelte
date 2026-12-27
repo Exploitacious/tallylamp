@@ -83,6 +83,7 @@
   class={['strip', { inline }]}
   aria-label="Channels"
   data-layer={inline ? undefined : ''}
+  data-over-picture
   onkeydown={(e) => {
     // Typing goes to the filter from anywhere in the list.
     if (inline || look.tv || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z0-9]$/i.test(e.key)) return;

@@ -6,8 +6,7 @@
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
-  import { Button, IconButton, Wide, rem } from '../lib/ui';
-  import { stage } from './stage.svelte';
+  import { Button, IconButton, Wide } from '../lib/ui';
   import { upNext } from './upnext.svelte';
 
   interface Props {
@@ -42,7 +41,7 @@
     bind:this={box}
     class={['next', { raised }]}
     aria-label={program ? 'Up next' : 'Next episode'}
-    {@attach stage.under.covers('next', (el) => el.offsetHeight + (raised ? 8 : 2) * rem())}
+    data-over-picture
   >
     <button type="button" class="still" tabindex="-1" aria-hidden="true" onclick={() => upNext.now()}>
       <Wide card={{ ...next, progress: undefined }} width={176} eager />
@@ -103,10 +102,12 @@
   .two {
     color: var(--over-ink-2);
   }
+  /* The count goes below where it would take room from the button's words. */
   .do {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s12);
+    gap: var(--s4) var(--s12);
     margin-top: var(--s8);
   }
   .note {
@@ -116,6 +117,7 @@
   }
   .play {
     position: relative;
+    flex: none;
   }
   /* The ten seconds, along the foot of the button they end in. */
   .time {
@@ -153,7 +155,13 @@
       gap: var(--s12);
     }
     .still {
-      width: 8rem;
+      width: 6rem;
+    }
+  }
+  /* On the narrowest phones the picture makes room: the words say which episode it is, and the button keeps its line. */
+  @media (max-width: 360px) {
+    .still {
+      display: none;
     }
   }
   @keyframes in {

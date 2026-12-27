@@ -25,7 +25,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST, PUT, DELETE `/api/profiles[/{id}]` S | Profile plus optional pin | Profile |
 | POST `/api/unlock` | Unlock | Locks; 403 `wrong_pin`, 429 `pin_locked`, counted like the tries at a profile; 409 `no_pin` when no grown-up has one |
 | DELETE `/api/unlock` | what | Locks; what a PIN had opened here is closed again, with `what=settings` the settings alone |
-| GET, PUT `/api/prefs` P | Prefs | Prefs |
+| GET, PUT `/api/prefs` P | Prefs: on PUT any part of it, laid over what is kept; `press` if you like, a number that only grows on a device | Prefs; a field that a later `press` of the same screen set within the last minute is left as that one set it, whichever of the two arrived first |
 | GET `/api/stream` | | server-sent events |
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
@@ -367,7 +367,7 @@ Undo, in detail. A mark on a show clears the marks and places of every episode u
 - Send a press that asks for an id once, without retrying it by itself: sent twice, the second one's "what was there before" is the first one's doing.
 - What an app offers to undo it offers after the answer, never before: a refused press has changed nothing.
 
-What a recording will do. `POST /api/recordings`, `PUT /api/recordings/{id}` and `POST /api/series/{id}/record` answer with `say`, a sentence or three of what will really happen, as the recorder decides it: it will be recorded; something
+What a recording will do. `POST /api/recordings`, `PUT /api/recordings/{id}` and `POST /api/series/{id}/record` answer with `say`, a sentence or three of what will really happen, as the recorder decides it: it will be recorded, or is being recorded until a time; something
 else has that hour and which one has priority; it is saved from catch-up later; something is streaming now, so it isn't being recorded yet. An app shows it as it is, in place of a sentence of its own. `warn` is set when it is not simply
 what was asked for. `had` says that it was there before this press, so there is nothing to undo. `POST` and `PUT /api/series` answer with the rule in `say`, `wait` when nothing is on the schedule, and `warn` when something of it has no room.
 

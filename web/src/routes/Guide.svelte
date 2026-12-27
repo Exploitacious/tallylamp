@@ -17,6 +17,7 @@
   import { router } from '../router';
   import Grid, { type Place, type Pointed } from '../guide/Grid.svelte';
   import ListSheet from '../guide/ListSheet.svelte';
+  import NoChannels from '../guide/NoChannels.svelte';
   import NowList from '../guide/NowList.svelte';
   import ProgramSheet from '../guide/ProgramSheet.svelte';
   import Rail from '../guide/Rail.svelte';
@@ -267,7 +268,7 @@
     document.documentElement.style.setProperty('--foot', foot);
     return () => document.documentElement.style.removeProperty('--foot');
   });
-  const empty = $derived(source.ready && source.total === 0);
+  const empty = $derived(source.ready && source.total === 0 && source.confirmed);
   const corner = $derived(source.total ? many(source.total, 'channel') : '');
 </script>
 
@@ -323,28 +324,9 @@
       />
       {#if empty}
         <div class="over">
-          {#if source.q}
-            <EmptyState title="No matching channels" say="Search covers everything your provider offers." icon="search">
-              <Button kind="primary" onclick={() => router.go(router.href('search', {}, { q: source.q }))}>
-                Search for “{source.q}”
-              </Button>
-              <Button onclick={() => (filter = '')}>Clear filter</Button>
-            </EmptyState>
-          {:else if scope === 'fav'}
-            <EmptyState title="No favorite channels" say="{starHint()}." icon="star">
-              <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
-            </EmptyState>
-          {:else if scope.startsWith('list:')}
-            <EmptyState title="This list is empty" say="Open a channel's menu and choose Add to list." icon="plus">
-              <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
-            </EmptyState>
-          {:else}
-            <EmptyState title="No channels here" say="Your provider has no channels of this kind right now." icon="tv">
-              <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
-            </EmptyState>
-          {/if}
+          <NoChannels {scope} q={source.q} star="{starHint()}." onpick={pick} onclear={() => (filter = '')} />
         </div>
-      {:else if source.problem && !source.ready}
+      {:else if source.problem && (!source.ready || (!source.confirmed && !source.total))}
         <div class="over">
           <EmptyState title="Couldn't load the guide" say={source.problem.message} icon="refresh">
             <Button kind="primary" onclick={() => source.retry()}>Try again</Button>
