@@ -62,7 +62,7 @@ class OutsideOnTvTest {
 
     @Test
     fun aMovieGoesThereWithItsPlaceWhenSomebodyWantsThatAlways() {
-        val film = (runBlocking { Evening.phone.browse("films", mapOf("sort" to "title")) } as Good).value.cards.first { "4K" !in it.badges && it.progress == null } // one that nobody has begun
+        val film = (runBlocking { Evening.phone.browse("films", mapOf("sort" to "title")) } as Good).value.cards.first { "4K" !in it.badges && it.progress == null && !it.seen } // one that nobody has begun
         Hands.onMain {
             val mine = tv.outside.apps.first { it.name == "Other player" }
             tv.settings.choose(All.Picture.elsewhereApp, mine.pack)

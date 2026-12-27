@@ -118,7 +118,7 @@ private fun LivePill(s: TunerState, focus: Boolean, can: Boolean) {
     val past = (s.place.live?.ends ?: 0L) > 0
     val say = if (!can) "Live" else if (past) "Back to live" else "${Say.place(s.place.behind)} behind"
     Box(
-        Modifier.has(focus, if (can) "Back to live, $say" else "Live").ring(focus, ROUND / 2).size(PILL, ROUND).background(if (focus) tones.glass3 else if (can) tones.glass2 else Color.Transparent, CircleShape), Alignment.Center,
+        Modifier.has(focus, "Live").ring(focus, ROUND / 2).size(PILL, ROUND).background(if (focus) tones.glass3 else if (can) tones.glass2 else Color.Transparent, CircleShape), Alignment.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8), verticalAlignment = Alignment.CenterVertically) {
             if (!can) Box(Modifier.size(7.dp).background(tones.lamp, CircleShape))

@@ -209,7 +209,7 @@ class SteadyTest {
         Hands.until("ten seconds back") { state.phase == Phase.PLAYING && state.place.at < from - 5 && !tv.player.state.value.seeking }
         println("back in ${(System.nanoTime() - at) / 1_000_000} ms")
         Evening.panel("config?movieFirstByteMs=3000&movieRate=400000")
-        Hands.hold(KEYCODE_MEDIA_FAST_FORWARD, ms = 1500)
+        Hands.hold(KEYCODE_MEDIA_FAST_FORWARD, ms = 1000)
         Hands.shot("st-30-on-the-way")
         assertEquals("the line of time is there", BarRow.TIME, desk.over.row)
         Evening.plays("and there it plays", film.key)

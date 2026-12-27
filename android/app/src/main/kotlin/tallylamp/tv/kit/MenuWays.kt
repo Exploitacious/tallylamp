@@ -36,7 +36,8 @@ internal class MenuWays {
 internal val LocalMenuWays = staticCompositionLocalOf<MenuWays?> { null }
 
 /**
- * A menu can be long, and a thumb goes one line at a time: Up from its first line leads to the last, and Down from that to the first, as in every list of this app, and Left and Right go from part to part. Only where the keys have
+ * A menu can be long, and a thumb goes one line at a time: Up from its first line leads to the last, and Down from that to the first, as in every list of this app, and Left and Right go from part to part. In a short one, which is all in sight,
+ * a press too many does nothing: whoever goes up to its beginning does not count. Only where the keys have
  * nothing else to do: a dial, a field and what stands beside each other keep theirs.
  */
 internal fun Modifier.goesAround(ways: MenuWays): Modifier = composed {
@@ -54,9 +55,12 @@ internal fun Modifier.goesAround(ways: MenuWays): Modifier = composed {
         if (focus.moveFocus(way)) return@onKeyEvent true
         when (way) {
             // Not with a key that is held: it stops at the end, and nobody runs round and round.
-            FocusDirection.Up, FocusDirection.Down -> if (e.nativeKeyEvent.repeatCount == 0) memory.placed().let { all -> (if (way == FocusDirection.Up) all.lastOrNull() else all.firstOrNull())?.let { memory.go(it.first) } }
+            FocusDirection.Up, FocusDirection.Down -> if (e.nativeKeyEvent.repeatCount == 0) memory.placed().takeIf { it.size > SHORT }?.let { all -> memory.go((if (way == FocusDirection.Up) all.last() else all.first()).first) }
             else -> if (e.nativeKeyEvent.repeatCount == 0) ways.toPart(memory, ahead = way == FocusDirection.Right)
         }
         true
     }
 }
+
+/** Lines that a sheet shows at once. */
+private const val SHORT = 9
