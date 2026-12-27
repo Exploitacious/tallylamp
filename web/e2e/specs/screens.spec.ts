@@ -55,9 +55,8 @@ test('a screen is renamed and signed out; Keep it and a failing server leave it 
   await form.getByRole('button').first().click();
   await expect(app.says(FAILED)).toBeVisible();
   expect(await screens(app)).toEqual(['Desk', 'Sofa']);
+  await expect(name, 'the form stays, with what was typed').toHaveValue('Den');
   await broken.mend();
-  await more(app, 'Sofa', words.screens.rename);
-  await name.fill('Den');
   await form.getByRole('button').first().click();
   await expect.poll(() => screens(app)).toEqual(['Den', 'Desk']);
   await app.page.reload();
