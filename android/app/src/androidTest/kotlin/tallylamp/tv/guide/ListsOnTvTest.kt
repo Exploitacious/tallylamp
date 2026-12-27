@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.tv.frame.GUIDE_NAME
 import tallylamp.core.guide.GuideFile
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
@@ -149,7 +150,7 @@ class ListsOnTvTest {
         Hands.picture("list-05-menu")
         press(KEYCODE_BACK)
         press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
-        Hands.focusOn("TV")
+        Hands.focusOn(GUIDE_NAME)
         Hands.picture("list-06-app-menu")
         press(KEYCODE_BACK, KEYCODE_BACK)
         gone()

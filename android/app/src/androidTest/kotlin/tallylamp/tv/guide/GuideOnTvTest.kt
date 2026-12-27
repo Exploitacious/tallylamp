@@ -1,6 +1,7 @@
 package tallylamp.tv.guide
 
 import android.graphics.Bitmap
+import tallylamp.tv.frame.GUIDE_NAME
 import tallylamp.core.browse.Menus
 import android.view.KeyEvent.*
 import kotlin.time.Duration.Companion.seconds
@@ -165,7 +166,7 @@ class GuideOnTvTest {
         Hands.picture("guide-06-news")
         // On to the menu of the app, and back.
         press(KEYCODE_DPAD_LEFT)
-        Hands.focusOn("TV")
+        Hands.focusOn(GUIDE_NAME)
         Hands.picture("guide-07-menu")
         press(KEYCODE_DPAD_RIGHT)
         until("back in the groups") { desk.on == On.GROUPS }
@@ -179,7 +180,7 @@ class GuideOnTvTest {
         assertEquals("and nobody left the page", Page.Guide, tv.pages.top)
         // In the menu another page is one press away.
         press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
-        Hands.focusOn("TV")
+        Hands.focusOn(GUIDE_NAME)
         press(KEYCODE_DPAD_UP, KEYCODE_DPAD_CENTER)
         e.at(Page.Home)
         press(KEYCODE_BACK)
