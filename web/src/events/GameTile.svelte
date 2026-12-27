@@ -1,7 +1,7 @@
 <script lang="ts">
   import { session, type EventCard } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
-  import { clockTime, span, when } from '../lib/format/time';
+  import { clockTime, when } from '../lib/format/time';
   import { isLive, isOver, leagueOf, slotOf, type Game } from '../lib/guide/board';
   import { games } from '../lib/guide/games.svelte';
   import { contextMenu, Icon, type MenuItems } from '../lib/ui';
@@ -27,13 +27,15 @@
   const told = $derived(games.reminded(e));
   const records = $derived(games.records(e));
   const follow = $derived(games.follows(e));
+  /** A time of day does not break before its AM or PM. */
+  const together = (t: string) => t.replace(' ', '\u00a0');
   const state = $derived(
     live
       ? now - e.begins < 120
         ? 'Just started'
-        : `${span(now - e.begins)} in`
+        : `Started ${together(clockTime(e.begins, h24))}` // the hour: "1 hour 13 minutes ago" would cut the names
       : over
-        ? 'Over'
+        ? 'Ended'
         : !e.begins || (league && at === undefined)
           ? ''
           : at !== undefined && slotOf(e.begins) === at && e.begins === at
@@ -43,7 +45,7 @@
               : clockTime(e.begins, h24),
   );
   const small = $derived(
-    [league ? leagueOf(e) : '', game.parts ? `${game.parts.length} at once` : (e.note ?? '')]
+    [league ? leagueOf(e) : '', game.parts ? `${game.parts.length} events at once` : (e.note ?? '')]
       .filter(Boolean)
       .join(', '),
   );
@@ -105,10 +107,11 @@
   .game:focus-visible {
     transform: scale(var(--lift));
   }
+  /* The names keep their room: in a narrow column it is what stands beside them that takes two lines. */
   .who {
     display: grid;
     align-content: center;
-    flex: 1;
+    flex: 1 0 7.5rem;
     gap: 0.125rem;
     min-width: 0;
   }
@@ -120,7 +123,7 @@
     flex-direction: column;
     align-items: flex-end;
     justify-content: space-between;
-    flex: none;
+    flex: 0 1 auto;
     max-width: 55%;
     color: var(--ink-2);
   }
@@ -128,10 +131,11 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    white-space: nowrap;
+    text-align: right;
   }
   .lamp,
   .rec {
+    flex: none;
     width: 0.5625rem;
     height: 0.5625rem;
     border-radius: 50%;

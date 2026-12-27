@@ -23,8 +23,8 @@
 
   const ways = $derived([
     { value: 'all', label: 'Everything', count: total, href: router.href(what.all) },
-    { value: 'unseen', label: 'Not watched', href: link({ unseen: true }) },
-    { value: 'house', label: 'In the house', icon: 'inHouse' as const, href: link({ house: true }) },
+    { value: 'unseen', label: 'Unwatched', href: link({ unseen: true }) },
+    { value: 'house', label: 'Saved on server', icon: 'inHouse' as const, href: link({ house: true }) },
     ...(shelf === 'films' ? [{ value: 'uhd', label: '4K', href: link({ uhd: true }) }] : []),
     ...(first.data?.genres ?? [])
       .slice(0, 12)
@@ -34,7 +34,7 @@
 
 <BrowseSwitch {shelf} />
 <div class="ways">
-  {#if first.data}<Chips label="Ways in" chips={ways} value={undefined} />
+  {#if first.data}<Chips label="Browse by" chips={ways} value={undefined} />
   {:else if !first.error}<Skeleton kind="cell" w="22rem" h="2.125rem" />{/if}
 </div>
 
@@ -55,14 +55,14 @@
   <EmptyState
     title="No {what.name.toLowerCase()} yet"
     say={session.boot?.catalog.state === 'loading'
-      ? 'The lists are still coming in. They show up here as they arrive.'
-      : 'Nothing in your languages came with the lists. Any language may have more.'}
+      ? 'Movies and shows are still loading. They appear here as they arrive.'
+      : 'Your provider has none in your languages. Other languages may have more.'}
     icon={shelf === 'films' ? 'movies' : 'shows'}
   >
-    <Button kind="primary" href={link({ lang: 'any' })}>Look in every language</Button>
+    <Button kind="primary" href={link({ lang: 'any' })}>Show all languages</Button>
   </EmptyState>
 {:else if shelves.error}
-  <EmptyState title="{what.name} didn't load" say={shelves.error.message} icon="refresh">
+  <EmptyState title="Couldn't load {what.name.toLowerCase()}" say={shelves.error.message} icon="refresh">
     <Button kind="primary" onclick={() => (void shelves.refresh(), void first.refresh())}>Try again</Button>
   </EmptyState>
 {:else}

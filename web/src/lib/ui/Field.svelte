@@ -43,7 +43,7 @@
       bind:this={el}
       bind:value
       id={uid}
-      class="t-body"
+      class="t-value"
       type="text"
       autocomplete="off"
       autocapitalize="off"
@@ -73,6 +73,7 @@
 <style>
   .field {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.375rem;
   }
   .box {
@@ -137,10 +138,10 @@
     margin-right: 0.5em;
     background: var(--warn);
   }
-  /* A phone zooms the page into anything set smaller than this. */
-  @media (hover: none) and (max-width: 999px) {
+  /* A phone or a tablet zooms the page into anything set smaller than this. */
+  @media (hover: none) {
     input {
-      font-size: max(1rem, 16px); /* tokens-ok: iOS zoom threshold */
+      font-size: max(var(--t-value), 16px); /* tokens-ok: iOS zoom threshold */
     }
   }
 </style>

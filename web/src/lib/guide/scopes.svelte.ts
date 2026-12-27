@@ -49,13 +49,15 @@ export async function addList(name: string, keys: string[]): Promise<Scope | und
     return undefined;
   }
 }
-export async function renameList(id: string, name: string): Promise<void> {
+export async function renameList(id: string, name: string): Promise<boolean> {
   try {
     const list = (await api.lists()).find((l) => l.id === id);
     await later.saveList(id, name, list?.keys ?? []);
     changed();
+    return true;
   } catch (err) {
     notices.fail(err);
+    return false;
   }
 }
 /** Gone at once, with a way back: the same list is made again. */
@@ -65,7 +67,7 @@ export async function removeList(id: string): Promise<boolean> {
     await later.removeList(id);
     changed();
     if (list)
-      notices.say(`The list ${list.name} is gone.`, {
+      notices.say(`Deleted the list ${list.name}.`, {
         action: { label: 'Undo', run: () => void addList(list.name, list.keys ?? []) },
       });
     return true;

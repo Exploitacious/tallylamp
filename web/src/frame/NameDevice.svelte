@@ -22,9 +22,7 @@
 <section>
   <div class="words">
     <p class="t-label">What is this TV?</p>
-    <p class="t-small ink-2">
-      An app that is not Tallylamp is on, and nobody has given it a name yet. With one, the house can say where it is.
-    </p>
+    <p class="t-small ink-2">Another TV app is streaming. Name this TV so that messages can say where it is.</p>
   </div>
   {#if own}
     <form
@@ -33,8 +31,8 @@
         if (name.trim()) void give(name);
       }}
     >
-      <Field bind:value={name} label="Its name" maxlength={60} data-autofocus />
-      <Button kind="primary" type="submit" {busy}>Save</Button>
+      <Field bind:value={name} label="Device name" maxlength={60} data-autofocus />
+      <Button kind="primary" type="submit" {busy} disabled={!name.trim()}>Save</Button>
     </form>
   {:else}
     <div class="do" data-nav="row">

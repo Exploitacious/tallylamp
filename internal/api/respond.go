@@ -57,6 +57,8 @@ const (
 	compressMin = 1024
 )
 
+const sayUnread = "The app sent something the server couldn't read. Reload and try again."
+
 // ReadJSON decodes one JSON body, bounded in size and time.
 func ReadJSON(w http.ResponseWriter, r *http.Request, v any) error { return readJSON(w, r, v, maxBody) }
 
@@ -91,7 +93,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) error 
 	case errors.As(err, &tooBig):
 		return fail(http.StatusRequestEntityTooLarge, "too_big", "That request is too large.")
 	case err != nil:
-		return badRequest("The app sent something the server couldn't read. Reload and try again.")
+		return badRequest(sayUnread)
 	}
 	return nil
 }

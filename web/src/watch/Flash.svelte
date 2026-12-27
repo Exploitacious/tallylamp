@@ -13,7 +13,7 @@
       {:else if f.kind === 'skip'}
         <span class="disc">
           <Icon name={(f.by ?? 0) < 0 ? 'back10' : 'ahead30'} size={1.75} />
-          <span class="t-head num">{Math.abs(f.by ?? 0)} s</span>
+          <span class="t-head num">{Math.abs(f.by ?? 0)} seconds</span>
         </span>
       {:else if f.kind === 'volume'}
         <span class="level">

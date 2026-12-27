@@ -206,6 +206,11 @@ func TestTheLead(t *testing.T) {
 	expect("Your team is on | Watch | e:20261223:devils-rangers")
 	w.h.line = &api.Line{State: "busy", Where: "Living room TV", Card: &api.Card{Key: "c:us:cnn", Kind: "channel", Title: "CNN"}, Join: &api.Target{Key: "c:us:cnn"}}
 	expect("On in the living room | Join | c:us:cnn")
+	// What is being recorded is on no screen, and the reason is still a sentence.
+	w.h.line.Where, w.h.line.Use = "", model.UseRecording
+	expect("Recording now | Join | c:us:cnn")
+	w.h.line.Use = model.UseLive
+	expect("On now | Join | c:us:cnn")
 	w.h.line.Mine = true
 	expect("Your team is on | Watch | e:20261223:devils-rangers")
 }

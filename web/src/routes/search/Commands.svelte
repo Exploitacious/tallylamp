@@ -34,7 +34,7 @@
     </button>
   {:else}
     <div class="none">
-      <EmptyState small title="Nothing does that" say={HINT} />
+      <EmptyState small title="No matching command" say={HINT} />
     </div>
   {/each}
 </div>

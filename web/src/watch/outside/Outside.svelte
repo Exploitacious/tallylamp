@@ -18,23 +18,23 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      notices.say('The address is copied.', { kind: 'good' });
+      notices.say('Stream URL copied.', { kind: 'good' });
     } catch {
       field?.select(); // no clipboard over plain http: it is selected, to copy by hand
-      notices.say('Copy the address that is selected.', { kind: 'info' });
+      notices.say('Copy the selected URL.', { kind: 'info' });
     }
   }
 </script>
 
 <Sheet bind:open title="Open in another app" onclose={done}>
-  <p class="t-body">{title} can be opened with this address. {note}</p>
-  <input bind:this={field} class="t-small num" readonly value={url} aria-label="Address" />
+  <p class="t-body">Open {title} in another app with this stream URL. {note}</p>
+  <input bind:this={field} class="t-small num" readonly value={url} aria-label="Stream URL" />
   <p class="t-small ink-2">
-    In VLC on a computer: Media, Open network stream. Nothing is remembered about where you get to.
+    In VLC on a computer, choose Media, then Open Network Stream. Your progress won't be saved in another app.
   </p>
   {#snippet actions()}
     {#if vlc}<Button kind="primary" href={vlc}>Open in VLC</Button>{/if}
-    <Button kind={vlc ? 'quiet' : 'primary'} icon="copy" onclick={() => void copy()}>Copy the address</Button>
+    <Button kind={vlc ? 'quiet' : 'primary'} icon="copy" onclick={() => void copy()}>Copy stream URL</Button>
   {/snippet}
 </Sheet>
 

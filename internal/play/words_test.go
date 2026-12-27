@@ -128,6 +128,8 @@ func TestSentencesReadAloud(t *testing.T) {
 	living, tv, stranger, shield := app("Living room TV"), app("The TV"), app("Another app"), app("Samsung TV")
 	noor := model.Viewer{Profile: "p3", Name: "Noor", Screen: "phone", Where: "Noor's phone", Adult: true}
 	sofa := model.Viewer{Profile: "p1", Name: "Sam", Screen: "sofa", Where: "Sofa", Adult: true} // Sam's other screen
+	mila2, sofa2, theirSofa := mila, sofa, mila
+	mila2.Screen, sofa2.Screen, theirSofa.Screen, theirSofa.Where = "kitchen-2", "sofa-2", "sofa-3", sofa.Where
 	use := func(vs ...model.Viewer) model.LineUse { return model.LineUse{Viewers: vs} }
 	// A TV that always comes first, on the profile it was left on.
 	den := model.Viewer{Profile: "p1", Name: "Sam", Screen: "den", Where: "Living room TV", Adult: true, First: true}
@@ -171,6 +173,11 @@ func TestSentencesReadAloud(t *testing.T) {
 		{sayStops(sam, use(tv, mila)), "Stops the TV and Kitchen iPad. Kitchen iPad keeps its place."},
 		{sayStops(sam, use(living, mila, noor)), "Stops the living room TV, Kitchen iPad and Noor's phone. Kitchen iPad and Noor's phone keep their places."},
 		{sayStops(sam, use(tv, living)), "Stops the TV and the living room TV"},
+		// Two devices of one name are named once, so their places are not spoken of as several.
+		{sayStops(sam, use(mila, mila2)), "Stops Kitchen iPad; their place is kept"},
+		{sayStops(sam, use(sofa, sofa2)), "Stops Sofa; your place is kept"},
+		{sayStops(sam, use(sofa, theirSofa)), "Stops Sofa; everybody's place is kept"},
+		{sayStops(sam, use(tv, mila, mila2)), "Stops the TV and Kitchen iPad. Kitchen iPad keeps its place."},
 		{confirmOf(sam, use(tv)), "Stop the TV now"},
 		{confirmOf(sam, use(mila, living)), "Stop the living room TV now"},
 		{confirmOf(sam, use(mila)), ""}, // she can be asked, and keeps her place

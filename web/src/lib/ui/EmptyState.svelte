@@ -21,7 +21,7 @@
     <span class="tube" aria-hidden="true"><Icon name={icon} size={2} /></span>
   {/if}
   <div class="words">
-    <h2 class={small ? 't-label' : 't-title'}>{title}</h2>
+    <h2 class={small ? 't-label' : 't-head'}>{title}</h2>
     {#if say}<p class="t-body ink-2">{say}</p>{/if}
   </div>
   {#if children}<div class="do">{@render children()}</div>{/if}

@@ -2,8 +2,8 @@ package copies
 
 import "github.com/Exploitacious/tallylamp/internal/model"
 
-// why is the reason the first copy of an order is the first, for a sentence such as "Plays now. It has
-// surround sound." at is the place in the order's key where it differs from the second.
+// why is the reason the first copy of an order is the first, for a sentence such as "Selected by default.
+// Includes surround audio." at is the place in the order's key where it differs from the second.
 //
 // The reason has to be true of this copy, not only of the rule that put it there: what is known by a
 // label or not at all says so, and a copy in another language, or without one, is never said to be in a

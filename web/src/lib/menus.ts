@@ -35,14 +35,14 @@ export function cardMenu(c: Card): MenuItems {
   if (c.kind === 'channel') {
     return [
       { label: 'Watch', icon: 'play', run: () => playCard(c) },
-      { label: "What's on later", icon: 'calendar', run: () => router.go(router.href('channel', { key: c.key })) },
+      { label: 'Channel schedule', icon: 'calendar', run: () => router.go(router.href('channel', { key: c.key })) },
       null,
       {
         label: fav ? 'Remove from favorites' : 'Add to favorites',
         icon: fav ? 'starOn' : 'star',
         run: () => marks.setFavorite(c.key, !fav, c.title),
       },
-      { label: 'Put on a list', icon: 'channels', run: () => lists.add([c.key], c.title) },
+      { label: 'Add to list', icon: 'channels', run: () => lists.add([c.key], c.title) },
       c.on &&
         c.on.stop > clock.now() && {
           label: `Record ${c.on.title}`,
@@ -62,19 +62,19 @@ export function cardMenu(c: Card): MenuItems {
     { label: resuming ? 'Resume' : next, icon: 'play', run: () => playCard(c) },
     resuming && { label: 'Start over', icon: 'restart', run: () => startOver(c) },
     c.kind !== 'recording' && {
-      label: c.kind === 'episode' ? 'All episodes' : 'Open',
+      label: c.kind === 'episode' ? 'All episodes' : 'View details',
       icon: 'info',
       run: () => router.go(titleHref(page)),
     },
     null,
     c.kind !== 'recording' &&
       c.kind !== 'episode' && {
-        label: listed ? 'Take off the watchlist' : 'Add to watchlist',
+        label: listed ? 'Remove from watchlist' : 'Add to watchlist',
         icon: listed ? 'check' : 'plus',
         run: () => marks.setListed(c.key, !listed, c.title),
       },
     {
-      label: seen ? 'Mark as not watched' : 'Mark as watched',
+      label: seen ? 'Mark as unwatched' : 'Mark as watched',
       icon: 'check',
       run: () => setSeen(c.key, !seen, c.title),
     },
@@ -93,7 +93,7 @@ function tasteItems(c: Card): MenuItems {
   const is = marks.taste(c);
   void saying().catch(() => undefined); // here by the time something is chosen
   const item = (verdict: string, label: string, icon: 'thumb' | 'thumbDown') => ({
-    label: is === verdict ? `Take back “${label}”` : label,
+    label: is === verdict ? `Undo “${label}”` : label,
     icon: is === verdict ? ('check' as const) : icon,
     run: () => void saying().then((m) => m.setTaste(c, is === verdict ? '' : verdict), notices.fail.bind(notices)),
   });
@@ -107,15 +107,15 @@ export function programMenu(c: Card): MenuItems {
   return [
     isOn(c) && { label: 'Watch', icon: 'play', run: () => playCard(c) },
     coming && {
-      label: reminded ? "Don't remind me" : 'Remind me',
+      label: reminded ? 'Cancel reminder' : 'Remind me',
       icon: reminded ? 'bellOn' : 'bell',
       run: () => remindProgram(c, !reminded),
     },
     { label: 'Record', icon: 'record', run: () => recordProgram(c) },
-    { label: 'Record every episode', icon: 'loop', run: () => void recording().then((m) => m.recordShow(c)) },
+    { label: 'Record series', icon: 'loop', run: () => void recording().then((m) => m.recordShow(c)) },
     null,
     {
-      label: c.sub ? `What's on ${c.sub}` : 'Open the channel',
+      label: c.sub ? `Schedule for ${c.sub}` : 'Channel schedule',
       icon: 'calendar',
       run: () => openCard(c),
     },
@@ -128,15 +128,15 @@ export function eventMenu(e: EventLike, live: boolean): MenuItems {
     live && { label: 'Watch', icon: 'play', run: () => play({ key: e.key }) },
     !live &&
       e.begins > 0 && {
-        label: reminded ? "Don't remind me" : 'Remind me',
+        label: reminded ? 'Cancel reminder' : 'Remind me',
         icon: reminded ? 'bellOn' : 'bell',
         run: () => remindEvent(e, !reminded),
       },
     { label: 'Record', icon: 'record', run: () => void recording().then((m) => m.recordEvent(e)) },
     !live && {
-      label: 'Tune anyway',
+      label: 'Try channel',
       icon: 'tv',
-      note: 'The channel may be dark until it starts',
+      note: 'The channel may show nothing until it starts',
       run: () => play({ key: e.key }),
     },
     ...e.feeds.map((f) => ({

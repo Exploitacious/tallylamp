@@ -37,11 +37,11 @@
   </div>
 {:else}
   <EmptyState
-    title="Nothing half watched"
-    say="Stop a movie or an episode anywhere in the house and it waits here, at the same minute."
+    title="Nothing to resume"
+    say="Movies and episodes you stop partway appear here, on every device."
     icon="play"
   >
-    <Button kind="primary" href={router.href('movies')}>Look at movies</Button>
+    <Button kind="primary" href={router.href('movies')}>Browse movies</Button>
   </EmptyState>
 {/if}
 

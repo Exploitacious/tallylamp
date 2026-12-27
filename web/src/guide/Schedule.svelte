@@ -111,7 +111,7 @@
       data-item
       onclick={() => press(p)}
       {@attach contextMenu(
-        () => [...menuOf(on, p, now), { label: 'All about it', icon: 'info', run: () => onabout(p) }],
+        () => [...menuOf(on, p, now), { label: 'Program details', icon: 'info', run: () => onabout(p) }],
         () => p.t,
       )}
     >
@@ -136,7 +136,7 @@
       <span class={['tools', { kept: records }]}>
         <IconButton
           icon="record"
-          label={records ? "Don't record" : 'Record'}
+          label={records ? (phase === 'on' ? 'Stop and delete recording' : 'Cancel recording') : 'Record'}
           pressed={records}
           size="s"
           disabled={records && session.kid}
@@ -144,7 +144,7 @@
         />
         {#if phase === 'ahead' && !look.touch}<IconButton
             icon={told ? 'bellOn' : 'bell'}
-            label={told ? "Don't remind me" : 'Remind me'}
+            label={told ? 'Cancel reminder' : 'Remind me'}
             pressed={told}
             size="s"
             onclick={() => programs().remind(on, p, !told)}
@@ -205,7 +205,8 @@
   }
   .time {
     flex: none;
-    width: 4.5rem;
+    width: 5em; /* "12:30 AM" at whatever size a time has here */
+    white-space: nowrap;
     color: var(--ink-2);
   }
   .words {
@@ -253,6 +254,13 @@
   }
   .long {
     margin-left: auto;
+  }
+  /* On a phone "1 hour 30 minutes" takes two lines, and the program's name keeps its room. */
+  @media (max-width: 999px) {
+    :global(:root:not([data-tv])) .long {
+      max-width: 4.5rem;
+      text-align: right;
+    }
   }
   @media (hover: hover) {
     .line:not(.past) .tools {

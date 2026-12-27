@@ -300,6 +300,7 @@ Browsing, in detail:
 - `/api/search` takes "4k", "hdr" and "5.1" out of the question and leaves only films and shows that have it.
 - A `Conflict` with options `copy-1`, `copy-2` and so on says that no copy meant for this person gave a picture, or that those that did are in another language than their labels say (then without `again`), and offers others, each with its own `target`. A `source` from before the lists were read again is still understood.
 - `CopyLine.labelled` is set when the name of a copy promises another language than the one that is spoken in it; `lang` is what is spoken.
+- `CopyLine.theater` is set for a copy that a camera in a movie theater made. A screen marks it by this field, never by the words of `label`.
 - `House.source.files` says where the details of files come from: `provider`, `refused`, `silent` or `unasked` (the provider's own login is set, and this is what the last answers to it were), `one` (one copy of a movie), `key` (the same, the engine's key is missing) or `engine`.
 - `/api/titles/{key}` answers at once. With `pending` the engine has been asked, and the `title` event says when to ask again, also when it told nothing.
 - `/api/search?kind=channels`, `films` or `shows` with `offset` and `limit` (60 when left out, 200 at most) answers one group of that id with every hit, in the order the search has them; `total` counts them all. `q` and `all` as before.
@@ -372,7 +373,7 @@ Locks and the PIN, in detail:
   (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat. Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
 - **`Boot.locks`** says it all for this screen. An app says `start=1` with the first boot after it began, and only then: that ends "until the app starts again", and where `LockRules.start` is set the answer is `state: "closed"`
   with nobody on the screen, and everything but `POST /api/unlock` with `what: "app"` is refused (403 `app_locked`).
-- **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. The same answer comes on every screen where locked things are shut, for what
+- **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. `Boot.locks.until` says when the channels a PIN opened lock again and `doorUntil` when the settings do: each has its own time, and an app shows it beside Lock now. The same answer comes on every screen where locked things are shut, for what
   would open them another way: taking a lock off, a new PIN, another trust for a screen, a grown-up more or a child made one, what a child sees, taking a person away, other countries, export and import. A lock can only be set while some grown-up has a PIN, and the last PIN cannot go while something is locked.
 - Locking a channel that a shared screen is showing stops it there within a few seconds.
 
@@ -419,7 +420,8 @@ Series, in detail. A series is a wish for a show on a channel; the matching is `
 - **`keep`.** Everybody who has begun an episode of a series follows it, and "watched" means by all of them. What somebody is watching, stopped in the middle of in the last two
   weeks, or marked with `PUT /api/recordings/{id}/keep` stays. `Recording.goes` says what will go and when. When it can't be told who has seen what,
   nothing is deleted.
-- **`Recording.plan`** says in advance what happens when the line is in use at that hour, or when two recordings want it. A channel's archive makes `clash` go away.
+- **`Recording.plan`** says in advance what happens when the line is in use at that hour, or when two recordings want it. A channel's archive makes `clash` go away: `later` is then set,
+  and `plan` says of an overlap that costs nothing. A screen goes by the field, not by how `plan` begins.
 - `POST /api/recordings` with `series` makes a series out of a program: every night, about that hour, new episodes.
 - A recording begins where its program does: `Session.start` is there, the minutes before it are in front of it, and `Session.chapters` names the parts. `prev` and `next`
   are the other episodes; after the newest one comes the newest this person has not seen.

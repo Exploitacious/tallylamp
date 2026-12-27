@@ -20,19 +20,19 @@
   const say = $derived.by(() => {
     if (failed) return failed.say;
     if (player.tune?.how === 'still') return player.tune.say;
-    if (player.reaching !== undefined && !player.film?.waiting) return `Getting to ${place(player.reaching)}`;
+    if (player.reaching !== undefined && !player.film?.waiting) return `Skipping to ${place(player.reaching)}`;
     if (!player.catching && player.reaching === undefined) return '';
     if (player.film?.waiting === 'line') {
       const on = house.line.mine ? undefined : house.line.card?.title;
       return on
-        ? `The rest of ${player.card?.title ?? 'this'} is waiting for ${on} to finish.`
-        : 'The rest is waiting for its turn on the line.';
+        ? `The rest of ${player.card?.title ?? 'this'} will load when ${on} ends.`
+        : 'The rest will load when the provider connection is free.';
     }
-    if (player.film?.waiting === 'provider') return "The provider isn't answering. Trying again.";
+    if (player.film?.waiting === 'provider') return "Can't reach the provider. Trying again.";
     if (player.film?.waiting === 'disk')
-      return `The server's disk is full. The rest of ${player.card?.title ?? 'this'} comes in when there is room.`;
-    if (!navigator.onLine) return 'This device is offline. It goes on when the connection is back.';
-    if (player.cut || !events.up) return "Can't reach the house. Trying again.";
+      return `Server storage is full. The rest of ${player.card?.title ?? 'this'} will save when there is room.`;
+    if (!navigator.onLine) return 'This device is offline. Playback resumes when it reconnects.';
+    if (player.cut || !events.up) return "Can't reach your server. Trying again.";
     return 'Catching up';
   });
 </script>

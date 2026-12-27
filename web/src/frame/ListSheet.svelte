@@ -33,12 +33,7 @@
     const made = await createList(called, adding.keys);
     busy = false;
     if (!made) return;
-    notices.say(
-      adding.keys.length
-        ? `${adding.what} ${adding.keys.length > 1 ? 'are' : 'is'} on ${called}.`
-        : `${called} is ready.`,
-      { kind: 'good' },
-    );
+    notices.say(adding.keys.length ? `Added ${adding.what} to ${called}.` : `Created ${called}.`, { kind: 'good' });
     lists.adding = undefined;
     name = '';
   }
@@ -46,15 +41,20 @@
     e.preventDefault();
     const called = name.trim();
     const list = naming;
-    if (!called || !list) return;
-    lists.naming = undefined;
-    if (called !== list.name) await saveList(list, list.keys ?? [], called);
+    if (!called || !list || busy) return;
+    if (called !== list.name) {
+      busy = true;
+      const done = await saveList(list, list.keys ?? [], called);
+      busy = false;
+      if (!done) return; // the sheet stays, with the name that was typed
+    }
+    if (lists.naming === list) lists.naming = undefined;
   }
 </script>
 
 <Sheet
   bind:open={() => !!adding, (v) => !v && (lists.adding = undefined)}
-  title={adding?.keys.length ? `Put ${adding.what} on a list` : 'New list'}
+  title={adding?.keys.length ? `Add ${adding.what} to a list` : 'New channel list'}
   size="s"
 >
   {#if adding?.keys.length && all.length}
@@ -73,19 +73,19 @@
   <form onsubmit={create}>
     <Field
       bind:value={name}
-      label={all.length && adding?.keys.length ? 'Or on a new one' : 'Name'}
+      label={all.length && adding?.keys.length ? 'Or create a new list' : 'List name'}
       placeholder="Game night"
       maxlength={60}
       autofocus={!all.length || !adding?.keys.length}
     />
     <Button kind={all.length && adding?.keys.length ? 'plain' : 'primary'} type="submit" disabled={!name.trim()} {busy}>
-      Make it
+      Create list
     </Button>
   </form>
 </Sheet>
-<Sheet bind:open={() => !!naming, (v) => !v && (lists.naming = undefined)} title="Rename the list" size="s">
+<Sheet bind:open={() => !!naming, (v) => !v && (lists.naming = undefined)} title="Rename list" size="s">
   <form onsubmit={rename}>
-    <Field bind:value={name} label="Name" maxlength={60} autofocus />
+    <Field bind:value={name} label="List name" maxlength={60} autofocus />
     <Button kind="primary" type="submit" disabled={!name.trim()}>Rename</Button>
   </form>
 </Sheet>

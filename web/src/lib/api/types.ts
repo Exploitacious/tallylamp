@@ -645,6 +645,7 @@ export interface Locks extends LockRules {
   open?: boolean; // and one has opened it
   until?: number /* int64 */; // until then; left out while it is open until the app starts again
   door?: boolean; // the settings are open
+  doorUntil?: number /* int64 */; // and until then; left out where no lock holds them, or until the app starts again
   pin: boolean; // a grown-up of the house has a PIN; without one nothing can be locked
   any?: boolean; // the house has locked something
   closed?: boolean; // the app itself waits for one: Boot.State "closed"
@@ -1031,6 +1032,10 @@ export interface CopyLine {
   why?: string; // why it is the one that plays
   slow?: boolean; // the provider has not been fast enough for it lately
   picked?: boolean; // this person chose it
+  /**
+   * Theater: a camera in a movie theater made it. A screen says so beside it, and Label says it in words.
+   */
+  theater?: boolean;
 }
 /**
  * Results is GET /api/search?q=&all=. Top is the single best answer; Enter plays or opens it.
@@ -1179,6 +1184,11 @@ export interface Recording {
    */
   goAfter?: number /* int */;
   plan?: string; // what happens when the line is in use at that hour
+  /**
+   * Later: another recording wants that hour too, and this one is saved from catch-up afterwards, so Plan says of an
+   * overlap that costs nothing.
+   */
+  later?: boolean;
   /**
    * Since is from when a running recording has a picture; left out while it is still
    * waiting for the first one.

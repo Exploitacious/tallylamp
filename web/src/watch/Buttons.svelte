@@ -136,7 +136,7 @@
       {#if fromStart && !small}
         <IconButton
           icon="restart"
-          label="{fromStart.t} from the start"
+          label="Watch {fromStart.t} from the beginning"
           kind="bare"
           disabled={!ready}
           onclick={() => player.seek(fromStart.s + 1)}
@@ -184,20 +184,23 @@
       pressed: player.textNow >= 0,
       disabled: !player.session,
     })}
-    {@render tool('quality', 'Quality and copy', 'Quality', 'q', () => stage.toggle('quality'), {
-      disabled: !player.session,
-    })}
+    {@render tool(
+      'quality',
+      channel || card?.kind === 'event' ? 'Quality and feeds' : 'Quality and versions',
+      'Quality',
+      'q',
+      () => stage.toggle('quality'),
+      {
+        disabled: !player.session,
+      },
+    )}
     {#if canRecord()}
       {@render tool(
         'record',
-        rec
-          ? rec.since
-            ? `Recording ${rec.card.title}`
-            : `Waiting for the picture to record ${rec.card.title}`
-          : 'Record or keep',
+        rec ? (rec.since ? `Recording ${rec.card.title}` : `Waiting to record ${rec.card.title}`) : 'Recording options',
         rec ? (rec.since ? 'Recording' : 'Waiting') : 'Record',
         'r',
-        (e) => menu.open(recordMenu(rec), { at: at(e), title: 'Record or keep' }),
+        (e) => menu.open(recordMenu(rec), { at: at(e), title: 'Recording options' }),
         { lit: !!rec },
       )}
     {/if}
@@ -209,7 +212,7 @@
             ? 'Remove from favorites'
             : 'Add to favorites'
           : fav
-            ? 'Take off the watchlist'
+            ? 'Remove from watchlist'
             : 'Add to watchlist',
         channel ? 'Favorite' : 'Watchlist',
         channel ? 'b' : 's',
@@ -221,7 +224,7 @@
     {#if !block && player.canFull && !look.tv}
       <IconButton
         icon={player.isFull ? 'unfull' : 'full'}
-        label={player.isFull ? 'Leave full screen' : 'Full screen'}
+        label={player.isFull ? 'Exit full screen' : 'Full screen'}
         hint="f"
         kind="bare"
         onclick={() => void player.toggleFull()}

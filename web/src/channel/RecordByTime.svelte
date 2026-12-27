@@ -48,11 +48,11 @@
   });
   const wrong = $derived(
     Number.isNaN(start) || Number.isNaN(stop)
-      ? 'Say when it starts and when it ends.'
+      ? 'Enter a start time and an end time.'
       : stop <= now
-        ? 'That is over already.'
+        ? 'That time has already passed.'
         : stop - start > 12 * 3600
-          ? 'Twelve hours is the most for one recording.'
+          ? 'A recording can be 12 hours at most.'
           : '',
   );
 
@@ -61,22 +61,22 @@
     if (wrong || busy) return;
     busy = true;
     const name = title.trim() || `${on.name}, ${clockTime(start, session.prefs.clock24)}`;
-    await programs().record(on, { s: start, e: stop, t: name });
+    const done = await programs().record(on, { s: start, e: stop, t: name });
     busy = false;
-    open = false;
+    if (done) open = false; // else the day, the times and the name stay as they were typed
   }
 </script>
 
-<Sheet bind:open title="Record by time" size="s">
+<Sheet bind:open title="Schedule a recording" size="s">
   <form id="by-time" onsubmit={save}>
     <Select label="Day" bind:value={day} options={days} />
     <div class="times">
-      <Field label="From" type="time" bind:value={from} required />
-      <Field label="To" type="time" bind:value={to} required />
+      <Field label="Start time" type="time" bind:value={from} required />
+      <Field label="End time" type="time" bind:value={to} required />
     </div>
     <Field label="Name" bind:value={title} placeholder={on.name} maxlength={120} />
     <p class={['t-small', wrong ? 'wrong' : 'ink-2']} role="status">
-      {wrong || `${span(stop - start)}${midnight(stop) !== midnight(start) ? ', into the next day' : ''}.`}
+      {wrong || `${span(stop - start)}${midnight(stop) !== midnight(start) ? ', ends the next day' : ''}.`}
     </p>
   </form>
   {#snippet actions()}

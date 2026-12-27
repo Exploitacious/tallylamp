@@ -15,14 +15,14 @@ test('a film gets subtitles from a file and from OpenSubtitles, and the player s
   // Off until a grown-up enters a key: the sheet says where.
   await app.open(FILM);
   await page.getByRole('main').getByRole('button', { name: 'Subtitles', exact: true }).click();
-  await expect(app.says(/a grown-up adds the house's OpenSubtitles key/)).toBeVisible();
+  await expect(app.says(/an adult adds an OpenSubtitles key/)).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.goto(`${app.url}/settings/online`);
   await page.getByLabel('API key').fill('stand-in-key');
-  await page.getByLabel('User name').fill('stand-in-user');
+  await page.getByLabel('Username').fill('stand-in-user');
   await page.getByLabel('Password').fill('stand-in-password');
-  await page.getByRole('button', { name: 'Save and try it' }).click();
+  await page.getByRole('button', { name: 'Save and test' }).click();
   await expect(app.says('On. 20 of 20 downloads left today.')).toBeVisible();
 
   await app.open(FILM);
@@ -35,8 +35,8 @@ test('a film gets subtitles from a file and from OpenSubtitles, and the player s
   await expect(app.sheet.getByText('Harbor.night.en', { exact: true })).toBeVisible();
   await app.sheet.getByRole('button', { name: 'Search' }).click();
   await expect(app.sheet.getByText('Stand.In.1080p.WEB')).toBeVisible();
-  await app.sheet.getByRole('button', { name: 'Get' }).first().click();
-  await expect(app.sheet.getByText('In the house')).toBeVisible();
+  await app.sheet.getByRole('button', { name: 'Download' }).first().click();
+  await expect(app.sheet.getByText('Saved on server')).toBeVisible();
   await expect(app.sheet.getByText('19 of 20 downloads left today')).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -70,12 +70,12 @@ test('a film gets subtitles from a file and from OpenSubtitles, and the player s
 test('a person connects Trakt with a code and disconnects again', async ({ app, panel }) => {
   const page = app.page;
   await page.goto(`${app.url}/settings/trakt`);
-  await expect(app.says(/Trakt isn't set up for this house/)).toBeVisible();
+  await expect(app.says(/Trakt isn't set up yet/)).toBeVisible();
 
   await page.goto(`${app.url}/settings/online`);
   await page.getByLabel('Client ID').fill('stand-in-app');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(app.says('On. Nobody has connected yet.')).toBeVisible();
+  await expect(app.says('On. No profile is connected yet.')).toBeVisible();
 
   await page.goto(`${app.url}/settings/trakt`);
   await page.getByRole('button', { name: 'Connect Trakt' }).click();
@@ -84,10 +84,10 @@ test('a person connects Trakt with a code and disconnects again', async ({ app, 
   const res = await fetch(`${panel.url}/_fake/trakt/_approve?code=${(await code.innerText()).trim()}`);
   expect(res.ok).toBe(true);
   await expect(app.says(/Connected as stand-in-viewer/)).toBeVisible();
-  await page.getByRole('switch', { name: /Show what I'm watching now/ }).click();
-  await page.getByRole('switch', { name: /Bring in my watchlist/ }).click();
+  await page.getByRole('switch', { name: /Share current playback/ }).click();
+  await page.getByRole('switch', { name: /Import my Trakt watchlist/ }).click();
 
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
-  await page.getByRole('button', { name: 'Disconnect now' }).click();
+  await page.getByRole('button', { name: 'Confirm disconnect' }).click();
   await expect(page.getByRole('button', { name: 'Connect Trakt' })).toBeVisible();
 });

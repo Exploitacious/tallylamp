@@ -53,7 +53,7 @@
     shown = true;
     drop = router.pushLayer(() => {
       drop = undefined;
-      open = false;
+      shut();
     });
     queueMicrotask(() => {
       if (!box) return;
@@ -61,6 +61,16 @@
       if (look.tv || box.querySelector('[data-autofocus]')) focusFirst(box);
       else if (!box.querySelector('[autofocus]')) box.focus();
     });
+  }
+
+  /**
+   * Every way of closing from inside comes through here. A field with the focus is left first, while the sheet is still open:
+   * one that saves on leaving (a channel's name) would lose what was typed to Escape, Back or a press that moves no focus.
+   */
+  function shut() {
+    const at = document.activeElement;
+    if (at instanceof HTMLInputElement && box?.contains(at)) at.blur();
+    open = false;
   }
 
   function hide() {
@@ -97,7 +107,7 @@
     if (!start) return;
     const fast = pull / (performance.now() - start.t) > 0.6;
     start = null;
-    if (pull > 120 || (fast && pull > 24)) open = false;
+    if (pull > 120 || (fast && pull > 24)) shut();
     pull = 0;
   }
 </script>
@@ -113,9 +123,9 @@
     style:--pull="{pull}px"
     oncancel={(e) => {
       e.preventDefault();
-      open = false;
+      shut();
     }}
-    onclick={(e) => e.target === box && (open = false)}
+    onclick={(e) => e.target === box && shut()}
   >
     <div class="body">
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -127,13 +137,13 @@
         onpointercancel={up}
       >
         {#if frame === 'phone'}<span class="grip"></span>{/if}
-        <h2 id="{uid}-t" class={['t-title', { vh: plain }]}>{title}</h2>
+        <h2 id="{uid}-t" class={['t-head', { vh: plain }]}>{title}</h2>
         {#if !plain && frame === 'desktop'}<IconButton
             icon="close"
             label="Close"
             hint="Escape"
             size="s"
-            onclick={() => (open = false)}
+            onclick={shut}
           />{/if}
       </header>
       <div class="content">{@render children()}</div>
@@ -278,10 +288,6 @@
   }
   .desktop.over header {
     padding: var(--s16) var(--s16) var(--s8) var(--s24);
-  }
-  .desktop.over h2 {
-    font-size: var(--t-head);
-    line-height: calc(var(--control) - 0.5rem);
   }
 
   /* A phone on its side: at the edge, so the picture stays in sight. */

@@ -60,10 +60,10 @@
 <div class="top">
   <p class="t-body ink-2 num" role="status">
     {picked.length === 0
-      ? 'The ones you turn to first. They open Home and lead the guide.'
+      ? 'Pick the channels you watch most. They appear first on Home and in the guide.'
       : picked.length < MOST
-        ? `${picked.length} picked. Up to ten here, any number later.`
-        : "That's ten. Any channel has a star for more, any time."}
+        ? `${picked.length} selected. Choose up to 10 now, and more later.`
+        : "10 selected. You can add more later with a channel's star."}
   </p>
   {#if ready}<Field bind:value={q} label="Find a channel" quiet icon="search" placeholder="Find a channel" clear />{/if}
 </div>
@@ -84,18 +84,18 @@
         <span class="star"><Icon name={picked.includes(c.key) ? 'starOn' : 'star'} size={1.125} /></span>
       </button>
     {:else}
-      <p class="t-body ink-2">No channel is called that.</p>
+      <p class="t-body ink-2">No matching channels</p>
     {/each}
   </div>
 {:else}
   <div class="wall" aria-busy="true">
     {#each { length: 18 } as _, i (i)}<Skeleton kind="tube" w="6.5rem" ratio="16 / 10" />{/each}
   </div>
-  <p class="t-body ink-2" role="status">The channels are still coming in.</p>
+  <p class="t-body ink-2" role="status">Loading channels…</p>
 {/if}
 <div class="do">
   <Button kind="primary" size="l" data-autofocus onclick={() => void done()}>
-    {picked.length ? 'Start watching' : 'Start without favorites'}
+    {picked.length ? 'Start watching' : 'Skip favorites'}
   </Button>
 </div>
 

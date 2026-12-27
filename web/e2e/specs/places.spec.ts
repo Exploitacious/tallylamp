@@ -101,7 +101,7 @@ test('starting over is meant, and the old place is one press away', async ({ app
   await app.close();
 
   await app.open(title);
-  await mainButton(app, /start over|from the start/i).click();
+  await mainButton(app, /start over|from (the )?beginning/i).click();
   await waitForPicture(app.page);
   await expect.poll(() => at(app), { timeout: 30_000 }).toBeGreaterThan(8);
   await app.key('k');

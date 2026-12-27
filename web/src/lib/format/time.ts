@@ -39,6 +39,10 @@ export function clockTime(t: number, h24 = false): string {
   return h24 ? `${two(h)}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+/** A round hour as the person's clock writes it: "5 AM", or "05:00". Never the bare "05", which reads as anything. */
+export const hourTime = (t: number, h24 = false): string =>
+  h24 ? clockTime(t, true) : clockTime(t).replace(':00', '');
+
 /** "8:00 to 9:30 PM": the half of the day is said once when it is the same. */
 export function clockRange(from: number, to: number, h24 = false): string {
   const a = clockTime(from, h24);
@@ -72,15 +76,17 @@ export function when(t: number, now: number, h24 = false): string {
   return day === 'Today' ? clockTime(t, h24) : `${day} ${clockTime(t, h24)}`;
 }
 
-const minutes = (secs: number) => Math.max(1, Math.round(secs / 60));
+const count = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : '');
 
-/** "42 min", "1 h 5 min", "3 h". */
-export function span(secs: number): string {
-  const m = minutes(secs);
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60);
-  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+/** A length in full words, as the server writes it: "30 minutes", "1 hour", "1 hour 30 minutes". */
+export function duration(minutes: number): string {
+  return (
+    [count(Math.floor(minutes / 60), 'hour'), count(minutes % 60, 'minute')].filter(Boolean).join(' ') || '0 minutes'
+  );
 }
+
+/** How long something is or takes, by the clock: never "0 minutes" for what has only just begun. */
+export const span = (secs: number): string => duration(Math.max(1, Math.round(secs / 60)));
 
 /** "18 min left". */
 export const left = (secs: number) => `${span(secs)} left`;
@@ -102,8 +108,8 @@ export const midway = (s: string) =>
 export function ago(t: number, now: number): string {
   const d = now - t;
   if (d < 60) return 'Just now';
-  if (d < 3600) return `${Math.round(d / 60)} min ago`;
-  if (daysBetween(t, now) === 0) return `${Math.round(d / 3600)} h ago`;
+  if (d < 3600) return `${count(Math.round(d / 60), 'minute')} ago`;
+  if (daysBetween(t, now) === 0) return `${count(Math.round(d / 3600), 'hour')} ago`;
   return dayName(t, now);
 }
 

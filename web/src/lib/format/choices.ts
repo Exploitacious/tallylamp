@@ -21,7 +21,7 @@ export function keepFor(now: number, own = false): { value: number; label: strin
   return [
     ...(own
       ? [
-          { value: 0, label: 'As the house does' },
+          { value: 0, label: 'Use default' },
           { value: -1, label: 'Never' },
         ]
       : [{ value: 0, label: 'Never' }]),
@@ -31,7 +31,15 @@ export function keepFor(now: number, own = false): { value: number; label: strin
 export const keepSaid = (now: number) => keepFor(now, true).find((o) => o.value === now)?.label;
 
 /**
- * The sizes subtitles can be had in, in percent of the normal one: the player offers them by name, Settings steps through them.
+ * What "Record even if someone is watching" does. A viewer here is asked first and can skip, except where catch-up has the
+ * channel: then nobody is asked and the stream stops all the same (keep/record.go askAbout). Another TV app cannot be asked, so
+ * a grown-up is, and without a yes it is left alone.
+ */
+export const mustSays =
+  'Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording.';
+
+/**
+ * The sizes the player offers by name, in percent of the normal one. Settings, here and in the TV app, steps from 50 to 250 by 25.
  */
 export const subtitleSizes = [
   { percent: 75, name: 'Small' },
@@ -42,12 +50,11 @@ export const subtitleSizes = [
 ] as const;
 
 /**
- * Which step a size is shown as: the nearest. The server takes any size from 50 to 250 and another app may have set one in
- * between; it is drawn as it is and stays so until somebody presses, so looking at it changes nothing.
+ * Which of them the player marks for a size: the nearest. Settings or another app may have set one in between; it is drawn
+ * as it is and stays so until somebody presses, so looking at it changes nothing.
  */
 export const subtitleStep = (percent: number): number =>
   subtitleSizes.reduce(
     (best, s, i) => (Math.abs(s.percent - percent) < Math.abs(subtitleSizes[best]!.percent - percent) ? i : best),
     0,
   );
-

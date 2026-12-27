@@ -37,14 +37,14 @@ export const qualityWords = (q: Quality): string =>
 export const channels = (n: number | undefined): string =>
   n === undefined ? '' : ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] ?? `${n} channels`);
 
-/** What is said where there is no sound to choose. A browser is sent the main sound of a channel, or of a recording of one, alone. */
+/** What is said where there is no audio to choose. A browser is sent the main audio of a channel, or of a recording of one, alone. */
 export function oneSound(s: Pick<Session, 'kind' | 'audio'> | undefined): string {
   const all = s?.audio ?? [];
   if (s?.kind === 'film' || s?.kind === 'episode')
-    return all[0]?.lang ? 'This copy has one language.' : 'There is one sound track.';
+    return all[0]?.lang ? 'This version has one audio language.' : 'One audio track available.';
   const main = all.find((t) => t.default)?.lang;
   const others = new Set(all.filter((t) => t.lang && t.lang !== main).map((t) => langName(t.lang!)));
   return others.size
-    ? `It also comes with ${[...others].join(', ')}. In a browser you hear the main sound.`
-    : 'There is one sound track.';
+    ? `Also available in ${[...others].join(', ')}. Browsers play only the main audio.`
+    : 'One audio track available.';
 }

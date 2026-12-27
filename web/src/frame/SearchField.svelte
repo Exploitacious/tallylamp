@@ -54,7 +54,7 @@
     oninput={(e) => finder.type(e.currentTarget.value)}
     onkeydown={keyed}
   />
-  {#if finder.slow}<span class="slow t-small ink-2">Still looking</span>{/if}
+  {#if finder.slow}<span class="slow t-small ink-2">Still searching…</span>{/if}
   {#if finder.q}
     <IconButton icon="close" label="Clear" size="s" tabindex={-1} onclick={() => (finder.type(''), el?.focus())} />
   {/if}

@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -598,25 +599,38 @@ func (s *Server) getPrefs(w http.ResponseWriter, r *http.Request, who Who) error
 	return WriteJSON(w, r, http.StatusOK, p)
 }
 
-func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error {
-	// Decoded over the current values, so a field left out stays as it was.
-	p, err := s.prefs(r.Context(), who.Profile.ID)
-	if err != nil {
-		return err
+// layPrefs lays what was sent over what is kept, so a field left out stays as it was. One change at a time: a page that is closed
+// sends what still waits while the save before it is on its way, and both laid over the old ones would lose the first.
+// ponytail: one lock for every profile; one each if a household ever saves enough to wait for another's.
+func (s *Server) layPrefs(ctx context.Context, profile string, sent json.RawMessage) (had, p Prefs, err error) {
+	s.prefsMu.Lock()
+	defer s.prefsMu.Unlock()
+	if p, err = s.prefs(ctx, profile); err != nil {
+		return had, p, err
 	}
-	had := p
+	had = p
 	had.Groups = slices.Clone(p.Groups)
-	if err := ReadJSON(w, r, &p); err != nil {
-		return err
+	if json.Unmarshal(sent, &p) != nil {
+		return had, p, badRequest(sayUnread)
 	}
 	// Somebody who chose hours, on an app that knows only those, is not asked after minutes they chose before.
 	if p.StillHours != had.StillHours && p.StillMinutes == had.StillMinutes {
 		p.StillMinutes = 0
 	}
 	if err := checkPrefs(p); err != nil {
+		return had, p, err
+	}
+	return had, p, s.st.SetPrefs(ctx, profile, p)
+}
+
+func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error {
+	// Taken in before the lock, so that a slow sender holds nobody up.
+	var sent json.RawMessage
+	if err := ReadJSON(w, r, &sent); err != nil {
 		return err
 	}
-	if err := s.st.SetPrefs(r.Context(), who.Profile.ID, p); err != nil {
+	had, p, err := s.layPrefs(r.Context(), who.Profile.ID, sent)
+	if err != nil {
 		return err
 	}
 	s.changed(who, "prefs", "")

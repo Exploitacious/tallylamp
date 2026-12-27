@@ -1,0 +1,157 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as T from './types';
+
+/** Saving preferences against a server that is slow, refuses, or answers in an order nobody wants. */
+
+interface Call {
+  body: Partial<T.Prefs>;
+  keepalive: boolean;
+  ok: () => void;
+  refuse: (say: string) => void;
+}
+/** What the server has, and every write that reached it. */
+let server: T.Prefs;
+let calls: Call[];
+const switched: string[] = [];
+
+vi.mock('./later', async () => {
+  const { ApiError } = await import('./client');
+  return {
+    later: {
+      savePrefs: (body: Partial<T.Prefs>, o?: { keepalive?: boolean }) =>
+        new Promise<T.Prefs>((resolve, reject) => {
+          calls.push({
+            body: { ...body },
+            keepalive: !!o?.keepalive,
+            ok: () => resolve((server = { ...server, ...body })),
+            refuse: (say) => reject(new ApiError(400, 'bad_request', say)),
+          });
+        }),
+      chooseProfile: (r: { id: string }) => {
+        switched.push(r.id);
+        return Promise.resolve(boot(r.id, server));
+      },
+    },
+  };
+});
+
+const { prefsSaved, chooseProfile, setPrefs } = await import('./acts');
+const { DEFAULT_PREFS, notices, session } = await import('./stores.svelte');
+
+const boot = (profile: string, prefs: T.Prefs): T.Boot =>
+  ({
+    state: 'pick-profile', // nothing to listen for in a test
+    build: 'test',
+    now: 1_800_000_000,
+    screen: { id: 's1', name: 'Desk' },
+    profile: { id: profile, name: profile, kind: 'adult' },
+    prefs,
+  }) as unknown as T.Boot;
+
+/** The write that is waiting, after whatever was about to be sent has been. */
+async function next(): Promise<Call> {
+  await vi.waitFor(() => expect(calls.length).toBeGreaterThan(0));
+  return calls.shift()!;
+}
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(async () => {
+  server = { ...DEFAULT_PREFS };
+  calls = [];
+  switched.length = 0;
+  session.boot = boot('sam', server);
+  session.prefs = server;
+  for (const n of notices.items) notices.close(n.id);
+});
+
+describe('a preference that is chosen', () => {
+  it('shows at once and is sent at once, so that a reload right after the press loses nothing', async () => {
+    const done = setPrefs({ subtitleSize: 200 });
+    expect(session.prefs.subtitleSize).toBe(200);
+    await settle();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ body: { subtitleSize: 200 }, keepalive: true });
+    calls.shift()!.ok();
+    expect(await done).toBe(true);
+    expect(server.subtitleSize).toBe(200);
+  });
+
+  it('waits its turn while a slow save is on its way, and the newest choice wins', async () => {
+    void setPrefs({ subtitleSize: 200 });
+    const first = await next();
+    void setPrefs({ subtitleSize: 175 });
+    void setPrefs({ subtitleSize: 150, clock24: true });
+    await settle();
+    expect(calls, 'a second write went out beside the first').toHaveLength(0);
+
+    first.ok(); // the older answer arrives after the newer choices
+    const second = await next();
+    expect(session.prefs.subtitleSize, 'the older answer put the old size back').toBe(150);
+    expect(session.prefs.clock24).toBe(true);
+    expect(second.body).toEqual({ subtitleSize: 150, clock24: true });
+    second.ok();
+    await prefsSaved();
+    expect(server).toMatchObject({ subtitleSize: 150, clock24: true });
+    expect(session.prefs).toEqual(server);
+  });
+
+  it('stays on screen over an answer about everything that was made before the server had it', async () => {
+    void setPrefs({ theme: 'light' });
+    const write = await next();
+    session.apply(boot('sam', { ...server })); // the old theme, overtaking the save
+    expect(session.prefs.theme).toBe('light');
+    write.ok();
+    await prefsSaved();
+    expect(session.prefs.theme).toBe('light');
+  });
+
+  it('goes back when the server refuses it, and says why', async () => {
+    const done = setPrefs({ picture: '1080' });
+    (await next()).refuse('The server is busy.');
+    expect(await done).toBe(false);
+    expect(session.prefs.picture).toBe(DEFAULT_PREFS.picture);
+    expect(notices.items.map((n) => n.say)).toContain('The server is busy.');
+  });
+
+  it('keeps a newer choice when an older one is refused', async () => {
+    void setPrefs({ picture: '1080', clock24: true });
+    const first = await next();
+    void setPrefs({ picture: 'save' });
+    first.refuse('No.');
+    const second = await next();
+    // What was refused and not chosen again is back; what was chosen since is on its way.
+    expect(session.prefs.clock24).toBe(false);
+    expect(session.prefs.picture).toBe('save');
+    second.refuse('No.');
+    await prefsSaved();
+    expect(session.prefs.picture, 'back to what the server has, not to the refused one').toBe(DEFAULT_PREFS.picture);
+  });
+
+  it('is sent before another profile is put on the device', async () => {
+    void setPrefs({ autoNext: false });
+    const first = await next();
+    void setPrefs({ skipBack: 15 });
+    const there = chooseProfile('ada');
+    await settle();
+    expect(switched, 'the profile changed with a save still on its way').toEqual([]);
+    first.ok();
+    (await next()).ok();
+    await there;
+    expect(switched).toEqual(['ada']);
+    expect(server).toMatchObject({ autoNext: false, skipBack: 15 });
+  });
+
+  it('is sent without waiting its turn when the page goes away', async () => {
+    void setPrefs({ autoNext: false });
+    const first = await next();
+    void setPrefs({ skipAhead: 60 });
+    dispatchEvent(new Event('pagehide'));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ body: { skipAhead: 60 }, keepalive: true });
+    calls.shift()!.ok();
+    first.ok();
+    await prefsSaved();
+    await settle();
+    expect(calls, 'it was sent twice').toHaveLength(0);
+  });
+});

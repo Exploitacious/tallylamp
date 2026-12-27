@@ -34,19 +34,13 @@
           />
         </div>
         {#if t.next}<EventTile event={t.next} />
-        {:else}<p class="none t-label ink-2">
-            No game listed yet. It shows up here as soon as the provider names one.
-          </p>{/if}
+        {:else}<p class="none t-label ink-2">No game listed yet. It appears here when your provider lists one.</p>{/if}
       </li>
     {/each}
   </ul>
 {:else}
-  <EmptyState
-    title="No teams yet"
-    say="Open the menu of a game in Events and press Follow this team. Its next game is always here."
-    icon="events"
-  >
-    <Button kind="primary" href={router.href('events')}>Look at events</Button>
+  <EmptyState title="No teams followed" say="Open a game's menu in Events and choose Follow this team." icon="events">
+    <Button kind="primary" href={router.href('events')}>Browse events</Button>
   </EmptyState>
 {/if}
 

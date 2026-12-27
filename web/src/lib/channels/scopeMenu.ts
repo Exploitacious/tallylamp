@@ -5,10 +5,10 @@ import { router } from '../../router';
 
 /** The orders of a list of the guide. "" is its own. */
 export const SORTS = [
-  { value: '', label: "The list's own order" },
+  { value: '', label: 'Default order' },
   { value: 'numbers', label: 'By number' },
   { value: 'name', label: 'By name' },
-  { value: 'provider', label: 'As the provider has them' },
+  { value: 'provider', label: 'Provider order' },
   { value: 'added', label: 'Newest first' },
   { value: 'watched', label: 'Most watched first' },
 ];
@@ -22,7 +22,7 @@ async function choose(work: () => Promise<unknown>): Promise<void> {
   }
 }
 
-/** What can be done with a list of the guide: how it is sorted, whether it is there, and for grown-ups its lock and its channels. */
+/** What can be done with a list of the guide: how it is sorted, whether it is there, and for adults its lock and its channels. */
 export function scopeMenu(s: Scope): MenuItems {
   const own = s.id === 'fav' || s.id === 'recent' || s.id === 'hidden' || s.id.startsWith('list:');
   const locks = !own && s.kind !== 'lineup' && s.kind !== 'personal';
@@ -36,23 +36,23 @@ export function scopeMenu(s: Scope): MenuItems {
         }))),
     !own && null,
     s.id !== 'hidden' && {
-      label: 'Hide this list',
+      label: 'Hide list',
       icon: 'close' as const,
       run: () =>
         void choose(() => later.chooseScope(s.id, { hidden: true })).then(() =>
-          notices.say(`${s.name} is out of your lists.`, {
+          notices.say(`${s.name} is hidden.`, {
             action: { label: 'Undo', run: () => void choose(() => later.chooseScope(s.id, { hidden: false })) },
           }),
         ),
     },
     !session.kid &&
       locks && {
-        label: s.lock ? 'Take the lock off' : 'Lock this group',
+        label: s.lock ? 'Unlock group' : 'Lock group',
         icon: 'lock' as const,
         run: () => void choose(() => later.changeGroup(s.id, { locked: !s.lock })),
       },
     !session.kid && {
-      label: 'Choose several channels',
+      label: 'Select channels',
       icon: 'check' as const,
       run: () => router.go(router.href('settings', { section: 'channels' }, { list: s.id })),
     },

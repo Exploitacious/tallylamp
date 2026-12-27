@@ -11,7 +11,7 @@ const program = (from: string, to: string) =>
 describe('what has been on, in the search', () => {
   it('says that a program is over, and not that it started', () => {
     expect(overLine(program('2026-12-22T17:17:00', '2026-12-22T18:17:00'), now)).toBe(
-      'Signal 24, ended 1 h 53 min ago',
+      'Signal 24, ended 1 hour 53 minutes ago',
     );
     const last = program('2026-12-21T20:30:00', '2026-12-21T21:00:00');
     expect(over(last, now)).toBe(midway(when(last.starts!, now)));

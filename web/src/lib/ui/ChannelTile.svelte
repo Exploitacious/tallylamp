@@ -38,13 +38,13 @@
     data-fk={card.key}
     {tabindex}
     draggable="false"
-    aria-label="{card.title}{program ? `, ${program.title}` : ''}{lit ? ', on in the house' : ''}"
+    aria-label="{card.title}{program ? `, ${program.title}` : ''}{lit ? ', playing now' : ''}"
     {@attach contextMenu(items, () => card.title)}
   >
     <span class="top">
       <Plate name={card.title} logo={card.logo} plate={card.plate} hue={card.hue} width={4.5} />
       <span class="who">
-        <span class="name t-small cut">{card.title}</span>
+        <span class="t-small cut">{card.title}</span>
       </span>
       {#if lit}<span class="lamp"></span>{/if}
     </span>
@@ -110,6 +110,9 @@
   .tile:focus-visible {
     transform: scale(var(--lift));
   }
+  :global([data-tv]) .tile {
+    height: 9.5rem;
+  }
   .top {
     display: flex;
     align-items: flex-start;
@@ -120,9 +123,6 @@
     flex: 1;
     min-width: 0;
     padding-top: 0.125rem;
-  }
-  .name {
-    font-weight: 560;
   }
   .what {
     display: grid;

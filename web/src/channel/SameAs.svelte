@@ -37,7 +37,7 @@
       for (const v of c.channel.variants)
         await later.regroup('channels', { source: v.source, verb: 'join', key: to.key });
       invalidate('channel', 'guide', 'scopes', 'home', 'library', 'search');
-      notices.say(`${c.card.title} is now part of ${to.title}.`, { kind: 'good' });
+      notices.say(`${c.card.title} is now a feed of ${to.title}.`, { kind: 'good' });
       open = false;
       router.go(router.href('channel', { key: to.key }), { replace: true });
     } catch (err) {
@@ -48,10 +48,10 @@
   }
 </script>
 
-<Sheet bind:open title="Which channel is it?" size="s">
+<Sheet bind:open title="Merge with another channel" size="s">
   <div class="all">
     <p class="t-body ink-2">
-      {c.card.title} will be one of the versions of the channel you choose. Favorites and recordings go with it.
+      {c.card.title} becomes one of the feeds of the channel you choose. Its favorites and recordings move with it.
     </p>
     <Field bind:value={words} label="Channel" quiet icon="search" placeholder="Search channels" clear data-autofocus />
     {#if found.length}
@@ -65,15 +65,15 @@
         {/each}
       </div>
     {:else if q && answer?.data}
-      <EmptyState small title="No channel is called that" say="Try a shorter piece of its name." />
+      <EmptyState small title="No matching channels" say="Try part of the name." />
     {:else if answer?.error}
-      <EmptyState small title="The search didn't work" say={answer.error.message} />
+      <EmptyState small title="Search failed" say={answer.error.message} />
     {/if}
   </div>
   {#snippet actions()}
     <Button onclick={() => (open = false)}>Cancel</Button>
     <Button kind="primary" disabled={!to} {busy} onclick={() => void join()}>
-      {to ? `Same as ${to.title}` : 'Same as'}
+      {to ? `Merge with ${to.title}` : 'Merge'}
     </Button>
   {/snippet}
 </Sheet>

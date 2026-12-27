@@ -22,7 +22,7 @@ import (
 // ---- somebody has it ----
 
 const (
-	sayOnlyOne     = "Your provider allows one stream at a time."
+	sayOnlyOne     = "Tallylamp plays one stream from your provider at a time." // ours, whatever the account allows (rule T1)
 	sayLittleOne   = "A child may be watching."
 	sayAsk         = "Ask to switch"
 	saySwitchNow   = "Switch now"
@@ -49,7 +49,7 @@ const (
 	sayRecordIt    = "Start recording"
 	sayNotNow      = "Not now"
 	sayBlind       = "Other apps' streaming activity unavailable"
-	sayFree        = "Available"
+	sayFree        = "Nothing is streaming"
 	sayPlaceHeld   = "Your place is saved."
 	something      = "something"      // what somebody is not to know: "Noor is watching something"
 	somethingElse  = "something else" // the same after another thing: "Noor switched to something else"
@@ -210,7 +210,7 @@ func sayNeeds(what string, takes time.Duration) string {
 // sentence does not promise it for the others.
 func sayStops(who model.Viewer, use model.LineUse) string {
 	var ours, apps []string
-	mine := 0
+	mine, theirs := false, false
 	for _, v := range use.Viewers {
 		switch {
 		case v.External:
@@ -219,7 +219,9 @@ func sayStops(who model.Viewer, use model.LineUse) string {
 		default:
 			ours = append(ours, v.Where)
 			if own(who, v) {
-				mine++
+				mine = true
+			} else {
+				theirs = true
 			}
 		}
 	}
@@ -228,24 +230,25 @@ func sayStops(who model.Viewer, use model.LineUse) string {
 			apps = slices.DeleteFunc(apps, func(a string) bool { return a == text.InSentence(v.Where) })
 		}
 	}
-	n := len(ours)
+	stops := len(ours)
 	ours = once(nil, ours...)
+	n := len(ours) // one place to a name: what is named once is not spoken of as several
 	s := "Stops " + list(slices.Concat(apps, ours))
 	switch {
-	case n == 0:
+	case stops == 0:
 		return s
 	case len(apps) > 0 && len(ours) == 1:
 		return s + ". " + ours[0] + " keeps its place."
 	case len(apps) > 0:
 		return s + ". " + list(ours) + " keep their places."
-	case mine == n && n == 1:
+	case mine && !theirs && n <= 1:
 		return s + "; your place is kept"
-	case mine == n:
+	case mine && !theirs:
 		return s + "; your places are kept"
-	case n == 1:
-		return s + "; their place is kept"
-	case mine > 0:
+	case mine:
 		return s + "; everybody's place is kept"
+	case n <= 1:
+		return s + "; their place is kept"
 	}
 	return s + "; their places are kept"
 }

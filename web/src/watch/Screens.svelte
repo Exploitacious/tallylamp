@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { house, notices, type Screen } from '../lib/api';
+  import { untrack } from 'svelte';
+  import { data, house, notices, type Screen } from '../lib/api';
   import { player } from '../lib/player';
   import { Button, EmptyState, Icon, Sheet, type IconName } from '../lib/ui';
   import { stage } from './stage.svelte';
   import { later } from '../lib/api/later';
 
   /*
-   * Moving what plays between screens: there and on from here, or theirs to this one. The screen that gives it up stops first, so the
-   * other one finds the line free and the place saved.
+   * Moving what plays between devices: there and on from here, or theirs to this one. The device that gives it up stops first, so the
+   * other one finds the connection free and the place saved.
    */
   const open = $derived(stage.panel === 'screens');
   const close = () => stage.panel === 'screens' && (stage.panel = '');
@@ -15,6 +16,13 @@
   const ready = $derived(others.filter((s) => s.online));
   const away = $derived(others.filter((s) => !s.online).map((s) => s.name));
   let busy = $state('');
+  // Read again when the sheet opens and when the connection changes under it: the server does not say that a device joined
+  // or left what was on already, and "Nothing playing" would be said without having asked (frame/HouseSheet.svelte).
+  $effect(() => {
+    if (!open) return;
+    void house.line;
+    untrack(() => data.screens().expire());
+  });
   const KIND: Record<string, IconName> = { tv: 'tv', phone: 'phone', tablet: 'tablet', desktop: 'desktop' };
 
   async function send(s: Screen) {
@@ -27,7 +35,7 @@
       await later.command(s.id, { do: 'play', target });
       close();
       await player.stop();
-      notices.say(`${card.title} goes on at ${s.name}.`, {
+      notices.say(`Playing ${card.title} on ${s.name}.`, {
         kind: 'good',
         stay: 12_000,
         action: { label: 'Bring it back', run: () => void fetchBack(s, card.key) },
@@ -58,12 +66,12 @@
     void later.command(s.id, { do: what }).catch((err: unknown) => notices.fail(err));
 </script>
 
-<Sheet bind:open={() => open, (v) => !v && close()} title="Other screens" over>
+<Sheet bind:open={() => open, (v) => !v && close()} title="Other devices" over>
   {#if ready.length === 0}
     <EmptyState
       small
-      title="No other screen is on"
-      say="Open Tallylamp on the TV or another phone, and it shows up here."
+      title="No other devices are on"
+      say="Open Tallylamp on a TV, phone or computer to see it here."
       icon="tv"
     />
   {:else}
@@ -73,11 +81,11 @@
           <Icon name={KIND[s.kind] ?? 'desktop'} size={1.5} />
           <div class="words">
             <p class="t-label cut">{s.name}</p>
-            <p class="t-small ink-2 cut">{s.playing ? (s.playing.on?.title ?? s.playing.title) : 'Nothing on'}</p>
+            <p class="t-small ink-2 cut">{s.playing ? (s.playing.on?.title ?? s.playing.title) : 'Nothing playing'}</p>
           </div>
           <div class="do" data-nav="row">
             {#if s.playing}
-              <Button size="s" onclick={() => bring(s)}>Bring it here</Button>
+              <Button size="s" onclick={() => bring(s)}>Play here</Button>
               <Button size="s" kind="quiet" onclick={() => control(s, 'toggle')}>Pause</Button>
             {/if}
             {#if player.session}<Button
@@ -93,7 +101,7 @@
       {/each}
     </ul>
   {/if}
-  {#if away.length}<p class="t-small ink-2">Off or out of reach: {away.join(', ')}.</p>{/if}
+  {#if away.length}<p class="t-small ink-2">Offline: {away.join(', ')}.</p>{/if}
   {#if player.other.kind}
     <div class="cast">
       <Button icon={player.other.kind === 'airplay' ? 'airplay' : 'cast'} wide onclick={() => void player.pickOther()}>

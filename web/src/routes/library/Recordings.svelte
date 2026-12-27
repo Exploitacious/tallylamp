@@ -45,13 +45,15 @@
   const openMenu = (r: Recording) => (e: MouseEvent) =>
     menu.open(items(r), { at: e.currentTarget as Element, title: r.card.title });
 
+  /** A word that stands alone elsewhere, further along in a list: "7.0 GB, protected". */
+  const after = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
   const about = (r: Recording): string =>
     [
       channelOf(r),
       midway(daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now)),
       lengthOf(r),
       r.bytes ? size(r.bytes) : '',
-      r.keep ? 'Kept' : (r.goes ?? ''),
+      after(r.keep ? 'Protected' : (r.goes ?? '')),
     ]
       .filter(Boolean)
       .join(', ');
@@ -68,7 +70,7 @@
       : g.series
         ? g.series.coming.length
           ? ''
-          : 'nothing on the schedule yet'
+          : 'nothing scheduled yet'
         : '';
     const words = [has, then].filter(Boolean).join(', ');
     return words.charAt(0).toUpperCase() + words.slice(1);
@@ -78,30 +80,32 @@
 {#if one}<OneSeries group={one} {seen} />{:else}
   <Head title="Recordings">
     {#if grown}
-      <Button icon="record" onclick={() => openSeries()}>Record a show</Button>
-      <Button icon="clock" onclick={() => openSeries({ clock: true })}>Record a time</Button>
+      <Button icon="record" onclick={() => openSeries()}>Record a series</Button>
+      <Button icon="clock" onclick={() => openSeries({ clock: true })}>Schedule a recording</Button>
     {/if}
   </Head>
 
   {#if used > 0 || free}
     <div class="room">
       <p class="t-label num">
-        {used ? `${size(used)} of recordings` : 'Room for recordings'}{#if free}<span class="ink-2">
+        {used ? `${size(used)} of recordings` : 'Recording storage'}{#if free}<span class="ink-2">
             {size(free)} free
           </span>{/if}
       </p>
-      {#if free}<Progress value={used / (used + free)} label="Space the recordings take" />{/if}
+      {#if free}<Progress value={used / (used + free)} label="Recording storage used" />{/if}
     </div>
   {/if}
 
   {#if !here.length && !series.length}
+    <!-- The buttons for a series or a time stand in the head: here is only the way that is not one of them. -->
     <EmptyState
-      title="Nothing recorded"
-      say="Press Record on anything in the guide, or name a show to record every time it is on. It doesn't have to be on today."
+      title="No recordings"
+      say={grown
+        ? 'To record one program, choose Record in the guide. To record a series or a set time, use the buttons above.'
+        : 'To record a program, choose Record in the guide.'}
       icon="record"
     >
-      {#if grown}<Button kind="primary" onclick={() => openSeries()}>Record a show</Button>{/if}
-      <Button href={router.href('guide')}>Open the guide</Button>
+      <Button kind="primary" href={router.href('guide')}>Open the guide</Button>
     </EmptyState>
   {/if}
 
@@ -119,7 +123,7 @@
         <div class="words">
           <p class="t-label state">
             <span class="lamp"></span><span class="cut">
-              {r.since ? 'Recording now on' : 'Waiting for the picture of'}
+              {r.since ? 'Recording on' : 'Waiting to record'}
               {channelOf(r)}
             </span>
           </p>
@@ -131,7 +135,7 @@
           </div>
         </div>
         <div class="do" data-nav="row">
-          <Button kind="primary" icon="play" onclick={() => playCard(r.card)}>Watch from the start</Button>
+          <Button kind="primary" icon="play" onclick={() => playCard(r.card)}>Watch from beginning</Button>
           <Button icon="tv" onclick={() => play({ key: r.channel })}>Watch live</Button>
           {#if grown}<Button icon="stop" onclick={() => stopNow(r)}>Stop and keep</Button>{/if}
           <IconButton icon="more" label="More for {r.card.title}" onclick={openMenu(r)} />
@@ -141,7 +145,7 @@
 
     {#if ahead.length}
       <section aria-labelledby="r-coming">
-        <h2 id="r-coming" class="t-head">Next recordings</h2>
+        <h2 id="r-coming" class="t-head">Upcoming recordings</h2>
         <Coming list={coming} {ruleOf} />
         {#if ahead.length > coming.length}
           <Button size="s" kind="quiet" onclick={() => (all = true)}>Show all {ahead.length}</Button>
@@ -150,11 +154,11 @@
     {/if}
 
     {#if rules.error && !rules.data}
-      <p class="t-label ink-2">Which series are recorded can't be told right now. {rules.error.message}</p>
+      <p class="t-label ink-2">Couldn't load your series recordings. {rules.error.message}</p>
     {/if}
     {#if shelves.groups.length}
       <section aria-labelledby="r-series">
-        <h2 id="r-series" class="t-head">Shows</h2>
+        <h2 id="r-series" class="t-head">Series</h2>
         <ul class="shows" data-nav="grid">
           {#each shelves.groups as g (g.id)}
             {const next = $derived(upNext(g, seen))}
@@ -223,11 +227,11 @@
                   <span class="t-label cut">{r.card.title}</span>
                   <span class="t-small ink-2 cut num">{channelOf(r)}, {midway(when(r.start, now, h24))}</span>
                 </span>
-                <span class="why t-label ink-2">{r.note ?? 'It could not be recorded.'}</span>
+                <span class="why t-label ink-2">{r.note ?? "It couldn't be recorded."}</span>
               </button>
               {#if grown}<IconButton
                   icon="close"
-                  label="Take {r.card.title} off the list"
+                  label="Remove {r.card.title} from the list"
                   size="s"
                   tabindex={-1}
                   onclick={() => void remove(r)}

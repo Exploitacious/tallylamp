@@ -65,6 +65,7 @@ type PlaybackConfig struct {
 	Push     *push.Service // for screens where the app is closed; nil: they are not told
 
 	ArchiveLag time.Duration // for tests; see keep.Options
+	StillAfter time.Duration // for tests; see play.Options.TestStillAfter
 
 	Subtitles play.Subtitles // nil: the house keeps none
 	Watcher   play.Watcher   // nil: nobody counts what was watched
@@ -171,7 +172,7 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 	p.play = play.New(play.Deps{
 		Line: p.line, Catalog: p.c.Catalog, Store: facts, Live: p.reel, Films: films{p.film, func() int { return p.house.Load().AwayKbps }},
 		Recordings: p.keep, Hub: hub{p.c.Hub, p.c.Store, p.log, p.c.Push}, Subtitles: p.c.Subtitles, Watcher: p.c.Watcher,
-	}, play.Options{Unnamed: p.unnamed, Base: p.c.BasePath, Zone: p.zone, Log: p.log, AwayKbps: func() int { return p.house.Load().AwayKbps }})
+	}, play.Options{Unnamed: p.unnamed, TestStillAfter: p.c.StillAfter, Base: p.c.BasePath, Zone: p.zone, Log: p.log, AwayKbps: func() int { return p.house.Load().AwayKbps }})
 	p.keep.Meet(p.play)
 	return nil
 }

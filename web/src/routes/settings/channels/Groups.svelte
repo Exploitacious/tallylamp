@@ -6,7 +6,7 @@
   import { Button, Field, Icon, menu, Select, Switch } from '../../../lib/ui';
   import Item from '../Item.svelte';
 
-  /** Groups for everybody in the house, how the provider's are named, and the order of all of them. */
+  /** The household's groups, how the provider's are named, and the order of all of them. */
   const page = laterData.groups();
   const groups = $derived(page.data?.groups ?? []);
   const rules = $derived(page.data?.rules);
@@ -16,10 +16,10 @@
   const lost = $derived(groups.filter((g) => g.gone));
   const holds = (g: Group): string =>
     !g.locked
-      ? 'You renamed it'
+      ? 'Renamed by you'
       : g.count
-        ? `Its lock is on ${many(g.count, 'channel')} in other groups now`
-        : 'Its lock is on no channel that is here, only on what was recorded and watched';
+        ? `Its lock now covers ${many(g.count, 'channel')} in other groups`
+        : 'Its lock now covers only recordings and history';
   let all = $state(false);
 
   async function run(work: () => Promise<unknown>, say?: string) {
@@ -39,8 +39,7 @@
   let made = $state('');
   async function add() {
     const name = made.trim();
-    if (name && (await run(() => later.addGroup({ name }), `${name} is there for everybody. Copy channels to it.`)))
-      made = '';
+    if (name && (await run(() => later.addGroup({ name }), `Created ${name}. Add channels to it.`))) made = '';
   }
   let renaming = $state<string>();
   let name = $state('');
@@ -59,34 +58,34 @@
       [
         { label: 'Rename', icon: 'edit', run: () => ((renaming = g.id), (name = g.name)) },
         g.named && {
-          label: `Back to ${g.was}`,
+          label: `Restore name “${g.was}”`,
           run: () => void run(() => later.changeGroup(g.id, { name: '' })),
         },
         {
-          label: g.locked ? 'Take the lock off' : 'Lock',
+          label: g.locked ? 'Unlock' : 'Lock',
           icon: 'lock',
-          note: g.locked ? undefined : "Asks for a grown-up's PIN on shared screens",
+          note: g.locked ? undefined : 'Asks for an adult PIN on shared devices.',
           run: () => void run(() => later.changeGroup(g.id, { locked: !g.locked })),
         },
         {
-          label: g.hidden ? 'Show it to me again' : 'Hide it for me',
+          label: g.hidden ? 'Show for my profile' : 'Hide for my profile',
           icon: 'close',
           run: () => void run(() => later.chooseScope(g.id, { hidden: !g.hidden })),
         },
         null,
-        { label: 'To the top', run: () => void move(g, -2) },
-        { label: 'Up', run: () => void move(g, -1) },
-        { label: 'Down', run: () => void move(g, 1) },
+        { label: 'Move to top', run: () => void move(g, -2) },
+        { label: 'Move up', run: () => void move(g, -1) },
+        { label: 'Move down', run: () => void move(g, 1) },
         g.kind === 'house' && null,
         g.kind === 'house' && {
           label: 'Delete this group',
           icon: 'trash',
-          note: 'Its channels stay where else they are',
+          note: 'Its channels stay in their other groups.',
           run: () =>
             void run(() => later.dropGroup(g.id)).then(
               (ok) =>
                 ok &&
-                notices.say(`${g.name} is gone.`, {
+                notices.say(`Deleted ${g.name}.`, {
                   action: {
                     label: 'Undo',
                     run: () => void run(() => later.addGroup(again(g))),
@@ -145,28 +144,28 @@
           {#if g.locked}<Icon name="lock" size={0.875} />{/if}
         </span>
         <span class="t-small ink-2 cut">
-          {many(g.count, 'channel')}{g.was ? `, ${g.was}` : ''}{g.hidden ? ', hidden for you' : ''}
+          {many(g.count, 'channel')}{g.was ? `, ${g.was}` : ''}{g.hidden ? ', hidden for your profile' : ''}
         </span>
       </span>
-      <Button size="s" onclick={(e) => more(g, e.currentTarget)}>Change</Button>
+      <Button size="s" aria-label="Edit {g.name}" onclick={(e) => more(g, e.currentTarget)}>Edit</Button>
     {/if}
   </li>
 {/snippet}
 
-<Item id="groups-own" title="Groups for everybody" note="Everybody here has them, and sees in them what they may.">
+<Item id="groups-own" title="Household groups" note="Everyone sees these, each profile only the channels it may watch.">
   {#if own.length}<ul data-nav="list">
       {#each own as g (g.id)}{@render line(g)}{/each}
     </ul>{/if}
   <form onsubmit={(e) => (e.preventDefault(), void add())}>
     <Field bind:value={made} label="New group" quiet placeholder="Kitchen, Sunday sports" maxlength={60} />
-    <Button type="submit" icon="plus" disabled={!made.trim()}>Make it</Button>
+    <Button type="submit" icon="plus" disabled={!made.trim()}>Create group</Button>
   </form>
 </Item>
 {#if lost.length}
   <Item
     id="groups-lost"
-    title="Groups the provider no longer has"
-    note="What you changed about them is kept, in case they come back."
+    title="Unavailable groups"
+    note="The provider no longer has these. Your changes are kept in case they return, until you remove them."
   >
     <ul data-nav="list">
       {#each lost as g (g.id)}
@@ -178,8 +177,8 @@
             </span>
             <span class="t-small ink-2">{holds(g)}</span>
           </span>
-          <Button size="s" onclick={() => void run(() => later.dropGroup(g.id), `${g.name} is off the list.`)}>
-            {g.locked ? 'Take the lock off' : 'Forget it'}
+          <Button size="s" onclick={() => void run(() => later.dropGroup(g.id), `Removed ${g.name}.`)}>
+            {g.locked ? 'Unlock' : 'Remove'}
           </Button>
         </li>
       {/each}
@@ -188,49 +187,50 @@
 {/if}
 <Item id="groups-order">
   <Select
-    label="Order of the groups"
+    label="Channel group order"
     value={rules?.by ?? 'ours'}
     options={[
-      { value: 'ours', label: 'As Tallylamp sorts them' },
-      { value: 'name', label: 'By name' },
-      { value: 'provider', label: 'As the provider has them' },
-      { value: 'hand', label: 'In your order', note: 'Up and Down in the menu of a group' },
+      { value: 'ours', label: 'Default order' },
+      { value: 'name', label: 'Alphabetical' },
+      { value: 'provider', label: 'Provider order' },
+      { value: 'hand', label: 'Custom order', note: "Use Move up and Move down in a group's menu." },
     ]}
     onchange={(by) => void setRules({ by })}
   />
 </Item>
-<Item id="groups-names" title="Names of the provider's groups">
+<Item id="groups-names" title="Provider group names">
   <Switch
     checked={cleanNow}
-    label="Leave out countries and marks in front"
-    note="USA | SPORTS HD reads Sports HD"
+    label="Remove country codes and symbols"
+    note="USA | SPORTS HD becomes Sports HD."
     onchange={(on) => (clean = on)}
   />
   <Field
     value={stripNow}
     oninput={(e) => (strip = e.currentTarget.value)}
-    label="And whatever begins with"
-    hint="Several with a comma between them"
+    label="Other prefixes to remove"
+    hint="Separate prefixes with commas."
   />
   {#if preview}
     <div class="preview" role="status">
       {#each preview.slice(0, 12) as n (n.id)}
         <p class="t-small"><span class="ink-3">{n.was}</span> {n.name}</p>
-      {:else}<p class="t-small ink-2">All names stay as they are.</p>{/each}
+      {:else}<p class="t-small ink-2">No group names will change.</p>{/each}
       {#if preview.length > 12}<p class="t-small ink-2">and {preview.length - 12} more</p>{/if}
     </div>
     <div class="do">
-      <Button kind="primary" onclick={() => void keep()}>Use these names</Button>
-      <Button kind="quiet" onclick={() => (clean = strip = undefined)}>Leave them</Button>
+      <Button kind="primary" onclick={() => void keep()}>Apply names</Button>
+      <Button kind="quiet" onclick={() => (clean = strip = undefined)}>Cancel</Button>
     </div>
   {/if}
 </Item>
-<Item id="groups-all" title="All other groups">
+<Item id="groups-all" title="Other channel groups">
   <ul data-nav="list">
     {#each all ? others : others.slice(0, 12) as g (g.id)}{@render line(g)}{/each}
   </ul>
   {#if others.length > 12 && !all}
-    <Button onclick={() => (all = true)}>Show all {others.length}</Button>
+    <!-- In a box of its own, or it takes the whole width of the row. -->
+    <div><Button onclick={() => (all = true)}>Show all {others.length}</Button></div>
   {/if}
 </Item>
 

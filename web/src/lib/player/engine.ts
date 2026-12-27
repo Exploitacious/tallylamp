@@ -46,15 +46,19 @@ export function trackName(
   t: { name?: string | undefined; lang?: string | undefined; forced?: boolean | undefined },
   n: number,
 ): string {
-  let lang: string;
-  try {
-    languages ??= new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
-    lang = t.lang && t.lang !== 'und' ? (languages.of(t.lang) ?? '') : '';
-  } catch {
-    lang = ''; // a made-up language code from the provider
-  }
+  const named = (code: string | undefined) => {
+    try {
+      languages ??= new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+      return code && code !== 'und' ? (languages.of(code) ?? '') : '';
+    } catch {
+      return ''; // a made-up language code from the provider
+    }
+  };
+  const lang = named(t.lang);
   const base = lang || t.name || `Track ${n + 1}`;
-  const extra = lang && t.name && !t.name.toLowerCase().includes(lang.toLowerCase()) ? `, ${t.name}` : '';
+  // A track named "en" or "eng" says its language a second time: "English, en".
+  const again = !t.name || t.name.toLowerCase().includes(lang.toLowerCase()) || named(t.name) === lang;
+  const extra = lang && !again ? `, ${t.name}` : '';
   return base + extra + (t.forced ? ', forced' : '');
 }
 

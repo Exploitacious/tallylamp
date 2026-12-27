@@ -45,7 +45,7 @@
           ahead: 0,
           drops: 0,
         });
-        if (!r.ok && !over) gone(r.stopped?.title ?? 'The second picture ended.');
+        if (!r.ok && !over) gone(r.stopped?.title ?? 'The second video ended.');
       } catch (err) {
         if (!(err instanceof ApiError)) throw err; // the house is away for a moment: the next beat says
       }
@@ -56,7 +56,7 @@
       textFailed: () => undefined,
       flow: () => undefined,
       grew: () => undefined,
-      dead: () => !over && gone("The second picture won't play on this screen."),
+      dead: () => !over && gone("The second video won't play on this device."),
     };
     const open = async () => {
       const caps = await (await able()).caps();
@@ -126,20 +126,20 @@
 </script>
 
 {#if want}
-  <section class={['second', `c${second.corner}`, { big: second.big }]} aria-label="Second picture: {want.card.title}">
+  <section class={['second', `c${second.corner}`, { big: second.big }]} aria-label="Second video: {want.card.title}">
     <video bind:this={video} playsinline muted={!second.sound} disableremoteplayback></video>
     {#if waiting}<p class="t-label word">{want.card.title}</p>{/if}
     <div class="bar" data-nav="row">
       <IconButton
         icon={second.sound ? 'volume' : 'mute'}
-        label={second.sound ? 'Sound back to the big picture' : 'Listen to this one'}
+        label={second.sound ? 'Move audio back to the main video' : 'Listen to this video'}
         kind="bare"
         size="s"
         onclick={() => (second.sound = !second.sound)}
       />
       <IconButton
         icon={second.big ? 'dock' : 'expand'}
-        label={second.big ? 'Make it smaller' : 'Make it larger'}
+        label={second.big ? 'Make the video smaller' : 'Make the video larger'}
         kind="bare"
         size="s"
         onclick={() => (second.big = !second.big)}
@@ -153,13 +153,7 @@
         onclick={() => (second.corner = (second.corner + 1) % 4)}
       />
       <IconButton icon="full" label="Full screen" kind="bare" size="s" disabled={!session} onclick={swap} />
-      <IconButton
-        icon="close"
-        label="Take the second picture away"
-        kind="bare"
-        size="s"
-        onclick={() => second.close()}
-      />
+      <IconButton icon="close" label="Close second video" kind="bare" size="s" onclick={() => second.close()} />
     </div>
   </section>
 {/if}

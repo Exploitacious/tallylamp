@@ -21,14 +21,14 @@
     return [...by];
   });
   const FINGERS = [
-    ['Tap', 'Controls, on or off'],
-    ['Tap twice at a side', 'Skip; every further tap skips again'],
-    ['Tap twice in the middle', 'Play or pause'],
-    ['Pull down', 'Make it small and look around'],
-    ['Spread or pinch', 'Fill the screen, or show all of the picture'],
-    ['Hold', 'Twice the speed, in a movie'],
-    ['Pull a finger away from the bar', 'Move through it more slowly'],
-    ['The small picture: up, or sideways', 'Open it, or throw it away'],
+    ['Tap', 'Show or hide the controls'],
+    ['Double-tap a side', 'Skip; tap again to skip further'],
+    ['Double-tap the middle', 'Play or pause'],
+    ['Swipe down', 'Minimize the player'],
+    ['Pinch', 'Fill the screen, or fit the whole picture'],
+    ['Long press', 'Play a movie at 2x speed'],
+    ['Drag away from the timeline', 'Seek slowly and precisely'],
+    ['Mini player: swipe up or sideways', 'Expand it, or close it'],
   ] as const;
   const fingers = $derived(open && look.touch && !look.tv && keys.active('player'));
   const shown = (b: Binding) =>
@@ -39,11 +39,15 @@
           .slice(0, 2);
 </script>
 
-<Sheet bind:open title={fingers ? 'Gestures and keys' : 'Keys'} size={groups.length > 2 ? 'l' : 'm'}>
+<Sheet
+  bind:open
+  title={fingers ? 'Gestures and shortcuts' : look.tv ? 'Remote buttons' : 'Keyboard shortcuts'}
+  size={groups.length > 2 ? 'l' : 'm'}
+>
   <div class="cols">
     {#if fingers}
       <section>
-        <h3 class="t-head">Fingers</h3>
+        <h3 class="t-head">Touch gestures</h3>
         <dl>
           {#each FINGERS as [how, what] (how)}
             <div class="finger">

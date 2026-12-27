@@ -15,13 +15,13 @@ describe('what is said where there is no sound to choose', () => {
   it('names the other languages of a channel, and of a recording of one', () => {
     for (const kind of ['channel', 'event', 'catchup', 'recording'])
       expect(oneSound({ kind, audio: three })).toBe(
-        'It also comes with Spanish, French. In a browser you hear the main sound.',
+        'Also available in Spanish, French. Browsers play only the main audio.',
       );
-    expect(oneSound({ kind: 'recording', audio: three.slice(0, 1) })).toBe('There is one sound track.');
+    expect(oneSound({ kind: 'recording', audio: three.slice(0, 1) })).toBe('One audio track available.');
   });
   it('says of a film that this copy has one', () => {
-    expect(oneSound({ kind: 'film', audio: three.slice(0, 1) })).toBe('This copy has one language.');
-    expect(oneSound({ kind: 'episode', audio: [] })).toBe('There is one sound track.');
-    expect(oneSound(undefined)).toBe('There is one sound track.');
+    expect(oneSound({ kind: 'film', audio: three.slice(0, 1) })).toBe('This version has one audio language.');
+    expect(oneSound({ kind: 'episode', audio: [] })).toBe('One audio track available.');
+    expect(oneSound(undefined)).toBe('One audio track available.');
   });
 });

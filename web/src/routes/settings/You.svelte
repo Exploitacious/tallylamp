@@ -2,11 +2,12 @@
   import { data, session } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
-  import { stillChoices, subtitleSizes, subtitleStep } from '../../lib/format/choices';
+  import { stillChoices } from '../../lib/format/choices';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
   import GuideLists from './GuideLists.svelte';
   import Item from './Item.svelte';
   import ThemePicker from './ThemePicker.svelte';
+  import { seconds } from './units';
 
   /** What belongs to a person and follows them to every screen. */
   const p = $derived(session.prefs);
@@ -22,16 +23,17 @@
 </script>
 
 <section>
-  <h2 class="t-head">Look</h2>
+  <h2 class="t-head">Appearance</h2>
   <Item id="theme"><ThemePicker value={p.theme} onchange={(theme) => set({ theme })} /></Item>
   <Item id="density">
     <Select
       label="Spacing"
+      note="The space between controls and rows."
       value={p.density}
       options={[
-        { value: 'auto', label: 'Fits the screen' },
-        { value: 'compact', label: 'Compact', note: 'More rows and posters at once' },
-        { value: 'comfortable', label: 'Comfortable', note: 'More room to press' },
+        { value: 'auto', label: 'Automatic' },
+        { value: 'compact', label: 'Compact', note: 'Fits more rows at once.' },
+        { value: 'comfortable', label: 'Comfortable', note: 'Easier to tap.' },
       ]}
       onchange={(density) => set({ density })}
     />
@@ -40,38 +42,35 @@
     <Switch
       checked={p.clock24}
       label="24-hour clock"
-      note="20:30 instead of 8:30 PM"
+      note="20:30 instead of 8:30 PM."
       onchange={(clock24) => set({ clock24 })}
     />
   </Item>
 </section>
 
 <section>
-  <h2 class="t-head">Picture and sound</h2>
+  <h2 class="t-head">Video and audio</h2>
   <Item id="picture">
     <Select
-      label="Picture"
+      label="Video quality"
+      note="Higher resolutions use more data."
       value={p.picture}
       options={[
-        { value: 'best', label: 'The best there is', note: '4K and HDR when the screen shows them' },
-        { value: '1080', label: 'Full HD is enough', note: 'Comes in faster and takes less room' },
-        { value: 'save', label: 'Save data', note: '720p, about 3 Mbps' },
+        { value: 'best', label: 'Best available', note: '4K and HDR when this device can show them.' },
+        { value: '1080', label: 'Up to 1080p', note: 'Starts faster on a slow network.' },
+        { value: 'save', label: 'Data saver', note: 'Converts streams above 3.5 Mbps to 720p.' },
       ]}
       onchange={(picture) => set({ picture })}
     />
   </Item>
   <Item id="sound">
     <Select
-      label="Sound"
+      label="Preferred audio format"
       value={p.sound}
       options={[
-        { value: 'surround', label: 'Surround when there is', note: '5.1 on a screen with more than two loudspeakers' },
-        {
-          value: 'always',
-          label: 'Always surround',
-          note: 'Also where the browser counts two loudspeakers, as it does with some receivers',
-        },
-        { value: 'stereo', label: 'Always stereo', note: 'Voices stay clear on small loudspeakers' },
+        { value: 'surround', label: 'Automatic', note: 'Surround audio when the device supports it.' },
+        { value: 'always', label: 'Prefer surround', note: "For a receiver the browser doesn't detect." },
+        { value: 'stereo', label: 'Stereo', note: 'Two audio channels. Voices stay clear on small speakers.' },
       ]}
       onchange={(sound) => set({ sound })}
     />
@@ -80,7 +79,11 @@
 
 <section>
   <h2 class="t-head">Languages and subtitles</h2>
-  <Item id="languages" title="Languages you watch in" note="The first one is picked first when a movie has several.">
+  <Item
+    id="languages"
+    title="Preferred languages"
+    note="In order of preference. A movie with several audio tracks starts in the first of these it has."
+  >
     <Picks
       label="Languages"
       options={langs}
@@ -92,132 +95,161 @@
   </Item>
   <Item id="follow">
     <Select
-      label="What lists show"
+      label="Languages in browse lists"
+      note="Which movies and shows appear when browsing. Search still finds everything."
       value={p.follow}
       options={[
-        { value: 'all', label: 'Everything', note: 'Whatever language it is in' },
-        {
-          value: 'read',
-          label: 'Spoken or subtitled in my languages',
-          note: 'The usual. Leaves out what you could not follow',
-        },
-        {
-          value: 'spoken',
-          label: 'Only what is spoken in my languages',
-          note: 'Dubbed counts, subtitles alone do not',
-        },
+        { value: 'all', label: 'All languages', note: 'Every movie and show.' },
+        { value: 'read', label: 'Preferred audio or subtitles', note: 'Titles you can follow in either way.' },
+        { value: 'spoken', label: 'Preferred audio only', note: "Dubbed audio counts. Subtitles alone don't." },
       ]}
       onchange={(follow) => set({ follow })}
     />
   </Item>
-  {#if p.subtitles !== 'off' && p.subtitles !== 'auto'}
-    <Item id="subtitles-when">
-      <Select
-        label="When subtitles are on"
-        value={p.subtitlesWhen}
-        options={[
-          { value: 'always', label: 'Always' },
-          { value: 'foreign', label: 'Only for foreign speech', note: 'When nobody speaks a language you watch in' },
-        ]}
-        onchange={(subtitlesWhen) => set({ subtitlesWhen })}
-      />
-    </Item>
-  {/if}
   <Item id="subtitles">
     <Select
       label="Subtitles"
+      note="Automatic turns on your first preferred language when the audio is in none of yours."
       value={p.subtitles}
       options={[
-        { value: 'off', label: 'Off', note: 'Until you turn them on' },
-        { value: 'auto', label: 'When they help', note: 'For parts in a language you did not choose' },
+        { value: 'off', label: 'Off', note: 'Videos start without subtitles.' },
+        { value: 'auto', label: 'Automatic' },
         ...spoken.map((l) => ({ value: l, label: langName(l) })),
       ]}
       onchange={(subtitles) => set({ subtitles })}
     />
   </Item>
+  {#if p.subtitles !== 'off' && p.subtitles !== 'auto'}
+    <div class="under">
+      <Item id="subtitles-when">
+        <Select
+          label="Show subtitles"
+          note="With all audio, or only when it is in a language you did not choose."
+          value={p.subtitlesWhen}
+          options={[
+            { value: 'always', label: 'Always' },
+            { value: 'foreign', label: 'Only for other languages' },
+          ]}
+          onchange={(subtitlesWhen) => set({ subtitlesWhen })}
+        />
+      </Item>
+    </div>
+  {/if}
   <Item id="subtitle-size">
     <Stepper
       label="Subtitle size"
-      value={subtitleStep(p.subtitleSize)}
-      min={0}
-      max={subtitleSizes.length - 1}
-      words={(i) => `${subtitleSizes[i]!.percent}%`}
-      onchange={(i) => set({ subtitleSize: subtitleSizes[i]!.percent })}
+      value={p.subtitleSize}
+      min={50}
+      max={250}
+      step={25}
+      words={(v) => `${v}%`}
+      onchange={(subtitleSize) => set({ subtitleSize })}
     />
-    <div class="sample" aria-hidden="true"><span style:--size={p.subtitleSize / 100}>This is how they look.</span></div>
+  </Item>
+  <Item id="subtitle-back">
+    <Select
+      label="Subtitle background"
+      value={p.subtitleBack || 'box'}
+      options={[
+        { value: 'box', label: 'Translucent box' },
+        { value: 'solid', label: 'Solid black' },
+        { value: 'none', label: 'Outline only' },
+      ]}
+      onchange={(subtitleBack) => set({ subtitleBack })}
+    />
+    <div class="sample" aria-hidden="true">
+      <span class={p.subtitleBack || 'box'} style:--size={p.subtitleSize / 100}>Sample subtitles</span>
+    </div>
   </Item>
 </section>
 
 <section>
-  <h2 class="t-head">Playing</h2>
+  <h2 class="t-head">Playback</h2>
   <Item id="next">
     <Switch
       checked={p.autoNext}
-      label="Play the next episode"
-      note="With ten seconds to say no"
+      label="Autoplay next episode"
+      note="After a 10-second countdown, which you can cancel."
       onchange={(autoNext) => set({ autoNext })}
     />
   </Item>
   <Item id="skip">
     <Stepper
       label="Skip back"
+      note="How far the rewind button jumps."
       value={p.skipBack}
       min={5}
-      max={60}
+      max={Math.max(120, p.skipBack)}
       step={5}
-      words={(v) => `${v} s`}
+      words={seconds}
       onchange={(skipBack) => set({ skipBack })}
     />
     <Stepper
-      label="Skip ahead"
+      label="Skip forward"
+      note="How far the fast-forward button jumps."
       value={p.skipAhead}
       min={5}
-      max={120}
+      max={Math.max(120, p.skipAhead)}
       step={5}
-      words={(v) => `${v} s`}
+      words={seconds}
       onchange={(skipAhead) => set({ skipAhead })}
     />
   </Item>
   <Item id="resume">
     <Switch
       checked={p.resumeLive}
-      label="Open on the last channel"
-      note="Starts playing as soon as Tallylamp opens, when the line is free"
+      label="Play last channel at startup"
+      note="When Tallylamp opens, if nothing else is using the provider connection."
       onchange={(resumeLive) => set({ resumeLive })}
     />
   </Item>
   <Item id="still">
     <Select
-      label="Still watching?"
+      label="Inactivity timer"
+      note="Asks “Still watching?” after this long without a button press. Playback stops if nobody answers."
       value={String(p.stillMinutes ? -p.stillMinutes : p.stillHours)}
       options={stillChoices}
       onchange={(v) => set(Number(v) < 0 ? { stillMinutes: -Number(v) } : { stillHours: Number(v), stillMinutes: 0 })}
     />
-    <p class="t-small ink-2">
-      Asked when nobody has pressed anything for that long, and it stops unless somebody answers.
-    </p>
   </Item>
 </section>
 <GuideLists />
 
 <style>
+  /* What depends on the setting above it stands under it, set in. */
+  .under {
+    padding-left: var(--s24);
+  }
   .sample {
     display: grid;
     place-items: end center;
-    height: 7rem;
+    min-height: 7rem;
+    min-width: 0;
     margin-top: var(--s8);
     padding: var(--s12);
     border-radius: var(--tube);
     corner-shape: squircle;
     background: linear-gradient(var(--docs-lit), var(--docs-wash));
-    overflow: hidden;
   }
+  /* The size being chosen, as large as it gets: it wraps, so that nothing leaves the page. */
   .sample span {
     padding: 0.125em 0.375em;
-    background: var(--over);
     color: var(--over-ink);
     font-size: calc(var(--t-body) * var(--size)); /* tokens-ok: the size being chosen */
     line-height: 1.3;
-    white-space: nowrap;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .box {
+    background: var(--over);
+  }
+  .solid {
+    background: var(--video);
+  }
+  .none {
+    text-shadow:
+      0 0 0.12em var(--video),
+      0 0.05em 0.18em var(--video),
+      0 0 0.5em var(--video);
   }
 </style>

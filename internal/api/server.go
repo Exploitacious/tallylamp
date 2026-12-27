@@ -16,6 +16,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/apk"
@@ -213,6 +214,8 @@ type Server struct {
 	mux      *http.ServeMux
 	handler  http.Handler
 	handlers map[string]Handler
+
+	prefsMu sync.Mutex // one change of preferences at a time (layPrefs)
 }
 
 // New builds the server with every route that needs only the store. Add the

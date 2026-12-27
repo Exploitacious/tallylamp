@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { menusLater } from '../lib/actions';
+  import { again } from '../lib/again';
   import { house, invalidate, notices, session, wire, events, type Command } from '../lib/api';
   import { currentFocusKey, settleFocus, watchFocus } from '../lib/focus/engine';
   import { keys } from '../lib/focus';
+  import { leftTheField } from '../lib/focus/back';
   import { lists } from '../lib/lists.svelte';
   import { look } from '../lib/look.svelte';
   import { finder } from '../lib/search/finder.svelte';
@@ -34,6 +36,33 @@
     letters: () => import('../routes/search/LetterPad.svelte'),
   };
   let wanted = $state<Record<string, boolean>>({});
+  /** Said for a part that did not come, with the way out for a browser that will not ask for it again. */
+  function missed() {
+    notices.say('The connection dropped, or a new version just arrived.', {
+      kind: 'warn',
+      action: { label: 'Load it again', run: () => void loadLatest() },
+    });
+  }
+  /**
+   * A part for the screen. One that does not come is let go of, so that the next press asks for it again, and that it did
+   * not come is said: held on to, what was pressed did nothing until the page was reloaded.
+   */
+  function come<M>(name: keyof typeof parts, load: () => Promise<M>): Promise<M> {
+    return again(load).catch((err: unknown) => {
+      console.warn(name, err);
+      wanted[name] = false;
+      if (sheet === name) sheet = undefined;
+      if (name === 'menu') {
+        menu.close();
+        menu.asked = false;
+      }
+      // What was asked of the list sheet goes with it: kept, it opened by itself at the next change the effect below read.
+      if (name === 'lists') lists.adding = lists.naming = undefined;
+      if (name === 'player' && early) early = { digits: '', commands: [] }; // what was typed then is stale later
+      if (name !== 'tips') missed(); // a hint that did not come is no loss
+      return new Promise<never>(() => {}); // its block is gone with `wanted`
+    });
+  }
   $effect(() => {
     if (sheet) wanted[sheet] = true;
     if (menu.now || menu.asked) wanted.menu = true;
@@ -60,6 +89,16 @@
     }
   }
 
+  /**
+   * A page that could not be drawn. When it is the player's, what plays is stopped as well: one thing on screen says what went
+   * wrong and leads out of it, and no picture goes on behind it with an error of its own.
+   */
+  function broke(err: unknown) {
+    console.error(err);
+    // Loaded here and not above: the player is no part of the first script (scripts/size.mjs).
+    if (router.match?.name === 'watch') void import('../lib/player').then((m) => m.player.stop());
+  }
+
   const Page = $derived(router.page);
   const bare = $derived(router.match?.def.bare ?? false);
 
@@ -77,10 +116,7 @@
       },
       goGuide: () => router.go(router.href('guide')),
       back: () => {
-        if (document.activeElement instanceof HTMLInputElement) {
-          document.activeElement.blur();
-          if (!look.tv) return;
-        }
+        if (leftTheField(document.activeElement, router.layers, look.tv)) return;
         if (router.layers === 0 && (router.going ?? router.match?.name) === 'home') return false;
         router.back();
       },
@@ -118,7 +154,7 @@
     told = true;
     notices.say('A new version of Tallylamp is ready.', {
       stay: 0,
-      action: { label: 'Load it', run: () => void loadLatest() },
+      action: { label: 'Update', run: () => void loadLatest() },
     });
   });
 </script>
@@ -133,50 +169,53 @@
 {#if !bare}<Bar onhouse={() => (sheet = 'house')} onperson={() => (sheet = 'person')} />{/if}
 
 {#if !events.up || (session.problem && session.boot)}
-  <p class="lost t-label" role="status">Can't reach Tallylamp. Showing what was here last. Trying again.</p>
+  <p class="lost t-label" role="status">Can't reach Tallylamp. Showing the last saved view and trying again.</p>
 {/if}
 
 <main class={{ bare }} id="main" tabindex="-1">
   {#if router.problem}
     <EmptyState
-      title="This page didn't load"
-      say="The connection dropped, or a new version just arrived."
+      title="This page couldn't load"
+      say="The connection dropped, or Tallylamp was just updated."
       icon="refresh"
     >
-      <Button kind="primary" onclick={() => void loadLatest()}>Load it again</Button>
+      <Button kind="primary" onclick={() => void loadLatest()}>Reload</Button>
     </EmptyState>
   {:else if Page}
     {#key router.entryId}
-      <svelte:boundary onerror={(err) => console.error(err)}>
+      <svelte:boundary onerror={broke}>
         <Page />
         {#snippet failed(_err, reset)}
-          <EmptyState title="Something on this page broke" say="The rest of the app still works." icon="warn">
-            <Button kind="primary" onclick={reset}>Try again</Button>
-          </EmptyState>
+          <div class="broke">
+            <EmptyState title="This page couldn't load" say="Try again, or go to Home." icon="warn">
+              <Button kind="primary" onclick={reset}>Try again</Button>
+              <Button onclick={() => router.go(router.href('home'))}>Go to Home</Button>
+            </EmptyState>
+          </div>
         {/snippet}
       </svelte:boundary>
     {/key}
   {/if}
 </main>
 
-{#if wanted.house}{#await parts.house() then m}<m.default
+{#if wanted.house}{#await come('house', parts.house) then m}<m.default
       bind:open={() => sheet === 'house', (v) => !v && sheet === 'house' && (sheet = undefined)}
     />{/await}{/if}
-{#if wanted.person}{#await parts.person() then m}<m.default
+{#if wanted.person}{#await come('person', parts.person) then m}<m.default
       bind:open={() => sheet === 'person', (v) => !v && sheet === 'person' && (sheet = undefined)}
       onhelp={() => setTimeout(() => (sheet = 'help'), 0)}
     />{/await}{/if}
-{#if wanted.help}{#await parts.help() then m}<m.default
+{#if wanted.help}{#await come('help', parts.help) then m}<m.default
       bind:open={() => sheet === 'help', (v) => !v && sheet === 'help' && (sheet = undefined)}
     />{/await}{/if}
-{#if wanted.player}{#await parts.player() then m}<m.default onready={playerCame} />{/await}{/if}
+{#if wanted.player}{#await come('player', parts.player) then m}<m.default onready={playerCame} />{/await}{/if}
 
-{#if wanted.prompt}{#await parts.prompt() then m}<m.default />{/await}{/if}
-{#if wanted.lists}{#await parts.lists() then m}<m.default />{/await}{/if}
-{#if wanted.menu}{#await parts.menu() then m}<m.default />{/await}{/if}
-<SearchLayer />
+{#if wanted.prompt}{#await come('prompt', parts.prompt) then m}<m.default />{/await}{/if}
+{#if wanted.lists}{#await come('lists', parts.lists) then m}<m.default />{/await}{/if}
+{#if wanted.menu}{#await come('menu', parts.menu) then m}<m.default />{/await}{/if}
+<SearchLayer {missed} />
 <NoticeHost />
-{#if wanted.tips}{#await parts.tips() then m}<m.default />{/await}{/if}
+{#if wanted.tips}{#await come('tips', parts.tips) then m}<m.default />{/await}{/if}
 
 <style>
   .skip {
@@ -198,6 +237,10 @@
     min-height: calc(100vh - var(--bar));
     padding: var(--s16) var(--gutter) calc(var(--s48) + var(--tabs) + var(--dock));
     outline: none;
+  }
+  /* The player's page lets presses through to the picture under it; what says that it broke takes them. */
+  .broke {
+    pointer-events: auto;
   }
   .bare {
     position: relative;

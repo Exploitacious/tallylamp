@@ -47,4 +47,4 @@ export class Choosing {
 }
 
 /** A profile without a PIN of its own can still be behind one: any adult's will do. */
-export const pinLabel = (p: Profile) => (p.hasPin ? `${p.name}'s PIN` : "An adult's PIN");
+export const pinLabel = (p: Profile) => (p.hasPin ? `${p.name}'s PIN` : 'Adult PIN');

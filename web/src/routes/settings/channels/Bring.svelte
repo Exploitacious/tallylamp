@@ -6,11 +6,12 @@
   import { Button, Select } from '../../../lib/ui';
   import Item from '../Item.svelte';
 
-  /** Favorites, lists and hidden groups of another app. What a name could be is chosen here, and nothing is saved before. */
+  /** Favorites, lists and hidden groups of another app. What a name matches is chosen here, and nothing is saved before. */
   let text = $state('');
   let found = $state.raw<BringMatch>();
   let chosen = $state<Chosen>({});
   let busy = $state(false);
+  let picker = $state<HTMLInputElement>();
   let who = $state(session.profile?.id ?? '');
   const people = $derived(session.boot?.profiles ?? []);
   const brings = $derived(found && result(found, chosen, who));
@@ -37,7 +38,7 @@
     try {
       await later.bring(brings);
       invalidate('library', 'scopes', 'home', 'guide', 'lists');
-      notices.say(`${many(amount(brings), 'thing')} brought along.`, { kind: 'good' });
+      notices.say(`Imported ${many(amount(brings), 'item')}.`, { kind: 'good' });
       found = undefined;
       text = '';
     } catch (err) {
@@ -54,10 +55,11 @@
       <li>
         <span class="t-label cut">{r.said}</span>
         {#if r.how === 'sure'}<span class="t-small ink-2 cut">{r.cards?.map(which).join('')}</span>
-        {:else if r.how === 'none'}<span class="t-small ink-3">Not here</span>
+        {:else if r.how === 'none'}<span class="t-small ink-3">No match</span>
         {:else}
           <Select
-            label="What is {r.said}?"
+            alone
+            label="Match “{r.said}” to a channel"
             value={chosen[rowId(at, k)] ?? '?'}
             options={[
               { value: '?', label: 'Choose' },
@@ -80,14 +82,15 @@
 
 {#if !found}
   <Item
-    id="bring"
-    title="Favorites from another app"
-    note="Names, or channel numbers, one a line. An M3U playlist or a JSON file works too. It is read once and not kept."
+    id="bring-from"
+    title="Import favorites"
+    note="Paste one channel name or number per line, or choose an M3U or JSON file. The file isn't kept."
   >
     <textarea class="t-body" rows="8" aria-label="Favorites" placeholder="US - CNN HD" bind:value={text}></textarea>
     <div class="do">
-      <Button kind="primary" disabled={!text.trim()} {busy} onclick={() => void look()}>Look them up</Button>
-      <label class="t-label">From a file <input type="file" accept=".txt,.m3u,.m3u8,.json" onchange={file} /></label>
+      <Button kind="primary" disabled={!text.trim()} {busy} onclick={() => void look()}>Find matches</Button>
+      <input bind:this={picker} class="vh" type="file" accept=".txt,.m3u,.m3u8,.json" tabindex="-1" onchange={file} />
+      <Button onclick={() => picker?.click()}>Choose file</Button>
     </div>
   </Item>
 {:else}
@@ -98,14 +101,14 @@
   {/each}
   {#if found.groups.length}<Item id="bring-groups" title="Hidden groups">{@render rows(found.groups, -1)}</Item>{/if}
   {#if people.length > 1}
-    <Select label="For" bind:value={who} options={people.map((p) => ({ value: p.id, label: p.name }))} />
+    <Select label="Import to profile" bind:value={who} options={people.map((p) => ({ value: p.id, label: p.name }))} />
   {/if}
   <div class="do">
     <Button kind="primary" disabled={!brings || !amount(brings)} {busy} onclick={() => void save()}>
-      Add {many(brings ? amount(brings) : 0, 'thing')}
+      Add {many(brings ? amount(brings) : 0, 'item')}
     </Button>
-    <Button kind="quiet" onclick={() => (found = undefined)}>Start again</Button>
-    {#if left}<span class="t-small ink-2" role="status">{left} still to choose. They stay out.</span>{/if}
+    <Button kind="quiet" onclick={() => (found = undefined)}>Choose another list</Button>
+    {#if left}<span class="t-small ink-2" role="status">{left} still to match. They are left out.</span>{/if}
   </div>
 {/if}
 
@@ -126,6 +129,8 @@
     margin-top: var(--s12);
   }
   ul {
+    display: grid;
+    gap: var(--s8);
     margin: 0;
     padding: 0;
     list-style: none;

@@ -13,8 +13,8 @@
 </script>
 
 <div class={['over', { stay: player.tapForSound || player.status === 'paused' }]} data-theme="dark">
-  <button type="button" class="open" aria-label="Back to the full picture" onclick={open}></button>
-  <IconButton icon="expand" label="Full picture" hint="v" kind="over" size="s" onclick={open} />
+  <button type="button" class="open" aria-label="Return to player" onclick={open}></button>
+  <IconButton icon="expand" label="Expand player" hint="v" kind="over" size="s" onclick={open} />
   <span class="gap"></span>
   <IconButton
     icon={going ? 'pause' : 'play'}
@@ -25,7 +25,7 @@
   />
   <IconButton
     icon={quiet ? 'mute' : 'volume'}
-    label={quiet ? 'Turn the sound on' : 'Mute'}
+    label={quiet ? 'Unmute' : 'Mute'}
     kind="over"
     size="s"
     onclick={() => player.toggleMute()}

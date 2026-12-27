@@ -70,15 +70,67 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   nobody can read has its name on it; years and ratings that cannot be are left out; a sheet about what is on does not open when nothing is. The house calls a channel without a name "Channel 1234".
 - `cmd/fakepanel` can be awkward (`-awkward`: rows twice, names that are empty, endless or in any script, impossible times, pictures of 8000 pixels, 400 episodes), empty (`-scale empty`), and stand in front of a house and answer with words nobody
   knows (`-house`). It also sends radio, two pictures in one stream, a picture that freezes and a channel that is slow in its first seconds. `app/evening.sh -A` goes through every page, menu and sheet of the TV app in that house.
+- Versions says which one is selected by default, where it said "Playing now" over a title nobody had started, and marks a recording made in a movie theater again. The server says it in a field of its own.
+- With the 24-hour clock on, the download schedule reads "02:00" where it read "02", and the recording and scheduling hints and the question of who gets the connection say their times the same way.
+- Importing favorites puts each choice beside its name, without a second heading and line. Settings, Storage and recording keeps what is used with its limit, "Show all" is as wide as its words, and Trakt's Save waits until something changed.
+- Names are the same in every place: "Start early" and "End late", "Use device theme", "Sign out of this device", "TV app username", and in first run "Languages and regions", "Default languages" and "Channel regions".
+- Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
+- Over the player, Other devices reads again what each plays when it is opened. In TV mode the hints and channel names before a search are no longer cut.
+
+- A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.
+- In TV mode the name under the player button in focus changes with it, so a paused picture no longer offers "Pause".
+- A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.
+- Editing a channel keeps a number typed while its name is still being saved.
+- In the player the time on the knob and where the buffer begins are no longer printed over each other, a track no longer reads "English, en", and seconds are written out.
+- A free provider connection reads "Nothing is streaming"; the Activity sheet names what is being saved from earlier, and a long set of actions under the guide wraps instead of being cut.
+- In TV mode what the guide says about a program fits above the grid (six rows now), times stay on one line, the Settings names each keep a line, and a channel's name stays in sight.
+- On a phone a row of tabs or chips fades where it goes on, and long program lengths no longer cut program names.
+- Home says "Recording now" over a recording, where it said a bare "On".
+- Events shows when a running game started, so team names stay readable; on a computer all of Settings is in sight beside the page; the watchlist counts its programs too.
+- An empty part of the disk reads "0 MB", and Online services says "Not set up yet" where it said "Off".
+- On a phone, names on the Saved on server and Watchlist walls take a second line instead of being cut.
+- Settings, This device says when the channels and the household settings a PIN opened lock again, each with its own time.
+- The web app writes every length of time in full, as the server does: "42 minutes left", "Started 25 minutes ago", "2 hours ago".
+- A program's actions are called the same everywhere in the web app and the server: "Record series" and "Watch from beginning".
+- Settings says "Saving…" while a change is on its way to the server and "Saved" when it is there.
+- In the web app nothing leaves a narrow phone at twice the normal text size or with the largest subtitles: fields, steppers, long titles and chips wrap, and the Settings list scrolls to the open section also in TV mode.
+
+- Every page of the web app's Settings speaks plain US English: sections are renamed (Appearance and playback, Recommendations, This device, Profiles, Devices, Languages and regions, Provider connection, Integrations, Activity log, Data and history), each says once whose its settings are, and the search still finds them by their old names.
+- In Settings, Subtitle background can be chosen beside Subtitle size, settings that depend on another stand under it, revoking an API key asks first, and resetting the channel watch time has Undo.
+- The web app's pages, player and dialogs speak plain English: "stream" and "provider connection", "Saved on server", "Activity", "device", "Dark" and "Light", full names for each button. A button that takes a reminder or a recording away says so.
+- A channel or a game without listings plays, opens again and again, and says "No program information". A page that cannot be drawn shows one message with a way to Home.
+- Escape closes the sheet on top also while you are typing in one of its fields.
+- Name and number of a channel are saved at once, like the rest of that sheet.
+- A name or number typed in Edit channel is saved however the sheet closes: Escape, Back and the close button too.
+- Words that did not match what happens are put right: the channel number hint (the two channels usually swap), "Record even if someone is watching" and its recording menu ("Let viewers keep watching"), the data rates under
+  Video quality and in the player, what a restore replaces, what OpenSubtitles receives, when the recording times apply to games, and whose limit of one stream it is ("Tallylamp plays one stream from your provider at a time.").
+- Two preferences saved at the same moment are both kept.
+- A menu no longer opens with a stray line above its first item, such as the one of a scheduled recording.
+- In TV mode favorite channels no longer lie over each other, the arrows reach "Select all" in Channels and the settings search from every section, and a press between the two lines of Home's title opens the title. The list of places in the Library keeps to its own column.
+- Episodes on the Saved on server wall say which they are, and can be filtered.
+- Subtitles stand above the player's controls, the title of a new channel and the next-episode card, measured as they are.
+- The live bar reads left to right: where the buffer begins, the time on the knob when you are behind, and live at the right end.
+- In the web app a preference is saved in the order it was chosen, the newest choice wins, and it is not lost when the page is reloaded or another profile is chosen right after the press. A change the server refuses goes back and says why.
+- The web app's text has one set of sizes on a computer, a phone and in TV mode, where it now matches the TV app. Nothing is set under 13 px, small text is no longer narrowed, links inside sentences are underlined, a button that cannot be pressed yet steps back, settings stand in one kind of row with the control beside the name (below it on a phone), and everything pressed with a finger is at least 44 px high.
+- A part of the app that a blink of the network drops is asked for once more. The search could stay blank, a button (the lamp, a menu) could do nothing until the page was reloaded, and the sign-in page could stay white. What does not come the second time either is said, with a way to load it again.
+- A screen's log or the subtitles the house keeps for a film are given up after 15 seconds when they do not arrive. The log's sheet could say "Reading it..." for as long as the page was open.
+- The web player no longer breaks on a channel that has no listings (a team's channel, a game): the controls stopped answering.
+- On a phone the search page is no wider than the screen, and the words of the card that shows while a channel opens are at least 13 px, as are the smallest subtitles. Small drawn covers no longer set words too small to read.
+- TV mode switched on from a phone keeps words at their usual size, and Settings puts its list over the settings there. The words were a few pixels high and the settings a letter wide, so the switch to turn it off again could not be read.
+- With a TV remote, the buttons above a page of the Library (Record a series, Schedule a recording, Clear history) can be reached from the list under them.
+- A robot walks the web app in the browser tests: every page on a desk, a phone and a TV, and presses at random with a seed. CI runs the browser tests.
+- What the server refused is now said and nothing closes over it: renaming a screen or a list, recording by time, merging two movies, "Lock again now", signing a screen out, taking a gone program off the watchlist, and Trakt, online services, program keys and subtitles that did not load.
+- Every result of "Find a setting" now opens its page, shows the setting and puts the focus on it, also on a TV and while the page is already open. Eight settings are found by their own names again ("24-hour clock", "Still watching?"), and a child is no longer offered ones only a grown-up has.
 - Everything the server says is in plain US English, in the same words as the apps: the provider connection and streams instead of "the line", your server and the household instead of "the house", versions and feeds instead of copies, devices,
   adults and children. The sheets that ask before something is stopped, the lamp, recordings, errors and notifications say what happens and what to do. A test keeps the old words from coming back.
 - Times in the server's sentences say AM or PM, or follow your 24-hour clock, in the household's time zone: recording questions and notifications (each person by their own clock), "Stopped at 7:20 PM", overlaps and what comes back later.
   Lengths read "46 minutes" and "1 hour 46 minutes".
 - Fixed: a live event without a schedule opened twice could break the web player, because the server sent an empty list as nothing. Every list in every answer is now a list.
 - Settings, About names the skip keys with your own seconds, as the list of keys over the player already did.
-- Subtitle size has the same five steps (75 to 220 %) in Settings and in the player. A size set elsewhere shows as the nearest step and stays as it is until you press.
 - Who else is watching is shown as a list; its rows no longer look like something to press.
 - The web app no longer offers "Show scores" in Settings: nothing ever read it, and the listings carry no scores. The server still takes and gives the field, so that older apps go on working.
+- "In the house" reads again what the other screens play when it is opened and while it is open. A screen that had joined what was already on could stand there as "Nothing on", with no way to stop it.
+- A screen that agrees to give way to a recording now goes on with that channel. It could stop on the card that says its picture was taken, while the line stayed held for the new one.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.

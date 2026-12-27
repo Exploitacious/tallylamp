@@ -564,7 +564,7 @@ function program(c: Call, key: string): ProgramDetail {
         ? [
             {
               id: past ? 'catchup' : 'start-over',
-              label: past ? 'Watch from the start' : 'Start over',
+              label: past ? 'Watch from beginning' : 'Start over',
               target: { key, start: p.s, stop: p.e },
             },
           ]
@@ -572,7 +572,7 @@ function program(c: Call, key: string): ProgramDetail {
       ...(!past
         ? [
             { id: 'record', label: 'Record' },
-            { id: 'record-series', label: 'Record every episode' },
+            { id: 'record-series', label: 'Record series' },
           ]
         : []),
       ...(p.s > t ? [{ id: 'remind', label: 'Remind me' }] : []),

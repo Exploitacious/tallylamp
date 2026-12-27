@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { look } from '../lib/look.svelte';
 
 /**
@@ -53,8 +54,37 @@ export interface Flash {
   say?: string;
 }
 
+/** What lies along the bottom of the picture, each with how far up it reaches: subtitles stand above the tallest. */
+export class Under {
+  #by = $state<Record<string, number>>({});
+
+  /** How far up what can be seen reaches, in px from the lower edge. Controls that have faded cover nothing. */
+  reach(controls: boolean): number {
+    const { controls: c = 0, ...rest } = this.#by;
+    return Math.max(controls ? c : 0, 0, ...Object.values(rest));
+  }
+  /** `{@attach stage.under.covers(...)}`: measured when it comes, when its size changes, and when what `tall` reads does. */
+  covers = (what: string, tall: (el: HTMLElement) => number) => (el: HTMLElement) => {
+    const read = () => {
+      const to = tall(el);
+      untrack(() => (this.#by = { ...this.#by, [what]: to }));
+    };
+    read();
+    const seen = new ResizeObserver(read);
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      untrack(() => {
+        const { [what]: _, ...rest } = this.#by;
+        this.#by = rest;
+      });
+    };
+  };
+}
+
 class Stage {
   readonly deck = new Deck();
+  readonly under = new Under();
   panel = $state<Panel>('');
   /** The nerd panel stays until it is asked to go. */
   nerd = $state(false);

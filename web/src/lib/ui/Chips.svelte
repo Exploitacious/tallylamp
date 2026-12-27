@@ -1,6 +1,7 @@
 <script lang="ts" generics="V extends string">
   import type { model } from '../api';
   import { count } from '../format/words';
+  import { edges } from './edges';
   import Icon from './Icon.svelte';
   import type { IconName } from './icons';
 
@@ -48,6 +49,7 @@
   data-nav={wrap ? 'grid' : 'row'}
   data-enter="last"
   {@attach center}
+  {@attach edges}
 >
   {#each chips as c (c.value)}
     {#if c.href}
@@ -91,12 +93,16 @@
     padding: 0;
     overflow: visible;
   }
+  .wrap .chip {
+    max-width: 100%;
+    white-space: normal;
+  }
   .chip {
     display: inline-flex;
     align-items: center;
     flex: none;
     gap: 0.4375rem;
-    min-height: calc(var(--control) - 0.375rem);
+    min-height: max(calc(var(--control) - 0.375rem), var(--hit));
     padding: 0 0.75rem;
     border-radius: var(--round);
     background: var(--glass-2);

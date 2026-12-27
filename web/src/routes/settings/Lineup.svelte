@@ -20,10 +20,10 @@
 {#if h}
   <section>
     <p class="t-body ink-2">
-      These decide what the guide and the shelves show to everybody. Nothing is lost: search finds the rest, and each
-      person can add languages of their own.
+      The channels and titles everyone sees by default. Search still finds the rest, and each profile can add its own
+      languages.
     </p>
-    <Item id="house-languages" title="Languages of the house">
+    <Item id="house-languages" title="Default languages">
       <Picks
         label="Languages"
         options={merge(h.languagesFound, COMMON_LANGS, langName)}
@@ -38,13 +38,13 @@
         label="Channel numbers"
         value={h.numbers || 'ours'}
         options={[
-          { value: 'ours', label: "Tallylamp's own", note: 'They stay as they are' },
-          { value: 'provider', label: "The provider's", note: 'Two channels may have the same' },
+          { value: 'ours', label: 'Tallylamp numbers', note: 'Each channel keeps its number.' },
+          { value: 'provider', label: 'Provider numbers', note: 'Two channels may share a number.' },
         ]}
         onchange={(v) => void house.set({ numbers: v === 'ours' ? '' : v })}
       />
     </Item>
-    <Item id="countries" title="Channels from">
+    <Item id="countries" title="Channel regions">
       <Picks
         label="Countries"
         options={merge(h.countriesFound, COMMON_COUNTRIES, countryName)}
@@ -54,7 +54,7 @@
         onchange={(countries) => void house.set({ countries })}
       />
     </Item>
-    <Item id="city" title="Your city" note="Its local stations join your channels.">
+    <Item id="city" title="Local stations" note="Choose a city to add its local stations.">
       <CityPicker value={h.market} onchange={(market) => void house.set({ market })} />
     </Item>
   </section>
