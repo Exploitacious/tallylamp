@@ -132,7 +132,7 @@ class LauncherDesk(private val tv: Tv) {
         due = null
     }
 
-    /** The app is left. The house hears first where somebody stopped, because that is what Watch Next is about. */
+    /** The app is left, or its picture has gone into a corner. The house hears first where somebody stopped, because that is what Watch Next is about. */
     fun left() {
         if (whose() == null) return
         soon(1.minutes) // in case the box ends this process before that
@@ -178,7 +178,7 @@ class LauncherDesk(private val tv: Tv) {
     /** The box has called. [done] is said before the next time is set, because setting it ends this one. */
     internal fun called(done: () -> Unit): Job = tv.scope.launch {
         due = null
-        val next = if (tv.isShown) Tiles.LATEST.seconds else make()
+        val next = if (tv.isInFront) Tiles.LATEST.seconds else make()
         done()
         next?.let(::soon)
     }

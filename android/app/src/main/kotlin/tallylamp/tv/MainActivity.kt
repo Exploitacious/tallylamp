@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         corner = isInPictureInPictureMode
+        box.corners(this, isInPictureInPictureMode)
         // Somebody closed the corner: the window was stopped long ago, and nothing else says that it is over.
         if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) box.hidden(this)
     }

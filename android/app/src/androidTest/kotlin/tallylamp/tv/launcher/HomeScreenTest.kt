@@ -555,11 +555,45 @@ class HomeScreenTest {
 
     // ---- without anybody ----
 
+    private fun waits() = app.getSystemService(android.app.job.JobScheduler::class.java).getPendingJob(2)
+
+    private fun inACorner() = Hands.onMain { listOf(Stage.RESUMED, Stage.PAUSED, Stage.STOPPED).flatMap(ActivityLifecycleMonitorRegistry.getInstance()::getActivitiesInStage).any { it is MainActivity && it.isInPictureInPictureMode } }
+
+    @Test
+    fun whileThePictureIsInACornerTheHomeScreenIsWhatTheyLookAt() {
+        val films = anEvening()
+        val c = house.channels()[0]
+        leaves()
+        house.open()
+        Hands.onMain { tv.settings.choose(All.ThisTv.corner, true); tv.watch(c) }
+        house.plays("a channel", c.key)
+        house.ask { watchlist(films[9].key, true) }
+        val was = desk.times
+        Hands.shell("input keyevent $KEYCODE_HOME")
+        Hands.eventually("it goes on in a corner") { inACorner() }
+        Hands.until("the launcher has it", 20_000) { desk.times > was }
+        assertTrue("the picture is there", tv.isShown)
+        assertTrue("and what was added while they watched", row().any { it.id == films[9].key })
+        Hands.shot("h-6-corner")
+        house.ask { watchlist(films[10].key, true) }
+        Hands.shell("cmd jobscheduler run -f ${app.packageName} 2")
+        Hands.until("the box calls, and it is made for as long as the corner is there") { desk.times > was + 1 }
+        assertTrue(row().any { it.id == films[10].key })
+        assertEquals("the channel went on", c.key, house.state.session?.key)
+
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Hands.eventually("large again") { !inACorner() }
+        Hands.until("the box waits with its next call") { waits() != null }
+        val then = desk.times
+        Hands.shell("cmd jobscheduler run -f ${app.packageName} 2")
+        Thread.sleep(5000)
+        assertEquals("nobody sees the launcher now", then, desk.times)
+    }
+
     @Test
     fun itIsMadeAnewWhileTheAppIsClosedAndNobodyIsAskedForTheLine() {
         anEvening()
         leaves()
-        fun waits() = app.getSystemService(android.app.job.JobScheduler::class.java).getPendingJob(2)
         Hands.until("the box calls again") { waits() != null }
         val wait = waits()!!.minLatencyMillis / 1000
         assertTrue("in ten minutes to half an hour: $wait s", wait in 595..1810)

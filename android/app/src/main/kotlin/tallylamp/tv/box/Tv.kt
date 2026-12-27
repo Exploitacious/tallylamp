@@ -108,6 +108,13 @@ class Tv(val app: Application) {
 
     /** The app is in front, or its picture is in a corner. */
     val isShown get() = window != null
+
+    /** Its picture is in a corner, and what somebody looks at is the box's home screen or another app. */
+    private var inCorner = false
+
+    /** The app has the screen. */
+    val isInFront get() = isShown && !inCorner
+
     private var slept = false
     private var backAt = 0L
 
@@ -228,6 +235,7 @@ class Tv(val app: Application) {
         val came = came()
         val attended = came?.attended ?: !slept
         val again = isShown
+        if (window !== by) inCorner = false
         window = by
         if (again) return came?.let(::arrives) ?: Unit // one window takes the place of another, and for whoever sits in front of it nothing has changed
         if (hub.value == null) known.address.toHttpUrlOrNull()?.let(::belongsTo)
@@ -323,6 +331,7 @@ class Tv(val app: Application) {
     fun hidden(by: Any) {
         if (window !== by) return
         window = null
+        inCorner = false
         notices.finish() // what somebody took away is gone: nobody can press Undo any more
         leftAt = LeftAt(pages, BoxClock.now, boots()).also(files.left::write)
         lately = null
@@ -336,6 +345,13 @@ class Tv(val app: Application) {
         launcher.left()
     }
 
+    /** The picture of this window ([by]) has gone into a corner ([on]), or is large again. The app goes on as it was, but the box's home screen is there to be seen. */
+    fun corners(by: Any, on: Boolean) {
+        if (window !== by || on == inCorner) return
+        inCorner = on
+        if (on) launcher.left() else launcher.shown()
+    }
+
     private fun asleep() {
         slept = true
         hub.value?.tuner?.screenAsleep()
@@ -343,7 +359,8 @@ class Tv(val app: Application) {
 
     /** Some boxes put the screen out without telling the app to stop. */
     private fun awake() {
-        if (!isShown) launcher.awake() else if (!pages.top.gate) hub.value?.tuner?.appShown(attended = false)
+        if (!isInFront) launcher.awake()
+        if (isShown && !pages.top.gate) hub.value?.tuner?.appShown(attended = false)
     }
 
     /** A key: somebody is there. */
