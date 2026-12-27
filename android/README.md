@@ -23,6 +23,7 @@
 | `tallylamp.core.browse` | what the pages of films, games and search go by, as rules without a screen: what the menu of every kind of thing offers (`Menus`, also for the guide), what keeps still, the next episode, a wall's filters, sentence and dial, a night of games as a board, and search from letter to letter |
 | `tallylamp.core.words` | times, days, lengths and amounts in words (`Say`), as the web app writes them |
 | `tallylamp.core.keep` | recordings: how they are shelved, what can be done with each, and times of one's own |
+| `tallylamp.core.launcher` | what stands on the box's own home screen, for whom and in which order (`Choosing`), what a word in the launcher means (`Kept`), and what has to be written so that it says so (`changes`, `weights`) |
 | `tallylamp.core.remind`, `locks` | when a reminder's card is due and whether the channel may change by itself; what stands before the settings |
 | `tallylamp.core.guide` | the guide without its drawing: the cursor, what is in sight, the pages that are here and those that are asked for (`GuideGrid` puts them together), groups, marks, what OK and Left come to, the copy on the box |
 | `tallylamp.core.keys`, `display` | what a key means, which mode a television should be in |
@@ -38,6 +39,7 @@ cd android
 ./gradlew :player:testDebugUnitTest :app:testDebugUnitTest
 ./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 app/evening.sh                      # an evening on an emulator or a box ([app/README.md](app/README.md))
+app/evening.sh -t                   # the tiles on the box's home screen, each pressed with the app closed
 ./gradlew :core:houseTest           # an evening against the real server and cmd/fakepanel; needs Go and ffmpeg, takes a minute or two
 ```
 
