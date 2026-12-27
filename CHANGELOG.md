@@ -4,6 +4,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app shows several pictures: a small one in any corner over the full picture, or up to four beside each other, with the sound going along with the ring or staying with one. The small one and the large one change places without a break. What is offered
+  is what the house can really show beside what is on, and the last set comes back with one press. Every menu of something that plays can put it beside.
+- The TV app can watch privately, from the buttons over the picture and from Settings: nothing is kept in the house or on the box, the clock has a mark for as long, and it is over when the app is opened again unless somebody wants it to stay.
+- The TV app can hand what plays to another app of the box, such as VLC: from the buttons and from every menu, once or always for a channel, for movies or for everything.
+- In the TV app a program from the past goes on into the next one without a wait, and "Still watching?" can be asked after 15 or 30 minutes. The picture over other apps has a button of its own.
 - Of several pictures on one screen the small one can be made the large one: it then gets the line like any press, and the other stands beside it (`PlayRequest.front`, `Beat.front`). `GET /api/play/{id}/beside` says when any channel may
   still come in beside what plays (`free`).
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
