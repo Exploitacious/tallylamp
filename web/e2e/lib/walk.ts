@@ -425,6 +425,36 @@ function measure(width: number): [string, string][] {
     return r.width > 1 && r.height > 1;
   };
 
+  // What an action says is all there is to know about it: none of its words may be cut off, not even with an ellipsis to own
+  // up to it, none may stick out of it, and none may be broken in two. Sheets and menus too.
+  const ACTION =
+    'button.button,a.button,.chip,[role=tab],.tabs a,[role^=menuitem],dialog footer button,button.t-label,a.t-label';
+  for (const action of document.querySelectorAll(ACTION)) {
+    if (borrowed || !shown(action)) continue;
+    const box = action.getBoundingClientRect();
+    const inside = document.createTreeWalker(action, NodeFilter.SHOW_TEXT);
+    const word = document.createRange();
+    let why = '';
+    for (let n = inside.nextNode(); n && !why; n = inside.nextNode()) {
+      const parent = n.parentElement!;
+      if (!n.textContent?.trim() || parent.closest('svg') || !shown(parent)) continue;
+      for (let p: Element | null = parent; p && action.contains(p) && !why; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.textOverflow === 'ellipsis' && p.scrollWidth > p.clientWidth + 1) why = 'ends in an ellipsis';
+        else if (s.webkitLineClamp !== 'none' && p.scrollHeight > p.clientHeight + 2) why = 'lost its last lines';
+      }
+      for (const m of n.textContent.matchAll(/[^\s-]+/g)) {
+        if (why) break;
+        word.setStart(n, m.index);
+        word.setEnd(n, m.index + m[0].length);
+        const at = [...word.getClientRects()].filter((r) => r.width);
+        if (new Set(at.map((r) => Math.round(r.top))).size > 1) why = `breaks "${m[0]}" in two`;
+        else if (at.some((r) => r.left < box.left - 1.5 || r.right > box.right + 1.5)) why = 'sticks out of it';
+      }
+    }
+    if (why) out.push(['action', `${called(action)} ${why}`]);
+  }
+
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let n = texts.nextNode(); n; n = texts.nextNode()) {

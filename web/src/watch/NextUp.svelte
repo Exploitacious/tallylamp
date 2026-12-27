@@ -102,10 +102,12 @@
   .two {
     color: var(--over-ink-2);
   }
+  /* The count goes below where it would take room from the button's words. */
   .do {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s12);
+    gap: var(--s4) var(--s12);
     margin-top: var(--s8);
   }
   .note {
@@ -115,6 +117,7 @@
   }
   .play {
     position: relative;
+    flex: none;
   }
   /* The ten seconds, along the foot of the button they end in. */
   .time {
@@ -152,7 +155,13 @@
       gap: var(--s12);
     }
     .still {
-      width: 8rem;
+      width: 6rem;
+    }
+  }
+  /* On the narrowest phones the picture makes room: the words say which episode it is, and the button keeps its line. */
+  @media (max-width: 360px) {
+    .still {
+      display: none;
     }
   }
   @keyframes in {

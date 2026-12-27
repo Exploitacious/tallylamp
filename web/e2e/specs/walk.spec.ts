@@ -115,6 +115,9 @@ test('the robot sees what it is looking for', async ({ browser }) => {
             <button style="${at};left:50px;top:220px">Two</button>
             <button style="width:40px;height:40px"></button>
             <div style="width:900px;height:4px"></div>
+            <button class="t-label" style="width:80px;height:40px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Mark all as watched</button>
+            <button class="button" style="width:120px"><span style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden">Save the weekly schedule</span></button>
+            <button class="chip" style="width:40px;overflow-wrap:anywhere">Documentary</button>
             <script>fetch('/api/no'); fetch('/api/overtaken'); setTimeout(() => missing.thing)</script>
           </main>`,
           }),
@@ -125,7 +128,12 @@ test('the robot sees what it is looking for', async ({ browser }) => {
   await watch.layout();
   await watch.names();
   const kinds = [...new Set([...watch.problems].map((p) => p.split(':')[0]))].sort();
-  expect(kinds).toEqual(['cut', 'error', 'over', 'small', 'unnamed', 'unsaid', 'wide']);
+  expect(kinds).toEqual(['action', 'cut', 'error', 'over', 'small', 'unnamed', 'unsaid', 'wide']);
+  // All three ways of cutting an action's words.
+  const actions = [...watch.problems].filter((p) => p.startsWith('action')).join(' ');
+  expect(actions).toContain('ellipsis');
+  expect(actions).toContain('last lines');
+  expect(actions).toContain('in two');
   // What the page itself overtook needs no sentence.
   expect([...watch.problems].filter((p) => p.startsWith('unsaid') && p.includes('/api/overtaken'))).toEqual([]);
   await context.close();
