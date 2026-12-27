@@ -68,6 +68,7 @@ class BoxPlayer(
     fun attach(player: TvPlayer) {
         val was = shown.value
         glass = player
+        if (player.loud != heard) player.loud = heard
         following?.cancel()
         following = scope.launch {
             player.state.collect {
@@ -113,8 +114,9 @@ class BoxPlayer(
                 facts = with(s.quality) { if (s.rate > 0) Facts(width, height, s.rate) else Facts(width, height, fps, interlace) },
                 beside = s.text.filter { it.url.isNotEmpty() }.map { Beside(address(it.url), it.lang, it.name, forced = it.forced) },
                 wishes = wishesOf(s, settings(), prefs()),
-                title = s.card.title,
-                under = s.card.on?.title ?: s.card.sub,
+                // The box tells its own bar, a voice and other apps what is on. Of what is watched privately it does not know.
+                title = if (s.private) "" else s.card.title,
+                under = if (s.private) "" else s.card.on?.title ?: s.card.sub,
                 tag = m.id.toString(),
             ),
             run = run,
@@ -125,6 +127,14 @@ class BoxPlayer(
     fun adjust() {
         glass?.settings = playerSettings(settings(), prefs(), media?.session?.key.orEmpty()).let { if (loud < 1f) it.copy(gainDb = it.gainDb + quieter(loud)) else it }
     }
+
+    /** Of several pictures one is heard. The sound of a silent one is not even unpacked, so that a receiver gets one thing. */
+    fun sound(on: Boolean) {
+        heard = on
+        glass?.run { if (loud != on) loud = on }
+    }
+
+    private var heard = true
 
     private var loud = 1f
 

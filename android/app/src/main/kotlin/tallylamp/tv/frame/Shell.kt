@@ -42,6 +42,8 @@ import tallylamp.tv.look.WithLook
 import tallylamp.tv.look.look
 import tallylamp.tv.people.PairingPage
 import tallylamp.tv.people.PeoplePage
+import tallylamp.tv.pictures.PicturesPage
+import tallylamp.tv.pictures.SecondGlasses
 import tallylamp.tv.recordings.RecordedPage
 import tallylamp.tv.recordings.RecordingsPage
 import tallylamp.tv.search.SearchPage
@@ -83,6 +85,7 @@ fun Shell(tv: Tv, frame: PictureFrame, corner: Boolean = false) {
                 val full = tv.pages.top == Page.Watching || corner
                 val runs = hub?.tuner?.state?.collectAsState()?.value?.let { shows(it) } == true
                 PictureGlass(frame, room, covered = !full && (!runs || room.rect == null))
+                if (!corner) SecondGlasses(tv.pictures)
                 if (!full) Box(Modifier.fillMaxSize().zIndex(1f).background(look.tones.glass0))
                 if (!corner) Box(Modifier.fillMaxSize().zIndex(3f)) {
                     Everything(tv, hub)
@@ -137,6 +140,7 @@ private fun PageOf(page: Page, hub: Hub?) {
         KeepsGuide(hub)
         when (page) {
             Page.Watching -> WatchPage()
+            Page.Pictures -> PicturesPage()
             Page.Guide -> GuidePage()
             Page.Home -> HomePage()
             Page.Movies -> MoviesPage()

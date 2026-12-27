@@ -62,6 +62,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     fun replay(c: ChannelRow, p: Program, full: Boolean) = play(Target(c.key, start = p.start, stop = p.stop), c.card(p), full)
 
     private fun play(target: Target, card: Card, full: Boolean) {
+        if (tv.outside.takes(target, card)) return
         hub.tuner.play(target, card)
         if (full) tv.open(Page.Watching)
     }

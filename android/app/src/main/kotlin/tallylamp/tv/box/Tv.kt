@@ -80,6 +80,13 @@ class Tv(val app: Application) {
     /** What somebody does over the full picture, and what goes on by itself there. It outlives the page: a sleep timer runs on in the guide. */
     val watch = WatchDesk(this)
 
+    /** The pictures beside the large one, and a surface and a decoder for one more of them: null while there is no window. */
+    var pane: (() -> TvPlayer)? = null
+    val pictures = tallylamp.tv.pictures.PicturesDesk(this)
+
+    /** Other apps of the box that play. */
+    val outside = tallylamp.tv.outside.Outside(this)
+
     /** What somebody does about recordings, and what this TV reminds of. */
     val keeping = Keeping(this)
     val reminders = RemindDesk(this)
@@ -178,6 +185,17 @@ class Tv(val app: Application) {
     private fun goes(to: Pages) {
         pages = to
         hub.value?.tuner?.asks = to.top.gate
+        pictures.settles()
+    }
+
+    /** Where they are from now on, when that is for whoever knows it to say: from several pictures to one. */
+    internal fun stays(to: Pages) = goes(to)
+
+    /** That page has nothing to show any more, whether they are on it or come from it. */
+    internal fun without(page: Page) {
+        if (page !in pages.all) return
+        val rest = pages.all.filter { it != page }
+        goes(if (rest.isEmpty() || pages.top == page) Pages(rest.filter { it != Page.Watching } + Page.Watching) else Pages(rest))
     }
 
     /** Whether a child is watching. Before the house has answered it is whoever was here last. */
@@ -231,13 +249,23 @@ class Tv(val app: Application) {
         // Whatever comes on now or in an hour: it ends when the app is left.
         hub?.tuner?.inFront(attended)
         updates.inFront()
+        outside.looksAgain()
+        // Watching privately is over when the app is opened again, and what comes on by itself then is as open as anything: so the house hears of that first. Whoever was away for a moment only goes on as they were.
+        val ends = known.private && !settings.now[All.Locks.privateStays] && !(left != null && left.boot == boots() && BoxClock.now - left.at in 0 until MOMENT)
+        if (ends && hub != null) scope.launch {
+            if (!hub.privately(false, quietly = true)) hub.greet()
+            if (isShown) begin(on, gate, attended, hub, start)
+        } else begin(on, gate, attended, hub, start)
+        if (attended) slept = false
+        reminders.looks()
+    }
+
+    private fun begin(on: Card?, gate: Boolean, attended: Boolean, hub: Hub?, start: Start) {
         if (on == null || gate) plays(start.plays, attended)
         else if (attended) hub?.tuner?.run {
             appShown(true)
             play(on)
         } else plays(Start.Plays.Channel(on.key), attended = false)
-        if (attended) slept = false
-        reminders.looks()
     }
 
     /** The app is about to come to the front, and nobody has pressed its tile: [attended] is whether somebody wanted that, and [on] the channel it is for. */
@@ -282,7 +310,9 @@ class Tv(val app: Application) {
         if (window !== by) return
         window = null
         notices.finish() // what somebody took away is gone: nobody can press Undo any more
-        leftAt = LeftAt(pages, BoxClock.now, boots()).also(files.left::write)
+        pictures.closes()
+        // The page of a movie says what somebody has watched: privately, it stays in memory alone.
+        leftAt = LeftAt(pages, BoxClock.now, boots()).also { if (hub.value?.isPrivate != true) files.left.write(it) }
         val tuner = hub.value?.tuner
         // The screen goes dark a moment before or after the app is told to stop.
         if (app.getSystemService(PowerManager::class.java).isInteractive) tuner?.appHidden() else {
@@ -373,7 +403,7 @@ class Tv(val app: Application) {
         when (val to = pages.back(if (missed && pages.top == Page.Watching) Running.CHANNEL else running)) {
             is Back.To -> {
                 // Whoever leaves a movie does not want to miss any of it, nor to hear it on every page: it waits, with its place, until they go on with it.
-                if (pages.top == Page.Watching && running == Running.TITLE && hub.value?.tuner?.state?.value?.paused == false) hub.value?.tuner?.pause()
+                if (pages.top == Page.Watching && to.pages.top != Page.Pictures && running == Running.TITLE && hub.value?.tuner?.state?.value?.paused == false) hub.value?.tuner?.pause()
                 goes(to.pages)
             }
             Back.Tv -> {
@@ -389,13 +419,13 @@ class Tv(val app: Application) {
 
     /** Plays something and shows it, full. */
     fun watch(card: Card) {
-        if (pages.top.gate) return
+        if (pages.top.gate || outside.takes(card.play ?: Target(card.key), card)) return
         hub.value?.tuner?.play(card)
         open(Page.Watching)
     }
 
     fun watch(target: Target) {
-        if (pages.top.gate) return
+        if (pages.top.gate || outside.takes(target, null)) return
         hub.value?.tuner?.play(target)
         open(Page.Watching)
     }
@@ -433,6 +463,9 @@ class Tv(val app: Application) {
 
         /** Milliseconds in which the box brings an app to the front, or does not. */
         const val COMES = 15_000
+
+        /** Milliseconds for which whoever watches privately may be away without that being over. */
+        const val MOMENT = 5 * 60_000L
 
         /** Milliseconds in which a second press of Back leaves. */
         const val TWICE = 2000

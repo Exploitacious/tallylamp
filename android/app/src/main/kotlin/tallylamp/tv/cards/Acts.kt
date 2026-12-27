@@ -83,6 +83,9 @@ class Acts(val tv: Tv, val hub: Hub) {
 
     val may: May get() = hub.boot.value.let { b -> (b?.profile?.kind != "kid").let { May(record = b?.features?.recording != false && it, grown = it) } }
 
+    /** With what this very thing allows: whether it can stand beside what is on, and whether another app could play it. */
+    fun mayOf(c: Card): May = may.copy(beside = tv.pictures.can(c) != null, elsewhere = tv.outside.any)
+
     @Composable
     fun Around(content: @Composable () -> Unit) {
         val said by marks.all.collectAsState()
@@ -131,7 +134,7 @@ class Acts(val tv: Tv, val hub: Hub) {
                 val say = LocalSay.current
                 val at = LocalNow.current
                 // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
-                val entries = remember(c) { if (c.kind == "channel") listOf(Entry(Do.PLAY, "Watch")) else Menus.of(c, m, at, may, tv.keeping.isTold(Menus.reminder(c))) }
+                val entries = remember(c) { if (c.kind == "channel") listOf(Entry(Do.PLAY, "Watch")) else Menus.of(c, m, at, mayOf(c), tv.keeping.isTold(Menus.reminder(c))) }
                 SideSheet(nameOf(c), factsOf(c, m, say, at).joinToString(", ")) {
                     Parts(entries) { does(it, c) }
                     if (more.isNotEmpty()) Box(Modifier.height(look.space.s8))
@@ -168,6 +171,8 @@ class Acts(val tv: Tv, val hub: Hub) {
             Do.MORE -> judge(c, if (e.on) "" else Marked.MORE)
             Do.LESS -> judge(c, if (e.on) "" else Marked.LESS)
             Do.SEARCH -> tv.open(Page.Search(c.title))
+            Do.BESIDE -> tv.pictures.add(c)
+            Do.ELSEWHERE -> tv.outside.asks(c.play ?: Target(c.key), c)
             Do.FEED, Do.FOLLOW, Do.FORGET_ENTRY -> Unit // a game's and the history's: they have what it takes
             // A channel's and a program's, which the lead of Home and the best answer of a search offer too.
             Do.RECORD_ALL, Do.TIMES, Do.IN_GUIDE, Do.ABOUT, Do.STAR, Do.PROGRAMS, Do.LISTS, Do.VERSIONS, Do.LISTINGS, Do.REMIND_AT, Do.START, Do.HIDE -> OnPage(tv, hub).does(e, rowOf(c, hub), programOf(c, now))
@@ -326,6 +331,8 @@ fun iconOf(e: Entry): Icon = when (e.does) {
     Do.START -> Icon.TV
     Do.REMIND -> if (e.on) Icon.BELL_ON else Icon.BELL
     Do.ANYWAY -> Icon.TV
+    Do.BESIDE -> Icon.DOCK
+    Do.ELSEWHERE -> Icon.OUTSIDE
     Do.FEED -> Icon.CHANNELS
     Do.LIST -> if (e.on) Icon.CHECK else Icon.PLUS
     Do.SEEN -> Icon.CHECK

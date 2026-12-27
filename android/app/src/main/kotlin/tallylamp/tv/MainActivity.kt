@@ -24,6 +24,9 @@ class MainActivity : ComponentActivity() {
     private val leaves: () -> Unit = { finish() }
     private val presses: (Int) -> Unit = ::press
 
+    /** A picture beside the large one lives as long as this window at most, and goes with it by itself. */
+    private val pane: () -> TvPlayer = { TvPlayer(this, box.http, pane = true) }
+
     /** The picture is alone, in a corner over another app. */
     private var corner by mutableStateOf(false)
 
@@ -31,6 +34,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         box = tv
         player = box.playerFor(this)
+        box.pane = pane
         box.leave = leaves
         box.remote = presses
         setContent { Shell(box, player.frame, corner) }
@@ -59,6 +63,7 @@ class MainActivity : ComponentActivity() {
         // Another window may be there already, and these are its own then.
         if (box.leave === leaves) box.leave = {}
         if (box.remote === presses) box.remote = null
+        if (box.pane === pane) box.pane = null
         super.onDestroy()
     }
 
@@ -71,6 +76,7 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         corner = isInPictureInPictureMode
+        if (corner) box.pictures.closes() // a corner of the television has room for one
         // Somebody closed the corner: the window was stopped long ago, and nothing else says that it is over.
         if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) box.hidden(this)
     }

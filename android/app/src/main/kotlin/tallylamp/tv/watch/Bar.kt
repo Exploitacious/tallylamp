@@ -330,7 +330,7 @@ private fun Buttons(s: TunerState) {
             shift = (step * (at + 2) - room.maxWidth).coerceIn(0, maxOf(0, made.width - room.maxWidth))
             layout(room.maxWidth, made.height) { made.place(-shift, 0) }
         }, Arrangement.spacedBy(GAP)) {
-            buttons.forEachIndexed { i, b -> Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts], carried = desk.over.carries == b.id) }
+            buttons.forEachIndexed { i, b -> Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts] || b == MenuButton.PRIVATE && isPrivate(), carried = desk.over.carries == b.id) }
         }
         val name = buttons.getOrNull(at)?.let { sayOf(it, s) }.orEmpty()
         Under(if (desk.over.carries != null) "Left and Right move it, OK puts it down" else name, (ROUND + GAP) * at + ROUND / 2 - with(LocalDensity.current) { shift.toDp() })
@@ -348,8 +348,11 @@ private fun iconOf(b: MenuButton, s: TunerState, desk: WatchDesk) = when (b) {
     MenuButton.PICTURE -> Icon.SHAPE
     MenuButton.VERSIONS -> Icon.QUALITY
     MenuButton.SLEEP -> Icon.MOON
-    MenuButton.MULTIVIEW -> Icon.DOCK
+    MenuButton.MULTIVIEW -> Icon.TILES
     MenuButton.CORNER -> Icon.PIP
+    MenuButton.OVER_APPS -> Icon.UNFULL
+    MenuButton.ELSEWHERE -> Icon.OUTSIDE
+    MenuButton.PRIVATE -> Icon.PRIVATE
     MenuButton.SCREENS -> Icon.CAST
     MenuButton.FACTS -> Icon.INFO
     MenuButton.RECORDINGS -> Icon.REEL
@@ -375,6 +378,8 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
         MenuButton.VERSIONS -> s.session?.takeIf { it.quality.measured && it.quality.height > 0 }?.let { "${b.label}: ${lines(it.quality)} ${rateOf(it.rate)}".trim() } ?: b.label
         MenuButton.SLEEP -> "${b.label}: ${sleepNow(desk.sleep, tallylamp.tv.box.BoxClock.now + LocalNow.current * 0)}"
         MenuButton.FACTS -> if (settings[All.About.facts]) "Hide the facts" else b.label
+        MenuButton.PRIVATE -> if (isPrivate()) "Stop watching privately" else b.label
+        MenuButton.CORNER -> if (tv.pictures.small != null) "To the small picture" else b.label
         else -> b.label
     }
 }

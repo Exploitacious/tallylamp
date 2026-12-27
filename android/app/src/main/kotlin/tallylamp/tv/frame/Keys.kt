@@ -227,7 +227,14 @@ class Deeds(private val tv: Tv) {
             Action.VOLUME_UP -> volume(AudioManager.ADJUST_RAISE)
             Action.VOLUME_DOWN -> volume(AudioManager.ADJUST_LOWER)
             Action.MUTE -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
-            Action.CORNER -> tv.player.glass?.corner()
+            Action.CORNER -> {
+                if (tv.pages.top != Page.Watching) tv.open(Page.Watching)
+                tv.pictures.corner()
+            }
+            Action.MULTIVIEW -> tv.pictures.beside()
+            Action.OVER_APPS -> tv.player.glass?.corner()
+            Action.ELSEWHERE -> tv.outside.asksHere()
+            Action.PRIVATE -> if (tv.isKid) tv.notices.say("A grown-up can change that.") else tv.hub.value?.togglePrivate()
             Action.RECORD -> tv.keeping.press()
             Action.EXIT -> tv.leave()
             Action.NOTHING -> Unit

@@ -51,6 +51,7 @@ import tallylamp.tv.kit.FocusArea
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.TuningCard
 import tallylamp.tv.look.look
+import tallylamp.tv.pictures.SmallOver
 
 /**
  * The picture, and over it what somebody asked for: the banner, the bar, a list, a question. What lies there and what a key does with it is [WatchDesk]'s; this draws it.
@@ -77,6 +78,7 @@ fun WatchPage() {
     }
     DisposableEffect(desk) { onDispose { desk.leaves() } }
     Box(Modifier.fillMaxSize()) {
+        SmallOver() // under everything else that lies over the picture
         when {
             s.question != null -> Asked("question") { LineQuestion(s) }
             // Under a list there is only the last picture, dimmed: half of a card would be a riddle.

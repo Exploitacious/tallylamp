@@ -45,6 +45,7 @@ enum class Icon(internal val line: String = "", internal val fill: String = "") 
     UNFULL("M9 4.2V9H4M15 4.2V9h5M9 19.8V15H4M15 19.8V15h5"),
     PIP("M20.4 10.4V5H3.6v14h6.6", fill = "M12.4 12.6h8.8v6.8h-8.8z"),
     DOCK("M3.6 5h16.8v14H3.6z", fill = "M12.2 12.2h5.8v4.6h-5.8z"),
+    TILES("M3.6 5h7.4v6.2H3.6zM13 5h7.4v6.2H13zM3.6 12.8h7.4V19H3.6zM13 12.8h7.4V19H13z"),
     EXPAND("M13.4 4.6h6v6M19.4 4.6l-7 7M10.6 19.4h-6v-6M4.6 19.4l7-7"),
     CAPTIONS("M3.6 5.4h16.8v13.2H3.6zM6.8 14.6h4.6M13.4 14.6h3.8M6.8 11h2.2M11 11h6.2"),
     AUDIO("M4.8 10v4M8.4 7v10M12 4.4v15.2M15.6 8v8M19.2 10.4v3.2"),
@@ -67,6 +68,9 @@ enum class Icon(internal val line: String = "", internal val fill: String = "") 
     IN_HOUSE("M3.6 11.4 12 4l8.4 7.4M6 9.4v10.4h12V9.4M8.8 13.8l2.4 2.4 4.2-4.6"),
     FETCH("M12 3.8v10.6M7.4 10.2l4.6 4.6 4.6-4.6M4.6 19.4h14.8"),
     LOCK("M5.8 11h12.4v9H5.8zM8.4 11V8a3.6 3.6 0 0 1 7.2 0v3"),
+
+    /** A closed eye: what is watched goes into no history. The web app says it in words alone, so this one is drawn here. */
+    PRIVATE("M3.6 10.4C6 13.4 8.8 14.9 12 14.9s6-1.5 8.4-4.5M5.6 12.7l-1.8 2.5M9.4 14.6l-.8 2.9M14.6 14.6l.8 2.9M18.4 12.7l1.8 2.5"),
     WARN("M12 4.2l8.8 15.4H3.2zM12 10v4.6M12 16.4v1.6"),
     INFO("M12 3.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4zM12 11v5.4M12 7.4v1.8"),
     HELP("M12 3.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4zM9.4 9.6a2.6 2.6 0 1 1 3.9 2.3c-.8.5-1.3 1-1.3 2M12 15.6v1.7"),

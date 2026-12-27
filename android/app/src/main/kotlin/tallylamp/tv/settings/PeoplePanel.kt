@@ -67,8 +67,13 @@ internal fun people(s: Settings, desk: Desk): List<Line> {
         )
         add(Line.Does("person/other", "Somebody else is watching", icon = Icon.PEOPLE) { tv.open(Page.People) })
         if (grown) add(Line.Does("person/new", "Add a person", about = "A grown-up, or a child who sees only what is for children.", icon = Icon.PLUS) { tv.sheets.show("new") { NewPerson() } })
+        if (grown) {
+            add(Line.Head("Watching privately"))
+            add(Line.Does("private", "Watch privately", on = boot?.screen?.private == true, about = "Nothing goes into the history, no place is kept, and others read only that something is on. The buttons over the picture have it too.") { hub.togglePrivate() })
+            add(Line.Screen(All.Locks.privateStays))
+        }
         add(Line.Head("Locks on this TV"))
-        if (grown) addAll(linesOf(Group.PEOPLE, s))
+        if (grown) addAll(linesOf(Group.PEOPLE, s, leaveOut = setOf(All.Locks.privateStays.id)))
         else add(Line.Says("lock/kid", "A grown-up can lock things here."))
     }
 }

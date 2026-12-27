@@ -374,7 +374,7 @@ class WatchDesk(private val tv: Tv) {
             Action.MOVE_UP, Action.MOVE_DOWN -> {
                 val up = run.action == Action.MOVE_UP
                 when {
-                    !hidden -> if (up || over.row != BarRow.entries.last { it in rows(s) } || run.repeat > 0 || !tv.corner.enters()) move(if (up) Way.UP else Way.DOWN, s)
+                    !hidden -> if (up || over.row != BarRow.entries.last { it in rows(s) } || run.repeat > 0 || !(tv.corner.enters() || tv.pictures.enters())) move(if (up) Way.UP else Way.DOWN, s)
                     settings[All.Remote.upDown] -> seek(if (up) 1 else -1, run.repeat, s)
                     title -> bar(BarRow.PLAY)
                     else -> return watching(if (up) Action.CHANNEL_UP else Action.CHANNEL_DOWN, run, s)
@@ -450,7 +450,10 @@ class WatchDesk(private val tv: Tv) {
             Action.VERSIONS -> sheet(WatchSheet.VERSIONS)
             Action.SPEED -> sheet(WatchSheet.SPEED)
             Action.SLEEP -> sheet(WatchSheet.SLEEP)
-            Action.CORNER -> corner()
+            Action.CORNER -> tv.pictures.corner()
+            Action.MULTIVIEW -> tv.pictures.beside()
+            Action.OVER_APPS -> overApps()
+            Action.ELSEWHERE -> tv.outside.asksHere()
             // Back is Back, whatever the table opens with it.
             Action.GUIDE_BESIDE, Action.BACK -> if (run.key == Key.BACK) back(s) else return false
             else -> return false
@@ -585,13 +588,13 @@ class WatchDesk(private val tv: Tv) {
         val title = tv.running == Running.TITLE
         return buttonsOf(settings[All.Banner.buttons], settings[All.Banner.buttonsOff]) {
             when (it) {
-                // ponytail: nothing shows several pictures yet; when a page does, its button comes back by taking out this line.
-                MenuButton.MULTIVIEW -> false
+                MenuButton.PRIVATE -> tv.keeping.grown
+                MenuButton.ELSEWHERE -> tv.outside.any
                 MenuButton.CHANNELS, MenuButton.FAVORITE -> !title
                 MenuButton.RECORD -> !title && tv.keeping.grown
                 MenuButton.VERSIONS -> versions(s).size > 1
                 MenuButton.MOVIES, MenuButton.SHOWS -> settings[All.Titles.shown]
-                MenuButton.CORNER -> tv.player.glass?.canCorner == true
+                MenuButton.OVER_APPS -> tv.player.glass?.canCorner == true
                 else -> true
             }
         }
@@ -671,8 +674,11 @@ class WatchDesk(private val tv: Tv) {
             MenuButton.PICTURE -> sheet(WatchSheet.PICTURE)
             MenuButton.VERSIONS -> sheet(WatchSheet.VERSIONS)
             MenuButton.SLEEP -> sheet(WatchSheet.SLEEP)
-            MenuButton.MULTIVIEW -> Unit
-            MenuButton.CORNER -> corner()
+            MenuButton.MULTIVIEW -> tv.pictures.beside()
+            MenuButton.CORNER -> tv.pictures.corner()
+            MenuButton.OVER_APPS -> overApps()
+            MenuButton.ELSEWHERE -> tv.outside.asksHere()
+            MenuButton.PRIVATE -> hub?.togglePrivate()
             MenuButton.SCREENS -> sheet(WatchSheet.SCREENS)
             MenuButton.FACTS -> tv.settings.choose(All.About.facts, !settings[All.About.facts])
             MenuButton.RECORDINGS -> tv.open(Page.Recordings)
@@ -703,7 +709,8 @@ class WatchDesk(private val tv: Tv) {
     /** What is being recorded on this channel now. */
     fun records(channel: String?): Recording? = tv.keeping.runningOn(channel)
 
-    private fun corner() {
+    /** The box's own picture in a corner, over whatever app is opened next. */
+    private fun overApps() {
         if (tv.player.glass?.corner() != true) tv.notices.say("This box has no picture in a corner")
     }
 
@@ -748,7 +755,7 @@ class WatchDesk(private val tv: Tv) {
         if (next is After.Offer && had !is After.Offer) offeredAt = BoxClock.now
         // Whoever wanted to sleep when this is over does not want the one after it. The next one would be on before the timer had looked again.
         if (next is After.RollsOn && sleep is SleepAt.End) return over()
-        if (next is After.RollsOn) return if (next.next != null) tuner?.next(taken = false) ?: Unit else tuner?.toLive() ?: Unit
+        if (next is After.RollsOn) return tuner?.onward() ?: Unit
         val counts = next is After.Offer && next.counts || next is After.Over && next.counts
         val goesOn = counts && counting?.isActive == true && next is After.Over // the credits ran out under the card
         if (goesOn) return
@@ -792,6 +799,7 @@ class WatchDesk(private val tv: Tv) {
         dozing?.cancel()
         sleep = at
         dozes = null
+        tuner?.goesOn = at !is SleepAt.End // nothing follows for somebody who wants to be asleep by then
         tv.player.hush(1f)
         if (at == SleepAt.Never) return
         dozing = scope.launch {

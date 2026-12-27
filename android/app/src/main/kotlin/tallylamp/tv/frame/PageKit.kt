@@ -50,7 +50,8 @@ fun MainRail(at: Page, modifier: Modifier = Modifier, onBack: (() -> Unit)? = nu
         Place("my-list", "My list", Icon.LIBRARY) { tv.open(Page.MyList) },
         Place("settings", "Settings", Icon.SETTINGS) { tv.open(Page.Settings()) },
     )
-    Rail(places, at.id, modifier, boot?.profile, { tv.open(Page.People) }, lampOf(line), line?.say.orEmpty(), onLamp = { line?.let { if (it.say.isNotEmpty()) tv.notices.say(it.say) } }, onBack = onBack, onHere = onHere)
+    Rail(places, at.id, modifier, boot?.profile, { tv.open(Page.People) }, lampOf(line), line?.say.orEmpty(), onLamp = { line?.let { if (it.say.isNotEmpty()) tv.notices.say(it.say) } }, onBack = onBack, onHere = onHere,
+        holds = if (boot?.screen?.private == true) Place("private", "Private. OK turns it off", Icon.PRIVATE) { hub.togglePrivate() } else null)
 }
 
 fun lampOf(line: Line?): LampState = when {

@@ -48,6 +48,8 @@ import tallylamp.tv.kit.SevenBars
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.rememberBars
 import tallylamp.tv.look.look
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /** What a banner says of a channel, wherever that is known from: the list in memory names it with the press, and the house tells the rest. */
 internal class Said(val card: Card, val title: String, val from: Long, val to: Long, val next: String, val hue: String, val sub: String = "")
@@ -157,13 +159,33 @@ internal fun AtTheRight(s: TunerState?, tv: Tv, times: Say, ends: String = "") {
     val tones = look.tones
     val type = look.type
     Column(Modifier.widthIn(min = 88.dp), horizontalAlignment = Alignment.End) {
-        if (settings[All.Banner.clock]) Words(times.clock(LocalNow.current), style = type.title, color = tones.overInk)
+        Row(horizontalArrangement = Arrangement.spacedBy(look.space.s8), verticalAlignment = Alignment.CenterVertically) {
+            PrivateMark()
+            if (settings[All.Banner.clock]) Words(times.clock(LocalNow.current), style = type.title, color = tones.overInk)
+        }
         if (ends.isNotEmpty()) Words(ends, style = type.small, color = tones.overInk2)
         if (s != null && settings[All.Banner.facts]) for (f in bannerFacts(tv, s, player)) Words(f, style = type.small, color = tones.overInk2)
         if (s != null && tv.keeping.runningOn(s.card?.key) != null) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
             Lamp(LampState.ON, size = 9.dp)
             Words("REC", style = type.small, color = tones.overInk)
         }
+    }
+}
+
+/** Whether what is on goes into no history: this screen is private, or what plays was begun while it was. */
+@Composable
+internal fun isPrivate(): Boolean {
+    val hub = LocalHub.current
+    return hub.boot.collectAsState().value?.screen?.private == true || hub.tuner.state.collectAsState().value.private
+}
+
+/** The small mark beside the clock, wherever that stands: a closed eye and the word, since a sign alone would be a riddle. */
+@Composable
+internal fun PrivateMark() {
+    if (!isPrivate()) return
+    Row(Modifier.semantics { contentDescription = "Private" }, Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
+        Drawing(Icon.PRIVATE, size = 15.dp, color = look.tones.overInk)
+        Words("Private", style = look.type.small, color = look.tones.overInk)
     }
 }
 

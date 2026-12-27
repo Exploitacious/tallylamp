@@ -42,6 +42,7 @@ import tallylamp.core.settings.All
 import tallylamp.core.settings.Opens
 import tallylamp.core.settings.Order
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.Target
 import tallylamp.core.wire.ChannelDetail
 import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
@@ -88,8 +89,15 @@ private fun Where.isOn(c: ChannelRow) = room.glass?.let { it.channel == c.key &&
  */
 internal fun Where.entriesOf(c: ChannelRow, p: Program, d: ProgramDetail?, m: Marked, about: Boolean = true): List<Entry> = Menus.program(
     ProgramNow(p.title, p.start, p.stop, keeps(c, p, d), isOn(c), tv.keeping.isTold(Marks.key(c.key, p.start)), room.marks.recording(c.key, p.start, p.stop), d?.title, tv.settings.now[All.Recordings.before]),
-    m, room.clock.now(), may, inGuide, about,
+    m, room.clock.now(), may.with(this, playOf(c, p)), inGuide, about,
 )
+
+/** How a program is played: the channel while it is on, and otherwise from its start. */
+private fun Where.playOf(c: ChannelRow, p: Program?): Card = room.clock.now().let { now ->
+    if (p == null || p.stop > now) c.card(p) else c.card(p).copy(kind = "program", play = Target(c.key, start = p.start, stop = p.stop))
+}
+
+private fun May.with(at: Where, c: Card) = copy(beside = at.tv.pictures.can(c) != null, elsewhere = at.tv.outside.any)
 
 private fun Where.entriesOf(c: ChannelRow, m: Marked): List<Entry> {
     val s = tv.settings.now
@@ -116,6 +124,8 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.LISTINGS -> sheet("listings") { ListingsSheet(this, c) }
         Do.REMIND_AT -> closing { tv.keeping.remindAt(c.card()) }
         Do.START -> closing { if (e.on) deeds.startAsBefore() else deeds.startWith(c) }
+        Do.BESIDE -> closing { tv.pictures.add(playOf(c, p)) }
+        Do.ELSEWHERE -> playOf(c, p).let { x -> closing { tv.outside.asks(x.play ?: Target(c.key), x) } }
         Do.HIDE -> closing { if (e.on) deeds.show(c.key, c.name) else deeds.hide(c) }
         else -> Unit // of films and games: those have their own menu (Acts)
     }
@@ -171,7 +181,7 @@ fun GuideMenu(at: Where, c: ChannelRow, p: Program?, taste: Card? = null) {
     val words = at.room.words
     SideSheet(p?.title ?: c.name, if (p != null) "${c.name}, ${words.whenOf(p.start, p.stop, at.room.clock.now())}" else "No listings") {
         // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
-        val first = remember(d) { if (p != null) at.entriesOf(c, p, d, m) else listOf(Entry(Do.PLAY, "Watch"), Entry(Do.RECORD, "Record")).filter { it.does != Do.RECORD || at.room.grownUp } }
+        val first = remember(d) { if (p != null) at.entriesOf(c, p, d, m) else listOf(Entry(Do.PLAY, "Watch"), Entry(Do.RECORD, "Record")).filter { it.does != Do.RECORD || at.room.grownUp } + Menus.other(at.may.with(at, c.card())) }
         Entries(first, begins = true) { at.does(it, c, p, d) }
         if (taste != null) Entries(remember { Menus.taste(taste, m) }) { e -> at.closing { Acts(at.tv, at.room.hub).does(e, taste) } }
         // The first part is what a press is mostly for. The others are further down, and there a frame later.
