@@ -478,8 +478,8 @@ class GuideOnTvTest {
         Hands.picture("guide-24-no-favorites")
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Show or hide groups")
-        press(KEYCODE_BACK, KEYCODE_DPAD_LEFT)
-        until("the way out is where it always is") { desk.on == On.GROUPS }
+        press(KEYCODE_BACK)
+        until("with nothing in it the ring is in the groups already") { desk.on == On.GROUPS }
     }
 
     @Test

@@ -141,7 +141,7 @@ class RecordingsOnTvTest {
         h.goTo("Save")
         h.shot("r-13-times")
         h.ok()
-        Hands.sees("is scheduled")
+        Hands.sees("will be recorded")
         val it = all.first { it.channel == b.key }
         assertEquals("forty minutes, one hour more and five minutes", 105 * 60L, it.stop - it.start)
         assertEquals("a zero is a zero, and not what the house has", 0, it.padStop)

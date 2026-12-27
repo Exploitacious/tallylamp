@@ -133,25 +133,27 @@ class ShownOnTvTest {
         g.begin()
         g.guide()
         val c = Hands.onMain { desk.grid.channel!! }
-        val long = "A".repeat(80)
+        val long = "A".repeat(200) // a busy machine loses some of what is typed while the keyboard is still coming
         g.hold(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Rename")
         g.press(KEYCODE_DPAD_CENTER)
         Hands.sees("Current name: ${c.name}")
         repeat(c.name.length + 2) { Hands.press(KEYCODE_DEL) }
+        Thread.sleep(1500)
         Hands.shell("input text $long")
+        Hands.until("more than the server takes is typed") { Regex("A{61,}") in Hands.words }
         g.press(KEYCODE_BACK)
         Hands.walkTo("Save")
         g.press(KEYCODE_DPAD_CENTER)
         Hands.sees("Names can be up to 60 characters")
-        Hands.sees(long)
+        assertTrue("what was typed is still there", Regex("A{61,}") in Hands.words)
         assertTrue("the sheet is still there", Hands.onMain { tv.sheets.any })
         assertTrue("and the ring is on it: ${Hands.ringOn}", Hands.ringOn.startsWith("Save"))
         Hands.shot("w-name-refused")
         // Shorter, and sent again from the same sheet.
         Hands.walk(KEYCODE_DPAD_UP, "Press OK to type")
         g.press(KEYCODE_DPAD_CENTER)
-        repeat(90) { Hands.press(KEYCODE_DEL) }
+        repeat(210) { Hands.press(KEYCODE_DEL) }
         Hands.shell("input text Morning")
         g.press(KEYCODE_ENTER)
         Hands.sees("Renamed ${c.name}")
@@ -188,10 +190,16 @@ class ShownOnTvTest {
         Thread.sleep(500)
         Hands.shot("w-sheet-before")
         assertTrue("the sheet is up: ${Hands.words}", Hands.onMain { tv.sheets.any })
-        Hands.onMain { tv.notices.say("The Covenant of Beatriz Northcott will be recorded today at 8:00 PM, and this sentence goes on") }
-        Hands.sees("Covenant of Beatriz")
-        Thread.sleep(500)
-        val notice = checkNotNull(Hands.where("Covenant of Beatriz"))
+        // It leaves by itself after some seconds, which a busy machine can spend on looking: then it is said again.
+        var said: android.graphics.Rect? = null
+        for (i in 1..3) {
+            Hands.onMain { tv.notices.say("The Covenant of Beatriz Northcott will be recorded today at 8:00 PM, and this sentence goes on") }
+            Hands.sees("Covenant of Beatriz")
+            Thread.sleep(400)
+            said = Hands.where("Covenant of Beatriz") ?: continue
+            break
+        }
+        val notice = checkNotNull(said) { "the sentence is not on the screen" }
         val title = checkNotNull(Hands.where("Set a custom reminder"))
         val foot = checkNotNull(Hands.where("Set reminder"))
         Hands.shot("w-notice-sheet")

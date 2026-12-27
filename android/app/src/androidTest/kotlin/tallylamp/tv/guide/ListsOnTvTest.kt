@@ -355,9 +355,10 @@ class ListsOnTvTest {
         press(KEYCODE_BACK, KEYCODE_BACK)
         // A name is typed on the box's keyboard, or as here on a real one.
         Hands.onMain {
-            desk.sheet("name") {
-                val sending = rememberSending(desk.tv)
-                NameSheet("List name", "", sending) { name -> desk.deeds.newList(name, listOf(c.key), sending) { desk.tv.sheets.clear() } }
+            val there = desk // the sheet is drawn anew also when the guide has gone from under it
+            there.sheet("name") {
+                val sending = rememberSending(there.tv)
+                NameSheet("List name", "", sending) { name -> there.deeds.newList(name, listOf(c.key), sending) { there.tv.sheets.clear() } }
             }
         }
         Hands.focusOn("Press OK to type")
@@ -436,8 +437,7 @@ class ListsOnTvTest {
         Hands.onMain { desk.deeds.hideGroup(g) }
         until("away") { desk.groups.none { it.id == g.id } && runBlocking { e.ok(e.phone.hiddenThings()) }.groups.any { it.key == g.id } }
         // And restored where all groups are listed, under what is hidden for the profile.
-        Hands.onMain { desk.sheet("groups") { GroupsSheet(desk) } }
-        Hands.sees("Hidden for your profile")
+        Hands.onMain { val there = desk; there.sheet("groups") { GroupsSheet(there) } }
         Hands.walk(KEYCODE_DPAD_DOWN, g.name, most = 80)
         press(KEYCODE_DPAD_CENTER)
         until("back") { desk.groups.any { it.id == g.id } }

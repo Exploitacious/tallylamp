@@ -149,20 +149,21 @@ private fun TraktSheet() {
         Words("What you finish here is added to your Trakt history, and what you watched elsewhere is marked as watched here. Channels and private watching are never sent.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 6)
     }
     SideSheet("Trakt", listOf("Connected as ${t.name.ifEmpty { "you" }}", t.problem).filter { it.isNotEmpty() }.joinToString(". ")) {
-        fun edit(e: TraktEdit, seen: Trakt, back: (Trakt) -> Trakt) {
+        fun edit(e: TraktEdit, seen: Trakt) {
             at = seen
             scope.launch {
                 when (val a = hub.client.saveTrakt(e)) {
                     is Good -> at = a.value
                     is Failed -> {
-                        at = at?.let(back)
+                        // What was refused goes back at once, and not with the next look at the account.
+                        at = at?.let { now -> now.copy(playing = if (e.playing != null) t.playing else now.playing, watchlist = if (e.watchlist != null) t.watchlist else now.watchlist) }
                         tv.notices.say(a.say, Notices.Kind.WARN)
                     }
                 }
             }
         }
-        SwitchRow(SHARE_PLAYBACK, t.playing, { on -> edit(TraktEdit(playing = on), t.copy(playing = on)) { it.copy(playing = !on) } }, Modifier.focusName("trakt/playing", begins = true), "Tells Trakt when you play or pause a movie or episode.")
-        SwitchRow("Import my Trakt watchlist", t.watchlist, { on -> edit(TraktEdit(watchlist = on), t.copy(watchlist = on)) { it.copy(watchlist = !on) } }, Modifier.focusName("trakt/watchlist"), "Adds its titles that are available here to your watchlist.")
+        SwitchRow(SHARE_PLAYBACK, t.playing, { edit(TraktEdit(playing = it), t.copy(playing = it)) }, Modifier.focusName("trakt/playing", begins = true), "Tells Trakt when you play or pause a movie or episode.")
+        SwitchRow("Import my Trakt watchlist", t.watchlist, { edit(TraktEdit(watchlist = it), t.copy(watchlist = it)) }, Modifier.focusName("trakt/watchlist"), "Adds its titles that are available here to your watchlist.")
         ListRow(
             "Sync now", { asks({ hub.client.syncTrakt() }) { tv.notices.say("Syncing with Trakt", Notices.Kind.GOOD) } }, Modifier.focusName("trakt/sync"),
             listOf(if (t.synced > 0) "Synced ${Say.midway(says.ago(t.synced, now))}" else "", if (t.waiting > 0) "${Say.many(t.waiting, "title")} pending sync" else "", if (t.unknown > 0) "Trakt couldn't match ${Say.many(t.unknown, "title")}" else "").filter { it.isNotEmpty() }.joinToString(", "), icon = Icon.REFRESH, subLines = 2,

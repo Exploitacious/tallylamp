@@ -142,7 +142,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
         if (!fixed) Entry(form.name, { form = form.copy(name = it) }, { form = form.copy(name = it) }, Modifier.padding(vertical = look.space.s4).focusName("own/name"), "Name: ${form.copy(name = "").title(says)}")
         if (!reminds) {
             ChoiceRow("Start early", early(form.before), { open { Pick("Start early", paddingChoices(BEFORE, form.before), form.before, ::early, { sharedSays(it, shared?.padStart) }) { form = form.copy(before = it) } } }, Modifier.focusName("own/before"))
-            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { sharedSays(it, shared?.padStop, if (form.nights != null) LATE_TOO else "") }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"))
+            ChoiceRow("End late", early(form.after), { open { Pick("End late", paddingChoices(AFTER, form.after), form.after, ::early, { sharedSays(it, shared?.padStop, LATE_TOO) }) { form = form.copy(after = it) } } }, Modifier.focusName("own/after"))
             if (keeping.grown) SwitchRow(MUST, form.must, { form = form.copy(must = it) }, Modifier.focusName("own/must"), MUST_ABOUT)
         }
     }
@@ -158,8 +158,8 @@ private fun early(n: Int?) = when (n) {
 private fun sharedSays(chosen: Int?, shared: Int?, more: String = ""): String =
     if (chosen != null || shared == null) "" else "Shared setting: ${if (shared == 0) "none" else Say.many(shared, "minute")}$more"
 
-/** The server's rule for a series that starts late in the evening (internal/keep, lateStop): at least ten minutes, unless the series has its own. */
-private const val LATE_TOO = ". Late-night series get at least 10 extra minutes by default."
+/** The server's rule for what starts late in the evening (docs/API.md): it gets ten minutes whatever is chosen for the household. */
+private const val LATE_TOO = ". Late-night programs get at least 10 minutes."
 
 private val BEFORE = listOf(0, 1, 2, 5, 10, 15, 30)
 private val AFTER = listOf(0, 1, 5, 10, 15, 30, 60, 120)
@@ -316,7 +316,7 @@ internal fun FindShow() {
     }
     fun on(title: String, c: Card, at: String = "", names: List<String> = emptyList()) = tv.sheets.show(PICK) { RuleSheet(0, SeriesRule(c.key, title, at = at, names = names), c) }
     val now = System.currentTimeMillis() / 1000
-    SideSheet("Record a series", "Choose a show and which episodes to record. You can enter a show even if it isn't in today's guide.") {
+    SideSheet("Record a series", "Records every new episode. It doesn't need to be in today's guide.") {
         Entry(words, { words = it }, { words = it }, Modifier.padding(vertical = look.space.s4).focusName("find/words", begins = true), "Show title", Icon.SEARCH)
         if (no.isNotEmpty()) Unavailable(no) { again++ }
         val f = found?.takeIf { words.trim().length >= 2 }

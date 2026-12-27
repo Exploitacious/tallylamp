@@ -201,11 +201,11 @@ class Keeping(private val tv: Tv) {
     private fun sayOf(r: Recording, everyEpisode: Boolean = false): String {
         val now = System.currentTimeMillis() / 1000
         val what = when {
-            everyEpisode -> "Recording rule saved for ${r.card.title}."
+            everyEpisode -> "Every new episode of ${r.card.title} will be recorded."
             r.state == "done" || r.state == "partial" -> "${r.card.title} is saved."
             r.stop <= now -> "${r.card.title} will be saved."
             r.state == "recording" || r.start <= now -> "Recording ${r.card.title} until ${says.clock(r.stop)}."
-            else -> "${r.card.title} is scheduled ${says.at(r.start, now)}."
+            else -> "${r.card.title} will be recorded ${says.at(r.start, now)}."
         }
         return if (r.clash.isEmpty()) what else "$what ${r.clash}."
     }
@@ -237,7 +237,7 @@ class Keeping(private val tv: Tv) {
     }
 
     /** One that a rule leaves out, all the same. */
-    fun anyway(series: Long, start: Long, title: String) = does { hub -> hub.client.recordShowing(series, start).or { good("$title is scheduled.") } }
+    fun anyway(series: Long, start: Long, title: String) = does { hub -> hub.client.recordShowing(series, start).or { good("$title will be recorded.") } }
 
     /** [id]: of a game its key; of a program it is made of the channel and the hour. */
     fun remind(channel: String, start: Long, title: String, before: Int = tv.settings.now[All.Recordings.before], id: String = Marks.key(channel, start)) {

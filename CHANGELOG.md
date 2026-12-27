@@ -8,7 +8,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - In the TV app a sentence in passing keeps off a sheet, a question and the PIN pad, and the playback statistics hide while the bar, a list, a sheet or a question is up.
 - In the TV app "Change server" lets you choose: the only server on the network is taken by itself on a new TV alone.
 - In the TV app Movies and Shows say there are none only when your server says there are none, for a child too; with titles and no shelves they offer "Open Everything".
-- In the TV app "Channel rows" says "Up to", "Show channel logos" stands on while neither names nor numbers are shown, and settings, recordings, updates and the log preview say what happens in plainer words.
+- In the TV app "Channel rows" says "Up to", "Show channel logos" stands on while neither names nor numbers are shown, and settings, updates and the log preview say what happens in plainer words.
 - In the TV app the player for one channel or title is a choice of three (same as other videos, Tallylamp, another app) that says where it will open, also when everything else goes to another app.
 - In the TV app "Visible groups on this TV" turns the same thing off and on again; groups hidden for your profile stand apart, are restored there, and say so when the server refuses.
 - In the TV app taking a lock off says that it is for everyone before it is done, a child or group lock says what it asks of a shared TV, and a PIN of one's own is offered as one of two ways where another adult has one.
