@@ -371,7 +371,6 @@ fun GroupsSheet(at: Where) {
         ListRow("Show all", { at.tv.settings.choose(All.Channels.groupsOff, emptyList()) }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
         ListRow("Show favorites only", { at.tv.settings.choose(All.Channels.groupsOff, every.map { it.id } - "fav") }, Modifier.focusName("none"), icon = Icon.CLOSE)
         if (at.room.grownUp && at.room.scopes.any { it.adult }) SwitchRow("Show adult groups", settings[All.Channels.adult], { at.tv.settings.choose(All.Channels.adult, it) }, Modifier.focusName("adult"))
-        for (g in every) SwitchRow(g.name, g.id !in off, { turn(g.id, it) }, Modifier.focusName("group/${g.id}"))
         val groups = (hidden as? Good)?.value?.groups?.map { it.key to it.name }?.filter { it.first.startsWith(PROVIDER_GROUP) }.orEmpty()
         if (hidden is Failed || groups.isNotEmpty()) {
             MenuPart("Hidden for your profile")
@@ -379,5 +378,8 @@ fun GroupsSheet(at: Where) {
         }
         if (hidden is Failed) Unavailable(hidden.say, again = again)
         for ((id, name) in groups) SwitchRow(name, id in restored, { restore(id, name, it) }, Modifier.focusName("hidden/$id"), if (id in waits) "Saving…" else "")
+        // Above the long list of every group, where it is found; its own name says where the rest begins.
+        if (hidden is Failed || groups.isNotEmpty()) MenuPart("On this TV")
+        for (g in every) SwitchRow(g.name, g.id !in off, { turn(g.id, it) }, Modifier.focusName("group/${g.id}"))
     }
 }
