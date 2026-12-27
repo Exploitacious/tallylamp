@@ -15,14 +15,16 @@ import (
 
 // Fault makes one source misbehave.
 type Fault struct {
-	Mode  string        `json:"mode"` // refuse, stall, drop, slow, 404, denied, error
+	Mode  string        `json:"mode"` // see faultModes
 	After time.Duration `json:"after,omitempty"`
 	Bytes int64         `json:"bytes,omitempty"`
 	Rate  int64         `json:"rate,omitempty"`
 	Times int           `json:"times,omitempty"` // requests left; 0 = until cleared
 }
 
-var faultModes = []string{"refuse", "stall", "drop", "slow", "404", "denied", "error"}
+// The last three are no faults of a line but of what comes over it: the picture stops (after=) while the sound goes on, there is
+// sound only, and there are two pictures.
+var faultModes = []string{"refuse", "stall", "drop", "slow", "404", "denied", "error", "freeze", "radio", "twin"}
 
 func (f *Fault) mode() string {
 	if f == nil {
@@ -244,7 +246,7 @@ func (p *Panel) State() State {
 		Active: active, Log: log, Counters: count, Faults: map[string]*Fault{}, Renames: map[int]string{},
 		Timing: map[string]int64{
 			"firstByteMs": p.timing.FirstByte.Milliseconds(), "movieFirstByteMs": p.timing.MovieFirstByte.Milliseconds(),
-			"burstMs": p.timing.Burst.Milliseconds(), "movieRate": p.timing.MovieRate, "cap": p.timing.Cap,
+			"burstMs": p.timing.Burst.Milliseconds(), "trickleMs": p.timing.Trickle.Milliseconds(), "movieRate": p.timing.MovieRate, "cap": p.timing.Cap,
 			"busyWaitMs": p.timing.BusyWait.Milliseconds(), "graceMs": p.timing.Grace.Milliseconds(),
 			"releaseMs": p.timing.Release.Milliseconds(),
 		},
@@ -277,6 +279,8 @@ func (p *Panel) configure(q map[string][]string) error {
 			t.MovieFirstByte = ms
 		case "burstMs":
 			t.Burst = ms
+		case "trickleMs":
+			t.Trickle = ms
 		case "movieRate":
 			t.MovieRate = n
 		case "cap":

@@ -110,6 +110,9 @@ comes first. Between them the newest wish wins as well.
   it is stopped without a question, and nothing is said to have been taken from anybody. It may try to come back by itself, so what this screen opens is out of its reach for two minutes.
 - **From ours to the other.** Our app lets go of the line when it is left. When it could not, the line is let go for the other one 12 s after our app was last heard, and at once when only somebody else still watches what
   the TV had on.
+- **An app of ours that is gone.** It closes its event stream as it ends and misses its next beat, so after 7 s it is known (12 s when nobody closed anything, as after a cut of the power). What it had on is no reason to ask whoever
+  presses play in another app of ours at the same address: it ends, with its place kept, and somebody who presses sooner waits for that beat instead of reading "*Sam* is watching *ESPN* on *the old app*". Everywhere else a screen that is
+  silent keeps the line for the usual 30 s.
 - **Around a grown-up.** What was taken from the TV is kept from both of its apps, whichever it was taken from. Where nobody can say on which box the other app runs, it counts as this one.
 - **An address that says nothing.** Behind a container's network or a proxy nobody named, a whole house can have one address. When two of our screens have come from one within a day, or a proxy says that it passed the request on, it
   tells no box from another, and the app gets the sheet like one elsewhere.

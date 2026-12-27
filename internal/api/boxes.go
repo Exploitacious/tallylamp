@@ -21,12 +21,20 @@ const (
 	boxMost = 1000
 )
 
-// of is the address of a screen when it names that one device, else "".
-func (b *boxes) of(c auth.Client, screen string, now time.Time) string {
-	if screen == "" || c.Passed || c.Addr.IsLoopback() || !auth.LocalAddr(c.Addr) {
+// near is the address of a device in the house, "" when it is somebody's in between.
+func near(c auth.Client) string {
+	if c.Passed || c.Addr.IsLoopback() || !auth.LocalAddr(c.Addr) {
 		return ""
 	}
-	addr := c.Addr.Unmap().String()
+	return c.Addr.Unmap().String()
+}
+
+// of is the address of a screen when it names that one device, else "".
+func (b *boxes) of(c auth.Client, screen string, now time.Time) string {
+	addr := near(c)
+	if screen == "" || addr == "" {
+		return ""
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.seen == nil || len(b.seen) >= boxMost {

@@ -142,6 +142,7 @@ type Who struct {
 	Away    bool         // from outside the house network
 	Token   *store.Token // another program with a key; Profile is then whoever made it
 	Box     string       // the address of the screen, when it names that one device
+	Near    string       // the same also when several screens have it
 
 	// Locks (locks.go): what the house locked is closed to them, but for one channel; a PIN has
 	// opened the settings; the app waits for one, and Profile is nil.
@@ -171,7 +172,7 @@ func (w Who) Sees() string {
 
 // Viewer is Who as the other packages name people.
 func (w Who) Viewer() model.Viewer {
-	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box, Shut: w.Shut, Opened: w.Opened,
+	v := model.Viewer{Screen: w.Screen.ID, Where: w.Screen.Name, Adult: w.Adult(), First: w.Screen.First, Addr: w.Box, Near: w.Near, Shut: w.Shut, Opened: w.Opened,
 		Private: w.Screen.Private && w.Adult()}
 	if w.Profile != nil {
 		v.Profile, v.Name = w.Profile.ID, w.Profile.Name
@@ -479,7 +480,7 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request, client auth.Cl
 	if err != nil {
 		return who, err
 	}
-	who.Screen, who.Box = d, s.boxes.of(client, d.ID, s.now())
+	who.Screen, who.Box, who.Near = d, s.boxes.of(client, d.ID, s.now()), near(client)
 	if renew {
 		s.setCookie(w, client, cookie.Value)
 	}

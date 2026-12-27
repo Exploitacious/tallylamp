@@ -32,6 +32,8 @@ type LiveSpec struct {
 	// Langs are the languages of its sound tracks. Those after the first are stereo AAC; without any there is one
 	// track that says nothing about its language.
 	Langs []string
+	Radio bool // sound only
+	Twin  bool // the same picture once more, small, as a second one in the stream
 }
 
 // ptsWrap is where a 33-bit 90 kHz clock wraps, in seconds.
@@ -87,6 +89,10 @@ func (g *Generator) liveArgs(s LiveSpec, inFPS int, from time.Time, length time.
 	}
 	filter := strings.Join(graph, ",") + ";" + strings.Join(top, ",") + "[v]"
 
+	if s.Twin {
+		filter = strings.TrimSuffix(filter, "[v]") + ",split[v][whole];[whole]scale=320:180[w]"
+	}
+
 	sound := fmt.Sprintf("sine=frequency=%d:beep_factor=4:sample_rate=48000", 220+20*(s.StreamID%24))
 	if s.Breaks > 0 {
 		sound = "aevalsrc=exprs=" + tones() + ":c=5.1:s=48000"
@@ -97,7 +103,11 @@ func (g *Generator) liveArgs(s LiveSpec, inFPS int, from time.Time, length time.
 		"-f", "lavfi", "-i", sound,
 	}
 	args = append(args, stripInput(inFPS, "pipe:0")...)
-	args = append(args, "-filter_complex_threads", "2", "-filter_complex", filter, "-map", "[v]", "-map", "2:a")
+	args = append(args, "-filter_complex_threads", "2", "-filter_complex", filter, "-map", "[v]")
+	if s.Twin {
+		args = append(args, "-map", "[w]")
+	}
+	args = append(args, "-map", "2:a")
 	rate := []string{
 		"-crf", "23", "-maxrate", strconv.Itoa(s.Kbps) + "k", "-bufsize", strconv.Itoa(2*s.Kbps) + "k",
 		"-pix_fmt", "yuv420p",
@@ -142,6 +152,9 @@ func (g *Generator) liveArgs(s LiveSpec, inFPS int, from time.Time, length time.
 			args = append(args, "-map", "2:a", "-c:a:"+n, "aac", "-b:a:"+n, "128k", "-ac:a:"+n, "2")
 		}
 		args = append(args, "-metadata:s:a:"+strconv.Itoa(i), "language="+lang)
+	}
+	if s.Radio {
+		args = []string{"-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", sound, "-map", "0:a", "-c:a", "aac", "-b:a", "128k", "-ac", "2"}
 	}
 	if length > 0 {
 		args = append(args, "-t", strconv.FormatFloat(length.Seconds(), 'f', 3, 64))

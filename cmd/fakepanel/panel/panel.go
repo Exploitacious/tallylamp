@@ -11,14 +11,14 @@
 //	POST /_panel/hold     ?source=live:ID&name=&seconds=&queue=1  an outside app takes the line;
 //	                      still=SECONDS: it was sent all it wanted that long ago; over=1: only the stats still list it
 //	POST /_panel/release  ?id=  end a hold (no id: all holds); ?all=1 cuts every connection
-//	POST /_panel/fail     ?source=live:ID|movie:ID|episode:ID|api|*&mode=refuse|stall|drop|slow|404|denied|error|off
-//	                      with times=, after= (drop), bytes= (file drop), rate= (slow)
+//	POST /_panel/fail     ?source=live:ID|movie:ID|episode:ID|api|*&mode=refuse|stall|drop|slow|404|denied|error|freeze|radio|twin|off
+//	                      with times=, after= (drop, freeze), bytes= (file drop), rate= (slow)
 //	POST /_panel/rename   ?source=live:ID&name=  (no name: a new game in an event slot; reset=1)
 //	POST /_panel/lose     ?series=ID&season=&episode=  take an episode out of every copy of a show (0 and 0: all are back)
 //	POST /_panel/renumber ?source=movie:ID|series:ID  every copy of it is listed under a new number, the old ones are gone
 //	POST /_panel/program  ?source=live:ID&title=&start=UNIX&stop=UNIX  the guide says that this is on then, whatever it
 //	                      said before; with sub=, desc=, host=, episode=, aired=YYYYMMDD, new=1, repeat=1
-//	POST /_panel/config   ?firstByteMs=&movieFirstByteMs=&burstMs=&movieRate=&cap=&busyWaitMs=&graceMs=&releaseMs=
+//	POST /_panel/config   ?firstByteMs=&movieFirstByteMs=&burstMs=&trickleMs=&movieRate=&cap=&busyWaitMs=&graceMs=&releaseMs=
 //
 // It is a development tool. Its control endpoints take no credential, so it
 // must never listen on an untrusted network.
@@ -48,6 +48,7 @@ type Timing struct {
 	FirstByte      time.Duration // live and catch-up
 	MovieFirstByte time.Duration
 	Burst          time.Duration // media sent at once when a live stream opens
+	Trickle        time.Duration // for so long after that it comes slower than it plays (media.Trickle)
 	MovieRate      int64         // bytes per second for films; 0 = unlimited
 	Cap            int64         // bytes per second for every stream; 0 = unlimited
 	BusyWait       time.Duration // how long a request waits for the line before 503
