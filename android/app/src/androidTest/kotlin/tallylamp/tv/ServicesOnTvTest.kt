@@ -55,9 +55,9 @@ class ServicesOnTvTest {
     @Test
     fun a_theSubscriptionAndTheServices() {
         open(Group.HOUSE)
-        Hands.sees("The subscription ends")
+        Hands.sees("Subscription expires")
         Hands.sees("In 9 days")
-        h.goTo("The subscription ends")
+        h.goTo("Subscription expires")
         h.shot("s01-the-subscription")
         h.goTo("Connections 2")
         h.shot("s02-connections")
@@ -148,7 +148,7 @@ class ServicesOnTvTest {
         open(Group.THIS_TV)
         h.goTo("Sign out of this TV")
         h.ok()
-        Hands.focusOn("Stay")
+        Hands.focusOn("Cancel")
         h.shot("s14-sign-out")
         Hands.press(KEYCODE_DPAD_RIGHT)
         h.ok()
