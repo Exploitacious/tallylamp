@@ -51,7 +51,7 @@ private fun HomeRows() {
     val now = LocalNow.current
     val asked = acts.catalogue.home
     val fresh = asked.now()
-    val no by asked.no.collectAsState()
+    val no = asked.why()
     val line by hub.line.collectAsState()
     val still = remember(asked) { StillHome() }
     val shown = still.shows(fresh, now, marked) { h -> h.lead?.action == "Join" && line?.card?.key != h.lead?.card?.key }

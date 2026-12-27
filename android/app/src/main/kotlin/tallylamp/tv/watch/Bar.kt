@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.settings.All
 import tallylamp.core.settings.MenuButton
 import tallylamp.core.tune.TunerState
@@ -261,7 +262,7 @@ private fun Recents(s: TunerState) {
     Column(verticalArrangement = Arrangement.spacedBy(space.s4)) {
         // The row reaches a little over its edges, so that the ring of the first tile is whole and the tile itself stands under the plate.
         LazyRow(Modifier.wider(6.dp).height(TILE_HIGH + 12.dp), list, PaddingValues(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-            itemsIndexed(tiles, key = { _, t -> if (t is RecentTile.Of) t.card.key else t.toString() }) { i, tile ->
+            each(tiles, { t -> if (t is RecentTile.Of) t.card.key else t.toString() }) { i, tile ->
                 when (tile) {
                     RecentTile.Guide -> WordTile(Icon.GUIDE, "Guide", i == at)
                     RecentTile.History -> WordTile(Icon.CLOCK, "History", i == at)

@@ -48,6 +48,7 @@ Names in *italics* are filled in.
 | Same, but the channel has catch-up | Nobody is asked; it is fetched later | On the recording: "Will be fetched from catch-up when nobody is watching" |
 | Same, and the line brings in a movie | Nobody is asked: it gives way within minutes | none |
 | Same, by another app | Adults' screens are asked | "*Jeopardy* records at 7:00 but *the living room TV* has the line." **Record it** ("Stops *the living room TV*") · **Skip**. A closed app gets the same as a notification |
+| Either of these, for something on a channel the house locked | The same screens. Where nobody typed the PIN, and in every notification, it has no name | "A recording starts at 7:00 but *the living room TV* has the line." "A recording starts at 7:00. You're watching *ESPN*." |
 | A *must have* recording takes the line | They are told | "Recording *Jeopardy* on *ABC* now. Your place is saved." |
 | *Living room TV* takes the line from a recording, and the channel has catch-up | It goes on when the TV is done; what is missing is fetched later | On the recording: "*Living room TV* has the line. What is missing is fetched from the archive afterwards." |
 | Same, without catch-up | It goes on when the TV is done, and the hole stays | On the recording: "Misses 12 minutes after 10 minutes. *Living room TV* had the line." |
@@ -66,6 +67,7 @@ Names in *italics* are filled in.
 | It was just taken from *the living room TV* | The first try gets 6 s more | Card: "Taking over from *the living room TV*" |
 | The server behind the TV was just started | The first try gets 8 s more; when nothing can be reached at all, everybody is asked once more after 2 s | Card: "The TV server has only just started, so this takes longer", "Trying once more" |
 | Something from the archive | Begins at the moment that was asked for. The archive begins on a whole minute; what comes before the moment is wound past, unless that takes more than 12 s | Card: "Going to 7:00" |
+| The disk no longer has the first moments of it | Up to a minute short, it is offered and plays from where the disk begins, and the screen is told where that is. Where the archive has it and more than 10 s are missing, the archive is asked; while the line is somebody else's, what is on the disk plays. A child is not moved on into what is for grown-ups | none |
 | The provider is down | Stops at a deadline: 25 s when nothing has come, 43 s when something has begun to come in but there is no picture yet | "The provider isn't answering." **Try again** · "Plays right now" |
 | Screen sleeps, tab closes | Session ends within 30 s; place kept. A movie stops coming in after 12 s without a word from the screen, unless somebody asked for it to be brought in, and goes on when the screen is back | none |
 | An adult presses *Stop it* | What had the line ends and stays ended until somebody presses play: a movie does not ask for the line again, and one that came in for later leaves the list | Them: "*Sam* turned it off. Your place is saved." **Resume** |
@@ -111,6 +113,53 @@ comes first. Between them the newest wish wins as well.
 - **Around a grown-up.** What was taken from the TV is kept from both of its apps, whichever it was taken from. Where nobody can say on which box the other app runs, it counts as this one.
 - **An address that says nothing.** Behind a container's network or a proxy nobody named, a whole house can have one address. When two of our screens have come from one within a day, or a proxy says that it passed the request on, it
   tells no box from another, and the app gets the sheet like one elsewhere.
+
+## A second picture
+
+A screen can have up to four pictures at once. A play that says it stands beside another session of that screen (`PlayRequest.beside`) ends none of them, and neither does one that replaces one of them; any other press ends them all, as a press always has.
+The house still has one connection, so **of all the pictures of a screen at most one causes anything to come in**, and the line decides that itself, at the moment of the claim (`internal/line/beside.go`): a second picture takes the line from nobody,
+not from another screen, a recording, an app or the first picture of its own screen. It has the line only when nobody does, or for the picture whose place it takes, or for the next stretch of the archive. It never gets a sheet that offers to stop something, on a
+screen that comes first either. What it can show is what is in the house: a recording (also one that still runs), a film or episode whose copy is here, the hours of a channel on the reel, a channel that somebody else has on the line (it joins).
+`GET /api/play/{id}/beside` lists just those, for a picker.
+
+| Case | What happens | Words |
+|---|---|---|
+| A second picture would need the line | It is not opened; the pictures that are on stay | "Only one thing can come in at a time, and this isn't in the house yet." |
+| A fifth picture | Not opened | "Four pictures are on this screen already." |
+| A second picture whose picture would have to be converted while another is | Not opened: it could make the first one stutter. When the first one turns out to need converting, also after it has answered, the second one stops instead | "This server can't convert two pictures at once, so pick one that plays as it is." |
+| The first picture changes channel while a second one shows the same channel | The second one stays, with what is on the disk | "*ESPN* isn't coming in any more. This picture plays what is here." |
+| The first picture ends while a second one shows the same channel | It goes on coming in for the second one, which now counts as the one that brings it in | none |
+| Another screen takes the line | The pictures that needed it end, with the words that screen would read; recordings and films go on | as for any screen |
+| A second picture of a film whose rest has yet to come in | Refused while another picture of the screen brings something in or somebody else has the line: only what is all here stands beside | the sentence for needing the line |
+| A film beside others runs to the end of what is here | It holds and waits. It asks nobody and takes nothing | "The rest of *Dune* is waiting for *ESPN* to finish." **Remind me** |
+| A locked channel, a child | The same rules as for a first picture | as there |
+| Nobody has pressed anything for the chosen time | "Still watching?" is asked once for the screen, not for each picture; a press on any counts for all, and without an answer all stop | "Still watching?" **Yes** |
+| The screen goes silent | All of its pictures end | none |
+| The disk of the server is nearly full, so the reel is shorter than it is set to be | A screen that plays a channel or the reel is told once (`Session.live.room`, `BeatReply.live.room`); grown-ups read it with the storage | "The disk of the server is nearly full, so live TV can't be wound back as far as usual." |
+
+A second picture counts like a first: its place, its line in the history and what Trakt is told. It is not what the screen is on, so it does not become the screen's last channel.
+
+## Watching privately
+
+`PlayRequest.private`, or a switch for one screen that holds until it is turned off (`PUT /api/private`). A kid's profile can't be private, and a kid's screen never has the switch. Nothing of such a session is written down: no place and no way back to
+one, no history, no "Recently watched", no last channel of the screen, no chosen sound or subtitles, nothing the picks go by, and nothing to any outside service: Trakt is not told that it plays or that it was finished (turned on while something plays, what was said to be playing is taken back as paused), and subtitles are not looked for by themselves. A search for subtitles that somebody presses goes to OpenSubtitles all the same. Nothing comes in ahead of it (the next episode). A grown-up can still end it.
+
+What is still there, and for whom:
+
+- **The line.** Everybody else reads that something is on, and on which screen, not what: the lamp says "*Desk*: something", the sheet "*Sam* is watching something on *Desk*", and there is no card and no button to join. Grown-ups can stop it.
+- **Beside somebody who watches the same openly**, the private screen is not named as one of the watchers. A sentence about stopping it says "another screen".
+- **The house log** has that something private was on, with who and on which screen and when, never what. That holds after they have gone, for as long as the line still has the stream, and so does what the line and the list of what can stand beside say.
+- **The sheet** about it names no kind either: no "movie" or "show", and nothing about children.
+- **The disk.** What came in is in the house like anything else: a film stands under "In the house", a channel's hours are on the reel, and anybody who may watch them can. Nothing says who watched them. A recording a private viewer watches is not protected by
+  that from being tidied away with its series, or by the days somebody gave it.
+- **The provider, and the server's own logs** see what they always see: which stream was opened. Logs name no person.
+- **The switch turned on while something plays** counts from that moment; what was written before stays.
+
+## Another app on the box
+
+`PlayRequest.external` asks for an address that another app, such as VLC, opens ([API.md](API.md), "Another app plays it"). A child's holds none of the earlier hours of a channel that were not for them, as on their own page. A channel that a PIN opened goes on when the time of the PIN is over. The session has the line, the locks and the kid rules of whoever asked for it at that moment, and ends what the screen played
+before. It sends no beats: it lives while something is fetched, two minutes without for a channel and ten for the rest. A connection that only stands open is nothing fetched (rule 12). It ends when somebody else is picked on the screen, when the screen
+signs out, when the channel is locked there or what is on stops being for that child, after the screen's "Still watching?" time (nobody can be asked), and at the next press on the screen. The address is good for nothing afterwards.
 
 ## Taken from the TV
 

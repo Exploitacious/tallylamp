@@ -40,7 +40,7 @@ type PlaybackCatalog interface {
 	// Listings is Programs with everything the guide tells about each.
 	Listings(channel string, from, to time.Time) []model.Program
 	// FindShows looks for a show by its name in the guide.
-	FindShows(profile, q string) api.SeriesFind
+	FindShows(who model.Viewer, q string) api.SeriesFind
 	// Named is what a film or an episode another app plays is called here, and its key
 	// when it is in the lists.
 	Named(dispatcharr.Listed) (title, key string)
@@ -65,6 +65,9 @@ type PlaybackConfig struct {
 	Push     *push.Service // for screens where the app is closed; nil: they are not told
 
 	ArchiveLag time.Duration // for tests; see keep.Options
+
+	Subtitles play.Subtitles // nil: the house keeps none
+	Watcher   play.Watcher   // nil: nobody counts what was watched
 }
 
 // Playback is the playing half of the server.
@@ -158,12 +161,12 @@ func (p *Playback) open(ctx context.Context, gate model.Opener, h api.House) err
 		return err
 	}
 	if p.keep, err = keep.New(ctx, keep.Deps{Line: p.line, Reel: p.reel, Guide: p.c.Catalog, Store: recordings{p.c.Store}},
-		keep.Options{Zone: p.zone, Pads: p.pads, ArchiveLag: p.c.ArchiveLag, Log: p.log, Changed: func() { p.c.Hub.Broadcast("changed", api.Changed{What: "recordings"}) }}); err != nil {
+		keep.Options{Zone: p.zone, Pads: p.pads, Age: p.age, ArchiveLag: p.c.ArchiveLag, Log: p.log, Changed: func() { p.c.Hub.Broadcast("changed", api.Changed{What: "recordings"}) }}); err != nil {
 		return err
 	}
 	p.play = play.New(play.Deps{
 		Line: p.line, Catalog: p.c.Catalog, Store: facts, Live: p.reel, Films: films{p.film, func() int { return p.house.Load().AwayKbps }},
-		Recordings: p.keep, Hub: hub{p.c.Hub, p.c.Store, p.log, p.c.Push},
+		Recordings: p.keep, Hub: hub{p.c.Hub, p.c.Store, p.log, p.c.Push}, Subtitles: p.c.Subtitles, Watcher: p.c.Watcher,
 	}, play.Options{Unnamed: p.unnamed, Base: p.c.BasePath, Zone: p.zone, Log: p.log, AwayKbps: func() int { return p.house.Load().AwayKbps }})
 	p.keep.Meet(p.play)
 	return nil
@@ -291,6 +294,16 @@ func (p *Playback) settings(ctx context.Context, h api.House) {
 	p.reel.SetLimits(time.Duration(h.ReelHours)*time.Hour, int64(h.ReelGB)*GB)
 	p.film.SetBudget(int64(h.FilmGB) * GB)
 	p.nameDevices(ctx)
+	p.keep.Reconsider(ctx) // the list says at once what goes when
+}
+
+// age is after how many days the house lets single recordings go, and since when.
+func (p *Playback) age() (days int, since time.Time) {
+	h := p.house.Load()
+	if h.RecordDays <= 0 {
+		return 0, time.Time{}
+	}
+	return h.RecordDays, time.Unix(h.RecordSince, 0)
 }
 
 func (p *Playback) zone() *time.Location { return zoneOf(p.house.Load()) }
@@ -304,6 +317,9 @@ func (p *Playback) pads() (before, after time.Duration) {
 // disk is what is on it and what is left.
 func (p *Playback) disk() (api.Disk, error) {
 	d := api.Disk{ReelBytes: p.reel.Usage(), FilmBytes: p.film.Bytes(), KeepBytes: p.reel.kept.Bytes()}
+	if p.reel.Tight() {
+		d.Short = "The disk of the server is nearly full, so live TV can be wound back less far than it is set to."
+	}
 	var err error
 	d.FreeBytes, err = p.reel.Room()
 	return d, err

@@ -21,9 +21,9 @@ const SIDE: Record<string, Section['side']> = {
   numbers: 'air',
   channels: 'air',
   'on-now': 'air',
+  past: 'air',
   events: 'air',
   upcoming: 'air',
-  past: 'air',
   films: 'films',
 };
 /** One card is one thing, but a program is on at a time. */

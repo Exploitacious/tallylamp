@@ -94,7 +94,8 @@ class PagesTest {
 
     // ---- coming up ----
 
-    private val none = Settings()
+    /** As a TV box does it: up on the last channel. Out of the box ours begins at Home, which has tests of its own. */
+    private val none = Settings().with(All.ThisTv.opens, Opens.LAST)
     private fun start(s: Settings = none, known: Boolean = true, person: Boolean = true, last: Boolean = true, left: LeftAt? = null, now: Long = 1_000_000, boot: Int = 3) =
         Start.of(s, known, person, last, left, now, boot)
 
@@ -134,8 +135,23 @@ class PagesTest {
     fun `a movie that was left goes before what the app opens with, unless nobody wants that`() {
         fun up(s: Settings, title: Boolean) = Start.of(s, known = true, person = true, last = true, left = LeftAt(Pages(Home), 0), now = 9 * 3600_000L, boot = 0, title = title)
         val home = Settings().with(All.ThisTv.opens, Opens.HOME)
-        assertEquals(Start(Pages(Watching), Start.Plays.AsItWas), up(home, true))
+        val last = home.with(All.ThisTv.opens, Opens.LAST)
+        assertEquals(Start(Pages(Watching), Start.Plays.AsItWas), up(last, true))
+        assertEquals(Start(Pages(Watching), Start.Plays.Last), up(last.with(All.ThisTv.resume, false), true))
+        assertEquals("at Home it is the first thing to go on with", Start(Pages(Home), Start.Plays.Nothing), up(home, true))
         assertEquals(Pages(Home), up(home, false).pages)
-        assertEquals(Pages(Home), up(home.with(All.ThisTv.resume, false), true).pages)
+    }
+
+    @Test
+    fun `out of the box it comes up at Home, and never in a picture`() {
+        val home = Settings()
+        assertEquals(Start(Pages(Home), Start.Plays.Nothing), start(home))
+        assertEquals(Start(Pages(Home), Start.Plays.Nothing), start(home, last = false))
+        val left = LeftAt(Pages(Guide, Watching), at = 1_000_000 - 60_000, boot = 3)
+        assertEquals("not a minute after a channel was left either", Start(Pages(Home), Start.Plays.Nothing), start(home, left = left))
+        val page = left.copy(pages = Pages(Home, Title("m:a")))
+        assertEquals("a page somebody stepped away from is still there", Start(page.pages, Start.Plays.AsItWas), start(home, left = page))
+        assertEquals("not after an hour", Pages(Home), start(home, left = page.copy(at = 1_000_000 - 3600_000)).pages)
+        assertEquals("who has to say who they are does that first", Pages(People), start(home, person = false).pages)
     }
 }

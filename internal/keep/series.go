@@ -12,6 +12,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/model"
+	"github.com/Exploitacious/tallylamp/internal/play"
 )
 
 const (
@@ -53,6 +54,9 @@ func (k *Keeper) ruleOf(who model.Viewer, q api.SeriesRule) (Rule, model.Channel
 	}
 	if !k.d.Guide.Allowed(who.Profile, ch.Key) {
 		return fail(errKids)
+	}
+	if k.shut(who, ch.Key) {
+		return fail(play.Locked(ch.Key))
 	}
 	r.Channel = ch.Key
 	for _, n := range q.Nights {
@@ -145,12 +149,21 @@ func (k *Keeper) ruleFrom(r Rec, here bool, now time.Time) Rule {
 // EditSeries answers PUT /api/series/{id}. What was recorded stays as it is, what is on the schedule
 // follows.
 func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q api.SeriesRule, h24 bool) (api.Series, error) {
+	// An app from before rules by the clock leaves their length out. Such a rule stays one: its name is no show to look for.
+	if o, ok := k.rule(id); ok && o.Span > 0 && q.Minutes == 0 {
+		q.Minutes = int(o.Span / time.Minute)
+	}
 	n, ch, err := k.ruleOf(who, q)
 	if err != nil {
 		return api.Series{}, err
 	}
 	if o, ok := k.sameRule(n); ok && o.ID != id {
 		return api.Series{}, problem(http.StatusConflict, "exists", o.Title+" on "+ch.Name+" is being recorded already.")
+	}
+	// It was on another channel until now. Where that is locked as well, the PIN for the new one is good for both: a screen that
+	// asks every time opens one of them.
+	if o, ok := k.rule(id); ok && who.Opened != n.Channel && k.shut(who, o.Channel) {
+		return api.Series{}, play.Locked(o.Channel)
 	}
 	r, err := k.changeRule(ctx, id, func(r *Rule) {
 		n.ID, n.Created, n.Profile = r.ID, r.Created, r.Profile
@@ -186,11 +199,19 @@ func (k *Keeper) sameRule(r Rule) (Rule, bool) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	for _, o := range k.rules {
-		if o.Channel == r.Channel && sameTitle(o.Title, r.Title) {
+		if o.Channel == r.Channel && sameRules(o, r) {
 			return o, true
 		}
 	}
 	return Rule{}, false
+}
+
+// sameRules: two wishes for one show, or for one hour. A rule by the clock and one by a show are never the same.
+func sameRules(a, b Rule) bool {
+	if a.Span > 0 || b.Span > 0 {
+		return a.Span > 0 && b.Span > 0 && a.At == b.At && a.Nights == b.Nights
+	}
+	return sameTitle(a.Title, b.Title)
 }
 
 // addRule stores a new rule, or returns the one there is.
@@ -259,11 +280,15 @@ func (k *Keeper) all() []Rec {
 }
 
 // RemoveRule ends a series. What was recorded stays; what was only scheduled goes.
-func (k *Keeper) RemoveRule(ctx context.Context, id int64) error {
+func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64) error {
 	k.following.Lock()
 	defer k.following.Unlock()
-	if _, ok := k.rule(id); !ok {
+	rule, ok := k.rule(id)
+	if !ok {
 		return errNoSeries
+	}
+	if err := k.mayTouchRule(who, rule); err != nil {
+		return err
 	}
 	if err := k.d.Store.DeleteRule(ctx, id); err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("keep: ending a series: %w", err)
@@ -285,6 +310,17 @@ func (k *Keeper) RemoveRule(ctx context.Context, id int64) error {
 	k.o.Changed()
 	k.nudge()
 	return errors.Join(errs...)
+}
+
+// mayTouchRule is mayTouch for a series, which goes by its channel.
+func (k *Keeper) mayTouchRule(who model.Viewer, r Rule) error {
+	switch {
+	case !k.d.Guide.Allowed(who.Profile, r.Channel):
+		return errKids
+	case k.shut(who, r.Channel):
+		return play.Locked(r.Channel)
+	}
+	return nil
 }
 
 // forget drops a recording that has nothing on the disk.
@@ -310,6 +346,7 @@ func (k *Keeper) GuideChanged(ctx context.Context) {
 	for _, r := range k.Rules() {
 		changed = k.follow(ctx, r.ID, false) || changed
 	}
+	k.reRate(ctx) // after the rules have moved their recordings to where the guide has them
 	if changed {
 		k.o.Changed()
 	}
@@ -487,6 +524,7 @@ func (f *fit) move(r Rec, p model.Program) {
 			r.Note = ""
 		}
 		r.tell(p)
+		f.rate(r)
 	})
 	if err != nil {
 		f.k.log.Error("keep: a series episode moved but could not be saved", "id", r.ID, "error", err)
@@ -497,6 +535,53 @@ func (f *fit) move(r Rec, p model.Program) {
 	}
 }
 
+// Rater may be implemented by a Guide: from what age a program is, also where only its name says so.
+type Rater interface{ FromAge(p model.Program) int }
+
+// reRate takes in what the guide has learned about the hours that recordings hold: a rating may come only when the
+// recording is over.
+func (k *Keeper) reRate(ctx context.Context) {
+	for _, r := range k.all() {
+		if r.has() {
+			k.mark(ctx, r.ID, k.learn)
+		}
+	}
+}
+
+// learn raises the age of a recording that is here, or coming in, to that of the strictest program that can be played out
+// of it. No person sets an age, so whatever is higher counts. What is still to come is left alone: it may yet be moved away
+// from what is there now.
+func (k *Keeper) learn(r *Rec) {
+	if r.has() {
+		r.Age = max(r.Age, k.strictest(*r, k.d.Guide.Listings(r.Channel, r.Start.Add(-r.PadStart), r.Stop.Add(r.PadStop))))
+	}
+}
+
+// strictest is the highest age among the programs that can be played out of a recording: the player winds back
+// into the lead and on past the scheduled end.
+func (k *Keeper) strictest(r Rec, ps []model.Program) (age int) {
+	rater, ok := k.d.Guide.(Rater)
+	from, to := r.Start.Add(-r.PadStart).Unix(), r.Stop.Add(r.PadStop).Unix()
+	for _, p := range ps {
+		switch {
+		case p.Start >= to || p.Stop <= from:
+		case ok:
+			age = max(age, rater.FromAge(p))
+		default:
+			age = max(age, p.Age)
+		}
+	}
+	return age
+}
+
+// rate gives an hour by the clock the age of the strictest program the guide lists in it. Its name is the rule's and says nothing
+// of what is on, and a child must not get what the hour turns out to hold. What was learned once is never taken back.
+func (f *fit) rate(r *Rec) {
+	if f.rule.Span > 0 {
+		r.Age = max(r.Age, f.k.strictest(*r, f.ps))
+	}
+}
+
 // clocked: this program is a rule's own, not the guide's.
 func (f *fit) clocked(p model.Program) bool {
 	return !slices.ContainsFunc(f.ps, func(q model.Program) bool { return q.Start == p.Start && q.Title == p.Title })
@@ -504,6 +589,13 @@ func (f *fit) clocked(p model.Program) bool {
 
 // extend follows the end of a program that is being recorded.
 func (f *fit) extend(r Rec) {
+	if f.rule.Span > 0 {
+		// The clock fixes the end, but the guide may only now have rated what is on.
+		if r.Channel == f.rule.Channel {
+			f.k.mark(f.ctx, r.ID, f.rate)
+		}
+		return
+	}
 	for _, p := range f.ps {
 		if stop := time.Unix(p.Stop, 0); time.Unix(p.Start, 0).Sub(r.Start).Abs() <= sameStart && sameTitle(p.Title, r.Title) && stop.After(r.Stop) {
 			if n, err := f.k.change(f.ctx, r.ID, func(r *Rec) { r.Stop = stop; r.tell(p) }); err != nil {
@@ -532,6 +624,7 @@ func (f *fit) add(x pick) {
 		r.Note = noteByClock
 	}
 	r.tell(x.p)
+	f.rate(&r)
 	r, err := f.k.put(f.ctx, r)
 	if err != nil {
 		f.k.log.Error("keep: scheduling a series episode", "error", err)
@@ -561,7 +654,10 @@ func (f *fit) drop(r Rec) {
 // often knows less.
 func (r *Rec) tell(p model.Program) {
 	r.Sub, r.Code, r.Aired = cmp.Or(p.Sub, r.Sub), cmp.Or(p.Code, r.Code), cmp.Or(p.Aired, r.Aired)
-	r.Age = cmp.Or(p.Age, r.Age)
+	// Of what is here a guide never takes an age back. Of what is still to come it may correct one.
+	if age := cmp.Or(p.Age, r.Age); age > r.Age || !r.has() {
+		r.Age = age
+	}
 	if about := []rune(p.Desc); len(about) > mostAbout {
 		r.About = string(about[:mostAbout-1]) + "…"
 	} else if len(about) > 0 {
@@ -600,8 +696,8 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 	if !ok {
 		return api.Recording{}, errNoSeries
 	}
-	if !k.d.Guide.Allowed(who.Profile, rule.Channel) {
-		return api.Recording{}, errKids
+	if err := k.mayTouchRule(who, rule); err != nil {
+		return api.Recording{}, err
 	}
 	now := time.Now()
 	for _, p := range k.d.Guide.Listings(rule.Channel, now, now.Add(guideAhead)) {
@@ -615,7 +711,7 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 				continue
 			}
 			if o.State != Skipped && o.State != Missed {
-				return k.Recording(ctx, o.ID)
+				return k.one(who, o.ID)
 			}
 			if err := k.forget(ctx, o.ID); err != nil {
 				return api.Recording{}, err
@@ -632,7 +728,7 @@ func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) 
 			}
 		}
 		k.nudge()
-		return k.Recording(ctx, r.ID)
+		return k.one(who, r.ID)
 	}
 	return api.Recording{}, errNotThere
 }
@@ -698,6 +794,10 @@ func (k *Keeper) OneSeries(who model.Viewer, id int64, h24 bool) (api.Series, er
 			break
 		}
 	}
+	if k.shut(who, r.Channel) {
+		s.Title, s.Say, s.Rule = sayLocked, "", api.SeriesRule{Channel: r.Channel, Title: sayLocked}
+		return s, nil
+	}
 	now, z := time.Now(), k.o.Zone()
 	ps := k.d.Guide.Listings(r.Channel, now.Add(-guideBehind), now.Add(guideAhead))
 	_, s.LeftOut = wirePicks(r.choose(ps, k.all(), now, now, z), now)
@@ -746,6 +846,9 @@ func wirePicks(picks []pick, now time.Time) (wanted, out []api.SeriesShowing) {
 // waits says why nothing is on the schedule: "Nothing on the schedule yet. The guide reaches Saturday."
 func (r *Rule) waits(ps []model.Program, channel string, now time.Time, z *time.Location, h24 bool) string {
 	const nothing = "Nothing on the schedule yet. "
+	if r.Span > 0 {
+		return nothing + "The coming week was taken off." // the guide has no say in it
+	}
 	reach := now
 	for _, p := range ps {
 		reach = latest(reach, time.Unix(p.Stop, 0))

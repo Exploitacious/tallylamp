@@ -73,6 +73,7 @@ type Change struct {
 	Live     bool // channels or games moved
 	Guide    bool // listings moved
 	Titles   bool // films or shows moved
+	Edits    bool // the house changed its channels or groups
 }
 
 // Catalog is the service. All methods are safe for concurrent use.
@@ -88,7 +89,13 @@ type Catalog struct {
 	numbers numbers
 	told    atomic.Bool // the image service knows where every picture lives
 
-	kick chan struct{} // something is due earlier than planned
+	kick  chan struct{} // something is due earlier than planned
+	stale chan struct{} // the search goes by an older snapshot's index
+
+	// pub is held while a snapshot takes the place of another, and while the house's changes are
+	// read: a reading of the lists and a change that come together both count (publish).
+	pub   sync.Mutex
+	edits atomic.Pointer[Edits]
 
 	mu       sync.Mutex
 	lister   model.Lister
@@ -153,15 +160,20 @@ func Open(ctx context.Context, cfg Config) (*Catalog, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	c := &Catalog{cfg: cfg, log: cfg.Log, now: cfg.Now, kick: make(chan struct{}, 1), wait: make(chan struct{}), first: true}
+	c := &Catalog{cfg: cfg, log: cfg.Log, now: cfg.Now, kick: make(chan struct{}, 1), stale: make(chan struct{}, 1), wait: make(chan struct{}), first: true}
 	c.details.init(c)
 	c.recallFacts(ctx)
 	set, err := cfg.Settings(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("catalog: reading the household's settings: %w", err)
 	}
+	edits, err := readEdits(ctx, cfg.Store)
+	if err != nil {
+		return nil, err
+	}
+	c.edits.Store(edits)
 	none := &curate.Output{}
-	c.current.Store(assemble(0, newLive(none, nil, set, nil), newTitles(none, c.now()), join(nil, nil, nil, nil), none, set))
+	c.current.Store(c.make(0, &source{out: none}, newTitles(none, c.now()), set, nil, nil, nil, edits))
 	c.restore(ctx, set)
 	return c, nil
 }
@@ -358,7 +370,10 @@ func (c *Catalog) build(ctx context.Context, titles *titleRows, partial bool, ch
 		c.decided = &out.Next
 	}
 	c.built = c.now()
-	c.publish(&out, keep, set, ch)
+	c.publish(&source{out: &out, live: c.live, had: old.Live.groups()}, keep, set, ch)
+	c.pub.Lock()
+	c.remember(ctx, c.current.Load())
+	c.pub.Unlock()
 	c.mu.Lock()
 	whole := !keep.Partial && (titles != nil || !c.reads[titleList].good.IsZero())
 	c.mu.Unlock()
@@ -371,42 +386,47 @@ func (c *Catalog) build(ctx context.Context, titles *titleRows, partial bool, ch
 	}
 	if moved > 0 {
 		c.log.Info("catalog: saved keys followed a rename", "keys", moved)
+		return c.Edited(ctx) // what the house decided may be among them
 	}
 	return nil
 }
 
 // publish makes a snapshot the current one. Its index is built first, so nobody
 // waits for it, except when there was nothing to search before.
-func (c *Catalog) publish(out *curate.Output, titles *Titles, set Settings, ch Change) {
-	g := join(out.Channels, c.own, c.extra, c.current.Load().shows)
-	live := newLive(out, curate.Games(out.Events, broadcasts(out.Channels, g, set, c.now()), c.now(), set.Zone), set, c.live.Rows)
+func (c *Catalog) publish(from *source, titles *Titles, set Settings, ch Change) {
 	c.mu.Lock()
-	c.version = max(c.version+1, c.now().UnixMilli())
-	version := c.version
-	c.health = out.Health
+	c.health = from.out.Health
 	c.mu.Unlock()
-	s := assemble(version, live, titles, g, out, set)
 	hurry := len(c.current.Load().Live.Channels) == 0
-	warm := func() {
-		s.warm()
-		c.cfg.Prepare(s)
-	}
-	if !hurry {
-		warm()
-	}
-	c.current.Store(s)
-	ch.Snapshot = true
-	c.cfg.Changed(ch)
-	if hurry {
-		warm()
+	for {
+		edits := c.edits.Load()
+		s := c.snapshot(from, titles, set, c.own, c.extra, c.current.Load().shows, edits)
+		warm := func() {
+			s.warm()
+			c.cfg.Prepare(s)
+		}
+		if !hurry {
+			warm()
+		}
+		c.pub.Lock()
+		if c.edits.Load() != edits { // somebody changed a channel meanwhile, and has been told so
+			c.pub.Unlock()
+			continue
+		}
+		c.current.Store(s)
+		c.pub.Unlock()
+		ch.Snapshot = true
+		c.cfg.Changed(ch)
+		if hurry {
+			warm()
+		}
+		return
 	}
 }
 
 func (s *Snapshot) warm() {
 	s.Guide.Prepare()
-	s.Index()
-	s.Mask(Kids)
-	s.Mask(Family)
+	s.finder.Load().warm()
 }
 
 // republish publishes the same rows with other listings.
@@ -416,7 +436,7 @@ func (c *Catalog) republish(ch Change) {
 		out = &curate.Output{}
 	}
 	old := c.current.Load()
-	c.publish(out, old.Titles, old.Settings, ch)
+	c.publish(&source{out: out, live: c.live, had: old.from.had}, old.Titles, old.Settings, ch)
 }
 
 func (c *Catalog) registerChannels(list []model.Channel) {
@@ -446,7 +466,7 @@ func (c *Catalog) Reregister() {
 		return
 	}
 	c.told.Store(false)
-	parallel(len(s.Live.Channels), func(i int) { im.Register(img.Logo, s.Live.Channels[i].LogoRef) })
+	parallel(len(s.Live.Plain), func(i int) { im.Register(img.Logo, s.Live.Plain[i].LogoRef) }) // the others are among them
 	parallel(len(s.Titles.All), func(i int) {
 		im.Register(img.Poster, s.Titles.All[i].PosterRef)
 		im.Register(img.Backdrop, s.Titles.All[i].BackdropRef)
@@ -463,8 +483,8 @@ func (c *Catalog) FindArt(id string) (kind img.Kind, ref string, ok bool) {
 		return 0, "", false // then it is of another catalog, or made up
 	}
 	s := c.current.Load()
-	for i := range s.Live.Channels {
-		if x := &s.Live.Channels[i]; x.LogoID == id {
+	for i := range s.Live.Plain {
+		if x := &s.Live.Plain[i]; x.LogoID == id {
 			return img.Logo, x.LogoRef, true
 		}
 	}

@@ -6,6 +6,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { keys } from '../../lib/focus';
   import { many } from '../../lib/format/words';
+  import { removeList, saveList } from '../../lib/api/acts';
   import { lists } from '../../lib/lists.svelte';
   import { finder } from '../../lib/search/finder.svelte';
   import { Button, EmptyState, Icon, IconButton, menu, Skeleton, type MenuItems } from '../../lib/ui';
@@ -67,7 +68,7 @@
 
   async function order(seen: string[]) {
     if (list) {
-      await lists.save(list, around(list.keys ?? seen, seen));
+      await saveList(list, around(list.keys ?? seen, seen));
       return;
     }
     const all = around(
@@ -91,13 +92,13 @@
     if (list) {
       const before = list.keys ?? [];
       const from: Scope = list;
-      const ok = await lists.save(
+      const ok = await saveList(
         from,
         before.filter((k) => !gone.includes(k)),
       );
       if (ok)
         notices.say(`${what} ${gone.length > 1 ? 'are' : 'is'} off ${from.name}.`, {
-          action: { label: 'Undo', run: () => void lists.save(from, before) },
+          action: { label: 'Undo', run: () => void saveList(from, before) },
         });
       return;
     }
@@ -172,7 +173,7 @@
             {
               label: 'Delete this list',
               icon: 'trash',
-              run: () => (lists.remove(list), router.go(href(), { replace: true })),
+              run: () => (removeList(list), router.go(href(), { replace: true })),
             },
           ],
           { at: e.currentTarget, title: list.name },

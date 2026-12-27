@@ -88,6 +88,7 @@ func (c *Catalog) buildShows(used map[string]bool) {
 			s.Director = fullName(r)
 		}
 		s.Art = ArtHash("show", s.Name, fmt.Sprint(s.Year))
+		s.Cast = starring(s.Art, s.Cast)
 		s.Seasons = seasons(r, s)
 		s.Runtime = pick(r, []int{0, 0, 45, 45, 24, 60, 30, 50, 43})
 		c.Shows = append(c.Shows, s)

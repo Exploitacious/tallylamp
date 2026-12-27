@@ -4,7 +4,7 @@ import { look } from '../lib/look.svelte';
  * What is over the picture, and when. The picture is alone until somebody moves, and alone again three seconds after they
  * stopped; nothing goes away under a pointer that rests on it or while something is open.
  */
-export type Panel = '' | 'strip' | 'keep' | 'episodes' | 'tracks' | 'quality' | 'screens';
+export type Panel = '' | 'strip' | 'keep' | 'episodes' | 'tracks' | 'quality' | 'screens' | 'second';
 
 const LINGER = 3000;
 

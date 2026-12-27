@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { marks, type Card } from '../../lib/api';
   import { many } from '../../lib/format/words';
   import { Button, Chips, EmptyState, PosterCard, Select, VirtualGrid } from '../../lib/ui';
@@ -16,8 +16,12 @@
     /** One line that says what this place is good for. */
     about?: string;
     empty: { title: string; say: string; icon: 'plus' | 'inHouse' };
+    /** What else the page keeps: with it the wall is never called empty. */
+    others?: number;
+    tools?: Snippet;
+    above?: Snippet;
   }
-  let { title, name, cards, listed = false, about, empty }: Props = $props();
+  let { title, name, cards, listed = false, about, empty, others = 0, tools, above }: Props = $props();
 
   type Kind = 'all' | 'film' | 'show' | 'unseen';
   type Sort = 'added' | 'title' | 'year' | 'rating';
@@ -61,7 +65,9 @@
       ]}
     />
   {/if}
+  {@render tools?.()}
 </Head>
+{@render above?.()}
 {#if about && here.length}<p class="about t-body ink-2">{about}</p>{/if}
 {#if chips.length > 1}<div class="chips">
     <Chips label="Show" {chips} value={kind} onchange={(k) => (kind = k)} />
@@ -74,7 +80,7 @@
       {/snippet}
     </VirtualGrid>
   {/key}
-{:else if !here.length}
+{:else if !here.length && !others}
   <EmptyState title={empty.title} say={empty.say} icon={empty.icon}>
     <Button kind="primary" href={router.href('movies')}>Look at movies</Button>
     <Button href={router.href('shows')}>Look at shows</Button>

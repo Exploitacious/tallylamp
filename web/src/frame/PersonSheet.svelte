@@ -1,5 +1,6 @@
 <script lang="ts">
   import { session } from '../lib/api';
+  import { setPrefs, signOut } from '../lib/api/acts';
   import { look } from '../lib/look.svelte';
   import { Button, Chips, PinPad, Sheet, Switch } from '../lib/ui';
   import { router } from '../router';
@@ -49,7 +50,7 @@
           { value: 'light', label: 'Daylight' },
           { value: 'black', label: 'Black' },
         ]}
-        onchange={(theme) => session.setPrefs({ theme })}
+        onchange={(theme) => setPrefs({ theme })}
       />
     </div>
     <Switch
@@ -64,7 +65,7 @@
       {#if !look.touch || look.tv}<Button wide kind="quiet" icon="keyboard" onclick={() => ((open = false), onhelp())}>
           Keys
         </Button>{/if}
-      {#if !session.kid}<Button wide kind="quiet" icon="signOut" onclick={() => void session.signOut()}>
+      {#if !session.kid}<Button wide kind="quiet" icon="signOut" onclick={() => void signOut()}>
           Sign this screen out
         </Button>{/if}
     </div>

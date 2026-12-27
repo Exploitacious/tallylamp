@@ -46,6 +46,9 @@ type savedTitles struct {
 	Read        time.Time
 	Fixes       []store.Regroup
 	Languages   []string
+	// Numbers are the titles' TMDB numbers by key. They ride here because the titles have a format
+	// of their own, which an older build's saved part must still be read by.
+	Numbers map[string]string
 }
 
 // save writes one part. read is when its list was read.
@@ -66,7 +69,13 @@ func (c *Catalog) save(ctx context.Context, p part, read time.Time) error {
 	case partExtra:
 		body, err = packExtra(c.extra)
 	case partTitles:
-		head := savedTitles{Collections: c.last.Collections, Health: c.last.Health, Read: read, Fixes: c.fixes, Languages: c.Current().Settings.Languages}
+		head := savedTitles{Collections: c.last.Collections, Health: c.last.Health, Read: read, Fixes: c.fixes, Languages: c.Current().Settings.Languages,
+			Numbers: map[string]string{}}
+		for i := range c.last.Titles {
+			if t := &c.last.Titles[i]; t.TMDB != "" {
+				head.Numbers[t.Key] = t.TMDB
+			}
+		}
 		body, err = packAll(head, c.last.Titles, packTitles)
 	}
 	if err != nil {
@@ -176,6 +185,9 @@ func (c *Catalog) restore(ctx context.Context, set Settings) {
 			return
 		}
 		head, titles = h, list
+		for i := range titles {
+			titles[i].TMDB = h.Numbers[titles[i].Key]
+		}
 	})
 	wg.Go(func() {
 		body := load(partExtra)
@@ -222,7 +234,7 @@ func (c *Catalog) restore(ctx context.Context, set Settings) {
 	c.reads[liveList].hash = hashOf(live.Rows)
 	c.first = head.Read.IsZero()
 	c.mu.Unlock()
-	c.publish(&out, newTitles(&out, c.now()), set, Change{Live: true, Guide: g != nil, Titles: titles != nil})
+	c.publish(&source{out: &out, live: c.live}, newTitles(&out, c.now()), set, Change{Live: true, Guide: g != nil, Titles: titles != nil})
 	// The ids of the artwork were saved with it. Telling the image service where all
 	// of it lives takes longer than reading the catalog, so that happens behind the
 	// first answers; what is asked for before is looked up one by one (FindArt).

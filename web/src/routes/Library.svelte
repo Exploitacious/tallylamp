@@ -15,6 +15,7 @@
   import Recordings from './library/Recordings.svelte';
   import Shows from './library/Shows.svelte';
   import Teams from './library/Teams.svelte';
+  import Watchlist from './library/Watchlist.svelte';
 
   /** What a person keeps. Every part is one press from here, on a wide screen in the rail and on a phone behind its door. */
   const answer = data.library();
@@ -78,18 +79,7 @@
       {:else if place.id === 'shows'}<Shows cards={l.shows} />
       {:else if place.id === 'recordings'}<Recordings recordings={l.recordings} />
       {:else if place.id === 'teams'}<Teams teams={l.teams} />
-      {:else if place.id === 'watchlist'}
-        <Posters
-          title="Watchlist"
-          name="watchlist"
-          cards={l.watchlist}
-          listed
-          empty={{
-            title: 'Your watchlist is empty',
-            say: 'Press the plus on a movie or a show to keep it here for an evening.',
-            icon: 'plus',
-          }}
-        />
+      {:else if place.id === 'watchlist'}<Watchlist cards={l.watchlist} programs={l.programs} />
       {:else}
         <Posters
           title="In the house"

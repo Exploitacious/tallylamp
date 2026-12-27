@@ -133,7 +133,7 @@ fun Shelf(
             Modifier.fillMaxWidth().focusRestorer().focusGroup(), state,
             contentPadding = PaddingValues(horizontal = side, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(space.s16),
         ) {
-            itemsIndexed(shown, key = { _, c -> c.id }) { i, card ->
+            each(shown, { it.id }) { i, card ->
                 tile(card, Modifier.onFocusChanged {
                     if (it.hasFocus) {
                         held.key = card.id

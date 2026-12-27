@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, ConflictError, imageFor } from './client';
+import { later } from './later';
 
 const answer = (status: number, body: unknown) =>
   new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
@@ -16,7 +17,7 @@ afterEach(() => {
 describe('the client', () => {
   it('uses the sentence the server wrote', async () => {
     serve(() => answer(403, { error: { code: 'wrong_pin', message: "That isn't the PIN." } }));
-    await expect(api.chooseProfile({ id: 'p1' })).rejects.toMatchObject({
+    await expect(later.chooseProfile({ id: 'p1' })).rejects.toMatchObject({
       status: 403,
       code: 'wrong_pin',
       message: "That isn't the PIN.",
@@ -43,7 +44,7 @@ describe('the client', () => {
     const post = serve(() => {
       throw new TypeError('down');
     });
-    await expect(api.addList('Mine', [])).rejects.toMatchObject({ status: 0, code: 'unreachable' });
+    await expect(later.addList('Mine', [])).rejects.toMatchObject({ status: 0, code: 'unreachable' });
     expect(post).toHaveBeenCalledTimes(1);
     // Saying twice that something is a favorite, or what this one screen plays, is saying it once.
     await expect(api.setFavorite('c:us:x', true)).rejects.toMatchObject({ code: 'unreachable' });
@@ -82,9 +83,9 @@ describe('the client', () => {
   });
   it('keeps keys whole and unsafe characters harmless', async () => {
     const spy = serve(() => new Response(null, { status: 204 }));
-    await api.setSeen('s:show-2022/2/4', true);
+    await later.setSeen('s:show-2022/2/4', true);
     expect(spy.mock.calls[0]![0]).toMatch(/api\/seen\/s%3Ashow-2022\/2\/4$/);
-    await api.setHidden('group:US | USA?', false);
+    await later.setHidden('group:US | USA?', false);
     expect(spy.mock.calls[1]![0]).toMatch(/hidden\/group%3AUS%20%7C%20USA%3F$/);
     expect(spy.mock.calls[1]![1].method).toBe('DELETE');
   });

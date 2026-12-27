@@ -37,7 +37,7 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/nothing_leaves"
         android:banner="@drawable/banner"
-        android:icon="@drawable/banner"
+        android:icon="@mipmap/icon"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network"
         android:theme="@style/Theme.Tallylamp">

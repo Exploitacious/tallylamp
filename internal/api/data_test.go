@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +50,35 @@ func TestExportComesBackAndJunkChangesNothing(t *testing.T) {
 	if b := decode[Boot](t, w.do("GET", "/api/boot", tok, nil)); b.State != "pick-profile" || len(b.Profiles) != 2 {
 		t.Fatalf("boot after import: %+v", b)
 	}
+}
+
+// A backup from before locks may have no PIN. Restoring it must not leave the TV
+// asking for a PIN that nobody has any more.
+func TestAnOldExportCannotRemoveTheLastPIN(t *testing.T) {
+	w := newWorld(t, true)
+	sam, err := w.au.Setup(ctx, housePass, "Sam", store.Source{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, tv := w.screen(sam.ID)
+	var file struct {
+		Format int                        `json:"format"`
+		Tables map[string]json.RawMessage `json:"tables"`
+	}
+	if err := json.Unmarshal(w.do("GET", "/api/export", token, nil).Body.Bytes(), &file); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"channel_edits", "group_edits", "screen_locks"} {
+		delete(file.Tables, name)
+	}
+	pin := "1234"
+	want(t, w.do("PUT", "/api/profiles/"+sam.ID, token, ProfileRequest{Name: "Sam", Kind: store.Adult, PIN: &pin}), 200, "")
+	want(t, w.do("PUT", "/api/screens/"+tv.ID+"/locks", token, LockRules{Start: true}), 200, "")
+	want(t, w.do("POST", "/api/import", token, file), 409, "locks_need_pin")
+	if b := decode[Boot](t, w.do("GET", "/api/boot?start=1", token, nil)); b.State != "closed" {
+		t.Fatalf("the screen lost its lock: %s", b.State)
+	}
+	want(t, w.do("POST", "/api/unlock", token, Unlock{What: "app", PIN: pin}), 200, "")
 }
 
 // What an export has of a TV, and what an import does to one: the settings its app keeps and when "Still watching?" is

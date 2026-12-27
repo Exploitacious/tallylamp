@@ -460,7 +460,9 @@ func (s *Service) guide(ctx context.Context, id string) (store.Guide, error) {
 	return all[i], nil
 }
 
-// changed has everything matched again at once.
+// Rematch has everything matched again at once, after what channels follow was changed in the store.
+func (s *Service) Rematch() { s.changed() }
+
 func (s *Service) changed() {
 	s.mu.Lock()
 	s.force = true
@@ -471,19 +473,26 @@ func (s *Service) changed() {
 
 // ---- one channel ----
 
+// Can is a choice as it is to be kept, or a Refusal when there is no such thing to choose.
+func (s *Service) Can(c Choice) (store.GuideChoice, error) {
+	if c.ID == "" {
+		return store.GuideChoice{}, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.last == nil || !slices.ContainsFunc(s.last.Named[c.Guide], func(n guide.Named) bool { return n.ID == c.ID }) {
+		return store.GuideChoice{}, &Refusal{"That guide doesn't have this channel anymore."}
+	}
+	return store.GuideChoice{Guide: c.Guide, Channel: c.ID}, nil
+}
+
 // Choose keeps what a person decided for a channel: one of a guide's channels, or none.
 func (s *Service) Choose(ctx context.Context, channel string, c Choice, snap store.Snap) error {
-	if c.ID != "" {
-		s.mu.Lock()
-		ok := s.last != nil && slices.ContainsFunc(s.last.Named[c.Guide], func(n guide.Named) bool { return n.ID == c.ID })
-		s.mu.Unlock()
-		if !ok {
-			return &Refusal{"That guide doesn't have this channel anymore."}
-		}
-	} else {
-		c = Choice{}
+	kept, err := s.Can(c)
+	if err != nil {
+		return err
 	}
-	if err := s.cfg.Store.ChooseGuide(ctx, channel, store.GuideChoice{Guide: c.Guide, Channel: c.ID}, snap); err != nil {
+	if err := s.cfg.Store.ChooseGuide(ctx, channel, kept, snap); err != nil {
 		return err
 	}
 	s.changed()

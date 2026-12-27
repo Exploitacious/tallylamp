@@ -27,7 +27,7 @@ func (b *Browse) Routes(s *api.Server) {
 	})
 	s.Handle("GET /api/guide/sync", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		q := params{r: r}
-		ask := GuideAsk{Scope: q.text("scope"), From: int64(q.whole("from")), Hours: q.number("hours"), Sort: q.text("sort"), All: q.yes("all")}
+		ask := GuideAsk{Scope: q.text("scope"), From: int64(q.whole("from")), Hours: q.number("hours"), Sort: q.text("sort"), All: q.yes("all"), Favs: q.text("favs")}
 		since := q.text("since")
 		if q.err != nil {
 			return q.err
@@ -97,7 +97,15 @@ func (b *Browse) Routes(s *api.Server) {
 	s.Handle("DELETE /api/titles/{key}/copy", b.putCopy)
 	s.Handle("GET /api/search", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		q := params{r: r}
-		return answer(w, r)(b.Search(r.Context(), who.Viewer(), q.text("q"), q.yes("all")))
+		words, all, kind := q.text("q"), q.yes("all"), q.text("kind")
+		if kind == "" {
+			return answer(w, r)(b.Search(r.Context(), who.Viewer(), words, all))
+		}
+		offset, limit := q.whole("offset"), q.whole("limit")
+		if q.err != nil {
+			return q.err
+		}
+		return answer(w, r)(b.SearchPage(r.Context(), who.Viewer(), words, all, kind, offset, limit))
 	})
 	s.Handle("GET /api/library", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return answer(w, r)(b.Library(r.Context(), who.Viewer()))
@@ -130,7 +138,7 @@ type params struct {
 
 // guide reads which list of the guide is asked about, and for which hours.
 func (p *params) guide() GuideAsk {
-	return GuideAsk{Scope: p.text("scope"), From: int64(p.whole("from")), Hours: p.number("hours"), Words: p.text("q"), Sort: p.text("sort"), All: p.yes("all")}
+	return GuideAsk{Scope: p.text("scope"), From: int64(p.whole("from")), Hours: p.number("hours"), Words: p.text("q"), Sort: p.text("sort"), All: p.yes("all"), Favs: p.text("favs"), Bare: p.yes("bare"), Names: p.yes("names")}
 }
 
 func (p *params) text(name string) string {

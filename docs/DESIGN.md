@@ -128,6 +128,8 @@ thing as a page; opening a title from a search leaves its answers behind it, so 
 
 - **The best answer** has the whole width, its bar's wash and its buttons. Enter does what its first button says: plays, or opens a show
   nobody has started, or reminds of what is still to come. Shift and Enter opens the page. Enter waits for the answer to what was typed.
+- **All of a kind.** "All 48 channels" under a shelf of channels, movies or shows lists every one in place, a page at a time.
+- **Earlier**: programs that have been on and can still be played, recordings first, beside On now and Coming up.
 - **The rest** in columns that keep their kind while a person types: on TV (channels, on now, events, coming up), movies, shows and people.
   One column on a phone, best group first. A row plays or opens; its star, plus, bell and record buttons show under a pointer, and the menu has
   everything.
@@ -158,7 +160,10 @@ What a person keeps. A rail on a wide screen and on a TV, doors on a phone; ever
 - **Record a show** is a form that needs no guide: the name, the channel (where the guide has it, or searched), nights, about when. It opens from here, from "Record every
   episode" and from a search that finds nothing on. What the rule would do stands under it in one sentence while somebody is still choosing, with the next dates or why
   there are none. A host, longer endings and the rest are one press further.
-- **Teams**: each with its next game. **History**: by day, with the hours of the last seven days.
+- **Teams**: each with its next game. **History**: by day, with the hours of the last seven days, and a switch, "Only what can still be played". A line whose program can still be had offers "Watch it again".
+- **Watchlist**: programs saved for later above the movies and shows, each saying "On now", when it comes, "Recorded", "There until Monday", or that it is not to be had and when it goes. **Empty** takes off a kind, or everything, at once and offers Undo.
+  "Save for later" is on a program's sheet, in the guide's menus and beside a program in the search.
+- **Record a time** (beside "Record a show"): the same form with "A time, whatever is on": name, channel, nights, from, for how long. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
 
 Nothing is deleted at once: it leaves the screen, says so with Undo for six seconds, and only then goes. Clearing the whole history asks first.
 On a TV the first Down after such a notice goes to Undo.
@@ -181,6 +186,10 @@ reader's buttons the mouse does not change what the reader shows. A tablet held 
 A better guide brings its colors: the wash and the square follow the program, not the channel, so a film on a news channel is magenta. The second line
 of a wide cell says "New" or "Live" and the episode; the reader and the sheet add "S4 E66". The sheet also has the rating, the year or the day it was first
 shown, and the program's picture when there is one.
+
+A list in the rail has a menu: its order (its own, by number, by name, newest, most watched), Hide this list, and for grown-ups its lock and "Choose several channels", which opens the page for many at once with
+that list. Groups the house made stand with a person's own lists. A locked channel keeps its place, number and logo, and its row says "Locked": pressing it asks for a grown-up's PIN on a pad over
+whatever is open, and then does what was pressed.
 
 **Phone.** A list, not a squeezed grid. Scope chips across the top, then rows of 72 px: plate, channel name, what is on in `label`, minutes left as a bar, what is next in `small`. Tap plays. The button at the end of a row opens the day's schedule of that channel (past with catch-up above now, future below). A swipe moves the list half an hour, holding a row opens its menu. A time control at the top moves the whole list ("Now", "8 PM", "Tomorrow").
 
@@ -235,6 +244,10 @@ The video is alone until the pointer moves, a key is pressed or the screen is ta
 - **A way back**: after going far away in a movie, "Back to 1:21:04" for nine seconds. When the place was moved a long way before, here or elsewhere, "Back to 1:21:04, where Living room was at 9:40 PM" while the picture settles, then under More, and on the title page as a quiet button.
 - **Tuning card**: see below. **Trouble**: the last picture stays, dimmed, with one sentence and at most two buttons. A player in trouble has already saved the place and given the line back.
 - **Mini player**: leaving the player keeps playing. Desktop: 360 by 203 bottom right, draggable to corners. Phone: docked bar with a small picture, title, play and close. Closing stops, saves the place, and gives the line back.
+- **Second picture** (More): a sheet lists what can stand beside what plays, under "On now in the house", "Earlier on these channels", "Recordings" and "Movies and episodes"; nothing in it would be refused. The picture sits in the top right corner, a little over a quarter of the width (over half on a phone held upright), with sound off and five small buttons: sound, larger or smaller, next corner (not on a phone), Full screen, take away. It is there while the player page is.
+- **Watch privately** (More, and Settings, This screen): while it is on, "Private" stands at the top right of the player. Others read "Desk: something".
+- **Open in another app** (More): the player here lets go, and a sheet shows the address with "Copy the address", and "Open in VLC" on a phone.
+- **On through the archive**: when a stretch from the past is over, the next one begins by itself, up to live.
 - **Nerd panel** (key I): real resolution, frame rate, codecs, bitrate, buffer, dropped frames, how it is delivered, time from press to picture, what the provider claimed. Hidden until asked for.
 
 Touch: tap for controls, double tap left or right third to skip (every further tap skips again), double tap the middle to pause, drag down to the mini player,
@@ -247,8 +260,10 @@ come in from the right. Where a browser has no full screen (iPhone) there is no 
 **On a TV** the picture is first: OK brings the controls with the focus on Pause, Left the channel list, Up and Down change the channel, and Back takes away
 what lies over the picture before it leaves it. The name of the button in focus stands under it, because nothing there has a tooltip.
 
-**Subtitles from a file**: a film that came without words, or with pictures of them, takes an `.srt` or `.vtt` file from this screen. It is read here, sent nowhere, and
-drawn like all others until something else plays.
+**Subtitles of the house**: a film or an episode takes subtitles of its own, from its page ("Subtitles", or an episode's menu) and from "Add or find subtitles" among
+the player's controls. One sheet has all of it: those that are kept, each with Sooner, Later and Remove (which asks with a second press); a file (`.srt`, `.vtt`, `.ass`, `.ssa`) with its
+language; and a search at OpenSubtitles in the person's languages or any, with what is left of the day and the credit under the list. A TV has no files to choose from, so it names
+the page to open on a phone. A child sees what is there and changes nothing; on a child's screen an `.srt` or `.vtt` file can still be opened for this once, read here and sent nowhere.
 
 **Keep** (from the record button): two edges on the reel with the programs named between them; the picture shows the moment of the edge being moved.
 
@@ -273,6 +288,20 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 Places on the left, one of them open; on a phone the list alone, then a page. One field finds any single setting by the words people use and lands on it. Three groups: the person (look, languages and what lists show in them, subtitles, playing; what you like: the genres watched most, genres to leave out, what was said "more" and "less" about, and Start over) and this screen; the house, for adults (people, screens, channels and languages, connection, storage and recording, the log); and data and about. Changes
 apply at once and are taken back with a sentence when the server refuses; only the connection is tested first and then saved. Themes are drawn in themselves, subtitles in their size, the disk as it is. What belongs to the engine's own admin is linked, not repeated.
+
+**Changing a channel** is one sheet, from its page, from its menu in the guide and from Settings: name, number, logo, when its programs begin, Locked, the groups it is in, and "Back to the original". Under the name stands
+what is different ("was CNN, number 4, locked"). A number another channel had is said at once ("ESPN had number 5. It has 12 now.").
+
+**Channels** in Settings is for what is a chore on a TV, and works on a phone: a list with a tick for each channel, "Choose all 412", and a bar that stays in reach with Copy to and More (hide, lock, move the listings, back to the
+original); the groups with their order, names and locks, those the provider no longer has with what their lock still holds, and the rule for the provider's names with what it would do shown before it counts; every channel that was changed; and favorites from another app, where a name that could be
+several channels waits for a choice and is left out until it has one, and one that is taken for a channel stands beside its number and country.
+
+**Online services** (the house) holds the two keys, OpenSubtitles and Trakt, both off until one is entered. Each says in plain words what leaves the house and to whom. **Trakt** (under the
+person) is their own account: a code to type at Trakt, then what to tell and bring in, Sync now, and Disconnect with a second press.
+
+**A grown-up's PIN** (This screen): how long one is good for, whether the app asks before it opens, and whether the house's settings do. A screen that asks at its start shows "Hello" and the pad, and nothing else.
+
+**Screens** also has the logs that the app on a screen left (Read, Download, Delete with Undo), with a line that says what was taken out of them and that they are sent nowhere.
 
 **Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), the free ones for
 the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Files a volunteer collects and gives

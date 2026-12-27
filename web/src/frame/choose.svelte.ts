@@ -1,4 +1,5 @@
-import { ApiError, notices, session, type Profile } from '../lib/api';
+import { ApiError, notices, type Profile } from '../lib/api';
+import { chooseProfile } from '../lib/api/acts';
 
 /**
  * Putting a person on this screen. Whether that takes a PIN is the server's to say, because it depends on whose screen this is
@@ -18,7 +19,7 @@ export class Choosing {
     this.asking = undefined;
     this.busy = p.id;
     try {
-      await session.choose(p.id);
+      await chooseProfile(p.id);
       this.#done();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'pin_needed') this.asking = p;
@@ -31,7 +32,7 @@ export class Choosing {
   pin = async (pin: string): Promise<string | undefined> => {
     if (!this.asking) return undefined;
     try {
-      await session.choose(this.asking.id, pin);
+      await chooseProfile(this.asking.id, pin);
       this.asking = undefined;
       this.#done();
       return undefined;

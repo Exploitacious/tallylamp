@@ -283,8 +283,9 @@ export function invalidate(...prefixes: string[]): void {
   for (const k of keepers) if (named(k.name, prefixes)) k.old();
 }
 
-/** After a lost connection: whatever is on screen may have missed a change. */
+/** Every answer is old: after a lost connection, or a change that is in nearly all of them. */
 export function resync(): void {
+  built.clear();
   for (const r of all.values()) r.expire();
   for (const k of keepers) k.old();
 }

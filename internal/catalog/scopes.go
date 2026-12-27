@@ -11,11 +11,18 @@ import (
 
 // Scope is one way to slice the channels.
 type Scope struct {
-	ID       string // "mine", "local", "news", "country:us", "group:USA | NEWS"
+	ID       string // "mine", "local", "news", "country:us", "group:USA | NEWS", "house:4"
 	Name     string
-	Kind     string // "lineup", "genre", "country", "group"
+	Kind     string // "lineup", "genre", "country", "group", "house"
 	Hue      model.Hue
 	Channels []int32
+
+	// What the house decided (edits.go), and what the provider's list says.
+	Was    string // its own name
+	Named  bool   // somebody gave it the one it has
+	Locked bool
+	Adult  bool // a provider's group that is mostly for adults
+	Place  int  // of a provider's group in their list
 }
 
 var bars = []struct {
@@ -176,4 +183,12 @@ func (s *Snapshot) Scope(id string) ([]int32, bool) {
 		return nil, false
 	}
 	return s.Live.Scopes[i].Channels, true
+}
+
+// ScopeOf is a scope of the catalog, nil when there is none.
+func (s *Snapshot) ScopeOf(id string) *Scope {
+	if i, ok := s.Live.scope[id]; ok {
+		return &s.Live.Scopes[i]
+	}
+	return nil
 }

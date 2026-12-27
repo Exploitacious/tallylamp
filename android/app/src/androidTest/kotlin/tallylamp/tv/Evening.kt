@@ -41,10 +41,11 @@ object Evening {
         }
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Hands.until("the app is in front") { tv.isShown }
+        Hands.onMain { if (tv.hub.value?.address != address) tv.belongsTo(address) } // the app knows the usual port, and several evenings can go on at once
         if (Hands.onMain { tv.hub.value?.boot?.value?.profile } == null) {
             Hands.sees("Let this TV in")
             val code = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
-            runBlocking { assertTrue(phone.approve(code.replace(" ", "")) is Good) }
+            runBlocking { phone.approve(code.replace(" ", "")).let { assertTrue("$code: $it, on ${Hands.words}", it is Good) } }
             Hands.sees("Who's watching?")
             Hands.press(KEYCODE_DPAD_CENTER)
         }

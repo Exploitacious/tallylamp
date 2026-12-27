@@ -5,7 +5,7 @@
 // Conventions: JSON; times are unix seconds, except time.Time fields inside model
 // types, which are RFC 3339 strings;
 // absent means unknown; errors are {"error": {"code", "message"}} where message
-// is a sentence a person can act on.
+// is a sentence a person can act on, with "key" beside them for what is locked.
 package api
 
 import (
@@ -22,6 +22,9 @@ type Error struct {
 type ErrorBody struct {
 	Code    string `json:"code"` // stable, snake_case
 	Message string `json:"message"`
+	// Key comes with "locked": what a grown-up's PIN is to be typed for (Unlock.Key). With that the same request
+	// is let through.
+	Key string `json:"key,omitempty"`
 }
 
 // ---- boot, sign-in, people ----
@@ -42,10 +45,11 @@ const OldestApp = 1
 type Boot struct {
 	Name     string    `json:"name"`  // "Tallylamp"
 	Build    string    `json:"build"` // changes when the web app should reload
-	State    string    `json:"state"` // "setup", "signed-out", "pick-profile", "ready"
+	State    string    `json:"state"` // "setup", "signed-out", "pick-profile", "closed" (Locks.Start: only a grown-up's PIN goes on from here), "ready"
 	Profile  *Profile  `json:"profile,omitempty"`
 	Profiles []Profile `json:"profiles,omitempty"`
 	Screen   *Screen   `json:"screen,omitempty"`
+	Locks    *Locks    `json:"locks,omitempty"` // where this screen asks for a grown-up's PIN, and what one has opened
 	Prefs    *Prefs    `json:"prefs,omitempty"`
 	Features Features  `json:"features"`
 	Catalog  Catalog   `json:"catalog"`
@@ -162,6 +166,19 @@ type Prefs struct {
 	// StillHours is after how long without anybody touching the player it asks "Still
 	// watching?": 1 to 8 hours, 0 never. A screen may choose its own (PlayRequest.Still).
 	StillHours int `json:"stillHours"`
+	// StillMinutes is 15 or 30 for somebody who wants to be asked sooner than in an hour, and then
+	// counts before StillHours; 0 goes by the hours. Changing the hours alone sets it back to 0.
+	StillMinutes int `json:"stillMinutes,omitempty"`
+	// GroupsBy is the order of the groups in the guide for this person: "" as the house has it, else as
+	// GroupRules.By. With "hand" Groups are the ids of scopes, in order; what is not named follows.
+	GroupsBy string   `json:"groupsBy,omitempty"`
+	Groups   []string `json:"groups,omitempty"`
+	// FavsFirst puts favorites in front in every list of the guide but those with an order of their own.
+	FavsFirst bool `json:"favsFirst,omitempty"`
+	// WatchedFrom is from when on watching counts for the sort "watched", unix seconds: "start over".
+	WatchedFrom int64 `json:"watchedFrom,omitempty"`
+	// HistoryPlayable leaves what can no longer be played out of their history.
+	HistoryPlayable bool `json:"historyPlayable,omitempty"`
 }
 
 // ProfileRequest is the body of POST and PUT /api/profiles.
@@ -176,10 +193,11 @@ type ProfileRequest struct {
 // Screen is one signed-in browser.
 type Screen struct {
 	ID       string `json:"id"`
-	Name     string `json:"name"`            // "Kitchen iPad"
-	Kind     string `json:"kind"`            // "desktop", "phone", "tablet", "tv"
-	Trust    string `json:"trust,omitempty"` // "personal", "shared", "kid"
-	First    bool   `json:"first,omitempty"` // it always comes first: it gets the line without a question (docs/LINE.md)
+	Name     string `json:"name"`              // "Kitchen iPad"
+	Kind     string `json:"kind"`              // "desktop", "phone", "tablet", "tv"
+	Trust    string `json:"trust,omitempty"`   // "personal", "shared", "kid"
+	First    bool   `json:"first,omitempty"`   // it always comes first: it gets the line without a question (docs/LINE.md)
+	Private  bool   `json:"private,omitempty"` // nothing watched on it is written down; told only to the screen itself
 	LastSeen int64  `json:"lastSeen,omitempty"`
 	Online   bool   `json:"online,omitempty"`
 	Playing  *Card  `json:"playing,omitempty"`
@@ -289,6 +307,12 @@ type ScreenEdit struct {
 
 // ---- cards: the one shape every shelf, grid and result uses ----
 
+// What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+const (
+	LockShut = "shut" // it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on
+	LockOpen = "open" // the house locked it, and it is open here now
+)
+
 // Card is a tile. Pressing it opens Key; pressing its play button plays Play.
 type Card struct {
 	Key      string    `json:"key"`
@@ -318,6 +342,7 @@ type Card struct {
 	Speech   string    `json:"speech,omitempty"` // films and shows: "Korean" when that is what is spoken and not theirs
 	Taste    string    `json:"taste,omitempty"`  // what they said about it: "more", "less"
 	Why      string    `json:"why,omitempty"`    // on a shelf of picks: "Like The Godfather"
+	Lock     string    `json:"lock,omitempty"`   // channels and recordings: LockShut or LockOpen
 }
 
 // OnAir is what a channel shows now and next.
@@ -377,12 +402,232 @@ type Row struct {
 
 // Scope is a way to slice channels: a list, a kind, a country, a provider group.
 type Scope struct {
-	ID    string    `json:"id"` // "fav", "mine", "local", "news", "list:4", "group:USA | NEWS"
+	ID    string    `json:"id"` // "fav", "recent", "mine", "local", "news", "list:4", "house:2", "group:USA | NEWS"
 	Name  string    `json:"name"`
-	Kind  string    `json:"kind"` // "personal", "lineup", "genre", "country", "group"
+	Kind  string    `json:"kind"` // "personal", "lineup", "house" (a group the house made for everybody), "genre", "country", "group"
 	Count int       `json:"count"`
 	Hue   model.Hue `json:"hue,omitempty"`
-	Keys  []string  `json:"keys,omitempty"` // a person's own lists, from /api/lists and /api/library: the channels in order
+	Keys  []string  `json:"keys,omitempty"`  // a person's own lists, from /api/lists and /api/library: the channels in order
+	Adult bool      `json:"adult,omitempty"` // a provider's group that is mostly for adults: to be hidden until somebody asks for it
+	Lock  string    `json:"lock,omitempty"`  // as on Card: the whole group is locked
+	Sort  string    `json:"sort,omitempty"`  // how this person sorts it, when they said so (ScopeChoice)
+	Was   string    `json:"was,omitempty"`   // its name in the lists, when it goes by another here
+}
+
+// ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
+// stays as it is.
+type ScopeChoice struct {
+	// Sort is a sort of GET /api/guide, "hand" for the order of Keys, or "" for the list's own. The guide
+	// goes by it on every screen when it is asked without one.
+	Sort *string `json:"sort,omitempty"`
+	// Keys are the channels in the order made by hand; what is not named follows. It is kept while they
+	// sort by something else. Not for favorites and lists, which are one order: PUT /api/favorites and /api/lists.
+	Keys   []string `json:"keys,omitempty"`
+	Hidden *bool    `json:"hidden,omitempty"` // take it out of the rail
+}
+
+// ---- what a house changes about its channels ----
+
+// ChannelEdit is what the house decided about a channel. It lies over what the lists say; what is
+// left out is as they have it.
+type ChannelEdit struct {
+	Name   string `json:"name,omitempty"`
+	Number int    `json:"number,omitempty"`
+	Logo   string `json:"logo,omitempty"`  // "none", the key of the channel whose logo it has, or "own": a picture the server keeps
+	Shift  int    `json:"shift,omitempty"` // minutes its listings are moved by, beside ChannelGuide.Shift
+	Locked bool   `json:"locked,omitempty"`
+}
+
+// ChannelWas is a channel as the lists have it, beside what the house made of it.
+type ChannelWas struct {
+	Name   string `json:"name"`
+	Number int    `json:"number,omitempty"`
+	Logo   string `json:"logo,omitempty"` // image id
+	Plate  string `json:"plate,omitempty"`
+}
+
+// ChannelChange is PUT /api/channels/{key} (adults): any part of it. What is left out stays; an empty
+// name or logo and a 0 are the lists' own again.
+type ChannelChange struct {
+	Name   *string `json:"name,omitempty"`
+	Number *int    `json:"number,omitempty"`
+	// Logo is "none", a channel's key for the logo that channel has in the lists, or the address of a picture,
+	// which the server fetches once and keeps.
+	Logo   *string      `json:"logo,omitempty"`
+	Shift  *int         `json:"shift,omitempty"` // minutes, a day at most either way
+	Locked *bool        `json:"locked,omitempty"`
+	Guide  *GuideChoice `json:"guide,omitempty"`  // as PUT /api/channels/{key}/guide; with auto it is found by itself again
+	Hidden *bool        `json:"hidden,omitempty"` // for whoever asks, not for the house
+}
+
+// ChannelsChange is POST /api/channels/edit (adults): the same for many channels at once, by their keys
+// or by a list of the guide.
+type ChannelsChange struct {
+	Keys  []string       `json:"keys,omitempty"`
+	Where *ChannelFilter `json:"where,omitempty"`
+	Set   ChannelChange  `json:"set"`             // without a name; a number is that of the first, and the others count on
+	Into  []string       `json:"into,omitempty"`  // copy them to these: groups of the house ("house:2") and own lists ("list:4", "fav")
+	OutOf []string       `json:"outOf,omitempty"` // and take them out of these
+	Reset bool           `json:"reset,omitempty"` // first of all, back to how the lists have them
+	Try   bool           `json:"try,omitempty"`   // only say how many that would be
+}
+
+// ChannelFilter is a list of the guide as GET /api/guide has it.
+type ChannelFilter struct {
+	Scope string `json:"scope"`
+	Q     string `json:"q,omitempty"`
+	All   bool   `json:"all,omitempty"`
+	Bare  bool   `json:"bare,omitempty"`
+	Fav   bool   `json:"fav,omitempty"`
+}
+
+// ChannelsChanged answers both.
+type ChannelsChanged struct {
+	Count int `json:"count"`
+	// Say is what else happened, in a sentence, such as to the channel that had the number.
+	Say   string       `json:"say,omitempty"`
+	Moved []Renumbered `json:"moved,omitempty"` // channels nobody named that have another number now
+}
+
+type Renumbered struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	From int    `json:"from"`
+	To   int    `json:"to,omitempty"` // 0: it is in no list just now
+}
+
+// ChannelEdits is GET /api/channels/edits (adults): every channel the house changed.
+type ChannelEdits struct {
+	Channels []EditedChannel `json:"channels"`
+}
+
+type EditedChannel struct {
+	Card Card        `json:"card"`
+	Edit ChannelEdit `json:"edit"`
+	Was  ChannelWas  `json:"was"`
+	Gone bool        `json:"gone,omitempty"` // in no list just now; it finds its changes when it is back
+}
+
+// Groups is GET /api/groups (adults): every list of channels that is not one person's, also the ones whoever
+// asks has hidden.
+type Groups struct {
+	Groups []Group    `json:"groups"`
+	Rules  GroupRules `json:"rules"`
+}
+
+type Group struct {
+	ID     string `json:"id"` // of the scope
+	Name   string `json:"name"`
+	Was    string `json:"was,omitempty"`   // its own name, when it goes by another
+	Named  bool   `json:"named,omitempty"` // somebody gave it that name; otherwise GroupRules did
+	Kind   string `json:"kind"`
+	Count  int    `json:"count"`
+	Adult  bool   `json:"adult,omitempty"`
+	Locked bool   `json:"locked,omitempty"`
+	Hidden bool   `json:"hidden,omitempty"` // for whoever asks
+	// Gone: the provider lists no such group any more, and none that has its channels. What the house changed about it is still kept, and
+	// its lock holds for the Count channels of it that are elsewhere now, and for what was recorded of the others. DELETE takes it off.
+	Gone bool     `json:"gone,omitempty"`
+	Keys []string `json:"keys,omitempty"` // of a group of the house: its channels in order, those that are away too
+}
+
+// GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview.
+type GroupRules struct {
+	By    *string  `json:"by,omitempty"`    // the order of the rail: "ours", "name", "provider" (their list's), "hand"
+	Keys  []string `json:"keys,omitempty"`  // with "hand": ids of scopes in order; what is not named follows
+	Clean *bool    `json:"clean,omitempty"` // "USA | SPORTS HD" reads "Sports HD"
+	Strip []string `json:"strip,omitempty"` // what else goes from the front of the provider's names
+}
+
+// GroupName is one line of the answer to POST /api/groups/preview: every group of the provider's.
+type GroupName struct {
+	ID   string `json:"id"`
+	Was  string `json:"was"`
+	Name string `json:"name"`
+}
+
+// GroupChange is POST /api/groups, which makes a group for everybody, and PUT /api/groups/{id} (adults) for that
+// or for one of the lists that are there by themselves. What is left out stays.
+type GroupChange struct {
+	Name   *string  `json:"name,omitempty"` // "" is its own again, not for a group of the house
+	Locked *bool    `json:"locked,omitempty"`
+	Keys   []string `json:"keys,omitempty"` // a group of the house: its channels from now on, in order
+	Add    []string `json:"add,omitempty"`
+	Remove []string `json:"remove,omitempty"`
+}
+
+// HideRequest is PUT /api/hidden: many at once.
+type HideRequest struct {
+	Keys   []string `json:"keys"`
+	Hidden bool     `json:"hidden"`
+}
+
+// ---- a grown-up's PIN ----
+
+// Locks is how this screen asks for a grown-up's PIN: in Boot, and the answer to /api/unlock. A shared or a
+// kid's screen, and a kid anywhere, needs one for what the house locked; a grown-up's own screen does not.
+type Locks struct {
+	LockRules `tstype:",extends"`
+	Asks      bool  `json:"asks"`             // what is locked needs a PIN here
+	Open      bool  `json:"open,omitempty"`   // and one has opened it
+	Until     int64 `json:"until,omitempty"`  // until then; left out while it is open until the app starts again
+	Door      bool  `json:"door,omitempty"`   // the settings are open
+	PIN       bool  `json:"pin"`              // a grown-up of the house has a PIN; without one nothing can be locked
+	Any       bool  `json:"any,omitempty"`    // the house has locked something
+	Closed    bool  `json:"closed,omitempty"` // the app itself waits for one: Boot.State "closed"
+}
+
+// LockRules is PUT /api/screens/{id}/locks (adults).
+type LockRules struct {
+	// Minutes is how long a PIN opens what is locked: 10, 30, 60 or 120, 0 for that channel alone and only now ("always
+	// ask"), -1 until the app starts again.
+	Minutes  int  `json:"minutes"`
+	Start    bool `json:"start"`    // the app asks before it opens
+	Settings bool `json:"settings"` // what grown-ups change about the house asks first
+}
+
+// Unlock is POST /api/unlock. The PIN is that of any grown-up of the house.
+type Unlock struct {
+	PIN  string `json:"pin"`
+	What string `json:"what,omitempty"` // "channels" (when left out), "settings" or "app"
+	Key  string `json:"key,omitempty"`  // the channel, game or recording somebody pressed, as the refusal has it (ErrorBody.Key); needed where Minutes is 0
+}
+
+// ---- bringing favorites along from another app ----
+
+// BringRequest is POST /api/bring/match (adults): what another app had, as text. One name or provider's number of a
+// channel a line, an M3U playlist, or JSON with names, numbers or lists of them.
+type BringRequest struct {
+	Text string `json:"text"`
+}
+
+// BringMatch is what it is here. Nothing is saved yet, and nothing is guessed without saying so.
+type BringMatch struct {
+	Format string       `json:"format"` // "names", "m3u", "json"
+	Lists  []BroughtSet `json:"lists"`  // in the order they were there
+	Groups []BroughtRow `json:"groups"` // names of groups that were hidden there
+}
+
+// BroughtSet is one list of channels: favorites, a group, or what was hidden.
+type BroughtSet struct {
+	Name string       `json:"name,omitempty"`
+	For  string       `json:"for"` // what it seems to have been: "favorites", "hidden", "list"
+	Rows []BroughtRow `json:"rows"`
+}
+
+type BroughtRow struct {
+	Said  string `json:"said"`            // as it was there
+	How   string `json:"how"`             // "sure", "unsure" (somebody has to choose), "none"
+	Key   string `json:"key,omitempty"`   // when it is sure
+	Cards []Card `json:"cards,omitempty"` // the channel, or what it may be, likeliest first; for a group only key and title
+}
+
+// Brought is PUT /api/bring (adults): what to add to what somebody has. Nothing of theirs is taken away.
+type Brought struct {
+	Profile   string        `json:"profile,omitempty"` // for whom; whoever asks when left out
+	Favorites []string      `json:"favorites,omitempty"`
+	Hidden    []string      `json:"hidden,omitempty"` // channels and "group:<name>"
+	Lists     []ListRequest `json:"lists,omitempty"`
 }
 
 // GuideSync is GET /api/guide/sync?scope&from&hours&since: a whole list with its listings in
@@ -405,7 +650,7 @@ type Hidden struct {
 
 // HiddenGroup is one of the provider's groups that somebody hid.
 type HiddenGroup struct {
-	Key   string `json:"key"` // "group:USA | NEWS"
+	Key   string `json:"key"` // "group:USA | NEWS"; "scope:news" for a list that is there by itself; "films:crime" and "shows:crime" for a genre
 	Name  string `json:"name"`
 	Count int    `json:"count"` // channels the lists have in it now
 }
@@ -449,6 +694,8 @@ type GuideChannel struct {
 	Fav      bool      `json:"fav,omitempty"`
 	Variants int       `json:"variants,omitempty"`
 	Spec     string    `json:"spec,omitempty"` // measured only: "1080p60"
+	Lock     string    `json:"lock,omitempty"` // as on Card; a shut channel's row is empty
+	Adult    bool      `json:"adult,omitempty"`
 }
 
 // ProgramDetail is GET /api/channels/{key}/program?start=.
@@ -463,6 +710,10 @@ type ProgramDetail struct {
 	Actions []Action      `json:"actions"`          // what can be done with it, best first
 	Also    []Card        `json:"also,omitempty"`   // other airings
 	Title   *Card         `json:"title,omitempty"`  // the same show or film in the library
+	// Saved: it is on this person's list. Savable: it can be put there, because it is still to come or
+	// can still be played (PUT /api/watchlist/{channel}@{start}).
+	Saved   bool `json:"saved,omitempty"`
+	Savable bool `json:"savable,omitempty"`
 }
 
 // Action is something a button can do, decided by the server.
@@ -481,7 +732,10 @@ type ChannelDetail struct {
 	First    model.SourceID    `json:"first,omitempty"`    // the variant an adult chose to try first
 	Schedule []model.Program   `json:"schedule"`           // catch-up window to the end of the guide
 	Reel     []model.Stretch   `json:"reel,omitempty"`
-	Guide    *ChannelGuide     `json:"guide,omitempty"` // where its listings come from, when not only from the provider
+	Guide    *ChannelGuide     `json:"guide,omitempty"`    // where its listings come from, when not only from the provider
+	Edit     *ChannelEdit      `json:"edit,omitempty"`     // what the house changed, for grown-ups
+	Was      *ChannelWas       `json:"was,omitempty"`      // and how the lists have it
+	LockedBy []string          `json:"lockedBy,omitempty"` // the locked groups it is in
 }
 
 // ChannelGuide is the extra guide a channel follows.
@@ -510,6 +764,7 @@ type GuideOption struct {
 type GuideChoice struct {
 	Guide string `json:"guide"`
 	ID    string `json:"id"`
+	Auto  bool   `json:"auto,omitempty"` // in a ChannelChange: find it by itself again
 }
 
 // Events is GET /api/events?when=now|today|week|undated&sport=&q=.
@@ -678,10 +933,31 @@ type Results struct {
 }
 
 type ResultGroup struct {
-	ID    string `json:"id"` // "channels", "on-now", "upcoming", "past", "events", "films", "shows", "people"
+	// "past" are programs that have been on and can still be played, from the archive or a recording.
+	ID    string `json:"id"` // "channels", "on-now", "past", "upcoming", "events", "films", "shows", "people"
 	Title string `json:"title"`
 	Cards []Card `json:"cards"`
 	Total int    `json:"total"`
+}
+
+// ---- what a screen wrote down ----
+
+// ScreenLogRequest is POST /api/screens/{id}/logs: the app on a screen leaves its log with the house,
+// its own only. Text is 256 KB at most (the end of it is kept), About a line. Addresses, logins and
+// tokens are taken out before it is stored, and it goes nowhere from the server.
+type ScreenLogRequest struct {
+	About string `json:"about,omitempty"`
+	Text  string `json:"text"`
+}
+
+// ScreenLog is one in GET /api/logs (a grown-up). GET /api/logs/{id} is its text.
+type ScreenLog struct {
+	ID     int64  `json:"id"`
+	Screen string `json:"screen"` // its id
+	Name   string `json:"name"`   // what it was called
+	At     int64  `json:"at"`
+	About  string `json:"about,omitempty"`
+	Size   int    `json:"size"` // bytes
 }
 
 // ---- people's things ----
@@ -696,14 +972,38 @@ type SeenRequest struct {
 // Library is GET /api/library. A card in Shows is a show somebody is in the middle of: Sub names the episode to watch next
 // ("S2 E5, The Long Night"), Play plays it, and Progress is there when it has been started.
 type Library struct {
-	Continue   []Card      `json:"continue"`
-	Watchlist  []Card      `json:"watchlist"`
-	Favorites  []Card      `json:"favorites"` // channels, in the person's order
-	Shows      []Card      `json:"shows"`     // shows in progress
-	Lists      []Scope     `json:"lists"`     // channel lists
-	Teams      []Team      `json:"teams"`
-	Recordings []Recording `json:"recordings"`
-	InHouse    []Card      `json:"inHouse"`
+	Continue  []Card `json:"continue"`
+	Watchlist []Card `json:"watchlist"` // films and shows
+	// Programs are the programs on their list, the last saved first.
+	Programs   []SavedProgram `json:"programs"`
+	Favorites  []Card         `json:"favorites"` // channels, in the person's order
+	Shows      []Card         `json:"shows"`     // shows in progress
+	Lists      []Scope        `json:"lists"`     // channel lists
+	Teams      []Team         `json:"teams"`
+	Recordings []Recording    `json:"recordings"`
+	InHouse    []Card         `json:"inHouse"`
+}
+
+// SavedProgram is a program on somebody's list: PUT and DELETE /api/watchlist/{channel}@{start}.
+type SavedProgram struct {
+	Key     string `json:"key"` // channel@start, for DELETE
+	Channel string `json:"channel"`
+	Start   int64  `json:"start"`
+	Stop    int64  `json:"stop"`
+	// Card is of kind "program", or "recording" when a recording is what plays it. Card.play is what plays now: the channel when it is on, a recording, or
+	// the archive from its start; left out while there is nothing to play.
+	Card Card `json:"card"`
+	// State is "coming", "on", "recorded", "archive" or "gone" (nothing in the house or the archive can
+	// play it). An app treats a word it does not know as "gone".
+	State string `json:"state"`
+	Until int64  `json:"until,omitempty"` // "archive": the provider has it until then
+	Goes  string `json:"goes,omitempty"`  // "gone": when it leaves the list by itself
+}
+
+// WatchlistEmptied answers DELETE /api/watchlist?kind= and POST /api/watchlist/restore?kind=: how
+// many left the list, or came back. kind is "films", "shows", "programs" or "all".
+type WatchlistEmptied struct {
+	Count int `json:"count"`
 }
 
 type Team struct {
@@ -712,7 +1012,8 @@ type Team struct {
 	Next *Card  `json:"next,omitempty"`
 }
 
-// History is GET /api/history?before=.
+// History is GET /api/history?before=&playable=. playable=1 leaves out what can no longer be played,
+// playable=0 does not; left out it goes by Prefs.historyPlayable. A page stays full either way.
 type History struct {
 	Items []HistoryItem `json:"items"`
 	More  bool          `json:"more"`
@@ -724,6 +1025,10 @@ type HistoryItem struct {
 	Secs  float64 `json:"secs"` // time watched
 	Card  Card    `json:"card"`
 	Where string  `json:"where,omitempty"`
+	// Then is the program that was on when a channel was watched, and Replay what plays it again: the
+	// archive from its start, or a recording. Both are left out when that is not to be had.
+	Then   string  `json:"then,omitempty"`
+	Replay *Target `json:"replay,omitempty"`
 }
 
 // Recording is one kept or scheduled recording.
@@ -744,8 +1049,11 @@ type Recording struct {
 	Aired   string `json:"aired,omitempty"`  // first shown, YYYY-MM-DD, when the guide says so
 	About   string `json:"about,omitempty"`  // what the guide said about it
 	Keep    bool   `json:"keep,omitempty"`   // stays, however long its series keeps episodes
-	Goes    string `json:"goes,omitempty"`   // when its series lets go of it: "Goes on January 9"
-	Plan    string `json:"plan,omitempty"`   // what happens when the line is in use at that hour
+	Goes    string `json:"goes,omitempty"`   // when it goes by itself: "Deleted on January 9"
+	// GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it
+	// (House.recordDays), -1 until somebody deletes it.
+	GoAfter int    `json:"goAfter,omitempty"`
+	Plan    string `json:"plan,omitempty"` // what happens when the line is in use at that hour
 	// Since is from when a running recording has a picture; left out while it is still
 	// waiting for the first one.
 	Since int64 `json:"since,omitempty"`
@@ -759,6 +1067,13 @@ type Recording struct {
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).
 type KeepRequest struct {
 	Keep bool `json:"keep"`
+}
+
+// GoesRequest is PUT /api/recordings/{id}/goes (adults): after how many days a single recording goes by
+// itself; 0 as the house has it, -1 never. The days count from the end of it, or from this choice when
+// that is later.
+type GoesRequest struct {
+	Days int `json:"days"`
 }
 
 // SeriesRule says which showings of a show are recorded: POST /api/series and PUT /api/series/{id} (adults), and
@@ -960,6 +1275,23 @@ type PlayRequest struct {
 	// Still is this screen's own choice of when to ask "Still watching?", in hours, 0 never; it
 	// is sent with every play. Absent: the person's (Prefs.StillHours).
 	Still *int `json:"still,omitempty"`
+	// StillMinutes is the same in minutes, 15 or 30, and counts before Still.
+	StillMinutes *int `json:"stillMinutes,omitempty"`
+	// Beside says that this picture stands next to another one of the same screen: the id of one of
+	// its sessions. Neither ends the other; Replace still ends the one it names. At most four, and at
+	// most one of them may cause anything to come in: what would need the line besides is refused
+	// (422 "needs_line", "pictures_full", "cannot_convert_both"), never with a sheet, and takes nothing
+	// from anybody (docs/LINE.md, "A second picture"). A picture that is one of several sends it with
+	// every play.
+	Beside string `json:"beside,omitempty"`
+	// Private: nothing of it is written down, and others do not read what it is (docs/LINE.md,
+	// "Watching privately"). A kid can't. A screen may also be private until that is turned off
+	// (PUT /api/private).
+	Private bool `json:"private,omitempty"`
+	// External asks for an address that another app on the same box opens, such as VLC: complete,
+	// good without a cookie, and alive only while it is fetched from (docs/API.md, "Another app plays it").
+	// Such a session sends no beats.
+	External bool `json:"external,omitempty"`
 }
 
 // Session is 200 from POST /api/play.
@@ -1007,6 +1339,8 @@ type Session struct {
 	Line     string          `json:"line,omitempty"`
 	Here     string          `json:"here,omitempty"`
 	Chapters []model.Chapter `json:"chapters,omitempty"`
+	Private  bool            `json:"private,omitempty"`  // nothing of it is written down
+	External bool            `json:"external,omitempty"` // url is for another app; no beats
 }
 
 // TracksChoice is the sound and the subtitles somebody picked: languages as in
@@ -1020,6 +1354,9 @@ type TracksChoice struct {
 type TextTrack struct {
 	model.Track `tstype:",extends"`
 	URL         string `json:"url,omitempty"` // WebVTT when not carried in the playlist
+	// House is set for subtitles the house keeps beside the title (GET /api/titles/{key}/subtitles):
+	// its number there. Their ids start at a million.
+	House int64 `json:"house,omitempty"`
 }
 
 // LiveInfo anchors the player's clock to the wall clock.
@@ -1038,6 +1375,22 @@ type LiveInfo struct {
 	// Comes replaces the fields of the same names in the Session: what comes in is known once it does,
 	// and a channel changes under way, as from a program in 5.1 to commercials in stereo.
 	Comes *Comes `json:"comes,omitempty"`
+	// Before and After are what comes next to a stretch of the past (and before what the reel of a
+	// live channel holds): what to ask for to go on, across programs, up to where live is.
+	Before *Onward `json:"before,omitempty"`
+	After  *Onward `json:"after,omitempty"`
+	// Room is said once to a screen, in one answer, when the disk is so full that live TV can't be wound
+	// back as far as usual. In words.
+	Room string `json:"room,omitempty"`
+}
+
+// Onward is where a picture goes on when it reaches an end of what it has: POST /api/play with
+// Target, with "beside" set to the session that is on to have it ready before that one is over, then
+// DELETE that one.
+type Onward struct {
+	Target Target `json:"target"`
+	At     int64  `json:"at"`             // the moment to go on at, unix seconds
+	Live   bool   `json:"live,omitempty"` // what comes next is the channel as it is now
 }
 
 // Comes is what a channel sends and what this screen gets of it.
@@ -1278,7 +1631,9 @@ type Stopped struct {
 
 type Changed struct {
 	// "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "config":
+	// "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "channels": the
+	// house changed something about its channels or groups, so names, numbers, logos, locks and
+	// lists are to be read again; "locks": what needs a PIN on this screen; "config":
 	// somebody else wrote this screen's settings; "all" after events were missed: refetch
 	// whatever is on screen.
 	What string `json:"what"`
@@ -1352,6 +1707,7 @@ type House struct {
 	Languages []string       `json:"languages"` // household default
 	Countries []string       `json:"countries"` // which countries' channels make the lineup
 	Market    string         `json:"market"`    // "Portland OR"
+	Numbers   string         `json:"numbers"`   // whose numbers channels have: "" our own, "provider" theirs, where two may have the same
 	Markets   []Facet        `json:"markets,omitempty"`
 	Zone      string         `json:"zone"`
 	ReelHours int            `json:"reelHours"`
@@ -1379,6 +1735,13 @@ type House struct {
 	// Expires is when the subscription ends, unix seconds, by the provider's own account; left
 	// out when it has not said (behind Dispatcharr only the provider's own login does). Read only.
 	Expires int64 `json:"expires,omitempty"`
+	// Connections is how many connections the subscription allows, by the provider's own login, as
+	// Expires is; left out when it has not said. Read only.
+	Connections int `json:"connections,omitempty"`
+	// RecordDays is after how many days a single recording goes by itself; 0 never. RecordSince is
+	// since when that is so (read only): no recording goes before that many days from then.
+	RecordDays  int   `json:"recordDays"`
+	RecordSince int64 `json:"recordSince,omitempty"`
 	// Ear is why the house cannot listen to films whose files name no language, in a sentence;
 	// empty when it can. Never saved.
 	Ear string `json:"ear,omitempty"`
@@ -1444,6 +1807,9 @@ type Disk struct {
 	FilmBytes int64 `json:"filmBytes"`
 	KeepBytes int64 `json:"keepBytes"`
 	FreeBytes int64 `json:"freeBytes"`
+	// Short says in words that the disk is so full that the reel is shorter than it is set to be;
+	// empty when it is not.
+	Short string `json:"short,omitempty"`
 }
 
 // ---- outside the app ----
@@ -1525,4 +1891,165 @@ type Do struct {
 type Health struct {
 	OK      bool   `json:"ok"`
 	Version string `json:"version"`
+}
+
+// Beside is GET /api/play/{id}/beside: what can stand next to what plays on this screen now, in
+// rows for a picker. Play one with PlayRequest.Beside and the card's Play (or its key). Nothing in
+// it would be refused as things are.
+type Beside struct {
+	Rows []Row  `json:"rows"`
+	Full string `json:"full,omitempty"` // why nothing more can stand beside, in words
+}
+
+// PrivateRequest is PUT /api/private: watching privately on this screen, until it is turned off.
+type PrivateRequest struct {
+	On bool `json:"on"`
+}
+
+// ---- subtitles the house keeps, and the services it can use ----
+
+// Subtitle is one the house keeps beside a film or an episode.
+type Subtitle struct {
+	ID      int64  `json:"id"`
+	Lang    string `json:"lang,omitempty"` // two letters
+	Name    string `json:"name"`
+	Lines   int    `json:"lines"`
+	Shift   int    `json:"shift,omitempty"`   // milliseconds it is shown later; negative: sooner
+	Hearing bool   `json:"hearing,omitempty"` // for people who don't hear it
+	Machine bool   `json:"machine,omitempty"` // translated by a machine
+	Online  bool   `json:"online,omitempty"`  // fetched from OpenSubtitles
+}
+
+// Subtitles is GET /api/titles/{key}/subtitles.
+type Subtitles struct {
+	Items []Subtitle `json:"items"`
+	// Change says that this viewer may add, change and remove them.
+	Change bool `json:"change,omitempty"`
+	// Find says that they can be searched for online (…/subtitles/find).
+	Find bool `json:"find,omitempty"`
+	// Languages are the person's, the first one first.
+	Languages []string `json:"languages"`
+}
+
+// SubtitleUpload is POST /api/titles/{key}/subtitles: a .srt, .vtt, .ass or .ssa file of up to 5 MB.
+type SubtitleUpload struct {
+	Name string `json:"name"` // the file's name
+	// Lang is what it is in. Empty: the file's name says ("Film.de.srt"), else the person's first
+	// language; "none": nobody says.
+	Lang string `json:"lang"`
+	Data string `json:"data"` // the file, base64
+}
+
+// SubtitleEdit is PUT /api/subtitles/{id}; a field left out stays as it is.
+type SubtitleEdit struct {
+	Name  *string `json:"name,omitempty"`
+	Lang  *string `json:"lang,omitempty"`
+	Shift *int    `json:"shift,omitempty"` // milliseconds, at most an hour either way
+}
+
+// SubtitleOffers is GET /api/titles/{key}/subtitles/find?lang=&source=: what OpenSubtitles has.
+type SubtitleOffers struct {
+	Items []SubtitleOffer `json:"items"`
+	// Left and Allowed are the downloads of today, when the service has said; Reset is when they
+	// start over, unix seconds.
+	Left    *int  `json:"left,omitempty"`
+	Allowed int   `json:"allowed,omitempty"`
+	Reset   int64 `json:"reset,omitempty"`
+}
+
+// SubtitleOffer is one of them.
+type SubtitleOffer struct {
+	ID        string  `json:"id"`
+	Lang      string  `json:"lang"`
+	Release   string  `json:"release"`
+	Downloads int     `json:"downloads"`
+	Hearing   bool    `json:"hearing,omitempty"`
+	Machine   bool    `json:"machine,omitempty"`
+	AI        bool    `json:"ai,omitempty"`      // translated by a model
+	Foreign   bool    `json:"foreign,omitempty"` // only what is said in another language
+	Match     bool    `json:"match,omitempty"`   // made for this very file
+	FPS       float64 `json:"fps,omitempty"`     // set when it differs from the file's
+	Kept      int64   `json:"kept,omitempty"`    // it is in the house already, under this number
+}
+
+// SubtitleFetch is POST /api/titles/{key}/subtitles/find: one of the offers. It costs one of the day.
+type SubtitleFetch struct {
+	ID string `json:"id"`
+}
+
+// Services is GET /api/services (settings): the two services the house can use. Secrets are never
+// sent; an empty one in a change keeps what is there.
+type Services struct {
+	Subtitles SubtitleService `json:"subtitles"`
+	Trakt     TraktHouse      `json:"trakt"`
+}
+
+// SubtitleService is the house's account at OpenSubtitles.
+type SubtitleService struct {
+	On          bool   `json:"on"`
+	HasKey      bool   `json:"hasKey,omitempty"`
+	Username    string `json:"username,omitempty"`
+	HasPassword bool   `json:"hasPassword,omitempty"`
+	Auto        bool   `json:"auto,omitempty"` // fetch in somebody's language when a film has none
+	Left        *int   `json:"left,omitempty"`
+	Allowed     int    `json:"allowed,omitempty"`
+	Reset       int64  `json:"reset,omitempty"`
+	// Problem is what the service said when it was last asked, in a sentence.
+	Problem string `json:"problem,omitempty"`
+}
+
+// SubtitleServiceEdit is PUT /api/services/opensubtitles. SignOut forgets the user name and password.
+type SubtitleServiceEdit struct {
+	Key      string `json:"key,omitempty"`
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
+	SignOut  bool   `json:"signOut,omitempty"`
+	Auto     *bool  `json:"auto,omitempty"`
+}
+
+// TraktHouse is the app the house registered at Trakt, and who uses it.
+type TraktHouse struct {
+	On        bool     `json:"on"`
+	ClientID  string   `json:"clientId,omitempty"`
+	HasSecret bool     `json:"hasSecret,omitempty"`
+	People    []string `json:"people"` // the names of those who connected an account
+}
+
+// TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out.
+type TraktHouseEdit struct {
+	ClientID     string  `json:"clientId"`
+	ClientSecret *string `json:"clientSecret,omitempty"` // left out: kept
+}
+
+// Trakt is GET /api/trakt: the account of whoever is on the screen.
+type Trakt struct {
+	Available bool       `json:"available"` // a grown-up set up the house's app
+	Connected bool       `json:"connected,omitempty"`
+	Name      string     `json:"name,omitempty"`
+	Playing   bool       `json:"playing,omitempty"`   // tell what plays now
+	Watchlist bool       `json:"watchlist,omitempty"` // bring the watchlist in
+	Waiting   int        `json:"waiting,omitempty"`   // watched here and not yet told
+	Unknown   int        `json:"unknown,omitempty"`   // films and episodes Trakt does not know; tried daily for a week
+	Synced    int64      `json:"synced,omitempty"`
+	Problem   string     `json:"problem,omitempty"`
+	Code      *TraktCode `json:"code,omitempty"` // a sign-in that waits for somebody
+}
+
+// TraktCode is what to type where.
+type TraktCode struct {
+	Code    string `json:"code"`
+	URL     string `json:"url"`
+	Expires int64  `json:"expires"`
+}
+
+// TraktEdit is PUT /api/trakt; a field left out stays as it is.
+type TraktEdit struct {
+	Playing   *bool `json:"playing,omitempty"`
+	Watchlist *bool `json:"watchlist,omitempty"`
+}
+
+// TraktGone is DELETE /api/trakt. Revoked is false when Trakt could not be told: the app can be
+// removed on the account there.
+type TraktGone struct {
+	Revoked bool `json:"revoked"`
 }

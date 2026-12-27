@@ -1,6 +1,7 @@
 <script lang="ts">
   import { data, marks, notices, type Scope } from '../lib/api';
   import { many } from '../lib/format/words';
+  import { createList, saveList } from '../lib/api/acts';
   import { lists } from '../lib/lists.svelte';
   import { Button, Field, Icon, Sheet } from '../lib/ui';
 
@@ -22,14 +23,14 @@
     const next = out
       ? keys.filter((k) => !adding.keys.includes(k))
       : [...keys, ...adding.keys.filter((k) => !keys.includes(k))];
-    void lists.save(l, next);
+    void saveList(l, next);
   }
   async function create(e: SubmitEvent) {
     e.preventDefault();
     const called = name.trim();
     if (!called || !adding || busy) return;
     busy = true;
-    const made = await lists.create(called, adding.keys);
+    const made = await createList(called, adding.keys);
     busy = false;
     if (!made) return;
     notices.say(
@@ -47,7 +48,7 @@
     const list = naming;
     if (!called || !list) return;
     lists.naming = undefined;
-    if (called !== list.name) await lists.save(list, list.keys ?? [], called);
+    if (called !== list.name) await saveList(list, list.keys ?? [], called);
   }
 </script>
 

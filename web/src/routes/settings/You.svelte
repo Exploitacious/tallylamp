@@ -1,14 +1,16 @@
 <script lang="ts">
   import { data, session } from '../../lib/api';
+  import { setPrefs } from '../../lib/api/acts';
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
-  import { stillChoices } from '../../lib/format/still';
+  import { stillChoices } from '../../lib/format/choices';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
+  import GuideLists from './GuideLists.svelte';
   import Item from './Item.svelte';
   import ThemePicker from './ThemePicker.svelte';
 
   /** What belongs to a person and follows them to every screen. */
   const p = $derived(session.prefs);
-  const set = session.setPrefs.bind(session);
+  const set = setPrefs;
   /** What the shelves really have, most first; the common ones until they answer. */
   const films = $derived(data.browse('films', { limit: 60 }).data);
   const langs = $derived.by(() => {
@@ -188,9 +190,9 @@
   <Item id="still">
     <Select
       label="Still watching?"
-      value={String(p.stillHours)}
+      value={String(p.stillMinutes ? -p.stillMinutes : p.stillHours)}
       options={stillChoices}
-      onchange={(v) => set({ stillHours: Number(v) })}
+      onchange={(v) => set(Number(v) < 0 ? { stillMinutes: -Number(v) } : { stillHours: Number(v), stillMinutes: 0 })}
     />
     <p class="t-small ink-2">
       Asked when nobody has pressed anything for that long, and it stops unless somebody answers.
@@ -205,6 +207,7 @@
     />
   </Item>
 </section>
+<GuideLists />
 
 <style>
   .sample {

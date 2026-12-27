@@ -60,6 +60,7 @@
     "t": "The Lantern"
   },
   "rating": "TV-14",
+  "savable": true,
   "title": {
     "hue": "film",
     "key": "m:the-lantern-1978",

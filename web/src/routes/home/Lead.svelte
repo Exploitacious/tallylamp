@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cardHref, cardMenu, cardPress, pageHref, playCard, watchHref } from '../../lib/actions';
+  import { cardHref, cardPress, laterMenu, pageHref, playCard, watchHref } from '../../lib/actions';
   import { house, session, type Lead } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { firstDo, secondDo, type Do } from '../../lib/does';
@@ -74,7 +74,7 @@
   const second = $derived(secondDo(card, now));
 
   const wide = $derived(look.frame === 'phone' && innerWidth < 700 ? innerWidth : innerWidth * 0.62);
-  const items = () => cardMenu(card);
+  const items = () => laterMenu.card(card);
   /** Coming in with the arrows from anywhere: to the button that matters. */
   const toFirst = () => {
     const el = document.querySelector<HTMLElement>('[data-fk="lead"]');

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { data, marks, session, type Card } from '../lib/api';
+  import { data, marks, notices, session, type Card } from '../lib/api';
   import { starting } from '../lib/actions';
   import { focus, focusFirst, keys } from '../lib/focus';
   import { look } from '../lib/look.svelte';
@@ -21,6 +21,7 @@
   import Facts from '../watch/Facts.svelte';
   import Flash from '../watch/Flash.svelte';
   import NextUp from '../watch/NextUp.svelte';
+  import { second } from '../watch/second/second.svelte';
   import { recordMenu, canRecord, running } from '../watch/record.svelte';
   import { stage, type Panel } from '../watch/stage.svelte';
   import { louder, playPause, skip, skipBy } from '../watch/surface';
@@ -65,7 +66,9 @@
     tracks: later(() => import('../watch/Tracks.svelte')),
     quality: later(() => import('../watch/Quality.svelte')),
     screens: later(() => import('../watch/Screens.svelte')),
+    second: later(() => import('../watch/second/Picker.svelte')),
   };
+  const small = later(() => import('../watch/second/Second.svelte'));
   const strip = later(() => import('../watch/Strip.svelte') as never) as () => Promise<
     typeof import('../watch/Strip.svelte')
   >;
@@ -144,6 +147,19 @@
     player.session?.before &&
       beforeWords(player.session.before, session.screen?.name, clock.minute, session.prefs.clock24),
   );
+
+  // ---- what follows a stretch of the past, the disk, and the second picture ----
+
+  // A stretch of the archive is over: on into the next one, up to where live is.
+  $effect(() => {
+    const next = player.live?.after;
+    if (player.status !== 'ended' || !next || upNext.shown || player.tune) return;
+    untrack(() => void player.play(next.target, { how: 'still', card: player.card }));
+  });
+  $effect(() => {
+    const say = player.live?.room;
+    if (say) untrack(() => notices.say(say, { kind: 'warn', stay: 12_000 }));
+  });
 
   // ---- when the controls are there ----
 
@@ -285,6 +301,7 @@
       off.forEach((fn) => fn());
       if (player.status === 'ended') void player.stop(); // an ended picture has no business in the corner
       deck.stop();
+      second.close(); // the small picture is here while this page is
       stage.panel = '';
       root.style.overscrollBehavior = '';
     };
@@ -368,6 +385,7 @@
           kind="bare"
           onclick={() => void player.toggleFull()}
         />{/if}
+      {#if session.screen?.private || player.session?.private}<span class="t-label private">Private</span>{/if}
       {#if tv || player.isFull}<span class="t-head num clock">
           {clockTime(clock.minute, session.prefs.clock24)}
         </span>{/if}
@@ -415,6 +433,7 @@
   </div>
 
   <div class="over"><End /></div>
+  {#if second.want}<div class="over">{#await small() then m}<m.default />{/await}</div>{/if}
   <NextUp raised={up && !stacked} />
 
   {#if stacked}
@@ -553,6 +572,13 @@
   }
   .clock {
     margin-left: var(--s8);
+  }
+  .private {
+    align-self: center;
+    padding: 0 var(--s8);
+    border-radius: var(--cell);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    white-space: nowrap;
   }
   .rows {
     justify-content: space-between;

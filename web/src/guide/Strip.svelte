@@ -2,7 +2,7 @@
   import { clock } from '../lib/clock.svelte';
   import { dayName, daysBetween, shortDate } from '../lib/format/time';
   import { daysOf, midnight, primeTime, type Extent } from '../lib/guide/axis';
-  import { session } from '../lib/api';
+  import { setPrefs } from '../lib/api/acts';
   import { look } from '../lib/look.svelte';
   import { Button, Field, IconButton, KeyHint, menu } from '../lib/ui';
 
@@ -121,7 +121,7 @@
       icon="density"
       label={look.density === 'compact' ? 'Taller rows' : 'More rows'}
       pressed={look.density !== 'compact'}
-      onclick={() => session.setPrefs({ density: look.density === 'compact' ? 'comfortable' : 'compact' })}
+      onclick={() => setPrefs({ density: look.density === 'compact' ? 'comfortable' : 'compact' })}
     />{/if}
 </div>
 

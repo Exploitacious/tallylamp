@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -67,7 +68,7 @@ class Asked<T : Any>(private val scope: CoroutineScope, private val ask: suspend
 
     /** What is known now, and the question on its way when that is not good any more. Null as long as nothing is known. */
     @Composable
-    fun now(): T? {
+    fun now(): T? = key(this) { // a page may ask something else at the same place, and collectAsState would go on saying the last answer to the other question for a moment
         val turn by turns.collectAsState()
         LaunchedEffect(this, turn) { want() }
         // Nobody answered: it is asked again for as long as somebody looks at it, and not only when they press.
@@ -76,6 +77,10 @@ class Asked<T : Any>(private val scope: CoroutineScope, private val ask: suspend
             delay(5.seconds)
             stale()
         }
-        return last.collectAsState().value
+        last.collectAsState().value
     }
+
+    /** Why there is no answer, of this very question. */
+    @Composable
+    fun why(): Failed? = key(this) { failed.collectAsState().value }
 }

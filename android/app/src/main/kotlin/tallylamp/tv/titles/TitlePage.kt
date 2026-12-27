@@ -91,7 +91,7 @@ private fun TheTitle(key: String) {
     val marked = LocalMarked.current
     val asked = acts.catalogue.title(key)
     val page = asked.now()
-    val no by asked.no.collectAsState()
+    val no = asked.why()
     val head = remember { Head() }
     // The house says when the rest is here. It is asked as well, for the word that was lost with the network.
     LaunchedEffect(page?.pending, page?.looking) {
@@ -109,7 +109,7 @@ private fun TheTitle(key: String) {
     if (page != null) {
         if (page.card.kind == "show") rows += StackRow("episodes", "season") { EpisodeRows(page, next, head) }
         val people = page.title.cast.distinct().take(20) + listOfNotNull(page.title.director.ifEmpty { null })
-        if (people.isNotEmpty()) rows += StackRow("cast", "cast/0") { People(page, head) }
+        if (people.isNotEmpty()) rows += StackRow("people", "people/0") { People(page, head) }
         if (page.onTv.isNotEmpty()) rows += stackOf(listOf(Shelved("on-tv", "On TV", "airing", page.onTv)), head, false)
         for (r in page.more) if (r.cards.isNotEmpty()) rows += StackRow(r.id, "${r.id}/${r.cards[0].id}") { CardRow(r.copy(cards = r.cards.filterNot(marked::away)), head) }
     }
@@ -178,7 +178,7 @@ private fun fetched(page: Told?): String? {
         page.card.inHouse || f?.complete == true -> "In the house, so it plays without the line"
         f == null -> null
         f.waiting == "disk" -> "There is no room in the house for it"
-        f.fetching && f.total > 0 -> "Coming into the house, ${100 * f.have / f.total} %" + if (f.eta.isNotEmpty()) ", ${f.eta}" else ""
+        f.fetching && f.total > 0 -> Say.coming(f.have, f.total, f.eta, System.currentTimeMillis() / 1000)
         f.queued -> "It comes into the house when nobody needs the line"
         else -> null
     }
@@ -289,8 +289,8 @@ private fun People(page: Told, head: Head) {
     Column(verticalArrangement = Arrangement.spacedBy(space.s8)) {
         Words(if (names.isEmpty()) "Director" else if (director.isEmpty()) "Cast" else "Cast and director", Modifier.padding(start = space.gutterX), look.type.head)
         LazyRow(Modifier.focusRestorer().focusGroup().onFocusChanged { if (it.hasFocus) head.rests() }, contentPadding = PaddingValues(horizontal = space.gutterX, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(space.s8)) {
-            itemsIndexed(names) { i, n -> Button(n, { tv.open(Page.Search(n)) }, Modifier.focusName("cast/$i")) }
-            if (director.isNotEmpty()) item { Button("$director, director", { tv.open(Page.Search(director)) }, Modifier.focusName("cast/${if (names.isEmpty()) 0 else "director"}")) }
+            itemsIndexed(names) { i, n -> Button(n, { tv.open(Page.Search(n)) }, Modifier.focusName("people/$i")) }
+            if (director.isNotEmpty()) item { Button("$director, director", { tv.open(Page.Search(director)) }, Modifier.focusName("people/${if (names.isEmpty()) 0 else "director"}")) }
         }
     }
 }

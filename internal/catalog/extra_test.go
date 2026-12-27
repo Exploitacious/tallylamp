@@ -21,8 +21,8 @@ func night(t *testing.T, progs string) *guide.Guide {
 
 func toons(name string, g *guide.Guide) *Snapshot {
 	chans := []model.Channel{{Key: "c:us:toons", Name: name, Country: "US", Hue: model.HueKids, Type: model.Linear, EPGIDs: []string{"1"}, Variants: []model.Variant{{Source: "live:1"}}}}
-	s := join(chans, g, nil, nil)
-	return &Snapshot{Live: &Live{Channels: chans}, Guide: s.merged, shows: s, epg: s.epg}
+	s := join(chans, nil, g, nil, nil)
+	return &Snapshot{Live: &Live{Channels: chans, Plain: chans}, Guide: s.merged, shows: s, epg: s.epg}
 }
 
 // A children's channel is open to a kid while what is on is for them.

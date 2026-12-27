@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import tallylamp.tv.kit.each
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.Accent
 import tallylamp.core.settings.All
@@ -202,7 +203,7 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
                         }.focusGroup(),
                         state, contentPadding = PaddingValues(top = space.s4, bottom = space.gutterY + space.s24),
                     ) {
-                        itemsIndexed(lines, { _, l -> l.id }) { _, l ->
+                        each(lines, { it.id }) { _, l ->
                             Box(Modifier.onFocusChanged {
                                 if (it.hasFocus) {
                                     lasts[at] = l.id

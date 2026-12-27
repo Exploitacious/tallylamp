@@ -1,7 +1,9 @@
 <script lang="ts">
+  import SubtitleSheet from '../../subtitles/SubtitleSheet.svelte';
   import { untrack } from 'svelte';
   import { play } from '../../lib/actions';
   import { invalidate, marks, notices, type Card, type EpisodeLine, type TitlePage } from '../../lib/api';
+  import { setSeen, setSeenAll } from '../../lib/api/acts';
   import { many } from '../../lib/format/words';
   import { Button, Icon, Skeleton, Tabs, type MenuItems } from '../../lib/ui';
   import { router } from '../../router';
@@ -54,6 +56,9 @@
       ...(e.progress ? { progress: e.progress } : {}),
     };
   };
+  let subbed = $state.raw<{ key: string; name: string }>();
+  let subs = $state(false);
+
   function items(e: EpisodeLine): MenuItems {
     const seen = marks.seen(e);
     const resumes = !seen && e.progress;
@@ -66,13 +71,21 @@
       {
         label: seen ? 'Mark as not watched' : 'Mark as watched',
         icon: 'check',
-        run: () => marks.setSeen(e.key, !seen),
+        run: () => setSeen(e.key, !seen),
       },
       before.length > (seen ? 0 : 1) && {
         label: 'Mark everything up to here',
         icon: 'check',
         note: `${many(before.length, 'episode')} as watched`,
-        run: () => void marks.setSeenAll(before, true, `${many(before.length, 'episode')} marked as watched.`),
+        run: () => void setSeenAll(before, true, `${many(before.length, 'episode')} marked as watched.`),
+      },
+      {
+        label: 'Subtitles',
+        icon: 'captions',
+        run: () => (
+          (subbed = { key: e.key, name: `${page.card.title}, ${e.name || `episode ${e.number}`}` }),
+          (subs = true)
+        ),
       },
       !e.inHouse && {
         label: 'Bring it into the house',
@@ -91,7 +104,7 @@
   function markSeason() {
     if (!now) return;
     const change = now.episodes.filter((e) => marks.seen(e) === all).map((e) => e.key);
-    void marks.setSeenAll(change, !all, `${seasonName(now)} is marked as ${all ? 'not watched' : 'watched'}.`);
+    void setSeenAll(change, !all, `${seasonName(now)} is marked as ${all ? 'not watched' : 'watched'}.`);
   }
 </script>
 
@@ -148,6 +161,9 @@
     <p class="t-body ink-2 none">The provider lists this show without any episodes.</p>
   {/if}
 </section>
+{#if subbed}
+  <SubtitleSheet bind:open={subs} key={subbed.key} title={subbed.name} />
+{/if}
 
 <style>
   .head {

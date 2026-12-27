@@ -14,7 +14,7 @@ import (
 // This file is everything the player needs from the rest of the server. Nothing
 // here may take long unless its comment says so.
 
-// Deps is what New is given. All fields are required.
+// Deps is what New is given. All fields are required but Subtitles and Watcher (house.go).
 type Deps struct {
 	Line       model.LineDesk // *line.Line
 	Catalog    Catalog
@@ -23,6 +23,8 @@ type Deps struct {
 	Films      Films
 	Recordings Recordings
 	Hub        Hub
+	Subtitles  Subtitles
+	Watcher    Watcher
 }
 
 // ErrNotFound is returned by any of these for a key or id that does not exist.
@@ -75,6 +77,12 @@ type Nursery interface {
 type Guardian interface {
 	OpenAt(profile, channel string, at time.Time) (ok bool, until time.Time)
 	Suits(profile string, p model.Program) bool
+}
+
+// Warden may be implemented by a Catalog: whether the house locked a channel, a game or a recording
+// and it is closed to this viewer's screen now, which is a grown-up's PIN away. From memory.
+type Warden interface {
+	Shut(who model.Viewer, key string) bool
 }
 
 // Shelf may be implemented by a Recordings: which recordings of the same show come before and
@@ -157,6 +165,9 @@ type View struct {
 	Safe    bool        // it could not decode the last attempt: convert
 	Wish    copies.Wish // what the person prefers, for channels
 	Still   *int        // as in api.PlayRequest
+	// StillMinutes and External are as in api.PlayRequest.
+	StillMinutes *int
+	External     bool
 }
 
 // Live is the reel, with what the player needs beyond model.Reel. The context
@@ -184,6 +195,8 @@ type FilmAsk struct {
 	// Surround says that they want it also where the screen counts two loudspeakers.
 	Surround bool
 	Save     bool // the person wants to save data
+	// Original: another app opens it, so the file is served as it is, whatever the household's screens would get.
+	Original bool
 	// Languages to hear it in, best first: the one chosen for this title, then theirs. A screen that
 	// opens the file itself gets it as it is when it takes a sound of the first of them that it has.
 	Languages []string
@@ -226,6 +239,8 @@ type Film interface {
 // Recordings is the recorder.
 type Recordings interface {
 	Recording(ctx context.Context, id int64) (api.Recording, error)
+	// May says whether a viewer may know of one, and so play it: the rule its lists go by, with the age it keeps.
+	May(who model.Viewer, id int64) bool
 	// Open reads a recording from the disk, also while it is still growing.
 	Open(ctx context.Context, id int64) (model.LiveReader, error)
 	// Running is the recording being made now.

@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.browse.Do
 import tallylamp.core.browse.Entry
 import tallylamp.core.browse.HistoryView
@@ -137,13 +138,13 @@ private fun TheHistory(page: Page.History) {
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = space.gutterX - space.s12, end = space.gutterX, bottom = space.s48)) {
                     byDay(shown, now, say).forEachIndexed { d, day ->
-                        item("day/${day.name}") {
+                        item("day/$d") {
                             Row(Modifier.fillMaxWidth().padding(start = space.s12, end = space.s12, top = if (d == 0) 0.dp else space.s16, bottom = space.s8), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
                                 Words(day.name, style = look.type.head)
                                 Words(Say.span(day.secs.toLong()), style = look.type.small, color = look.tones.ink2)
                             }
                         }
-                        items(day.items, key = { it.id }) { it ->
+                        each(day.items, { "$d/${it.id}" }) { _, it ->
                             Line(it, begins = it === shown[0]) {
                                 // The one that moves up has the ring, or the last one.
                                 val at = shown.indexOf(it)

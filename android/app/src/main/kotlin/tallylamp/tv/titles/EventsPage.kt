@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.kit.each
 import tallylamp.core.browse.Board
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.Of
@@ -105,7 +106,7 @@ private fun TheBoard() {
     val on = Board.When.entries[tab]
     val asked = acts.catalogue.events(on.id)
     val answer = asked.now()
-    val no by asked.no.collectAsState()
+    val no = asked.why()
     val s by hub.tuner.state.collectAsState()
     var head by remember { mutableStateOf<EventCard?>(null) }
     val teams = acts.catalogue.library.now()?.teams.orEmpty()
@@ -182,7 +183,7 @@ private fun Columns(state: LazyListState, all: List<Board.Column>, column: @Comp
     LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem(maxOf(0, at - 1)) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides Still) {
         LazyRow(Modifier.fillMaxSize(), state, PaddingValues(start = space.gutterX, end = COLUMN), horizontalArrangement = Arrangement.spacedBy(space.s16)) {
-            itemsIndexed(all, key = { _, c -> c.id }) { i, c ->
+            each(all, { it.id }) { i, c ->
                 Box(Modifier.onFocusChanged { if (it.hasFocus) at = i }) { CompositionLocalProvider(LocalBringIntoViewSpec provides inside) { column(i, c) } }
             }
         }
@@ -224,7 +225,10 @@ private fun teams(acts: Acts) = acts.tv.sheets.show("teams") {
         val now = LocalNow.current
         val all = acts.catalogue.library.now()?.teams.orEmpty()
         SideSheet("Your teams", if (all.isEmpty()) "" else "OK follows or stops following. Their games come first here and on Home.") {
-            if (all.isEmpty()) Words("Hold OK on a game and choose a team to follow. Its games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
+            if (all.isEmpty()) {
+                Words("Hold OK on a game and choose a team to follow. Its games then come first, here and on Home.", Modifier.padding(space().s12), color = look.tones.ink2, lines = 4)
+                ListRow("OK", { acts.tv.sheets.close("teams") }, Modifier.focusName("team/none", begins = true)) // a sheet without a place for the ring looks as if the remote had died
+            }
             all.forEachIndexed { i, t ->
                 val on = marked.has(Of.FOLLOWED, t.key, true)
                 val next = t.next
@@ -263,8 +267,8 @@ private fun ColumnOf(
         }
         LazyColumn(Modifier.fillMaxSize().focusGroup(), rememberLazyListState(), PaddingValues(top = 6.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s8)) {
             c.bunches.forEachIndexed { b, bunch ->
-                if (bunch.label.isNotEmpty()) item("label/${bunch.label}") { Words(bunch.label, Modifier.padding(top = if (b == 0) 0.dp else space.s8), look.type.small, look.tones.ink2) }
-                items(bunch.games, key = { it.e.key }) { g ->
+                if (bunch.label.isNotEmpty()) item("label/$b") { Words(bunch.label, Modifier.padding(top = if (b == 0) 0.dp else space.s8), look.type.small, look.tones.ink2) }
+                each(bunch.games, { "$b/${it.e.key}" }) { _, g ->
                     val e = newest[g.e.key] ?: g.e
                     GameTile(
                         g.copy(e = e), c, byTime, now, follows(e), { onPress(g.copy(e = e)) }, { if (g.parts.isEmpty()) acts.game(e, bunch.games.map { it.e }) else onPress(g) },

@@ -30,6 +30,8 @@ var (
 	uhdHDR = Copy{Source: "4khdr", Lang: "en", Tags: []string{"4K"}, Ext: "mkv", Rank: 0, Facts: pic("hevc", 3840, 1600, "hdr10", snd("ac3", 6, "en"))}
 	uhd    = Copy{Source: "4k", Lang: "en", Tags: []string{"4K"}, Ext: "mkv", Rank: 1, Facts: pic("hevc", 3840, 2160, "sdr", snd("aac", 6, ""))}
 	full   = Copy{Source: "hd", Lang: "en", Ext: "mp4", Rank: 2, Facts: pic("h264", 1920, 800, "sdr", snd("aac", 2, ""))}
+	small  = Copy{Source: "small", Lang: "en", Ext: "mp4", Rank: 0, Facts: pic("h264", 720, 306, "sdr", snd("aac", 2, "en"))}
+	hevc   = Copy{Source: "hevc", Lang: "en", Ext: "mkv", Rank: 1, Facts: pic("hevc", 1920, 804, "sdr", snd("aac", 2, "en"))}
 	german = Copy{Source: "de4k", Lang: "de", Tags: []string{"4K"}, Ext: "mp4", Rank: 3, Facts: pic("h264", 3840, 2160, "sdr", snd("aac", 8, "de"))}
 )
 
@@ -61,6 +63,12 @@ func TestOrder(t *testing.T) {
 	}{
 		{name: "a screen that shows it all takes 4K HDR", copies: []Copy{german, full, uhd, uhdHDR}, wish: owner, screen: bigTV, want: "4khdr 4k hd de4k", why: "HDR"},
 		{name: "a laptop takes what plays as it is", copies: []Copy{uhdHDR, uhd, full, german}, wish: owner, screen: laptop, want: "hd 4k 4khdr de4k", why: "as it is"},
+		{name: "but not a picture of 306 lines", copies: []Copy{small, hevc}, wish: owner, screen: laptop, want: "hevc small", why: "sharper"},
+		{name: "which a TV never had to choose", copies: []Copy{small, hevc}, wish: owner, screen: bigTV, want: "hevc small", why: "better picture"},
+		{name: "in another language it is no help", copies: []Copy{small, with(hevc, func(c *Copy) { c.Lang, c.Facts.Audio[0].Lang = "de", "de" })}, wish: owner, screen: laptop, want: "small hevc", why: "language"},
+		{name: "720 lines as they are are sharp enough", copies: []Copy{hevc, with(small, func(c *Copy) { c.Source, c.Facts.Width, c.Facts.Height = "720", 1280, 720 })}, wish: owner, screen: laptop, want: "720 hevc", why: "as it is"},
+		{name: "nor when it would be made as small", copies: []Copy{hevc, small}, wish: owner, screen: laptop, change: func(a *Ask) { a.Quality = "480" }, want: "small hevc", why: "as it is"},
+		{name: "nor for who saves data", copies: []Copy{hevc, small}, wish: Wish{Languages: []string{"en"}, Picture: "save"}, screen: laptop, want: "small hevc", why: "as it is"},
 		{name: "without HDR the plain 4K one", copies: []Copy{uhdHDR, uhd, full}, wish: owner, screen: plain, want: "4k 4khdr hd", why: "without HDR"},
 		{name: "German 4K never beats English", copies: []Copy{german, full}, wish: owner, screen: bigTV, want: "hd de4k", why: "language"},
 		{name: "unless its sound is English", copies: []Copy{with(german, func(c *Copy) { c.Facts.Audio = []model.Sound{snd("aac", 6, "en")} }), full}, wish: owner, screen: bigTV, want: "de4k hd", why: "better picture"},

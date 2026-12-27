@@ -34,7 +34,8 @@ type kidsHouse struct {
 	ids    map[string]string
 }
 
-func newKidsHouse(t *testing.T) *kidsHouse {
+// more adds rows before the lists are read.
+func newKidsHouse(t *testing.T, more ...func(*catalogtest.Engine)) *kidsHouse {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "lamp.db"))
@@ -60,6 +61,9 @@ func newKidsHouse(t *testing.T) *kidsHouse {
 	h.e.Movie("XXX | FOR ADULTS", "EN - Unspeakable Lantern - 2026", 2026, 8, now)
 	h.e.Show("SERIES | EN - DRAMA", "EN - Forbidden Floor", "Crime", 2)
 	h.e.Show("SERIES | EN - KIDS", "EN - Harbor School", "Kids", 2)
+	for _, add := range more {
+		add(h.e)
+	}
 
 	au := auth.New(st, auth.Options{Params: &auth.Params{Time: 1, Memory: 64, Threads: 1}})
 	sam, err := au.Setup(ctx, "canary-house-password", "Sam", store.Source{URL: "http://engine.test", Username: "viewer", Password: enginePass})
@@ -129,7 +133,7 @@ func (h *kidsHouse) do(method, path, who, body string) *httptest.ResponseRecorde
 
 // every asks each route this side answers for each thing there is.
 func every() []string {
-	out := []string{"/api/boot?with=home", "/api/home", "/api/scopes", "/api/hidden", "/api/library", "/api/history", "/api/shelves/films", "/api/shelves/shows",
+	out := []string{"/api/history?playable=1", "/api/logs", "/api/boot?with=home", "/api/home", "/api/scopes", "/api/hidden", "/api/library", "/api/history", "/api/shelves/films", "/api/shelves/shows",
 		"/api/browse/films?lang=any", "/api/browse/shows?lang=any", "/api/browse/films?genre=adult", "/api/browse/films?sort=title&q=lantern", "/api/tune?n=1", "/api/tune?n=2", "/api/tune?n=3"}
 	for _, when := range []string{"now", "today", "week", "undated"} {
 		out = append(out, "/api/events?when="+when)
@@ -139,7 +143,7 @@ func every() []string {
 			"/api/guide/place?all=1&channel=c:us:forbidden-news&scope="+s, "/api/guide/place?all=1&channel=c:us:unspeakable-tv&scope="+s, "/api/guide/place?all=1&number=1&scope="+s)
 	}
 	for _, q := range []string{"forbidden", "unspeakable", "harbor", "f", "un", "lantern", "forbiden", "cup"} {
-		out = append(out, "/api/search?q="+q, "/api/search?all=1&q="+q)
+		out = append(out, "/api/search?q="+q, "/api/search?all=1&q="+q, "/api/search?kind=channels&q="+q, "/api/search?kind=films&all=1&q="+q, "/api/search?kind=shows&q="+q)
 	}
 	for _, c := range []string{"c:us:forbidden-news", "c:us:unspeakable-tv", "c:us:espn-plus-1", "c:us:harbor-toons"} {
 		out = append(out, "/api/channels/"+c, fmt.Sprintf("/api/channels/%s/program?start=%d", c, time.Now().Unix()))

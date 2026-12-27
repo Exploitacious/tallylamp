@@ -5,7 +5,7 @@
   import { finder } from '../../lib/search/finder.svelte';
   import { recent } from '../../lib/search/recent.svelte';
   import { Button, contextMenu, Icon, IconButton, Plate, RowCard } from '../../lib/ui';
-  import { cardMenu } from '../../lib/actions';
+  import { cardMenu } from '../../lib/menus';
   import { viewEvent } from '../../lib/ui';
   import RowTools from './RowTools.svelte';
 

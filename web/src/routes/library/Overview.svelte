@@ -38,6 +38,13 @@
           more: more('watchlist'),
         },
         {
+          id: 'programs',
+          title: 'Saved programs',
+          shape: 'event',
+          cards: l.programs.filter((p) => p.card.play).map((p) => p.card),
+          more: more('watchlist'),
+        },
+        {
           id: 'teams',
           title: 'Your teams play',
           shape: 'event',
@@ -56,7 +63,7 @@
   );
   const FEW = 3;
   /** They stand behind what is recorded already, before what is only wished for. */
-  const turn = $derived(rows.filter((r) => !['watchlist', 'teams', 'in-house'].includes(r.id)).length);
+  const turn = $derived(rows.filter((r) => !['watchlist', 'programs', 'teams', 'in-house'].includes(r.id)).length);
 </script>
 
 <h1 class="vh">Library</h1>

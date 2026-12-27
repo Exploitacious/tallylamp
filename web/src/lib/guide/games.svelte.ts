@@ -1,11 +1,12 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { play } from '../actions';
-import { api, data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
+import { data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
+import { setFollow } from '../api/acts';
+import { later, laterData } from '../api/later';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
-import { later } from '../api/later';
 
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
@@ -20,7 +21,7 @@ class Games {
   #dropped = new SvelteMap<string, boolean>();
   follow(team: string, on: boolean, name: string): void {
     this.#dropped.set(team, !on);
-    marks.setFollow(team, on, name);
+    setFollow(team, on, name);
   }
   /** Which sides are followed, from the person's own list. */
   followed = (team: string | undefined): boolean =>
@@ -43,7 +44,7 @@ class Games {
     try {
       if (on) {
         const start = e.begins || clock.now();
-        const r = await api.record({
+        const r = await later.record({
           channel: e.feeds[0]?.channel ?? e.key,
           start,
           stop: e.ends || start + 3 * 3600,
@@ -72,7 +73,7 @@ class Games {
     }
   }
   reminded = (e: EventCard): boolean =>
-    marks.reminded(e.key, !!e.reminder || !!data.reminders().data?.some((r) => r.key === e.key));
+    marks.reminded(e.key, !!e.reminder || !!laterData.reminders().data?.some((r) => r.key === e.key));
   remind(e: EventCard, on: boolean): void {
     marks.setReminder(e.key, on ? { channel: e.key, start: e.begins, title: e.title, before: 5 } : null, e.title);
   }

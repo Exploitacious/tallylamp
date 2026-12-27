@@ -54,6 +54,8 @@ type Ask struct {
 	// Languages the person understands, best first. Only a player that opens files goes by them: it
 	// gets a file as it is when it takes a sound of theirs in it.
 	Languages []string
+	// Original: another app on the box opens it, and gets the file, whatever this screen's own player would.
+	Original bool
 }
 
 // Loud says whether sound with more than two channels keeps them when it has to be converted.
@@ -141,6 +143,10 @@ func (c Screen) Hears(codec string) bool {
 // Decide picks the lightest way that works: the file as it is, the same picture
 // repackaged, or a conversion.
 func Decide(f File, ask Ask) Decision {
+	if ask.Original {
+		ask.Caps.MKV = true // it finds the tracks in the file by itself
+		return Decision{Mode: AsFile, Path: "as is", Say: "The file as it is, for the other app.", Caps: ask.Caps}
+	}
 	if ask.Safe {
 		ask.Caps.AC3, ask.Caps.EAC3, ask.Caps.DTS, ask.Caps.TrueHD, ask.Caps.MP2 = false, false, false, false, false
 	}

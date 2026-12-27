@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.
 - In the TV app a channel that does not come is one among others: Up, Down, the list, the digits and the previous channel work from there, it is tried again by itself, and Back opens the guide at it. A channel that the provider drops says
@@ -18,6 +19,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: the question who is watching could be walked past by the guide, search and play keys, a reminder, a phone and another app; another app could change the channel, or end this one; the lock on the settings was open
   without a network, and for a child after a grown-up; the line stayed taken after the app had opened with Home, or was left and opened within a second; what was taken away with Undo came back when the app was left; an update hung
   after Home at the box's question; a full disk ended the app; and two of one name in an answer did.
+- The TV app no longer ends by itself on a title whose page has a shelf of more with the same actor, or wherever the house, a guide or the provider names something twice.
 - The TV app has everything over the full picture: a banner that names the next channel with the press, OK for the recent channels, a line of time with programs as its parts, live and "4:18 behind", round buttons in an order one can choose, and
   sheets for subtitles, sound, shape, versions, speed, the sleep timer, recording and other screens. A held key runs through the channels, or along the line, and tunes or goes there once, when it is let go. The question of another
   person, the sleep timer and the next episode lie in a corner and take no key that was meant for something else. Held Down is no search any more, because Down had to wait for the finger to know which it was.
@@ -58,6 +60,58 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   left, comes back by itself after a lost network, and never takes a busy line for an empty room. No screens yet ([android/README.md](android/README.md)).
 - The contract with the server is also there in Kotlin, for the TV app: `make types` writes both languages from the same Go files, `make quick` fails when that was forgotten, and what the server really answers is kept as golden
   files that the Go tests write and compare and the Kotlin tests read.
+- A copy in SD no longer comes before a sharper one in the same language because the sharper one has to be converted for a phone or a computer, unless saving data is chosen. Copies in 720p and up still play as they are.
+- A rating the guide gives only after a recording is over counts too: a child no longer gets a recording that turns out, also in the minutes in front or behind, to hold what is for grown-ups.
+- A recording is held to what the guide already says as soon as any of it can be played, also one kept after the fact, and not only from the next guide on.
+- A second picture that is being converted stops also when the first one shows only after a while that it has to be converted as well.
+- What is offered again from the disk plays: a beginning that is up to a minute short is played from where it is, where before the press answered that the part isn't here any more.
+- Trakt: what it answers that it does not know is no longer taken for sent. It is told again once a day for seven days while everything else goes on, and the Trakt page says how many there are.
+- Trakt: what it has already no longer waits to be sent because an answer about something else can't be read.
+- Trakt: connecting another account no longer hands it what waited for the one before, or that one's choices. Turning the watchlist on while Trakt is being read brings it in at once.
+- Somebody with no language chosen can open Home, the Movies and Shows pages and upload subtitles again.
+- A subtitle offer older than 30 minutes asks for a new search.
+- What a screen watched privately is not named afterwards in the house log or the list of what can stand beside, also after a reconnect; the sheet about it says no kind.
+- A child gets nothing from a channel's grown-up hours, on their own page or in another app, also not by the number of a piece, and a recording that is hidden from a child is not played to them by its number.
+- Whoever picked one feed of a channel by hand still sees the others to change to.
+- The web app's first script is smaller (75.0 to 73.2 KB): menus, tooltips and what later pages change load after Home.
+- A film another app reads over one request neither stalls nor loses its address while it is read, and a channel a PIN opened stays open there when the PIN's time is over.
+- After going on into the next stretch of the archive the picture is the screen's own again, changing the small picture leaves the big one alone, and nothing that has not been on is offered as next.
+- "Goes on" is now "Deleted on" (recordings) and "Leaves the list" (saved programs), the search calls what has been on "Earlier" and says when it ended, and History on a phone keeps "Watch it again".
+- A screen can have up to four pictures at once: a recording or a movie that is in the house, an earlier hour of a channel, or a channel somebody else has on, beside what plays. Only one of them brings anything in, and a second picture never takes the line from anybody; what would need it says so. The player has a second picture in a corner.
+- Watching privately, for one press or until it is turned off on that screen: no place, history, last channel or picks, nothing told to Trakt and no subtitles looked for by themselves, and others read only that something is on. Not for kids.
+- Another app on the box, such as VLC, can be given an address to play: complete, without a sign-in, alive while it is fetched.
+- "Still watching?" can be asked after 15 or 30 minutes too, and is asked once for a screen.
+- Catch-up goes on by itself into the next stretch, up to live, and back into the one before.
+- A child gets no recording that is rated above them: the age a recording keeps did not count where recordings were listed or played. One made by the clock takes the age of the strictest program the guide lists in its hour.
+- A screen hears once when the disk is so full that live TV can't be wound back as far as usual; Settings says it with the storage.
+- A program can be saved for later on the watchlist, from its sheet in the guide or from the search. The list says whether it is on, to come, recorded, or for how long the archive still has it, and a program that nothing can play any more
+  leaves by itself after a week. A whole kind of the list can be emptied at once, with Undo (`PUT /api/watchlist/{channel}@{start}`, `DELETE /api/watchlist?kind=`).
+- The history can leave out what can no longer be played, as a choice of each person, and offers to watch again what a channel showed where the archive or a recording still has it.
+- Single recordings can go by themselves after a number of days, chosen for one or for the house; never unless somebody chooses it, never an episode of a series, one marked to keep or one somebody is in the middle of. The days count from the choice
+  at the earliest, and the list says when each goes.
+- A time can be recorded again and again: a channel, nights, a start and a length, whatever is on then (`SeriesRule.minutes`).
+- The app on a screen can leave its log with the house. Addresses and logins are taken out as it arrives; grown-ups read, download and delete it under Screens. It is sent nowhere.
+- Settings say how many connections the subscription allows, by the provider's own login.
+- The search has a group of what has been on and can still be played, and lists all channels, movies or shows that match, a page at a time.
+- A reminder keeps its own key when a channel's key changes: two reminders on one channel could become one when the lists were read.
+- A recording that is in the history has its name there.
+- Subtitles of the house: a film or an episode takes a .srt, .vtt, .ass or .ssa file in any common encoding, from a phone or a computer (a TV names the page to open there), and every screen offers it like the ones
+  that came with it, at a timing somebody can set. With the house's own OpenSubtitles key they are searched from the title or the player and fetched once; "Fetch in my language when there is none" is off until a grown-up
+  turns it on.
+- Trakt: each grown-up can connect their own account by a code. Films and episodes they finish are added there, never twice and also after Trakt was away; what they watched elsewhere is ticked here without ever
+  unticking, and their watchlist can come in. Never channels, games, titles for adults or anything of a child's profile.
+- A household can change its channels: another name (emoji too), a number of its own, another channel's logo, a picture from an address or none, and listings moved by minutes. Everything is laid over what the provider lists, by the
+  channel and not by its place, so it holds through every new list and is one press from the original. Where the provider makes one channel of two, what was changed about either stays. A number that another channel had says what became of that one, also where the provider has one number twice. A change that is refused has changed nothing. `PUT /api/channels/{key}` takes any part of it, `POST /api/channels/edit` does it for
+  many at once, and Settings has a page for it.
+- Groups for everybody in the house, with their channels in an order of their own. The provider's groups can be renamed one by one or by a rule that takes "USA |" and the like off all of them, with a preview, and stand in our order, by name, as the
+  provider has them, or by hand. A name or a lock stays on a provider's group that is called something else tomorrow, and Settings lists the ones the provider no longer has. Each person can order the groups they see, hide built-in ones and genres of movies and shows, and sort every list their way, also by hand, with favorites first if they like.
+- Channels and groups can be locked. On shared and kids' screens they then need a grown-up's PIN to play and to read what is on, for as long as the screen says: that once, 10 minutes to 2 hours, or until the app starts again. A screen can also ask for
+  the PIN before it opens, and at its settings. What was opened goes on when the time of the PIN is over, a jump back and a reconnect included. A lock holds while the provider leaves the channel out, for what was recorded, watched and logged of it, and for every part
+  of a channel that becomes several. Whatever would open one another way asks for the PIN too: a child's profile made a grown-up's, a new grown-up, deleting what was recorded there. What stands in the way of a recording, and the question about one that is due, have no name where they are locked.
+- An app that is refused something locked is told what to type the PIN for (`key` in the error), and the same request then goes through.
+- Favorites and hidden groups can be brought along from another app as a list of names or numbers, an M3U playlist or JSON. What a name could mean is shown for a choice, a number that says another channel than the name counts as that, and nothing is saved before.
+- The guide has "Recently watched", can list the channels without listings, sort by number, and start the count of what is watched over. Channels can have the provider's numbers instead of ours.
+- All of this is in the export. An export from before does not take it away, how people sorted their lists included.
 - A screen can ask where a channel is in a list of the guide (`GET /api/guide/place`, by key or by number), to jump there in a list of thousands without reading up to it.
 - The guide no longer shows a channel twice and leaves another out when the list changes while it is scrolled, as when it is sorted by most watched and something is saved on a phone: the answer's `version` now changes with the list, and the screen reads it again.
 - A provider login that is set only in part (`TALLYLAMP_PROVIDER_*`) no longer keeps the server from connecting. The log says which setting is missing.

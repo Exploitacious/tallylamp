@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import tallylamp.tv.kit.each
+import tallylamp.tv.kit.once
 import tallylamp.core.browse.Filters
 import tallylamp.core.browse.titleKey
 import tallylamp.core.pages.Page
@@ -108,8 +110,9 @@ object StackSpace {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Stack(page: Page, named: List<StackRow>, stage: (@Composable () -> Unit)? = null, state: LazyListState = rememberLazyListState(), head: @Composable () -> Unit) {
-    val rows = named.distinctBy { it.id } // two of one name would end the app, and a house may give them
+fun Stack(page: Page, all: List<StackRow>, stage: (@Composable () -> Unit)? = null, state: LazyListState = rememberLazyListState(), head: @Composable () -> Unit) {
+    // The house names its shelves, and one of them may be called as another row of the page is.
+    val rows = once(all) { it.id }.zip(all) { id, r -> if (id == r.id) r else StackRow(id, r.enters, r.content) }
     val space = look.space
     val memory = LocalFocusMemory.current
     val density = LocalDensity.current
@@ -158,7 +161,7 @@ fun Stack(page: Page, named: List<StackRow>, stage: (@Composable () -> Unit)? = 
                 if (stage != null) item(STAGE) {
                     Box(Modifier.onFocusChanged { if (it.hasFocus) at = STAGE }) { CompositionLocalProvider(LocalBringIntoViewSpec provides rowsScroll, LocalOnStage provides onStage) { stage() } }
                 }
-                itemsIndexed(rows, key = { _, r -> r.id }) { _, r ->
+                each(rows, { it.id }) { _, r ->
                     Box(Modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) at = r.id }) { CompositionLocalProvider(LocalBringIntoViewSpec provides rowsScroll) { r.content() } }
                 }
             }

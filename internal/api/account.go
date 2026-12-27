@@ -68,7 +68,7 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		b.Profiles = append(b.Profiles, apiProfile(p))
 	}
 	d := who.Screen
-	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, This: true, Online: s.hub.Online(d.ID)}
+	b.Screen = &Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, Private: d.Private, This: true, Online: s.hub.Online(d.ID)}
 	if s.parts.Catalog != nil {
 		b.Catalog = s.parts.Catalog.Status()
 	}
@@ -77,6 +77,13 @@ func (s *Server) boot(ctx context.Context, who Who, withHome bool) (Boot, error)
 		if !who.Adult() {
 			b.Features.EngineAdmin = ""
 		}
+	}
+	if b.Locks, err = s.lockState(ctx, who); err != nil {
+		return b, err
+	}
+	if who.Closed {
+		b.State = "closed"
+		return b, nil
 	}
 	if who.Profile == nil {
 		b.State = "pick-profile"
@@ -121,6 +128,9 @@ func (s *Server) recent(ctx context.Context, who Who) ([]Card, error) {
 	var out []Card
 	for _, key := range keys {
 		if item, ok := s.parts.Catalog.Item(s.st.Resolve(key), who.Sees()); ok {
+			if s.shut(who, item.Card.Key) {
+				item.Card = Veil(item.Card)
+			}
 			out = append(out, item.Card)
 		}
 	}
@@ -136,6 +146,11 @@ func (s *Server) writeBoot(w http.ResponseWriter, r *http.Request, who Who, with
 }
 
 func (s *Server) getBoot(w http.ResponseWriter, r *http.Request, who Who) error {
+	if r.URL.Query().Get("start") == "1" {
+		if err := s.started(r.Context(), &who); err != nil {
+			return err
+		}
+	}
 	return s.writeBoot(w, r, who, r.URL.Query().Get("with") == "home")
 }
 
@@ -286,6 +301,7 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request, who Who, token st
 		}
 		now.Profile = &p
 	}
+	s.known(&now)
 	return s.writeBoot(w, r, now, false)
 }
 
@@ -394,6 +410,9 @@ func (s *Server) pairApprove(w http.ResponseWriter, r *http.Request, _ Who) erro
 // ---- profiles ----
 
 func (s *Server) selectProfile(w http.ResponseWriter, r *http.Request, who Who) error {
+	if who.Closed {
+		return errClosed
+	}
 	var in SelectProfile
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
@@ -409,7 +428,12 @@ func (s *Server) selectProfile(w http.ResponseWriter, r *http.Request, who Who) 
 	if who.Profile != nil && who.Profile.ID != p.ID && s.parts.ScreenGone != nil {
 		s.parts.ScreenGone(who.Screen.ID)
 	}
-	who.Screen.Profile, who.Profile = p.ID, &p
+	if who.Screen, err = s.st.Device(r.Context(), who.Screen.ID); err != nil {
+		return err
+	}
+	if err := s.pick(r.Context(), &who); err != nil {
+		return err
+	}
 	s.hub.SetProfile(who.Screen.ID, p.ID, who.Adult())
 	return s.writeBoot(w, r, who, false)
 }
@@ -440,10 +464,19 @@ func (s *Server) profilesChanged(ctx context.Context) error {
 	return nil
 }
 
-func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, _ Who) error {
+func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, who Who) error {
 	var in ProfileRequest
 	if err := ReadJSON(w, r, &in); err != nil {
 		return err
+	}
+	opens, err := s.opens(r.Context(), r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	if opens {
+		if err := s.keeper(who); err != nil {
+			return err
+		}
 	}
 	p, err := s.auth.SaveProfile(r.Context(), r.PathValue("id"), auth.ProfileEdit{Name: in.Name, Kind: in.Kind, Color: in.Color, PIN: in.PIN, Sees: in.Sees})
 	if err != nil {
@@ -455,7 +488,25 @@ func (s *Server) saveProfile(w http.ResponseWriter, r *http.Request, _ Who) erro
 	return WriteJSON(w, r, http.StatusOK, apiProfile(p))
 }
 
-func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, _ Who) error {
+// opens reports whether a change of a profile could open what is locked: a new PIN is good for every lock, a grown-up
+// on a screen of their own is asked for none, which goes for a child who is made one and for somebody new, and how much a child sees
+// is their other lock. A name and a color open nothing.
+func (s *Server) opens(ctx context.Context, id string, in ProfileRequest) (bool, error) {
+	if in.PIN != nil || id == "" {
+		return in.PIN != nil || in.Kind == store.Adult, nil
+	}
+	had, err := s.st.Profile(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil // SaveProfile has the words for it
+	}
+	return err == nil && (in.Kind != had.Kind || in.Sees != "" && in.Sees != had.Sees), err
+}
+
+func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, who Who) error {
+	// Without a child in the house grown-ups need no PIN of their own to be picked.
+	if err := s.keeper(who); err != nil {
+		return err
+	}
 	if err := s.auth.DeleteProfile(r.Context(), r.PathValue("id")); err != nil {
 		return err
 	}
@@ -467,6 +518,9 @@ func (s *Server) deleteProfile(w http.ResponseWriter, r *http.Request, _ Who) er
 }
 
 // ---- preferences ----
+
+// StillMinutesSay refuses a time under an hour that is not one of the two there are.
+const StillMinutesSay = "\"Still watching?\" can also be asked after 15 or 30 minutes."
 
 // ReadPrefs is a profile's preferences over the household's and the usual ones.
 func ReadPrefs(ctx context.Context, st *store.Store, profile string) (Prefs, error) {
@@ -519,6 +573,14 @@ func checkPrefs(p Prefs) error {
 		return badRequest("Skip back takes 5 to 120 seconds and skip ahead 5 to 600.")
 	case p.StillHours < 0 || p.StillHours > MaxStillHours:
 		return badRequest("\"Still watching?\" is asked after 1 to 8 hours, or never (0).")
+	case p.StillMinutes != 0 && p.StillMinutes != 15 && p.StillMinutes != 30:
+		return badRequest(StillMinutesSay)
+	case !slices.Contains([]string{"", "ours", "name", "provider", "hand"}, p.GroupsBy):
+		return badRequest("Groups come in our order, by name, as the provider has them, or in yours.")
+	case len(p.Groups) > maxKeys || slices.ContainsFunc(p.Groups, func(g string) bool { return g == "" || len(g) > 300 }):
+		return badRequest("That is too many groups.")
+	case p.WatchedFrom < 0:
+		return badRequest("Watching counts from a moment on.")
 	case len(p.HomeRows) > 40 || slices.ContainsFunc(p.HomeRows, func(r string) bool { return len(r) > 80 }):
 		return badRequest("That is too many home rows.")
 	}
@@ -539,8 +601,14 @@ func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error
 	if err != nil {
 		return err
 	}
+	had := p
+	had.Groups = slices.Clone(p.Groups)
 	if err := ReadJSON(w, r, &p); err != nil {
 		return err
+	}
+	// Somebody who chose hours, on an app that knows only those, is not asked after minutes they chose before.
+	if p.StillHours != had.StillHours && p.StillMinutes == had.StillMinutes {
+		p.StillMinutes = 0
 	}
 	if err := checkPrefs(p); err != nil {
 		return err
@@ -549,6 +617,9 @@ func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, who Who) error
 		return err
 	}
 	s.changed(who, "prefs", "")
+	if p.GroupsBy != had.GroupsBy || !slices.Equal(p.Groups, had.Groups) || p.FavsFirst != had.FavsFirst || p.WatchedFrom != had.WatchedFrom {
+		s.changed(who, "channels", "") // the lists of the guide are others now
+	}
 	return WriteJSON(w, r, http.StatusOK, p)
 }
 

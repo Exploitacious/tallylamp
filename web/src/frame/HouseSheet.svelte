@@ -1,5 +1,6 @@
 <script lang="ts">
   import { house, notices, session, type Screen } from '../lib/api';
+  import { stopLine } from '../lib/api/acts';
   import { joinLine, play, watchHref } from '../lib/actions';
   import { router } from '../router';
   import { clock } from '../lib/clock.svelte';
@@ -105,7 +106,7 @@
             </Button>{/if}
           {#if line.canStop && adult}
             {#if sure}
-              <Button icon="stop" note={line.stops} onclick={() => ((sure = false), void house.stopLine())}>
+              <Button icon="stop" note={line.stops} onclick={() => ((sure = false), void stopLine())}>
                 Yes, stop it
               </Button>
               <Button kind="quiet" onclick={() => (sure = false)}>Leave it on</Button>

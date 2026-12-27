@@ -110,7 +110,7 @@ func (p *Player) whyKept(who model.Viewer) string {
 	p.mu.Lock()
 	until := p.kept.what
 	p.mu.Unlock()
-	if ch := p.d.Line.Status().Use.Channel; until != "" && !who.Adult && !p.d.Catalog.Allowed(who.Profile, ch) {
+	if ch := p.d.Line.Status().Use.Channel; until != "" && !p.may(who, ch) {
 		until = ""
 	}
 	return sayTakenHere(until)
@@ -125,7 +125,7 @@ func later(a, b time.Time) time.Time {
 
 // keptFor is what somebody took the line for, and when that is over.
 func (p *Player) keptFor(use model.LineUse, now time.Time) (what string, until time.Time) {
-	if use.Use != model.UseLive || use.Channel == "" {
+	if use.Use != model.UseLive || use.Channel == "" || use.Private {
 		return "", now.Add(filmTaken)
 	}
 	for _, pr := range p.d.Catalog.Programs(use.Channel, now, now.Add(mostTaken)) {
@@ -296,7 +296,7 @@ func (p *Player) wanted(who model.Viewer, src model.SourceID) string {
 		return ""
 	}
 	key, ok := f.Find(src)
-	if !ok || !who.Adult && !p.d.Catalog.Allowed(who.Profile, key) {
+	if !ok || !p.may(who, key) {
 		return ""
 	}
 	c, ok := p.d.Catalog.Card(who.Profile, key)

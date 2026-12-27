@@ -174,6 +174,9 @@ type Title struct {
 	// Orig is the language it was made in, two letters: "ko" for a Korean show whose copies are
 	// labelled English. Empty when nobody knows.
 	Orig string `json:"orig,omitempty"`
+	// TMDB is the work's number at themoviedb.org, when every row that carries one carries the same;
+	// empty when nobody says or they disagree. It is what the house names the title by elsewhere.
+	TMDB string `json:"-"`
 }
 
 // Episode of a show, merged across copies.
@@ -280,6 +283,12 @@ type Viewer struct {
 	// Addr is the address of the screen, or of an app's device. It never leaves the server, and is
 	// empty when it would not tell one device from another.
 	Addr string `json:"-"`
+	// Shut: what the house locked is closed to them, because nobody typed a grown-up's PIN on this
+	// screen. Opened is one channel that is open there all the same.
+	Shut   bool   `json:"-"`
+	Opened string `json:"-"`
+	// Private: what they watch is written nowhere, and others do not read what it is.
+	Private bool `json:"-"`
 }
 
 // SameBox says that an app outside runs on the very box of a screen that comes first. Whoever sits in

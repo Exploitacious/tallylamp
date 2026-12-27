@@ -151,6 +151,9 @@ With 10,000 channels and listings for each (`BenchmarkBigLineup`), a page of 40 
 every order, and the rail 1.2 ms (load 55). A jump to a channel anywhere in that list (`/api/guide/place`, sorted by what a person watches) takes 1.1 ms (load 42). A copy of the guide (`/api/guide/sync`) for 400 of those channels by 24 hours, 9,765 programs, is 800 KB, 159 KB gzipped,
 made in 24 ms; finding that nothing changed takes 13 ms (`BenchmarkGuideCopy`, load 60).
 
+The same house after a third of its channels got another name, some a number or moved listings, with an order of 10,000 made by hand, cleaned group names and a locked group (`BenchmarkEditedLineup`, load 57): a page takes
+1.9 to 2.9 ms of processor time at p99, the rail 1.0 ms, and a change is in the next answer after 92 ms, of which the search index is not a part (it follows within a second or two).
+
 Tried and not kept: a layer of its own for every row of the guide (rows took a quarter longer), and dressing a poster that leaves the wall as the one that comes in (a third more script than making a new one).
 Not the cause, although it looked like it: sorting games and shuffling shelves on every request is under a tenth of a millisecond together; reading places and writing JSON are the rest.
 

@@ -270,7 +270,7 @@ class Tv(val app: Application) {
     private fun plays(what: Start.Plays, attended: Boolean) {
         val tuner = hub.value?.tuner ?: return
         when (what) {
-            Start.Plays.Nothing -> Unit
+            Start.Plays.Nothing -> tuner.inFront(attended) // whatever is put on from here ends when the app is left
             Start.Plays.AsItWas -> tuner.appShown(attended)
             Start.Plays.Last -> if (tuner.hasLast) tuner.openLast(attended, titles = settings.now[All.ThisTv.resume]) else hub.value?.boot?.value?.recent?.firstOrNull()?.let { tuner.openOn(it, attended) }
             is Start.Plays.Channel -> tuner.openOn(Card(key = what.key, kind = "channel", title = ""), attended)

@@ -2,6 +2,7 @@ package search
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -345,14 +346,21 @@ func (r *run) results(fixed string) Results {
 	ids := [kinds + 2]string{Channel: "channels", Event: "events", Film: "films", Show: "shows", Program: "on-now", Person: "people", later: "upcoming", past: "past"}
 	for i := range r.s.best {
 		b := &r.s.best[i]
-		if len(b.hits) == 0 {
+		best, whole := b.hits, r.o.Every != nil && Kind(i) == *r.o.Every
+		if r.o.Every != nil && !whole {
 			continue
 		}
-		g := Group{ID: ids[i], Total: b.total, Hits: make([]Hit, 0, len(b.hits))}
-		for _, f := range b.hits {
+		if whole {
+			best = slices.SortedFunc(maps.Values(r.every), func(a, b found) int { return cmp.Or(cmp.Compare(b.score, a.score), cmp.Compare(a.doc, b.doc)) })
+		}
+		if len(best) == 0 {
+			continue
+		}
+		g := Group{ID: ids[i], Total: b.total, Hits: make([]Hit, 0, len(best))}
+		for _, f := range best {
 			g.Hits = r.hit(g.Hits, f, Kind(i))
 		}
-		if len(g.Hits) > r.limit {
+		if !whole && len(g.Hits) > r.limit {
 			g.Hits = g.Hits[:r.limit]
 		}
 		if len(g.Hits) == 0 {
@@ -368,7 +376,7 @@ func (r *run) results(fixed string) Results {
 	return out
 }
 
-func (r *run) hit(list []Hit, f found, of Kind) []Hit {
+func (r *run) hit(list []Hit, f found, group Kind) []Hit {
 	x := r.x
 	d := &x.docs[f.doc]
 	h := Hit{Kind: d.kind, Score: int(f.score), Why: f.why}
@@ -414,29 +422,20 @@ func (r *run) hit(list []Hit, f found, of Kind) []Hit {
 			}
 		}
 	case Program:
-		return r.airings(list, h, &x.programs[d.ref], of)
+		if group == past {
+			return r.aired(list, h, &x.programs[d.ref])
+		}
+		return r.airings(list, h, &x.programs[d.ref], group == later)
 	}
 	return append(list, h)
 }
 
-// airings lists where a program is on, or on next, or was and can still be played (of: Program, later or past):
-// the best known channels first, at most three so that one rerun does not fill the shelf.
-func (r *run) airings(list []Hit, h Hit, p *program, of Kind) []Hit {
+// airings lists where a program is on, or on next: the best known channels first,
+// at most three so that one rerun does not fill the shelf.
+func (r *run) airings(list []Hit, h Hit, p *program, upcoming bool) []Hit {
 	var pick []airing
-	on := p.on
-	if of == past { // the latest showing of each channel
-		on = slices.Clone(on)
-		slices.Reverse(on)
-	}
-	for _, a := range on {
-		fits := a.start <= r.now && a.stop > r.now
-		switch of {
-		case later:
-			fits = a.start > r.now
-		case past:
-			fits = r.keeps(a)
-		}
-		if !fits || !r.follows(a.channel) {
+	for _, a := range p.on {
+		if on := a.start <= r.now && a.stop > r.now; on == upcoming || a.stop <= r.now || !r.follows(a.channel) {
 			continue
 		}
 		if slices.ContainsFunc(pick, func(b airing) bool { return b.channel == a.channel }) {
@@ -448,7 +447,7 @@ func (r *run) airings(list []Hit, h Hit, p *program, of Kind) []Hit {
 	}
 	h.Title = p.title
 	slices.SortStableFunc(pick, func(a, b airing) int {
-		if of == later && max(a.start, b.start)-min(a.start, b.start) > 12*3600 {
+		if upcoming && max(a.start, b.start)-min(a.start, b.start) > 12*3600 {
 			return cmp.Compare(a.start, b.start)
 		}
 		return cmp.Compare(r.x.channels[b.channel].Popular, r.x.channels[a.channel].Popular)
@@ -462,6 +461,28 @@ func (r *run) airings(list []Hit, h Hit, p *program, of Kind) []Hit {
 		c.Key, c.Start, c.Stop = c.Channel, a.start, a.stop
 		c.Score -= i * 25
 		list = append(list, c)
+	}
+	return list
+}
+
+// aired lists where a program was on that can still be played: the last time first, once a channel, three
+// at most.
+func (r *run) aired(list []Hit, h Hit, p *program) []Hit {
+	h.Title = p.title
+	var on []int32
+	for i := len(p.on) - 1; i >= 0 && len(on) < 3 && len(list) < r.limit; i-- {
+		a := p.on[i]
+		if a.start <= r.now-oldest {
+			break
+		}
+		if a.stop > r.now || slices.Contains(on, a.channel) || !r.follows(a.channel) || !r.o.Replay(r.x.channels[a.channel].Key, a.start, a.stop) {
+			continue
+		}
+		c := h
+		c.Channel = r.x.channels[a.channel].Key
+		c.Key, c.Start, c.Stop = c.Channel, a.start, a.stop
+		c.Score -= len(on) * 25
+		on, list = append(on, a.channel), append(list, c)
 	}
 	return list
 }

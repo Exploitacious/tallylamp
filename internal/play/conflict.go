@@ -72,12 +72,18 @@ func (p *Player) sheet(who model.Viewer, title, body string, options ...api.Conf
 // playsNow is docs/LINE.md rule 5: the channel that is on, then what is on the disk.
 func (p *Player) playsNow(who model.Viewer) []api.Card {
 	var out []api.Card
-	if _, ch, on := p.d.Live.OnAir(); on && p.d.Catalog.Allowed(who.Profile, ch) {
+	st := p.d.Line.Status()
+	if _, ch, on := p.d.Live.OnAir(); on && p.d.Catalog.Allowed(who.Profile, ch) && !p.shut(who, ch) && !(st.Use.Channel == ch && hidden(who, st.Use)) {
 		if c, ok := p.d.Catalog.Card(who.Profile, ch); ok {
 			out = append(out, c)
 		}
 	}
-	return append(out, p.d.Catalog.InHouse(who.Profile, 8)...)
+	for _, c := range p.d.Catalog.InHouse(who.Profile, 8) {
+		if !p.shut(who, c.Key) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // holding is the holder as one person may hear about it.
@@ -100,12 +106,15 @@ func (h holding) heard() string {
 }
 
 func (p *Player) hear(who model.Viewer, use model.LineUse) holding {
-	h := holding{use: use, channel: use.Title, what: use.Title}
+	h := holding{use: veiled(who, use), channel: use.Title, what: use.Title}
 	key := use.Key
 	if key == "" {
 		key = use.Channel
 	}
-	h.known = use.Title != "" && (who.Adult || (key != "" && p.d.Catalog.Allowed(who.Profile, key)))
+	for _, v := range use.Viewers {
+		who.Shut = who.Shut && v.Screen != who.Screen // they are watching it: it was opened there
+	}
+	h.known = use.Title != "" && !hidden(who, use) && p.may(who, key)
 	if !h.known {
 		h.channel, h.what = something, something
 	} else if use.Channel != "" && (use.Use == model.UseLive || use.Use == model.UseExternal) { // else it is no program of this moment
@@ -114,10 +123,10 @@ func (p *Player) hear(who model.Viewer, use model.LineUse) holding {
 			h.what = pr[0].Title
 		}
 	}
-	for _, v := range use.Viewers {
+	for _, v := range h.use.Viewers {
 		h.ask = h.ask || !v.External && v.Screen != who.Screen && !own(who, v)
 	}
-	h.no = p.toldNo(who, use.Viewers)
+	h.no = p.toldNo(who, h.use.Viewers)
 	h.ask = h.ask && h.no == "" && use.External == nil && use.Use != model.UseRecording
 	return h
 }
@@ -187,7 +196,7 @@ func (p *Player) show(screen string, use model.LineUse) {
 // heardTitle is what the TV shows, as far as this person may hear it.
 func (p *Player) heardTitle(who model.Viewer, use model.LineUse) string {
 	key := cmp.Or(use.Key, use.Channel)
-	if use.Title == "" || !who.Adult && (key == "" || !p.d.Catalog.Allowed(who.Profile, key)) {
+	if use.Title == "" || hidden(who, use) || !p.may(who, key) {
 		return something
 	}
 	return use.Title
@@ -195,7 +204,7 @@ func (p *Player) heardTitle(who model.Viewer, use model.LineUse) string {
 
 // titleFor is a title in a sentence for somebody it may not be for.
 func (p *Player) titleFor(who model.Viewer, key, title string) string {
-	if title == "" || !who.Adult && !p.d.Catalog.Allowed(who.Profile, key) {
+	if title == "" || !p.may(who, key) {
 		return somethingElse
 	}
 	return title
@@ -205,12 +214,18 @@ func (p *Player) titleFor(who model.Viewer, key, title string) string {
 // who it was and never what a grown-up put on, and nobody reads their own name.
 func (p *Player) whyLost(who model.Viewer, title string, e model.LineEnd) string {
 	c := e.For
+	if c.Who.Private && c.Who.Screen != who.Screen {
+		c.Key, c.Channel, c.Title = "", "", somethingElse // what was taken for is not said
+		if c.Who.First {
+			return saySwitched(c.Who.Where, somethingElse)
+		}
+	}
 	switch {
 	case e.To != nil:
 		return saySwitched(e.To.Client, p.titleFor(who, cmp.Or(e.To.Channel, e.To.Key), e.To.Title))
 	case c.Priority == model.PriPerson && c.Who.First && c.Title != "": // as for the TV's other apps: it is the TV that has it, whoever sits there
 		return saySwitched(c.Who.Where, p.titleFor(who, cmp.Or(c.Key, c.Channel), c.Title))
-	case c.Priority == model.PriRecording && !who.Adult && !p.d.Catalog.Allowed(who.Profile, cmp.Or(c.Channel, c.Key)):
+	case c.Priority == model.PriRecording && !p.may(who, cmp.Or(c.Channel, c.Key)):
 		return sayRecordingNeedsIt
 	case c.Priority == model.PriPerson && c.Title != "":
 		what := p.titleFor(who, cmp.Or(c.Key, c.Channel), c.Title)
@@ -239,7 +254,7 @@ func tvOf(who model.Viewer, e model.LineEnd) *model.LineUse {
 			Viewers: []model.Viewer{{Name: u.Client, Where: u.Client, External: true}},
 		}
 	case c.Priority == model.PriPerson && c.Who.First && c.Who.Screen != who.Screen:
-		return &model.LineUse{Use: c.Use, Source: c.Source, Channel: c.Channel, Key: c.Key, Title: c.Title, Viewers: []model.Viewer{c.Who}}
+		return &model.LineUse{Use: c.Use, Source: c.Source, Channel: c.Channel, Key: c.Key, Title: c.Title, Private: c.Who.Private, Viewers: []model.Viewer{c.Who}}
 	}
 	return nil
 }
@@ -283,6 +298,11 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 	p.show(who.Screen, b.Holder)
 	h := p.hear(who, b.Holder)
 	use := h.use
+	// What is watched privately is not told by its kind either: no word for a film or a show, or that it is a children's one.
+	key, noun := use.Key, nounOf(use.Key)
+	if hidden(who, use) {
+		key, noun = "", "download"
+	}
 	why := h.no
 	if b.Kept {
 		why = strings.TrimSpace(p.whyKept(who) + " " + why)
@@ -326,7 +346,7 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 		if h.known && use.External != nil && !use.External.Sharable { // a film: nobody "watches CNN" there
 			title = sayIsOn(h.what, where)
 		}
-		if b.CanTake && p.forKids(use.Key) {
+		if b.CanTake && p.forKids(key) {
 			body, note = sayLittleOne+" "+body, sayStopsKids(where)
 		}
 		opts := slices.Concat(
@@ -339,7 +359,7 @@ func (p *Player) busyWith(who model.Viewer, it *item, b *model.Busy) *api.Confli
 	case use.Use == model.UseFilm:
 		opts := slices.Concat(
 			when(true, api.ConflictOption{ID: "after", Label: sayWhenIn}),
-			when(b.CanTake, api.ConflictOption{ID: "start-now", Label: sayStartNow, Note: sayMayPause(who, use, nounOf(use.Key)), Confirm: confirmOf(who, use), Stops: true}),
+			when(b.CanTake, api.ConflictOption{ID: "start-now", Label: sayStartNow, Note: sayMayPause(who, use, noun), Confirm: confirmOf(who, use), Stops: true}),
 			when(!b.CanTake && h.ask, api.ConflictOption{ID: "ask", Label: sayAsk}),
 		)
 		return p.sheet(who, sayComingIn(h.what, who, use, p.leftOf(use.Source)), why, opts...)
@@ -474,7 +494,7 @@ func (p *Player) LineNow(ctx context.Context, who model.Viewer) api.Line {
 func (p *Player) LineFor(who model.Viewer) api.Line {
 	st := p.d.Line.Status()
 	l := api.Line{State: string(st.State), Say: sayFree, Holder: holderID(st)}
-	if r, ok := p.d.Recordings.Upcoming(); ok && p.d.Catalog.Allowed(who.Profile, r.Channel) {
+	if r, ok := p.d.Recordings.Upcoming(); ok && p.d.Catalog.Allowed(who.Profile, r.Channel) && !p.shut(who, r.Channel) {
 		l.Next = &r
 	}
 	use := st.Use
@@ -491,11 +511,17 @@ func (p *Player) LineFor(who model.Viewer) api.Line {
 	}
 	h := p.hear(who, use)
 	l.Use, l.Since, l.CanStop = use.Use, use.Since.Unix(), who.Adult
+	mine := slices.ContainsFunc(use.Viewers, func(v model.Viewer) bool { return v.Screen != "" && v.Screen == who.Screen })
+	use = h.use // whoever watches privately beside others is not said to be on this
 	l.Viewers = onWire(use.Viewers)
+	if !use.Private {
+		// A screen ID would identify a private viewer even without their name.
+		l.Viewers = slices.DeleteFunc(l.Viewers, func(v model.Viewer) bool { return v.Private && v.Screen != who.Screen })
+	}
 	if !use.Until.IsZero() {
 		l.Until = use.Until.Unix()
 	}
-	l.Mine = slices.ContainsFunc(use.Viewers, func(v model.Viewer) bool { return v.Screen != "" && v.Screen == who.Screen })
+	l.Mine = mine
 	l.Taken = p.takenFor(who, st, l.Mine)
 	here, apps := company(model.Viewer{}, use.Viewers)
 	if len(here) > 0 || len(apps) > 1 { // the lamp names a single app already

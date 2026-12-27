@@ -1,16 +1,14 @@
-import { house, marks, notices, onAction, type Action, type Card, type EventCard, type Target } from './api';
+import { house, marks, notices, onAction, type Action, type Card, type Target } from './api';
 import { clock } from './clock.svelte';
-import { lists } from './lists.svelte';
 import { router } from '../router';
 import type { MenuItems } from './ui/menu.svelte';
 import { menu } from './ui/menu.svelte';
 import type { EventView } from './ui/EventTile.svelte';
 
 /**
- * What pressing things does, in one place, so a poster behaves the same on every screen. Screens add to a menu by passing
- * their own; they do not repeat these.
+ * What pressing things does, in one place, so a poster behaves the same on every screen. What the menus offer is in menus.ts.
  */
-const showOf = (episodeKey: string) => episodeKey.split('/')[0] ?? episodeKey;
+export const showOf = (episodeKey: string) => episodeKey.split('/')[0] ?? episodeKey;
 
 export const watchHref = (key: string) => router.href('watch', { key });
 export const titleHref = (key: string) => router.href('title', { key });
@@ -103,8 +101,7 @@ export function pageHref(c: Card): string {
 }
 /** Whether pressing play on it shows a picture now. A game and a program go by the hour: the answer that says so may be late. */
 export function isOn(c: Card, now = clock.now()): boolean {
-  if (c.kind === 'program' && c.play?.start) return true; // offered from its start, out of what its channel keeps
-  if (c.kind === 'program' && c.ends && c.ends <= now) return false; // its channel shows something else now
+  if (c.kind === 'program' && c.ends && c.ends <= now) return !!c.play?.start; // its channel shows something else now
   if (c.kind === 'event' || c.kind === 'program') return !!c.on || (!!c.starts && c.starts <= now);
   return c.kind === 'channel' || !!c.play;
 }
@@ -114,111 +111,32 @@ export function pressPlay(c: Card, e: MouseEvent): void {
   playCard(c);
 }
 
-export function cardMenu(c: Card): MenuItems {
-  const fav = marks.fav(c);
-  const listed = marks.listed(c);
-  const seen = marks.seen(c);
-  if (c.kind === 'channel') {
-    return [
-      { label: 'Watch', icon: 'play', run: () => playCard(c) },
-      { label: "What's on later", icon: 'calendar', run: () => router.go(router.href('channel', { key: c.key })) },
-      null,
-      {
-        label: fav ? 'Remove from favorites' : 'Add to favorites',
-        icon: fav ? 'starOn' : 'star',
-        run: () => marks.setFavorite(c.key, !fav, c.title),
-      },
-      { label: 'Put on a list', icon: 'channels', run: () => lists.add([c.key], c.title) },
-      c.on &&
-        c.on.stop > clock.now() && {
-          label: `Record ${c.on.title}`,
-          icon: 'record',
-          run: () => recordProgram({ ...c, title: c.on!.title, starts: c.on!.start }),
-        },
-      { label: 'Hide this channel', icon: 'close', run: () => marks.setHidden(c.key, true, c.title) },
-    ];
-  }
-  if (c.kind === 'event') return eventMenu(eventOf(c), isOn(c));
-  if (c.kind === 'program') return programMenu(c);
-  if (c.kind === 'person') return [{ label: 'Movies and shows with them', icon: 'search', run: () => openCard(c) }];
-  const page = c.kind === 'episode' ? showOf(c.key) : c.key;
-  const resuming = c.progress;
-  const next = c.kind === 'show' ? 'Play the next episode' : 'Play';
-  return [
-    { label: resuming ? 'Resume' : next, icon: 'play', run: () => playCard(c) },
-    resuming && { label: 'Start over', icon: 'restart', run: () => startOver(c) },
-    c.kind !== 'recording' && {
-      label: c.kind === 'episode' ? 'All episodes' : 'Open',
-      icon: 'info',
-      run: () => router.go(titleHref(page)),
-    },
-    null,
-    c.kind !== 'recording' &&
-      c.kind !== 'episode' && {
-        label: listed ? 'Take off the watchlist' : 'Add to watchlist',
-        icon: listed ? 'check' : 'plus',
-        run: () => marks.setListed(c.key, !listed, c.title),
-      },
-    {
-      label: seen ? 'Mark as not watched' : 'Mark as watched',
-      icon: 'check',
-      run: () => marks.setSeen(c.key, !seen, c.title),
-    },
-    c.progress && {
-      label: 'Remove from Continue watching',
-      icon: 'close',
-      // A show in progress stands for the episode it would play.
-      run: () => marks.removeProgress(c.kind === 'show' ? (c.play?.key ?? c.key) : c.key, c.title),
-    },
-    ...(c.kind === 'recording' ? [] : tasteItems(c)),
-  ];
-}
-const saying = () => import('./taste/say');
-/** What is said about a film, or about the show of an episode. Choosing what was said already takes it back. */
-function tasteItems(c: Card): MenuItems {
-  const is = marks.taste(c);
-  void saying().catch(() => undefined); // here by the time something is chosen
-  const item = (verdict: string, label: string, icon: 'thumb' | 'thumbDown') => ({
-    label: is === verdict ? `Take back “${label}”` : label,
-    icon: is === verdict ? ('check' as const) : icon,
-    run: () => void saying().then((m) => m.setTaste(c, is === verdict ? '' : verdict), notices.fail.bind(notices)),
-  });
-  return [null, item('more', 'More like this', 'thumb'), item('less', 'Not for me', 'thumbDown')];
-}
 export const startOver = (c: Card): void => play({ ...(c.play ?? { key: c.key }), at: 0 }, c);
+
+// ---- menus ----
+
+/** Comes with the first menu somebody asks for, and on a strong screen in a quiet moment before (Frame.svelte). */
+export const menusLater = () => import('./menus');
+/**
+ * The menus of menus.ts, for what is on the first screen: no menu opens before a press, so what they offer is not in the first
+ * script. `menu.open` and `contextMenu` take what is on its way. Pages that load later take menus.ts as it is.
+ */
+export const laterMenu = {
+  card: (c: Card): Promise<MenuItems> => menusLater().then((m) => m.cardMenu(c)),
+  program: (c: Card): Promise<MenuItems> => menusLater().then((m) => m.programMenu(c)),
+  event: (e: EventLike, live: boolean): Promise<MenuItems> => menusLater().then((m) => m.eventMenu(e, live)),
+};
 
 // ---- programs in the guide ----
 
 /** A program is not a thing of its own in the catalog: a reminder for it is named by its channel and its start. */
 export const reminderKey = (channel: string, start: number) => `${channel}@${start}`;
 
-export function programMenu(c: Card): MenuItems {
-  const begins = c.starts ?? 0;
-  const coming = begins > clock.now();
-  const id = reminderKey(c.key, begins);
-  const reminded = marks.reminded(id);
-  return [
-    isOn(c) && { label: 'Watch', icon: 'play', run: () => playCard(c) },
-    coming && {
-      label: reminded ? "Don't remind me" : 'Remind me',
-      icon: reminded ? 'bellOn' : 'bell',
-      run: () => remindProgram(c, !reminded),
-    },
-    { label: 'Record', icon: 'record', run: () => recordProgram(c) },
-    { label: 'Record every episode', icon: 'loop', run: () => recordShow(c) },
-    null,
-    {
-      label: c.sub ? `What's on ${c.sub}` : 'Open the channel',
-      icon: 'calendar',
-      run: () => openCard(c),
-    },
-  ];
-}
 /** One that has not started says what can be done with it. */
 export function programPress(c: Card, click: MouseEvent): void {
   if (click.metaKey || click.ctrlKey || click.shiftKey || click.button !== 0) return;
   click.preventDefault();
-  menu.open(programMenu(c), { at: click.currentTarget as Element, title: c.title });
+  menu.open(laterMenu.program(c), { at: click.currentTarget as Element, title: c.title });
 }
 export function remindProgram(c: Card, on: boolean): void {
   const start = c.starts ?? 0;
@@ -229,14 +147,13 @@ export function remindProgram(c: Card, on: boolean): void {
   );
 }
 /** Recording is asked for now and then, so what it takes loads then. */
-const recording = () => import('./record');
-export const recordShow = (c: Card): void => void recording().then((m) => m.recordShow(c));
+export const recording = () => import('./record');
 export const recordProgram = (c: Card): Promise<void> => recording().then((m) => m.recordProgram(c));
 
 // ---- events ----
 
-type EventLike = Pick<EventView, 'key' | 'title' | 'begins' | 'feeds' | 'team' | 'follow'>;
-const eventOf = (c: Card): EventLike & { ends: number } => ({
+export type EventLike = Pick<EventView, 'key' | 'title' | 'begins' | 'feeds' | 'team' | 'follow'>;
+export const eventOf = (c: Card): EventLike & { ends: number } => ({
   key: c.key,
   title: c.title,
   begins: c.on?.start ?? c.starts ?? 0,
@@ -252,47 +169,12 @@ export function eventPress(e: EventLike, live: boolean, click: MouseEvent, card?
   if (click.metaKey || click.ctrlKey || click.shiftKey || click.button !== 0) return;
   click.preventDefault();
   if (live) play(card?.play ?? { key: e.key }, card);
-  else menu.open(eventMenu(e, false), { at: click.currentTarget as Element, title: e.title });
-}
-export function eventMenu(e: EventLike, live: boolean): MenuItems {
-  const reminded = marks.reminded(e.key);
-  const follow = e.team ? marks.followed(e.team, e.follow) : false;
-  return [
-    live && { label: 'Watch', icon: 'play', run: () => play({ key: e.key }) },
-    !live &&
-      e.begins > 0 && {
-        label: reminded ? "Don't remind me" : 'Remind me',
-        icon: reminded ? 'bellOn' : 'bell',
-        run: () => remindEvent(e, !reminded),
-      },
-    { label: 'Record', icon: 'record', run: () => record(e) },
-    !live && {
-      label: 'Tune anyway',
-      icon: 'tv',
-      note: 'The channel may be dark until it starts',
-      run: () => play({ key: e.key }),
-    },
-    ...e.feeds.map((f) => ({
-      label: `Watch ${f.label}`,
-      icon: 'channels' as const,
-      run: () => play({ key: e.key, ...(f.source ? { source: f.source } : {}) }),
-    })),
-    e.team ? null : undefined,
-    e.team
-      ? {
-          label: follow ? 'Stop following' : 'Follow this team',
-          icon: follow ? 'starOn' : 'star',
-          run: () => marks.setFollow(e.team!, !follow, e.title),
-        }
-      : undefined,
-  ];
+  else menu.open(laterMenu.event(e, false), { at: click.currentTarget as Element, title: e.title });
 }
 export function remindEvent(e: Pick<EventLike, 'key' | 'title' | 'begins'>, on: boolean): void {
   marks.setReminder(e.key, on ? { channel: e.key, start: e.begins, title: e.title, before: 5 } : null, e.title);
 }
-export const recordEvent = (c: Card): void => record(eventOf(c));
-const record = (e: EventLike & Partial<Pick<EventCard, 'ends'>>): void =>
-  void recording().then((m) => m.recordEvent(e));
+export const recordEvent = (c: Card): void => void recording().then((m) => m.recordEvent(eventOf(c)));
 
 /** Buttons the server wrote: in notices, program sheets and the player. */
 export function runAction(a: Action): void {

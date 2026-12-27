@@ -546,7 +546,7 @@ func TestTheIndexReachesAsFarBackAsAChannelKeeps(t *testing.T) {
 	w.all()
 	for q, want := range map[string]string{"copper kettle": "past", "silver spoon": "", "copper ladle": ""} {
 		got := ""
-		for _, g := range w.c.Current().Index().Query(q, search.Options{Now: w.at}).Groups {
+		for _, g := range w.c.Current().Index().Query(q, search.Options{Now: w.at, Replay: func(string, int64, int64) bool { return true }}).Groups {
 			if len(g.Hits) > 0 && strings.EqualFold(g.Hits[0].Title, q) {
 				got = g.ID
 			}

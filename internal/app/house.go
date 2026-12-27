@@ -86,7 +86,7 @@ func catalogSettings(st *store.Store) func(context.Context) (catalog.Settings, e
 		if err != nil {
 			return catalog.Settings{}, err
 		}
-		return catalog.Settings{Languages: h.Languages, Countries: h.Countries, Market: h.Market, Zone: zoneOf(&h), Details: h.Details}, nil
+		return catalog.Settings{Languages: h.Languages, Countries: h.Countries, Market: h.Market, Zone: zoneOf(&h), Details: h.Details, Numbers: h.Numbers}, nil
 	}
 }
 
@@ -100,7 +100,7 @@ func (a *App) readHouse(ctx context.Context) (api.House, error) {
 	if err != nil {
 		return h, err
 	}
-	h.PasswordSetBy, h.Ear, h.Expires = "", "", 0
+	h.PasswordSetBy, h.Ear, h.Expires, h.Connections = "", "", 0, a.Playback.SubscriptionConnections()
 	if ends := a.Playback.SubscriptionEnds(); !ends.IsZero() {
 		h.Expires = ends.Unix()
 	}
@@ -154,7 +154,7 @@ func (a *App) getHouse(w http.ResponseWriter, r *http.Request, _ api.Who) error 
 
 // putHouse saves the settings page. Fields that are left out stay as they are, and so
 // do secrets that are left empty.
-func (a *App) putHouse(w http.ResponseWriter, r *http.Request, _ api.Who) error {
+func (a *App) putHouse(w http.ResponseWriter, r *http.Request, who api.Who) error {
 	ctx, st := r.Context(), a.cfg.Store
 	a.saving.Lock() // two halves of one page saved at once must not undo each other
 	defer a.saving.Unlock()
@@ -169,6 +169,11 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, _ api.Who) error 
 	}
 	if err := checkHouse(&in); err != nil {
 		return err
+	}
+	if !slices.Equal(old.Countries, in.Countries) { // which channels are in "News" goes by them, and so does its lock
+		if err := a.keeps(who); err != nil {
+			return err
+		}
 	}
 	saved, had, err := st.Source(ctx)
 	if err != nil {
@@ -195,8 +200,12 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, _ api.Who) error 
 			return err
 		}
 	}
+	// A new number of days counts from now, so that nothing goes the moment somebody chooses it.
+	if in.RecordSince = old.RecordSince; in.RecordDays != old.RecordDays {
+		in.RecordSince = time.Now().Unix()
+	}
 	keep := in
-	keep.Source, keep.Disk, keep.PasswordSetBy, keep.Ear, keep.Expires = api.SourceSettings{}, api.Disk{}, "", "", 0
+	keep.Source, keep.Disk, keep.PasswordSetBy, keep.Ear, keep.Expires, keep.Connections = api.SourceSettings{}, api.Disk{}, "", "", 0, 0
 	keep.Names, keep.Markets, keep.LanguagesFound, keep.CountriesFound = nil, nil, nil, nil
 	if err := st.SetSetting(ctx, api.HouseSetting, keep); err != nil {
 		return err
@@ -208,7 +217,7 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, _ api.Who) error 
 		if err := a.connect(ctx, src); err != nil {
 			return err
 		}
-	} else if !slices.Equal(old.Languages, in.Languages) || !slices.Equal(old.Countries, in.Countries) || old.Market != in.Market || old.Zone != in.Zone || old.Details != in.Details {
+	} else if !slices.Equal(old.Languages, in.Languages) || !slices.Equal(old.Countries, in.Countries) || old.Market != in.Market || old.Zone != in.Zone || old.Details != in.Details || old.Numbers != in.Numbers {
 		a.Catalog.Rebuild()
 	}
 	a.Playback.settings(ctx, keep)
@@ -258,6 +267,8 @@ func checkHouse(h *api.House) error {
 		return bad("Choose at least one language.")
 	case len(h.Countries) == 0 || len(h.Countries) > 100 || slices.ContainsFunc(h.Countries, func(l string) bool { return !code(l, 2, 4) }):
 		return bad("Choose at least one country.")
+	case h.Numbers != "" && h.Numbers != catalog.NumbersProvider:
+		return bad("Channels have our numbers or the provider's.")
 	case len(h.Market) > 100:
 		return bad("Choose a city from the list.")
 	case h.ReelHours < 1 || h.ReelHours > 48:
@@ -270,6 +281,8 @@ func checkHouse(h *api.House) error {
 		return bad("Movies come in whenever nobody watches, at set hours, or never.")
 	case h.FetchFrom < 0 || h.FetchFrom > 23 || h.FetchTo < 0 || h.FetchTo > 23:
 		return bad("Hours run from 0 to 23.")
+	case h.RecordDays < 0 || h.RecordDays > 3650:
+		return bad("Recordings can stay for a number of days, or 0 for until somebody deletes them.")
 	case h.PadStart < 0 || h.PadStart > 60 || h.PadStop < 0 || h.PadStop > 180:
 		return bad("Recordings can start up to 60 minutes early and run up to 180 over.")
 	case len(h.Names) > 200:

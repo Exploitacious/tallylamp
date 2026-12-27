@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { cardMenu, playCard, titleHref } from '../../lib/actions';
+  import { playCard, titleHref } from '../../lib/actions';
+  import { cardMenu } from '../../lib/menus';
   import { marks, type Card } from '../../lib/api';
   import { left } from '../../lib/format/time';
   import { episodeCode } from '../../lib/format/words';

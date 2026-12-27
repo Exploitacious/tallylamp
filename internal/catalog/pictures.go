@@ -39,6 +39,9 @@ func (s *Snapshot) hiddenPictures(r Reach) []uint64 {
 	for i := range s.Live.Channels {
 		add(s.Live.reach[i], s.Live.Channels[i].LogoID)
 	}
+	for i := range s.Live.Plain { // what it had before the house gave it another is for whoever changes it
+		add(Everyone, s.Live.Plain[i].LogoID)
+	}
 	for i := range s.Titles.All {
 		t := &s.Titles.All[i]
 		add(s.Titles.reach[i], t.PosterID, t.BackdropID)

@@ -312,6 +312,17 @@ class BrowseTest {
         Hands.until("and back") { top() == Page.Title(film.key) }
     }
 
+    /** The house calls that shelf "cast", and the page had a row of that name itself: the app ended as it came into sight. */
+    @Test
+    fun aPageGoesDownToMoreWithTheSamePerson() {
+        val of = house.ask { browse("shows", mapOf("sort" to "rating")) }.cards.firstNotNullOf { c -> house.ask { title(c.key) }.let { p -> p.more.firstOrNull { it.id == "cast" }?.let { p to it } } }
+        Hands.onMain { tv.open(Page.Title(of.first.card.key)) }
+        Hands.sees(of.first.card.title)
+        repeat(8) { press(KEYCODE_DPAD_DOWN) }
+        Hands.sees(of.second.title)
+        Hands.shot("title-9-same-person")
+    }
+
     @Test
     fun aFilmPlaysFromItsPageAndItsPageSaysThatItPlays() {
         val film = house.ask { browse("films", mapOf("sort" to "title")) }.cards.first { "4K" !in it.badges }
@@ -372,6 +383,31 @@ class BrowseTest {
         Thread.sleep(700)
         Hands.shot("events-4-week")
     }
+
+    /** Back at a part of the board that was open before, its own games are there at once, and not those of the part they came from. */
+    @Test
+    fun aPartOfTheBoardHasItsOwnGames() {
+        page(Page.Events, "Today")
+        Hands.walk(KEYCODE_DPAD_UP, "Today")
+        val parts = listOf("today", "week", "undated")
+        for (p in parts) {
+            Hands.until("the games of $p") { catalogue.events(p).value.value != null }
+            Thread.sleep(300)
+            if (p != parts.last()) press(KEYCODE_DPAD_RIGHT)
+        }
+        Hands.focusOn("No time given")
+        press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
+        Hands.focusOn("Today")
+        Thread.sleep(500)
+        assertTrue("something is on today: ${Hands.words}", LIVE.containsMatchIn(Hands.words))
+        press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
+        Hands.focusOn("No time given")
+        Thread.sleep(500)
+        Hands.shot("events-5-undated")
+        assertTrue("nobody knows when these are, so none of them is on: ${Hands.words}", !LIVE.containsMatchIn(Hands.words))
+    }
+
+    private val LIVE = Regex("""\d (min|h) in\b""")
 
     // ---- search ----
 

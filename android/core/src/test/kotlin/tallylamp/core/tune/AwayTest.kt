@@ -49,6 +49,25 @@ class AwayTest {
         assertEquals(Phase.PLAYING, state.phase)
     }
 
+    /** At Home nothing comes back by itself, and what is put on there is given back all the same. */
+    @Test
+    fun `an app that comes up at Home gives the line back too`() = evening {
+        watching(1, long = 7.seconds)
+        tuner.appHidden()
+        settle()
+        tuner.inFront(true)
+        settle()
+        assertEquals("nothing comes on by itself", 1, house.ended.size)
+        assertEquals(Phase.IDLE, state.phase)
+        tuner.play(channel(2))
+        settle()
+        gives(live(channel(2)))
+        assertEquals(Phase.PLAYING, state.phase)
+        tuner.appHidden()
+        settle()
+        assertEquals("and it ends with the app", 2, house.ended.size)
+    }
+
     @Test
     fun `leaving while a channel is on its way takes it back, and it is the one that comes`() = evening {
         watching(1)

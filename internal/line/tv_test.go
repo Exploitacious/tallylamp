@@ -172,12 +172,12 @@ func TestAStreamThatEndsForNobodyComesBack(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		h.with(func() { h.ofTV.cut() })
 		time.Sleep(quietFor - time.Second)
-		if h.opens != 1 {
+		if h.opened() != 1 {
 			t.Error("came back at once, with no idea who ended it")
 		}
 		time.Sleep(4 * time.Second)
-		if s := l.Status(); h.opens != 2 || s.Grant != g.ID() || s.Step != model.StepBytes {
-			t.Errorf("did not come back: %d openings, %+v", h.opens, s)
+		if s := l.Status(); h.opened() != 2 || s.Grant != g.ID() || s.Step != model.StepBytes {
+			t.Errorf("did not come back: %d openings, %+v", h.opened(), s)
 		}
 	})
 }

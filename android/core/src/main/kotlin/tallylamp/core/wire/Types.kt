@@ -20,6 +20,11 @@ data class ErrorBody(
     /** stable, snake_case */
     val code: String,
     val message: String,
+    /**
+     * Key comes with "locked": what a grown-up's PIN is to be typed for (Unlock.Key). With that the same request
+     * is let through.
+     */
+    val key: String = "",
 )
 
 const val APILevel: Int = 1
@@ -33,11 +38,13 @@ data class Boot(
     val name: String,
     /** changes when the web app should reload */
     val build: String,
-    /** "setup", "signed-out", "pick-profile", "ready" */
+    /** "setup", "signed-out", "pick-profile", "closed" (Locks.Start: only a grown-up's PIN goes on from here), "ready" */
     val state: String,
     val profile: Profile? = null,
     val profiles: List<Profile> = emptyList(),
     val screen: Screen? = null,
+    /** where this screen asks for a grown-up's PIN, and what one has opened */
+    val locks: Locks? = null,
     val prefs: Prefs? = null,
     val features: Features,
     val catalog: Catalog,
@@ -206,6 +213,23 @@ data class Prefs(
      * watching?": 1 to 8 hours, 0 never. A screen may choose its own (PlayRequest.Still).
      */
     val stillHours: Int,
+    /**
+     * StillMinutes is 15 or 30 for somebody who wants to be asked sooner than in an hour, and then
+     * counts before StillHours; 0 goes by the hours. Changing the hours alone sets it back to 0.
+     */
+    val stillMinutes: Int = 0,
+    /**
+     * GroupsBy is the order of the groups in the guide for this person: "" as the house has it, else as
+     * GroupRules.By. With "hand" Groups are the ids of scopes, in order; what is not named follows.
+     */
+    val groupsBy: String = "",
+    val groups: List<String> = emptyList(),
+    /** FavsFirst puts favorites in front in every list of the guide but those with an order of their own. */
+    val favsFirst: Boolean = false,
+    /** WatchedFrom is from when on watching counts for the sort "watched", unix seconds: "start over". */
+    val watchedFrom: Long = 0L,
+    /** HistoryPlayable leaves what can no longer be played out of their history. */
+    val historyPlayable: Boolean = false,
 )
 
 /** ProfileRequest is the body of POST and PUT /api/profiles. */
@@ -234,6 +258,8 @@ data class Screen(
     val trust: String = "",
     /** it always comes first: it gets the line without a question (docs/LINE.md) */
     val first: Boolean = false,
+    /** nothing watched on it is written down; told only to the screen itself */
+    val private: Boolean = false,
     val lastSeen: Long = 0L,
     val online: Boolean = false,
     val playing: Card? = null,
@@ -377,6 +403,12 @@ data class ScreenEdit(
     val first: Boolean? = null,
 )
 
+// What a lock means on this screen: Card.Lock, GuideChannel.Lock, Scope.Lock.
+/** it needs a grown-up's PIN here (POST /api/unlock), and nothing is said about what is on */
+const val LockShut: String = "shut"
+/** the house locked it, and it is open here now */
+const val LockOpen: String = "open"
+
 /** Card is a tile. Pressing it opens Key; pressing its play button plays Play. */
 @Serializable
 data class Card(
@@ -421,6 +453,8 @@ data class Card(
     val taste: String = "",
     /** on a shelf of picks: "Like The Godfather" */
     val why: String = "",
+    /** channels and recordings: LockShut or LockOpen */
+    val lock: String = "",
 )
 
 /** OnAir is what a channel shows now and next. */
@@ -494,15 +528,338 @@ data class Row(
 /** Scope is a way to slice channels: a list, a kind, a country, a provider group. */
 @Serializable
 data class Scope(
-    /** "fav", "mine", "local", "news", "list:4", "group:USA | NEWS" */
+    /** "fav", "recent", "mine", "local", "news", "list:4", "house:2", "group:USA | NEWS" */
     val id: String,
     val name: String,
-    /** "personal", "lineup", "genre", "country", "group" */
+    /** "personal", "lineup", "house" (a group the house made for everybody), "genre", "country", "group" */
     val kind: String,
     val count: Int,
     val hue: Hue = "",
     /** a person's own lists, from /api/lists and /api/library: the channels in order */
     val keys: List<String> = emptyList(),
+    /** a provider's group that is mostly for adults: to be hidden until somebody asks for it */
+    val adult: Boolean = false,
+    /** as on Card: the whole group is locked */
+    val lock: String = "",
+    /** how this person sorts it, when they said so (ScopeChoice) */
+    val sort: String = "",
+    /** its name in the lists, when it goes by another here */
+    val was: String = "",
+)
+
+/**
+ * ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
+ * stays as it is.
+ */
+@Serializable
+data class ScopeChoice(
+    /**
+     * Sort is a sort of GET /api/guide, "hand" for the order of Keys, or "" for the list's own. The guide
+     * goes by it on every screen when it is asked without one.
+     */
+    val sort: String? = null,
+    /**
+     * Keys are the channels in the order made by hand; what is not named follows. It is kept while they
+     * sort by something else. Not for favorites and lists, which are one order: PUT /api/favorites and /api/lists.
+     */
+    val keys: List<String> = emptyList(),
+    /** take it out of the rail */
+    val hidden: Boolean? = null,
+)
+
+/**
+ * ChannelEdit is what the house decided about a channel. It lies over what the lists say; what is
+ * left out is as they have it.
+ */
+@Serializable
+data class ChannelEdit(
+    val name: String = "",
+    val number: Int = 0,
+    /** "none", the key of the channel whose logo it has, or "own": a picture the server keeps */
+    val logo: String = "",
+    /** minutes its listings are moved by, beside ChannelGuide.Shift */
+    val shift: Int = 0,
+    val locked: Boolean = false,
+)
+
+/** ChannelWas is a channel as the lists have it, beside what the house made of it. */
+@Serializable
+data class ChannelWas(
+    val name: String,
+    val number: Int = 0,
+    /** image id */
+    val logo: String = "",
+    val plate: String = "",
+)
+
+/**
+ * ChannelChange is PUT /api/channels/{key} (adults): any part of it. What is left out stays; an empty
+ * name or logo and a 0 are the lists' own again.
+ */
+@Serializable
+data class ChannelChange(
+    val name: String? = null,
+    val number: Int? = null,
+    /**
+     * Logo is "none", a channel's key for the logo that channel has in the lists, or the address of a picture,
+     * which the server fetches once and keeps.
+     */
+    val logo: String? = null,
+    /** minutes, a day at most either way */
+    val shift: Int? = null,
+    val locked: Boolean? = null,
+    /** as PUT /api/channels/{key}/guide; with auto it is found by itself again */
+    val guide: GuideChoice? = null,
+    /** for whoever asks, not for the house */
+    val hidden: Boolean? = null,
+)
+
+/**
+ * ChannelsChange is POST /api/channels/edit (adults): the same for many channels at once, by their keys
+ * or by a list of the guide.
+ */
+@Serializable
+data class ChannelsChange(
+    val keys: List<String> = emptyList(),
+    val where: ChannelFilter? = null,
+    /** without a name; a number is that of the first, and the others count on */
+    val set: ChannelChange,
+    /** copy them to these: groups of the house ("house:2") and own lists ("list:4", "fav") */
+    val into: List<String> = emptyList(),
+    /** and take them out of these */
+    val outOf: List<String> = emptyList(),
+    /** first of all, back to how the lists have them */
+    val reset: Boolean = false,
+    /** only say how many that would be */
+    val `try`: Boolean = false,
+)
+
+/** ChannelFilter is a list of the guide as GET /api/guide has it. */
+@Serializable
+data class ChannelFilter(
+    val scope: String,
+    val q: String = "",
+    val all: Boolean = false,
+    val bare: Boolean = false,
+    val fav: Boolean = false,
+)
+
+/** ChannelsChanged answers both. */
+@Serializable
+data class ChannelsChanged(
+    val count: Int,
+    /** Say is what else happened, in a sentence, such as to the channel that had the number. */
+    val say: String = "",
+    /** channels nobody named that have another number now */
+    val moved: List<Renumbered> = emptyList(),
+)
+
+@Serializable
+data class Renumbered(
+    val key: String,
+    val name: String,
+    val from: Int,
+    /** 0: it is in no list just now */
+    val to: Int = 0,
+)
+
+/** ChannelEdits is GET /api/channels/edits (adults): every channel the house changed. */
+@Serializable
+data class ChannelEdits(
+    @EncodeDefault val channels: List<EditedChannel> = emptyList(),
+)
+
+@Serializable
+data class EditedChannel(
+    val card: Card,
+    val edit: ChannelEdit,
+    val was: ChannelWas,
+    /** in no list just now; it finds its changes when it is back */
+    val gone: Boolean = false,
+)
+
+/**
+ * Groups is GET /api/groups (adults): every list of channels that is not one person's, also the ones whoever
+ * asks has hidden.
+ */
+@Serializable
+data class Groups(
+    @EncodeDefault val groups: List<Group> = emptyList(),
+    val rules: GroupRules,
+)
+
+@Serializable
+data class Group(
+    /** of the scope */
+    val id: String,
+    val name: String,
+    /** its own name, when it goes by another */
+    val was: String = "",
+    /** somebody gave it that name; otherwise GroupRules did */
+    val named: Boolean = false,
+    val kind: String,
+    val count: Int,
+    val adult: Boolean = false,
+    val locked: Boolean = false,
+    /** for whoever asks */
+    val hidden: Boolean = false,
+    /**
+     * Gone: the provider lists no such group any more, and none that has its channels. What the house changed about it is still kept, and
+     * its lock holds for the Count channels of it that are elsewhere now, and for what was recorded of the others. DELETE takes it off.
+     */
+    val gone: Boolean = false,
+    /** of a group of the house: its channels in order, those that are away too */
+    val keys: List<String> = emptyList(),
+)
+
+/** GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview. */
+@Serializable
+data class GroupRules(
+    /** the order of the rail: "ours", "name", "provider" (their list's), "hand" */
+    val by: String? = null,
+    /** with "hand": ids of scopes in order; what is not named follows */
+    val keys: List<String> = emptyList(),
+    /** "USA | SPORTS HD" reads "Sports HD" */
+    val clean: Boolean? = null,
+    /** what else goes from the front of the provider's names */
+    val strip: List<String> = emptyList(),
+)
+
+/** GroupName is one line of the answer to POST /api/groups/preview: every group of the provider's. */
+@Serializable
+data class GroupName(
+    val id: String,
+    val was: String,
+    val name: String,
+)
+
+/**
+ * GroupChange is POST /api/groups, which makes a group for everybody, and PUT /api/groups/{id} (adults) for that
+ * or for one of the lists that are there by themselves. What is left out stays.
+ */
+@Serializable
+data class GroupChange(
+    /** "" is its own again, not for a group of the house */
+    val name: String? = null,
+    val locked: Boolean? = null,
+    /** a group of the house: its channels from now on, in order */
+    val keys: List<String> = emptyList(),
+    val add: List<String> = emptyList(),
+    val remove: List<String> = emptyList(),
+)
+
+/** HideRequest is PUT /api/hidden: many at once. */
+@Serializable
+data class HideRequest(
+    @EncodeDefault val keys: List<String> = emptyList(),
+    val hidden: Boolean,
+)
+
+/**
+ * Locks is how this screen asks for a grown-up's PIN: in Boot, and the answer to /api/unlock. A shared or a
+ * kid's screen, and a kid anywhere, needs one for what the house locked; a grown-up's own screen does not.
+ */
+@Serializable
+data class Locks(
+    /**
+     * Minutes is how long a PIN opens what is locked: 10, 30, 60 or 120, 0 for that channel alone and only now ("always
+     * ask"), -1 until the app starts again.
+     */
+    val minutes: Int,
+    /** the app asks before it opens */
+    val start: Boolean,
+    /** what grown-ups change about the house asks first */
+    val settings: Boolean,
+    /** what is locked needs a PIN here */
+    val asks: Boolean,
+    /** and one has opened it */
+    val open: Boolean = false,
+    /** until then; left out while it is open until the app starts again */
+    val until: Long = 0L,
+    /** the settings are open */
+    val door: Boolean = false,
+    /** a grown-up of the house has a PIN; without one nothing can be locked */
+    val pin: Boolean,
+    /** the house has locked something */
+    val any: Boolean = false,
+    /** the app itself waits for one: Boot.State "closed" */
+    val closed: Boolean = false,
+)
+
+/** LockRules is PUT /api/screens/{id}/locks (adults). */
+@Serializable
+data class LockRules(
+    /**
+     * Minutes is how long a PIN opens what is locked: 10, 30, 60 or 120, 0 for that channel alone and only now ("always
+     * ask"), -1 until the app starts again.
+     */
+    val minutes: Int,
+    /** the app asks before it opens */
+    val start: Boolean,
+    /** what grown-ups change about the house asks first */
+    val settings: Boolean,
+)
+
+/** Unlock is POST /api/unlock. The PIN is that of any grown-up of the house. */
+@Serializable
+data class Unlock(
+    val pin: String,
+    /** "channels" (when left out), "settings" or "app" */
+    val what: String = "",
+    /** the channel, game or recording somebody pressed, as the refusal has it (ErrorBody.Key); needed where Minutes is 0 */
+    val key: String = "",
+)
+
+/**
+ * BringRequest is POST /api/bring/match (adults): what another app had, as text. One name or provider's number of a
+ * channel a line, an M3U playlist, or JSON with names, numbers or lists of them.
+ */
+@Serializable
+data class BringRequest(
+    val text: String,
+)
+
+/** BringMatch is what it is here. Nothing is saved yet, and nothing is guessed without saying so. */
+@Serializable
+data class BringMatch(
+    /** "names", "m3u", "json" */
+    val format: String,
+    /** in the order they were there */
+    @EncodeDefault val lists: List<BroughtSet> = emptyList(),
+    /** names of groups that were hidden there */
+    @EncodeDefault val groups: List<BroughtRow> = emptyList(),
+)
+
+/** BroughtSet is one list of channels: favorites, a group, or what was hidden. */
+@Serializable
+data class BroughtSet(
+    val name: String = "",
+    /** what it seems to have been: "favorites", "hidden", "list" */
+    val `for`: String,
+    @EncodeDefault val rows: List<BroughtRow> = emptyList(),
+)
+
+@Serializable
+data class BroughtRow(
+    /** as it was there */
+    val said: String,
+    /** "sure", "unsure" (somebody has to choose), "none" */
+    val how: String,
+    /** when it is sure */
+    val key: String = "",
+    /** the channel, or what it may be, likeliest first; for a group only key and title */
+    val cards: List<Card> = emptyList(),
+)
+
+/** Brought is PUT /api/bring (adults): what to add to what somebody has. Nothing of theirs is taken away. */
+@Serializable
+data class Brought(
+    /** for whom; whoever asks when left out */
+    val profile: String = "",
+    val favorites: List<String> = emptyList(),
+    /** channels and "group:<name>" */
+    val hidden: List<String> = emptyList(),
+    val lists: List<ListRequest> = emptyList(),
 )
 
 /**
@@ -532,7 +889,7 @@ data class Hidden(
 /** HiddenGroup is one of the provider's groups that somebody hid. */
 @Serializable
 data class HiddenGroup(
-    /** "group:USA | NEWS" */
+    /** "group:USA | NEWS"; "scope:news" for a list that is there by itself; "films:crime" and "shows:crime" for a genre */
     val key: String,
     val name: String,
     /** channels the lists have in it now */
@@ -593,6 +950,9 @@ data class GuideChannel(
     val variants: Int = 0,
     /** measured only: "1080p60" */
     val spec: String = "",
+    /** as on Card; a shut channel's row is empty */
+    val lock: String = "",
+    val adult: Boolean = false,
 )
 
 /** ProgramDetail is GET /api/channels/{key}/program?start=. */
@@ -615,6 +975,12 @@ data class ProgramDetail(
     val also: List<Card> = emptyList(),
     /** the same show or film in the library */
     val title: Card? = null,
+    /**
+     * Saved: it is on this person's list. Savable: it can be put there, because it is still to come or
+     * can still be played (PUT /api/watchlist/{channel}@{start}).
+     */
+    val saved: Boolean = false,
+    val savable: Boolean = false,
 )
 
 /** Action is something a button can do, decided by the server. */
@@ -641,6 +1007,12 @@ data class ChannelDetail(
     val reel: List<Stretch> = emptyList(),
     /** where its listings come from, when not only from the provider */
     val guide: ChannelGuide? = null,
+    /** what the house changed, for grown-ups */
+    val edit: ChannelEdit? = null,
+    /** and how the lists have it */
+    val was: ChannelWas? = null,
+    /** the locked groups it is in */
+    val lockedBy: List<String> = emptyList(),
 )
 
 /** ChannelGuide is the extra guide a channel follows. */
@@ -684,6 +1056,8 @@ data class GuideOption(
 data class GuideChoice(
     val guide: String,
     val id: String,
+    /** in a ChannelChange: find it by itself again */
+    val auto: Boolean = false,
 )
 
 /** Events is GET /api/events?when=now|today|week|undated&sport=&q=. */
@@ -931,11 +1305,39 @@ data class Results(
 
 @Serializable
 data class ResultGroup(
-    /** "channels", "on-now", "upcoming", "past", "events", "films", "shows", "people" */
+    /**
+     * "past" are programs that have been on and can still be played, from the archive or a recording.
+     * "channels", "on-now", "past", "upcoming", "events", "films", "shows", "people"
+     */
     val id: String,
     val title: String,
     @EncodeDefault val cards: List<Card> = emptyList(),
     val total: Int,
+)
+
+/**
+ * ScreenLogRequest is POST /api/screens/{id}/logs: the app on a screen leaves its log with the house,
+ * its own only. Text is 256 KB at most (the end of it is kept), About a line. Addresses, logins and
+ * tokens are taken out before it is stored, and it goes nowhere from the server.
+ */
+@Serializable
+data class ScreenLogRequest(
+    val about: String = "",
+    val text: String,
+)
+
+/** ScreenLog is one in GET /api/logs (a grown-up). GET /api/logs/{id} is its text. */
+@Serializable
+data class ScreenLog(
+    val id: Long,
+    /** its id */
+    val screen: String,
+    /** what it was called */
+    val name: String,
+    val at: Long,
+    val about: String = "",
+    /** bytes */
+    val size: Int,
 )
 
 /**
@@ -955,7 +1357,10 @@ data class SeenRequest(
 @Serializable
 data class Library(
     @EncodeDefault val `continue`: List<Card> = emptyList(),
+    /** films and shows */
     @EncodeDefault val watchlist: List<Card> = emptyList(),
+    /** Programs are the programs on their list, the last saved first. */
+    @EncodeDefault val programs: List<SavedProgram> = emptyList(),
     /** channels, in the person's order */
     @EncodeDefault val favorites: List<Card> = emptyList(),
     /** shows in progress */
@@ -967,6 +1372,39 @@ data class Library(
     @EncodeDefault val inHouse: List<Card> = emptyList(),
 )
 
+/** SavedProgram is a program on somebody's list: PUT and DELETE /api/watchlist/{channel}@{start}. */
+@Serializable
+data class SavedProgram(
+    /** channel@start, for DELETE */
+    val key: String,
+    val channel: String,
+    val start: Long,
+    val stop: Long,
+    /**
+     * Card is of kind "program", or "recording" when a recording is what plays it. Card.play is what plays now: the channel when it is on, a recording, or
+     * the archive from its start; left out while there is nothing to play.
+     */
+    val card: Card,
+    /**
+     * State is "coming", "on", "recorded", "archive" or "gone" (nothing in the house or the archive can
+     * play it). An app treats a word it does not know as "gone".
+     */
+    val state: String,
+    /** "archive": the provider has it until then */
+    val until: Long = 0L,
+    /** "gone": when it leaves the list by itself */
+    val goes: String = "",
+)
+
+/**
+ * WatchlistEmptied answers DELETE /api/watchlist?kind= and POST /api/watchlist/restore?kind=: how
+ * many left the list, or came back. kind is "films", "shows", "programs" or "all".
+ */
+@Serializable
+data class WatchlistEmptied(
+    val count: Int,
+)
+
 @Serializable
 data class Team(
     val key: String,
@@ -974,7 +1412,10 @@ data class Team(
     val next: Card? = null,
 )
 
-/** History is GET /api/history?before=. */
+/**
+ * History is GET /api/history?before=&playable=. playable=1 leaves out what can no longer be played,
+ * playable=0 does not; left out it goes by Prefs.historyPlayable. A page stays full either way.
+ */
 @Serializable
 data class History(
     @EncodeDefault val items: List<HistoryItem> = emptyList(),
@@ -989,6 +1430,12 @@ data class HistoryItem(
     val secs: Double,
     val card: Card,
     val where: String = "",
+    /**
+     * Then is the program that was on when a channel was watched, and Replay what plays it again: the
+     * archive from its start, or a recording. Both are left out when that is not to be had.
+     */
+    val then: String = "",
+    val replay: Target? = null,
 )
 
 /** Recording is one kept or scheduled recording. */
@@ -1020,8 +1467,13 @@ data class Recording(
     val about: String = "",
     /** stays, however long its series keeps episodes */
     val keep: Boolean = false,
-    /** when its series lets go of it: "Goes on January 9" */
+    /** when it goes by itself: "Deleted on January 9" */
     val goes: String = "",
+    /**
+     * GoAfter is the choice of a single recording: how many days it stays, 0 as the house has it
+     * (House.recordDays), -1 until somebody deletes it.
+     */
+    val goAfter: Int = 0,
     /** what happens when the line is in use at that hour */
     val plan: String = "",
     /**
@@ -1040,6 +1492,16 @@ data class Recording(
 @Serializable
 data class KeepRequest(
     val keep: Boolean,
+)
+
+/**
+ * GoesRequest is PUT /api/recordings/{id}/goes (adults): after how many days a single recording goes by
+ * itself; 0 as the house has it, -1 never. The days count from the end of it, or from this choice when
+ * that is later.
+ */
+@Serializable
+data class GoesRequest(
+    val days: Int,
 )
 
 /**
@@ -1323,6 +1785,29 @@ data class PlayRequest(
      * is sent with every play. Absent: the person's (Prefs.StillHours).
      */
     val still: Int? = null,
+    /** StillMinutes is the same in minutes, 15 or 30, and counts before Still. */
+    val stillMinutes: Int? = null,
+    /**
+     * Beside says that this picture stands next to another one of the same screen: the id of one of
+     * its sessions. Neither ends the other; Replace still ends the one it names. At most four, and at
+     * most one of them may cause anything to come in: what would need the line besides is refused
+     * (422 "needs_line", "pictures_full", "cannot_convert_both"), never with a sheet, and takes nothing
+     * from anybody (docs/LINE.md, "A second picture"). A picture that is one of several sends it with
+     * every play.
+     */
+    val beside: String = "",
+    /**
+     * Private: nothing of it is written down, and others do not read what it is (docs/LINE.md,
+     * "Watching privately"). A kid can't. A screen may also be private until that is turned off
+     * (PUT /api/private).
+     */
+    val private: Boolean = false,
+    /**
+     * External asks for an address that another app on the same box opens, such as VLC: complete,
+     * good without a cookie, and alive only while it is fetched from (docs/API.md, "Another app plays it").
+     * Such a session sends no beats.
+     */
+    val external: Boolean = false,
 )
 
 /** Session is 200 from POST /api/play. */
@@ -1389,6 +1874,10 @@ data class Session(
     val line: String = "",
     val here: String = "",
     val chapters: List<Chapter> = emptyList(),
+    /** nothing of it is written down */
+    val private: Boolean = false,
+    /** url is for another app; no beats */
+    val external: Boolean = false,
 )
 
 /**
@@ -1425,6 +1914,11 @@ data class TextTrack(
     val page: Int = 0,
     /** WebVTT when not carried in the playlist */
     val url: String = "",
+    /**
+     * House is set for subtitles the house keeps beside the title (GET /api/titles/{key}/subtitles):
+     * its number there. Their ids start at a million.
+     */
+    val house: Long = 0L,
 )
 
 /** LiveInfo anchors the player's clock to the wall clock. */
@@ -1451,6 +1945,31 @@ data class LiveInfo(
      * and a channel changes under way, as from a program in 5.1 to commercials in stereo.
      */
     val comes: Comes? = null,
+    /**
+     * Before and After are what comes next to a stretch of the past (and before what the reel of a
+     * live channel holds): what to ask for to go on, across programs, up to where live is.
+     */
+    val before: Onward? = null,
+    val after: Onward? = null,
+    /**
+     * Room is said once to a screen, in one answer, when the disk is so full that live TV can't be wound
+     * back as far as usual. In words.
+     */
+    val room: String = "",
+)
+
+/**
+ * Onward is where a picture goes on when it reaches an end of what it has: POST /api/play with
+ * Target, with "beside" set to the session that is on to have it ready before that one is over, then
+ * DELETE that one.
+ */
+@Serializable
+data class Onward(
+    val target: Target,
+    /** the moment to go on at, unix seconds */
+    val at: Long,
+    /** what comes next is the channel as it is now */
+    val live: Boolean = false,
 )
 
 /** Comes is what a channel sends and what this screen gets of it. */
@@ -1760,7 +2279,9 @@ data class Stopped(
 data class Changed(
     /**
      * "favorites", "progress", "watchlist", "seen", "follows", "reminders", "hidden",
-     * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "config":
+     * "recordings", "prefs", "lists", "history", "profiles", "screens", "guides"; "channels": the
+     * house changed something about its channels or groups, so names, numbers, logos, locks and
+     * lists are to be read again; "locks": what needs a PIN on this screen; "config":
      * somebody else wrote this screen's settings; "all" after events were missed: refetch
      * whatever is on screen.
      */
@@ -1861,6 +2382,8 @@ data class House(
     @EncodeDefault val countries: List<String> = emptyList(),
     /** "Portland OR" */
     val market: String,
+    /** whose numbers channels have: "" our own, "provider" theirs, where two may have the same */
+    val numbers: String,
     val markets: List<Facet> = emptyList(),
     val zone: String,
     val reelHours: Int,
@@ -1900,6 +2423,17 @@ data class House(
      * out when it has not said (behind Dispatcharr only the provider's own login does). Read only.
      */
     val expires: Long = 0L,
+    /**
+     * Connections is how many connections the subscription allows, by the provider's own login, as
+     * Expires is; left out when it has not said. Read only.
+     */
+    val connections: Int = 0,
+    /**
+     * RecordDays is after how many days a single recording goes by itself; 0 never. RecordSince is
+     * since when that is so (read only): no recording goes before that many days from then.
+     */
+    val recordDays: Int,
+    val recordSince: Long = 0L,
     /**
      * Ear is why the house cannot listen to films whose files name no language, in a sentence;
      * empty when it can. Never saved.
@@ -1992,6 +2526,11 @@ data class Disk(
     val filmBytes: Long,
     val keepBytes: Long,
     val freeBytes: Long,
+    /**
+     * Short says in words that the disk is so full that the reel is shorter than it is set to be;
+     * empty when it is not.
+     */
+    val short: String = "",
 )
 
 /** PushState is GET /api/push. Key is empty where notifications are not for this screen. */
@@ -2095,4 +2634,214 @@ data class Do(
 data class Health(
     val ok: Boolean,
     val version: String,
+)
+
+/**
+ * Beside is GET /api/play/{id}/beside: what can stand next to what plays on this screen now, in
+ * rows for a picker. Play one with PlayRequest.Beside and the card's Play (or its key). Nothing in
+ * it would be refused as things are.
+ */
+@Serializable
+data class Beside(
+    @EncodeDefault val rows: List<Row> = emptyList(),
+    /** why nothing more can stand beside, in words */
+    val full: String = "",
+)
+
+/** PrivateRequest is PUT /api/private: watching privately on this screen, until it is turned off. */
+@Serializable
+data class PrivateRequest(
+    val on: Boolean,
+)
+
+/** Subtitle is one the house keeps beside a film or an episode. */
+@Serializable
+data class Subtitle(
+    val id: Long,
+    /** two letters */
+    val lang: String = "",
+    val name: String,
+    val lines: Int,
+    /** milliseconds it is shown later; negative: sooner */
+    val shift: Int = 0,
+    /** for people who don't hear it */
+    val hearing: Boolean = false,
+    /** translated by a machine */
+    val machine: Boolean = false,
+    /** fetched from OpenSubtitles */
+    val online: Boolean = false,
+)
+
+/** Subtitles is GET /api/titles/{key}/subtitles. */
+@Serializable
+data class Subtitles(
+    @EncodeDefault val items: List<Subtitle> = emptyList(),
+    /** Change says that this viewer may add, change and remove them. */
+    val change: Boolean = false,
+    /** Find says that they can be searched for online (…/subtitles/find). */
+    val find: Boolean = false,
+    /** Languages are the person's, the first one first. */
+    @EncodeDefault val languages: List<String> = emptyList(),
+)
+
+/** SubtitleUpload is POST /api/titles/{key}/subtitles: a .srt, .vtt, .ass or .ssa file of up to 5 MB. */
+@Serializable
+data class SubtitleUpload(
+    /** the file's name */
+    val name: String,
+    /**
+     * Lang is what it is in. Empty: the file's name says ("Film.de.srt"), else the person's first
+     * language; "none": nobody says.
+     */
+    val lang: String,
+    /** the file, base64 */
+    val data: String,
+)
+
+/** SubtitleEdit is PUT /api/subtitles/{id}; a field left out stays as it is. */
+@Serializable
+data class SubtitleEdit(
+    val name: String? = null,
+    val lang: String? = null,
+    /** milliseconds, at most an hour either way */
+    val shift: Int? = null,
+)
+
+/** SubtitleOffers is GET /api/titles/{key}/subtitles/find?lang=&source=: what OpenSubtitles has. */
+@Serializable
+data class SubtitleOffers(
+    @EncodeDefault val items: List<SubtitleOffer> = emptyList(),
+    /**
+     * Left and Allowed are the downloads of today, when the service has said; Reset is when they
+     * start over, unix seconds.
+     */
+    val left: Int? = null,
+    val allowed: Int = 0,
+    val reset: Long = 0L,
+)
+
+/** SubtitleOffer is one of them. */
+@Serializable
+data class SubtitleOffer(
+    val id: String,
+    val lang: String,
+    val release: String,
+    val downloads: Int,
+    val hearing: Boolean = false,
+    val machine: Boolean = false,
+    /** translated by a model */
+    val ai: Boolean = false,
+    /** only what is said in another language */
+    val foreign: Boolean = false,
+    /** made for this very file */
+    val match: Boolean = false,
+    /** set when it differs from the file's */
+    val fps: Double = 0.0,
+    /** it is in the house already, under this number */
+    val kept: Long = 0L,
+)
+
+/** SubtitleFetch is POST /api/titles/{key}/subtitles/find: one of the offers. It costs one of the day. */
+@Serializable
+data class SubtitleFetch(
+    val id: String,
+)
+
+/**
+ * Services is GET /api/services (settings): the two services the house can use. Secrets are never
+ * sent; an empty one in a change keeps what is there.
+ */
+@Serializable
+data class Services(
+    val subtitles: SubtitleService,
+    val trakt: TraktHouse,
+)
+
+/** SubtitleService is the house's account at OpenSubtitles. */
+@Serializable
+data class SubtitleService(
+    val on: Boolean,
+    val hasKey: Boolean = false,
+    val username: String = "",
+    val hasPassword: Boolean = false,
+    /** fetch in somebody's language when a film has none */
+    val auto: Boolean = false,
+    val left: Int? = null,
+    val allowed: Int = 0,
+    val reset: Long = 0L,
+    /** Problem is what the service said when it was last asked, in a sentence. */
+    val problem: String = "",
+)
+
+/** SubtitleServiceEdit is PUT /api/services/opensubtitles. SignOut forgets the user name and password. */
+@Serializable
+data class SubtitleServiceEdit(
+    val key: String = "",
+    val username: String = "",
+    val password: String = "",
+    val signOut: Boolean = false,
+    val auto: Boolean? = null,
+)
+
+/** TraktHouse is the app the house registered at Trakt, and who uses it. */
+@Serializable
+data class TraktHouse(
+    val on: Boolean,
+    val clientId: String = "",
+    val hasSecret: Boolean = false,
+    /** the names of those who connected an account */
+    @EncodeDefault val people: List<String> = emptyList(),
+)
+
+/** TraktHouseEdit is PUT /api/services/trakt. Another client ID signs everybody out. */
+@Serializable
+data class TraktHouseEdit(
+    val clientId: String,
+    /** left out: kept */
+    val clientSecret: String? = null,
+)
+
+/** Trakt is GET /api/trakt: the account of whoever is on the screen. */
+@Serializable
+data class Trakt(
+    /** a grown-up set up the house's app */
+    val available: Boolean,
+    val connected: Boolean = false,
+    val name: String = "",
+    /** tell what plays now */
+    val playing: Boolean = false,
+    /** bring the watchlist in */
+    val watchlist: Boolean = false,
+    /** watched here and not yet told */
+    val waiting: Int = 0,
+    /** films and episodes Trakt does not know; tried daily for a week */
+    val unknown: Int = 0,
+    val synced: Long = 0L,
+    val problem: String = "",
+    /** a sign-in that waits for somebody */
+    val code: TraktCode? = null,
+)
+
+/** TraktCode is what to type where. */
+@Serializable
+data class TraktCode(
+    val code: String,
+    val url: String,
+    val expires: Long,
+)
+
+/** TraktEdit is PUT /api/trakt; a field left out stays as it is. */
+@Serializable
+data class TraktEdit(
+    val playing: Boolean? = null,
+    val watchlist: Boolean? = null,
+)
+
+/**
+ * TraktGone is DELETE /api/trakt. Revoked is false when Trakt could not be told: the app can be
+ * removed on the account there.
+ */
+@Serializable
+data class TraktGone(
+    val revoked: Boolean,
 )
