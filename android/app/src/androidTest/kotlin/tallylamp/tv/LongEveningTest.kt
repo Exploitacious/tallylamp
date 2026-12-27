@@ -217,8 +217,7 @@ class LongEveningTest {
         menu()
         Hands.focusOn("Watch from beginning")
         Hands.shot("long-11-from-yesterday")
-        press(KEYCODE_DPAD_DOWN)
-        Hands.focusOn("Save as a recording")
+        Hands.walkTo("Save as a recording")
         ok()
         Hands.sees("${p.title} ")
         Hands.eventually("the house fetches it from the archive") { runBlocking { (Evening.phone.recordings() as Good).value }.any { it.channel == c.key && it.start <= p.start && it.stop >= p.stop } }

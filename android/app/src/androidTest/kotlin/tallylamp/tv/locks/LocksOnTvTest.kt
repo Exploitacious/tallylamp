@@ -361,7 +361,9 @@ class LocksOnTvTest {
         // Deleting asks at the press, and not six seconds later.
         phone { lockAgain() }
         runBlocking { e.hub.client.lockAgain() }
-        Hands.onMain { tv.open(Page.Recordings); tv.keeping.remove(listOf(tv.keeping.all!!.first { it.id == r.id })) }
+        Hands.onMain { tv.open(Page.Recordings); e.hub.stale() } // by itself it reads again when the time of the PIN is over
+        until("locked again") { tv.keeping.all?.firstOrNull { it.id == r.id }?.card?.title == "Locked" }
+        Hands.onMain { tv.keeping.remove(listOf(tv.keeping.all!!.first { it.id == r.id })) }
         Hands.sees("This recording is locked")
         types("2468")
         Hands.sees("Deleted the recording of")

@@ -563,8 +563,8 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             "taste", "all",
         )
 
-        /** Milliseconds in which the house keeps the one channel open that a PIN was for, and some more. */
-        const val ONE_CHANNEL = 150_000L
+        /** Milliseconds in which the house keeps the one channel open that a PIN was for, and a moment more. */
+        const val ONE_CHANNEL = 122_000L
 
         /** Channels on each side of somebody, in a list of thousands. A key that is held passes twenty a second. */
         const val AROUND = 150

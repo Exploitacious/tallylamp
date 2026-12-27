@@ -67,11 +67,14 @@ class Plates(look: Look, private val texts: Texts, private val logos: Logos, den
         override fun removeEldestEntry(eldest: Map.Entry<String, String>) = size > 600
     }
 
+    /** A function of its own: written into [plate], which is drawn for every row of every frame, it makes that too long for the box to compile without a hundred small objects a frame (ScaleOnTvTest). */
+    private fun isLight(c: ChannelRow, logo: ImageBitmap?): Boolean = if (c.plate.isNotEmpty()) c.plate == "light" else logo != null && LogoGlass.of(c.logo, logo.asAndroidBitmap()) == "light"
+
     fun DrawScope.plate(c: ChannelRow, x: Float, y: Float, ask: Boolean) {
         val at = Offset(x, y)
         val all = Size(width, this@Plates.height)
         val logo = logos.get(c.logo, ask)
-        val light = c.plate.ifEmpty { logo?.let { LogoGlass.of(c.logo, it.asAndroidBitmap()) } } == "light"
+        val light = isLight(c, logo)
         val back = if (c.logo.isEmpty()) tones.bar(c.hue).lit else if (light) tones.plateLight else tones.plateDark
         drawRoundRect(back, at, all, round)
         drawRoundRect(tones.line, at, all, round, hair)

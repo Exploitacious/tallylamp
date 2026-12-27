@@ -28,8 +28,12 @@ internal class Stock(private val rule: Buffering, private val beginning: Beginni
         memory.setTargetBufferSize(now)
     }
 
-    override fun onStopped(playerId: PlayerId) = memory.reset()
-    override fun onReleased(playerId: PlayerId) = memory.reset()
+    override fun onStopped(playerId: PlayerId) = empties()
+    override fun onReleased(playerId: PlayerId) = empties()
+    private fun empties() {
+        memory.reset() // which sets it to nothing, so it has to be said again for what comes next
+        target = 0
+    }
     override fun getAllocator(playerId: PlayerId): Allocator = memory
     override fun getBackBufferDurationUs(playerId: PlayerId) = 0L
     override fun retainBackBufferFromKeyframe(playerId: PlayerId) = false
