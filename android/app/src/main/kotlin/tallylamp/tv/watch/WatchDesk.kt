@@ -147,6 +147,7 @@ class WatchDesk(private val tv: Tv) {
     private var shownKey: String? = null
     private var shownProgram = 0L
     private var promptId: String? = null
+    private var crowded = ""
     private var aheadOf = ""
 
     /** Since when something is on the screen that OK would answer. */
@@ -216,6 +217,11 @@ class WatchDesk(private val tv: Tv) {
             shownProgram = program
         }
         askFeeds(s)
+        // The disk is nearly full, so less of a channel stays than somebody has chosen. The house says it once.
+        s.place.live?.room?.takeIf { it.isNotEmpty() && it != crowded }?.let {
+            crowded = it
+            tv.notices.say(it)
+        }
         // Once the picture is there the line is free for what the next presses will want to know.
         if (s.phase == Phase.PLAYING && s.passing == null && program != 0L && "${card?.key}@$program" != aheadOf) {
             aheadOf = "${card?.key}@$program"

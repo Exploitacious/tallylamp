@@ -32,6 +32,7 @@ import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.lampOf
+import tallylamp.tv.kit.ChoiceList
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Lamp
 import tallylamp.tv.kit.ListRow
@@ -54,7 +55,7 @@ internal fun house(desk: Desk): List<Line> {
     val now = System.currentTimeMillis() / 1000
     val boot by hub.boot.collectAsState()
     val line by hub.line.collectAsState()
-    val (house, _) = rememberHouse()
+    val (house, keep) = rememberHouse()
     var screens by remember { mutableStateOf<List<Screen>>(emptyList()) }
     val guides by produceState<Guides?>(null) { value = (hub.client.guides() as? Good)?.value }
     LaunchedEffect(hub) {
@@ -102,6 +103,19 @@ internal fun house(desk: Desk): List<Line> {
         house?.disk?.let { d ->
             add(Line.Head("Room on the disk"))
             add(Line.Does("house/disk", "${Say.size(d.freeBytes)} free", sub = "Live TV ${Say.size(d.reelBytes)}, movies ${Say.size(d.filmBytes)}, recordings ${Say.size(d.keepBytes)}", about = "Live TV and movies make room by themselves when it gets tight. Recordings stay until somebody deletes them, or their rule does.", phone = "settings/storage", before = { Room(d) }) { tv.sheets.show("phone") { OnPhone("Storage and recording", "settings/storage") } })
+            // What somebody can go back to, or stand still for: the other app had it as a buffer that is turned on. Here it always runs, and this is its length.
+            add(
+                Line.Does("house/reel", "Live TV goes back", Say.many(house.reelHours, "hour"), d.short, "How much of a channel stays in the house while somebody watches it, for going back and for a long pause. It is shorter when the disk gets full.") {
+                    tv.sheets.show("reel") {
+                        SideSheet("Live TV goes back", "For the whole house") {
+                            ChoiceList((listOf(1, 2, 3, 4, 6, 8, 12, 24, 48) + house.reelHours).distinct().sorted(), house.reelHours, { Say.many(it, "hour") }) { n ->
+                                tv.sheets.close("reel")
+                                if (n != house.reelHours) keep(house.copy(reelHours = n))
+                            }
+                        }
+                    }
+                },
+            )
         }
         add(Line.Head("Screens"))
         for (it in screens) add(

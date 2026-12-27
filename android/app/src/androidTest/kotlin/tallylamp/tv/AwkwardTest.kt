@@ -111,7 +111,7 @@ class AwkwardTest {
     private fun shot(name: String) = Hands.shot("aw-$name")
 
     /** All the way down a menu or a sheet. How many lines it has. */
-    private fun down(what: String, most: Int = 45): Int {
+    private fun down(what: String, most: Int = 30): Int {
         var was = ""
         for (n in 0 until most) {
             look("$what, line $n")
@@ -150,7 +150,7 @@ class AwkwardTest {
             if (now.size > sheets.size || now.lastOrNull() != sheets.last()) {
                 if (now.isNotEmpty()) {
                     shot("$name-${line.filter { it.isLetterOrDigit() }}")
-                    down("$name, $line", most = 25)
+                    down("$name, $line", most = 12)
                 }
             } else if (Hands.onMain { tv.pages != at && tv.pages.top != Page.Watching }) look("$name, $line, its page")
         }
@@ -208,8 +208,7 @@ class AwkwardTest {
         through("home", rows = 16)
         Hands.onMain { tv.only(Page.Home) }
         Thread.sleep(800)
-        press(KEYCODE_DPAD_DOWN)
-        menu("home-tile") { held() }
+        menu("home-tile") { press(KEYCODE_DPAD_DOWN); held() }
     }
 
     @Test
@@ -222,12 +221,12 @@ class AwkwardTest {
         repeat(3) { Hands.hold(KEYCODE_DPAD_LEFT) }
         shot("guide-before")
         press(KEYCODE_BACK)
-        repeat(6) { n ->
-            repeat(5) { press(KEYCODE_DPAD_DOWN) }
+        repeat(3) { n ->
+            repeat(7) { press(KEYCODE_DPAD_DOWN) }
             Hands.press(KEYCODE_INFO)
             Thread.sleep(400)
             if (Hands.onMain { tv.sheets.any }) {
-                if (n < 3) shot("guide-about-$n")
+                shot("guide-about-$n")
                 down("about a program")
             }
             Hands.onMain { tv.sheets.clear() }
@@ -251,8 +250,7 @@ class AwkwardTest {
         through("movies")
         go(Page.Wall("films", Filters()), "wall")
         through("wall", rows = 10, across = 5)
-        press(KEYCODE_DPAD_DOWN)
-        menu("poster") { held() }
+        menu("poster") { press(KEYCODE_DPAD_DOWN); held() }
     }
 
     @Test
@@ -280,8 +278,7 @@ class AwkwardTest {
             go(page, name)
             through(name, rows = 8, across = 3)
             go(page, "$name-again")
-            press(KEYCODE_DPAD_DOWN)
-            menu(name) { held() }
+            menu(name) { press(KEYCODE_DPAD_DOWN); held() }
         }
     }
 

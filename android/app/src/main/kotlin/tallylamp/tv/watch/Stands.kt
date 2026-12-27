@@ -138,9 +138,10 @@ internal fun BoxScope.Mark(s: TunerState) {
 
 /** A channel that is only heard: its name and what is on, on the glass, because there is no picture to look at. */
 @Composable
-internal fun OnlySound(s: TunerState, card: Card) = Box(Modifier.fillMaxSize().background(look.tones.glass0), Alignment.Center) {
-    Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
+internal fun OnlySound(s: TunerState, card: Card, /** Nothing lies over it that says the same. */ alone: Boolean) = Box(Modifier.fillMaxSize().background(look.tones.glass0), Alignment.Center) {
+    Column(Modifier.widthIn(max = 620.dp).padding(bottom = if (alone) 0.dp else 120.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
         Plate(card.title, card.logo, card.plate, card.hue, 240.dp)
+        if (!alone) return@Column
         Words(card.title, style = look.type.title)
         val said = saidOf(s, card)
         if (said.title.isNotEmpty()) Words(said.title, color = look.tones.ink2)

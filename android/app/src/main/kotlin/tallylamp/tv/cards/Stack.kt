@@ -102,6 +102,9 @@ object StackSpace {
     val head = 96.dp
     val gap = 16.dp
     val picture = 160.dp
+
+    /** The height of the screen under the head, without the lowest row there is. */
+    val below = 300.dp
 }
 
 /**
@@ -156,7 +159,9 @@ fun Stack(page: Page, all: List<StackRow>, stage: (@Composable () -> Unit)? = nu
             LazyColumn(
                 Modifier.fillMaxSize().padding(start = space.rail + space.gutterX - space.s32)
                     .drawWithContent { clipRect(top = (top - 10.dp).toPx() * shown.value, left = -size.width, right = size.width * 2) { this@drawWithContent.drawContent() } },
-                state, PaddingValues(top = if (stage == null) top else 0.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s24),
+                state,
+                // Room for the last row to stand where the others do: without it half a line of the row before is left between it and the head.
+                PaddingValues(top = if (stage == null) top else 0.dp, bottom = StackSpace.below), verticalArrangement = Arrangement.spacedBy(space.s24),
             ) {
                 if (stage != null) item(STAGE) {
                     Box(Modifier.onFocusChanged { if (it.hasFocus) at = STAGE }) { CompositionLocalProvider(LocalBringIntoViewSpec provides rowsScroll, LocalOnStage provides onStage) { stage() } }

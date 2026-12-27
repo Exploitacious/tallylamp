@@ -110,10 +110,12 @@ class SeenTest {
         assertEquals(0, tv.player.state.value.repairs)
         assertTrue("it goes on", state.place.at > at + 10)
         Hands.onMain { tv.open(Page.Guide) }
-        Thread.sleep(1500)
+        Hands.until("the guide") { GuideDesk.now?.on == On.GRID }
+        Thread.sleep(2500)
         Hands.shot("sn-03-radio-guide")
     }
 
+    /** The house keeps the first picture of a channel that has two, so there is nothing to choose, and no line that offers it. */
     @Test
     fun b_twoPicturesInOneStream() {
         awkward("twin")
@@ -123,7 +125,7 @@ class SeenTest {
         Log.i("Awkward", "twin: $two")
         over(WatchSheet.PICTURE, "sn-05-two-pictures")
         shut()
-        assertEquals(2, two.size)
+        assertEquals(1, two.size)
     }
 
     @Test
