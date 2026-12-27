@@ -15,6 +15,7 @@ import tallylamp.core.tune.Media
 import tallylamp.core.tune.PlayerPlace
 import tallylamp.core.tune.PlayerReport
 import tallylamp.core.tune.TunePlayer
+import tallylamp.core.tune.TunerState
 import tallylamp.core.wire.Prefs
 import tallylamp.core.wire.Session
 import tallylamp.player.Beside
@@ -135,6 +136,18 @@ class BoxPlayer(
         loud = to
         adjust()
     }
+
+    /** Whether somebody is on the way to something else than what is on the glass. */
+    fun sees(s: TunerState) {
+        val on = media?.session?.key
+        val to = (s.passing ?: s.card)?.key
+        val leaves = on != null && to != null && to != on && (s.passing != null || s.phase == tallylamp.core.tune.Phase.TUNING && s.tuning?.again == false)
+        if (leaves == leaving) return
+        leaving = leaves
+        glass?.leaving(leaves)
+    }
+
+    private var leaving = false
 
     override fun play() = glass?.resume() ?: Unit
     override fun pause() = glass?.pause() ?: Unit

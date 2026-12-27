@@ -125,7 +125,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         scope.launch { link.events.collect(::heard) }
         scope.launch { link.link.collect { if ((it.refused as? Failed.Refused)?.signedOut == true) greet() } }
         scope.launch { for (it in asks) askUntilAnswered() }
-        scope.launch { tuner.state.collect { s -> s.session?.let(tv.player::comes) } }
+        scope.launch {
+            tuner.state.collect { s ->
+                tv.player.sees(s)
+                s.session?.let(tv.player::comes)
+            }
+        }
         scope.launch { tuner.state.map { at() }.distinctUntilChanged().collectLatest { it?.let { key -> goesAlong(key) } } }
         scope.launch { tuner.state.map { it.said }.distinctUntilChangedBy { it?.id }.drop(1).collect { s -> s?.let { say(it.say, it.kind) } } }
         scope.launch {

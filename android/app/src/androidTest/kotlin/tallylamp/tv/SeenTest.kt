@@ -197,16 +197,15 @@ class SeenTest {
 
     @Test
     fun g_picturesAndSoundOfEveryKind() {
-        val all = runBlocking { (Evening.phone.guide("all", limit = 500) as Good).value.channels }
         Hands.onMain { tv.settings.choose(All.About.facts, true) }
-        for (name in listOf("lantern", "aurora", "copper", "harvest", "tidewater")) {
-            val c = all.firstOrNull { name in it.key } ?: throw AssertionError("no $name among ${all.map { it.key }}")
+        for (name in listOf("Lantern Square", "Aurora Ultra", "Copper Gate", "Harvest Stage", "Tidewater Hall")) {
+            val c = runBlocking { (Evening.phone.guide("all", limit = 5, words = name, all = true) as Good).value.channels }.firstOrNull() ?: throw AssertionError("no $name")
             Hands.onMain { tv.watch(Card(c.key, "channel", c.name)) }
             Hands.until("$name is heard or seen", 60_000) { state.phase == Phase.PLAYING || state.trouble != null }
             Thread.sleep(3000)
-            Hands.shot("sn-30-$name")
+            Hands.shot("sn-30-${name.substringBefore(' ').lowercase()}")
             Log.i("Awkward", "$name: ${tv.player.state.value.let { "${it.picture} ${it.sound} ${it.trouble}" }} ${state.trouble?.say.orEmpty()} | ${state.session?.path} ${state.session?.line} ${state.session?.here}")
-            if (state.trouble == null) over(WatchSheet.SOUND, "sn-31-$name-sound")
+            if (state.trouble == null) over(WatchSheet.SOUND, "sn-31-${name.substringBefore(' ').lowercase()}-sound")
             shut()
         }
     }
@@ -219,13 +218,13 @@ class SeenTest {
             Evening.watch(channels[0])
             Thread.sleep(1500)
             Evening.alone()
-            Evening.panel("config?firstByteMs=2500")
+            Evening.panel("config?firstByteMs=6000")
             Hands.onMain { hub.tuner.zap(1) }
             Thread.sleep(500)
             val one = Hands.shot("sn-35-${how.id}")
-            Thread.sleep(700)
-            val two = Hands.shot("sn-36-${how.id}-later")
-            val moved = (0 until 60).count { i -> (0 until 40).any { j -> one.at(i, j) != two.at(i, j) } }
+            // Right after it: three seconds after the press the card is there, whatever was chosen.
+            val two = checkNotNull(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+            val moved = one.dots().zip(two.dots()).count { (a, b) -> a != b }
             Log.i("Awkward", "between, ${how.id}: colors ${Hands.colors(one, 0.1, 0.05, 0.9, 0.55)}, moved $moved")
             if (how == BetweenChannels.BLACK) assertTrue("black", Hands.colors(one, 0.1, 0.05, 0.9, 0.55) <= 3)
             if (how == BetweenChannels.HOLD) assertEquals("it stands", 0, moved)
@@ -234,7 +233,11 @@ class SeenTest {
         }
     }
 
-    private fun android.graphics.Bitmap.at(i: Int, j: Int) = copy(android.graphics.Bitmap.Config.ARGB_8888, false).getPixel(width * (10 + i) / 80, height * (4 + j) / 90) and 0xE0E0E0
+    /** 2400 dots of the upper half of the screen, coarse enough that the noise of a video that stands is none. */
+    private fun android.graphics.Bitmap.dots(): List<Int> {
+        val soft = copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        return (0 until 60).flatMap { i -> (0 until 40).map { j -> soft.getPixel(width * (10 + i) / 80, height * (4 + j) / 90) and 0xE0E0E0 } }
+    }
 
     @Test
     fun i_leavingByAButton() {
@@ -247,7 +250,7 @@ class SeenTest {
         assertTrue("Leave is among them", n > 0)
         repeat(n - Hands.onMain { desk.over.at() }) { Hands.press(KEYCODE_DPAD_RIGHT) }
         Hands.shot("sn-40-leave")
-        Hands.press(KEYCODE_DPAD_CENTER)
+        runCatching { Hands.press(KEYCODE_DPAD_CENTER) } // its release is another app's already, and a test may press nothing there
         Hands.until("the app is left") { !tv.isShown }
         Hands.eventually("and the line is free") { (runBlocking { Evening.phone.line() } as Good).value.state == "free" }
         // By a key that somebody gave it to.
@@ -255,7 +258,7 @@ class SeenTest {
         Evening.watch(channels[0])
         Hands.onMain { tv.settings.change { it.with(it.keys.with(Place.WATCHING, Key.RED, Press.SHORT, Action.EXIT)!!) } }
         Hands.until("the keys are the picture's") { tv.keys.place == Place.WATCHING }
-        Hands.press(KEYCODE_PROG_RED)
+        runCatching { Hands.press(KEYCODE_PROG_RED) }
         Hands.until("the app is left") { !tv.isShown }
     }
 
@@ -272,6 +275,12 @@ class SeenTest {
         assertEquals("and nothing is quieter", was, audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC))
     }
 
+    /** Where a jump leads, for the log. */
+    private fun follows(what: String, from: Double) = repeat(10) {
+        Log.i("Awkward", Hands.onMain { state.let { s -> "$what: ${s.phase} ${"%.1f".format(s.place.at - from)} going ${s.place.going?.let { it - from }}, here ${"%.1f to %.1f".format((s.place.live?.windowStart ?: 0) - from, (s.place.live?.edge ?: 0) - from)}, ahead ${"%.1f".format(tv.player.state.value.ahead)} ${s.waiting.orEmpty()} ${s.said?.say.orEmpty()}" } })
+        Thread.sleep(400)
+    }
+
     /** Rewind, Forward and Pause in a program from the past, on the remote's own keys. */
     @Test
     fun k_mediaKeysInTheArchive() {
@@ -283,10 +292,14 @@ class SeenTest {
         Evening.plays("a program from the past", key)
         val at = state.place.at
         Hands.press(KEYCODE_MEDIA_FAST_FORWARD)
+        follows("forward", at)
         Hands.until("thirty seconds on") { state.phase == Phase.PLAYING && state.place.at > at + 25 }
         Hands.shot("sn-45-archive-forward")
         val there = state.place.at
+        listens()
         Hands.press(KEYCODE_MEDIA_REWIND)
+        follows("rewind", there)
+        told("rewind")
         Hands.until("ten seconds back") { state.phase == Phase.PLAYING && state.place.at < there }
         Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
         Hands.until("it stands") { state.phase == Phase.PAUSED }
@@ -374,7 +387,8 @@ class SeenTest {
             val shots = List(6) { checkNotNull(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()) }
             Thread.sleep(1500)
             val end = Hands.shot("sn-65-moved-$still")
-            val between = shots.map { s -> (0 until 60).sumOf { i -> (0 until 40).count { j -> s.at(i, j) != end.at(i, j) } } }
+            val last = end.dots()
+            val between = shots.map { s -> s.dots().zip(last).count { (a, b) -> a != b } }
             Log.i("Awkward", "less movement $still: dots that differ from the end: $between")
             if (still) assertTrue("from the second picture on it stands: $between", between.drop(2).all { it < 120 })
         }

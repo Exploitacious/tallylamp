@@ -206,6 +206,15 @@ class TvPlayer(
         told.value = PlayerState(screen = rate.now)
     }
 
+    /**
+     * Something else was asked for, and until the house has it there is nothing to [play]. For who wants the old picture to stand still, or to be gone, that is so from the press on ([Settings.between]).
+     * [on] false: nothing came of it, and what is on goes on; or it is there.
+     */
+    fun leaving(on: Boolean) {
+        if (settings.between == Between.PLAY_ON) return
+        core?.leaving(on)
+    }
+
     fun resume() = want(true)
     fun pause() = want(false)
 
@@ -426,6 +435,17 @@ class TvPlayer(
                     exo.playWhenReady = false
                     if (!begun) frame.cover(true)
                 }
+            }
+        }
+
+        fun leaving(on: Boolean) {
+            if (away || has == null) return // it is on its way here already
+            if (on) {
+                exo.playWhenReady = false
+                if (settings.between == Between.BLACK) frame.cover(true)
+            } else {
+                frame.cover(false)
+                follow()
             }
         }
 
