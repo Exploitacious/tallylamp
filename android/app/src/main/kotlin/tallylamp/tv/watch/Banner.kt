@@ -116,7 +116,7 @@ internal fun ChannelBanner(s: TunerState, card: Card, looks: Boolean, still: Boo
                 Row(Modifier.padding(top = space.s4), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
                     val day = times.day(said.from, LocalNow.current).takeIf { here && it != "Today" && said.to < LocalNow.current }
                     Words(listOfNotNull(day, times.range(said.from, said.to)).joinToString(", "), style = type.body, color = tones.overInk)
-                    Passed((at - said.from).toFloat() / (said.to - said.from), tones.bar(said.hue).mark, Modifier.width(200.dp), 4.dp)
+                    Passed((at - said.from).toFloat() / (said.to - said.from), tones.bar(said.hue).mark, Modifier.width(140.dp), 4.dp) // short enough that the episode keeps its name with large words
                     Words(if (at >= said.to) "Ended" else Say.left((said.to - at).toDouble()), style = type.body, color = tones.overInk2)
                     if (said.sub.isNotEmpty()) Words(said.sub, Modifier.weight(1f, fill = false), type.body, tones.overInk2)
                 }
