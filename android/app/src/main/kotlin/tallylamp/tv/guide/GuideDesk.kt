@@ -395,19 +395,22 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     // ---- ok ----
 
+    /** The guide has no small picture, so what is chosen can't be looked at beside it: it has the whole screen at once, whatever the first OK does otherwise. */
+    internal val blind: Boolean get() = !over && !s[All.Guide.window]
+
     private fun ok() {
         val c = channel ?: return
         val p = program
         val kept = detailHere()?.actions?.any { it.id == "catchup" } == true
-        val whole = s[All.Guide.ok] == FirstOk.FULL
+        val whole = blind || s[All.Guide.ok] == FirstOk.FULL && !over
         when (okOn(grid.here, c, now(), room.glass, kept)) {
             Ok.WATCH -> {
-                deeds.watch(c, group.id, whole && !over, p)
+                deeds.watch(c, group.id, whole, p)
                 chosen()
             }
             Ok.FULL -> full()
             Ok.REPLAY -> {
-                deeds.replay(c, p!!, whole && !over)
+                deeds.replay(c, p!!, whole)
                 chosen()
             }
             Ok.COMING -> sheet("coming") { ComingSheet(this, c, p!!) }

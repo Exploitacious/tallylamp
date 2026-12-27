@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the TV app a guide without its small picture shows what is chosen on the whole screen at once, instead of starting it where nobody sees it.
 - In the TV app a canceled reminder can be taken back with Undo and a set one says so beside its button; the guide shows only as many rows as two lines of large words fit; the menu at the side lies over the guide's groups instead of squeezing
   it; beside a smaller picture what is on stands under the picture; and the buttons of a title stand under its facts.
 - The guide, Home, Movies, Shows, a title's page, search, the watchlist, history, games and the changes of channels and groups in the TV app speak plain US English: your server and streaming in place of the house and the line, versions and channel

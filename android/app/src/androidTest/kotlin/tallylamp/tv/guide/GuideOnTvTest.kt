@@ -427,6 +427,14 @@ class GuideOnTvTest {
     }
 
     @Test
+    fun withNoSmallPictureTheFirstOkGoesToTheWholeScreen() {
+        e.begin(Settings().with(All.Guide.window, false))
+        e.guide()
+        press(KEYCODE_DPAD_CENTER)
+        until("on the whole screen") { tv.pages.top == Page.Watching }
+    }
+
+    @Test
     fun recentChannelsAreAGroup() {
         e.begin(Settings().with(All.Banner.recentAfter, 5))
         e.guide()

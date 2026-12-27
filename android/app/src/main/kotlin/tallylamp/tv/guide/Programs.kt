@@ -129,12 +129,12 @@ class ProgramsDesk(private val desk: GuideDesk) {
         val kept = room.known(c.key, p.start)?.actions?.any { it.id == "catchup" } == true
         when (okOn(cell, c, room.clock.now(), room.glass, kept)) {
             Ok.WATCH -> {
-                desk.deeds.watch(c, desk.group.id, full = false, on = p)
+                desk.deeds.watch(c, desk.group.id, full = desk.blind, on = p)
                 desk.chosen()
             }
             Ok.FULL -> desk.full()
             Ok.REPLAY -> {
-                desk.deeds.replay(c, p, full = false)
+                desk.deeds.replay(c, p, full = desk.blind)
                 desk.chosen()
             }
             Ok.COMING -> desk.sheet("coming") { ComingSheet(desk, c, p) }
