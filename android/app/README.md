@@ -54,7 +54,7 @@ What holds on every page:
 - **What this app says to itself** as it comes to the front is `Tv.comes`, and never an extra of an intent: every app on the box can start `MainActivity`, and nothing is read from what it sends.
 - **A child** changes what goes with them (`Person`) and how one channel looks (`Door.childMay`), and nothing that holds for this TV: `SettingsKeeper.may` asks for every change, wherever it is made, and `choose` says whether it holds.
 - **What lies over a page** is a sheet: `tv.sheets.show("menu") { SideSheet("Harbor News") { ListRow(…) } }`. Back closes it and focus goes back. Holding OK opens one, everywhere.
-- **No colors and no sizes of letters** in a page: `look.tones`, `look.type`, `look.space`. What the kit lacks goes into the kit, with a place in the gallery.
+- **No colors and no sizes of letters** in a page: `look.tones`, `look.type`, `look.space`. A text takes one of the roles of `look.type` as it is (`TypeRolesTest` fails on a size, width or weight of its own). What the kit lacks goes into the kit, with a place in the gallery.
 - **Words** follow docs/DESIGN.md. A failure is `Failed.say`, as it came. Something done is `tv.notices.say(…)`; something taken away is `tv.notices.undo(…)` and really goes six seconds later.
 - **Settings** are `tv.settings.state` and `All.Guide.hours`; choosing is `tv.settings.choose(All.Guide.hours, 4)`, for one channel alone with its key as the third argument. A new one is one line in
   `core/settings/All.kt`, and its page, its place in the house and the merge of two changes come with it. Its `id` never changes.

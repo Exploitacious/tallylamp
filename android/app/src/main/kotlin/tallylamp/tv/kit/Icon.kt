@@ -108,6 +108,14 @@ enum class Icon(internal val line: String = "", internal val fill: String = "") 
     PHONE("M7.2 2.8h9.6v18.4H7.2zM10.8 18.2h2.4"),
 }
 
+/** The sign of a device by its kind (Screen.kind). */
+fun iconOf(kind: String) = when (kind) {
+    "tv" -> Icon.TV
+    "phone" -> Icon.PHONE
+    "tablet" -> Icon.TABLET
+    else -> Icon.DESKTOP
+}
+
 @Composable
 fun Drawing(icon: Icon, modifier: Modifier = Modifier, size: Dp = 20.dp, color: Color = look.tones.ink1) {
     val paths = remember(icon) { listOf(icon.line, icon.fill).map { if (it.isEmpty()) null else PathParser().parsePathString(it).toPath() } }

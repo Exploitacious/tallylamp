@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -74,7 +75,7 @@ fun Rail(places: List<Place>, at: String, modifier: Modifier = Modifier, person:
         for (p in places) RailRow(p.name, open, if (p.id == at) ({ onHere?.invoke() ?: leaves() }) else p.onPress, p.id, p.id == at, if (p.id == at) here else null) { ink -> Drawing(p.icon, size = 20.dp, color = ink) }
         Box(Modifier.weight(1f))
         if (holds != null) RailRow(holds.name, open, holds.onPress, holds.id, false, null, lines = 2) { ink -> Drawing(holds.icon, size = 18.dp, color = ink) }
-        if (lampSays.isNotEmpty() || lamp != LampState.UNKNOWN) RailRow(lampSays.ifEmpty { if (lamp == LampState.FREE) "The line is free" else "" }, open, onLamp, "lamp", false, null, lines = 2) { Lamp(lamp) }
+        if (lampSays.isNotEmpty() || lamp != LampState.UNKNOWN) RailRow(lampSays.ifEmpty { if (lamp == LampState.FREE) "Nothing is streaming" else "" }, open, onLamp, "lamp", false, null, lines = 2) { Lamp(lamp) }
     }
 }
 
@@ -83,7 +84,7 @@ private fun RailRow(name: String, open: Boolean, onPress: () -> Unit, id: String
     val tones = look.tones
     Pressable(onPress, Modifier.fillMaxWidth().focusName("rail/$id", begins = here).then(if (entry != null) Modifier.focusRequester(entry) else Modifier), ring = false, says = name) { focused ->
         Row(
-            Modifier.fillMaxWidth().height(36.dp).background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)),
+            Modifier.fillMaxWidth().heightIn(min = look.space.controlHeight).background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ink = if (focused) tones.onFocus else if (here) tones.ink1 else tones.ink2

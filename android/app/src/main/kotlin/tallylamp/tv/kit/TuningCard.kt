@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -113,7 +114,7 @@ fun TuningCard(name: String, tuning: Tuning, clock: () -> Long, modifier: Modifi
                 Words(name, style = if (name.length > 22) look.type.title else look.type.display, color = tones.overInk, lines = 2, align = TextAlign.Center)
                 if (sub.isNotEmpty()) Words(sub, style = look.type.body, color = tones.overInk2, align = TextAlign.Center)
                 SevenBars(filled, width = high * 0.055f, height = high * 0.05f)
-                Box(Modifier.height(20.dp)) { Words(tuning.say, style = look.type.small, color = tones.overInk2, align = TextAlign.Center) }
+                Box(Modifier.heightIn(min = 20.dp)) { Words(tuning.say, style = look.type.small, color = tones.overInk2, align = TextAlign.Center) }
             }
         }
     }

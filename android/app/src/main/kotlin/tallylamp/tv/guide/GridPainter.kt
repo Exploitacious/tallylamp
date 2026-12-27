@@ -23,6 +23,7 @@ import tallylamp.core.settings.Settings
 import tallylamp.core.words.Say
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.look.Look
+import tallylamp.tv.look.Type
 
 /** Channels that can be ticked, and which are. */
 interface Ticks {
@@ -93,7 +94,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     private val lock = Glyph(Icon.LOCK, 12.dp.toPx())
     private val ring = Stroke(1.6.dp.toPx())
     private val outline = Stroke(look.space.ring.toPx())
-    private val plates = Plates(look, texts, logos, this, if (s[All.Guide.rows] > 7) 44.dp else 44.dp * (look.type.cell.fontSize.value / 13.5f), 4.dp) // larger with larger words, where the rows are high enough
+    private val plates = Plates(look, texts, logos, this, if (s[All.Guide.rows] > 7) 44.dp else 44.dp * Type.scale(s[All.Look.text]), 4.dp) // larger with larger words, where the rows are high enough
 
     /** The height of the hours over the rows, and how wide the channels are; the cells have the rest. */
     val rulerHeight = 28.dp.toPx()
