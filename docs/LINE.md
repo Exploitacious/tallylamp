@@ -55,7 +55,7 @@ Names in *italics* are filled in.
 | Two recordings want the line at once, and one channel has catch-up | The other one is recorded, that one is fetched later, whichever was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00, so it is fetched from the archive afterwards." |
 | Same, and neither has | The must-have one, then the one that was asked for first | On the schedule: "Overlaps *Quiz Night* at 9:00. Only one of them can be recorded, and *Quiz Night* comes first." |
 | Recording on the channel being watched | Nothing changes | The lamp says "Recording *Jeopardy*" |
-| A recording is running, you want something else | Sheet | "Recording *Jeopardy* until 7:32" **Watch it from the start** · **Watch it live** · **Stop recording** (adults) · **Tell me when it's done** |
+| A recording is running, you want something else | Sheet | "Recording *Jeopardy* until 7:32" / "*CNN* has to wait until then." **Watch it from the start** · **Watch it live** · **Stop recording** (adults) · **Tell me when it's done** |
 | One thing of ours follows another (the next episode, another channel, a seek that opens again, stop and play) | The provider goes on counting the last one for a moment; see "Our own tail" | Card, at most: "Changing over" |
 | The provider refuses although we thought it was free, and nothing of ours has just ended | One retry after 1 s, then a sheet | "Something else is using the provider, but it can't be seen from here." **Try again** |
 | One variant gives no picture | The next is tried, unless the person picked that one: at once when it says no, after a while when it says nothing (see below) | Card: "Trying the backup feed" ("Trying another copy" for a movie); at the end: "*CNN* isn't coming through right now." **Try again** |

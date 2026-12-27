@@ -35,7 +35,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/groups/preview` S | GroupRules | []GroupName: how the provider's groups would read |
 | POST `/api/groups` S; PUT, DELETE `/api/groups/{id}` S | GroupChange | Group. DELETE takes a group of the house away, and gives any other its own name back and takes its lock off, also one the provider no longer has (`gone`) |
 | GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
-| GET `/api/channels/{key}` P | | ChannelDetail |
+| GET `/api/channels/{key}` P | back (hours, 26 at most) | ChannelDetail; its schedule begins where the archive does, and with `back` that long before now, also where there is none |
 | PUT, DELETE `/api/channels/{key}` S | ChannelChange, any part of it | ChannelsChanged; DELETE gives back everything the house changed about it |
 | POST `/api/channels/edit` S | ChannelsChange: many channels, by keys or by a list of the guide | ChannelsChanged |
 | GET `/api/channels/edits` S | | ChannelEdits: every channel the house changed, those that are away too |
@@ -107,7 +107,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | DELETE `/api/play/{id}` P | also accepts POST with `?end=1` for sendBeacon | 204 |
 | GET `/api/line` P | | Line. With no screen open the engine is asked first, for up to 2 s, when the last look is older than 6 s |
 | GET `/api/play/{id}/beside` P | | Beside: what can stand next to what plays on this screen, in rows of cards, or `full` with why nothing more can |
-| PUT `/api/private` A | {on} this screen watches privately until it is turned off | 204; 403 `kid_screen` |
+| PUT `/api/private` P | {on} this screen watches privately until it is turned off | 204; 403 `kid_screen`. On is for adults (403 `adult_needed`), off for whoever is on the screen |
 | POST `/api/line/stop` A | {holder} the Line's holder id | 204, or 409 when it changed |
 | POST `/api/line/back` P | {holder} | LineBack: what was taken from the TV goes back to it. Whoever is watching, and adults |
 | GET `/api/line/log` S | before | LineLog, the last 30 days |
@@ -367,7 +367,7 @@ Locks and the PIN, in detail:
 - **`POST /api/unlock`** with a grown-up's PIN opens it, for as long as the screen says (`LockRules.minutes`): 10 to 120 minutes, until the app starts again (-1), or for `key` alone for two minutes, long enough to begin (0,
   "always ask"). **What to give as `key`** is in the refusal: `{"error": {"code": "locked", "message": "...", "key": "r:12"}}`. With that the very same request is let through, whatever it was: playing, a program's page, recording, changing, keeping, stopping or
   deleting a recording, and everything about a series. It is the channel, game or recording that was pressed, and the channel for a series; the key of the channel is good for all of its recordings too. What plays goes on when the time is over: a jump
-  (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat. Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
+  (`/seek`), a reconnect (`replace` with `again`) and another quality of the same thing need no new PIN while the session is there, which it is for 30 seconds without a beat; and for as long the lists on that screen name what is on there (`lock: "open"`). Another person on the screen closes it. Read again what is on screen when `Locks.until` has passed.
 - **`Boot.locks`** says it all for this screen. An app says `start=1` with the first boot after it began, and only then: that ends "until the app starts again", and where `LockRules.start` is set the answer is `state: "closed"`
   with nobody on the screen, and everything but `POST /api/unlock` with `what: "app"` is refused (403 `app_locked`).
 - **The settings.** Where `LockRules.settings` is set, the routes marked S answer 403 `settings_locked` until `POST /api/unlock` with `what: "settings"`. The same answer comes on every screen where locked things are shut, for what
@@ -433,7 +433,8 @@ A screen can have up to four sessions that stand beside each other ([LINE.md](LI
   `play` target and `beside`. Nothing in it would be refused as things are. `free` says that nobody has the line and no picture of this screen brings anything in: then any channel can stand beside too.
 - **Which one the screen is on.** Of several pictures one is the first: it gets the line and its sheets, and its channel is the screen's last one. When somebody makes the small one the large one, say `front` in its next beat (`Beat.front`), and with every
   play that is for the large one (`PlayRequest.front`, with `replace` or `beside`): the others stand beside it from then on. Without it, what takes the place of a second picture is a second one.
-- `PlayRequest.private` watches privately; a session of a screen whose switch is on (`Boot.screen.private`, `PUT /api/private`) is private without it. `Session.private` says so. A kid is refused `private` (403 `not_allowed`).
+- `PlayRequest.private` watches privately; a session of a screen whose switch is on (`Boot.screen.private`, `PUT /api/private`) is private without it. `Session.private` says so. A kid is refused `private` (403 `not_allowed`), and while one is on the screen `Boot.screen.private` is false,
+  whatever a grown-up has left on.
 - **Another app plays it.** With `external: true` the answer's `url` (and the `url` of its `text` tracks) is complete, with scheme and host as this request reached the server, and needs no cookie: an HLS playlist for a channel, catch-up and recordings, the
   file itself (`mode` "file", with byte ranges) for a film or episode. `quality` and `safe` are ignored, and the codecs are those of a player that takes everything. Send no beats: it lives while bytes of it go out, also over one long request, 2 minutes without for a
   channel, 10 for the rest, and afterwards answers 410. Do not DELETE it when the app goes to the background for the other one. A child's address of a channel lists only what was on since the last program that is not for them.

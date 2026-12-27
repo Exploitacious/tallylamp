@@ -278,6 +278,9 @@ func (p *Playback) Measured(src model.SourceID) (model.Quality, bool) {
 	return p.facts.Measured(src)
 }
 
+// OpenHere is what plays on somebody's screen behind a lock that a PIN has opened there.
+func (p *Playback) OpenHere(who model.Viewer) string { return p.play.OpenHere(who) }
+
 // Limits are what a screen outside the house may use, and what the provider has sent lately.
 func (p *Playback) Limits() (awayKbps int, speed int64) {
 	return p.house.Load().AwayKbps, p.play.Speed()

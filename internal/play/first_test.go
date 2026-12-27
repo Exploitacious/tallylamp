@@ -137,16 +137,16 @@ func TestTheFirstScreenAndARecording(t *testing.T) {
 	half := time.Date(2000, 1, 1, 7, 32, 0, 0, time.UTC)
 	withTVs(t, func(h *home) { // an ordinary one gives way
 		defer h.record(abc, "Jeopardy", half)()
-		expect(t, h.sheet(tv, cnn, unasked), "Recording Jeopardy until 7:32", "", "from-start|Watch it from the start", "live|Watch it live",
+		expect(t, h.sheet(tv, cnn, unasked), "Recording Jeopardy until 7:32", "CNN has to wait until then.", "from-start|Watch it from the start", "live|Watch it live",
 			"stop-recording|Stop recording", "switch|Switch to CNN|The recording goes on when you're done", "notify|Tell me when it's done")
 		h.play(tv, cnn)
 	})
 	withTVs(t, func(h *home) { // a must-have one is the one thing the screen is asked about
 		defer h.record(abc, "Jeopardy", half)()
 		h.line.Recording("live:abc0", &model.LineRecording{Title: "Jeopardy", Until: half, Must: true})
-		expect(t, h.sheet(tv, cnn), "Recording Jeopardy until 7:32", "", "from-start|Watch it from the start", "live|Watch it live",
+		expect(t, h.sheet(tv, cnn), "Recording Jeopardy until 7:32", "CNN has to wait until then.", "from-start|Watch it from the start", "live|Watch it live",
 			"stop-recording|Stop recording", "notify|Tell me when it's done")
-		expect(t, h.sheet(bed, cnn), "Recording Jeopardy until 7:32", "", "from-start|Watch it from the start", "live|Watch it live", "notify|Tell me when it's done")
+		expect(t, h.sheet(bed, cnn), "Recording Jeopardy until 7:32", "CNN has to wait until then.", "from-start|Watch it from the start", "live|Watch it live", "notify|Tell me when it's done")
 		h.play(tv, cnn, choose("stop-recording"))
 	})
 }

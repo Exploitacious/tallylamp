@@ -30,12 +30,14 @@ type house struct {
 	recs     []api.Recording
 	reel     map[string][]model.Stretch
 	measured map[model.SourceID]model.Quality
+	open     string // what plays here behind a PIN
 }
 
 func (h *house) Line(model.Viewer) *api.Line             { return h.line }
 func (h *house) Limits() (int, int64)                    { return 0, 0 }
 func (h *house) Films() []model.FilmStatus               { return h.films }
 func (h *house) Recordings(model.Viewer) []api.Recording { return h.recs }
+func (h *house) OpenHere(model.Viewer) string            { return h.open }
 func (h *house) Reel(c string) []model.Stretch           { return h.reel[c] }
 func (h *house) Film(s model.SourceID) (f model.FilmStatus) {
 	for _, x := range h.films {

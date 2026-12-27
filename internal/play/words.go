@@ -174,6 +174,9 @@ func sayRecordingUntil(what, at string) string {
 	return "Recording " + what + " until " + at
 }
 
+// sayHasToWait is under that: whoever pressed for another channel reads why it does not come.
+func sayHasToWait(what string) string { return capital(what) + " has to wait until then." }
+
 func sayComingIn(what string, who model.Viewer, use model.LineUse, left time.Duration) string {
 	if what == something {
 		what = capital(what) // it begins the sentence

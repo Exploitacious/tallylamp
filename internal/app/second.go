@@ -29,11 +29,15 @@ func (p *Playback) secondRoutes(s *api.Server) {
 	s.Handle("PUT /api/private", p.private)
 }
 
-// private turns watching privately on or off for the screen that asks.
+// private turns watching privately on or off for the screen that asks. On is a grown-up's choice. Off is anybody's: the
+// app on a shared screen ends it at its next start, whoever is on it by then.
 func (p *Playback) private(w http.ResponseWriter, r *http.Request, who api.Who) error {
 	var in api.PrivateRequest
 	if err := api.ReadJSON(w, r, &in); err != nil {
 		return err
+	}
+	if in.On && !who.Adult() {
+		return &api.Fail{Status: http.StatusForbidden, Code: "adult_needed", Message: "Ask a grown-up: switch to an adult profile to do this."}
 	}
 	err := p.c.Store.SetDevicePrivate(r.Context(), who.Screen.ID, in.On)
 	if errors.Is(err, store.ErrNotFound) {

@@ -624,8 +624,12 @@ func (v *view) bestSpec(c *model.Channel) string {
 
 // ---- one channel ----
 
-// Channel is a channel's page.
-func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string) (*api.ChannelDetail, error) {
+// maxBack is as far as the house moves the listings of a channel, in hours, and two for the program that began before.
+const maxBack = 26
+
+// Channel is a channel's page. Its schedule begins where its archive does. back asks for so many hours
+// before now all the same: whoever moves the listings has to see what was on, also where nothing keeps it.
+func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string, back int) (*api.ChannelDetail, error) {
 	v, err := b.view(ctx, who)
 	if err != nil {
 		return nil, err
@@ -663,7 +667,7 @@ func (b *Browse) Channel(ctx context.Context, who model.Viewer, key string) (*ap
 		}
 		return out, nil
 	}
-	from := v.at.Add(-time.Duration(max(c.Catchup, 0)) * 24 * time.Hour)
+	from := v.at.Add(-time.Duration(max(c.Catchup*24, min(back, maxBack), 0)) * time.Hour)
 	if c.Type == model.SlotChan {
 		out.Schedule = v.slotRow(c.Key, from.Unix(), 1<<60)
 	} else if p := v.s.Programs(c.Key, from, time.Unix(1<<40, 0)); p != nil {

@@ -557,7 +557,7 @@ func TestFilmWhileSomebodyWatchesLive(t *testing.T) {
 func TestRecordingIsRunning(t *testing.T) {
 	inHome(t, func(h *home) {
 		stop := h.record(abc, "Jeopardy", time.Date(2000, 1, 1, 7, 32, 0, 0, time.UTC))
-		expect(t, h.sheet(sam, cnn), "Recording Jeopardy until 7:32", "", "from-start|Watch it from the start",
+		expect(t, h.sheet(sam, cnn), "Recording Jeopardy until 7:32", "CNN has to wait until then.", "from-start|Watch it from the start",
 			"live|Watch it live", "stop-recording|Stop recording", "notify|Tell me when it's done")
 		if c := h.sheet(mila, cnn); slices.Contains(options(c), "stop-recording|Stop recording") {
 			t.Error("a kid was offered to stop a recording")

@@ -40,7 +40,7 @@ func (s *Server) screens(ctx context.Context, who Who) ([]Screen, error) {
 	out := []Screen{}
 	for _, d := range devices {
 		v := Screen{ID: d.ID, Name: d.Name, Kind: d.Kind, Trust: d.Trust, First: d.First, LastSeen: d.LastSeen,
-			Online: s.hub.Online(d.ID), This: d.ID == who.Screen.ID, Private: d.Private && d.ID == who.Screen.ID}
+			Online: s.hub.Online(d.ID), This: d.ID == who.Screen.ID, Private: d.Private && d.ID == who.Screen.ID && who.Adult()}
 		if s.parts.Playing != nil {
 			v.Playing = s.parts.Playing.Playing(d.ID)
 		}

@@ -45,6 +45,11 @@ type House interface {
 	Limits() (awayKbps int, speed int64)
 }
 
+// opener is a House that knows what plays on a screen that was let in there with a PIN: its key, or "".
+type opener interface {
+	OpenHere(who model.Viewer) string
+}
+
 // Config is what New needs.
 type Config struct {
 	Catalog *catalog.Catalog
@@ -358,6 +363,11 @@ func (b *Browse) view(ctx context.Context, who model.Viewer) (*view, error) {
 	p, err := b.person(ctx, who.Profile)
 	if err != nil {
 		return nil, err
+	}
+	// A PIN for one channel is good for two minutes, and what it was for plays on. Whoever watches it reads what it is, in every
+	// list. That is for reading alone: what is asked to be done with it goes by the PIN (Shut).
+	if o, ok := b.house.(opener); ok && who.Shut && who.Opened == "" {
+		who.Opened = o.OpenHere(who)
 	}
 	at := b.now()
 	return &view{b: b, s: b.cat.Current(), p: p, who: who, im: b.images(), at: at, now: at.Unix()}, nil
