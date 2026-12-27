@@ -329,7 +329,10 @@ class WatchDesk(private val tv: Tv) {
     }
 
     /** A sheet of ours over the picture. The bar is not drawn meanwhile, and is there again, where it was, when the sheet is closed. */
-    internal fun sheet(of: WatchSheet) = tv.sheets.show("watch/${of.name}", closed = { stays() }) { WatchSheetOf(of) }
+    internal fun sheet(of: WatchSheet) {
+        if (state.card == null && of !in OF_THE_SCREEN) return // there would be a sheet about nothing, with nothing in it to press
+        tv.sheets.show("watch/${of.name}", closed = { stays() }) { WatchSheetOf(of) }
+    }
 
     fun closeList() {
         list = null
@@ -842,6 +845,9 @@ class WatchDesk(private val tv: Tv) {
     }
 
     private companion object {
+        /** Sheets that are about this TV, and not about what is on. */
+        val OF_THE_SCREEN = setOf(WatchSheet.SLEEP, WatchSheet.SCREENS)
+
         /** A held key comes every 50 ms. */
         const val LET_GO = 250L
 

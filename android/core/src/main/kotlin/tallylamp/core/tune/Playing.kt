@@ -48,7 +48,7 @@ internal class Opening(var want: Want, var tuning: Tuning, val last: Ledger.Told
 internal class On(val media: Long, var session: Session, val want: Want, clock: TuneClock, var tuning: Tuning?) {
     val ledger = Ledger(clock)
     val key = session.key.ifEmpty { want.target.key }
-    val card = session.card
+    val card = session.card.known()
     var live: LiveInfo? = session.live
     var edgeSince = clock.now // when live.edge was true
     var grew = clock.now // when the house last had something new of it

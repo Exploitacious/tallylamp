@@ -499,7 +499,7 @@ class Tuner(
 
     // ================ opening ================
 
-    private fun want(target: Target, card: Card?, by: By = By.PICK) = Want(target, card, by, since = clock.now)
+    private fun want(target: Target, card: Card?, by: By = By.PICK) = Want(target, card?.known(), by, since = clock.now)
 
     private fun tuneTo(card: Card, by: By) {
         val o = on
@@ -619,7 +619,7 @@ class Tuner(
     /** The server has it. What was on before is over there now. */
     private fun took(o: Opening, session: Session) {
         val old = on
-        val card = session.card
+        val card = session.card.known()
         question = null
         asked = null
         if (!o.want.quietly) failure = null

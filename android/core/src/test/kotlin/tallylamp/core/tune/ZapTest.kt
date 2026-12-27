@@ -392,4 +392,20 @@ class ZapTest {
         pass(1400)
         assertEquals(listOf("c:us:4"), asked)
     }
+
+    @Test
+    fun `a channel is one whatever word a newer house has for it, and the arrows go on from it`() = evening {
+        tuner.play(channel(1).copy(kind = "something new"))
+        settle()
+        gives(live(channel(1).copy(kind = "something new")))
+        assertEquals("channel", state.card!!.kind)
+        pass(5.seconds)
+        tuner.zap(1)
+        settle()
+        assertEquals(channel(2).key, house.last.request.target.key)
+        gives(live(channel(2)))
+        tuner.previousChannel()
+        settle()
+        assertEquals("and back to it", channel(1).key, house.last.request.target.key)
+    }
 }

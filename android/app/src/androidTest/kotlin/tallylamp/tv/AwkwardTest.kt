@@ -23,6 +23,7 @@ import tallylamp.core.settings.Group
 import tallylamp.core.settings.Settings
 import tallylamp.core.watch.BarRow
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.RecordRequest
 import tallylamp.tv.box.Standing
 import tallylamp.tv.box.Tv
 import tallylamp.tv.box.tv
@@ -62,6 +63,27 @@ class AwkwardTest {
         Hands.onMain { tv.settings.change { Settings() } }
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Hands.until("the app is in front") { tv.isShown && !tv.pages.top.gate }
+        lives()
+    }
+
+    /** Somebody has lived in this house for a while: there is something on every list, and something is being recorded. */
+    private fun lives() = runBlocking {
+        val c = hub.client
+        if ((c.library() as? Good)?.value?.favorites?.isNotEmpty() == true) return@runBlocking
+        val channels = (c.guide("all", limit = 40) as? Good)?.value?.channels.orEmpty().filter { it.lock.isEmpty() }
+        channels.take(6).forEach { c.favorite(it.key, true) }
+        for (kind in listOf("films", "shows")) cards(kind).take(9).forEachIndexed { i, card ->
+            c.watchlist(card.key, true)
+            if (i % 3 == 1) c.seen(card.key, true)
+        }
+        val now = System.currentTimeMillis() / 1000
+        channels.drop(3).take(5).forEachIndexed { i, ch ->
+            c.record(RecordRequest(channel = ch.key, start = now + i * 1800, stop = now + 5400 + i * 1800, title = if (i % 2 == 0) "" else "The Longest Winding Road Through Every Village of the Upper Valley, a Film in Nine Parts", fromReel = false))
+        }
+        channels.take(3).forEach {
+            Hands.onMain { tv.watch(Card(it.key, "channel", it.name)) }
+            Thread.sleep(16_000) // long enough to be history
+        }
     }
 
     @After
@@ -79,7 +101,7 @@ class AwkwardTest {
     /** After every press: something has the focus. A page that is still being fetched has a moment for that. */
     private fun look(at: String) {
         if (Hands.onMain { !tv.sheets.any && tv.keys.place != null }) return // the guide and the picture are led by the keys themselves
-        for (i in 0 until 40) if (Hands.ringOn.isNotEmpty() || i % 10 == 9 && Hands.anything) return else Thread.sleep(75)
+        for (i in 0 until 60) if (Hands.ringOn.isNotEmpty()) return else Thread.sleep(50)
         if ("Still looking" in Hands.words) return Log.i("Awkward", "$where, $at: still on its way").let { }
         lost += "$where, $at"
         Hands.shot("lost-${lost.size}")
@@ -147,10 +169,16 @@ class AwkwardTest {
 
     private fun go(page: Page, name: String) {
         where = name
+        outOfTheMenu()
         Hands.onMain { tv.only(page) }
         Thread.sleep(1500)
         look("as it opens")
         shot(name)
+    }
+
+    /** A step too far to the left opens the menu at the side. What is meant here is the page. */
+    private fun outOfTheMenu() {
+        if (Hands.ringOn.trim() in MENU) press(KEYCODE_DPAD_RIGHT)
     }
 
     /** Down through all of a page, to the side in each row, and one picture of every screenful. */
@@ -164,6 +192,7 @@ class AwkwardTest {
                 if (Hands.ringOn != was) moved++
             }
             repeat(moved) { press(KEYCODE_DPAD_LEFT) }
+            outOfTheMenu()
             if (Hands.onMain { tv.sheets.any }) Hands.onMain { tv.sheets.clear() }
             press(KEYCODE_DPAD_DOWN)
             look("row $r")
@@ -290,8 +319,10 @@ class AwkwardTest {
             look("nothing is on")
             return
         }
+        // What is being recorded has the line, and then there is a question instead of a picture.
+        runBlocking { (hub.client.recordings() as? Good)?.value.orEmpty().forEach { hub.client.stopRecording(it.id) } }
         Hands.onMain { tv.watch(first) }
-        Hands.until("something is on") { state.card != null }
+        Hands.until("something is on") { state.card != null && state.question == null }
         for (n in 0 until 12) {
             press(KEYCODE_DPAD_UP)
             Thread.sleep(700)
@@ -331,5 +362,9 @@ class AwkwardTest {
         Thread.sleep(300)
         shot("film-bar")
         assertTrue(tv.isShown)
+    }
+
+    private companion object {
+        val MENU = setOf("Sam", "Search", "Home", "TV", "Events", "Movies", "Shows", "Recordings", "My list", "Settings")
     }
 }
