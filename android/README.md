@@ -25,6 +25,7 @@
 | `tallylamp.core.keep` | recordings: how they are shelved, what can be done with each, and times of one's own |
 | `tallylamp.core.pictures` | several pictures without their players: where they stand and what an arrow leads to (`Tiles`), what each menu offers, what can stand beside what is on, when this box cannot keep up (`Strain`), and the last set |
 | `tallylamp.core.remind`, `locks` | when a reminder's card is due and whether the channel may change by itself; what stands before the settings, by what the house says of its locks |
+| `tallylamp.core.logs` | what of a failure may be written down, and whether a house is in this network |
 | `tallylamp.core.guide` | the guide without its drawing: the cursor, what is in sight, the pages that are here and those that are asked for (`GuideGrid` puts them together), groups, marks, what OK and Left come to, the copy on the box |
 | `tallylamp.core.keys`, `display` | what a key means, which mode a television should be in |
 | `tallylamp.core.tune` | `Tuner`: from a key on the remote to the last word to the server. Beside it: `Seat` (what the screen is at), `Telling` (beats), `LastWords` (what nobody has heard yet), `Been` (channels to go back to), `Numbers`, `Prompts` |

@@ -219,16 +219,16 @@ private fun AiringTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modi
 
 /** The last tile of a shelf that is only the beginning of a wall. */
 @Composable
-fun MoreTile(form: Form, onPress: () -> Unit, modifier: Modifier = Modifier) {
-    val height = if (form == Form.CHANNEL || form == Form.EVENT) 104.dp else if (form == Form.WIDE) form.width * 9 / 16 else form.width * 3 / 2
-    Column(modifier.width(form.width)) {
-        Pressable(onPress, radius = look.space.tube, lift = true, align = Alignment.Center, says = "See all") { focused ->
+fun MoreTile(form: Form, onPress: () -> Unit, modifier: Modifier = Modifier, label: String = "See all", width: Dp = form.width) {
+    val height = if (form == Form.CHANNEL || form == Form.EVENT) 104.dp else if (form == Form.WIDE) width * 9 / 16 else width * 3 / 2
+    Column(modifier.width(width)) {
+        Pressable(onPress, radius = look.space.tube, lift = true, align = Alignment.Center, says = label) { focused ->
             Column(
-                Modifier.size(form.width, height).background(if (focused) look.tones.glass2 else look.tones.glass1, RoundedCornerShape(look.space.tube)).fillMaxSize(),
+                Modifier.size(width, height).background(if (focused) look.tones.glass2 else look.tones.glass1, RoundedCornerShape(look.space.tube)).fillMaxSize(),
                 Arrangement.spacedBy(look.space.s8, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
                 Drawing(Icon.RIGHT, size = 22.dp, color = look.tones.ink2)
-                Words("See all", style = look.type.label, color = look.tones.ink2, align = TextAlign.Center)
+                Words(label, style = look.type.label, color = look.tones.ink2, align = TextAlign.Center)
             }
         }
     }

@@ -24,6 +24,8 @@ import tallylamp.core.browse.Entry
 import tallylamp.core.browse.Marked
 import tallylamp.core.browse.May
 import tallylamp.core.browse.Menus
+import tallylamp.core.browse.Of
+import tallylamp.core.browse.Saved
 import tallylamp.core.browse.ProgramNow
 import tallylamp.core.guide.ChannelRow
 import tallylamp.core.guide.DAY
@@ -100,7 +102,10 @@ private fun Where.isOn(c: ChannelRow) = room.glass?.let { it.channel == c.key &&
  * What can be done with a program. It is there at once from what the box knows; what only the house knows (a program that is still on the reel, a film that is in the library) comes with [d].
  */
 internal fun Where.entriesOf(c: ChannelRow, p: Program, d: ProgramDetail?, m: Marked, about: Boolean = true): List<Entry> = Menus.program(
-    ProgramNow(p.title, p.start, p.stop, keeps(c, p, d), isOn(c), tv.keeping.isTold(Marks.key(c.key, p.start)), room.marks.recording(c.key, p.start, p.stop), d?.title, tv.settings.now[All.Recordings.before]),
+    ProgramNow(
+        p.title, p.start, p.stop, keeps(c, p, d), isOn(c), tv.keeping.isTold(Marks.key(c.key, p.start)), room.marks.recording(c.key, p.start, p.stop), d?.title, tv.settings.now[All.Recordings.before],
+        saved = Saved.key(c.key, p.start).let { key -> m.has(Of.LISTED, key, d?.saved == true || Saved.has(room.hub.catalogue.library.value.value, key)) }, savable = d?.savable == true || d?.saved == true,
+    ),
     m, room.clock.now(), may.with(this, playOf(c, p)), inGuide, about,
 )
 
@@ -126,6 +131,7 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.RECORD -> closing { if (p == null) tv.keeping.asksWhat(c.card(), null) else room.marks.recording(c.key, p.start, p.stop).let { r -> if (r != null) tv.keeping.unrecord(r) else tv.keeping.record(c.key, p.start, p.stop, p.title) } }
         Do.RECORD_ALL -> closing { tv.keeping.record(c.key, p!!.start, p.stop, p.title, everyEpisode = true) }
         Do.TIMES -> closing { tv.keeping.ownTime(OwnTime.of(c.card(), p!!.wire(), tv.keeping.says)) }
+        Do.SAVE -> closing { Acts(tv, room.hub).save(Saved.key(c.key, p!!.start), p.title, !e.on) }
         Do.LIST -> d?.title?.let { t -> closing { Acts(tv, room.hub).list(t) } }
         Do.OPEN -> d?.title?.let { t -> closing { tv.open(Page.Title(t.key)) } }
         Do.IN_GUIDE -> closing { goTo(c.key, p!!.start) }
@@ -142,6 +148,7 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.VERSIONS -> sheet("versions") { VersionsSheet(this, c) }
         Do.LISTINGS -> sheet("listings") { ListingsSheet(this, c) }
         Do.REMIND_AT -> closing { tv.keeping.remindAt(c.card()) }
+        Do.RECORD_AT -> closing { tv.keeping.ownTime(OwnTime.empty(room.clock.now(), tv.keeping.says, c.card())) }
         Do.START -> closing { if (e.on) deeds.startAsBefore() else deeds.startWith(c) }
         Do.BESIDE -> closing { tv.pictures.add(playOf(c, p)) }
         Do.ELSEWHERE -> playOf(c, p).let { x -> closing { tv.outside.asks(x.play ?: Target(c.key), x) } }

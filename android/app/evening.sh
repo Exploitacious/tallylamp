@@ -8,14 +8,16 @@
 #   app/evening.sh -c full tallylamp.tv.LongWallTest            a provider with 157,000 movie rows, for what has to hold with the lists of a real one
 #   app/evening.sh -a tallylamp.tv.change.GroupsOnTvTest        the provider has groups for adults too
 #   app/evening.sh -l                                           the lock on the settings, over a process that is ended while it stands there, with a network and without one
+#   app/evening.sh -k                                           the log: left by hand, and after the box has ended the app by itself
 #   app/evening.sh -m 60 tallylamp.tv.HourTest                  an hour of going around, with the memory of the app in the log (tag Hour)
+#   app/evening.sh -x 9 tallylamp.tv.ServicesOnTvTest           the subscription ends in nine days, which the house says to every grown-up's screen
 #   app/evening.sh -m 30 -S 7 tallylamp.tv.RandomKeysTest      any key at any moment for half an hour, and the same ones again with the same seed; the log has them (tag Keys)
 #   app/evening.sh -w tallylamp.tv.AfterPrivateTest tallylamp.tv.WatchPrivatelyTest   and one more after them, in a process of its own: what the last ones left on the box is there
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" seed="" adult="" next=""
-while getopts s:o:p:u:b:c:m:S:w:rla o; do case $o in w) next=$OPTARG ;; a) adult=-adult-groups ;; l) locks=1 ;; S) seed=$OPTARG ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" seed="" adult="" next="" ends=0 kills=""
+while getopts s:o:p:u:b:c:m:S:w:x:rlak o; do case $o in k) kills=1 ;; x) ends=$OPTARG ;; w) next=$OPTARG ;; a) adult=-adult-groups ;; l) locks=1 ;; S) seed=$OPTARG ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -27,12 +29,13 @@ pids=()
 trap '[ -z "$locks" ] || net disable || true; for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; rm -rf "$work"' EXIT
 
 (cd .. && go build -o "$work/fakepanel" ./cmd/fakepanel && go build -o "$work/tallylamp" ./cmd/tallylamp)
-"$work/fakepanel" -listen 127.0.0.1:$((port + 1)) -scale "$lists" -fast -admin-key test-admin-key -share-live -limit-outside -release 0s $adult >"$work/panel.log" 2>&1 &
+"$work/fakepanel" -listen 127.0.0.1:$((port + 1)) -scale "$lists" -fast -admin-key test-admin-key -share-live -limit-outside -release 0s -expires "$ends" -connections 2 $adult >"$work/panel.log" 2>&1 &
 pids+=($!)
 panel=http://127.0.0.1:$((port + 1))
 # The emulator reaches this machine's own address as 10.0.2.2, so nothing has to listen to the network.
 TALLYLAMP_LISTEN=127.0.0.1:$port TALLYLAMP_DATA=$work/data TALLYLAMP_MEDIA=$work/media TALLYLAMP_DEMO=1 TALLYLAMP_PASSWORD=evening-lamp TALLYLAMP_PROFILE=Sam \
 	TALLYLAMP_SOURCE_URL=$panel TALLYLAMP_SOURCE_USERNAME=demo TALLYLAMP_SOURCE_PASSWORD=demo TALLYLAMP_ENGINE_ADMIN_URL=$panel TALLYLAMP_ENGINE_ADMIN_KEY=test-admin-key \
+	TALLYLAMP_PROVIDER_URL=$panel TALLYLAMP_PROVIDER_USERNAME=demo TALLYLAMP_PROVIDER_PASSWORD=demo TALLYLAMP_OPENSUBTITLES_URL=$panel/_fake/opensubtitles/api/v1 TALLYLAMP_TRAKT_URL=$panel/_fake/trakt \
 	TALLYLAMP_TV_USERNAME=tv TALLYLAMP_TV_PASSWORD=tv "$work/tallylamp" >"$work/server.log" 2>&1 &
 pids+=($!)
 
@@ -57,6 +60,7 @@ ask -o /dev/null -d '{"name":"Ada","kind":"adult","color":"docs","pin":"1357"}' 
 tests=$*
 morning=""
 [ -z "$locks" ] || tests=tallylamp.tv.DoorTest#a_locks
+[ -z "$kills" ] || tests=tallylamp.tv.LogOnTvTest#a_leftByHand
 [ -n "$tests" ] || { tests=tallylamp.tv.EveningTest; morning=tallylamp.tv.MorningTest; }
 run() { "${adb[@]}" shell am instrument -w -e class "${tests// /,}" -e house "http://10.0.2.2:$port" -e minutes "$minutes" ${seed:+-e seed "$seed"} $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/said"; }
 [ -z "$next" ] || morning=$next
@@ -64,6 +68,15 @@ run
 if [ -n "$morning" ]; then # each run is a process of its own, and what the last one left on the box is there
 	grep -q '^OK (' "$work/said"
 	tests=$morning
+	run
+fi
+if [ -n "$kills" ]; then # it is started as somebody starts it, and fails on its own main thread
+	grep -q '^OK (' "$work/said"
+	"${adb[@]}" shell am start -W -n $app/tallylamp.tv.MainActivity >/dev/null
+	sleep 5
+	"${adb[@]}" shell am crash $app
+	sleep 5
+	tests=tallylamp.tv.LogOnTvTest#b_theHouseWasTold
 	run
 fi
 if [ -n "$locks" ]; then

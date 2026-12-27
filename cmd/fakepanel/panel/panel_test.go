@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -103,18 +104,22 @@ func itoa(n int) string {
 }
 
 func TestListsAndCredentials(t *testing.T) {
-	p, s := start(t, Config{AdminKey: "admin-key"})
+	p, s := start(t, Config{AdminKey: "admin-key", ExpiresIn: 9, Connections: 2})
 	api := s.URL + "/player_api.php?username=demo&password=demo"
 
 	var account struct {
 		User struct {
 			Auth int    `json:"auth"`
 			Max  string `json:"max_connections"`
+			Ends string `json:"exp_date"`
 		} `json:"user_info"`
 	}
 	_, body := get(t, api)
-	if err := json.Unmarshal(body, &account); err != nil || account.User.Auth != 1 || account.User.Max != "1" {
+	if err := json.Unmarshal(body, &account); err != nil || account.User.Auth != 1 || account.User.Max != "2" {
 		t.Fatalf("account %s: %v", body, err)
+	}
+	if ends, err := strconv.ParseInt(account.User.Ends, 10, 64); err != nil || time.Until(time.Unix(ends, 0)).Round(24*time.Hour) != 9*24*time.Hour {
+		t.Errorf("the subscription ends %s, want in nine days (%v)", account.User.Ends, err)
 	}
 	for action, want := range map[string]int{
 		"get_live_streams": len(p.Catalog().Channels),

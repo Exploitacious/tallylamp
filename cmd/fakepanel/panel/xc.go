@@ -148,11 +148,18 @@ func (p *Panel) accountInfo(r *http.Request, user, password string) obj {
 	}
 	active, _, _ := p.line.snapshot()
 	now := time.Now().UTC()
+	ends, most := now.AddDate(0, 3, 0), p.line.max
+	if p.cfg.ExpiresIn != 0 {
+		ends = now.AddDate(0, 0, p.cfg.ExpiresIn)
+	}
+	if p.cfg.Connections > 0 {
+		most = p.cfg.Connections
+	}
 	return obj{
 		"user_info": obj{
 			"username": user, "password": password, "message": "Tallylamp fakepanel", "auth": 1,
-			"status": "Active", "exp_date": strconv.FormatInt(now.AddDate(0, 3, 0).Unix(), 10),
-			"is_trial": "0", "active_cons": strconv.Itoa(len(active)), "max_connections": strconv.Itoa(p.line.max),
+			"status": "Active", "exp_date": strconv.FormatInt(ends.Unix(), 10),
+			"is_trial": "0", "active_cons": strconv.Itoa(len(active)), "max_connections": strconv.Itoa(most),
 			"allowed_output_formats": []string{"ts"},
 		},
 		"server_info": obj{

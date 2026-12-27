@@ -40,7 +40,7 @@
     "key": "c:int:lantern-square",
     "kind": "channel",
     "logo": "0123456789abcdef01234567",
-    "number": 122,
+    "number": 123,
     "on": {
       "next": "The Next Program",
       "start": 1931130000,
@@ -112,10 +112,10 @@
   "mode": "hls",
   "next": {
     "hue": "general",
-    "key": "c:int:tidewater-hall",
+    "key": "c:int:north-pier",
     "kind": "channel",
     "logo": "0123456789abcdef01234567",
-    "number": 127,
+    "number": 124,
     "on": {
       "next": "The Next Program",
       "start": 1931130000,
@@ -123,10 +123,10 @@
       "title": "A Program"
     },
     "play": {
-      "key": "c:int:tidewater-hall"
+      "key": "c:int:north-pier"
     },
     "sub": "Studio",
-    "title": "Tidewater Hall"
+    "title": "North Pier"
   },
   "path": "as is",
   "prev": {
@@ -134,7 +134,7 @@
     "key": "c:int:harvest-stage",
     "kind": "channel",
     "logo": "0123456789abcdef01234567",
-    "number": 121,
+    "number": 122,
     "on": {
       "next": "The Next Program",
       "start": 1931130000,

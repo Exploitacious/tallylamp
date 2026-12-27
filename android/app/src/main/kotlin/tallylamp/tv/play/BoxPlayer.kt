@@ -63,6 +63,9 @@ class BoxPlayer(
     /** What somebody picked by hand for what is on, for when it has to be opened anew: the server remembers the language, and not which of two English ones. */
     private var picked: Picked? = null
 
+    /** Which subtitles lie beside what is on: those the session came with, and then what the house has said since. */
+    private var beside: List<Beside> = emptyList()
+
     private class Picked(val key: String, var sound: String? = null, var words: String? = null, var wordsOff: Boolean = false, var speed: Float = 1f)
 
     fun attach(player: TvPlayer) {
@@ -96,6 +99,7 @@ class BoxPlayer(
         reading.begins(media.id)
         if (picked?.key != media.session.key) picked = null
         sound = wanted(media.session)
+        beside = besideOf(media.session)
         repicked = false
         adjust()
         show(media.session, media.start, media.play)
@@ -112,7 +116,7 @@ class BoxPlayer(
                 start = if (start == null) Start.AsSent else if (live) Start.Moment(start) else Start.Second(start),
                 // How many different pictures a second reach this screen is what the television should follow, and not what the sender counts.
                 facts = with(s.quality) { if (s.rate > 0) Facts(width, height, s.rate) else Facts(width, height, fps, interlace) },
-                beside = s.text.filter { it.url.isNotEmpty() }.map { Beside(address(it.url), it.lang, it.name, forced = it.forced) },
+                beside = beside,
                 wishes = wishesOf(s, settings(), prefs()),
                 // The box tells its own bar, a voice and other apps what is on. Of what is watched privately it does not know.
                 title = if (s.private) "" else s.card.title,
@@ -121,6 +125,20 @@ class BoxPlayer(
             ),
             run = run,
         )
+    }
+
+    private fun besideOf(s: Session) = s.text.filter { it.url.isNotEmpty() }
+        .map { Beside(address(it.url), it.lang, it.name, forced = it.forced, hearing = it.role == "hearing", id = if (it.house > 0) "house/${it.house}" else "text/${it.id}") }
+
+    /** The subtitles the house keeps for what [session] plays, as they are now, each with a mark that is another one when its words or its timing have changed. The picture does not notice. */
+    fun lay(session: String, items: List<Pair<tallylamp.core.wire.Subtitle, String>>) {
+        val s = media?.session?.takeIf { it.id == session } ?: return
+        // Every one of them has an address under that of the session (docs/API.md, "Subtitles the house keeps").
+        val root = Regex("^.*?/m/[^/]+").find(s.url)?.value ?: return
+        val now = besideOf(s).filterNot { it.id.startsWith("house/") } + items.map { (it, mark) -> Beside(address("$root/text/house-${it.id}.vtt"), it.lang, it.name, hearing = it.hearing, id = "house/${it.id}", mark = mark) }
+        if (now == beside) return
+        beside = now
+        glass?.lay(now)
     }
 
     /** Somebody chose something about picture or sound, or something else is on now, which may have choices of its own. */

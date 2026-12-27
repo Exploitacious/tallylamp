@@ -264,8 +264,20 @@ private fun recordings(s: Settings): List<Line> {
         Line.Does("house/before", "Begin early", if (house.padStart == 0) "Not a minute" else Say.many(house.padStart, "minute"), about = "For everything that is recorded in the house from now on. One recording or one show can have its own.", onPress = minutes("Begin early", house.padStart, listOf(0, 1, 2, 5, 10, 15, 30)) { house.copy(padStart = it) }),
         Line.Does("house/after", "Run over", if (house.padStop == 0) "Not a minute" else Say.many(house.padStop, "minute"), about = "After the end the guide gives, for the whole house. Late in the evening it is at least ten minutes, because programs run late then.", onPress = minutes("Run over", house.padStop, listOf(0, 1, 5, 10, 15, 30, 60)) { house.copy(padStop = it) }),
     )
+    val goes = if (house == null) emptyList() else listOf(
+        Line.Does(
+            "house/goes", "Delete single recordings", if (house.recordDays == 0) "Never by itself" else "After ${Say.many(house.recordDays, "day")}", icon = null,
+            about = "Of the whole house. A show has a rule of its own, and one recording can have another number of days: hold OK on it. What somebody is in the middle of stays.",
+        ) {
+            tv.sheets.show("goes") {
+                SideSheet("Delete single recordings", "Counted from today on, so nothing goes at once.") {
+                    for (n in listOf(0, 7, 14, 30, 60, 90, 180)) ListRow(if (n == 0) "Never by itself" else "After ${Say.many(n, "day")}", { tv.sheets.close("goes"); save(house.copy(recordDays = n)) }, Modifier.focusName("goes/$n", begins = n == house.recordDays), chosen = n == house.recordDays)
+                }
+            }
+        },
+    )
     val at2 = Line.Does("remind/at", "Remind me at a time", about = "Of any channel, at any hour.", icon = Icon.BELL) { tv.keeping.remindAt() }
-    return own.take(at) + pads + own.drop(at) + at2
+    return own.take(at) + pads + goes + own.drop(at) + at2
 }
 
 @Composable
@@ -365,15 +377,9 @@ private fun about(s: Settings): List<Line> {
             tv.knows(tv.known.copy(hints = emptyMap()))
             tv.notices.say("Each hint is shown three times more.", Notices.Kind.GOOD)
         },
-        Line.Does("about/licenses", "Licenses", about = "What Tallylamp is made with, and under which terms.", icon = Icon.INFO) { tv.sheets.show("licenses") { Licenses() } },
+        tallylamp.tv.logs.leaveLogLine(tv),
+        Line.Does("about/licenses", "Licenses", about = "What Tallylamp is made with, and under which terms, in full.", icon = Icon.INFO) { tv.sheets.show("licenses") { tallylamp.tv.licenses.LicensesSheet() } },
     )
-}
-
-@Composable
-private fun Licenses() = SideSheet("Licenses", "Tallylamp is free, under the MIT License.") {
-    for ((i, l) in listOf(
-        "Archivo" to "SIL Open Font License 1.1", "AndroidX, Jetpack Compose and Media3" to "Apache License 2.0", "Kotlin, coroutines and serialization" to "Apache License 2.0", "OkHttp and Okio" to "Apache License 2.0", "Coil" to "Apache License 2.0",
-    ).withIndex()) ListRow(l.first, {}, Modifier.focusName("license/$i", begins = i == 0), l.second)
 }
 
 // ---- a phone ----

@@ -43,8 +43,6 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
-private const val DAY = 86_400L
-
 /** What a grown-up wants to know about the house from the sofa: each in a line, with what can be done about it in one press, and the rest behind a code for a phone. */
 @Composable
 internal fun house(desk: Desk): List<Line> {
@@ -63,6 +61,7 @@ internal fun house(desk: Desk): List<Line> {
         hub.changed.collect { if (it in setOf("screens", "all")) asks() }
     }
     val c = boot?.catalog
+    val services = tallylamp.tv.services.serviceLines(desk)
     return buildList {
         add(Line.Head("The line"))
         add(
@@ -72,8 +71,11 @@ internal fun house(desk: Desk): List<Line> {
             ) { tv.sheets.show("line") { WhoHadIt() } },
         )
         house?.expires?.takeIf { it > 0 }?.let { end ->
-            val days = (end - now) / DAY
-            add(Line.Does("house/ends", "The subscription ends", says.full(end), sub = if (days in 0..14) "In ${Say.many(days.toInt(), "day")}" else if (days < 0) "It is over" else "", about = "As the provider's own account says.", icon = Icon.CALENDAR, phone = "settings/connection") { tv.sheets.show("phone") { OnPhone("Connection", "settings/connection") } })
+            val days = says.days(now, end) // by the calendar, as the house says it in its notice
+            add(Line.Does("house/ends", "The subscription ends", says.full(end), sub = if (end < now) "It is over" else if (days > 14) "" else when (days) { 0 -> "Today"; 1 -> "Tomorrow"; else -> "In $days days" }, about = "As the provider's own account says.", icon = Icon.CALENDAR, phone = "settings/connection") { tv.sheets.show("phone") { OnPhone("Connection", "settings/connection") } })
+        }
+        house?.connections?.takeIf { it > 0 }?.let { n ->
+            add(Line.Does("house/connections", "Connections", "$n", about = "As many streams the subscription allows at once, as the provider's own account says. The house uses one, and everybody shares it.", icon = Icon.OUTSIDE, phone = "settings/connection") { tv.sheets.show("phone") { OnPhone("Connection", "settings/connection") } })
         }
         if (c != null) add(
             Line.Does(
@@ -103,6 +105,7 @@ internal fun house(desk: Desk): List<Line> {
             add(Line.Head("Room on the disk"))
             add(Line.Does("house/disk", "${Say.size(d.freeBytes)} free", sub = "Live TV ${Say.size(d.reelBytes)}, movies ${Say.size(d.filmBytes)}, recordings ${Say.size(d.keepBytes)}", about = "Live TV and movies make room by themselves when it gets tight. Recordings stay until somebody deletes them, or their rule does.", phone = "settings/storage", before = { Room(d) }) { tv.sheets.show("phone") { OnPhone("Storage and recording", "settings/storage") } })
         }
+        addAll(services)
         add(Line.Head("Screens"))
         for (it in screens) add(
             Line.Does(

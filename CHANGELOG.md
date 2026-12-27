@@ -20,6 +20,19 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Of several pictures on one screen the small one can be made the large one: it then gets the line like any press, and the other stands beside it (`PlayRequest.front`, `Beat.front`). `GET /api/play/{id}/beside` says when any channel may
   still come in beside what plays (`free`).
 - Whoever's private picture was ended by somebody else no longer reads that its place is saved, because nothing of it is.
+- In the TV app a movie or an episode gets the subtitles it lacks while it plays: searched for at OpenSubtitles, or as a file from a phone, or from the box where it has an app for files. They are on with one press and the picture never
+  stops, and one that the house keeps can be removed, and brought back for six seconds. Words stand above the banner and beside an open sheet, so that they can be read there too.
+- In the TV app programs can be saved for later and stand on My list with what can be done with them now, a whole kind of it is emptied with Undo, the history plays again what can still be had and can leave out the rest, and a search shows
+  every channel, movie and show it finds and not only the best twelve.
+- In the TV app a single recording can go by itself after some days, for one or for the whole house, the page of recordings has its order at hand, and a channel's menu records at a time, once or again and again.
+- Settings, House in the TV app says how many connections the subscription allows, connects an account at Trakt with a code, and has what is left of the day at OpenSubtitles. The licenses of everything in the app are there in full.
+- The TV app keeps a log of itself that names nobody and nothing that was watched. Somebody can read it and leave it with the house, and when the app ended by itself the house, if it is in the same network, is told at the next start
+  (a switch in Settings, About, which is on).
+- Fixed in the TV app: a menu opened by holding OK in another menu took the release of that OK for a press on its first line.
+- The TV app reads teletext subtitles, each page a track of its own, with the letters of its country and a color for each speaker. Subtitles the house keeps for a film come, go and move while it plays, and the picture never notices; one
+  that does not load no longer stops the film.
+- `cmd/fakepanel` has channels whose words can be read along: captions of both kinds with and without a table that names them, DVB subtitles and teletext. Its account says when the subscription ends and how many connections it allows
+  (`-expires`, `-connections`).
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.

@@ -9,6 +9,8 @@ import tallylamp.core.house.Answer as HouseSays
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Does
+import tallylamp.core.keep.GOES_AFTER
+import tallylamp.core.keep.goesSay
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.does
 import tallylamp.core.wire.Card
@@ -32,6 +34,7 @@ private fun Does.icon() = when (this) {
     Does.RESUME, Does.PLAY -> Icon.PLAY
     Does.SEEN, Does.UNSEEN -> Icon.CHECK
     Does.HOLD, Does.LET_GO, Does.COMES_FIRST -> Icon.LOCK
+    Does.GOES -> Icon.CALENDAR
     Does.GIVES_WAY -> Icon.PEOPLE
     Does.TIMES -> Icon.CLOCK
     Does.STOP -> Icon.STOP
@@ -49,6 +52,7 @@ private fun Does.label(r: Recording) = when (this) {
     Does.SEEN -> "Mark as watched"
     Does.UNSEEN -> "Mark as not watched"
     Does.HOLD -> "Keep this one"
+    Does.GOES -> "Keep it for some days"
     Does.LET_GO -> "Let it go in its turn"
     Does.COMES_FIRST -> "Record it whoever is watching"
     Does.GIVES_WAY -> "Give way to whoever is watching"
@@ -61,6 +65,17 @@ private fun Does.label(r: Recording) = when (this) {
     Does.OFF_LIST -> "Take off the list"
     Does.DELETE -> "Delete"
     Does.DROP -> "Stop and delete"
+}
+
+/** After how many days one goes by itself. What nobody has begun, or somebody is in the middle of, is the house's to look after. */
+@Composable
+internal fun GoesAfter(r: Recording) {
+    val tv = LocalTv.current
+    val hub = tv.hub.value ?: return
+    val house by produceState(0) { value = (hub.client.houseSettings() as? Good)?.value?.recordDays ?: 0 }
+    SideSheet("Deleted by itself", r.goes.ifEmpty { "${r.card.title} stays until somebody deletes it" }) {
+        for (d in GOES_AFTER) ListRow(goesSay(d, house), { tv.sheets.close("goes"); tv.keeping.goes(r, d) }, Modifier.focusName("goes/$d", begins = d == r.goAfter), if (d > 0) "From the end of the recording, or from now when that is later" else "", chosen = d == r.goAfter, subLines = 2)
+    }
 }
 
 /** What can be done with one recording. [several]: begins to choose more than one. */

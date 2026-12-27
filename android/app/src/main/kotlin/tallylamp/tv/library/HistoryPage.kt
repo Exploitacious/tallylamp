@@ -92,6 +92,8 @@ private fun TheHistory(page: Page.History) {
     val days = chosen(All.Banner.historyDays)
     val list = acts.catalogue.history()
     list.version
+    val onlyPlayable = hub.boot.collectAsState().value?.prefs?.historyPlayable == true
+    LaunchedEffect(list, onlyPlayable) { list.playable = onlyPlayable }
     val view = HistoryView(kind, withoutNow, days)
     val shown = list.items.filter { it.id !in list.gone && view.has(it, now, say) }
     val state = rememberLazyListState()
@@ -120,6 +122,7 @@ private fun TheHistory(page: Page.History) {
                         Button(KINDS.first { it.first == kind }.second, { pick(acts, "Show", KINDS, kind) { kind = it } }, Modifier.focusName("h/kind"), icon = Icon.FILTER)
                         Button(All.Banner.historyDays.kind.say(days), { pick(acts, "How far back", (All.Banner.historyDays.kind as tallylamp.core.settings.Kind.Number).offered.map { it to All.Banner.historyDays.kind.say(it) }, days) { tv.settings.choose(All.Banner.historyDays, it) } }, Modifier.focusName("h/days"), icon = Icon.CALENDAR)
                         Button("Without what is on now", { withoutNow = !withoutNow }, Modifier.focusName("h/now"), icon = if (withoutNow) Icon.CHECK else null)
+                        Button("Only what still plays", { hub.prefer { it.copy(historyPlayable = !onlyPlayable) } }, Modifier.focusName("h/playable"), icon = if (onlyPlayable) Icon.CHECK else null)
                         Button("Clear", { clear(acts, list) }, Modifier.focusName("h/clear"), icon = Icon.TRASH)
                     }
                 }
@@ -166,9 +169,16 @@ private fun Line(it: HistoryItem, begins: Boolean, takeOut: () -> Unit) {
     val say = LocalSay.current
     val marked = LocalMarked.current
     val c = it.card
+    // A channel was watched for what was on. Where that can be had again it is what OK plays, and the channel as it is now stands in the menu.
+    val again = it.replay
+    fun replays() = acts.tv.watch(c.copy(play = again))
     ListRow(
-        nameOf(c), { acts.press(c) }, Modifier.focusName("h/${it.id}", begins), listOf(if (c.kind == "channel" || c.kind == "episode") c.sub else "", Say.span(it.secs.toLong()), it.where).filter { w -> w.isNotEmpty() }.joinToString(", "),
-        onHold = { acts.menu(c, listOf(Entry(Do.FORGET_ENTRY, "Take out of the history") to takeOut)) }, end = say.clock(it.at),
+        if (it.then.isNotEmpty()) it.then else nameOf(c), { if (again != null) replays() else acts.press(c) }, Modifier.focusName("h/${it.id}", begins),
+        listOf(if (it.then.isNotEmpty()) nameOf(c) else if (c.kind == "channel" || c.kind == "episode") c.sub else "", Say.span(it.secs.toLong()), it.where, if (again != null) "it can be watched again" else "").filter { w -> w.isNotEmpty() }.joinToString(", "),
+        onHold = {
+            acts.menu(c, listOfNotNull(if (again != null) Entry(Do.RESTART, "Watch it again", it.then) to ::replays else null, Entry(Do.FORGET_ENTRY, "Take out of the history") to takeOut))
+        },
+        end = say.clock(it.at),
         chosen = c.kind != "channel" && marked.seen(c),
         before = { Small(c) },
     )

@@ -69,7 +69,7 @@ internal fun WatchSheetOf(of: WatchSheet) {
         WatchSheet.BUTTON -> ButtonSheet(s)
         WatchSheet.BUTTONS -> ButtonsSheet()
         WatchSheet.EPISODES -> EpisodesSheet(s)
-        WatchSheet.SUBTITLES -> SubtitlesSheet(s)
+        WatchSheet.SUBTITLES -> tallylamp.tv.words.SubtitlesSheet(s)
         WatchSheet.SOUND -> SoundSheet(s)
         WatchSheet.SPEED -> SpeedSheet()
         WatchSheet.PICTURE -> PictureSheet(s)
@@ -81,13 +81,13 @@ internal fun WatchSheetOf(of: WatchSheet) {
 
 /** A setting that a sheet changes for what is on alone, with a line that makes it hold for everything. */
 @Composable
-private fun NumberHere(setting: Setting<Int>, of: String, about: String = "", begins: Boolean = false) {
+internal fun NumberHere(setting: Setting<Int>, of: String, about: String = "", begins: Boolean = false) {
     val tv = LocalTv.current
     val settings by tv.settings.state.collectAsState()
     NumberRow(setting.label, settings[setting, of], setting.kind as Kind.Number, { tv.settings.choose(setting, it, of) }, Modifier.focusName(setting.id, begins), about)
 }
 
-private fun thisOne(s: TunerState) = when (s.session?.kind) {
+internal fun thisOne(s: TunerState) = when (s.session?.kind) {
     "episode" -> "this show"
     "film" -> "this movie"
     "recording" -> "this recording"
@@ -96,7 +96,15 @@ private fun thisOne(s: TunerState) = when (s.session?.kind) {
 
 // ---- subtitles ----
 
-internal fun wordsOf(p: PlayerState): List<Track> = p.tracks.filter { it.kind == Track.Kind.SUBTITLES || it.kind == Track.Kind.SUBTITLE_PICTURES || it.kind == Track.Kind.CAPTIONS }
+/**
+ * What can be read along. Every channel may have captions, and nobody knows before somebody says something in them: those that never have are only offered where there is nothing else, and once and not in
+ * both of their kinds.
+ */
+internal fun wordsOf(p: PlayerState): List<Track> {
+    val all = p.tracks.filter { it.kind == Track.Kind.SUBTITLES || it.kind == Track.Kind.SUBTITLE_PICTURES || it.kind == Track.Kind.CAPTIONS }
+    val (silent, rest) = all.partition { it.silent && !it.chosen }
+    return rest.ifEmpty { silent.take(1) }
+}
 
 internal fun wordsName(t: Track, nth: Int): String {
     val lang = languageOf(t.lang).ifEmpty { t.name.ifEmpty { if (t.kind == Track.Kind.CAPTIONS) "Captions $nth" else "Subtitles $nth" } }
@@ -105,41 +113,9 @@ internal fun wordsName(t: Track, nth: Int): String {
 
 internal fun subtitlesNow(p: PlayerState): String = wordsOf(p).run { firstOrNull { it.chosen }?.let { wordsName(it, indexOf(it) + 1) } } ?: "off"
 
-@Composable
-private fun SubtitlesSheet(s: TunerState) {
-    val tv = LocalTv.current
-    val hub = LocalHub.current
-    val player by tv.player.state.collectAsState()
-    val boot by hub.boot.collectAsState()
-    val settings by tv.settings.state.collectAsState()
-    val all = wordsOf(player)
-    val chosen = all.firstOrNull { it.chosen }
-    SideSheet("Subtitles", if (all.isEmpty()) "There are none here." else "") {
-        ListRow("Off", { tv.watch.read(null) }, Modifier.focusName("off", begins = chosen == null), chosen = chosen == null)
-        all.forEachIndexed { i, t ->
-            val sub = when {
-                !t.playable -> "This box cannot show them"
-                t.kind == Track.Kind.CAPTIONS -> if (t.silent) "Nothing has been said in them yet" else "Captions"
-                t.kind == Track.Kind.SUBTITLE_PICTURES -> "Pictures: their size stays as it is"
-                else -> ""
-            }
-            ListRow(wordsName(t, i + 1), { if (t.playable) tv.watch.read(t) }, Modifier.focusName("words/${t.id}", begins = t.id == chosen?.id), sub, chosen = t.id == chosen?.id)
-        }
-        // The captions of a channel are there only once somebody says something.
-        SwitchRow(All.Picture.captions.label, settings[All.Picture.captions], { tv.settings.choose(All.Picture.captions, it) }, Modifier.focusName("captions"))
-        val prefs = boot?.prefs
-        if (prefs != null) {
-            MenuPart("How they look")
-            NumberRow(Person.subtitleSize.label, prefs.subtitleSize, Person.subtitleSize.kind as Kind.Number, { v -> hub.prefer { Person.subtitleSize.set(it, v) } }, Modifier.focusName("size"))
-            Turns(Person.subtitleBack, prefs)
-        }
-        if (all.isNotEmpty()) NumberHere(All.Picture.wordsDelay, s.session?.key.orEmpty(), "For ${if (s.session?.kind == "episode") "this episode" else thisOne(s)} alone.")
-    }
-}
-
 /** One of a few: every press takes the next. */
 @Composable
-private fun <T : Any> Turns(setting: PersonSetting<T>, prefs: tallylamp.core.wire.Prefs) where T : tallylamp.core.settings.Named {
+internal fun <T : Any> Turns(setting: PersonSetting<T>, prefs: tallylamp.core.wire.Prefs) where T : tallylamp.core.settings.Named {
     val hub = LocalHub.current
     val options = (setting.kind as Kind.One<T>).options
     val now = setting.get(prefs)

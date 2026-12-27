@@ -111,3 +111,42 @@ dependencies {
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.junit)
 }
+
+/** The licenses the app shows in full: those that are written down here (assets/licenses), and with them the project's own and what the house is made with, which stand at the top of the repo. */
+abstract class TakesAlong : DefaultTask() {
+    @get:InputFiles abstract val from: ConfigurableFileCollection
+    @get:OutputDirectory abstract val into: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val to = into.get().asFile.resolve("licenses").apply { deleteRecursively(); mkdirs() }
+        for (f in from) f.copyTo(to.resolve(if (f.name == "LICENSE") "LICENSE.txt" else f.name))
+    }
+}
+
+val notices = tasks.register<TakesAlong>("notices") { from.from(rootDir.resolveSibling("LICENSE"), rootDir.resolveSibling("THIRD_PARTY_NOTICES.md")) }
+
+androidComponents { onVariants { v -> v.sources.assets?.addGeneratedSourceDirectory(notices, TakesAlong::into) } }
+
+/** Every package that is packed into the app has a line in used.tsv that says whose it is and under which license. One that is new has to be looked at. */
+val checkLicenses = tasks.register("checkLicenses") {
+    val packed = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }.map { root ->
+        val all = sortedSetOf<String>()
+        fun walk(c: org.gradle.api.artifacts.result.ResolvedComponentResult) {
+            val id = c.id
+            if (id is org.gradle.api.artifacts.component.ModuleComponentIdentifier && !all.add("${id.group}:${id.module}")) return
+            c.dependencies.filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>().forEach { walk(it.selected) }
+        }
+        walk(root)
+        all.toList()
+    }
+    val used = layout.projectDirectory.file("src/main/assets/licenses/used.tsv")
+    inputs.file(used)
+    inputs.property("packed", packed)
+    doLast {
+        val known = used.asFile.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t')[4] }
+        val new = packed.get().filter { p -> known.none { p.startsWith(it) } }
+        check(new.isEmpty()) { "no license is written down for ${new.joinToString()}: add a line to ${used.asFile.name}" }
+    }
+}
+tasks.withType<Test>().configureEach { dependsOn(checkLicenses) }

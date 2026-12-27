@@ -128,7 +128,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
     CompositionLocalProvider(LocalSolid provides (top != Page.Watching)) {
         if (hub != null) CompositionLocalProvider(LocalHub provides hub) { SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered && tv.locks.asks == null) } else SheetHost(tv.sheets, focused = !tooOld && !tv.corner.entered && tv.locks.asks == null)
     }
-    // Each sheet by itself: where holding OK in one opens another, the release of that OK is no press on the first line of the new one.
+    // Each of them by itself: where holding OK in one opens another, the release of that OK is no press on the first line of the new one.
     tv.sheets.all.lastOrNull()?.let { key(it.id) { TakesKeys(null, Layer.SHEET) { false } } }
     if (tooOld) FocusArea(Modifier.fillMaxSize(), closed = true) { MustUpdate(updates) }
     if (hub != null && !tooOld) Corner(tv, hub)

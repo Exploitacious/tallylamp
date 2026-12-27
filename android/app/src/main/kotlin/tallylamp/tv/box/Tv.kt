@@ -91,6 +91,12 @@ class Tv(val app: Application) {
     /** Other apps of the box that play. */
     val outside = tallylamp.tv.outside.Outside(this)
 
+    /** What this app writes down about itself, and how it gets to the house. */
+    val logs by lazy { tallylamp.tv.logs.LogDesk(this, (app as TvApp).ends) }
+
+    /** The subtitles the house keeps for what is on. */
+    val words = tallylamp.tv.words.WordsDesk(this)
+
     /** What somebody does about recordings, and what this TV reminds of. */
     val keeping = Keeping(this)
     val reminders = RemindDesk(this)
@@ -490,9 +496,15 @@ class Tv(val app: Application) {
     }
 }
 
-/** The process. */
+/** The process. There is a second one, which only waits for the box to wake up (WakeWatch) and has nothing to write down. */
 class TvApp : Application() {
-    val tv: Tv by lazy { Tv(this) }
+    internal val ends by lazy { tallylamp.tv.logs.Ends(this, tallylamp.tv.logs.Ends.dir(this)) }
+    val tv: Tv by lazy { Tv(this).also { it.logs } }
+
+    override fun onCreate() {
+        super.onCreate()
+        ends.watch()
+    }
 }
 
 val Context.tv: Tv get() = (applicationContext as TvApp).tv

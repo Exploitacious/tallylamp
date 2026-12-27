@@ -30,6 +30,19 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
     var asked = false
         private set
     private var ends = false
+
+    /** Only what can still be played. What was left out is not here, so the list begins anew with it; what is on the page stays until that has come. */
+    var playable: Boolean? = null
+        set(only) {
+            if (field == only) return
+            val first = field == null
+            field = only
+            if (first) return
+            job?.cancel()
+            anew = true
+            ask(0)
+        }
+    private var anew = false
     private var job: Job? = null
 
     /** The newest are asked for again; what is known further back stays. */
@@ -41,16 +54,17 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
     private fun ask(before: Long) {
         if (job?.isActive == true) return
         job = scope.launch {
-            when (val it = client.history(before)) {
+            when (val it = client.history(before, playable)) {
                 is Good -> {
                     no = null
                     val fresh = it.value.items
                     if (before == 0L) {
                         // What the new page reaches back to is known already: the rest behind it is as it was.
                         val rest = items.dropWhile { i -> fresh.isEmpty() || i.id >= fresh.last().id }
-                        val joins = items.any { i -> fresh.any { f -> f.id == i.id } }
+                        val joins = !anew && items.any { i -> fresh.any { f -> f.id == i.id } }
                         items = if (joins && it.value.more) fresh + rest else fresh
                         if (!joins || !it.value.more) ends = !it.value.more
+                        anew = false
                     } else {
                         items = items + fresh
                         ends = !it.value.more

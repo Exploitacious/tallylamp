@@ -94,8 +94,8 @@ class ShelfTest {
         assertEquals(listOf(Does.FROM_START, Does.LIVE, Does.TIMES, Does.STOP, Does.DROP), of("recording") { it.copy(since = 11) })
         assertEquals("nothing has come in yet, so there is no beginning", Does.LIVE, of("recording").first())
         assertEquals(listOf(Does.COMES_FIRST, Does.TIMES, Does.CANCEL), of("scheduled"))
-        assertEquals(listOf(Does.PLAY, Does.SEEN, Does.DELETE), of("done"))
-        assertEquals(listOf(Does.RESUME, Does.FROM_START, Does.SEEN, Does.DELETE), of("done") { it.copy(card = it.card.copy(progress = Progress(50.0, 100.0, 1))) })
+        assertEquals(listOf(Does.PLAY, Does.SEEN, Does.GOES, Does.DELETE), of("done"))
+        assertEquals(listOf(Does.RESUME, Does.FROM_START, Does.SEEN, Does.GOES, Does.DELETE), of("done") { it.copy(card = it.card.copy(progress = Progress(50.0, 100.0, 1))) })
         assertEquals(listOf(Does.AGAIN, Does.OFF_LIST), of("missed"))
         assertEquals("a part of it is here", listOf(Does.PLAY, Does.SEEN, Does.DELETE), of("waiting") { it.copy(card = it.card.copy(play = Target("r:1"))) })
         assertEquals("18 min of 1 h", lengthOf(rec(1, 0, state = "partial") { it.copy(secs = 1080) }))
@@ -153,5 +153,15 @@ class OwnTimeTest {
         assertTrue(odd in Keeping.choices(odd))
         assertFalse(odd in Keeping.choices(Keeping("", 0)))
         assertEquals("Until 2 weeks after it is watched", Keeping("watched", 14).label)
+    }
+
+    @Test
+    fun `a single one can go after some days, and an episode goes by its show`() {
+        val r = Recording(1, Card("r:1", "recording", "Quiz", play = tallylamp.core.wire.Target("r:1")), "c:a", "A", 1000, 2000, "done")
+        assertTrue(Does.GOES in does(r, grown = true))
+        assertTrue("one that stays has no day", Does.GOES !in does(r.copy(keep = true), grown = true))
+        assertTrue(Does.GOES !in does(r.copy(series = 7), grown = true))
+        assertTrue(Does.GOES !in does(r, grown = false))
+        assertEquals(listOf("As the house has it: never", "As the house has it: after 14 days", "Never", "After 1 day"), listOf(goesSay(0), goesSay(0, 14), goesSay(-1, 14), goesSay(1)))
     }
 }

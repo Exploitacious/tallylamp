@@ -25,6 +25,10 @@ internal class Selector(context: Context) : DefaultTrackSelector(context) {
     /** Kinds of captions that are known to speak. It is told by [Turn] and not the moment one is heard. */
     @Volatile var spoke: Set<String> = emptySet()
 
+    /** What lies beside the picture is chosen with the rest, and the library knows nothing of it: [onBeside] is told which it is, on the player's own thread. */
+    @Volatile var beside: List<Track> = emptyList()
+    var onBeside: (String?) -> Unit = {}
+
     /** The sound is let go of for a moment, so that it begins anew with another way out. */
     @Volatile var mute = false
 
@@ -52,7 +56,9 @@ internal class Selector(context: Context) : DefaultTrackSelector(context) {
         mapped: MappedTrackInfo, support: Array<Array<IntArray>>, params: Parameters, selectedAudioLanguage: String?,
     ): Pair<ExoTrackSelection.Definition, Int>? {
         val all = tracks(mapped, support, C.TRACK_TYPE_TEXT)
-        return all.definition(Choice.words(all.map { it.track }, wishes, selectedAudioLanguage.orEmpty(), words, wordsOff))
+        val it = Choice.words(all.map { it.track } + beside, wishes, selectedAudioLanguage.orEmpty(), words, wordsOff)
+        onBeside(it?.takeIf { t -> t.beside }?.id)
+        return all.definition(it)
     }
 
     override fun selectVideoTrack(

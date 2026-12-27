@@ -106,6 +106,34 @@ class HouseClientTest {
     }
 
     @Test
+    fun `subtitles, saved programs and what is emptied are asked for where the house has them`() = test {
+        reply = { Reply(200, """{"items":[],"change":true,"find":true,"languages":["en"]}""") }
+        assertTrue((house.subtitles("s:harbor-lights-2020/1/2") as Good).value.find)
+        assertEquals("/api/titles/s:harbor-lights-2020%2F1%2F2/subtitles", seen.last().path)
+        house.findSubtitles("m:the-lantern-1978", "all", "movie:7")
+        assertEquals("/api/titles/m:the-lantern-1978/subtitles/find?lang=all&source=movie%3A7", seen.last().path)
+        reply = { Reply(204, "") }
+        house.watchlist("c:us:harbor-news@1931124600", true)
+        assertEquals("PUT" to "/api/watchlist/c:us:harbor-news@1931124600", seen.last().method to seen.last().path)
+        reply = { Reply(200, """{"count":3}""") }
+        assertEquals(3, (house.emptyWatchlist("programs") as Good).value.count)
+        assertEquals("DELETE" to "/api/watchlist?kind=programs", seen.last().method to seen.last().path)
+        house.restoreWatchlist("programs")
+        assertEquals("POST" to "/api/watchlist/restore?kind=programs", seen.last().method to seen.last().path)
+        reply = { Reply(200, """{"items":[],"more":false}""") }
+        house.history(9, playable = false)
+        assertEquals("said, also when it is no", "/api/history?before=9&playable=0", seen.last().path)
+        house.history()
+        assertEquals("as the person has it", "/api/history", seen.last().path)
+        reply = { Reply(200, """{"query":"x","groups":[],"tookUs":1}""") }
+        house.searchAll("channels", "harbor", 60, 60)
+        assertEquals("/api/search?q=harbor&kind=channels&offset=60&limit=60", seen.last().path)
+        reply = { Reply(201, """{"id":4,"screen":"s","name":"TV","at":1,"about":"It ended by itself","size":12}""") }
+        assertEquals(12, (house.leaveLog("s", "It ended by itself", "twelve bytes") as Good).value.size)
+        assertEquals("POST" to "/api/screens/s/logs", seen.last().method to seen.last().path)
+    }
+
+    @Test
     fun `what a TV can do is said in an address in the words the server reads`() = test {
         reply = { Reply(200, golden("title-film")) }
         house.title("m:a", caps.copy(mkv = true, ts = true, dts = true, truehd = true, mp2 = true, pictures = true, interlaced = true, avc10 = true, codecs = listOf("mpeg2", "vc1"), tallest = 2160))

@@ -8,7 +8,7 @@ data class Play(
     val live: Boolean = false,
     val start: Start = Start.AsSent,
     val facts: Facts = Facts(),
-    /** Subtitles that lie beside the picture, each at an address of its own. */
+    /** Subtitles that lie beside the picture, each at an address of its own. They can change while it plays ([TvPlayer.lay]). */
     val beside: List<Beside> = emptyList(),
     val wishes: Wishes = Wishes(),
     /** What the box tells others that is on: the media session shows it. */
@@ -47,7 +47,19 @@ data class Facts(
     val rate: Double get() = if (interlaced) fps * 2 else fps
 }
 
-data class Beside(val url: String, val lang: String = "", val name: String = "", val mime: String = "text/vtt", val forced: Boolean = false)
+data class Beside(
+    val url: String,
+    val lang: String = "",
+    val name: String = "",
+    val mime: String = "text/vtt",
+    val forced: Boolean = false,
+    /** For people who do not hear the picture. */
+    val hearing: Boolean = false,
+    /** What it is known by when its words or its timing change; its address without one. */
+    val id: String = "",
+    /** Another one means that what is at the address has changed, and is to be read again. */
+    val mark: String = "",
+)
 
 /** Which sound and which words somebody wants, by language. Languages in any spelling: "en", "eng", "en-US". */
 data class Wishes(

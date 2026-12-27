@@ -2,8 +2,6 @@ package tallylamp.player
 
 import android.net.Uri
 import androidx.annotation.OptIn
-import androidx.media3.common.C
-import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
@@ -17,15 +15,10 @@ import androidx.media3.exoplayer.hls.playlist.HlsPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParserFactory
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker
 import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.ParsingLoadable
 import androidx.media3.extractor.DefaultExtractorsFactory
-import androidx.media3.extractor.Extractor
-import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.text.DefaultSubtitleParserFactory
-import androidx.media3.extractor.text.SubtitleExtractor
 import java.io.InputStream
 
 /** Turns a [Play] into what the library opens. */
@@ -36,7 +29,7 @@ internal class Sources(private val data: DataSource.Factory, private val asking:
         val item = MediaItem.Builder().setUri(p.url).setMediaId(p.tag).setMediaMetadata(
             MediaMetadata.Builder().setTitle(p.title).setArtist(p.under).setArtworkUri(p.art?.let(Uri::parse)).build(),
         ).build()
-        val main = when (p.form) {
+        return when (p.form) {
             Form.HLS -> HlsMediaSource.Factory(data)
                 .setExtractorFactory(PieceReaders(heard))
                 .setPlaylistParserFactory(Lists(reel, begin))
@@ -50,17 +43,6 @@ internal class Sources(private val data: DataSource.Factory, private val asking:
                 DefaultExtractorsFactory().setTsExtractorFlags(PieceReaders.FLAGS).setTsSubtitleFormats(PieceReaders.CAPTIONS),
             ).setLoadErrorHandlingPolicy(asking).createMediaSource(item)
         }
-        if (p.beside.isEmpty()) return main
-        return MergingMediaSource(true, true, main, *p.beside.mapIndexed(::beside).toTypedArray())
-    }
-
-    private fun beside(index: Int, b: Beside): MediaSource {
-        val format = Format.Builder().setId("beside$index").setSampleMimeType(b.mime).setLanguage(b.lang.ifEmpty { null })
-            .setLabel(b.name.ifEmpty { null }).setSelectionFlags(if (b.forced) C.SELECTION_FLAG_FORCED else 0).build()
-        val parsers = DefaultSubtitleParserFactory()
-        return ProgressiveMediaSource.Factory(data, ExtractorsFactory { arrayOf<Extractor>(SubtitleExtractor(parsers.create(format), format)) })
-            .setLoadErrorHandlingPolicy(asking)
-            .createMediaSource(MediaItem.fromUri(b.url))
     }
 
     /**

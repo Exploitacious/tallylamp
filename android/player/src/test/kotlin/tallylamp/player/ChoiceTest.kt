@@ -57,6 +57,15 @@ class ChoiceTest {
     }
 
     @Test
+    fun `what somebody got for the film goes before what it came with`() {
+        val got = Track("beside:7", SUBTITLES, "en", codec = "vtt", beside = true)
+        assertEquals("beside:7", words(Words.In(listOf("en")), all = film + got))
+        assertEquals("a language of theirs before one that is not", "sde", words(Words.In(listOf("de", "en")), all = film + got))
+        assertEquals("by hand it is what they say", "sen", words(Words.In(listOf("en")), all = film + got, pick = Pick("sen", film.first { it.id == "sen" })))
+        assertNull(words(Words.In(listOf("en")), all = film + got, off = true))
+    }
+
+    @Test
     fun `without subtitles the lines meant for everybody still show`() {
         assertEquals("senf", words(Words.Off, spoken = "en"))
         assertNull(words(Words.Off, spoken = "de"))

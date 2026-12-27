@@ -294,8 +294,10 @@ func studio(b *liveBuilder, cat *Category, n int) {
 		{StudioDolby, Video{W: 1280, H: 720, FPS: 30, GOP: 1, Kbps: 3000, Codec: "h264", Audio: "ac3", BFrames: 2, Breaks: 12 * time.Second}},
 		{StudioAAC, Video{W: 1280, H: 720, FPS: 30, GOP: 1, Kbps: 3000, Codec: "h264", Audio: "aac", BFrames: 2, Breaks: 12 * time.Second}},
 		{StudioHDR, Video{W: 1280, H: 720, FPS: 25, GOP: 1, Kbps: 3000, Codec: "hevc", Audio: "ac3", HLG: true}},
-		{StudioFields, Video{W: 1920, H: 1080, FPS: 30, GOP: 1, Kbps: 8000, Codec: "h264", Audio: "ac3", BFrames: 2, Interlaced: true, Langs: []string{"eng", "spa", "fra"}}},
+		{StudioFields, Video{W: 1920, H: 1080, FPS: 30, GOP: 1, Kbps: 8000, Codec: "h264", Audio: "ac3", BFrames: 2, Interlaced: true, Langs: []string{"eng", "spa", "fra"}, Said: "unnamed"}},
 		{StudioOld, Video{W: 720, H: 576, FPS: 25, GOP: 0.5, Kbps: 4000, Codec: "mpeg2", Audio: "mp2", BFrames: 2, Interlaced: true}},
+		{StudioCaptions, Video{W: 1280, H: 720, FPS: 30, GOP: 1, Kbps: 3000, Codec: "h264", Audio: "aac", BFrames: 2, Said: "captions"}},
+		{StudioBeside, Video{W: 1280, H: 720, FPS: 25, GOP: 1, Kbps: 3000, Codec: "h264", Audio: "aac", BFrames: 2, Langs: []string{"ger"}, Said: "beside"}},
 	}
 	for _, r := range rows[:min(n, len(rows))] {
 		b.add(cat, b.brand(r.name, ThemeGeneral), "VIP - "+r.name, r.v, GuideReal)
@@ -310,6 +312,9 @@ const (
 	// What a TV takes as it comes and a browser does not: 1080i in several languages, and MPEG-2 with MP2.
 	StudioFields = "LANTERN SQUARE"
 	StudioOld    = "COPPER GATE"
+	// What is said in them can be read along: as captions inside the picture, and as pictures and teletext beside it.
+	StudioCaptions = "BEACON ONE"
+	StudioBeside   = "NORTH PIER"
 )
 
 // Names of the rows whose real format differs from the usual H.264 with AAC.
@@ -436,7 +441,7 @@ func liveSections() []section {
 		{"EU | UK | SCOTTISH LEAGUE", 12, 1, emptySlots("UK", "SCOTTISH LEAGUE", "")},
 		{"EU | UK | SCOTTISH FOOTBALL", 34, 0, emptySlots("UK", "HIGHLAND GAMES", "")},
 		{"EU | IRELAND", 63, 4, ireland},
-		{"VIP | STUDIO", 0, 5, studio}, // last, so that no other row gets another number
+		{"VIP | STUDIO", 0, 7, studio}, // last, so that no other row gets another number
 	}
 }
 

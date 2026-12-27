@@ -25,7 +25,7 @@ import androidx.media3.extractor.ts.TsExtractor
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * How the pieces of a playlist are opened. Two things the library does not do by itself:
+ * How the pieces of a playlist are opened. Three things the library does not do by itself:
  *
  * A picture without IDR frames is allowed to begin at an I frame. The server marks where to begin with a
  * packet that has no payload, which the library skips, so without this such a channel would never start.
@@ -33,6 +33,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Captions (CEA-608 and 708) lie inside the picture, and somebody has to say that they may be there. A
  * transport stream can say so itself; when it does not, and always in fragments, both kinds are announced
  * here. [heard] then tells which of them have ever said something, so that nobody is offered an empty one.
+ *
+ * Subtitles that are pages of teletext are read ([TeletextReader]).
  */
 @OptIn(UnstableApi::class)
 internal class PieceReaders(private val heard: Heard) : HlsExtractorFactory {
@@ -50,9 +52,9 @@ internal class PieceReaders(private val heard: Heard) : HlsExtractorFactory {
                 TsExtractor(
                     TsExtractor.MODE_HLS,
                     if (parsing) 0 else TsExtractor.FLAG_EMIT_RAW_SUBTITLE_DATA,
-                    if (parsing) parsers else SubtitleParser.Factory.UNSUPPORTED,
+                    if (parsing) TeletextReader.Parsers(parsers) else SubtitleParser.Factory.UNSUPPORTED,
                     timestampAdjuster,
-                    DefaultTsPayloadReaderFactory(FLAGS or DefaultTsPayloadReaderFactory.FLAG_IGNORE_SPLICE_INFO_STREAM, CAPTIONS),
+                    TeletextReader.Factory(DefaultTsPayloadReaderFactory(FLAGS or DefaultTsPayloadReaderFactory.FLAG_IGNORE_SPLICE_INFO_STREAM, CAPTIONS)),
                     TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES,
                 ),
                 format, timestampAdjuster,

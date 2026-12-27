@@ -21,6 +21,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -132,7 +134,9 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
     val free = !tv.sheets.any && desk.list == null
     val low = settings[All.Banner.edge] == Edge.BOTTOM || shows == Shows.BAR
     val still = look.move.still
-    AnimatedVisibility(shows != Shows.NOTHING && free, Modifier.align(if (low) Alignment.BottomStart else Alignment.TopStart), enter = fadeIn(tween(if (still) 0 else 100)), exit = fadeOut(tween(if (still) 0 else 200))) {
+    var high by remember { mutableIntStateOf(0) }
+    tallylamp.tv.words.WordsAbove(if (shows != Shows.NOTHING && free && low) high else 0)
+    AnimatedVisibility(shows != Shows.NOTHING && free, Modifier.align(if (low) Alignment.BottomStart else Alignment.TopStart).onSizeChanged { high = it.height }, enter = fadeIn(tween(if (still) 0 else 100)), exit = fadeOut(tween(if (still) 0 else 200))) {
         Lies(low, settings[All.Banner.look] == BannerLook.CARD) {
             val title = tv.running == Running.TITLE && desk.looks == null
             if (title) TitleBanner(s, card) else ChannelBanner(s, lineup?.get(card.key) ?: card, desk.looks != null, still = shows == Shows.BAR || desk.over.asked)
