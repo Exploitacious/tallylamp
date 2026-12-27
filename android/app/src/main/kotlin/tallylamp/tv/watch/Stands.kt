@@ -74,7 +74,7 @@ internal fun LineQuestion(s: TunerState) {
 @Composable
 private fun Free(cards: List<Card>) {
     val hub = LocalHub.current
-    val twoLines = with(LocalDensity.current) { (look.type.label.lineHeight * 2).toDp() }
+    val line = with(LocalDensity.current) { look.type.label.lineHeight.toDp() }
     Column(verticalArrangement = Arrangement.spacedBy(look.space.s8)) {
         Words("Available without interrupting anyone", style = look.type.small, color = look.tones.ink2)
         Row(horizontalArrangement = Arrangement.spacedBy(look.space.s12)) {
@@ -87,7 +87,7 @@ private fun Free(cards: List<Card>) {
                             else -> Drawing(Icon.MOVIES, size = 24.dp, color = look.tones.ink2)
                         }
                     }
-                    Box(Modifier.height(twoLines)) { Words(c.title, style = look.type.label, lines = 2) }
+                    Box(Modifier.height(line + line)) { Words(c.title, style = look.type.label, lines = 2) }
                 }
             }
         }

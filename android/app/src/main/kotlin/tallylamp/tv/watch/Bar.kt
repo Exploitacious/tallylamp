@@ -185,7 +185,7 @@ private fun nameOf(key: PlayKey, s: TunerState, desk: WatchDesk): String {
         PlayKey.SOUND -> "Audio: ${soundNow(tv)}"
         PlayKey.SPEED -> "Speed: ${speedOf(player.speed)}"
         PlayKey.PICTURE -> "Picture: ${tv.settings.state.collectAsState().value[All.Picture.shape, keyOf(s)].label}"
-        PlayKey.VERSION -> "Version: ${desk.versions(s).firstOrNull { it.source == s.session?.source }?.let { it.spec.ifEmpty { it.label } }.orEmpty()}"
+        PlayKey.VERSION -> "${versionsName(s)}: ${desk.versions(s).firstOrNull { it.source == s.session?.source }?.let { it.spec.ifEmpty { it.label } }.orEmpty()}"
         PlayKey.ABOUT -> "Details"
         PlayKey.TV -> "Back to live TV"
     }
@@ -406,7 +406,7 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
         MenuButton.SUBTITLES -> "${b.label}: ${subtitlesNow(player)}"
         MenuButton.SOUND -> "${b.label}: ${soundNow(tv)}"
         MenuButton.PICTURE -> "${b.label}: ${settings[All.Picture.shape, keyOf(s)].label}"
-        MenuButton.VERSIONS -> s.session?.takeIf { it.quality.measured && it.quality.height > 0 }?.let { "${b.label}: ${lines(it.quality)} ${rateOf(it.rate)}".trim() } ?: b.label
+        MenuButton.VERSIONS -> versionsName(s).let { name -> s.session?.takeIf { it.quality.measured && it.quality.height > 0 }?.let { "$name: ${lines(it.quality)} ${rateOf(it.rate)}".trim() } ?: name }
         MenuButton.SLEEP -> "${b.label}: ${sleepNow(desk.sleep, tallylamp.tv.box.BoxClock.now + LocalNow.current * 0)}"
         MenuButton.FACTS -> if (settings[All.About.facts]) "Hide playback statistics" else b.label
         MenuButton.PRIVATE -> if (isPrivate()) "Stop watching privately" else b.label
@@ -414,6 +414,9 @@ private fun sayOf(b: MenuButton, s: TunerState): String {
         else -> b.label
     }
 }
+
+/** A channel has feeds, a movie or a show has versions (docs/DESIGN.md, "Words"). */
+internal fun versionsName(s: TunerState): String = if (s.place.live != null) "Channel feeds" else "Versions"
 
 internal fun sleepNow(at: SleepAt, now: Long): String = when (at) {
     SleepAt.Never -> "Off"

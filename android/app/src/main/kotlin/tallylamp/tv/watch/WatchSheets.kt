@@ -57,6 +57,7 @@ import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.BUTTONS_NAME
 
 /** The sheets at the right of the running picture. What is chosen in them holds at once, and where trying makes sense they stay open for it. */
 internal enum class WatchSheet { ABOUT, BUTTON, BUTTONS, EPISODES, SUBTITLES, SOUND, DELAY, SPEED, PICTURE, VERSIONS, SLEEP, SCREENS }
@@ -233,7 +234,7 @@ private fun VersionsSheet(s: TunerState) {
     val live = s.place.live != null
     val one = if (live) "feed" else "version"
     SideSheet(
-        if (live) "Channel feeds" else "Versions",
+        versionsName(s),
         when (all.size) {
             0 -> "No ${one}s available"
             1 -> "Only one $one is available"
@@ -378,7 +379,7 @@ private fun ButtonSheet(s: TunerState) {
             tv.settings.choose(All.Banner.buttonsOff, settings[All.Banner.buttonsOff] + b.id)
             tv.sheets.close()
         }, Modifier.focusName("out"), icon = Icon.CLOSE)
-        ListRow("Customize player controls", { desk.sheet(WatchSheet.BUTTONS) }, Modifier.focusName("all"), icon = Icon.CHANNELS)
+        ListRow(BUTTONS_NAME, { desk.sheet(WatchSheet.BUTTONS) }, Modifier.focusName("all"), icon = Icon.CHANNELS)
         ListRow("Restore defaults", {
             tv.settings.choose(All.Banner.buttons, All.Banner.buttons.default)
             tv.settings.choose(All.Banner.buttonsOff, All.Banner.buttonsOff.default)
@@ -392,7 +393,7 @@ private fun ButtonsSheet() {
     val tv = LocalTv.current
     val settings by tv.settings.state.collectAsState()
     val off = settings[All.Banner.buttonsOff]
-    SideSheet("Customize player controls", "Choose the buttons to show during playback.") {
+    SideSheet(BUTTONS_NAME, "Choose the buttons to show during playback.") {
         ordered(settings[All.Banner.buttons]).forEachIndexed { i, b ->
             SwitchRow(b.label, b.id !in off, { on -> tv.settings.choose(All.Banner.buttonsOff, if (on) off - b.id else off + b.id) }, Modifier.focusName("button/${b.id}", begins = i == 0))
         }
