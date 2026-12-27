@@ -7,12 +7,13 @@
 #   app/evening.sh -r tallylamp.tv.BeforeARestartTest           the box is started anew after that, and the app has to be in front by itself
 #   app/evening.sh -c full tallylamp.tv.LongWallTest            a provider with 157,000 movie rows, for what has to hold with the lists of a real one
 #   app/evening.sh -l                                           the lock on the settings, over a process that is ended while it stands there, with a network and without one
+#   app/evening.sh -t                                           tiles on the box's home screen, each pressed with the app closed: a movie at its place, a channel, a page, and a word nobody knows
 #   app/evening.sh -m 60 tallylamp.tv.HourTest                  an hour of going around, with the memory of the app in the log (tag Hour)
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks=""
-while getopts s:o:p:u:b:c:m:rl o; do case $o in l) locks=1 ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" tiles=""
+while getopts s:o:p:u:b:c:m:rlt o; do case $o in l) locks=1 ;; t) tiles=1 ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -54,6 +55,7 @@ ask -o /dev/null -d '{"name":"Ada","kind":"adult","color":"docs","pin":"1357"}' 
 tests=$*
 morning=""
 [ -z "$locks" ] || tests=tallylamp.tv.DoorTest#a_locks
+[ -z "$tiles" ] || tests=tallylamp.tv.launcher.ColdPressTest
 [ -n "$tests" ] || { tests=tallylamp.tv.EveningTest; morning=tallylamp.tv.MorningTest; }
 run() { "${adb[@]}" shell am instrument -w -e class "${tests// /,}" -e house "http://10.0.2.2:$port" -e minutes "$minutes" $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/said"; }
 run
@@ -73,6 +75,44 @@ if [ -n "$locks" ]; then
 		run
 	done
 	net disable
+fi
+if [ -n "$tiles" ]; then
+	grep -q '^OK (' "$work/said"
+	media=/sdcard/Android/media/$app/shots
+	"${adb[@]}" shell cat "$media/tiles.txt" | tr -d '\r' >"$work/tiles"
+	front() { "${adb[@]}" shell dumpsys activity activities | grep -m1 'mResumedActivity' | grep -q "$app"; }
+	words() { "${adb[@]}" shell uiautomator dump /sdcard/tiles.xml >/dev/null 2>&1; "${adb[@]}" shell cat /sdcard/tiles.xml | python3 -c 'import html,sys; print(html.unescape(sys.stdin.read()))'; }
+	plays() { ask "$house/api/screens" | python3 -c 'import json,sys; sys.exit(not any((s.get("playing") or {}).get("key") == sys.argv[1] for s in json.load(sys.stdin)))' "$1"; }
+	silent() { ask "$house/api/screens" | python3 -c 'import json,sys; sys.exit(any(s.get("playing") for s in json.load(sys.stdin)))'; }
+	place() { ask "$house/api/library" | python3 -c 'import json,sys; print(int(next((c["progress"]["pos"] for c in json.load(sys.stdin)["continue"] if c["key"] == sys.argv[1]), 0)))' "$1"; }
+	sam=$(ask "$house/api/boot" | python3 -c 'import json,sys; print(next(p["id"] for p in json.load(sys.stdin)["profiles"] if p["name"] == "Sam"))')
+	ask -o /dev/null -d "{\"id\":\"$sam\"}" "$house/api/profile"
+	wait_for() { local what=$1; shift; for i in $(seq 100); do "$@" && return; sleep 0.5; done; echo "not within 50 s: $what" >&2; "${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-failed.png"; exit 1; }
+	mkdir -p "${out:-$work}"
+	while IFS='|' read -r kind key title intent <&3; do
+		"${adb[@]}" shell am force-stop $app </dev/null
+		"${adb[@]}" shell input keyevent KEYCODE_HOME </dev/null
+		sleep 2
+		wait_for "the house knows that the app has ended" silent # nobody told it, so it takes half a minute
+		before=$([ "$kind" = film ] && place "$key" || true)
+		"${adb[@]}" shell am start -W "'$intent'" </dev/null | grep -E 'Activity|TotalTime|Error' | tr -d '\r' | paste -sd' ' | sed "s/^/$kind: /"
+		wait_for "$kind: the app is in front" front
+		case $kind in
+		film | channel) wait_for "$kind: $title plays" plays "$key"; sleep 8 ;;
+		page) wait_for "page: $title" eval 'words | grep -qF "$title"'; silent ;;
+		strange) wait_for "Home, as at any start" eval 'words | grep -q "Channels you watch"' ;;
+		esac
+		"${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-$kind.png" </dev/null
+		if [ "$kind" != strange ]; then
+			"${adb[@]}" shell input keyevent KEYCODE_BACK </dev/null
+			sleep 2
+			[ "$kind" != film ] || { wait_for "it goes on from $before s" eval '[ "$(place "$key")" -gt "$before" ]'; echo "film: from $before s to $(place "$key") s"; }
+			wait_for "$kind: Home, and not out of the app" eval 'front && words | grep -q "Resume"'
+			"${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-$kind-back.png" </dev/null
+		fi
+		echo "$kind: as it should be"
+	done 3<"$work/tiles"
+	"${adb[@]}" shell rm -f /sdcard/tiles.xml "$media/tiles.txt"
 fi
 if [ -n "$newer" ]; then # and again once it may put in others, for which Android 11 ends the app
 	grep -q '^OK (' "$work/said"
