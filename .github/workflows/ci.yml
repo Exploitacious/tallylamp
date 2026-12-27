@@ -71,6 +71,7 @@ jobs:
           - { part: walk-desk, run: "specs/walk.spec.ts -g 'on a desk|the door|every route|the robot sees'" }
           - { part: walk-phone, run: "specs/walk.spec.ts -g 'on a phone'" }
           - { part: walk-tv, run: "specs/walk.spec.ts -g 'on a tv'" }
+          - { part: walk-tablet, run: "specs/walk.spec.ts -g 'on a tablet'" }
           - { part: walk-random, run: "specs/walk.spec.ts -g 'presses at random'" }
     env:
       WALK_SEED: "1,2,3" # what the walk at random presses, two minutes each

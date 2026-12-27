@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- On a phone or a tablet held upright the playback statistics stand under the player's buttons, where they lay over the program's title and the buttons. The walking robot of the browser tests walks a tablet too.
 - Subtitle size is a percentage from 50 to 250 in steps of 25 in the player too, with the same stepper as in Settings (the player offered five fixed sizes). A size set elsewhere is shown as it is until you change it, and at either end the button keeps the focus.
 - A preference changed twice keeps the later choice, also when a reload sends the two saves beside each other and the older one reaches the server last.
 - With Data saver, or with 720p or 480p chosen, a converted movie never takes more than its original. One just over 3.5 Mbps could be sent at up to 4.5.

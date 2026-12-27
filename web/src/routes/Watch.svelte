@@ -394,7 +394,7 @@
     </div>
   </header>
 
-  {#if stage.nerd}<div class="facts"><Facts /></div>{/if}
+  {#if stage.nerd && !stacked}<div class="facts"><Facts /></div>{/if}
 
   <div class="over">
     <Flash />
@@ -439,12 +439,14 @@
   <NextUp raised={up && !stacked} />
 
   {#if stacked}
-    <div class="under">
+    <div class={['under', { stats: stage.nerd }]}>
       <div class="lead"><Titles roomy /></div>
       <div class={{ idle: !usable }} inert={!usable}><Timeline under /></div>
       <div inert={!player.session}><Buttons part="transport" block /></div>
       <Buttons part="tools" block />
-      {#if channel}
+      {#if stage.nerd}
+        <div class="facts"><Facts /></div>
+      {:else if channel}
         {#await strip() then m}<m.default inline />{/await}
       {:else if player.card?.kind === 'episode'}
         <div class="list">{#await list() then m}<m.default />{/await}</div>
@@ -699,19 +701,6 @@
     bottom: auto;
     height: var(--pic);
   }
-  /* Under the picture it is about, over the words it repeats. */
-  .stacked .facts {
-    top: calc(3.25rem + env(safe-area-inset-top, 0px) + var(--pic));
-    inset-inline: 0;
-    display: grid;
-    padding: var(--s8);
-    background: var(--glass-0);
-  }
-  .stacked .facts > :global(aside) {
-    width: 100%;
-    max-width: none;
-    background: var(--glass-1);
-  }
   .stacked .skip,
   .stacked .last {
     right: var(--s8);
@@ -752,5 +741,34 @@
   .under > :global(.strip) {
     box-shadow: 0 -1px var(--line-1);
     padding-top: var(--s12);
+  }
+  /*
+   * Playback statistics have the room of the list until they are closed: laid over the page they took the title and the
+   * buttons with it. What does not fit scrolls, on a short screen the whole lower half.
+   */
+  .under.stats {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .under > .facts {
+    position: static;
+    flex: 1;
+    min-height: 9rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline: var(--s8);
+    padding-bottom: calc(var(--s8) + env(safe-area-inset-bottom, 0px));
+  }
+  .under > .facts > :global(aside) {
+    width: 100%;
+    max-width: none;
+    background: var(--glass-1);
+  }
+  /* Two columns on a tablet; a row is not split between them. */
+  .under > .facts :global(dl) {
+    columns: 19rem;
+  }
+  .under > .facts :global(dl > div) {
+    break-inside: avoid;
   }
 </style>

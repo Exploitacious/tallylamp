@@ -161,6 +161,8 @@ export async function openHouse(browser: Browser): Promise<House> {
 export const SIZES = {
   desk: { viewport: { width: 1440, height: 900 }, kind: 'desktop' },
   phone: { viewport: { width: 390, height: 844 }, kind: 'phone', hasTouch: true, isMobile: true },
+  // Held upright it has the phone's frame at twice the width.
+  tablet: { viewport: { width: 768, height: 1024 }, kind: 'tablet', hasTouch: true, isMobile: true },
   tv: { viewport: { width: 1920, height: 1080 }, kind: 'tv' },
 } as const;
 export type Size = keyof typeof SIZES;
@@ -513,11 +515,6 @@ function measure(width: number): [string, string][] {
       if (r - l <= 2 || bottom - t <= 2 || a.el.contains(b.el) || b.el.contains(a.el)) continue;
       // A notice lies over what is under it for a moment, can be dismissed, and goes by itself.
       if (!a.el.closest('[popover]') !== !b.el.closest('[popover]')) continue;
-      // The panel of picture facts is opened by hand and lies over the page until its X is pressed: on a phone held upright
-      // that is over the title and the row of buttons. Only that is let be, the panel on top in a window of a phone's width.
-      // Whatever lies over the panel, and the panel over anything on a wider screen, is found like the rest.
-      const [panel, more] = [a, b].filter((c) => c.el.closest('.facts'));
-      if (width < 600 && panel && !more && reaches(panel, (l + r) / 2, (t + bottom) / 2)) continue;
       // Content that scrolls under a bar is not lying over it, nor is what stands still on the page under the top bar.
       if (a.floats !== b.floats || !a.el.closest('header[data-fixed]') !== !b.el.closest('header[data-fixed]'))
         continue;
@@ -724,7 +721,7 @@ async function take(screen: Screen, step: Step): Promise<void> {
   };
   switch (step.do) {
     case 'press':
-      await (size === 'phone' ? at().tap({ timeout: 1_500 }) : at().click({ timeout: 1_500 })).catch(letBe);
+      await ('hasTouch' in SIZES[size] ? at().tap({ timeout: 1_500 }) : at().click({ timeout: 1_500 })).catch(letBe);
       break;
     case 'menu':
       await at().click({ button: 'right', timeout: 1_500 }).catch(letBe);
