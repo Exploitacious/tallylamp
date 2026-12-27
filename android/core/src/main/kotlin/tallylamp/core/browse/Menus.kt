@@ -49,6 +49,15 @@ data class ChannelNow(val favorite: Boolean, val keeps: Boolean = false, val sta
  * and so has a channel: there is one list for each kind of thing, and it is here.
  */
 object Menus {
+    const val TRY = "Try channel"
+    private const val DARK = "The screen may stay blank until it starts"
+    const val CANCEL_REMINDER = "Cancel reminder"
+    const val SCHEDULE = "Channel schedule"
+    const val LIST = "Add to watchlist"
+    const val UNLIST = "Remove from watchlist"
+    const val SHIFT_TIMES = "Adjust listing times"
+    const val SHIFT_WHY = "For programs listed too early or too late"
+
     /** Whether pressing play shows a picture now. A game and a program go by the hour: the answer that says so may be late. */
     fun isOn(c: Card, now: Long): Boolean = when (c.kind) {
         "program" -> !(c.ends in 1..now) && (c.on != null || c.starts in 1..now)
@@ -72,10 +81,10 @@ object Menus {
                 if (on) Entry(Do.PLAY, "Watch") else null,
                 if (!on && c.starts > now) remind(reminded) else null,
                 if (may.record) Entry(Do.RECORD, "Record") else null,
-                if (!on) Entry(Do.ANYWAY, "Tune anyway", "It may be dark until it starts") else null,
+                if (!on) Entry(Do.ANYWAY, TRY, DARK) else null,
             ) + (if (on) other(may) else emptyList())
         }
-        "person" -> listOf(Entry(Do.SEARCH, "Movies and shows with them"))
+        "person" -> listOf(Entry(Do.SEARCH, "Movies and shows with this person"))
         "recording" -> listOfNotNull(
             Entry(Do.PLAY, if (c.progress != null) "Resume" else "Play"),
             Entry(Do.RESTART, "Start over").takeIf { c.progress != null },
@@ -86,12 +95,12 @@ object Menus {
 
     /** What else can be done with something that plays now. */
     fun other(may: May): List<Entry> = listOfNotNull(
-        Entry(Do.BESIDE, "Put it beside what is on", "As a second picture").takeIf { may.beside },
+        Entry(Do.BESIDE, "Add to multiview").takeIf { may.beside },
         Entry(Do.ELSEWHERE, "Play in another app").takeIf { may.elsewhere },
     )
 
     private fun remind(told: Boolean, before: Int? = null) =
-        if (told) Entry(Do.REMIND, "Don't remind me", on = true) else Entry(Do.REMIND, "Remind me", when (before) { null -> ""; 0 -> "As it begins"; else -> "$before min before" })
+        if (told) Entry(Do.REMIND, CANCEL_REMINDER, on = true) else Entry(Do.REMIND, "Remind me", when (before) { null -> ""; 0 -> "At start time"; else -> "${Say.many(before, "minute")} before" })
 
     /**
      * A program, best first: watching it when it is on or over, a reminder when it is still to come, because that costs nothing. [inGuide]: somebody stands on it there already. [about]: not in the
@@ -103,72 +112,72 @@ object Menus {
         return buildList {
             if (on) add(Entry(Do.PLAY, if (p.here) "Full screen" else "Watch"))
             if (p.kept && !past) add(Entry(Do.RESTART, "Start over"))
-            if (p.kept && past) add(Entry(Do.RESTART, "Watch from the start"))
+            if (p.kept && past) add(Entry(Do.RESTART, "Watch from beginning"))
             if (!past && !on) add(remind(p.told, p.before))
             if (may.record) when {
                 // What is over is fetched from the archive of its channel, and stays when that lets it go.
-                past -> if (p.kept) add(Entry(Do.RECORD, "Keep it as a recording"))
-                p.recording != null -> add(Entry(Do.RECORD, if (p.recording.state == "recording") "Stop recording" else "Don't record", p.recording.clash, on = true))
+                past -> if (p.kept) add(Entry(Do.RECORD, "Save as a recording"))
+                p.recording != null -> add(Entry(Do.RECORD, if (p.recording.state == "recording") "Stop recording" else "Cancel recording", p.recording.clash, on = true))
                 else -> {
                     add(Entry(Do.RECORD, "Record"))
-                    add(Entry(Do.RECORD_ALL, "Record every episode"))
-                    add(Entry(Do.TIMES, "Record with other times"))
+                    add(Entry(Do.RECORD_ALL, "Record series"))
+                    add(Entry(Do.TIMES, "Record with custom times"))
                 }
             }
-            if (p.saved) add(Entry(Do.SAVE, "Take off my list", on = true)) else if (p.savable) add(Entry(Do.SAVE, "Save for later", "It waits in My list"))
+            if (p.saved) add(Entry(Do.SAVE, UNLIST, on = true)) else if (p.savable) add(Entry(Do.SAVE, LIST))
             p.title?.let { t ->
                 val named = if (t.title == p.name) "" else t.title
                 // Beside the line for the program itself it says that this one is about all of it.
                 val whole = if (t.kind == "show") "the show" else "the movie"
-                add(list(m.listed(t), named).let { e -> if (p.saved || p.savable) e.copy(label = if (e.on) "Take $whole off my list" else "Add $whole to my list") else e })
-                add(Entry(Do.OPEN, "In the library", listOf(t.title, if (t.year > 0) "${t.year}" else "").filter { it.isNotEmpty() }.joinToString(", ")))
+                add(list(m.listed(t), named).let { e -> if (p.saved || p.savable) e.copy(label = if (e.on) "Remove $whole from watchlist" else "Add $whole to watchlist") else e })
+                add(Entry(Do.OPEN, "In your library", listOf(t.title, if (t.year > 0) "${t.year}" else "").filter { it.isNotEmpty() }.joinToString(", ")))
             }
             if (on || p.kept) addAll(other(may))
-            if (!inGuide) add(Entry(Do.IN_GUIDE, "Show it in the guide"))
-            if (about) add(Entry(Do.ABOUT, "About this program"))
+            if (!inGuide) add(Entry(Do.IN_GUIDE, "Show in guide"))
+            if (about) add(Entry(Do.ABOUT, "Program details"))
         }
     }
 
     /** What can be done with a channel, whatever is on. */
     fun channel(c: ChannelNow, may: May): List<Entry> = listOfNotNull(
-        if (c.favorite) Entry(Do.STAR, "Take off favorites", on = true) else Entry(Do.STAR, "Add to favorites"),
+        if (c.favorite) Entry(Do.STAR, "Remove from favorites", on = true) else Entry(Do.STAR, "Add to favorites"),
         Entry(Do.NAME, "Rename").takeIf { may.grown },
-        Entry(Do.NUMBER, "Number", if (c.number > 0) "${c.number}" else "None").takeIf { may.grown },
+        Entry(Do.NUMBER, "Channel number", if (c.number > 0) "${c.number}" else "None").takeIf { may.grown },
         Entry(Do.LOGO, "Logo").takeIf { may.grown },
-        Entry(Do.SHIFT, "Time offset", "When its programs are listed too early or too late").takeIf { may.grown },
-        (if (c.locked) Entry(Do.LOCK, "Take the lock off", on = true) else Entry(Do.LOCK, "Lock", "It asks for a PIN before it plays")).takeIf { may.grown },
+        Entry(Do.SHIFT, SHIFT_TIMES, SHIFT_WHY).takeIf { may.grown },
+        (if (c.locked) Entry(Do.LOCK, "Remove lock", on = true) else Entry(Do.LOCK, "Lock", "A PIN is needed to watch")).takeIf { may.grown },
         Entry(Do.MOVE, "Move").takeIf { c.moves },
-        Entry(Do.PROGRAMS, "All its programs", if (c.keeps) "Also what was on before" else ""),
-        Entry(Do.LISTS, "Put it in a list"),
-        Entry(Do.VERSIONS, "Other versions"),
-        Entry(Do.LISTINGS, "Where its programs come from").takeIf { may.grown },
-        Entry(Do.REMIND_AT, "Remind me at a time"),
-        Entry(Do.RECORD_AT, "Record at a time", "Once, or again and again").takeIf { may.record },
-        (if (c.starts) Entry(Do.START, "Start with the last channel again", on = true) else Entry(Do.START, "Start with this channel")).takeIf { may.grown },
-        if (c.hidden) Entry(Do.HIDE, "Show it again", on = true) else Entry(Do.HIDE, "Hide this channel", "Search still finds it"),
+        Entry(Do.PROGRAMS, SCHEDULE, if (c.keeps) "Includes past programs" else ""),
+        Entry(Do.LISTS, "Add to list"),
+        Entry(Do.VERSIONS, "Channel feeds"),
+        Entry(Do.LISTINGS, "Program guide source").takeIf { may.grown },
+        Entry(Do.REMIND_AT, "Set a custom reminder"),
+        Entry(Do.RECORD_AT, "Schedule a recording", "Once or repeating").takeIf { may.record },
+        (if (c.starts) Entry(Do.START, "Reset start screen to Home", on = true) else Entry(Do.START, "Set as startup channel")).takeIf { may.grown },
+        if (c.hidden) Entry(Do.HIDE, "Show channel", on = true) else Entry(Do.HIDE, "Hide channel", "It still shows in search"),
     )
 
-    private fun list(on: Boolean, name: String = "") = if (on) Entry(Do.LIST, "Take off my list", name, on = true) else Entry(Do.LIST, "Add to my list", name)
+    private fun list(on: Boolean, name: String = "") = if (on) Entry(Do.LIST, UNLIST, name, on = true) else Entry(Do.LIST, LIST, name)
 
     private fun title(c: Card, m: Marked, may: May): List<Entry> {
         val going = c.progress != null
         return listOfNotNull(
             Entry(Do.PLAY, if (going) "Resume" else if (c.kind == "show") "Play the next episode" else "Play"),
             Entry(Do.RESTART, "Start over").takeIf { going },
-            Entry(if (c.kind == "episode") Do.EPISODES else Do.OPEN, if (c.kind == "episode") "All episodes" else "About it"),
+            Entry(if (c.kind == "episode") Do.EPISODES else Do.OPEN, if (c.kind == "episode") "All episodes" else "View details"),
             list(m.listed(c)),
             seen(c, m),
-            Entry(Do.FORGET, "Take out of Continue watching").takeIf { going },
+            Entry(Do.FORGET, "Remove from Continue watching").takeIf { going },
         ) + other(may) + taste(c, m)
     }
 
-    private fun seen(c: Card, m: Marked) = m.seen(c).let { Entry(Do.SEEN, if (it) "Mark as not watched" else "Mark as watched", on = it) }
+    private fun seen(c: Card, m: Marked) = m.seen(c).let { Entry(Do.SEEN, if (it) "Mark as unwatched" else "Mark as watched", on = it) }
 
     /** Choosing what was said takes it back. */
     fun taste(c: Card, m: Marked): List<Entry> = m.taste(c).let { is_ ->
         listOf(
-            if (is_ == Marked.MORE) Entry(Do.MORE, "Take back “More like this”", on = true) else Entry(Do.MORE, "More like this"),
-            if (is_ == Marked.LESS) Entry(Do.LESS, "Take back “Not for me”", on = true) else Entry(Do.LESS, "Not for me"),
+            if (is_ == Marked.MORE) Entry(Do.MORE, "Undo “More like this”", on = true) else Entry(Do.MORE, "More like this"),
+            if (is_ == Marked.LESS) Entry(Do.LESS, "Undo “Not for me”", on = true) else Entry(Do.LESS, "Not for me"),
         )
     }
 
@@ -178,8 +187,8 @@ object Menus {
         return listOfNotNull(
             if (live) Entry(Do.PLAY, "Watch") else null,
             if (!live && e.begins > now) remind(reminded) else null,
-            if (may.record) Entry(Do.RECORD, if (records) if (live) "Stop recording" else "Don't record" else "Record", on = records) else null,
-            if (!live) Entry(Do.ANYWAY, "Tune anyway", "It may be dark until it starts") else null,
+            if (may.record) Entry(Do.RECORD, if (records) if (live) "Stop recording" else "Cancel recording" else "Record", on = records) else null,
+            if (!live) Entry(Do.ANYWAY, TRY, DARK) else null,
         ) + (if (live) other(may) else emptyList()) + (if (e.feeds.size > 1) e.feeds.map { Entry(Do.FEED, "Watch ${it.label}", arg = it.source) } else emptyList()) +
             listOfNotNull(e.away, e.home).filter { it.key.isNotEmpty() }.map { s ->
                 val on = m.has(Of.FOLLOWED, s.key, followed(s.key))
@@ -192,9 +201,9 @@ object Menus {
         val rest = c.progress?.takeIf { it.dur > it.pos }?.let { Say.left((it.dur - it.pos).toLong()) }
         val episode = if (c.kind == "show" || c.kind == "episode") Say.episode(c.play?.key ?: c.key) else ""
         return when {
-            c.kind == "person" -> Entry(Do.SEARCH, "See what they are in")
+            c.kind == "person" -> Entry(Do.SEARCH, "See movies and shows")
             isPast(c, now) -> Entry(Do.PLAY, "Play")
-            (c.kind == "event" || c.kind == "program") && !isOn(c, now) -> Entry(Do.REMIND, if (reminded) "You'll get a reminder" else "Remind me", on = reminded)
+            (c.kind == "event" || c.kind == "program") && !isOn(c, now) -> Entry(Do.REMIND, if (reminded) CANCEL_REMINDER else "Remind me", on = reminded)
             c.kind == "show" && c.play == null -> Entry(Do.OPEN, "Open")
             c.kind in LIVE -> Entry(Do.PLAY, "Watch")
             else -> Entry(Do.PLAY, listOfNotNull(listOf(if (rest != null) "Resume" else "Play", episode).filter { it.isNotEmpty() }.joinToString(" "), rest).joinToString(", "))
@@ -203,8 +212,8 @@ object Menus {
 
     /** And one more thing beside that button, which is mostly the page about it. Null when there is none; all the rest is in the menu. */
     fun second(c: Card, m: Marked, now: Long, may: May, first: Do?, reminded: Boolean = false): Entry? = when (c.kind) {
-        "channel" -> Entry(Do.PROGRAMS, "All its programs")
-        "program" -> if (may.record && !isPast(c, now)) Entry(Do.RECORD, "Record") else Entry(Do.PROGRAMS, "All its programs")
+        "channel" -> Entry(Do.PROGRAMS, SCHEDULE)
+        "program" -> if (may.record && !isPast(c, now)) Entry(Do.RECORD, "Record") else Entry(Do.PROGRAMS, SCHEDULE)
         else -> of(c, m, now, may, reminded).firstOrNull { it.does in SECOND && it.does != first }
     }
 

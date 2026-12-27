@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The guide, Home, Movies, Shows, a title's page, search, the watchlist, history, games and the changes of channels and groups in the TV app speak plain US English: your server and streaming in place of the house and the line, versions and channel
+  feeds in place of copies, Watchlist in place of My list, and menus that say what a press does (Cancel reminder, Reset start screen to Home, Try channel).
 - The TV app has locks: a channel, a group or many of them are locked from their menus and in Settings, and ask for a grown-up's PIN, on one pad for everything. After it the same request goes out again by itself, so one press leads to the picture. For the arrows a locked channel
   is a stop like any other; whoever picks one and leaves the pad has lost nothing. A PIN can be asked for when the app opens, with nothing of the house behind it, and before the settings; what it opens stays open for that once, for 10 minutes to 2 hours, or until the app
   starts again. The lock on the settings is the house's now and no longer the TV's own.

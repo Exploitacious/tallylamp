@@ -189,9 +189,9 @@ private fun TheSearch(page: Page.Search) {
                         when {
                             listening.on -> if (listening.ready) "Speak now" else "One moment"
                             listening.no.isNotEmpty() -> listening.no
-                            found.slow -> "Still looking"
+                            found.slow -> "Still searching"
                             found.no != null && found.answers != null -> found.no!!.say
-                            found.fixed.isNotEmpty() && found.settled -> "This is what there is for “${found.fixed}”"
+                            found.fixed.isNotEmpty() && found.settled -> "Showing results for “${found.fixed}”"
                             else -> ""
                         },
                         Modifier.padding(top = space.s4).height(18.dp), look.type.small, look.tones.ink2,
@@ -239,7 +239,7 @@ private fun Mic(l: Listening, begins: Boolean) {
 /** What is looked for, large. OK on it brings the box's own keyboard, for whoever likes that better. */
 @Composable
 private fun Field(words: String, onChange: (String) -> Unit, l: Listening) =
-    Entry(words, onChange, onChange, Modifier.focusName("field"), if (l.on) "Listening" else if (l.can) "Say it, or spell it" else "Channels, games, movies", Icon.SEARCH)
+    Entry(words, onChange, onChange, Modifier.focusName("field"), if (l.on) "Listening" else if (l.can) "Speak or type a search" else "Channels, games, movies, shows", Icon.SEARCH)
 
 /**
  * Six by six, in the order of the alphabet: nobody has to know a typewriter to find a letter with four arrows. The letters are typed from the list and not from a keyboard of the box, because
@@ -257,7 +257,7 @@ private fun LetterPad(modifier: Modifier, begins: Boolean, onKey: (Char) -> Unit
         val third = (PAD - 8.dp) / 3
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             PadKey("key/space", "Space", third, { onKey(' ') }, Modifier.leads(down = true), small = true)
-            PadKey("key/erase", "Erase", third, onErase, Modifier.leads(down = true), small = true)
+            PadKey("key/erase", "Delete", third, onErase, Modifier.leads(down = true), small = true)
             PadKey("key/clear", "Clear", third, onClear, Modifier.leads(right = true, down = true), small = true)
         }
     }
@@ -287,18 +287,18 @@ private fun Before(remembers: Boolean, ask: (String) -> Unit) {
         val game = (row("on-for-you") + row("tonight")).firstOrNull { it.kind == "event" }?.let { Board.sides(it.title)?.first }
         val word = row("new-films").firstOrNull { it.title.split(' ').size > 2 }?.title?.split(Regex("\\W+"))?.lastOrNull { it.length > 3 }?.lowercase()
         val number = channels.firstOrNull { it.number > 0 }
-        listOfNotNull(game?.let { it to "A team finds its games, tonight and later" }, word?.let { it to "Any part of a title will do" }, number?.let { "${it.number}" to "A number is a channel: this one is ${it.title}" })
+        listOfNotNull(game?.let { it to "A team finds its games" }, word?.let { it to "Part of a title is enough" }, number?.let { "${it.number}" to "A number finds a channel: this one is ${it.title}" })
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(end = space.gutterX, bottom = space.s32, top = 4.dp)) {
         if (list.isNotEmpty()) item("lately") {
             Row(Modifier.fillMaxWidth().padding(start = space.s12, bottom = space.s4), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Words("Looked for lately", style = look.type.head)
+                Words("Recent searches", style = look.type.head)
             }
         }
         each(list.take(6), { "was/$it" }) { _, w ->
             ListRow(w, { ask(w) }, Modifier.focusName(if (w == list[0]) "first" else "was/$w"), icon = Icon.CLOCK, onHold = { acts.tv.sheets.show("was") { Forget(w) { acts.tv.sheets.close("was") } } })
         }
-        if (tries.isNotEmpty()) item("tries") { Words(if (list.isEmpty()) "Try one of these" else "Also works", Modifier.padding(start = space.s12, top = if (list.isEmpty()) 0.dp else space.s16, bottom = space.s4), look.type.head) }
+        if (tries.isNotEmpty()) item("tries") { Words("Try searching for", Modifier.padding(start = space.s12, top = if (list.isEmpty()) 0.dp else space.s16, bottom = space.s4), look.type.head) }
         each(tries, { "try/${it.first}" }) { _, (w, why) -> ListRow(w, { ask(w) }, Modifier.focusName(if (list.isEmpty() && w == tries[0].first) "first" else "try/$w"), why, icon = Icon.SEARCH) }
         if (channels.isNotEmpty()) item("channels") {
             Column(Modifier.padding(top = space.s16), Arrangement.spacedBy(space.s8)) {
@@ -313,15 +313,15 @@ private fun Before(remembers: Boolean, ask: (String) -> Unit) {
 private fun Forget(word: String, close: () -> Unit) {
     val hub = LocalTv.current.hub.collectAsState().value ?: return
     SideSheet("“$word”") {
-        ListRow("Forget this one", { close(); hub.catalogue.forgets(word) }, Modifier.focusName("forget/one", begins = true), icon = Icon.CLOSE)
-        ListRow("Forget all of them", { close(); hub.catalogue.forgetsAll() }, Modifier.focusName("forget/all"), icon = Icon.TRASH)
+        ListRow("Remove from recent searches", { close(); hub.catalogue.forgets(word) }, Modifier.focusName("forget/one", begins = true), icon = Icon.CLOSE)
+        ListRow("Clear recent searches", { close(); hub.catalogue.forgetsAll() }, Modifier.focusName("forget/all"), icon = Icon.TRASH)
     }
 }
 
 @Composable
 private fun None(hidden: Int, everything: () -> Unit) = Empty(
-    "Nothing by that name", if (hidden > 0) "${Say.count(hidden)} were held back: other languages, other countries, or hidden here." else "A wrong letter is forgiven, two are not. Any part of a name will do.",
-    Modifier.padding(start = 0.dp), Icon.SEARCH, if (hidden > 0) Answer("Show everything", onPress = everything) else null,
+    "No results", if (hidden > 0) "${Say.count(hidden)} hidden: other languages, other countries, or hidden on this TV." else "Part of a name is enough.",
+    Modifier.padding(start = 0.dp), Icon.SEARCH, if (hidden > 0) Answer(SHOW_ALL, onPress = everything) else null,
 )
 
 @Composable
@@ -378,8 +378,8 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
             }
             if (f.hidden > 0 && !f.all) item("hidden") {
                 Row(Modifier.padding(start = space.s12, top = space.s8), Arrangement.spacedBy(space.s12), Alignment.CenterVertically) {
-                    Words("${Say.count(f.hidden)} held back: other languages, other countries, or hidden here", Modifier.weight(1f, fill = false), look.type.small, look.tones.ink2)
-                    Button("Show everything", everything, Modifier.focusName("everything"))
+                    Words("${Say.count(f.hidden)} hidden: other languages, other countries, or hidden on this TV", Modifier.weight(1f, fill = false), look.type.small, look.tones.ink2)
+                    Button(SHOW_ALL, everything, Modifier.focusName("everything"))
                 }
             }
         }
@@ -389,6 +389,7 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
 /** The kinds of which the house gives every one, and not only the best. */
 private val PAGED = setOf("channels", "films", "shows")
 private const val MORE = "all"
+private const val SHOW_ALL = "Show all results"
 private val POSTER = 98.dp
 private val LIVE = setOf("channel", "program", "event")
 

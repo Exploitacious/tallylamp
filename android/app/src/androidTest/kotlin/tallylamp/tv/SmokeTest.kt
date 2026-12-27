@@ -44,7 +44,7 @@ class SmokeTest {
         Hands.sees("Who's watching?")
         Hands.focusOn("Sam")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("About it") // Home, and what leads there
+        Hands.sees("View details") // Home, and what leads there
         Hands.hold(KEYCODE_BACK)
         Hands.press(KEYCODE_DPAD_LEFT)
         Hands.shot("30-smoke")

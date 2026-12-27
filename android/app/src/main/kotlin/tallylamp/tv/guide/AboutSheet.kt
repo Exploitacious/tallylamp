@@ -73,7 +73,7 @@ internal fun AboutPane(art: String, over: String, title: String, sub: String, fa
             }
             Column(Modifier.padding(top = space.s12), Arrangement.spacedBy(2.dp)) {
                 below()
-                if (cut && !whole) ListRow("Read all of it", { whole = true }, Modifier.focusName("whole"), icon = Icon.DOWN)
+                if (cut && !whole) ListRow("Read more", { whole = true }, Modifier.focusName("whole"), icon = Icon.DOWN)
             }
         }
     } }
@@ -91,21 +91,21 @@ fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
     val m = at.marked()
     val words = at.room.words
     val now = at.room.clock.now()
-    if (p == null) return AboutPane("", "", c.name, "", "", "This channel has no listings.") { ListRow("OK", { at.tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
+    if (p == null) return AboutPane("", "", c.name, "", "", "No program information for this channel.") { ListRow("OK", { at.tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
     val facts = listOfNotNull(
         Say.year(d?.year ?: 0).ifEmpty { null }, d?.rating?.ifEmpty { null },
-        "Live".takeIf { p.flags and FlagLive != 0 }, "First showing".takeIf { p.flags and FlagPremiere != 0 }, "New".takeIf { p.flags and FlagNew != 0 && p.flags and FlagPremiere == 0 }, "Seen before".takeIf { p.flags and FlagRepeat != 0 },
+        "Live".takeIf { p.flags and FlagLive != 0 }, "Premiere".takeIf { p.flags and FlagPremiere != 0 }, "New".takeIf { p.flags and FlagNew != 0 && p.flags and FlagPremiere == 0 }, "Repeat".takeIf { p.flags and FlagRepeat != 0 },
         Say.left(p.start, p.stop, now).ifEmpty { null },
     ).joinToString(", ")
     AboutPane(
-        d?.art.orEmpty(), "${c.name}, ${words.whenOf(p.start, p.stop, now)}", p.title, p.copy(flags = 0).facts, facts, if (d == null) "" else d.desc.ifEmpty { "Nobody has written anything about it." },
+        d?.art.orEmpty(), "${c.name}, ${words.whenOf(p.start, p.stop, now)}", p.title, p.copy(flags = 0).facts, facts, if (d == null) "" else d.desc.ifEmpty { "No description available." },
     ) {
         val on = at.room.glass?.let { it.channel == c.key && it.start == 0L } == true
         // What is on already needs no button to put it on, where the picture is all there is under this.
         val entries = remember(d, at.room.marks) { at.entriesOf(c, p, d, m, about = false).filterNot { it.does == Do.PLAY && on && !at.inGuide } }
         Entries(entries, begins = true) { at.does(it, c, p, d) }
         val also = d?.also.orEmpty()
-        if (also.isNotEmpty()) MenuPart("On again")
+        if (also.isNotEmpty()) MenuPart("Other airings")
         also.take(12).forEachIndexed { i, a -> On(at, c, a, i, now, begins = i == 0 && entries.isEmpty()) }
     }
 }

@@ -162,8 +162,8 @@ private fun TheWall(page: Page.Wall) {
             }
             when {
                 total == 0 -> Empty(
-                    "Nothing is all of that", "Take one of the choices back, or look in every language.", Modifier.padding(start = space.s8, top = space.s24), Icon.FILTER,
-                    Answer("Everything") { acts.tv.open(Page.Wall(kind.id, f.cleared)) },
+                    "Nothing matches", "Remove a filter, or show all languages.", Modifier.padding(start = space.s8, top = space.s24), Icon.FILTER,
+                    Answer("Clear filters") { acts.tv.open(Page.Wall(kind.id, f.cleared)) },
                 )
                 total < 0 && wall.no != null -> Trouble(wall.no!!.say, listOf(Answer("Try again", icon = Icon.REFRESH) { wall.again() }), Modifier.padding(start = space.gutterX, top = space.s32), "This didn't load")
                 total < 0 -> Box {
@@ -296,9 +296,9 @@ private fun FilterRow(kind: Kind, f: Filters, genres: List<Facet>, decades: List
 
     val formats = Narrow.FORMATS.filter(f::has)
     LazyRow(Modifier.fillMaxWidth().padding(top = space.s8).focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 0.dp, end = space.s8, top = 5.dp, bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(space.s8)) {
-        item("sort") { Choice("sort", f.sort.label, Icon.SORT, false) { pick("Sorted by", f.sort, Sort.entries.map { Triple(it, it.label, "") }) { to(f.with(it)) } } }
-        item("genre") { Choice("genre", f[Narrow.GENRE]?.let { Filters.word(Narrow.GENRE, it, genres) } ?: "Genre", null, f.has(Narrow.GENRE)) { pick("Genre", f[Narrow.GENRE], counted(genres, "Every genre")) { to(f.with(Narrow.GENRE, it)) } } }
-        item("decade") { Choice("decade", f[Narrow.DECADE]?.let { "${it}s" } ?: "Years", null, f.has(Narrow.DECADE)) { pick("Years", f[Narrow.DECADE], counted(decades, "Every year")) { to(f.with(Narrow.DECADE, it)) } } }
+        item("sort") { Choice("sort", f.sort.label, Icon.SORT, false) { pick("Sort by", f.sort, Sort.entries.map { Triple(it, it.label, "") }) { to(f.with(it)) } } }
+        item("genre") { Choice("genre", f[Narrow.GENRE]?.let { Filters.word(Narrow.GENRE, it, genres) } ?: "Genre", null, f.has(Narrow.GENRE)) { pick("Genre", f[Narrow.GENRE], counted(genres, "All genres")) { to(f.with(Narrow.GENRE, it)) } } }
+        item("decade") { Choice("decade", f[Narrow.DECADE]?.let { "${it}s" } ?: "Years", null, f.has(Narrow.DECADE)) { pick("Years", f[Narrow.DECADE], counted(decades, "All years")) { to(f.with(Narrow.DECADE, it)) } } }
         item("rating") {
             Choice("rating", f[Narrow.RATING]?.let { "$it and up" } ?: "Rating", null, f.has(Narrow.RATING)) {
                 pick("Rating", f[Narrow.RATING], listOf(Triple<String?, String, String>(null, "Any rating", "")) + listOf("9", "8", "7", "6", "5").map { Triple(it, "$it and up", "") }) { to(f.with(Narrow.RATING, it)) }
@@ -306,15 +306,15 @@ private fun FilterRow(kind: Kind, f: Filters, genres: List<Facet>, decades: List
         }
         item("lang") {
             Choice("lang", f[Narrow.LANG]?.let { Filters.word(Narrow.LANG, it) } ?: "Language", null, f.has(Narrow.LANG)) {
-                val mine = Triple<String?, String, String>(null, "What I understand", "")
+                val mine = Triple<String?, String, String>(null, "My languages", "")
                 pick("Language", f[Narrow.LANG], listOf(mine, Triple("any", "Any language", if (held > 0) "${Say.count(held)} more" else "")) + langs.map { Triple(it.id, it.name, Say.count(it.count)) }) { to(f.with(Narrow.LANG, it)) }
             }
         }
         item("file") {
-            Choice("file", if (formats.isEmpty()) "4K, sound" else formats.joinToString(", ") { it.switch!! }, null, formats.isNotEmpty()) {
+            Choice("file", if (formats.isEmpty()) "Quality" else formats.joinToString(", ") { it.switch!! }, null, formats.isNotEmpty()) {
                 tv.sheets.show("narrow") {
                     acts.Around {
-                        SideSheet("What is in the file") {
+                        SideSheet("Video and audio") {
                             Narrow.FORMATS.forEachIndexed { i, n -> ListRow(n.switch!!, { tv.sheets.close("narrow"); to(f.turned(n)) }, Modifier.focusName("narrow/${n.id}", begins = i == 0), chosen = f.has(n)) }
                         }
                     }

@@ -121,11 +121,12 @@ private fun NotHere(key: String, no: Failed, again: () -> Unit) {
     val tv = LocalTv.current
     val gone = (no as? Failed.Refused)?.status == 404
     Blank(Page.Title(key), LocalActs.current.catalogue.card(key)?.title.orEmpty()) {
-        if (gone) Trouble("The provider has taken it away, or it goes by another name now.", listOf(Answer("Search for it", icon = Icon.SEARCH) { tv.open(Page.Search(key.substringAfter(':').replace('-', ' '))) }, Answer("Back") { tv.back() }), title = "This title isn't here")
+        if (gone) Trouble("Your provider removed it or renamed it.", listOf(Answer("Search for it", icon = Icon.SEARCH) { tv.open(Page.Search(key.substringAfter(':').replace('-', ' '))) }, Answer("Back") { tv.back() }), title = "Title not found")
         else Trouble(no.say, listOf(Answer("Try again", icon = Icon.REFRESH, onPress = again), Answer("Back") { tv.back() }), title = "This page didn't load")
     }
 }
 
+private const val SAVED = "Saved on server"
 private val TALL = 326.dp
 private val ART = 620.dp
 
@@ -163,7 +164,7 @@ private fun TitleStage(key: String, card: Card?, page: Told?) {
             Words(copy, text, look.type.small, tones.ink2, lines = 2)
             Box(Modifier.weight(1f))
             Buttons(key, page)
-            Words(page?.title?.plot.orEmpty().ifEmpty { if (page?.pending == true) if (show) "The provider is asked for its episodes." else "The provider is asked what it is about." else "" }, inset.width(620.dp).height(with(LocalDensity.current) { look.type.body.lineHeight.toDp() } * if (show) 2 else 3), color = tones.ink2, lines = if (show) 2 else 3)
+            Words(page?.title?.plot.orEmpty().ifEmpty { if (page?.pending == true) if (show) "Getting episodes from your provider." else "Getting details from your provider." else "" }, inset.width(620.dp).height(with(LocalDensity.current) { look.type.body.lineHeight.toDp() } * if (show) 2 else 3), color = tones.ink2, lines = if (show) 2 else 3)
         }
     }
 }
@@ -175,11 +176,11 @@ private fun fetched(page: Told?): String? {
     val f = page?.fetch
     return when {
         page == null || page.isShow -> null
-        page.card.inHouse || f?.complete == true -> "In the house, so it plays without the line"
+        page.card.inHouse || f?.complete == true -> "$SAVED, so it plays without using a stream"
         f == null -> null
-        f.waiting == "disk" -> "There is no room in the house for it"
+        f.waiting == "disk" -> "Not enough server storage to save it"
         f.fetching && f.total > 0 -> Say.coming(f.have, f.total, f.eta, System.currentTimeMillis() / 1000)
-        f.queued -> "It comes into the house when nobody needs the line"
+        f.queued -> "Saves when nothing is streaming"
         else -> null
     }
 }
@@ -204,7 +205,7 @@ private fun Buttons(key: String, page: Told?) {
     LazyRow(Modifier.fillMaxWidth().focusRestorer().focusGroup(), contentPadding = PaddingValues(horizontal = space.gutterX, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically) {
         item("play") {
             BigButton(
-                if (here) if (s.paused) "Resume" else "Full screen" else main?.label ?: if (page.pending) "Finding the episodes" else "There are no episodes",
+                if (here) if (s.paused) "Resume" else "Full screen" else main?.label ?: if (page.pending) "Finding episodes" else "No episodes",
                 if (here && !s.paused) Icon.FULL else if (main != null) Icon.PLAY else Icon.SHOWS, main != null, hold,
             ) { if (here) tv.goOn() else play() }
         }
@@ -216,10 +217,10 @@ private fun Buttons(key: String, page: Told?) {
         }
         Episodes.trailer(page.trailer)?.let { url -> item("trailer") { Button("Trailer", { acts.trailer(url) }, Modifier.focusName("trailer"), icon = Icon.MOVIES) } }
         val listed = marked.listed(c)
-        item("list") { Button("My list", { acts.list(c) }, Modifier.focusName("list"), icon = if (listed) Icon.CHECK else Icon.PLUS) }
+        item("list") { Button("Watchlist", { acts.list(c) }, Modifier.focusName("list"), icon = if (listed) Icon.CHECK else Icon.PLUS) }
         val seen = marked.seen(c)
-        item("seen") { Button(if (seen) "Watched" else "Mark watched", { acts.seen(c.key, c.title, !seen, c.seen) }, Modifier.focusName("seen"), icon = if (seen) Icon.CHECK else null) }
-        if (page.copies.size > 1 || page.note != null) item("copies") { Button(Say.many(page.copies.size, "copy").replace("copys", "copies"), { copies(acts, page) }, Modifier.focusName("copies"), icon = Icon.QUALITY) }
+        item("seen") { Button(if (seen) "Watched" else "Mark as watched", { acts.seen(c.key, c.title, !seen, c.seen) }, Modifier.focusName("seen"), icon = if (seen) Icon.CHECK else null) }
+        if (page.copies.size > 1 || page.note != null) item("copies") { Button(Say.many(page.copies.size, "version"), { copies(acts, page) }, Modifier.focusName("copies"), icon = Icon.QUALITY) }
         item("more") { IconButton(Icon.MORE, "More", hold, Modifier.focusName("more"), named = false) }
     }
 }
@@ -239,20 +240,20 @@ private fun menu(acts: Acts, page: Told) = acts.tv.sheets.show("title") {
         SideSheet(c.title) {
             for ((i, e) in entries.withIndex()) ListRow(e.label, { close(); acts.does(e, if (e.does == Do.FORGET) page.resume ?: c else c) }, Modifier.focusName("m/$i", begins = i == 0), icon = iconOf(e))
             Episodes.primary(page) { k, was -> m.seen(k, was) }?.let { acts.Others(c.copy(play = it.target), close) } // what the large button plays
-            ListRow("Copies", { close(); copies(acts, page) }, Modifier.focusName("m/copies"), "Which one plays, and what else there is", icon = Icon.QUALITY)
+            ListRow("Versions", { close(); copies(acts, page) }, Modifier.focusName("m/copies"), "Choose which one plays", icon = Icon.QUALITY)
             if (c.kind == "film" && !c.inHouse) bring(acts, page.title.key, c.title, page.fetch?.let { it.fetching || it.queued } == true, close)
-            ListRow("What you watched", { close(); acts.tv.open(Page.History(if (c.kind == "show") "show" else "film")) }, Modifier.focusName("m/history"), icon = Icon.CLOCK)
+            ListRow("Watch history", { close(); acts.tv.open(Page.History(if (c.kind == "show") "show" else "film")) }, Modifier.focusName("m/history"), icon = Icon.CLOCK)
         }
     }
 }
 
-/** Into the house: it comes while nobody needs the line, and plays without it. */
+/** To the server: it comes while nothing is streaming, and plays without the provider connection. */
 @Composable
 internal fun bring(acts: Acts, key: String, name: String, comes: Boolean, close: () -> Unit) {
     val client = acts.hub.client
     val title = acts.catalogue.title(key.substringBefore('/'))
-    if (comes) ListRow("Don't bring it into the house", { close(); acts.ask({ client.stopBringingIn(key) }) { title.stale(); acts.tv.notices.say("$name stays where it is") } }, Modifier.focusName("m/bring"), icon = Icon.CLOSE)
-    else ListRow("Bring it into the house", { close(); acts.ask({ client.bringIn(key) }) { title.stale(); acts.tv.notices.say("$name is coming into the house") } }, Modifier.focusName("m/bring"), "Then it plays without the line", icon = Icon.FETCH)
+    if (comes) ListRow("Stop saving to server", { close(); acts.ask({ client.stopBringingIn(key) }) { title.stale(); acts.tv.notices.say("Stopped saving $name") } }, Modifier.focusName("m/bring"), icon = Icon.CLOSE)
+    else ListRow("Save to server", { close(); acts.ask({ client.bringIn(key) }) { title.stale(); acts.tv.notices.say("Saving $name to your server") } }, Modifier.focusName("m/bring"), "Then it plays without using a stream", icon = Icon.FETCH)
 }
 
 /** All copies in the order they would play. Pressing another plays it, and keeps it for this title. */
@@ -265,13 +266,13 @@ private fun copies(acts: Acts, page: Told) = acts.tv.sheets.show("copies") {
             acts.tv.notices.say(say)
             if (source != null) Episodes.primary(page) { k, was -> NOTHING.seen(k, was) }?.let { acts.tv.watch(page.card.copy(play = it.target)) }
         }
-        SideSheet("Copies", page.note?.say.orEmpty().ifEmpty { "Pressing one plays it, and keeps it for this title." }) {
-            if (page.copies.any { it.picked }) ListRow("Choose for me again", { acts.tv.sheets.close("copies"); pick(null, "The house chooses the copy again") }, Modifier.focusName("copy/none"), icon = Icon.REFRESH)
+        SideSheet("Versions", page.note?.say.orEmpty().ifEmpty { "OK plays a version and remembers it for this title." }) {
+            if (page.copies.any { it.picked }) ListRow("Use automatic selection", { acts.tv.sheets.close("copies"); pick(null, "The best version is chosen automatically again") }, Modifier.focusName("copy/none"), icon = Icon.REFRESH)
             page.copies.forEachIndexed { i, it ->
                 ListRow(
                     it.line.ifEmpty { listOf(it.label, it.spec).filter { w -> w.isNotEmpty() }.joinToString(", ") },
-                    { acts.tv.sheets.close("copies"); pick(it.source, "This copy plays from now on") }, Modifier.focusName("copy/$i", begins = i == 0),
-                    listOf(it.label.takeIf { _ -> it.line.isNotEmpty() }.orEmpty(), it.size, it.here, it.labelled, if (it.inHouse) "In the house" else "", if (it.best) it.why else "").filter { w -> w.isNotEmpty() }.distinct().joinToString(". ") { w -> w.removeSuffix(".") }, chosen = it.best, subLines = 4,
+                    { acts.tv.sheets.close("copies"); pick(it.source, "This version plays from now on") }, Modifier.focusName("copy/$i", begins = i == 0),
+                    listOf(it.label.takeIf { _ -> it.line.isNotEmpty() }.orEmpty(), it.size, it.here, it.labelled, if (it.inHouse) SAVED else "", if (it.line.isEmpty() && it.spec.isEmpty()) "Not checked yet" else "", if (it.best) it.why else "").filter { w -> w.isNotEmpty() }.distinct().joinToString(". ") { w -> w.removeSuffix(".") }, chosen = it.best, subLines = 4,
                 )
             }
         }

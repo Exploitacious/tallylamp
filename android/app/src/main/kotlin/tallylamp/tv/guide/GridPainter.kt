@@ -305,7 +305,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
                 val ink = if (lit) tones.onFocus else tones.ink3
                 with(lock) { at(x + pad, y + (h - size) / 2, ink) }
                 words(texts.get(SHUT, title, "Locked", 300), x + pad + lock.size + 6.dp.toPx(), y, h, ink)
-            } else if (c.kind == CellKind.NO_LISTINGS) words(texts.get(NONE, title, "No listings", 300), x + pad, y, h, if (lit) tones.onFocus else tones.ink3)
+            } else if (c.kind == CellKind.NO_LISTINGS) words(texts.get(NONE, title, "No program information", 300), x + pad, y, h, if (lit) tones.onFocus else tones.ink3)
             return
         }
         val ink = if (lit) tones.onFocus else if (faded(c)) tones.ink3 else tones.ink1

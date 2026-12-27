@@ -51,17 +51,17 @@ fun VersionsSheet(at: Where, c: ChannelRow) {
     }
     val d = said
     val all = d?.channel?.variants?.sortedBy { it.rank }.orEmpty()
-    SideSheet("Other versions", if (at.room.grownUp && all.size > 1) "${c.name}. Hold OK on one to have it tried first." else c.name) {
+    SideSheet("Channel feeds", if (at.room.grownUp && all.size > 1) "${c.name}. Hold OK on a feed to try it first." else c.name) {
         if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         all.forEachIndexed { i, v ->
             val measured = d?.measured?.get(v.source).orEmpty()
             ListRow(
-                v.label.ifEmpty { "Version ${i + 1}" }, { at.closing { at.deeds.useVersion(c, v.source) } }, Modifier.focusName("v/${v.source}", begins = i == 0),
-                listOf(measured.ifEmpty { sizeOf(v.claimed).let { if (it.isEmpty()) "" else "$it by its label" } }, v.rawName).filter { it.isNotEmpty() }.joinToString(", "),
+                v.label.ifEmpty { "Feed ${i + 1}" }, { at.closing { at.deeds.useVersion(c, v.source) } }, Modifier.focusName("v/${v.source}", begins = i == 0),
+                listOf(measured.ifEmpty { sizeOf(v.claimed).let { if (it.isEmpty()) "" else "$it according to the provider" } }, v.rawName).filter { it.isNotEmpty() }.joinToString(", "),
                 onHold = { if (at.room.grownUp) at.closing { at.deeds.tryFirst(c, v.source) } }, chosen = v.source == d?.first,
             )
         }
-        if (at.room.grownUp && !d?.first.isNullOrEmpty()) ListRow("Let the house choose again", { at.closing { at.deeds.tryFirst(c, null) } }, Modifier.focusName("v/auto"), icon = Icon.REFRESH)
+        if (at.room.grownUp && !d?.first.isNullOrEmpty()) ListRow("Choose automatically", { at.closing { at.deeds.tryFirst(c, null) } }, Modifier.focusName("v/auto"), icon = Icon.REFRESH)
     }
 }
 
@@ -91,17 +91,17 @@ fun ListingsSheet(at: Where, c: ChannelRow) {
         }
     }
     val g = now?.guide
-    SideSheet("Where its programs come from", if (g == null) "${c.name} follows the provider's own guide" else "${c.name} follows ${g.channel}" + if (g.why == "chosen") ", as somebody chose" else ", found by itself") {
-        ListRow("Find one by itself", { follow(null, "The house looks for the guide of ${c.name} by itself") }, Modifier.focusName("auto", begins = true), icon = Icon.REFRESH, chosen = g != null && g.why != "chosen")
-        ListRow("Only the provider's own", { follow(GuideChoice("", ""), "${c.name} follows the provider's guide now") }, Modifier.focusName("own"), icon = Icon.CLOSE)
-        Entry(text, { text = it }, { text = it; words = it }, Modifier.focusName("words").padding(vertical = look.space.s8), hint = "Look for a channel", icon = Icon.SEARCH)
+    SideSheet("Program guide source", if (g == null) "${c.name} uses the provider's guide" else "${c.name} uses ${g.channel}" + if (g.why == "chosen") ", chosen by hand" else ", matched automatically") {
+        ListRow("Match automatically", { follow(null, "Matching a program guide for ${c.name}") }, Modifier.focusName("auto", begins = true), icon = Icon.REFRESH, chosen = g != null && g.why != "chosen")
+        ListRow("Provider's guide only", { follow(GuideChoice("", ""), "${c.name} now uses the provider's guide") }, Modifier.focusName("own"), icon = Icon.CLOSE)
+        Entry(text, { text = it }, { text = it; words = it }, Modifier.focusName("words").padding(vertical = look.space.s8), hint = "Search for a channel", icon = Icon.SEARCH)
         if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         val all = options
-        if (all != null && all.isEmpty()) Words(if (words.isEmpty()) "No other guide has a channel like this one." else "Nothing found for $words.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
+        if (all != null && all.isEmpty()) Words(if (words.isEmpty()) "No other guide has a matching channel." else "Nothing found for $words.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         all?.take(MOST)?.forEach { o ->
             ListRow(
-                o.channel, { follow(GuideChoice(o.guide, o.id), "${c.name} follows ${o.channel} now") }, Modifier.focusName("o/${o.guide}/${o.id}"),
-                if (o.likely) "${o.from}, fits by its name" else o.from, chosen = g?.guide == o.guide && g.id == o.id,
+                o.channel, { follow(GuideChoice(o.guide, o.id), "${c.name} now uses ${o.channel}") }, Modifier.focusName("o/${o.guide}/${o.id}"),
+                if (o.likely) "${o.from}, name matches" else o.from, chosen = g?.guide == o.guide && g.id == o.id,
             )
         }
     }
@@ -127,7 +127,7 @@ fun ListsSheet(at: Where, c: ChannelRow) {
         }
     }
     val from = at.group?.takeIf { it.takesChannels }
-    SideSheet("Put it in a list", c.name) {
+    SideSheet("Add to list", c.name) {
         ListRow("New list", { at.sheet("new-group") { NewGroupSheet(at, listOf(c.key)) } }, Modifier.focusName("new", begins = true), icon = Icon.PLUS)
         lists?.forEach { l ->
             val on = c.key in l.keys
@@ -136,7 +136,7 @@ fun ListsSheet(at: Where, c: ChannelRow) {
         for (g in shared) ListRow(g.name, { Changes(at).inGroup(g, listOf(c.key), c.key !in g.keys, c.name) }, Modifier.focusName(g.id), ofWhom(g), chosen = c.key in g.keys)
         val others = (lists.orEmpty() + shared).filter { it.id != from?.id && c.key !in it.keys }
         if (from != null && others.isNotEmpty()) {
-            MenuPart("Move it out of ${from.name}")
+            MenuPart("Move from ${from.name}")
             for (g in others) ListRow("To ${g.name}", { at.closing { Changes(at).moves(from, g, listOf(c.key), c.name) } }, Modifier.focusName("move/${g.id}"), icon = Icon.RIGHT)
         }
     }
@@ -145,18 +145,18 @@ fun ListsSheet(at: Where, c: ChannelRow) {
 /** While ticks are set, hold OK has what a remote has no key of its own for. */
 @Composable
 internal fun TicksSheet(desk: GuideDesk, mode: Ticking) = SideSheet(mode.title, "${mode.count} of ${mode.list.total}") {
-    ListRow("Tick all", { desk.closing { mode.all(true); desk.again() } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
-    ListRow("Tick none", { desk.closing { mode.all(false); desk.again() } }, Modifier.focusName("none"), icon = Icon.CLOSE)
-    ListRow("The others instead", { desk.closing { mode.invert(); desk.again() } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
+    ListRow("Select all", { desk.closing { mode.all(true); desk.again() } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
+    ListRow("Clear selection", { desk.closing { mode.all(false); desk.again() } }, Modifier.focusName("none"), icon = Icon.CLOSE)
+    ListRow("Invert selection", { desk.closing { mode.invert(); desk.again() } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
 }
 
 /** Which list many channels of a group are to go into: then they are ticked in the guide. */
 @Composable
 fun IntoListSheet(at: Where) {
     val lists = ownLists(at)
-    SideSheet("Put many in a list", at.group?.name.orEmpty()) {
+    SideSheet("Add channels to a list", at.group?.name.orEmpty()) {
         ListRow(
-            "New list", { at.sheet("name") { NameSheet("Name of the new list", "") { name -> at.closing { at.deeds.newList(name, emptyList()) { l -> at.inGuide { tickList(l) } } } } } },
+            "New list", { at.sheet("name") { NameSheet("List name", "") { name -> at.closing { at.deeds.newList(name, emptyList()) { l -> at.inGuide { tickList(l) } } } } } },
             Modifier.focusName("new", begins = true), icon = Icon.PLUS,
         )
         lists?.forEach { l -> ListRow(l.name, { at.closing { at.inGuide { tickList(l) } } }, Modifier.focusName(l.id), if (l.keys.size == 1) "1 channel" else "${l.keys.size} channels") }
@@ -168,7 +168,7 @@ fun IntoListSheet(at: Where) {
 fun NameSheet(title: String, before: String, onDone: (String) -> Unit) {
     var name by remember { mutableStateOf(before) }
     SideSheet(title) {
-        Entry(name, { name = it }, { name = it; if (it.isNotBlank()) onDone(it.trim()) }, Modifier.focusName("name", begins = true), hint = "OK opens the keyboard", icon = Icon.EDIT)
+        Entry(name, { name = it }, { name = it; if (it.isNotBlank()) onDone(it.trim()) }, Modifier.focusName("name", begins = true), hint = "Press OK to type", icon = Icon.EDIT)
         Button("Done", { if (name.isNotBlank()) onDone(name.trim()) }, Modifier.focusName("done").padding(top = look.space.s12), Weight.PRIMARY)
     }
 }

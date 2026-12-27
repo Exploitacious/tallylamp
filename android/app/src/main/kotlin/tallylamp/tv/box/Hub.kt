@@ -224,7 +224,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             booted.value = booted.value?.let { b -> b.copy(screen = b.screen?.copy(private = on)) }
             tv.knows(tv.known.copy(private = on))
             tune()
-            if (!quietly) tv.notices.say(if (on) "You watch privately now. It goes into no history, and others read only that something is on" else "What you watch from here on is remembered again", Notices.Kind.GOOD)
+            if (!quietly) tv.notices.say(if (on) "Watching privately: nothing is saved to history, and others only see that something is playing" else "Private watching is off. What you watch is saved to history again", Notices.Kind.GOOD)
             true
         }
         is Failed -> false.also { if (!quietly) tv.notices.say(a.say, Notices.Kind.WARN) }
@@ -279,7 +279,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
                 tv.knows(tv.known.copy(person = who, kid = boot.profile!!.kind == "kid"))
                 if (client.unkept != null && !unkeptSaid) {
                     unkeptSaid = true
-                    tv.notices.say("This box has no room to remember that it was let in. It asks for a code again after the next start.", Notices.Kind.WARN)
+                    tv.notices.say("This TV couldn't save the sign-in, probably because its storage is full. It will ask for a code again next time.", Notices.Kind.WARN)
                 }
                 boot.screen?.let { tv.settings.meets(client, it.id) }
                 bringsLocks(boot)
@@ -555,6 +555,6 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     fun star(card: Card) {
         val on = !isFavorite(card)
         catalogue.marks.set(Of.STAR, card.key, Marked.of(on)) { client.favorite(card.key, on) }
-        tv.notices.say(if (on) "${card.title} is a favorite." else "${card.title} is no longer a favorite.", Notices.Kind.GOOD)
+        tv.notices.say(if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites.", Notices.Kind.GOOD)
     }
 }

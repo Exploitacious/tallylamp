@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import tallylamp.core.words.Say
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -65,14 +66,14 @@ fun GuidesSheet(at: Where) {
     val boot = at.room.hub.boot.value
     val read = boot?.catalog?.guide ?: 0
     fun said(t: Long) = "${words.day(t, now)}, ${words.clock(t)}".removePrefix("Today, ")
-    SideSheet("Program guides", if (read > 0) "The provider's own was read ${said(read)}" else "") {
+    SideSheet("Program guides", if (read > 0) "Provider's guide updated ${said(read)}" else "") {
         ListRow(
-            "Read them again now",
+            "Refresh now",
             {
                 at.closing {
                     at.room.scope.launch {
                         when (val it = client.refresh()) {
-                            is Good -> at.tv.notices.say("The house reads its lists and guides again. That takes a few minutes.", Notices.Kind.GOOD)
+                            is Good -> at.tv.notices.say("Refreshing channels and guides. This takes a few minutes.", Notices.Kind.GOOD)
                             is Failed -> at.tv.notices.say(it.say, Notices.Kind.WARN)
                         }
                         for (s in all?.sources.orEmpty()) if (s.on) client.checkGuide(s.id) // one that was asked a moment ago says so, and that is as good
@@ -83,20 +84,20 @@ fun GuidesSheet(at: Where) {
         )
         val sources = all?.sources.orEmpty()
         if (why.isNotEmpty()) Words(why, Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
-        if (sources.isNotEmpty()) MenuPart("In use beside the provider's own")
+        if (sources.isNotEmpty()) MenuPart("Extra guides")
         for (s in sources) ListRow(
             s.name, { scope.launch { came(client.saveGuide(s.id, GuideRequest(on = !s.on))) } }, Modifier.focusName("guide/${s.id}"),
-            s.problem.ifEmpty { if (s.busy) "It is being read" else listOf(if (s.channels == 1) "1 channel follows it" else "${s.channels} channels follow it", if (s.fetched > 0) "read ${said(s.fetched)}" else "").filter { it.isNotEmpty() }.joinToString(", ") },
+            s.problem.ifEmpty { if (s.busy) "Updating" else listOf(if (s.channels == 1) "Used by 1 channel" else "Used by ${s.channels} channels", if (s.fetched > 0) "updated ${said(s.fetched)}" else "").filter { it.isNotEmpty() }.joinToString(", ") },
             onHold = { at.sheet("guide") { GuideSourceSheet(at, s, ::came) { remove(listOf(s)) } } }, subLines = 2, after = { ink -> SwitchMark(s.on, inFocus = ink == look.tones.onFocus) },
         )
         val unused = sources.filter { it.channels == 0 && !it.busy }
-        if (unused.isNotEmpty()) ListRow("Remove the ones nobody follows", { remove(unused) }, Modifier.focusName("unused"), unused.joinToString(", ") { it.name }, icon = Icon.TRASH)
-        ListRow("Channels without a guide", { at.sheet("bare") { BareSheet(at) } }, Modifier.focusName("bare"), "OK on one looks for a guide that has it", icon = Icon.CHANNELS)
-        ListRow("Forget what is saved on this box", { at.closing { at.room.forgetBox(); at.tv.notices.say("The guide and the logos come anew from the house", Notices.Kind.GOOD) } }, Modifier.focusName("forget"), "The copy of the guide and the logos", icon = Icon.CLOSE)
-        MenuPart("Add one")
+        if (unused.isNotEmpty()) ListRow("Remove unused guides", { remove(unused) }, Modifier.focusName("unused"), unused.joinToString(", ") { it.name }, icon = Icon.TRASH)
+        ListRow("Channels without a guide", { at.sheet("bare") { BareSheet(at) } }, Modifier.focusName("bare"), "Find a guide for them", icon = Icon.CHANNELS)
+        ListRow("Clear saved guide data", { at.closing { at.room.forgetBox(); at.tv.notices.say("Downloading the guide and logos again", Notices.Kind.GOOD) } }, Modifier.focusName("forget"), "The guide and logos kept on this TV are downloaded again", icon = Icon.CLOSE, subLines = 2)
+        MenuPart("Add a guide")
         Row(Modifier.fillMaxWidth().padding(look.space.s12), Arrangement.spacedBy(look.space.s16), Alignment.CenterVertically) {
-            QrCode(client.page("settings/guides").toString(), 96.dp, "A code for a phone")
-            Words("Free ones and your own addresses are on the phone, behind this code.", color = look.tones.ink2, lines = 4)
+            QrCode(client.page("settings/guides").toString(), 96.dp, "QR code to open on a phone")
+            Words("Scan this code with a phone to add free guides or your own.", color = look.tones.ink2, lines = 4)
         }
     }
 }
@@ -110,6 +111,6 @@ private fun GuideSourceSheet(at: Where, s: GuideSource, came: (Answer<Guides>) -
         at.room.scope.launch { came(what()) }
     }
     ListRow("Rename", { at.sheet("name") { NameEntry("Rename this guide", s.name, "") { name -> at.tv.sheets.close("name"); does { client.saveGuide(s.id, GuideRequest(name = name)) } } } }, Modifier.focusName("name", begins = true), icon = Icon.EDIT)
-    ListRow("Read it again now", { does { client.checkGuide(s.id) } }, Modifier.focusName("check"), icon = Icon.REFRESH)
-    ListRow("Remove it", { at.tv.sheets.close("guide"); remove() }, Modifier.focusName("remove"), if (s.channels == 0) "No channel follows it" else "${s.channels} channels go back to the provider's own", icon = Icon.TRASH, subLines = 2)
+    ListRow("Refresh now", { does { client.checkGuide(s.id) } }, Modifier.focusName("check"), icon = Icon.REFRESH)
+    ListRow("Remove it", { at.tv.sheets.close("guide"); remove() }, Modifier.focusName("remove"), if (s.channels == 0) "Not used by any channel" else "${Say.many(s.channels, "channel")} will use the provider's guide again", icon = Icon.TRASH, subLines = 2)
 }

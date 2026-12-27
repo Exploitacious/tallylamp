@@ -63,11 +63,11 @@ class ListsOnTvTest {
         e.begin()
         e.guide()
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Program guides of the house")
+        Hands.walkTo("Program guides")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Read them again now")
-        Hands.sees("The provider's own was read")
-        Hands.walkTo("Forget what is saved on this box")
+        Hands.sees("Refresh now")
+        Hands.sees("Provider's guide updated")
+        Hands.walkTo("Clear saved guide data")
         Hands.picture("list-23-guides")
         press(KEYCODE_DPAD_CENTER)
         until("no sheet") { !tv.sheets.any }
@@ -211,12 +211,12 @@ class ListsOnTvTest {
         until("the group") { desk.groups.firstOrNull { it.id == "fav" }?.count == 1 }
         // Several by ticking.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Choose favorites")
+        Hands.walkTo("Edit favorites")
         press(KEYCODE_DPAD_CENTER)
         until("ticks") { desk.editing is Ticking }
         assertTrue("the first has one", Hands.onMain { (desk.editing as Ticking).on(row(0)) })
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
-        Hands.sees("3 ticked")
+        Hands.sees("3 selected")
         Hands.picture("list-10-ticks")
         press(KEYCODE_BACK)
         until("the guide again, with their stars") { desk.editing == null && desk.grid.listings.channel(2)?.favorite == true }
@@ -231,7 +231,7 @@ class ListsOnTvTest {
         val before = favorites()
         Hands.onMain { desk.goToRow(2) }
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Put them in order")
+        Hands.walkTo("Reorder channels")
         press(KEYCODE_DPAD_CENTER)
         until("one is picked up") { (desk.editing as? Ordering)?.carries == true && cursor.channel == 2 }
         press(KEYCODE_DPAD_UP)
@@ -253,7 +253,7 @@ class ListsOnTvTest {
         e.guide()
         val c = row(0)
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Hide this channel")
+        Hands.walkTo("Hide channel")
         press(KEYCODE_DPAD_CENTER)
         until("gone") { desk.grid.listings.let { it.total > 0 && it.channel(0)?.key?.let { k -> k != c.key } == true } }
         Hands.sees("${c.name} is hidden")
@@ -297,7 +297,7 @@ class ListsOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         // The page where they are switched on again.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Choose which groups are shown")
+        Hands.walkTo("Show or hide groups")
         press(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Kids")
         Hands.picture("list-16-groups-shown")
@@ -316,7 +316,7 @@ class ListsOnTvTest {
         runBlocking { e.ok(e.phone.addList("Mornings", listOf(row(5).key))) }
         until("the list is in the groups") { desk.groups.any { it.name == "Mornings" } }
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Put it in a list")
+        Hands.walkTo("Add to list")
         press(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Mornings")
         press(KEYCODE_DPAD_CENTER)
@@ -332,14 +332,14 @@ class ListsOnTvTest {
         Hands.sees("Hold OK on one")
         Hands.picture("list-18-versions")
         press(KEYCODE_BACK)
-        Hands.walkTo("Where its programs come from")
+        Hands.walkTo("Program guide source")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Only the provider's own")
+        Hands.sees("Provider's guide only")
         Hands.picture("list-19-listings")
         press(KEYCODE_BACK, KEYCODE_BACK)
         // A name is typed on the box's keyboard, or as here on a real one.
-        Hands.onMain { desk.sheet("name") { NameSheet("Name of the new list", "") { name -> desk.closing { desk.deeds.newList(name, listOf(c.key)) } } } }
-        Hands.focusOn("OK opens the keyboard")
+        Hands.onMain { desk.sheet("name") { NameSheet("List name", "") { name -> desk.closing { desk.deeds.newList(name, listOf(c.key)) } } } }
+        Hands.focusOn("Press OK to type")
         press(KEYCODE_DPAD_CENTER)
         Hands.shell("input text weekend")
         Hands.picture("list-20-name")

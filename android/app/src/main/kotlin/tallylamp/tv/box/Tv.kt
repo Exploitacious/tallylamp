@@ -141,7 +141,7 @@ class Tv(val app: Application) {
 
     init {
         settings.may = { was, next ->
-            (!isKid || Door.childMay(was, next)).also { if (!it) notices.say("A grown-up can change that.") }
+            (!isKid || Door.childMay(was, next)).also { if (!it) notices.say("Only an adult can change this.") }
         }
         // A choice holds at once, wherever it was made.
         scope.launch {
@@ -507,7 +507,7 @@ class Tv(val app: Application) {
             }
             Back.Out -> if (!settings.now[All.ThisTv.twice] || BoxClock.now - backAt < TWICE) leave() else {
                 backAt = BoxClock.now
-                notices.say("Press Back again to leave")
+                notices.say("Press Back again to exit")
             }
         }
     }

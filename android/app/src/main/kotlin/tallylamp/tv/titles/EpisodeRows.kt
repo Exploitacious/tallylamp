@@ -68,7 +68,7 @@ internal fun EpisodeRows(page: TitlePage, next: String?, head: Head) {
     val marked = LocalMarked.current
     val space = look.space
     val seasons = remember(page.seasons) { Episodes.inOrder(page.seasons) }
-    if (seasons.isEmpty()) return Words(if (page.pending) "Its episodes are on their way" else "The provider lists this show without any episodes.", Modifier.padding(start = space.gutterX), color = look.tones.ink2)
+    if (seasons.isEmpty()) return Words(if (page.pending) "Loading episodes" else "Your provider lists no episodes for this show.", Modifier.padding(start = space.gutterX), color = look.tones.ink2)
     // Where they were as the page opened: a mark that is made later sends nobody to another season.
     var at by rememberSaveable { mutableIntStateOf(Episodes.opensAt(seasons, next)) }
     val season = seasons[at.coerceIn(0, seasons.lastIndex)]
@@ -147,8 +147,8 @@ private fun episodeMenu(acts: Acts, page: TitlePage, seasons: List<Season>, e: E
             if (resumes) ListRow("Start over", { close(); acts.tv.watch(card.copy(play = card.play?.copy(at = 0.0))) }, Modifier.focusName("e/over"), icon = Icon.RESTART)
             acts.Others(card, close)
             Box(Modifier.height(look.space.s8))
-            ListRow(if (seen) "Mark as not watched" else "Mark as watched", { close(); acts.seen(e.key, name, !seen, seen) }, Modifier.focusName("e/seen"), icon = Icon.CHECK)
-            if (before.size > (if (seen) 0 else 1)) ListRow("Mark everything up to here", { close(); acts.seen(before, true, "${Say.many(before.size, "episode")} marked as watched") }, Modifier.focusName("e/before"), "${Say.many(before.size, "episode")} as watched", icon = Icon.CHECK)
+            ListRow(if (seen) "Mark as unwatched" else "Mark as watched", { close(); acts.seen(e.key, name, !seen, seen) }, Modifier.focusName("e/seen"), icon = Icon.CHECK)
+            if (before.size > (if (seen) 0 else 1)) ListRow("Mark up to here as watched", { close(); acts.seen(before, true, "${Say.many(before.size, "episode")} marked as watched") }, Modifier.focusName("e/before"), Say.many(before.size, "episode"), icon = Icon.CHECK)
             seasons.firstOrNull { it.number == e.season }?.let { MarkAll(acts, page, it, close) }
             Box(Modifier.height(look.space.s8))
             if (!e.inHouse) bring(acts, e.key, name, false, close)
@@ -167,6 +167,6 @@ private fun MarkAll(acts: Acts, page: TitlePage, s: Season, close: () -> Unit, b
     val all = remember { s.episodes.isNotEmpty() && s.episodes.all { marked.seen(it.key, it.seen) } }
     val show = remember { page.seasons.flatMap { it.episodes }.let { e -> e.isNotEmpty() && e.all { marked.seen(it.key, it.seen) } } }
     val name = "${page.card.title}, ${Episodes.name(s).replaceFirstChar { it.lowercase() }}"
-    ListRow("Mark ${Episodes.name(s).replaceFirstChar { it.lowercase() }} as ${if (all) "not watched" else "watched"}", { close(); acts.seen("${page.card.key}/${s.number}", name, !all, all) }, Modifier.focusName("s/season", begins = begins), icon = Icon.CHECK)
-    ListRow("Mark the whole show as ${if (show) "not watched" else "watched"}", { close(); acts.seen(page.card.key, page.card.title, !show, show) }, Modifier.focusName("s/show"), icon = Icon.CHECK)
+    ListRow("Mark ${Episodes.name(s).replaceFirstChar { it.lowercase() }} as ${if (all) "unwatched" else "watched"}", { close(); acts.seen("${page.card.key}/${s.number}", name, !all, all) }, Modifier.focusName("s/season", begins = begins), icon = Icon.CHECK)
+    ListRow("Mark the whole show as ${if (show) "unwatched" else "watched"}", { close(); acts.seen(page.card.key, page.card.title, !show, show) }, Modifier.focusName("s/show"), icon = Icon.CHECK)
 }

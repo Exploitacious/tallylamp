@@ -221,9 +221,9 @@ class LocksOnTvTest {
         Hands.picture("lock-11-open-for-a-while")
         // The menu of a channel that is locked with its group says where the lock is.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Take the lock off")
+        Hands.walkTo("Remove lock")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("is locked with a group")
+        Hands.sees("is locked by a group")
         Hands.picture("lock-12-with-its-group")
         press(KEYCODE_DPAD_CENTER)
         until("open for everybody") { desk.groups.first { it.id == "news" }.lock.isEmpty() }

@@ -35,7 +35,7 @@ class MenusTest {
         val m = Marked().with(Of.LISTED, "s:a", Marked.YES).with(Of.TASTE, "s:a", Marked.MORE)
         val it = Menus.of(Card("s:a/1/2", "episode", "A"), m, now, May())
         assertTrue("an episode is on the list with its show", it.first { e -> e.does == Do.LIST }.on)
-        assertEquals("Take back “More like this”", it.first { e -> e.does == Do.MORE }.label)
+        assertEquals("Undo “More like this”", it.first { e -> e.does == Do.MORE }.label)
     }
 
     private fun of(p: ProgramNow, may: May = May(), m: Marked = Marked(), inGuide: Boolean = true) = Menus.program(p, m, now, may, inGuide)
@@ -45,10 +45,10 @@ class MenusTest {
     fun whatIsToComeBeginsWithARemind() {
         assertEquals(listOf(Do.REMIND, Do.RECORD, Do.RECORD_ALL, Do.TIMES, Do.ABOUT), of(later).map { it.does })
         assertEquals("a child records nothing", listOf(Do.REMIND, Do.ABOUT), of(later, May(record = false)).map { it.does })
-        assertEquals("5 min before", of(later).first().note)
-        assertEquals("As it begins", of(later.copy(before = 0)).first().note)
-        assertEquals("Don't remind me", of(later.copy(told = true)).first().label)
-        assertEquals("Don't record", of(later.copy(recording = Recording(1, Card("r:1", "recording", "Quiz"), "c:a", "A", 2000, 3000, "scheduled")))[1].label)
+        assertEquals("5 minutes before", of(later).first().note)
+        assertEquals("At start time", of(later.copy(before = 0)).first().note)
+        assertEquals(Menus.CANCEL_REMINDER, of(later.copy(told = true)).first().label)
+        assertEquals("Cancel recording", of(later.copy(recording = Recording(1, Card("r:1", "recording", "Quiz"), "c:a", "A", 2000, 3000, "scheduled")))[1].label)
         assertEquals("on a page there is a way into the guide", Do.IN_GUIDE, of(later, inGuide = false).let { it[it.size - 2].does })
         val card = Card("c:a", "program", "Quiz", sub = "Harbor News", starts = 2000, ends = 3000)
         assertFalse("its channel shows something else now", Menus.isOn(card.copy(starts = 100, ends = 900), now))
@@ -71,7 +71,7 @@ class MenusTest {
         assertEquals("Play", Menus.first(was, Marked(), now).label)
         assertFalse("nobody keeps it", Menus.plays(was.copy(play = null), now))
         val over = ProgramNow("Quiz", 100, 200, kept = true)
-        assertEquals("and it can be kept for good", listOf("Watch from the start", "Keep it as a recording", "About this program"), of(over).map { it.label })
+        assertEquals("and it can be kept for good", listOf("Watch from beginning", "Save as a recording", "Program details"), of(over).map { it.label })
         assertEquals("nobody has it any more: there is only something to read", listOf(Do.ABOUT), of(over.copy(kept = false)).map { it.does })
     }
 
@@ -79,9 +79,9 @@ class MenusTest {
     fun whatTheLibraryHasOfAProgramIsNamed() {
         val film = Card("m:dune", "film", "Quiz", year = 1984)
         val it = of(later.copy(title = film))
-        assertEquals("Add to my list" to "", it.first { e -> e.does == Do.LIST }.let { e -> e.label to e.note })
+        assertEquals(Menus.LIST to "", it.first { e -> e.does == Do.LIST }.let { e -> e.label to e.note })
         assertEquals("Quiz, 1984", it.first { e -> e.does == Do.OPEN }.note)
-        assertEquals("Take off my list", of(later.copy(title = film), m = Marked().with(Of.LISTED, "m:dune", Marked.YES)).first { e -> e.does == Do.LIST }.label)
+        assertEquals(Menus.UNLIST, of(later.copy(title = film), m = Marked().with(Of.LISTED, "m:dune", Marked.YES)).first { e -> e.does == Do.LIST }.label)
         assertEquals("called otherwise there, it says so", "The Quiz", of(later.copy(title = film.copy(title = "The Quiz"))).first { e -> e.does == Do.LIST }.note)
     }
 
@@ -92,9 +92,9 @@ class MenusTest {
             Menus.channel(ChannelNow(false), May()).map { it.does },
         )
         assertEquals("where a list is sorted by hand", 1, Menus.channel(ChannelNow(false, moves = true), May()).count { it.does == Do.MOVE })
-        assertEquals("Take the lock off", Menus.channel(ChannelNow(false, locked = true), May()).single { it.does == Do.LOCK }.label)
+        assertEquals("Remove lock", Menus.channel(ChannelNow(false, locked = true), May()).single { it.does == Do.LOCK }.label)
         assertTrue("a child leaves the guides of the house alone", Menus.channel(ChannelNow(false), May(record = false, grown = false)).none { it.does in setOf(Do.LISTINGS, Do.NAME, Do.NUMBER, Do.LOGO, Do.SHIFT, Do.LOCK) })
-        assertEquals(listOf("Take off favorites", "Start with the last channel again", "Show it again"), Menus.channel(ChannelNow(favorite = true, starts = true, hidden = true), May()).filter { it.on }.map { it.label })
+        assertEquals(listOf("Remove from favorites", "Reset start screen to Home", "Show channel"), Menus.channel(ChannelNow(favorite = true, starts = true, hidden = true), May()).filter { it.on }.map { it.label })
     }
 
     @Test

@@ -42,9 +42,9 @@ class WallTest {
     fun whatIsKnownOfTheFilesIsSaidAsLongAsItIsNotAll() {
         val page = Browse(10, 0, of = 5000, known = 1200)
         assertEquals("", WallWords.known(Kind.FILMS, page, Filters()))
-        assertEquals("What is in the file is known for 1,200 of 5,000 movies so far. There may be more among the rest.", WallWords.known(Kind.FILMS, page, Filters(mapOf("hdr" to "1"))))
+        assertEquals("Video and audio are checked for 1,200 of 5,000 movies so far. There may be more among the others.", WallWords.known(Kind.FILMS, page, Filters(mapOf("hdr" to "1"))))
         assertEquals("", WallWords.known(Kind.FILMS, page.copy(known = 5000), Filters(mapOf("hdr" to "1"))))
-        assertEquals("214 left out: no English sound or subtitles", WallWords.held(214, "read", listOf("en")))
+        assertEquals("214 left out: no English audio or subtitles", WallWords.held(214, "read", listOf("en")))
     }
 
     @Test

@@ -111,7 +111,7 @@ class ChannelsPainter(look: Look, private val s: Settings, density: Density, pri
             if (c.shut) {
                 with(lock) { at(x, y + 27.dp.toPx(), quiet) }
                 words(texts.get(c, on, "Locked", wide), x + lock.size + 5.dp.toPx(), y + 25.dp.toPx(), 16.dp.toPx(), quiet)
-            } else if (cell.kind != CellKind.LOADING) words(texts.get(c, on, "No listings", wide), x, y + 25.dp.toPx(), 16.dp.toPx(), quiet)
+            } else if (cell.kind != CellKind.LOADING) words(texts.get(c, on, "No program information", wide), x, y + 25.dp.toPx(), 16.dp.toPx(), quiet)
             return
         }
         words(texts.get(p, on, p.title, wide), x, y + 25.dp.toPx(), 16.dp.toPx(), quiet)

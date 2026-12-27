@@ -1,5 +1,6 @@
 package tallylamp.tv.guide
 
+import tallylamp.core.browse.Menus
 import android.view.KeyEvent.*
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
@@ -198,7 +199,7 @@ class GuideOnTvTest {
         val p = program()!!
         press(KEYCODE_DPAD_CENTER)
         Hands.focusOn("Remind me")
-        Hands.sees("Record every episode")
+        Hands.sees("Record series")
         Hands.picture("guide-08-coming")
         press(KEYCODE_DPAD_CENTER)
         until("a bell on it") { desk.marks.reminder(c.key, p.start) != null }
@@ -207,7 +208,7 @@ class GuideOnTvTest {
         Hands.picture("guide-09-reminder")
         // The same menu takes it back.
         press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("Don't remind me")
+        Hands.focusOn(Menus.CANCEL_REMINDER)
         press(KEYCODE_DPAD_DOWN)
         Hands.focusOn("Record")
         press(KEYCODE_DPAD_CENTER)
@@ -215,20 +216,20 @@ class GuideOnTvTest {
         Hands.sees("Will be recorded")
         Hands.picture("guide-10-both-marks")
         press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("Don't remind me")
+        Hands.focusOn(Menus.CANCEL_REMINDER)
         press(KEYCODE_DPAD_CENTER)
         until("no bell any more") { desk.marks.reminder(c.key, p.start) == null }
         // Held OK: the program, the channel, the group.
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.sees("Don't record")
+        Hands.sees("Cancel recording")
         Hands.picture("guide-11-menu-of-three-parts")
         Hands.walkTo("Add to favorites")
-        Hands.walkTo("Sort the channels")
-        Hands.walkTo("Choose which groups are shown")
+        Hands.walkTo("Sort channels")
+        Hands.walkTo("Show or hide groups")
         Hands.picture("guide-11-menu-further-down")
         press(KEYCODE_BACK)
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Don't record")
+        Hands.walkTo("Cancel recording")
         press(KEYCODE_DPAD_CENTER)
         until("off the list") { desk.marks.recording(c.key, p.start, p.stop) == null }
         Hands.sees("won't be recorded")
@@ -248,7 +249,7 @@ class GuideOnTvTest {
         until("the house has taken it off", 30_000) { runBlocking { e.ok(e.phone.recordings()) }.none { it.channel == c.key && it.state == "scheduled" } }
         // All that is known of a program, with the info key.
         press(KEYCODE_INFO)
-        Hands.sees("Record with other times")
+        Hands.sees("Record with custom times")
         Hands.picture("guide-13-about")
         press(KEYCODE_BACK)
         press(KEYCODE_MEDIA_RECORD)
@@ -342,7 +343,7 @@ class GuideOnTvTest {
         e.begin()
         e.guide()
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Sort the channels")
+        Hands.walkTo("Sort channels")
         press(KEYCODE_DPAD_CENTER)
         Hands.focusOn("As the house lists them")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
@@ -427,7 +428,7 @@ class GuideOnTvTest {
         Hands.sees("Hold OK on a channel and add it to your favorites")
         Hands.picture("guide-24-no-favorites")
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Choose which groups are shown")
+        Hands.walkTo("Show or hide groups")
         press(KEYCODE_BACK, KEYCODE_DPAD_LEFT)
         until("the way out is where it always is") { desk.on == On.GROUPS }
     }

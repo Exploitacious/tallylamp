@@ -440,7 +440,7 @@ class HomeScreenTest {
         Hands.onMain { tv.open(Page.Settings("THIS_TV")) }
         Hands.focusOn("This TV")
         Hands.press(KEYCODE_DPAD_RIGHT)
-        Hands.walkTo("Watch Next on the box's home screen")
+        Hands.walkTo(All.ThisTv.watchNext.label)
         Hands.shot("h-5-settings")
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("Watch Next is empty", 10_000) { next().isEmpty() }

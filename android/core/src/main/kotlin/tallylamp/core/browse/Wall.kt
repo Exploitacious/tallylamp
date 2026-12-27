@@ -25,12 +25,12 @@ enum class Narrow(val id: String, val label: String, val switch: String? = null)
     DECADE("decade", "Years"),
     RATING("rating", "Rating"),
     LANG("lang", "Language"),
-    UHD("uhd", "Picture", "4K"),
-    HDR("hdr", "Picture", "HDR"),
-    SURROUND("surround", "Sound", "5.1 sound"),
+    UHD("uhd", "Video", "4K"),
+    HDR("hdr", "Video", "HDR"),
+    SURROUND("surround", "Audio", "5.1 audio"),
     SUBS("subs", "Subtitles", "Subtitles"),
-    UNSEEN("unseen", "Not watched", "Not watched"),
-    HOUSE("house", "In the house", "In the house"),
+    UNSEEN("unseen", "Unwatched", "Unwatched"),
+    HOUSE("house", "Saved on server", "Saved on server"),
     COLLECTION("collection", "Collection"),
     WORDS("q", "Name"),
     ;
@@ -111,25 +111,25 @@ object WallWords {
             f[Narrow.WORDS]?.let { "called “$it”" },
             f[Narrow.RATING]?.let { "rated $it and up" },
             "in $picture".takeIf { picture.isNotEmpty() },
-            "with 5.1 sound".takeIf { f.has(Narrow.SURROUND) },
+            "with 5.1 audio".takeIf { f.has(Narrow.SURROUND) },
             "with subtitles".takeIf { f.has(Narrow.SUBS) },
             "not watched yet".takeIf { f.has(Narrow.UNSEEN) },
-            "already in the house".takeIf { f.has(Narrow.HOUSE) },
+            "saved on your server".takeIf { f.has(Narrow.HOUSE) },
         ).joinToString(", ")
     }
 
     /** How many the person's way of following leaves out: "214 left out: no English sound or subtitles". */
     fun held(held: Int, follow: String, mine: List<String>): String {
         val which = if (mine.size in 1..3) Say.list(mine.map(Say::language), "or") else ""
-        val why = if (follow == "spoken") "not spoken in ${which.ifEmpty { "your languages" }}" else if (which.isNotEmpty()) "no $which sound or subtitles" else "no sound or subtitles in your languages"
+        val why = if (follow == "spoken") "not in ${which.ifEmpty { "your languages" }}" else if (which.isNotEmpty()) "no $which audio or subtitles" else "no audio or subtitles in your languages"
         return "${Say.count(held)} left out: $why"
     }
 
     /** How much of an answer about what is in the files can be relied on; "" when all of it. */
     fun known(kind: Kind, page: Browse?, f: Filters): String {
         if (page == null || page.of == 0 || page.known >= page.of || Narrow.FORMATS.none(f::has)) return ""
-        val rest = if (f.has(Narrow.UHD) || f.has(Narrow.SUBS)) "The rest go by their label." else "There may be more among the rest."
-        return "What is in the file is known for ${Say.count(page.known)} of ${Say.many(page.of, kind.one)} so far. $rest"
+        val rest = if (f.has(Narrow.UHD) || f.has(Narrow.SUBS)) "The others go by the provider's label." else "There may be more among the others."
+        return "Video and audio are checked for ${Say.count(page.known)} of ${Say.many(page.of, kind.one)} so far. $rest"
     }
 }
 

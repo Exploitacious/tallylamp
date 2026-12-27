@@ -123,7 +123,7 @@ class Choosing(
         val screens = said.boot.recent.filter { it.kind == "channel" }.associateBy { it.key }
         val theirs = favorites.ifEmpty { said.been.mapNotNull(screens::get) }.filter { it.key !in there && it.play != null && it.lock.isEmpty() }.map { it.copy(on = Settle.on(it.on, now)) }
         // One that says what is on is worth more here than one that has no listings, however dear.
-        some(6 - size, theirs.sortedBy { it.on == null }.asSequence().filter { it.on?.title != GROWN_UPS && fine(it.key) }.map(::channel))
+        some(6 - size, theirs.sortedBy { it.on == null }.asSequence().filter { it.on?.title !in GROWN_UPS && fine(it.key) }.map(::channel))
         // What is about the same film or show is no second tile of it.
         taken += filter { it.card.about.isNotEmpty() }.map { it.card.about }
 
@@ -194,7 +194,7 @@ class Choosing(
 
     private fun channel(c: Card): Tile {
         val on = c.on?.takeIf { it.stop > now }
-        val next = on?.next.orEmpty().let { if (it.isEmpty() || it == GROWN_UPS) "" else "Then $it" }
+        val next = on?.next.orEmpty().let { if (it.isEmpty() || it in GROWN_UPS) "" else "Then $it" }
         return Tile(
             Place.ROW, c.key, Kind.CHANNEL, c.title, sentences(if (on == null) c.on?.title.orEmpty() else "${on.title}, ${until(on.stop)}", next),
             Face(c.on?.title ?: c.title, if (c.on == null) "" else c.title, if (on == null) "" else until(on.stop), logo = c.logo, channel = c.title, plate = c.plate, hue = c.hue, on = true),
@@ -228,8 +228,8 @@ class Choosing(
         /** Seconds that something has to go on for: a tile for the last minute of a program is wrong before anybody is there. */
         private const val MOMENT = 120
 
-        /** What the server writes where a child may not know what is on (internal/browse/cards.go). At that hour the channel does not open for them either. */
-        private const val GROWN_UPS = "For grown-ups"
+        /** What a server writes where a child may not know what is on (internal/browse/cards.go), now and before: a TV app meets servers of both kinds. At that hour the channel does not open for them either. */
+        private val GROWN_UPS = setOf("Adults only", "For grown-ups")
         private val CODE = Regex("""S(\d+) ?E(\d+)""")
 
         /** One of each by turns: a new provider list has twenty films before the first show. */

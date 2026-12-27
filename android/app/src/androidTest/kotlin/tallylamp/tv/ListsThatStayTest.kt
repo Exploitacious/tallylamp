@@ -1,5 +1,6 @@
 package tallylamp.tv
 
+import tallylamp.core.browse.Menus
 import android.view.KeyEvent.KEYCODE_BACK
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
@@ -62,15 +63,15 @@ class ListsThatStayTest {
         val was = archive.second.last()
         val card = Card(c.key, "program", soon.t, sub = c.title, starts = soon.s, ends = soon.e)
         Hands.onMain { Acts(tv, h.hub).menu(card) }
-        Hands.sees("Save for later")
-        h.goTo("Save for later")
+        Hands.sees(Menus.LIST)
+        h.goTo(Menus.LIST)
         h.shot("l01-save-for-later")
         h.ok()
-        Hands.sees("is on your list")
+        Hands.sees("to your watchlist")
         phone { h.phone.watchlist("${archive.first.key}@${was.s}", true) }
         phone { h.phone.watchlist(phone { h.phone.browse("films") }.cards[0].key, true) }
         Hands.onMain { tv.open(Page.MyList) }
-        Hands.sees("Saved from TV")
+        Hands.sees("Saved programs")
         Hands.until("both of them") { h.hub.catalogue.library.value.value?.programs?.size == 2 }
         h.goTo(was.t)
         h.shot("l02-my-list")
@@ -78,23 +79,23 @@ class ListsThatStayTest {
         h.plays("what the archive has, from its beginning")
         assertTrue("from its beginning: ${h.state.place.at} of ${was.s}", h.state.place.at < was.s + 120)
         Hands.onMain { h.hub.tuner.stop(); tv.only(Page.MyList) } // what is on now comes first on the way back, and that is another test's
-        Hands.sees("Saved from TV")
+        Hands.sees("Saved programs")
         h.goTo(soon.t, KEYCODE_DPAD_RIGHT, 4)
         h.ok()
         Hands.focusOn("Remind me") // nothing plays it yet, so OK asks what to do about it
-        h.goTo("Take off my list")
+        h.goTo(Menus.UNLIST)
         h.shot("l03-take-off")
         h.ok()
         Hands.eventually("off the list of the house") { phone { h.phone.library() }.programs.size == 1 }
 
         Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_UP, KEYCODE_DPAD_UP)
-        Hands.walk(KEYCODE_DPAD_RIGHT, "Empty")
+        Hands.walk(KEYCODE_DPAD_RIGHT, "Clear")
         h.ok()
-        Hands.sees("It can be taken back")
+        Hands.sees("You can undo this")
         h.shot("l04-empty")
-        h.goTo("All of it")
+        h.goTo("Everything")
         h.ok()
-        Hands.sees("taken off your list")
+        Hands.sees("from your watchlist")
         Hands.press(KEYCODE_DPAD_DOWN)
         h.ok()
         Hands.eventually("back again") { phone { h.phone.library() }.let { it.programs.size == 1 && it.watchlist.size == 1 } }
@@ -121,22 +122,22 @@ class ListsThatStayTest {
         }
         watching.join()
         Hands.onMain { tv.open(Page.History()) }
-        Hands.sees("it can be watched again")
+        Hands.sees("available to watch again")
         h.shot("l06-history")
         val all = phone { h.phone.history(playable = false) }.items
         assertEquals(2, all.size)
         Hands.press(KEYCODE_DPAD_UP)
-        Hands.walk(KEYCODE_DPAD_RIGHT, "Only what still plays")
+        Hands.walk(KEYCODE_DPAD_RIGHT, "Only still available")
         h.ok()
         Hands.eventually("the house keeps that for the person") { phone { h.phone.prefs() }.historyPlayable }
         Hands.until("what nobody can have any more is left out") { h.hub.catalogue.history().items.size < 2 || all.all { it.replay != null } }
         h.shot("l07-only-what-plays")
         Hands.press(KEYCODE_DPAD_DOWN)
-        Hands.sees("it can be watched again")
+        Hands.sees("available to watch again")
         Hands.hold(KEYCODE_DPAD_CENTER)
-        Hands.sees("Watch it again")
+        Hands.sees("Watch again")
         h.shot("l08-its-menu")
-        h.goTo("Watch it again")
+        h.goTo("Watch again")
         h.ok()
         h.plays("again, from its beginning")
         assertTrue("in the archive: ${h.state.place}", (h.state.session?.live?.ends ?: 0) > 0 || h.state.session?.kind != "channel")
@@ -171,10 +172,10 @@ class ListsThatStayTest {
         h.ok()
         Hands.until("somewhere it leads to") { tv.pages.top !is Page.Search || h.state.card != null }
         Hands.onMain { h.hub.tuner.stop(); tv.only(Page.Home); tv.open(Page.Search()) }
-        Hands.sees("Looked for lately")
+        Hands.sees("Recent searches")
         Hands.walk(KEYCODE_DPAD_RIGHT, words, 8)
         Hands.hold(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("Forget this one")
+        Hands.focusOn("Remove from recent searches")
         h.shot("l12-forget")
         h.ok()
         Hands.until("forgotten") { words !in h.hub.catalogue.looked.value.words }

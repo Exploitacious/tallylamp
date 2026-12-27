@@ -103,10 +103,10 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
             Log.w(TAG, "the app the house gave is not what it said: ${e.message}")
             val other = if (again) ((house.boot() as? Good)?.value?.let { AppNews.of(it, BuildConfig.VERSION_CODE.toLong()) } as? AppNews.Newer)?.app?.takeIf { it != app } else null
             if (other != null) return brings(house, other, again = false)
-            now.value = State.Failed(app, "What came was not the whole app. Try again.")
+            now.value = State.Failed(app, "The update didn't download completely. Try again.")
         } catch (e: IOException) {
             Log.w(TAG, "the update did not come", e)
-            now.value = State.Failed(app, "The update could not be fetched. Try again in a moment.")
+            now.value = State.Failed(app, "Couldn't download the update. Try again in a moment.")
         } catch (e: IllegalStateException) { // too many are begun already, or the box has let go of this one
             refused(app, e)
         } catch (e: SecurityException) { // whoever runs this box does not want apps put in
@@ -116,7 +116,7 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
 
     private fun refused(app: AppOffer, e: Exception) {
         Log.w(TAG, "the box did not take the update", e)
-        now.value = State.Failed(app, "This box did not take it. Try again.")
+        now.value = State.Failed(app, "This TV didn't accept the update. Try again.")
     }
 
     /** The one the box asks about, or asked about. */
@@ -190,7 +190,7 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
         when (val status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val asks = IntentCompat.getParcelableExtra(i, Intent.EXTRA_INTENT, Intent::class.java)
-                if (asks == null || !open(asks)) now.value = State.Failed(app, "This box did not ask whether to put it in.")
+                if (asks == null || !open(asks)) now.value = State.Failed(app, "This TV didn't show the install prompt.")
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // the new one starts by itself, or by a press
             PackageInstaller.STATUS_FAILURE_ABORTED -> now.value = State.Offered(app, tooOld)
@@ -200,10 +200,10 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
                 now.value = State.Failed(
                     app,
                     when (status) {
-                        PackageInstaller.STATUS_FAILURE_STORAGE -> "There is no room on this box for the update."
+                        PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough storage on this TV for the update."
                         PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                            "This box does not take it in place of the app there is: it was signed by somebody else. Take the old one off first."
-                        else -> "This box did not put it in."
+                            "This update can't replace the installed app because it was signed differently. Uninstall the app first."
+                        else -> "The update wasn't installed."
                     },
                 )
             }

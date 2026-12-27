@@ -11,7 +11,7 @@ import tallylamp.core.words.Say
  * the week by day. As the web app has it (web/src/lib/guide/board.ts), with the followed teams in a column of their own in front.
  */
 object Board {
-    enum class When(val id: String, val label: String) { NOW("now", "On now"), TODAY("today", "Today"), WEEK("week", "This week"), UNDATED("undated", "No time given") }
+    enum class When(val id: String, val label: String) { NOW("now", "On now"), TODAY("today", "Today"), WEEK("week", "This week"), UNDATED("undated", "Time unknown") }
 
     /** What stands on the board as one: a game, or a tournament with a slot for every mat. [parts] has the others of the same name at the same moment, this one included. */
     data class Game(val e: EventCard, val parts: List<EventCard> = emptyList())

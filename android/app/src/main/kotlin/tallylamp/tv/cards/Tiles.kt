@@ -154,7 +154,7 @@ fun OnTile(card: Card, onPress: () -> Unit, onHold: () -> Unit, modifier: Modifi
             }
             Row(horizontalArrangement = Arrangement.spacedBy(space.s4), verticalAlignment = Alignment.CenterVertically) {
                 if (card.lock == LockShut) Drawing(Icon.LOCK, size = 12.dp, color = tones.ink2)
-                Words(if (card.lock == LockShut) "Locked" else on?.title ?: "No listings", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
+                Words(if (card.lock == LockShut) "Locked" else on?.title ?: "No program information", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
             }
             if (on != null && on.stop > on.start) Passed((now - on.start).toFloat() / (on.stop - on.start), bar.mark, Modifier.fillMaxWidth()) else Box(Modifier.height(3.dp))
         }
@@ -246,7 +246,7 @@ fun factsOf(c: Card, m: Marked, say: Say, now: Long, genres: List<String> = empt
         genres.take(2).joinToString(" and ").ifEmpty { null },
         c.speech.ifEmpty { null },
         c.badges.filter { it != "New" }.take(2).joinToString(" ").ifEmpty { null },
-        "In the house".takeIf { c.inHouse },
+        "Saved on server".takeIf { c.inHouse },
         c.progress?.takeIf { it.dur > it.pos }?.let { Say.left((it.dur - it.pos).toLong()) },
         "Watched".takeIf { c.progress == null && m.seen(c) },
         c.why.ifEmpty { null },

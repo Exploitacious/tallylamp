@@ -85,9 +85,9 @@ private fun TheList() {
     var ticked by remember { mutableStateOf<Set<String>?>(null) }
 
     if (library == null) {
-        return Blank(Page.MyList, "My list") {
+        return Blank(Page.MyList, WATCHLIST) {
             val say = no
-            if (say != null) Trouble(say.say, listOf(Answer("Try again", icon = Icon.REFRESH) { asked.stale() }), title = "Your list didn't load")
+            if (say != null) Trouble(say.say, listOf(Answer("Try again", icon = Icon.REFRESH) { asked.stale() }), title = "Your watchlist didn't load")
             else {
                 Holder()
                 Waiting()
@@ -106,11 +106,11 @@ private fun TheList() {
             if (picks == null) {
                 item { Button("History", { tv.open(Page.History()) }, Modifier.focusName("door/0", begins = true), icon = Icon.CLOCK) }
                 item { Button("Recordings", { tv.open(Page.Recordings) }, Modifier.focusName("door/1"), icon = Icon.RECORD) }
-                if (rows.isNotEmpty()) item { Button("Choose several", { ticked = emptySet(); memory?.instead("${rows[0].id}/${rows[0].cards[0].id}") }, Modifier.focusName("door/2"), icon = Icon.CHECK) }
-                if (rows.any { it.id in KINDS }) item { Button("Empty", { emptiesWhat(acts, rows) }, Modifier.focusName("door/3"), icon = Icon.TRASH) }
+                if (rows.isNotEmpty()) item { Button("Select multiple", { ticked = emptySet(); memory?.instead("${rows[0].id}/${rows[0].cards[0].id}") }, Modifier.focusName("door/2"), icon = Icon.CHECK) }
+                if (rows.any { it.id in KINDS }) item { Button("Clear", { emptiesWhat(acts, rows) }, Modifier.focusName("door/3"), icon = Icon.TRASH) }
             } else {
-                item { Button(if (picks.isEmpty()) "Nothing chosen" else "Take off ${picks.size}", { if (picks.isNotEmpty()) takeOff(acts, rows, picks); ticked = null }, Modifier.focusName("door/0", begins = true), if (picks.isEmpty()) Weight.PLAIN else Weight.PRIMARY, Icon.TRASH) }
-                item { Button("Choose all", { ticked = rows.flatMap { it.cards }.map { it.id }.toSet() }, Modifier.focusName("door/1")) }
+                item { Button(if (picks.isEmpty()) "Nothing selected" else "Remove ${picks.size}", { if (picks.isNotEmpty()) takeOff(acts, rows, picks); ticked = null }, Modifier.focusName("door/0", begins = true), if (picks.isEmpty()) Weight.PLAIN else Weight.PRIMARY, Icon.TRASH) }
+                item { Button("Select all", { ticked = rows.flatMap { it.cards }.map { it.id }.toSet() }, Modifier.focusName("door/1")) }
                 item { Button("Done", { ticked = null }, Modifier.focusName("door/2")) }
             }
         }
@@ -126,9 +126,9 @@ private fun TheList() {
         }
     }
     val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
-        Empty("Nothing is kept yet", "Hold OK on a movie, a show, a program or a channel and keep it. It is here then, on every screen of the house.", Modifier.padding(start = space.s8), icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
+        Empty("Your watchlist is empty", "Hold OK on a movie, show, program, or channel to save it here on all your devices.", Modifier.padding(start = space.s8), icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
     }) else emptyList()
-    Stack(Page.MyList, listOf(doors) + shelves + none) { CardHead(head, "My list", if (picks == null) summary(rows) else "Press OK on what you want to take off.") }
+    Stack(Page.MyList, listOf(doors) + shelves + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
     HoldHint()
 }
 
@@ -154,6 +154,7 @@ private fun Tick(on: Boolean) {
 }
 
 private const val PROGRAMS = "list-programs"
+private const val WATCHLIST = "Watchlist"
 
 /** What can be emptied at once, and what the house calls it. */
 private val KINDS = linkedMapOf(PROGRAMS to "programs", "list-films" to "films", "list-shows" to "shows")
@@ -161,7 +162,7 @@ private val KINDS = linkedMapOf(PROGRAMS to "programs", "list-films" to "films",
 /** A whole kind goes at once. The house keeps for a day what that was, so that Undo is not a race. */
 private fun emptiesWhat(acts: Acts, rows: List<Row>) = acts.tv.sheets.show("empty") {
     val there = rows.filter { it.id in KINDS }
-    SideSheet("Empty my list", "It can be taken back.") {
+    SideSheet("Clear watchlist", "You can undo this.") {
         fun empties(kind: String, of: List<Row>, what: String) {
             acts.tv.sheets.close("empty")
             val marks = acts.catalogue.marks
@@ -170,14 +171,14 @@ private fun emptiesWhat(acts: Acts, rows: List<Row>) = acts.tv.sheets.show("empt
             fun back() = keys.forEach { marks.show(Of.LISTED, it, null) }
             acts.ask({ acts.hub.client.emptyWatchlist(kind) }, ::back) { _ ->
                 acts.hub.did("watchlist")
-                acts.tv.notices.show("$what taken off your list", Notices.Kind.INFO, Notices.UNDO, {
+                acts.tv.notices.show("Removed $what from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
                     back()
                     acts.ask({ acts.hub.client.restoreWatchlist(kind) }) { acts.hub.did("watchlist") }
                 })
             }
         }
         there.forEachIndexed { i, r -> ListRow(r.title, { empties(KINDS.getValue(r.id), listOf(r), said(r)) }, Modifier.focusName("empty/${r.id}", begins = i == 0), end = "${r.cards.size}") }
-        if (there.size > 1) ListRow("All of it", { empties("all", there, there.joinToString(", ") { said(it) }) }, Modifier.focusName("empty/all"), "Channels, reminders and recordings stay", end = "${there.sumOf { it.cards.size }}", subLines = 2)
+        if (there.size > 1) ListRow("Everything", { empties("all", there, there.joinToString(", ") { said(it) }) }, Modifier.focusName("empty/all"), "Channels, reminders, and recordings stay", end = "${there.sumOf { it.cards.size }}", subLines = 2)
     }
 }
 
@@ -192,12 +193,12 @@ private fun rowsOf(l: Library, programs: List<Card>, told: List<Reminder>, m: Ma
         if (r.key.startsWith("e:")) Card(r.key, "event", r.title, starts = r.start) else Card(r.channel, "program", r.title, sub = on?.title.orEmpty(), hue = on?.hue ?: "general", logo = on?.logo.orEmpty(), plate = on?.plate.orEmpty(), starts = r.start)
     }
     return listOfNotNull(
-        row(PROGRAMS, "Saved from TV", "event", programs),
+        row(PROGRAMS, "Saved programs", "event", programs),
         row("list-films", "Movies", "poster", list.filter { it.kind == "film" }),
         row("list-shows", "Shows", "poster", list.filter { it.kind == "show" }),
-        row("list-told", "You'll be reminded of", "event", coming),
-        row("list-channels", "Channels", "channel", l.favorites.filter { m.star(it.copy(fav = true)) }.map { it.copy(fav = true) }),
-        row("list-kept", "Recordings that stay", "wide", l.recordings.filter { it.keep && it.state in setOf("done", "partial") }.map { it.card }),
+        row("list-told", "Upcoming reminders", "event", coming),
+        row("list-channels", "Favorite channels", "channel", l.favorites.filter { m.star(it.copy(fav = true)) }.map { it.copy(fav = true) }),
+        row("list-kept", "Protected recordings", "wide", l.recordings.filter { it.keep && it.state in setOf("done", "partial") }.map { it.card }),
     )
 }
 
@@ -218,7 +219,7 @@ private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
     val told = gone.filter { (row, _) -> row == "list-told" }.map { (_, c) -> c.id }
     all.forEach { (of, key, _) -> marks.show(of, key, Marked.NO) }
     val back = acts.tv.keeping.hides(told)
-    acts.tv.notices.undo("${Say.count(all.size + told.size)} taken off your list", { all.forEach { (of, key, _) -> marks.show(of, key, null) }; back() }) {
+    acts.tv.notices.undo("Removed ${Say.count(all.size + told.size)} from your watchlist", { all.forEach { (of, key, _) -> marks.show(of, key, null) }; back() }) {
         all.forEach { (of, key, send) -> marks.tell(of, key, null, send) }
         acts.tv.keeping.drops(told)
     }

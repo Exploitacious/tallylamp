@@ -121,8 +121,8 @@ private fun TheHistory(page: Page.History) {
                     ) {
                         Button(KINDS.first { it.first == kind }.second, { pick(acts, "Show", KINDS, kind) { kind = it } }, Modifier.focusName("h/kind"), icon = Icon.FILTER)
                         Button(All.Banner.historyDays.kind.say(days), { pick(acts, "How far back", (All.Banner.historyDays.kind as tallylamp.core.settings.Kind.Number).offered.map { it to All.Banner.historyDays.kind.say(it) }, days) { tv.settings.choose(All.Banner.historyDays, it) } }, Modifier.focusName("h/days"), icon = Icon.CALENDAR)
-                        Button("Without what is on now", { withoutNow = !withoutNow }, Modifier.focusName("h/now"), icon = if (withoutNow) Icon.CHECK else null)
-                        Button("Only what still plays", { hub.prefer { it.copy(historyPlayable = !onlyPlayable) } }, Modifier.focusName("h/playable"), icon = if (onlyPlayable) Icon.CHECK else null)
+                        Button("Hide what's on now", { withoutNow = !withoutNow }, Modifier.focusName("h/now"), icon = if (withoutNow) Icon.CHECK else null)
+                        Button("Only still available", { hub.prefer { it.copy(historyPlayable = !onlyPlayable) } }, Modifier.focusName("h/playable"), icon = if (onlyPlayable) Icon.CHECK else null)
                         Button("Clear", { clear(acts, list) }, Modifier.focusName("h/clear"), icon = Icon.TRASH)
                     }
                 }
@@ -136,7 +136,7 @@ private fun TheHistory(page: Page.History) {
                     Waiting(modifier = Modifier.padding(start = space.s8))
                 }
                 shown.isEmpty() -> Empty(
-                    if (list.items.isEmpty()) "Nothing was watched yet" else "Nothing of that", if (list.items.isEmpty()) "A channel counts after two minutes, a movie after half a minute." else "Look further back, or at everything.",
+                    if (list.items.isEmpty()) "Nothing watched yet" else "Nothing matches", if (list.items.isEmpty()) "Channels appear after 2 minutes of watching, movies after 30 seconds." else "Try a longer period, or show everything.",
                     Modifier.padding(start = space.s8), Icon.CLOCK, answer = if (list.items.isEmpty()) Answer("Home", icon = Icon.HOME) { tv.open(Page.Home) } else Answer("Everything") { kind = ""; withoutNow = false },
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = space.gutterX - space.s12, end = space.gutterX, bottom = space.s48)) {
@@ -174,9 +174,9 @@ private fun Line(it: HistoryItem, begins: Boolean, takeOut: () -> Unit) {
     fun replays() = acts.tv.watch(c.copy(play = again))
     ListRow(
         if (it.then.isNotEmpty()) it.then else nameOf(c), { if (again != null) replays() else acts.press(c) }, Modifier.focusName("h/${it.id}", begins),
-        listOf(if (it.then.isNotEmpty()) nameOf(c) else if (c.kind == "channel" || c.kind == "episode") c.sub else "", Say.span(it.secs.toLong()), it.where, if (again != null) "it can be watched again" else "").filter { w -> w.isNotEmpty() }.joinToString(", "),
+        listOf(if (it.then.isNotEmpty()) nameOf(c) else if (c.kind == "channel" || c.kind == "episode") c.sub else "", Say.span(it.secs.toLong()), it.where, if (again != null) "available to watch again" else "").filter { w -> w.isNotEmpty() }.joinToString(", "),
         onHold = {
-            acts.menu(c, listOfNotNull(if (again != null) Entry(Do.RESTART, "Watch it again", it.then) to ::replays else null, Entry(Do.FORGET_ENTRY, "Take out of the history") to takeOut))
+            acts.menu(c, listOfNotNull(if (again != null) Entry(Do.RESTART, "Watch again", it.then) to ::replays else null, Entry(Do.FORGET_ENTRY, "Remove from history") to takeOut))
         },
         end = say.clock(it.at),
         chosen = c.kind != "channel" && marked.seen(c),
@@ -197,7 +197,7 @@ private fun <T> pick(acts: Acts, title: String, all: List<Pair<T, String>>, now:
 
 private fun clear(acts: Acts, list: HistoryList) = acts.tv.sheets.show("clear") {
     QuestionSheet(
-        "Clear the whole history?", "It goes from every screen, and Home knows less of what you like. Places in movies and shows stay.",
-        listOf(Answer("Keep it", primary = true) { acts.tv.sheets.close("clear") }, Answer("Clear it", icon = Icon.TRASH) { acts.tv.sheets.close("clear"); list.clear(acts) }),
+        "Clear the whole history?", "It's removed from all devices, and Home will know less about what you like. Your places in movies and shows stay.",
+        listOf(Answer("Cancel", primary = true) { acts.tv.sheets.close("clear") }, Answer("Clear history", icon = Icon.TRASH) { acts.tv.sheets.close("clear"); list.clear(acts) }),
     )
 }

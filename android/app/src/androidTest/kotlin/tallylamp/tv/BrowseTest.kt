@@ -1,5 +1,6 @@
 package tallylamp.tv
 
+import tallylamp.core.browse.Menus
 import android.content.Context
 import android.view.KeyEvent.KEYCODE_BACK
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
@@ -129,7 +130,7 @@ class BrowseTest {
         hold()
         on("Play")
         Hands.shot("movies-2-menu")
-        for (w in listOf("Play", "About it", "Add to my list", "Mark as watched", "More like this", "Not for me")) assertTrue("$w in the menu: ${Hands.words}", w in Hands.words)
+        for (w in listOf("Play", "View details", Menus.LIST, "Mark as watched", "More like this", "Not for me")) assertTrue("$w in the menu: ${Hands.words}", w in Hands.words)
         for (i in 0 until 5) press(KEYCODE_DPAD_DOWN)
         on("Not for me")
         ok()
@@ -167,13 +168,13 @@ class BrowseTest {
         hold()
         on("Play")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
-        on("Add to my list")
+        on(Menus.LIST)
         ok()
         on(card.title)
         Hands.eventually("on the list of the house") { house.ask { library() }.watchlist.any { it.key == card.key } }
         hold()
         on("Play")
-        assertTrue("and the menu says so", "Take off my list" in Hands.words)
+        assertTrue("and the menu says so", Menus.UNLIST in Hands.words)
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         on("Mark as watched")
         ok()
@@ -263,7 +264,7 @@ class BrowseTest {
         on("Play")
         Hands.shot("title-3-episode-menu")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
-        Hands.focusOn("Mark everything up to here")
+        Hands.focusOn("Mark up to here as watched")
         ok()
         Hands.focusOn("S1 E4")
         Hands.eventually("four of them are watched") { house.ask { title(show.key) }.seasons.first { it.number > 0 }.episodes.count { it.seen } == 4 }
@@ -368,7 +369,7 @@ class BrowseTest {
         ok()
         Hands.eventually("the house reminds") { house.ask { reminders() }.any { it.key == game.key } }
         Hands.onMain { Acts(tv, tv.hub.value!!).game(game, listOf(game)) }
-        Hands.sees("Don't remind me")
+        Hands.sees(Menus.CANCEL_REMINDER)
         Hands.walk(KEYCODE_DPAD_DOWN, "Follow ${game.home!!.name}")
         ok()
         Hands.eventually("followed") { house.ask { library() }.teams.any { it.key == game.home!!.key } }
@@ -395,13 +396,13 @@ class BrowseTest {
             Thread.sleep(300)
             if (p != parts.last()) press(KEYCODE_DPAD_RIGHT)
         }
-        Hands.focusOn("No time given")
+        Hands.focusOn("Time unknown")
         press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
         Hands.focusOn("Today")
         Thread.sleep(500)
         assertTrue("something is on today: ${Hands.words}", LIVE.containsMatchIn(Hands.words))
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
-        Hands.focusOn("No time given")
+        Hands.focusOn("Time unknown")
         Thread.sleep(500)
         Hands.shot("events-5-undated")
         assertTrue("nobody knows when these are, so none of them is on: ${Hands.words}", !LIVE.containsMatchIn(Hands.words))
@@ -448,14 +449,14 @@ class BrowseTest {
         Hands.sees("lantern")
         assertFalse("the words of the last one are not in it", "| har |" in Hands.words)
         Hands.onMain { tv.open(Page.Search()) }
-        Hands.sees("Say it, or spell it")
+        Hands.sees("Speak or type a search")
         on("a")
         spell("har")
         Hands.sees("On now")
 
         // Held, Back begins a new one, and what led somewhere stands under the empty field.
         Hands.hold(KEYCODE_BACK, ms = 900)
-        Hands.sees("Looked for lately")
+        Hands.sees("Recent searches")
         assertTrue("the page is still there", top() is Page.Search)
         Hands.shot("search-5-lately")
         press(KEYCODE_BACK)
@@ -528,7 +529,7 @@ class BrowseTest {
         Hands.shot("search-7-said")
         press(KEYCODE_SEARCH)
         Hands.until("pressed again on the page it listens again") { ear.on }
-        Hands.onMain { ear.no("Nothing was heard. Press the microphone and speak.") }
+        Hands.onMain { ear.no("Didn't hear anything. Press the microphone and speak.") }
         Hands.sees("Nothing was heard")
     }
 
@@ -571,7 +572,7 @@ class BrowseTest {
         Hands.shot("history-1")
         hold()
         on("Play")
-        Hands.walk(KEYCODE_DPAD_DOWN, "Take out of the history")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Remove from history")
         Hands.shot("history-2-menu")
         ok()
         on(films[0].title)
@@ -636,7 +637,7 @@ class BrowseTest {
         on(first.title)
         hold()
         on("Watch")
-        Hands.walk(KEYCODE_DPAD_DOWN, "All its programs")
+        Hands.walk(KEYCODE_DPAD_DOWN, Menus.SCHEDULE)
         ok()
         Hands.until("what is on has the ring") { "On now," in Hands.focused }
         Hands.shot("channel-2-later")
@@ -645,15 +646,15 @@ class BrowseTest {
         on("Remind me")
         ok()
         Hands.eventually("a reminder") { house.ask { reminders() }.any { it.channel == first.key } }
-        page(Page.MyList, "You'll be reminded of")
+        page(Page.MyList, "Upcoming reminders")
         Hands.shot("list-4-reminded")
     }
 
     @Test
     fun homeAsksWhatTheyLikeAndPicksByIt() {
         Hands.onMain { tv.knows(tv.known.copy(hints = emptyMap())) }
-        page(Page.Home, "What do you like?")
-        Hands.walk(KEYCODE_DPAD_DOWN, "Choose some")
+        page(Page.Home, "Choose titles you like")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Choose titles")
         ok()
         Hands.sees("Press OK on what you like")
         Thread.sleep(800)
@@ -726,7 +727,7 @@ class BrowseTest {
         Hands.focusOn("Keep")
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.eventually("nothing is left of it") { house.ask { history() }.items.isEmpty() }
-        Hands.sees("Nothing was watched yet")
+        Hands.sees("Nothing watched yet")
     }
 
     @Test
@@ -739,7 +740,7 @@ class BrowseTest {
         Hands.walk(KEYCODE_DPAD_DOWN, row[0].title, most = 5)
         hold()
         on("Resume")
-        Hands.walk(KEYCODE_DPAD_DOWN, "Take out of Continue watching")
+        Hands.walk(KEYCODE_DPAD_DOWN, "Remove from Continue watching")
         ok()
         on(row[1].title)
         Hands.eventually("and the house forgets the place", 15_000) { house.ask { library() }.`continue`.none { it.key == row[0].key } }
@@ -750,7 +751,7 @@ class BrowseTest {
         val words = listOf("noticias", "le ", "der", "canal", "arte", "la ").first { w -> house.ask { search(w.trim()) }.hidden > 0 }.trim()
         page(Page.Search(words), "Clear")
         Hands.until("the answers") { "held back" in Hands.words || "Coming up" in Hands.words || "Movies" in Hands.words }
-        Hands.walk(KEYCODE_DPAD_DOWN, "Show everything", most = 25)
+        Hands.walk(KEYCODE_DPAD_DOWN, "Show all results", most = 25)
         Hands.shot("search-11-held-back")
         val shown = house.ask { search(words) }.groups.sumOf { it.total }
         ok()

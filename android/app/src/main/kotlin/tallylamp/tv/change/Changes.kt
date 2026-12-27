@@ -60,15 +60,15 @@ internal class Changes(private val at: Where) {
     fun channel(c: ChannelRow, set: ChannelChange, back: ChannelChange, words: String) =
         ask({ client.changeChannel(c.key, set) }, { client.changeChannel(c.key, back) }) { r -> listOf(words, r.say).filter { it.isNotEmpty() }.joinToString(" ") }
 
-    fun rename(c: ChannelRow, was: ChannelEdit, name: String) = channel(c, ChannelChange(name = name), ChannelChange(name = was.name), if (name.isEmpty()) "${c.name} has its own name again." else "${c.name} is called $name now.")
-    fun number(c: ChannelRow, was: ChannelEdit, n: Int) = channel(c, ChannelChange(number = n), ChannelChange(number = was.number), if (n == 0) "${c.name} has the number it came with." else "${c.name} is number $n now.")
+    fun rename(c: ChannelRow, was: ChannelEdit, name: String) = channel(c, ChannelChange(name = name), ChannelChange(name = was.name), if (name.isEmpty()) "${c.name} has its original name again." else "Renamed ${c.name} to $name.")
+    fun number(c: ChannelRow, was: ChannelEdit, n: Int) = channel(c, ChannelChange(number = n), ChannelChange(number = was.number), if (n == 0) "${c.name} has its original number again." else "${c.name} is now channel $n.")
     fun logo(c: ChannelRow, was: ChannelEdit, logo: String) = ask(
         { client.changeChannel(c.key, ChannelChange(logo = logo)) },
         // A picture that somebody had put there from an address is gone with the change: only its address would bring it back.
         if (was.logo == "own") null else ({ client.changeChannel(c.key, ChannelChange(logo = was.logo)) }),
-    ) { if (logo.isEmpty()) "${c.name} has its own logo again." else if (logo == "none") "${c.name} shows its name instead of a logo." else "${c.name} has another logo." }
+    ) { if (logo.isEmpty()) "${c.name} has its original logo again." else if (logo == "none") "${c.name} shows its name instead of a logo." else "Changed the logo of ${c.name}." }
 
-    fun shift(c: ChannelRow, was: ChannelEdit, minutes: Int) = channel(c, ChannelChange(shift = minutes), ChannelChange(shift = was.shift), if (minutes == 0) "The programs of ${c.name} are listed as they came." else "The programs of ${c.name} are listed ${Shift.say(minutes)}.")
+    fun shift(c: ChannelRow, was: ChannelEdit, minutes: Int) = channel(c, ChannelChange(shift = minutes), ChannelChange(shift = was.shift), moved(c.name, minutes))
 
     /** On asks for a PIN that somebody has, off for the PIN. One that is locked with its group says so, because taking off its own lock would change nothing. */
     fun lock(c: ChannelRow, on: Boolean) = needsPin(at.tv, !on) {
@@ -77,17 +77,17 @@ internal class Changes(private val at: Where) {
             val by = d?.lockedBy.orEmpty()
             if (!on && d?.edit?.locked != true && by.isNotEmpty()) return@does at.sheet("locked-by") { LockedBySheet(at, c, by) }
             ask({ client.changeChannel(c.key, ChannelChange(locked = on)) }, { client.changeChannel(c.key, ChannelChange(locked = !on)) }) {
-                if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked with ${by.first()}." else "${c.name} is open for everybody."
+                if (on) "${c.name} is locked." else if (by.isNotEmpty()) "${c.name} is still locked by the ${by.first()} group." else "${c.name} is unlocked."
             }
         }
     }
 
     // ---- a group ----
 
-    fun renameGroup(g: Scope, name: String) = ask({ client.saveGroup(g.id, GroupChange(name = name)) }, { client.saveGroup(g.id, GroupChange(name = if (g.was.isEmpty() && g.kind != "house") "" else g.name)) }) { if (name.isEmpty()) "${g.name} has its own name again." else "${g.name} is called $name now." }
+    fun renameGroup(g: Scope, name: String) = ask({ client.saveGroup(g.id, GroupChange(name = name)) }, { client.saveGroup(g.id, GroupChange(name = if (g.was.isEmpty() && g.kind != "house") "" else g.name)) }) { if (name.isEmpty()) "${g.name} has its original name again." else "Renamed ${g.name} to $name." }
 
     fun lockGroup(id: String, name: String, on: Boolean) = needsPin(at.tv, !on) {
-        ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }) { if (on) "$name is locked, and everything in it." else "$name is open for everybody." }
+        ask({ client.saveGroup(id, GroupChange(locked = on)) }, { client.saveGroup(id, GroupChange(locked = !on)) }) { if (on) "Locked $name and everything in it." else "Unlocked $name." }
     }
 
     /** Everything in it by the same, whatever each was moved by before; Undo gives each its own back. */
@@ -100,7 +100,7 @@ internal class Changes(private val at: Where) {
                 val in_ = keysOf(g.id)
                 back(h.value.filter { it.card.key in in_ && it.edit.shift != 0 }.associate { it.card.key to it.edit.shift }) { ChannelChange(shift = it) } ?: none
             }
-        }) { r -> "The programs of ${Say.many(r.count, "channel")} are listed ${if (minutes == 0) "as they came" else Shift.say(minutes)}." }
+        }) { r -> moved(Say.many(r.count, "channel"), minutes) }
     }
 
     private suspend fun keysOf(scope: String): Set<String> {
@@ -120,24 +120,24 @@ internal class Changes(private val at: Where) {
 
     fun newGroup(name: String, keys: List<String>, forAll: Boolean) {
         if (!forAll) return at.deeds.newList(name, keys)
-        ask({ client.addGroup(name, keys) }, null) { "$name is there for everybody." }
+        ask({ client.addGroup(name, keys) }, null) { "Created $name for the household." }
     }
 
     fun removeGroup(g: Scope) = does {
         val keys = (client.groups() as? Good)?.value?.groups?.firstOrNull { it.id == g.id }?.keys.orEmpty()
-        ask({ client.removeGroup(g.id) }, { client.addGroup(g.name, keys) }) { "${g.name} is gone." }
+        ask({ client.removeGroup(g.id) }, { client.addGroup(g.name, keys) }) { "Deleted ${g.name}." }
     }
 
     /** In a group of the house or in a list of somebody's own, and out of it again. */
     fun inGroup(g: Scope, keys: List<String>, on: Boolean, name: String) {
         val into = listOf(g.id)
         val change = { yes: Boolean -> ChannelsChange(keys = keys, set = ChannelChange(), into = if (yes) into else emptyList(), outOf = if (yes) emptyList() else into) }
-        ask({ client.changeChannels(change(on)) }, { client.changeChannels(change(!on)) }) { if (on) "$name is in ${g.name}." else "$name is no longer in ${g.name}." }
+        ask({ client.changeChannels(change(on)) }, { client.changeChannels(change(!on)) }) { if (on) "Added $name to ${g.name}." else "Removed $name from ${g.name}." }
     }
 
     /** Into one and out of the other, in one step. */
     fun moves(from: Scope, to: Scope, keys: List<String>, name: String) =
-        ask({ client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(to.id), outOf = listOf(from.id))) }, { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(from.id), outOf = listOf(to.id))) }) { "$name is in ${to.name} now, and not in ${from.name}." }
+        ask({ client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(to.id), outOf = listOf(from.id))) }, { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(from.id), outOf = listOf(to.id))) }) { "Moved $name from ${from.name} to ${to.name}." }
 
     // ---- many at once ----
 
@@ -161,16 +161,19 @@ internal class Changes(private val at: Where) {
     }
 
     /** Names, numbers, logos, offsets and locks as the lists have them. */
-    fun asTheyCame(keys: List<String>, done: () -> Unit) = ask({ client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), reset = true)) }, null, done) { "${Say.many(it.count, "channel")} ${if (it.count == 1) "is" else "are"} as they came." }
+    fun asTheyCame(keys: List<String>, done: () -> Unit) = ask({ client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), reset = true)) }, null, done) { "Reset ${Say.many(it.count, "channel")} to the original." }
 
     fun manyInto(keys: List<String>, g: Scope, done: () -> Unit) = ask(
         { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(g.id))) }, { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), outOf = listOf(g.id))) }, done,
-    ) { "${Say.many(it.count, "channel")} in ${g.name}." }
+    ) { "Added ${Say.many(it.count, "channel")} to ${g.name}." }
 
     fun manyOutOf(keys: List<String>, g: Scope, done: () -> Unit) = ask(
         { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), outOf = listOf(g.id))) }, { client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOf(g.id))) }, done,
-    ) { "${Say.many(it.count, "channel")} out of ${g.name}." }
+    ) { "Removed ${Say.many(it.count, "channel")} from ${g.name}." }
 }
+
+/** How it is said that listings were moved by [minutes], of one channel or of many. */
+internal fun moved(what: String, minutes: Int) = if (minutes == 0) "Listing times for $what are back to normal." else "Listings for $what now show ${Shift.say(minutes)}."
 
 /** One of the lists somebody can put channels into: their own, and those the house has made for everybody. */
 internal val Scope.takesChannels get() = id.startsWith(OWN_LIST) || kind == "house"
