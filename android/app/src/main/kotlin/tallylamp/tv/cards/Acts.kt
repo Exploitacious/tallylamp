@@ -46,6 +46,7 @@ import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.recordings.RecordingMenu
 import tallylamp.tv.look.look
 
 /** What was said on this screen, over what the answers say. */
@@ -128,6 +129,8 @@ class Acts(val tv: Tv, val hub: Hub) {
             val taste = c.takeIf { it.kind == "program" && it.about.isNotEmpty() }
             at.sheet("card") { GuideMenu(at, remember { rowOf(c, hub) }, remember { programOf(c, now) }, taste) }
         }
+        // So has a recording: the one of the page of recordings.
+        if (more.isEmpty()) tv.keeping.all?.firstOrNull { c.kind == "recording" && it.card.key == c.key }?.let { r -> return tv.sheets.show("recording") { RecordingMenu(r, null) } }
         tv.sheets.show("card") {
             Around {
                 val m = LocalMarked.current
@@ -156,6 +159,10 @@ class Acts(val tv: Tv, val hub: Hub) {
     @Composable
     private fun EntryRow(e: Entry, first: Boolean, onPress: () -> Unit) =
         ListRow(e.label, onPress, Modifier.focusName("entry/${e.does}${e.arg}", begins = first), e.note, icon = iconOf(e))
+
+    /** What else can be done with something that plays, for a menu that has lines of its own around it: a second picture, and another app. */
+    @Composable
+    fun Others(c: Card, close: () -> Unit) = remember(c.key) { Menus.other(mayOf(c)) }.forEach { e -> EntryRow(e, false) { close(); does(e, c) } }
 
     fun does(e: Entry, c: Card) {
         when (e.does) {
@@ -188,7 +195,7 @@ class Acts(val tv: Tv, val hub: Hub) {
             val at = LocalNow.current
             val teams = catalogue.library.now()?.teams.orEmpty()
             val rec = tv.keeping.of(e)
-            val entries = remember(e, teams.size) { Menus.game(e, m, at, may, tv.keeping.isTold(e.key), rec != null) { key -> teams.any { it.key == key } } }
+            val entries = remember(e, teams.size) { Menus.game(e, m, at, mayOf(Board.card(e, now)), tv.keeping.isTold(e.key), rec != null) { key -> teams.any { it.key == key } } }
             val when_ = if (Board.isLive(e, at)) "${Say.span(at - e.begins)} in" else if (e.begins > 0) say.around(e.begins, at) else ""
             SideSheet(e.title, listOf(Board.league(e), when_, e.note).filter { it.isNotEmpty() }.joinToString(", ")) {
                 Parts(entries) {
@@ -197,6 +204,7 @@ class Acts(val tv: Tv, val hub: Hub) {
                         Do.FEED -> playGame(e, among, it.arg)
                         Do.REMIND -> remind(e.key, e.key, e.title, e.begins, !it.on)
                         Do.RECORD -> if (it.on) rec?.let(tv.keeping::unrecord) else recordGame(e.key, e.title, e.begins, e.ends, e.feeds.firstOrNull()?.channel)
+                        Do.BESIDE, Do.ELSEWHERE -> does(it, Board.card(e, now))
                         Do.FOLLOW -> follow(it.arg, listOfNotNull(e.away, e.home).first { s -> s.key == it.arg }.name, !it.on)
                         else -> Unit
                     }

@@ -238,6 +238,7 @@ private fun menu(acts: Acts, page: Told) = acts.tv.sheets.show("title") {
         val close: () -> Unit = { acts.tv.sheets.close("title") }
         SideSheet(c.title) {
             for ((i, e) in entries.withIndex()) ListRow(e.label, { close(); acts.does(e, if (e.does == Do.FORGET) page.resume ?: c else c) }, Modifier.focusName("m/$i", begins = i == 0), icon = iconOf(e))
+            Episodes.primary(page) { k, was -> m.seen(k, was) }?.let { acts.Others(c.copy(play = it.target), close) } // what the large button plays
             ListRow("Copies", { close(); copies(acts, page) }, Modifier.focusName("m/copies"), "Which one plays, and what else there is", icon = Icon.QUALITY)
             if (c.kind == "film" && !c.inHouse) bring(acts, page.title.key, c.title, page.fetch?.let { it.fetching || it.queued } == true, close)
             ListRow("What you watched", { close(); acts.tv.open(Page.History(if (c.kind == "show") "show" else "film")) }, Modifier.focusName("m/history"), icon = Icon.CLOCK)

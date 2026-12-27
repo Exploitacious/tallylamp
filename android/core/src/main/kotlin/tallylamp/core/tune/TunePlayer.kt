@@ -42,6 +42,8 @@ data class Media(
     val start: Double?,
     /** False: it shows its first picture and waits. */
     val play: Boolean,
+    /** Another picture of this screen played it until now, so what a player begins with is there already. */
+    val stocked: Boolean = false,
 )
 
 /** [ahead] is seconds ready to play, [dropped] how many pictures were left out since it was opened. */

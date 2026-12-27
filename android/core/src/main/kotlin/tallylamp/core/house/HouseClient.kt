@@ -501,7 +501,7 @@ class HouseClient(
         return if (method == "POST") ask(request, deadline, read = read) else twice { ask(request, deadline, read = read) }
     }
 
-    private suspend fun mark(shelf: String, key: String, on: Boolean) = tell(if (on) "PUT" else "DELETE", null, shelf, key)
+    private suspend fun mark(shelf: String, key: String, on: Boolean) = past { tell(if (on) "PUT" else "DELETE", null, shelf, key) }
 
     /** A screen has one session, so asking twice opens one thing. */
     private suspend fun opens(body: ByteArray, deadline: Duration, vararg path: String): PlayAnswer {

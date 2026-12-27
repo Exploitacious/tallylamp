@@ -114,6 +114,9 @@ private fun Where.playOf(c: ChannelRow, p: Program?): Card = room.clock.now().le
     if (p == null || p.stop > now) c.card(p) else c.card(p).copy(kind = "program", play = Target(c.key, start = p.start, stop = p.stop))
 }
 
+/** In another app of the box: what [playOf] says. */
+internal fun Where.outside(c: ChannelRow, p: Program?) = playOf(c, p).let { tv.outside.asks(it.play ?: Target(c.key), it) }
+
 private fun May.with(at: Where, c: Card) = copy(beside = at.tv.pictures.can(c) != null, elsewhere = at.tv.outside.any)
 
 private fun Where.entriesOf(c: ChannelRow, m: Marked): List<Entry> {
@@ -151,7 +154,7 @@ internal fun Where.does(e: Entry, c: ChannelRow, p: Program?, d: ProgramDetail? 
         Do.RECORD_AT -> closing { tv.keeping.ownTime(OwnTime.empty(room.clock.now(), tv.keeping.says, c.card())) }
         Do.START -> closing { if (e.on) deeds.startAsBefore() else deeds.startWith(c) }
         Do.BESIDE -> closing { tv.pictures.add(playOf(c, p)) }
-        Do.ELSEWHERE -> playOf(c, p).let { x -> closing { tv.outside.asks(x.play ?: Target(c.key), x) } }
+        Do.ELSEWHERE -> closing { outside(c, p) }
         Do.HIDE -> closing { if (e.on) deeds.show(c.key, c.name) else deeds.hide(c) }
         else -> Unit // of films and games: those have their own menu (Acts)
     }

@@ -34,6 +34,8 @@ private fun Does.icon() = when (this) {
     Does.RESUME, Does.PLAY -> Icon.PLAY
     Does.SEEN, Does.UNSEEN -> Icon.CHECK
     Does.HOLD, Does.LET_GO, Does.COMES_FIRST -> Icon.LOCK
+    Does.BESIDE -> Icon.DOCK
+    Does.ELSEWHERE -> Icon.OUTSIDE
     Does.GOES -> Icon.CALENDAR
     Does.GIVES_WAY -> Icon.PEOPLE
     Does.TIMES -> Icon.CLOCK
@@ -46,11 +48,13 @@ private fun Does.icon() = when (this) {
 
 private fun Does.label(r: Recording) = when (this) {
     Does.LIVE -> "Watch it live"
-    Does.FROM_START -> if (r.state == "recording") "Watch from the start" else "From the beginning"
+    Does.FROM_START -> if (r.state == "recording") "Watch from the start" else "Start over"
     Does.RESUME -> "Resume"
     Does.PLAY -> "Play"
     Does.SEEN -> "Mark as watched"
     Does.UNSEEN -> "Mark as not watched"
+    Does.BESIDE -> "Put it beside what is on"
+    Does.ELSEWHERE -> "Play in another app"
     Does.HOLD -> "Keep this one"
     Does.GOES -> "Keep it for some days"
     Does.LET_GO -> "Let it go in its turn"
@@ -85,7 +89,7 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
     val now = LocalNow.current
     val says = tv.keeping.says
     SideSheet(r.card.title, listOf(r.channelName, says.time(r.start, now)).filter { it.isNotEmpty() }.joinToString(", ")) {
-        for ((i, d) in does(r, tv.keeping.grown).withIndex()) ListRow(
+        for ((i, d) in does(r, tv.keeping.grown, tv.pictures.can(r.card) != null, tv.outside.any).withIndex()) ListRow(
             d.label(r), {
                 tv.sheets.close("recording")
                 tv.keeping.run(d, r)

@@ -316,6 +316,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
             Action.FAVORITE -> c?.let { hub.star(it.card()) }
             Action.RECORD -> record()
             Action.REMIND -> remind()
+            Action.ELSEWHERE -> c?.let { outside(it, program) }
             Action.VERSIONS -> c?.let { sheet("versions") { VersionsSheet(this, it) } }
             Action.GROUPS_OVER, Action.GROUPS_BESIDE, Action.GUIDE_GROUPS_OVER, Action.GUIDE_GROUPS_BESIDE, Action.CHANNELS_OVER, Action.CHANNELS_BESIDE -> toGroups()
             Action.SCHEDULE_OVER, Action.SCHEDULE_BESIDE -> c?.let(::programs)

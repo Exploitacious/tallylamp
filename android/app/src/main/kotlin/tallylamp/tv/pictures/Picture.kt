@@ -15,6 +15,7 @@ import tallylamp.core.house.HouseEvent
 import tallylamp.core.pictures.Drawn
 import tallylamp.core.pictures.Strain
 import tallylamp.core.tune.MemoryOfNothing
+import tallylamp.core.tune.Shut
 import tallylamp.core.tune.Tuner
 import tallylamp.core.tune.TunerState
 import tallylamp.core.wire.Card
@@ -54,6 +55,9 @@ internal class SecondPicture private constructor(id: Int, val scope: CoroutineSc
 
     /** The house has given it something once, and there was a picture. */
     var came = false
+
+    /** What the pad is there for, when the house wants a PIN for this one. */
+    var shut: Shut? = null
 
     /** Whether this box keeps up with it, once it has its first picture. */
     var strain: Strain? = null

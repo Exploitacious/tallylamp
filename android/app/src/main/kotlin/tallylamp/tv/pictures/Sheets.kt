@@ -17,6 +17,7 @@ import tallylamp.core.pictures.LastSet
 import tallylamp.core.pictures.PictureDo
 import tallylamp.core.pictures.PictureMenu
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Target
 import tallylamp.tv.cards.nameOf
 import tallylamp.tv.frame.LocalHub
@@ -94,7 +95,7 @@ private fun Nothing(say: String) {
     ListRow("OK", { tv.sheets.close("beside") }, Modifier.focusName("ok", begins = true))
 }
 
-private fun subOf(c: Card) = listOf(c.on?.title.orEmpty(), c.sub, if (c.kind == "film" && c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.distinct().joinToString(", ")
+private fun subOf(c: Card) = if (c.lock == LockShut) "Locked" else listOf(c.on?.title.orEmpty(), c.sub, if (c.kind == "film" && c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.distinct().joinToString(", ")
 
 /** Where somebody was lately first, and then the list the arrows go through. */
 @Composable
@@ -103,7 +104,7 @@ private fun channels(desk: PicturesDesk, recents: List<Card>): List<Card> {
     val on = desk.all.mapNotNull { it.state.session?.key }.toSet()
     return remember(list, recents) {
         val all = list?.let { l -> generateSequence(l.first()) { l.beside(it.key, 1) }.take(minOf(l.size, CHANNELS)).toList() }.orEmpty()
-        (recents.map { list?.get(it.key) ?: it.copy(on = null) } + all).distinctBy { it.key }.filter { it.key !in on && it.lock != "shut" }.take(CHANNELS)
+        (recents.map { list?.get(it.key) ?: it.copy(on = null) } + all).distinctBy { it.key }.filter { it.key !in on }.take(CHANNELS)
     }
 }
 

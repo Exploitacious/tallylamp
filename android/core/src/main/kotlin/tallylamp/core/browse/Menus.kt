@@ -180,7 +180,7 @@ object Menus {
             if (!live && e.begins > now) remind(reminded) else null,
             if (may.record) Entry(Do.RECORD, if (records) if (live) "Stop recording" else "Don't record" else "Record", on = records) else null,
             if (!live) Entry(Do.ANYWAY, "Tune anyway", "It may be dark until it starts") else null,
-        ) + (if (e.feeds.size > 1) e.feeds.map { Entry(Do.FEED, "Watch ${it.label}", arg = it.source) } else emptyList()) +
+        ) + (if (live) other(may) else emptyList()) + (if (e.feeds.size > 1) e.feeds.map { Entry(Do.FEED, "Watch ${it.label}", arg = it.source) } else emptyList()) +
             listOfNotNull(e.away, e.home).filter { it.key.isNotEmpty() }.map { s ->
                 val on = m.has(Of.FOLLOWED, s.key, followed(s.key))
                 Entry(Do.FOLLOW, if (on) "Stop following ${s.name}" else "Follow ${s.name}", on = on, arg = s.key)

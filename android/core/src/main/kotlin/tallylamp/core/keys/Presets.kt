@@ -18,7 +18,7 @@ enum class KeyPreset(val id: String, val label: String, val about: String, priva
             Gives(Place.WATCHING, Key.MENU, Press.HOLD, Action.GUIDE_OVER),
             Gives(Place.WATCHING, Key.BACK, Press.HOLD, Action.STOP),
             Gives(Place.GUIDE, Key.PLAY_PAUSE, Press.SHORT, Action.DETAILS),
-            Gives(Place.GUIDE, Key.PLAY_PAUSE, Press.HOLD, null),
+            Gives(Place.GUIDE, Key.PLAY_PAUSE, Press.HOLD, Action.ELSEWHERE),
             Gives(Place.GUIDE, Key.STOP, Press.SHORT, Action.FAVORITE),
             Gives(Place.GUIDE, Key.MENU, Press.HOLD, Action.SEARCH),
             Gives(Place.GUIDE, Key.GUIDE, Press.SHORT, Action.GROUPS_OVER),

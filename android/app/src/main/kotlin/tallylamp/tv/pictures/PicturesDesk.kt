@@ -33,6 +33,7 @@ import tallylamp.core.pictures.standsBeside
 import tallylamp.core.settings.All
 import tallylamp.core.settings.SoundGoes
 import tallylamp.core.tune.Phase
+import tallylamp.core.tune.Shut
 import tallylamp.core.tune.TunerState
 import tallylamp.core.watch.Way
 import tallylamp.core.wire.Beside
@@ -42,6 +43,7 @@ import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.locks.LockDesk
 
 /** What the ring is around on the page of several pictures. */
 sealed interface Ringed {
@@ -206,6 +208,7 @@ class PicturesDesk(private val tv: Tv) {
         s.card?.let { p.card = it }
         if (p is SecondPicture) {
             if (p !in list || turns) return
+            s.shut?.let { return asksFor(p, it) }
             val no = s.question?.conflict?.let { c -> listOf(c.title.trimEnd('.'), c.body).filter { it.isNotEmpty() }.joinToString(". ") } ?: s.trouble?.say
             if (no != null) return close(p, if (p.came || s.card == null) "${p.card?.title}: $no".takeIf { p.card != null } ?: no else no)
             if (s.phase == Phase.ENDED && (s.place.live?.ends ?: 0) > 0) return p.tuner.onward()
@@ -218,6 +221,18 @@ class PicturesDesk(private val tv: Tv) {
         } else if (s.phase == Phase.IDLE && several && !turns) {
             // Somebody stopped what is on, here or from a phone: that is meant for the screen.
             closes()
+        }
+    }
+
+    /** It is locked: the one pad asks, and with the PIN it comes without another press. Whoever leaves that be has what was there before. */
+    private fun asksFor(p: SecondPicture, it: Shut) {
+        if (p.shut == it) return
+        p.shut = it
+        scope.launch {
+            val open = tv.locks.opens(LockDesk.CHANNELS, it.key, it.card?.title.orEmpty())
+            p.shut = null
+            if (p !in list) return@launch
+            if (open) p.tuner.unlocked() else if (p.state.session != null) p.tuner.dismiss() else close(p)
         }
     }
 

@@ -396,7 +396,7 @@ class Tuner(
         if (instead != null && instead.card.key != o.card.key) been.leaves(instead.card, stood = true, By.PICK)
         been.on(o.card)
         on = o
-        player.open(Media(o.media, o.session, at, play = !o.paused))
+        player.open(Media(o.media, o.session, at, play = !o.paused, stocked = true))
         remember()
         guard(o)
     }

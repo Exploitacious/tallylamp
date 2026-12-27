@@ -145,6 +145,7 @@ private fun episodeMenu(acts: Acts, page: TitlePage, seasons: List<Season>, e: E
             val resumes = !seen && e.progress != null
             ListRow(if (resumes) "Resume" else "Play", { close(); acts.play(card) }, Modifier.focusName("e/play", begins = true), icon = Icon.PLAY)
             if (resumes) ListRow("Start over", { close(); acts.tv.watch(card.copy(play = card.play?.copy(at = 0.0))) }, Modifier.focusName("e/over"), icon = Icon.RESTART)
+            acts.Others(card, close)
             Box(Modifier.height(look.space.s8))
             ListRow(if (seen) "Mark as not watched" else "Mark as watched", { close(); acts.seen(e.key, name, !seen, seen) }, Modifier.focusName("e/seen"), icon = Icon.CHECK)
             if (before.size > (if (seen) 0 else 1)) ListRow("Mark everything up to here", { close(); acts.seen(before, true, "${Say.many(before.size, "episode")} marked as watched") }, Modifier.focusName("e/before"), "${Say.many(before.size, "episode")} as watched", icon = Icon.CHECK)

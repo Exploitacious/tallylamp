@@ -52,17 +52,21 @@ internal fun serviceLines(desk: Desk): List<Line> {
     val says = desk.tv.keeping.says
     var trakt by remember { mutableStateOf<Trakt?>(null) }
     var all by remember { mutableStateOf<Services?>(null) }
+    var locked by remember { mutableStateOf(false) }
     LaunchedEffect(hub, desk.tv.sheets.any) {
         while (true) { // a sheet over the page may have changed any of it, and so may somebody who sets it up on a phone and looks here whether it holds
             (hub.client.trakt() as? Good)?.let { trakt = it.value }
-            (hub.client.services() as? Good)?.let { all = it.value }
+            when (val a = hub.client.services()) {
+                is Good -> all = a.value
+                is Failed -> locked = (a as? Failed.Refused)?.code == Failed.SETTINGS_LOCKED
+            }
             delay(8.seconds)
         }
     }
     return buildList {
         val t = trakt
         val o = all?.subtitles
-        if (t == null && o == null) return@buildList
+        if (t == null && o == null && !locked) return@buildList
         add(Line.Head("Services on the internet"))
         if (t != null) add(
             Line.Does(
@@ -75,6 +79,8 @@ internal fun serviceLines(desk: Desk): List<Line> {
                 "service/subtitles", "OpenSubtitles", if (!o.hasKey) "Not set up" else SubtitleWords.left(SubtitleOffers(left = o.left, allowed = o.allowed, reset = o.reset), says, now).ifEmpty { "On" }, o.problem,
                 "Where subtitles are searched for from the player. One account for the house, with so many downloads a day.", Icon.CAPTIONS, phone = "settings/online",
             ) { desk.tv.sheets.show("subtitles-service") { SubtitleServiceSheet() } },
+        ) else if (locked) add( // the time of the PIN was over while somebody was on the page
+            Line.Does("service/subtitles", "OpenSubtitles", "Locked", about = "Where subtitles are searched for from the player. OK asks for the PIN.", icon = Icon.CAPTIONS) { desk.tv.sheets.show("subtitles-service") { SubtitleServiceSheet() } },
         )
     }
 }
@@ -157,14 +163,21 @@ private fun SubtitleServiceSheet() {
     val scope = rememberCoroutineScope()
     var at by remember { mutableStateOf<Services?>(null) }
     var no by remember { mutableStateOf("") }
-    suspend fun asks() = when (val a = hub.client.services()) {
+    fun takes(a: Answer<Services>) = when (a) {
         is Good -> at = a.value
         is Failed -> no = a.say
     }
+    suspend fun asks() = takes(hub.client.services())
     LaunchedEffect(hub) {
+        val first = hub.client.past { hub.client.services() } // somebody pressed for it, so the pad may ask
+        if ((first as? Failed.Refused)?.code == Failed.LEFT) {
+            tv.sheets.close("subtitles-service")
+            return@LaunchedEffect
+        }
+        takes(first)
         while (true) {
-            asks()
             delay(5.seconds) // a key is typed on a phone while this is open
+            asks()
         }
     }
     val s = at?.subtitles ?: return SideSheet("OpenSubtitles") { if (no.isEmpty()) Waiting() else Words(no, Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 4) }

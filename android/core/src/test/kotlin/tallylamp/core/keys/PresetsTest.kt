@@ -21,7 +21,7 @@ class PresetsTest {
             "guide menu hold: - to open.search",
             "guide guide press: player.return to groups.over",
             "guide play press: play.toggle to show.details",
-            "guide play hold: play.live to -",
+            "guide play hold: play.live to play.elsewhere",
             "guide stop press: play.stop to channel.favorite",
             "guide backspace press: channel.last to player.return",
         ),

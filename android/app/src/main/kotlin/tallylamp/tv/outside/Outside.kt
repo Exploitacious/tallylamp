@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import tallylamp.core.house.Failed
 import tallylamp.core.house.PlayAnswer
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Elsewhere
@@ -28,6 +29,7 @@ import tallylamp.tv.kit.Notices
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.locks.LockDesk
 
 /** An app of this box that plays what is at an address: VLC, for one. */
 data class OtherApp(val pack: String, val activity: String, val name: String)
@@ -100,7 +102,14 @@ class Outside(private val tv: Tv) {
         tv.settings.choose(All.Picture.elsewhereApp, app.pack)
         opening = tv.scope.launch {
             tv.pictures.closes() // the house ends all that is on this screen for it
-            when (val a = hub.tuner.handOut(target, card)) {
+            var a = hub.tuner.handOut(target, card)
+            while (true) {
+                val no = (a as? PlayAnswer.Not)?.why as? Failed.Refused
+                if (no?.code != Failed.LOCKED) break
+                if (!tv.locks.opens(LockDesk.CHANNELS, no.key, card?.title.orEmpty())) return@launch
+                a = hub.tuner.handOut(target, card)
+            }
+            when (a) {
                 is PlayAnswer.Playing -> if (!opens(app, a.session, target)) tv.notices.say("${app.name} did not open", Notices.Kind.WARN)
                 is PlayAnswer.Asked -> tv.notices.say(a.conflict.title, Notices.Kind.WARN)
                 is PlayAnswer.Not -> tv.notices.say(a.why.say, Notices.Kind.WARN)

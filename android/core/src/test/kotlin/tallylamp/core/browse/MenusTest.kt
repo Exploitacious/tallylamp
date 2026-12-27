@@ -103,6 +103,10 @@ class MenusTest {
         val it = Menus.game(e, Marked(), now, May(), reminded = false, records = false) { key -> key == "t:gulls" }
         assertEquals(listOf(Do.PLAY, Do.RECORD, Do.FEED, Do.FEED, Do.FOLLOW, Do.FOLLOW), it.map { x -> x.does })
         assertEquals(listOf("Stop following Gulls", "Follow Otters"), it.takeLast(2).map { x -> x.label })
+        val may = May(beside = true, elsewhere = true)
+        fun of(e: EventCard) = Menus.game(e, Marked(), now, may, reminded = false, records = false) { false }.map { x -> x.does }
+        assertTrue("a game that is on can stand beside another, and play in another app, as anything can", of(e).containsAll(listOf(Do.BESIDE, Do.ELSEWHERE)))
+        assertTrue("one that has not begun cannot", of(e.copy(state = "soon", begins = 5000, ends = 9000)).none { x -> x == Do.BESIDE || x == Do.ELSEWHERE })
     }
 
     @Test

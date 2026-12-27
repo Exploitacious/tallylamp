@@ -119,7 +119,7 @@ class BoxPlayer(
                 facts = with(s.quality) { if (s.rate > 0) Facts(width, height, s.rate) else Facts(width, height, fps, interlace) },
                 beside = beside,
                 wishes = wishesOf(s, settings(), prefs()),
-                stocked = s.joined,
+                stocked = s.joined || m.stocked,
                 // The box tells its own bar, a voice and other apps what is on. Of what is watched privately it does not know.
                 title = if (s.private) "" else s.card.title,
                 under = if (s.private) "" else s.card.on?.title ?: s.card.sub,

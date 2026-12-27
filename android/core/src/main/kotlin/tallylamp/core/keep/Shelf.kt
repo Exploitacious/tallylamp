@@ -92,10 +92,12 @@ fun shelve(all: List<Recording>, series: List<Series>, order: RecordingOrder = R
 }
 
 /** What can be done with a recording, in the order a menu has it. */
-enum class Does { LIVE, FROM_START, RESUME, PLAY, SEEN, UNSEEN, GOES, HOLD, LET_GO, COMES_FIRST, GIVES_WAY, TIMES, STOP, SHOW, AGAIN, END_SERIES, CANCEL, DROP, OFF_LIST, DELETE }
+enum class Does { LIVE, FROM_START, RESUME, PLAY, SEEN, UNSEEN, BESIDE, ELSEWHERE, GOES, HOLD, LET_GO, COMES_FIRST, GIVES_WAY, TIMES, STOP, SHOW, AGAIN, END_SERIES, CANCEL, DROP, OFF_LIST, DELETE }
 
-/** [grown]: only a grown-up changes, stops or takes away; the house refuses it from a child, so a child is not offered it. */
-fun does(r: Recording, grown: Boolean): List<Does> = buildList {
+/**
+ * [grown]: only a grown-up changes, stops or takes away; the house refuses it from a child, so a child is not offered it. [beside]: it can stand beside what is on. [elsewhere]: the box has another app that plays.
+ */
+fun does(r: Recording, grown: Boolean, beside: Boolean = false, elsewhere: Boolean = false): List<Does> = buildList {
     val runs = r.state == "recording"
     if (runs) {
         if (r.since > 0) add(Does.FROM_START)
@@ -107,6 +109,8 @@ fun does(r: Recording, grown: Boolean): List<Does> = buildList {
             add(Does.FROM_START)
         } else add(Does.PLAY)
         add(if (r.card.seen) Does.UNSEEN else Does.SEEN)
+        if (beside) add(Does.BESIDE)
+        if (elsewhere) add(Does.ELSEWHERE)
         // An episode goes by the rule of its show, and everything else after some days, or never.
         if (grown && r.series == 0L && !r.keep && r.state != "waiting") add(Does.GOES)
         if (grown && (r.goes.isNotEmpty() || r.keep)) add(if (r.keep) Does.LET_GO else Does.HOLD)

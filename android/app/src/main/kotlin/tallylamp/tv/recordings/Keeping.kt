@@ -372,6 +372,8 @@ class Keeping(private val tv: Tv) {
             Does.HOLD, Does.LET_GO -> does { hub ->
                 hub.client.keepRecording(r.id, what == Does.HOLD).or { good(if (what == Does.HOLD) "It stays until somebody deletes it." else "It goes when its time comes.") }
             }
+            Does.BESIDE -> tv.pictures.add(r.card)
+            Does.ELSEWHERE -> tv.outside.asks(r.card.play ?: Target(r.card.key), r.card)
             Does.GOES -> tv.sheets.show("goes") { GoesAfter(r) }
             Does.COMES_FIRST -> change(r, { it.must(true) }, "It takes the line when it begins. Places are kept.")
             Does.GIVES_WAY -> change(r, { it.must(false) }, "If somebody is watching then, they win.")

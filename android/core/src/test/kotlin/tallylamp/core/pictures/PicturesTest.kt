@@ -107,7 +107,7 @@ class PicturesTest {
         assertEquals("which nobody has", Target("c:us:river"), standsBeside(said.copy(free = true), channel, on))
         assertNull("not beside itself", standsBeside(said.copy(free = true), Card("c:us:harbor", "channel", "Harbor News"), on))
         assertNull("four are enough", standsBeside(said.copy(free = true, full = "Four pictures are on this screen already."), channel, on))
-        assertNull("nor what is locked", standsBeside(said.copy(free = true), channel.copy(lock = "shut"), on))
+        assertEquals("a locked one asks for the PIN there too", Target("c:us:river"), standsBeside(said.copy(free = true), channel.copy(lock = "shut"), on))
         assertNull("nobody has asked yet", standsBeside(null, channel, on))
     }
 

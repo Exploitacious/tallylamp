@@ -97,6 +97,9 @@ class ShelfTest {
         assertEquals(listOf(Does.PLAY, Does.SEEN, Does.GOES, Does.DELETE), of("done"))
         assertEquals(listOf(Does.RESUME, Does.FROM_START, Does.SEEN, Does.GOES, Does.DELETE), of("done") { it.copy(card = it.card.copy(progress = Progress(50.0, 100.0, 1))) })
         assertEquals(listOf(Does.AGAIN, Does.OFF_LIST), of("missed"))
+        val others = setOf(Does.BESIDE, Does.ELSEWHERE)
+        assertEquals("beside what is on, and in another app", others, does(rec(1, 10, state = "done"), grown = false, beside = true, elsewhere = true).toSet() intersect others)
+        assertEquals("only what is here", emptySet<Does>(), does(rec(1, 10, state = "scheduled"), grown = true, beside = true, elsewhere = true).toSet() intersect others)
         assertEquals("a part of it is here", listOf(Does.PLAY, Does.SEEN, Does.DELETE), of("waiting") { it.copy(card = it.card.copy(play = Target("r:1"))) })
         assertEquals("18 min of 1 h", lengthOf(rec(1, 0, state = "partial") { it.copy(secs = 1080) }))
     }

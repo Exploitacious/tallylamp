@@ -74,10 +74,10 @@ fun Corner.moved(way: Way): Corner {
 
 /**
  * Whether [c] can stand beside what is on, as the house has said of it ([Beside]): it is among what that offers, or it is a channel and one may still come in. So nothing is offered that would be refused.
- * What is on already is not put beside itself.
+ * What is on already is not put beside itself. What is locked can stand there as anywhere: the pad asks for the PIN.
  */
 fun standsBeside(b: Beside?, c: Card, on: Set<String>): Target? {
-    if (b == null || b.full.isNotEmpty() || c.key in on || c.lock == "shut") return null
+    if (b == null || b.full.isNotEmpty() || c.key in on) return null
     val start = c.play?.start ?: 0L
     val there = b.rows.flatMap { it.cards }.mapNotNull { x -> x.play }
     // A stretch on the disk holds many programs: one of them is there when all of it is.
