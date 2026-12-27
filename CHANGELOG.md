@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- While a channel opens right after your server has restarted, the TV and web apps now say that your server has only just started. They said the provider had.
 - Fixed in the TV app: a tile of the app's row that was copied to Watch Next by hand leaves the box's home screen once its channel is locked or hidden, or its movie turns out to be for adults.
 - Fixed in the TV app: the form for one recording no longer says that late-night programs get at least 10 minutes. The server does that for what repeats, and the form now says it only there.
 - In the TV app the lead on Home keeps all its buttons whole with large words, and a game on the board keeps its teams' names whole, with how far it is under them.

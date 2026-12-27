@@ -825,8 +825,13 @@ func TestSlowEngine(t *testing.T) {
 			if d, n := tune(h); n != 1 {
 				t.Errorf("%v, %d sources", d, n)
 			}
-			if st := got[api.Stage](h.hub, "desk"); !slices.ContainsFunc(st, func(s api.Stage) bool { return s.Say == sayWaking }) {
+			st := got[api.Stage](h.hub, "desk")
+			if !slices.ContainsFunc(st, func(s api.Stage) bool { return s.Say == sayWaking }) {
 				t.Error("nobody said why")
+			}
+			// It is the server's engine that was away. Naming the provider sends somebody to the wrong one.
+			if !strings.HasPrefix(sayWaking, "Your server ") {
+				t.Errorf("who has only just started: %q", sayWaking)
 			}
 		})
 	})

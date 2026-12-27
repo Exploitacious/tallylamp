@@ -43,7 +43,7 @@ var out = []struct{ pattern, instead string }{
 	{`(?i)\b(cancell(ed|ing)|colou?r(s|ed)?\b.*\bcolour|colour|favourite|centre|programme|organis\w+|behaviour|catalogue|licence|whilst|travell\w+|dialogue)`, `US spelling`},
 	{`(?i)\b(time-?out|offset|gain|debugger|transition)\b`, `plain words`},
 	{`(?i)\b(tuner|slot|stream error|invalid|oops|buffering)\b`, `plain words (docs/DESIGN.md, "Words")`},
-	{`(?i)\bengine\b`, `"provider"`},
+	{`(?i)\bengine\b`, `"your server": it is the server's own part, and not the provider`},
 	{`(\d|%d) ?(min|mins|h|hrs|sec|secs)\b`, `"minutes", "hours", "seconds"`},
 	{`[A-Za-z]!(\s|$)`, `no exclamation marks`},
 	{"\u2014", `no em dashes`},
