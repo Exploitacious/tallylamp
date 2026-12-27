@@ -212,6 +212,12 @@ class ShownOnTvTest {
         Hands.onMain { tv.settings.choose(All.About.facts, true) }
         Evening.alone()
         Hands.sees("Dropped frames")
+        Hands.press(KEYCODE_DPAD_UP) // another channel, and its banner
+        Hands.until("the banner") { tv.watch.over.shows == Shows.BANNER }
+        Thread.sleep(300)
+        assertFalse("over the banner: ${Hands.words}", "Dropped frames" in Hands.words)
+        Evening.alone()
+        Hands.sees("Dropped frames")
         Hands.hold(KEYCODE_DPAD_CENTER)
         Hands.until("the bar") { tv.watch.over.shows == Shows.BAR }
         Thread.sleep(300)

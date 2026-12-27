@@ -5,7 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - The TV app's device tests fail when nothing is selected for more than a second.
-- In the TV app a sentence in passing keeps off a sheet, a question and the PIN pad, and the playback statistics hide while the bar, a list, a sheet or a question is up.
+- In the TV app a sentence in passing keeps off a sheet, a question and the PIN pad, and the playback statistics hide while the banner, the bar, a list, a sheet, a question or typed digits are up.
 - In the TV app "Change server" lets you choose: the only server on the network is taken by itself on a new TV alone.
 - In the TV app Movies and Shows say there are none only when your server says there are none, for a child too; with titles and no shelves they offer "Open Everything".
 - In the TV app "Channel rows" says "Up to", "Show channel logos" stands on while neither names nor numbers are shown, and settings, updates and the log preview say what happens in plainer words.

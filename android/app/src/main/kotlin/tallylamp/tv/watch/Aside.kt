@@ -1,6 +1,5 @@
 package tallylamp.tv.watch
 
-import tallylamp.core.settings.Edge
 import tallylamp.core.watch.After
 import tallylamp.core.watch.Shows
 import androidx.compose.foundation.background
@@ -124,14 +123,11 @@ internal fun BoxScope.Facts(s: TunerState) {
     val tv = LocalTv.current
     val settings by tv.settings.state.collectAsState()
     if (!settings[All.About.facts] || s.card == null) return
-    // Never over what somebody is reading or choosing from: the bar and its rows, a list, a sheet, a question, the pad, a banner at the top, or the digits that come in the same corner.
+    // Never over what somebody is reading or choosing from: the banner and the bar, a list, a sheet, a question, the pad or typed digits. They are there again when that has gone.
     val desk = tv.watch
-    val shows = desk.over.shows
-    if (shows == Shows.BAR || desk.list != null || tv.sheets.any || tv.locks.asks != null || s.question != null || s.trouble != null || desk.after is After.Over) return
-    if (shows == Shows.BANNER && settings[All.Banner.edge] == Edge.TOP) return
+    if (desk.over.shows != Shows.NOTHING || desk.list != null || tv.sheets.any || tv.locks.asks != null || s.typed != null || s.question != null || s.trouble != null || desk.after is After.Over) return
     // A clock in the corner at the left is read too: then these stand at the right.
-    val right = settings[All.Banner.corner] && settings[All.Banner.cornerAt] == Corner.TOP_LEFT && shows != Shows.BANNER
-    if (right && s.typed != null) return
+    val right = settings[All.Banner.corner] && settings[All.Banner.cornerAt] == Corner.TOP_LEFT
     val p by tv.player.state.collectAsState()
     // How many frames were dropped in the last seconds, and not since it began.
     val drops by produceState(0, p.tag) {
