@@ -6,8 +6,7 @@
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
-  import { Button, IconButton, Wide, rem } from '../lib/ui';
-  import { stage } from './stage.svelte';
+  import { Button, IconButton, Wide } from '../lib/ui';
   import { upNext } from './upnext.svelte';
 
   interface Props {
@@ -42,7 +41,7 @@
     bind:this={box}
     class={['next', { raised }]}
     aria-label={program ? 'Up next' : 'Next episode'}
-    {@attach stage.under.covers('next', (el) => el.offsetHeight + (raised ? 8 : 2) * rem())}
+    data-over-picture
   >
     <button type="button" class="still" tabindex="-1" aria-hidden="true" onclick={() => upNext.now()}>
       <Wide card={{ ...next, progress: undefined }} width={176} eager />

@@ -345,7 +345,7 @@
       onclick={wake}
     ></button>{/if}
 
-  <header class={['top', { gone: !shown }]} inert={!shown} {...holds('top')}>
+  <header class={['top', { gone: !shown }]} inert={!shown} data-over-picture {...holds('top')}>
     <IconButton
       icon={stacked ? 'down' : 'back'}
       label={stacked ? 'Minimize player' : 'Back'}
@@ -406,16 +406,16 @@
       </span>
     {/if}
     {#if skipTo && !stage.panel}
-      <span class={['skip', { raised: up && !stacked }]}>
+      <span class={['skip', { raised: up && !stacked }]} data-over-picture>
         <Button kind="over" icon="next" onclick={() => player.seek(skipTo.to)}>{skipTo.label}</Button>
       </span>
     {/if}
     {#if player.slip !== undefined && !stage.panel}
-      <span class={['last', { raised: up && !stacked }]}>
+      <span class={['last', { raised: up && !stacked }]} data-over-picture>
         <Button kind="over" size="s" icon="back" onclick={player.regret}>Back to {place(player.slip)}</Button>
       </span>
     {:else if earlier && was && !skipTo && !stage.panel && player.status !== 'ended'}
-      <span class={['last', { raised: up && !stacked }]}>
+      <span class={['last', { raised: up && !stacked }]} data-over-picture>
         <Button
           kind="over"
           size="s"
@@ -428,7 +428,7 @@
       </span>
     {/if}
     {#if offer && !player.zapping && !stage.panel}
-      <span class={['last', { raised: up && !stacked, low: !player.tune }]}>
+      <span class={['last', { raised: up && !stacked, low: !player.tune }]} data-over-picture>
         <Button kind="over" size="s" icon="back" onclick={() => player.last()}>Back to {offer.title}</Button>
       </span>
     {/if}
@@ -453,7 +453,7 @@
   {:else}
     <footer
       bind:this={bottom}
-      {@attach stage.under.covers('controls', (el) => el.offsetHeight - parseFloat(getComputedStyle(el).paddingTop))}
+      data-over-picture
       class={['bottom', { gone: noFoot }]}
       inert={noFoot}
       {...holds('bottom')}

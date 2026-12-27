@@ -117,6 +117,7 @@
     bind:this={box}
     class={['sheet', frame, size, { leaving, pulling: pull > 0, over }]}
     data-theme={over ? 'dark' : undefined}
+    data-over-picture={over ? '' : undefined}
     data-layer
     tabindex="-1"
     aria-labelledby="{uid}-t"

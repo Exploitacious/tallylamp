@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app no button lies over a subtitle: the captions measure what is over the picture (controls, the way back, the next episode, statistics, the second video, notices, the small player) and stand clear of it, smaller where there is no room.
 - The web app's settings search offers a setting only where its row is: no more Hidden groups with none hidden, Reset feedback with nothing to reset, or Trakt switches without an account, and both switches of a connected account are found. The list of sections on a phone says what that profile and screen have, and several descriptions are plainer.
 - Settings, Channels keeps the open tab and the chosen list in the address, so a reload shows what was on screen.
 - In the web app the repeating rule of the Library is called "Set a weekly schedule", says that it repeats before anything is entered, and saves with "Save schedule"; on a phone a sheet's main button has twice the room of Cancel.

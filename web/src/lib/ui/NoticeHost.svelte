@@ -70,6 +70,7 @@
     {#each notices.items as n (n.id)}
       <div
         class={['notice', n.kind]}
+        data-over-picture
         role="group"
         onpointerenter={() => notices.hold(n.id)}
         onpointerleave={() => notices.release(n.id)}

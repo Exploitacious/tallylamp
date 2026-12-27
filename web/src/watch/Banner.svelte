@@ -5,8 +5,7 @@
   import { clockRange, left } from '../lib/format/time';
   import { episodeCode } from '../lib/format/words';
   import { player } from '../lib/player';
-  import { Plate, rem } from '../lib/ui';
-  import { stage } from './stage.svelte';
+  import { Plate } from '../lib/ui';
   import Bars from './Bars.svelte';
 
   /**
@@ -37,11 +36,7 @@
 
 <p class="vh" role="status">{going ? `${going.title}${going.on ? `, ${going.on.title}` : ''}` : ''}</p>
 {#if card}
-  <div
-    class={['banner', { raised }]}
-    aria-hidden="true"
-    {@attach stage.under.covers('banner', (el) => el.offsetHeight + (raised ? 8 : 2) * rem())}
-  >
+  <div class={['banner', { raised }]} aria-hidden="true" data-over-picture>
     {#if channel}<Plate name={card.title} logo={card.logo} plate={card.plate} hue={card.hue} width={8.5} />{/if}
     <div class="words">
       <p class="t-display cut">
