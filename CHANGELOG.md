@@ -28,6 +28,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - A channel or a game without listings plays, opens again and again, and says "No program information". A page that cannot be drawn shows one message with a way to Home.
 - Escape closes the sheet on top also while you are typing in one of its fields.
 - Name and number of a channel are saved at once, like the rest of that sheet.
+- A name or number typed in Edit channel is saved however the sheet closes: Escape, Back and the close button too.
 - Episodes on the Saved on server wall say which they are, and can be filtered.
 - Subtitles stand above the player's controls, the title of a new channel and the next-episode card, measured as they are.
 - The live bar reads left to right: where the buffer begins, the time on the knob when you are behind, and live at the right end.
