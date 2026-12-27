@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:usesCleartextTraffic="true">
+        <!-- Another app of the box that plays videos, as far as this one can tell: it is in a package and a process of its own. -->
+        <activity
+            android:name="tallylamp.other.OtherPlayer"
+            android:exported="true"
+            android:label="Other player"
+            android:theme="@android:style/Theme.Black.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/x-mpegURL" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
