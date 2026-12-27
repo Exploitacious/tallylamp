@@ -100,15 +100,18 @@ func (f fitted) Playlist(ctx context.Context, w io.Writer) error {
 type drawer struct {
 	dir string
 
-	mu   sync.Mutex
-	pins map[int64]*pinned
+	mu    sync.Mutex
+	pins  map[int64]*pinned
+	aside map[string]*pinned // finished ones whose number is another recording in the list there is (playback_aside.go)
 }
 
 type pinned struct {
 	Channel  string
 	From, To time.Time
-	Done     bool // its segments are in the drawer
+	Done     bool  // its segments are in the drawer
+	Made     int64 `json:",omitempty"` // when the row it belongs to was made, which an export carries along
 	pin      *live.Pin
+	id       int64 // of one that was put aside
 }
 
 var pinFile = regexp.MustCompile(`^([0-9]{1,18})\.json$`)
@@ -137,6 +140,9 @@ func newDrawer(dir string) (*drawer, error) {
 			return nil, fmt.Errorf("app: reading what recording %d is: %w", id, err)
 		}
 		d.pins[id] = &p
+	}
+	if err := d.readAside(); err != nil {
+		return nil, err
 	}
 	return d, nil
 }
@@ -216,9 +222,14 @@ func (r *reel) Kept(_ context.Context, id int64) (keep.Kept, error) {
 // Finish implements keep.Reel: the segments get a second name in the drawer, which
 // takes no time and no room.
 func (r *reel) Finish(ctx context.Context, id int64) error {
+	r.kept.mu.Lock()
+	defer r.kept.mu.Unlock()
+	return r.finish(ctx, id)
+}
+
+// finish needs the drawer's lock.
+func (r *reel) finish(ctx context.Context, id int64) error {
 	d := r.kept
-	d.mu.Lock()
-	defer d.mu.Unlock()
 	p := d.pins[id]
 	if p == nil {
 		return keep.ErrNotFound
@@ -280,7 +291,7 @@ func (r *reel) OpenKept(_ context.Context, id int64) (model.LiveReader, error) {
 // Room implements keep.Reel.
 func (r *reel) Room() (int64, error) { return diskRoom(r.kept.dir) }
 
-// Bytes is what finished recordings take.
+// Bytes is what finished recordings take, also those that were put aside.
 func (d *drawer) Bytes() int64 {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -291,6 +302,11 @@ func (d *drawer) Bytes() int64 {
 		}
 		if k, err := live.ReadKept(d.folder(id)); err == nil {
 			n += k.Bytes // one that cannot be read is reported where it is opened
+		}
+	}
+	for name := range d.aside {
+		if k, err := live.ReadKept(d.asideFolder(name)); err == nil {
+			n += k.Bytes
 		}
 	}
 	return n

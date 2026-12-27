@@ -179,6 +179,8 @@ func (k *Keeper) tidy(ctx context.Context, now time.Time) {
 
 // Hold marks a recording to stay, whatever its series says, or takes the mark away.
 func (k *Keeper) Hold(ctx context.Context, who model.Viewer, id int64, yes bool) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err

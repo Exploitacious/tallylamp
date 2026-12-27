@@ -901,6 +901,7 @@ type fakePeople struct {
 	by      []string
 	asks    int
 	moved   []string
+	hold    chan struct{} // when set, the answer waits for it
 }
 
 func (p *fakePeople) set(v play.Verdict) {
@@ -916,8 +917,14 @@ func (p *fakePeople) Sources(ch string) (out []model.SourceID) {
 }
 func (p *fakePeople) AskAboutRecording(context.Context, play.Due) (play.Verdict, []string) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	p.asks++
+	hold := p.hold
+	p.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	return p.verdict, p.by
 }
 func (p *fakePeople) Watches(key string) bool {
@@ -1148,6 +1155,8 @@ func (f *fakeReel) Kept(_ context.Context, id int64) (Kept, error) {
 }
 
 func (f *fakeReel) Finish(context.Context, int64) error { return nil }
+
+func (f *fakeReel) Belong(context.Context, []Rec, func(a, b string) bool) error { return nil }
 
 func (f *fakeReel) Unpin(_ context.Context, id int64) error {
 	f.mu.Lock()

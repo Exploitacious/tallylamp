@@ -93,6 +93,8 @@ func (k *Keeper) aged(recs []Rec, seen []Viewing, now time.Time, on func(id int6
 
 // GoAfter answers PUT /api/recordings/{id}/goes: how many days one recording stays.
 func (k *Keeper) GoAfter(ctx context.Context, who model.Viewer, id int64, days int) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err
@@ -124,6 +126,8 @@ func (k *Keeper) GoAfter(ctx context.Context, who model.Viewer, id int64, days i
 
 // Reconsider looks again at what goes when, after the house has chosen something else.
 func (k *Keeper) Reconsider(ctx context.Context) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	k.tidy(ctx, time.Now())
 	k.o.Changed()
 }

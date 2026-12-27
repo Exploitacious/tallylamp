@@ -113,6 +113,8 @@ func (k *Keeper) ruleOf(who model.Viewer, q api.SeriesRule) (Rule, model.Channel
 // AddSeries answers POST /api/series: a show to record from now on, whether or not the guide has it
 // today.
 func (k *Keeper) AddSeries(ctx context.Context, who model.Viewer, q api.SeriesRule, h24 bool) (api.Series, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	r, ch, err := k.ruleOf(who, q)
 	if err != nil {
 		return api.Series{}, err
@@ -149,6 +151,8 @@ func (k *Keeper) ruleFrom(r Rec, here bool, now time.Time) Rule {
 // EditSeries answers PUT /api/series/{id}. What was recorded stays as it is, what is on the schedule
 // follows.
 func (k *Keeper) EditSeries(ctx context.Context, who model.Viewer, id int64, q api.SeriesRule, h24 bool) (api.Series, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	// An app from before rules by the clock leaves their length out. Such a rule stays one: its name is no show to look for.
 	if o, ok := k.rule(id); ok && o.Span > 0 && q.Minutes == 0 {
 		q.Minutes = int(o.Span / time.Minute)
@@ -281,6 +285,8 @@ func (k *Keeper) all() []Rec {
 
 // RemoveRule ends a series. What was recorded stays; what was only scheduled goes.
 func (k *Keeper) RemoveRule(ctx context.Context, who model.Viewer, id int64) error {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	k.following.Lock()
 	defer k.following.Unlock()
 	rule, ok := k.rule(id)
@@ -339,6 +345,13 @@ func (k *Keeper) forget(ctx context.Context, id int64) error {
 // GuideChanged matches every series against the guide as it is now. Call it after each refresh; the
 // recorder also does so by itself every few minutes, because an hour can come without a guide.
 func (k *Keeper) GuideChanged(ctx context.Context) {
+	k.world.RLock()
+	defer k.world.RUnlock()
+	k.guideChanged(ctx)
+}
+
+// guideChanged is GuideChanged for who holds k.world already.
+func (k *Keeper) guideChanged(ctx context.Context) {
 	k.mu.Lock()
 	k.followed = time.Now()
 	k.mu.Unlock()
@@ -690,6 +703,8 @@ const noteInstead = "A repeat is recorded instead."
 
 // Anyway answers POST /api/series/{id}/record: a showing the series left out is recorded all the same.
 func (k *Keeper) Anyway(ctx context.Context, who model.Viewer, id, start int64) (api.Recording, error) {
+	k.world.RLock()
+	defer k.world.RUnlock()
 	k.following.Lock()
 	defer k.following.Unlock()
 	rule, ok := k.rule(id)
