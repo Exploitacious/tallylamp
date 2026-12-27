@@ -94,7 +94,7 @@ export const routes = {
     prefetch: () => void data.library().warm(),
   },
   settings: { path: '/settings/:section?', title: 'Settings', load: () => import('./routes/Settings.svelte') },
-  pair: { path: '/pair', title: 'A new screen', load: () => import('./routes/Pair.svelte') },
+  pair: { path: '/pair', title: 'Pair a new device', load: () => import('./routes/Pair.svelte') },
   watch: { path: '/watch/:key*', title: 'Playing', load: () => import('./routes/Watch.svelte'), bare: true },
   ...(import.meta.env.DEV
     ? { kit: { path: '/kit/:part?', title: 'Kit', load: () => import('./kit/Kit.svelte') } }

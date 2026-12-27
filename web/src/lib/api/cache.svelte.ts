@@ -138,8 +138,7 @@ export class Resource<T> {
     } catch (err) {
       if (aborted(err)) return this.#data;
       this.#failedAt = Date.now();
-      this.#error =
-        err instanceof ApiError ? err : new ApiError(0, 'unexpected', 'Something went wrong while loading this.');
+      this.#error = err instanceof ApiError ? err : new ApiError(0, 'unexpected', "This couldn't be loaded.");
       if (!(err instanceof ApiError)) console.error(err);
       return this.#data;
     } finally {

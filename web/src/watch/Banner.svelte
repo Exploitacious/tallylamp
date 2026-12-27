@@ -43,7 +43,9 @@
         {#if card.number}<span class="num n">{card.number}</span>{/if}{card.title}
       </p>
       <p class="t-title cut two">
-        {channel ? (on?.title ?? 'No listings') : [episodeCode(card.key), card.sub].filter(Boolean).join(', ')}
+        {channel
+          ? (on?.title ?? 'No program information')
+          : [episodeCode(card.key), card.sub].filter(Boolean).join(', ')}
       </p>
       <div class="foot">
         <Bars

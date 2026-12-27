@@ -104,15 +104,15 @@
     if (!c) return;
     menu.open(
       [
-        { label: 'Add to a list', icon: 'plus', run: () => (lists = true) },
+        { label: 'Add to list', icon: 'plus', run: () => (lists = true) },
         series && { label: `Record every ${current?.t}`, icon: 'loop', run: series.run },
         session.features?.recording !== false && {
-          label: 'Record by time',
+          label: 'Schedule a recording',
           icon: 'record',
-          note: 'When the guide has it wrong',
+          note: 'Choose the start and end times yourself',
           run: () => (byTime = true),
         },
-        look.frame === 'phone' && { label: 'Versions', icon: 'quality', run: () => (versions = true) },
+        look.frame === 'phone' && { label: 'Feeds', icon: 'quality', run: () => (versions = true) },
         null,
         {
           label: 'Hide this channel',
@@ -128,7 +128,7 @@
       ? [
           c.card.number ? `Channel ${c.card.number}` : '',
           c.channel.market ?? '',
-          c.channel.catchup ? `Plays back ${many(c.channel.catchup, 'day')}` : '',
+          c.channel.catchup ? `Catch-up for ${many(c.channel.catchup, 'day')}` : '',
           look.frame === 'phone' ? '' : (spec ?? ''),
         ].filter(Boolean)
       : [],
@@ -177,14 +177,14 @@
           </div>
         {:else}
           <h2 class="t-title">
-            {c.card.lock === 'shut' ? 'Locked' : list.length ? 'Between programs' : 'No listings'}
+            {c.card.lock === 'shut' ? 'Locked' : list.length ? 'Between programs' : 'No program information'}
           </h2>
           <p class="t-body desc ink-2">
             {c.card.lock === 'shut'
-              ? "A grown-up's PIN opens it, and says what is on."
+              ? 'Enter an adult PIN to watch it and see its programs.'
               : list.length
-                ? 'The guide has nothing for this moment.'
-                : 'The guide has nothing for this channel. It can still be watched, and recorded by time.'}
+                ? 'No program information for this time.'
+                : 'You can still watch this channel, or schedule a recording.'}
           </p>
         {/if}
         <div class="do" data-nav="row">
@@ -209,10 +209,10 @@
           {#if reel}
             <Button
               icon="rewind"
-              note="Kept in the house"
+              note="From the live TV buffer"
               onclick={() => (start(), play({ key: c.card.key, start: reel }, cardOf(on, current)))}
             >
-              Back to {clockTime(reel, h24).replace(/ [AP]M$/, '')}
+              Rewind to {clockTime(reel, h24).replace(/ [AP]M$/, '')}
             </Button>
           {/if}
         </div>
@@ -231,7 +231,7 @@
           </div>
           {#if past && !showPast}
             <Button kind="quiet" icon="up" onclick={() => void earlier()}>
-              Earlier, back to {dayName(days[0] ?? now, now)}
+              Earlier programs, back to {dayName(days[0] ?? now, now)}
             </Button>
           {/if}
           <Schedule
@@ -248,21 +248,21 @@
     </div>
     {#if look.frame !== 'phone'}
       <aside>
-        <h2 class="t-head">{c.channel.variants.length > 1 ? 'Versions' : 'Where it comes from'}</h2>
+        <h2 class="t-head">{c.channel.variants.length > 1 ? 'Feeds' : 'Source'}</h2>
         <Variants {c} onplay={start} />
         <GuideLine {c} />
         {#if !session.kid}
-          <Button size="s" icon="edit" onclick={() => (changing = true)}>Change this channel</Button>
+          <Button size="s" icon="edit" onclick={() => (changing = true)}>Edit channel</Button>
         {/if}
       </aside>
     {/if}
   </div>
 
   {#if look.frame === 'phone'}
-    <Sheet bind:open={versions} title="Versions">
+    <Sheet bind:open={versions} title="Feeds">
       <Variants {c} onplay={start} /><GuideLine {c} />
       {#if !session.kid}
-        <Button icon="edit" onclick={() => ((versions = false), (changing = true))}>Change this channel</Button>
+        <Button icon="edit" onclick={() => ((versions = false), (changing = true))}>Edit channel</Button>
       {/if}
     </Sheet>
   {/if}
@@ -274,14 +274,14 @@
   {/if}
 {:else if page.error}
   <EmptyState
-    title={page.error.status === 404 ? "This channel isn't here" : "This channel didn't load"}
+    title={page.error.status === 404 ? 'Channel not found' : "Couldn't load this channel"}
     say={page.error.status === 404
-      ? 'The provider may have taken it away or changed its name. Search may find it.'
+      ? 'Your provider may have removed or renamed it. Try searching for it.'
       : page.error.message}
     icon={page.error.status === 404 ? 'tv' : 'refresh'}
   >
     {#if page.error.status === 404}
-      <Button kind="primary" onclick={() => router.go(router.href('guide'))}>Go to the guide</Button>
+      <Button kind="primary" onclick={() => router.go(router.href('guide'))}>Open the guide</Button>
       <Button onclick={() => router.go(router.href('search'))}>Search</Button>
     {:else}
       <Button kind="primary" onclick={() => void page.refresh()}>Try again</Button>

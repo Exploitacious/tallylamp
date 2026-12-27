@@ -65,11 +65,13 @@
     if (shown.lang === 'any' && follow !== 'all')
       return {
         say: 'Nothing is left out here.',
-        act: follow === 'spoken' ? 'Only what is spoken in my languages' : 'Only what I can follow',
+        act: follow === 'spoken' ? 'Only spoken in my languages' : 'Only my languages',
         lang: undefined,
       };
     const n = first.data?.held;
-    return n ? { say: heldWords(n, follow, session.prefs.languages), act: 'Show them', lang: 'any' } : undefined;
+    return n
+      ? { say: heldWords(n, follow, session.prefs.languages), act: 'Show all languages', lang: 'any' }
+      : undefined;
   });
 </script>
 
@@ -94,19 +96,19 @@
 
 {#if first.data?.total === 0}
   <EmptyState
-    title={on.length ? 'Nothing fits all of that' : 'Nothing to show yet'}
+    title={on.length ? 'No titles match these filters' : 'Nothing to show yet'}
     say={on.length
-      ? 'Take one of these off to see more.'
-      : 'The lists are still coming in, or none are in your languages.'}
+      ? 'Remove a filter to see more.'
+      : 'Movies and shows are still loading, or none are in your languages.'}
     icon={shelf === 'films' ? 'movies' : 'shows'}
   >
     {#each on as k (k)}
       <Button icon="close" onclick={() => change({ [k]: undefined })}>{filterWord(k, shown, names)}</Button>
     {/each}
-    {#if !shown.lang}<Button onclick={() => change({ lang: 'any' })}>Look in every language</Button>{/if}
+    {#if !shown.lang}<Button onclick={() => change({ lang: 'any' })}>Show all languages</Button>{/if}
   </EmptyState>
 {:else if first.error && !first.data}
-  <EmptyState title="{shelf === 'films' ? 'Movies' : 'Shows'} didn't load" say={first.error.message} icon="refresh">
+  <EmptyState title="Couldn't load {shelf === 'films' ? 'movies' : 'shows'}" say={first.error.message} icon="refresh">
     <Button kind="primary" onclick={() => void first.refresh()}>Try again</Button>
   </EmptyState>
 {:else}

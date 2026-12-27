@@ -35,10 +35,10 @@
     <button type="button" class="in" aria-haspopup="dialog" onclick={choose}>
       <span class="mark"><Icon name="thumb" size={1.5} /></span>
       <span class="words">
-        <span class="t-label">What do you like?</span>
-        <span class="t-small ink-2">Tap a few titles, and Home picks for you.</span>
+        <span class="t-label">Choose titles you like</span>
+        <span class="t-small ink-2">Pick a few movies and shows, and Home suggests more.</span>
       </span>
-      <span class="go t-label">Choose some</span>
+      <span class="go t-label">Choose titles</span>
     </button>
     <IconButton icon="close" label="Not now" onclick={no} />
   </div>

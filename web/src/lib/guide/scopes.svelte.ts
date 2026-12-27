@@ -65,7 +65,7 @@ export async function removeList(id: string): Promise<boolean> {
     await later.removeList(id);
     changed();
     if (list)
-      notices.say(`The list ${list.name} is gone.`, {
+      notices.say(`Deleted the list ${list.name}.`, {
         action: { label: 'Undo', run: () => void addList(list.name, list.keys ?? []) },
       });
     return true;

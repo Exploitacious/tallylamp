@@ -9,7 +9,7 @@ const card = (title: string, kind = 'film') => ({ key: 'm:x', kind, title });
 describe('what the lamp says', () => {
   it('has the time that is left', () => {
     expect(lineWords(line({ use: 'fetch', card: card('Dune'), until: NOW + 240 }), NOW)).toBe(
-      'Bringing in Dune, 4 min',
+      'Saving Dune to server, 4 min',
     );
   });
   it('never has a hole where a name belongs', () => {

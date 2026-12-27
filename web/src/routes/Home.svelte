@@ -134,8 +134,7 @@
     {#if lead}<Lead {lead} />{/if}
     {#if old}
       <p class="t-small ink-2">
-        The provider last sent its lists {midway(ago(old.updated, clock.minute))}. New channels and movies may be
-        missing.
+        Channels and movies were last refreshed {midway(ago(old.updated, clock.minute))}. Newer ones may be missing.
       </p>
     {/if}
     {#each rows.slice(0, most) as row, i (row.id)}
@@ -143,13 +142,13 @@
       {#if Ask && row.id === spot}<Ask />{/if}
     {/each}
   {:else if answer.error}
-    <EmptyState title="Home didn't load" say={answer.error.message} icon="refresh">
+    <EmptyState title="Couldn't load Home" say={answer.error.message} icon="refresh">
       <Button kind="primary" busy={answer.busy} onclick={() => void answer.refresh()}>Try again</Button>
     </EmptyState>
   {:else if shown}
     <EmptyState
-      title={lists?.state === 'loading' ? 'The channels are coming in' : 'Nothing to show yet'}
-      say={lists?.problem ?? 'This page fills itself as channels and movies arrive from the provider.'}
+      title={lists?.state === 'loading' ? 'Loading channels' : 'Nothing to show yet'}
+      say={lists?.problem ?? 'Channels and movies appear here as they load from your provider.'}
     />
   {:else}
     <div class="stage"><Skeleton kind="tube" h="100%" /></div>

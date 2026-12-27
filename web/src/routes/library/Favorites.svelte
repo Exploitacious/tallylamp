@@ -97,31 +97,28 @@
         before.filter((k) => !gone.includes(k)),
       );
       if (ok)
-        notices.say(`${what} ${gone.length > 1 ? 'are' : 'is'} off ${from.name}.`, {
+        notices.say(`Removed ${what} from ${from.name}.`, {
           action: { label: 'Undo', run: () => void saveList(from, before) },
         });
       return;
     }
     const before = library.favorites.map((c) => c.key);
     for (const k of gone) marks.setFavorite(k, false);
-    notices.say(
-      `${what} ${gone.length > 1 ? 'are' : 'is'} no longer ${gone.length > 1 ? 'favorites' : 'a favorite'}.`,
-      {
-        action: {
-          label: 'Undo',
-          run: () => {
-            // Back where they were, not at the end.
-            void Promise.all(gone.map((k) => api.setFavorite(k, true)))
-              .then(() => later.orderFavorites(before))
-              .catch((err: unknown) => notices.fail(err))
-              .finally(() => {
-                for (const k of gone) marks.forget('favorites', k);
-                invalidate('library', 'home', 'guide', 'scopes');
-              });
-          },
+    notices.say(`Removed ${what} from Favorites.`, {
+      action: {
+        label: 'Undo',
+        run: () => {
+          // Back where they were, not at the end.
+          void Promise.all(gone.map((k) => api.setFavorite(k, true)))
+            .then(() => later.orderFavorites(before))
+            .catch((err: unknown) => notices.fail(err))
+            .finally(() => {
+              for (const k of gone) marks.forget('favorites', k);
+              invalidate('library', 'home', 'guide', 'scopes');
+            });
         },
       },
-    );
+    });
   }
 
   // ---- several at once ----
@@ -144,12 +141,12 @@
   function menuFor(c: Card): MenuItems {
     const i = seen.indexOf(c.key);
     return [
-      i > 0 && { label: 'Move to the top', icon: 'toTop', run: () => void order(moveTo(seen, i, 0)) },
+      i > 0 && { label: 'Move to top', icon: 'toTop', run: () => void order(moveTo(seen, i, 0)) },
       i > 0 && { label: 'Move up', icon: 'up', run: () => void order(moveTo(seen, i, i - 1)) },
       i < seen.length - 1 && { label: 'Move down', icon: 'down', run: () => void order(moveTo(seen, i, i + 1)) },
-      list && { label: `Take off ${list.name}`, icon: 'close', run: () => void takeOff([c.key], c.title) },
+      list && { label: `Remove from ${list.name}`, icon: 'close', run: () => void takeOff([c.key], c.title) },
       {
-        label: 'Choose several',
+        label: 'Select multiple',
         icon: 'check',
         run: () => {
           choosing = true;
@@ -171,7 +168,7 @@
           [
             { label: 'Rename', icon: 'edit', run: () => (lists.naming = list) },
             {
-              label: 'Delete this list',
+              label: 'Delete list',
               icon: 'trash',
               run: () => (removeList(list), router.go(href(), { replace: true })),
             },
@@ -181,26 +178,28 @@
     />
   {/if}
   {#if cards && cards.length > 1 && !choosing}
-    <Button size="s" icon="check" onclick={() => (choosing = true)}>Choose several</Button>
+    <Button size="s" icon="check" onclick={() => (choosing = true)}>Select multiple</Button>
   {/if}
 </Head>
 
 {#if choosing}
   <!-- In reach wherever the list is scrolled to. -->
-  <div class="bar" role="toolbar" aria-label="With the chosen channels" data-nav="row">
-    <span class="t-label num cut">{count ? `${many(count, 'channel')} chosen` : 'Press the channels you mean'}</span>
+  <div class="bar" role="toolbar" aria-label="Selected channels" data-nav="row">
+    <span class="t-label num cut">{count ? `${many(count, 'channel')} selected` : 'Select channels'}</span>
     <span class="acts">
       <Button size="s" disabled={!count} icon="toTop" onclick={() => (void order(toTop(seen, chosen)), stop())}>
-        To the top
+        Move to top
       </Button>
-      <Button size="s" disabled={!count} icon="channels" onclick={() => lists.add([...chosen], what)}>To a list</Button>
+      <Button size="s" disabled={!count} icon="channels" onclick={() => lists.add([...chosen], what)}>
+        Add to list
+      </Button>
       <Button size="s" disabled={!count} icon="close" onclick={() => (void takeOff([...chosen], what), stop())}>
         Remove
       </Button>
     </span>
     <span class="end">
       {#if count < seen.length}
-        <Button size="s" kind="quiet" onclick={() => seen.forEach((k) => chosen.add(k))}>All</Button>
+        <Button size="s" kind="quiet" onclick={() => seen.forEach((k) => chosen.add(k))}>Select all</Button>
       {/if}
       <Button size="s" kind="primary" onclick={stop}>Done</Button>
     </span>
@@ -217,13 +216,13 @@
     </a>
   {/each}
   <button type="button" class="t-label" onclick={() => (lists.adding = { keys: [], what: '' })}>
-    <Icon name="plus" size={1} />New list
+    <Icon name="plus" size={1} />New channel list
   </button>
 </nav>
 
 {#if !cards}
   {#if answer?.error}
-    <EmptyState title="This list didn't load" say={answer.error.message} icon="refresh">
+    <EmptyState title="Couldn't load this list" say={answer.error.message} icon="refresh">
       <Button kind="primary" onclick={() => void answer.refresh()}>Try again</Button>
     </EmptyState>
   {:else}
@@ -234,12 +233,16 @@
 {:else if cards.length}
   <Order {cards} label={list?.name ?? 'Favorites'} onorder={(k) => void order(k)} {menuFor} bind:choosing {chosen} />
 {:else if list}
-  <EmptyState title="{list.name} is empty" say="Press Put on a list in the menu of any channel." icon="channels">
+  <EmptyState title="{list.name} is empty" say="Open a channel's menu and choose Add to list." icon="channels">
     <Button kind="primary" icon="search" onclick={() => finder.show()}>Find a channel</Button>
     <Button href={router.href('guide')}>Open the guide</Button>
   </EmptyState>
 {:else}
-  <EmptyState title="No favorites yet" say="{starHint()}. They come first in the guide and on Home." icon="star">
+  <EmptyState
+    title="No favorite channels"
+    say="{starHint()}. Favorites are at the top of the guide and on Home."
+    icon="star"
+  >
     <Button kind="primary" icon="search" onclick={() => finder.show()}>Find a channel</Button>
     <Button href={router.href('guide')}>Open the guide</Button>
   </EmptyState>

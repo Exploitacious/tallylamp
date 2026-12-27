@@ -32,10 +32,10 @@
         </a>
         <div class="words">
           <h2 class="t-head cut"><a href={titleHref(c.key)}>{c.title}</a></h2>
-          <p class="t-label ink-2 cut num">{c.sub ?? 'The next episode'}</p>
+          <p class="t-label ink-2 cut num">{c.sub ?? 'Next episode'}</p>
           {#if part(c) > 0}
             <div class="rail t-small ink-2 num">
-              <Progress value={part(c)} label="How far" /><span>{left(c.progress!.dur - c.progress!.pos)}</span>
+              <Progress value={part(c)} label="Progress" /><span>{left(c.progress!.dur - c.progress!.pos)}</span>
             </div>
           {/if}
           <div class="do" data-nav="row">
@@ -52,8 +52,8 @@
     {/each}
   </ul>
 {:else}
-  <EmptyState title="No show on the go" say="Watch an episode and the next one waits here." icon="shows">
-    <Button kind="primary" href={router.href('shows')}>Look at shows</Button>
+  <EmptyState title="No shows in progress" say="Start an episode to see the next one here." icon="shows">
+    <Button kind="primary" href={router.href('shows')}>Browse shows</Button>
   </EmptyState>
 {/if}
 

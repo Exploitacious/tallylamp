@@ -78,8 +78,8 @@
           run: () => void removeAll(done, group.title),
         },
         s && {
-          label: s.rule.minutes ? 'Stop recording this time' : 'Stop recording this show',
-          note: 'What is here stays',
+          label: s.rule.minutes ? 'Stop recording this time slot' : 'Stop recording this series',
+          note: 'Recorded episodes are kept',
           icon: 'stop',
           run: () => {
             void endSeries(s).then((over) => over && router.go(router.href('library', { tab: 'recordings' })));
@@ -98,29 +98,29 @@
   <div class="top">
     <p class="t-body">{says}</p>
     {#if group.bytes}<p class="t-small ink-2 num">
-        {many(group.episodes.length, 'episode')}, {group.unseen ? `${group.unseen} not watched` : 'all watched'}, {size(
+        {many(group.episodes.length, 'episode')}, {group.unseen ? `${group.unseen} unwatched` : 'all watched'}, {size(
           group.bytes,
         )}
       </p>{/if}
     <div class="do" data-nav="row" bind:this={buttons}>
       {#if next}<Button kind="primary" icon="play" onclick={() => playCard(next.card)}>{verb(next)}</Button>{/if}
-      {#if grown && s}<Button onclick={() => openSeries({ series: s })}>Change</Button>{/if}
+      {#if grown && s}<Button onclick={() => openSeries({ series: s })}>Edit rule</Button>{/if}
       {#if grown && (s || done.length)}<IconButton icon="more" label="More for {group.title}" onclick={more} />{/if}
     </div>
   </div>
 
   {#if s}
     <section aria-labelledby="o-next">
-      <h2 id="o-next" class="t-head">Next</h2>
+      <h2 id="o-next" class="t-head">Upcoming</h2>
       {#if coming.length}<Coming list={coming} ruleOf={() => s} own />
         {#if s.archive}<p class="t-small ink-2 note">
-            If somebody has the line then, it is fetched from the archive afterwards.
+            If the provider connection is busy then, it is saved from catch-up afterwards.
           </p>{:else if coming.some((r) => !r.must && !r.clash)}<p class="t-small ink-2 note">
-            If somebody has the line then, they are asked first. {s.channelName} has no archive to fetch it from later.
+            If someone is streaming then, they are asked first. {s.channelName} has no catch-up to save it from later.
           </p>{/if}
       {:else}<p class="t-label ink-2">{s.wait}</p>{/if}
       {#if s.leftOut.length}
-        <h3 class="t-label ink-2">Left out</h3>
+        <h3 class="t-label ink-2">Skipped episodes</h3>
         <ul class="out" data-nav="list">
           {#each s.leftOut as x (x.start)}
             <li>
@@ -134,7 +134,7 @@
                   </span>{/if}
               </span>
               {#if grown}<Button size="s" busy={asking === x.start} onclick={() => void anyway(x.start, x.title)}>
-                  Record it anyway
+                  Record anyway
                 </Button>{/if}
             </li>
           {/each}
@@ -152,7 +152,7 @@
             <RowCard card={card(r)} sub={about(r)} menu={() => recordingMenu(r, s)}>
               {#snippet trailing()}
                 {#if r.note || r.goes || r.keep}<span class="t-small ink-2 fate cut">
-                    {r.keep ? 'Kept' : r.note || r.goes}
+                    {r.keep ? 'Protected' : r.note || r.goes}
                   </span>{/if}
                 {#if seen(r)}<span class="t-small ink-2">Watched</span>{/if}
                 <IconButton
@@ -169,7 +169,7 @@
           </div>
         {/each}
       </div>
-    {:else}<p class="t-label ink-2">Nothing recorded yet.</p>{/if}
+    {:else}<p class="t-label ink-2">No episodes recorded yet.</p>{/if}
   </section>
 </div>
 

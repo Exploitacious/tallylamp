@@ -32,7 +32,7 @@ export function setTaste(c: Said, verdict: string, quiet = false): void {
   if (verdict === 'less') {
     marks.remove({
       id,
-      say: `${c.title} is off your shelves.`,
+      say: `${c.title} won't be recommended.`,
       send: (o) => tell(key, verdict, o),
       stale: STALE['taste']!,
     });
@@ -42,7 +42,7 @@ export function setTaste(c: Said, verdict: string, quiet = false): void {
   }
   void marks.set('taste', key, verdict, () => tell(key, verdict), STALE['taste']!);
   if (!quiet)
-    notices.say(verdict ? `You'll see more like ${c.title}.` : `Taken back: ${c.title}.`, {
+    notices.say(verdict ? `You'll see more like ${c.title}.` : `Removed your rating for ${c.title}.`, {
       kind: verdict ? 'good' : 'info',
       action: { label: 'Undo', run: () => setTaste(c, before, true) },
     });

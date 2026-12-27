@@ -60,14 +60,14 @@
           {/snippet}
         </VirtualRows>
       {:else}
-        <p class="t-body ink-2 none">No local stations from there. Try the nearest big city.</p>
+        <p class="t-body ink-2 none">No local stations there. Try the nearest large city.</p>
       {/if}
     </div>
   </div>
 {:else if loading}
-  <p class="t-body ink-2" role="status">The channels are still coming in. Their cities show up here in a moment.</p>
+  <p class="t-body ink-2" role="status">Channels are still loading. Their cities will appear here.</p>
 {:else}
-  <p class="t-body ink-2">The provider lists no local stations in the countries you chose.</p>
+  <p class="t-body ink-2">Your provider has no local stations in the selected countries.</p>
 {/if}
 
 <style>

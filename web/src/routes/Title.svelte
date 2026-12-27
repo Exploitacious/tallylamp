@@ -120,7 +120,7 @@
           {onNow(main, player?.on ? player.target?.key : undefined) ? 'Playing' : main.label}
         </Button>
       {:else if t.pending}
-        <Button kind="primary" size="l" icon="play" class="main" busy data-autofocus>Finding the episodes</Button>
+        <Button kind="primary" size="l" icon="play" class="main" busy data-autofocus>Loading episodes</Button>
       {/if}
       <div class="side">
         {#if main?.resumes}
@@ -146,7 +146,7 @@
             {s.label}
           </Button>
         {/each}
-        <Button size="l" icon="check" pressed={seen} onclick={watched}>{seen ? 'Watched' : 'Mark watched'}</Button>
+        <Button size="l" icon="check" pressed={seen} onclick={watched}>{seen ? 'Watched' : 'Mark as watched'}</Button>
         {#if trailer && !look.tv}
           <Button size="l" icon="outside" href={trailer} outside>Trailer</Button>
         {/if}
@@ -161,7 +161,7 @@
       {#if copy}
         <Button kind="quiet" icon="quality" class="copy" onclick={() => (copies = true)} aria-haspopup="dialog">
           <span class="line">{copyWords}</span>
-          <span class="ink-2">{t.copies.length > 1 ? `Compare ${t.copies.length} copies` : 'About this copy'}</span>
+          <span class="ink-2">{t.copies.length > 1 ? `${t.copies.length} versions` : 'Version details'}</span>
         </Button>
       {/if}
       {#if !show}
@@ -173,13 +173,13 @@
       {#if copy?.way === 'changed' || copy?.way === 'no'}<p class="told t-small ink-2">{copy.here}.</p>{/if}
       {#if t.note}<p class="told t-small ink-2">
           {t.note.say}
-          <button type="button" class="link" onclick={() => void other(t.note!.source)}>Play it anyway</button>
+          <button type="button" class="link" onclick={() => void other(t.note!.source)}>Play anyway</button>
         </p>{/if}
       {#if brings}
         <HouseLine
           key={brings}
           title={t.title.key}
-          name={show ? `Bring ${code} into the house` : 'Bring it into the house'}
+          name={show ? `Save ${code} to server` : 'Save to server'}
           {here}
           source={show ? undefined : copy?.source}
           status={show ? undefined : t.fetch}
@@ -189,7 +189,7 @@
   </Stage>
 
   {#if page.error}<p class="old t-label ink-2" role="status">
-      {page.error.message} This is what was known last.
+      {page.error.message} Showing the last saved details.
     </p>{/if}
 
   <div class="below">
@@ -242,12 +242,14 @@
   {/if}
 {:else if page.error}
   <EmptyState
-    title={page.error.status === 404 ? "This title isn't here" : "This page didn't load"}
-    say={page.error.status === 404 ? 'The provider may have taken it away, or the link is old.' : page.error.message}
+    title={page.error.status === 404 ? 'Title not found' : "Couldn't load this page"}
+    say={page.error.status === 404
+      ? 'Your provider may have removed it, or the link is out of date.'
+      : page.error.message}
     icon={page.error.status === 404 ? 'movies' : 'refresh'}
   >
     {#if page.error.status !== 404}<Button kind="primary" onclick={() => void page.refresh()}>Try again</Button>{/if}
-    <Button href={router.href('search')}>Search for it</Button>
+    <Button href={router.href('search')}>Search</Button>
   </EmptyState>
 {:else}
   <div class={['wait', { phone }]} aria-busy="true">

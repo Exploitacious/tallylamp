@@ -37,7 +37,7 @@
         s.playing && { label: 'Play or pause', icon: 'pause', run: send({ do: 'toggle' }) },
         s.playing && { label: 'Stop', icon: 'stop', run: send({ do: 'stop' }) },
         player.target && {
-          label: `Move ${player.card?.title ?? 'this'} there`,
+          label: `Play ${player.card?.title ?? 'this'} there`,
           icon: 'cast',
           run: send({ do: 'play', target: player.target }),
         },
@@ -52,7 +52,7 @@
   }
 </script>
 
-<Sheet bind:open title="In the house">
+<Sheet bind:open title="Activity">
   <div class="stack">
     <section class="line" data-hue={card?.hue}>
       {#if card}
@@ -88,29 +88,29 @@
         <div class="what">
           <p class="t-label state">
             <Lamp state={lampOf(line, house.prompts)} />{line.say ||
-              (line.state === 'free' ? 'Nothing is on. The line is free.' : "Can't see the line right now.")}
+              (line.state === 'free' ? 'Nothing is streaming.' : 'Stream status unavailable.')}
           </p>
         </div>
       {/if}
       {#if card && (line.join || (line.canStop && adult))}
         <div class="do">
           {#if line.join && !line.mine}<Button kind="primary" icon="play" onclick={() => ((open = false), joinLine())}>
-              {live ? 'Watch it too' : 'Watch from here'}
+              {live ? 'Join stream' : 'Watch on this device'}
             </Button>{/if}
           {#if line.mine && player.on && !player.atPlayer}<Button
               kind="primary"
               icon="expand"
               onclick={() => ((open = false), player.target && router.go(watchHref(player.target.key)))}
             >
-              Back to the picture
+              Return to player
             </Button>{/if}
           {#if line.canStop && adult}
             {#if sure}
               <Button icon="stop" note={line.stops} onclick={() => ((sure = false), void stopLine())}>
-                Yes, stop it
+                Stop stream
               </Button>
-              <Button kind="quiet" onclick={() => (sure = false)}>Leave it on</Button>
-            {:else}<Button icon="stop" onclick={() => (sure = true)}>Stop it</Button>{/if}
+              <Button kind="quiet" onclick={() => (sure = false)}>Cancel</Button>
+            {:else}<Button icon="stop" onclick={() => (sure = true)}>Stop stream</Button>{/if}
           {/if}
         </div>
       {/if}
@@ -123,8 +123,8 @@
       <section class="row">
         <Icon name="fetch" size={1.375} />
         <div class="what">
-          <p class="t-label cut">{line.fetch.card.title} is coming in</p>
-          <Progress value={line.fetch.part} label="How much has arrived" />
+          <p class="t-label cut">Saving {line.fetch.card.title} to server</p>
+          <Progress value={line.fetch.part} label="Saving progress" />
           <p class="t-small ink-2 num">
             {Math.round(line.fetch.part * 100)}%{line.fetch.eta && line.fetch.eta > now
               ? `, about ${span(line.fetch.eta - now)} more`
@@ -136,8 +136,8 @@
 
     {#if adult && session.features?.tvWaits}
       <p class="t-small ink-2">
-        A TV app has to wait while somebody here has the line.
-        <a href={router.href('settings', { section: 'connection' })}>See what is missing</a>
+        Other TV apps wait while Tallylamp is streaming.
+        <a href={router.href('settings', { section: 'connection' })}>See connection settings</a>
       </p>
     {/if}
 
@@ -147,7 +147,7 @@
         <div class="what">
           <p class="t-label cut">{line.next.card.title}</p>
           <p class="t-small ink-2 num">
-            Records {midway(around(line.next.start, now, session.prefs.clock24))} on {line.next.channelName ??
+            Recording {midway(around(line.next.start, now, session.prefs.clock24))} on {line.next.channelName ??
               line.next.card.sub}{line.next.clash ? `. ${line.next.clash}` : ''}
           </p>
         </div>
@@ -156,7 +156,7 @@
 
     {#if others.length}
       <section>
-        <h3 class="t-label ink-2">Other screens</h3>
+        <h3 class="t-label ink-2">Other devices</h3>
         <ul>
           {#each others as s (s.id)}
             <li class="row">
@@ -169,10 +169,10 @@
                       ? `${s.playing.title}, ${s.playing.on.title}`
                       : s.playing.title
                     : s.online
-                      ? 'Nothing on'
+                      ? 'Nothing playing'
                       : s.lastSeen
                         ? `Last seen ${midway(ago(s.lastSeen, now))}`
-                        : 'Off'}
+                        : 'Offline'}
                 </p>
               </div>
               {#if s.playing}<Button size="s" onclick={() => here(s)}>Play here</Button>{/if}
@@ -193,7 +193,7 @@
         icon="clock"
         onclick={() => ((open = false), router.go(router.href('settings', { section: 'log' })))}
       >
-        Who watched what, and when
+        View activity log
       </Button>
     {/if}
   </div>

@@ -29,7 +29,7 @@
     ...(program
       ? [
           {
-            label: saved ? 'Take off the watchlist' : 'Save for later',
+            label: saved ? 'Remove from watchlist' : 'Add to watchlist',
             icon: saved ? ('check' as const) : ('plus' as const),
             run: () => void save(),
           },
@@ -54,7 +54,7 @@
           size="s"
           tabindex={-1}
           icon={listed ? 'check' : 'plus'}
-          label={listed ? 'Take off the watchlist' : 'Add to watchlist'}
+          label={listed ? 'Remove from watchlist' : 'Add to watchlist'}
           onclick={() => marks.setListed(card.key, !listed, card.title)}
         />
       {:else if coming}
@@ -62,7 +62,7 @@
           size="s"
           tabindex={-1}
           icon={reminded ? 'bellOn' : 'bell'}
-          label={reminded ? "Don't remind me" : 'Remind me'}
+          label={reminded ? 'Cancel reminder' : 'Remind me'}
           onclick={() =>
             card.kind === 'event'
               ? remindEvent({ key: card.key, title: card.title, begins: card.starts ?? 0 }, !reminded)
@@ -80,7 +80,7 @@
           size="s"
           tabindex={-1}
           icon={saved ? 'check' : 'plus'}
-          label={saved ? 'Take off the watchlist' : 'Save for later'}
+          label={saved ? 'Remove from watchlist' : 'Add to watchlist'}
           onclick={() => void save()}
         />{/if}
     {/if}

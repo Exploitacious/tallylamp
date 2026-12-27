@@ -26,9 +26,9 @@
   });
   const time = $derived.by(() => {
     if (!e) return '';
-    if (!e.begins) return 'The provider gave no time';
+    if (!e.begins) return 'Time unknown';
     if (live) return `On now, started ${clockTime(e.begins, h24)}`;
-    if (over) return 'Over';
+    if (over) return 'Ended';
     const day = dayName(e.begins, now);
     const soon = e.begins - now < 90 * 60 ? `, ${around(e.begins, now, h24)}` : '';
     return `${day === 'Today' ? '' : `${day} `}${clockTime(e.begins, h24)}${soon}`;
@@ -48,7 +48,7 @@
           {#if live}<span class="lamp"></span>{/if}{time}
         </p>
         <p class="t-label ink-2">
-          {[leagueOf(e), game?.parts ? `${game.parts.length} at once` : e.note].filter(Boolean).join(', ')}
+          {[leagueOf(e), game?.parts ? `${game.parts.length} events at once` : e.note].filter(Boolean).join(', ')}
         </p>
       </div>
       {#if live && e.ends}
@@ -70,7 +70,7 @@
             data-autofocus
             onclick={() => games.remind(e, !told)}
           >
-            {told ? 'Reminder set' : 'Remind me'}
+            {told ? 'Cancel reminder' : 'Remind me'}
           </Button>
         {/if}
         {#if !over && !game?.parts && session.features?.recording !== false}
@@ -80,12 +80,12 @@
             disabled={records && session.kid}
             onclick={() => void games.record(e, !records)}
           >
-            {records ? (live ? 'Recording' : 'Will record') : 'Record'}
+            {records ? (live ? 'Stop and delete' : 'Cancel recording') : 'Record'}
           </Button>
         {/if}
         {#if !live && !game?.parts}
-          <Button icon="tv" note={over ? undefined : 'It may be dark until it starts'} onclick={() => watch()}>
-            Tune anyway
+          <Button icon="tv" note={over ? undefined : 'May show nothing until it starts'} onclick={() => watch()}>
+            Try channel
           </Button>
         {/if}
       </div>
@@ -99,18 +99,18 @@
       {/if}
       {#if game?.parts}
         <section>
-          <h3 class="t-label ink-2">Choose one</h3>
+          <h3 class="t-label ink-2">Choose one to watch</h3>
           <div class="parts">
             {#each game.parts as x, i (x.key)}
               <Button size="s" onclick={() => ((open = false), playGame(x, among))}>
-                {x.note || `Number ${i + 1}`}
+                {x.note || `Feed ${i + 1}`}
               </Button>
             {/each}
           </div>
         </section>
       {:else if e.feeds.length}
         <section>
-          <h3 class="t-label ink-2">{e.feeds.length > 1 ? 'Feeds' : 'Where it is'}</h3>
+          <h3 class="t-label ink-2">{e.feeds.length > 1 ? 'Feeds' : 'Channel'}</h3>
           {#each e.feeds as f (f.source)}
             <button type="button" class="line t-label" onclick={() => watch(f.source)}>
               <Icon name="play" size={1} /><span class="cut">{f.label}</span>
@@ -119,7 +119,7 @@
         </section>
       {/if}
       {#if e.begins && e.ends && !live && !over}
-        <p class="t-small ink-3 num">Runs about {span(e.ends - e.begins)}. Recordings go on for half an hour more.</p>
+        <p class="t-small ink-3 num">Runs about {span(e.ends - e.begins)}. Recordings continue 30 minutes longer.</p>
       {/if}
     </div>
   {/if}

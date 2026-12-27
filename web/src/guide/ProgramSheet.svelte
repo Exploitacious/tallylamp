@@ -24,7 +24,7 @@
     about
       ? [
           about.rating && `Rated ${about.rating}`,
-          about.aired ? `first shown ${dateOf(about.aired)}` : about.year && `from ${about.year}`,
+          about.aired ? `first shown ${dateOf(about.aired)}` : about.year && `released ${about.year}`,
         ]
           .filter(Boolean)
           .join(', ')
@@ -62,8 +62,8 @@
       {/if}
       <p class="t-body desc">
         {#if about?.desc}{about.desc}
-        {:else if answer?.error && !about}The description didn't come. {answer.error.message}
-        {:else if about}The guide says nothing more about it.
+        {:else if answer?.error && !about}Couldn't load the description. {answer.error.message}
+        {:else if about}No further description.
         {:else}&nbsp;{/if}
       </p>
       <div class="do" data-nav="grid">
@@ -82,7 +82,7 @@
             {a.label}
           </Button>
         {:else}
-          <p class="t-label ink-2">It is over, and this channel can't be played back.</p>
+          <p class="t-label ink-2">This program has ended, and this channel has no catch-up.</p>
         {/each}
       </div>
 
@@ -109,7 +109,7 @@
           icon="calendar"
           onclick={() => router.go(router.href('channel', { key: of.on.key }, { at: of.p.s }))}
         >
-          Everything on {of.on.name}
+          Schedule for {of.on.name}
         </Button>
       {/if}
     </div>

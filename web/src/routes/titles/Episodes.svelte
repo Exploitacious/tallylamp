@@ -69,14 +69,14 @@
       resumes && { label: 'Start over', icon: 'restart', run: () => play({ ...card.play!, at: 0 }, card) },
       null,
       {
-        label: seen ? 'Mark as not watched' : 'Mark as watched',
+        label: seen ? 'Mark as unwatched' : 'Mark as watched',
         icon: 'check',
         run: () => setSeen(e.key, !seen),
       },
       before.length > (seen ? 0 : 1) && {
-        label: 'Mark everything up to here',
+        label: 'Mark this and earlier as watched',
         icon: 'check',
-        note: `${many(before.length, 'episode')} as watched`,
+        note: many(before.length, 'episode'),
         run: () => void setSeenAll(before, true, `${many(before.length, 'episode')} marked as watched.`),
       },
       {
@@ -88,13 +88,13 @@
         ),
       },
       !e.inHouse && {
-        label: 'Bring it into the house',
+        label: 'Save to server',
         icon: 'fetch',
         run: () =>
           void later.fetchTitle(e.key).then(
             () => {
               invalidate(`title/${page.title.key}`);
-              notices.say(`${e.name || `Episode ${e.number}`} is coming in.`, { kind: 'good' });
+              notices.say(`Saving ${e.name || `Episode ${e.number}`} to server.`, { kind: 'good' });
             },
             (err: unknown) => notices.fail(err),
           ),
@@ -104,7 +104,7 @@
   function markSeason() {
     if (!now) return;
     const change = now.episodes.filter((e) => marks.seen(e) === all).map((e) => e.key);
-    void setSeenAll(change, !all, `${seasonName(now)} is marked as ${all ? 'not watched' : 'watched'}.`);
+    void setSeenAll(change, !all, `Marked ${seasonName(now)} as ${all ? 'unwatched' : 'watched'}.`);
   }
 </script>
 
@@ -126,7 +126,7 @@
       </p>
       {#if now.episodes.length}
         <Button kind="quiet" size="s" icon="check" onclick={markSeason}>
-          {all ? 'Mark none as watched' : 'Mark all as watched'}
+          {all ? 'Mark all as unwatched' : 'Mark all as watched'}
         </Button>
       {/if}
     </div>
@@ -137,7 +137,7 @@
             <button type="button" class="fold t-label" onclick={() => (folds[now.number] = 0)}>
               <Icon name="check" size={1.125} />
               <span class="num">Episodes 1 to {now.episodes[fold - 1]!.number}, watched</span>
-              <span class="show ink-2">Show them</span>
+              <span class="show ink-2">Show watched episodes</span>
             </button>
           </li>
         {/if}
@@ -156,9 +156,9 @@
         </div>
       {/each}
     </div>
-    <span class="vh" role="status">Getting the episodes</span>
+    <span class="vh" role="status">Loading episodes</span>
   {:else}
-    <p class="t-body ink-2 none">The provider lists this show without any episodes.</p>
+    <p class="t-body ink-2 none">Your provider lists no episodes for this show.</p>
   {/if}
 </section>
 {#if subbed}

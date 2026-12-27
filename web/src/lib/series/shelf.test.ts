@@ -71,5 +71,5 @@ it('reads and writes the form', () => {
   expect(keepOf('last:10')).toEqual({ keep: 'last', keepN: 10 });
   expect(keepOf('')).toEqual({});
   expect(keepValue('watched')).toBe('watched:0');
-  expect(keepChoices('last:12').at(-1)).toEqual({ value: 'last:12', label: 'The last 12' });
+  expect(keepChoices('last:12').at(-1)).toEqual({ value: 'last:12', label: 'Latest 12' });
 });

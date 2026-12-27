@@ -48,7 +48,7 @@
         {#if next}<span class="mark">{part ? 'Continue' : 'Next'}</span>{/if}
         {#each line as x (x)}<span>{x}</span>{/each}
         {#if e.line}<span>{e.line}</span>{/if}
-        {#if e.inHouse}<span class="here"><Icon name="inHouse" size={1} />In the house</span>{/if}
+        {#if e.inHouse}<span class="here"><Icon name="inHouse" size={1} />Saved on server</span>{/if}
       </span>
       {#if e.plot}<span class="plot t-body ink-2 cut-2">{e.plot}</span>{/if}
     </span>
@@ -56,7 +56,7 @@
   <span class="tools">
     <IconButton
       icon="check"
-      label={seen ? 'Watched. Press to take it back.' : 'Mark as watched'}
+      label={seen ? 'Watched. Press to mark as unwatched.' : 'Mark as watched'}
       pressed={seen}
       class="tick"
       onclick={() => setSeen(e.key, !seen)}

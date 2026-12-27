@@ -71,18 +71,18 @@
   <div class="day">
     <IconButton
       icon="left"
-      label="A day back"
+      label="Previous day"
       hint="Shift+ArrowLeft"
       size="s"
       disabled={first}
       onclick={() => onday(-1)}
     />
-    <Button kind="quiet" size="s" onclick={pick} aria-label="Day: {label}. Choose another">
+    <Button kind="quiet" size="s" onclick={pick} aria-label="Day: {label}. Choose another day">
       <span class="date num">{label}</span>
     </Button>
     <IconButton
       icon="right"
-      label="A day ahead"
+      label="Next day"
       hint="Shift+ArrowRight"
       size="s"
       disabled={last}

@@ -154,23 +154,23 @@
   <Trouble full={view === 'full'} {bare} {ways} />
   {#if player.tapForSound}
     <div class="sound">
-      {#if view === 'full'}<Button kind="primary" icon="mute" onclick={() => undefined}>Turn the sound on</Button>
+      {#if view === 'full'}<Button kind="primary" icon="mute" onclick={() => undefined}>Unmute</Button>
       {:else if look.frame !== 'desktop' || !player.slot?.hasAttribute('data-mini')}<Button
           kind="over"
           size="s"
           icon="mute"
           onclick={() => undefined}
         >
-          Sound
+          Unmute
         </Button>{/if}
     </div>
   {/if}
 </div>
 
 {#if player.failure?.free?.length}
-  <Sheet bind:open={free} title="Plays right now" size="l">
+  <Sheet bind:open={free} title="Available without interrupting anyone" size="l">
     <div class="shelf">
-      <FreeNow title="In the house" cards={player.failure.free} onplay={() => (free = false)} />
+      <FreeNow title="Saved on server" cards={player.failure.free} onplay={() => (free = false)} />
     </div>
   </Sheet>
 {/if}

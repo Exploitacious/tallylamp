@@ -63,7 +63,7 @@
   const first = $derived.by((): Do => {
     if (here)
       return {
-        label: 'Back to the picture',
+        label: 'Return to player',
         icon: 'expand',
         run: () => router.go(watchHref(card.play?.key ?? card.key)),
       };
@@ -163,7 +163,7 @@
         </span>{/each}
       {#if card.rating}<span class="rate"><Icon name="starOn" size={0.8125} />{card.rating.toFixed(1)}</span>{/if}
       {#if card.badges?.includes('4K')}<span>4K</span>{/if}
-      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />In the house</span>{/if}
+      {#if card.inHouse}<span class="rate"><Icon name="inHouse" size={1} />Saved on server</span>{/if}
     </p>
     {#if on?.stop && on.stop > on.start}
       <div class="rail t-small num" data-hue={card.hue}>

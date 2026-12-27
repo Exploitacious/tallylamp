@@ -3,15 +3,15 @@ import type { ErrorBody } from '../api/types';
 import PinSheet from './PinSheet.svelte';
 
 /**
- * What to do about an answer that says a grown-up's PIN is missing. Loaded by `call` when one comes. Asking is only for what somebody
+ * What to do about an answer that says an adult's PIN is missing. Loaded by `call` when one comes. Asking is only for what somebody
  * has just pressed: a page that reads something locked shows that it is, and has a button.
  */
 let open: Promise<boolean> | undefined;
 
 /** The words over the pad, or nothing when nobody is to be asked. */
 export function question(code: string, method: string): string | undefined {
-  if (code === 'settings_locked') return "This needs a grown-up's PIN.";
-  if (code === 'locked' && method !== 'GET') return "This channel is locked. A grown-up's PIN opens it.";
+  if (code === 'settings_locked') return 'Enter an adult PIN to continue.';
+  if (code === 'locked' && method !== 'GET') return 'This channel is locked. Enter an adult PIN to watch it.';
   return undefined;
 }
 

@@ -111,7 +111,7 @@
       data-item
       onclick={() => press(p)}
       {@attach contextMenu(
-        () => [...menuOf(on, p, now), { label: 'All about it', icon: 'info', run: () => onabout(p) }],
+        () => [...menuOf(on, p, now), { label: 'Program details', icon: 'info', run: () => onabout(p) }],
         () => p.t,
       )}
     >
@@ -136,7 +136,7 @@
       <span class={['tools', { kept: records }]}>
         <IconButton
           icon="record"
-          label={records ? "Don't record" : 'Record'}
+          label={records ? (phase === 'on' ? 'Stop and delete recording' : 'Cancel recording') : 'Record'}
           pressed={records}
           size="s"
           disabled={records && session.kid}
@@ -144,7 +144,7 @@
         />
         {#if phase === 'ahead' && !look.touch}<IconButton
             icon={told ? 'bellOn' : 'bell'}
-            label={told ? "Don't remind me" : 'Remind me'}
+            label={told ? 'Cancel reminder' : 'Remind me'}
             pressed={told}
             size="s"
             onclick={() => programs().remind(on, p, !told)}

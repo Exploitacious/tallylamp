@@ -6,8 +6,8 @@
   import { measured, qualityWords } from './words';
 
   /*
-   * Two different things people call quality: how much of the picture is sent to this screen, and which of the provider's rows it comes
-   * from. Numbers here were measured while playing; what the provider only claims is in its own name for the row.
+   * Two different things people call quality: how much of the video is sent to this device, and which of the provider's feeds or versions
+   * it comes from. Numbers here were measured while playing; what the provider only claims is in its own name for it.
    */
   let open = $derived(stage.panel === 'quality');
   const s = $derived(player.session);
@@ -18,23 +18,23 @@
   const converts = $derived(person.features?.transcode !== false);
   const ways = $derived(
     [
-      { id: 'auto', label: 'Best for this screen', note: 'Smaller only when you are away from home' },
-      { id: 'original', label: 'As it comes', note: s ? qualityWords(s.quality) || 'Nothing is changed' : '' },
-      { id: '720', label: '720p', note: 'For a slow connection, about 3 Mbps' },
-      { id: '480', label: '480p', note: 'For a very slow one, about 1 Mbps' },
-      { id: 'audio', label: 'Sound only', note: 'The screen can go dark' },
+      { id: 'auto', label: 'Automatic', note: "Lower quality only when you're away from home" },
+      { id: 'original', label: 'Original', note: s ? qualityWords(s.quality) || 'Unchanged' : '' },
+      { id: '720', label: '720p', note: 'Uses about 3 Mbps' },
+      { id: '480', label: '480p', note: 'Uses about 1 Mbps' },
+      { id: 'audio', label: 'Audio only', note: 'Listen without video' },
     ].filter((w) => converts || w.id === 'auto' || w.id === 'original'),
   );
   const facts = (v: CopyLine) =>
     [
       v.line || (v.source === playing && s ? measured(s.quality) || v.spec : v.spec),
       v.way && v.source !== playing ? v.here : '',
-      v.inHouse ? 'in the house' : '',
+      v.inHouse ? 'saved on server' : '',
       v.source === playing ? 'playing now' : v.best && !live ? 'picked for you' : '',
     ]
       .filter(Boolean)
       .join('. ')
-      .replace(/\. (in the house|playing now|picked for you)/g, ', $1');
+      .replace(/\. (saved on server|playing now|picked for you)/g, ', $1');
   const close = () => (stage.panel = '');
 </script>
 
@@ -51,15 +51,19 @@
   </button>
 {/snippet}
 
-<Sheet bind:open={() => open, (v) => !v && stage.panel === 'quality' && close()} title="Quality and copy" over>
+<Sheet
+  bind:open={() => open, (v) => !v && stage.panel === 'quality' && close()}
+  title={live || event ? 'Quality and feeds' : 'Quality and versions'}
+  over
+>
   <div class="stack">
     {#if s?.line}
       <p class="t-body num">
-        <strong>{s.line}</strong>{s.here ? `. ${s.here}.` : '. Nothing is changed for this screen.'}
+        <strong>{s.line}</strong>{s.here ? `. ${s.here}.` : '. Nothing is converted for this device.'}
       </p>
     {/if}
     <section>
-      <h3 class="t-label">Sent to this screen</h3>
+      <h3 class="t-label">Streaming quality</h3>
       <div role="radiogroup" aria-label="Quality" data-nav="list">
         {#each ways as w (w.id)}
           {@render pick(w.label, w.note, '', player.quality === w.id, () => {
@@ -72,23 +76,27 @@
     </section>
     {#if list.length > 1}
       <section>
-        <h3 class="t-label">{event ? 'Feeds of this game' : live ? 'Ways this channel comes in' : 'Copies'}</h3>
-        <div role="radiogroup" aria-label={event ? 'Feeds' : 'Copies'} data-nav="list">
+        <h3 class="t-label">{event ? 'Game feeds' : live ? 'Channel feeds' : 'Versions'}</h3>
+        <div role="radiogroup" aria-label={event || live ? 'Feeds' : 'Versions'} data-nav="list">
           {#each list as v (v.source)}
             {@render pick(
-              v.label || 'Without a name',
+              v.label || (live || event ? 'Unnamed feed' : 'Unnamed version'),
               facts(v),
               v.rawName === v.label ? '' : v.rawName,
               v.source === playing,
               () => {
                 close();
-                if (v.source !== playing) player.useSource(v.source, `Switching to ${v.label || 'another copy'}`);
+                if (v.source !== playing)
+                  player.useSource(
+                    v.source,
+                    `Switching to ${v.label || (live || event ? 'another feed' : 'another version')}`,
+                  );
               },
             )}
           {/each}
         </div>
         {#if live && !event}<p class="t-small ink-2">
-            Numbers are what was measured while it played. The provider's own name is under each.
+            Quality is measured while a feed plays. Each one shows the provider's own name.
           </p>{/if}
       </section>
     {/if}

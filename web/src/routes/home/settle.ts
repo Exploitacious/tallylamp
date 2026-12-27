@@ -11,7 +11,7 @@ import { cardId } from '../../lib/format/onair';
 export function leadOf(home: Home, gone: (key: string) => boolean): Lead | undefined {
   if (home.lead && !gone(home.lead.card.key)) return home.lead;
   const going = home.rows.find((r) => r.id === 'continue')?.cards.find((c) => !gone(c.key));
-  if (going) return { card: going, reason: 'Continue', action: 'Resume' };
+  if (going) return { card: going, reason: 'Continue watching', action: 'Resume' };
   const channel = home.rows.flatMap((r) => r.cards).find((c) => c.kind === 'channel' && !gone(c.key));
   return channel && { card: channel, reason: 'On now', action: `Watch ${channel.title}` };
 }

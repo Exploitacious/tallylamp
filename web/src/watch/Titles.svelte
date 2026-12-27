@@ -22,8 +22,9 @@
   const h24 = $derived(session.prefs.clock24);
   const second = $derived.by(() => {
     if (!card) return '';
-    if (card.kind === 'channel') return on?.title ?? 'No listings';
-    if (card.kind === 'event') return card.sub ?? '';
+    if (card.kind === 'channel') return on?.title ?? 'No program information';
+    // A game is a slot of the provider's: what the guide says of it is mostly nothing, and that is said.
+    if (card.kind === 'event') return [card.sub, on ? '' : 'No program information'].filter(Boolean).join(', ');
     if (card.kind === 'episode') return [episodeCode(card.key), card.sub].filter(Boolean).join(', ');
     const spec = player.session?.here ? '' : player.session?.line?.split(', ').slice(0, 2).join(', ');
     return card.kind === 'film' && card.year ? [card.year, spec].filter(Boolean).join(', ') : (card.sub ?? '');
@@ -58,7 +59,7 @@
     this={href ? 'a' : 'div'}
     class={['titles', { roomy }]}
     {href}
-    aria-label={href ? `${card.title}, more about it` : undefined}
+    aria-label={href ? `${card.title}, view details` : undefined}
   >
     <span class={['art', { tall: !channel && card.kind !== 'recording' }]}>
       {#if channel || card.kind === 'recording'}<Plate

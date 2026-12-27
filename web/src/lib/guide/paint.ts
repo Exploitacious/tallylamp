@@ -547,8 +547,8 @@ export class Painter {
     const title = p
       ? p.t
       : c.bare
-        ? `${channel.name}, ${channel.lock === 'shut' ? 'locked' : 'no listings'}`
-        : 'No listings';
+        ? `${channel.name}, ${channel.lock === 'shut' ? 'locked' : 'no program information'}`
+        : 'No program information';
     if (b.title.data !== title) b.title.data = title;
     const f = p?.f ?? 0;
     const words = f & 2 ? 'Live' : f & 16 ? 'Premiere' : f & 1 ? 'New' : '';

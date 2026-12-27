@@ -70,7 +70,7 @@
       </div>
       {#if rest !== undefined}
         <p class="t-small ink-2 num foot">
-          <Lamp state="asking" size={0.625} />In {rest} s: {fallback?.replace(/^\w/, (c) => c.toLowerCase())}
+          <Lamp state="asking" size={0.625} />In {rest} seconds: {fallback?.replace(/^\w/, (c) => c.toLowerCase())}
         </p>
         <span class="drain" style:transform="scaleX({rest / whole})"></span>
       {/if}

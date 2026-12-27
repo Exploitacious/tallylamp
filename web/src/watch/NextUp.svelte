@@ -37,7 +37,7 @@
 </script>
 
 {#if upNext.shown && next}
-  <section bind:this={box} class={['next', { raised }]} aria-label={program ? 'What came next' : 'Next episode'}>
+  <section bind:this={box} class={['next', { raised }]} aria-label={program ? 'Up next' : 'Next episode'}>
     <button type="button" class="still" tabindex="-1" aria-hidden="true" onclick={() => upNext.now()}>
       <Wide card={{ ...next, progress: undefined }} width={176} eager />
     </button>

@@ -234,14 +234,14 @@
     if (!canRecord() || !bottom) return;
     deck.poke();
     const at = bottom.querySelector('[aria-label^="Record"]') ?? bottom;
-    menu.open(recordMenu(running(recordings.data)), { at, title: 'Record or keep' });
+    menu.open(recordMenu(running(recordings.data)), { at, title: 'Recording options' });
   }
   function star() {
     const c = player.card;
     if (!c || c.kind !== 'channel') return false;
     const on = !marks.fav(c);
     marks.setFavorite(c.key, on, c.title);
-    if (on) stage.say({ kind: 'say', say: `${c.title} is a favorite` });
+    if (on) stage.say({ kind: 'say', say: `Added ${c.title} to Favorites` });
   }
   function skipOrList() {
     if (skipTo) return void player.seek(skipTo.to);
@@ -339,14 +339,14 @@
       type="button"
       class="pane"
       data-autofocus
-      aria-label="{player.card?.title ?? 'The picture'}. Press OK for the controls"
+      aria-label="{player.card?.title ?? 'Video'}. Press OK for the controls"
       onclick={wake}
     ></button>{/if}
 
   <header class={['top', { gone: !shown }]} inert={!shown} {...holds('top')}>
     <IconButton
       icon={stacked ? 'down' : 'back'}
-      label={stacked ? 'Make it small' : 'Back'}
+      label={stacked ? 'Minimize player' : 'Back'}
       hint="Escape"
       kind="bare"
       onclick={() => router.back()}
@@ -373,7 +373,7 @@
         />{/if}
       {#if !stacked}<IconButton
           icon="info"
-          label="What the picture really is"
+          label="Playback statistics"
           hint="i"
           kind="bare"
           pressed={stage.nerd}
@@ -385,7 +385,7 @@
           kind="bare"
           onclick={() => void player.toggleFull()}
         />{/if}
-      {#if session.screen?.private || player.session?.private}<span class="t-label private">Private</span>{/if}
+      {#if session.screen?.private || player.session?.private}<span class="t-label private">Private viewing</span>{/if}
       {#if tv || player.isFull}<span class="t-head num clock">
           {clockTime(clock.minute, session.prefs.clock24)}
         </span>{/if}
@@ -475,7 +475,7 @@
   {/if}
 
   {#if stage.panel === 'strip' && !stacked}
-    <button type="button" class="aside" tabindex="-1" aria-label="Close the channels" onclick={() => (stage.panel = '')}
+    <button type="button" class="aside" tabindex="-1" aria-label="Close channel list" onclick={() => (stage.panel = '')}
     ></button>
     {#await strip() then m}<m.default />{/await}
   {/if}

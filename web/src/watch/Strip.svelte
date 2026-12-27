@@ -92,7 +92,7 @@
 >
   <header>
     {#if chips.length}
-      <div class="chips"><Chips label="Which channels" {chips} value={list.scope} onchange={scope} /></div>
+      <div class="chips"><Chips label="Channel list" {chips} value={list.scope} onchange={scope} /></div>
     {/if}
     <div class="find">
       <Field
@@ -100,7 +100,7 @@
         label="Filter channels"
         quiet
         icon="filter"
-        placeholder="Filter these channels"
+        placeholder="Filter channels"
         clear
         oninput={filter}
         onfocusout={() => typed !== list.q && filter()}
@@ -119,14 +119,14 @@
           }
         }}
       />
-      {#if !inline}<IconButton icon="close" label="Close the channels" onclick={() => (stage.panel = '')} />{/if}
+      {#if !inline}<IconButton icon="close" label="Close channel list" onclick={() => (stage.panel = '')} />{/if}
     </div>
   </header>
 
   <div class="scroll">
     {#if list.problem && list.total < 0}
       <div class="none">
-        <EmptyState small title="The channels didn't come" say={list.problem.message} icon="warn">
+        <EmptyState small title="Couldn't load channels" say={list.problem.message} icon="warn">
           <Button size="s" onclick={() => list.refresh()}>Try again</Button>
         </EmptyState>
       </div>
@@ -140,9 +140,9 @@
       <div class="none">
         <EmptyState
           small
-          title={typed ? `No channel here has "${typed}" in its name` : 'Nothing in this list'}
+          title={typed ? 'No matching channels' : 'This list is empty'}
           say={typed
-            ? 'Search looks through everything.'
+            ? 'Use Search to look through every channel.'
             : list.scope === 'fav'
               ? `${starHint()}.`
               : 'Choose another list above.'}
@@ -166,7 +166,7 @@
       </VirtualRows>
     {/if}
   </div>
-  {#if session.kid && !inline}<p class="t-small foot">Only the channels that are yours are here.</p>{/if}
+  {#if session.kid && !inline}<p class="t-small foot">Only your channels are shown.</p>{/if}
 </section>
 
 <style>

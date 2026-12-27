@@ -12,7 +12,7 @@
   import { Button, IconButton, menu, RowCard, type MenuItems } from '../../lib/ui';
   import Posters from './Posters.svelte';
 
-  /** My list: programs saved for later above the movies and shows, and one press that empties a kind of it. */
+  /** The watchlist: programs saved for later above the movies and shows, and one press that empties a kind of it. */
   let { cards, programs }: { cards: Card[]; programs: SavedProgram[] } = $props();
 
   const now = $derived(clock.minute);
@@ -37,9 +37,9 @@
       case 'recorded':
         return 'Recorded';
       case 'archive':
-        return p.until ? `There until ${dayName(p.until, now)}` : 'Still in the house';
+        return p.until ? `Available until ${dayName(p.until, now)}` : 'Saved on server';
       default:
-        return ['Not to be had anymore', p.goes].filter(Boolean).join('. ');
+        return ['No longer available', p.goes].filter(Boolean).join('. ');
     }
   };
 
@@ -60,19 +60,19 @@
 
   const items = (p: SavedProgram): MenuItems => [
     ...(p.card.kind === 'recording' ? cardMenu(p.card) : []),
-    { label: 'Take off the watchlist', icon: 'close', run: () => void take(p) },
+    { label: 'Remove from watchlist', icon: 'close', run: () => void take(p) },
   ];
 
   const again = () => {
     invalidate('library', 'home', 'watchlist');
     void data.library().refresh();
   };
-  /** At once, with a way back: the house keeps what was taken for a day. */
+  /** At once, with a way back: the server keeps what was taken for a day. */
   async function empty(kind: ListKind, what: string): Promise<void> {
     try {
       const { count } = await later.emptyList(kind);
       again();
-      notices.say(`${what} off your watchlist.`, {
+      notices.say(`Removed ${what} from your watchlist.`, {
         action: {
           label: 'Undo',
           run: () =>
@@ -82,7 +82,7 @@
             ),
         },
       });
-      if (!count) notices.say('There was nothing to take off.');
+      if (!count) notices.say('There was nothing to remove.');
     } catch (err) {
       notices.fail(err);
     }
@@ -93,13 +93,13 @@
         shown.length > 0 && {
           label: many(shown.length, 'program'),
           icon: 'clock',
-          run: () => void empty('programs', 'Programs are'),
+          run: () => void empty('programs', 'the programs'),
         },
-        films > 0 && { label: many(films, 'movie'), icon: 'movies', run: () => void empty('films', 'Movies are') },
-        shows > 0 && { label: many(shows, 'show'), icon: 'shows', run: () => void empty('shows', 'Shows are') },
-        { label: 'Everything', icon: 'trash', run: () => void empty('all', 'Everything is') },
+        films > 0 && { label: many(films, 'movie'), icon: 'movies', run: () => void empty('films', 'the movies') },
+        shows > 0 && { label: many(shows, 'show'), icon: 'shows', run: () => void empty('shows', 'the shows') },
+        { label: 'All items', icon: 'trash', run: () => void empty('all', 'all items') },
       ],
-      { at: e.currentTarget as Element, title: 'Take off the watchlist' },
+      { at: e.currentTarget as Element, title: 'Remove from watchlist' },
     );
 </script>
 
@@ -111,12 +111,12 @@
   others={shown.length}
   empty={{
     title: 'Your watchlist is empty',
-    say: 'Press the plus on a movie, a show or a program to keep it here for an evening.',
+    say: 'Select Add to watchlist on a movie, show or program to save it here.',
     icon: 'plus',
   }}
 >
   {#snippet tools()}
-    {#if shown.length || listed.length}<Button size="s" onclick={emptying}>Empty</Button>{/if}
+    {#if shown.length || listed.length}<Button size="s" onclick={emptying}>Clear watchlist</Button>{/if}
   {/snippet}
   {#snippet above()}
     {#if shown.length}
@@ -128,7 +128,7 @@
               {#snippet trailing()}
                 <IconButton
                   icon="close"
-                  label="Take {p.card.title} off the watchlist"
+                  label="Remove {p.card.title} from watchlist"
                   size="s"
                   tabindex={-1}
                   onclick={() => void take(p)}
