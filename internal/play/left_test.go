@@ -61,7 +61,7 @@ func TestAnAppThatIsGoneGivesWayOnItsOwnBox(t *testing.T) {
 			time.Sleep(2 * time.Second)
 			h.beat(old, s, api.Beat{Pos: 22, State: "playing"})
 		}()
-		expect(t, h.sheet(now, cnn), "Sam is watching ESPN on Probe on the box", "", "join|Watch it too", "ask|Ask to switch", "switch|Switch now|Stops Probe on the box; their place is kept")
+		expect(t, h.sheet(now, cnn), "Sam is watching ESPN on Probe on the box", "", "join|Join stream", "ask|Ask to switch", "switch|Switch now|Stops Probe on the box; their place is kept")
 	})
 	inHome(t, func(h *home) { // linked and heard a moment ago
 		watches(h, true)
