@@ -64,6 +64,20 @@ export class App {
     return this.page.getByRole('navigation').getByRole('link', { name: place, exact: true }).first();
   }
 
+  /**
+   * A page by its address. A menu or sheet that closed takes its entry in the history with it a moment later, and a page
+   * asked for in that moment is cancelled by it (net::ERR_ABORTED): so that is waited for first.
+   */
+  async visit(path: string) {
+    await expect
+      .poll(
+        () => this.page.evaluate(() => (history.state as { layer?: number } | null)?.layer ?? 0),
+        'a menu or sheet is still open',
+      )
+      .toBe(0);
+    await this.page.goto(`${this.url}/${path}`);
+  }
+
   /** Adds somebody to the household. Once there is a child, the grown-up here gets a PIN, as the app would ask. */
   async addPerson(name: string, kind: 'adult' | 'kid' = 'adult', sees?: 'kids' | 'family') {
     if (kind === 'kid') {

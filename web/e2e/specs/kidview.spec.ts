@@ -25,7 +25,7 @@ const reachable = async (app: App, path: string) =>
 
 /** The grown-up opens the kid in Settings and chooses. The form's third choice is what they may see. */
 async function choose(app: App, kid: string, nth: 0 | 1) {
-  await app.page.goto(`${app.url}/settings/people`);
+  await app.visit('settings/people');
   await app.page
     .locator('[data-setting="people"]')
     .getByRole('button', { name: new RegExp(`^${kid}`) })

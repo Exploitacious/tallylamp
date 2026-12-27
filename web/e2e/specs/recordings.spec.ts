@@ -39,9 +39,7 @@ async function running(app: App, title: string): Promise<Rec> {
   return rec;
 }
 
-const open = async (app: App) => {
-  await app.page.goto(`${app.url}/library/recordings`);
-};
+const open = (app: App) => app.visit('library/recordings');
 const menuItem = (app: App, name: string) => app.page.getByRole('menuitem', { name, exact: true });
 const undo = (app: App) => app.page.getByRole('button', { name: words.common.undo, exact: true });
 /** A part of the page, by the heading or name it has. */

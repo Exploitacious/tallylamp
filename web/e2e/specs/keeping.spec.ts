@@ -42,7 +42,6 @@ const menuItem = (app: App, name: string | RegExp) =>
   app.page.getByRole('menuitem', { name }).or(app.page.getByRole('menuitemradio', { name })).first();
 const undo = (app: App) => app.page.getByRole('button', { name: words.common.undo, exact: true });
 const passed = (app: App) => app.page.waitForTimeout(SENT_AFTER + 1_500);
-const open = (app: App, path: string) => app.page.goto(`${app.url}/${path}`);
 
 test("a show's watched episodes are deleted, the others stay, and the rule is ended with Undo", async ({ app }) => {
   const old = await recorded(app, 'Porch Hour', true);
@@ -50,7 +49,7 @@ test("a show's watched episodes are deleted, the others stay, and the rule is en
   expect(old).not.toBe(fresh);
   await app.api('PUT', `seen/r:${old}`);
   const [rule] = await series(app);
-  await open(app, 'library/recordings');
+  await app.visit('library/recordings');
   await app.page
     .getByRole('link', { name: /Porch Hour/ })
     .first()
@@ -103,14 +102,14 @@ test("a show's watched episodes are deleted, the others stay, and the rule is en
   await more(words.recordings.stopShow);
   await expect.poll(() => series(app), { timeout: 15_000 }).toEqual([]);
   expect(await ids(app)).toEqual([fresh]);
-  await open(app, 'library/recordings');
+  await app.visit('library/recordings');
   await expect(app.page.getByRole('main')).toContainText('Porch Hour');
 });
 
 test('a recording is given days, by its own choice and by the house, and keeps them', async ({ app }) => {
   const id = await recorded(app, 'Porch Hour');
   const one = async () => (await list(app)).find((r) => r.id === id)!;
-  await open(app, 'library/recordings');
+  await app.visit('library/recordings');
   const choose = async (label: string) => {
     await app.page.getByRole('button', { name: words.recordings.moreFor('Porch Hour') }).click();
     await menuItem(app, words.recordings.goesByItself).click();
@@ -137,7 +136,7 @@ test('a recording is given days, by its own choice and by the house, and keeps t
   await expect.poll(async () => (await one()).goAfter ?? 0).toBe(0);
 
   // The house's own choice, which this recording now follows.
-  await open(app, 'settings/storage?at=record-days');
+  await app.visit('settings/storage?at=record-days');
   const house = async () => (await app.api<{ recordDays: number }>('GET', 'house')).recordDays;
   const days = app.page.locator('[data-setting="record-days"]').getByRole('button');
   await days.click();
@@ -153,7 +152,7 @@ test('a recording is given days, by its own choice and by the house, and keeps t
 });
 
 test('the steppers for room and for padding save each press, and go back when the server fails', async ({ app }) => {
-  await open(app, 'settings/storage');
+  await app.visit('settings/storage');
   type House = Record<'reelGb' | 'reelHours' | 'filmGb' | 'padStart' | 'padStop', number>;
   const house = () => app.api<House>('GET', 'house');
   const was = await house();
