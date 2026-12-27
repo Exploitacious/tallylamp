@@ -300,6 +300,7 @@ Browsing, in detail:
 - `/api/search` takes "4k", "hdr" and "5.1" out of the question and leaves only films and shows that have it.
 - A `Conflict` with options `copy-1`, `copy-2` and so on says that no copy meant for this person gave a picture, or that those that did are in another language than their labels say (then without `again`), and offers others, each with its own `target`. A `source` from before the lists were read again is still understood.
 - `CopyLine.labelled` is set when the name of a copy promises another language than the one that is spoken in it; `lang` is what is spoken.
+- `CopyLine.theater` is set for a copy that a camera in a movie theater made. A screen marks it by this field, never by the words of `label`.
 - `House.source.files` says where the details of files come from: `provider`, `refused`, `silent` or `unasked` (the provider's own login is set, and this is what the last answers to it were), `one` (one copy of a movie), `key` (the same, the engine's key is missing) or `engine`.
 - `/api/titles/{key}` answers at once. With `pending` the engine has been asked, and the `title` event says when to ask again, also when it told nothing.
 - `/api/search?kind=channels`, `films` or `shows` with `offset` and `limit` (60 when left out, 200 at most) answers one group of that id with every hit, in the order the search has them; `total` counts them all. `q` and `all` as before.
@@ -419,7 +420,8 @@ Series, in detail. A series is a wish for a show on a channel; the matching is `
 - **`keep`.** Everybody who has begun an episode of a series follows it, and "watched" means by all of them. What somebody is watching, stopped in the middle of in the last two
   weeks, or marked with `PUT /api/recordings/{id}/keep` stays. `Recording.goes` says what will go and when. When it can't be told who has seen what,
   nothing is deleted.
-- **`Recording.plan`** says in advance what happens when the line is in use at that hour, or when two recordings want it. A channel's archive makes `clash` go away.
+- **`Recording.plan`** says in advance what happens when the line is in use at that hour, or when two recordings want it. A channel's archive makes `clash` go away: `later` is then set,
+  and `plan` says of an overlap that costs nothing. A screen goes by the field, not by how `plan` begins.
 - `POST /api/recordings` with `series` makes a series out of a program: every night, about that hour, new episodes.
 - A recording begins where its program does: `Session.start` is there, the minutes before it are in front of it, and `Session.chapters` names the parts. `prev` and `next`
   are the other episodes; after the newest one comes the newest this person has not seen.
