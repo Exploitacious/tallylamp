@@ -14,7 +14,10 @@ enum class Do {
     REMIND, RECORD, RECORD_ALL, TIMES, SAVE, IN_GUIDE, ABOUT,
 
     // Of a channel.
-    STAR, NAME, NUMBER, LOGO, SHIFT, LOCK, MOVE, PROGRAMS, LISTS, VERSIONS, LISTINGS, REMIND_AT, RECORD_AT, START, HIDE,
+    STAR, PROGRAMS, LISTS, MOVE, VERSIONS, REMIND_AT, RECORD_AT, CHANGE, LOCK, START, HIDE,
+
+    // What a household changes about one, behind CHANGE.
+    NAME, NUMBER, LOGO, SHIFT, LISTINGS,
 
     // Of whatever plays: beside what is on, and in another app of the box.
     BESIDE, ELSEWHERE,
@@ -129,23 +132,31 @@ object Menus {
         }
     }
 
-    /** What can be done with a channel, whatever is on. */
+    /** The star of a channel, which is what a held OK is for more often than for anything else. [name]: of the channel, where the line stands among others that are about a program. */
+    fun star(on: Boolean, name: String = "") = if (on) Entry(Do.STAR, "Take off favorites", name, on = true) else Entry(Do.STAR, "Add to favorites", name)
+
+    /** What can be done with a channel, whatever is on. What a household changes about one is done once in years, and stands behind one line ([changes]). */
     fun channel(c: ChannelNow, may: May): List<Entry> = listOfNotNull(
-        if (c.favorite) Entry(Do.STAR, "Take off favorites", on = true) else Entry(Do.STAR, "Add to favorites"),
-        Entry(Do.NAME, "Rename").takeIf { may.grown },
-        Entry(Do.NUMBER, "Number", if (c.number > 0) "${c.number}" else "None").takeIf { may.grown },
-        Entry(Do.LOGO, "Logo").takeIf { may.grown },
-        Entry(Do.SHIFT, "Time offset", "When its programs are listed too early or too late").takeIf { may.grown },
-        (if (c.locked) Entry(Do.LOCK, "Take the lock off", on = true) else Entry(Do.LOCK, "Lock", "It asks for a PIN before it plays")).takeIf { may.grown },
-        Entry(Do.MOVE, "Move").takeIf { c.moves },
+        star(c.favorite),
         Entry(Do.PROGRAMS, "All its programs", if (c.keeps) "Also what was on before" else ""),
         Entry(Do.LISTS, "Put it in a list"),
+        Entry(Do.MOVE, "Move").takeIf { c.moves },
         Entry(Do.VERSIONS, "Other versions"),
-        Entry(Do.LISTINGS, "Where its programs come from").takeIf { may.grown },
         Entry(Do.REMIND_AT, "Remind me at a time"),
         Entry(Do.RECORD_AT, "Record at a time", "Once, or again and again").takeIf { may.record },
+        Entry(Do.CHANGE, "Change this channel", "Name, number, logo, listings").takeIf { may.grown },
+        (if (c.locked) Entry(Do.LOCK, "Take the lock off", on = true) else Entry(Do.LOCK, "Lock", "It asks for a PIN before it plays")).takeIf { may.grown },
         (if (c.starts) Entry(Do.START, "Start with the last channel again", on = true) else Entry(Do.START, "Start with this channel")).takeIf { may.grown },
         if (c.hidden) Entry(Do.HIDE, "Show it again", on = true) else Entry(Do.HIDE, "Hide this channel", "Search still finds it"),
+    )
+
+    /** What grown-ups change about a channel, for the whole house. */
+    fun changes(c: ChannelNow): List<Entry> = listOf(
+        Entry(Do.NAME, "Rename"),
+        Entry(Do.NUMBER, "Number", if (c.number > 0) "${c.number}" else "None"),
+        Entry(Do.LOGO, "Logo"),
+        Entry(Do.SHIFT, "Time offset", "For programs listed at the wrong time"),
+        Entry(Do.LISTINGS, "Where its programs come from"),
     )
 
     private fun list(on: Boolean, name: String = "") = if (on) Entry(Do.LIST, "Take off my list", name, on = true) else Entry(Do.LIST, "Add to my list", name)

@@ -7,8 +7,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.core.house.Failed
+import tallylamp.core.house.HouseEvent
 import tallylamp.core.house.PlayAnswer
+import tallylamp.core.wire.ConflictOption
 import tallylamp.core.wire.Session
+import tallylamp.core.wire.Stopped
 
 /** Watching privately: the house writes nothing of it, and neither does the box. What it wrote before stays as it was, and is what holds afterwards. */
 class PrivateTest {
@@ -124,5 +128,65 @@ class PrivateTest {
         pass(5.minutes)
         assertEquals("nobody insists on a place that is not kept", said, house.ended.size)
         assertNull(memory.now?.left)
+    }
+
+    private fun Evening.dropped(s: Session) = tell(HouseEvent.Ended(Stopped(session = s.id, title = "The provider stopped sending", saved = false, resume = state.card, options = emptyList(), lost = true)))
+
+    @Test
+    fun `a private channel that fails is not written down, whenever the switch is turned off`() {
+        for (before in listOf(true, false)) evening {
+            watching(1, long = 1.minutes)
+            privately(true)
+            tuner.play(channel(2))
+            settle()
+            val s = gives(live(channel(2)).quietly())
+            pass(10.seconds)
+            if (before) privately(false)
+            dropped(s)
+            pass(6.seconds)
+            assertEquals(Phase.FAILED, state.phase)
+            if (!before) privately(false)
+            pass(6.seconds)
+            assertFalse("the switch went off ${if (before) "before" else "after"} it: $written", "Channel 2" in written)
+            tuner.appHidden()
+            settle()
+            assertFalse("and left with it: $written", "Channel 2" in written)
+            assertEquals("c:us:1", memory.now!!.last?.key)
+        }
+    }
+
+    @Test
+    fun `a question about something private is not written down either`() = evening {
+        watching(1, long = 1.minutes)
+        privately(true)
+        tuner.stop()
+        settle()
+        tuner.play(film())
+        settle()
+        house.last.answer.complete(PlayAnswer.Asked(sheet(ConflictOption(id = "take", label = "Take it"), ConflictOption(id = "later", label = "Later"))))
+        settle()
+        privately(false)
+        pass(10.seconds)
+        assertFalse(written, "antern" in written)
+        tuner.choose("take")
+        settle()
+        assertTrue("and what comes of it is as private as it was asked for", house.last.request.private)
+        assertFalse(written, "antern" in written)
+    }
+
+    @Test
+    fun `nor is what waits for a PIN`() = evening {
+        watching(1, long = 1.minutes)
+        privately(true)
+        tuner.play(channel(3))
+        settle()
+        house.last.answer.complete(PlayAnswer.Not(Failed.Refused(403, Failed.LOCKED, "This is locked. A grown-up's PIN opens it.", key = "c:us:3")))
+        settle()
+        privately(false)
+        pass(6.seconds)
+        assertFalse(written, "Channel 3" in written)
+        tuner.dismiss()
+        pass(6.seconds)
+        assertFalse(written, "Channel 3" in written)
     }
 }

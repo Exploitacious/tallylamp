@@ -133,4 +133,16 @@ class HandlingTest {
         assertEquals(32 * mb, b.most)
         assertEquals(48 * mb, Buffering(96L * mb).apply { ready = Ready.MUCH }.most)
     }
+
+    @Test
+    fun `however many pictures there are, together they leave half of the memory to the app`() {
+        for (heap in listOf(192L, 256L, 512L)) for (live in listOf(true, false)) for (much in Ready.entries) for (n in 0..3) {
+            val main = Buffering(heap * mb, panes = { n }).apply { this.live = live; ready = much }.most
+            val small = Buffering(heap * mb, pane = true, panes = { n }).apply { this.live = false; ready = much }.most
+            assertTrue("$heap MB, $much, $n small ones: ${(main + n * small) / mb}", main + n * small <= heap / 2 * mb)
+            assertTrue("and each has something", main >= 20 * mb && small >= 10 * mb)
+        }
+        assertEquals("a small one is no larger for who wants a lot ready", 20 * mb, Buffering(192L * mb, pane = true).apply { ready = Ready.MUCH }.most)
+        assertEquals("alone the large one has all of it", 96 * mb, Buffering(192L * mb).apply { live = false; ready = Ready.MUCH }.most)
+    }
 }

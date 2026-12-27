@@ -64,7 +64,7 @@ object All {
         val captions = add("words.captions", "Always show captions", false, Switch)
         val wordsDelay = add("words.delay", "Subtitle delay", 0, Number((-10_000..10_000 step 250).toList()) { signed(it, "ms") }, "Subtitles later or earlier.", apart = Apart.PLAYING)
         val memory = add("picture.memory", "Buffer", Memory.NORMAL, One(Memory.entries), "How much is kept ready. A large one carries over a short break and takes a moment longer to begin.")
-        val software = add("picture.software", "Software decoder", false, Switch, "The picture is made without the video chip of this box. For the one channel the chip stumbles over.", Apart.CHANNEL)
+        val software = add("picture.software", "Software decoder", false, Switch, "For a channel the video chip of this box stumbles over.", Apart.CHANNEL)
         val elsewhere = add("play.elsewhere", "Play in another app", Elsewhere.NEVER, One(Elsewhere.entries), "An external player, such as VLC. Your place, the next episode and the questions of the house stay behind here.", apart = Apart.GROUP)
         val elsewhereApp = add("play.elsewhere-app", "That app", "", Kind.Text)
         val besideSound = add("beside.sound", "Sound of several pictures", SoundGoes.WITH_RING, One(SoundGoes.entries), "Of all the pictures on the screen one is heard.")

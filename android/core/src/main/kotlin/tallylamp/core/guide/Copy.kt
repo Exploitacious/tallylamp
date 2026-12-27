@@ -1,5 +1,7 @@
 package tallylamp.core.guide
 
+import tallylamp.core.wire.LockShut
+
 /** From when a copy of a list is asked for, so that it fills whole pages of the guide. */
 fun copyFrom(now: Long): Long = now.floorDiv(PAGE_SECONDS) * PAGE_SECONDS
 
@@ -21,6 +23,12 @@ fun snapshotOf(page: GuidePage, scope: String, from: Long, to: Long, now: Long, 
     pages.sortWith(compareBy({ kotlin.math.abs(it.block - here) }, { kotlin.math.abs(it.rows - near / PAGE_ROWS) }))
     return GuideSnapshot(scope, now, page.channels.size, page.version, page.first, page.last, pages, tag = tag)
 }
+
+/** As it is written on the box, where a PIN has opened something: the rows of locked channels say "Locked" in it, as they do for whoever starts the app tomorrow before the house has answered. */
+fun GuideSnapshot.veiled(): GuideSnapshot = copy(pages = pages.map { p ->
+    if (p.channels.none { it.lock.isNotEmpty() }) p
+    else p.copy(channels = p.channels.map { if (it.lock.isEmpty()) it else it.copy(lock = LockShut) }, programs = p.channels.indices.map { i -> if (p.channels[i].lock.isEmpty()) p.programs.getOrNull(i).orEmpty() else emptyList() })
+})
 
 /** A list that is here as a whole, and whose rows somebody can put in another order: favorites, and own lists. */
 class WholeList(page: GuidePage, private val from: Long, private val to: Long) : Listings {

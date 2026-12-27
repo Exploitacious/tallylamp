@@ -4,6 +4,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -144,5 +145,17 @@ class LockedTest {
         assertNull(state.shut)
         assertEquals("what comes back is what was on", Card("c:us:1", "channel", "Channel 1", number = 1), memory.now!!.left!!.card)
         pass(500.milliseconds)
+    }
+
+    @Test
+    fun `what was on a channel that a PIN has opened is not written down`() = evening {
+        val open = channel(2).copy(lock = "open", on = tallylamp.core.wire.OnAir("Secret Evening", start = 1, stop = 9_999_999_999))
+        tuner.play(open)
+        settle()
+        gives(live(open))
+        pass(1.minutes)
+        assertEquals("here it is known", "Secret Evening", state.card?.on?.title)
+        assertEquals("c:us:2", memory.now!!.last?.key)
+        assertFalse(memory.now.toString(), "Secret" in memory.now.toString())
     }
 }

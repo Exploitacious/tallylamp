@@ -47,6 +47,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * What others ask of us: a voice, a headset or the box's own bar through the media session, and another app that takes the sound. It is
@@ -106,7 +107,7 @@ class TvPlayer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val knobs = Knobs()
     private val heard = Heard()
-    private val buffering = Buffering(Runtime.getRuntime().maxMemory(), pane)
+    private val buffering = Buffering(Runtime.getRuntime().maxMemory(), pane, panes::get)
     private val beginning = Beginning(SystemClock::elapsedRealtime)
     private val warm = Warm(this.http)
     private val repairs = Repairs(SystemClock::elapsedRealtime)
@@ -159,7 +160,10 @@ class TvPlayer(
         if (!it.isInPictureInPictureMode && !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) release()
     }
 
+    private var counts = pane
+
     init {
+        if (pane) panes.incrementAndGet()
         if (pane) frame.surface.setZOrderMediaOverlay(true) // over the main picture, under the words and menus
         apply(null, settings)
         activity.lifecycle.addObserver(life)
@@ -190,6 +194,8 @@ class TvPlayer(
     /** Nothing comes of it any more. The main player does this by itself when the activity goes. */
     fun close() {
         release()
+        if (counts) panes.decrementAndGet()
+        counts = false
         activity.lifecycle.removeObserver(life)
         activity.removeOnPictureInPictureModeChangedListener(corners)
         scope.cancel()
@@ -956,6 +962,8 @@ class TvPlayer(
     }
 
     private companion object {
+        /** Small pictures there are now, which the main one leaves room for in memory. It is read on the threads that load. */
+        val panes = AtomicInteger()
         const val BACK_MS = 30_000L
 
         /** So far before and after what was asked for a jump may end, in microseconds, where a whole picture is. */

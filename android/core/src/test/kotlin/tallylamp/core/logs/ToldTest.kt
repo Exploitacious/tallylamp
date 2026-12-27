@@ -31,4 +31,12 @@ class ToldTest {
         for (h in listOf("192.168.1.10", "10.0.2.2", "172.20.0.4", "100.80.1.2", "tallylamp", "tallylamp.local", "tv.lan", "box.home.arpa", "localhost", "127.0.0.1", "[fd12::1]", "fe80::1")) assertTrue(h, Told.atHome(h))
         for (h in listOf("tv.example.com", "8.8.8.8", "172.32.0.1", "192.169.1.1", "100.128.0.1", "2001:db8::1", "local.example")) assertFalse(h, Told.atHome(h))
     }
+
+    @Test
+    fun `the name of a thread says what it is for, and not whom it asks`() {
+        for ((name, want) in listOf(
+            "main" to "main", "DefaultDispatcher-worker-3" to "DefaultDispatcher-worker-3", "ExoPlayer:Playback" to "ExoPlayer:Playback", "OkHttp TaskRunner" to "OkHttp TaskRunner",
+            "OkHttp http://192.0.2.7:9292/..." to "OkHttp", "OkHttp https://lamp.example.org/..." to "OkHttp", "lamp.example.org" to "a thread", "Okio Watchdog" to "Okio Watchdog", "" to "a thread",
+        )) assertEquals(want, Told.thread(name))
+    }
 }

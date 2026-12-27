@@ -409,4 +409,57 @@ class HouseClientTest {
         assertEquals("and what it was given goes with the next question", "tallylamp=abc", seen.last().headers["cookie"])
         assertNotNull(house.unkept)
     }
+
+    @Test
+    fun `nothing is asked to play before the house has heard what goes before it`() = test {
+        reply = { Reply(200, golden("play-live")) }
+        var heard: Failed? = Failed.Unreachable(Failed.GONE, "Can't reach Tallylamp.")
+        house.first = { heard }
+        assertEquals(Failed.GONE, (house.play(request, 5.seconds) as PlayAnswer.Not).why.code)
+        assertTrue("it was not asked", seen.isEmpty())
+        heard = null
+        assertTrue(house.play(request, 5.seconds) is PlayAnswer.Playing)
+    }
+
+    @Test
+    fun `an app that has to wait for a PIN hears it from any answer`() = test {
+        val codes = CopyOnWriteArrayList<String>()
+        house.refused = { codes += it }
+        reply = { Reply(403, """{"error":{"code":"app_locked","message":"This screen asks for a grown-up's PIN before it opens."}}""") }
+        house.beat("t", Beat(1, 0.0, "playing", 0.0, 0.0, 0, key = "c:a"))
+        assertEquals(listOf(Failed.APP_LOCKED), codes.toList())
+    }
+
+    @Test
+    fun `an answer without an end is no answer of the house, and does not fill the box`() = test {
+        val some = ByteArray(1 shl 20) { ' '.code.toByte() }
+        val sent = java.util.concurrent.atomic.AtomicInteger()
+        for (status in listOf(200, 404)) {
+            sent.set(0)
+            val endless = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+                createContext("/") { x ->
+                    x.sendResponseHeaders(status, 0)
+                    try {
+                        while (true) x.responseBody.write(some).also { sent.incrementAndGet() }
+                    } catch (_: java.io.IOException) {
+                        // the client has had enough
+                    }
+                }
+                start()
+            }
+            try {
+                val stranger = HouseClient("http://127.0.0.1:${endless.address.port}/".toHttpUrl(), CookiesInMemory())
+                assertEquals("not_json", (stranger.home() as Failed.Garbled).code)
+                assertTrue("${sent.get()} MB were taken", sent.get() < 1000)
+            } finally {
+                endless.stop(0)
+            }
+        }
+    }
+
+    @Test
+    fun `an address in an answer that is none is none`() {
+        for (no in listOf("http://", "http://[", "rtsp://192.0.2.9/1")) assertEquals(no, null, house.media(no))
+        assertEquals("${address}m/x/index.m3u8", house.media("/m/x/index.m3u8").toString())
+    }
 }
