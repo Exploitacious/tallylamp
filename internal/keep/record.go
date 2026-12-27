@@ -609,6 +609,8 @@ func (k *Keeper) archive(ctx context.Context, r Rec, now time.Time) {
 		switch h := k.hunts[r.ID]; {
 		case more || err == nil:
 			delete(k.hunts, r.ID)
+		case errors.Is(context.Cause(jctx), errReplaced):
+			// It was stopped here, for a file that may yet be refused: that is no answer of the archive's.
 		default:
 			// A line in use, hours in which nothing may be fetched and a provider that is down
 			// say nothing about what the archive has.

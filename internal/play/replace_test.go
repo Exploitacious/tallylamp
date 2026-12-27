@@ -256,7 +256,7 @@ func TestAQuestionThatAFileClosesStopsNothing(t *testing.T) {
 		s := h.play(sam, "c:us:cnn")
 		h.paused(sam, s, float64(time.Now().Unix()), askPaused+time.Minute)
 		if q := h.open("desk"); q == nil {
-			t.Fatal("nobody was asked whether they are still there")
+			h.t.Fatal("nobody was asked whether they are still there")
 		}
 		// A promise whose end takes a while: whoever asked has the time to look at what has become of their question.
 		h.p.mu.Lock()

@@ -2,8 +2,10 @@ package keep
 
 import (
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/play"
 )
 
@@ -87,5 +89,38 @@ func TestTheListIsStillWhileItIsReplaced(t *testing.T) {
 		if r := d.store.recs[id]; r.Title != "From The File" || r.Channel != "c:arc" || r.State != Scheduled {
 			t.Errorf("stored under %d: %+v", id, r)
 		}
+	})
+}
+
+// A file that is refused stops what is being fetched from the archive for a moment. That says nothing about what the
+// archive has: however often it happens, the program is fetched.
+func TestARefusedFileIsNoAnswerOfTheArchive(t *testing.T) {
+	inDen(t, func(d *den) {
+		start := time.Now().Add(-90 * time.Minute)
+		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:arc", Title: "Jeopardy", Start: start.Unix(), Stop: start.Add(time.Hour).Unix()})
+		if err != nil {
+			d.t.Fatal(err)
+		}
+		for n := range huntMost + 2 {
+			for range 20 * 60 {
+				if d.k.busy(r.ID) {
+					break
+				}
+				time.Sleep(time.Second)
+				synctest.Wait()
+			}
+			if !d.k.busy(r.ID) {
+				d.t.Fatalf("after %d refused files it is not fetched any more", n)
+			}
+			done, err := d.k.Replacing(d.t.Context())
+			if err != nil {
+				d.t.Fatal(err)
+			}
+			if err := done(d.t.Context(), false); err != nil {
+				d.t.Fatal(err)
+			}
+		}
+		time.Sleep(time.Hour)
+		d.expect(r.ID, Done, "")
 	})
 }

@@ -8,7 +8,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Who is watching is up to date at once, in the web app and in the TV app: the server now says when a screen joins what is already on, leaves it or goes on to something else.
 - "Replace everything" counts at once. The recordings and series of the file are there without a restart, recording padding and the other settings are the file's, and nothing of the household before is written over them. What plays ends, a press that is still being answered (somebody is being asked to switch) starts nothing afterwards, and a
   file is refused, with a sentence, while something is being recorded. A browser that goes away while the file is being brought in changes nothing about that. What was recorded of a recording that
-  the file does not have is put aside in `media/keep/aside`, not deleted, and a folder that can't be moved stops neither the file nor the next start of the server.
+  the file does not have is put aside in `media/keep/aside`, not deleted, and a folder that can't be moved stops neither the file nor the next start of the server. A file that is refused no longer counts against what is being fetched from
+  the archive, which gave up after six of them.
 - A part of the app that a blink of the network drops is asked for once more. The search could stay blank, a button (the lamp, a menu) could do nothing until the page was reloaded, and the sign-in page could stay white. What does not come the second time either is said, with a way to load it again.
 - A screen's log or the subtitles the house keeps for a film are given up after 15 seconds when they do not arrive. The log's sheet could say "Reading it..." for as long as the page was open.
 - The web player no longer breaks on a channel that has no listings (a team's channel, a game): the controls stopped answering.
