@@ -86,9 +86,8 @@
       />
       {#if file}
         <p class="t-body">
-          {file.name} holds {file.people.join(', ')}. Restoring it replaces every profile here and everything they
-          saved, and the household's settings, channel changes, guides and recordings. This can't be undone, so download
-          a backup first.
+          {file.name} holds {file.people.join(', ')}. Restoring it replaces every profile, channel change, guide,
+          recording and household setting here. This can't be undone, so download a backup first.
         </p>
         <div class="do">
           <Button kind="primary" {busy} onclick={() => void bring()}>Replace with this backup</Button>
