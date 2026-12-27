@@ -432,8 +432,13 @@ class ListsOnTvTest {
         val g = desk.groups.first { it.id.startsWith("group:") }
         Hands.onMain { desk.deeds.hideGroup(g) }
         until("away") { desk.groups.none { it.id == g.id } && runBlocking { e.ok(e.phone.hiddenThings()) }.groups.any { it.key == g.id } }
-        Hands.onMain { desk.deeds.showGroup(g.id, g.name) }
+        // And restored where all groups are listed, under what is hidden for the profile.
+        Hands.onMain { desk.sheet("groups") { GroupsSheet(desk) } }
+        Hands.sees("Hidden for your profile")
+        Hands.walk(KEYCODE_DPAD_DOWN, g.name, most = 80)
+        press(KEYCODE_DPAD_CENTER)
         until("back") { desk.groups.any { it.id == g.id } }
+        press(KEYCODE_BACK)
         // Every channel of the house, and names in two lines.
         Hands.onMain {
             tv.settings.change { it.with(All.Guide.twoLineNames, true).with(All.Guide.rows, 5) }

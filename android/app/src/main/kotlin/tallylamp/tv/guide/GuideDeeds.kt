@@ -148,7 +148,4 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         tv.notices.undo("${s.name} is hidden on this TV.", back = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - s.id) }, gone = {})
     }
 
-    fun showGroup(id: String, name: String) {
-        if (id.startsWith(PROVIDER_GROUP)) show(id, name) else tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id)
-    }
 }

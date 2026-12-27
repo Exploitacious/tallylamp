@@ -1,5 +1,8 @@
 package tallylamp.tv.guide
 
+import tallylamp.tv.kit.Notices
+import tallylamp.tv.settings.Unavailable
+import tallylamp.tv.kit.rememberRead
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -199,11 +202,11 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
     if (grown && !personal) {
         add(Doing("shift", Menus.SHIFT_TIMES, Icon.CLOCK, Menus.SHIFT_WHY) { at.sheet("shift") { ShiftGroupSheet(at, g) } })
         val locked = g.lock.isNotEmpty()
-        if (!own) add(Doing("lock", if (locked) "Remove group lock" else "Lock this group", Icon.LOCK, if (locked) "" else "A PIN is needed for its channels") { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
+        if (!own) add(Doing("lock", if (locked) "Remove group lock for everyone" else "Lock this group", Icon.LOCK, if (locked) "" else Menus.LOCK_HOLDS) { at.closing { Changes(at).lockGroup(g.id, g.name, !locked) } })
     }
     if (own) add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name) } })
     else if (g.kind == "house" && grown) add(Doing("remove", "Delete this group", Icon.TRASH, "For the whole household") { at.closing { Changes(at).removeGroup(g) } })
-    if (!own && g.id != "hidden") add(Doing("hide-group", "Hide this group", Icon.CLOSE, if (g.id.startsWith(PROVIDER_GROUP)) "" else "On this TV") { at.closing { at.deeds.hideGroup(g) } })
+    if (!own && g.id != "hidden") add(Doing("hide-group", "Hide this group", Icon.CLOSE, if (g.id.startsWith(PROVIDER_GROUP)) "For your profile on all devices" else "On this TV") { at.closing { at.deeds.hideGroup(g) } })
     if (here && desk != null) add(Doing("move", "Move this group", Icon.GRIP) { at.closing { desk.carry(g.id) } })
     add(Doing("by", "Group order", Icon.CHANNELS) { at.sheet("by") { GroupsBySheet(at, g.takeIf { here }) } })
     add(Doing("new-list", "New group", Icon.PLUS) { at.sheet("new-group") { NewGroupSheet(at, emptyList()) } })
@@ -334,24 +337,47 @@ fun SortSheet(at: Where, g: Scope) {
     }
 }
 
-/** Every group there is, also those that are out of sight, with a switch each. */
+/**
+ * Every group there is, also those that are out of sight, with a switch each. The switches are about this TV, and each turns the same thing off and on again. What is hidden for the profile is the server's and holds on every device, so
+ * it stands apart, under its own name, and is restored there.
+ */
 @Composable
 fun GroupsSheet(at: Where) {
     val settings by at.tv.settings.state.collectAsState()
-    val hidden by produceState(emptyList<Pair<String, String>>(), at.room.every) {
-        value = at.room.hub.client.hiddenThings().let { it as? Good }?.value?.groups?.map { it.key to it.name }.orEmpty()
-    }
+    val (hidden, again) = rememberRead(Unit) { at.room.hub.client.hiddenThings() }
+    var restored by remember { mutableStateOf(emptySet<String>()) }
+    var waits by remember { mutableStateOf(emptySet<String>()) }
     val off = settings[All.Channels.groupsOff]
     val every = at.room.every
-    SideSheet("Visible groups") {
-        ListRow("Show all", { at.tv.settings.choose(All.Channels.groupsOff, emptyList()); hidden.forEach { (id, name) -> at.deeds.showGroup(id, name) } }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
+    fun turn(id: String, on: Boolean) = at.tv.settings.choose(All.Channels.groupsOff, if (on) at.tv.settings.now[All.Channels.groupsOff] - id else at.tv.settings.now[All.Channels.groupsOff] + id)
+    /** [shown]: for the profile, on every device. It is this one that a refusal puts back, and no other. */
+    fun restore(id: String, name: String, shown: Boolean) {
+        if (id in waits) return
+        waits = waits + id
+        restored = if (shown) restored + id else restored - id
+        at.room.scope.launch {
+            val no = at.room.hub.client.hidden(id, !shown) as? Failed
+            waits = waits - id
+            if (no != null) {
+                restored = if (shown) restored - id else restored + id
+                at.tv.notices.say(no.say, Notices.Kind.WARN)
+            } else {
+                at.tv.notices.say(if (shown) "$name is shown again." else "$name is hidden.", Notices.Kind.GOOD)
+                at.room.hub.did("hidden")
+            }
+        }
+    }
+    SideSheet("Visible groups on this TV", "Choose which groups appear in the guide and channel list on this TV.") {
+        ListRow("Show all", { at.tv.settings.choose(All.Channels.groupsOff, emptyList()) }, Modifier.focusName("all", begins = true), icon = Icon.CHECK)
         ListRow("Show favorites only", { at.tv.settings.choose(All.Channels.groupsOff, every.map { it.id } - "fav") }, Modifier.focusName("none"), icon = Icon.CLOSE)
         if (at.room.grownUp && at.room.scopes.any { it.adult }) SwitchRow("Show adult groups", settings[All.Channels.adult], { at.tv.settings.choose(All.Channels.adult, it) }, Modifier.focusName("adult"))
-        for (g in every) {
-            val on = g.id !in off
-            SwitchRow(g.name, on, { if (it) at.deeds.showGroup(g.id, g.name) else at.tv.settings.choose(All.Channels.groupsOff, off + g.id) }, Modifier.focusName("group/${g.id}"))
+        for (g in every) SwitchRow(g.name, g.id !in off, { turn(g.id, it) }, Modifier.focusName("group/${g.id}"))
+        val groups = (hidden as? Good)?.value?.groups?.map { it.key to it.name }?.filter { it.first.startsWith(PROVIDER_GROUP) }.orEmpty()
+        if (hidden is Failed || groups.isNotEmpty()) {
+            MenuPart("Hidden for your profile")
+            Words("Showing a group here restores it on all your devices.", Modifier.padding(horizontal = look.space.s12, vertical = look.space.s4), look.type.small, look.tones.ink2, lines = 3)
         }
-        if (hidden.isNotEmpty()) MenuPart("Hidden provider groups")
-        for ((id, name) in hidden) SwitchRow(name, false, { at.deeds.showGroup(id, name) }, Modifier.focusName("group/$id"))
+        if (hidden is Failed) Unavailable(hidden.say, again = again)
+        for ((id, name) in groups) SwitchRow(name, id in restored, { restore(id, name, it) }, Modifier.focusName("hidden/$id"), if (id in waits) "Saving…" else "")
     }
 }
