@@ -90,7 +90,7 @@ export class App {
 
   /** The best answer, once it is about what was typed. */
   best(name: string): Locator {
-    return this.searchPanel.getByRole('region', { name: 'Best answer' }).filter({ hasText: literal(name) });
+    return this.searchPanel.getByRole('region', { name: 'Top result' }).filter({ hasText: literal(name) });
   }
 
   /** Search and press Enter, which does what the best answer's first button says: plays, or opens a show nobody has started. */
@@ -117,7 +117,7 @@ export class App {
 
   /** The bar of the player. */
   get bar(): Locator {
-    return this.page.getByRole('slider', { name: /^place/i });
+    return this.page.getByRole('slider', { name: /timeline$/i });
   }
 
   /** Tune a channel from search and wait for the picture. */
@@ -165,7 +165,7 @@ export class App {
 
   /** The picture in the corner, while the player page is closed. */
   get small(): Locator {
-    return this.page.getByRole('region', { name: 'Small player' });
+    return this.page.getByRole('region', { name: 'Mini player' });
   }
 
   /** Leave the player: the picture goes on in the corner, so close that too. */

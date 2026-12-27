@@ -61,13 +61,13 @@ test('a program is saved for later, played from the list, taken off and brought 
   const programs = page.getByRole('region', { name: 'Programs' });
   await expect(programs).toContainText(c.ahead.t);
   await expect(programs).toContainText(/\. On (at )?/);
-  await expect(programs).toContainText(/There until /);
+  await expect(programs).toContainText(/Available until /);
   await shot(page, 'watchlist', { fullPage: true });
 
   // What has been on plays from the archive.
   await programs
     .getByRole('link')
-    .filter({ hasText: /There until/ })
+    .filter({ hasText: /Available until/ })
     .first()
     .click();
   await waitForPicture(page, 30_000);
@@ -76,7 +76,7 @@ test('a program is saved for later, played from the list, taken off and brought 
   await page.goBack();
 
   // Emptying the programs, and having them back.
-  await page.getByRole('button', { name: 'Empty', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear watchlist', exact: true }).click();
   await page.getByRole('menuitem', { name: '2 programs' }).click();
   await expect(programs).toBeHidden();
   await page.getByRole('button', { name: 'Undo' }).last().click();
@@ -120,14 +120,14 @@ test('the history leaves out what can no longer be played', async ({ app, panel 
   await expect(days).toContainText(literal(title));
   await app.api('DELETE', `recordings/${rec.id}`);
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/prefs') && r.request().method() === 'PUT');
-  await page.getByRole('switch', { name: /Only what can still be played/ }).click();
+  await page.getByRole('switch', { name: /Show playable items only/ }).click();
   await expect(days).not.toContainText('Porch Hour');
   await saved;
   await expect(days).toContainText(literal(title));
   await shot(page, 'history', { fullPage: true });
   // The person's choice: it holds after a reload.
   await page.reload();
-  await expect(page.getByRole('switch', { name: /Only what can still be played/ })).toBeChecked();
+  await expect(page.getByRole('switch', { name: /Show playable items only/ })).toBeChecked();
   await expect(days).not.toContainText('Porch Hour');
 });
 
@@ -166,7 +166,7 @@ test('a time is recorded every day, and a single recording is given days', async
   await app.sheet.getByPlaceholder('Search channels').fill(nightly.name);
   await app.sheet.getByRole('button', { name: nightly.name, exact: true }).click();
   const soon = new Date(Date.now() + 2 * 3600_000).toTimeString().slice(0, 5);
-  await app.sheet.getByLabel('From', { exact: true }).fill(soon);
+  await app.sheet.getByLabel('Start time', { exact: true }).fill(soon);
   await expect(app.sheet.getByText(/every day from .* to .* on Marigold/)).toBeVisible();
   await shot(page, 'by-the-clock-form');
   await app.choose('Schedule recording');
@@ -198,14 +198,14 @@ test('a time is recorded every day, and a single recording is given days', async
     .getByRole('button', { name: /^More for / })
     .last()
     .click();
-  await page.getByRole('menuitem', { name: /Delete by itself/ }).click();
+  await page.getByRole('menuitem', { name: /Auto-delete/ }).click();
   await page
     .getByRole('menuitemcheckbox', { name: 'After 7 days' })
     .or(page.getByRole('menuitem', { name: 'After 7 days' }))
     .or(page.getByRole('menuitemradio', { name: 'After 7 days' }))
     .first()
     .click();
-  await expect(page.getByText(/Deleted on /).first()).toBeVisible();
+  await expect(page.getByText(/Deletes on /).first()).toBeVisible();
   await shot(page, 'recordings', { fullPage: true });
 });
 
@@ -228,7 +228,7 @@ test('a screen leaves its log, the connections are said, and the search lists al
   await expect(page.getByText('Desk: The picture stopped')).toBeHidden();
 
   await page.goto(`${app.url}/settings/connection`);
-  await expect(page.getByText('The provider allows 1 connection on it at once.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('The provider allows 1 connection at once.')).toBeVisible({ timeout: 30_000 });
 
   // A word that more answer than a shelf holds.
   let found: { q: string; id: string; total: number } | undefined;

@@ -59,9 +59,9 @@ test.describe('somebody else has the line', () => {
     return desk;
   }
 
-  test('watch it too', async ({ app, otherScreen, panel }) => {
+  test('join the stream', async ({ app, otherScreen, panel }) => {
     const mila = await wants(app, otherScreen);
-    await app.choose(/watch it too/i);
+    await app.choose(/join stream/i);
     await waitForPicture(app.page);
     expect(await onScreen(app)).toBe(await onScreen(mila));
     expect(await panel.ours()).toHaveLength(1);
@@ -72,7 +72,7 @@ test.describe('somebody else has the line', () => {
     await app.choose(/ask to switch/i);
     await expect(app.sheet).toContainText(/asking mila/i);
     await expect(mila.question).toContainText(/Sam wants to watch .+/);
-    await mila.question.getByRole('button', { name: /let them/i }).click();
+    await mila.question.getByRole('button', { name: /allow switch/i }).click();
     await shows(app, panel, other.rows);
     await waitForPicture(app.page);
   });
@@ -101,7 +101,7 @@ test.describe('somebody else has the line', () => {
     await shows(app, panel, other.rows);
     await expect(mila.says(/Sam switched to .+\. Your place is saved\./)).toBeVisible();
     // Going on is a question again: Sam has the line now.
-    await mila.button('Take it back').click();
+    await mila.button('Switch back').click();
     await expect(mila.sheet).toContainText('Sam is watching');
   });
 
@@ -111,14 +111,14 @@ test.describe('somebody else has the line', () => {
     const mila = await otherScreen('Sofa', 'desktop', 'Mila');
     await mila.watch(news.name);
     await app.enter(title);
-    await expect(app.sheet).toContainText(/needs (about|a few) .*minutes? to come in/i);
+    await expect(app.sheet).toContainText(/needs (about|a few) .*to save to the server/i);
     await expect(app.sheet).toContainText(/pauses .* for mila/i);
-    await app.choose(/bring it in later/i);
-    await expect(app.says(/comes in when nobody is watching/)).toBeVisible();
+    await app.choose(/save to server later/i);
+    await expect(app.says(/will save to the server when nothing is streaming/)).toBeVisible();
     await waitForPicture(mila.page);
     // It comes when Mila is done, by itself, and then plays without the line.
     await mila.close();
-    await expect(app.says(literal(`${title} is in the house`))).toBeVisible({ timeout: 45_000 });
+    await expect(app.says(literal(`${title} is saved on the server`))).toBeVisible({ timeout: 45_000 });
     await panel.fail('*', 'refuse');
     await app.enter(title);
     await waitForPicture(app.page);
@@ -132,7 +132,7 @@ test.describe('somebody else has the line', () => {
     await mila.enter(title);
     await waitForPicture(mila.page, 40_000);
     await app.enter(news.name);
-    await expect(app.sheet).toContainText(literal(`${title} is still coming in for Mila`));
+    await expect(app.sheet).toContainText(literal(`${title} is still saving to the server for Mila`));
     await expect(app.sheet).toContainText("Mila's movie may pause");
     await app.choose(/start now/i);
     await shows(app, panel, news.rows);
@@ -149,10 +149,10 @@ test.describe('another app has the line', () => {
     await panel.hold(`live:${id}`, 'Living room TV');
     await app.enter(other.name);
     await expect(app.sheet).toContainText(/Living room TV is watching .+/);
-    await expect(app.sheet).toContainText('Only one thing can come in at a time.');
+    await expect(app.sheet).toContainText('Your provider allows one stream at a time.');
   }
 
-  test('watch it too', async ({ app, panel }) => {
+  test('join the stream', async ({ app, panel }) => {
     await outside(app, panel);
     await app.choose(/^watch .* too/i);
     await waitForPicture(app.page);
@@ -166,7 +166,7 @@ test.describe('another app has the line', () => {
     await app.choose(/^switch to/i);
     // Nobody in front of that TV can be asked: one tap is not enough, and it can be left on.
     await expect(app.sheet.getByRole('button', { name: 'Stop the living room TV now' })).toBeVisible();
-    await app.choose('Leave it on');
+    await app.choose('Cancel');
     expect((await panel.state()).active.some((c) => c.external)).toBe(true);
     await app.choose(/^switch to/i);
     await app.choose('Stop the living room TV now');
@@ -177,8 +177,8 @@ test.describe('another app has the line', () => {
 
   test('tell me when it is free', async ({ app, panel }) => {
     await outside(app, panel);
-    await app.choose(/tell me when/i);
-    await expect(app.says(/we'll tell you/i)).toBeVisible();
+    await app.choose(/notify me when/i);
+    await expect(app.says(/we'll notify you/i)).toBeVisible();
     await panel.release();
     await expect(app.says(/can start now/i)).toBeVisible({ timeout: 25_000 });
   });
@@ -200,15 +200,15 @@ test.describe('another app has the line', () => {
       await expect(app.says('Living room TV is waiting')).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 25_000 });
     const phone = await otherScreen('Kitchen iPad', 'tablet');
-    await expect(phone.says(literal(`It keeps asking for ${news.name}`))).toBeVisible({ timeout: 15_000 });
+    await expect(phone.says(literal(`It keeps trying to play ${news.name}`))).toBeVisible({ timeout: 15_000 });
     expect(tv.got).toBe(1);
 
-    await phone.button('Give it back').click();
-    await expect(app.says('You gave the line back to the living room TV. Your place is saved.')).toBeVisible();
+    await phone.button('Return connection').click();
+    await expect(app.says('You returned the connection to the living room TV. Your place is saved.')).toBeVisible();
     await expect.poll(() => tv.got, { timeout: 15_000 }).toBe(2);
     await expect(phone.says('Living room TV is waiting')).toHaveCount(0);
     // Nothing of ours is in its way any more: the browser can watch along, without a second connection.
-    await app.button(literal(`Watch ${news.name} too`)).click();
+    await app.button(literal(`Join ${news.name}`)).click();
     await shows(app, panel, news.rows);
     expect((await panel.state()).violations).toBe(0);
     await tv.off();
@@ -243,7 +243,7 @@ test.describe('a recording has the line', () => {
   async function recording(app: App, otherScreen: Another) {
     await app.watch(news.name);
     await app.key('r');
-    await app.page.getByRole('menuitem', { name: /^record (?!every)/i }).click();
+    await app.page.getByRole('menuitem', { name: /^record (?!series)/i }).click();
     await expect(app.says(/^Recording .* until/)).toBeVisible();
     await app.page.waitForTimeout(2_000);
     await app.close();
@@ -255,9 +255,9 @@ test.describe('a recording has the line', () => {
 
   for (const [option, kind] of [
     [/watch from beginning/i, 'reel'],
-    [/watch it live/i, 'live'],
+    [/watch live/i, 'live'],
   ] as const)
-    test(`${kind === 'live' ? 'watch it live' : 'watch from beginning'}`, async ({ app, otherScreen, panel }) => {
+    test(`${kind === 'live' ? 'watch live' : 'watch from beginning'}`, async ({ app, otherScreen, panel }) => {
       const tablet = await recording(app, otherScreen);
       const opens = (await panel.state()).opens;
       await tablet.choose(option);
@@ -278,6 +278,6 @@ test.describe('a recording has the line', () => {
   test('notify me when it ends', async ({ app, otherScreen }) => {
     const tablet = await recording(app, otherScreen);
     await tablet.choose(/notify me when/i);
-    await expect(tablet.says(/we'll tell you when/i)).toBeVisible();
+    await expect(tablet.says(/we'll notify you when/i)).toBeVisible();
   });
 });

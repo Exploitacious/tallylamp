@@ -141,11 +141,11 @@ test('two screens get the sound they need from one connection', async ({ app, ot
 
   await app.key('q');
   await expect(app.sheet).toContainText(
-    /720p, (5\.1\. Stereo, made from 5\.1|stereo\. The sound is converted for this screen)\./,
+    /720p, (5\.1\. Stereo, made from 5\.1|stereo\. Audio converted for this device)\./,
   );
   await second.key('q');
   await expect(second.sheet).toContainText(
-    /720p, (5\.1\. 5\.1, converted|stereo\. The sound is converted) for this screen\./,
+    /720p, (5\.1\. 5\.1, converted for this device|stereo\. Audio converted for this device)\./,
   );
 });
 
@@ -156,5 +156,5 @@ test('an HDR channel on a screen without HDR', async ({ app }) => {
   expect(p.height).toBe(720);
   await app.key('q');
   await expect(app.sheet).toContainText('720p HDR, 5.1');
-  await expect(app.sheet).toContainText('This screen gets 720p without HDR');
+  await expect(app.sheet).toContainText('Converted to 720p without HDR');
 });

@@ -90,11 +90,11 @@ const recording = (app: App) => app.button(/^(Recording|Waiting to record) /);
 test('a recording can be stopped before anything of it is here, and after', async ({ app, panel }) => {
   await app.watch(news.name);
   await app.key('r');
-  await app.page.getByRole('menuitem', { name: /^record (?!every)/i }).click();
+  await app.page.getByRole('menuitem', { name: /^record (?!series)/i }).click();
   await expect(recording(app)).toBeVisible();
   await app.key('r');
   await app.page.getByRole('menuitem', { name: /^stop recording/i }).click();
-  await expect(app.says(/^Kept .* of|^Nothing had come in yet/)).toBeVisible();
+  await expect(app.says(/^Saved .* of|^Nothing was recorded yet/)).toBeVisible();
   await app.page.waitForTimeout(3_000);
 
   // A provider that takes its time: the next channel is asked for and nothing has come yet.
@@ -102,7 +102,7 @@ test('a recording can be stopped before anything of it is here, and after', asyn
   const was = app.page.url();
   await app.key('ArrowUp');
   await expect(app.page).not.toHaveURL(was);
-  const record = app.page.getByRole('menuitem', { name: /^record (?!every)/i });
+  const record = app.page.getByRole('menuitem', { name: /^record (?!series)/i });
   await expect(async () => {
     await app.key('r');
     await expect(record).toBeVisible({ timeout: 500 });
@@ -111,25 +111,25 @@ test('a recording can be stopped before anything of it is here, and after', asyn
   await expect(recording(app)).toBeVisible();
   await app.key('r');
   await app.page.getByRole('menuitem', { name: /^stop recording/i }).click();
-  await expect(app.says(/^Nothing had come in yet|^Kept .* of/)).toBeVisible();
+  await expect(app.says(/^Nothing was recorded yet|^Saved .* of/)).toBeVisible();
   await waitForPicture(app.page, 30_000); // and the channel itself goes on
 });
 
 test('record what is on, stop, keep a part of the reel, and play it back', async ({ app, panel }) => {
   await app.watch(news.name);
   await app.key('r');
-  await app.page.getByRole('menuitem', { name: /^record (?!every)/i }).click();
+  await app.page.getByRole('menuitem', { name: /^record (?!series)/i }).click();
   await expect(app.says(/^Recording .* until/)).toBeVisible();
   await app.page.waitForTimeout(5_000);
   await app.key('r');
   await app.page.getByRole('menuitem', { name: /^stop recording/i }).click();
-  await expect(app.says(/^Kept .* of/)).toBeVisible();
+  await expect(app.says(/^Saved .* of/)).toBeVisible();
 
   await app.key('r');
-  await app.page.getByRole('menuitem', { name: /keep a part/i }).click();
+  await app.page.getByRole('menuitem', { name: /save a clip/i }).click();
   const keep = app.page.getByRole('region', { name: 'Save a clip' });
   await expect(keep).toBeVisible();
-  await keep.getByRole('button', { name: /^keep/i }).last().click();
+  await keep.getByRole('button', { name: /^save clip/i }).last().click();
   await expect(keep).toBeHidden();
 
   await app.close();

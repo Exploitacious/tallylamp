@@ -30,7 +30,7 @@ test('“Not for me” takes a card off its shelf, also after a reload', async (
   await expect(shelf.locator(`a[data-fk="${key}"]`)).toHaveCount(0);
 });
 
-test('a wall says what it left out, and “Show them” brings it', async ({ app }) => {
+test('a wall says what it left out, and “Show all languages” brings it', async ({ app }) => {
   const { page } = app;
   // A film the provider files as English that is spoken in Korean: the title page is where that is found out.
   const found = await app.api<{ top?: { key: string } }>('GET', 'search?q=paper+ferry');
@@ -47,7 +47,7 @@ test('a wall says what it left out, and “Show them” brings it', async ({ app
   const ferry = main.locator(`a[data-fk="${key}"]`);
   await expect(main.getByText('1 left out: not spoken in English')).toBeVisible();
   await expect(ferry).toHaveCount(0);
-  await main.getByRole('button', { name: 'Show them' }).click();
+  await main.getByRole('button', { name: 'Show all languages' }).first().click();
   await expect(ferry).toBeVisible();
   await expect(main.getByText('Nothing is left out here.')).toBeVisible();
   await main.getByRole('button', { name: 'Preferred audio only' }).click();

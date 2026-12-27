@@ -10,14 +10,14 @@ test('a child finds and plays their own things, and nothing else', async ({ app,
   const theo = await otherScreen("Theo's tablet", 'tablet', 'Theo');
 
   await theo.search(news.name);
-  await expect(theo.searchPanel.getByText(/^Nothing called/)).toBeVisible();
+  await expect(theo.searchPanel.getByText(/^No results for/)).toBeVisible();
   await theo.page.keyboard.press('Escape');
   await theo.page.waitForTimeout(500); // the search's step in the browser's history is on its way out
 
   // By its address it is not there either, and nothing opens at the provider.
   const key = `c:us:${news.name.toLowerCase().replace(' ', '-')}`;
   await theo.page.goto(`${theo.url}/watch/${encodeURIComponent(key)}`);
-  await expect(theo.says(/grown-up|isn't|not/i)).toBeVisible();
+  await expect(theo.says(/ask an adult/i)).toBeVisible();
   expect(await panel.ours()).toEqual([]);
   expect(ids.length).toBeGreaterThan(0);
 
@@ -40,7 +40,7 @@ test('a child finds and plays their own things, and nothing else', async ({ app,
   const places = theo.page.getByRole('main').getByRole('navigation');
   await expect(places.locator('a[href$="/settings/you"]')).toBeVisible();
   await expect(places.locator('a[href$="/settings/connection"]')).toHaveCount(0);
-  await theo.page.getByRole('button', { name: /^Theo: people/ }).click();
+  await theo.page.getByRole('button', { name: /^Theo: profiles/ }).click();
   await theo.sheet.getByRole('button', { name: /Sam/ }).click();
   await expect(theo.says(/PIN/)).toBeVisible();
 });
@@ -57,8 +57,8 @@ test("wrong PINs on a child's screen do not lock the grown-up out elsewhere", as
     });
     return `${res.status()} ${await res.text()}`;
   };
-  for (let i = 0; i < 4; i++) expect(await tries(theo, '0000')).toMatch(/^403 .*That PIN isn't right/);
-  expect(await tries(theo, '0000')).toMatch(/^429 .*Too many wrong tries on this screen/);
+  for (let i = 0; i < 4; i++) expect(await tries(theo, '0000')).toMatch(/^403 .*Incorrect PIN/);
+  expect(await tries(theo, '0000')).toMatch(/^429 .*Too many incorrect PIN attempts\. Try again on this device/);
   expect(await tries(theo, '2468')).toMatch(/^429/);
   // The living room, a moment later.
   const sofa = await otherScreen('Sofa', 'desktop', 'Theo');
@@ -76,7 +76,7 @@ test('a child who is refused lands somewhere alive', async ({ app, otherScreen }
   await theo.choose(/ask to switch/i);
   await app.question.getByRole('button', { name: /keep watching/i }).click();
   await expect(theo.sheet).toContainText('Sam is still watching.');
-  await expect(theo.sheet.getByRole('button', { name: /tell me when it's free/i })).toBeVisible();
+  await expect(theo.sheet.getByRole('button', { name: /notify me when available/i })).toBeVisible();
   await theo.page.keyboard.press('Escape');
   await expect(theo.page.getByRole('main').getByRole('heading', { level: 1, name: 'Home' })).toBeAttached();
   await expect(theo.page.locator('a.tile').first()).toBeVisible();
@@ -106,9 +106,9 @@ test("a grown-up's picture ends when a child takes the screen", async ({ app, pa
       ),
     );
   await expect.poll(kept).not.toEqual([]);
-  await app.page.getByRole('button', { name: /^Sam: people/ }).click();
+  await app.page.getByRole('button', { name: /^Sam: profiles/ }).click();
   await app.sheet.getByRole('button', { name: /Theo/ }).click();
-  await expect(app.page.getByRole('button', { name: /^Theo: people/ })).toBeVisible();
+  await expect(app.page.getByRole('button', { name: /^Theo: profiles/ })).toBeVisible();
   await expect(app.small).toHaveCount(0);
   await expect.poll(() => panel.ours(), { timeout: 20_000 }).toEqual([]);
   expect(await kept()).toEqual([]);

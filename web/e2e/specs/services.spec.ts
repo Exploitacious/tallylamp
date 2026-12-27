@@ -15,7 +15,7 @@ test('a film gets subtitles from a file and from OpenSubtitles, and the player s
   // Off until a grown-up enters a key: the sheet says where.
   await app.open(FILM);
   await page.getByRole('main').getByRole('button', { name: 'Subtitles', exact: true }).click();
-  await expect(app.says(/a grown-up adds the house's OpenSubtitles key/)).toBeVisible();
+  await expect(app.says(/an adult adds an OpenSubtitles key/)).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.goto(`${app.url}/settings/online`);
@@ -35,8 +35,8 @@ test('a film gets subtitles from a file and from OpenSubtitles, and the player s
   await expect(app.sheet.getByText('Harbor.night.en', { exact: true })).toBeVisible();
   await app.sheet.getByRole('button', { name: 'Search' }).click();
   await expect(app.sheet.getByText('Stand.In.1080p.WEB')).toBeVisible();
-  await app.sheet.getByRole('button', { name: 'Get' }).first().click();
-  await expect(app.sheet.getByText('In the house')).toBeVisible();
+  await app.sheet.getByRole('button', { name: 'Download' }).first().click();
+  await expect(app.sheet.getByText('Saved on server')).toBeVisible();
   await expect(app.sheet.getByText('19 of 20 downloads left today')).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -70,7 +70,7 @@ test('a film gets subtitles from a file and from OpenSubtitles, and the player s
 test('a person connects Trakt with a code and disconnects again', async ({ app, panel }) => {
   const page = app.page;
   await page.goto(`${app.url}/settings/trakt`);
-  await expect(app.says(/Trakt isn't set up for this house/)).toBeVisible();
+  await expect(app.says(/Trakt isn't set up yet/)).toBeVisible();
 
   await page.goto(`${app.url}/settings/online`);
   await page.getByLabel('Client ID').fill('stand-in-app');

@@ -19,30 +19,30 @@ test('a show that is away is recorded once the guide has it, and plays from wher
     .click();
 
   // Half a minute of a person's time.
-  await page.getByRole('button', { name: 'Record a show' }).first().click();
-  await app.sheet.getByLabel('Show', { exact: true }).fill('the porch light with ada park');
+  await page.getByRole('button', { name: 'Record a series' }).first().click();
+  await app.sheet.getByLabel('Show title', { exact: true }).fill('the porch light with ada park');
   await app.sheet.getByPlaceholder('Search channels').fill(nightly.name);
   await app.sheet.getByRole('button', { name: nightly.name, exact: true }).click();
   await app.sheet.getByRole('button', { name: tonight(), exact: true }).click();
-  await app.sheet.getByLabel('About', { exact: true }).fill(clock());
-  await expect(app.sheet.getByLabel('Whom or what the guide has to name')).toHaveValue('Ada Park');
-  await app.sheet.getByRole('button', { name: /longer endings/ }).click();
+  await app.sheet.getByLabel('Approximate start time', { exact: true }).fill(clock());
+  await expect(app.sheet.getByLabel('Keywords in the listing')).toHaveValue('Ada Park');
+  await app.sheet.getByRole('button', { name: /more options/i }).click();
   const after = app.sheet.getByRole('group', { name: 'End late' });
   while (!(await after.getByText('None', { exact: true }).isVisible())) await after.getByRole('button').first().click();
   await expect(
-    app.sheet.getByText(/^The Porch Light, \w+days or any night with Ada Park, about .* on Marigold/),
+    app.sheet.getByText(/^The Porch Light, \w+days or any night with Ada Park, around .* on Marigold/),
   ).toBeVisible();
   await app.choose('Record series');
 
   await expect(page.getByRole('heading', { level: 1, name: 'The Porch Light' })).toBeVisible();
-  await expect(app.says(/^Nothing on the schedule yet\. The guide reaches /)).toBeVisible();
+  await expect(app.says(/^No upcoming recordings\. The guide goes up to /)).toBeVisible();
 
   // The guide moves on.
   const start = Math.floor(Date.now() / 1000) + 90;
   const [row] = await panel.channelIds(nightly.rows);
   await panel.program(`live:${row}`, { title: 'The Porch Light', start, stop: start + 30, desc: 'Ada Park hosts.' });
   await app.api('POST', 'house/refresh');
-  await expect(app.says(/^Nothing on the schedule yet/)).toBeHidden({ timeout: 30_000 });
+  await expect(app.says(/^No upcoming recordings/)).toBeHidden({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: /The Porch Light/ }).first()).toBeVisible();
 
   // It is recorded, with nobody there to do it.
