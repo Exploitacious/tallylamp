@@ -144,7 +144,8 @@ internal fun BoxScope.Mark(s: TunerState) {
     val say = s.waiting ?: if (s.paused && s.tuning == null) if (behind) "Paused, ${Say.place(s.place.behind)} behind live" else "Paused" else return
     val tones = look.tones
     Row(
-        Modifier.align(Alignment.BottomStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).background(tones.over, RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s12, vertical = look.space.s8),
+        // Solid: it is the one thing that says why nothing moves, also over a bright picture.
+        Modifier.align(Alignment.BottomStart).padding(horizontal = look.space.gutterX, vertical = look.space.gutterY).background(tones.over.copy(alpha = 1f), RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s12, vertical = look.space.s8),
         Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically,
     ) {
         if (s.waiting == null) Drawing(Icon.PAUSE, size = 14.dp, color = tones.overInk)

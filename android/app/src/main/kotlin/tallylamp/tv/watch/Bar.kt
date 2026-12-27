@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -30,6 +31,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.focused
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,14 +65,21 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.ring
 import tallylamp.tv.look.look
 
-/** The room under the banner is the same for every row, so that the banner stays where it is while somebody goes up and down. */
-internal val BAR_ROOM = 122.dp
+/**
+ * The room under the banner is the same for every row, so that the banner stays where it is while somebody goes up and down. It is that of the tallest of them, the line of time with its buttons and the name of one, and it grows with the words.
+ */
+@Composable
+private fun barRoom(): Dp = lineOf(look.type.label) + lineOf(look.type.small) * 2 + 74.dp
+
+/** How high a line in this role is, at the size somebody has chosen for words. */
+@Composable
+private fun lineOf(style: TextStyle): Dp = with(LocalDensity.current) { style.lineHeight.toDp() }
 
 /** What is under the banner: the line of time with Play, the recent channels, or the round buttons. */
 @Composable
 internal fun BarRows(s: TunerState) {
     val desk = LocalTv.current.watch
-    Box(Modifier.fillMaxWidth().height(BAR_ROOM)) {
+    Box(Modifier.fillMaxWidth().height(barRoom())) {
         when (desk.over.row) {
             BarRow.TIME, BarRow.PLAY -> TimeRows(s)
             BarRow.RECENTS -> Recents(s)
@@ -110,6 +120,9 @@ private val ROUND = 40.dp
 private val GAP = 14.dp
 private val PILL = 116.dp
 
+/** How far outside of the row the arrow stands that says it goes on. */
+private val MORE = 18.dp
+
 /** How far behind now it is, and one press to be there. On a channel that is live it only says so. */
 @Composable
 private fun LivePill(s: TunerState, focus: Boolean, can: Boolean) {
@@ -136,13 +149,15 @@ internal fun Round(icon: Icon, says: String, focus: Boolean, can: Boolean = true
     ) { Drawing(icon, size = 19.dp, color = if (on || carried) tones.onFocus else if (can) tones.ink1 else tones.ink3) }
 }
 
-/** The name of the button that has the focus, under it, and inside the screen where the button stands at its edge. */
+/** The name of the button that has the focus, under it, and inside the screen where the button stands at its edge. On a plate of its own: it is most of what says what the button does, also over a bright picture. */
 @Composable
 private fun Under(name: String, center: Dp) = Layout(
-    { Words(name, style = look.type.small, color = look.tones.overInk) }, Modifier.fillMaxWidth().padding(top = 6.dp).height(18.dp).clearAndSetSemantics { },
+    { if (name.isNotEmpty()) Words(name, Modifier.background(look.tones.over.copy(alpha = 1f), RoundedCornerShape(look.space.control)).padding(horizontal = look.space.s8, vertical = look.space.s2), look.type.small, look.tones.overInk, lines = 2) },
+    Modifier.fillMaxWidth().padding(top = 6.dp).height(lineOf(look.type.small) + 4.dp).clearAndSetSemantics { },
 ) { all, room ->
-    val it = all.first().measure(room.copy(minWidth = 0, minHeight = 0))
-    layout(room.maxWidth, room.maxHeight) { it.place((center.roundToPx() - it.width / 2).coerceIn(0, maxOf(0, room.maxWidth - it.width)), 0) }
+    // A name that needs a second line takes it below the room of the bar, over the edge that a television keeps free.
+    val it = all.firstOrNull()?.measure(room.copy(minWidth = 0, minHeight = 0, maxWidth = minOf(room.maxWidth, 560.dp.roundToPx()), maxHeight = Constraints.Infinity))
+    layout(room.maxWidth, room.maxHeight) { it?.place((center.roundToPx() - it.width / 2).coerceIn(0, maxOf(0, room.maxWidth - it.width)), 0) }
 }
 
 private fun iconOf(key: PlayKey, s: TunerState, desk: WatchDesk) = when (key) {
@@ -187,7 +202,9 @@ private fun TimeLineOf(s: TunerState, line: TimeLine?, at: Double, here: Boolean
     val type = look.type
     val live = s.place.live != null
     val times = desk.times
-    if (line == null) return Box(Modifier.height(50.dp)) { Words(if (s.tuning != null) "Loading" else "", style = type.small, color = tones.overInk2) }
+    val above = lineOf(type.label)
+    val below = lineOf(type.small)
+    if (line == null) return Box(Modifier.height(above + 16.dp + below)) { Words(if (s.tuning != null) "Loading" else "", style = type.small, color = tones.overInk2) }
     val hue = line.part(at)?.hue.orEmpty()
     val passed = if (live) tones.bar(hue).mark else tones.ink1
     val edge = if (live && (s.place.live?.ends ?: 0L) == 0L) s.place.edge else null
@@ -201,7 +218,7 @@ private fun TimeLineOf(s: TunerState, line: TimeLine?, at: Double, here: Boolean
                 Words(moment, style = type.label, color = tones.overInk)
                 if (here || s.paused) Words(desk.limit.ifEmpty { name }, style = type.small, color = tones.overInk2)
             }
-        }, Modifier.fillMaxWidth().height(20.dp)) { all, room ->
+        }, Modifier.fillMaxWidth().height(above)) { all, room ->
             val it = all.first().measure(room.copy(minWidth = 0, minHeight = 0))
             layout(room.maxWidth, room.maxHeight) { it.place((room.maxWidth * line.share(at) - it.width / 2f).toInt().coerceIn(0, maxOf(0, room.maxWidth - it.width)), 0) }
         }
@@ -232,7 +249,7 @@ private fun TimeLineOf(s: TunerState, line: TimeLine?, at: Double, here: Boolean
             drawCircle(tones.overInk, (if (here) 8.dp else 5.dp).toPx(), knob)
             if (here) drawCircle(tones.focus, 11.dp.toPx(), knob, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
         }
-        Row(Modifier.fillMaxWidth().height(16.dp), Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().height(below), Arrangement.SpaceBetween) {
             Words(if (live) times.clock(line.from.toLong()) else "0:00", style = type.small, color = tones.overInk2)
             Words(if (live) times.clock(line.to.toLong()) else "${Say.place(line.to - at)} left", style = type.small, color = tones.overInk2)
         }
@@ -323,15 +340,28 @@ private fun Buttons(s: TunerState) {
     val space = look.space
     val hint = remember { tv.hints("buttons") }
     Column(Modifier.padding(top = 6.dp)) {
-        // Whoever wants all of them has more than fit beside each other: the row goes along with the focus.
+        // Whoever wants all of them has more than fit beside each other: the row goes along with the focus, by whole buttons. None stands half over the edge of what a television shows;
+        // an arrow at the side says that there is more.
         val step = with(LocalDensity.current) { (ROUND + GAP).roundToPx() }
+        val wide = with(LocalDensity.current) { ROUND.roundToPx() }
         var shift by remember { mutableIntStateOf(0) }
-        Row(Modifier.fillMaxWidth().layout { it, room ->
-            val made = it.measure(room.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-            shift = (step * (at + 2) - room.maxWidth).coerceIn(0, maxOf(0, made.width - room.maxWidth))
-            layout(room.maxWidth, made.height) { made.place(-shift, 0) }
-        }, Arrangement.spacedBy(GAP)) {
-            buttons.forEachIndexed { i, b -> Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts] || b == MenuButton.PRIVATE && isPrivate(), carried = desk.over.carries == b.id) }
+        var seen by remember { mutableIntStateOf(Int.MAX_VALUE) }
+        Box(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().layout { it, room ->
+                val made = it.measure(room.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                fun whole(by: Int) = if (by <= 0) 0 else (by + step - 1) / step * step
+                seen = room.maxWidth
+                shift = whole(step * (at + 2) - room.maxWidth).coerceIn(0, whole(made.width - room.maxWidth))
+                layout(room.maxWidth, made.height) { made.place(-shift, 0) }
+            }, Arrangement.spacedBy(GAP)) {
+                buttons.forEachIndexed { i, b ->
+                    Box(Modifier.graphicsLayer { alpha = if (i * step >= shift && i * step + wide - shift <= seen) 1f else 0f }) {
+                        Round(iconOf(b, s, desk), sayOf(b, s), i == at, on = b == MenuButton.FACTS && tv.settings.state.collectAsState().value[All.About.facts] || b == MenuButton.PRIVATE && isPrivate(), carried = desk.over.carries == b.id)
+                    }
+                }
+            }
+            if (shift > 0) Drawing(Icon.LEFT, Modifier.align(Alignment.CenterStart).offset(x = -MORE), 14.dp, look.tones.overInk2)
+            if ((buttons.size - 1) * step + wide - shift > seen) Drawing(Icon.RIGHT, Modifier.align(Alignment.CenterEnd).offset(x = MORE), 14.dp, look.tones.overInk2)
         }
         val name = buttons.getOrNull(at)?.let { sayOf(it, s) }.orEmpty()
         Under(if (desk.over.carries != null) "Move with Left or Right. Press OK to finish." else name, (ROUND + GAP) * at + ROUND / 2 - with(LocalDensity.current) { shift.toDp() })
