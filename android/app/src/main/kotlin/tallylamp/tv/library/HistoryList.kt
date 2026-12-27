@@ -49,6 +49,9 @@ class HistoryList(private val client: HouseClient, private val scope: CoroutineS
     private var anew = false
     private var job: Job? = null
 
+    /** The list is being asked for from the beginning, because what it keeps to has changed. */
+    val renewing get() = anew && job?.isActive == true
+
     /** The newest are asked for again; what is known further back stays. */
     fun again() = ask(0)
     fun more() {

@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,15 +33,14 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import tallylamp.tv.kit.each
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Keeping as Stays
 import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.Wall
 import tallylamp.core.keep.paddingChoices
-import tallylamp.core.wire.House
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.House
 import tallylamp.core.wire.SeriesFind
 import tallylamp.core.wire.SeriesRule
 import tallylamp.core.wire.SeriesTry
@@ -59,8 +59,10 @@ import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.each
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.Unavailable
 
 private const val PICK = "pick"
 
@@ -227,9 +229,9 @@ internal fun Length(at: Int, say: (Int) -> String, onDone: (Int) -> Unit) {
     SideSheet("Duration", say(now)) {
         Row(Modifier.fillMaxWidth().padding(vertical = look.space.s24), Arrangement.spacedBy(look.space.s12, Alignment.CenterHorizontally), Alignment.CenterVertically) {
             Wheel("own/hours", "${now / 60}", "${now / 60} hours", true, { to(now + it * 60) }, done)
-            Words("h", style = look.type.head, color = look.tones.ink2)
+            Words("hours", style = look.type.head, color = look.tones.ink2)
             Wheel("own/minutes", "%02d".format(now % 60), "${now % 60} minutes", false, { to((now / 5 + it) * 5) }, done)
-            Words("min", style = look.type.head, color = look.tones.ink2)
+            Words("minutes", style = look.type.head, color = look.tones.ink2)
         }
         Words(TURNS, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 3)
     }

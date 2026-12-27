@@ -41,6 +41,18 @@ class RemindersOnTvTest {
         Hands.onMain { tv.settings.change { Settings() } }
     }
 
+    /** Where words stand on the screen, in any window there is: the card's own lies over another app's. */
+    private fun boundsOf(what: String): android.graphics.Rect? {
+        fun find(n: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+            if (n == null || !n.refresh()) return null
+            if (what in (n.text ?: n.contentDescription ?: "")) return n
+            return (0 until n.childCount).firstNotNullOfOrNull { find(n.getChild(it)) }
+        }
+        val eyes = h.runner.uiAutomation
+        eyes.serviceInfo = eyes.serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        return eyes.windows.firstNotNullOfOrNull { find(it.root) }?.let { n -> android.graphics.Rect().also(n::getBoundsInScreen) }
+    }
+
     /** Somebody adds it on a phone: it begins in [secs] seconds, and is told [before] minutes before that. */
     private fun remind(c: Card, title: String, secs: Long, before: Int = 0): String {
         val start = System.currentTimeMillis() / 1000 + secs
@@ -160,6 +172,27 @@ class RemindersOnTvTest {
     }
 
     @Test
+    fun withThePictureInACornerAndNoLeaveToLieOverItTheBoxSaysIt() {
+        val (a, b) = h.channels
+        Hands.onMain { tv.settings.choose(All.ThisTv.corner, true); tv.watch(a) }
+        h.plays("a channel", a.key)
+        Hands.shell("appops set $pack SYSTEM_ALERT_WINDOW ignore")
+        val said = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        h.runner.uiAutomation.setOnAccessibilityEventListener { e -> if (e.eventType == android.view.accessibility.AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) said += e.text.joinToString(" ") }
+        try {
+            Hands.shell("input keyevent $KEYCODE_HOME")
+            Hands.until("the picture is in the corner") { tv.inCorner }
+            remind(b, "The Harbor Game", 8)
+            runBlocking { tv.reminders.looksAgain() }
+            Hands.until("the box's own line", 40_000) { said.any { "The Harbor Game" in it } }
+            assertTrue("and no card inside the corner", tv.reminders.card == null)
+        } finally {
+            h.runner.uiAutomation.setOnAccessibilityEventListener(null)
+            Hands.shell("appops set $pack SYSTEM_ALERT_WINDOW allow")
+        }
+    }
+
+    @Test
     fun withThePictureInACornerTheCardStandsOverTheOtherApp() {
         val (a, b) = h.channels
         Hands.onMain { tv.settings.choose(All.ThisTv.corner, true); tv.watch(a) }
@@ -171,6 +204,14 @@ class RemindersOnTvTest {
         Hands.until("the card", 40_000) { tv.reminders.card != null }
         Thread.sleep(1600) // for a moment the keys stay with the other app
         h.shot("m-09-over-the-corner")
+        // In full, as over any other app: its words and both of its answers, and not a card as narrow as the corner.
+        val screen = h.app.resources.displayMetrics
+        for (word in listOf("The Harbor Game starts", "Watch", "Dismiss")) {
+            val at = boundsOf(word)
+            assertTrue("\"$word\" is there to be read: $at, in ${Hands.words}", at != null && at.width() > 0 && at.height() > 0)
+        }
+        val title = boundsOf("The Harbor Game starts")!!
+        assertTrue("the card is as wide as ever: $title", title.width() > 368 * screen.density / 3)
         h.ok() // in our own window, under the other app, nobody would see it and no key would reach it
         Hands.until("it comes to the whole screen") { tv.isShown && !tv.inCorner }
         h.plays("on that channel", b.key)

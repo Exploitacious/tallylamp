@@ -202,7 +202,7 @@ private fun PersonSheet(id: String) {
         }, Modifier.focusName("p/name", begins = here), end = p.name)
         ListRow("Color", {
             tv.sheets.show("color") {
-                SideSheet("Color of ${p.name}") {
+                SideSheet("${p.name}'s color") {
                     for ((c, name) in COLORS) ListRow(name, { tv.sheets.close("color"); save(tv, p, p.request().copy(color = c), "${p.name}'s color is now ${name.lowercase()}.") }, Modifier.focusName("color/$c", begins = c == p.color), chosen = c == p.color, before = { ink -> Swatch(look.tones.bar(c).mark, ink) })
                 }
             }

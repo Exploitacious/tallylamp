@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * Words that the app does not say any more (docs/DESIGN.md, "Words"): each has one plain word that it gave way to. Every text in the sources that somebody could read on the screen is looked
- * through: what is between quotes and has a space or a capital letter, not in a comment, a log line or a failed check.
+ * through: what is between quotes and has a space or a capital letter, not in a comment, a log line or a failed check. What the app notes about itself counts: somebody reads it before it is sent.
  */
 class OutWordsTest {
     /** What is out, and what is said instead. */
@@ -38,6 +38,8 @@ class OutWordsTest {
         """\b(timeout|offset|gain|debugger|transition)\b""" to "plain words",
         """\bhold(ing)? (OK|Back|Left|Right|Up|Down|a button)\b""" to "long press",
         """(\d|…) (min|h)\b""" to "minutes and hours, written out",
+        """\bRecent,? and All\b""" to "Favorites, Recent and My channels",
+        """\bsystem's\b""" to "Handled by Android",
     ).mapKeys { (word, _) -> Regex(word, if (word.startsWith("""\b(Evening""") || word.startsWith("^Look") || word.startsWith("""\bAnd""")) emptySet() else setOf(RegexOption.IGNORE_CASE)) }
 
     @Test
@@ -69,7 +71,7 @@ class OutWordsTest {
         }
         fun quiet(): Boolean {
             val from = code.lastIndexOf('\n', i) + 1
-            return Regex("""\bLog\.[a-z]\(|\b(require|check|error|assert)\w*\(|diary\.note\(|@SerialName|Regex\(""").containsMatchIn(code.substring(from, i))
+            return Regex("""\bLog\.[a-z]\(|\b(require|check|error|assert)\w*\(|@SerialName|Regex\(""").containsMatchIn(code.substring(from, i))
         }
         /** Reads a string from its opening quote; what it holds goes to [found] when it is to be seen. */
         fun string(keep: Boolean) {

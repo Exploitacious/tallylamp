@@ -85,6 +85,9 @@ class Space(marginX: Dp = 0.dp, marginY: Dp = 0.dp, /** How much higher a line o
     val ring = 2.5.dp
     val ringGap = 2.dp
 
+    /** What a row or a list that scrolls keeps free around what can have the ring: it lies outside of its thing, and a list cuts what reaches over its ends. */
+    val ringRoom = 5.dp
+
     val controlHeight = 36.dp * grow
 
     /** One line of a menu or a list, at the least. */

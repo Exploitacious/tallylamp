@@ -115,7 +115,7 @@ class KeyDesk(private val tv: Tv) {
             val taken = pass(e) || down && key in OUTWARD && tv.corner.enters()
             // Media keys work on every page. Volume, power and the like stay the system's.
             val then = if (!taken && down && e.repeatCount == 0) EVERYWHERE[key] else null
-            note(e, key, if (then != null) then.label else if (taken) "moved focus" else "the system's")
+            note(e, key, if (then != null) then.label else if (taken) "moved focus" else "Handled by Android")
             if (then != null) deeds.run(then, 0, key)
             return taken || then != null || key in EVERYWHERE
         }
@@ -137,7 +137,7 @@ class KeyDesk(private val tv: Tv) {
             }
             KeyOutcome.Swallow -> note(e, key, "waits")
             KeyOutcome.Pass -> {
-                note(e, key, "the system's")
+                note(e, key, "Handled by Android")
                 return null
             }
         }

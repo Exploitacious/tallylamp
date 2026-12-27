@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -45,9 +46,13 @@ import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.OnPhone
+import tallylamp.tv.settings.Pending
+import tallylamp.tv.settings.Unavailable
 
 @Composable
 internal fun RenameGroupSheet(at: Where, g: Scope) {
@@ -89,7 +94,7 @@ internal fun GroupsBySheet(at: Where, g: Scope?) {
     SideSheet("Group order", "On this TV") {
         for (by in GroupsBy.entries) ListRow(
             by.label, { choose(by) }, Modifier.focusName("by/${by.id}", begins = by == s[All.Channels.groupsBy]),
-            when (by) { GroupsBy.OURS -> "News, sports, movies, countries"; GroupsBy.PROVIDER -> "Provider order, after Favorites, Recent, and All"; GroupsBy.NAME -> "" }, chosen = !hand && by == s[All.Channels.groupsBy], subLines = 2,
+            when (by) { GroupsBy.OURS -> "News, sports, movies, countries"; GroupsBy.PROVIDER -> "Provider order, after Favorites, Recent and My channels"; GroupsBy.NAME -> "" }, chosen = !hand && by == s[All.Channels.groupsBy], subLines = 2,
         )
         val desk = at as? GuideDesk
         if (desk != null && g != null) ListRow("Custom order", { at.closing { desk.carry(g.id) } }, Modifier.focusName("by/hand"), "Move ${g.name} with Up and Down, then press OK", icon = Icon.GRIP, chosen = hand, subLines = 2)
@@ -119,7 +124,9 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
         val said by produceState<Any?>(null) { value = changes.counts(keys) }
         when (val it = said) {
             null -> QuestionSheet("Checking", "Your server is counting them.", listOf(Answer("Cancel", primary = true) { desk.tv.sheets.close("sure") }))
-            is Failed -> QuestionSheet("That didn't work", it.say, listOf(Answer("OK", primary = true) { desk.tv.sheets.close("sure") }))
+            // Whoever left the PIN pad asked for nothing after all.
+            is Failed -> if (it.code == Failed.LEFT) LaunchedEffect(Unit) { desk.tv.sheets.close("sure") }
+            else QuestionSheet("That didn't work", it.say, listOf(Answer("OK", primary = true) { desk.tv.sheets.close("sure") }))
             is Good<*> -> (it.value as tallylamp.core.wire.ChannelsChanged).count.let { count ->
                 QuestionSheet(title.replace("#", Say.many(count, "channel")), body, listOf(Answer(yes, primary = true) { desk.closing(does) }, Answer("Cancel") { desk.tv.sheets.close("sure") }))
             }
@@ -183,6 +190,7 @@ internal fun BareSheet(at: Where) {
     var again by remember { mutableIntStateOf(0) }
     LaunchedEffect(every, again) {
         all = null
+        why = ""
         val out = ArrayList<ChannelRow>()
         while (out.size < MOST) when (val it = at.room.hub.client.guide(if (every) "all" else "mine", out.size, 100, hours = 1.0, bare = true, all = every)) {
             is Good -> {
@@ -206,7 +214,8 @@ internal fun BareSheet(at: Where) {
         }
         else if (it.isEmpty()) Words("Every channel ${if (every) "" else "of My channels "}has listings.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 2)
         for (c in it) ListRow(c.name, { at.sheet("listings") { ListingsSheet(at, c) } }, Modifier.focusName("bare/${c.key}"), if (c.number > 0) "Channel ${c.number}" else "")
-        if (it.size in 1 until total) Words("${total - it.size} more. Use a phone to see all of them.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 2)
+        // A line and not words under the list: what is under the last line that can be reached is never seen.
+        if (it.size in 1 until total) ListRow("${Say.count(total - it.size)} more", { at.sheet("phone") { OnPhone("Edit channels on your phone", "settings/channels?at=many") } }, Modifier.focusName("bare/more"), "Use a phone to see all of them.", icon = Icon.PHONE)
     }
 }
 

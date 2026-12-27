@@ -227,6 +227,8 @@ class GroupsOnTvTest {
         Hands.walkTo("Remove unused guides")
         Hands.picture("guides-07-unused")
         press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Remove Meridian?") // it asks first, with the ring on the way out
+        press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
         Hands.eventually("gone") { phone { guides() }.sources.isEmpty() }
     }
 
@@ -288,7 +290,7 @@ class GroupsOnTvTest {
         menu("Sort channels")
         Hands.walkTo(Order.WATCHED.label)
         press(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("Reset watch counts")
+        Hands.walkTo("Reset channel watch time")
         press(KEYCODE_DPAD_CENTER)
         Hands.eventually("from now on") { phone { prefs() }.watchedFrom > 0 }
         press(KEYCODE_BACK, KEYCODE_BACK)

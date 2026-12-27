@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.settings.Holds
 import tallylamp.core.watch.SubtitleWords
 import tallylamp.core.wire.Services
 import tallylamp.core.wire.SubtitleOffers
@@ -31,6 +33,7 @@ import tallylamp.tv.box.Tv
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.kit.Answer as Press
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.Notices
@@ -41,10 +44,9 @@ import tallylamp.tv.kit.SwitchRow
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
-import tallylamp.core.settings.Holds
 import tallylamp.tv.settings.Desk
 import tallylamp.tv.settings.Line
-import tallylamp.tv.kit.Answer as Press
+import tallylamp.tv.settings.Unavailable
 
 /** Words that tests go by, and that the subtitles sheet says too. */
 internal const val ONLINE_SERVICES = "Online services"
@@ -115,13 +117,15 @@ private fun TraktSheet() {
     val scope = rememberCoroutineScope()
     var at by remember { mutableStateOf<Trakt?>(null) }
     var no by remember { mutableStateOf("") }
+    var turn by remember { mutableIntStateOf(0) }
     fun <T> asks(what: suspend () -> Answer<T>, then: suspend (T) -> Unit) = scope.launch {
         when (val a = what()) {
             is Good -> then(a.value)
             is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
         }
     }
-    LaunchedEffect(hub) {
+    LaunchedEffect(hub, turn) {
+        no = ""
         while (true) {
             when (val a = hub.client.trakt()) {
                 is Good -> { at = a.value; no = "" }
@@ -131,7 +135,7 @@ private fun TraktSheet() {
         }
     }
     val t = at ?: return SideSheet("Trakt") {
-        if (no.isEmpty()) SheetWaiting { tv.sheets.close("trakt") } else Unavailable(no, { tv.sheets.close("trakt") }) { asks({ hub.client.trakt() }) { at = it; no = "" } }
+        if (no.isEmpty()) SheetWaiting { tv.sheets.close("trakt") } else Unavailable(no, { tv.sheets.close("trakt") }) { turn++ }
     }
     val code = t.code
     if (!t.available) return QuestionSheet(
@@ -185,12 +189,14 @@ private fun SubtitleServiceSheet() {
     val scope = rememberCoroutineScope()
     var at by remember { mutableStateOf<Services?>(null) }
     var no by remember { mutableStateOf("") }
+    var turn by remember { mutableIntStateOf(0) }
     fun takes(a: Answer<Services>) = when (a) {
         is Good -> at = a.value
         is Failed -> no = a.say
     }
     suspend fun asks() = takes(hub.client.services())
-    LaunchedEffect(hub) {
+    LaunchedEffect(hub, turn) {
+        no = ""
         val first = hub.client.past { hub.client.services() } // somebody pressed for it, so the pad may ask
         if ((first as? Failed.Refused)?.code == Failed.LEFT) {
             tv.sheets.close("subtitles-service")
@@ -203,8 +209,7 @@ private fun SubtitleServiceSheet() {
         }
     }
     val s = at?.subtitles ?: return SideSheet("OpenSubtitles") {
-        if (no.isEmpty()) SheetWaiting { tv.sheets.close("subtitles-service") }
-        else Unavailable(no, { tv.sheets.close("subtitles-service") }) { scope.launch { no = ""; takes(hub.client.services()) } }
+        if (no.isEmpty()) SheetWaiting { tv.sheets.close("subtitles-service") } else Unavailable(no, { tv.sheets.close("subtitles-service") }) { turn++ }
     }
     if (!s.hasKey) return QuestionSheet(OS_NEEDS_KEY, OS_KEY_SAYS, listOf(Press("Close", primary = true) { tv.sheets.close("subtitles-service") })) { Code("settings/online") }
     fun edit(e: SubtitleServiceEdit) = scope.launch {

@@ -141,8 +141,9 @@ private fun LockedThings() {
     LaunchedEffect(again) {
         why = ""
         val groups = hub.client.past { hub.client.groups() }
-        val channels = hub.client.changedChannels()
+        val channels = if ((groups as? Failed)?.code == Failed.LEFT) null else hub.client.past { hub.client.changedChannels() }
         val no = groups as? Failed ?: channels as? Failed
+        if (no?.code == Failed.LEFT) return@LaunchedEffect Unit.also { tv.sheets.close("locked") }
         if (no != null) why = no.say
         all = (groups as? Good)?.value?.groups.orEmpty().filter { it.locked }.map { Locked(it.id, it.name, if (it.gone) "Your provider no longer has this group" else Say.many(it.count, "channel"), true) } +
             (channels as? Good)?.value.orEmpty().filter { it.edit.locked }.map { Locked(it.card.key, it.card.title, if (it.gone) "Not in any list right now" else if (it.card.number > 0) "Channel ${it.card.number}" else "", false) }

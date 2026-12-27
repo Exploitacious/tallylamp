@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -168,9 +168,9 @@ private fun TileOf(p: Picture, at: Spot, focus: Boolean) {
     val on = s.program?.t ?: card?.on?.title ?: card?.sub.orEmpty()
     val name = card?.title.orEmpty()
     val says = listOf(name, on, if (heard && desk.several) "audio on" else "", if (s.paused) "paused" else "").filter { it.isNotEmpty() }.joinToString(", ")
-    Column(Modifier.offset(at.x.dp, at.y.dp).size(at.width.dp, (at.height + 24).dp)) {
+    Column(Modifier.offset(at.x.dp, at.y.dp).width(at.width.dp)) {
         RoomFor(p, Modifier.size(at.width.dp, at.height.dp).has(focus, says).ring(focus, look.space.tubeLarge), look.space.tubeLarge) { Coming(s, card?.title.orEmpty(), card?.logo.orEmpty(), card?.plate.orEmpty(), card?.hue.orEmpty()) }
-        Row(Modifier.fillMaxWidth().height(24.dp).padding(start = look.space.s4, top = 5.dp), Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(start = look.space.s4, top = 5.dp), Arrangement.spacedBy(look.space.s8), Alignment.CenterVertically) {
             if (heard && desk.several) {
                 Lamp(LampState.ON, size = 9.dp)
                 Drawing(Icon.VOLUME, size = 14.dp, color = look.tones.ink1)

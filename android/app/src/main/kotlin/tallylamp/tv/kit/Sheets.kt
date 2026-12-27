@@ -30,6 +30,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -41,6 +45,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import tallylamp.core.house.Answer as Served
+import tallylamp.core.house.Failed
+import tallylamp.core.house.Good
 import tallylamp.tv.look.look
 
 /** What lies over a page, the last one on top. Back closes it ([SheetHost]); focus goes back to where it was under it. */
@@ -121,8 +128,9 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
             }.covers().fillMaxHeight().width(width + space.gutterX - space.s24)
                 .background(if (solid) look.tones.glass1 else look.tones.over, shape)
                 .then(if (solid) Modifier.border(1.dp, look.tones.lineStrong, shape) else Modifier)
-                .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
-            Arrangement.spacedBy(space.s12),
+                .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY - space.ringRoom),
+            // The list below keeps room for a ring at both of its ends, and the gaps around it are that much smaller.
+            Arrangement.spacedBy(space.s12 - space.ringRoom),
         ) {
             if (title.isNotEmpty()) Column(Modifier.padding(horizontal = space.s12)) {
                 Words(title, style = look.type.head, lines = 3)
@@ -131,7 +139,7 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
             // A group of its own where there is a foot: an arrow down goes through all of the rows first, also those that are not yet on the screen, and only then to the button.
             val ways = remember { MenuWays() }
             CompositionLocalProvider(LocalMenuWays provides ways) {
-                Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).goesAround(ways).verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+                Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).goesAround(ways).verticalScroll(rememberScrollState()).padding(vertical = space.ringRoom).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
             }
             if (foot != null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(look.tones.line)) // what is above it scrolls
@@ -172,6 +180,27 @@ fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, /** W
             if (few) Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) { buttons() } else Column(verticalArrangement = Arrangement.spacedBy(space.s12)) { buttons() }
             after()
         }
+    }
+}
+
+/** What a sheet asked the server for: null while it is on its way. [again] asks anew, for the button under the words of a failure. */
+class Reply<T>(val answer: Served<T>?, val again: () -> Unit)
+
+/**
+ * Asks for what a sheet shows, and again when [keys] change or somebody presses "Try again". What was here once stays through a later failure. [left]: whoever was asked for a PIN on the way thought
+ * better of it, and then there is nothing for the sheet to be about.
+ */
+@Composable
+fun <T> asksFor(vararg keys: Any?, left: () -> Unit = {}, ask: suspend () -> Served<T>): Reply<T> {
+    var turn by remember { mutableIntStateOf(0) }
+    var answer by remember { mutableStateOf<Served<T>?>(null) }
+    LaunchedEffect(*keys, turn) {
+        val a = ask()
+        if ((a as? Failed)?.code == Failed.LEFT) left() else if (a is Good || answer !is Good) answer = a
+    }
+    return Reply(answer) {
+        answer = null
+        turn++
     }
 }
 

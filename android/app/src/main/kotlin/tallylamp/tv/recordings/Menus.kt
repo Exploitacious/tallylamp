@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import tallylamp.core.house.Answer as HouseSays
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.keep.Does
@@ -14,6 +13,8 @@ import tallylamp.core.keep.goesChoices
 import tallylamp.core.keep.goesSay
 import tallylamp.core.keep.Show
 import tallylamp.core.keep.does
+import tallylamp.core.keep.goesChoices
+import tallylamp.core.keep.goesSay
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Recording
 import tallylamp.core.words.Say
@@ -27,8 +28,10 @@ import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.Unavailable
 
 private fun Does.icon() = when (this) {
     Does.LIVE -> Icon.TV
@@ -78,7 +81,8 @@ private fun Does.label(r: Recording) = when (this) {
 internal fun GoesAfter(r: Recording) {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    val house by produceState(0) { value = (hub.client.houseSettings() as? Good)?.value?.recordDays ?: 0 }
+    // Only the label of the default needs it, so no pad comes for it: where it cannot be read, the default is not said to be anything.
+    val house by produceState<Int?>(null) { value = (hub.client.houseSettings() as? Good)?.value?.recordDays }
     SideSheet("Auto-delete", r.goes.ifEmpty { "${r.card.title} is kept until someone deletes it." }) {
         for (d in goesChoices(r.goAfter)) ListRow(goesSay(d, house), { tv.sheets.close("goes"); tv.keeping.goes(r, d) }, Modifier.focusName("goes/$d", begins = d == r.goAfter), if (d > 0) "Counted from the end of the recording, or from today if that is later" else "", chosen = d == r.goAfter, subLines = 2)
     }
@@ -182,18 +186,18 @@ internal fun OtherShowings(r: Recording) {
     val hub = tv.hub.value ?: return
     val now = LocalNow.current
     val says = tv.keeping.says
-    val found by produceState<HouseSays<List<Card>>?>(null, r.id) {
+    val said = asksFor(r.id) {
         // The program itself may have left the guide already; a search by its name knows about the others.
         val also = (hub.client.program(r.channel, r.start) as? Good)?.value?.also.orEmpty()
-        value = if (also.isNotEmpty()) Good(also) else when (val a = hub.client.search(r.card.title)) {
+        if (also.isNotEmpty()) Good(also) else when (val a = hub.client.search(r.card.title)) {
             is Good -> Good(a.value.groups.flatMap { it.cards }.filter { it.kind == "program" && it.starts > now && it.title.equals(r.card.title, ignoreCase = true) })
             is Failed -> a
         }
     }
     SideSheet("Other airings", r.card.title) {
-        when (val f = found) {
+        when (val f = said.answer) {
             null -> Waiting("Searching the guide")
-            is Failed -> NothingHere(f.say) { tv.sheets.close("again") }
+            is Failed -> Unavailable(f.say, again = said.again)
             is Good -> if (f.value.isEmpty()) NothingHere("No other airings in the guide.") { tv.sheets.close("again") } else f.value.take(12).forEachIndexed { i, c ->
                 ListRow(says.time(c.starts, now), {
                     tv.sheets.close("again")

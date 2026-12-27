@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,7 +42,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import tallylamp.tv.kit.each
 import tallylamp.core.browse.Answers
 import tallylamp.core.browse.Board
 import tallylamp.core.browse.Do
@@ -50,10 +50,10 @@ import tallylamp.core.browse.FinderHouse
 import tallylamp.core.browse.Letters
 import tallylamp.core.browse.Looked
 import tallylamp.core.browse.Menus
+import tallylamp.core.browse.id
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
-import tallylamp.core.browse.id
 import tallylamp.core.wire.Card
 import tallylamp.core.words.Say
 import tallylamp.tv.cards.Browsing
@@ -61,14 +61,14 @@ import tallylamp.tv.cards.CardTile
 import tallylamp.tv.cards.Facts
 import tallylamp.tv.cards.Form
 import tallylamp.tv.cards.LocalActs
-import tallylamp.tv.cards.MoreTile
 import tallylamp.tv.cards.LocalMarked
+import tallylamp.tv.cards.MoreTile
 import tallylamp.tv.cards.PosterTile
 import tallylamp.tv.cards.ReminderSet
 import tallylamp.tv.cards.chosen
 import tallylamp.tv.cards.iconOf
-import tallylamp.tv.cards.rememberFor
 import tallylamp.tv.cards.nameOf
+import tallylamp.tv.cards.rememberFor
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
@@ -91,6 +91,7 @@ import tallylamp.tv.kit.Trouble
 import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.each
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
@@ -195,7 +196,7 @@ private fun TheSearch(page: Page.Search) {
                             found.fixed.isNotEmpty() && found.settled -> "Showing results for “${found.fixed}”"
                             else -> ""
                         },
-                        Modifier.padding(top = space.s4).height(18.dp), look.type.small, look.tones.ink2,
+                        Modifier.padding(top = space.s4).heightIn(min = 18.dp), look.type.small, look.tones.ink2,
                     )
                 }
                 if (s.card != null && s.phase != Phase.IDLE) SmallPicture(Modifier.size(160.dp, 90.dp)) else Box(Modifier.width(160.dp))

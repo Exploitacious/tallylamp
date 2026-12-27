@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,18 +38,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import tallylamp.tv.kit.each
-import tallylamp.tv.kit.once
 import tallylamp.core.browse.Filters
+import tallylamp.core.browse.id
 import tallylamp.core.browse.titleKey
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
-import tallylamp.core.browse.id
 import tallylamp.core.wire.Card
 import tallylamp.core.wire.Row as Shelved
 import tallylamp.core.words.Say
@@ -61,7 +60,9 @@ import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Shelf
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.each
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.once
 import tallylamp.tv.look.look
 
 /** One row of a page. [enters]: the name of what has focus in it when the row before it has gone from under somebody's thumb. */
@@ -271,7 +272,7 @@ private fun Told(it: Head.Told, place: String) = Column(verticalArrangement = Ar
         Words(it.title, Modifier.weight(1f, fill = false), look.type.title)
         if (place.isNotEmpty()) Words(place, style = look.type.small, color = look.tones.ink3)
     }
-    Row(Modifier.height(20.dp), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) { for (f in it.facts) Words(f, style = look.type.label, color = look.tones.ink2) }
+    Row(Modifier.heightIn(min = 20.dp), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) { for (f in it.facts) Words(f, style = look.type.label, color = look.tones.ink2) }
     if (it.plot.isNotEmpty()) Words(it.plot, style = look.type.small, color = look.tones.ink2, lines = 2)
 }
 
@@ -282,7 +283,7 @@ private const val RESTS = 800L
 @Composable
 fun Facts(c: Card, genres: List<String> = emptyList(), runtime: Int = 0, modifier: Modifier = Modifier) {
     val tones = look.tones
-    Row(modifier.height(20.dp), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
+    Row(modifier.heightIn(min = 20.dp), Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically) {
         if (Say.rating(c.rating).isNotEmpty() && c.kind in setOf("film", "show", "episode")) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
             Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
             Words(Say.rating(c.rating), style = look.type.label)

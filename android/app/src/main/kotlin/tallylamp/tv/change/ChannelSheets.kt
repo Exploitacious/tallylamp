@@ -57,10 +57,13 @@ import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.Read
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.kit.rememberRead
 import tallylamp.tv.look.look
 import tallylamp.tv.search.earOf
+import tallylamp.tv.settings.Pending
+import tallylamp.tv.settings.Unavailable
 
 // One small sheet for each thing about a channel, over whatever is there. What it is now stands under what it is to be, and how it came is always one press away.
 

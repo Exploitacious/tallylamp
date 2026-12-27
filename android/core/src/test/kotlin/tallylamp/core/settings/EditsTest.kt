@@ -21,10 +21,22 @@ class EditsTest {
         var down = true
         val edits = Edits<Pads>({ if (down) Failed.Unreachable("gone", "Your server isn't answering.") else Good(Pads()) }, { Good(it) })
         edits.asks()
-        assertEquals(Known<Pads>(null, "Your server isn't answering."), edits.state.value)
+        assertEquals(Known<Pads>(null, "Your server isn't answering.", "gone"), edits.state.value)
         assertNull("nothing is changed that nobody has seen", edits.change { it.copy(before = 2) })
         down = false
         edits.asks()
+        assertEquals(Known(Pads()), edits.state.value)
+    }
+
+    @Test
+    fun `what waits for a PIN says so, and leaving the pad changes nothing`() = runTest {
+        val edits = Edits<Pads>({ Failed.Refused(403, Failed.SETTINGS_LOCKED, "Enter an adult PIN on this device to do this.") }, { Good(it) })
+        edits.asks()
+        val locked = edits.state.value
+        assertEquals(true, locked.locked)
+        edits.asks { Failed.Refused(403, Failed.LEFT, "") }
+        assertEquals("as it was, and not without a word about it", locked, edits.state.value)
+        edits.asks { Good(Pads()) }
         assertEquals(Known(Pads()), edits.state.value)
     }
 

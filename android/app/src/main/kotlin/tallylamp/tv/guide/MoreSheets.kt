@@ -38,32 +38,29 @@ import tallylamp.tv.kit.Entry
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
+import tallylamp.tv.kit.NothingHere
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.kit.Reply
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
+import tallylamp.tv.kit.asksFor
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.settings.Pending
+import tallylamp.tv.settings.Unavailable
 
 private fun sizeOf(q: Quality): String = if (q.height > 0) "${q.height}p" else ""
 
 /** The versions a channel comes in. OK plays one; held, a grown-up says that it is to be tried first. */
 @Composable
 fun VersionsSheet(at: Where, c: ChannelRow) {
-    var said by remember { mutableStateOf<ChannelDetail?>(null) }
-    var why by remember { mutableStateOf("") }
-    LaunchedEffect(c.key, at.room.marks) {
-        when (val it = at.room.hub.client.channel(c.key)) {
-            is Good -> said = it.value
-            is Failed -> why = it.say
-        }
-    }
-    val d = said
+    val said = asksFor(c.key, at.room.marks) { at.room.hub.client.channel(c.key) }
+    val d = (said.answer as? Good)?.value
     val all = d?.channel?.variants?.sortedBy { it.rank }.orEmpty()
     SideSheet("Channel feeds", if (at.room.grownUp && all.size > 1) "${c.name}. Long press OK on a feed to try it first." else c.name) {
-        if (why.isNotEmpty()) NothingHere(why) { at.tv.sheets.close() }
-        else if (d == null) SheetWaiting { at.tv.sheets.close() }
-        else if (all.isEmpty()) NothingHere("No feeds to choose for this channel.") { at.tv.sheets.close() }
+        if (d == null) return@SideSheet Pending(said)
+        if (all.isEmpty()) NothingHere("No feeds to choose for this channel.") { at.tv.sheets.close() }
         all.forEachIndexed { i, v ->
             val measured = d?.measured?.get(v.source).orEmpty()
             ListRow(
@@ -102,7 +99,7 @@ fun ListingsSheet(at: Where, c: ChannelRow) {
         ListRow("Match automatically", { follow(null, "Matching a program guide for ${c.name}") }, Modifier.focusName("auto", begins = true), icon = Icon.REFRESH, chosen = g != null && g.why != "chosen")
         ListRow("Provider's guide only", { follow(GuideChoice("", ""), "${c.name} now uses the provider's guide") }, Modifier.focusName("own"), icon = Icon.CLOSE)
         Entry(text, { text = it }, { text = it; words = it }, Modifier.focusName("words").padding(vertical = look.space.s8), hint = "Search for a channel", icon = Icon.SEARCH)
-        found.no?.let { Unavailable(it.say, { at.tv.sheets.close() }, found.again) }
+        found.no?.let { Unavailable(it.say, { at.tv.sheets.close() }, begins = false, again = found.again) }
         val all = options
         if (all != null && all.isEmpty()) Words(if (words.isEmpty()) "No other guide has a matching channel." else "Nothing found for $words.", Modifier.padding(horizontal = look.space.s12), color = look.tones.ink2, lines = 3)
         all?.take(MOST)?.forEach { o ->
@@ -116,18 +113,15 @@ fun ListingsSheet(at: Where, c: ChannelRow) {
 
 private const val MOST = 60
 
-/** Null while they are on their way, and where they could not be had, which a row under them says with a way to try again. */
+/** Somebody's own lists, or why they are not here. */
 @Composable
-private fun ownLists(at: Where): List<Scope>? {
-    val answer = rememberRead(at.room.every) { at.room.hub.client.lists().map { all -> all.map { if (it.id.startsWith(OWN_LIST)) it else it.copy(id = OWN_LIST + it.id) } } }
-    answer.no?.let { ListRow("Try again", answer.again, Modifier.focusName("again"), it.say, icon = Icon.REFRESH, subLines = 4) }
-    return answer.value
-}
+private fun ownLists(at: Where): Reply<List<Scope>> = asksFor(at.room.every) { at.room.askLists() }
 
 /** Somebody's own lists and the groups of the house, with a tick where this channel is in. From one of them it can move to another in one step. */
 @Composable
 fun ListsSheet(at: Where, c: ChannelRow) {
-    val lists = ownLists(at)
+    val own = ownLists(at)
+    val lists = (own.answer as? Good)?.value
     val anew = at.room.every
     // Which channels are in a group of the house is for grown-ups, and may want a PIN. It is asked only where there is such a group.
     val shared by produceState(emptyList<Scope>(), anew) {
@@ -138,6 +132,7 @@ fun ListsSheet(at: Where, c: ChannelRow) {
     val from = at.group?.takeIf { it.takesChannels }
     SideSheet("Add to list", c.name) {
         ListRow("New list", { at.sheet("new-group") { NewGroupSheet(at, listOf(c.key)) } }, Modifier.focusName("new", begins = true), icon = Icon.PLUS)
+        (own.answer as? Failed)?.let { Unavailable(it.say, begins = false, again = own.again) }
         lists?.forEach { l ->
             val on = c.key in l.keys
             ListRow(l.name, { at.deeds.inList(l, c, !on) {} }, Modifier.focusName(l.id), if (l.keys.size == 1) "1 channel" else "${l.keys.size} channels", chosen = on)
@@ -162,7 +157,8 @@ internal fun TicksSheet(desk: GuideDesk, mode: Ticking) = SideSheet(mode.title, 
 /** Which list many channels of a group are to go into: then they are ticked in the guide. */
 @Composable
 fun IntoListSheet(at: Where) {
-    val lists = ownLists(at)
+    val own = ownLists(at)
+    val lists = (own.answer as? Good)?.value
     SideSheet("Add channels to a list", at.group?.name.orEmpty()) {
         ListRow(
             "New list", {
@@ -173,6 +169,7 @@ fun IntoListSheet(at: Where) {
             },
             Modifier.focusName("new", begins = true), icon = Icon.PLUS,
         )
+        (own.answer as? Failed)?.let { Unavailable(it.say, begins = false, again = own.again) }
         lists?.forEach { l -> ListRow(l.name, { at.closing { at.inGuide { tickList(l) } } }, Modifier.focusName(l.id), if (l.keys.size == 1) "1 channel" else "${l.keys.size} channels") }
     }
 }

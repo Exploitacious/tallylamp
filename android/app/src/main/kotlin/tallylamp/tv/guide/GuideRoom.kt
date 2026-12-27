@@ -37,10 +37,12 @@ import tallylamp.core.guide.groupsOf
 import tallylamp.core.guide.snapshotOf
 import tallylamp.core.guide.sortOf
 import tallylamp.core.guide.veiled
+import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.HouseGuide
 import tallylamp.core.house.PickedGuide
+import tallylamp.core.house.map
 import tallylamp.core.house.orNull
 import tallylamp.core.house.pageOf
 import tallylamp.core.settings.All
@@ -273,7 +275,10 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     suspend fun detail(channel: String, start: Long): ProgramDetail? = known(channel, start) ?: hub.client.program(channel, start).orNull()?.also { details[Marks.key(channel, start)] = it }
 
     /** Somebody's own lists, with what is in them. */
-    suspend fun lists(): List<Scope> = hub.client.lists().orNull().orEmpty().map { if (it.id.startsWith(OWN_LIST)) it else it.copy(id = OWN_LIST + it.id) }
+    suspend fun lists(): List<Scope> = askLists().orNull().orEmpty()
+
+    /** The same as the server answered, for what has to say that it could not be had. */
+    suspend fun askLists(): Answer<List<Scope>> = hub.client.lists().map { all -> all.map { if (it.id.startsWith(OWN_LIST)) it else it.copy(id = OWN_LIST + it.id) } }
 
     // Last, because it reads what stands above it.
     init {
