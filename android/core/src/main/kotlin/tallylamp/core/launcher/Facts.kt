@@ -10,8 +10,10 @@ import tallylamp.core.wire.TitlePage
  */
 @Serializable
 data class Fact(
-    /** For adults only, or not to be had by this person at all: it goes on no launcher. */
+    /** For adults only, or [refused]: it goes on no launcher. */
     val no: Boolean = false,
+    /** The house has no such thing, or not for this person. The next one may be told something else. */
+    val refused: Boolean = false,
     val plot: String = "",
     /** The wide picture of the film or the show. An episode's own is on its card. */
     val wide: String = "",
@@ -35,24 +37,33 @@ data class Fact(
             val e = page.seasons.firstNotNullOfOrNull { s -> s.episodes.firstOrNull { it.key == key } }
             val t = page.title
             val minutes = if (key == key.substringBefore('/')) t.runtimeMin else e?.runtimeMin ?: 0
-            return Fact(t.adult, e?.plot.orEmpty().ifEmpty { t.plot }, t.backdropId, t.posterId, page.card.tone, minutes * 60L, half = page.pending, until = now + if (page.pending) SOON else KEEPS)
+            return Fact(
+                t.adult, plot = e?.plot.orEmpty().ifEmpty { t.plot }, wide = t.backdropId, poster = t.posterId, tone = page.card.tone, secs = minutes * 60L,
+                half = page.pending, until = now + if (page.pending) SOON else KEEPS,
+            )
         }
 
         fun of(c: Channel, now: Long) = Fact(c.adult, groups = c.groups, until = now + KEEPS)
 
-        /** The house knows no such thing, or not for this person. */
-        fun none(now: Long) = Fact(no = true, until = now + 24 * 3600)
+        fun none(now: Long) = Fact(no = true, refused = true, until = now + 24 * 3600)
     }
 }
 
 /** What was asked so far, the oldest first. */
 @Serializable
-data class Facts(val all: Map<String, Fact> = emptyMap()) {
+data class Facts(val all: Map<String, Fact> = emptyMap(), val address: String = "", val person: String = "") {
+    /** What of it holds for whoever is there now: another house knows other things, and what was refused to one person is not refused to the next. */
+    fun of(whose: Whose): Facts = when {
+        whose.address != address -> Facts(emptyMap(), whose.address, whose.person)
+        whose.person != person -> Facts(all.filterValues { !it.refused }, address, whose.person)
+        else -> this
+    }
+
     operator fun get(key: String, now: Long): Fact? = all[key]?.takeIf { it.until > now }
-    fun with(key: String, it: Fact) = Facts((all - key) + (key to it))
+    fun with(key: String, it: Fact) = copy(all = (all - key) + (key to it))
 
     /** What is looked at stays, and of the rest the newest. */
-    fun trimmed(used: Set<String>) = if (all.size <= MOST) this else Facts(all.entries.reversed().sortedByDescending { it.key in used }.take(MOST).reversed().associate { it.toPair() })
+    fun trimmed(used: Set<String>) = if (all.size <= MOST) this else copy(all = all.entries.reversed().sortedByDescending { it.key in used }.take(MOST).reversed().associate { it.toPair() })
 
     companion object {
         private const val MOST = 160

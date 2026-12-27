@@ -370,8 +370,14 @@ class HomeScreenTest {
         anEvening()
         leaves()
         house.open()
-        Hands.onMain { tv.settings.choose(All.ThisTv.watchNext, false) }
+        Hands.onMain { tv.open(Page.Settings("THIS_TV")) }
+        Hands.focusOn("This TV")
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        Hands.walkTo("Watch Next on the box's home screen")
+        Hands.shot("h-5-settings")
+        Hands.press(KEYCODE_DPAD_CENTER)
         Hands.until("Watch Next is empty", 10_000) { next().isEmpty() }
+        assertEquals(false, tv.settings.now[All.ThisTv.watchNext])
         assertTrue(row().isNotEmpty())
         Hands.onMain { tv.settings.choose(All.ThisTv.watchNext, true); tv.settings.choose(All.ThisTv.row, false) }
         Hands.until("the row is empty, and Watch Next is back", 20_000) { row().isEmpty() && next().isNotEmpty() }

@@ -8,7 +8,11 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Process
 import android.util.Log
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -16,6 +20,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -74,6 +79,17 @@ class LauncherDesk(private val tv: Tv) {
 
     private var facts: Facts? = null
 
+    /**
+     * For the pictures: one thread, which stands behind everything else that wants to be done on this box. Something may be playing, here or in another app, and twenty tiles are a second of work. It goes
+     * when there is nothing to do for it.
+     */
+    private val quietly = ThreadPoolExecutor(1, 1, 10, TimeUnit.SECONDS, LinkedBlockingQueue()) { does ->
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            does.run()
+        }, "launcher")
+    }.apply { allowCoreThreadTimeOut(true) }.asCoroutineDispatcher()
+
     /** One at a time writes. */
     private val one = Mutex()
     private var work: Job? = null
@@ -99,15 +115,18 @@ class LauncherDesk(private val tv: Tv) {
 
     // ---- when ----
 
-    /** The person, the sign-in or a switch may be another one. What is not theirs is gone at once, tokens first, and what is theirs comes in a moment. */
-    fun adjust() {
+    /**
+     * The person, the sign-in or a switch may be another one. What is not theirs is gone at once, tokens first, and what is theirs comes in a moment. [begins]: the app has just started, and nothing has
+     * changed. Then it is made when the app is left, and nothing is taken from what somebody has come to see.
+     */
+    fun adjust(begins: Boolean = false) {
         val now = whose()
         val was = kept.whose
         if (now == was && (now != null || !kept.there)) return
         work?.cancel()
         kept = if (now != null && now.address == was?.address && now.person == was.person) kept.only(now) else kept.empty(left = was != null && was.address != tv.known.address)
         tv.scope.launch { put(now, same = true) { at -> if (now == null) kept else kept.with(now, kept.tiles, at.byHand(), token = ::token) } }
-        if (now != null) return makes(after = 2.seconds)
+        if (now != null) return if (begins) Unit else makes(after = 2.seconds)
         scheduler.cancel(JOB)
         due = null
     }
@@ -185,7 +204,7 @@ class LauncherDesk(private val tv: Tv) {
         val tiles = boot?.let { said(house, it) }?.let { chosen(house, it, had) }?.only(whose.places)
         // When the house does not answer, what is there stays, and what is over goes.
         val next = if (tiles == null) had.with(whose, had.tiles.at(now).without { had.isOff(it, now) }, there.byHand(), now, ::token)
-        else had.with(whose, tiles, there.byHand(), now, ::token).tidied(now).let { k -> k.copy(pictures = withContext(Dispatchers.IO) { pictures.make(k.all, had.pictures, house) }) }
+        else had.with(whose, tiles, there.byHand(), now, ::token).tidied(now).let { k -> k.copy(pictures = withContext(quietly) { pictures.make(k.all, had.pictures, house) }) }
         // Somebody may have taken one off while the pictures were drawn.
         val done = put(whose) { at -> next.took((at.off() - off.keys).values, now).let { k -> k.with(whose, k.tiles.without { k.isOff(it, now) }, at.byHand(), now, ::token) } }
         if (!done) return if (whose() == whose) Tiles.LATEST.seconds else null
@@ -233,12 +252,13 @@ class LauncherDesk(private val tv: Tv) {
     /** What stands there, with what had to be asked for it: about each thing once, and then it is known here for weeks. */
     private suspend fun chosen(house: HouseClient, said: Said, had: Kept): Tiles? {
         val file = tv.files.launcherFacts
-        var known = facts ?: withContext(Dispatchers.IO) { file.read() } ?: Facts()
-        val before = known
+        val before = facts ?: withContext(Dispatchers.IO) { file.read() } ?: Facts()
+        var known = before.of(checkNotNull(had.whose))
         fun choose(asking: Boolean) = Choosing(said, known, Say(said.boot.prefs?.clock24 == true), tv.settings.now[All.Titles.stills], { had.isOff(it, said.now) }, asking)
         /** A few at a time: a house has other things to do than to paint a launcher. */
         suspend fun ask(keys: Collection<String>): Boolean {
             for (some in keys.chunked(4)) for ((key, fact) in coroutineScope { some.map { async { it to fact(house, it, said.now) } }.awaitAll() }) known = known.with(key, fact ?: return false)
+            facts = known // also when the house goes in the middle of it
             return true
         }
         var chosen = choose(asking = true)
@@ -270,7 +290,7 @@ class LauncherDesk(private val tv: Tv) {
         val it: Answer<Fact> = if (key.startsWith("c:")) house.channel(key).map { Fact.of(it.channel, now) } else house.title(key.substringBefore('/')).map { Fact.of(key, it, now) }
         return when (it) {
             is Good -> it.value
-            is Failed.Refused -> if (it.status in 400..499 && !it.signedOut) Fact.none(now) else null
+            is Failed.Refused -> if (it.status == 403 || it.status == 404) Fact.none(now) else null
             is Failed -> null
         }
     }

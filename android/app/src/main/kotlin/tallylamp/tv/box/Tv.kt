@@ -132,7 +132,7 @@ class Tv(val app: Application) {
         scope.launch {
             delay(SETTLED) // after the first picture: what a crash or another version of the app has left there can wait that long
             withContext(Dispatchers.IO) { launcher } // it reads what it knows, and nobody has to wait for that
-            launcher.adjust()
+            launcher.adjust(begins = true)
         }
         app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
