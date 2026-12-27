@@ -78,6 +78,9 @@ internal fun Panel(group: Group, s: Settings, desk: Desk, onKeys: () -> Unit): L
 internal const val MOVIE_GENRES = "Movie genres"
 internal const val SHOW_GENRES = "TV show genres"
 
+/** A line of This TV, which tests go by and the one that goes through every page keeps away from. */
+internal const val SIGN_OUT_TV = "Sign out of this TV"
+
 /** Movies and shows first, with what goes with the person, and search after them. */
 @Composable
 private fun browsing(s: Settings, desk: Desk): List<Line> {
@@ -167,7 +170,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
         if (grown) {
             add(Line.Head("Setup"))
             add(Line.Does("tv/copy", "Copy settings from another TV", about = "Replaces this TV's buttons, picture, guide and appearance settings with those of another TV.", holds = Holds.TV) { tv.sheets.show("copy") { CopyFrom() } })
-            add(Line.Does("tv/out", "Sign out of this TV", about = "You pair this TV again to watch. Recordings, favorites and saved settings stay on your server.", holds = Holds.TV) { tv.sheets.show("out") { SignOut() } })
+            add(Line.Does("tv/out", SIGN_OUT_TV, about = "You pair this TV again to watch. Recordings, favorites and saved settings stay on your server.", holds = Holds.TV) { tv.sheets.show("out") { SignOut() } })
         }
     }
 }

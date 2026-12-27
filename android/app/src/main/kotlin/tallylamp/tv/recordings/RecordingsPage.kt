@@ -42,6 +42,7 @@ import tallylamp.core.keep.isAhead
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
+import tallylamp.core.wire.LockShut
 import tallylamp.core.wire.Recording
 import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalHub
@@ -173,7 +174,7 @@ private fun Part.has(k: Kept) = when (this) {
 }
 
 private fun room(k: Kept?, keeping: Keeping): String = listOfNotNull(
-    k?.bytes?.takeIf { it > 0 }?.let { "${Say.size(it)} of recordings" }, keeping.free?.let { "${Say.size(it)} free" },
+    k?.bytes?.takeIf { it > 0 }?.let { "${Say.size(it)} used" }, keeping.free?.let { "${Say.size(it)} free" },
 ).joinToString(", ")
 
 /** As the page has it now: what was taken away a moment ago has nothing more to say, and one that was locked since only that. */
@@ -325,6 +326,7 @@ internal fun Told(at: Looked) {
 internal fun ruleOf(s: Show): String = s.series?.say?.removePrefix("${s.title}, ")?.replaceFirstChar { it.uppercase() } ?: "On ${s.channel}. New episodes are not recorded."
 
 private fun hintOf(r: Recording) = when {
+    r.card.lock == LockShut -> "OK asks for the PIN."
     r.state == "recording" && r.since > 0 -> "OK to watch from the beginning. Long press OK for options."
     r.state == "recording" -> "OK to watch the channel. Long press OK for options."
     r.isAhead -> "OK to change or cancel."

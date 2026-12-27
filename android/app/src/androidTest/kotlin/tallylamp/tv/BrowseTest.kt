@@ -1,5 +1,6 @@
 package tallylamp.tv
 
+import tallylamp.core.browse.Board
 import tallylamp.core.browse.Menus
 import android.content.Context
 import android.view.KeyEvent.KEYCODE_BACK
@@ -131,8 +132,7 @@ class BrowseTest {
         on("Play")
         Hands.shot("movies-2-menu")
         for (w in listOf("Play", "View details", Menus.LIST, "Mark as watched", "More like this", "Not for me")) assertTrue("$w in the menu: ${Hands.words}", w in Hands.words)
-        for (i in 0 until 5) press(KEYCODE_DPAD_DOWN)
-        on("Not for me")
+        Hands.walkTo("Not for me")
         ok()
         on(shelf[2].title) // the one that moves up has the ring
         Hands.sees("off your shelves")
@@ -150,7 +150,7 @@ class BrowseTest {
         on(shelf[1].title)
         hold()
         on("Play")
-        for (i in 0 until 5) press(KEYCODE_DPAD_DOWN)
+        Hands.walkTo("Not for me")
         ok()
         on(shelf[2].title)
         press(KEYCODE_DPAD_RIGHT) // any other key goes on as ever
@@ -263,8 +263,7 @@ class BrowseTest {
         hold()
         on("Play")
         Hands.shot("title-3-episode-menu")
-        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
-        Hands.focusOn("Mark up to here as watched")
+        Hands.walkTo("Mark up to here as watched")
         ok()
         Hands.focusOn("S1 E4")
         Hands.eventually("four of them are watched") { house.ask { title(show.key) }.seasons.first { it.number > 0 }.episodes.count { it.seen } == 4 }
@@ -390,22 +389,27 @@ class BrowseTest {
     fun aPartOfTheBoardHasItsOwnGames() {
         page(Page.Events, "Today")
         Hands.walk(KEYCODE_DPAD_UP, "Today")
-        val parts = listOf("today", "week", "undated")
+        // A game with an hour and no day is put on one when that is likely, so by the time of day there may be none without a time. Then the week is the last part.
+        val undated = house.ask { games("today") }.counts.undated > 0
+        val parts = listOfNotNull("today", "week", "undated".takeIf { undated })
+        val last = if (undated) Board.When.UNDATED.label else Board.When.WEEK.label
         for (p in parts) {
             Hands.until("the games of $p") { catalogue.events(p).value.value != null }
             Thread.sleep(300)
             if (p != parts.last()) press(KEYCODE_DPAD_RIGHT)
         }
-        Hands.focusOn("Time unknown")
-        press(KEYCODE_DPAD_LEFT, KEYCODE_DPAD_LEFT)
+        Hands.focusOn(last)
+        for (n in 1 until parts.size) press(KEYCODE_DPAD_LEFT)
         Hands.focusOn("Today")
         Thread.sleep(500)
         assertTrue("something is on today: ${Hands.words}", LIVE.containsMatchIn(Hands.words))
-        press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT)
-        Hands.focusOn("Time unknown")
+        assertFalse("and nothing of tomorrow", "Tomorrow" in Hands.words)
+        for (n in 1 until parts.size) press(KEYCODE_DPAD_RIGHT)
+        Hands.focusOn(last)
         Thread.sleep(500)
         Hands.shot("events-5-undated")
-        assertTrue("nobody knows when these are, so none of them is on: ${Hands.words}", !LIVE.containsMatchIn(Hands.words))
+        if (undated) assertTrue("nobody knows when these are, so none of them is on: ${Hands.words}", !LIVE.containsMatchIn(Hands.words))
+        else assertTrue("the week has tomorrow: ${Hands.words}", "Tomorrow" in Hands.words)
     }
 
     private val LIVE = Regex("""\d (min|h) in\b""")
@@ -483,7 +487,7 @@ class BrowseTest {
         val now = System.currentTimeMillis() / 1000
         val keeps = house.ask { guide("mine", limit = 100) }.channels.filter { it.catchup > 0 }
         val (title, card) = keeps.asSequence().flatMap { c -> house.ask { channel(c.key) }.schedule.filter { it.e < now - 3600 && it.t.length > 8 }.take(6) }.map { it.t }.distinct()
-            .map { t -> t to house.ask { search(t) }.groups.firstOrNull { it.id == "past" }?.cards?.firstOrNull { c -> c.title == t } }.first { it.second != null }
+            .map { t -> t to house.ask { search(t) }.let { r -> r.groups.firstOrNull { it.id == "past" }?.cards?.firstOrNull { c -> c.title == t && c.starts != r.top?.starts } } }.first { it.second != null } // the best answer stands alone
         assertEquals("from the start of that showing", card!!.starts, card.play!!.start)
         page(Page.Search(title), "Clear")
         val then = Say().time(card.starts, now) // it says when that was
@@ -637,7 +641,7 @@ class BrowseTest {
         on(first.title)
         hold()
         on("Watch")
-        Hands.walk(KEYCODE_DPAD_DOWN, Menus.SCHEDULE)
+        Hands.walkTo(Menus.SCHEDULE)
         ok()
         Hands.until("what is on has the ring") { "On now," in Hands.focused }
         Hands.shot("channel-2-later")
@@ -719,7 +723,7 @@ class BrowseTest {
         Hands.until("thirty days") { tv.settings.now[All.Banner.historyDays] == 30 }
         Hands.focusOn("30")
         press(KEYCODE_DPAD_RIGHT)
-        Hands.focusOn("Without")
+        Hands.focusOn("Not on now")
         ok()
         Hands.sees(show.title) // not on a channel this moment, so it stays
         Hands.walk(KEYCODE_DPAD_RIGHT, "Clear", most = 2)
@@ -778,7 +782,7 @@ class BrowseTest {
         val glass = System.identityHashCode(tv.player.glass)
         for ((i, p) in listOf(Page.Home to "Full screen|Watch|Play|Resume", Page.Movies to "Everything", Page.Wall("films") to "1 of ", Page.Events to "Today", Page.Search() to "Clear", Page.MyList to "History", Page.History() to "Clear").withIndex()) {
             Hands.onMain { tv.open(p.first) }
-            Hands.until("the page") { p.second.split('|').any { it in Hands.words } }
+            Hands.until("the page ${p.first.id}") { p.second.split('|').any { it in Hands.words } }
             Thread.sleep(900)
             val b = Hands.shot("picture-${i + 1}-${p.first.id.replace(':', '-')}")
             val home = p.first == Page.Home

@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.Phase
@@ -23,12 +26,14 @@ import tallylamp.core.wire.Line
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.LampState
 import tallylamp.tv.kit.Place
+import tallylamp.tv.kit.Plate
 import tallylamp.tv.kit.Rail
 import tallylamp.tv.kit.SevenBars
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.rememberBars
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.look.look
+import tallylamp.tv.play.isOnlyHeard
 
 /** Two entries of the menu, whose names tests go by. */
 internal const val GUIDE_NAME = "Guide"
@@ -91,8 +96,11 @@ fun SmallPicture(modifier: Modifier = Modifier, around: androidx.compose.ui.grap
     val hub = LocalHub.current
     val s by hub.tuner.state.collectAsState()
     if (s.card == null || s.phase == Phase.IDLE) return // no room for what is not there (a page that keeps its place says so itself)
+    val tv = LocalTv.current
+    val heard by remember(tv) { tv.player.state.map { it.isOnlyHeard }.distinctUntilChanged() }.collectAsState(tv.player.state.value.isOnlyHeard)
     PictureSlot(modifier, around = around) {
         val tuning = s.tuning
+        if (heard && tuning == null) s.card?.let { c -> Box(Modifier.fillMaxSize().background(look.tones.glass1), Alignment.Center) { Plate(c.title, c.logo, c.plate, c.hue, 96.dp) } } // a radio has nothing to show but its name
         val name = (s.passing ?: s.card)?.title.orEmpty()
         val say = s.waiting ?: s.trouble?.say ?: if (s.paused && tuning == null) "Paused" else null
         if (tuning != null || s.passing != null || say != null) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(look.tones.over).padding(look.space.s8), Arrangement.spacedBy(look.space.s4)) {

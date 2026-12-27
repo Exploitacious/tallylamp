@@ -389,7 +389,7 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
 
 /** The kinds of which the house gives every one, and not only the best. */
 private val PAGED = setOf("channels", "films", "shows")
-private const val MORE = "all"
+internal const val MORE = "all"
 private const val SHOW_ALL = "Show all results"
 private val POSTER = 98.dp
 private val LIVE = setOf("channel", "program", "event")

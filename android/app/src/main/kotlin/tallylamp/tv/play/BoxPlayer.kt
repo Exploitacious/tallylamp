@@ -358,3 +358,7 @@ internal fun brokenBy(kind: Trouble.Kind): Broken = when (kind) {
     // The server has nothing, or something went wrong once that a fresh session may not have.
     Trouble.Kind.NOT_READY, Trouble.Kind.SERVER, Trouble.Kind.STUCK, Trouble.Kind.SOUND_OUT, Trouble.Kind.OTHER -> Broken.NOT_READY
 }
+
+/** A radio: there is sound, and no picture that anybody could look at. */
+internal val tallylamp.player.PlayerState.isOnlyHeard: Boolean
+    get() = !old && tracks.any { it.kind == tallylamp.player.Track.Kind.SOUND } && tracks.none { it.kind == tallylamp.player.Track.Kind.PICTURE }

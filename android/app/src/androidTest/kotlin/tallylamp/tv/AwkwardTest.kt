@@ -136,8 +136,9 @@ class AwkwardTest {
         shot("$name-menu")
         val lines = down("$name, the menu")
         for (n in 0 until lines) {
-            Hands.onMain { tv.sheets.clear(); if (tv.pages != at) tv.only(at.top) }
-            Thread.sleep(400)
+            // A page that was left is drawn anew, and its list has to come first.
+            val left = Hands.onMain { tv.sheets.clear(); (tv.pages != at).also { if (it) tv.only(at.top) } }
+            Thread.sleep(if (left) 2000 else 400)
             again()
             if (!Hands.onMain { tv.sheets.any }) return Log.i("Awkward", "$where, $name: line $n could not be tried").let { }
             repeat(n) { press(KEYCODE_DPAD_DOWN) }
@@ -304,6 +305,39 @@ class AwkwardTest {
         Thread.sleep(800)
     }
 
+    /** Each line of the settings is pressed once: what it opens has a line with the focus, and says everything whole. */
+    @Test
+    fun h_whatTheSettingsOpen() {
+        for (g in Group.entries) {
+            val name = g.name.lowercase()
+            fun begins(at: Int) {
+                Hands.onMain { tv.sheets.clear(); tv.only(Page.Settings(g.name)) }
+                Thread.sleep(500)
+                press(KEYCODE_DPAD_RIGHT)
+                repeat(at) { press(KEYCODE_DPAD_DOWN) }
+            }
+            where = "settings $name"
+            begins(0)
+            val lines = down("its lines", most = 45)
+            for (n in 0 until lines) {
+                begins(n)
+                val line = Hands.ringOn.trim()
+                if (LEAVES.any { it in line }) continue
+                press(KEYCODE_DPAD_CENTER)
+                Thread.sleep(400)
+                if (!tv.isShown) back(line)
+                look("$line, pressed")
+                if (Hands.onMain { tv.sheets.any }) {
+                    shot("set-$name-${line.take(24).filter { it.isLetterOrDigit() }}")
+                    down("$line, its sheet", most = 14)
+                }
+                if (Hands.onMain { hub.tuner.settings.private }) runBlocking { hub.client.private(false) }
+            }
+            Hands.onMain { tv.sheets.clear(); tv.settings.change { Settings() } }
+        }
+        Hands.onMain { tv.only(Page.Home) }
+    }
+
     @Test
     fun i_overThePicture() {
         where = "watching"
@@ -329,6 +363,19 @@ class AwkwardTest {
         Thread.sleep(300)
         shot("watching-recents")
         Hands.onMain { tv.watch.gone() }
+        where = "several pictures"
+        Hands.onMain { tv.pictures.strict = false; tv.pictures.beside() }
+        Thread.sleep(1500)
+        shot("pictures")
+        if (Hands.onMain { tv.sheets.any }) down("what can stand beside")
+        press(KEYCODE_DPAD_CENTER)
+        Thread.sleep(6000)
+        shot("pictures-two")
+        Hands.onMain { tv.sheets.clear() }
+        menu("pictures-one") { held() }
+        Hands.onMain { tv.sheets.clear(); tv.pictures.closes(); tv.only(Page.Watching) }
+        Hands.onMain { tv.watch(first) }
+        Hands.until("the channel again") { state.card != null && state.question == null }
         for (sheet in WatchSheet.entries.filter { it != WatchSheet.BUTTON }) {
             where = "sheet ${sheet.name.lowercase()}"
             Hands.onMain { tv.watch.sheet(sheet) }
@@ -362,6 +409,8 @@ class AwkwardTest {
     }
 
     private companion object {
+        /** They end the evening for whatever comes after. */
+        val LEAVES = setOf(tallylamp.tv.settings.SIGN_OUT_TV, tallylamp.tv.settings.REFRESH_LISTS)
         val MENU = setOf("Sam", "Search", "Home", tallylamp.tv.frame.GUIDE_NAME, "Events", "Movies", "Shows", "Recordings", tallylamp.tv.frame.WATCHLIST_NAME, "Settings")
     }
 }

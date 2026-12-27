@@ -165,6 +165,8 @@ What can be done with something is written once, so that it is called the same a
 |---|---|
 | what a menu offers, in which words | `Menus` in `core/browse`, for a program, a channel, a film or a show, a game, a recording |
 | a program or a channel, from any page | `GuideMenu`, `ComingSheet`, `ProgramSheet`, `ProgramsSheet` with a `Where`: the guide and the lists over the picture are one (`GuideDesk`), every other page is `OnPage(tv, hub)` |
+| what a recording can do | `RecordingMenu`, on its own page and wherever else a card of it is held (`Acts.menu`) |
+| the lines for a second picture and another app, in a menu made by hand | `Acts.Others` |
 | recordings and reminders | `tv.keeping`: what there is (`all`, `told`, `marks`), and `press`, `record`, `unrecord`, `remind`, `forgetReminder`. Nobody else asks the house for them |
 | the star of a channel | `hub.star(card)`, `hub.isFavorite(card)` |
 | what goes with a person to every screen | `hub.prefer { it.copy(…) }`: seen at once, and taken back when the house says no |
@@ -191,7 +193,7 @@ What is locked, who may open it and for how long is the house's (`Boot.locks`, d
 
 - **Nothing asks for a PIN by itself.** Every request that changes something goes through `HouseClient.past`: when the house answers `locked` or `settings_locked`, the pad comes, and after the PIN the very same request goes out again. Whoever leaves the pad gets a `Failed`
   with the code `left` and no words, which `Notices` does not show. What is only read says that it is locked and asks nobody; where somebody pressed for that, wrap it: `client.past { client.groups() }`.
-- **Playing** is the tuner's: `TunerState.shut` while somebody who picked a locked channel is asked (what was on goes on under it), and `trouble` with the code `locked` where the arrows came to one.
+- **Playing** is the tuner's: `TunerState.shut` while somebody who picked a locked channel is asked (what was on goes on under it), and `trouble` with the code `locked` where the arrows came to one. A second picture (`PicturesDesk`) and another app (`Outside`) ask on the same pad.
 - **What is told later**, such as deleting with Undo, asks at the press: `tv.locks.opens(LockDesk.CHANNELS, key, name) { … }`.
 - **Drawing.** `ChannelRow.shut` and `Card.lock == LockShut`: the plate and the name stay, and where a program would be it says "Locked" with the small lock. Never "No listings".
 - **Reading again.** A lock, a name or a number is in nearly every answer, so `Hub.stale()` has everything on the screen read again. It comes by itself with the house's word (`channels`, `locks`, `profiles`, and any word this app does not know) and when the time of a PIN is over.
@@ -283,6 +285,7 @@ app/evening.sh -s emulator-5554 tallylamp.tv.HoldsTest                 # the gat
 app/evening.sh -s emulator-5554 tallylamp.tv.ChildTest                 # a child and a grown-up on one TV; alone, because it leaves a child in the house
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.WordsOnTvTest,tallylamp.tv.ListsThatStayTest   # captions, teletext, subtitles from elsewhere; what stays on lists
 app/evening.sh -s emulator-5554 -o /tmp/shots -x 9 tallylamp.tv.ServicesOnTvTest   # the subscription that ends in nine days, Trakt, OpenSubtitles, licenses
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.TogetherTest   # where one of these meets another: a lock before a second picture and another app, one menu for one recording
 app/evening.sh -s emulator-5554 -k                                     # the log: by hand, and after the box has ended the app
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LargeGroupTest    # the arrows in a group of thousands
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.locks.LocksOnTvTest       # locks, the pad, and a PIN before the app opens

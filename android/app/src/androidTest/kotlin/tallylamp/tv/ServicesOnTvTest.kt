@@ -146,7 +146,7 @@ class ServicesOnTvTest {
     @Test
     fun c_signsOutAndIsLetInAgain() {
         open(Group.THIS_TV)
-        h.goTo("Sign out of this TV")
+        h.goTo(tallylamp.tv.settings.SIGN_OUT_TV)
         h.ok()
         Hands.focusOn("Cancel")
         h.shot("s14-sign-out")

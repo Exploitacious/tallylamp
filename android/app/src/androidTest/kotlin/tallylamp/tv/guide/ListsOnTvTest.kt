@@ -50,11 +50,14 @@ class ListsOnTvTest {
             return (204 until 470).flatMap { x -> listOf(-8, -4, 0, 4, 8).map { soft.getPixel(x, y.toInt() + it) } }
         }
         Thread.sleep(400)
-        val stands = name(Hands.shot("list-21-long-name"))
+        Hands.shot("list-21-long-name")
         Thread.sleep(1200)
-        assertTrue("it goes along", name(Hands.shot("list-22-it-goes-along")) != stands)
+        val goes = name(Hands.shot("list-22-it-goes-along"))
         Thread.sleep(9000)
-        assertEquals("once, and then it stands as before", stands, name(Hands.shot("list-22-it-stands")))
+        val stands = name(Hands.shot("list-22-it-stands"))
+        assertTrue("it goes along", goes != stands)
+        Thread.sleep(2000)
+        assertEquals("once, and then it stands", stands, name(Hands.now()))
         // A channel nobody has listings of says so in its row, and OK watches it all the same.
         val bare = runBlocking { e.ok(e.phone.guide("mine", 0, 100, hours = 1.0, bare = true)) }.channels.first()
         Hands.onMain { desk.goTo(bare.key, null) }

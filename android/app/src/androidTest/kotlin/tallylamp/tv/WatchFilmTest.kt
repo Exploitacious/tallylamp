@@ -106,6 +106,7 @@ class WatchFilmTest {
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.sees(tallylamp.core.settings.All.Picture.gain.label)
         Hands.shot("f07-sound")
+        Hands.until("the words stand beside it, and not under it") { tv.player.glass!!.frame.aside > 0 }
         val heard = tv.player.voices().first { it.chosen }.id
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         Hands.until("the other language") { tv.player.voices().first { it.chosen }.id != heard }

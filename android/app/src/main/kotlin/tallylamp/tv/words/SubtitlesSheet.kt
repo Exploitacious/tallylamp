@@ -75,7 +75,6 @@ internal fun SubtitlesSheet(s: TunerState) {
     val removed = kept?.items.orEmpty().filter { it.id in desk.gone }
     val title = s.session?.kind == "film" || s.session?.kind == "episode"
     val grown = boot?.profile?.kind != "kid"
-    BesideTheWords()
     SideSheet("Subtitles", if (all.isEmpty() && removed.isEmpty()) "No subtitles available." + if (title && grown) " You can find some below." else "" else "") {
         ListRow("Off", { tv.watch.read(null) }, Modifier.focusName("off", begins = chosen == null), chosen = chosen == null)
         // One line for each, whatever becomes of it: what is taken away and brought back is under the same ring.
@@ -108,9 +107,9 @@ internal fun SubtitlesSheet(s: TunerState) {
     }
 }
 
-/** While one of these sheets is open the words stand beside it: whoever tries which ones are right wants to read them. */
+/** While a sheet is open over the picture the words stand beside it: whoever tries which ones are right wants to read them, and so does everybody else. */
 @Composable
-private fun BesideTheWords() {
+internal fun BesideTheWords() {
     val frame = LocalTv.current.player.glass?.frame ?: return
     val space = look.space
     val dots = with(LocalDensity.current) { (space.sheetWidth + space.gutterX - space.s24).roundToPx() }
