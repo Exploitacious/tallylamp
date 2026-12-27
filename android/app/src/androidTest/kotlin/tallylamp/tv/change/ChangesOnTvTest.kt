@@ -180,7 +180,7 @@ class ChangesOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         press(KEYCODE_1)
         until("a digit sends it to the top") { desk.grid.cursor.channel == 0 }
-        Hands.sees("To place 1")
+        Hands.sees("Move to position 1")
         Hands.picture("change-11-to-a-place")
         press(KEYCODE_DPAD_CENTER, KEYCODE_BACK)
         val now = listOf(was[3], was[0], was[1], was[2], was[4], was[5])
@@ -329,7 +329,7 @@ class ChangesOnTvTest {
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("Left and Right change by 30 minutes")
         press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_CENTER)
-        Hands.sees("listed 30 minutes later")
+        Hands.sees("now show 30 minutes later")
         Hands.eventually("the house has them") { phone { changedChannels() }.count { it.edit.shift == 30 } == total - 1 }
         undo()
         Hands.eventually("and lets go of them") { phone { changedChannels() }.none { it.edit.shift != 0 } }

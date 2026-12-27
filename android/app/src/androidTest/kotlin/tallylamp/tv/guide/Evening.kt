@@ -44,10 +44,14 @@ class Evening {
         if (Hands.onMain { tv.hub.value?.boot?.value?.profile == null }) runBlocking {
             withContext(Dispatchers.Main) {
                 val hub = tv.belongsTo(house)
-                val boot = ok(hub.client.signIn("evening-lamp", "Living room TV", "tv"))
-                hub.came(boot)
-                var no: Any? = null
-                for (n in 0 until 5) no = hub.choose(boot.profiles.first { it.name == "Sam" }.id) ?: break
+                // The pairing page is up meanwhile and asks for a code of its own, which can take the place of the sign-in just made: so both are made again.
+                var no: Any? = "not asked"
+                for (n in 0 until 10) {
+                    val boot = ok(hub.client.signIn("evening-lamp", "Living room TV", "tv"))
+                    hub.came(boot)
+                    no = hub.choose(boot.profiles.first { it.name == "Sam" }.id) ?: break
+                    kotlinx.coroutines.delay(500)
+                }
                 check(hub.boot.value?.profile != null) { "Sam is not let in: $no" }
             }
         }
