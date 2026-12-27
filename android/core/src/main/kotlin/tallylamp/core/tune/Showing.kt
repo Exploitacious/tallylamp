@@ -16,7 +16,8 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
     val o = on
     val next = opening
     val q = question
-    val trouble = failure?.trouble
+    // Whoever goes on to other channels has seen it.
+    val trouble = failure?.trouble?.takeIf { passing == null }
     val starving = o?.starving?.let { now - it >= A_BREATH.inWholeMilliseconds } == true
     val gone = lost?.takeUnless { it.answered }
     val phase = when {
@@ -24,7 +25,7 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
         trouble != null -> Phase.FAILED
         gone != null -> Phase.LOST
         next != null -> Phase.TUNING
-        o == null -> Phase.IDLE
+        o == null -> if (passing != null) Phase.TUNING else Phase.IDLE
         !o.pictured -> Phase.TUNING
         o.finished -> Phase.ENDED
         o.paused -> Phase.PAUSED
@@ -36,7 +37,7 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
     val mine = o.takeIf { coming == null || coming.target.key == o?.want?.target?.key }
     return TunerState(
         phase = phase,
-        card = coming?.card ?: mine?.card ?: trouble?.resume,
+        card = coming?.card ?: mine?.card ?: trouble?.resume ?: passing,
         target = coming?.target ?: mine?.want?.target,
         session = mine?.session,
         passing = passing,
@@ -53,13 +54,16 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
             o?.film?.waiting == "provider" -> "The provider isn't sending the rest of it yet."
             o?.film?.waiting == "disk" -> "There is no room on the disk for the rest of it."
             o?.held == true -> "Going there as soon as it is here"
+            o != null && silent(o) -> "${o.card.title} has stopped sending. Trying again."
+            o?.archive == true -> "The archive is still sending this part."
             else -> "Catching up"
         },
         question = q,
         prompt = prompt,
         trouble = trouble,
         said = said,
-        previous = been.previous,
+        previous = back(),
+        last = near ?: been.last,
         recents = been.recents,
         left = left?.takeIf { phase == Phase.IDLE }?.let { it.card.at(it.target) },
         away = gone != null || unheard > 1,
@@ -75,4 +79,5 @@ private fun Seat.place(o: On) = Place(
     newest = o.growing && (o.following && !o.paused || edge(o) - (o.aim ?: o.seen.at) < o.lag + NEWEST),
     ahead = o.seen.ahead,
     going = o.aim?.takeIf { o.held || o.trip },
+    short = o.wish != null,
 )

@@ -40,8 +40,10 @@ data class TunerState(
     val trouble: Trouble? = null,
     /** One sentence in passing. A new [Said.id] is a new one. */
     val said: Said? = null,
-    /** The channel one press goes back to. */
+    /** The channel one press goes back to. While another one is on its way, that is the one that is still on. */
     val previous: Card? = null,
+    /** The channel somebody was at last, also when nothing came of it or something else came on since: a list opens there while a game or a film plays, or nothing. */
+    val last: Card? = null,
     /** Channels that were on for a while, newest first. */
     val recents: List<Card> = emptyList(),
     /** What was on when the screen was left, where that does not come back by itself: a film after a night. [Tuner.resume] goes on with it. */
@@ -87,6 +89,8 @@ data class Tuning(
     val usual: Long = 0,
     /** Nobody pressed anything: it comes back by itself. */
     val again: Boolean = false,
+    /** The moment an archive is on its way to, in unix seconds; [say] has it by the clock of the house. */
+    val at: Long = 0,
 )
 
 /** Where they are. Seconds of a film, or unix seconds on a channel. */
@@ -105,6 +109,8 @@ data class Place(
     val ahead: Double = 0.0,
     /** Where they are going, when that is still on its way. */
     val going: Double? = null,
+    /** They wanted to go further back than this, and nobody has that part: the reel begins here, and the archive gets it in a minute or two. */
+    val short: Boolean = false,
 ) {
     val behind get() = if (live == null) 0.0 else maxOf(0.0, edge - at)
 }
@@ -131,6 +137,8 @@ data class Trouble(
     /** What plays without the line. */
     val free: List<Card> = emptyList(),
     val armed: String? = null,
+    /** Nobody has to press anything: it is looked for again every few seconds, for as long as somebody is there. */
+    val again: Boolean = false,
 )
 
 /** Digits as they are typed. [none]: no channel has that number. */

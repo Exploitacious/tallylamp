@@ -70,6 +70,9 @@ class Tuner(
     var ring: Ring = NOWHERE
     var settings = TuneSettings()
 
+    /** Somebody is asked who they are. Until they have said it, nobody else puts something on here: it would play behind the question, for whoever answers it. */
+    var asks = false
+
     /** Where a typed number leads. Null: that channel is tuned to. The guide goes to its row instead, for as long as it has the keys. */
     var toNumber: ((Card) -> Unit)? = null
 
@@ -100,10 +103,13 @@ class Tuner(
     private var medias = 0L
     private var saids = 0L
     private var lastZap = NEVER
+    private var lastSkip = NEVER
     private var zapTimer: Job? = null
     private var farTimer: Job? = null
     private var watch: Job? = null
     private var hungry: Job? = null
+    private var retry: Job? = null
+    private var quiet = QUIET
     private var touched = clock.now
     private var safe: String? = null // what this screen could not decode as it is
     private val revived = HashMap<Broken, Long>()
@@ -163,10 +169,11 @@ class Tuner(
      * those of a key that is held down ([repeat]), only name the channel, and it is asked for when they stop.
      */
     fun zap(by: Int, repeat: Boolean = false) = act {
-        val from = passing ?: opening?.want?.card ?: question?.card ?: lost?.want?.card ?: on?.card ?: failure?.trouble?.resume ?: return@act
+        val from = passing ?: opening?.want?.card ?: question?.card ?: lost?.want?.card ?: on?.card ?: failure?.trouble?.resume ?: seat.near ?: been.last ?: return@act
         // Without a list to go through the server names the neighbours. Those of an episode are episodes, and not for the arrows.
         val beside = on?.session?.takeIf { passing == null && isChannel(from) && it.card.key == from.key }
-        val to = ring.beside(from.key, by) ?: (if (by > 0) beside?.next else beside?.prev) ?: return@act
+        // From a game, or a channel of another group, it goes on where they last were in this one.
+        val to = ring.beside(from.key, by) ?: (if (by > 0) beside?.next else beside?.prev) ?: been.all.firstNotNullOfOrNull { ring.beside(it.key, by) } ?: return@act
         val now = clock.now
         val runs = repeat || now - lastZap < RUN.inWholeMilliseconds
         lastZap = now
@@ -187,9 +194,7 @@ class Tuner(
 
     /** Back to the channel before this one. Pressed while another one is on its way, to the one that is still on. */
     fun previousChannel() = act {
-        val o = on
-        val to = if (passing != null || opening != null) o?.card?.takeIf { isChannel(it) && !o.over } ?: been.previous else been.previous
-        if (to != null) tuneTo(to, By.PREVIOUS)
+        seat.back()?.let { tuneTo(it, By.PREVIOUS) }
     }
 
     /**
@@ -221,7 +226,13 @@ class Tuner(
     fun seek(to: Double) = act { go(to) }
 
     /** From where they are, or from where they are going when they press faster than the picture follows. */
-    fun skip(by: Double) = act { on?.let { go((it.aim ?: it.seen.at) + by) } }
+    fun skip(by: Double) = act {
+        val o = on ?: return@act
+        // Presses that ran into the beginning of the reel still count, so that enough of them lead into the archive.
+        val from = o.wish?.takeIf { by < 0 && clock.now - lastSkip < TAPS.inWholeMilliseconds } ?: o.aim ?: o.seen.at
+        lastSkip = clock.now
+        go(from + by)
+    }
 
     /** From the start: of the film, or of the program that is on. */
     fun startOver() = act {
@@ -239,11 +250,12 @@ class Tuner(
     }
 
     /** To the newest picture of the channel. */
-    fun toLive() = act {
-        val o = on ?: return@act
-        if (!o.growing || o.over || seat.coming() != null) {
+    fun toLive() = act { on?.let(::live) }
+
+    private fun live(o: On) {
+        if (!o.growing || o.archive || o.over || seat.coming() != null) {
             if (o.live != null) open(want(Target(seat.channelOf(o)), o.card))
-            return@act
+            return
         }
         farTimer?.cancel()
         player.toEdge()
@@ -289,7 +301,7 @@ class Tuner(
         val o = of.firstOrNull { it.id == option } ?: return@act
         val armed = if (q != null) q.armed else f?.trouble?.armed
         if (o.confirm.isNotEmpty() && armed != o.id) {
-            if (q != null) question = q.copy(armed = o.id) else failure = f?.let { Failure(it.trouble.copy(armed = o.id), it.resume, it.back) }
+            if (q != null) question = q.copy(armed = o.id) else failure = f?.armed(o.id)
             return@act
         }
         if (q != null) {
@@ -346,16 +358,25 @@ class Tuner(
     }
 
     /**
-     * The app is in front again and what was on comes back. [attended]: somebody did that. A box that woke by itself, or that an HDMI
-     * port woke, never takes a line that somebody has, and does not start a film for an empty room.
+     * The app is in front, whatever comes on in it or not. From here on what plays is given back when it is left, a phone is listened to, and somebody who wants the line is heard. [appShown] says that too.
      */
-    fun appShown(attended: Boolean = !slept) = act(person = false) {
+    fun inFront(attended: Boolean = !slept) = act(person = false) { front(attended) }
+
+    private fun front(attended: Boolean) {
         hidden = false
         if (attended) {
             slept = false
             touched = clock.now
         }
         words.insist()
+    }
+
+    /**
+     * The app is in front again and what was on comes back. [attended]: somebody did that. A box that woke by itself, or that an HDMI
+     * port woke, never takes a line that somebody has, and does not start a film for an empty room.
+     */
+    fun appShown(attended: Boolean = !slept) = act(person = false) {
+        front(attended)
         if (on == null && opening == null && lost == null && failure == null) left?.let { comeBack(it, attended) }
     }
 
@@ -470,6 +491,7 @@ class Tuner(
         written = had
         left = had?.left
         been.read(had)
+        seat.near = null
         lateinit var mine: LastWords
         mine = LastWords(scope, house, clock, time, had?.unheard.orEmpty(), ::itIs) { if (words === mine) remember() }
         words = mine
@@ -509,8 +531,12 @@ class Tuner(
         seat.where()?.let { o.seen = it }
     }
 
-    private fun open(want: Want, asking: Question? = null) {
+    /** [under]: nobody pressed for it, and the words about what did not come stay on the screen until it has a picture. */
+    private fun open(want: Want, asking: Question? = null, under: Failure? = null) {
         if (muted) return
+        retry?.cancel()
+        if (under == null) quiet = QUIET
+        want.card?.let { if (it.kind == "channel") seat.near = it }
         zapTimer?.cancel()
         passing = null
         numbers.clear()
@@ -520,7 +546,7 @@ class Tuner(
         endTrip()
         if (!want.again) endLoss()
         question = asking?.copy(askingUntil = clock.now + ASK_TIME.inWholeMilliseconds, armed = null)
-        failure = null
+        failure = under
         left = null
         val next = Opening(if (want.again) want else want.copy(acted = clock.now), Tuning(say = want.say, since = want.since, again = want.again), last)
         opening = next
@@ -596,6 +622,7 @@ class Tuner(
         val card = session.card
         question = null
         asked = null
+        if (!o.want.quietly) failure = null
         if (old != null && old.card.key != card.key) been.leaves(old.card, old.pictured && old.want.by != By.PASSING, o.want.by)
         been.on(card)
         val stood = old?.takeIf { o.want.renews && it.pictured }?.let(seat::placeOf)
@@ -608,7 +635,7 @@ class Tuner(
         if (!time.sure) scope.launch { words.sure() } // from now on there are places to be dated
         val live = session.live
         // A channel begins where its list says. A moment of the past has to be said: the list may hold hours before it.
-        val asked = if (live == null) session.start else On.goal(session).takeIf { session.start > On.NEAR || live.ends > 0 }
+        val asked = if (live == null) session.start else On.goal(session).takeIf { session.start > On.NEAR || live.ends > 0 || next.archive }
         // While the same was opened anew the picture went on. It goes on from there, and not from where it was when that was asked for.
         val start = if (asked != null && stood != null && (live == null || stood >= live.windowStart && stood <= maxOf(live.edge, live.ends).toDouble())) stood else asked
         if (start != null) next.seen = next.seen.copy(at = start)
@@ -675,9 +702,12 @@ class Tuner(
     private fun refused(want: Want, c: Conflict) {
         val choices = c.options.filter { it.id != AGAIN }
         when {
-            want.quietly -> hold(want, sentence(c.title, c.body))
+            // Somebody has it, and it was only a look.
+            choices.isNotEmpty() && failure != null && want.quietly -> triesAgain(failure!!)
+            choices.isNotEmpty() && want.quietly -> hold(want, sentence(c.title, c.body))
             // The provider, not a person: one sentence, and one button to try again.
             choices.isEmpty() && c.options.isNotEmpty() -> fail(Trouble("provider", sentence(c.title, c.body), resume = want.card, free = c.free), want)
+            want.quietly -> hold(want, sentence(c.title, c.body))
             // A promise ("We'll tell you when it's free") and no question.
             choices.isEmpty() -> {
                 question = null
@@ -695,6 +725,7 @@ class Tuner(
     private fun failed(want: Want, why: Failed) {
         question = null
         asked = null
+        failure?.let { if (passes(why)) return triesAgain(it) } // it was a look, and nobody was there to answer
         val o = on
         if (passes(why)) revived.clear() // that was no try
         when {
@@ -720,7 +751,9 @@ class Tuner(
      * Says so, and lets go of the line: a screen that does not play should not hold it. The last picture stays under the words. It is
      * tried again when the app comes back, unless it can [never] be.
      */
-    private fun fail(t: Trouble, want: Want, never: Boolean = false) {
+    private fun fail(trouble: Trouble, want: Want, never: Boolean = false) {
+        // A provider that has nothing now may have it in a minute, and then it comes on without a press. A film waits for one.
+        val t = trouble.copy(again = !never && trouble.code in COMES_AGAIN && want.card?.let(::isChannel) == true)
         val o = on
         val back = if (want.renews && o != null) seat.leftOf(o) else seat.leftOf(want)
         if (o != null) {
@@ -741,6 +774,21 @@ class Tuner(
         question = null
         asked = null
         failure = f
+        triesAgain(f)
+    }
+
+    /**
+     * Looks by itself whether what did not come is there by now. The words stay as they are meanwhile, and so does what has the focus. A line that somebody has is not taken for it, and an
+     * empty room is not waited in for ever.
+     */
+    private fun triesAgain(f: Failure) {
+        retry?.cancel()
+        if (!f.trouble.again) return
+        retry = desk.later(quiet) {
+            quiet = minOf(quiet * 3 / 2, QUIET_MOST)
+            if (failure !== f || on != null || seat.busy() || clock.now - touched > ALONE.inWholeMilliseconds) return@later
+            f.resume?.let { open(it.copy(again = true, quietly = true, since = clock.now), under = f) }
+        }
     }
 
     // ================ nobody there ================
@@ -762,7 +810,7 @@ class Tuner(
                     may = line.state != "busy" || line.mine || line.use == "fetch" || line.card?.key == next.want.target.key
                     if (!may) {
                         opening = null
-                        hold(next.want, line.say)
+                        failure?.let(::triesAgain) ?: hold(next.want, line.say)
                     }
                 }
             }
@@ -946,10 +994,15 @@ class Tuner(
         val from = if (live == null) 0.0 else if (live.catchup > 0) Double.NEGATIVE_INFINITY else live.windowStart + 1.0 // without an archive the reel is all there is
         val until = when {
             live == null -> if (o.session.duration > 0) o.session.duration - 0.5 else Double.POSITIVE_INFINITY
+            o.archive -> seat.edge(o)
             o.growing -> seat.edge(o) - o.lag
             else -> live.ends - 1.0
         }
-        val aim = to.coerceIn(from, maxOf(from, until))
+        // The archive gets a moment only a while after it was on air. What is between that and the reel nobody has, so it goes to where the reel begins.
+        val young = live != null && o.growing && live.catchup > 0 && seat.edge(o) - to < YOUNG
+        o.wish = to.takeIf { young && !o.archive && live != null && to < live.windowStart }
+        val aim = if (o.wish != null) live!!.windowStart + 1.0 else to.coerceIn(from, maxOf(from, until))
+        if (o.archive && young && to > live!!.edge - A_LITTLE) return live(o) // the next there is after what is here
         farTimer?.cancel()
         if (o.over) { // the server let it go while it was paused, so there is nothing here to move around in
             did(o, Act.SEEK)
@@ -973,7 +1026,7 @@ class Tuner(
                 // Not on this reel. That is a trip for the server, so it waits until the pressing stops; and what is still coming in
                 // is given a moment to get there by itself.
                 o.trip = true
-                val soon = !o.growing && aim > live.edge && aim - live.edge < SOON_HERE
+                val soon = (!o.growing || o.archive) && aim > live.edge && aim - live.edge < SOON_HERE
                 farTimer = desk.later(if (soon) COMING else FAR) { far(o, aim) }
             }
         }
@@ -1058,7 +1111,7 @@ class Tuner(
             is PlayerReport.Moves -> moves(o)
             is PlayerReport.Starves -> if (o.pictured && !o.paused && !o.held && o.starving == null) {
                 o.starving = clock.now
-                starve(o)
+                if (!ranOut(o)) starve(o)
             }
             is PlayerReport.Arrived -> {
                 if (o.held || o.trip) return@act
@@ -1083,7 +1136,7 @@ class Tuner(
             is PlayerReport.Finished ->
                 if (o.growing) { // the reel stopped here. The server says why, or the next beat does
                     o.starving = o.starving ?: clock.now
-                    starve(o)
+                    if (!ranOut(o, all = true)) starve(o)
                     telling.beat()
                 } else {
                     o.finished = true
@@ -1126,6 +1179,8 @@ class Tuner(
 
     private fun pictured(o: On) {
         o.tuning = null
+        failure = null
+        quiet = QUIET
         telling.begins()
         watch?.cancel()
         endLoss()
@@ -1168,8 +1223,8 @@ class Tuner(
             delay(STARVED - A_BREATH)
             act(person = false) {
                 if (on !== o || o.starving == null || o.over || lost?.want?.renews == true) return@act
-                // A film that waits for the line says so, and waits.
-                if (o.film?.waiting.isNullOrEmpty()) revive(o, o.broken ?: Broken.NETWORK) else starve(o)
+                // A film that waits for the line says so, and waits. A channel that has stopped sending goes on where it stands: opened anew, it would play once more what they have seen.
+                if (o.film?.waiting.isNullOrEmpty() && !(seat.silent(o) && o.broken == null)) revive(o, o.broken ?: Broken.NETWORK) else starve(o)
             }
         }
     }
@@ -1185,6 +1240,20 @@ class Tuner(
             val behind = seat.edge(o) - o.seen.at
             if (behind < FOLLOWS) o.lag = maxOf(0.0, behind) else o.following = false // it stalled so often that this is not live any more
         }
+        if (o.moves && o.aim == null && seat.toPlay(o) < NEARLY_OUT) ranOut(o)
+    }
+
+    /**
+     * What the archive has of this program is played, and what comes after it was on air so short a while ago that the archive gets it in a minute or two. Nobody looks at one frame for that long:
+     * it goes on with the channel itself, while the rest of what is here still plays. What lies between the two cannot be had, and that is said. [all]: the archive has ended for good, however
+     * long ago that was on air. False: this is no such end, and somebody has to wait.
+     */
+    private fun ranOut(o: On, all: Boolean = false): Boolean {
+        if (!o.archive || o.ranOut || seat.busy() || lost != null || o.over || !all && seat.edge(o) - o.seen.at > NOT_YET) return false
+        o.ranOut = true
+        say("That is all the archive has so far. On with what is live.", "info")
+        open(Want(Target(seat.channelOf(o), source = o.want.target.source), o.card, o.want.by, again = true, retried = true, acted = o.acted, since = clock.now))
+        return true
     }
 
     // ================ what the house says ================
@@ -1246,7 +1315,7 @@ class Tuner(
     /** One step on. Going back happens too: another feed is being tried. */
     private fun Tuning.at(s: Stage): Tuning {
         val to = STAGES.indexOf(s.stage)
-        return if (to < 0 || to < STAGES.indexOf(stage) && s.stage != "opening") this else copy(stage = s.stage, say = s.say, usual = s.usual)
+        return if (to < 0 || to < STAGES.indexOf(stage) && s.stage != "opening") this else copy(stage = s.stage, say = s.say, usual = s.usual, at = s.at)
     }
 
     /** Somebody or something ended it. It stays ended until somebody asks for it: that is the whole point of having stopped it. */
@@ -1270,6 +1339,7 @@ class Tuner(
             return
         }
         val title = if (s.title.endsWith(".")) s.title else s.title + "."
+        if (s.lost && question == null && o.growing) return fail(Trouble("provider", title, o.card), Want(was.target, o.card, runsOn = true, since = 0))
         val card = s.resume ?: o.card.at(was.target)
         val t = Trouble("stopped", if (s.saved && !title.contains("saved")) "$title Your place is saved." else title, card, s.options)
         // Under a question it stays open: the answer decides what comes on.
@@ -1282,7 +1352,7 @@ class Tuner(
     private fun commanded(c: Command) {
         val target = c.target
         val value = c.value
-        if (hidden) return
+        if (hidden || asks && c.`do` !in QUIETS) return
         when (c.`do`) {
             "play" -> if (target != null) open(want(target, null)) else goOn(Act.PLAY)
             "pause" -> stand()
@@ -1313,6 +1383,8 @@ class Tuner(
         if (!r.ok) return revive(o, Broken.GONE)
         val live = r.live
         if (live != null) {
+            o.dry = live.edge <= (o.live?.edge ?: 0)
+            if (!o.dry) o.grew = clock.now
             o.live = live
             o.edgeSince = clock.now
             live.comes?.let { c -> o.session = o.session.copy(quality = c.quality, rate = c.rate, path = c.path, line = c.line, here = c.here, audio = c.audio, text = c.text) }
@@ -1350,6 +1422,7 @@ class Tuner(
         farTimer?.cancel()
         watch?.cancel()
         hungry?.cancel()
+        retry?.cancel()
     }
 
     // ================ the one state ================
@@ -1412,11 +1485,34 @@ class Tuner(
         /** Seconds behind the edge up to which a channel still counts as live. */
         const val FOLLOWS = 40.0
 
+        /** Seconds after which the archive is sure to have a moment and to go on from there without a break: the server waits 45, and then for a minute more to be worth a trip. */
+        const val YOUNG = 135.0
+
+        /** Seconds behind now from which on what is missing in the archive is only late, and worth waiting for. */
+        const val NOT_YET = 180.0
+
+        /** So few seconds before the end of what is here, the channel is asked for: about as long as that takes. */
+        const val NEARLY_OUT = 6.0
+        const val A_LITTLE = 2.0
+
+        /** Presses this close to each other belong together. */
+        val TAPS = 2.seconds
+
+        /** So long after nothing came of a channel it is looked for again, and then half as long again each time. */
+        val QUIET = 6.seconds
+        val QUIET_MOST = 30.seconds
+
+        /** What may be over in a minute: [Trouble.code]. */
+        val COMES_AGAIN = setOf("provider", "no_picture", "gone")
+
         const val ASK = "ask"
         const val AGAIN = "again"
         const val FAILED = "failed"
         const val PART_GONE = "part_gone"
         val STAGES = listOf("line", "opening", "bytes", "picture")
+
+        /** What a phone may say at any time: these start nothing. */
+        val QUIETS = setOf("pause", "stop")
 
         /** The server is starting, or behind something that is. */
         val PASSING_TROUBLE = setOf(410, 502, 503, 504)

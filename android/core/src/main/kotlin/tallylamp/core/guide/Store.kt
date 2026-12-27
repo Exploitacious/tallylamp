@@ -13,6 +13,9 @@ private const val SNAP_BEFORE = 1
 private const val SNAP_AFTER = 2
 private const val SNAP_PAGES = 24
 
+/** A list may change a few times in a row while the house is reading its sources. */
+private const val RESTLESS = 4
+
 /** One page: [PAGE_ROWS] rows from row [rows] * PAGE_ROWS, for block [block] of the time. */
 private data class PageKey(val rows: Int, val block: Long)
 
@@ -126,6 +129,9 @@ class GuideStore(
     private val flights = HashMap<PageKey, Job>()
     private var resting: Job? = null
     private var planning = false
+
+    /** Answers in a row of which each named another state of the list. */
+    private var restless = 0
     private var again = false
 
     // What was last looked at.
@@ -352,10 +358,10 @@ class GuideStore(
         job.start()
     }
 
-    private fun rest() {
+    private fun rest(millis: Long = retryMillis) {
         if (resting != null) return
         val job = coroutines.launch(start = CoroutineStart.LAZY) {
-            delay(retryMillis)
+            delay(millis)
             resting = null
             plan()
         }
@@ -411,8 +417,11 @@ class GuideStore(
     }
 
     private fun take(key: PageKey, page: GuidePage) {
+        // Each makes the ones before it old, so that they are asked for again. A house whose list never comes to rest is asked now and then, and not as fast as it can answer.
+        restless = if (ready && page.version != version) restless + 1 else 0
+        if (restless > RESTLESS) rest(retryMillis * (restless - RESTLESS).coerceAtMost(8))
         version = page.version
-        size(page.total)
+        size(maxOf(0, page.total)) // there is no list of less than nothing, whatever somebody says
         if (page.first > 0 || page.last > 0) {
             first = page.first
             last = page.last

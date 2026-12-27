@@ -74,6 +74,9 @@ class HouseClient(
 
     suspend fun signOut(): Answer<Unit> = tell("POST", null, "signout").also { if (it is Good) forget() }
 
+    /** Why this box could not write down that it is let in: it has to be let in again after the next start. Null when it could, or nobody has let it in yet. */
+    val unkept: java.io.IOException? get() = jar.unkept
+
     /** Forgets the sign-in on this side: another person's evening starts from nothing. */
     fun forget() {
         jar.clear()

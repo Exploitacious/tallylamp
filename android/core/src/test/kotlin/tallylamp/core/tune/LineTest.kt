@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.house.HouseEvent
@@ -347,6 +348,125 @@ class LineTest {
         pass(11.seconds)
         stops("new")
         assertEquals("stopped", state.trouble!!.code)
+    }
+
+    // ---- a provider that has nothing ----
+
+    private fun Evening.nothingComes(say: String = "The provider isn't sending this channel.") {
+        house.last.answer.complete(PlayAnswer.Asked(sheet(ConflictOption("again", "Try again"), title = say)))
+        settle()
+    }
+
+    @Test
+    fun `the arrows go on from a channel that does not come`() = evening {
+        watching(1, long = 60.seconds)
+        tuner.zap(1)
+        settle()
+        nothingComes()
+        assertEquals("c:us:2", state.trouble!!.resume!!.key)
+        assertEquals("a list opens where they are, and not where they were", channel(2), state.last)
+        pass(1.seconds)
+        assertEquals(channel(1), state.previous)
+        tuner.zap(1)
+        assertNull(state.trouble)
+        assertEquals(channel(3), state.card)
+        settle()
+        assertEquals("c:us:3", asked.last())
+        nothingComes()
+        tuner.zap(1, repeat = true)
+        assertEquals("a key that is held names them over the last picture", listOf(null, channel(4), channel(4), Phase.TUNING), state.let { listOf(it.trouble, it.passing, it.card, it.phase) })
+        tuner.zap(1, repeat = true)
+        pass(400)
+        assertEquals("c:us:5", asked.last())
+    }
+
+    @Test
+    fun `it is looked for again without a press, and the words stay meanwhile`() = evening {
+        watching(1, long = 60.seconds)
+        tuner.zap(1)
+        settle()
+        nothingComes()
+        val before = state.trouble!!
+        assertTrue(before.again)
+        val n = house.calls.size
+        pass(6.seconds)
+        assertEquals("asked once more", n + 1, house.calls.size)
+        assertEquals("c:us:2", asked.last())
+        assertTrue("nobody pressed for it", house.last.request.again)
+        assertEquals("nothing on the screen has changed", before to Phase.FAILED, state.trouble to state.phase)
+        nothingComes()
+        assertEquals(before, state.trouble)
+        pass(8.seconds)
+        assertEquals("a little later each time", n + 1, house.calls.size)
+        pass(2.seconds)
+        assertEquals(n + 2, house.calls.size)
+        gives(live(channel(2)), picture = false)
+        assertEquals("until there is a picture", Phase.FAILED, state.phase)
+        player.show()
+        settle()
+        assertEquals(Phase.PLAYING, state.phase)
+        assertNull(state.trouble)
+    }
+
+    @Test
+    fun `looking for it again takes a line from nobody, and ends with the evening`() = evening {
+        tuner.play(channel(2))
+        settle()
+        nothingComes()
+        house.line = Good(tallylamp.core.wire.Line(state = "busy", say = "Kitchen: Otter Lane", card = channel(5), use = "live"))
+        pass(5.minutes)
+        assertEquals("not asked for while somebody has it", 1, house.calls.size)
+        assertEquals("provider", state.trouble!!.code)
+        house.line = Good(tallylamp.core.wire.Line(state = "free", say = "Free"))
+        pass(31.seconds)
+        assertEquals(2, house.calls.size)
+        nothingComes()
+        pass(10.minutes)
+        val asked = house.calls.size
+        while (house.last.answer.complete(PlayAnswer.Not(Failed.Refused(502, "provider", "No.")))) settle()
+        pass(20.minutes)
+        assertTrue("nobody is there any more", house.calls.size <= asked + 1)
+    }
+
+    @Test
+    fun `what somebody else stopped, and what is not in the list any more, is not looked for`() = evening {
+        watching(1)
+        stops("s1")
+        assertFalse(state.trouble!!.again)
+        pass(2.minutes)
+        assertEquals(1, house.calls.size)
+        tuner.play(channel(2))
+        settle()
+        house.last.answer.complete(PlayAnswer.Not(Failed.Refused(404, "gone", "That isn't in the list any more.")))
+        settle()
+        pass(2.minutes)
+        assertEquals(2, house.calls.size)
+    }
+
+    @Test
+    fun `a channel that the provider dropped comes back by itself`() = evening {
+        watching(1, long = 60.seconds)
+        tell(HouseEvent.Ended(Stopped(session = "s1", title = "The provider stopped sending Channel 1", saved = true, resume = channel(1), lost = true)))
+        assertEquals("The provider stopped sending Channel 1.", state.trouble!!.say)
+        pass(6.seconds)
+        assertEquals("c:us:1", asked.last())
+        gives(live(channel(1)))
+        assertEquals(Phase.PLAYING, state.phase)
+    }
+
+    @Test
+    fun `a channel that has stopped sending says so and plays nothing twice`() = evening {
+        val s = watching(1, long = 20.seconds)
+        val stood = now()
+        house.beating = { _, _ -> Good(BeatReply(ok = true, live = s.live!!.copy(edge = stood))) }
+        pass(16.seconds)
+        assertEquals("what is here plays", Phase.PLAYING, state.phase)
+        player.starve()
+        pass(1.seconds)
+        assertEquals("Channel 1 has stopped sending. Trying again.", state.waiting)
+        pass(40.seconds)
+        assertEquals("it is not opened anew: that would play the last seconds once more", 1, house.calls.size)
+        assertEquals("and that is said all the time", "Channel 1 has stopped sending. Trying again.", state.waiting)
     }
 
     @Test

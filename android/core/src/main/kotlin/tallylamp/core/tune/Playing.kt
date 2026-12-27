@@ -51,8 +51,13 @@ internal class On(val media: Long, var session: Session, val want: Want, clock: 
     val card = session.card
     var live: LiveInfo? = session.live
     var edgeSince = clock.now // when live.edge was true
+    var grew = clock.now // when the house last had something new of it
+    var dry = false // and since then it has said that there was nothing
     var film: FilmStatus? = null
     val growing get() = live.let { it != null && it.ends == 0L }
+
+    /** It comes out of the provider's archive, although the program is still on. The newest picture is not in it, however far it has come in. */
+    val archive get() = growing && live!!.now > 0
 
     /** When somebody last did something about this place here. */
     var acted: Long? = want.acted
@@ -76,6 +81,12 @@ internal class On(val media: Long, var session: Session, val want: Want, clock: 
     var held = false // the picture waits for that place to come in
     var trip = false // that place is not in the list, and the server is about to be asked for it
 
+    /** Where they wanted to go back to, when nobody has that moment: the reel begins later, and the archive is not that far yet. */
+    var wish: Double? = null
+
+    /** The archive has run out under them, and it went on to now, or tried to. */
+    var ranOut = false
+
     /** The player gave up while something else was on its way: remembered for when that comes to nothing. */
     var broken: Broken? = null
     var steady = 0 // seconds for which it has played without a break
@@ -86,7 +97,7 @@ internal class On(val media: Long, var session: Session, val want: Want, clock: 
     var unheard: Unheard? = null
 
     /** Nobody has gone back or paused since it began at the newest picture: how far that is behind the edge is measured. */
-    var following = live != null && session.start <= NEAR
+    var following = live != null && !archive && session.start <= NEAR
     var lag = LAG
     val pictured get() = tuning == null
     val moves get() = pictured && !paused && !held && !finished && starving == null && !over
@@ -108,4 +119,6 @@ internal class Lost(val since: Long, var want: Want, val job: Job, var answered:
  * It does not play, and what the screen says about it. [resume] is what OK goes on with, [back] what comes back with the app: nothing after
  * somebody stopped it.
  */
-internal class Failure(val trouble: Trouble, val resume: Want?, val back: Left?)
+internal class Failure(val trouble: Trouble, val resume: Want?, val back: Left?) {
+    fun armed(option: String) = Failure(trouble.copy(armed = option), resume, back)
+}

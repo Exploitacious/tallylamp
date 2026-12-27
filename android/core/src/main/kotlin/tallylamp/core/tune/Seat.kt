@@ -21,6 +21,9 @@ internal class Seat(private val clock: TuneClock, private val time: HouseTime, p
     /** The channel under the finger in a run of presses. */
     var passing: Card? = null
 
+    /** The channel somebody wanted last, whatever became of that. */
+    var near: Card? = null
+
     /** What was on when the app was left, and waits. */
     var left: Left? = null
 
@@ -53,7 +56,14 @@ internal class Seat(private val clock: TuneClock, private val time: HouseTime, p
     /** A channel or a game, for what is live and for programs from the past. */
     fun channelOf(o: On) = o.key
 
-    fun edge(o: On): Double = (o.live ?: return 0.0).edge + if (o.growing) (clock.now - o.edgeSince) / 1000.0 else 0.0
+    /** The newest moment there is of it. While the archive is played that is now, and not how much of the archive has come in. */
+    fun edge(o: On): Double = (o.live ?: return 0.0).let { if (o.archive) it.now else it.edge } + if (o.growing) (clock.now - o.edgeSince) / 1000.0 else 0.0
+
+    /** Seconds that are here and not played yet. The list may have grown since the house last said so, and then the player has it. */
+    fun toPlay(o: On): Double = maxOf((o.live ?: return 0.0).edge - o.seen.at, o.seen.ahead)
+
+    /** Nothing new of a channel has come for longer than it ever takes: the provider has stopped sending. */
+    fun silent(o: On) = o.dry && o.growing && !o.archive && clock.now - o.grew > SILENT
 
     fun atEdge(o: On) = o.growing && edge(o) - (o.aim ?: o.seen.at) < o.lag + 10
 
@@ -97,11 +107,24 @@ internal class Seat(private val clock: TuneClock, private val time: HouseTime, p
     /** Whether they would miss nothing if the channel came back at now. The server counts a moment as a place from a minute on, too. */
     fun atNow(o: On) = o.following || edge(o) - (o.aim ?: o.seen.at) < BEHIND
 
+    /**
+     * Where one press leads back to: the channel that is still on while another one is on its way, and otherwise the one before this. Never where they are: that press would do nothing.
+     */
+    fun back(): Card? {
+        val o = on
+        val to = passing ?: coming()?.card
+        if (to != null && o != null && !o.over && isChannel(o.card) && o.card.key != to.key) return o.card
+        return been.before((to ?: o?.card ?: failure?.trouble?.resume)?.key)
+    }
+
     fun lastChannel(): Left? = been.last?.let { Left(Target(it.key), it, live = true, at = time.date(clock.now)) }
 
     private companion object {
         /** Seconds behind the edge from which on a channel is a place to come back to. */
         const val BEHIND = 60.0
+
+        /** Milliseconds. A piece of a channel is four seconds long and rarely ten, and the house is asked every five. */
+        const val SILENT = 9000L
     }
 }
 

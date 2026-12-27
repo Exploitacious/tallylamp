@@ -19,7 +19,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.wire.AppOffer
 import tallylamp.core.wire.Boot
+import tallylamp.core.wire.GuideChannel
 import tallylamp.core.wire.GuideSync
+import tallylamp.core.wire.GuideWindow
 
 /** Finding a house on the network, and what it gives before anybody is let in. */
 class FindingTest {
@@ -116,5 +118,21 @@ class FindingTest {
         assertEquals("Late Watch", list["c:us:harbor-news"]!!.on?.title)
         now = copy.to + 100_000
         assertEquals("where the listings end nothing is made up", null, list["c:us:harbor-news"]!!.on)
+    }
+
+    @Test
+    fun `of a list of thousands there is the part around somebody, also over its end`() {
+        assertEquals("in the middle", listOf(2900 to 201), around(3000, 100, 9000))
+        assertEquals("over the beginning", listOf(8950 to 50, 0 to 151), around(50, 100, 9000))
+        assertEquals("over the end", listOf(8890 to 110, 0 to 91), around(8990, 100, 9000))
+        assertEquals("a short one is whole", listOf(0 to 48), around(47, 100, 48))
+        assertEquals(emptyList<Pair<Int, Int>>(), around(0, 100, 0))
+
+        fun part(from: Int, n: Int) = GuideWindow("all", 0, 100, from, 9000, version = 1, channels = List(n) { GuideChannel("c:${from + it}", "Channel ${from + it}", from + it, hue = "general") }, rows = List(n) { emptyList() })
+        val list = Lineup.partOf("all", around(50, 100, 9000).map { (from, n) -> part(from, n) }) { 5 }
+        assertEquals("c:51", list.beside("c:50", 1)!!.key)
+        assertEquals("the last one is before the first", "c:8999", list.beside("c:0", -1)!!.key)
+        assertEquals("nobody knows here what comes after this part", null, list.beside("c:150", 1))
+        assertEquals(listOf(false, true, true, true), listOf("c:50", "c:120", "c:8960", "c:4000").map { list.ends(it, 40) })
     }
 }

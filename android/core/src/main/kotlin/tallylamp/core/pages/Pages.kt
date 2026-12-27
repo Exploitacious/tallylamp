@@ -55,6 +55,9 @@ enum class Running { NOTHING, CHANNEL, TITLE }
 sealed interface Back {
     data class To(val pages: Pages) : Back
 
+    /** Nothing is left to go back to but a movie that somebody has left. They do not want back into that: it is put down, its place is kept, and television is on again, at the last channel. */
+    data object Tv : Back
+
     /** There is nowhere to go back to. The app is left, after a second press. */
     data object Out : Back
 }
@@ -64,8 +67,9 @@ sealed interface Back {
  *
  * 1. What lies over a page goes first (menus, sheets, lists). That is not decided here.
  * 2. From a page it goes to where they came from.
- * 3. From the full screen it goes to the guide when a channel is on, and to the page a film was started from. The picture goes on, small.
- * 4. Where nothing is left to go back to, it goes to the picture that is on. So no press leaves the app while something plays.
+ * 3. From the full screen it goes to the guide when a channel is on, which goes on, small. From a film it goes to the page it was started from, and the film waits there: whoever leaves it does not want to miss any of it.
+ * 4. Where nothing is left to go back to, it goes to the channel that is on, and from a film that waits to the last channel. It never leads into a film that somebody has left, or they would go round for ever.
+ *    So no press leaves the app while something plays.
  * 5. When nothing plays either, it leaves the app, after a second press.
  *
  * A page is in the list once. Opened again it comes to the top, so nobody goes back through the same page twice.
@@ -93,9 +97,10 @@ data class Pages(val all: List<Page>) {
         val below = all.dropLast(1)
         return when {
             top == Page.Watching && (on == Running.CHANNEL || below.isEmpty()) -> Back.To(Pages(below.filter { it != Page.Guide } + Page.Guide))
-            top == Page.Guide && on != Running.NOTHING -> Back.To(Pages(below.filter { it != Page.Watching } + Page.Watching))
+            top == Page.Guide && on == Running.CHANNEL -> Back.To(Pages(below.filter { it != Page.Watching } + Page.Watching))
             below.isNotEmpty() -> Back.To(Pages(below))
-            on != Running.NOTHING && !top.gate -> Back.To(Pages(all + Page.Watching))
+            on == Running.CHANNEL && !top.gate -> Back.To(Pages(all + Page.Watching))
+            on == Running.TITLE && !top.gate -> Back.Tv
             else -> Back.Out
         }
     }

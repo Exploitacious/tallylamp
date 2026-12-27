@@ -39,6 +39,19 @@ class PagesTest {
     }
 
     @Test
+    fun `nobody goes back into a film they have left`() {
+        var at = Pages(Home, Movies, Title("m:a"), Watching)
+        for (to in listOf(Title("m:a"), Movies, Home)) {
+            at = at.backs(TITLE)
+            assertEquals(to, at.top)
+        }
+        assertEquals("and at the end there is television", Back.Tv, at.back(TITLE))
+        assertEquals("from the guide too", Back.Tv, Pages(Guide).back(TITLE))
+        assertEquals(Pages(Home), Pages(Home, Guide).backs(TITLE))
+        assertEquals("a search that was opened over the film leads back to it", Pages(Movies, Title("m:a"), Watching), Pages(Movies, Title("m:a"), Watching, Search()).backs(TITLE))
+    }
+
+    @Test
     fun `opened again, a page comes to the top`() {
         val there = Pages(Home).open(Movies).open(Search("harbor")).open(Home)
         assertEquals(Pages(Movies, Search("harbor"), Home), there)
@@ -64,7 +77,7 @@ class PagesTest {
             var pages = Pages(to[dice.nextInt(to.size)])
             repeat(dice.nextInt(40)) { pages = if (dice.nextInt(3) > 0) pages.open(to[dice.nextInt(to.size)]) else (pages.back(CHANNEL) as Back.To).pages }
             assertEquals("each is there once", pages.all.size, pages.all.map { it.id }.toSet().size)
-            for (on in listOf(CHANNEL, TITLE)) assertTrue("$pages", pages.back(on) is Back.To)
+            for (on in listOf(CHANNEL, TITLE)) assertTrue("$pages", pages.back(on) != Back.Out)
             // And with nothing on, they are out after as many presses as there are pages.
             var n = 0
             var at: Back = Back.To(pages)

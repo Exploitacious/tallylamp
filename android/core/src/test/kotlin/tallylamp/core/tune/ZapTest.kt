@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.house.Good
 import tallylamp.core.house.PlayAnswer
+import tallylamp.core.wire.Card
 import tallylamp.core.wire.Target
 
 /** Running through the channels: the first press tunes, the ones after it wait, and only one thing is ever asked for. */
@@ -204,6 +205,45 @@ class ZapTest {
         pass(2000)
         watching(5)
         assertEquals(channel(3), state.previous)
+    }
+
+    @Test
+    fun `a look at the next channel and back does not take the way back`() = evening {
+        watching(1, long = 40.seconds)
+        tuner.play(channel(3))
+        settle()
+        gives(live(channel(3)))
+        assertEquals(channel(1), state.previous)
+        tuner.zap(1)
+        settle()
+        assertEquals("while it comes, back is where they still are", channel(3), state.previous)
+        gives(live(channel(4)))
+        pass(5.seconds)
+        assertEquals(channel(3), state.previous)
+        tuner.zap(-1)
+        settle()
+        gives(live(channel(3)))
+        assertEquals("not to where they are already", channel(1), state.previous)
+        tuner.previousChannel()
+        assertEquals("c:us:1", state.card!!.key)
+        settle()
+        gives(live(channel(1)))
+        assertEquals("and from there back again", channel(3), state.previous)
+    }
+
+    @Test
+    fun `from a game the arrows go on from the last channel`() = evening {
+        watching(3, long = 40.seconds)
+        val game = Card(key = "e:20291231:ashford-harbor-city", kind = "event", title = "Ashford at Harbor City")
+        tuner.play(game)
+        settle()
+        gives(live(game))
+        assertEquals("where a list opens meanwhile", channel(3), state.last)
+        tuner.zap(1)
+        assertEquals(channel(4), state.card)
+        settle()
+        gives(live(channel(4)))
+        assertEquals("and one press leads back to the game", game.key, state.previous!!.key)
     }
 
     @Test

@@ -195,7 +195,8 @@ open class FakePlayer(private val clock: TuneClock) : TunePlayer {
 
     /** It helps itself to a new decoder and cannot say where it is. */
     var lost = false
-    override fun place() = if (opened.isEmpty()) null else PlayerPlace(if (lost) -1.0 else now(), ahead = 11.04, dropped = dropped)
+    var ahead = 11.04
+    override fun place() = if (opened.isEmpty()) null else PlayerPlace(if (lost) -1.0 else now(), ahead = ahead, dropped = dropped)
 
     fun starve() {
         go(now())
@@ -242,10 +243,10 @@ class Evening(val scope: TestScope, val memory: MemoryOfNothing = MemoryOfNothin
 
     fun pass(ms: Int) = pass(ms.milliseconds)
 
-    fun live(card: Card, id: String = "s${++sessions}", start: Double = 0.0, windowStart: Long = now() - 600, catchup: Int = 0, ends: Long = 0, line: String = "720p50, stereo") = Session(
+    fun live(card: Card, id: String = "s${++sessions}", start: Double = 0.0, windowStart: Long = now() - 600, catchup: Int = 0, ends: Long = 0, line: String = "720p50, stereo", /** Of the archive: how far that has come in. */ here: Long = 0) = Session(
         id = id, key = card.key, kind = "channel", mode = "hls", url = "/m/token/index.m3u8", card = card, start = start,
         live = LiveInfo(
-            windowStart = windowStart, edge = now(), ends = ends, catchup = catchup,
+            windowStart = windowStart, edge = if (here > 0) here else now(), ends = ends, now = if (here > 0) now() else 0, catchup = catchup,
             programs = listOf(Program(now() - 5400, now() - 1800, "Early"), Program(now() - 1800, now() + 1800, "Evening Watch"), Program(now() + 1800, now() + 5400, "Late")),
         ),
         quality = Quality(measured = true), path = "as is", line = line,

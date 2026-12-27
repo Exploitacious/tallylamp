@@ -573,4 +573,39 @@ class StoreTest {
         runCurrent()
         assertNull(store.locate(700))
     }
+
+    @Test
+    fun `a house whose list changes with every answer is not asked without end`() = runTest {
+        var asked = 0
+        val source = object : GuideSource {
+            override suspend fun page(request: PageRequest): GuidePage {
+                kotlinx.coroutines.delay(20)
+                asked++
+                val rows = List(request.limit) { ChannelRow("c:${request.offset + it}", "C", request.offset + it, "", "", "", 0, false, "") }
+                return GuidePage(request.offset, 900, rows, List(request.limit) { emptyList() }, version = asked.toLong(), first = 0, last = 0)
+            }
+            override suspend fun indexOf(scope: String, number: Int): Int? = null
+        }
+        val now = at("20:10")
+        val store = GuideStore("mine", source, backgroundScope, FakeClock(now), WallClock(UTC))
+        store.look(0, 8, at("22:10"), at("22:10") + 3 * HOUR)
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertTrue("$asked questions in a minute, with nobody touching anything", asked in 5..90)
+        assertTrue("and what came is there", store.channel(3) != null)
+    }
+
+    @Test
+    fun `there is no list of less than nothing`() = runTest {
+        val source = object : GuideSource {
+            override suspend fun page(request: PageRequest) = GuidePage(0, -1, emptyList(), emptyList(), 1, 0, 0)
+            override suspend fun indexOf(scope: String, number: Int): Int? = null
+        }
+        val now = at("20:10")
+        val store = GuideStore("mine", source, backgroundScope, FakeClock(now), WallClock(UTC))
+        store.look(0, 8, now, now + 3 * HOUR)
+        runCurrent()
+        assertEquals(0, store.total)
+        GuideCursor(store, WallClock(UTC), FakeClock(now)).down(0, true)
+    }
 }

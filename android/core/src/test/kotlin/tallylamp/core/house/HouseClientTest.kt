@@ -315,4 +315,34 @@ class HouseClientTest {
         assertEquals(emptyList<String>(), tries("not an address"))
         assertNotNull(tries("tallylamp").firstOrNull())
     }
+
+    /** A box whose disk is full. */
+    private class Full : CookieStore {
+        override fun read(): String? = null
+        override fun write(text: String): Unit = throw java.io.IOException("No space left on device")
+    }
+
+    @Test
+    fun `a full disk does not end the app when the screen is signed out`() {
+        val house = HouseClient(address.toHttpUrl(), Full())
+        house.forget()
+        assertNotNull("and somebody can be told", house.unkept)
+    }
+
+    @Test
+    fun `a full disk does not keep a screen from being let in`() = runBlocking {
+        reply = { s ->
+            when {
+                s.method == "POST" && s.path.startsWith("/api/pair") -> Reply(200, """{"code":"123456","secret":"s","expires":99999999999}""")
+                s.path.startsWith("/api/pair") -> if (seen.count { it.method == "GET" && it.path.startsWith("/api/pair") } == 1) Reply(200, """{"state":"approved"}""", mapOf("Set-Cookie" to "tallylamp=abc; Path=/; Max-Age=1000000")) else Reply(200, """{"state":"expired"}""")
+                else -> Reply(200, java.io.File("src/test/resources/golden/boot-ready.json").readText())
+            }
+        }
+        val house = HouseClient(address.toHttpUrl(), Full())
+        val steps = kotlinx.coroutines.withTimeoutOrNull(12.seconds) { house.pairing("Box").let { f -> val all = mutableListOf<PairStep>(); f.collect { all += it }; all } }
+        assertTrue("it is in, where there is $steps", steps!!.last() is PairStep.In)
+        assertEquals("with one code", 1, seen.count { it.method == "POST" && it.path.startsWith("/api/pair") })
+        assertEquals("and what it was given goes with the next question", "tallylamp=abc", seen.last().headers["cookie"])
+        assertNotNull(house.unkept)
+    }
 }

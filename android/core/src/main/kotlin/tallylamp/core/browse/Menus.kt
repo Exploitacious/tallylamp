@@ -116,7 +116,7 @@ object Menus {
         Entry(Do.VERSIONS, "Other versions"),
         Entry(Do.LISTINGS, "Where its programs come from").takeIf { may.grown },
         Entry(Do.REMIND_AT, "Remind me at a time"),
-        if (c.starts) Entry(Do.START, "Start with the last channel again", on = true) else Entry(Do.START, "Start with this channel"),
+        (if (c.starts) Entry(Do.START, "Start with the last channel again", on = true) else Entry(Do.START, "Start with this channel")).takeIf { may.grown },
         if (c.hidden) Entry(Do.HIDE, "Show it again", on = true) else Entry(Do.HIDE, "Hide this channel", "Search still finds it"),
     )
 

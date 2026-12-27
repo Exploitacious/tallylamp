@@ -18,6 +18,7 @@ import tallylamp.core.wire.Command
 import tallylamp.core.wire.ConflictOption
 import tallylamp.core.wire.Hello
 import tallylamp.core.wire.Line
+import tallylamp.core.wire.Prompt
 import tallylamp.core.wire.Target
 
 /** The app is left and comes back, the box sleeps and wakes: the line goes back at once, and nobody is robbed by an empty room. */
@@ -118,6 +119,36 @@ class AwayTest {
         tuner.appHidden()
         tell(HouseEvent.Told(Command("play", target = Target("c:us:1"))))
         assertEquals(0, house.calls.size)
+    }
+
+    /** The app was left once, and opens with Home: nothing comes on by itself. Then somebody picks a channel there. */
+    private fun opensWithHome(what: suspend Evening.() -> Unit) = evening {
+        tuner.appHidden()
+        settle()
+        tuner.inFront()
+        settle()
+        assertEquals("nothing comes on by that", 0, house.calls.size)
+        watching(1, long = 7.seconds)
+        what()
+    }
+
+    @Test
+    fun `an app that opens with Home gives the line back like any other`() = opensWithHome {
+        tuner.appHidden()
+        pass(1.minutes)
+        assertEquals(listOf("s1"), house.ended.map { it.first })
+        assertEquals(Phase.IDLE, state.phase)
+        val told = house.beats.size
+        pass(1.minutes)
+        assertEquals("and no word of it goes on", told, house.beats.size)
+    }
+
+    @Test
+    fun `an app that opens with Home hears a phone, and somebody who wants the line`() = opensWithHome {
+        tell(HouseEvent.Told(Command(`do` = "play", target = Target("c:us:3"))))
+        assertEquals("c:us:3", asked.last())
+        tell(HouseEvent.Asks(Prompt(id = "p1", title = "Ada wants to watch", deadline = now() + 20, default = "keep")))
+        assertEquals("p1", state.prompt?.id)
     }
 
     @Test

@@ -69,13 +69,19 @@ class SettingsKeeper(scope: CoroutineScope, private val file: SettingsFile, priv
         }
     }
 
-    fun <T : Any> choose(s: Setting<T>, value: T, of: String = "") = change { it.with(s, value, of) }
+    /** Asked before somebody changes something here: false keeps it as it is, and whoever says so says why. What comes from the house is no such change. */
+    var may: (was: Settings, next: Settings) -> Boolean = { _, _ -> true }
 
-    fun change(how: (Settings) -> Settings) {
+    /** False when whoever is here may not ([may]). */
+    fun <T : Any> choose(s: Setting<T>, value: T, of: String = ""): Boolean = change { it.with(s, value, of) }
+
+    fun change(how: (Settings) -> Settings): Boolean {
         val next = how(now)
-        if (next == now) return
+        if (next == now) return true
+        if (!may(now, next)) return false
         keep(kept.copy(mine = next.toJson()), next)
         asks.trySend(rest)
+        return true
     }
 
     /**

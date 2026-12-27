@@ -1,5 +1,6 @@
 package tallylamp.core.house
 
+import java.io.IOException
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -27,6 +28,19 @@ class CookiesInMemory(@Volatile var text: String = "") : CookieStore {
 internal class HouseCookies(private val address: HttpUrl, private val store: CookieStore) : CookieJar {
     private var all: List<Cookie>? = null
 
+    /** Why the sign-in could not be written down, such as a full disk: it holds until the app ends, and then this screen has to be let in again. Null when it could. */
+    @Volatile var unkept: IOException? = null
+        private set
+
+    private fun keep(text: String) {
+        unkept = try {
+            store.write(text)
+            null
+        } catch (e: IOException) {
+            e // whoever asked something of the house gets the answer all the same: this is about the next start
+        }
+    }
+
     /** The first line of what is kept: a cookie does not say itself which address it is for. */
     private val whose = "${address.scheme}://${address.host}:${address.port}"
 
@@ -39,7 +53,7 @@ internal class HouseCookies(private val address: HttpUrl, private val store: Coo
             val next = had.filter { (it.name to it.path) !in names } + cookies.filter { it.expiresAt > now }
             if (next == had) return
             all = next
-            store.write(if (next.isEmpty()) "" else (listOf(whose) + next).joinToString("\n"))
+            keep(if (next.isEmpty()) "" else (listOf(whose) + next).joinToString("\n"))
         }
     }
 
@@ -50,7 +64,7 @@ internal class HouseCookies(private val address: HttpUrl, private val store: Coo
 
     fun clear() = synchronized(this) {
         all = emptyList()
-        store.write("")
+        keep("")
     }
 
     private fun known(): List<Cookie> = all ?: store.read().orEmpty().lines()

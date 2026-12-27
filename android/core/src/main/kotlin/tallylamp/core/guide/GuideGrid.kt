@@ -36,6 +36,9 @@ class GuideGrid(private val wall: WallClock, private val clock: Clock) {
     /** Where in time they were, for a list that has no row yet. */
     private var later: Long? = null
 
+    /** It has just opened, and nobody has pressed a key: the row somebody is on stands in the middle, also when only the first drawing knows how many rows there are. */
+    private var fresh = false
+
     /** Nobody has pressed anything since it opened on a channel that is not here yet. */
     val waits: Boolean get() = wanted != null
 
@@ -49,6 +52,7 @@ class GuideGrid(private val wall: WallClock, private val clock: Clock) {
         cursor = GuideCursor(list, wall, clock)
         wanted = key
         wantedAt = -1
+        fresh = true
         place(if (key == null) at else list.indexOfKey(key, at).let { if (it >= 0) it.also { wanted = null } else at })
         later = moment.takeIf { !onNow && list.total == 0 }
         if (!onNow && list.total > 0) cursor.jump(moment)
@@ -70,7 +74,11 @@ class GuideGrid(private val wall: WallClock, private val clock: Clock) {
         viewport.center(cursor, listings)
     }
 
-    fun size(width: Float, height: Float, rowHeight: Float, minCell: Float) = viewport.size(width, height, rowHeight, minCell)
+    fun size(width: Float, height: Float, rowHeight: Float, minCell: Float) {
+        val rows = viewport.fullRows
+        viewport.size(width, height, rowHeight, minCell)
+        if (fresh && viewport.fullRows != rows) viewport.center(cursor, listings)
+    }
 
     fun hours(n: Int) {
         if (n == hours) return
@@ -78,10 +86,11 @@ class GuideGrid(private val wall: WallClock, private val clock: Clock) {
         viewport.zoom(n, cursor)
     }
 
-    /** The cursor went somewhere. [sideways]: through time. */
-    fun moved(sideways: Boolean, dx: Int = 0, dy: Int = 0) {
+    /** The cursor went somewhere. [sideways]: through time. [pressed]: by a key; otherwise it opens there, and still stands in the middle. */
+    fun moved(sideways: Boolean, dx: Int = 0, dy: Int = 0, pressed: Boolean = true) {
         wanted = null
         later = null
+        if (pressed) fresh = false
         this.dx = dx
         this.dy = dy
         viewport.follow(cursor, listings, sideways)
