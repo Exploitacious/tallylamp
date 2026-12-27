@@ -292,6 +292,16 @@
   --tube-l: 1.5rem;
 }
 
+/*
+ * TV mode can be switched on from any screen. On one narrower than a TV ever reports, the scale of a TV sets words a few
+ * pixels high, and the switch that turns it off again cannot be read: there the words keep their usual size.
+ */
+@media (max-width: 959px) {
+  [data-tv] {
+    font-size: 1rem;
+  }
+}
+
 /* A squircle hugs its corner, so it takes a larger radius to look as round as 14 px does. */
 @supports (corner-shape: squircle) {
   :root {

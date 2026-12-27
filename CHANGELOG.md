@@ -4,6 +4,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The web player no longer breaks on a channel that has no listings (a team's channel, a game): the controls stopped answering.
+- On a phone the search page is no wider than the screen, and the words of the card that shows while a channel opens are at least 12 px, as are the smallest subtitles. Small drawn covers no longer set words too small to read.
+- TV mode switched on from a phone keeps words at their usual size. They were a few pixels high, and the switch to turn it off again could not be read.
+- With a TV remote, the buttons above a page of the Library (Record a show, Record a time, Clear history) can be reached from the list under them.
+- A robot walks the web app in the browser tests: every page on a desk, a phone and a TV, and presses at random with a seed. CI runs the browser tests.
 - What the server refused is now said and nothing closes over it: renaming a screen or a list, recording by time, merging two movies, "Lock again now", signing a screen out, taking a gone program off the watchlist, and Trakt, online services, program keys and subtitles that did not load.
 - Every result of "Find a setting" now opens its page, shows the setting and puts the focus on it, also on a TV and while the page is already open. Eight settings are found by their own names again ("24-hour clock", "Still watching?"), and a child is no longer offered ones only a grown-up has.
 - Settings, About names the skip keys with your own seconds, as the list of keys over the player already did.

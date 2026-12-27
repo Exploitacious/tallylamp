@@ -76,9 +76,8 @@
   p {
     margin-top: 0.15em;
     font-size: 1.25rem; /* tokens-ok: for browsers without container units */
-    font-size: calc(
-      clamp(0.6875rem, 5.4cqh, 4.6cqw) * var(--size)
-    ); /* tokens-ok: the person's own size, of this picture */
+    /* The person's own size, of this picture, and never under 12 px: a smaller one cannot be read at all. */
+    font-size: max(0.75rem, clamp(0.6875rem, 5.4cqh, 4.6cqw) * var(--size)); /* tokens-ok */
     line-height: 1.28;
     font-weight: 540;
     text-wrap: balance;

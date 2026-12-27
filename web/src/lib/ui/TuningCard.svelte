@@ -359,7 +359,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 1.3em; /* tokens-ok */
+    font-size: max(1.3em, 0.75rem); /* tokens-ok: the card is small on a phone, its words are not */
     line-height: 1.25;
     font-weight: 460;
     color: var(--over-ink-2);
@@ -390,14 +390,14 @@
   .words {
     position: absolute;
     inset: 20em 5em auto;
-    font-size: 1em; /* tokens-ok */
+    font-size: max(1em, 0.75rem); /* tokens-ok */
     line-height: 1.3;
     font-weight: 520;
     color: var(--over-ink-2);
   }
   .bad {
     inset: 14.2em 3em auto;
-    font-size: 1.05em; /* tokens-ok */
+    font-size: max(1.05em, 0.75rem); /* tokens-ok */
     color: var(--over-ink);
   }
   .actions {
@@ -483,15 +483,15 @@
   /* On a phone the card is small and the words are not. */
   @container (min-width: 15rem) and (max-width: 36rem) {
     .words {
-      font-size: 1.3em; /* tokens-ok */
+      font-size: max(1.3em, 0.75rem); /* tokens-ok */
       inset: 15.6em 2.4em auto;
     }
     .bad {
-      font-size: 1.35em; /* tokens-ok */
+      font-size: max(1.35em, 0.75rem); /* tokens-ok */
       inset: 10.6em 1.4em auto;
     }
     .sub {
-      font-size: 1.5em; /* tokens-ok */
+      font-size: max(1.5em, 0.75rem); /* tokens-ok */
       max-width: 13em;
     }
   }

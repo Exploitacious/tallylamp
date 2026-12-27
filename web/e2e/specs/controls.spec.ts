@@ -213,3 +213,67 @@ test('a page of settings that did not load says why', async ({ app }) => {
     await expect(said(page), section).toBeVisible();
   }
 });
+
+test('the words of the wait for a picture can be read on a phone', async ({ app, panel }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const key = await channel(app);
+  // Long enough for the card to stand with its words.
+  await panel.config({ firstByteMs: 15_000 });
+  await page.goto(`${app.url}/watch/${encodeURIComponent(key)}`);
+  const texts = page.locator('.tuning p');
+  await expect.poll(async () => (await texts.allTextContents()).join('').length).toBeGreaterThan(0);
+  const sizes = await texts.evaluateAll((all) =>
+    all.filter((p) => p.textContent?.trim()).map((p) => parseFloat(getComputedStyle(p).fontSize)),
+  );
+  expect(sizes.length).toBeGreaterThan(0);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+});
+
+test('the buttons above the recordings can be come to with a remote', async ({ app }) => {
+  const { page } = app;
+  const now = Math.floor(Date.now() / 1000);
+  await app.api('POST', 'recordings', {
+    channel: await channel(app),
+    start: now + 3600,
+    stop: now + 7200,
+    title: 'Harbor Night',
+    fromReel: false,
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/library/recordings`);
+  await page.locator('main [data-fk^="r:"]').first().focus();
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('main .part header'))).toBe(true);
+});
+
+test('TV mode on a phone stays readable, so that it can be switched off again', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/settings/screen`);
+  await expect(page.locator('html[data-tv]')).toHaveCount(1);
+  const row = page.locator('[data-setting="tv"] *');
+  await expect(row.first()).toBeVisible();
+  const sizes = await row.evaluateAll((all) =>
+    all
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+      .map((e) => parseFloat(getComputedStyle(e).fontSize)),
+  );
+  expect(sizes.length).toBeGreaterThan(0);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+});
+
+test('the smallest subtitles on a phone can still be read', async ({ app }) => {
+  const { page } = app;
+  const prefs = await app.api<object>('GET', 'prefs');
+  await app.api('PUT', 'prefs', { ...prefs, subtitles: 'es', subtitleSize: 75 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  // A movie of the demo catalog that comes with Spanish captions.
+  const film = (await app.api<{ cards: { key: string }[] }>('GET', 'browse/films?limit=3')).cards[1]!.key;
+  await page.goto(`${app.url}/watch/${encodeURIComponent(film)}`);
+  const line = page.getByText(/en español/).first();
+  await expect(line).toBeVisible({ timeout: 40_000 });
+  expect(await line.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12);
+});
