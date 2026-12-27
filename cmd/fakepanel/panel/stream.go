@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"io"
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -272,7 +274,9 @@ func (p *Panel) live(w http.ResponseWriter, r *http.Request) {
 
 	// The picture's clock starts a burst before the first byte goes out.
 	firstByte := arrived.Add(t.FirstByte)
-	gen, err := p.gen.Live(ctx, p.liveSpec(ch), media.KindLive, firstByte.Add(-t.Burst), 0)
+	spec := p.liveSpec(ch)
+	spec.Radio, spec.Twin = fault.mode() == "radio", fault.mode() == "twin"
+	gen, err := p.gen.Live(ctx, spec, media.KindLive, firstByte.Add(-t.Burst), 0)
 	if err != nil {
 		p.log.Error("generate live stream", "source", source, "err", err)
 		http.Error(w, "generator failed", http.StatusInternalServerError)
@@ -282,13 +286,44 @@ func (p *Panel) live(w http.ResponseWriter, r *http.Request) {
 	if !s.sleep(firstByte) {
 		return
 	}
-	err = media.PacedTS(ctx, out, gen, t.Burst)
+	var to io.Writer = out
+	if fault.mode() == "freeze" {
+		to = &frozen{to: out, from: time.Now().Add(fault.after(10 * time.Second))}
+	}
+	err = media.PacedTS(ctx, to, gen, media.Pace{Burst: t.Burst, Trickle: t.Trickle, Radio: spec.Radio})
 	if fault.mode() == "drop" && s.ctx.Err() == nil {
 		panic(http.ErrAbortHandler)
 	}
 	if err != nil && ctx.Err() == nil {
 		p.log.Warn("live stream ended", "source", source, "err", err)
 	}
+}
+
+// frozen passes a stream on whose picture stops at a moment while the sound goes on: a sender with a broken
+// encoder. Packets of the picture are replaced by empty ones, so the rest of the stream stays as it is.
+type frozen struct {
+	to   io.Writer
+	from time.Time
+	pid  int // of the picture, 0 before its first frame was seen
+}
+
+func (f *frozen) Write(b []byte) (int, error) {
+	if time.Now().Before(f.from) && f.pid != 0 {
+		return f.to.Write(b)
+	}
+	const packet = 188
+	out := slices.Clone(b)
+	for at := 0; at+packet <= len(out); at += packet {
+		p := out[at : at+packet]
+		pid := int(p[1]&0x1F)<<8 | int(p[2])
+		if _, starts := media.PicturePTS(p); starts && f.pid == 0 {
+			f.pid = pid
+		}
+		if pid == f.pid && f.pid != 0 && !time.Now().Before(f.from) {
+			p[1], p[2], p[3] = 0x1F, 0xFF, 0x10
+		}
+	}
+	return f.to.Write(out)
 }
 
 // closeQuietly closes a generator, whose process exit after a kill says nothing.
@@ -525,7 +560,7 @@ func (p *Panel) archive(w http.ResponseWriter, r *http.Request, account, file, s
 		return
 	}
 	// An archive is a file: it arrives as fast as the line allows.
-	if err := media.PacedTS(s.ctx, out, gen, 24*time.Hour); err != nil && s.ctx.Err() == nil {
+	if err := media.PacedTS(s.ctx, out, gen, media.Pace{Burst: 24 * time.Hour}); err != nil && s.ctx.Err() == nil {
 		p.log.Warn("catch-up ended", "source", source, "err", err)
 	}
 }

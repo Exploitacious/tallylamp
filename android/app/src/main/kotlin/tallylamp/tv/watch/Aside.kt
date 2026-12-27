@@ -151,7 +151,7 @@ internal fun factLines(s: TunerState, p: PlayerState, drops: Int): List<Pair<Str
     if (s.session != null) add("From the house" to listOf(s.session!!.path, s.session!!.here).filter { it.isNotEmpty() }.joinToString(". "))
     p.screen?.let { add("Television" to "${it.width} x ${it.height}, ${rateOf(it.hz.toDouble())} Hz") }
     add("Ready" to "%.1f s".format(Locale.US, p.ahead) + if (s.isLive) ", %.0f s behind the newest".format(Locale.US, s.place.behind) else "")
-    add("Left out" to "${p.picture.dropped} of ${p.picture.shown}, $drops in 10 s")
+    add("Left out" to "${p.picture.dropped} of ${p.picture.shown + p.picture.dropped}, $drops in 10 s")
     if (p.times.picture >= 0) add("It took" to listOf("list" to p.times.playlist, "first piece" to p.times.segment, "picture" to p.times.picture, "sound" to p.times.sound).filter { it.second >= 0 }.joinToString(", ") { "${it.first} ${it.second} ms" })
     if (p.repairs > 0) add("Helped itself" to "${p.repairs} times")
     q?.let { if (!it.measured) add("Label" to "${lines(it)}, not measured") }

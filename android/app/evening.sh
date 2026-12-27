@@ -9,6 +9,8 @@
 #   app/evening.sh -a tallylamp.tv.change.GroupsOnTvTest        the provider has groups for adults too
 #   app/evening.sh -l                                           the lock on the settings, over a process that is ended while it stands there, with a network and without one
 #   app/evening.sh -k                                           the log: left by hand, and after the box has ended the app by itself
+#   app/evening.sh -A tallylamp.tv.AwkwardTest                  a provider whose lists have everything in them that no page expects, and in front of the house one that answers with words nobody knows
+#   app/evening.sh -c empty tallylamp.tv.AwkwardTest            a provider that has nothing at all
 #   app/evening.sh -m 60 tallylamp.tv.HourTest                  an hour of going around, with the memory of the app in the log (tag Hour)
 #   app/evening.sh -x 9 tallylamp.tv.ServicesOnTvTest           the subscription ends in nine days, which the house says to every grown-up's screen
 #   app/evening.sh -m 30 -S 7 tallylamp.tv.RandomKeysTest      any key at any moment for half an hour, and the same ones again with the same seed; the log has them (tag Keys)
@@ -16,8 +18,8 @@
 # It takes everything the app had on that device with it. The pictures the tests take land in shots/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" seed="" adult="" next="" ends=0 kills=""
-while getopts s:o:p:u:b:c:m:S:w:x:rlak o; do case $o in k) kills=1 ;; x) ends=$OPTARG ;; w) next=$OPTARG ;; a) adult=-adult-groups ;; l) locks=1 ;; S) seed=$OPTARG ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
+device=() out="" port=9292 newer="" build=debug lists=demo restart="" minutes=3 locks="" seed="" adult="" next="" ends=0 kills="" awkward=() door=""
+while getopts s:o:p:u:b:c:m:S:w:x:rlakA o; do case $o in A) awkward=1 ;; k) kills=1 ;; x) ends=$OPTARG ;; w) next=$OPTARG ;; a) adult=-adult-groups ;; l) locks=1 ;; S) seed=$OPTARG ;; m) minutes=$OPTARG ;; c) lists=$OPTARG ;; r) restart=1 ;; b) build=$OPTARG ;; u) newer=$OPTARG ;; s) device=(-s "$OPTARG") ;; o) out=$OPTARG ;; p) port=$OPTARG ;; *) exit 2 ;; esac; done
 shift $((OPTIND - 1))
 adb=("${ANDROID_HOME:?}/platform-tools/adb" "${device[@]}")
 app=io.github.exploitacious.tallylamp
@@ -26,18 +28,26 @@ work=$(mktemp -d)
 mkdir -p "$work/data/app"
 [ -z "$newer" ] || cp "$newer" "$work/data/app/tallylamp.apk"
 pids=()
-trap '[ -z "$locks" ] || net disable || true; for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; rm -rf "$work"' EXIT
+trap '[ -z "$locks" ] || net disable || true; for p in "${pids[@]}" $(cat "$work/server.pid" 2>/dev/null); do kill "$p" 2>/dev/null || true; done; wait 2>/dev/null || true; rm -rf "$work"' EXIT
 
 (cd .. && go build -o "$work/fakepanel" ./cmd/fakepanel && go build -o "$work/tallylamp" ./cmd/tallylamp)
-"$work/fakepanel" -listen 127.0.0.1:$((port + 1)) -scale "$lists" -fast -admin-key test-admin-key -share-live -limit-outside -release 0s -expires "$ends" -connections 2 $adult >"$work/panel.log" 2>&1 &
+door=$port
+if [ -n "${awkward[*]}" ]; then # the app talks to the house through it, and everything else to the house itself
+	door=$((port + 2))
+	awkward=(-awkward -house "http://127.0.0.1:$port" -house-listen "127.0.0.1:$door")
+fi
+"$work/fakepanel" -listen 127.0.0.1:$((port + 1)) -scale "$lists" "${awkward[@]}" -fast -admin-key test-admin-key -share-live -limit-outside -release 0s -expires "$ends" -connections 2 $adult >"$work/panel.log" 2>&1 &
 pids+=($!)
 panel=http://127.0.0.1:$((port + 1))
 # The emulator reaches this machine's own address as 10.0.2.2, so nothing has to listen to the network.
-TALLYLAMP_LISTEN=127.0.0.1:$port TALLYLAMP_DATA=$work/data TALLYLAMP_MEDIA=$work/media TALLYLAMP_DEMO=1 TALLYLAMP_PASSWORD=evening-lamp TALLYLAMP_PROFILE=Sam \
-	TALLYLAMP_SOURCE_URL=$panel TALLYLAMP_SOURCE_USERNAME=demo TALLYLAMP_SOURCE_PASSWORD=demo TALLYLAMP_ENGINE_ADMIN_URL=$panel TALLYLAMP_ENGINE_ADMIN_KEY=test-admin-key \
-	TALLYLAMP_PROVIDER_URL=$panel TALLYLAMP_PROVIDER_USERNAME=demo TALLYLAMP_PROVIDER_PASSWORD=demo TALLYLAMP_OPENSUBTITLES_URL=$panel/_fake/opensubtitles/api/v1 TALLYLAMP_TRAKT_URL=$panel/_fake/trakt \
-	TALLYLAMP_TV_USERNAME=tv TALLYLAMP_TV_PASSWORD=tv "$work/tallylamp" >"$work/server.log" 2>&1 &
-pids+=($!)
+serve() {
+	TALLYLAMP_LISTEN=127.0.0.1:$port TALLYLAMP_DATA=$work/data TALLYLAMP_MEDIA=$work/media TALLYLAMP_DEMO=1 TALLYLAMP_PASSWORD=evening-lamp TALLYLAMP_PROFILE=Sam \
+		TALLYLAMP_SOURCE_URL=$panel TALLYLAMP_SOURCE_USERNAME=demo TALLYLAMP_SOURCE_PASSWORD=demo TALLYLAMP_ENGINE_ADMIN_URL=$panel TALLYLAMP_ENGINE_ADMIN_KEY=test-admin-key \
+		TALLYLAMP_PROVIDER_URL=$panel TALLYLAMP_PROVIDER_USERNAME=demo TALLYLAMP_PROVIDER_PASSWORD=demo TALLYLAMP_OPENSUBTITLES_URL=$panel/_fake/opensubtitles/api/v1 TALLYLAMP_TRAKT_URL=$panel/_fake/trakt \
+		TALLYLAMP_TV_USERNAME=tv TALLYLAMP_TV_PASSWORD=tv "$work/tallylamp" >>"$work/server.log" 2>&1 &
+	echo $! >"$work/server.pid"
+}
+serve
 
 house=http://127.0.0.1:$port
 ask() { curl -sS -b "$work/cookies" -c "$work/cookies" -H "Origin: $house" -H 'Content-Type: application/json' "$@"; }
@@ -48,6 +58,7 @@ for i in $(seq 600); do
 done
 for i in $(seq 600); do
 	ask "$house/api/boot" | python3 -c 'import json,sys; c=json.load(sys.stdin)["catalog"]; sys.exit(not (c["state"]=="ready" and c["films"] and c["guide"]))' && break
+	[ "$lists" != empty ] || [ "$i" -lt 60 ] || break # there is nothing to wait for
 	[ "$i" = 600 ] && { echo "the lists did not come" >&2; exit 1; }
 	sleep 0.2
 done
@@ -57,12 +68,22 @@ ask -o /dev/null -d '{"name":"Ada","kind":"adult","color":"docs","pin":"1357"}' 
 "${adb[@]}" install -r -t -d "app/build/outputs/apk/androidTest/$build/app-$build-androidTest.apk" >/dev/null
 "${adb[@]}" shell pm clear $app >/dev/null
 "${adb[@]}" shell appops set $app REQUEST_INSTALL_PACKAGES default
+# A test cannot start the server anew that it talks to, so it asks for that here: Hands.anewTheHouse().
+"${adb[@]}" logcat -T 1 -v raw -s Evening:I > >(while read -r word; do
+	[ "$word" = "the house starts anew" ] || continue
+	kill "$(cat "$work/server.pid")" || true
+	while kill -0 "$(cat "$work/server.pid")" 2>/dev/null; do sleep 0.1; done
+	sleep 4 # an update takes a moment, and whoever asked for it looks whether the house is gone
+	serve
+done) &
+pids+=($!)
+
 tests=$*
 morning=""
 [ -z "$locks" ] || tests=tallylamp.tv.DoorTest#a_locks
 [ -z "$kills" ] || tests=tallylamp.tv.LogOnTvTest#a_leftByHand
 [ -n "$tests" ] || { tests=tallylamp.tv.EveningTest; morning=tallylamp.tv.MorningTest; }
-run() { "${adb[@]}" shell am instrument -w -e class "${tests// /,}" -e house "http://10.0.2.2:$port" -e minutes "$minutes" ${seed:+-e seed "$seed"} $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/said"; }
+run() { "${adb[@]}" shell am instrument -w -e class "${tests// /,}" -e house "http://10.0.2.2:$port" -e door "http://10.0.2.2:$door" -e minutes "$minutes" ${seed:+-e seed "$seed"} $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/said"; }
 [ -z "$next" ] || morning=$next
 run
 if [ -n "$morning" ]; then # each run is a process of its own, and what the last one left on the box is there

@@ -225,3 +225,42 @@ func TestTheSecondGuideKnowsMore(t *testing.T) {
 		t.Errorf("it knows what is on for %d channels the provider has nothing of", more)
 	}
 }
+
+// An awkward provider still answers, and an empty one is no error.
+func TestAwkwardAndEmpty(t *testing.T) {
+	c, err := Build(Options{Awkward: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, twice, empty := map[int]bool{}, 0, 0
+	for _, ch := range c.Channels {
+		if seen[ch.ID] {
+			twice++
+		}
+		if seen[ch.ID] = true; ch.Name == "" {
+			empty++
+		}
+	}
+	long, backwards := 0, 0
+	from, to := c.GuideWindow()
+	for _, ch := range c.Channels[:60] {
+		c.Programmes(ch, ch.Name, from, to, func(p Programme) {
+			if p.Stop.Sub(p.Start) >= 40*time.Hour {
+				long++
+			}
+			if p.Stop.Before(p.Start) {
+				backwards++
+			}
+		})
+	}
+	most := 0
+	for _, s := range c.Series {
+		most = max(most, len(c.Episodes(s)))
+	}
+	if twice == 0 || empty == 0 || long == 0 || backwards == 0 || most < awkwardEpisodes {
+		t.Errorf("%d rows twice, %d without a name, %d programs of 40 hours, %d that end before they begin, %d episodes", twice, empty, long, backwards, most)
+	}
+	if c, err = Build(Options{Scale: Empty}); err != nil || len(c.Channels)+len(c.Movies)+len(c.Series) != 0 {
+		t.Errorf("an empty provider: %v", err)
+	}
+}

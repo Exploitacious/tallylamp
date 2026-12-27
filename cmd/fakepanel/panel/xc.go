@@ -295,7 +295,7 @@ func clockDuration(secs int) string {
 
 func (p *Panel) movieInfo(root string, m *catalog.Movie) obj {
 	f, reel := m.Film, p.MovieReel(m)
-	secs := int(reel.Duration.Seconds())
+	secs := p.oddLength(m.ID, int(reel.Duration.Seconds()))
 	row := m.ID
 	if m.Reel != "" {
 		row = 1 // the ones to compare by are looked at properly
@@ -333,6 +333,7 @@ func (p *Panel) seriesInfo(root string, s *catalog.Series) obj {
 		secs := int(reel.Duration.Seconds())
 		video, audio := probed(reel, e.ID)
 		still := ""
+		secs = p.oddLength(e.ID, secs)
 		if !e.NoStill {
 			still = fmt.Sprintf("%s/api/vod/episodes/%d/image/?kind=movie_image&v=%s", root, e.ID, e.StillArt)
 		}
@@ -353,6 +354,16 @@ func (p *Panel) seriesInfo(root string, s *catalog.Series) obj {
 		numbers = append(numbers, n)
 	}
 	slices.Sort(numbers)
+	if s.Unnumbered {
+		all := []obj{}
+		for _, n := range numbers {
+			for _, e := range bySeason[n] {
+				e["season"], e["episode_num"] = nil, ""
+				all = append(all, e)
+			}
+		}
+		numbers, episodes[""] = nil, all
+	}
 	for _, n := range numbers {
 		seasonList = append(seasonList, obj{"season_number": n, "name": fmt.Sprintf("Season %d", n)})
 		episodes[strconv.Itoa(n)] = bySeason[n]
@@ -370,6 +381,19 @@ func (p *Panel) seriesInfo(root string, s *catalog.Series) obj {
 		},
 		"episodes": episodes,
 	}
+}
+
+// oddLength is how long an awkward provider says a film is: often nothing, or less than that.
+func (p *Panel) oddLength(id, secs int) int {
+	if p.cat.Awkward {
+		switch id % 4 {
+		case 0:
+			return 0
+		case 1:
+			return -secs
+		}
+	}
+	return secs
 }
 
 func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }

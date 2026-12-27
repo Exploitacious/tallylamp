@@ -178,11 +178,14 @@ open class FakePlayer(private val clock: TuneClock) : TunePlayer {
         playing = false
     }
 
+    /** False: what is there has to be fetched first, and that takes a while. */
+    var arrives = true
+
     override fun seek(to: Double): Boolean {
         if (to !in listed) return false
         seeks += to
         go(to)
-        reports.tryEmit(PlayerReport.Arrived(media))
+        if (arrives) reports.tryEmit(PlayerReport.Arrived(media))
         return true
     }
 

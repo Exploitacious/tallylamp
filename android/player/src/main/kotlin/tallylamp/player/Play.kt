@@ -11,6 +11,8 @@ data class Play(
     /** Subtitles that lie beside the picture, each at an address of its own. They can change while it plays ([TvPlayer.lay]). */
     val beside: List<Beside> = emptyList(),
     val wishes: Wishes = Wishes(),
+    /** A channel that was on already when it was asked for: there is enough of it, however slowly its sender had begun, and its first picture waits for nothing ([Beginning]). */
+    val stocked: Boolean = false,
     /** What the box tells others that is on: the media session shows it. */
     val title: String = "",
     val under: String = "",

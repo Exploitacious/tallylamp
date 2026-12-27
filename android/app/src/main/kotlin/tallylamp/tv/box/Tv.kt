@@ -335,19 +335,26 @@ class Tv(val app: Application) {
         locks.leaves()
         notices.finish() // what somebody took away is gone: nobody can press Undo any more
         pictures.closes()
-        // The page of a movie says what somebody has watched: privately, it stays in memory alone.
-        leftAt = LeftAt(pages, BoxClock.now, boots()).also { if (hub.value?.isPrivate != true) files.left.write(it) }
-        val tuner = hub.value?.tuner
         // The screen goes dark a moment before or after the app is told to stop.
-        if (app.getSystemService(PowerManager::class.java).isInteractive) tuner?.appHidden() else {
+        val lit = app.getSystemService(PowerManager::class.java).isInteractive
+        leaves(LeftAt(pages, BoxClock.now, boots(), asleep = !lit))
+        val tuner = hub.value?.tuner
+        if (lit) tuner?.appHidden() else {
             slept = true
             tuner?.screenAsleep()
         }
         hub.value?.rests()
     }
 
+    /** The page of a movie says what somebody has watched: privately, it stays in memory alone. */
+    private fun leaves(at: LeftAt) {
+        leftAt = at
+        if (hub.value?.isPrivate != true) files.left.write(at)
+    }
+
     private fun asleep() {
         slept = true
+        leftAt?.let { if (!isShown && BoxClock.now - it.at < A_MOMENT) leaves(it.copy(asleep = true)) }
         hub.value?.tuner?.screenAsleep()
     }
 
@@ -490,6 +497,9 @@ class Tv(val app: Application) {
 
         /** Milliseconds for which whoever watches privately may be away without that being over. */
         const val MOMENT = 5 * 60_000L
+
+        /** Milliseconds between the app being told to stop and the screen going dark, when it is the box that goes to sleep. */
+        const val A_MOMENT = 3000
 
         /** Milliseconds in which a second press of Back leaves. */
         const val TWICE = 2000

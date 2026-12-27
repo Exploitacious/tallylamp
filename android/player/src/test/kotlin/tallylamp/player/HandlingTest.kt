@@ -38,6 +38,19 @@ class HandlingTest {
     }
 
     @Test
+    fun `what was played stays for half a minute, and of a heavy film for as long as it has room`() {
+        val b = Buffering(512L * mb).apply { live = false }
+        assertEquals("a first second says nothing yet", 500_000L, b.keepsUs(500_000))
+        b.more(40 * mb, 30_000_000) // one megabyte a second, with ten seconds played
+        assertEquals(30_000_000L, b.keepsUs(10_000_000))
+        b.more(110 * mb, 9_000_000) // ten a second
+        assertEquals("a third of 112 MB", 3_730_000L, b.keepsUs(2_000_000), 60_000L)
+        assertEquals("small ones beside the main one keep nothing", 0L, Buffering(512L * mb, pane = true).keepsUs(10_000_000))
+    }
+
+    private fun assertEquals(what: String, want: Long, got: Long, within: Long) = assertTrue("$what: $got", got in want - within..want + within)
+
+    @Test
     fun `the shapes of a picture`() {
         val wide = 2.4f to (3840 to 1600)
         fun size(shape: Shape, w: Int = 1920, h: Int = 1080, p: Pair<Float, Pair<Int, Int>> = wide) = fitted(w, h, p.first, p.second, shape, 1.15f)

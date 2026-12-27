@@ -88,7 +88,7 @@ internal fun PromptCard(p: Prompt) {
             answers.forEachIndexed { i, o -> Button(o.label, { desk.answers(o.id) }, Modifier.focusName("prompt/$i", begins = i == 0), if (tv.corner.entered && i == 0) Weight.PRIMARY else Weight.PLAIN) }
         }
         answers.firstOrNull { it.note.isNotEmpty() }?.let { Words("${it.label}: ${it.note}", style = look.type.small, color = look.tones.ink2) }
-        Words(if (tv.corner.entered) "Back leaves it be." else if (p.default == answers.first().id) "${tv.corner.way} Otherwise nothing changes." else tv.corner.way, style = look.type.small, color = look.tones.ink2)
+        Words(if (tv.corner.entered) "Back leaves it be." else if (p.default == answers.firstOrNull()?.id) "${tv.corner.way} Otherwise nothing changes." else tv.corner.way, style = look.type.small, color = look.tones.ink2)
     }
 }
 
@@ -98,7 +98,7 @@ internal fun StillThere(p: Prompt) {
     val desk = LocalTv.current.watch
     val (left, seconds) = rememberLeft(p)
     TakesKeys(Place.PANEL, Layer.SHEET + 1) { run ->
-        if (run.repeat == 0) desk.answers(p.options.first().id)
+        if (run.repeat == 0) p.options.firstOrNull()?.let { desk.answers(it.id) }
         true
     }
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {

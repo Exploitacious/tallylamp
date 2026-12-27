@@ -92,7 +92,7 @@ func (s *said) packet(p ts.Packet) error {
 		s.out = append(s.out, out...)
 		return err
 	case pictureVPID:
-		pts, ok := videoPTS(p)
+		pts, ok := PicturePTS(p)
 		if !ok {
 			break
 		}

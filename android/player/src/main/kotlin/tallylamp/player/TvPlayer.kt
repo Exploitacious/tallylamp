@@ -107,6 +107,7 @@ class TvPlayer(
     private val knobs = Knobs()
     private val heard = Heard()
     private val buffering = Buffering(Runtime.getRuntime().maxMemory(), pane)
+    private val beginning = Beginning(SystemClock::elapsedRealtime)
     private val warm = Warm(this.http)
     private val repairs = Repairs(SystemClock::elapsedRealtime)
     private val stillness = Stillness()
@@ -203,6 +204,15 @@ class TvPlayer(
         if (!pane) rate.leave()
         core?.empty(keepPicture)
         told.value = PlayerState(screen = rate.now)
+    }
+
+    /**
+     * Something else was asked for, and until the house has it there is nothing to [play]. For who wants the old picture to stand still, or to be gone, that is so from the press on ([Settings.between]).
+     * [on] false: nothing came of it, and what is on goes on; or it is there.
+     */
+    fun leaving(on: Boolean) {
+        if (settings.between == Between.PLAY_ON) return
+        core?.leaving(on)
     }
 
     fun resume() = want(true)
@@ -362,7 +372,7 @@ class TvPlayer(
         val exo: ExoPlayer = ExoPlayer.Builder(activity)
             .setRenderersFactory(Renderers(activity, knobs))
             .setTrackSelector(selector)
-            .setLoadControl(Stock(buffering))
+            .setLoadControl(Stock(buffering, beginning))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), !pane)
             // Never on here: the box says "the headphones were pulled out" while a television changes its rate.
             .setHandleAudioBecomingNoisy(false)
@@ -466,6 +476,17 @@ class TvPlayer(
             }
         }
 
+        fun leaving(on: Boolean) {
+            if (away || has == null) return // it is on its way here already
+            if (on) {
+                exo.playWhenReady = false
+                if (settings.between == Between.BLACK) frame.cover(true)
+            } else {
+                frame.cover(false)
+                follow()
+            }
+        }
+
         fun hand(p: Play, begin: (String) -> String) {
             has = p
             away = false
@@ -483,12 +504,13 @@ class TvPlayer(
             laid.lay(p.beside)
             asking.live = p.live
             buffering.live = p.live
+            if (p.live && !p.stocked) beginning.opens() else beginning.over()
             aim(p.wishes)
             handedAt = SystemClock.elapsedRealtime()
             times = times.copy(handed = handedAt - pressedAt)
             // No stop() and no clearing in between: the decoder goes from one to the other, and the last picture stays on the surface.
             val s = p.start
-            exo.setMediaSource(sources.of(p, reel, begin), if (s is Start.Second && !p.live) (s.at * 1000).toLong() else C.TIME_UNSET)
+            exo.setMediaSource(Played(sources.of(p, reel, begin), buffering), if (s is Start.Second && !p.live) (s.at * 1000).toLong() else C.TIME_UNSET)
             exo.prepare()
             // A film begins once the screen has its rate; a channel is seen first and followed later. One that is not to be
             // followed ends the rate of the film before it, by the same clock, and need not have a picture for that.
@@ -574,8 +596,12 @@ class TvPlayer(
             } else {
                 at.coerceAtLeast(0.0).let { if (exo.duration > 0) it.coerceAtMost(exo.duration / 1000.0) else it }
             }
-            exo.setSeekParameters(if (quick) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
-            exo.seekTo((place * 1000).toLong())
+            beginning.over()
+            val to = (place * 1000).toLong()
+            // To the very moment only where it is here. A whole picture may be ten seconds before it, which of a large film is a hundred megabytes that somebody waits for and never sees.
+            val here = to in exo.currentPosition - BACK_MS..exo.currentPosition + exo.totalBufferedDuration
+            exo.setSeekParameters(if (quick) SeekParameters.CLOSEST_SYNC else if (here || p.live) SeekParameters.EXACT else NEAR_IT)
+            exo.seekTo(to)
             stillness.reset()
             seeking = true
             publish()
@@ -588,6 +614,7 @@ class TvPlayer(
         fun toEdge(): Boolean {
             val w = window() ?: return false
             if (has?.live != true) return false
+            beginning.over()
             exo.seekTo(((w.length - w.last - 1.5).coerceAtLeast(0.0) * 1000).toLong())
             seeking = true
             publish()
@@ -789,6 +816,16 @@ class TvPlayer(
             publish()
         }
 
+        /**
+         * A channel that comes in slower than it plays runs a trace slower until it has something in hand. Nobody hears that, where sound is unpacked here; a receiver that unpacks it knows one speed only.
+         */
+        private fun paces() {
+            val on = beginning.slow && has?.live == true && knobs.speed == 1f && !passed && exo.totalBufferedDuration / 1000.0 < Beginning.CAUGHT_UP
+            val to = if (on) Beginning.A_TRACE else knobs.speed
+            if (!on && beginning.slow && exo.totalBufferedDuration / 1000.0 >= Beginning.CAUGHT_UP) beginning.over()
+            if (exo.playbackParameters.speed != to) exo.setPlaybackSpeed(to)
+        }
+
         /** Whether the library's news is about what was asked for last. */
         private fun current() = has != null && has?.tag == wants?.tag && !away
 
@@ -809,6 +846,7 @@ class TvPlayer(
                 if (how == Repair.NONE) return fail(Trouble(Trouble.Kind.FROZEN, detail = "no new picture for 10 s"))
                 again(how)
             }
+            paces()
             publish()
         }
 
@@ -850,7 +888,7 @@ class TvPlayer(
                 from = w?.moment(0.0) ?: 0.0,
                 until = w?.moment(w.length) ?: length,
                 ahead = exo.totalBufferedDuration / 1000.0,
-                speed = exo.playbackParameters.speed,
+                speed = knobs.speed,
                 picture = Picture(
                     width = exo.videoSize.width, height = exo.videoSize.height,
                     ratio = if (exo.videoSize.height > 0) exo.videoSize.width * exo.videoSize.pixelWidthHeightRatio / exo.videoSize.height else 0f,
@@ -918,6 +956,10 @@ class TvPlayer(
     }
 
     private companion object {
+        const val BACK_MS = 30_000L
+
+        /** So far before and after what was asked for a jump may end, in microseconds, where a whole picture is. */
+        val NEAR_IT = SeekParameters(10_000_000, 4_000_000)
         private val hard = HashMap<String, Boolean>()
 
         fun hardware(name: String): Boolean = name.isEmpty() || hard.getOrPut(name) { Decoder.all().firstOrNull { it.name == name }?.hardware ?: true }

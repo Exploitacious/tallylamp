@@ -1,11 +1,14 @@
 package panel
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
+	"image/png"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,6 +23,9 @@ const artVersion = "4"
 
 // picture serves a drawn image, from the disk cache when it can.
 func (p *Panel) picture(w http.ResponseWriter, r *http.Request, key, mime string, draw func() image.Image) {
+	if p.cat.Awkward && p.oddPicture(w, pathID(r)) {
+		return
+	}
 	sum := sha1.Sum([]byte(artVersion + "/" + key))
 	name := hex.EncodeToString(sum[:10])
 	etag := `"` + name + `"`
@@ -132,4 +138,36 @@ func (p *Panel) vodLogoImage(w http.ResponseWriter, r *http.Request) {
 	}
 	f := p.cat.Films[id%len(p.cat.Films)]
 	p.picture(w, r, "poster/"+f.Art, "image/jpeg", func() image.Image { return art.Poster(filmSpec(f), 600) })
+}
+
+// oddPicture answers for some pictures of an awkward provider with none, with something that is none, or with one
+// of 8000 pixels.
+func (p *Panel) oddPicture(w http.ResponseWriter, id int) bool {
+	switch id % 7 {
+	case 0:
+		http.Error(w, "no such picture", http.StatusNotFound)
+	case 1:
+		w.Header().Set("Content-Type", "image/jpeg")
+		_, _ = w.Write([]byte("this is no picture"))
+	case 2:
+		p.huge.Do(func() {
+			big := image.NewPaletted(image.Rect(0, 0, 8000, 5000), color.Palette{color.RGBA{60, 90, 110, 255}, color.RGBA{230, 200, 120, 255}})
+			for y := range 5000 {
+				for x := (y / 250 % 2) * 250; x < 8000; x += 500 {
+					for i := range 250 {
+						big.Pix[y*big.Stride+min(x+i, 7999)] = 1
+					}
+				}
+			}
+			var b bytes.Buffer
+			if err := png.Encode(&b, big); err == nil {
+				p.hugePNG = b.Bytes()
+			}
+		})
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(p.hugePNG)
+	default:
+		return false
+	}
+	return true
 }

@@ -21,6 +21,7 @@ var errSlow = errors.New("play: no picture in time")
 // nothing gets as long as this household's engine is known to take (pace.go), because the
 // next one would start from nothing and take as long again.
 func (p *Player) tune(s *session) {
+	p.leftBehind(s)
 	it := *s.item
 	it.tries = slices.Clone(it.tries)
 	began := time.Now()

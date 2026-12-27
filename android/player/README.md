@@ -36,7 +36,8 @@ What its owner has to see to:
 | `Selector`, `Choice`, `Tongues` | which sound and words play |
 | `Sounds` | passing on, two channels, louder, earlier and later |
 | `ScreenRate`, `Rates` | the rate of the screen. `ModeChooser` says which mode; `PlainModes` is a simple one |
-| `Stock`, `Buffering` | how much is kept in memory |
+| `Stock`, `Buffering`, `Played` | how much is kept in memory, ahead and of what was just played |
+| `Beginning` | when the first picture of a channel begins to move |
 | `Frame` | the surface, its shape, and the words over it |
 | `Abilities` | what this box, its screen and its receiver can do |
 
@@ -47,6 +48,10 @@ What its owner has to see to:
 - **Media3 never sees a date.** It places its whole list by the first date it reads. A reel holds visits with hours between them, so the
   list would jump when an old one leaves it, or with a delta update after a break, and the channel would stand still for good. The dates
   are taken out of the text and kept in `Reel`.
+- **One stop, never two.** A channel moves as soon as there is enough of it, which is at once where a sender gives ten seconds in the beginning. A few give less than plays in their first eight. There the first picture stands until what is here
+  carries it through, five seconds at most, and the clock runs 3 % slower until something is in hand (`Beginning`; not where the receiver unpacks the sound, which knows one speed). Whoever jumps somewhere waits for nothing more than a picture.
+- **What was played stays for half a minute**, and never takes more than a third of the memory (`Played`): the library itself can only keep so many seconds, whatever they weigh. A jump to a place that is not here ends at a whole picture up to
+  ten seconds before it or four after it: in a large film the way from there to the very frame is a hundred megabytes.
 - **An error can be late.** The server ends the old session when it opens the new one. What the player says of that may arrive when the new one is on.
 - **Sound that is passed on** cannot be mixed, made louder or played faster. It can be shifted, because only its time changes.
 - **Words beside the picture never open it anew.** The library merges a subtitle file into the film, and would have to open all of it again for one that is added, moved or taken away; one that does not

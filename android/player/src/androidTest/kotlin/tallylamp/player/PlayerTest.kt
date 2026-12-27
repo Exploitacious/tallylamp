@@ -98,6 +98,20 @@ class PlayerTest {
         assertTrue(now.at > 11.5)
     }
 
+    /** Ten seconds back is the jump somebody makes most, and the film was here a moment ago. */
+    @Test
+    fun whatWasJustPlayedIsStillHere() {
+        for (p in listOf(film("/x/film.mkv", Form.FILE), film("/a/index.m3u8"))) {
+            play(p)
+            runs(p)
+            until("five seconds of it") { it.at > 5 }
+            val asked = reels.asked.size
+            main { assertTrue(player.seek(1.5)) }
+            until("it plays there") { !it.seeking && it.phase == Phase.PLAYING && it.at in 1.4..3.5 }
+            assertEquals("nobody was asked for it: ${reels.asked.drop(asked)}", asked, reels.asked.size)
+        }
+    }
+
     @Test
     fun captionsOfBothKindsShowInATransportStream() = captions("ts")
 

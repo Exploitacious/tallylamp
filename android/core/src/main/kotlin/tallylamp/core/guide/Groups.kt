@@ -28,12 +28,12 @@ private fun rank(s: Scope): Int = when {
     else -> 7 // of a newer house
 }
 
-/** For whoever finds channels by the provider's groups: what is their own, everything, and then those groups. The kinds and countries the house has made of them stand behind. */
+/** For whoever finds channels by the provider's groups: favorites, recent and everything first, as in other apps, then lists somebody made, and then those groups. The kinds and countries of the house stand behind. */
 private fun byProvider(s: Scope): Int = when {
     s.id == "fav" -> 0
     s.id == RECENT -> 1
-    s.id.startsWith(OWN_LIST) || s.kind == "house" -> 2
-    s.id == "all" -> 3
+    s.id == "all" -> 2
+    s.id.startsWith(OWN_LIST) || s.kind == "house" -> 3
     s.kind == "group" -> 4
     else -> 10 + rank(s)
 }

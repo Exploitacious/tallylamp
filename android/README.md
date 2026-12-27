@@ -129,7 +129,7 @@ What it takes care of, each with a test of that name in `core/src/test/kotlin/ta
 - **A network that goes.** It is said, tried again by itself, and a channel comes back live. No picture stands still without a pause or a word. What somebody does meanwhile (pause, go somewhere) holds when it is back.
 - **Coming to the front.** `inFront` says that the app is there, whatever comes on in it or not. Only then is a phone listened to, and the line given back when it is left.
 - **Leaving and sleeping.** `appHidden` and `screenAsleep` give the line back at once. A box that wakes by itself never takes a line that somebody has, and
-  starts no film for an empty room. A channel that was watched from more than a minute before comes back at that moment for three hours, and then at now.
+  runs no film for an empty room: it opens it anew where they were, and there it stands until somebody presses Play. A channel that was watched from more than a minute before comes back at that moment for three hours, and then at now.
 
 ## Rules
 

@@ -151,6 +151,11 @@ out whatever might be a name. How the app ended is written down in its last mome
 `assets/licenses/used.tsv` has a line for everything that is packed into the app. The build looks through its packages before the tests run and stops at one that no line stands for (`checkLicenses`). The project's own license and what the
 house is made with come from the top of the repo with every build (`notices`).
 
+## Keys, all at once
+
+`core/keys/Presets.kt` has the ways to have all keys at once: ours, and those of the app many people come from, as the presses in which it differs. A press that a preset gives another meaning is one line there, and the sheet that says what
+changes, the way back and the test of both come with it. Play is the one key with a second meaning when held (Live) that does not wait for the finger: it answers as it goes down, and going to live makes good for that (`KeyEngine`).
+
 ## One way to do one thing
 
 What can be done with something is written once, so that it is called the same and does the same wherever it is met:
@@ -233,6 +238,9 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.guide.GuideOnTvTest t
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.BrowseTest  # home, movies, shows, games, search and my list
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LongWallTest      # a wall as long as a real provider's, with frame times and memory in the log (tag LongWall)
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.RecordingsOnTvTest,tallylamp.tv.SettingsOnTvTest,tallylamp.tv.RemindersOnTvTest,tallylamp.tv.LifeTest
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SteadyTest  # what a real box had shown to be missing: the other app's keys, waking up, a slow sender, the box's screen saver
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SeenTest    # radio, a picture that freezes, a channel that ends, a provider that says nothing, and what is chosen rarely; each is looked at
+app/evening.sh -A -o /tmp/shots tallylamp.tv.AwkwardTest               # every page, menu and sheet in a house where nothing is as one expects it; run it after building a page, and with -c empty instead of -A too
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.pictures.PicturesOnTvTest,tallylamp.tv.outside.OutsideOnTvTest,tallylamp.tv.OnAndOnTest   # several pictures, another app, the archive across programs, over other apps
 app/evening.sh -s emulator-5554 -w tallylamp.tv.AfterPrivateTest tallylamp.tv.WatchPrivatelyTest   # privately, and what a new start knows of it

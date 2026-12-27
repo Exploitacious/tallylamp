@@ -117,9 +117,9 @@ internal fun NothingOn(s: TunerState) = Box(Modifier.fillMaxSize().background(lo
     val slept = tv.watch.slept
     val left = s.left
     if (s.phase != Phase.IDLE) return@Box
+    if (slept == null && left != null) return@Box GoOnWith(s, left)
     when {
         slept != null -> Empty("The sleep timer stopped ${slept.title}", "The line is free for everybody.", icon = Icon.MOON, answer = Answer("Go on", icon = Icon.PLAY) { hub.tuner.play(slept) })
-        left != null -> Empty("Go on with ${left.title}?", "It waits where you left it.", icon = Icon.PLAY, answer = Answer("Resume", icon = Icon.PLAY) { hub.tuner.resume() })
         else -> Empty("Nothing is on", "Pick a channel in the guide.", icon = Icon.TV, answer = Answer("Guide", icon = Icon.GUIDE) { tv.open(Page.Guide) })
     }
 }
@@ -141,9 +141,10 @@ internal fun BoxScope.Mark(s: TunerState) {
 
 /** A channel that is only heard: its name and what is on, on the glass, because there is no picture to look at. */
 @Composable
-internal fun OnlySound(s: TunerState, card: Card) = Box(Modifier.fillMaxSize().background(look.tones.glass0), Alignment.Center) {
-    Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
+internal fun OnlySound(s: TunerState, card: Card, /** Nothing lies over it that says the same. */ alone: Boolean) = Box(Modifier.fillMaxSize().background(look.tones.glass0), Alignment.Center) {
+    Column(Modifier.widthIn(max = 620.dp).padding(bottom = if (alone) 0.dp else 120.dp), Arrangement.spacedBy(look.space.s16), Alignment.CenterHorizontally) {
         Plate(card.title, card.logo, card.plate, card.hue, 240.dp)
+        if (!alone) return@Column
         Words(card.title, style = look.type.title)
         val said = saidOf(s, card)
         if (said.title.isNotEmpty()) Words(said.title, color = look.tones.ink2)

@@ -53,7 +53,7 @@ class GroupsTest {
     fun `for whoever goes by the provider's groups they are one press away, in the provider's order`() {
         val all = house.filter { it.kind != "group" } + provider
         assertEquals(
-            "fav recent list:4 all group:USA | SPORTS; group:EU | FILM; group:CA | NEWS; group:XXX | LATE; mine",
+            "fav recent all list:4 group:USA | SPORTS; group:EU | FILM; group:CA | NEWS; group:XXX | LATE; mine",
             groupsOf(all, recent = 2, by = GroupsBy.PROVIDER).let { g -> g.take(4).joinToString(" ") { it.id } + " " + g.drop(4).take(5).joinToString("; ") { it.id } },
         )
         assertEquals("by name, with what is their own in front", listOf("fav", "recent", "all"), groupsOf(all, recent = 2, by = GroupsBy.NAME).take(3).map { it.id })
@@ -70,5 +70,13 @@ class GroupsTest {
     fun `what is for adults is out of sight until somebody asks for it`() {
         assertEquals(3, groupsOf(provider, adult = false).size)
         assertEquals(4, groupsOf(provider, adult = true).size)
+    }
+
+    @Test
+    fun `who goes by the provider's groups has them right after everything`() {
+        val all = listOf(s("fav", "personal"), s("mine", "personal"), s("news", "genre"), s("us", "country"), s("group:b", "group"), s("group:a", "group"), s("all", "all"))
+        assertEquals(listOf("fav", "recent", "all", "group:b", "group:a", "mine", "news", "us"), groupsOf(all, recent = 2, by = GroupsBy.PROVIDER).map { it.id })
+        // One that somebody has moved stays where it was put, and a new one of the provider's comes to the others.
+        assertEquals(listOf("mine", "fav", "all", "group:b", "group:a", "news", "us"), groupsOf(all, order = listOf("mine", "fav", "all", "group:b"), by = GroupsBy.PROVIDER).map { it.id })
     }
 }

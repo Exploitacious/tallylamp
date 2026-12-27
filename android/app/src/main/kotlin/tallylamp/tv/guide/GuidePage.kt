@@ -183,7 +183,7 @@ private fun Window(desk: GuideDesk, modifier: Modifier) {
     val s by LocalHub.current.tuner.state.collectAsState()
     if (s.card != null && s.phase != Phase.IDLE) return SmallPicture(modifier)
     val shape = RoundedCornerShape(look.space.tubeLarge)
-    Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { if (desk.editing == null) Words("OK watches what is on", color = look.tones.ink3) }
+    Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { if (desk.editing == null && desk.empty == null) Words("OK watches what is on", color = look.tones.ink3) }
 }
 
 @Composable

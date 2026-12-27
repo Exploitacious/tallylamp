@@ -147,6 +147,7 @@ class WatchDesk(private val tv: Tv) {
     private var shownKey: String? = null
     private var shownProgram = 0L
     private var promptId: String? = null
+    private var crowded = ""
     private var aheadOf = ""
 
     /** Since when something is on the screen that OK would answer. */
@@ -223,6 +224,11 @@ class WatchDesk(private val tv: Tv) {
             shownProgram = program
         }
         askFeeds(s)
+        // The disk is nearly full, so less of a channel stays than somebody has chosen. The house says it once.
+        s.place.live?.room?.takeIf { it.isNotEmpty() && it != crowded }?.let {
+            crowded = it
+            tv.notices.say(it)
+        }
         // Once the picture is there the line is free for what the next presses will want to know.
         if (s.phase == Phase.PLAYING && s.passing == null && program != 0L && "${card?.key}@$program" != aheadOf) {
             aheadOf = "${card?.key}@$program"
@@ -336,7 +342,10 @@ class WatchDesk(private val tv: Tv) {
     }
 
     /** A sheet of ours over the picture. The bar is not drawn meanwhile, and is there again, where it was, when the sheet is closed. */
-    internal fun sheet(of: WatchSheet) = tv.sheets.show("watch/${of.name}", closed = { stays() }) { WatchSheetOf(of) }
+    internal fun sheet(of: WatchSheet) {
+        if (state.card == null && of !in OF_THE_SCREEN) return // there would be a sheet about nothing, with nothing in it to press
+        tv.sheets.show("watch/${of.name}", closed = { stays() }) { WatchSheetOf(of) }
+    }
 
     fun closeList() {
         list = null
@@ -857,6 +866,9 @@ class WatchDesk(private val tv: Tv) {
     }
 
     private companion object {
+        /** Sheets that are about this TV, and not about what is on. */
+        val OF_THE_SCREEN = setOf(WatchSheet.SLEEP, WatchSheet.SCREENS)
+
         /** A held key comes every 50 ms. */
         const val LET_GO = 250L
 

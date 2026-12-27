@@ -58,6 +58,9 @@ import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 
+/** What has episodes is a show, whatever word a newer house has for it. */
+internal val TitlePage.isShow: Boolean get() = card.kind == "show" || seasons.isNotEmpty()
+
 /** The seasons as tabs, and the episodes of the one that is shown in a row. Both begin where the person is; what the one with focus is about stands in the head of the page. */
 @Composable
 internal fun EpisodeRows(page: TitlePage, next: String?, head: Head) {

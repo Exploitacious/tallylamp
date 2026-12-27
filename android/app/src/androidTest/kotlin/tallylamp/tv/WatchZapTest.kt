@@ -60,8 +60,9 @@ class WatchZapTest {
     fun b_aHeldKeyRunsWithoutTuning() {
         Evening.watch(a)
         val sessions = HashSet<String>()
+        val over = java.util.concurrent.atomic.AtomicBoolean() // waiting for the main thread swallows an interrupt, and then this went on for ever
         val watcher = Thread {
-            while (true) {
+            while (!over.get()) {
                 Hands.onMain {
                     state.session?.let { sessions += it.id }
                 }
@@ -71,6 +72,7 @@ class WatchZapTest {
         Hands.hold(KEYCODE_DPAD_DOWN, ms = 2200)
         Hands.shot("z04-held")
         Evening.plays("where the finger stopped")
+        over.set(true)
         watcher.interrupt()
         watcher.join()
         val list = Evening.hub.lineup.value!!

@@ -22,6 +22,8 @@ const (
 	Demo Scale = "demo"
 	// Full reproduces the size of a real provider.
 	Full Scale = "full"
+	// Empty is a provider that has nothing at all.
+	Empty Scale = "empty"
 )
 
 // Options configure Build. The zero Seed is replaced by 1 and the zero Now by
@@ -32,6 +34,8 @@ type Options struct {
 	Now   time.Time
 	Zone  *time.Location // of the house, for programs that are on at an hour of the night; local when nil
 	Late  bool           // groups for adults too, after everything else, so that no other row is another one
+	// Awkward puts everything into the lists and the guide that no page expects (awkward.go).
+	Awkward bool
 }
 
 // Category is a provider group.
@@ -169,6 +173,8 @@ type Series struct {
 	Modified int64
 	Rating   string
 	NoCover  bool
+	// Unnumbered: its seasons and episodes come without numbers.
+	Unnumbered bool
 }
 
 // Catalog is the whole generated world. It is immutable after Build.
@@ -178,6 +184,8 @@ type Catalog struct {
 	Now   time.Time
 	Zone  *time.Location
 	late  bool
+
+	Awkward bool
 
 	LiveCategories   []*Category
 	FilmCategories   []*Category
@@ -211,8 +219,8 @@ func Build(o Options) (*Catalog, error) {
 	if o.Scale == "" {
 		o.Scale = Demo
 	}
-	if o.Scale != Demo && o.Scale != Full {
-		return nil, fmt.Errorf("unknown scale %q (demo or full)", o.Scale)
+	if o.Scale != Demo && o.Scale != Full && o.Scale != Empty {
+		return nil, fmt.Errorf("unknown scale %q (demo, full or empty)", o.Scale)
 	}
 	if o.Seed == 0 {
 		o.Seed = 1
@@ -226,7 +234,10 @@ func Build(o Options) (*Catalog, error) {
 	c := &Catalog{
 		Scale: o.Scale, Seed: o.Seed, Now: o.Now.UTC().Truncate(time.Minute), Zone: o.Zone, late: o.Late,
 		channelByID: map[int]*Channel{}, movieByID: map[int]*Movie{}, seriesByID: map[int]*Series{},
-		artFilm: map[string]*Film{}, artShow: map[string]*Show{},
+		artFilm: map[string]*Film{}, artShow: map[string]*Show{}, Awkward: o.Awkward,
+	}
+	if o.Scale == Empty {
+		return c, nil
 	}
 	used := map[string]bool{}
 	c.buildFilms(used)
@@ -242,6 +253,9 @@ func Build(o Options) (*Catalog, error) {
 				ch.ArchiveDays = 2
 			}
 		}
+	}
+	if o.Awkward {
+		c.makeAwkward()
 	}
 	for _, m := range c.Movies {
 		c.movieByID[m.ID] = m

@@ -3,8 +3,17 @@ package tallylamp.tv
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.io.File
 import org.junit.Assert.assertTrue
 
@@ -60,6 +69,21 @@ object Hands {
 
     /** Something has the keys. The guide says nothing of what it draws, so this is all one can ask there. */
     val anything: Boolean get() = nodes().any { it.isFocused }
+
+    /**
+     * The same in no time, for a test that looks after every press: read from what the app itself says of its screen, and not through the services of the box. Empty: nothing has the focus. A thing
+     * without a word to it is "?".
+     */
+    val ringOn: String
+        get() = onMain {
+            val windows = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).map { it.window.decorView }
+            windows.firstNotNullOfOrNull { roots(it).firstNotNullOfOrNull { root -> root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).lastOrNull { n -> n.config.getOrNull(SemanticsProperties.Focused) == true } } }
+                ?.let { n -> says(n).trim().ifEmpty { "?" } }.orEmpty()
+        }
+
+    private fun roots(v: View): List<RootForTest> = listOfNotNull(v as? RootForTest) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { roots(g.getChildAt(it)) } }.orEmpty())
+    private fun says(n: SemanticsNode): String =
+        (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ") + n.children.joinToString("") { " " + says(it) }
 
     fun sees(what: String, ms: Long = 20_000) = wait({ "\"$what\" on the screen, where there is: $words" }, ms) { what in words }
     fun find(what: Regex): String? = what.find(words)?.value
@@ -123,9 +147,22 @@ object Hands {
         }
     }
 
+    /** The server is ended and started again, as with an update of it. app/evening.sh does that when it reads this. */
+    fun anewTheHouse(answers: () -> Boolean) {
+        android.util.Log.i("Evening", "the house starts anew")
+        eventually("the house has gone") { !answers() }
+        eventually("and is there again", 60_000) { answers() }
+    }
+
     fun shot(name: String): Bitmap {
         SystemClock.sleep(250) // what moves has come to rest
-        val it = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no picture of the screen" }
+        return keep(name, now())
+    }
+
+    /** The screen as it is at this moment. Writing it down takes a second on a busy machine, so whoever wants two of them in a row does that afterwards. */
+    fun now(): Bitmap = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no picture of the screen" }
+
+    fun keep(name: String, it: Bitmap): Bitmap {
         File(shots, "$name.png").outputStream().use { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }
         return it
     }

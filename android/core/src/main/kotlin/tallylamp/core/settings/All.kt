@@ -146,7 +146,7 @@ object All {
         val order = add("channel.order", "Channels are listed", Order.NUMBER, One(Order.entries), apart = Apart.GROUP)
         val favoritesFirst = add("channel.favorites-first", "Favorites first", false, Switch, apart = Apart.GROUP)
         val favoritesOnly = add("channel.favorites-only", "Favorites only", false, Switch, apart = Apart.GROUP)
-        val groupsBy = add("group.by", "Groups are listed", GroupsBy.OURS, One(GroupsBy.entries), "The provider's own order is the one its lists have. Hold OK on a group to move it by hand.")
+        val groupsBy = add("group.by", "Groups are listed", GroupsBy.OURS, One(GroupsBy.entries), "Favorites, recent channels and all of them stand before either. The provider's own order is the one its lists have. Hold OK on a group to move it by hand.")
         val groups = add("group.order", "Groups, in this order", emptyList(), Kind.Keys)
         val groupsOff = add("group.off", "Groups left out", emptyList(), Kind.Keys)
         val counts = add("group.counts", "How many channels a group has", true, Switch)
