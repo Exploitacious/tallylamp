@@ -514,8 +514,10 @@ function measure(width: number): [string, string][] {
       // A notice lies over what is under it for a moment, can be dismissed, and goes by itself.
       if (!a.el.closest('[popover]') !== !b.el.closest('[popover]')) continue;
       // The panel of picture facts is opened by hand and lies over the page until its X is pressed: on a phone held upright
-      // that is the title and the row of buttons. Where it lies is the player's design, not two controls in each other's way.
-      if (!a.el.closest('.facts') !== !b.el.closest('.facts')) continue;
+      // that is over the title and the row of buttons. Only that is let be, the panel on top in a window of a phone's width.
+      // Whatever lies over the panel, and the panel over anything on a wider screen, is found like the rest.
+      const [panel, more] = [a, b].filter((c) => c.el.closest('.facts'));
+      if (width < 600 && panel && !more && reaches(panel, (l + r) / 2, (t + bottom) / 2)) continue;
       // Content that scrolls under a bar is not lying over it, nor is what stands still on the page under the top bar.
       if (a.floats !== b.floats || !a.el.closest('header[data-fixed]') !== !b.el.closest('header[data-fixed]'))
         continue;

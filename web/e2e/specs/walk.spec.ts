@@ -131,6 +131,31 @@ test('the robot sees what it is looking for', async ({ browser }) => {
   await context.close();
 });
 
+test('the robot lets the panel of picture facts lie over a page on a phone, and nothing else', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const button = (name: string, left: number, top: number) =>
+    `<button style="position:absolute;left:${left}px;top:${top}px;width:100px;height:40px">${name}</button>`;
+  // What comes later lies on top: the panel over a button of the page, and a button of the page over the panel.
+  await page.setContent(`<main>
+    ${button('Title', 0, 0)}<div class="facts">${button('Panel on top', 50, 20)}</div>
+    <div class="facts">${button('Panel below', 0, 200)}</div>${button('Over it', 50, 220)}
+  </main>`);
+  const found = async (width: number) => {
+    await page.setViewportSize({ width, height: 600 });
+    const watch = new Watch(page, width);
+    await watch.layout();
+    return [...watch.problems].sort();
+  };
+  const onPhone = await found(400);
+  expect(onPhone).toHaveLength(1);
+  expect(onPhone[0]).toContain('Panel below');
+  const onDesk = await found(1440);
+  expect(onDesk).toHaveLength(2);
+  expect(onDesk.join(' ')).toContain('Panel on top');
+  await context.close();
+});
+
 /** Opens one page and looks at all of it, a window at a time. */
 async function look(screen: Screen, url: string) {
   const { page, watch } = screen;
