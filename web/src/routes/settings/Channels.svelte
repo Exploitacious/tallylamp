@@ -15,7 +15,8 @@
   // Every time the search leads here, also while the page is already open.
   $effect.pre(() => {
     const at = router.match?.name === 'settings' ? router.match.query.get('at') : null;
-    part = (at && PART[at]) || untrack(() => part);
+    // A setting inside a tab is named for it: groups-own is on the groups.
+    part = (at && PART[at.split('-')[0]!]) || untrack(() => part);
   });
 </script>
 
