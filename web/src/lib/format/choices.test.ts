@@ -28,4 +28,7 @@ describe('the size of subtitles', () => {
     expect(at(50)).toEqual({ said: '50%', off: [true, false], asked: [75] });
     expect(at(250)).toEqual({ said: '250%', off: [false, true], asked: [225] });
   });
+  it('past an end is not changed by the button that is off', () => {
+    expect(at(40)).toEqual({ said: '40%', off: [true, false], asked: [50] });
+  });
 });

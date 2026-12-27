@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A value that is past an end of a stepper stays as it is when the button that is off is pressed.
 - The design notes say where the playback statistics stand on an upright screen and how the events board treats long names.
 - The browser test of the playback statistics says what lies over the title within seconds, where it ran into its time limit.
 - TV mode in a window as narrow as a phone keeps its top bar within the window: the places take a line of their own.

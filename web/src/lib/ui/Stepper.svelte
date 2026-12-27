@@ -17,6 +17,8 @@
   const uid = $props.id();
   /** To the next whole step, so a value from elsewhere falls into line. */
   function by(dir: 1 | -1) {
+    // The button that is off can still be pressed: a value past an end does not come back by it.
+    if (dir > 0 ? value >= max : value <= min) return;
     const next = dir > 0 ? Math.floor(value / step + 1) * step : Math.ceil(value / step - 1) * step;
     const to = Math.min(max, Math.max(min, next));
     if (to !== value) onchange?.(to);
