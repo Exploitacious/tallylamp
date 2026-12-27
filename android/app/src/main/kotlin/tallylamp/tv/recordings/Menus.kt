@@ -97,7 +97,7 @@ internal fun RecordingMenu(r: Recording, several: ((Recording) -> Unit)?) {
                 tv.keeping.run(d, r)
             },
             // What OK does to whoever is watching stands on the line, before it is pressed.
-            Modifier.focusName("does/$d", begins = i == 0), if (d == Does.COMES_FIRST) OwnTime.MUST_ABOUT else "", icon = d.icon(), subLines = 4,
+            Modifier.focusName("does/$d", begins = i == 0), if (d == Does.COMES_FIRST) OwnTime.MUST_ABOUT else "", icon = d.icon(), subLines = 9,
         )
         if (several != null && tv.keeping.grown) ListRow("Select multiple", {
             tv.sheets.close("recording")

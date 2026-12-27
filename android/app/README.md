@@ -98,7 +98,8 @@ fun NewestPage() = Browsing {                                       // what was 
 ```
 
 - **Holding OK** is `acts.menu(card)`: what it offers is `Menus` in core, with a test for each kind of thing. A card of a channel or a program has the menu it has in the guide (`GuideMenu` with an `OnPage`). A mark is shown in the frame of the press (`Marks`), told to the house, and taken back with its words when it says no.
-  What takes something away waits for Undo; the first Down after it goes there.
+  Nothing is said to be done, and no Undo is offered, before the house has said yes. Where the house can give back what a press wrote over (watched marks, what leaves the watchlist) Undo asks it for that (`POST /api/undo`), because a second mark is not the
+  same as the marks that were there. What the house cannot give back waits for Undo to pass, and says what is about to happen ("Deleting …"); the first Down after it goes there.
 - **What changes while somebody looks** goes through `Settle` (core): words and progress change, what is gone goes, what is new waits at the end of its row.
 - **A long list** is a `WallList` over `LongList` (core): it asks for the pages around what is in sight and forgets the rest, so 91,000 titles are a few hundred cards.
 - **A page that can be opened as something else** while it is on the way back (a wall with other filters, another search) keeps what belongs to it with `rememberFor`.
@@ -169,7 +170,7 @@ What can be done with something is written once, so that it is called the same a
 | the lines for a second picture and another app, in a menu made by hand | `Acts.Others` |
 | recordings and reminders | `tv.keeping`: what there is (`all`, `told`, `marks`), and `press`, `record`, `unrecord`, `remind`, `forgetReminder`. Nobody else asks the house for them |
 | the star of a channel | `hub.star(card)`, `hub.isFavorite(card)` |
-| what goes with a person to every screen | `hub.prefer { it.copy(…) }`: seen at once, and taken back when the house says no |
+| what goes with a person to every screen | `hub.prefer { it.copy(…) }`: seen at once; only the changed fields are sent, with the number of the press (`PrefsSaves`), and a refused one is put back alone |
 | something was changed here | `hub.did("favorites")`: the house tells the other screens, and not the one it came from |
 | times and amounts in words | `Say` in `core/words` |
 | a sentence in passing | `tv.notices.say(…)`: a whole sentence, which gets its full stop there |
@@ -183,6 +184,9 @@ Whatever comes up by itself never takes a key that was meant for something else:
 What can be done about a recording, and in which words it is said, is `tv.keeping` (`recordings/Keeping.kt`), from any page: `press(channel, program)` for the record key, `record(key, start, stop, title)`, `unrecord(recording)`,
 `ownTime(OwnTime.of(card, program, says))` for the form of a time of one's own, `show(rule = …)` for a show by its rule, `remind(key, start, title)` and `remindAt(card)`. How recordings are sorted, what a child is not offered and what the
 forms send is in `tallylamp.core.keep`, tested without a TV.
+
+**Every time of a recording is on this TV's clock**, also when the household is in another time zone. A server sentence that names a time comes with a twin that keeps the moment, which `Say.written` puts on this clock (docs/API.md, "Times in sentences").
+The hours of a rule are the household's (`Boot.zone`); `RuleClock` in core converts what is shown and what is chosen, also over a change to daylight saving time. `tv.keeping` does both as things arrive, so a page reads plain fields.
 
 A reminder is the house's; when it rings is the box's own alarm, set anew with every change (`reminders` on the event stream), at the start of the box and every half hour. `tallylamp.core.remind` decides which card is due and what
 happens when nobody answers. With "When the program starts: Switch to the channel" it changes as the program begins, never minutes before, and never when somebody else would lose the picture.

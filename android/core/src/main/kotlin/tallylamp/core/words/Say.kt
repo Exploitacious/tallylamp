@@ -93,8 +93,10 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
     /** The same in a sentence: "today at 7:30 PM", "Friday at 7:30 PM". */
     fun at(t: Long, now: Long): String = "${midway(day(t, now))} at ${clock(t)}"
 
-    /** A moment, with its day where that is another one than [from]'s: "8:00 PM", "12:15 AM tomorrow", "8:00 PM Friday". */
-    fun on(t: Long, from: Long): String = day(t, from).let { if (it == "Today") clock(t) else "${clock(t)} ${midway(it)}" }
+    /**
+     * A moment, with its day where that is another one than [from]'s: "8:00 PM", "12:15 AM Wed", "8:00 PM Tue Dec 23". By its name and never "tomorrow", which would be counted from the wrong day where [from] is not today.
+     */
+    fun on(t: Long, from: Long): String = if (date(t) == date(from)) clock(t) else "${clock(t)} ${if (abs(days(from, t)) < 7) named(date(t).dayOfWeek).take(3) else shortDate(t)}"
 
     /**
      * The hours of a recording: "8:00 to 9:30 PM", and over midnight with the day it ends on, "11:15 PM to 12:15 AM Wed". One that ends as the day does says nothing more.

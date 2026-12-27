@@ -181,7 +181,7 @@ class RuleClockTest {
         assertEquals("11:00 PM to 12:00 AM", says.times(t("2026-12-26T23:00:00"), t("2026-12-27T00:00:00")))
         assertEquals("11:15 PM to 12:15 AM Sun", says.times(t("2026-12-26T23:15:00"), t("2026-12-27T00:15:00")))
         val stamp = "\u001f" + t("2026-12-27T00:15:00") + "\u001f"
-        assertEquals("Stopped at 12:15 AM tomorrow.", says.written("Stopped at $stamp.", "Stopped at 5:15 AM.", now))
+        assertEquals("by its name: \"tomorrow\" counted from another day than today would be wrong", "Stopped at 12:15 AM Sun.", says.written("Stopped at $stamp.", "Stopped at 5:15 AM.", now))
         assertEquals("Stopped at 12:15 AM.", says.written("Stopped at $stamp.", "", t("2026-12-27T00:05:00")))
         assertEquals("a sentence with no time is shown as it is", "Deletes on January 9", says.written("", "Deletes on January 9", now))
         assertEquals("New York time", Say.zoneName(ny))
