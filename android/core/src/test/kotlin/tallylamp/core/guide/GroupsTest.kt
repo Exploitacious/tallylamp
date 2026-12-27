@@ -44,4 +44,12 @@ class GroupsTest {
         assertEquals("as the provider has it", "US: Sports HD", groupsOf(groups, prefixes = true)[2].name)
         assertEquals("a list of one's own is called what somebody called it", "US | mine", groupsOf(listOf(s("list:1", "personal", "US | mine"))).single().name)
     }
+
+    @Test
+    fun `who goes by the provider's groups has them right after everything`() {
+        val all = listOf(s("fav", "personal"), s("mine", "personal"), s("news", "genre"), s("us", "country"), s("list:1", "list"), s("group:b", "group"), s("group:a", "group"), s("all", "all"))
+        assertEquals(listOf("fav", "recent", "all", "group:b", "group:a", "mine", "news", "us", "list:1"), groupsOf(all, recent = 2, provider = true).map { it.id })
+        // One that somebody has moved stays where it was put, and a new one of the provider's comes to the others.
+        assertEquals(listOf("mine", "fav", "all", "group:b", "group:a", "news", "us", "list:1"), groupsOf(all, order = listOf("mine", "fav", "all", "group:b"), provider = true).map { it.id })
+    }
 }

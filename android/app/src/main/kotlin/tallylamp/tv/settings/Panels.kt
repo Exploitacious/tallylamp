@@ -59,7 +59,7 @@ internal fun Panel(group: Group, s: Settings, desk: Desk, onKeys: () -> Unit): L
     }
     Group.REMOTE -> listOf(
         Line.Does("keys", "What each key does", icon = Icon.KEYBOARD, about = "Pressed and held, while watching, in the guide and in the lists. Press a key, and choose. Nobody can lock themselves out: one key always leads back.", onPress = onKeys),
-    ) + linesOf(group, s) + mineOf(group)
+    ) + presets(LocalTv.current, s.keys) + linesOf(group, s) + mineOf(group)
     Group.RECORDINGS -> recordings(s)
     Group.PEOPLE -> people(s, desk)
     Group.HOUSE -> house(desk)

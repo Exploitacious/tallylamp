@@ -373,7 +373,7 @@ class Tuner(
 
     /**
      * The app is in front again and what was on comes back. [attended]: somebody did that. A box that woke by itself, or that an HDMI
-     * port woke, never takes a line that somebody has, and does not start a film for an empty room.
+     * port woke, never takes a line that somebody has. A film stands still then, at their place, and none runs for an empty room.
      */
     fun appShown(attended: Boolean = !slept) = act(person = false) {
         front(attended)
@@ -635,7 +635,7 @@ class Tuner(
         if (!time.sure) scope.launch { words.sure() } // from now on there are places to be dated
         val live = session.live
         // A channel begins where its list says. A moment of the past has to be said: the list may hold hours before it.
-        val asked = if (live == null) session.start else On.goal(session).takeIf { session.start > On.NEAR || live.ends > 0 || next.archive }
+        val asked = if (live == null) o.want.from?.pos?.takeIf { it > 0 && session.start == 0.0 } ?: session.start else On.goal(session).takeIf { session.start > On.NEAR || live.ends > 0 || next.archive }
         // While the same was opened anew the picture went on. It goes on from there, and not from where it was when that was asked for.
         val start = if (asked != null && stood != null && (live == null || stood >= live.windowStart && stood <= maxOf(live.edge, live.ends).toDouble())) stood else asked
         if (start != null) next.seen = next.seen.copy(at = start)
@@ -818,7 +818,13 @@ class Tuner(
         return may
     }
 
-    private fun hold(want: Want, say: String) = fail(Trouble("busy", say, resume = want.card), want)
+    private fun hold(want: Want, say: String) {
+        val film = want.from?.takeIf { want.quietly && !it.live } ?: return fail(Trouble("busy", say, resume = want.card), want)
+        // Nobody has asked for it yet, so nobody has to read who has the line: it waits, as after a night.
+        clear()
+        left = film
+        remember()
+    }
 
     private fun lately(was: Left) = clock.now - (time.then(was.at) ?: clock.now) <= COMES_BACK.inWholeMilliseconds
 
@@ -827,9 +833,10 @@ class Tuner(
         // that long. Then it is on at now.
         val fresh = lately(was)
         val place = !was.live || was.target.start > 0 && fresh
-        if (place && (!attended || !fresh)) return
+        if (place && (!fresh || !attended && was.live)) return
         val want = Want(was.target, was.card, again = true, quietly = !attended, runsOn = was.live, since = clock.now)
-        open(if (place) want.copy(from = was, paused = was.paused) else want.copy(target = was.target.copy(start = 0, stop = 0), acted = was.acted?.let(time::then)))
+        // For an empty room a film stands where they were: whoever comes sees their picture, and one press goes on.
+        open(if (place) want.copy(from = was, paused = was.paused || !attended) else want.copy(target = was.target.copy(start = 0, stop = 0), acted = was.acted?.let(time::then)))
     }
 
     /** Written with everything that changes it, so that a crash or a cut of the power loses nothing. */
@@ -847,7 +854,7 @@ class Tuner(
         val b = now.left
         if (a == null || b == null) return this == now
         fun near(x: Dated?, y: Dated?, by: Duration) = x == y || x != null && y != null && x.house == y.house && abs(x.unix - y.unix) < by.inWholeMilliseconds
-        return this == now.copy(left = b.copy(at = a.at, acted = a.acted)) && near(a.at, b.at, STALE) && near(a.acted, b.acted, TICK)
+        return this == now.copy(left = b.copy(at = a.at, acted = a.acted, pos = a.pos)) && abs(a.pos - b.pos) < A_PLACE && near(a.at, b.at, STALE) && near(a.acted, b.acted, TICK)
     }
 
     // ================ a house that cannot be reached ================
@@ -1486,6 +1493,9 @@ class Tuner(
 
         /** So long after the app was left, a film goes on by itself when somebody comes back. */
         val COMES_BACK = 3.hours
+
+        /** So many seconds may the place of a film that is written down be from where they are. */
+        const val A_PLACE = 10.0
 
         /** So old may the date of what is written down be, while nothing else in it changes. */
         val STALE = 5.minutes

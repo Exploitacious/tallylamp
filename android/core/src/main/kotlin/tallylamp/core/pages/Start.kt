@@ -6,7 +6,7 @@ import tallylamp.core.settings.Settings
 
 /** What was open when the app was left, and when that was, in milliseconds of a clock that also counts sleep. */
 @kotlinx.serialization.Serializable
-data class LeftAt(val pages: Pages, val at: Long, /** Which start of the box that clock belongs to. */ val boot: Int = 0)
+data class LeftAt(val pages: Pages, val at: Long, /** Which start of the box that clock belongs to. */ val boot: Int = 0, /** Nobody left it: the box went to sleep with the app in front. */ val asleep: Boolean = false)
 
 /** How the app comes up. */
 data class Start(val pages: Pages, val plays: Plays) {
@@ -36,7 +36,8 @@ data class Start(val pages: Pages, val plays: Plays) {
             val lately = left != null && left.boot == boot && now - left.at in 0 until within
             val pages = left?.pages?.takeUnless { it.top.gate }
             // Who wants to begin at Home never lands in a picture, also when they were away for a moment only. What they were in the middle of is the first thing there.
-            if (opens == Opens.HOME && (!lately || pages == null || pages.top == Page.Watching)) return Start(Pages(Page.Home), Plays.Nothing)
+            // A box that only slept for a moment is no beginning: the movie that was stopped there is on the screen again.
+            if (opens == Opens.HOME && (!lately || pages == null || pages.top == Page.Watching && !left.asleep)) return Start(Pages(Page.Home), Plays.Nothing)
             if (pages != null && lately) return Start(pages, Plays.AsItWas)
             // It goes before what the app opens with otherwise. After hours it asks first, which is the tuner's to know (TunerState.left).
             if (title && settings[All.ThisTv.resume]) return Start(Pages(Page.Watching), Plays.AsItWas)

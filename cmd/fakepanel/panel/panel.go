@@ -122,6 +122,9 @@ type Panel struct {
 	lost    map[string]bool                        // episodes taken out of the lists, see lostKey
 	renamed int
 	serial  int
+
+	huge    sync.Once // the one large picture of an awkward provider
+	hugePNG []byte
 }
 
 // New builds the catalog and prepares the media cache.

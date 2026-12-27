@@ -67,6 +67,11 @@ enum class Order(override val id: String, override val label: String) : Named {
     WATCHED("watched", "Most watched first"),
 }
 
+enum class GroupsBy(override val id: String, override val label: String) : Named {
+    KINDS("kinds", "Kinds and countries first"),
+    PROVIDER("provider", "The provider's first"),
+}
+
 enum class When(override val id: String, override val label: String) : Named {
     ALWAYS("always", "Always"),
     CHANGE("change", "On a channel change"),

@@ -292,10 +292,78 @@ class AwayTest {
     }
 
     @Test
-    fun `a film does not start for an empty room`() = evening {
+    fun `a box that wakes shows the picture of the film where it was left, and runs none for an empty room`() = evening {
+        watchingFilm()
+        pass(20.seconds)
+        tuner.screenAsleep()
+        settle()
+        pass(60.minutes) // what was opened then is long over
+        tuner.appShown()
+        settle()
+        assertEquals("only when the line is free", 1, house.lines)
+        assertEquals(2, house.calls.size)
+        assertTrue("nobody has pressed for it", house.last.request.again)
+        assertEquals("a session of its own, and nothing of the old one", "", house.last.request.replace)
+        gives(movie(start = 20.0))
+        assertFalse("it stands", player.opened.last().play)
+        assertEquals(Phase.PAUSED, state.phase)
+        assertEquals(20.0, state.place.at, 0.5)
+        tuner.resume()
+        settle()
+        assertEquals("one press goes on, and asks for nothing", 2, house.calls.size)
+        assertEquals(Phase.PLAYING, state.phase)
+    }
+
+    @Test
+    fun `a place that the house did not keep is still this box's to know`() = evening {
+        watchingFilm()
+        tuner.seek(1800.0)
+        pass(3.seconds)
+        tuner.pause()
+        tuner.screenAsleep()
+        settle()
+        tuner.appShown()
+        settle()
+        gives(movie(start = 0.0)) // they went there and stopped at once, which the house takes for a look
+        assertEquals(1800.0, player.opened.last().start!!, 5.0)
+        assertEquals(1800.0, state.place.at, 5.0)
+        // Where it does have a place, that counts: somebody may have watched on in another room.
+        tuner.screenAsleep()
+        settle()
+        tuner.appShown()
+        settle()
+        gives(movie(start = 2400.0))
+        assertEquals(2400.0, state.place.at, 5.0)
+    }
+
+    @Test
+    fun `while somebody has the line a film that was left waits for a word, and the next look finds it`() = evening {
+        watchingFilm()
+        pass(20.seconds)
+        tuner.screenAsleep()
+        settle()
+        house.line = Good(busy)
+        tuner.appShown()
+        settle()
+        assertEquals(1, house.calls.size)
+        assertNull("no trouble is read out to an empty room", state.trouble)
+        assertEquals(film(), state.left)
+        // The box sleeps and wakes again, and by then it is free.
+        tuner.screenAsleep()
+        house.line = Good(Line(state = "free", say = "Free"))
+        tuner.appShown()
+        settle()
+        assertEquals(2, house.calls.size)
+        // Somebody who presses Play is asked nothing else.
+        gives(movie(start = 20.0))
+        assertEquals(film(), state.card)
+    }
+
+    @Test
+    fun `a film that was left last night waits for a word`() = evening {
         watchingFilm()
         tuner.screenAsleep()
-        pass(60.seconds)
+        pass(9.hours)
         tuner.appShown()
         settle()
         assertEquals(1, house.calls.size)
@@ -762,8 +830,9 @@ class AwayTest {
         pass(5.seconds)
         tuner.screenAsleep()
         settle()
-        tuner.appShown() // nobody is there, so it waits
+        tuner.appShown() // nobody is there, so it stands
         settle()
-        assertEquals(lastNight.copy(start = lastNight.start + 5), state.left!!.play)
+        assertEquals(lastNight.copy(start = lastNight.start + 5), house.last.request.target)
+        assertTrue(state.paused)
     }
 }

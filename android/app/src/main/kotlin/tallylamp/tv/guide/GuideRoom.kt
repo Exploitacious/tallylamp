@@ -41,6 +41,7 @@ import tallylamp.core.house.PickedGuide
 import tallylamp.core.house.orNull
 import tallylamp.core.house.pageOf
 import tallylamp.core.settings.All
+import tallylamp.core.settings.GroupsBy
 import tallylamp.core.settings.Order
 import tallylamp.core.wire.ProgramDetail
 import tallylamp.core.wire.Scope
@@ -131,10 +132,10 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
     }
 
     /** Every list there is, also those that are left out here: for the page where they are brought back. */
-    val every: List<Scope> get() = tv.settings.now.let { groupsOf(all, it[All.Channels.groups], emptySet(), lately.size, it[All.Channels.prefixes]) }
+    val every: List<Scope> get() = tv.settings.now.let { groupsOf(all, it[All.Channels.groups], emptySet(), lately.size, it[All.Channels.prefixes], it[All.Channels.groupsBy] == GroupsBy.PROVIDER) }
 
     /** The groups as this screen has them. */
-    val groups: List<Scope> get() = tv.settings.now.let { groupsOf(all, it[All.Channels.groups], it[All.Channels.groupsOff], lately.size, it[All.Channels.prefixes]) }
+    val groups: List<Scope> get() = tv.settings.now.let { groupsOf(all, it[All.Channels.groups], it[All.Channels.groupsOff], lately.size, it[All.Channels.prefixes], it[All.Channels.groupsBy] == GroupsBy.PROVIDER) }
 
     /** The list the arrows go through, which is the one the last channel was picked from. A new person has no favorites, and begins with the lineup of the house. */
     fun home(): String = tv.known.list.ifEmpty { hub.lineup.value?.scope ?: if ((all.firstOrNull { it.id == "fav" }?.count ?: 0) > 0) "fav" else "mine" }

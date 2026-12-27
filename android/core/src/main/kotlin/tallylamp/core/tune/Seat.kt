@@ -101,7 +101,7 @@ internal class Seat(private val clock: TuneClock, private val time: HouseTime, p
             o.growing -> Target(channelOf(o), source = o.want.target.source, start = if (atNow(o)) 0 else floor(o.aim ?: o.seen.at).toLong())
             else -> o.want.target.copy(key = channelOf(o), start = floor(o.aim ?: o.seen.at).toLong())
         }
-        return Left(target, o.card, live = o.growing, paused = o.paused, acted = o.acted?.let(time::date), at = time.date(clock.now))
+        return Left(target, o.card, live = o.growing, paused = o.paused, acted = o.acted?.let(time::date), at = time.date(clock.now), pos = if (o.live == null && o.pictured) placeOf(o) else 0.0)
     }
 
     /** Whether they would miss nothing if the channel came back at now. The server counts a moment as a place from a minute on, too. */

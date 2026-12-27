@@ -282,10 +282,11 @@ class Tv(val app: Application) {
         if (window !== by) return
         window = null
         notices.finish() // what somebody took away is gone: nobody can press Undo any more
-        leftAt = LeftAt(pages, BoxClock.now, boots()).also(files.left::write)
-        val tuner = hub.value?.tuner
         // The screen goes dark a moment before or after the app is told to stop.
-        if (app.getSystemService(PowerManager::class.java).isInteractive) tuner?.appHidden() else {
+        val lit = app.getSystemService(PowerManager::class.java).isInteractive
+        leftAt = LeftAt(pages, BoxClock.now, boots(), asleep = !lit).also(files.left::write)
+        val tuner = hub.value?.tuner
+        if (lit) tuner?.appHidden() else {
             slept = true
             tuner?.screenAsleep()
         }
@@ -294,6 +295,7 @@ class Tv(val app: Application) {
 
     private fun asleep() {
         slept = true
+        leftAt?.let { if (!isShown && BoxClock.now - it.at < A_MOMENT) leftAt = it.copy(asleep = true).also(files.left::write) }
         hub.value?.tuner?.screenAsleep()
     }
 
@@ -433,6 +435,9 @@ class Tv(val app: Application) {
 
         /** Milliseconds in which the box brings an app to the front, or does not. */
         const val COMES = 15_000
+
+        /** Milliseconds between the app being told to stop and the screen going dark, when it is the box that goes to sleep. */
+        const val A_MOMENT = 3000
 
         /** Milliseconds in which a second press of Back leaves. */
         const val TWICE = 2000

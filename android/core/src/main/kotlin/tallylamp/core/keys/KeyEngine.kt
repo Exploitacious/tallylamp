@@ -19,7 +19,8 @@ sealed interface KeyOutcome {
  * Turns key events into actions.
  *
  * A key without a hold acts as it goes down. A key with one waits: released early it is a short press, and
- * held for [holdMillis] the hold fires once and its release does nothing. Only movement and channel changes
+ * held for [holdMillis] the hold fires once and its release does nothing. Play with Live on its hold does not wait: it
+ * plays or pauses as it goes down, and going to live makes good for that. Only movement and channel changes
  * repeat. An event told twice is heard once, and the release of a key that was not seen going down does
  * nothing, so that a screen opened by a press is not acted on by the rest of that press.
  *
@@ -36,6 +37,9 @@ class KeyEngine(
 ) {
     private class Held(val place: Place, val at: Long, val short: Action?, val hold: Action?) {
         var fired = false
+
+        /** The short one is done already, as the key went down. */
+        val ahead get() = !eaten && short == Action.PLAY_PAUSE && hold == Action.LIVE
 
         /** Its events are eaten: a bounce, or a key the number pad took. */
         var eaten = false
@@ -71,6 +75,7 @@ class KeyEngine(
         val now = Held(place, at, keymap.action(place, key, Press.SHORT), keymap.action(place, key, Press.HOLD))
         held[key] = now
         return when {
+            now.ahead -> run(Action.PLAY_PAUSE, key, Press.SHORT)
             now.hold != null -> KeyOutcome.Swallow // short or held is not known yet
             now.short != null -> run(now.short, key, Press.SHORT)
             else -> KeyOutcome.Pass
@@ -102,6 +107,7 @@ class KeyEngine(
         if (press.eaten || press.hold == null || press.fired || canceled) return KeyOutcome.Swallow
         // The timer was late: it was held all the same.
         if (at - press.at >= holdMillis) return fireHold(press, key)
+        if (press.ahead) return KeyOutcome.Swallow
         return press.short?.let { run(it, key, Press.SHORT) } ?: KeyOutcome.Swallow
     }
 

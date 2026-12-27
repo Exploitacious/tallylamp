@@ -122,6 +122,8 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
     }
     val heardOnly = !player.old && player.tracks.any { it.kind == Track.Kind.SOUND } && player.tracks.none { it.kind == Track.Kind.PICTURE }
     if (heardOnly) OnlySound(s, lineup?.get(on.key) ?: on)
+    // Nobody pressed for what comes back by itself, so there is no card that calls for attention: the picture of the title, and one line.
+    if (tuning != null && s.passing == null && tuning.again && tv.running == Running.TITLE && dark(player)) return ComesBack(on, tuning.say.ifEmpty { "Going on where you left it" })
     if (tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(on.title, if (tuning.at > 0) tuning.copy(say = "Going to ${desk.times.clock(tuning.at)}") else tuning, { BoxClock.now }, sub = (lineup?.get(on.key) ?: on).on?.title.orEmpty())
 
     val card = desk.looks ?: s.passing ?: on

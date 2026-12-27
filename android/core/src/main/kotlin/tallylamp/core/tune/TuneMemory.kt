@@ -46,6 +46,8 @@ data class Left(
     val acted: Dated? = null,
     /** When this was written. */
     val at: Dated,
+    /** Second of a film. It counts only where the house has no place: that keeps none of somebody who went to a scene and stopped there at once. */
+    val pos: Double = 0.0,
 )
 
 /** The last word about a film that the house has not heard: where it was, and what they did. See [LastWords]. */

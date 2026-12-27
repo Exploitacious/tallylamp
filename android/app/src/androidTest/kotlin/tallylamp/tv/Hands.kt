@@ -123,6 +123,13 @@ object Hands {
         }
     }
 
+    /** The server is ended and started again, as with an update of it. app/evening.sh does that when it reads this. */
+    fun anewTheHouse(answers: () -> Boolean) {
+        android.util.Log.i("Evening", "the house starts anew")
+        eventually("the house has gone") { !answers() }
+        eventually("and is there again", 60_000) { answers() }
+    }
+
     fun shot(name: String): Bitmap {
         SystemClock.sleep(250) // what moves has come to rest
         val it = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no picture of the screen" }

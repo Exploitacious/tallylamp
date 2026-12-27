@@ -258,4 +258,29 @@ class KeyEngineTest {
         assertNull(engine.deadline())
         assertEquals(KeyOutcome.Swallow, engine.up(Key.LEFT, 1_800))
     }
+
+    @Test
+    fun `play answers as it goes down, and held it goes to live`() = play(
+        0L.step("down play", "play.toggle"),
+        120L.step("up play", "-"),
+        // Held: it has paused, and half a second later it is live. The release does nothing more.
+        1000L.step("down play", "play.toggle"),
+        1400L.step("repeat play 1", "-"),
+        1500L.step("tick", "play.live held"),
+        1550L.step("repeat play 2", "-"),
+        1900L.step("up play", "-"),
+        // The clock was late, and it was held all the same.
+        3000L.step("down play", "play.toggle"),
+        3700L.step("up play", "play.live held"),
+    )
+
+    @Test
+    fun `with anything else on its hold play waits as every key does`() = play(
+        0L.step("down play", "-"),
+        120L.step("up play", "play.toggle"),
+        1000L.step("down play", "-"),
+        1500L.step("tick", "show.menu held"),
+        1600L.step("up play", "-"),
+        engine = KeyEngine(KeyMap.DEFAULT.with(Place.WATCHING, Key.PLAY_PAUSE, Press.HOLD, Action.MENU)!!),
+    )
 }

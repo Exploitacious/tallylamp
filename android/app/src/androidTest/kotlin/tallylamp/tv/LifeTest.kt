@@ -166,6 +166,48 @@ class LifeTest {
         assertEquals(Phase.PLAYING, h.state.phase)
     }
 
+    /** What a paused movie came to in the app that was here before: its address had expired while the box slept, it was asked for five times, and then the screen stayed black. */
+    @Test
+    fun aPausedMovieIsThereAgainWhateverBecameOfItsAddress() {
+        fun answers() = kotlinx.coroutines.runBlocking { h.phone.boot() is Good }
+        val film = (kotlinx.coroutines.runBlocking { h.phone.browse("films", mapOf("sort" to "title")) } as Good).value.cards.first { "4K" !in it.badges }
+        Hands.onMain { tv.watch(film) }
+        h.plays("a movie", film.key)
+        Hands.onMain { h.hub.tuner.seek(h.state.place.duration * 0.6) }
+        Hands.until("it plays there") { h.state.phase == Phase.PLAYING && h.state.place.at > 5 && !tv.player.state.value.seeking }
+        Thread.sleep(2000)
+        Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
+        Hands.until("it stands") { h.state.phase == Phase.PAUSED }
+        val at = h.state.place.at
+        val first = h.state.session!!.id
+
+        // The box goes to sleep, and the house is started anew meanwhile: nothing of what was open is left there.
+        sleeps()
+        Hands.anewTheHouse(::answers)
+        Hands.shell("input keyevent $KEYCODE_WAKEUP")
+        Thread.sleep(700)
+        h.shot("l-08-on-the-way-back")
+        Hands.until("its picture is there, and stands", 30_000) { h.state.phase == Phase.PAUSED && tv.player.state.value.let { !it.old && it.times.picture >= 0 } }
+        h.shot("l-09-as-it-was")
+        assertTrue("another session", h.state.session!!.id != first)
+        assertEquals(at, h.state.place.at, 2.0)
+        Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
+        h.plays("one press, and it goes on", film.key)
+        assertEquals(at, h.state.place.at, 6.0)
+
+        // Nobody has told the app of anything: it stands in front of them, and the house has forgotten it.
+        Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
+        Hands.until("it stands") { h.state.phase == Phase.PAUSED }
+        val then = h.state.place.at
+        Hands.anewTheHouse(::answers)
+        Thread.sleep(8000) // a beat has heard about it by now
+        assertEquals("nothing to read about it, nothing black", Phase.PAUSED, h.state.phase)
+        assertTrue("the picture stands", Hands.colors(h.shot("l-10-forgotten"), 0.1, 0.1, 0.9, 0.6) > 20)
+        Hands.press(KEYCODE_MEDIA_PLAY_PAUSE)
+        h.plays("and it goes on", film.key)
+        assertEquals(then, h.state.place.at, 6.0)
+    }
+
     @Test
     fun whoIsWatchingIsAskedAtEveryStartAndThePinIsReallyChecked() {
         val sam = h.hub.boot.value!!.profile!!

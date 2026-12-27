@@ -21,7 +21,7 @@ private fun MutableMap<Key, Bound>.pages() {
 }
 
 private fun MutableMap<Key, Bound>.playing() {
-    on(Key.PLAY_PAUSE, PLAY_PAUSE)
+    on(Key.PLAY_PAUSE, PLAY_PAUSE, LIVE) // it does not wait for the finger all the same: see KeyEngine
     on(Key.REWIND, SEEK_BACK)
     on(Key.FORWARD, SEEK_AHEAD)
     on(Key.STOP, STOP)

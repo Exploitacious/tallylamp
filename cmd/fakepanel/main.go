@@ -22,6 +22,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/cmd/fakepanel/catalog"
 	"github.com/Exploitacious/tallylamp/cmd/fakepanel/media"
+	"github.com/Exploitacious/tallylamp/cmd/fakepanel/odd"
 	"github.com/Exploitacious/tallylamp/cmd/fakepanel/panel"
 )
 
@@ -38,7 +39,10 @@ func run(args []string) error {
 		cfg     panel.Config
 		timing  panel.Timing
 		listen  = fs.String("listen", "127.0.0.1:9900", "address to listen on (port 0 picks one)")
-		scale   = fs.String("scale", "demo", "catalog size: demo or full")
+		scale   = fs.String("scale", "demo", "catalog size: demo, full or empty")
+		awkward = fs.Bool("awkward", false, "lists and a guide with everything in them that no page expects: rows twice, names that are empty, endless or in any script, impossible times")
+		house   = fs.String("house", "", "also stand between an app and the house at this address, and answer with words nobody knows, rows twice and impossible numbers")
+		door    = fs.String("house-listen", "127.0.0.1:9902", "where -house listens")
 		seed    = fs.Uint64("seed", 1, "catalog seed")
 		anchor  = fs.String("anchor", "", "RFC 3339 time the event dates are relative to (default now)")
 		prewarm = fs.Bool("prewarm", false, "make every film file in the background instead of on first play")
@@ -93,7 +97,7 @@ func run(args []string) error {
 	timing.Cap = *capRate
 	cfg.Timing = timing
 
-	cfg.Catalog = catalog.Options{Scale: catalog.Scale(*scale), Seed: *seed}
+	cfg.Catalog = catalog.Options{Scale: catalog.Scale(*scale), Seed: *seed, Awkward: *awkward}
 	if *anchor != "" {
 		t, err := time.Parse(time.RFC3339, *anchor)
 		if err != nil {
@@ -119,6 +123,11 @@ func run(args []string) error {
 	ln, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
+	}
+	if *house != "" {
+		if err := odd.Serve(ctx, *door, *house); err != nil {
+			return err
+		}
 	}
 	c := p.Catalog()
 	// Test harnesses read this line for the address.

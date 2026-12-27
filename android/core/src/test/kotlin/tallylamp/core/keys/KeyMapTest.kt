@@ -23,7 +23,7 @@ class KeyMapTest {
             Case(Place.WATCHING, Key.DOWN, "channel.down / -"),
             Case(Place.WATCHING, Key.LEFT, "channels.over / channels.beside"),
             Case(Place.WATCHING, Key.RIGHT, "channel.last / show.details"),
-            Case(Place.WATCHING, Key.PLAY_PAUSE, "play.toggle / -"),
+            Case(Place.WATCHING, Key.PLAY_PAUSE, "play.toggle / play.live"),
             Case(Place.WATCHING, Key.REWIND, "play.back / -"),
             Case(Place.WATCHING, Key.FORWARD, "play.ahead / -"),
             Case(Place.WATCHING, Key.PAGE_UP, "channel.up / -"),

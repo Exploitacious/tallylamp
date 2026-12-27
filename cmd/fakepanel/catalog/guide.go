@@ -44,6 +44,12 @@ func (c *Catalog) Programmes(ch *Channel, name string, from, to time.Time, fn fu
 		if ch.Brand.Name == NightlyBrand {
 			all = Lay(all, c.nightly(from, to))
 		}
+		if c.Awkward {
+			for _, p := range c.awkwardDay(ch, all) {
+				fn(p) // also what is outside of the window
+			}
+			return
+		}
 		for _, p := range all {
 			if p.Stop.After(from) && p.Start.Before(to) {
 				fn(p)

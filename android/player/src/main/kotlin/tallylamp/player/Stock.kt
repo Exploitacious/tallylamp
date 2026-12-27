@@ -12,7 +12,7 @@ import androidx.media3.exoplayer.upstream.DefaultAllocator
 
 /** The library's questions about memory, answered by [Buffering]. */
 @OptIn(UnstableApi::class)
-internal class Stock(private val rule: Buffering) : LoadControl {
+internal class Stock(private val rule: Buffering, private val beginning: Beginning) : LoadControl {
     private val memory = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
     val bytes get() = memory.totalBytesAllocated
 
@@ -26,5 +26,6 @@ internal class Stock(private val rule: Buffering) : LoadControl {
     override fun getBackBufferDurationUs(playerId: PlayerId) = 0L
     override fun retainBackBufferFromKeyframe(playerId: PlayerId) = false
     override fun shouldContinueLoading(p: LoadControl.Parameters) = rule.more(memory.totalBytesAllocated, p.bufferedDurationUs)
-    override fun shouldStartPlayback(p: LoadControl.Parameters) = rule.enough(p.bufferedDurationUs, p.rebuffering, p.playbackSpeed)
+    override fun shouldStartPlayback(p: LoadControl.Parameters) =
+        rule.enough(p.bufferedDurationUs, p.rebuffering, p.playbackSpeed) && (p.rebuffering || beginning.enough(p.bufferedDurationUs))
 }

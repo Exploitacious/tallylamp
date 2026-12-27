@@ -149,6 +149,8 @@ class PagesTest {
         assertEquals(Start(Pages(Home), Start.Plays.Nothing), start(home, last = false))
         val left = LeftAt(Pages(Guide, Watching), at = 1_000_000 - 60_000, boot = 3)
         assertEquals("not a minute after a channel was left either", Start(Pages(Home), Start.Plays.Nothing), start(home, left = left))
+        assertEquals("but a box that only slept shows what stood there", Start(left.pages, Start.Plays.AsItWas), start(home, left = left.copy(asleep = true)))
+        assertEquals("not the next morning", Pages(Home), start(home, left = left.copy(at = 1_000_000 - 3600_000, asleep = true)).pages)
         val page = left.copy(pages = Pages(Home, Title("m:a")))
         assertEquals("a page somebody stepped away from is still there", Start(page.pages, Start.Plays.AsItWas), start(home, left = page))
         assertEquals("not after an hour", Pages(Home), start(home, left = page.copy(at = 1_000_000 - 3600_000)).pages)

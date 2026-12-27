@@ -27,19 +27,29 @@ private fun rank(s: Scope): Int = when {
     else -> 7 // of a newer house
 }
 
+/** The same for who goes by the provider's groups: they come at once, and everything is one press from the top. */
+private fun providers(s: Scope): Int = when {
+    s.id == "fav" -> 0
+    s.id == RECENT -> 1
+    s.id == "all" -> 2
+    s.kind == "group" -> 3
+    else -> 4 + rank(s)
+}
+
 /**
- * The groups beside the guide, as this screen has them. [order]: ids in the order somebody put them in; what is not among them, such as a group that is new since, stands behind the last one of its own
+ * The groups beside the guide, as this screen has them. [provider]: the provider's before the kinds and countries. [order]: ids in the order somebody put them in; what is not among them, such as a group that is new since, stands behind the last one of its own
  * kind. [off]: left out here. [recent]: how many channels were on here lately, for a house that has no list of them. [prefixes]: with the country before the name, as the provider writes it.
  */
-fun groupsOf(all: List<Scope>, order: List<String> = emptyList(), off: Collection<String> = emptySet(), recent: Int = 0, prefixes: Boolean = false): List<Scope> {
+fun groupsOf(all: List<Scope>, order: List<String> = emptyList(), off: Collection<String> = emptySet(), recent: Int = 0, prefixes: Boolean = false, provider: Boolean = false): List<Scope> {
+    val stands = if (provider) ::providers else ::rank
     val known = if (recent > 0 && all.none { it.id == RECENT }) all + Scope(RECENT, "Recent", "personal", recent) else all
-    val usual = known.sortedBy(::rank)
+    val usual = known.sortedBy(stands)
     val out = ArrayList<Scope>(usual.size)
     val byId = known.associateBy { it.id }
     order.mapNotNullTo(out) { byId[it] }
     if (out.isEmpty()) out += usual else {
         val placed = out.mapTo(HashSet()) { it.id }
-        for (s in usual) if (s.id !in placed) out.add(out.indexOfLast { rank(it) <= rank(s) } + 1, s)
+        for (s in usual) if (s.id !in placed) out.add(out.indexOfLast { stands(it) <= stands(s) } + 1, s)
     }
     val left = out.filter { it.id !in off }
     return if (prefixes) left else named(left)
