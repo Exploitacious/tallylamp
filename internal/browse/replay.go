@@ -48,9 +48,11 @@ func (v *view) archived(i int, start int64) int64 {
 	return 0
 }
 
-// onDisk: what is on the disk of a channel still has a moment.
+// onDisk: what is on the disk of a channel still has a moment, or begins so little after it that it plays all
+// the same (model.LateStart).
 func (v *view) onDisk(channel string, at int64) bool {
-	return slices.ContainsFunc(v.b.house.Reel(channel), func(s model.Stretch) bool { return s.From.Unix() <= at+60 && s.To.Unix() > at+60 })
+	begun := at + int64(model.LateStart/time.Second)
+	return slices.ContainsFunc(v.b.house.Reel(channel), func(s model.Stretch) bool { return s.From.Unix() <= begun && s.To.Unix() > begun })
 }
 
 // airedAt is what a channel showed at a moment.

@@ -358,3 +358,7 @@ type FilmReader interface {
 	File() io.ReadSeeker // the file as it is; reads wait for bytes to arrive
 	Close()
 }
+
+// LateStart is how much may be missing from the beginning of something that was on, and it is still offered
+// and played from the disk. What offers a replay and what plays it go by this one number.
+const LateStart = time.Minute

@@ -146,15 +146,21 @@ func (p *Player) converting(except ...*session) bool {
 }
 
 // makes notes what becomes of a session's picture, and refuses a second one that would have to be made
-// anew while another is.
+// anew while another is. Of a first picture it may be known only after its screen has its answer.
 func (p *Player) makes(s *session, path string) error {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	now := converted(path)
 	if now && s.guest && p.converting(s, p.sessions[s.after]) {
+		p.mu.Unlock()
 		return errCrowded
 	}
 	s.converts = now
+	var end []*session
+	if s.replied { // before that, start does it, once it is sure that there is a first picture at all
+		end = p.crowdedOut(s)
+	}
+	p.mu.Unlock()
+	p.crowd(end)
 	return nil
 }
 
@@ -162,15 +168,31 @@ func (p *Player) makes(s *session, path string) error {
 // it is the first one that must not stutter.
 func (p *Player) firstConverts(s *session) {
 	p.mu.Lock()
-	var end []*session
-	if s.converts && !s.guest {
-		for _, o := range p.pictures(s.who.Screen, s) {
-			if o.guest && o.converts {
-				end = append(end, o)
-			}
+	end := p.crowdedOut(s)
+	p.mu.Unlock()
+	p.crowd(end)
+}
+
+// crowdedOut needs p.mu. It gives the second pictures that have to end for s, and tells the press of one that is
+// still opening why: the others are ended with crowd.
+func (p *Player) crowdedOut(s *session) (end []*session) {
+	if !s.converts || s.guest || s.ended || s.leaving != nil {
+		return nil
+	}
+	for _, o := range p.pictures(s.who.Screen, s) {
+		switch {
+		case !o.guest || !o.converts || o.after == s.id: // its own next stretch takes its place
+		case o.replied:
+			end = append(end, o)
+		default:
+			o.err = errCrowded
+			o.cancel()
 		}
 	}
-	p.mu.Unlock()
+	return end
+}
+
+func (p *Player) crowd(end []*session) {
 	for _, o := range end {
 		p.finish(o, sayOneConversion)
 	}

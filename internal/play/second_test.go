@@ -650,3 +650,46 @@ func TestStretchesDoNotPileUp(t *testing.T) {
 		}
 	})
 }
+
+// A channel may show only with its first picture that it has to be converted, long after the screen has its
+// session and a second picture has been let in.
+func TestAConversionFoundAfterTheAnswer(t *testing.T) {
+	inHome(t, func(h *home) {
+		h.here("movie:2")
+		h.under(func() {
+			h.films.remade = map[model.SourceID]bool{"movie:2": true}
+			h.live.late["live:espn0"] = 6 * time.Second
+			h.live.remade = map[model.SourceID]bool{"live:espn0": true}
+		})
+		first := h.play(sam, "c:us:espn")
+		second := h.play(sam, "m:dune-2021", with(first)) // nobody knows yet
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		if h.p.of(sam, second.ID) != nil {
+			t.Error("two pictures are converted at once")
+		}
+		if h.p.of(sam, first.ID) == nil {
+			t.Error("the first picture went")
+		}
+		if n := h.p.whyStopped("desk", second.ID); n == nil || !strings.HasPrefix(n.Title, "This server can't convert two pictures") {
+			t.Errorf("stopped %+v", n)
+		}
+	})
+}
+
+// The second picture may still be opening at that moment: its press gets the sentence.
+func TestAConversionFoundWhileTheSecondOpens(t *testing.T) {
+	inHome(t, func(h *home) {
+		h.under(func() {
+			h.live.late["live:espn0"] = 4 * time.Second
+			h.live.remade = map[model.SourceID]bool{"live:espn0": true}
+		})
+		first := h.play(sam, "c:us:espn")   // answers after 1.5 s
+		time.Sleep(1500 * time.Millisecond) // the picture comes 1 s from now
+		h.under(func() { h.live.known = true })
+		h.refused(sam, "cannot_convert_both", "c:us:espn", with(first))
+		if h.p.of(sam, first.ID) == nil {
+			t.Error("the first picture went")
+		}
+	})
+}

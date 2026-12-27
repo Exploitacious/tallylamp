@@ -67,6 +67,7 @@ Names in *italics* are filled in.
 | It was just taken from *the living room TV* | The first try gets 6 s more | Card: "Taking over from *the living room TV*" |
 | The server behind the TV was just started | The first try gets 8 s more; when nothing can be reached at all, everybody is asked once more after 2 s | Card: "The TV server has only just started, so this takes longer", "Trying once more" |
 | Something from the archive | Begins at the moment that was asked for. The archive begins on a whole minute; what comes before the moment is wound past, unless that takes more than 12 s | Card: "Going to 7:00" |
+| The disk no longer has the first moments of it | Up to a minute short, it is offered and plays from where the disk begins, and the screen is told where that is. Where the archive has it and more than 10 s are missing, the archive is asked; while the line is somebody else's, what is on the disk plays. A child is not moved on into what is for grown-ups | none |
 | The provider is down | Stops at a deadline: 25 s when nothing has come, 43 s when something has begun to come in but there is no picture yet | "The provider isn't answering." **Try again** · "Plays right now" |
 | Screen sleeps, tab closes | Session ends within 30 s; place kept. A movie stops coming in after 12 s without a word from the screen, unless somebody asked for it to be brought in, and goes on when the screen is back | none |
 | An adult presses *Stop it* | What had the line ends and stays ended until somebody presses play: a movie does not ask for the line again, and one that came in for later leaves the list | Them: "*Sam* turned it off. Your place is saved." **Resume** |
@@ -125,7 +126,7 @@ screen that comes first either. What it can show is what is in the house: a reco
 |---|---|---|
 | A second picture would need the line | It is not opened; the pictures that are on stay | "Only one thing can come in at a time, and this isn't in the house yet." |
 | A fifth picture | Not opened | "Four pictures are on this screen already." |
-| A second picture whose picture would have to be converted while another is | Not opened: it could make the first one stutter. When the first one turns out to need converting, the second one stops instead | "This server can't convert two pictures at once, so pick one that plays as it is." |
+| A second picture whose picture would have to be converted while another is | Not opened: it could make the first one stutter. When the first one turns out to need converting, also after it has answered, the second one stops instead | "This server can't convert two pictures at once, so pick one that plays as it is." |
 | The first picture changes channel while a second one shows the same channel | The second one stays, with what is on the disk | "*ESPN* isn't coming in any more. This picture plays what is here." |
 | The first picture ends while a second one shows the same channel | It goes on coming in for the second one, which now counts as the one that brings it in | none |
 | Another screen takes the line | The pictures that needed it end, with the words that screen would read; recordings and films go on | as for any screen |

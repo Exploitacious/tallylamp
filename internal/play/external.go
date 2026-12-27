@@ -67,7 +67,9 @@ func (p *Player) upTo(who model.Viewer, it *item) {
 		return // nothing, or from the start, which resolve has refused
 	}
 	it.to, it.dur = first, first.Sub(it.from).Seconds()
-	if here := it.here; here != nil && here.to.After(first) {
+	if here := it.here; here != nil && !first.After(here.from) {
+		it.here = nil // what is on the disk begins only after that
+	} else if here != nil && here.to.After(first) {
 		cut := *here
 		cut.to, cut.dur = first, first.Sub(cut.from).Seconds()
 		it.here = &cut

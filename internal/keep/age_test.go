@@ -432,3 +432,72 @@ func TestAChildAndTheClock(t *testing.T) {
 		}
 	})
 }
+
+// The guide may rate what was on only when the recording of it is over. A later rating is taken in, for a
+// recording by the clock and one of a program, also for what can be played of it in front and behind, and no
+// guide takes one back.
+func TestARatingThatArrivesAfterTheRecording(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.k.d.Guide = strictGuide{d.guide}
+		shown := func(hour int, name, rated string, age int) model.Program {
+			p := other(1, hour, 1)
+			p.Title, p.Rating, p.Age = name, rated, age
+			return p
+		}
+		list := func(rated string, age int) {
+			// Before the program that was recorded, after it, in the hour by the clock, and after the last one.
+			d.guide.set(plain, shown(12, "Before", "", 0), shown(13, "Jeopardy", "", 0), shown(14, "After", rated, age),
+				shown(16, "In the hour", rated, age), shown(18, "Jeopardy", "", 0), shown(19, "Next to it", rated, age))
+		}
+		list("", 0)
+		at := func(hour int) int64 { return time.Date(2000, 1, 1, hour, 0, 0, 0, time.UTC).Unix() }
+		record := func(hour, after int) int64 {
+			return d.in(plain, time.Minute, time.Hour, func(q *api.RecordRequest) { q.Start, q.Stop, q.PadStop = at(hour), at(hour+1), after })
+		}
+		padded, tight := record(13, 5), record(18, 0)
+		hour := d.wish(api.SeriesRule{Channel: plain, Title: "Four o'clock", At: "16:00", Minutes: 60}).Coming[0].ID
+		d.until(1, 21, 0)
+		for _, id := range []int64{padded, tight, hour} {
+			d.expect(id, Done, "")
+			if !d.k.May(mila, id) {
+				t.Fatalf("%d: hidden before anybody rated anything", id)
+			}
+		}
+		list("TV-MA", 17)
+		d.k.GuideChanged(t.Context())
+		for name, id := range map[string]int64{"the padding holds some of it": padded, "the hour": hour} {
+			if d.k.May(mila, id) || !d.k.May(sam, id) {
+				t.Errorf("%s: should be for grown-ups", name)
+			}
+		}
+		if !d.k.May(mila, tight) {
+			t.Error("what none of it holds was counted")
+		}
+		list("TV-Y", 0)
+		d.k.GuideChanged(t.Context())
+		d.guide.set(plain) // and one that knows nothing of those hours any more
+		d.k.GuideChanged(t.Context())
+		if d.k.May(mila, padded) || d.k.May(mila, hour) {
+			t.Error("a later guide lowered an age")
+		}
+	})
+}
+
+// Nor does a guide take back an age while the recording still runs.
+func TestAnAgeStaysWhileRecording(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.k.d.Guide = strictGuide{d.guide}
+		rated := func(rating string, age int) {
+			d.guide.set(plain, late23(1, 0, func(p *model.Program) { p.Rating, p.Age = rating, age }))
+		}
+		rated("TV-MA", 17)
+		id := d.wish(api.SeriesRule{Channel: plain, Title: "The Late Lamp"}).Coming[0].ID
+		d.until(1, 23, 10)
+		d.expect(id, Recording, "")
+		d.guide.set(plain, late23(1, 0, func(p *model.Program) { p.Rating, p.Age, p.Stop = "TV-PG", 7, p.Stop+900 })) // it runs longer, too
+		d.k.GuideChanged(t.Context())
+		if d.k.May(mila, id) {
+			t.Error("a later guide lowered the age")
+		}
+	})
+}

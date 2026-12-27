@@ -720,7 +720,7 @@ func (p *Player) liveActions(it *item, l *api.LiveInfo) []api.Action {
 		if pr.Start > now || pr.Stop <= now {
 			continue
 		}
-		if pr.Start >= l.WindowStart-int64(spanSlack.Seconds()) && pr.Start < l.Edge-60 {
+		if pr.Start >= l.WindowStart-int64(model.LateStart.Seconds()) && pr.Start < l.Edge-60 {
 			out = append(out, api.Action{ID: "start-over", Label: sayFromStart, Target: &api.Target{Key: it.key, Start: pr.Start}})
 		}
 		rec, on := p.d.Recordings.Running()

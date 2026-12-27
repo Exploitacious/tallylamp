@@ -196,7 +196,7 @@ minutes, the house opens them one by one, the best known first, reads the header
 failures in a row end it for that night. `House.details` turns it off together with the job above.
 
 **What can still be had of the past** (`internal/browse/replay.go`). A program that was saved, watched or searched for can be played when a recording holds most of it, when the channel's archive still reaches its start, or
-when the channel's reel on the disk has it. My list, the history and the search's "Already on" all ask this one place; a locked channel counts for none of them beyond that it keeps an archive. Once an hour what was saved and
+when the channel's reel on the disk has it, or lacks only the first minute of it (`model.LateStart`, which the player goes by too). My list, the history and the search's "Already on" all ask this one place; a locked channel counts for none of them beyond that it keeps an archive. Once an hour what was saved and
 can't be had is dated, and after a week of that it leaves the list; before the lists are read nothing is touched.
 
 **What a screen writes down** (`internal/api/screenlog.go`, `scrub.go`). The app's own log, scrubbed on arrival and kept for a month, four a screen. It is in no export, never in the server's log, and goes nowhere.

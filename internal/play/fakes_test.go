@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -488,6 +489,8 @@ type fakeLive struct {
 	slow   map[model.SourceID]time.Duration // no bytes before that, and then a picture
 	up     model.Opener
 	cannot map[model.SourceID]string // comes in, and this screen cannot be given it: why
+	remade map[model.SourceID]bool   // its picture has to be converted, which only the first of it shows
+	known  bool                      // or, for readers from now on, at once, a second before their first picture
 	spans  map[string][]model.Stretch
 	opens  map[model.SourceID]int
 	shy    bool           // what is on is not on the air yet: it is only being opened
@@ -671,11 +674,48 @@ func (l *fakeLive) Catchup(_ context.Context, src model.SourceID, ch string, _, 
 }
 
 func (l *fakeLive) Fit(r model.LiveReader, _ View) model.LiveReader {
-	if say := l.cannot[r.(*reader).in.src]; say != "" {
+	src := r.(*reader).in.src
+	if say := l.cannot[src]; say != "" {
 		return refusing{r, say}
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.remade[src] {
+		f := &remade{LiveReader: r}
+		if l.known {
+			f.came.Store(true)
+			f.late = time.Second
+		}
+		return f
 	}
 	return r
 }
+
+// remade is a channel that this screen gets converted, and that says so once it has a picture.
+type remade struct {
+	model.LiveReader
+	model.LiveScreen // what nothing here asks for
+	came             atomic.Bool
+	late             time.Duration
+}
+
+func (r *remade) Playlist(ctx context.Context, w io.Writer) error {
+	err := r.LiveReader.Playlist(ctx, w)
+	if err == nil {
+		sleep(ctx, r.late)
+		r.came.Store(true)
+	}
+	return err
+}
+
+func (r *remade) Path() string {
+	if r.came.Load() {
+		return "converted"
+	}
+	return "as is"
+}
+func (r *remade) Rate() float64         { return 60 }
+func (r *remade) Tracks() []model.Track { return nil }
 
 // refusing is a source that comes in and that this screen cannot be given.
 type refusing struct {

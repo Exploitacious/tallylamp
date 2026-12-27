@@ -170,6 +170,8 @@ Playing, in detail:
   (the playlist is then complete, and the player gets an ordinary `ended`), and its `next` is the program that followed. Seeking to a moment that is in the playlist is
   the player's own business; for one that is not here yet, POST `seek`, which answers with a new session.
 - `LiveInfo.ends` is set while something from the past is replayed: where it is over. A moment between `edge` and `ends` is still coming in; wait for it, or POST `seek`.
+- A replay can begin later than the `start` that was asked for: the disk may be short of up to a minute of the beginning, and what is offered plays all the same. `LiveInfo.windowStart`, and `Session.start` counted back from
+  `edge`, say where it really begins; go by them and not by what was asked. Where the channel's archive has the moment and more than 10 s of it are missing on the disk, the archive is asked, and the disk stands in while the line is in use.
 - `Beat.chose` says once which sound or subtitle language somebody picked. It comes back as `Session.choice` for every episode of that show, or for that
   film or channel.
 - "Still watching?" is asked when nobody has touched the player for `Prefs.stillHours` (1 to 8, 0 never; 4 unless somebody chose), or for
@@ -372,6 +374,7 @@ My list, history and recordings, in detail:
 - **History without what is gone.** `playable=1` (or `Prefs.historyPlayable`) leaves out entries with nothing to play: a channel's sitting stays when a recording holds the program that was on in its middle, or the
   channel's archive or what is on the disk still reaches it; a film or show stays while the lists have it or it is in the house; a game on its day, then as its channel; a recording while it is here. Pages stay
   full. Every entry that can be had again says so: `then` is the program a channel showed, `replay` plays it (without it, `card.play` is what it was before: the channel live).
+- **A recording's age** is what keeps it from a child. Each new guide is held against everything that is recorded or being recorded, the minutes in front and behind included: a rating that comes later raises the age, and nothing lowers it.
 - **Single recordings can go by themselves.** `House.recordDays` for all of them (0, the default: never), `PUT /api/recordings/{id}/goes` `{days}` for one (0 as the house, -1 never). The days count from the end of
   the recording, or from the choice when that was later, so nothing goes the moment somebody chooses. Never: an episode of a series (its `keep` rules), one marked to keep, one somebody is in the middle of (for as
   long as it is in Continue watching), one on a screen, and nothing within a day of being watched to its end. `Recording.goes` says when ("Deleted on January 9"), `goAfter` what was chosen for this one. When it
@@ -397,7 +400,7 @@ Series, in detail. A series is a wish for a show on a channel; the matching is `
   When there are no listings for the hour by three hours before it, a series with `at` goes by the clock and says so in `note`.
 - **By the clock.** With `minutes` a rule is about an hour and not about a show: from `at` on for that long, on its nights, a week ahead, whatever the guide has there. `title` is what the recordings are called; `every`,
   `names` and `either` say nothing then. 400 `bad_time` without `at`, 400 `bad_times` over twelve hours. A rule by the clock and a rule by a show never stand in each other's way; two by the clock on one channel
-  are one when they have the same `at` and `nights`. A recording by the clock takes the age of the strictest program the guide lists in its hour, so a child gets it only when all of it suits them. `PUT` without `minutes` keeps them as they were, so that an app that does not know them cannot turn the hour into a show's name.
+  are one when they have the same `at` and `nights`. A recording by the clock takes the age of the strictest program the guide lists in its hour, padding included, so a child gets it only when all of it suits them. `PUT` without `minutes` keeps them as they were, so that an app that does not know them cannot turn the hour into a show's name.
 - **An episode that came to nothing** is recorded from its repeat, when there is one within a day and a half.
 - **`wait`** says why nothing is coming. `coming` holds what runs and waits for the archive too.
 - **`keep`.** Everybody who has begun an episode of a series follows it, and "watched" means by all of them. What somebody is watching, stopped in the middle of in the last two

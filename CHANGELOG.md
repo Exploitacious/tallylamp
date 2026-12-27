@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A rating the guide gives only after a recording is over counts too: a child no longer gets a recording that turns out, also in the minutes in front or behind, to hold what is for grown-ups.
+- A second picture that is being converted stops also when the first one shows only after a while that it has to be converted as well.
+- What is offered again from the disk plays: a beginning that is up to a minute short is played from where it is, where before the press answered that the part isn't here any more.
 - What a screen watched privately is not named afterwards in the house log or the list of what can stand beside, also after a reconnect; the sheet about it says no kind.
 - A child gets nothing from a channel's grown-up hours, on their own page or in another app, also not by the number of a piece, and a recording that is hidden from a child is not played to them by its number.
 - Whoever picked one feed of a channel by hand still sees the others to change to.

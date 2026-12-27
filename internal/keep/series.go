@@ -346,6 +346,7 @@ func (k *Keeper) GuideChanged(ctx context.Context) {
 	for _, r := range k.Rules() {
 		changed = k.follow(ctx, r.ID, false) || changed
 	}
+	k.reRate(ctx) // after the rules have moved their recordings to where the guide has them
 	if changed {
 		k.o.Changed()
 	}
@@ -537,24 +538,42 @@ func (f *fit) move(r Rec, p model.Program) {
 // Rater may be implemented by a Guide: from what age a program is, also where only its name says so.
 type Rater interface{ FromAge(p model.Program) int }
 
+// reRate takes in what the guide has learned about the hours that recordings hold: a rating may come only when the
+// recording is over. No person sets an age, so whatever is higher counts.
+func (k *Keeper) reRate(ctx context.Context) {
+	for _, r := range k.all() {
+		if !r.has() {
+			continue // what is still to come may yet be moved away from what is there now
+		}
+		ps := k.d.Guide.Listings(r.Channel, r.Start.Add(-r.PadStart), r.Stop.Add(r.PadStop))
+		if age := k.strictest(r, ps); age > r.Age {
+			k.mark(ctx, r.ID, func(r *Rec) { r.Age = max(r.Age, age) })
+		}
+	}
+}
+
+// strictest is the highest age among the programs that can be played out of a recording: the player winds back
+// into the lead and on past the scheduled end.
+func (k *Keeper) strictest(r Rec, ps []model.Program) (age int) {
+	rater, ok := k.d.Guide.(Rater)
+	from, to := r.Start.Add(-r.PadStart).Unix(), r.Stop.Add(r.PadStop).Unix()
+	for _, p := range ps {
+		switch {
+		case p.Start >= to || p.Stop <= from:
+		case ok:
+			age = max(age, rater.FromAge(p))
+		default:
+			age = max(age, p.Age)
+		}
+	}
+	return age
+}
+
 // rate gives an hour by the clock the age of the strictest program the guide lists in it. Its name is the rule's and says nothing
 // of what is on, and a child must not get what the hour turns out to hold. What was learned once is never taken back.
 func (f *fit) rate(r *Rec) {
-	if f.rule.Span <= 0 {
-		return
-	}
-	rater, ok := f.k.d.Guide.(Rater)
-	// The player can wind back into the lead and play on past the scheduled end.
-	from, to := r.Start.Add(-r.PadStart).Unix(), r.Stop.Add(r.PadStop).Unix()
-	for _, p := range f.ps {
-		if p.Start >= to || p.Stop <= from {
-			continue
-		}
-		age := p.Age
-		if ok {
-			age = rater.FromAge(p)
-		}
-		r.Age = max(r.Age, age)
+	if f.rule.Span > 0 {
+		r.Age = max(r.Age, f.k.strictest(*r, f.ps))
 	}
 }
 
@@ -630,7 +649,10 @@ func (f *fit) drop(r Rec) {
 // often knows less.
 func (r *Rec) tell(p model.Program) {
 	r.Sub, r.Code, r.Aired = cmp.Or(p.Sub, r.Sub), cmp.Or(p.Code, r.Code), cmp.Or(p.Aired, r.Aired)
-	r.Age = cmp.Or(p.Age, r.Age)
+	// Of what is here a guide never takes an age back. Of what is still to come it may correct one.
+	if age := cmp.Or(p.Age, r.Age); age > r.Age || !r.has() {
+		r.Age = age
+	}
 	if about := []rune(p.Desc); len(about) > mostAbout {
 		r.About = string(about[:mostAbout-1]) + "…"
 	} else if len(about) > 0 {

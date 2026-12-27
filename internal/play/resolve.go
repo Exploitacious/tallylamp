@@ -209,7 +209,7 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		for _, x := range rankVariants(ch.Variants, p.factsFor(ch.Key), v) {
 			it.tries = append(it.tries, try{src: x.Source, channel: ch.Key, label: x.Label, rawName: x.RawName, days: x.Catchup})
 		}
-		return p.liveItem(it, t)
+		return p.pastItem(who, it, t)
 	case kind == "e":
 		ev, ok := p.d.Catalog.Event(t.Key)
 		if !ok || len(ev.Feeds) == 0 {
@@ -229,7 +229,7 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 			it.tries = append(it.tries, try{src: f.Source, channel: f.Channel, label: f.Label, rawName: f.Label})
 		}
 		slices.SortStableFunc(it.tries, func(a, b try) int { return flag(p.failed(a.src)) - flag(p.failed(b.src)) })
-		return p.liveItem(it, t)
+		return p.pastItem(who, it, t)
 	case kind == "m":
 		film, ok := p.d.Catalog.Title(t.Key)
 		if !ok || len(film.Copies) == 0 {
@@ -284,6 +284,19 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		return it, p.whereFrom(ctx, who.Profile, it, t.At)
 	}
 	return nil, errGone
+}
+
+// pastItem is liveItem for a viewer: a replay that has to begin later than was asked for, because the disk
+// does, must still begin with something they may watch.
+func (p *Player) pastItem(who model.Viewer, it *item, t api.Target) (*item, error) {
+	it, err := p.liveItem(it, t)
+	if err == nil && it.from.After(time.Unix(t.Start, 0)) {
+		err = p.guard(who, it.channel(), it.title, it.from)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return it, nil
 }
 
 // guard refuses what a channel shows at a moment to somebody who is too young for it. The
@@ -360,7 +373,7 @@ func (it *item) choose(src model.SourceID) error {
 
 const (
 	nearEdge   = 30 * time.Second // a moment this close to now is now
-	spanSlack  = 10 * time.Second // a stretch that begins this much later still covers it
+	spanSlack  = 10 * time.Second // this little may be missing from a stretch without the archive being asked for it
 	clockSlack = time.Minute      // a screen's clock may be this far ahead of ours when it asks for now
 	catchupMax = 6 * time.Hour
 )
@@ -381,36 +394,20 @@ func (p *Player) liveItem(it *item, t api.Target) (*item, error) {
 	if t.Stop > t.Start {
 		it.to = time.Unix(t.Stop, 0)
 	}
-	src, onChannel, on := p.d.Live.OnAir()
-	var here *item
-	for i := 0; i < len(it.tries) && here == nil; i++ {
-		x := it.tries[i]
-		for _, s := range p.d.Live.Span(x.channel) {
-			if it.from.Before(s.From.Add(-spanSlack)) || !it.from.Before(s.To) {
-				continue
-			}
-			part := *it
-			part.tries = []try{x}
-			if on && onChannel == x.channel && now.Sub(s.To) < nearEdge {
-				part.tries[0].src = src
-				return &part, nil // on the reel that is still running: one player, from there to live
-			}
-			part.way = wayReel
-			if part.to.IsZero() || part.to.After(s.To) {
-				part.to = s.To
-			}
-			part.dur = part.to.Sub(part.from).Seconds()
-			here = &part
-			break
-		}
+	// What the disk has as good as from the beginning, else what it has from a little later (model.LateStart).
+	here, running := p.onDisk(it, spanSlack)
+	short := here == nil
+	if short {
+		here, running = p.onDisk(it, model.LateStart)
 	}
 	it.tries = slices.DeleteFunc(it.tries, func(x try) bool {
 		return x.days == 0 || now.Sub(it.from) > time.Duration(x.days)*24*time.Hour
 	})
+	// The archive has the beginning that the disk is short of: it is asked, and what is here stands in.
+	if here != nil && (len(it.tries) == 0 || running && !short) {
+		return here, nil
+	}
 	if len(it.tries) == 0 {
-		if here != nil {
-			return here, nil
-		}
 		return nil, errNotHere
 	}
 	it.way, it.kind = wayCatchup, "catchup"
@@ -423,11 +420,44 @@ func (p *Player) liveItem(it *item, t api.Target) (*item, error) {
 	if last := it.from.Add(catchupMax); it.to.After(last) {
 		it.to = last
 	}
-	if here != nil && !here.to.Before(it.to.Add(-spanSlack)) {
+	if here != nil && !short && !here.to.Before(it.to.Add(-spanSlack)) {
 		return here, nil // all of it is here
 	}
 	it.dur, it.here = it.to.Sub(it.from).Seconds(), here
 	return it, nil
+}
+
+// onDisk is what the disk has of a moment that has passed, from a stretch that begins at most late after it:
+// the item then begins where the stretch does. running: it is on the reel that is still being written.
+func (p *Player) onDisk(it *item, late time.Duration) (here *item, running bool) {
+	now := time.Now()
+	src, onChannel, on := p.d.Live.OnAir()
+	for _, x := range it.tries {
+		for _, s := range p.d.Live.Span(x.channel) {
+			if it.from.Before(s.From.Add(-late)) || !it.from.Before(s.To) {
+				continue
+			}
+			part := *it
+			if s.From.After(part.from) { // on a whole second, so that it is inside what is there
+				part.from = s.From.Add(time.Second - 1).Truncate(time.Second)
+			}
+			if !part.from.Before(s.To) || !part.to.IsZero() && !part.from.Before(part.to) {
+				continue // nothing of what was asked for
+			}
+			part.tries = []try{x}
+			if on && onChannel == x.channel && now.Sub(s.To) < nearEdge {
+				part.tries[0].src = src
+				return &part, true // on the reel that is still running: one player, from there to live
+			}
+			part.way = wayReel
+			if part.to.IsZero() || part.to.After(s.To) {
+				part.to = s.To
+			}
+			part.dur = part.to.Sub(part.from).Seconds()
+			return &part, false
+		}
+	}
+	return nil, false
 }
 
 // preferOnAir moves the variant that is already coming in to the front: ours, or
