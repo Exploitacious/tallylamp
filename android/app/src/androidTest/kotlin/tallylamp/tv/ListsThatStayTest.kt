@@ -194,7 +194,7 @@ class ListsThatStayTest {
         // One whose channel does not come: at its end there is nothing of it, and the page says why.
         val sources = phone { h.phone.channel(x.key) }.channel.variants.map { it.source }
         for (s in sources) Evening.panel("fail?source=$s&mode=refuse")
-        phone { h.phone.record(RecordRequest(x.key, now + 3, now + 48, "Mango Hour", fromReel = false)) }
+        phone { h.phone.record(tallylamp.core.keep.RecordWrite(channel = x.key, start = now + 3, stop = now + 48, title = "Mango Hour", padStart = 0, padStop = 0)) } // no minutes more, in which the house would go on trying
 
         Hands.onMain { tv.open(Page.Recordings) }
         Hands.sees("Zebra Hour")
