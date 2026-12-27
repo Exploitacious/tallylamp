@@ -210,7 +210,7 @@ class ListsThatStayTest {
         h.shot("l14-by-name")
         h.goTo("Zebra Hour")
         Hands.hold(KEYCODE_DPAD_CENTER)
-        h.goTo("Delete it by itself")
+        h.goTo("Keep it for some days")
         h.ok()
         Hands.focusOn("As the house has it: never")
         h.goTo("After 7 days")

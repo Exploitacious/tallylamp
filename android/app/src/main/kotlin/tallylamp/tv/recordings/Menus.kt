@@ -52,7 +52,7 @@ private fun Does.label(r: Recording) = when (this) {
     Does.SEEN -> "Mark as watched"
     Does.UNSEEN -> "Mark as not watched"
     Does.HOLD -> "Keep this one"
-    Does.GOES -> "Delete it by itself"
+    Does.GOES -> "Keep it for some days"
     Does.LET_GO -> "Let it go in its turn"
     Does.COMES_FIRST -> "Record it whoever is watching"
     Does.GIVES_WAY -> "Give way to whoever is watching"
@@ -73,7 +73,7 @@ internal fun GoesAfter(r: Recording) {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     val house by produceState(0) { value = (hub.client.houseSettings() as? Good)?.value?.recordDays ?: 0 }
-    SideSheet("Delete it by itself", r.goes.ifEmpty { "${r.card.title} stays until somebody deletes it" }) {
+    SideSheet("Deleted by itself", r.goes.ifEmpty { "${r.card.title} stays until somebody deletes it" }) {
         for (d in GOES_AFTER) ListRow(goesSay(d, house), { tv.sheets.close("goes"); tv.keeping.goes(r, d) }, Modifier.focusName("goes/$d", begins = d == r.goAfter), if (d > 0) "From the end of the recording, or from now when that is later" else "", chosen = d == r.goAfter, subLines = 2)
     }
 }
