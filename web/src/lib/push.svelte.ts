@@ -43,13 +43,10 @@ class Push {
     try {
       if ((await Notification.requestPermission()) !== 'granted') {
         await this.look();
-        notices.say(
-          'The browser was told not to show notifications. That can be changed in its settings for this page.',
-          {
-            kind: 'warn',
-            stay: 9000,
-          },
-        );
+        notices.say("Notifications are blocked. Allow them for this site in the browser's settings.", {
+          kind: 'warn',
+          stay: 9000,
+        });
         return false;
       }
       const reg = await navigator.serviceWorker.ready;
@@ -58,7 +55,7 @@ class Push {
       const { endpoint, keys } = sub.toJSON();
       await later.savePush({ endpoint: endpoint ?? '', key: keys?.p256dh ?? '', auth: keys?.auth ?? '' });
       this.state = 'on';
-      notices.say('This screen is told, also when Tallylamp is closed.', { kind: 'good' });
+      notices.say('This device now gets notifications, also when Tallylamp is closed.', { kind: 'good' });
       return true;
     } catch (err) {
       if (err instanceof DOMException)
@@ -80,13 +77,13 @@ class Push {
   };
 
   /** Right after somebody asked to be told something. Three times, then Settings is the place. */
-  async offer(say = 'That works while Tallylamp is open on this screen.'): Promise<void> {
+  async offer(say = "You'll get this while Tallylamp is open on this device."): Promise<void> {
     const times = Number(localStorage.getItem(OFFERED) ?? 0);
     if (times >= TIMES || (await this.look().catch(() => 'no')) !== 'off') return;
     localStorage.setItem(OFFERED, String(times + 1));
     notices.say(say, {
       stay: 12_000,
-      action: { label: 'Also when it is closed', run: () => void this.turnOn() },
+      action: { label: 'Notify me when closed too', run: () => void this.turnOn() },
     });
   }
 }

@@ -21,7 +21,7 @@ export function keepFor(now: number, own = false): { value: number; label: strin
   return [
     ...(own
       ? [
-          { value: 0, label: 'As the house does' },
+          { value: 0, label: 'Use default' },
           { value: -1, label: 'Never' },
         ]
       : [{ value: 0, label: 'Never' }]),

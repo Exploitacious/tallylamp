@@ -57,8 +57,8 @@
         {#if r.series && !own}<span class="ink-2" title="Part of a series">
             <Icon name="loop" size={1.125} /><span class="vh">Part of a series</span>
           </span>{/if}
-        {#if r.must}<span class="ink-2" title="Records whoever is watching">
-            <Icon name="lock" size={1.125} /><span class="vh">Records whoever is watching</span>
+        {#if r.must}<span class="ink-2" title="Records even if someone is watching">
+            <Icon name="lock" size={1.125} /><span class="vh">Records even if someone is watching</span>
           </span>{/if}
       </button>
       {#if !session.kid}<IconButton

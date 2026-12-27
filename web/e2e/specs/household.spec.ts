@@ -79,7 +79,7 @@ test('nothing somebody saw stays in the browser when they or the screen are gone
   // Sam takes the screen out of the house from another one. It hears of it by itself.
   const list = await app.api<{ id: string; name: string }[]>('GET', 'screens');
   await app.api('DELETE', `screens/${list.find((s) => s.name === 'Sofa')!.id}`);
-  await expect(sofa.page.getByLabel('House password')).toBeVisible({ timeout: 20_000 });
+  await expect(sofa.page.getByLabel('Household password')).toBeVisible({ timeout: 20_000 });
   await expect.poll(async () => (await kept()).pictures).toBe(0);
   expect((await kept()).names.filter((k) => /^tl(:[^:]|-(shapes|tracks|left)$)/.test(k))).toEqual([]);
 });

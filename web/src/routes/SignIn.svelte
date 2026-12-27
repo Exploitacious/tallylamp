@@ -46,7 +46,7 @@
     >
       <Field
         bind:value={password}
-        label="House password"
+        label="Household password"
         type="password"
         autocomplete="current-password"
         error={wrong}
@@ -54,17 +54,15 @@
       />
       <Field
         bind:value={name}
-        label="What to call this screen"
+        label="Device name"
         maxlength={40}
-        hint="The others see it when something plays here."
+        hint="Others see this name when you play something."
       />
-      <Button kind="primary" size="l" type="submit" {busy} disabled={!password}>Come in</Button>
+      <Button kind="primary" size="l" type="submit" {busy} disabled={!password}>Sign in</Button>
     </form>
-    <Button kind="quiet" icon="phone" class="other" onclick={() => (way = 'code')}>
-      Use a phone that's already in
-    </Button>
+    <Button kind="quiet" icon="phone" class="other" onclick={() => (way = 'code')}>Sign in with a phone</Button>
   {:else}
-    <h1 class="t-title">Let this screen in</h1>
+    <h1 class="t-title">Pair this device</h1>
     <PairCode {name} />
     <Button
       kind="quiet"
@@ -75,7 +73,7 @@
         way = 'password';
       }}
     >
-      Type the house password instead
+      Sign in with the password
     </Button>
   {/if}
 </main>

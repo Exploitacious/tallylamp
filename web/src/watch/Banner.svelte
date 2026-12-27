@@ -5,7 +5,8 @@
   import { clockRange, left } from '../lib/format/time';
   import { episodeCode } from '../lib/format/words';
   import { player } from '../lib/player';
-  import { Plate } from '../lib/ui';
+  import { Plate, rem } from '../lib/ui';
+  import { stage } from './stage.svelte';
   import Bars from './Bars.svelte';
 
   /**
@@ -36,14 +37,20 @@
 
 <p class="vh" role="status">{going ? `${going.title}${going.on ? `, ${going.on.title}` : ''}` : ''}</p>
 {#if card}
-  <div class={['banner', { raised }]} aria-hidden="true">
+  <div
+    class={['banner', { raised }]}
+    aria-hidden="true"
+    {@attach stage.under.covers('banner', (el) => el.offsetHeight + (raised ? 8 : 2) * rem())}
+  >
     {#if channel}<Plate name={card.title} logo={card.logo} plate={card.plate} hue={card.hue} width={8.5} />{/if}
     <div class="words">
       <p class="t-display cut">
         {#if card.number}<span class="num n">{card.number}</span>{/if}{card.title}
       </p>
       <p class="t-title cut two">
-        {channel ? (on?.title ?? 'No listings') : [episodeCode(card.key), card.sub].filter(Boolean).join(', ')}
+        {channel
+          ? (on?.title ?? 'No program information')
+          : [episodeCode(card.key), card.sub].filter(Boolean).join(', ')}
       </p>
       <div class="foot">
         <Bars
@@ -93,8 +100,6 @@
   }
   .n {
     margin-right: 0.5em;
-    font-stretch: 100%;
-    font-weight: 480;
     color: var(--over-ink-2);
   }
   .foot {

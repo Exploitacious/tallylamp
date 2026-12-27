@@ -24,7 +24,7 @@
     about
       ? [
           about.rating && `Rated ${about.rating}`,
-          about.aired ? `first shown ${dateOf(about.aired)}` : about.year && `from ${about.year}`,
+          about.aired ? `first shown ${dateOf(about.aired)}` : about.year && `released ${about.year}`,
         ]
           .filter(Boolean)
           .join(', ')
@@ -32,6 +32,12 @@
       : '',
   );
   const phase = $derived(of ? phaseOf(of.p, now) : 'on');
+  const set = $derived(
+    acts
+      .filter((a) => a.on && (a.id === 'record' || a.id === 'remind'))
+      .map((a) => (a.id === 'remind' ? 'Reminder set' : phase === 'on' ? 'Recording' : 'Will be recorded'))
+      .join(', '),
+  );
   /** These answer on the button itself; the others lead away. */
   const stays = (id: string) => /^(?:record|remind|save)/.test(id);
   const channelCard = $derived<Card | undefined>(
@@ -51,6 +57,8 @@
             {[whenOf(of.p, now, session.prefs.clock24), flagOf(of.p)].filter(Boolean).join(', ')}
           </p>
           {#if facts}<p class="t-small ink-2 num">{facts}</p>{/if}
+          <!-- The buttons say what a press does; what is already set is said here. -->
+          {#if set}<p class="t-label" role="status">{set}</p>{/if}
         </div>
         {#if about?.art}<div class="art"><Art id={about.art} width={160} fit="cover" /></div>{/if}
       </div>
@@ -62,8 +70,8 @@
       {/if}
       <p class="t-body desc">
         {#if about?.desc}{about.desc}
-        {:else if answer?.error && !about}The description didn't come. {answer.error.message}
-        {:else if about}The guide says nothing more about it.
+        {:else if answer?.error && !about}Couldn't load the description. {answer.error.message}
+        {:else if about}No further description.
         {:else}&nbsp;{/if}
       </p>
       <div class="do" data-nav="grid">
@@ -82,7 +90,7 @@
             {a.label}
           </Button>
         {:else}
-          <p class="t-label ink-2">It is over, and this channel can't be played back.</p>
+          <p class="t-label ink-2">This program has ended, and this channel has no catch-up.</p>
         {/each}
       </div>
 
@@ -109,7 +117,7 @@
           icon="calendar"
           onclick={() => router.go(router.href('channel', { key: of.on.key }, { at: of.p.s }))}
         >
-          Everything on {of.on.name}
+          Schedule for {of.on.name}
         </Button>
       {/if}
     </div>

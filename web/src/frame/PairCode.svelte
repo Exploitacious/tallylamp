@@ -77,23 +77,23 @@
 
 <div class="pair">
   <div class="qr">
-    {#if pair}<Qr text={address} size={12} label="Code to scan with a phone that is signed in" />{/if}
+    {#if pair}<Qr text={address} size={12} label="QR code for a phone that is signed in" />{/if}
   </div>
   <div class="how">
     <p class="t-body">
-      Scan this with a phone that already watches here, or open <b>{host}/pair</b> on it and type
+      On a phone signed in to Tallylamp, scan this QR code or open <b>{host}/pair</b> and enter this code.
     </p>
-    <p class="code num" aria-label={pair ? `Code ${pair.code.split('').join(' ')}` : 'Getting a code'}>
+    <p class="code t-display num" aria-label={pair ? `Code ${pair.code.split('').join(' ')}` : 'Getting a code'}>
       {#each shown as half, i (i)}<span>{half || '\u2007\u2007\u2007'}</span>{/each}
     </p>
     {#if spent}
-      <p class="t-label ink-2">Nobody let this screen in.</p>
-      <Button kind="primary" data-autofocus onclick={() => ((renewed = 0), void start())}>Show a new code</Button>
+      <p class="t-label ink-2">Pairing wasn't approved in time.</p>
+      <Button kind="primary" data-autofocus onclick={() => ((renewed = 0), void start())}>Get a new code</Button>
     {:else if problem}
       <p class="t-label" role="alert">{problem}</p>
       {#if !pair}<Button onclick={() => void start()}>Try again</Button>{/if}
     {:else}
-      <p class="t-label ink-2 num" role="timer">{pair ? `Good for ${place(left)}` : 'Getting a code'}</p>
+      <p class="t-label ink-2 num" role="timer">{pair ? `Expires in ${place(left)}` : 'Getting a code…'}</p>
     {/if}
   </div>
 </div>
@@ -118,17 +118,11 @@
     max-width: 22rem;
   }
   b {
-    font-weight: 640;
     overflow-wrap: anywhere;
   }
   .code {
     display: flex;
     gap: 0.9rem;
-    font-size: var(--t-display);
-    line-height: 1.1;
-    font-weight: 680;
-    font-stretch: 118%;
-    letter-spacing: 0.06em;
   }
   @media (max-width: 639px) {
     :global(:root:not([data-tv])) .pair {

@@ -124,9 +124,10 @@ class Programs {
         // Only an adult may delete a recording, so only an adult is offered a way back.
         action: session.kid ? undefined : { label: 'Undo', run: () => void this.unrecord(on, p, r) },
       });
-      // A channel without an archive: when the TV has the line at that hour, somebody has to say what goes first.
-      if (!session.kid && /asked first/.test(r.plan ?? ''))
-        offerClosed('If another app has the line then, you are asked here while Tallylamp is open.');
+      // A channel without catch-up: when the TV is streaming at that hour, somebody has to say what goes first. Asked of what is
+      // known here and not of the server's sentence, which may be worded anew.
+      if (!session.kid && r.state === 'scheduled' && !r.must && !on.catchup)
+        offerClosed('If another TV app is streaming then, you are asked here while Tallylamp is open.');
       return true;
     } catch (err) {
       this.#over.delete(key);
@@ -145,7 +146,7 @@ class Programs {
       data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
       this.#over.delete(key);
       invalidate('recordings', 'series', 'library', 'program');
-      if (!given) notices.say(`${p.t} won't be recorded.`);
+      if (!given) notices.say(`Canceled the recording of ${p.t}.`);
     } catch (err) {
       this.#over.delete(key);
       notices.fail(err);
@@ -254,21 +255,27 @@ export function actsOf(
         ...(phase === 'ahead' ? { first: true } : {}),
       });
     else if (!session.kid)
-      add('record', phase === 'on' ? 'Recording' : 'Will record', () => void mine.unrecord(on, p), {
-        on: true,
-        hint: 'r',
-      });
+      // The press takes it away, so the button says that; that it is recorded is said beside it, by the lamp or a line.
+      add(
+        'record',
+        phase === 'on' ? 'Stop and delete recording' : 'Cancel recording',
+        () => void mine.unrecord(on, p),
+        {
+          on: true,
+          hint: 'r',
+        },
+      );
     if (!records) add('record-series', 'Record every episode', () => mine.series(on, p));
   }
   if (phase === 'ahead')
-    add('remind', told ? 'Reminder set' : 'Remind me', () => mine.remind(on, p, !told), {
+    add('remind', told ? 'Cancel reminder' : 'Remind me', () => mine.remind(on, p, !told), {
       on: told,
       ...(told ? { icon: 'bellOn' } : {}),
     });
   // For later: what is still to come, on, or still to be had. The server knows best, its sheet says so.
   const kept = mine.saved(on.key, p.s) || !!about?.saved;
   if (kept || (about ? about.savable : phase !== 'past' || canReplay(on, p, now)))
-    add('save', kept ? 'Saved for later' : 'Save for later', () => void mine.save(on, p, !kept), {
+    add('save', kept ? 'Remove from watchlist' : 'Add to watchlist', () => void mine.save(on, p, !kept), {
       icon: kept ? 'check' : 'plus',
       on: kept,
     });
@@ -280,15 +287,10 @@ export function actsOf(
 }
 
 export function menuOf(on: On, p: Program | undefined, now: number, more: MenuItems = []): MenuItems {
-  const undo: Record<string, string> = {
-    record: "Don't record",
-    remind: "Don't remind me",
-    save: 'Take off the watchlist',
-  };
   return [
     ...(p
       ? actsOf(on, p, now).map((a) => ({
-          label: a.on ? (undo[a.id] ?? a.label) : a.id === 'watch' ? `Watch ${on.name}` : a.label,
+          label: a.id === 'watch' ? `Watch ${on.name}` : a.label,
           icon: a.icon,
           run: a.run,
           ...(a.hint ? { hint: a.hint } : {}),

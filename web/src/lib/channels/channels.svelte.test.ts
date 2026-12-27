@@ -8,10 +8,10 @@ import { changes, closesIn, moved } from './words';
 describe('words for what the house changed', () => {
   it('says how far listings are moved', () => {
     expect([0, 30, -60, 95].map(moved)).toEqual([
-      'As the guide has them',
-      '30 min later',
-      '1 h earlier',
-      '1 h 35 min later',
+      'Not moved',
+      '30 minutes later',
+      '1 hour earlier',
+      '1 hour 35 minutes later',
     ]);
   });
   it('names each part, and the old name', () => {

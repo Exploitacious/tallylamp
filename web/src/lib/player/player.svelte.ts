@@ -145,8 +145,14 @@ const STRIP_FOR = 3000;
 const NO_BYTES = 34_000;
 /** With bytes here, and with a picture in the house that this screen is slow to fetch: that gets there. */
 const UNTIL = { line: 0, opening: 0, bytes: 45_000, picture: 80_000 };
-const LOST = { code: 'lost', say: "Can't reach the house anymore. Your place is kept." };
-const NO_ANSWER = "The provider isn't answering.";
+/**
+ * A channel or a game without listings answers with no list of programs at all. Here it is an empty one, so that nothing that reads
+ * it has to ask: one of them that did not once took the page and the player with it.
+ */
+const listed = (live: LiveInfo | undefined): LiveInfo | undefined => live && { ...live, programs: live.programs ?? [] };
+
+const LOST = { code: 'lost', say: 'Lost the connection to your server. Your place is saved.' };
+const NO_ANSWER = "Can't reach the provider.";
 const STAGES: TuneStage[] = ['line', 'opening', 'bytes', 'picture'];
 /** Waiting shorter than this is not worth a word. */
 const CATCHING_UP = 700;
@@ -254,12 +260,12 @@ class Player {
   readonly other = new OtherScreen();
   readonly sleep: Sleep = new Sleep({
     warn: () =>
-      notices.say('The sleep timer stops this in 1 minute.', {
+      notices.say('The sleep timer stops playback in 1 minute.', {
         stay: 55_000,
         action: { label: 'Keep watching', run: () => this.sleep.set(this.sleep.choice === 'end' ? 'off' : 30) },
       }),
     fade: (part) => this.#fade(part),
-    stop: () => this.#halt('asleep', 'The sleep timer stopped this. Your place is saved.'),
+    stop: () => this.#halt('asleep', 'The sleep timer stopped playback. Your place is saved.'),
   });
 
   isLive = $derived(!!this.session?.live);
@@ -463,7 +469,7 @@ class Player {
     this.#fail(
       err instanceof ApiError
         ? { code: err.offline ? 'lost' : err.code, say: err.message }
-        : { code: 'unexpected', say: 'That could not be opened. Try again.' },
+        : { code: 'unexpected', say: 'Playback failed. Try again or choose another title.' },
     );
   }
 
@@ -486,7 +492,7 @@ class Player {
       choice: option.id,
       card: same ? this.card : house.line.card,
       how: this.#hasPicture() && same ? 'still' : 'card',
-      ...(same ? { say: 'Taking it back' } : {}),
+      ...(same ? { say: 'Switching back' } : {}),
     });
   }
 
@@ -708,8 +714,8 @@ class Player {
                 code: 'no_picture',
                 say:
                   stage === 'picture'
-                    ? 'The picture is here, but it did not reach this screen in time.'
-                    : 'It arrived, but no picture came out of it.',
+                    ? "The video is ready, but it didn't reach this device in time."
+                    : 'The stream arrived without video.',
               }
             : { code: 'no_answer', say: NO_ANSWER },
       );
@@ -757,7 +763,7 @@ class Player {
     const video = this.#video ?? (await this.#screen());
     if (run !== this.#run) return;
     if (!video) {
-      this.#fail({ code: 'no_video', say: 'The player did not load. Reloading the page may help.' });
+      this.#fail({ code: 'no_video', say: "The player didn't load. Reload the page." });
       return;
     }
     if (this.session) this.#retire(this.session.id);
@@ -773,7 +779,7 @@ class Player {
     this.#seq = 0;
     this.session = s;
     this.card = s.card;
-    this.live = s.live;
+    this.live = listed(s.live);
     this.#edgeAt = performance.now();
     this.#lag = 6;
     this.duration = s.duration ?? 0;
@@ -811,7 +817,7 @@ class Player {
       textFailed: () => {
         if (run !== this.#run || this.textNow < 0) return;
         this.setText(-1, false);
-        notices.say('Those subtitles did not load.', { kind: 'warn' });
+        notices.say("Couldn't load those subtitles.", { kind: 'warn' });
       },
       flow: (ok: boolean) => {
         if (run === this.#run && this.cut === ok) this.cut = !ok;
@@ -865,7 +871,7 @@ class Player {
           if (run === this.#run)
             this.#fail({
               code: 'no_player',
-              say: 'The player could not be loaded. Check the connection and try again.',
+              say: "Couldn't load the player. Check your connection and try again.",
             });
         }
       });
@@ -947,7 +953,13 @@ class Player {
           ? LOST
           : why === 'gone'
             ? { code: 'gone', say: "This isn't available right now." }
-            : { code: 'broken', say: "This copy won't play on this screen. Another copy may." },
+            : {
+                code: 'broken',
+                // A channel comes in as feeds, a movie as versions: the words for each are the ones its list uses.
+                say: this.session?.live
+                  ? "This feed won't play on this device. Another feed may."
+                  : "This version won't play on this device. Another version may.",
+              },
       );
       return;
     }
@@ -956,7 +968,7 @@ class Player {
       card: this.card,
       again: true,
       how: this.#hasPicture() ? 'still' : 'card',
-      say: why === 'media' ? 'Trying it another way' : 'Reconnecting',
+      say: why === 'media' ? 'Trying another method' : 'Reconnecting',
       paused: !this.#wanted,
     });
   }
@@ -1131,7 +1143,7 @@ class Player {
     const last = this.#report();
     this.#video?.pause();
     this.#posting = true;
-    this.tune = { since, stage: 'opening', say: start < s.live!.edge ? 'Going back' : 'Going there', how: 'still' };
+    this.tune = { since, stage: 'opening', say: start < s.live!.edge ? 'Rewinding' : 'Skipping ahead', how: 'still' };
     this.status = 'tuning';
     this.#watch(run, since);
     try {
@@ -1181,7 +1193,8 @@ class Player {
   toLive(): void {
     if (!this.live) return;
     if (!this.growing) {
-      if (this.target) void this.play({ key: this.target.key }, { card: this.card, how: 'still', say: 'Back to live' });
+      if (this.target)
+        void this.play({ key: this.target.key }, { card: this.card, how: 'still', say: 'Returning to live' });
       return;
     }
     const edge = this.#engine?.edge();
@@ -1285,7 +1298,7 @@ class Player {
   async setNight(on: boolean): Promise<void> {
     if (!this.#video) return;
     const did = await this.#night.set(this.#video, on);
-    if (!did) notices.say("Night sound won't work in this browser.", { kind: 'warn' });
+    if (!did) notices.say("Night mode doesn't work in this browser.", { kind: 'warn' });
     this.nightSound = did && on;
     night.on = this.nightSound;
   }
@@ -1383,7 +1396,7 @@ class Player {
         );
     } catch (err) {
       if (!(err instanceof DOMException)) throw err;
-      notices.say("This browser won't open a small window right now.", { kind: 'warn' });
+      notices.say("This browser can't open picture in picture right now.", { kind: 'warn' });
     }
   };
   get canPip(): boolean {
@@ -1397,7 +1410,7 @@ class Player {
       await fullscreen.set(!fullscreen.on);
     } catch (err) {
       if (!(err instanceof TypeError) && !(err instanceof DOMException)) throw err;
-      notices.say("This browser won't go full screen from here.", { kind: 'warn' });
+      notices.say("This browser can't go full screen here.", { kind: 'warn' });
     }
   };
   async pickOther(): Promise<void> {
@@ -1406,7 +1419,7 @@ class Player {
     } catch (err) {
       if (!(err instanceof DOMException)) throw err;
       if (err.name !== 'NotAllowedError' && err.name !== 'AbortError')
-        notices.say('No screen to send this to was found.', { kind: 'warn' });
+        notices.say('No device to send this to was found.', { kind: 'warn' });
     }
   }
 
@@ -1771,7 +1784,7 @@ class Player {
       if (this.#act === act) this.#act = undefined; // heard; until then it is told again, with how long ago it was
       if (!r.ok) return r.stopped ? this.#stopped(r.stopped) : this.#revive('gone');
       if (r.live) {
-        this.live = r.live;
+        this.live = listed(r.live);
         this.#edgeAt = performance.now();
         const c = r.live.comes;
         if (c && this.session && (c.line !== this.session.line || c.here !== this.session.here))

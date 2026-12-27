@@ -3,7 +3,7 @@
   import { Button, EmptyState, Icon, Poster, Sheet, Skeleton } from '../ui';
   import { setTaste, tasteData } from './say';
 
-  /** "What do you like?": well-known titles of many kinds. A tap says "more" at once, a second tap takes it back. */
+  /** "Choose titles you like": well-known titles of many kinds. A tap says "more" at once, a second tap takes it back. */
   interface Props {
     open: boolean;
     onclose?: () => void;
@@ -20,8 +20,8 @@
   const chosen = $derived(offer?.filter(on).length ?? 0);
 </script>
 
-<Sheet bind:open title="What do you like?" size="l" {onclose}>
-  <p class="t-body ink-2">Tap the ones you like. Home picks by them, and by what you watch.</p>
+<Sheet bind:open title="Choose titles you like" size="l" {onclose}>
+  <p class="t-body ink-2">Select movies and shows you like. Home suggests more based on them and on what you watch.</p>
   {#if offer?.length}
     <ul data-nav="grid">
       {#each offer as c, i (c.key)}
@@ -43,9 +43,9 @@
       {/each}
     </ul>
   {:else if offer}
-    <EmptyState small title="Nothing to offer yet" say="The lists are still coming in." />
+    <EmptyState small title="No titles yet" say="Movies and shows are still loading." />
   {:else if taste.error}
-    <EmptyState small title="The titles didn't load" say={taste.error.message}>
+    <EmptyState small title="Couldn't load titles" say={taste.error.message}>
       <Button kind="primary" onclick={() => void taste.refresh()}>Try again</Button>
     </EmptyState>
   {:else}
@@ -54,7 +54,7 @@
     </ul>
   {/if}
   {#snippet actions()}
-    <span class="count t-small ink-2 num" role="status">{chosen ? `${chosen} chosen` : ''}</span>
+    <span class="count t-small ink-2 num" role="status">{chosen ? `${chosen} selected` : ''}</span>
     <Button kind="primary" onclick={() => (open = false)}>Done</Button>
   {/snippet}
 </Sheet>

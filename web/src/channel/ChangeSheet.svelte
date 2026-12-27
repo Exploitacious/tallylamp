@@ -6,7 +6,7 @@
   import { Button, Chips, Field, menu, Plate, Sheet, Skeleton, Stepper, Switch } from '../lib/ui';
   import PickChannel from './PickChannel.svelte';
 
-  /** What this house calls a channel, its number and logo, when its programs are on, and whether it asks for a PIN. */
+  /** What the household calls a channel, its number and logo, when its programs are on, and whether it asks for a PIN. */
   interface Props {
     open: boolean;
     of: string | undefined;
@@ -43,15 +43,20 @@
     busy = false;
     return ok;
   }
+  /**
+   * Name and number are saved as the rest of this sheet is: at once, when the field is left or on Enter. A button of their own
+   * halfway down let "Done" drop what had been typed. An emptied field goes back to what it was.
+   */
   async function save() {
-    if (!of || !c || !dirty) return;
+    if (!of || !c || busy) return;
     const next = nameNow.trim();
+    if (!next || !numberNow) return void (name = number = undefined);
+    if (!dirty) return;
     const set = {
       ...(next !== title ? { name: next } : {}),
       ...(Number(numberNow) !== (c.card.number ?? 0) ? { number: Number(numberNow) } : {}),
     };
-    if (await run(() => change(of, set, next && next !== title ? `It is called ${next} now.` : undefined)))
-      name = number = undefined;
+    if (await run(() => change(of, set, next !== title ? `Renamed to ${next}.` : undefined))) name = number = undefined;
   }
   const setLogo = async (v: string) => {
     if (of && (await run(() => change(of, { logo: v })))) logo = '';
@@ -59,9 +64,9 @@
   function logos(at: Element) {
     menu.open(
       [
-        { label: 'Its own', checked: !c?.edit?.logo, run: () => void setLogo('') },
-        { label: 'That of another channel', run: () => (logo = 'channel') },
-        { label: 'A picture from an address', run: () => (logo = 'address') },
+        { label: 'Original logo', checked: !c?.edit?.logo, run: () => void setLogo('') },
+        { label: 'Use another channel’s logo', run: () => (logo = 'channel') },
+        { label: 'Use image URL', run: () => (logo = 'address') },
         { label: 'None', checked: c?.edit?.logo === 'none', run: () => void setLogo('none') },
       ],
       { at, title: 'Logo' },
@@ -76,17 +81,22 @@
   };
 </script>
 
-<Sheet bind:open title="Change this channel" size="s">
+<Sheet bind:open title="Edit channel" size="s">
   {#if c && of}
     <div class="all">
       <div class="head">
         <Plate name={title} logo={c.card.logo} plate={c.card.plate} hue={c.card.hue} width={6} />
         <div>
           <p class="t-head">{title}</p>
-          <p class="t-small ink-2">{told.length ? told.join(', ') : 'As the provider has it'}</p>
+          <p class="t-small ink-2">{told.length ? told.join(', ') : 'Provider default'}</p>
         </div>
       </div>
-      <form onsubmit={(e) => (e.preventDefault(), void save())}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="fields"
+        onfocusout={() => void save()}
+        onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), void save())}
+      >
         <Field value={nameNow} oninput={(e) => (name = e.currentTarget.value)} label="Name" maxlength={60} />
         <Field
           value={numberNow}
@@ -94,32 +104,31 @@
           label="Number"
           inputmode="numeric"
           maxlength={5}
-          hint="Another channel that has it gets the one that is free."
+          hint="If another channel has this number, that channel moves to a free one."
         />
-        <Button kind="primary" type="submit" disabled={!dirty} {busy}>Save</Button>
-      </form>
+      </div>
       <div class="row">
         <span class="t-label">Logo</span>
-        <Button size="s" onclick={(e) => logos(e.currentTarget)}>Change the logo</Button>
+        <Button size="s" onclick={(e) => logos(e.currentTarget)}>Choose logo</Button>
       </div>
       {#if logo === 'channel'}
-        <PickChannel label="Whose logo" but={of} onpick={(x) => void setLogo(x.key)} />
+        <PickChannel label="Channel to copy from" but={of} onpick={(x) => void setLogo(x.key)} />
       {:else if logo === 'address'}
         <form onsubmit={(e) => (e.preventDefault(), void setLogo(address))}>
           <Field
             bind:value={address}
-            label="Address of the picture"
+            label="Image URL"
             type="url"
-            hint="It is fetched once and kept here."
+            hint="The image is saved on your server."
             data-autofocus
           />
-          <Button type="submit" disabled={!address.trim()} {busy}>Use it</Button>
+          <Button type="submit" disabled={!address.trim()} {busy}>Use image</Button>
         </form>
       {/if}
       <Stepper
         value={c.edit?.shift ?? 0}
-        label="Its programs begin"
-        note="For listings that are off by a while."
+        label="Listing times"
+        note="Move this channel's listings earlier or later if they are wrong."
         min={-720}
         max={720}
         step={15}
@@ -130,15 +139,15 @@
         checked={!!c.edit?.locked}
         label="Locked"
         note={c.lockedBy?.length
-          ? `${c.lockedBy.join(', ')} is locked, and this channel with it.`
-          : "Needs a grown-up's PIN on shared screens and for kids."}
+          ? `Locked because ${c.lockedBy.join(', ')} is locked.`
+          : 'An adult PIN is needed on shared devices and for child profiles.'}
         onchange={(on) => void run(() => change(of, { locked: on }))}
       />
       {#if groups?.length}
         <div class="groups">
-          <span class="t-label">In these groups</span>
+          <span class="t-label">Household groups</span>
           <Chips
-            label="Groups for everybody"
+            label="Household groups"
             wrap
             chips={groups.map((g) => ({ value: g.id, label: g.name }))}
             value={inside}
@@ -153,10 +162,11 @@
   {#snippet actions()}
     {#if of && (c?.edit || told.length)}
       <Button kind="quiet" {busy} onclick={() => void run(() => restore(of, c?.was?.name ?? title))}>
-        Back to the original
+        Reset to provider default
       </Button>
     {/if}
-    <Button onclick={() => (open = false)}>Done</Button>
+    <!-- A phone's browser may not take the focus to a button: what was typed is saved by this press as well. -->
+    <Button onclick={() => (void save(), (open = false))}>Done</Button>
   {/snippet}
 </Sheet>
 
@@ -170,12 +180,14 @@
     align-items: center;
     gap: var(--s12);
   }
-  form {
+  form,
+  .fields {
     display: grid;
     gap: var(--s12);
     justify-items: start;
   }
-  form > :global(:not(button)) {
+  form > :global(:not(button)),
+  .fields > :global(*) {
     width: 100%;
   }
   .row {

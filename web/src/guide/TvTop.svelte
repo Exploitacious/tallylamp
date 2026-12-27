@@ -31,12 +31,12 @@
     !p
       ? ''
       : p.head || !program || phase === 'on'
-        ? 'OK to watch'
+        ? 'Press OK to watch'
         : phase === 'past'
           ? canReplay(p.channel, program, now)
-            ? 'OK to watch it from its start'
+            ? 'Press OK to watch from the beginning'
             : ''
-          : 'OK to record it or be reminded',
+          : 'Press OK to record or set a reminder',
   );
 </script>
 
@@ -55,14 +55,14 @@
           {#if phase === 'on'}<span class="ink-2">{left(program.e - now)}</span>{/if}
           {#if flagOf(program)}<span>{flagOf(program)}</span>{/if}
           {#if program.sub}<span class="ink-2 cut">{program.sub}</span>{/if}
-        {:else}<span class="ink-2">No listings</span>{/if}
+        {:else}<span class="ink-2">No program information</span>{/if}
       </p>
       {#if phase === 'on' && program}<div class="bar" data-hue={program.h ?? p.channel.hue}>
           <Progress value={through(program.s, program.e, now)} hue />
         </div>{/if}
       <p class="t-body ink-2 desc">{about?.desc ?? ''}</p>
       <p class="t-small ink-3 hint">
-        {[does, 'hold OK for more', 'left for other channels']
+        {[does, 'long press OK for options', 'press left for channel lists']
           .filter(Boolean)
           .join(', ')
           .replace(/^./, (c) => c.toUpperCase())}

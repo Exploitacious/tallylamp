@@ -112,7 +112,7 @@ export async function call<R>(
       throw new ApiError(
         res.status,
         'not_json',
-        "Something between here and Tallylamp answered instead of it. Check the address you're using.",
+        "Another server answered instead of Tallylamp. Check the address you're using.",
       );
     }
     if (res.ok) return data as R;
@@ -124,16 +124,16 @@ export async function call<R>(
     throw new ApiError(
       res.status,
       err?.code ?? `http_${res.status}`,
-      err?.message ?? 'Tallylamp could not do that. Try again in a moment.',
+      err?.message ?? 'The request failed. Try again in a moment.',
     );
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    if (late) throw new ApiError(0, 'deadline', 'Tallylamp is taking too long to answer. Trying again may help.');
+    if (late) throw new ApiError(0, 'deadline', 'The server took too long to respond. Try again.');
     if (isAbort(err)) throw err;
     throw new ApiError(
       0,
       'unreachable',
-      "Can't reach Tallylamp. Check that it's running and that you're on the house network.",
+      "Can't reach Tallylamp. Check your network connection and that the server is running.",
     );
   } finally {
     clearTimeout(timer);

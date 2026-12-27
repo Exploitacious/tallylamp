@@ -4,6 +4,7 @@
   import { house, invalidate, notices, session, wire, events, type Command } from '../lib/api';
   import { currentFocusKey, settleFocus, watchFocus } from '../lib/focus/engine';
   import { keys } from '../lib/focus';
+  import { leftTheField } from '../lib/focus/back';
   import { lists } from '../lib/lists.svelte';
   import { look } from '../lib/look.svelte';
   import { finder } from '../lib/search/finder.svelte';
@@ -60,6 +61,16 @@
     }
   }
 
+  /**
+   * A page that could not be drawn. When it is the player's, what plays is stopped as well: one thing on screen says what went
+   * wrong and leads out of it, and no picture goes on behind it with an error of its own.
+   */
+  function broke(err: unknown) {
+    console.error(err);
+    // Loaded here and not above: the player is no part of the first script (scripts/size.mjs).
+    if (router.match?.name === 'watch') void import('../lib/player').then((m) => m.player.stop());
+  }
+
   const Page = $derived(router.page);
   const bare = $derived(router.match?.def.bare ?? false);
 
@@ -77,10 +88,7 @@
       },
       goGuide: () => router.go(router.href('guide')),
       back: () => {
-        if (document.activeElement instanceof HTMLInputElement) {
-          document.activeElement.blur();
-          if (!look.tv) return;
-        }
+        if (leftTheField(document.activeElement, router.layers, look.tv)) return;
         if (router.layers === 0 && (router.going ?? router.match?.name) === 'home') return false;
         router.back();
       },
@@ -118,7 +126,7 @@
     told = true;
     notices.say('A new version of Tallylamp is ready.', {
       stay: 0,
-      action: { label: 'Load it', run: () => void loadLatest() },
+      action: { label: 'Update', run: () => void loadLatest() },
     });
   });
 </script>
@@ -133,26 +141,29 @@
 {#if !bare}<Bar onhouse={() => (sheet = 'house')} onperson={() => (sheet = 'person')} />{/if}
 
 {#if !events.up || (session.problem && session.boot)}
-  <p class="lost t-label" role="status">Can't reach Tallylamp. Showing what was here last. Trying again.</p>
+  <p class="lost t-label" role="status">Can't reach Tallylamp. Showing the last saved view and trying again.</p>
 {/if}
 
 <main class={{ bare }} id="main" tabindex="-1">
   {#if router.problem}
     <EmptyState
-      title="This page didn't load"
-      say="The connection dropped, or a new version just arrived."
+      title="This page couldn't load"
+      say="The connection dropped, or Tallylamp was just updated."
       icon="refresh"
     >
-      <Button kind="primary" onclick={() => void loadLatest()}>Load it again</Button>
+      <Button kind="primary" onclick={() => void loadLatest()}>Reload</Button>
     </EmptyState>
   {:else if Page}
     {#key router.entryId}
-      <svelte:boundary onerror={(err) => console.error(err)}>
+      <svelte:boundary onerror={broke}>
         <Page />
         {#snippet failed(_err, reset)}
-          <EmptyState title="Something on this page broke" say="The rest of the app still works." icon="warn">
-            <Button kind="primary" onclick={reset}>Try again</Button>
-          </EmptyState>
+          <div class="broke">
+            <EmptyState title="This page couldn't load" say="Try again, or go to Home." icon="warn">
+              <Button kind="primary" onclick={reset}>Try again</Button>
+              <Button onclick={() => router.go(router.href('home'))}>Go to Home</Button>
+            </EmptyState>
+          </div>
         {/snippet}
       </svelte:boundary>
     {/key}
@@ -198,6 +209,10 @@
     min-height: calc(100vh - var(--bar));
     padding: var(--s16) var(--gutter) calc(var(--s48) + var(--tabs) + var(--dock));
     outline: none;
+  }
+  /* The player's page lets presses through to the picture under it; what says that it broke takes them. */
+  .broke {
+    pointer-events: auto;
   }
   .bare {
     position: relative;

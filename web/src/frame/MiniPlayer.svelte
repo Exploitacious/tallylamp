@@ -141,7 +141,7 @@
 {#if card}
   {#if look.frame === 'phone'}
     <section
-      aria-label="Small player"
+      aria-label="Mini player"
       class={['dock', { held: slide !== 0 || lift !== 0 }]}
       data-dock
       data-fixed
@@ -153,17 +153,12 @@
       onpointercancel={swiped}
       onclickcapture={click}
     >
-      <button type="button" class="pic" aria-label="Back to the picture" onclick={open} {@attach player.asSlot}
-      ></button>
+      <button type="button" class="pic" aria-label="Return to player" onclick={open} {@attach player.asSlot}></button>
       <button type="button" class="words" onclick={open} tabindex="-1">
         <span class="t-label cut">{card.title}</span>
         {#if sub}<span class="t-small ink-2 num cut">{sub}</span>{/if}
       </button>
-      {#if player.tapForSound}<IconButton
-          icon="mute"
-          label="Turn the sound on"
-          onclick={() => player.toggleMute()}
-        />{/if}
+      {#if player.tapForSound}<IconButton icon="mute" label="Unmute" onclick={() => player.toggleMute()} />{/if}
       <IconButton icon={going ? 'pause' : 'play'} label={going ? 'Pause' : 'Play'} onclick={() => player.toggle()} />
       <IconButton icon="close" label="Stop" onclick={() => void player.stop()} />
       {#if player.duration && !live}<span class="line">
@@ -172,7 +167,7 @@
     </section>
   {:else}
     <section
-      aria-label="Small player"
+      aria-label="Mini player"
       class={['corner', at.corner, look.frame, { drag, sizing: sizing !== undefined }]}
       style:transform={drag ? `translate(${drag.x}px, ${drag.y}px)` : null}
       style:--wide={look.tv ? null : `${at.wide}rem`}
@@ -197,7 +192,7 @@
         <span
           class="grip"
           role="presentation"
-          title="Pull to make it larger or smaller"
+          title="Drag to resize"
           onpointerdown={grab}
           onpointermove={size}
           onpointerup={sized}

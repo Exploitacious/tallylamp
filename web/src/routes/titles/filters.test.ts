@@ -3,12 +3,12 @@ import { heldWords, wallWords } from './filters';
 
 describe('what a wall leaves out', () => {
   it('says why in the words of the way of following and their languages', () => {
-    expect(heldWords(214, 'read', ['en'])).toBe('214 left out: no English sound or subtitles');
-    expect(heldWords(1214, 'read', ['en', 'es'])).toBe('1,214 left out: no English or Spanish sound or subtitles');
+    expect(heldWords(214, 'read', ['en'])).toBe('214 left out: no English audio or subtitles');
+    expect(heldWords(1214, 'read', ['en', 'es'])).toBe('1,214 left out: no English or Spanish audio or subtitles');
     expect(heldWords(3, 'spoken', ['en'])).toBe('3 left out: not spoken in English');
   });
   it('does not list more languages than can be read', () => {
-    expect(heldWords(2, 'read', ['en', 'es', 'fr', 'de'])).toBe('2 left out: no sound or subtitles in your languages');
+    expect(heldWords(2, 'read', ['en', 'es', 'fr', 'de'])).toBe('2 left out: no audio or subtitles in your languages');
     expect(heldWords(2, 'spoken', [])).toBe('2 left out: not spoken in your languages');
   });
 });

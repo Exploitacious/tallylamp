@@ -132,7 +132,7 @@
     const fav = marks.fav(c);
     return [
       {
-        label: "What's on later",
+        label: 'Channel schedule',
         icon: 'calendar',
         run: () => router.go(router.href('channel', { key: c.key })),
       },
@@ -143,17 +143,17 @@
         hint: 'b',
         run: () => star(c),
       },
-      { label: 'Add to a list', icon: 'plus', run: () => ((listFor = { key: c.key, name: c.name }), (lists = true)) },
+      { label: 'Add to list', icon: 'plus', run: () => ((listFor = { key: c.key, name: c.name }), (lists = true)) },
       ...(session.kid
         ? []
         : [
             {
-              label: 'Change this channel',
+              label: 'Edit channel',
               icon: 'edit' as const,
               run: () => ((changeOf = c.key), (changing = true)),
             },
             {
-              label: 'Choose several channels',
+              label: 'Select channels',
               icon: 'check' as const,
               run: () => router.go(router.href('settings', { section: 'channels' }, { list: scope })),
             },
@@ -172,7 +172,7 @@
     const program = p.head ? undefined : p.cell?.p;
     return [
       ...menuOf(p.channel, program, clock.now()),
-      program && { label: 'All about it', icon: 'info' as const, hint: 'i', run: () => about(p.channel, program) },
+      program && { label: 'Program details', icon: 'info' as const, hint: 'i', run: () => about(p.channel, program) },
       ...channelItems(p.channel, p.index),
     ];
   }
@@ -323,37 +323,29 @@
       {#if empty}
         <div class="over">
           {#if source.q}
-            <EmptyState
-              title="No channel here is called that"
-              say="Search looks through everything the provider has."
-              icon="search"
-            >
+            <EmptyState title="No matching channels" say="Search covers everything your provider offers." icon="search">
               <Button kind="primary" onclick={() => router.go(router.href('search', {}, { q: source.q }))}>
                 Search for “{source.q}”
               </Button>
-              <Button onclick={() => (filter = '')}>Clear the filter</Button>
+              <Button onclick={() => (filter = '')}>Clear filter</Button>
             </EmptyState>
           {:else if scope === 'fav'}
-            <EmptyState title="No favorites yet" say="{starHint()}." icon="star">
+            <EmptyState title="No favorite channels" say="{starHint()}." icon="star">
               <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
             </EmptyState>
           {:else if scope.startsWith('list:')}
-            <EmptyState
-              title="Nothing in this list yet"
-              say="Open the menu of a channel and choose Add to a list."
-              icon="plus"
-            >
+            <EmptyState title="This list is empty" say="Open a channel's menu and choose Add to list." icon="plus">
               <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
             </EmptyState>
           {:else}
-            <EmptyState title="No channels here" say="The provider has none of this kind right now." icon="tv">
+            <EmptyState title="No channels here" say="Your provider has no channels of this kind right now." icon="tv">
               <Button kind="primary" onclick={() => pick('mine')}>Go to My channels</Button>
             </EmptyState>
           {/if}
         </div>
       {:else if source.problem && !source.ready}
         <div class="over">
-          <EmptyState title="The guide didn't load" say={source.problem.message} icon="refresh">
+          <EmptyState title="Couldn't load the guide" say={source.problem.message} icon="refresh">
             <Button kind="primary" onclick={() => source.retry()}>Try again</Button>
           </EmptyState>
         </div>

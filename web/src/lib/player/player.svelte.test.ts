@@ -511,3 +511,53 @@ describe('moving around', () => {
     expect(player.status).toBe('playing');
   });
 });
+
+describe('a channel without listings', () => {
+  const channel = (id: string, programs: unknown): Session => ({
+    ...film(id),
+    key: 'e:harbor-ashford',
+    kind: 'event',
+    mode: 'live',
+    card: { key: 'e:harbor-ashford', kind: 'event', title: 'Harbor City at Ashford' },
+    start: 0,
+    duration: 0,
+    live: {
+      windowStart: 1_800_000_000,
+      edge: 1_800_000_600,
+      ...(programs === 'missing' ? {} : { programs }),
+    } as Session['live'],
+  });
+  const one = { t: 'The game', s: 1_799_999_000, e: 1_800_003_000 };
+
+  it.each([
+    ['no list', 'missing', undefined],
+    ['null', null, undefined],
+    ['an empty list', [], undefined],
+    ['a list', [one], 'The game'],
+  ])('plays with %s, again and again', async (_, programs, title) => {
+    for (const id of ['s1', 's2']) {
+      h.play.mockResolvedValueOnce(channel(id, programs));
+      void player.play({ key: 'e:harbor-ashford' });
+      await settle();
+      screen.show();
+      await settle();
+      expect(player.live?.programs.length).toBe(title ? 1 : 0);
+      expect(player.program?.t).toBe(title);
+      expect(player.failure).toBeUndefined();
+      await player.stop();
+    }
+  });
+
+  it('keeps an empty list when a beat brings none', async () => {
+    h.play.mockResolvedValueOnce(channel('s1', null));
+    void player.play({ key: 'e:harbor-ashford' });
+    await settle();
+    screen.show();
+    await settle();
+    h.beat.mockResolvedValue({ ok: true, live: { windowStart: 1_800_000_000, edge: 1_800_000_900, programs: null } });
+    screen.pause();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(player.live?.edge).toBeGreaterThanOrEqual(1_800_000_900);
+    expect(player.program).toBeUndefined();
+  });
+});

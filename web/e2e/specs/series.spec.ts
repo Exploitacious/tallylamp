@@ -32,7 +32,7 @@ test('a show that is away is recorded once the guide has it, and plays from wher
   await expect(
     app.sheet.getByText(/^The Porch Light, \w+days or any night with Ada Park, about .* on Marigold/),
   ).toBeVisible();
-  await app.choose('Record it');
+  await app.choose('Schedule recording');
 
   await expect(page.getByRole('heading', { level: 1, name: 'The Porch Light' })).toBeVisible();
   await expect(app.says(/^Nothing on the schedule yet\. The guide reaches /)).toBeVisible();

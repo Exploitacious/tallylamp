@@ -4,7 +4,7 @@
   import { cuesAt, sameLines, type Line } from '../lib/player/cues';
 
   interface Props {
-    /** Raised above the controls while they are there, in rem. */
+    /** Raised above what lies along the bottom of the picture while it is there, in px. */
     lift: number;
     video: HTMLVideoElement | undefined;
   }
@@ -47,7 +47,7 @@
   <div
     class={['subs', session.prefs.subtitleBack || 'box']}
     style:--size={(session.prefs.subtitleSize || 100) / 100}
-    style:--lift="{lift}rem"
+    style:--lift="{lift}px"
     aria-hidden="true"
   >
     <div class="top">{@render group(top)}</div>

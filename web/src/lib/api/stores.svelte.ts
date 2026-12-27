@@ -354,21 +354,21 @@ class Marks {
     void this.set('fav', key, on, () => api.setFavorite(key, on), ['library', 'home', 'scopes', 'guide']);
     if (!name) return;
     if (on)
-      notices.say(`${name} is a favorite.`, {
+      notices.say(`Added ${name} to Favorites.`, {
         kind: 'good',
         action: { label: 'Undo', run: () => this.setFavorite(key, false) },
       });
-    else this.undo(`${name} is no longer a favorite.`, () => this.setFavorite(key, true));
+    else this.undo(`Removed ${name} from Favorites.`, () => this.setFavorite(key, true));
   }
   setListed(key: string, on: boolean, name?: string): void {
     void this.set('listed', key, on, () => api.setWatchlist(key, on), ['library', 'home', 'title']);
     if (name) {
       if (on)
-        notices.say(`${name} is on your watchlist.`, {
+        notices.say(`Added ${name} to your watchlist.`, {
           kind: 'good',
           action: { label: 'Undo', run: () => this.setListed(key, false) },
         });
-      else this.undo(`${name} is off your watchlist.`, () => this.setListed(key, true));
+      else this.undo(`Removed ${name} from your watchlist.`, () => this.setListed(key, true));
     }
   }
   setReminder(key: string, r: Parameters<typeof api.remind>[1] | null, name?: string): void {
@@ -379,7 +379,7 @@ class Marks {
       'reminders',
     ]);
     if (name && r)
-      notices.say(`You'll get a reminder before ${name}.`, {
+      notices.say(`Reminder set for ${name}.`, {
         kind: 'good',
         action: { label: 'Undo', run: () => this.setReminder(key, null) },
       });

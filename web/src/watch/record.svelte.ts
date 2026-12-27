@@ -48,7 +48,7 @@ function program(series: boolean): void {
     },
     series
       ? `Every episode of ${title} will be recorded.`
-      : `Recording ${title} ${p ? `until ${clockTime(p.e, h24())}` : 'until you stop it, or for two hours'}.`,
+      : `Recording ${title} ${p ? `until ${clockTime(p.e, h24())}` : 'until you stop it, or for 2 hours'}.`,
   );
 }
 /** Ends it now, which is the house's now, and says what there is of it. */
@@ -56,15 +56,15 @@ export function stopRecording(r: Recording): void {
   later.stopRecording(r.id).then(
     ({ secs }) => {
       invalidate('recordings', 'library');
-      if (secs) notices.say(`Kept ${length(secs)} of ${r.card.title}. It's in your Library.`, { kind: 'good' });
-      else notices.say(`Nothing had come in yet, so nothing of ${r.card.title} is kept.`);
+      if (secs) notices.say(`Saved ${length(secs)} of ${r.card.title} to your recordings.`, { kind: 'good' });
+      else notices.say(`Nothing was recorded yet, so ${r.card.title} wasn't saved.`);
     },
     (err: unknown) => notices.fail(err),
   );
 }
 /** What a running recording has so far. */
 export const recorded = (r: Recording): string =>
-  r.since ? `Since ${clockTime(r.since, h24())}` : 'Waiting for the picture';
+  r.since ? `Since ${clockTime(r.since, h24())}` : 'Waiting for video';
 
 export function recordMenu(now: Recording | undefined): MenuItems {
   const p = player.program;
@@ -77,7 +77,7 @@ export function recordMenu(now: Recording | undefined): MenuItems {
       ? !session.kid && {
           label: `Stop recording ${now.card.title}`,
           icon: 'stop',
-          note: now.since ? `${recorded(now)}. What is here is kept` : recorded(now),
+          note: now.since ? `${recorded(now)}. What's recorded so far is kept` : recorded(now),
           run: () => stopRecording(now),
         }
       : {
@@ -85,17 +85,17 @@ export function recordMenu(now: Recording | undefined): MenuItems {
           icon: 'record',
           note:
             p && from
-              ? `${late ? 'From' : 'From its start,'} ${clockTime(from, h24())} until ${clockTime(p.e, h24())}`
-              : 'For two hours, or until you stop it',
+              ? `${late ? 'From' : 'From the beginning,'} ${clockTime(from, h24())} until ${clockTime(p.e, h24())}`
+              : 'For 2 hours, or until you stop it',
           run: () => program(false),
         },
     p && !player.session?.key.startsWith('e:')
       ? { label: 'Record every episode', icon: 'loop', run: () => program(true) }
       : undefined,
     {
-      label: 'Keep a part of what was on',
+      label: 'Save a clip',
       icon: 'reel',
-      note: 'Choose where it starts and ends',
+      note: 'Choose a start and end time',
       run: () => (stage.panel = 'keep'),
     },
   ];

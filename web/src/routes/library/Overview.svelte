@@ -3,7 +3,7 @@
   import { look } from '../../lib/look.svelte';
   import { Button, CardShelf, EmptyState, Icon } from '../../lib/ui';
   import { router } from '../../router';
-  import { many } from '../../lib/format/words';
+  import { many, toldApart } from '../../lib/format/words';
   import Coming from './Coming.svelte';
   import { PLACES } from './places';
   import { isGone } from './recordings';
@@ -51,7 +51,13 @@
           cards: l.teams.flatMap((t) => (t.next && marks.followed(t.key, true) ? [t.next] : [])),
           more: more('teams'),
         },
-        { id: 'in-house', title: 'In the house', shape: 'poster', cards: l.inHouse, more: more('in-house') },
+        {
+          id: 'in-house',
+          title: 'Saved on server',
+          shape: 'poster',
+          cards: l.inHouse.map(toldApart),
+          more: more('in-house'),
+        },
       ] satisfies Row[]
     ).filter((r) => r.cards.length),
   );
@@ -84,7 +90,7 @@
   {/each}
   {#if coming.length}
     <section aria-labelledby="l-coming">
-      <h2 id="l-coming" class="t-head"><a href={href('recordings')}>Next recordings</a></h2>
+      <h2 id="l-coming" class="t-head"><a href={href('recordings')}>Upcoming recordings</a></h2>
       <Coming list={coming.slice(0, FEW)} />
       {#if coming.length > FEW}<Button size="s" href={href('recordings')}>
           {many(coming.length - FEW, 'more', 'more')}
@@ -96,10 +102,10 @@
   {/each}
   {#if !rows.length && !coming.length}
     <EmptyState
-      title="Nothing kept yet"
+      title="Your library is empty"
       say={look.tv
-        ? 'Hold OK on a channel or a movie to keep it here.'
-        : 'Press the star on a channel, or the plus on a movie, and it waits here.'}
+        ? 'Long press OK on a channel or a movie to save it here.'
+        : 'Add a favorite channel, or add a movie or show to your watchlist.'}
       icon="library"
     />
   {/if}

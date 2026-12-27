@@ -31,7 +31,8 @@
     <span class="words">
       <span class="t-label cut">{of.channel.name}</span>
       <span class="t-small cut now">
-        {shows.on?.t ?? (shows.next ? `Next: ${shows.next.t}` : of.channel.lock === 'shut' ? 'Locked' : 'No listings')}
+        {shows.on?.t ??
+          (shows.next ? `Next: ${shows.next.t}` : of.channel.lock === 'shut' ? 'Locked' : 'No program information')}
       </span>
       {#if shows.on}<span class="bar"><Progress value={through(shows.on.s, shows.on.e, now)} hue /></span>{/if}
     </span>

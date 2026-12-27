@@ -21,7 +21,7 @@ export async function recordProgram(c: Card): Promise<void> {
     const rec = await later.record({ channel: c.key, start, stop, title: c.title, fromReel: start <= clock.now() });
     invalidate(...STALE);
     const how =
-      rec.state === 'recording' ? 'is being recorded' : rec.state === 'scheduled' ? 'will be recorded' : 'is kept';
+      rec.state === 'recording' ? 'is being recorded' : rec.state === 'scheduled' ? 'will be recorded' : 'is saved';
     notices.say(`${c.title} ${how}.`, {
       kind: 'good',
       // Only an adult may delete a recording, so only an adult is offered a way back.
@@ -73,7 +73,7 @@ export async function saveProgram(channel: string, start: number, title: string,
     await (save ? later.saveProgram(key) : later.removeProgram(key));
     invalidate(...LISTED);
     void data.library().refresh();
-    notices.say(save ? `${title} is on your watchlist.` : `${title} is off your watchlist.`, {
+    notices.say(save ? `Added ${title} to your watchlist.` : `Removed ${title} from your watchlist.`, {
       kind: save ? 'good' : 'info',
       action: { label: 'Undo', run: () => void saveProgram(channel, start, title, !save) },
     });

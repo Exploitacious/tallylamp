@@ -82,6 +82,12 @@ export function span(secs: number): string {
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
 
+/** A length someone chose, in full words: "30 minutes", "1 hour", "1 hour 30 minutes". Readouts that tick use `span`. */
+export function duration(minutes: number): string {
+  const say = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : '');
+  return [say(Math.floor(minutes / 60), 'hour'), say(minutes % 60, 'minute')].filter(Boolean).join(' ') || '0 minutes';
+}
+
 /** "18 min left". */
 export const left = (secs: number) => `${span(secs)} left`;
 

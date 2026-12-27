@@ -88,7 +88,7 @@
   function forget(h: HistoryItem) {
     marks.remove({
       id: `history/${h.id}`,
-      say: `${h.card.title} is out of your history.`,
+      say: `Removed ${h.card.title} from your history.`,
       send: (o) => later.forgetHistory(h.id, o),
       stale: ['history'],
     });
@@ -102,7 +102,7 @@
       newest.patch(() => ({ items: [], more: false }));
       unfiltered.patch(() => ({ items: [], more: false }));
       invalidate('history', 'home');
-      notices.say('Your history is empty.', { kind: 'good' });
+      notices.say('History cleared.', { kind: 'good' });
     } catch (err) {
       notices.fail(err);
     }
@@ -116,8 +116,8 @@
 <div class="only">
   <Switch
     checked={only}
-    label="Only what can still be played"
-    note="Leaves out what no archive or recording has any more."
+    label="Show playable items only"
+    note="Hides programs that can no longer be played."
     onchange={(v) => setPrefs({ historyPlayable: v })}
   />
 </div>
@@ -155,7 +155,7 @@
                   sub={say(h)}
                   menu={h.replay
                     ? () => [
-                        { label: 'Watch it again', icon: 'restart', run: () => play(h.replay!, h.card) },
+                        { label: 'Watch again', icon: 'restart', run: () => play(h.replay!, h.card) },
                         null,
                         ...cardMenu(h.card),
                       ]
@@ -170,12 +170,12 @@
                           tabindex={-1}
                           onclick={() => play(h.replay!, h.card)}
                         >
-                          Watch it again
+                          Watch again
                         </Button>{/if}
                       {#if h.replay}<span class="again">
                           <IconButton
                             icon="restart"
-                            label="Watch it again"
+                            label="Watch again"
                             size="s"
                             tabindex={-1}
                             onclick={() => play(h.replay!, h.card)}
@@ -186,7 +186,7 @@
                       </Button>
                       <IconButton
                         icon="close"
-                        label="Take {h.card.title} out of the history"
+                        label="Remove {h.card.title} from history"
                         size="s"
                         tabindex={-1}
                         onclick={() => forget(h)}
@@ -204,16 +204,16 @@
   {#if problem}
     <p class="end t-label">{problem.message} <Button size="s" onclick={() => void read()}>Try again</Button></p>
   {:else if goesOn}
-    <div class="end" {@attach near}><Button size="s" {busy} onclick={() => void read()}>Show earlier</Button></div>
+    <div class="end" {@attach near}><Button size="s" {busy} onclick={() => void read()}>Show older</Button></div>
   {/if}
 {:else if newest.data}
   <EmptyState
-    title={only && unfiltered.data?.items.length ? 'Nothing here can be played any more' : 'Nothing watched yet'}
-    say="What you watch, on any screen in the house, is listed here by day."
+    title={only && unfiltered.data?.items.length ? 'Nothing here can be played anymore' : 'No viewing history'}
+    say="Channels, movies and episodes you watch on any device are listed here by day."
     icon="clock"
   />
 {:else if newest.error}
-  <EmptyState title="Your history didn't load" say={newest.error.message} icon="refresh">
+  <EmptyState title="Couldn't load your history" say={newest.error.message} icon="refresh">
     <Button kind="primary" onclick={() => void newest.refresh()}>Try again</Button>
   </EmptyState>
 {:else}
@@ -223,11 +223,9 @@
 {/if}
 
 <Sheet bind:open={sure} title="Clear your history?" size="s">
-  <p class="t-body ink-2">
-    Everything you watched is forgotten, on every screen. What you are in the middle of stays in Continue watching.
-  </p>
+  <p class="t-body ink-2">This removes everything you watched, on every device. Items in Continue watching stay.</p>
   {#snippet actions()}
-    <Button onclick={() => (sure = false)}>Keep it</Button>
+    <Button onclick={() => (sure = false)}>Cancel</Button>
     <Button kind="primary" onclick={() => void clear()}>Clear history</Button>
   {/snippet}
 </Sheet>

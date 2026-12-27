@@ -109,14 +109,14 @@ export const namesOf = (text: string): string[] =>
 
 /** How long episodes stay, as the few choices a person needs. */
 export const KEEPS = [
-  { value: '', label: 'All of them' },
-  { value: 'last:3', label: 'The last 3' },
-  { value: 'last:5', label: 'The last 5' },
-  { value: 'last:10', label: 'The last 10' },
-  { value: 'last:20', label: 'The last 20' },
-  { value: 'watched:0', label: 'Until it is watched' },
-  { value: 'watched:3', label: 'Until 3 days after' },
-  { value: 'watched:14', label: 'Until 2 weeks after' },
+  { value: '', label: 'Keep all' },
+  { value: 'last:3', label: 'Latest 3' },
+  { value: 'last:5', label: 'Latest 5' },
+  { value: 'last:10', label: 'Latest 10' },
+  { value: 'last:20', label: 'Latest 20' },
+  { value: 'watched:0', label: 'Delete after watching' },
+  { value: 'watched:3', label: '3 days after watching' },
+  { value: 'watched:14', label: '2 weeks after watching' },
 ];
 export function keepOf(value: string): { keep?: string; keepN?: number } {
   const [keep, n] = value.split(':');
@@ -129,5 +129,5 @@ export function keepValue(keep: string | undefined, n = 0): string {
 export function keepChoices(value: string) {
   if (KEEPS.some((k) => k.value === value)) return KEEPS;
   const [keep, n] = value.split(':');
-  return [...KEEPS, { value, label: keep === 'last' ? `The last ${n}` : `Until ${n} days after` }];
+  return [...KEEPS, { value, label: keep === 'last' ? `Latest ${n}` : `${n} days after watching` }];
 }

@@ -12,15 +12,17 @@
   let { onpress, small = false }: Props = $props();
   const lamp = $derived(lampOf(house.line, house.prompts));
   const words = $derived(lineWords(house.line, clock.minute));
-  const spoken = $derived(house.line.say || (lamp === 'free' ? 'The line is free' : words) || 'The line');
+  const spoken = $derived(
+    house.line.say || (lamp === 'free' ? 'Nothing is streaming' : words) || 'Provider connection',
+  );
 </script>
 
 <button
   type="button"
   class={['lamp t-label', { small }]}
-  aria-label="{spoken}. What the house is watching"
+  aria-label="{spoken}. Open Activity"
   onclick={onpress}
-  {@attach tip(() => (words ? spoken : 'Free'), 'h')}
+  {@attach tip(() => (words ? spoken : 'Nothing is streaming'), 'h')}
 >
   <Lamp state={lamp} size={small ? 0.875 : 0.75} />
   {#if words && !small}<span class="cut num">{words}</span>{/if}

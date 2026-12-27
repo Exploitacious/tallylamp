@@ -110,7 +110,7 @@
     const now = clock.now();
     const c = p.cell;
     if (p.head) return `${p.channel.name}, channel ${p.channel.number}${c?.p ? `, on now: ${c.p.t}` : ''}`;
-    if (!c?.p) return `${p.channel.name}, no listings`;
+    if (!c?.p) return `${p.channel.name}, no program information`;
     const when = c.e <= now ? 'over' : c.s <= now ? 'on now' : '';
     return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when]
       .filter(Boolean)

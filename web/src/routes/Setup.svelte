@@ -14,7 +14,7 @@
   import Step from './setup/Step.svelte';
 
   /**
-   * First run: four steps on one page. The house exists after the first one, and the lists come in while the others are
+   * First run: four steps on one page. The server is set up after the first one, and the channels load while the others are
    * answered. A reload in between picks up at step two, and every answer can be changed later in Settings.
    */
   let step = $state(session.state === 'ready' ? 2 : 1);
@@ -43,7 +43,7 @@
     if (at && look.tv) focusFirst(at);
   }
   async function saveCity() {
-    if (city !== undefined && (await house.set({ market: city }))) void go(4, city || 'No local stations');
+    if (city !== undefined && (await house.set({ market: city }))) void go(4, city || 'No local stations selected');
   }
   function finish() {
     session.settle(false);
@@ -55,21 +55,21 @@
 <main bind:this={main}>
   <aside>
     <Wordmark size={1.5} lamp={session.state === 'ready' && source?.state === 'ready' ? 'free' : 'unknown'} />
-    <h1 class="t-display">Set up your house TV</h1>
+    <h1 class="t-display">Set up Tallylamp</h1>
     <p class="t-body ink-2">Four steps, about two minutes. Everything can be changed later in Settings.</p>
     {#if session.state === 'ready'}<div class="lists"><CatalogLine /></div>{/if}
   </aside>
 
   <div class="steps">
-    <Step n={1} title="Connect to your server" state={of(1)} sum={sums[1] ?? 'Connected'}>
-      <Connect ondone={() => void go(2, `Connected. ${session.profile?.name ?? 'You'} is the first one here.`)} />
+    <Step n={1} title="Connect your provider" state={of(1)} sum={sums[1] ?? 'Connected'}>
+      <Connect ondone={() => void go(2, `Connected. ${session.profile?.name ?? 'You'} is the first profile.`)} />
     </Step>
     <Step n={2} title="Languages and countries" state={of(2)} sum={sums[2]} onchange={() => void go(2)}>
       <Lineup ondone={(sum) => void go(3, sum)} />
     </Step>
     <Step n={3} title="Your city" state={of(3)} sum={sums[3]} onchange={() => void go(3)}>
       <div class="city">
-        <p class="t-body ink-2">For the local stations: ABC, CBS and the like come from the nearest city.</p>
+        <p class="t-body ink-2">Choose the city nearest you, for local TV stations.</p>
         <CityPicker value={city ?? ''} onchange={(c) => (city = c)} />
         <div class="do">
           <Button
@@ -86,11 +86,11 @@
         </div>
       </div>
     </Step>
-    <Step n={4} title="Channels you watch" state={of(4)}>
+    <Step n={4} title="Choose favorite channels" state={of(4)}>
       <Favorites ondone={finish} />
     </Step>
     {#if step > 1 && step < 4}
-      <p class="skip"><Button kind="quiet" onclick={finish}>Skip the rest</Button></p>
+      <p class="skip"><Button kind="quiet" onclick={finish}>Skip remaining steps</Button></p>
     {/if}
   </div>
 </main>

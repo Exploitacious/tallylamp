@@ -47,7 +47,11 @@
   }
 </script>
 
-<Sheet bind:open title={channel ? `Lists with ${channel.name}` : list ? 'Change the name' : 'A new list'} size="s">
+<Sheet
+  bind:open
+  title={channel ? `Channel lists with ${channel.name}` : list ? 'Rename list' : 'New channel list'}
+  size="s"
+>
   {#if channel && lists?.data?.length}
     <div class="lists" data-nav="list">
       {#each lists.data as l (l.id)}
@@ -67,7 +71,7 @@
       {/each}
     </div>
   {:else if channel && lists?.error && !lists.data}
-    <EmptyState small title="Your lists didn't load" say={lists.error.message}>
+    <EmptyState small title="Couldn't load your channel lists" say={lists.error.message}>
       <Button onclick={() => void lists.refresh()}>Try again</Button>
     </EmptyState>
   {/if}
@@ -75,16 +79,16 @@
     <form onsubmit={save}>
       <Field
         bind:value={name}
-        label="Name of the list"
-        hint={channel ? undefined : list ? undefined : 'Add channels to it from the menu of any channel.'}
+        label="List name"
+        hint={channel ? undefined : list ? undefined : "Open a channel's menu and choose Add to list."}
         maxlength={60}
         data-autofocus
         enterkeyhint="done"
       />
-      <Button kind="primary" type="submit" {busy} disabled={!name.trim()}>{list ? 'Save' : 'Make the list'}</Button>
+      <Button kind="primary" type="submit" {busy} disabled={!name.trim()}>{list ? 'Save' : 'Create list'}</Button>
     </form>
   {:else if channel && lists?.data}
-    <Button kind="quiet" icon="plus" onclick={() => (adding = true)}>New list</Button>
+    <Button kind="quiet" icon="plus" onclick={() => (adding = true)}>New channel list</Button>
   {/if}
 </Sheet>
 

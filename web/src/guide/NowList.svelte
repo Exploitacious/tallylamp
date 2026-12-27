@@ -191,28 +191,24 @@
 
 {#if empty}
   {#if source.q}
-    <EmptyState
-      title="No channel here is called that"
-      say="Search looks through everything the provider has."
-      icon="search"
-    >
+    <EmptyState title="No matching channels" say="Search covers everything your provider offers." icon="search">
       <Button kind="primary" onclick={() => router.go(router.href('search', {}, { q: source.q }))}>
         Search for “{source.q}”
       </Button>
     </EmptyState>
   {:else}
     <EmptyState
-      title={scope === 'fav' ? 'No favorites yet' : 'No channels here'}
+      title={scope === 'fav' ? 'No favorite channels' : 'No channels here'}
       say={scope === 'fav'
-        ? 'Hold a channel and choose Add to favorites to keep it here.'
-        : 'There is nothing in this list right now.'}
+        ? 'Long press a channel and choose Add to favorites.'
+        : 'This list has no channels right now.'}
       icon={scope === 'fav' ? 'star' : 'tv'}
     >
       <Button kind="primary" onclick={() => onpick('mine')}>Go to My channels</Button>
     </EmptyState>
   {/if}
 {:else if source.problem && !source.ready}
-  <EmptyState title="The guide didn't load" say={source.problem.message} icon="refresh">
+  <EmptyState title="Couldn't load the guide" say={source.problem.message} icon="refresh">
     <Button kind="primary" onclick={() => source.retry()}>Try again</Button>
   </EmptyState>
 {:else}
@@ -273,7 +269,7 @@
       {@attach contextMenu(
         () => [
           ...menuOf(c, p, clock.now()),
-          p && { label: 'All about it', icon: 'info', run: () => onabout(c, p) },
+          p && { label: 'Program details', icon: 'info', run: () => onabout(c, p) },
           ...channelItems(c, i),
         ],
         () => (p ? p.t : c.name),
@@ -289,7 +285,9 @@
         <span class="t-label what">
           {#if p && programs().records(c.key, p.s, p.e)}<span class="lamp"></span>{/if}
           {#if p && programs().reminded(c.key, p.s)}<Icon name="bellOn" size={0.875} />{/if}
-          <span class="cut">{p?.t ?? (s.known ? (c.lock === 'shut' ? 'Locked' : 'No listings') : '\u00a0')}</span>
+          <span class="cut">
+            {p?.t ?? (s.known ? (c.lock === 'shut' ? 'Locked' : 'No program information') : '\u00a0')}
+          </span>
         </span>
         {#if on && p}<span class="bar"><Progress value={through(p.s, p.e, now)} hue /></span>{/if}
         {#if s.next}<span class="t-small ink-3 num cut">{short(s.next.s)} {s.next.t}</span>{/if}
@@ -297,7 +295,7 @@
     </button>
     <IconButton
       icon="calendar"
-      label="Everything on {c.name}"
+      label="Schedule for {c.name}"
       kind="quiet"
       tabindex={-1}
       onclick={() => ((dayOf = { on: c, index: i }), (day = true))}

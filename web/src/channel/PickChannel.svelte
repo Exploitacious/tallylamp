@@ -28,7 +28,7 @@
   {#each found as c (c.key)}
     <button type="button" onclick={() => onpick(c)}><RowCard card={c} href="" tabindex={-1} /></button>
   {:else}
-    {#if q && answer?.data}<p class="t-small ink-2">No channel is called that.</p>{/if}
+    {#if q && answer?.data}<p class="t-small ink-2">No matching channels</p>{/if}
   {/each}
 </div>
 

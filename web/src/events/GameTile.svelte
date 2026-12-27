@@ -31,9 +31,9 @@
     live
       ? now - e.begins < 120
         ? 'Just started'
-        : `${span(now - e.begins)} in`
+        : `Started ${span(now - e.begins)} ago`
       : over
-        ? 'Over'
+        ? 'Ended'
         : !e.begins || (league && at === undefined)
           ? ''
           : at !== undefined && slotOf(e.begins) === at && e.begins === at
@@ -43,7 +43,7 @@
               : clockTime(e.begins, h24),
   );
   const small = $derived(
-    [league ? leagueOf(e) : '', game.parts ? `${game.parts.length} at once` : (e.note ?? '')]
+    [league ? leagueOf(e) : '', game.parts ? `${game.parts.length} events at once` : (e.note ?? '')]
       .filter(Boolean)
       .join(', '),
   );

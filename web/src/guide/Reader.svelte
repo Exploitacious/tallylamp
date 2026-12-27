@@ -56,12 +56,12 @@
             </span>{/if}{:else}{p.channel.name}{/if}
       </p>
       <p class="t-small ink-2 num cut">
-        {facts}{#if program && flagOf(program)}<span class="flag">{flagOf(program)}</span>{/if}
+        {facts}{#if program && flagOf(program)}, <span class="flag">{flagOf(program)}</span>{/if}
       </p>
     </div>
     <p class="desc t-small ink-2">
-      {#if program}{about?.desc ?? ''}{:else if p.cell?.bare}The guide has no listings for this channel. It can still be
-        watched.{:else}The guide says nothing about these hours.{/if}
+      {#if program}{about?.desc ?? ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No
+        program information for this time.{/if}
     </p>
     <div class="do">
       {#if program}
@@ -76,7 +76,7 @@
             {a.label}
           </Button>
         {/each}
-        <IconButton icon="info" label="All about it" hint="i" size="s" onclick={() => onopen(p)} />
+        <IconButton icon="info" label="Program details" hint="i" size="s" onclick={() => onopen(p)} />
       {:else}
         <Button size="s" kind="primary" icon="play" onclick={() => watch(p.channel)}>Watch</Button>
       {/if}
@@ -114,9 +114,7 @@
     margin-left: 0.625rem;
   }
   .flag {
-    margin-left: 0.625rem;
     color: var(--ink-1);
-    font-weight: 600;
   }
   .desc {
     display: -webkit-box;

@@ -28,13 +28,12 @@ export interface Do {
 
 /** What Enter does with a card: plays it when there is a picture to be had, else the most useful thing. */
 export function firstDo(c: Card, now: number): Do {
-  if (c.kind === 'person')
-    return { label: 'See what they are in', icon: 'search', opens: true, run: () => openCard(c) };
+  if (c.kind === 'person') return { label: 'Movies and shows', icon: 'search', opens: true, run: () => openCard(c) };
   if (!isOn(c, now) && (c.kind === 'event' || c.kind === 'program')) {
     const key = c.kind === 'event' ? c.key : reminderKey(c.key, c.starts ?? 0);
     const reminded = marks.reminded(key);
     return {
-      label: reminded ? "You'll get a reminder" : 'Remind me',
+      label: reminded ? 'Cancel reminder' : 'Remind me',
       icon: reminded ? 'bellOn' : 'bell',
       run: () =>
         c.kind === 'event'
@@ -57,10 +56,10 @@ export function secondDo(c: Card, now: number): Do | undefined {
       return { label: 'Record', icon: 'record', run: () => recordEvent(c) };
     case 'program':
       return isOn(c, now)
-        ? { label: "What's on later", icon: 'calendar', opens: true, run: () => openCard(c) }
+        ? { label: 'Channel schedule', icon: 'calendar', opens: true, run: () => openCard(c) }
         : { label: 'Record', icon: 'record', run: () => void recordProgram(c) };
     case 'channel':
-      return { label: "What's on later", icon: 'calendar', opens: true, run: () => openCard(c) };
+      return { label: 'Channel schedule', icon: 'calendar', opens: true, run: () => openCard(c) };
     case 'episode':
       return { label: 'All episodes', icon: 'shows', opens: true, run: () => openCard(c) };
     case 'show':
@@ -79,6 +78,6 @@ export function secondDo(c: Card, now: number): Do | undefined {
             plays: true,
             run: () => play({ ...(c.play ?? { key: c.key }), at: 0 }, c),
           }
-        : { label: 'More about it', icon: 'info', opens: true, run: () => openCard(c) };
+        : { label: 'View details', icon: 'info', opens: true, run: () => openCard(c) };
   }
 }

@@ -36,7 +36,7 @@ test('a person sees what the copies are, gets the right one with subtitles, and 
 
   // The facts come in while the page is open. This Chrome has no HEVC: the Full HD copy plays as it is.
   await app.open(FILM);
-  const compare = page.getByRole('main').getByRole('button', { name: /compare 5 copies/i });
+  const compare = page.getByRole('main').getByRole('button', { name: /5 versions/i });
   await expect(compare).toContainText('1080p, 5.1', { timeout: 45_000 });
   await expect(page.getByText(/there is a 4K HDR copy too/i)).toBeVisible();
   await compare.click();
@@ -79,7 +79,7 @@ test('a copy that was chosen stays chosen', async ({ app }) => {
   await app.open(FILM);
   await page
     .getByRole('main')
-    .getByRole('button', { name: /compare 5 copies/i })
+    .getByRole('button', { name: /5 versions/i })
     .click();
   const german = page
     .getByRole('dialog', { name: 'Copies' })
@@ -93,7 +93,7 @@ test('a copy that was chosen stays chosen', async ({ app }) => {
   await app.open(FILM);
   await page
     .getByRole('main')
-    .getByRole('button', { name: /compare 5 copies/i })
+    .getByRole('button', { name: /5 versions/i })
     .click();
   await expect(page.getByRole('dialog', { name: 'Copies' }).getByText(/you picked this one/i)).toBeVisible();
   await page.getByRole('button', { name: /choose for me again/i }).click();

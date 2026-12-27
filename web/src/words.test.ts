@@ -13,11 +13,8 @@ const sources = import.meta.glob<string>(['./**/*.{svelte,ts}', '!./**/*.test.ts
   import: 'default',
   eager: true,
 });
-/**
- * Read here: Settings and the shared controls, where these words were moved over. The other pages are moved over on a branch
- * of their own, which reads them; where the two meet, one list of what is nobody's page is left, the kit.
- */
-const NOBODYS = [/^(?!\.\/(?:routes\/settings|lib\/ui)\/|\.\/routes\/Settings\.svelte$)/];
+/** The kit is a page for building the app, only in development: nobody's page. */
+const NOBODYS = [/^\.\/kit\//];
 
 const OUT: [RegExp, string][] = [
   [/\bthe line\b/i, 'provider connection, or stream'],
@@ -128,7 +125,7 @@ describe('the words that are out', () => {
   const files = Object.entries(sources).filter(([name]) => !NOBODYS.some((r) => r.test(name)));
 
   it('looks at the app', () => {
-    expect(files.length).toBeGreaterThan(50);
+    expect(files.length).toBeGreaterThan(100);
     expect(
       visible('x.svelte', '<script>const a = "In the house";</script><p title="The line is free">Go on</p>'),
     ).toEqual(['In the house', 'The line is free', 'Go on']);

@@ -48,7 +48,7 @@ const playing = (app: App) =>
 async function secondPicture(app: App, title: string, channel: string) {
   await app.page.goto(`${app.url}/watch/${encodeURIComponent(channel)}`);
   await waitForPicture(app.page);
-  await more(app, /Second picture/);
+  await more(app, /Second video/);
   const choice = app.sheet.getByRole('button', { name: new RegExp(title) });
   await expect(choice).toBeVisible();
   await shot(app, app.page.viewportSize()!.width < 600 ? 'picker-phone' : 'picker-desktop');

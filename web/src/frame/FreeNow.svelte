@@ -19,7 +19,7 @@
 
 {#each rows as r, i (r.shape)}
   <CardShelf
-    row={{ id: `free-${r.shape}`, title: i ? 'And' : title, shape: r.shape, cards: r.cards }}
+    row={{ id: `free-${r.shape}`, title: i ? 'More available now' : title, shape: r.shape, cards: r.cards }}
     first
     menu={(c) => [{ label: 'Play', icon: 'play', run: () => (onplay(), playCard(c)) }]}
   />

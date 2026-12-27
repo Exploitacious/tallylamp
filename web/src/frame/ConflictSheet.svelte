@@ -101,10 +101,10 @@
       {#if player.asking !== undefined}
         <div class="asking" role="status">
           <p class="t-label num">
-            <Lamp state="asking" size={0.75} />Asking {who}. {left ? `${left} s to answer` : 'One moment'}
+            <Lamp state="asking" size={0.75} />Asking {who}. {left ? `${left} seconds to answer` : 'One moment'}
           </p>
           <span class="time"><i style:transform="scaleX({left / 20})"></i></span>
-          <Button wide onclick={() => (open = false)}>Never mind</Button>
+          <Button wide onclick={() => (open = false)}>Cancel</Button>
         </div>
       {:else}
         <div class="do" data-nav="list" bind:this={ways}>
@@ -122,9 +122,7 @@
               </Button>
             {:else if i === sure.at}
               <!-- In the place of what was pressed, so a second tap by accident leaves it on. -->
-              <Button wide size="l" kind="primary" data-autofocus="" onclick={() => (sure = undefined)}>
-                Leave it on
-              </Button>
+              <Button wide size="l" kind="primary" data-autofocus="" onclick={() => (sure = undefined)}>Cancel</Button>
             {:else if i === (sure.at || 2) - 1}
               {@render stop()}
             {:else}
@@ -135,7 +133,9 @@
         </div>
       {/if}
       {#if free.length}
-        <div class="free"><FreeNow title="Plays right now" cards={free} onplay={() => (answered = true)} /></div>
+        <div class="free">
+          <FreeNow title="Available without interrupting anyone" cards={free} onplay={() => (answered = true)} />
+        </div>
       {/if}
     </div>
   {/if}

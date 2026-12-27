@@ -64,7 +64,7 @@
   {/if}
 
   {#if look.frame !== 'phone'}
-    <nav aria-label="Places" data-nav="row" data-enter="current">
+    <nav aria-label="Main menu" data-nav="row" data-enter="current">
       {#each PLACES as p (p.tab)}
         <a class="place t-label" href={p.href} aria-current={tab === p.tab ? 'page' : undefined}>{p.name}</a>
       {/each}
@@ -92,7 +92,7 @@
       <button
         type="button"
         class="person"
-        aria-label="{session.profile.name}: people, look and settings"
+        aria-label="{session.profile.name}: profiles, appearance and settings"
         onclick={onperson}
       >
         <Avatar profile={session.profile} size={look.frame === 'phone' ? 1.875 : 2} />
@@ -102,7 +102,7 @@
 </header>
 
 {#if look.frame === 'phone'}
-  <nav class="tabs" aria-label="Places" data-fixed>
+  <nav class="tabs" aria-label="Main menu" data-fixed>
     {#each [PLACES[0], PLACES[1], PLACES[2], { ...PLACES[3], name: 'Browse', tab: browse, href: router.href(browse) }, PLACES[5]] as p (p.name)}
       <a class="t-small" href={p.href} aria-current={tab === p.tab ? 'page' : undefined}>
         <Icon name={p.icon} size={1.5} />{p.name}

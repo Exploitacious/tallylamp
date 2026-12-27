@@ -7,7 +7,7 @@
   import { stage } from './stage.svelte';
   import { channels, codec, rate } from './words';
 
-  /** What the picture really is, for whoever wants to know. Everything here is measured, except the line that says it is not. */
+  /** Playback statistics, for whoever wants to know. Everything here is measured, except the line that says it is not. */
   const s = $derived(player.session);
   const f = $derived(player.facts);
   const q = $derived(s?.quality);
@@ -17,44 +17,44 @@
     if (!s || !q) return [];
     const out: [string, string | undefined][] = [
       [
-        'Picture',
+        'Video',
         f.width
           ? [
-              `${f.width} by ${f.height}`,
+              `${f.width} × ${f.height}`,
               f.fps ? `${f.fps} fps` : '',
               s.path.startsWith('converted') ? '' : codec(q.video),
             ]
               .filter(Boolean)
               .join(', ')
-          : 'Sound only',
+          : 'Audio only',
       ],
-      ['Sound', [codec(q.audio), channels(q.channels)].filter(Boolean).join(', ')],
-      ['Comes in as', s.line && s.here ? `${s.line}, ${codec(q.video)}` : undefined],
-      ['This screen', s.here],
-      ['Bitrate', q.kbps ? `${rate(q.kbps)}${q.measured ? '' : ', as claimed'}` : undefined],
-      ['From the house', f.speed ? `at ${rate(f.speed / 1000)}` : undefined],
-      ['Ready to play', `${Math.round(f.ahead)} s`],
-      ['Dropped', f.shown ? `${f.dropped} of ${count(f.shown)} pictures` : undefined],
-      ['Delivered', s.path],
-      ['Press to picture', f.toPicture === undefined ? undefined : secs(f.toPicture)],
+      ['Audio', [codec(q.audio), channels(q.channels)].filter(Boolean).join(', ')],
+      ['Source video', s.line && s.here ? `${s.line}, ${codec(q.video)}` : undefined],
+      ['This device', s.here],
+      ['Bitrate', q.kbps ? `${rate(q.kbps)}${q.measured ? '' : ', as labeled'}` : undefined],
+      ['Server speed', f.speed ? rate(f.speed / 1000) : undefined],
+      ['Buffered', `${Math.round(f.ahead)} seconds`],
+      ['Dropped frames', f.shown ? `${f.dropped} of ${count(f.shown)}` : undefined],
+      ['Playback method', s.path],
+      ['First frame', f.toPicture === undefined ? undefined : secs(f.toPicture)],
       [
-        'On the way',
+        'Startup',
         [
-          f.toAnswer !== undefined ? `answer ${secs(f.toAnswer)}` : '',
-          f.toBytes !== undefined ? `first bytes ${secs(f.toBytes)}` : '',
+          f.toAnswer !== undefined ? `response ${secs(f.toAnswer)}` : '',
+          f.toBytes !== undefined ? `first data ${secs(f.toBytes)}` : '',
         ]
           .filter(Boolean)
           .join(', '),
       ],
       ['Behind live', player.isLive && player.growing ? place(player.behind) : undefined],
       [
-        'In the house',
+        'Saved on server',
         player.film?.total
-          ? `${size(player.film.have)} of ${size(player.film.total)}${player.film.fetching ? `, ${rate((player.film.bytesSec * 8) / 1000)}` : ''}${player.film.short ? ', no room on the disk for all of it' : ''}`
+          ? `${size(player.film.have)} of ${size(player.film.total)}${player.film.fetching ? `, ${rate((player.film.bytesSec * 8) / 1000)}` : ''}${player.film.short ? ', not enough server storage for all of it' : ''}`
           : undefined,
       ],
       ['Source', row?.label],
-      ['The provider says', row?.rawName],
+      ['Provider label', row?.rawName],
     ];
     return out.filter((r): r is [string, string] => !!r[1]);
   });
@@ -62,10 +62,10 @@
     const text = [player.card?.title ?? '', ...rows.map(([k, v]) => `${k}: ${v}`), navigator.userAgent].join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      notices.say('Copied.', { kind: 'good' });
+      notices.say('Copied playback statistics.', { kind: 'good' });
     } catch (err) {
       console.info(err);
-      notices.say("This browser won't let the page copy.", { kind: 'warn' });
+      notices.say('This browser blocked copying.', { kind: 'warn' });
     }
   }
   /** A number stays with its unit. */
@@ -73,7 +73,7 @@
     v.length < 16 ? v.replace(/ /g, '\u00a0') : v.replace(/(\d) (?=\S{1,4}(?:\s|$))/g, '$1\u00a0');
 </script>
 
-<aside aria-label="What the picture really is">
+<aside aria-label="Playback statistics">
   <dl>
     {#each rows as [k, v] (k)}
       <div>
@@ -83,7 +83,7 @@
     {/each}
   </dl>
   <div class="do">
-    <IconButton icon="copy" label="Copy all of this" size="s" kind="bare" onclick={() => void copy()} />
+    <IconButton icon="copy" label="Copy playback statistics" size="s" kind="bare" onclick={() => void copy()} />
     <IconButton icon="close" label="Close" hint="i" size="s" kind="bare" onclick={() => (stage.nerd = false)} />
   </div>
 </aside>
@@ -97,7 +97,7 @@
     background: var(--over);
     color: var(--over-ink);
     display: flex;
-    gap: var(--s4);
+    gap: var(--s12);
     pointer-events: auto;
   }
   dl {

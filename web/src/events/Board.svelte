@@ -91,7 +91,6 @@
   h3 {
     padding: var(--s4) 0 0;
     color: var(--ink-2);
-    font-weight: 560;
   }
   .more {
     justify-self: start;
