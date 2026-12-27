@@ -1630,7 +1630,8 @@ class Tuner(
         val title = if (s.title.endsWith(".")) s.title else s.title + "."
         if (s.lost && question == null && o.growing) return fail(Trouble("provider", title, o.card), Want(was.target, o.card, runsOn = true, private = o.private, since = 0))
         val card = s.resume ?: o.card.at(was.target)
-        val t = Trouble("stopped", if (s.saved && !title.contains("saved")) "$title Your place is saved." else title, card, s.options)
+        // The server leaves that sentence off the title and sends `saved` instead: the words of a title can be a show's or a person's.
+        val t = Trouble("stopped", if (s.saved) "$title Your place is saved." else title, card, s.options)
         // Under a question it stays open: the answer decides what comes on.
         standsUnder(if (question != null) null else Failure(t, Want(card.play ?: was.target, card, private = o.private, since = 0), back = null))
         left = null

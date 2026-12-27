@@ -238,6 +238,14 @@ class LineTest {
     }
 
     @Test
+    fun `whether the place is saved is said by the field, whatever words the title has`() = evening {
+        watching(1)
+        house.beating = { id, _ -> Good(BeatReply(ok = false, stopped = Stopped(id, "Theo switched to a show about money saved", saved = true))) }
+        pass(5.seconds)
+        assertEquals("Theo switched to a show about money saved. Your place is saved.", state.trouble!!.say)
+    }
+
+    @Test
     fun `a screen that did not hear of it is told with the next beat`() = evening {
         watching(1)
         house.beating = { id, _ -> Good(BeatReply(ok = false, stopped = Stopped(id, "Sam turned it off", saved = true))) }
