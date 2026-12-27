@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app nothing leaves a narrow phone at twice the normal text size or with the largest subtitles: fields, steppers, long titles and chips wrap, and the Settings list scrolls to the open section also in TV mode.
+
 - Every page of the web app's Settings speaks plain US English: sections are renamed (Appearance and playback, Recommendations, This device, Profiles, Devices, Languages and regions, Provider connection, Integrations, Activity log, Data and history), each says once whose its settings are, and the search still finds them by their old names.
 - In Settings, Subtitle background can be chosen beside Subtitle size, settings that depend on another stand under it, revoking an API key asks first, and resetting the channel watch time has Undo.
 - In the web app a preference is saved in the order it was chosen, the newest choice wins, and it is not lost when the page is reloaded or another profile is chosen right after the press. A change the server refuses goes back and says why.

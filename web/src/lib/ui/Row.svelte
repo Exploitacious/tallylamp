@@ -99,6 +99,12 @@
   .beside > .does {
     flex: none;
   }
+  /* On a phone what is chosen or nudged always stands below, however short the name is; a switch stays beside it. */
+  @media (max-width: 999px) {
+    :global(:root:not([data-tv])) .setting:not(.beside) > .does {
+      flex-basis: 100%;
+    }
+  }
   .block > .does {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

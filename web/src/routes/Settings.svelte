@@ -69,17 +69,31 @@
   });
   let content = $state<HTMLElement>();
   let rail = $state<HTMLElement>();
-  /** The open section is always in sight in the list beside it, which scrolls on its own. */
+  /**
+   * The open section is always in sight in the list beside it, which scrolls on its own. Asked again whenever the list or its
+   * box changes size: the text grows after the first drawing in TV mode, and when the typeface arrives.
+   */
   $effect(() => {
     void open?.id;
-    void tick().then(() => {
-      const here = rail?.querySelector('[aria-current]');
-      if (!rail || !here) return;
+    const box = rail;
+    if (!box) return;
+    const reveal = () => {
+      const here = box.querySelector('[aria-current]');
+      if (!here) return;
       const at = here.getBoundingClientRect();
-      const box = rail.getBoundingClientRect();
-      if (at.top < box.top) rail.scrollTop -= box.top - at.top;
-      else if (at.bottom > box.bottom) rail.scrollTop += at.bottom - box.bottom;
+      const seen = box.getBoundingClientRect();
+      // With room for the focus ring, which the edge of the box would cut.
+      if (at.top < seen.top + 12) box.scrollTop -= seen.top + 12 - at.top;
+      else if (at.bottom > seen.bottom - 12) box.scrollTop += at.bottom - seen.bottom + 12;
+    };
+    const watch = new ResizeObserver(reveal);
+    watch.observe(box);
+    void tick().then(() => {
+      const list = box.querySelector('nav');
+      if (list) watch.observe(list);
+      reveal();
     });
+    return () => watch.disconnect();
   });
   function go(e: MouseEvent, href: string) {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -254,6 +268,7 @@
   }
   header {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s4);
     margin-bottom: calc(-1 * var(--s8));
   }

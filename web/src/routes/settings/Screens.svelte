@@ -198,6 +198,7 @@
     align-items: center;
     gap: var(--s16);
     min-height: 3.5rem;
+    padding-block: var(--s8);
   }
   .off {
     opacity: 0.5;

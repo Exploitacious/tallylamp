@@ -54,6 +54,7 @@
 <style>
   ul {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
   button {
@@ -70,6 +71,8 @@
     flex: 1;
     gap: 0.125rem;
     min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
   @media (hover: hover) {
     li button:hover {

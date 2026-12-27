@@ -46,7 +46,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: max(calc(var(--control) - 0.25rem), var(--hit));
+    /* At large text on a narrow phone the buttons stop growing, so the value between them keeps its line. */
+    width: min(max(calc(var(--control) - 0.25rem), var(--hit)), max(44px, 18vw));
     height: max(calc(var(--control) - 0.25rem), var(--hit));
     border-radius: var(--round);
     background: var(--glass-2);
@@ -63,10 +64,12 @@
     stroke: currentColor;
     stroke-width: 1.75;
   }
+  /* Large text wraps between the two buttons rather than pushing one off the page. */
   output {
-    flex: 1;
-    min-width: 5rem;
+    flex: 1 1 5rem;
+    min-width: 0;
     text-align: center;
+    overflow-wrap: anywhere;
   }
   @media (hover: hover) {
     button:not(:disabled):hover {

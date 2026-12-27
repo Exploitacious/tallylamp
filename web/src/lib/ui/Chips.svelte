@@ -91,6 +91,10 @@
     padding: 0;
     overflow: visible;
   }
+  .wrap .chip {
+    max-width: 100%;
+    white-space: normal;
+  }
   .chip {
     display: inline-flex;
     align-items: center;

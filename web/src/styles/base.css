@@ -183,6 +183,13 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 
+/* A long word in a large role breaks before it leaves the page, at 200% text on a phone for one. */
+.t-display,
+.t-title,
+.t-head {
+  overflow-wrap: anywhere;
+}
+
 .ink-2 {
   color: var(--ink-2);
 }

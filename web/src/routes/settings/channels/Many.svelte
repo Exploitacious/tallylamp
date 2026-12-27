@@ -167,7 +167,7 @@
             </span>
             <Plate name={c.name} logo={c.logo} plate={c.plate} hue={c.hue} width={3.5} />
             <span class="num t-small ink-3">{c.number || ''}</span>
-            <span class="t-label cut">{c.name}</span>
+            <span class="t-label cut-2">{c.name}</span>
             {#if c.lock}<Icon name="lock" size={0.875} />{/if}
           </button>
           <IconButton icon="edit" label="Edit {c.name}" {tabindex} onclick={() => ((one = c.key), (changing = true))} />
@@ -181,6 +181,7 @@
 <style>
   .top {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s12);
   }
   .bar {

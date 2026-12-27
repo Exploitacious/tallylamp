@@ -34,6 +34,7 @@
 <style>
   svg {
     flex: none;
+    max-width: 100%;
     overflow: visible;
   }
   path {

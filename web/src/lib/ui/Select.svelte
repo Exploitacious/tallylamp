@@ -58,7 +58,8 @@
       }
     }}
   >
-    <span class="cut">
+    <!-- In a row a long value takes a second line; inline it stays on one. -->
+    <span class={{ cut: inline }}>
       {#if inline}<span class="ink-2">{label}</span>{/if}
       <span id="{uid}-v">{now?.label ?? 'Choose'}</span>
     </span>
@@ -87,7 +88,9 @@
     gap: var(--s8);
     min-width: 0;
     min-height: var(--control);
-    padding: 0 0.625rem 0 var(--s12);
+    padding: var(--s4) 0.625rem var(--s4) var(--s12);
+    text-align: left;
+    overflow-wrap: anywhere;
     border-radius: var(--round);
     background: var(--glass-2);
   }
