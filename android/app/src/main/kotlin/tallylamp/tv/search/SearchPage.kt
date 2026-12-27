@@ -343,7 +343,9 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
         }
         // One kind alone, and there are more of it than an answer has: every one of them, a page at a time.
         val whole = rows.singleOrNull()?.takeIf { only != Answers.Only.ALL && it.id in PAGED && it.total > it.cards.size }
-        if (whole != null) return AllFound(whole.id, f.to, f.all, whole.cards, whole.total, press)
+        // The best answer stands above the shelves and not in its own; among all of its kind it is the first.
+        val best = a.top?.takeIf { it.kind == whole?.cards?.get(0)?.kind }
+        if (whole != null) return AllFound(whole.id, f.to, f.all, listOfNotNull(best) + whole.cards, whole.total + if (best != null) 1 else 0, press)
         LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), PaddingValues(top = 4.dp, bottom = space.s48), verticalArrangement = Arrangement.spacedBy(space.s16)) {
             val top = a.top
             if (top != null && only == Answers.Only.ALL) item("top") { Best(top, press, used) }
@@ -363,7 +365,7 @@ private fun Found(a: Answers, f: Finder.State, only: Answers.Only, choose: (Answ
                         Words(Say.count(r.total), style = look.type.small, color = look.tones.ink3)
                     }
                     val more = r.id in PAGED && r.total > r.cards.size
-                    Shelf(r.id, "", if (more) r.cards + Card(MORE, "more", "All ${Say.count(r.total)}") else r.cards, {}, side = space.s12) { c, m ->
+                    Shelf(r.id, "", if (more) r.cards + Card(MORE, "more", "All ${Say.count(r.total + if (top?.kind == r.cards[0].kind) 1 else 0)}") else r.cards, {}, side = space.s12) { c, m ->
                         when (c.kind) {
                             "more" -> MoreTile(if (r.id == "channels") Form.CHANNEL else Form.POSTER, { choose(if (r.id == "channels") Answers.Only.CHANNELS else if (r.id == "films") Answers.Only.MOVIES else Answers.Only.SHOWS) }, m, c.title, if (r.id == "channels") Form.CHANNEL.width else POSTER)
                             "film", "show" -> PosterTile(c, POSTER, { press(c) }, { hold(c) }, m)

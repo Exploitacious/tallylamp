@@ -12,13 +12,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
+import org.junit.FixMethodOrder
 import org.junit.Test
+import org.junit.runners.MethodSorters
 import tallylamp.core.house.Good
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.Group
 import tallylamp.core.wire.SubtitleServiceEdit
 
 /** Settings, House: the subscription, Trakt and OpenSubtitles, against the stand-ins of cmd/fakepanel; and About with its licenses. Run it with -x 9: then the subscription ends in nine days. */
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class ServicesOnTvTest {
     private val h = HouseHands.it
     private val tv get() = h.tv
@@ -137,5 +140,25 @@ class ServicesOnTvTest {
         assertTrue("it keeps up with a held key", System.currentTimeMillis() - at < 9000)
         Hands.press(KEYCODE_DPAD_CENTER)
         Hands.focusOn("Third-party notices")
+    }
+
+    /** Out of the house and in again, with a code that somebody approves on a phone. */
+    @Test
+    fun c_signsOutAndIsLetInAgain() {
+        open(Group.THIS_TV)
+        h.goTo("Sign this TV out")
+        h.ok()
+        Hands.focusOn("Stay")
+        h.shot("s14-sign-out")
+        Hands.press(KEYCODE_DPAD_RIGHT)
+        h.ok()
+        Hands.sees("Let this TV in", 40_000)
+        h.shot("s15-out")
+        val code = checkNotNull(Hands.find(Regex("\\b[A-Z0-9]{3} [A-Z0-9]{3}\\b"))) { "no code in ${Hands.words}" }
+        assertTrue(runBlocking { h.phone.approve(code.replace(" ", "")) } is Good)
+        Hands.sees("Who's watching?")
+        Hands.press(KEYCODE_DPAD_CENTER)
+        Hands.until("in again") { h.hub.boot.value?.profile != null && !tv.pages.top.gate }
+        assertTrue("and it stays in", tv.files.signedIn)
     }
 }

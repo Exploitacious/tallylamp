@@ -47,6 +47,7 @@ import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Empty
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.IconButton
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Tabs
 import tallylamp.tv.kit.Trouble
@@ -99,7 +100,7 @@ fun RecordingsPage() {
         Row(Modifier.fillMaxSize().padding(start = look.space.rail + look.space.gutterX - look.space.s32 + look.space.s12, end = look.space.gutterX), Arrangement.spacedBy(look.space.s24)) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Head("Recordings", room(kept, keeping)) {
-                    if (kept != null && kept.shows.size + kept.single.size > 1) Button(tv.settings.state.collectAsState().value[All.Recordings.order].label, { sorts(tv) }, Modifier.focusName("do/order"), icon = Icon.SORT)
+                    if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Order: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, Modifier.focusName("do/order"), named = false)
                     if (keeping.grown) Button("Record a show", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
                     Button("A time of my own", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
                 }
@@ -160,7 +161,7 @@ internal fun Head(title: String, sub: String, buttons: @Composable () -> Unit) =
 ) {
     Column(Modifier.weight(1f).padding(start = look.space.s12)) {
         Words(title, style = look.type.title)
-        if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = look.tones.ink2)
+        if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = look.tones.ink2, lines = 2)
     }
     buttons()
 }

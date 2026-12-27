@@ -183,7 +183,8 @@ class ListsThatStayTest {
     @Test
     fun d_recordingsGoStayAndAreMissed() {
         for (r in phone { h.phone.recordings() }) phone { h.phone.removeRecording(r.id) }
-        val (a, b, x) = h.channels.filter { it.key != archive.first.key }
+        val (a, b) = h.channels.filter { it.key != archive.first.key }
+        val x = h.channels.first { it.key != a.key && it.key != b.key && phone { h.phone.channel(it.key) }.channel.catchup == 0 } // else the house waits for the archive to have it
         for ((c, name) in listOf(a to "Zebra Hour", b to "Apple Hour")) {
             val r = phone { h.phone.record(RecordRequest(c.key, 0, now + 3600, name, fromReel = true)) }
             Hands.eventually("$name has a picture") { phone { h.phone.recordings() }.first { it.id == r.id }.since > 0 }
@@ -199,7 +200,7 @@ class ListsThatStayTest {
         Hands.sees("Zebra Hour")
         Hands.sees("Apple Hour")
         Hands.press(KEYCODE_DPAD_UP, KEYCODE_DPAD_UP, KEYCODE_DPAD_UP)
-        for (n in 0 until 4) if ("Newest first" !in Hands.focused) Hands.press(if (n < 2) KEYCODE_DPAD_LEFT else KEYCODE_DPAD_RIGHT)
+        for (n in 0 until 6) if ("Order: Newest first" !in Hands.focused) Hands.press(if (n < 2) KEYCODE_DPAD_LEFT else KEYCODE_DPAD_RIGHT)
         h.ok()
         Hands.sees("By name")
         h.shot("l13-order")
