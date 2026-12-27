@@ -364,7 +364,7 @@ private fun channels(s: Settings, desk: Desk): List<Line> {
             },
         ) else if (house.known.why.isNotEmpty()) add(house.missing("house/missing", "Channel numbering"))
         add(
-            Line.Does("group/by", All.Channels.groupsBy.label, if (s[All.Channels.groups].isNotEmpty()) "Your order" else s[All.Channels.groupsBy].label, about = All.Channels.groupsBy.about, holds = Holds.TV) {
+            Line.Does("group/by", All.Channels.groupsBy.label, if (s[All.Channels.groups].isNotEmpty()) "Custom order" else s[All.Channels.groupsBy].label, about = All.Channels.groupsBy.about, holds = Holds.TV) {
                 tv.sheets.show("by") { GroupsBySheet(OnPage(tv, hub), null) }
             },
         )

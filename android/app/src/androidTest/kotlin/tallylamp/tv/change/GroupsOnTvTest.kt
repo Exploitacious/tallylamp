@@ -148,7 +148,7 @@ class GroupsOnTvTest {
         menu("Program guides")
         Hands.sees("Provider's guide updated")
         Hands.sees("Meridian")
-        Hands.sees("read ")
+        Hands.sees("updated ")
         Hands.picture("guides-01-two")
         Hands.walkTo("Meridian")
         press(KEYCODE_DPAD_CENTER)

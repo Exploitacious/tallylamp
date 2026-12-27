@@ -72,7 +72,7 @@ enum class Order(override val id: String, override val label: String) : Named {
     PROVIDER("provider", "Provider order"),
     ADDED("added", "Newest first"),
     WATCHED("watched", "Most watched first"),
-    HAND("hand", "Your order"),
+    HAND("hand", "Custom order"),
 }
 
 /** The order of the groups themselves, where nobody has moved them by hand. */

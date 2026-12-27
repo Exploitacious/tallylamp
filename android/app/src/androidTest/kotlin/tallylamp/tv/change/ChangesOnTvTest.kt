@@ -103,7 +103,7 @@ class ChangesOnTvTest {
         val c = row(0)
         val other = row(3)
         menu("Channel number")
-        Hands.sees("${c.name} has ${c.number} now")
+        Hands.sees("${c.name} is channel ${c.number}")
         digits(other.number)
         Hands.sees("${other.name} has this number now. It will get another one.")
         Hands.picture("change-04-number-taken")
@@ -131,7 +131,7 @@ class ChangesOnTvTest {
         Hands.walk(KEYCODE_DPAD_DOWN, "Harbor")
         Hands.picture("change-06-logos")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("${c.name} has another logo")
+        Hands.sees("Changed the logo of ${c.name}")
         until("the guide shows it") { row(0).logo != c.logo }
         Hands.picture("change-07-another-logo")
         undo()
