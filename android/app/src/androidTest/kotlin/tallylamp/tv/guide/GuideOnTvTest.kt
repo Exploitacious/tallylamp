@@ -221,6 +221,14 @@ class GuideOnTvTest {
         Hands.focusOn(Menus.CANCEL_REMINDER)
         press(KEYCODE_DPAD_CENTER)
         until("no bell any more") { desk.marks.reminder(c.key, p.start) == null }
+        // Canceled by mistake, it is back with the first press down, and the house never heard of it.
+        Hands.sees("Reminder for ${p.title} canceled")
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        until("the bell is back") { desk.marks.reminder(c.key, p.start) != null }
+        press(KEYCODE_DPAD_CENTER)
+        Hands.focusOn(Menus.CANCEL_REMINDER)
+        press(KEYCODE_DPAD_CENTER)
+        until("and canceled for good") { desk.marks.reminder(c.key, p.start) == null }
         // Held OK: the program, the channel, the group.
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.sees("Cancel recording")
