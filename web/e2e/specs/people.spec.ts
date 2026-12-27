@@ -39,7 +39,7 @@ async function lets(browser: Browser, url: string, id: string, pin?: string): Pr
 const open = async (app: App) => {
   await app.page.goto(`${app.url}/settings/people`);
 };
-const add = (app: App) => app.page.locator('[data-setting="reach"]').getByRole('button');
+const add = (app: App) => app.page.locator('[data-setting="add"]').getByRole('button');
 const face = (app: App, name: string) =>
   app.page.locator('[data-setting="people"]').getByRole('button', { name: new RegExp(`^${name}`) });
 const form = (app: App, title: string) => app.page.getByRole('dialog', { name: title, exact: true });
