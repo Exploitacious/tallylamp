@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { many } from '../../lib/format/words';
   import { ApiError, notices, session, type SourceSettings } from '../../lib/api';
   import { fullDate } from '../../lib/format/time';
   import { count } from '../../lib/format/words';
@@ -105,6 +106,9 @@
     </div>
     {#if house.now?.expires}
       <p class="t-label">The TV subscription ends {fullDate(house.now.expires)}.</p>
+    {/if}
+    {#if house.now?.connections}
+      <p class="t-label">The provider allows {many(house.now.connections, 'connection')} on it at once.</p>
     {/if}
   </Item>
 </section>

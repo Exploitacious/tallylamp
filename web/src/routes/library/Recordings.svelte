@@ -1,6 +1,7 @@
 <script lang="ts">
   import { play, playCard } from '../../lib/actions';
   import { data, marks, session, type Recording, type Series } from '../../lib/api';
+  import { laterData } from '../../lib/api/later';
   import { clock } from '../../lib/clock.svelte';
   import { ago, dayName, left, midway, through, when } from '../../lib/format/time';
   import { many, size } from '../../lib/format/words';
@@ -15,7 +16,7 @@
 
   let { recordings }: { recordings: Recording[] } = $props();
 
-  const rules = data.series();
+  const rules = laterData.series();
   // Free space is for adults: it comes with the settings of the house.
   const house = $derived(session.kid ? undefined : data.house());
   const now = $derived(clock.minute);
@@ -50,6 +51,7 @@
       midway(daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now)),
       lengthOf(r),
       r.bytes ? size(r.bytes) : '',
+      r.keep ? 'Kept' : (r.goes ?? ''),
     ]
       .filter(Boolean)
       .join(', ');
@@ -75,7 +77,10 @@
 
 {#if one}<OneSeries group={one} {seen} />{:else}
   <Head title="Recordings">
-    {#if grown}<Button icon="record" onclick={() => openSeries()}>Record a show</Button>{/if}
+    {#if grown}
+      <Button icon="record" onclick={() => openSeries()}>Record a show</Button>
+      <Button icon="clock" onclick={() => openSeries({ clock: true })}>Record a time</Button>
+    {/if}
   </Head>
 
   {#if used > 0 || free}
@@ -225,7 +230,7 @@
                   label="Take {r.card.title} off the list"
                   size="s"
                   tabindex={-1}
-                  onclick={() => remove(r)}
+                  onclick={() => void remove(r)}
                 />{/if}
             </li>
           {/each}

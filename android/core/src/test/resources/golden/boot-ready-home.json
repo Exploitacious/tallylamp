@@ -208,6 +208,14 @@
     "say": "Can't see other apps on the line",
     "state": "unknown"
   },
+  "locks": {
+    "asks": true,
+    "door": true,
+    "minutes": 0,
+    "pin": true,
+    "settings": false,
+    "start": false
+  },
   "name": "Tallylamp",
   "now": 1931130000,
   "oldestApp": 1,

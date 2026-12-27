@@ -46,6 +46,7 @@ func (c *Catalog) Run(ctx context.Context) {
 		defer close(filled)
 		c.fill(ctx)
 	}()
+	go c.reindex(ctx)
 	defer func() { <-filled }()
 	for ctx.Err() == nil {
 		c.mu.Lock()

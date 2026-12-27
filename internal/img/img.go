@@ -72,6 +72,8 @@ type Config struct {
 	Log       *slog.Logger
 	// Find is asked about an id nobody registered; nil or false: it is unknown.
 	Find func(id string) (kind Kind, ref string, ok bool)
+	// Own is asked for a picture that somebody gave a channel (Take); nil: there are none.
+	Own func(id string) (body []byte, ok bool)
 }
 
 type key [12]byte

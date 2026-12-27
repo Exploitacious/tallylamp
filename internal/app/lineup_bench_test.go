@@ -18,6 +18,7 @@ import (
 
 	"github.com/Exploitacious/tallylamp/internal/api"
 	"github.com/Exploitacious/tallylamp/internal/auth"
+	"github.com/Exploitacious/tallylamp/internal/catalog"
 	"github.com/Exploitacious/tallylamp/internal/catalog/catalogtest"
 	"github.com/Exploitacious/tallylamp/internal/store"
 )
@@ -235,4 +236,77 @@ func timed(b *testing.B, h *fullHouse, name string, path func(int) string) {
 	if len(took) >= 200 && p99 > budget {
 		b.Errorf("%s takes %v at p99; the budget is %v", name, p99.Round(10*time.Microsecond), budget)
 	}
+}
+
+// BenchmarkEditedLineup is the house of 10,000 channels after its people have been at it: a third of the
+// channels has another name or number, a group of the house holds 400, two groups are locked and names are cleaned.
+// It times the lists again, and how long a change takes until the next answer has it.
+func BenchmarkEditedLineup(b *testing.B) {
+	if testing.Short() {
+		b.Skip("builds a house of 10,000 channels")
+	}
+	h, err := newBigLineup(b.TempDir())
+	if err != nil {
+		b.Fatal(err)
+	}
+	channels := h.c.Current().Live.Channels
+	var list []store.ChannelChange
+	var hand []string
+	var items []store.Item
+	for i := range channels {
+		if i%3 == 0 {
+			c := store.ChannelChange{Key: channels[i].Key, Name: new(fmt.Sprintf("House name %d", i)), Snap: store.Snap{Title: channels[i].Name}}
+			if i%9 == 0 {
+				c.Number = new(20_000 + i)
+			}
+			if i%30 == 0 {
+				c.Shift = new(int64(1800))
+			}
+			list = append(list, c)
+		}
+		if i%25 == 0 {
+			items = append(items, store.Item{Key: channels[i].Key})
+		}
+		hand = append(hand, channels[(i*377)%len(channels)].Key)
+	}
+	for _, do := range []func() error{
+		func() error { _, err := h.st.ChangeChannels(ctx, list); return err },
+		func() error {
+			_, err := h.st.SaveHouseGroup(ctx, 0, store.HouseGroupChange{Name: new("Ours"), Set: items})
+			return err
+		},
+		func() error { return h.st.EditGroup(ctx, "house:1", nil, new(true)) },
+		func() error { return h.st.SetSetting(ctx, catalog.GroupsSetting, catalog.GroupRules{Clean: true}) },
+		func() error { return h.st.SetSort(ctx, h.sam, "all", store.ByHand, hand) },
+		func() error { return h.c.Edited(ctx) },
+	} {
+		if err := do(); err != nil {
+			b.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ name, path string }{
+		{"hand", "/api/guide?scope=all&offset=%d&limit=40&hours=6"}, {"numbers", "/api/guide?scope=all&sort=numbers&favs=first&offset=%d&limit=40&hours=6"},
+		{"everything", "/api/guide?scope=all&all=1&offset=%d&limit=40&hours=6"},
+	} {
+		b.Run(c.name, func(b *testing.B) {
+			timed(b, h, c.name, func(i int) string { return fmt.Sprintf(c.path, i*377%bigChannels) })
+		})
+	}
+	b.Run("scopes", func(b *testing.B) { timed(b, h, "scopes", func(int) string { return "/api/scopes" }) })
+	b.Run("change", func(b *testing.B) {
+		var took []time.Duration
+		for i := 0; b.Loop(); i++ {
+			at := time.Now()
+			key := channels[i*377%len(channels)].Key
+			if _, err := h.st.ChangeChannels(ctx, []store.ChannelChange{{Key: key, Name: new(fmt.Sprint("Now ", i))}}); err != nil {
+				b.Fatal(err)
+			}
+			if err := h.c.Edited(ctx); err != nil {
+				b.Fatal(err)
+			}
+			took = append(took, time.Since(at))
+		}
+		slices.Sort(took)
+		b.ReportMetric(float64(took[len(took)/2].Microseconds())/1000, "wall-p50-ms")
+	})
 }

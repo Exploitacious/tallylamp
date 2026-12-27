@@ -618,8 +618,10 @@ func (r *ruleset) buildTitle(rows []titleRow, at []int32, kind model.TitleKind, 
 	c := &rows[best]
 	t := model.Title{Kind: kind, Name: c.name, Year: c.year, Copies: copies}
 	var added time.Time
+	numbers := make([]string, 0, len(sorted))
 	for i, k := range sorted {
 		x := &rows[k]
+		numbers = append(numbers, x.tmdb)
 		copies[i] = model.Copy{Source: source(kind, x.id), RawName: x.raw, Lang: x.lang, Tags: x.labels(), Ext: x.ext, Rank: i, Year: x.listed}
 		if x.lang != "" && !slices.Contains(t.Langs, x.lang) {
 			t.Langs = append(t.Langs, x.lang)
@@ -664,7 +666,26 @@ func (r *ruleset) buildTitle(rows []titleRow, at []int32, kind model.TitleKind, 
 	}
 	t.Genres = r.titleGenres(rows, sorted, odd)
 	t.Orig = origin.Of(kind, t.Year, append([]string{t.Name}, t.Aliases...)...)
+	t.TMDB = OneNumber(numbers...)
 	return t, c.fold
+}
+
+// OneNumber is the number all of them that have one agree on: digits only, never 0, and empty when
+// two differ. A wrong number would name another work to whoever is told.
+func OneNumber(list ...string) string {
+	out := ""
+	for _, s := range list {
+		s = strings.TrimSpace(s)
+		if s == "" || len(s) > 9 || strings.Trim(s, "0123456789") != "" || strings.Trim(s, "0") == "" {
+			continue
+		}
+		s = strings.TrimLeft(s, "0")
+		if out != "" && out != s {
+			return ""
+		}
+		out = s
+	}
+	return out
 }
 
 // middle is the rating most copies agree on. Some rows of a list carry the first

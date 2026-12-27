@@ -1,4 +1,5 @@
-import { api, notices } from './api';
+import { notices } from './api';
+import { later } from './api/later';
 
 /**
  * Being told things while Tallylamp is closed on this screen: reminders, and "tell me when it's free". Nothing is asked of the
@@ -29,7 +30,7 @@ class Push {
     }
     const reg = await navigator.serviceWorker.getRegistration();
     if (!reg) return 'no';
-    const s = await api.push();
+    const s = await later.push();
     if (!s.key) return 'kid';
     this.#key = s.key;
     if (Notification.permission === 'denied') return 'blocked';
@@ -55,7 +56,7 @@ class Push {
       const had = await reg.pushManager.getSubscription();
       const sub = had ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.#key }));
       const { endpoint, keys } = sub.toJSON();
-      await api.savePush({ endpoint: endpoint ?? '', key: keys?.p256dh ?? '', auth: keys?.auth ?? '' });
+      await later.savePush({ endpoint: endpoint ?? '', key: keys?.p256dh ?? '', auth: keys?.auth ?? '' });
       this.state = 'on';
       notices.say('This screen is told, also when Tallylamp is closed.', { kind: 'good' });
       return true;
@@ -69,7 +70,7 @@ class Push {
 
   turnOff = async (): Promise<void> => {
     try {
-      await api.dropPush();
+      await later.dropPush();
       const reg = await navigator.serviceWorker.getRegistration();
       await (await reg?.pushManager.getSubscription())?.unsubscribe();
       this.state = 'off';

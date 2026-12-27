@@ -488,3 +488,28 @@ func TestMedia(t *testing.T) {
 		}
 	})
 }
+
+// Whoever picked a feed by hand sees the others still, in the usual order, or there would be no way to another one.
+func TestThePickedFeedIsOneOfAll(t *testing.T) {
+	inHome(t, func(h *home) {
+		usual := h.play(sam, "c:us:espn").Variants
+		if len(usual) < 2 {
+			t.Fatalf("the usual list: %+v", usual)
+		}
+		last := usual[len(usual)-1].Source
+		s := h.play(sam, "c:us:espn", func(r *api.PlayRequest) { r.Target.Source = last })
+		if s.Source != last || !slices.EqualFunc(s.Variants, usual, func(a, b api.CopyLine) bool { return a.Source == b.Source && a.Best == b.Best }) {
+			t.Errorf("plays %s of %+v, usually %+v", s.Source, s.Variants, usual)
+		}
+	})
+	// Also of a stretch on the disk, when the picked feed has no archive.
+	inHome(t, func(h *home) {
+		usual := h.play(sam, "c:us:espn").Variants
+		start := time.Now().Add(-2 * time.Hour).Truncate(time.Minute)
+		h.under(func() { h.live.spans["c:us:espn"] = []model.Stretch{{From: start, To: start.Add(time.Hour)}} })
+		s := h.play(sam, "c:us:espn", from(start.Unix()), func(r *api.PlayRequest) { r.Target.Source = usual[1].Source })
+		if len(s.Variants) != len(usual) || s.Variants[1].Source != usual[1].Source {
+			t.Errorf("lists %+v, usually %+v", s.Variants, usual)
+		}
+	})
+}

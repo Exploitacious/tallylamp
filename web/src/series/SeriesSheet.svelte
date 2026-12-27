@@ -1,5 +1,12 @@
 <script module lang="ts">
   /** "23:00" as a moment of today, for writing it the way this person reads a clock. */
+  const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240];
+  /** How long a time is, with what is set among them. */
+  const lengths = (now: number) =>
+    (LENGTHS.includes(now) ? LENGTHS : [...LENGTHS, now].sort((a, b) => a - b)).map((value) => ({
+      value,
+      label: value < 60 || value % 30 ? `${value} min` : `${value / 60} h`,
+    }));
   function timeToday(at: string): number {
     const [h, m] = at.split(':').map(Number);
     return Math.floor(new Date().setHours(h ?? 0, m ?? 0, 0, 0) / 1000);
@@ -8,7 +15,8 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { api, data, invalidate, notices, session, type Card } from '../lib/api';
+  import { api, invalidate, notices, session, type Card } from '../lib/api';
+  import { laterData } from '../lib/api/later';
   import type { SeriesFind, SeriesRule, SeriesShow, SeriesShowing, SeriesTry } from '../lib/api/types';
   import { clock } from '../lib/clock.svelte';
   import { clockTime, midway, when } from '../lib/format/time';
@@ -39,6 +47,8 @@
       must: !!r?.must,
       before: r?.padStart,
       after: r?.padStop,
+      clock: !!(r?.minutes ?? seed.clock),
+      minutes: r?.minutes ?? 30,
     };
   });
 
@@ -59,6 +69,9 @@
   let named = $state(begin.names !== '');
   let where = $state('');
   let busy = $state(false);
+  /** By the clock: an hour of the chosen nights, whatever is on. */
+  let clocked = $state(begin.clock);
+  let minutes = $state(begin.minutes);
 
   const h24 = $derived(session.prefs.clock24);
   const now = $derived(clock.minute);
@@ -90,7 +103,8 @@
   let found = $state.raw<SeriesFind>();
   later(
     180,
-    () => (title.trim().length > 1 && !channel ? (signal) => ask.find(title.trim(), { signal }) : undefined),
+    () =>
+      !clocked && title.trim().length > 1 && !channel ? (signal) => ask.find(title.trim(), { signal }) : undefined,
     (v) => (found = v),
   );
   let channels = $state.raw<Card[]>([]);
@@ -117,21 +131,24 @@
   }
   function chooseChannel(c: Card) {
     apart();
-    title = proper(title);
+    if (!clocked) title = proper(title);
     channel = c;
   }
 
   // ---- what it would do ----
+  /** What the recordings are called when nobody says. */
+  const usual = $derived(channel && at ? `${channel.title} at ${clockTime(timeToday(at), h24)}` : 'Its name');
   const rule = $derived<SeriesRule | undefined>(
-    title.trim() && channel
+    channel && (clocked ? at : title.trim())
       ? {
-          title: title.trim(),
+          title: title.trim() || usual,
           channel: channel.key,
           nights,
           at,
-          every: !fresh,
-          names: namesOf(names),
-          either: either && nights.length > 0,
+          ...(clocked ? { minutes } : {}),
+          every: !fresh && !clocked,
+          names: clocked ? [] : namesOf(names),
+          either: !clocked && either && nights.length > 0,
           must,
           // One by the clock (made on a TV) stays one: its name is no show to look for.
           ...(at && seed.series?.rule.minutes ? { minutes: seed.series.rule.minutes } : {}),
@@ -165,7 +182,7 @@
     busy = true;
     try {
       const s = editing ? await ask.change(editing, rule) : await ask.add(rule);
-      data.series().patch((all) => [...all.filter((x) => x.id !== s.id), s]);
+      laterData.series().patch((all) => [...all.filter((x) => x.id !== s.id), s]);
       invalidate('recordings', 'series', 'library', 'program');
       open = false;
       notices.say(s.say, { kind: 'good' });
@@ -207,17 +224,34 @@
   {/if}
 {/snippet}
 
-<Sheet bind:open title={editing ? 'Change what is recorded' : 'Record a show'} size="m" {onclose}>
+<Sheet
+  bind:open
+  title={editing ? 'Change what is recorded' : clocked ? 'Record by the clock' : 'Record a show'}
+  size="m"
+  {onclose}
+>
   <form id="series" onsubmit={save}>
+    {#if !editing}
+      <Chips
+        label="What to record"
+        wrap
+        value={clocked ? 'clock' : 'show'}
+        chips={[
+          { value: 'show', label: 'A show, whenever it is on' },
+          { value: 'clock', label: 'A time, whatever is on' },
+        ]}
+        onchange={(v) => (clocked = v === 'clock')}
+      />
+    {/if}
     <Field
-      label="Show"
+      label={clocked ? 'Name' : 'Show'}
       bind:value={title}
-      placeholder="Its name"
+      placeholder={clocked ? usual : 'Its name'}
       maxlength={200}
       autocomplete="off"
       clear
-      data-autofocus={title ? undefined : ''}
-      required
+      data-autofocus={title || clocked ? undefined : ''}
+      required={!clocked}
     />
     {#if channel}
       <div class="on">
@@ -237,22 +271,33 @@
         />
       </fieldset>
       <div class="two">
-        <Field
-          label="About"
-          type="time"
-          bind:value={at}
-          clear
-          hint={at ? 'An hour early or 90 minutes late still counts.' : 'At any hour.'}
-        />
+        {#if clocked}
+          <Field
+            label="From"
+            type="time"
+            bind:value={at}
+            hint={at && at < '05:00' ? 'The small hours belong to the evening before.' : undefined}
+          />
+          <Select label="For" bind:value={minutes} options={lengths(minutes)} />
+        {:else}
+          <Field
+            label="About"
+            type="time"
+            bind:value={at}
+            clear
+            hint={at ? 'An hour early or 90 minutes late still counts.' : 'At any hour.'}
+          />
+        {/if}
         <Select label="Keep" bind:value={keep} options={keepChoices(keep)} />
       </div>
-      <Switch
-        bind:checked={fresh}
-        label="New episodes only"
-        note="Repeats are told apart as well as the guide lets us."
-      />
-
-      {#if named}{@render who()}{/if}
+      {#if !clocked}
+        <Switch
+          bind:checked={fresh}
+          label="New episodes only"
+          note="Repeats are told apart as well as the guide lets us."
+        />
+        {#if named}{@render who()}{/if}
+      {/if}
 
       <section class="would" aria-live="polite">
         {#if exists}
@@ -277,7 +322,7 @@
       </section>
 
       {#if more}
-        {#if !named}{@render who()}{/if}
+        {#if !named && !clocked}{@render who()}{/if}
         <Stepper
           label="Begin early"
           value={before ?? tried?.rule.padStart ?? 1}
@@ -303,11 +348,11 @@
         />
       {:else}
         <button type="button" class="more t-label" onclick={() => (more = true)}>
-          <Icon name="down" size={1.125} />A host, longer endings and more
+          <Icon name="down" size={1.125} />{clocked ? 'Earlier, later and more' : 'A host, longer endings and more'}
         </button>
       {/if}
     {:else}
-      {#if found?.shows.length}
+      {#if !clocked && found?.shows.length}
         <div class="list" data-nav="list">
           {#each found.shows as s (`${s.channel.key}/${s.title}`)}
             <button type="button" class="hit" onclick={() => choose(s)}>
@@ -330,11 +375,13 @@
           {/each}
         </div>
       {/if}
-      {#if title.trim().length > 1}
+      {#if clocked || title.trim().length > 1}
         <Field
-          label={found && !found.shows.length
-            ? 'The guide does not have it now. On which channel is it?'
-            : 'Or on another channel'}
+          label={clocked
+            ? 'On which channel?'
+            : found && !found.shows.length
+              ? 'The guide does not have it now. On which channel is it?'
+              : 'Or on another channel'}
           bind:value={where}
           icon="search"
           placeholder="Search channels"

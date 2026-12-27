@@ -77,7 +77,8 @@ type house struct {
 	engine     config.Engine   // from the environment
 	itself     config.Provider // the same
 	dial       upstream.Config
-	keepSource bool // a restart finds what was saved
+	keepSource bool            // a restart finds what was saved
+	online     config.Services // stand-ins for the online services
 }
 
 // setting changes how a house is built.
@@ -92,6 +93,8 @@ type setting struct {
 	provider config.Provider // its own login; the panel's address unless it has one
 
 	wrap func(http.Handler) http.Handler // stands in front of the panel, to see what is asked of it
+
+	online config.Services
 }
 
 func newHouse(t testing.TB, change ...func(*setting)) *house {
@@ -125,7 +128,7 @@ func newHouse(t testing.TB, change ...func(*setting)) *house {
 	if s.noAdmin {
 		src.AdminKey = ""
 	}
-	h.dial = s.dial
+	h.dial, h.online = s.dial, s.online
 	if h.itself = s.provider; h.itself.Username != "" && h.itself.URL == "" {
 		h.itself.URL = h.where
 	}
@@ -171,7 +174,7 @@ func (h *house) start(src store.Source, dial upstream.Config) {
 			h.sam = p
 		}
 	}
-	h.app, err = New(ctx, Config{Store: h.st, Auth: h.au, Log: log, DataDir: h.dir, MediaDir: filepath.Join(h.dir, "media"), BasePath: "/", Version: "test", Dial: dial, ArchiveLag: 46 * time.Second, Engine: h.engine, Provider: h.itself})
+	h.app, err = New(ctx, Config{Store: h.st, Auth: h.au, Log: log, DataDir: h.dir, MediaDir: filepath.Join(h.dir, "media"), BasePath: "/", Version: "test", Dial: dial, ArchiveLag: 46 * time.Second, Engine: h.engine, Provider: h.itself, Services: h.online})
 	check(err)
 	h.p, h.cat = h.app.Playback, shelf{h.app.Catalog}
 	h.web = httptest.NewServer(h.app)

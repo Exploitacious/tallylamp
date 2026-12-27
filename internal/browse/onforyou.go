@@ -205,7 +205,7 @@ func (v *view) onAir(ctx context.Context, on shown, hs []habit) []api.Card {
 	}
 	for _, i := range list {
 		c := &v.s.Live.Channels[i]
-		if c.Type == model.SlotChan || v.s.Live.ChannelReach(int(i)) > reach || v.p.hides(c) || v.strange(c) && !v.p.own[c.Key] {
+		if c.Type == model.SlotChan || v.s.Live.ChannelReach(int(i)) > reach || v.p.hides(c) || v.shut(int(i)) || v.strange(c) && !v.p.own[c.Key] {
 			continue
 		}
 		for _, x := range v.s.Guide.Schedule(v.s.EPG(int(i)), v.now, until) {
@@ -436,8 +436,9 @@ func (v *view) yearAllows(channel int, x *model.Program, at int) bool {
 }
 
 // startsOver reports whether a program that is on can be played from its start and on to now: from the catch-up, or
-// from the reel that is still running. A stretch that stopped gives what it has and no more (play's liveItem, whose
-// slack at both ends this is), and Home does not offer two minutes of a film as the film.
+// from the reel that is still running. A stretch that stopped gives what it has and no more, and Home does not offer
+// two minutes of a film as the film. It also asks for nearly all of the beginning, less than a press would still play
+// (model.LateStart): this is Home suggesting it, not somebody asking.
 func (v *view) startsOver(c *model.Channel, start int64) bool {
 	if v.now-start < int64(c.Catchup)*24*3600 {
 		return true

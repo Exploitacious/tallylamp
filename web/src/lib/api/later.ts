@@ -1,3 +1,4 @@
+import { resource } from './cache.svelte';
 import { BASE, call, del, get, post, put, type CallOptions } from './client';
 import type * as T from './types';
 
@@ -29,6 +30,30 @@ export const later = {
   addProfile: (p: T.ProfileRequest, o?: CallOptions) => post<T.Profile>('profiles', p, o),
   saveProfile: (pid: string, p: T.ProfileRequest, o?: CallOptions) => put<T.Profile>(`profiles/${id(pid)}`, p, o),
   removeProfile: (pid: string, o?: CallOptions) => del<void>(`profiles/${id(pid)}`, o),
+  record: (r: T.RecordRequest, o?: CallOptions) => post<T.Recording>('recordings', r, o),
+  beside: (session: string, o?: CallOptions) => get<T.Beside>(`play/${id(session)}/beside`, undefined, o),
+  private: (on: boolean, o?: CallOptions) => put<void>('private', { on }, o),
+  guides: (o?: CallOptions) => get<T.Guides>('guides', undefined, o),
+  /** What of the guides a channel could follow; with words, what they find. */
+  guideOptions: (k: string, words: string, o?: CallOptions) =>
+    get<T.GuideOption[]>(`channels/${key(k)}/guide`, words ? { q: words } : undefined, o),
+  lineLog: (before?: number, o?: CallOptions) => get<T.LineLog>('line/log', before ? { before } : undefined, o),
+  history: (before?: number, o?: CallOptions, playable?: 0 | 1) => get<T.History>('history', { before, playable }, o),
+  // My list's programs, by channel@start, and a whole kind of the list at once.
+  saveProgram: (k: string) => put<void>(`watchlist/${key(k)}`),
+  removeProgram: (k: string) => del<void>(`watchlist/${key(k)}`),
+  emptyList: (kind: ListKind) => del<T.WatchlistEmptied>(`watchlist?kind=${kind}`),
+  restoreList: (kind: ListKind) => post<T.WatchlistEmptied>(`watchlist/restore?kind=${kind}`),
+  goAfter: (rid: number, days: number) => put<T.Recording>(`recordings/${rid}/goes`, { days }),
+  searchPage: (q: string, all: boolean, kind: string, offset: number) =>
+    get<T.Results>('search', { q, all: all || undefined, kind, offset }),
+  logs: (o?: CallOptions) => get<T.ScreenLog[]>('logs', undefined, o),
+  removeLog: (lid: number) => del<void>(`logs/${lid}`),
+  series: (o?: CallOptions) => get<T.Series[]>('series', undefined, o),
+  reminders: (o?: CallOptions) => get<T.Reminder[]>('reminders', undefined, o),
+  push: (o?: CallOptions) => get<T.PushState>('push', undefined, o),
+  savePush: (p: T.PushRequest, o?: CallOptions) => put<void>('push', p, o),
+  dropPush: (o?: CallOptions) => del<void>('push', o),
   prefs: (o?: CallOptions) => get<T.Prefs>('prefs', undefined, o),
   /** Which variant is tried first; without a source the picture decides again. */
   setFirst: (k: string, source: string | undefined, o?: CallOptions) =>
@@ -70,11 +95,107 @@ export const later = {
     c === undefined
       ? del<void>(`channels/${key(k)}/guide`, o)
       : put<void>(`channels/${key(k)}/guide`, c ?? { guide: '', id: '' }, o),
+
+  // What the house changes about its channels. The PIN that opens a lock is asked for by `call`.
+  unlock: (u: T.Unlock) => post<T.Locks>('unlock', u),
+  relock: () => del<T.Locks>('unlock'),
+  setLocks: (screen: string, l: Partial<T.LockRules>) => put<T.LockRules>(`screens/${id(screen)}/locks`, l),
+  changeChannel: (k: string, c: T.ChannelChange) =>
+    put<T.ChannelsChanged>(`channels/${key(k)}`, c, { deadline: 30_000 }),
+  restoreChannel: (k: string) => del<T.ChannelsChanged>(`channels/${key(k)}`),
+  changeChannels: (c: T.ChannelsChange) => post<T.ChannelsChanged>('channels/edit', c, { deadline: 60_000 }),
+  channelEdits: () => get<T.ChannelEdits>('channels/edits'),
+  groups: () => get<T.Groups>('groups'),
+  setGroupRules: (r: T.GroupRules) => put<T.Groups>('groups', r),
+  previewGroups: (r: T.GroupRules) => post<T.GroupName[]>('groups/preview', r),
+  addGroup: (g: T.GroupChange) => post<T.Group>('groups', g),
+  changeGroup: (g: string, c: T.GroupChange) => put<T.Group>(`groups/${key(g)}`, c),
+  dropGroup: (g: string) => del<void>(`groups/${key(g)}`),
+  chooseScope: (s: string, c: T.ScopeChoice) => put<void>(`scopes/${key(s)}`, c),
+  hideMany: (keys: string[], hidden: boolean) => put<void>('hidden', { keys, hidden }),
+  hidden: () => get<T.Hidden>('hidden'),
+  matchBrought: (text: string) => post<T.BringMatch>('bring/match', { text }, { deadline: 60_000 }),
+  bring: (b: T.Brought) => put<void>('bring', b),
+
+  // Subtitles the house keeps, and the two online services.
+  subtitles: (k: string, o?: CallOptions) => get<T.Subtitles>(`titles/${id(k)}/subtitles`, undefined, o),
+  addSubtitle: (k: string, s: T.SubtitleUpload) =>
+    post<T.Subtitle>(`titles/${id(k)}/subtitles`, s, { deadline: 40_000 }),
+  findSubtitles: (k: string, lang: string, source?: string) =>
+    get<T.SubtitleOffers>(`titles/${id(k)}/subtitles/find`, { lang, source }, { deadline: 30_000 }),
+  fetchSubtitle: (k: string, offer: string) =>
+    post<T.Subtitle>(`titles/${id(k)}/subtitles/find`, { id: offer }, { deadline: 30_000 }),
+  editSubtitle: (sid: number, e: T.SubtitleEdit) => put<T.Subtitle>(`subtitles/${sid}`, e),
+  removeSubtitle: (sid: number) => del<void>(`subtitles/${sid}`),
+  services: (o?: CallOptions) => get<T.Services>('services', undefined, o),
+  saveOpenSubtitles: (e: T.SubtitleServiceEdit) => put<T.Services>('services/opensubtitles', e, { deadline: 40_000 }),
+  dropOpenSubtitles: () => del<T.Services>('services/opensubtitles'),
+  saveTraktApp: (e: T.TraktHouseEdit) => put<T.Services>('services/trakt', e, { deadline: 40_000 }),
+  dropTraktApp: () => del<T.Services>('services/trakt', { deadline: 40_000 }),
+  trakt: (o?: CallOptions) => get<T.Trakt>('trakt', undefined, o),
+  saveTrakt: (e: T.TraktEdit) => put<T.Trakt>('trakt', e),
+  dropTrakt: () => del<T.TraktGone>('trakt', { deadline: 30_000 }),
+  connectTrakt: () => post<T.Trakt>('trakt/connect', undefined, { deadline: 30_000 }),
+  cancelTrakt: () => del<T.Trakt>('trakt/connect'),
+  syncTrakt: () => post<void>('trakt/sync'),
+
+  // What a person marks and changes, and who is here (acts.ts).
+  signOut: (o?: CallOptions) => post<void>('signout', undefined, o),
+  chooseProfile: (req: T.SelectProfile, o?: CallOptions) => post<T.Boot>('profile', req, o),
+  savePrefs: (p: T.Prefs, o?: CallOptions) => put<T.Prefs>('prefs', p, o),
+  setSeen: (k: string, on: boolean, o?: CallOptions) =>
+    on ? put<void>(`seen/${key(k)}`, undefined, o) : del<void>(`seen/${key(k)}`, o),
+  setSeenAll: (keys: string[], seen: boolean, o?: CallOptions) => put<void>('seen', { keys, seen }, o),
+  forgetProgress: (k: string, o?: CallOptions) => del<void>(`progress/${key(k)}`, o),
+  setFollow: (team: string, on: boolean, o?: CallOptions) =>
+    on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
+  setHidden: (k: string, on: boolean, o?: CallOptions) =>
+    on ? put<void>(`hidden/${key(k)}`, undefined, o) : del<void>(`hidden/${key(k)}`, o),
+  removeList: (list: string, o?: CallOptions) => del<void>(`lists/${id(list)}`, o),
+  addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
+  saveList: (list: string, name: string, keys: string[], o?: CallOptions) =>
+    put<T.Scope>(`lists/${id(list)}`, { name, keys }, o),
+  /** `holder` is who had it when the button was drawn: somebody else by now is not stopped. */
+  stopLine: (holder?: string, o?: CallOptions) => post<void>('line/stop', { holder }, o),
+  answer: (prompt: string, option: string, o?: CallOptions) => post<void>(`prompts/${id(prompt)}`, { option }, o),
+
   clearLog: (o?: CallOptions) => del<void>('line/log', o),
   health: (o?: CallOptions) => get<T.Health>('health', undefined, o),
   /** Replaces everybody and what they saved. `file` is what `exportUrl` gave. */
   importAll: (file: unknown, o?: CallOptions) => post<void>('import', file, { deadline: 120_000, ...o }),
 };
 
+export type ListKind = 'films' | 'shows' | 'programs' | 'all';
+/** A screen's log, as text to read or a file to keep. */
+export const logUrl = (lid: number) => `${BASE}api/logs/${lid}`;
+
 /** A link that downloads what the household saved. */
 export const exportUrl = () => `${BASE}api/export`;
+
+/** A route asks for a grown-up's PIN (`call`): whether somebody typed it, and it is worth asking the route again. */
+export const asked = async (err: T.ErrorBody, method: string, body: unknown): Promise<boolean> =>
+  (await import('../pin')).asked(err, method, body);
+
+const SECOND = 1000;
+/** Answers that only the settings and a channel's page ask for: like `data`, loaded with those. */
+export const laterData = {
+  reminders: () => resource('reminders', later.reminders, { keep: 'later', fresh: 60 * SECOND }),
+  series: () => resource('series', later.series, { keep: 'later', fresh: 60 * SECOND }),
+  /** With `playable` 1 what can't be played is left out. */
+  history: (playable: 0 | 1 = 0) =>
+    resource(`history/${playable}`, (o) => later.history(undefined, o, playable), {
+      keep: 'later',
+      fresh: 20 * SECOND,
+    }),
+  guides: () => resource('guides', later.guides, { keep: false, fresh: 5 * SECOND }),
+  guideOptions: (key: string, words: string) =>
+    resource(`guide-options/${key}/${words}`, (o) => later.guideOptions(key, words, o), {
+      keep: false,
+      fresh: 60 * SECOND,
+    }),
+  lineLog: () => resource('line/log', (o) => later.lineLog(undefined, o), { fresh: 20 * SECOND }),
+  groups: () => resource('scopes/groups', later.groups, { keep: false, fresh: 5 * SECOND }),
+  channelEdits: () => resource('scopes/edits', later.channelEdits, { keep: false, fresh: 5 * SECOND }),
+  logs: () => resource('logs', later.logs, { keep: false, fresh: 5 * SECOND }),
+  hidden: () => resource('scopes/hidden', later.hidden, { keep: false, fresh: 5 * SECOND }),
+};

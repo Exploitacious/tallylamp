@@ -954,11 +954,22 @@ func TestEviction(t *testing.T) {
 			defer rd.Close()
 			time.Sleep(10 * time.Minute)
 			synctest.Wait()
+			if r.Tight() || !slices.Equal(r.Channels(), []string{channel}) {
+				t.Errorf("tight %v with room enough, channels %v", r.Tight(), r.Channels())
+			}
 			free.Store(1 << 20)
 			time.Sleep(10 * time.Second)
 			start, edge := rd.Window()
 			if d := edge.Sub(start); d < 50*time.Second || d > 80*time.Second {
 				t.Errorf("the window is %v, want the last minute", d)
+			}
+			if !r.Tight() {
+				t.Error("the disk has made the reel shorter, and it does not say so")
+			}
+			free.Store(10 << 30)
+			time.Sleep(10 * time.Second)
+			if r.Tight() {
+				t.Error("there is room again")
 			}
 		})
 	})

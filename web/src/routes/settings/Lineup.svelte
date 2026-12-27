@@ -3,7 +3,7 @@
   import CatalogLine from '../../lib/house/CatalogLine.svelte';
   import CityPicker from '../../lib/house/CityPicker.svelte';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
-  import { Picks, Skeleton } from '../../lib/ui';
+  import { Picks, Select, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
 
   const h = $derived(house.now);
@@ -31,6 +31,17 @@
         least={1}
         few={12}
         onchange={(languages) => void house.set({ languages })}
+      />
+    </Item>
+    <Item id="numbers">
+      <Select
+        label="Channel numbers"
+        value={h.numbers || 'ours'}
+        options={[
+          { value: 'ours', label: "Tallylamp's own", note: 'They stay as they are' },
+          { value: 'provider', label: "The provider's", note: 'Two channels may have the same' },
+        ]}
+        onchange={(v) => void house.set({ numbers: v === 'ours' ? '' : v })}
       />
     </Item>
     <Item id="countries" title="Channels from">

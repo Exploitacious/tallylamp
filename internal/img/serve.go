@@ -96,7 +96,7 @@ func (s *Service) picture(ctx context.Context, id string, width int) (picture, e
 		return picture{data, ext}, nil
 	}
 	// The quick no: nothing to make it from, or it failed a moment ago.
-	if _, known := s.lookup(id); s.isMissing(id) || (!known && !s.cache.has(id)) {
+	if _, known := s.lookup(id); s.isMissing(id) || !known && !s.cache.has(id) && !s.owns(id) {
 		return picture{}, errUnknown
 	}
 	wanted := func() bool { return true } // this request is still open
@@ -169,6 +169,9 @@ func (s *Service) source(id string, waiting func() bool) (source, error) {
 	}
 	e, ok := s.lookup(id)
 	if !ok {
+		if body, own := s.own(id); own {
+			return source{body, Logo}, nil
+		}
 		return source{}, errUnknown // not registered: the catalog may still be loading
 	}
 	release, err := s.queue(s.fetches, waiting)
@@ -189,6 +192,15 @@ func (s *Service) source(id string, waiting func() bool) (source, error) {
 	}
 	return source{data, e.kind}, nil
 }
+
+func (s *Service) own(id string) ([]byte, bool) {
+	if s.cfg.Own == nil {
+		return nil, false
+	}
+	return s.cfg.Own(id)
+}
+
+func (s *Service) owns(id string) bool { _, ok := s.own(id); return ok }
 
 // fail remembers that a picture could not be made, for hours when the answer
 // will not change and for minutes when the trouble may pass.

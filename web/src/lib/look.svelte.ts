@@ -14,7 +14,7 @@ interface Look {
   /** Unset: decided by what the browser says it is. */
   tv?: boolean;
   lean?: boolean;
-  /** When "Still watching?" is asked on this screen, in hours, 0 never. Unset: as the person chose. */
+  /** When "Still watching?" is asked on this screen: hours, below zero minutes, 0 never. Unset: as the person chose. */
   still?: number;
 }
 

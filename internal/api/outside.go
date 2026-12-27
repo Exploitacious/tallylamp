@@ -214,6 +214,7 @@ func (s *Server) identifyProgram(r *http.Request, who Who) (Who, error) {
 		return who, err
 	}
 	who.Token, who.Profile = &t, &p
+	who.Shut = true // nobody knows who looks at what it shows
 	return who, nil
 }
 

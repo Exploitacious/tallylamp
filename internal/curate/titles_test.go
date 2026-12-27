@@ -222,3 +222,21 @@ func TestEnrichKeepsTheKey(t *testing.T) {
 		t.Errorf("nothing new must change nothing: %+v", got)
 	}
 }
+
+// A title is named elsewhere by its number only when the rows that carry one agree.
+func TestOneNumberOnlyWhenTheyAgree(t *testing.T) {
+	for _, c := range []struct {
+		rows []string
+		want string
+	}{
+		{[]string{"", "550", "550", ""}, "550"},
+		{[]string{"550", "551"}, ""},
+		{[]string{"0", "", "null", "tt0137523", "12x"}, ""},
+		{[]string{"00042", "42"}, "42"},
+		{[]string{"1234567890123"}, ""},
+	} {
+		if got := OneNumber(c.rows...); got != c.want {
+			t.Errorf("%q: %q, want %q", c.rows, got, c.want)
+		}
+	}
+}

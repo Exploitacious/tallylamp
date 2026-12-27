@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { SvelteSet } from 'svelte/reactivity';
-  import { cardMenu } from '../../lib/actions';
+  import { cardMenu } from '../../lib/menus';
   import { type Card } from '../../lib/api';
   import { focus, navHost, type Dir } from '../../lib/focus';
   import { look } from '../../lib/look.svelte';

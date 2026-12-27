@@ -34,7 +34,65 @@ var (
 	errNoFilm     = &Problem{http.StatusBadRequest, "not_a_film", "Only movies and episodes can be brought in for later."}
 	errChanged    = &Problem{http.StatusConflict, "changed", "Something else is on by now. Look again before stopping it."}
 	errNotYet     = &Problem{http.StatusUnprocessableEntity, "not_yet", "This recording hasn't started."}
+	errNotOn      = &Problem{http.StatusUnprocessableEntity, "not_yet", "That hasn't been on yet."}
 )
+
+// ErrShut: the house locked it, and nobody typed a PIN on this screen.
+var ErrShut = &Problem{http.StatusForbidden, "locked", "This is locked. A grown-up's PIN opens it."}
+
+// locked is ErrShut with the key a PIN is to be typed for.
+type locked struct{ key string }
+
+func (e *locked) Error() string { return ErrShut.Error() } // a game's key is its name, and no log has that
+func (e *locked) Unwrap() error { return ErrShut }
+
+// Locked refuses something the house locked. A screen that asks every time opens nothing but key with a PIN, so it
+// has to be one that lets the same request through.
+func Locked(key string) error { return &locked{key} }
+
+// shut reports whether something is locked and closed to a viewer. Whoever is watching it is in already.
+func (p *Player) shut(who model.Viewer, key string) bool {
+	w, ok := p.d.Catalog.(Warden)
+	return ok && who.Shut && key != "" && w.Shut(who, key)
+}
+
+// entitled needs Player.mu. It reports whether whoever began a session was let in to what it plays, by a PIN or because their screen
+// asks for none: then it goes on, also when the time of the PIN is over. What was locked since is not theirs.
+func (s *session) entitled() bool {
+	return !s.who.Shut || s.who.Opened == s.item.key || s.who.Opened == s.playing().channel
+}
+
+// goesOn gives a viewer who goes on with what their screen is playing, at another moment or after a reconnect, the right it was
+// begun with. It is for that one thing, and ends with the session: a screen that was away for longer asks again.
+func (p *Player) goesOn(who model.Viewer, session, key string) model.Viewer {
+	if !who.Shut || session == "" {
+		return who
+	}
+	if s := p.of(who, session); s != nil {
+		p.mu.Lock()
+		if s.item.key == key && s.entitled() {
+			who.Opened = key
+		}
+		p.mu.Unlock()
+	}
+	return who
+}
+
+// asNow is a viewer as their screen is at this moment. A session has them as they were when it began, and the time of a PIN
+// may be over since: that is no matter for what they play, and one for what they read about others.
+func (p *Player) asNow(v model.Viewer) model.Viewer {
+	online := p.d.Hub.Online()
+	if i := slices.IndexFunc(online, func(o model.Viewer) bool { return o.Screen == v.Screen && o.Profile == v.Profile }); i >= 0 {
+		v.Shut, v.Opened = online[i].Shut, online[i].Opened
+	}
+	return v
+}
+
+// may reports whether a viewer may hear of something, and play it: a child what is for them, and
+// everybody what is not locked on their screen. What has no key is for grown-ups.
+func (p *Player) may(who model.Viewer, key string) bool {
+	return (who.Adult || key != "" && p.d.Catalog.Allowed(who.Profile, key)) && !p.shut(who, key)
+}
 
 // way is how an item reaches the screen.
 type way int
@@ -55,6 +113,7 @@ type item struct {
 	title    string // for sentences
 	noun     string // movie, show, game, channel
 	tries    []try  // best first
+	feeds    []try  // of a channel or a game whose feed somebody picked by hand: all of them, in the order they would have been tried
 	others   []try  // copies nobody plays without asking: in a language this person may not understand, or not the one they picked
 	odd      int    // so many of them, the first, were tried and turned out to be in such a language
 	sound    string // films: the language they chose to hear it in, "" when they never did
@@ -140,6 +199,9 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		if !allowed(ch.Key) {
 			return nil, errNotAllowed
 		}
+		if p.shut(who, ch.Key) {
+			return nil, Locked(ch.Key)
+		}
 		if err := p.guard(who, ch.Key, ch.Name, time.Unix(t.Start, 0)); err != nil {
 			return nil, err
 		}
@@ -147,7 +209,7 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		for _, x := range rankVariants(ch.Variants, p.factsFor(ch.Key), v) {
 			it.tries = append(it.tries, try{src: x.Source, channel: ch.Key, label: x.Label, rawName: x.RawName, days: x.Catchup})
 		}
-		return p.liveItem(it, t)
+		return p.pastItem(who, it, t)
 	case kind == "e":
 		ev, ok := p.d.Catalog.Event(t.Key)
 		if !ok || len(ev.Feeds) == 0 {
@@ -156,12 +218,18 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		if !allowed(ev.Key) {
 			return nil, errNotAllowed
 		}
+		if p.shut(who, ev.Key) {
+			return nil, Locked(ev.Key)
+		}
 		it := &item{key: ev.Key, kind: "event", title: ev.Title, noun: "game", wish: v.Wish, caps: v.Caps}
 		for _, f := range ev.Feeds {
+			if who.Opened != ev.Key && p.shut(who, f.Channel) {
+				continue // it is on another one that is not locked
+			}
 			it.tries = append(it.tries, try{src: f.Source, channel: f.Channel, label: f.Label, rawName: f.Label})
 		}
 		slices.SortStableFunc(it.tries, func(a, b try) int { return flag(p.failed(a.src)) - flag(p.failed(b.src)) })
-		return p.liveItem(it, t)
+		return p.pastItem(who, it, t)
 	case kind == "m":
 		film, ok := p.d.Catalog.Title(t.Key)
 		if !ok || len(film.Copies) == 0 {
@@ -198,11 +266,12 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		if err != nil {
 			return nil, fmt.Errorf("play: reading recording %d: %w", id, err)
 		}
-		if !allowed(t.Key) || !allowed(rec.Channel) {
+		// Its number is no secret: what the recorder hides from somebody is not played to them either.
+		if !allowed(t.Key) || !allowed(rec.Channel) || !p.d.Recordings.May(who, id) {
 			return nil, errNotAllowed
 		}
-		if g, ok := p.d.Catalog.(Guardian); ok && !g.Suits(who.Profile, model.Program{Title: rec.Card.Title, Sub: rec.Card.Sub}) {
-			return nil, errNotAllowed
+		if who.Opened != t.Key && p.shut(who, rec.Channel) {
+			return nil, Locked(t.Key)
 		}
 		if rec.State == "scheduled" || rec.State == "missed" {
 			return nil, errNotYet
@@ -215,6 +284,19 @@ func (p *Player) resolve(ctx context.Context, who model.Viewer, t api.Target, v 
 		return it, p.whereFrom(ctx, who.Profile, it, t.At)
 	}
 	return nil, errGone
+}
+
+// pastItem is liveItem for a viewer: a replay that has to begin later than was asked for, because the disk
+// does, must still begin with something they may watch.
+func (p *Player) pastItem(who model.Viewer, it *item, t api.Target) (*item, error) {
+	it, err := p.liveItem(it, t)
+	if err == nil && it.from.After(time.Unix(t.Start, 0)) {
+		err = p.guard(who, it.channel(), it.title, it.from)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return it, nil
 }
 
 // guard refuses what a channel shows at a moment to somebody who is too young for it. The
@@ -282,7 +364,8 @@ func (it *item) choose(src model.SourceID) error {
 	if i < 0 {
 		return errSource
 	}
-	it.tries, it.explicit = it.tries[i:i+1:i+1], true
+	it.feeds = it.tries
+	it.tries, it.explicit = []try{it.tries[i]}, true // a list of its own: what is taken out of it stays in feeds
 	return nil
 }
 
@@ -290,7 +373,8 @@ func (it *item) choose(src model.SourceID) error {
 
 const (
 	nearEdge   = 30 * time.Second // a moment this close to now is now
-	spanSlack  = 10 * time.Second // a stretch that begins this much later still covers it
+	spanSlack  = 10 * time.Second // this little may be missing from a stretch without the archive being asked for it
+	clockSlack = time.Minute      // a screen's clock may be this far ahead of ours when it asks for now
 	catchupMax = 6 * time.Hour
 )
 
@@ -300,6 +384,9 @@ func (p *Player) liveItem(it *item, t api.Target) (*item, error) {
 	}
 	p.preferOnAir(it)
 	now := time.Now()
+	if t.Start != 0 && time.Unix(t.Start, 0).After(now.Add(clockSlack)) {
+		return nil, errNotOn // else the channel as it is now would play under that program's name
+	}
 	if t.Start == 0 || time.Unix(t.Start, 0).After(now.Add(-nearEdge)) {
 		return it, nil
 	}
@@ -307,36 +394,20 @@ func (p *Player) liveItem(it *item, t api.Target) (*item, error) {
 	if t.Stop > t.Start {
 		it.to = time.Unix(t.Stop, 0)
 	}
-	src, onChannel, on := p.d.Live.OnAir()
-	var here *item
-	for i := 0; i < len(it.tries) && here == nil; i++ {
-		x := it.tries[i]
-		for _, s := range p.d.Live.Span(x.channel) {
-			if it.from.Before(s.From.Add(-spanSlack)) || !it.from.Before(s.To) {
-				continue
-			}
-			part := *it
-			part.tries = []try{x}
-			if on && onChannel == x.channel && now.Sub(s.To) < nearEdge {
-				part.tries[0].src = src
-				return &part, nil // on the reel that is still running: one player, from there to live
-			}
-			part.way = wayReel
-			if part.to.IsZero() || part.to.After(s.To) {
-				part.to = s.To
-			}
-			part.dur = part.to.Sub(part.from).Seconds()
-			here = &part
-			break
-		}
+	// What the disk has as good as from the beginning, else what it has from a little later (model.LateStart).
+	here, running := p.onDisk(it, spanSlack)
+	short := here == nil
+	if short {
+		here, running = p.onDisk(it, model.LateStart)
 	}
 	it.tries = slices.DeleteFunc(it.tries, func(x try) bool {
 		return x.days == 0 || now.Sub(it.from) > time.Duration(x.days)*24*time.Hour
 	})
+	// The archive has the beginning that the disk is short of: it is asked, and what is here stands in.
+	if here != nil && (len(it.tries) == 0 || running && !short) {
+		return here, nil
+	}
 	if len(it.tries) == 0 {
-		if here != nil {
-			return here, nil
-		}
 		return nil, errNotHere
 	}
 	it.way, it.kind = wayCatchup, "catchup"
@@ -349,11 +420,44 @@ func (p *Player) liveItem(it *item, t api.Target) (*item, error) {
 	if last := it.from.Add(catchupMax); it.to.After(last) {
 		it.to = last
 	}
-	if here != nil && !here.to.Before(it.to.Add(-spanSlack)) {
+	if here != nil && !short && !here.to.Before(it.to.Add(-spanSlack)) {
 		return here, nil // all of it is here
 	}
 	it.dur, it.here = it.to.Sub(it.from).Seconds(), here
 	return it, nil
+}
+
+// onDisk is what the disk has of a moment that has passed, from a stretch that begins at most late after it:
+// the item then begins where the stretch does. running: it is on the reel that is still being written.
+func (p *Player) onDisk(it *item, late time.Duration) (here *item, running bool) {
+	now := time.Now()
+	src, onChannel, on := p.d.Live.OnAir()
+	for _, x := range it.tries {
+		for _, s := range p.d.Live.Span(x.channel) {
+			if it.from.Before(s.From.Add(-late)) || !it.from.Before(s.To) {
+				continue
+			}
+			part := *it
+			if s.From.After(part.from) { // on a whole second, so that it is inside what is there
+				part.from = s.From.Add(time.Second - 1).Truncate(time.Second)
+			}
+			if !part.from.Before(s.To) || !part.to.IsZero() && !part.from.Before(part.to) {
+				continue // nothing of what was asked for
+			}
+			part.tries = []try{x}
+			if on && onChannel == x.channel && now.Sub(s.To) < nearEdge {
+				part.tries[0].src = src
+				return &part, true // on the reel that is still running: one player, from there to live
+			}
+			part.way = wayReel
+			if part.to.IsZero() || part.to.After(s.To) {
+				part.to = s.To
+			}
+			part.dur = part.to.Sub(part.from).Seconds()
+			return &part, false
+		}
+	}
+	return nil, false
 }
 
 // preferOnAir moves the variant that is already coming in to the front: ours, or

@@ -34,6 +34,7 @@ now, a household with history, and video that really plays. The names and pictur
 - `?room=name` gives the browser a house of its own, so tests running side by side do not share favorites.
 - Some titles are from elsewhere (subtitled, dubbed or neither), and a few channels speak French or Spanish; `mock/languages.ts` says what a
   person can follow, `mock/taste.ts` what they like.
+- Channels can be renamed, grouped, locked and unlocked (`mock/edits.ts`); a grown-up's PIN is 1234 there.
 - `/__mock` is the same as buttons, plus every question of docs/LINE.md, a notice, another screen or the TV taking over, a press from another
   screen, and a dropped connection.
 - Channels that keep the past have `catchup`; one of the three pictures (Terra, for one) carries real captions (`mock/media/captions.mjs`).
@@ -48,14 +49,18 @@ now, a household with history, and video that really plays. The names and pictur
 | `src/lib/ui/`                               | the kit; import from `lib/ui`                                                                  |
 | `src/lib/api/`                              | `api` (routes), `data` (cached answers), `session`, `house`, `notices`, `marks`, `events`      |
 | `src/lib/api/later.ts`                      | the routes nothing on the first screen asks (settings, setup, one title), loaded with those    |
+| `src/lib/api/acts.ts`                       | what a page, sheet or menu does to marks, lists, preferences, who is here: loaded with those   |
 | `src/lib/player/`                           | `player`, the one controller, its engines, and the arithmetic of bars, subtitles and timers    |
 | `src/watch/`                                | what lies over the picture, or under it on an upright phone; `stage` says what is shown        |
 | `src/lib/focus/`                            | arrows, the key map, remotes and gamepads                                                      |
 | `src/lib/guide/`                            | the guide's data, painter and time math; what can be done with a program or a game             |
 | `src/guide/`, `src/channel/`, `src/events/` | the parts of those pages                                                                       |
-| `src/lib/actions.ts`                        | what pressing a card does, and its menu                                                        |
+| `src/lib/actions.ts`                        | what pressing a card does                                                                      |
+| `src/lib/menus.ts`                          | what its menu offers, loaded with the first menu (`laterMenu` in actions.ts)                   |
 | `src/lib/does.ts`                           | the first and second button of something prominent                                             |
 | `src/lib/search/`                           | `finder` (what is looked for), recent searches, commands                                       |
+| `src/lib/channels/`                         | what a house changes about its channels: choosing many, the menu of a list, bringing favorites |
+| `src/lib/pin/`                              | the pad for a grown-up's PIN; `call` loads it when a route wants one, and asks the route again |
 | `src/lib/taste/`                            | "More like this" and "Not for me", their routes, and the sheet of "What do you like?"          |
 | `src/routes/*/`                             | the parts of a page, and its logic with tests beside it                                        |
 | `src/lib/house/`                            | the household's settings (`houseSettings`), how the lists are doing, the city picker           |
@@ -131,7 +136,7 @@ go where the picture goes. `routes/Watch.svelte` is everything around it. `npm r
 | `Field`                                                          | `bind:value`, `label`, `quiet`, `icon`, `hint`, `error`, `clear`, `bind:el`, and any input attribute                                                                                                                             |
 | `Select`                                                         | `bind:value`, `label`, `options` {value, label, note}, `inline`, `onchange`                                                                                                                                                      |
 | `Switch`                                                         | `bind:checked`, `label`, `note`, `onchange`                                                                                                                                                                                      |
-| `menu.open(items, { at, title, match })`                         | items {label, icon, note, checked, hint, disabled, run} or `null` for a line                                                                                                                                                     |
+| `menu.open(items, { at, title, match })`                         | items {label, icon, note, checked, hint, disabled, run} or `null` for a line, or a promise of them                                                                                                                               |
 | `{@attach contextMenu(() => items, () => title)}`                | right click, long press, Menu key, held OK                                                                                                                                                                                       |
 | `Sheet`                                                          | `bind:open`, `title`, `size` s, m, l; `plain`, `over` (a picture goes on under it), `onclose`; children, `actions` snippet                                                                                                       |
 | `notices.say(text, { kind, action, stay })`, `notices.fail(err)` | one sentence, with an optional button                                                                                                                                                                                            |

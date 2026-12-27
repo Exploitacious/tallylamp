@@ -1,0 +1,243 @@
+import { expect, test } from '../lib/test.ts';
+import { beacon, waitForPicture } from '../lib/picture.ts';
+import { film, literal, nightly } from '../lib/catalog.ts';
+import type { App } from '../lib/app.ts';
+
+interface Window {
+  channels: { key: string; name: string; catchup?: number }[];
+  rows: { t: string; s: number; e: number }[][];
+}
+
+/** A channel that keeps the past, with something it showed earlier today and something that is still to come. */
+async function aChannel(app: App) {
+  const now = Math.floor(Date.now() / 1000);
+  const from = Math.floor((now - 4 * 3600) / 1800) * 1800;
+  const w = await app.api<Window>('GET', `guide?scope=mine&limit=100&hours=8&from=${from}`);
+  for (const [n, c] of w.channels.entries()) {
+    const past = w.rows[n]!.find((p) => p.e < now - 3600 && p.s >= from);
+    const ahead = w.rows[n]!.find((p) => p.s > now + 900);
+    if ((c.catchup ?? 0) > 0 && past && ahead && past.t !== ahead.t) return { key: c.key, name: c.name, past, ahead };
+  }
+  throw new Error('no channel with catch-up, a past program and one to come');
+}
+
+const tab = (app: App, name: RegExp) =>
+  app.page.getByRole('navigation', { name: 'Library' }).getByRole('link', { name }).first();
+
+test('a program is saved for later, played from the list, taken off and brought back', async ({ app, panel }) => {
+  const { page } = app;
+  const c = await aChannel(app);
+
+  // One that is to come, from its sheet on the channel's page.
+  await page.goto(`${app.url}/channel/${encodeURIComponent(c.key)}?at=${c.ahead.s}`);
+  await page
+    .getByRole('region', { name: 'Schedule' })
+    .locator(`[data-s="${c.ahead.s}"]`)
+    .getByRole('button')
+    .first()
+    .click();
+  await app.sheet.getByRole('button', { name: 'Save for later' }).click();
+  await expect(app.sheet.getByRole('button', { name: 'Saved for later' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // One that has been on, found by the search in its own group.
+  await page.goto(`${app.url}/search?q=${encodeURIComponent(c.past.t)}`);
+  const already = page.getByRole('region', { name: /^Earlier/ });
+  await expect(already).toBeVisible({ timeout: 30_000 });
+  const found = already.locator('.row').first();
+  await found.hover();
+  await found.getByRole('button', { name: 'Save for later' }).click();
+  await expect(found.getByRole('button', { name: 'Take off the watchlist' })).toBeVisible();
+
+  await app.nav('Library').click();
+  await tab(app, /^Watchlist/).click();
+  const programs = page.getByRole('region', { name: 'Programs' });
+  await expect(programs).toContainText(c.ahead.t);
+  await expect(programs).toContainText(/\. On (at )?/);
+  await expect(programs).toContainText(/There until /);
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/watchlist.png', fullPage: true });
+
+  // What has been on plays from the archive.
+  await programs
+    .getByRole('link')
+    .filter({ hasText: /There until/ })
+    .first()
+    .click();
+  await waitForPicture(page, 30_000);
+  expect((await beacon(page)).kind).toBe('archive');
+  expect(await panel.ours()).toHaveLength(1);
+  await page.goBack();
+
+  // Emptying the programs, and having them back.
+  await page.getByRole('button', { name: 'Empty', exact: true }).click();
+  await page.getByRole('menuitem', { name: '2 programs' }).click();
+  await expect(programs).toBeHidden();
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(programs).toContainText(c.ahead.t);
+});
+
+test('the history leaves out what can no longer be played', async ({ app, panel }) => {
+  test.setTimeout(300_000);
+  const { page } = app;
+  // A movie, which stays in the lists, and a recording that is deleted after it was watched.
+  const title = await film(panel);
+  await app.watch(title);
+  await page.waitForTimeout(33_000); // shorter visits are not history
+  await app.close();
+  const news = await app.api<{ top: { key: string } }>('GET', `search?q=${encodeURIComponent(nightly.name)}`);
+  const rec = await app.api<{ id: number }>('POST', 'recordings', {
+    channel: news.top.key,
+    start: 0,
+    stop: 0,
+    title: 'Porch Hour',
+  });
+  const state = async () =>
+    (await app.api<{ id: number; since?: number }[]>('GET', 'recordings')).find((r) => r.id === rec.id);
+  await expect.poll(async () => (await state())?.since ?? 0, { timeout: 60_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(40_000);
+  await app.api('POST', `recordings/${rec.id}/stop`);
+  await page.goto(`${app.url}/library/recordings`);
+  await page
+    .getByRole('link', { name: /Porch Hour/ })
+    .first()
+    .click();
+  await waitForPicture(page);
+  await page.waitForTimeout(34_000);
+  await app.close();
+
+  await page.goto(app.url);
+  await app.nav('Library').click();
+  await tab(app, /^History/).click();
+  const days = page.locator('.days');
+  await expect(days).toContainText('Porch Hour');
+  await expect(days).toContainText(literal(title));
+  await app.api('DELETE', `recordings/${rec.id}`);
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/prefs') && r.request().method() === 'PUT');
+  await page.getByRole('switch', { name: /Only what can still be played/ }).click();
+  await expect(days).not.toContainText('Porch Hour');
+  await saved;
+  await expect(days).toContainText(literal(title));
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/history.png', fullPage: true });
+  // The person's choice: it holds after a reload.
+  await page.reload();
+  await expect(page.getByRole('switch', { name: /Only what can still be played/ })).toBeChecked();
+  await expect(days).not.toContainText('Porch Hour');
+});
+
+test('on a phone the history still offers to watch a program again', async ({ app }) => {
+  test.setTimeout(300_000);
+  const { page } = app;
+  const c = await aChannel(app);
+  await page.goto(`${app.url}/watch/${encodeURIComponent(c.key)}`);
+  await waitForPicture(page, 30_000);
+  await page.waitForTimeout(125_000); // a channel is history after two minutes: less is surfing
+  await app.close();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await page.goto(`${app.url}/library/history`);
+  expect(await page.evaluate(() => matchMedia('(hover: none)').matches), 'a screen that nothing hovers over').toBe(
+    true,
+  );
+  const days = page.locator('.days');
+  await expect(days.getByRole('button', { name: 'Watch it again' }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(days.locator('.tools').first()).toHaveCSS('opacity', '1'); // a transparent button counts as visible
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/history-phone.png', fullPage: true });
+});
+
+test('a time is recorded every day, and a single recording is given days', async ({ app }) => {
+  const { page } = app;
+  await app.nav('Library').click();
+  await tab(app, /^Recordings/).click();
+  await page.getByRole('button', { name: 'Record a time' }).first().click();
+  await app.sheet.getByPlaceholder('Search channels').fill(nightly.name);
+  await app.sheet.getByRole('button', { name: nightly.name, exact: true }).click();
+  const soon = new Date(Date.now() + 2 * 3600_000).toTimeString().slice(0, 5);
+  await app.sheet.getByLabel('From', { exact: true }).fill(soon);
+  await expect(app.sheet.getByText(/every day from .* to .* on Marigold/)).toBeVisible();
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/by-the-clock-form.png' });
+  await app.choose('Record it');
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${nightly.name} at`) })).toBeVisible();
+  await expect(page.getByText(/from .* to .* on Marigold/).first()).toBeVisible();
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/by-the-clock.png', fullPage: true });
+
+  // A recording of its own: given some days, the list says when it goes.
+  const news = await app.api<{ top: { key: string } }>('GET', `search?q=${encodeURIComponent(nightly.name)}`);
+  const rec = await app.api<{ id: number; channel: string }>('POST', 'recordings', {
+    channel: news.top.key,
+    start: 0,
+    stop: 0,
+    title: 'Porch Hour',
+  });
+  await expect
+    .poll(
+      async () =>
+        (await app.api<{ id: number; since?: number }[]>('GET', 'recordings')).find((r) => r.id === rec.id)?.since ?? 0,
+      {
+        timeout: 60_000,
+      },
+    )
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(6_000);
+  await app.api('POST', `recordings/${rec.id}/stop`);
+  await page.goto(`${app.url}/library/recordings`);
+  await page
+    .getByRole('button', { name: /^More for / })
+    .last()
+    .click();
+  await page.getByRole('menuitem', { name: /Delete by itself/ }).click();
+  await page
+    .getByRole('menuitemcheckbox', { name: 'After 7 days' })
+    .or(page.getByRole('menuitem', { name: 'After 7 days' }))
+    .or(page.getByRole('menuitemradio', { name: 'After 7 days' }))
+    .first()
+    .click();
+  await expect(page.getByText(/Deleted on /).first()).toBeVisible();
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/recordings.png', fullPage: true });
+});
+
+test('a screen leaves its log, the connections are said, and the search lists all of a kind', async ({ app }) => {
+  const { page } = app;
+  const boot = await app.api<{ screen: { id: string } }>('GET', 'boot');
+  await app.api('POST', `screens/${boot.screen.id}/logs`, {
+    about: 'The picture stopped',
+    text: '12:00:01 player: GET http://provider.example:8080/live/someone/secret/1.ts\n12:00:02 player: stopped',
+  });
+  await page.goto(`${app.url}/settings/screens`);
+  await expect(page.getByText('Desk: The picture stopped')).toBeVisible();
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/logs.png', fullPage: true });
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await expect(app.sheet).toContainText('player: stopped');
+  await expect(app.sheet).not.toContainText('provider.example');
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/log-read.png' });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Delete the log from Desk' }).click();
+  await expect(page.getByText('Desk: The picture stopped')).toBeHidden();
+
+  await page.goto(`${app.url}/settings/connection`);
+  await expect(page.getByText('The provider allows 1 connection on it at once.')).toBeVisible({ timeout: 30_000 });
+
+  // A word that more answer than a shelf holds.
+  let found: { q: string; id: string; total: number } | undefined;
+  for (const q of 'abcdefghijklmnopqrstuvwxyz') {
+    const r = await app.api<{ groups: { id: string; total: number }[] }>('GET', `search?q=${q}`);
+    const g = r.groups.find((g) => (g.id === 'channels' || g.id === 'films') && g.total > 13);
+    if (g) {
+      found = { q, id: g.id, total: g.total };
+      break;
+    }
+  }
+  expect(found, 'a word with more answers than a shelf holds').toBeDefined();
+  await page.goto(`${app.url}/search?q=${found!.q}`);
+  const what = found!.id === 'films' ? 'movies' : 'channels';
+  const shelf = page.getByRole('region', { name: found!.id === 'films' ? /^Movies/ : /^Channels/ }).first();
+  await shelf.getByRole('button', { name: new RegExp(`^All [\\d,]+ ${what}$`) }).click();
+  await expect.poll(async () => shelf.locator('.row').count()).toBeGreaterThan(13);
+  await page.screenshot({ path: '/tmp/claude-lists-e2e/search-all.png' });
+});

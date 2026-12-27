@@ -18,7 +18,7 @@
   const now = $derived(clock.minute);
   const answer = $derived(of && open ? data.program(of.on.key, of.p.s) : undefined);
   const about = $derived(answer?.data);
-  const acts = $derived(of ? actsOf(of.on, of.p, now, about?.actions) : []);
+  const acts = $derived(of ? actsOf(of.on, of.p, now, about?.actions, about) : []);
   /** "Rated TV-14, first shown Dec 4, 2019". */
   const facts = $derived(
     about
@@ -33,7 +33,7 @@
   );
   const phase = $derived(of ? phaseOf(of.p, now) : 'on');
   /** These answer on the button itself; the others lead away. */
-  const stays = (id: string) => /^(?:record|remind)/.test(id);
+  const stays = (id: string) => /^(?:record|remind|save)/.test(id);
   const channelCard = $derived<Card | undefined>(
     of && about ? { ...about.channel, on: undefined, sub: undefined } : undefined,
   );

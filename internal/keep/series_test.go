@@ -111,8 +111,8 @@ func TestAShowOnABreak(t *testing.T) {
 	})
 }
 
-// TestByTheClock: an hour of the chosen nights is recorded whatever the guide has there. What somebody took off stays off, and a new hour moves what is on the schedule.
-func TestByTheClock(t *testing.T) {
+// TestAnHourOfTheChosenNights: an hour of the chosen nights is recorded whatever the guide has there. What somebody took off stays off, and a new hour moves what is on the schedule.
+func TestAnHourOfTheChosenNights(t *testing.T) {
 	inDen(t, func(d *den) {
 		d.guide.set(plain, other(1, 0, 24*12))
 		wish := api.SeriesRule{Channel: plain, Title: "Early hour", At: "18:00", Minutes: 45, Nights: []int{1, 3}, Keep: "last", KeepN: 3, Names: []string{"Ada Park"}}
@@ -123,7 +123,7 @@ func TestByTheClock(t *testing.T) {
 		if got := d.story(); !slices.Equal(got, []string{"3 18:00 scheduled", "5 18:00 scheduled"}) {
 			t.Fatalf("%v", got)
 		}
-		if err := d.k.Remove(t.Context(), s.Coming[0].ID); err != nil {
+		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID); err != nil {
 			t.Fatal(err)
 		}
 		wish.At = "19:30"
@@ -147,8 +147,8 @@ func TestByTheClock(t *testing.T) {
 	})
 }
 
-// TestByTheClockWhileItIsOn: made in the middle of its hour it begins at once.
-func TestByTheClockWhileItIsOn(t *testing.T) {
+// TestAnHourThatHasBegun: made in the middle of its hour it begins at once.
+func TestAnHourThatHasBegun(t *testing.T) {
 	inDen(t, func(d *den) {
 		d.guide.set(plain, other(1, 0, 48))
 		d.until(1, 18, 10)
@@ -373,7 +373,7 @@ func TestPeopleOverruleASeries(t *testing.T) {
 		if err != nil || r.Series != s.ID {
 			t.Fatalf("%+v, %v", r, err)
 		}
-		if err := d.k.Remove(t.Context(), s.Coming[0].ID); err != nil {
+		if err := d.k.Remove(t.Context(), sam, s.Coming[0].ID); err != nil {
 			t.Fatal(err)
 		}
 		d.guided(plain, late23(1, 0, again), late23(2, 10), late23(3, 0))
@@ -398,7 +398,7 @@ func TestPeopleOverruleASeries(t *testing.T) {
 		if _, err := d.k.AddSeries(t.Context(), sam, api.SeriesRule{Channel: plain, Title: "Late Lamp"}, false); err == nil {
 			t.Error("the same show twice")
 		}
-		if err := d.k.RemoveRule(t.Context(), s.ID); err != nil || len(d.story()) != 0 {
+		if err := d.k.RemoveRule(t.Context(), sam, s.ID); err != nil || len(d.story()) != 0 {
 			t.Errorf("after ending it %v %v", d.story(), err)
 		}
 	})
@@ -464,14 +464,14 @@ func TestHowLongEpisodesStay(t *testing.T) {
 		say  map[int64]string
 	}{
 		{"all", Rule{ID: 1}, all, []Viewing{saw("sam", 1, 9)}, 0, nil, nil},
-		{"the last two", last2, all, nil, 0, []int64{2, 1}, map[int64]string{3: "Goes when the next one is here"}},
-		{"one of them is on", last2, all, nil, 1, []int64{2}, map[int64]string{1: "Goes when it has been watched", 3: "Goes when the next one is here"}},
-		{"somebody is in the middle of one", last2, all, []Viewing{began("ada", 2, 3)}, 0, []int64{1}, map[int64]string{2: "Goes when it has been watched", 3: "Goes when the next one is here"}},
-		{"and has been for weeks", last2, all, []Viewing{began("ada", 2, 20)}, 0, []int64{2, 1}, map[int64]string{3: "Goes when the next one is here"}},
-		{"one is marked to stay", last2, []Rec{rec(1, 4, held), rec(2, 3), rec(3, 2), rec(4, 1)}, nil, 0, []int64{2}, map[int64]string{3: "Goes when the next one is here"}},
+		{"the last two", last2, all, nil, 0, []int64{2, 1}, map[int64]string{3: "Deleted when the next one is here"}},
+		{"one of them is on", last2, all, nil, 1, []int64{2}, map[int64]string{1: "Deleted once it has been watched", 3: "Deleted when the next one is here"}},
+		{"somebody is in the middle of one", last2, all, []Viewing{began("ada", 2, 3)}, 0, []int64{1}, map[int64]string{2: "Deleted once it has been watched", 3: "Deleted when the next one is here"}},
+		{"and has been for weeks", last2, all, []Viewing{began("ada", 2, 20)}, 0, []int64{2, 1}, map[int64]string{3: "Deleted when the next one is here"}},
+		{"one is marked to stay", last2, []Rec{rec(1, 4, held), rec(2, 3), rec(3, 2), rec(4, 1)}, nil, 0, []int64{2}, map[int64]string{3: "Deleted when the next one is here"}},
 		{"fewer than that", last2, all[3:4], nil, 0, nil, nil},
-		{"three days after it was watched", after3, all, []Viewing{saw("sam", 1, 4), saw("sam", 2, 3), saw("sam", 3, 2)}, 0, []int64{2, 1}, map[int64]string{3: "Goes tomorrow"}},
-		{"which is by everybody who follows it", after3, all, []Viewing{saw("sam", 1, 9), saw("sam", 2, 9), saw("ada", 2, 1), began("ada", 3, 1)}, 0, nil, map[int64]string{2: "Goes on January 22"}},
+		{"three days after it was watched", after3, all, []Viewing{saw("sam", 1, 4), saw("sam", 2, 3), saw("sam", 3, 2)}, 0, []int64{2, 1}, map[int64]string{3: "Deleted tomorrow"}},
+		{"which is by everybody who follows it", after3, all, []Viewing{saw("sam", 1, 9), saw("sam", 2, 9), saw("ada", 2, 1), began("ada", 3, 1)}, 0, nil, map[int64]string{2: "Deleted on January 22"}},
 		{"nobody has seen anything", after3, all, nil, 0, nil, nil},
 		{"at once", Rule{ID: 1, Keep: KeepWatched}, all, []Viewing{saw("sam", 4, 0)}, 0, []int64{4}, nil},
 	} {
@@ -499,7 +499,7 @@ func TestOldEpisodesGo(t *testing.T) {
 		d.until(2, 0, 0)
 		d.until(3, 0, 0)
 		d.until(3, 12, 0)
-		if got := d.k.List(sam); len(got) != 4 || got[2].Goes != "" || got[3].Goes != "Goes when the next one is here" {
+		if got := d.k.List(sam); len(got) != 4 || got[2].Goes != "" || got[3].Goes != "Deleted when the next one is here" {
 			t.Errorf("%+v", got)
 		}
 		// When it cannot be told who has seen what, nothing goes.

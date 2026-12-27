@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { ApiError, house, notices, session, type DeviceName, type Screen } from '../../lib/api';
+  import { ApiError, house, notices, type DeviceName, type Screen } from '../../lib/api';
+  import { signOut } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
   import { houseSettings } from '../../lib/house/settings.svelte';
   import { Button, EmptyState, Field, Icon, IconButton, menu, type IconName } from '../../lib/ui';
   import { router } from '../../router';
   import Item from './Item.svelte';
+  import Logs from './Logs.svelte';
   import Password from './Password.svelte';
   import { first, trustName, trustOptions } from './trust';
   import { later } from '../../lib/api/later';
@@ -64,7 +66,7 @@
   }
   async function remove(s: Screen) {
     out = undefined;
-    if (s.this) return void session.signOut();
+    if (s.this) return void signOut();
     await run(() => later.removeScreen(s.id));
     notices.say(`${s.name} is signed out.`);
   }
@@ -133,6 +135,17 @@
     note="Open Tallylamp on it. It shows a code, or asks for the house password."
   >
     <div><Button icon="plus" href={router.href('pair')}>Type its code</Button></div>
+  </Item>
+</section>
+
+<section>
+  <h2 class="t-head">For trouble</h2>
+  <Item
+    id="logs"
+    title="Logs from screens"
+    note="Addresses and passwords are taken out as they arrive. They stay here for a month and are sent nowhere."
+  >
+    <Logs />
   </Item>
 </section>
 

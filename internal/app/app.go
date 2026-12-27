@@ -52,6 +52,7 @@ type Config struct {
 	PasswordSet bool
 	Engine      config.Engine   // what the environment says about the engine; it wins over what is saved
 	Provider    config.Provider // for questions about files only
+	Services    config.Services // stand-ins for the online services, for tests
 
 	FFmpeg     string           // "ffmpeg" when empty
 	Ear        recognize.Tools  // what films are listened to with; without them they are not
@@ -75,6 +76,7 @@ type App struct {
 	homes  *typed            // the addresses adults typed
 	saving sync.Mutex        // the household's settings
 	ear    atomic.Pointer[string]
+	online *services // subtitles and Trakt
 }
 
 // New opens everything that is on the disk. When it returns, the server answers from
@@ -115,7 +117,11 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	if a.push, err = push.New(ctx, cfg.Store, push.Options{Online: a.hub.Online, Log: cfg.Log}); err != nil {
 		return a, err
 	}
+	if a.online, err = newServices(a); err != nil {
+		return a, err
+	}
 	a.Playback, err = NewPlayback(ctx, PlaybackConfig{
+		Subtitles: a.online, Watcher: a.online,
 		Store: cfg.Store, Hub: a.hub, Catalog: a.Catalog.Playable(), Media: cfg.MediaDir, BasePath: cfg.BasePath,
 		Log: cfg.Log, FFmpeg: cfg.FFmpeg, GPU: cfg.GPU, Dial: cfg.Dial, Provider: cfg.Provider, Typed: homes, Push: a.push, ArchiveLag: cfg.ArchiveLag,
 	})
@@ -126,6 +132,14 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	a.Catalog.Parts(&parts)
 	a.Catalog.Meet(a.Playback, parts.Line)
 	parts.Push = a.push
+	parts.Secrets = func() []string { // what a screen's log must not repeat, beside what the store holds
+		p := cfg.Provider
+		out := []string{p.URL, p.Username, p.Password}
+		for _, v := range cfg.Engine.Vars() {
+			out = append(out, v.Value)
+		}
+		return out
+	}
 	parts.Find = func(ctx context.Context, who api.Who, text string) (string, bool) {
 		return a.Catalog.Browse.Called(ctx, who.Viewer(), text)
 	}
@@ -156,6 +170,8 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	a.srv.Handle("PUT /api/house", a.putHouse)
 	a.srv.Handle("POST /api/house/refresh", a.refresh)
 	a.guideRoutes()
+	a.editRoutes()
+	a.online.routes(a.srv)
 	if missing := a.srv.Missing(); len(missing) > 0 {
 		return a, fmt.Errorf("app: nothing answers %v", missing)
 	}
@@ -234,7 +250,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.srv.ServeHTT
 func (a *App) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	for _, run := range []func(context.Context){
-		a.srv.Run, a.Playback.Run, a.Catalog.Run, a.guides.Run, a.lookIntoFilms,
+		a.srv.Run, a.Playback.Run, a.Catalog.Run, a.guides.Run, a.lookIntoFilms, a.sweepSaved, a.online.trakt.Run,
 		func(ctx context.Context) {
 			a.cfg.Store.Maintain(ctx, filepath.Join(a.cfg.DataDir, "export"), a.cfg.Log)
 		},
@@ -252,6 +268,9 @@ func (a *App) Run(ctx context.Context) {
 // Close finishes the files. Call it when nothing is served any more.
 func (a *App) Close() error {
 	var err error
+	if a.online != nil {
+		a.online.close()
+	}
 	if a.Playback != nil {
 		err = a.Playback.Close()
 	}

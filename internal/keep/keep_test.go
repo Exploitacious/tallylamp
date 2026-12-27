@@ -31,7 +31,8 @@ type den struct {
 	people *fakePeople
 	guide  *fakeGuide
 	tv     *fakeEngine
-	care   func() // stops looking at the TV
+	age    func() (int, time.Time) // what the house chose for single recordings; a recorder is given it when it starts
+	care   func()                  // stops looking at the TV
 	stop   func()
 }
 
@@ -62,7 +63,7 @@ func inDen(t *testing.T, fn func(d *den)) {
 }
 
 func (d *den) start() {
-	k, err := New(d.t.Context(), Deps{Line: d.line, Reel: d.reel, Guide: d.guide, Store: d.store}, Options{Zone: func() *time.Location { return time.UTC }})
+	k, err := New(d.t.Context(), Deps{Line: d.line, Reel: d.reel, Guide: d.guide, Store: d.store}, Options{Zone: func() *time.Location { return time.UTC }, Age: d.age})
 	if err != nil {
 		d.t.Fatal(err)
 	}
@@ -677,7 +678,7 @@ func TestSeries(t *testing.T) {
 			t.Errorf("after the guide moved %v", got)
 		}
 		// Cancelled once is cancelled, however often the guide comes in.
-		if err := d.k.Remove(d.t.Context(), d.k.List(sam)[1].ID); err != nil {
+		if err := d.k.Remove(d.t.Context(), sam, d.k.List(sam)[1].ID); err != nil {
 			t.Fatal(err)
 		}
 		d.k.GuideChanged(d.t.Context())
@@ -699,7 +700,7 @@ func TestSeries(t *testing.T) {
 			t.Errorf("after the third was dropped %v", got)
 		}
 		time.Sleep(3*time.Hour + 11*time.Minute) // after ten at night it goes on ten minutes longer
-		if err := d.k.RemoveRule(d.t.Context(), r.Series); err != nil {
+		if err := d.k.RemoveRule(d.t.Context(), sam, r.Series); err != nil {
 			t.Fatal(err)
 		}
 		if got := d.k.List(sam); len(got) != 1 || got[0].State != "done" {
@@ -740,7 +741,7 @@ func TestAddChecks(t *testing.T) {
 		if len(d.k.List(mila)) != 0 || len(d.k.List(sam)) != 1 {
 			t.Error("a kid sees a recording of a hidden channel")
 		}
-		if err := d.k.Remove(d.t.Context(), seen); err != nil || len(d.k.List(sam)) != 0 {
+		if err := d.k.Remove(d.t.Context(), sam, seen); err != nil || len(d.k.List(sam)) != 0 {
 			t.Errorf("still there after removing it: %v", err)
 		}
 		d.guide.hidden = ""
@@ -748,7 +749,7 @@ func TestAddChecks(t *testing.T) {
 		if err != nil || len(d.k.List(mila)) != 0 || len(d.k.List(sam)) != 1 {
 			t.Errorf("a kid sees what was recorded from the night of a kids' channel, or an adult does not: %v", err)
 		}
-		if err := d.k.Remove(d.t.Context(), late.ID); err != nil {
+		if err := d.k.Remove(d.t.Context(), sam, late.ID); err != nil {
 			t.Fatal(err)
 		}
 		// Asking twice, a kid's must-have, and padding out of this world.
@@ -856,8 +857,12 @@ type fakeGuide struct {
 	programs map[string][]model.Program
 	event    model.Event
 	hidden   string
+	locked   string
 }
 
+func (g *fakeGuide) Shut(who model.Viewer, key string) bool {
+	return who.Shut && key == g.locked && key != who.Opened
+}
 func (g *fakeGuide) set(ch string, ps ...model.Program) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

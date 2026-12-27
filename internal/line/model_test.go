@@ -45,6 +45,7 @@ func TestNeverTwoConnections(t *testing.T) {
 			})
 		}
 	})
+	t.Logf("second pictures: %d got the line, %d were refused, %d took the place of one", sum.besides.Load(), sum.aside.Load(), sum.instead.Load())
 	t.Logf("%d runs: %d grants, %d refusals, %d openings, %d cut off, %d TV stops, %d restarts, %d given up to the TV, %d turned away by our own tail, %d taken by a first screen, %d kept from one",
 		*runs, sum.grants.Load(), sum.refusals.Load(), sum.opens.Load(), sum.forced.Load(), sum.stops.Load(), sum.restarts.Load(), sum.cuts.Load(), sum.turned.Load(),
 		sum.firsts.Load(), sum.kept.Load())
@@ -54,6 +55,7 @@ func TestNeverTwoConnections(t *testing.T) {
 		"cut off": sum.forced.Load(), "TV stops": sum.stops.Load(), "restarts": sum.restarts.Load(),
 		"given up to the TV": sum.cuts.Load(), "turned away by our own tail": sum.turned.Load(),
 		"taken by a first screen": sum.firsts.Load(), "kept from a first screen": sum.kept.Load(),
+		"second pictures with the line": sum.besides.Load(), "second pictures refused": sum.aside.Load(), "places taken by a second picture": sum.instead.Load(),
 	} {
 		if n < int64(*runs)/20 {
 			t.Errorf("only %d %s in %d runs", n, name, *runs)
@@ -63,6 +65,9 @@ func TestNeverTwoConnections(t *testing.T) {
 
 type tally struct {
 	grants, refusals, opens, forced, stops, restarts, cuts, turned, firsts, kept atomic.Int64
+	// Second pictures: how many got the line, how many were turned away, and how many grants one of
+	// them ended, which is only ever the one it takes the place of.
+	besides, aside, instead atomic.Int64
 }
 
 func household(t *testing.T, seed uint64, sum *tally) {
@@ -105,11 +110,12 @@ func household(t *testing.T, seed uint64, sum *tally) {
 			people[3] = bedroom
 		}
 		var wg sync.WaitGroup
+		var emptied sync.Map // sources somebody was told nobody watches
 		for i, who := range people {
 			r := rand.New(rand.NewPCG(seed, uint64(100+i)))
 			wg.Go(func() {
 				for ctx.Err() == nil {
-					act(ctx, t, r, who, h, now.Load(), sum)
+					act(ctx, t, r, who, h, now.Load(), sum, &emptied)
 					nap(ctx, r, 3*time.Second)
 				}
 			})
@@ -206,8 +212,67 @@ func owner(l *Line, id string) model.Viewer {
 
 const mustSee = "Must see"
 
+// secondPicture is the same screen asking for something beside what it holds: what takes a first
+// picture's place, or one that must not get the line at all. It takes and comes first as it likes; the
+// line has to ignore both, or the house sees the TV stopped with nobody's leave.
+func secondPicture(ctx context.Context, t *testing.T, r *rand.Rand, c model.Claim, held model.Grant, h *house, l *Line, sum *tally) {
+	c.Source = source(r)
+	c.Beside, c.Instead = true, pick(r, "", held.ID(), held.ID(), "gone")
+	c.Take, c.First = r.IntN(2) == 0, r.IntN(2) == 0
+	c.Pressed = time.Now()
+	g, err := l.Claim(ctx, c)
+	if err != nil {
+		if errors.As(err, new(*model.Busy)) {
+			sum.aside.Add(1)
+		}
+		return
+	}
+	sum.besides.Add(1)
+	up := l.Gate(h)
+	if rc, err := up.OpenLive(ctx, c.Source); err == nil {
+		go func() {
+			for err := error(nil); err == nil; {
+				_, err = rc.Read(make([]byte, 188))
+			}
+		}()
+		defer rc.Close()
+	}
+	select {
+	case <-g.Revoked():
+		ended(t, l, g, c, nil, sum)
+	case <-time.After(within(r, 4*time.Second)):
+	case <-ctx.Done():
+	}
+	g.Release()
+}
+
+// ended holds the rule of second pictures against the end of a grant: one of them ends a grant of
+// its own screen that it takes the place of, what is brought in for later, or a stream nobody is on.
+func ended(t *testing.T, l *Line, g model.Grant, holder model.Claim, emptied *sync.Map, sum *tally) {
+	for _, e := range l.Status().Ended {
+		if e.Grant != g.ID() || !e.For.Beside {
+			continue
+		}
+		nobody := false
+		if emptied != nil {
+			_, nobody = emptied.Load(holder.Source)
+		}
+		switch {
+		case holder.Priority == model.PriFetch || nobody:
+		case e.For.Who.Screen != holder.Who.Screen:
+			t.Errorf("a second picture of %s took the line from %s", e.For.Who.Screen, holder.Who.Screen)
+		case e.For.Instead != g.ID():
+			t.Errorf("a second picture took the line from a first one that stays")
+		case e.For.Take || e.For.First:
+			t.Errorf("a second picture took or came first: %+v", e.For)
+		default:
+			sum.instead.Add(1)
+		}
+	}
+}
+
 // act is one thing somebody does with the line, well behaved or not.
-func act(ctx context.Context, t *testing.T, r *rand.Rand, who model.Viewer, h *house, l *Line, sum *tally) {
+func act(ctx context.Context, t *testing.T, r *rand.Rand, who model.Viewer, h *house, l *Line, sum *tally, emptied *sync.Map) {
 	src := source(r)
 	c := person(who, src)
 	if who.First && r.IntN(5) > 0 { // else it woke up by itself
@@ -285,13 +350,25 @@ func act(ctx context.Context, t *testing.T, r *rand.Rand, who model.Viewer, h *h
 	case 1:
 		l.Recording(src, pick(r, &model.LineRecording{Title: "Jeopardy"}, &model.LineRecording{Title: mustSee, Must: true}))
 	case 2:
+		emptied.Store(src, true)
 		l.Watching(src, nil)
+	}
+	var seconds sync.WaitGroup
+	defer seconds.Wait()
+	if r.IntN(2) == 0 {
+		cc, rr := c, rand.New(rand.NewPCG(r.Uint64(), 3))
+		cc.Who = who
+		seconds.Go(func() {
+			nap(ctx, rr, 3*time.Second)
+			secondPicture(ctx, t, rr, cc, g, h, l, sum)
+		})
 	}
 	stay := time.NewTimer(within(r, 12*time.Second))
 	defer stay.Stop()
 	for more := true; more; {
 		select {
 		case <-g.Revoked():
+			ended(t, l, g, c, emptied, sum)
 			more = false
 		case <-stay.C:
 			more = false

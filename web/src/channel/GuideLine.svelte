@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { data, invalidate, notices, session, type ChannelDetail, type GuideOption } from '../lib/api';
+  import { invalidate, notices, session, type ChannelDetail, type GuideOption } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { dayName, within } from '../lib/format/time';
   import { Button, EmptyState, Field, Sheet, Skeleton } from '../lib/ui';
-  import { later } from '../lib/api/later';
+  import { later, laterData } from '../lib/api/later';
 
   /** Where a channel's listings come from beside the provider, and the way to say that it is wrong. */
   interface Props {
@@ -31,7 +31,7 @@
   $effect(() => {
     if (!open) words = q = '';
   });
-  const answer = $derived(open ? data.guideOptions(c.card.key, q) : undefined);
+  const answer = $derived(open ? laterData.guideOptions(c.card.key, q) : undefined);
   const found = $derived(answer?.data ?? []);
   const isIt = (o: GuideOption) => o.guide === guide?.guide && o.id === guide.id;
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cardHref, cardMenu, cardPress, pressPlay, watchHref } from '../actions';
+  import { cardHref, cardPress, laterMenu, pressPlay, watchHref } from '../actions';
   import type { Card } from '../api';
   import { clock } from '../clock.svelte';
   import { left } from '../format/time';
@@ -32,7 +32,7 @@
   const live = $derived(card.kind === 'recording' && !!card.on && card.on.stop > clock.minute);
   /** A film somebody is in the middle of goes on where it was; one nobody started opens its page. */
   const resumes = $derived(card.kind === 'film' && !!card.progress && !!card.play);
-  const items = () => menu?.() ?? cardMenu(card);
+  const items = () => menu?.() ?? laterMenu.card(card);
 </script>
 
 <div class="card">

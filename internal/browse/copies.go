@@ -19,6 +19,14 @@ func (v *view) wantedText() string {
 	return v.p.prefs.Languages[0]
 }
 
+// newIn is what a row of new things is called: in their first language, if they named one at all.
+func (v *view) newIn() string {
+	if len(v.p.prefs.Languages) == 0 {
+		return "New"
+	}
+	return "New in " + catalog.LanguageName(v.p.prefs.Languages[0])
+}
+
 // formats is what is known about the copies on a wall, for this person.
 func (v *view) formats(w *catalog.Wall) *catalog.Formats {
 	if v.known[w] == nil {

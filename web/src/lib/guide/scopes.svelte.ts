@@ -1,4 +1,5 @@
 import { api, data, invalidate, notices, type Scope } from '../api';
+import { later } from '../api/later';
 
 /** The ways to slice the channels, sorted into the groups a person thinks in, and the lists they made themselves. */
 export interface Slices {
@@ -11,7 +12,7 @@ export interface Slices {
 export function slice(all: readonly Scope[]): Slices {
   const out: Slices = { mine: [], lists: [], kinds: [], countries: [], groups: [] };
   for (const s of all) {
-    if (s.id.startsWith('list:')) out.lists.push(s);
+    if (s.id.startsWith('list:') || s.kind === 'house') out.lists.push(s);
     else if (s.kind === 'personal' || s.kind === 'lineup') out.mine.push(s);
     else if (s.kind === 'country') out.countries.push(s);
     else if (s.kind === 'group') out.groups.push(s);
@@ -30,7 +31,7 @@ export async function setInList(list: Scope, key: string, on: boolean): Promise<
     data.lists().patch((all) => all.map((l) => (l.id === list.id ? { ...l, keys: k, count: k.length } : l)));
   show(keys);
   try {
-    await api.saveList(list.id, list.name, keys);
+    await later.saveList(list.id, list.name, keys);
     changed();
   } catch (err) {
     show(before);
@@ -39,7 +40,7 @@ export async function setInList(list: Scope, key: string, on: boolean): Promise<
 }
 export async function addList(name: string, keys: string[]): Promise<Scope | undefined> {
   try {
-    const made = await api.addList(name, keys);
+    const made = await later.addList(name, keys);
     data.lists().patch((all) => [...all, { ...made, keys }]);
     changed();
     return made;
@@ -51,7 +52,7 @@ export async function addList(name: string, keys: string[]): Promise<Scope | und
 export async function renameList(id: string, name: string): Promise<void> {
   try {
     const list = (await api.lists()).find((l) => l.id === id);
-    await api.saveList(id, name, list?.keys ?? []);
+    await later.saveList(id, name, list?.keys ?? []);
     changed();
   } catch (err) {
     notices.fail(err);
@@ -61,7 +62,7 @@ export async function renameList(id: string, name: string): Promise<void> {
 export async function removeList(id: string): Promise<boolean> {
   try {
     const list = (await api.lists()).find((l) => l.id === id);
-    await api.removeList(id);
+    await later.removeList(id);
     changed();
     if (list)
       notices.say(`The list ${list.name} is gone.`, {

@@ -121,6 +121,7 @@ type person struct {
 	own       map[string]bool // channels in their favorites and lists
 	watchlist []store.Item
 	listed    map[string]bool
+	saved     map[string]bool  // the programs on their list, by channel@start
 	hidden    map[string]bool  // channels
 	groups    map[string]bool  // hidden provider groups
 	aside     map[string]int64 // shows not to offer, since when
@@ -129,7 +130,10 @@ type person struct {
 	reminders []store.Reminder
 	lists     []store.List
 	marks     store.Marks
-	watched   []store.Watched // the last few months, newest first
+	recent    []string            // the channels they watched last, newest first
+	sorts     map[string]string   // of the guide's lists, by scope
+	hand      map[string][]string // and the order they made by hand
+	watched   []store.Watched     // the last few months, newest first
 	watchedAt time.Time
 	judged    []store.Verdict // what they said about films and shows, newest first
 	verdicts  map[string]bool // the same by key; true: not for them
@@ -141,6 +145,8 @@ type person struct {
 
 	shown   map[string][]int32 // the lists of channels as they see them (view.scope)
 	shownOf *catalog.Snapshot
+	handAt  map[string][]int32 // where the channels are that they put in order (view.handMade)
+	handOf  *catalog.Snapshot
 
 	taste   *taste.Profile
 	tasteOf *taste.Index
@@ -179,19 +185,28 @@ func (b *Browse) person(ctx context.Context, id string) (*person, error) {
 		return nil, err
 	}
 	old := p
-	p = &person{id: id, rev: rev, reach: Reach(pr.Kind, pr.Sees), fav: map[string]bool{}, own: map[string]bool{}, listed: map[string]bool{}, hidden: map[string]bool{},
+	p = &person{id: id, rev: rev, reach: Reach(pr.Kind, pr.Sees), fav: map[string]bool{}, own: map[string]bool{}, listed: map[string]bool{}, saved: map[string]bool{}, hidden: map[string]bool{},
 		groups: map[string]bool{}, aside: map[string]int64{}, followed: map[string]bool{}, seen: map[*catalog.Wall]catalog.Bits{}, kept: map[*catalog.Wall]catalog.Bits{}, watchedAt: b.now()}
 	var hidden []store.Item
 	for _, read := range []func() error{
 		func() (err error) { p.prefs, err = api.ReadPrefs(ctx, b.st, id); p.wish = p.prefs.Wish(); return },
 		func() (err error) { p.favorites, err = b.st.Favorites(ctx, id); return },
 		func() (err error) { p.watchlist, err = b.st.Watchlist(ctx, id); return },
+		func() error {
+			all, err := b.st.SavedPrograms(ctx, id)
+			for _, x := range all {
+				p.saved[savedKey(x.Channel, x.Start)] = true
+			}
+			return err
+		},
 		func() (err error) { hidden, err = b.st.Hidden(ctx, id); return },
 		func() (err error) { p.follows, err = b.st.Follows(ctx, id); return },
 		func() (err error) { p.reminders, err = b.st.Reminders(ctx, id); return },
 		func() (err error) { p.judged, err = b.st.Verdicts(ctx, id); return },
 		func() (err error) { p.lists, err = b.st.Lists(ctx, id); return },
 		func() (err error) { p.marks, err = b.st.SeenMarks(ctx, id); return },
+		func() (err error) { p.recent, err = b.st.RecentChannels(ctx, id, recentShown); return },
+		func() (err error) { p.sorts, p.hand, err = b.st.Sorts(ctx, id); return },
 		func() (err error) {
 			if old != nil && old.rev == rev {
 				p.watched = nil
@@ -334,8 +349,9 @@ type view struct {
 	at  time.Time
 	now int64
 
-	known map[*catalog.Wall]*catalog.Formats
-	here  map[string]bool // keys of what is whole on the disk; built when first asked
+	known      map[*catalog.Wall]*catalog.Formats
+	here       map[string]bool // keys of what is whole on the disk; built when first asked
+	recordings []api.Recording // those they may see; read when first asked
 }
 
 func (b *Browse) view(ctx context.Context, who model.Viewer) (*view, error) {
@@ -347,8 +363,11 @@ func (b *Browse) view(ctx context.Context, who model.Viewer) (*view, error) {
 	return &view{b: b, s: b.cat.Current(), p: p, who: who, im: b.images(), at: at, now: at.Unix()}, nil
 }
 
-// may reports whether this person may see and play a key.
-func (v *view) may(key string) bool { return v.s.Allows(v.p.reach, key) }
+// may reports whether this person may see and play a key. A locked channel is seen, with nothing
+// about what is on; a game is what is on, so one that is on locked channels alone is not.
+func (v *view) may(key string) bool {
+	return v.s.Allows(v.p.reach, key) && !(strings.HasPrefix(key, "e:") && v.shutKey(key))
+}
 
 // forAdults reports whether something is for adults only. Home, games and numbers
 // leave it out for everybody: it is there when it is asked for by its own name.
@@ -460,6 +479,11 @@ func gone(what string) error {
 
 func tooMuch(message string) error {
 	return &api.Fail{Status: http.StatusUnprocessableEntity, Code: "too_large", Message: message}
+}
+
+// shutAt refuses something on a channel that is locked, with the key a PIN is to be typed for.
+func shutAt(key string) error {
+	return &api.Fail{Status: http.StatusForbidden, Code: "locked", Message: "This is locked. A grown-up's PIN opens it.", Key: key}
 }
 
 func bad(message string) error {

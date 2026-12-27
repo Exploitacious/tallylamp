@@ -768,9 +768,9 @@ func (s *Store) History(ctx context.Context, profile string, before int64, limit
 	return all[:n], n < len(all), nil
 }
 
-// ChannelSeconds is how long somebody watched each channel, by its key, in the year history is
-// kept.
-func (s *Store) ChannelSeconds(ctx context.Context, profile string) (map[string]float64, error) {
+// ChannelSeconds is how long somebody watched each channel since a moment, by its key, in the
+// year history is kept.
+func (s *Store) ChannelSeconds(ctx context.Context, profile string, since int64) (map[string]float64, error) {
 	out := map[string]float64{}
 	err := s.query(ctx, func(r *sql.Rows) error {
 		var key string
@@ -780,7 +780,7 @@ func (s *Store) ChannelSeconds(ctx context.Context, profile string) (map[string]
 		}
 		out[key] += secs
 		return nil
-	}, "SELECT key, SUM(secs) FROM history WHERE profile = ? AND key >= 'c:' AND key < 'c;' GROUP BY key", profile)
+	}, "SELECT key, SUM(secs) FROM history WHERE profile = ? AND key >= 'c:' AND key < 'c;' AND at > ? GROUP BY key", profile, since)
 	return out, err
 }
 
@@ -818,6 +818,11 @@ type List struct {
 
 // Lists returns a profile's lists, oldest first.
 func (s *Store) Lists(ctx context.Context, profile string) ([]List, error) {
+	return s.lists(ctx, `SELECT l.id, l.name, i.key, i.snap FROM lists l LEFT JOIN list_items i ON i.list = l.id
+		WHERE l.profile = ? ORDER BY l.id, i.pos, i.key`, profile)
+}
+
+func (s *Store) lists(ctx context.Context, q string, args ...any) ([]List, error) {
 	var out []List
 	at := map[int64]int{}
 	err := s.query(ctx, func(r *sql.Rows) error {
@@ -838,8 +843,7 @@ func (s *Store) Lists(ctx context.Context, profile string) ([]List, error) {
 		sn, err := decodeSnap(snap.String)
 		out[i].Items = append(out[i].Items, Item{Key: key.String, Snap: sn})
 		return err
-	}, `SELECT l.id, l.name, i.key, i.snap FROM lists l LEFT JOIN list_items i ON i.list = l.id
-		WHERE l.profile = ? ORDER BY l.id, i.pos`, profile)
+	}, q, args...)
 	return out, err
 }
 

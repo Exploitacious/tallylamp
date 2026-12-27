@@ -43,6 +43,14 @@
   "kind": "channel",
   "line": "720p50, stereo",
   "live": {
+    "before": {
+      "at": 1931130000,
+      "target": {
+        "key": "c:us:lumen",
+        "start": 1931130000,
+        "stop": 1931130000
+      }
+    },
     "catchup": 2,
     "comes": {
       "audio": [

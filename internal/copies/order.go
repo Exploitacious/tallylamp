@@ -65,7 +65,8 @@ func (c *Choice) Labelled() string {
 //     a language comes after those, and one that says English and speaks French after that;
 //  2. what gave no picture a short while ago goes last among them;
 //  3. a film over a recording of a cinema screen;
-//  4. what this screen can show as it is over what has to be converted for it;
+//  4. what this screen can show as it is over what has to be converted for it, but for an SD
+//     picture where another one stays sharp when it is converted, unless they save data;
 //  5. the picture, as far as this screen shows it and the person wants it;
 //  6. HDR where it can be seen, and none where it cannot;
 //  7. surround sound;
@@ -90,9 +91,13 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		if f != nil && speed > 0 && int64(f.Kbps)*125 > speed*9/10 && !c.InHouse {
 			r.Slow = true
 		}
-		way := 0
+		way, blurry := 0, w.Picture != "save" && shown(c, r.Way, ask.Caps) == SD
 		switch {
 		case r.Way.Mode == "":
+			way = 4
+		case r.Way.Convert && blurry:
+			way = 3
+		case blurry:
 			way = 2
 		case r.Way.Convert:
 			way = 1

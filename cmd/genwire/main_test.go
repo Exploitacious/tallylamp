@@ -51,6 +51,7 @@ import (
 // A path such as /api/*/x must not open a comment.
 type Thing struct {
 	model.Inner
+	Rules
 	Word   model.Word        ` + "`json:\"word\"`" + ` // which one
 	This   bool              ` + "`json:\"this,omitempty\"`" + `
 	At     *float64          ` + "`json:\"at,omitempty\"`" + `
@@ -69,6 +70,11 @@ type Thing struct {
 	Theirs json.RawMessage   ` + "`json:\"theirs\"`" + `
 	Maybe  json.RawMessage   ` + "`json:\"maybe,omitempty\"`" + `
 }
+
+// Rules come after what holds them.
+type Rules struct {
+	Ask bool ` + "`json:\"ask\"`" + `
+}
 `
 
 const want = `
@@ -81,6 +87,7 @@ const want = `
 data class Thing(
     val id: Int,
     val added: String,
+    val ask: Boolean,
     /** which one */
     val word: Word,
     val ` + "`this`" + `: Boolean = false,
@@ -102,6 +109,12 @@ data class Thing(
     val must: String,
     val theirs: JsonElement,
     val maybe: JsonElement? = null,
+)
+
+/** Rules come after what holds them. */
+@Serializable
+data class Rules(
+    val ask: Boolean,
 )
 `
 

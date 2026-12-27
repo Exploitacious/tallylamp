@@ -74,6 +74,20 @@ const (
 	sayRecordingNeedsIt = "A recording has the line now. " + sayPlaceHeld
 )
 
+// ---- a second picture, and the disk ----
+
+const (
+	sayNeedsLine     = "Only one thing can come in at a time, and this isn't in the house yet."
+	sayFourPictures  = "Four pictures are on this screen already."
+	sayOneConversion = "This server can't convert two pictures at once, so pick one that plays as it is."
+	sayNoRoom        = "The disk of the server is nearly full, so live TV can't be wound back as far as usual."
+)
+
+// sayFeedGone is for a picture that lived off what another picture of its screen had, which has gone to something else.
+func sayFeedGone(what string) string {
+	return what + " isn't coming in any more. This picture plays what is here."
+}
+
 // NoteCatchup is on a recording that is waiting for the provider's archive.
 const NoteCatchup = "Will be fetched from catch-up when nobody is watching"
 
@@ -161,6 +175,9 @@ func sayRecordingUntil(what, at string) string {
 }
 
 func sayComingIn(what string, who model.Viewer, use model.LineUse, left time.Duration) string {
+	if what == something {
+		what = capital(what) // it begins the sentence
+	}
 	s := what + " is still coming in"
 	if here, _ := company(who, use.Viewers); len(here) > 0 {
 		s += " for " + list(here)
@@ -376,6 +393,9 @@ func sayRecordingDue(what, at, channel, watching string) string {
 }
 
 func sayRecordingDueApp(what, at, where string) string {
+	if what == "" {
+		return "A recording starts at " + at + " but " + text.InSentence(where) + " has the line."
+	}
 	return what + " records at " + at + " but " + text.InSentence(where) + " has the line."
 }
 

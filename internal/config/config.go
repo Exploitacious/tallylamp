@@ -41,7 +41,12 @@ type Config struct {
 	Engine         Engine
 	Provider       Provider
 	Ear            Ear
+	Services       Services
 }
+
+// Services are stand-ins for the services the house can use, for tests: the addresses are trusted
+// wherever they lead. Empty, as they always are outside a test, means the real ones.
+type Services struct{ SubtitlesURL, TraktURL string }
 
 // Ear are the programs films are listened to with: hear (hear/), its model and tesseract. The
 // container image sets them; with one of them empty no film is listened to.
@@ -128,6 +133,14 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 
 	c := Config{Listen: *listen, DataDir: *data, MediaDir: *media, Demo: *demo, GPU: renderNode(*gpu),
 		Ear: Ear{Hear: env("HEAR", ""), Model: env("HEAR_MODEL", ""), Tesseract: env("TESSERACT", "")}}
+	c.Services = Services{SubtitlesURL: env("OPENSUBTITLES_URL", ""), TraktURL: env("TRAKT_URL", "")}
+	for name, at := range map[string]string{"OPENSUBTITLES_URL": c.Services.SubtitlesURL, "TRAKT_URL": c.Services.TraktURL} {
+		if at != "" {
+			if _, err := HTTPURL(at); err != nil {
+				return Config{}, nil, fmt.Errorf("TALLYLAMP_%s %w", name, err)
+			}
+		}
+	}
 	c.AppDir = *appDir
 	if c.AppDir == "" {
 		c.AppDir = filepath.Join(c.DataDir, "app")

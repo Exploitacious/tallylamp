@@ -164,6 +164,16 @@ func generate(root, module, pkg string, list []source) (map[string][]byte, error
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", s.path, err)
 		}
+		for _, f := range files { // all of them first: one can be embedded above its own place
+			ast.Inspect(f, func(n ast.Node) bool {
+				if spec, ok := n.(*ast.TypeSpec); ok {
+					if st, ok := spec.Type.(*ast.StructType); ok {
+						g.structs[g.info.Defs[spec.Name].(*types.TypeName)] = st
+					}
+				}
+				return true
+			})
+		}
 		k.ours[s.path] = p
 		text, err := g.file(pkg, s, files)
 		if err != nil {
@@ -251,7 +261,6 @@ func (g *generator) typ(from string, spec *ast.TypeSpec, doc *ast.CommentGroup) 
 		fmt.Fprintf(&g.b, "typealias %s = %s\n", name, kt)
 		return nil
 	}
-	g.structs[obj] = st
 	fields, err := g.fields(st, obj.Type().Underlying().(*types.Struct))
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)

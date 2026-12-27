@@ -11,9 +11,11 @@ import {
 } from '../../lib/api';
 import { span } from '../../lib/format/time';
 import { ask } from '../../lib/series/ask';
-import type { MenuItems } from '../../lib/ui';
+import { menu, type MenuItems } from '../../lib/ui';
+import { keepFor, keepSaid } from '../../lib/format/choices';
 import { batches, idOf } from './batches.svelte';
-import { later } from '../../lib/api/later';
+import { setSeen } from '../../lib/api/acts';
+import { asked, later } from '../../lib/api/later';
 
 export { idOf, isGone } from './batches.svelte';
 
@@ -27,9 +29,20 @@ export function lengthOf(r: Recording): string {
 }
 export const channelOf = (r: Recording) => r.channelName ?? r.card.sub ?? '';
 
+/**
+ * What is deleted is sent when the chance to undo it has passed, and nobody expects the pad then, or is there any more: for a locked
+ * one it comes at the press. The PIN is for the channel, which is good for all that was recorded on it.
+ */
+const opened = async (of: { channel: string; card: Card }): Promise<boolean> =>
+  of.card.lock !== 'shut' || asked({ code: 'locked', message: '', key: of.channel }, 'DELETE', undefined);
+
+/** What it is called in a sentence: one of a locked channel goes by that. */
+const named = (r: Recording) => (r.card.lock === 'shut' ? `something on ${channelOf(r)}` : r.card.title);
+
 /** Deletes with a way back: what is on the disk goes when the chance to undo has passed. */
-export function remove(r: Recording): void {
-  const what = r.card.title;
+export async function remove(r: Recording): Promise<void> {
+  if (!(await opened(r))) return;
+  const what = named(r);
   marks.remove({
     id: idOf(r),
     say:
@@ -43,7 +56,9 @@ export function remove(r: Recording): void {
   });
 }
 /** The same for several at once, such as every episode that was watched. */
-export function removeAll(list: Recording[], what: string): void {
+export async function removeAll(list: Recording[], what: string): Promise<void> {
+  const shut = list.find((r) => r.card.lock === 'shut');
+  if (shut && !(await opened(shut))) return;
   const id = list.map(idOf).join(' ');
   batches.add(id);
   marks.remove({
@@ -64,13 +79,16 @@ async function hold(r: Recording, yes: boolean): Promise<void> {
     notices.fail(err);
   }
 }
-export function endSeries(s: Series): void {
+/** Whether it was ended: a locked one needs the PIN. */
+export async function endSeries(s: Series): Promise<boolean> {
+  if (!(await opened(s))) return false;
   marks.remove({
     id: `series/${s.id}`,
-    say: `New episodes of ${s.title} are not recorded anymore. What is here stays.`,
+    say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} ${s.rule.minutes ? 'is' : 'are'} not recorded anymore. What is here stays.`,
     send: (o) => later.endSeries(s.id, o),
     stale: STALE,
   });
+  return true;
 }
 
 async function change(r: Recording, what: Partial<RecordRequest>, say: string): Promise<void> {
@@ -95,11 +113,32 @@ export function stopNow(r: Recording): void {
   later.stopRecording(r.id).then(
     ({ secs }) => {
       invalidate(...STALE);
-      if (secs) notices.say(`Kept ${span(secs)} of ${r.card.title}.`, { kind: 'good' });
-      else notices.say(`Nothing had come in yet, so nothing of ${r.card.title} is kept.`);
+      if (secs) notices.say(`Kept ${span(secs)} of ${named(r)}.`, { kind: 'good' });
+      else notices.say(`Nothing had come in yet, so nothing of ${named(r)} is kept.`);
     },
     (err: unknown) => notices.fail(err),
   );
+}
+
+/** After how many days one recording goes by itself. */
+function chooseAge(r: Recording): void {
+  menu.open(
+    keepFor(r.goAfter ?? 0, true).map((o) => ({
+      label: o.label,
+      checked: (r.goAfter ?? 0) === o.value,
+      run: () => void setAge(r, o.value),
+    })),
+    { at: { x: innerWidth / 2, y: innerHeight / 2 }, title: 'Delete by itself' },
+  );
+}
+async function setAge(r: Recording, days: number): Promise<void> {
+  try {
+    const now = await later.goAfter(r.id, days);
+    invalidate(...STALE);
+    notices.say(now.goes ? `${now.goes}.` : 'It stays until somebody deletes it.', { kind: 'good' });
+  } catch (err) {
+    notices.fail(err);
+  }
 }
 
 export function recordingMenu(r: Recording, series?: Series): MenuItems {
@@ -115,7 +154,7 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
     own && {
       label: marks.seen(c) ? 'Mark as not watched' : 'Mark as watched',
       icon: 'check',
-      run: () => marks.setSeen(c.key, !marks.seen(c), c.title),
+      run: () => setSeen(c.key, !marks.seen(c), c.title),
     },
     grown &&
       own &&
@@ -123,6 +162,16 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
         label: r.keep ? 'Let it go in its turn' : 'Keep this one',
         icon: 'lock',
         run: () => void hold(r, !r.keep),
+      },
+    grown &&
+      own &&
+      !r.series &&
+      !r.keep && {
+        label: 'Delete by itself',
+        icon: 'clock',
+        note: keepSaid(r.goAfter ?? 0),
+        // Once the first menu has gone.
+        run: () => void setTimeout(() => chooseAge(r)),
       },
     grown && null,
     grown &&
@@ -137,7 +186,7 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
           ),
       },
     grown && r.state === 'recording' && { label: 'Stop and keep', icon: 'stop', run: () => stopNow(r) },
-    grown && series && { label: 'Stop recording this series', icon: 'loop', run: () => endSeries(series) },
+    grown && series && { label: 'Stop recording this series', icon: 'loop', run: () => void endSeries(series) },
     grown && {
       label:
         r.state === 'scheduled' || r.state === 'waiting'
@@ -148,7 +197,7 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
               ? 'Stop and delete'
               : 'Delete',
       icon: r.state === 'scheduled' || r.state === 'missed' ? 'close' : 'trash',
-      run: () => remove(r),
+      run: () => void remove(r),
     },
   ];
 }

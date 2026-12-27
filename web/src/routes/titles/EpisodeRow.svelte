@@ -1,6 +1,7 @@
 <script lang="ts">
   import { pressPlay, watchHref } from '../../lib/actions';
   import { marks, type Card, type EpisodeLine } from '../../lib/api';
+  import { setSeen } from '../../lib/api/acts';
   import { dateOf, left, span } from '../../lib/format/time';
   import { look } from '../../lib/look.svelte';
   import { Art, contextMenu, Icon, IconButton, menu, Progress, type MenuItems } from '../../lib/ui';
@@ -58,7 +59,7 @@
       label={seen ? 'Watched. Press to take it back.' : 'Mark as watched'}
       pressed={seen}
       class="tick"
-      onclick={() => marks.setSeen(e.key, !seen)}
+      onclick={() => setSeen(e.key, !seen)}
     />
     <IconButton
       icon="more"

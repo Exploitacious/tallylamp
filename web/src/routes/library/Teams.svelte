@@ -1,5 +1,6 @@
 <script lang="ts">
   import { marks, type Team } from '../../lib/api';
+  import { setFollow } from '../../lib/api/acts';
   import { teamCode } from '../../lib/format/words';
   import { Button, EmptyState, EventTile, IconButton, Plate } from '../../lib/ui';
   import { router } from '../../router';
@@ -29,7 +30,7 @@
             label="Stop following {t.name}"
             pressed
             size="s"
-            onclick={() => marks.setFollow(t.key, false, t.name)}
+            onclick={() => setFollow(t.key, false, t.name)}
           />
         </div>
         {#if t.next}<EventTile event={t.next} />

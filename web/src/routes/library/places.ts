@@ -11,7 +11,7 @@ export interface Place {
 export const PLACES = [
   { id: 'continue', name: 'Continue watching', icon: 'play', count: (l) => l.continue.length },
   { id: 'favorites', name: 'Favorites', icon: 'star', count: (l) => l.favorites.length },
-  { id: 'watchlist', name: 'Watchlist', icon: 'plus', count: (l) => l.watchlist.length },
+  { id: 'watchlist', name: 'Watchlist', icon: 'plus', count: (l) => l.watchlist.length + l.programs.length },
   { id: 'shows', name: 'Shows in progress', icon: 'shows', count: (l) => l.shows.length },
   { id: 'recordings', name: 'Recordings', icon: 'record', count: (l) => l.recordings.length },
   { id: 'in-house', name: 'In the house', icon: 'inHouse', count: (l) => l.inHouse.length },

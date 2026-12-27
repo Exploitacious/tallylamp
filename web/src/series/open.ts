@@ -9,6 +9,8 @@ export interface Seed {
   /** When it was seen in the guide. */
   start?: number | undefined;
   series?: Series | undefined;
+  /** An hour of the clock and not a show. */
+  clock?: boolean | undefined;
 }
 
 let on: (() => void) | undefined;
