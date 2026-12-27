@@ -62,6 +62,7 @@ class Starts : BroadcastReceiver() {
         val tv = context.tv
         WakeWatch.adjust(context, tv.settings.now) // what was chosen for a box holds after its start too
         tv.reminders.sets()
+        tv.launcher.asked()
         when (i.action) {
             Intent.ACTION_BOOT_COMPLETED -> if (tv.settings.now[All.ThisTv.boot]) InFront.come(context)
             // Somebody pressed Update a minute ago and is still sitting there.

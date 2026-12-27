@@ -62,6 +62,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   without a network, and for a child after a grown-up; the line stayed taken after the app had opened with Home, or was left and opened within a second; what was taken away with Undo came back when the app was left; an update hung
   after Home at the box's question; a full disk ended the app; and two of one name in an answer did.
 - The TV app no longer ends by itself on a title whose page has a shelf of more with the same actor, or wherever the house, a guide or the provider names something twice.
+- What somebody is in the middle of is on the home screen of the TV box too, among the entries of its other apps in "Watch Next", with its place: movies, shows with their next episode, recordings. Below it the app has a row of
+  its own for whoever is watching on that screen: games, programs and channels that are on now and until when, recordings nobody has watched, picks with their reason, the watchlist, and what is new. A press plays or opens it at once,
+  and Back leads to the app's Home. Where the app asks who is watching at every start there is nothing, nor for a screen that is signed out, and nothing that is for adults or hidden is ever there. Each of the two has a switch
+  (Settings, This TV), and what is taken off in the launcher stays off until somebody watches on.
 - The TV app has everything over the full picture: a banner that names the next channel with the press, OK for the recent channels, a line of time with programs as its parts, live and "4:18 behind", round buttons in an order one can choose, and
   sheets for subtitles, sound, shape, versions, speed, the sleep timer, recording and other screens. A held key runs through the channels, or along the line, and tunes or goes there once, when it is let go. The question of another
   person, the sleep timer and the next episode lie in a corner and take no key that was meant for something else. Held Down is no search any more, because Down had to wait for the finger to know which it was.

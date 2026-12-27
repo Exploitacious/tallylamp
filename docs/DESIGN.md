@@ -121,6 +121,11 @@ takes it.
 **In the TV app** the lead is 300 of 540 high, and gives way to a head of one title, its facts and two lines of plot as soon as focus goes to the rows: the head always tells about what has focus, and has the small picture at its right end.
 The row with focus stands at the same height on every page, and a wall moves by one row with every press. The picture that is on takes the place of the lead's art while it plays.
 
+**On the TV box's own home screen** a tile of ours is a picture of 640 by 360 among those of other apps, seen small and without a word beside it, so it has its name in it: large, at the lower left, over the lower eighth, where a launcher
+draws how far somebody is, and clear of the corners, which it cuts round. Under the name one quiet line: the episode, the reason, or the channel and "until 9:00 PM", with the lamp for what is on the air. Wide art fills the tile under a
+soft shade that is as strong as the picture is bright. Without it the poster stands whole at the right, on its own color with the ring of a test card behind it. A channel has its logo on its plate over the wash of its bar, a game its two
+names, and what has no picture at all its name on its wash. Nothing on a tile changes by the minute.
+
 ## Search
 
 Over whatever page is open: `/`, Ctrl or Cmd K, the field in the bar, the icon on a phone, the search key of a remote. `/search?q=` is the same

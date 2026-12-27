@@ -22,6 +22,7 @@
 | `services` | what the house has on the internet, for Settings, House: Trakt and OpenSubtitles |
 | `logs` | `Diary` (what the app notes about itself), `Ends` (how it ended the last time), `LogDesk` (what of that gets to the house, and when) |
 | `licenses` | what the app is made with, and `Reader` for any long text |
+| `launcher` | the box's own home screen: Watch Next, our row, their pictures, and what a press there opens |
 | `watch`, `guide`, `home`, `titles`, `search`, `library`, `recordings`, `settings`, `people` | the pages, each in a package of its own |
 
 `MainActivity` has the window and the surface and nothing that has to outlive them.
@@ -200,6 +201,35 @@ What is locked, who may open it and for how long is the house's (`Boot.locks`, d
 `Changes(where)` has one call for each thing, says what came of it in the house's own words, and offers Undo with how it was. Names, numbers and locks are the house's; how a list is sorted (`Settings.sortOf`, `favsOf` in core, for the guide, the lists over the
 picture and the arrows alike) is kept with this TV, but for an order made by hand, which the house keeps for the person. A mode that goes through many channels is an `Editing` of the guide: `Ticking` tells each tick as it is made, `Marking` only collects them for `ManySheet`,
 which has the house count first, and `Ordering` carries one row (`Hand` in core: pages when it is held, digits to a place).
+## The box's home screen
+
+Android keeps one list of what apps have to show there (`TvContract`), and every launcher draws from it: "Watch Next" with the entries of all apps, and a row for each app. `tallylamp.tv.launcher` writes ours. What stands there is
+decided in `tallylamp.core.launcher` out of three answers of the house (`/api/boot?with=home`, `/api/library`, `/api/hidden`), with a test on the JVM for each rule.
+
+| | |
+|---|---|
+| `LauncherDesk` | when it is made and what is asked for it: a few seconds after the app is left or its picture has gone into a corner, when the person, the sign-in or a switch changes, at the start of the box, after an update, when the launcher asks, and while the app is closed every ten to thirty minutes, as the first of what is on now ends. Without a network it is made as soon as there is one. One at a time makes it, and what is begun for somebody who goes in the middle of it comes to nothing. It never asks for the line, does not listen to the house and does not touch the player |
+| `Listing` | the box's list. It is read each time and only what is different is written, all in one step, so no launcher jumps or blinks |
+| `Easel`, `Pictures` | the pictures, 640 by 360, drawn here with the title in them, because a launcher shows pictures alone. A picture that is made of the same is not drawn again (`Face`). After a change of how they look, `Easel.STYLE` rises |
+| `TilePictures` | hands the pictures to the launcher, by names nobody can guess, to be read and nothing else |
+| `OpensActivity` | what a press on a tile starts |
+
+- **The permission** `com.android.providers.tv.permission.WRITE_EPG_DATA` is the right to write into that list. Android grants it without a question, and with it an app sees and changes only its own lines there. The app reads no listings of others.
+- **Who else can read our lines**: an app that somebody has given Android's right to read TV listings (`READ_TV_LISTINGS`), as launchers ask for, and TV guides too. It sees the titles of what this person is watching, and the words that open them. That is
+  how it has to be: with `searchable` at 0 only the system could read them, and a launcher somebody has put in themselves would have no row. The pictures it gets only when it can see this app at all, which since Android 11 it has to declare, and
+  which a launcher does because it lists the apps.
+- **An intent says nothing.** Any app on the box can start ours, with whatever in it. So a tile has only a random word, and what it means stands in a file of the app, for one person of one house. Any other word is an ordinary start.
+  `OpensActivity` tells `Tv.comes` what the app is wanted for and starts it with an empty intent, so nothing is opened a second time by a rotation, a crash or the list of recent apps.
+- **Whose it is.** The person who is chosen on this screen. Where the app asks at every start, where nobody is chosen and where it is signed out there is nothing: no tile, no word, no picture (`Whose`).
+  Without favorites the row has the channels they were on themselves, by what this box remembers of each person: `Boot.recent` is what the screen was on, whoever sat in front of it.
+- **For adults, hidden.** Home's rows have none of that. Favorites, the watchlist, recordings and Continue watching may, because somebody asked for those by name, and a launcher asks nobody. So each channel and title from there is looked up
+  once (`Fact`, kept for three weeks), and what cannot be told stays out. Whoever builds locks for channels leaves those out in `Choosing` too.
+- **Taken off** in the launcher, an entry of Watch Next stays off until they watch more of it, here or on another screen, however long that is, and a tile of the row for a month. It is each person's own, and noted before another one's tiles take its place. What somebody adds to Watch Next by hand stays until they take it off or it is over.
+- **What is taken away waits for nothing.** Our file is written first and the box's list after it, so that no tile ever has a word that means nothing. When the file cannot be written (a full disk) nothing new is put there, but what is not
+  wanted any more goes all the same. When the power goes between the two, the next start puts it right.
+- A launcher that lists no rows, or a box without this list, has none of it, and nothing else changes.
+
+To see what the box has: only the app may read its lines, so a test does (`HomeScreenTest`), or the log says how many there are (tag `Tallylamp`). `adb shell cmd jobscheduler run -f io.github.exploitacious.tallylamp 2` makes them anew.
 
 ## Settings
 
@@ -255,10 +285,13 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.locks.LocksOnTvTest  
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.change.ChangesOnTvTest    # names, numbers, logos, times, orders by hand, many at once
 app/evening.sh -a -s emulator-5554 -o /tmp/shots tallylamp.tv.change.GroupsOnTvTest  # the provider's groups, those for adults (-a), and a second guide
 app/evening.sh -l                                                      # the lock on the settings, also without a network
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.launcher.HomeScreenTest   # the box's home screen, by its own list and in Google's launcher
+app/evening.sh -s emulator-5554 -o /tmp/shots -t                       # its tiles, each pressed with the app closed
 app/evening.sh -r tallylamp.tv.BeforeARestartTest                      # the box is really started anew, and the app has to be in front
 app/evening.sh -u newer.apk tallylamp.tv.UpdateTest                    # an update through the box's own Install, with one built with -PversionCode=2
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.LongEveningTest   # what a household does on one evening, across all pages; the first thing to run after a merge
 app/evening.sh -s emulator-5554 -b probe -m 60 tallylamp.tv.HourTest         # an hour of going around, with the memory of the app in the log (tag Hour)
+adb shell am instrument -w -e class tallylamp.tv.launcher.SheetTest io.github.exploitacious.tallylamp.test/androidx.test.runner.AndroidJUnitRunner   # every kind of tile on one sheet: s-1-sheet.png
 adb shell am instrument -w -e class tallylamp.tv.KitOnTvTest io.github.exploitacious.tallylamp.test/androidx.test.runner.AndroidJUnitRunner
 ```
 

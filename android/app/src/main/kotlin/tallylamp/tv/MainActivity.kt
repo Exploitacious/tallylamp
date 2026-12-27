@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Nothing is read from the intent: any app on the box can send one, with whatever in it. What this app has to say to itself is in Tv.comes.
+        // Nothing is read from the intent: any app on the box can send one, with whatever in it. What this app has to say to itself is in Tv.comes; what a tile on the box's home screen says is read by OpensActivity.
         box.shown(this)
     }
 
@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         corner = isInPictureInPictureMode
         if (corner) box.pictures.closes() // a corner of the television has room for one
+        box.corners(this, isInPictureInPictureMode)
         // Somebody closed the corner: the window was stopped long ago, and nothing else says that it is over.
         if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) box.hidden(this)
     }
