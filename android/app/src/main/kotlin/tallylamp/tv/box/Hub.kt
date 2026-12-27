@@ -282,11 +282,14 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             }
             val first = begins
             val before = chosen
+            val with = tv.files.cookies.read()
             when (val answer = client.boot(home = true, start = first)) {
                 is Good -> {
                     if (first) begins = false
-                    if (chosen != before) continue // somebody was chosen meanwhile, and this may still be about the last one
-                    return null.also { came(answer.value) }
+                    if (chosen != before) continue // somebody was let in or chosen meanwhile, and this may still be about the last one
+                    // It was asked for before a phone has let this screen in. Taken for the truth it would throw away the new sign-in.
+                    if (answer.value.state == "signed-out" && tv.files.signedIn && tv.files.cookies.read() != with) continue
+                    return null.also { takes(answer.value) }
                 }
                 is Failed -> return answer
             }
@@ -314,6 +317,11 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
 
     /** The answer to that, also when it came another way: somebody was let in, or chosen. */
     fun came(said: Boot) {
+        chosen++ // whatever was asked for before this is older
+        takes(said)
+    }
+
+    private fun takes(said: Boot) {
         // A child never watches privately, whatever a grown-up has left on: the house would refuse everything they press for.
         val kid = said.profile?.kind == "kid"
         val boot = if (kid || unhides) said.copy(screen = said.screen?.copy(private = false)) else said
@@ -368,7 +376,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     suspend fun choose(profile: String, pin: String = ""): Failed? {
         var no: Failed? = null
         var there: Boot? = null
-        chosen++
+        chosen++ // from here on nobody knows about whom an answer is, until this one is there
         tuner.change {
             val boot = when (val answer = client.choose(profile, pin)) {
                 is Good -> answer.value
@@ -378,7 +386,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
             there = boot?.takeIf { it.state == "ready" }
             there?.profile?.id
         }
-        chosen++ // and what was asked for in between, nobody knows about whom that is
+        chosen++
         there?.let {
             nothing() // what the last one zapped through may not be for this one
             came(it)

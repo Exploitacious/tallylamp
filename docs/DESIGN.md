@@ -167,6 +167,7 @@ What a person keeps. A rail on a wide screen and on a TV, doors on a phone; ever
 
 Nothing is deleted at once: it leaves the screen, says so with Undo for six seconds, and only then goes. Clearing the whole history asks first.
 On a TV the first Down after such a notice goes to Undo.
+Undo leads to how it was, and not to the opposite of the press: what was hidden, or in the group, before many were changed at once is so afterwards.
 
 ## Guide
 
@@ -239,6 +240,7 @@ The video is alone until the pointer moves, a key is pressed or the screen is ta
 - **Zapping**: up and down (or PageUp and PageDown) change channel within the current scope. The name and program show at once; the tune starts 350 ms after the last press. While zapping there is no tuning card: the last picture stays, dimmed, with the seven bars filling in a small strip beside the channel name, and the card appears only when a tune takes longer than 3 s.
 - **Numbers**: typing digits shows them large at the top right with the matching channel; Enter or 1.4 s tunes.
 - **Last channel**: Backspace or Z. A small "Back to CNN" stays for 6 s after a change.
+- **Which episode**: "S1 E3  What the River Took" over the name of the show, wherever something plays, comes next or is offered. A name alone fits ten of them.
 - **Next episode**: from the credits (or 40 s before the end, an eighth of it for something short) a small card at the bottom right: still, name, Play now, a 10 s fill. Keys N and Esc. Off when the person turned it off. When numbers are missing in between it says so ("Episode 2 is not in the library. Episode 3 is next.") and does not count. The chosen audio and subtitle languages are remembered per show and carried to the next episode.
 - **The end**: the last picture dims, and Replay, Episodes (More like this for a movie) and Back stay in the middle of it without anybody moving, the first one in focus. Back closes; an ended picture does not go to the corner.
 - **A way back**: after going far away in a movie, "Back to 1:21:04" for nine seconds. When the place was moved a long way before, here or elsewhere, "Back to 1:21:04, where Living room was at 9:40 PM" while the picture settles, then under More, and on the title page as a quiet button.
