@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -103,11 +104,10 @@ fun ClosedPage() {
     var tries by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     val clock = remember(boot?.prefs?.clock24) { tallylamp.core.words.Say(boot?.prefs?.clock24 == true) }
-    Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY)) {
-        Words(clock.clock(LocalNow.current), Modifier.align(Alignment.TopEnd), look.type.title, look.tones.ink2)
-        // Without the house nobody can say whether a PIN is right. It is asked again by itself, and until then this says why nothing goes on.
-        val why = away?.say.orEmpty()
-        Box(Modifier.align(Alignment.Center)) {
+    // Beside each other, so that a reminder in the corner covers no key of the pad.
+    Row(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f), Alignment.Center) {
+            // Without the house nobody can say whether a PIN is right. It is asked again by itself, and until then this says why nothing goes on.
             PinPad("Enter a PIN to go on", { pin ->
                 busy = true
                 tv.scope.launch {
@@ -120,7 +120,11 @@ fun ClosedPage() {
                     }
                     busy = false
                 }
-            }, wrong.ifEmpty { why }, busy, tries = tries)
+            }, wrong.ifEmpty { away?.say.orEmpty() }, busy, tries = tries)
+        }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Words(clock.clock(LocalNow.current), style = look.type.digits)
+            Words(clock.shortDate(LocalNow.current), style = look.type.head, color = look.tones.ink2)
         }
     }
 }

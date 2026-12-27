@@ -49,6 +49,8 @@ class ChangesOnTvTest {
     @Before
     fun clean() {
         e.begin()
+        // The phone is a shared one, and has to be let past what the TV locks.
+        e.phone.door = tallylamp.core.house.Doorkeeper { no -> e.phone.unlock("1357", if (no.key.isEmpty()) "settings" else "channels", no.key) is tallylamp.core.house.Good }
         runBlocking {
             for (c in e.ok(e.phone.changedChannels())) e.phone.restoreChannel(c.card.key)
             for (g in e.ok(e.phone.groups()).groups) if (g.kind == "house" || g.named || g.locked) e.phone.removeGroup(g.id)
@@ -72,9 +74,7 @@ class ChangesOnTvTest {
         val was = row(0)
         menu("Rename")
         Hands.sees("It is called ${was.name} now")
-        Hands.picture("change-01-rename")
-        press(KEYCODE_DPAD_CENTER)
-        Thread.sleep(500)
+        Hands.picture("change-01-rename") // the keyboard is there at once
         repeat(was.name.length + 2) { Hands.press(KEYCODE_DEL) }
         Hands.shell("input text Morning")
         press(KEYCODE_BACK)
@@ -108,9 +108,7 @@ class ChangesOnTvTest {
         Hands.picture("change-04-number-taken")
         repeat(5) { press(KEYCODE_DEL) }
         digits(4321)
-        Hands.walk(KEYCODE_DPAD_DOWN, "Take one back")
-        Hands.walk(KEYCODE_DPAD_RIGHT, "Save")
-        press(KEYCODE_DPAD_CENTER)
+        press(KEYCODE_DPAD_CENTER) // whoever types with the remote has only OK left to press
         until("the new number") { phone { channel(c.key) }.card.number == 4321 }
         Hands.sees("is number 4321 now")
         until("in its row") { desk.grid.listings.let { l -> l.indexOfKey(c.key, 0).let { i -> i >= 0 && l.channel(i)!!.number == 4321 } } }
@@ -200,7 +198,7 @@ class ChangesOnTvTest {
         until("the guide") { desk.editing == null }
         assertEquals(names[3], row(0).name)
         menu("Sort the channels")
-        Hands.walkTo("As the house lists them")
+        Hands.walk(KEYCODE_DPAD_UP, "As the house lists them")
         press(KEYCODE_DPAD_CENTER, KEYCODE_BACK)
         until("as before") { desk.grid.listings.channel(0)?.key == was[0] }
     }
@@ -236,7 +234,7 @@ class ChangesOnTvTest {
         until("the groups") { desk.on == On.GROUPS }
         while (desk.groups[desk.roll.index].id != "kids") press(KEYCODE_DPAD_DOWN)
         menu("Rename this group")
-        press(KEYCODE_DPAD_CENTER)
+        Thread.sleep(1200)
         repeat(6) { Hands.press(KEYCODE_DEL) }
         Hands.shell("input text Milas")
         press(KEYCODE_BACK)
@@ -265,7 +263,7 @@ class ChangesOnTvTest {
         until("the groups again") { desk.on == On.GROUPS }
         menu("New group")
         Hands.sees("For everybody here")
-        press(KEYCODE_DPAD_CENTER)
+        Thread.sleep(1200)
         Hands.shell("input text Breakfast")
         press(KEYCODE_BACK)
         Hands.walkTo("For everybody here")
@@ -302,8 +300,8 @@ class ChangesOnTvTest {
         Hands.picture("change-20-many")
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.sees("With 2 channels")
+        Hands.focusOn("Lock")
         Hands.picture("change-21-many-menu")
-        Hands.walkTo("Lock")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("You need a PIN first")
         Hands.walk(KEYCODE_DPAD_RIGHT, "Ada's will do")
@@ -322,7 +320,7 @@ class ChangesOnTvTest {
         until("ticks") { desk.editing is Marking }
         press(KEYCODE_DPAD_CENTER)
         e.hold(KEYCODE_DPAD_CENTER)
-        Hands.walkTo("The others instead", 12)
+        Hands.walkTo("The others instead")
         press(KEYCODE_DPAD_CENTER)
         until("all but one") { (desk.editing as Marking).count == total - 1 }
         e.hold(KEYCODE_DPAD_CENTER)

@@ -178,7 +178,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
         words(texts.get(c, head, c.name, (size.width - 4 * edge).toInt()), 2.5f * edge, 8.dp.toPx(), 30.dp.toPx(), tones.ink1)
         val days = it.days ?: return false
         if (days.all.isEmpty()) {
-            words(texts.get(NONE, sub, NONE, size.width.toInt()), 2.5f * edge, top, rowHeight, ink2)
+            words(texts.get(NONE, sub, if (c.shut) "Locked. OK on the channel asks for the PIN." else NONE, size.width.toInt()), 2.5f * edge, top, rowHeight, ink2)
             return false
         }
         if (dayNamesOf !== days) {

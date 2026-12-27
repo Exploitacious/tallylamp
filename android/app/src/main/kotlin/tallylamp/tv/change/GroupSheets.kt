@@ -108,12 +108,12 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
     }
     fun set(change: ChannelChange, words: (Int) -> String) = changes.many(keys, change, desk::marked) { words(it) }
     fun count(n: Int) = Say.many(n, "channel")
-    SideSheet("Change many", if (keys.isEmpty()) "Nothing is ticked yet" else "$n of ${g.name}") {
-        ListRow("Tick all", { desk.closing { mode.all(true); desk.again() } }, Modifier.focusName("all", begins = keys.isEmpty()), "${mode.list.total} here", icon = Icon.CHECK)
-        ListRow("Tick none", { desk.closing { mode.all(false); desk.again() } }, Modifier.focusName("none"), icon = Icon.CLOSE)
-        ListRow("The others instead", { desk.closing { mode.invert(); desk.again() } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
-        if (keys.isEmpty()) return@SideSheet Words("OK ticks a channel, and hold OK comes back here.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
-        MenuPart("With $n")
+    SideSheet(if (keys.isEmpty()) "Change many" else "With $n", if (keys.isEmpty()) "Nothing is ticked yet" else "Of ${g.name}") {
+        if (keys.isEmpty()) {
+            Ticks(desk, mode, begins = true)
+            Words("OK ticks a channel, and hold OK comes back here.", Modifier.padding(look.space.s12), color = look.tones.ink2, lines = 3)
+            return@SideSheet
+        }
         run {
             ListRow("Lock", { tallylamp.tv.settings.needsPin(desk.tv) { sure("Lock #?", "They ask for a grown-up's PIN on every screen that is not a grown-up's own.", "Lock them") { set(ChannelChange(locked = true)) { "${count(it)} locked." } } } }, Modifier.focusName("lock", begins = true), icon = Icon.LOCK)
             ListRow("Take the lock off", { sure("Take the lock off #?", "Everybody can watch them then.", "Take it off") { set(ChannelChange(locked = false)) { "${count(it)} open for everybody." } } }, Modifier.focusName("unlock"), icon = Icon.LOCK)
@@ -131,7 +131,17 @@ internal fun ManySheet(desk: GuideDesk, mode: Marking) {
             } }, Modifier.focusName("shift"), "The same for all of them", icon = Icon.CLOCK)
             ListRow("As they came", { sure("Everything about # as it came?", "Names, numbers, logos, offsets and locks the house has given them go. That can't be taken back.", "As they came") { changes.asTheyCame(keys, desk::marked) } }, Modifier.focusName("reset"), icon = Icon.RESTART)
         }
+        MenuPart("Ticks")
+        Ticks(desk, mode)
     }
+}
+
+/** What a remote has no key of its own for, beside Left for none and Right for all. */
+@Composable
+private fun Ticks(desk: GuideDesk, mode: Marking, begins: Boolean = false) {
+    ListRow("Tick all", { desk.closing { mode.all(true); desk.again() } }, Modifier.focusName("all", begins), "${mode.list.total} here", icon = Icon.CHECK)
+    ListRow("Tick none", { desk.closing { mode.all(false); desk.again() } }, Modifier.focusName("none"), icon = Icon.CLOSE)
+    ListRow("The others instead", { desk.closing { mode.invert(); desk.again() } }, Modifier.focusName("invert"), icon = Icon.REFRESH)
 }
 
 /** Which group many channels go into. */

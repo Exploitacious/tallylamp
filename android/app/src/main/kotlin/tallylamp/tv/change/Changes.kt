@@ -44,7 +44,12 @@ internal class Changes(private val at: Where) {
                 told()
                 done()
                 val say = words(it.value)
-                if (back == null) at.tv.notices.say(say, Notices.Kind.GOOD) else at.tv.notices.undo(say, back = { does { (back() as? Failed)?.let(::warn); told() } }, gone = {})
+                if (back == null) at.tv.notices.say(say, Notices.Kind.GOOD) else at.tv.notices.undo(say, back = {
+                    does {
+                        (back() as? Failed)?.let(::warn)
+                        hub.stale() // what is one person's alone, such as hiding, the house tells only their other screens
+                    }
+                }, gone = {})
             }
             is Failed -> warn(it)
         }

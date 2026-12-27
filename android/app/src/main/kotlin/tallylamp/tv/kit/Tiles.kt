@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.browse.id
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.LockShut
 import tallylamp.tv.look.look
 
 /** The shapes a shelf comes in, by the words the server has for them (Row.shape). */
@@ -78,7 +79,7 @@ fun ChannelTile(card: Card, onPress: () -> Unit, modifier: Modifier = Modifier, 
                 if (card.fav) Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
             }
             val on = card.on
-            Words(on?.title ?: "No listings", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
+            Words(if (card.lock == LockShut) "Locked" else on?.title ?: "No listings", style = look.type.cell, color = if (on != null) tones.ink1 else tones.ink2)
             if (on != null && now > 0 && on.stop > on.start) Passed((now - on.start).toFloat() / (on.stop - on.start), bar.mark, Modifier.fillMaxWidth()) else Box(Modifier.height(3.dp))
         }
     }

@@ -97,8 +97,6 @@ class GroupsOnTvTest {
         // Whoever is in one finds it under the thumb with one press, and its neighbor with the next.
         Hands.onMain { desk.choose(provider[2]) }
         until("in it") { desk.group.id == provider[2].id && desk.grid.channel != null }
-        press(KEYCODE_DPAD_CENTER)
-        press(KEYCODE_BACK)
         groups()
         assertEquals(provider[2].id, desk.groups[desk.roll.index].id)
         press(KEYCODE_DPAD_DOWN)
@@ -160,7 +158,7 @@ class GroupsOnTvTest {
         Hands.picture("guides-03-one")
         press(KEYCODE_DPAD_CENTER)
         Hands.sees("It is called Meridian now")
-        press(KEYCODE_DPAD_CENTER)
+        Thread.sleep(1200) // the keyboard comes by itself
         Hands.shell("input text -Two")
         press(KEYCODE_BACK)
         Hands.walkTo("Save")
@@ -247,5 +245,45 @@ class GroupsOnTvTest {
         until("another name") { e.room.groups.any { it.name == "Little ones" } }
         phone { removeGroup("kids") }
         until("its own") { e.room.groups.any { it.name == "Kids" } }
+    }
+
+    @Test
+    fun f_oneThatDoesNotAnswerSaysSo() {
+        panel("fail?source=guide&mode=refuse")
+        try {
+            addsGuide()
+            Hands.eventually("the house has tried it", 60_000) { phone { guides() }.sources.singleOrNull()?.let { !it.busy && it.problem.isNotEmpty() } == true }
+        } finally {
+            panel("fail?source=guide&mode=off")
+        }
+        menu("Program guides of the house")
+        Hands.sees(phone { guides() }.sources.single().problem.take(12))
+        Hands.picture("guides-08-trouble")
+    }
+
+    @Test
+    fun g_kindsOfMoviesAndCountingAnew() {
+        Hands.onMain { tv.open(Page.Settings(Group.TITLES.name)) }
+        Hands.focusOn(Group.TITLES.label)
+        press(KEYCODE_DPAD_RIGHT)
+        Hands.walkTo("Kinds of movies that are shown")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("Search still finds it")
+        Hands.sees("Hide all")
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
+        Hands.eventually("one kind is out") { phone { hiddenThings() }.groups.count { it.key.startsWith("films:") } == 1 }
+        Hands.picture("groups-10-kinds")
+        Hands.walk(KEYCODE_DPAD_UP, "Show all")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("and in again") { phone { hiddenThings() }.groups.none { it.key.startsWith("films:") } }
+        press(KEYCODE_BACK)
+        e.guide()
+        menu("Sort the channels")
+        Hands.walkTo("Most watched first")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.walkTo("Start counting anew")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.eventually("from now on") { phone { prefs() }.watchedFrom > 0 }
+        press(KEYCODE_BACK, KEYCODE_BACK)
     }
 }

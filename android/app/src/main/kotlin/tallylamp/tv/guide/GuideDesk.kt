@@ -427,7 +427,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     private fun about() {
         val c = channel ?: return
-        val p = program ?: return tv.notices.say("Nobody says what is on there")
+        val p = program ?: return tv.notices.say(if (c.shut) "${c.name} is locked. OK asks for the PIN." else "Nobody says what is on there")
         sheet("about") { ProgramSheet(this, c, p) }
     }
 

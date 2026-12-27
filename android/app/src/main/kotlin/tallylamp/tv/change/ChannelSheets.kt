@@ -44,6 +44,7 @@ import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Entry
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Plate
 import tallylamp.tv.kit.Pressable
 import tallylamp.tv.kit.QuestionSheet
@@ -64,7 +65,7 @@ private val ChannelDetail?.changed: ChannelEdit get() = this?.edit ?: ChannelEdi
 
 /** A name, typed with the box's keyboard or said. [came]: what it was called before anybody changed it, when that is something else. */
 @Composable
-internal fun NameEntry(title: String, before: String, came: String, onDone: (String) -> Unit) {
+internal fun NameEntry(title: String, before: String, came: String, /** The keyboard is there at once, but where somebody may have come to have its own name back. */ opens: Boolean = came.isEmpty(), onDone: (String) -> Unit) {
     var name by remember { mutableStateOf(before) }
     val context = LocalContext.current
     val ear = remember { earOf(context) }
@@ -86,18 +87,18 @@ internal fun NameEntry(title: String, before: String, came: String, onDone: (Str
         })
     }
     SideSheet(title, if (before.isNotEmpty()) "It is called $before now" else "") {
-        Entry(name, { name = it }, { name = it; done(it) }, Modifier.focusName("name", begins = true).padding(vertical = look.space.s4), hint = "OK opens the keyboard", icon = Icon.EDIT, opens = true)
+        Entry(name, { name = it }, { name = it; done(it) }, Modifier.focusName("name", begins = true).padding(vertical = look.space.s4), hint = "OK opens the keyboard", icon = Icon.EDIT, opens = opens)
         if (no.isNotEmpty()) Words(no, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
+        if (came.isNotEmpty()) ListRow("As it came", { onDone("") }, Modifier.focusName("came"), came, icon = Icon.RESTART)
         ListRow("Save", { done(name) }, Modifier.focusName("save"), if (name.isBlank() || name.trim() == before) "" else name.trim(), icon = Icon.CHECK)
         if (ear != null) ListRow("Say it", { listens = !listens }, Modifier.focusName("say"), icon = Icon.MICROPHONE)
-        if (came.isNotEmpty()) ListRow("As it came", { onDone("") }, Modifier.focusName("came"), came, icon = Icon.RESTART)
     }
 }
 
 @Composable
 internal fun RenameSheet(at: Where, c: ChannelRow) {
-    val d = rememberDetail(at, c)
-    NameEntry("Rename", c.name, d?.was?.name?.takeIf { it != c.name || d.changed.name.isNotEmpty() }.orEmpty()) { name -> at.closing { Changes(at).rename(c, d.changed, name) } }
+    val d = rememberDetail(at, c) ?: return SideSheet("Rename", c.name) { Waiting() }
+    NameEntry("Rename", c.name, d.was?.name?.takeIf { it != c.name || d.changed.name.isNotEmpty() }.orEmpty()) { name -> at.closing { Changes(at).rename(c, d.changed, name) } }
 }
 
 /** Digits straight from the remote, or from the pad for one that has none. Whose a number is already is said before it is taken. */
@@ -115,6 +116,10 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
     fun digit(it: Char) {
         if (typed.length < 5) typed = (typed + it).trimStart('0')
     }
+    // Whoever types with the remote has only OK left to press.
+    val memory = LocalFocusMemory.current
+    var byKeys by remember { mutableStateOf(false) }
+    LaunchedEffect(byKeys) { if (byKeys) memory?.go("digit/>") }
     fun save() {
         if (n > 0) at.closing { Changes(at).number(c, d.changed, n) }
     }
@@ -126,7 +131,10 @@ internal fun NumberSheet(at: Where, c: ChannelRow) {
                 android.view.KeyEvent.KEYCODE_DEL -> '<'
                 else -> return@onPreviewKeyEvent false
             }
-            if (e.type == KeyEventType.KeyDown) if (it == '<') typed = typed.dropLast(1) else if (e.nativeKeyEvent.repeatCount == 0) digit(it)
+            if (e.type == KeyEventType.KeyDown) if (it == '<') typed = typed.dropLast(1) else if (e.nativeKeyEvent.repeatCount == 0) {
+                digit(it)
+                byKeys = true
+            }
             true
         }, Arrangement.spacedBy(look.space.s8), Alignment.CenterHorizontally) {
             Words(typed.ifEmpty { "${c.number}".takeIf { c.number > 0 } ?: "–" }, style = look.type.digits, color = if (typed.isEmpty()) look.tones.ink3 else look.tones.ink1)

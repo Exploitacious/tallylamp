@@ -282,7 +282,10 @@ fun SortSheet(at: Where, g: Scope) {
         if (o == Order.HAND) return at.closing { at.inGuide { order(carry = true) } }
         at.tv.settings.choose(All.Channels.order, o, g.id)
         // The house has an order for this list too, for screens that ask without one. What is chosen here must not lose against that.
-        if (g.sort.isNotEmpty() && g.sort != o.id) at.room.scope.launch { at.room.hub.client.sortScope(g.id, ScopeChoice(sort = "")) }
+        if (g.sort.isNotEmpty() || now == Order.HAND) at.room.scope.launch {
+            at.room.hub.client.sortScope(g.id, ScopeChoice(sort = ""))
+            at.room.hub.did("lists")
+        }
     }
     SideSheet("Sort the channels", g.name) {
         for (o in Order.entries) ListRow(
