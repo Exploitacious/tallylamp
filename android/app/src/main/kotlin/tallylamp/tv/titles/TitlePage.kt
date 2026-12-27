@@ -107,7 +107,7 @@ private fun TheTitle(key: String) {
     val next = page?.let { Episodes.primary(it) { k, was -> marked.seen(k, was) } }?.takeIf { it.target.at == null }?.episode
     val rows = mutableListOf<StackRow>()
     if (page != null) {
-        if (page.card.kind == "show") rows += StackRow("episodes", "season") { EpisodeRows(page, next, head) }
+        if (page.isShow) rows += StackRow("episodes", "season") { EpisodeRows(page, next, head) }
         val people = page.title.cast.distinct().take(20) + listOfNotNull(page.title.director.ifEmpty { null })
         if (people.isNotEmpty()) rows += StackRow("people", "people/0") { People(page, head) }
         if (page.onTv.isNotEmpty()) rows += stackOf(listOf(Shelved("on-tv", "On TV", "airing", page.onTv)), head, false)
@@ -137,7 +137,7 @@ private fun TitleStage(key: String, card: Card?, page: Told?) {
     val hub = LocalHub.current
     val s by hub.tuner.state.collectAsState()
     val playing = s.card != null && s.phase != Phase.IDLE
-    val show = page?.card?.kind == "show"
+    val show = page?.isShow == true
     Box(Modifier.fillMaxWidth().height(TALL)) {
         val glass = tones.glass0
         val corner = Rect(Offset.Zero, Size.Zero)
@@ -174,7 +174,7 @@ private val SMALL = 200.dp
 private fun fetched(page: Told?): String? {
     val f = page?.fetch
     return when {
-        page == null || page.card.kind == "show" -> null
+        page == null || page.isShow -> null
         page.card.inHouse || f?.complete == true -> "In the house, so it plays without the line"
         f == null -> null
         f.waiting == "disk" -> "There is no room in the house for it"
@@ -197,7 +197,7 @@ private fun Buttons(key: String, page: Told?) {
     if (page == null) return BigButton("Play", Icon.PLAY, true) { tv.watch(Target(key)) }
     val c = page.card
     val main = Episodes.primary(page) { k, was -> marked.seen(k, was) }
-    val it = main?.let { m -> if (c.kind == "show") page.resume?.takeIf { r -> r.key == m.episode } ?: Episodes.card(page, page.seasons.flatMap { s -> s.episodes }.first { e -> e.key == m.episode }) else c }
+    val it = main?.let { m -> if (page.isShow) page.resume?.takeIf { r -> r.key == m.episode } ?: page.seasons.flatMap { s -> s.episodes }.firstOrNull { e -> e.key == m.episode }?.let { e -> Episodes.card(page, e) } ?: c else c }
     fun play(at: Double? = main?.target?.at) = main?.let { m -> tv.watch((it ?: c).copy(play = m.target.copy(at = at))) }
     val here = main != null && s.phase != Phase.IDLE && s.phase != Phase.FAILED && s.target?.key == main.target.key
     val hold = { menu(acts, page) }

@@ -25,5 +25,8 @@ fun Words(
     align: TextAlign = TextAlign.Unspecified,
 ) = BasicText(
     text, modifier, style.copy(color = color, textAlign = align), overflow = TextOverflow.Ellipsis, maxLines = lines,
-    onTextLayout = Clipped.hears?.let { tell -> { r -> if (r.didOverflowHeight && (0 until r.lineCount).none(r::isLineEllipsized)) tell(text) } },
+    onTextLayout = Clipped.hears?.let { tell -> { r ->
+        // Letters of a tall script may miss a dot or two of the air around them, and nobody sees that.
+        if (r.didOverflowHeight && (0 until r.lineCount).none(r::isLineEllipsized) && r.multiParagraph.height - r.size.height > r.multiParagraph.getLineHeight(0) / 5) tell(text)
+    } },
 )

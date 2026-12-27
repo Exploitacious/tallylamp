@@ -445,7 +445,7 @@ class TvPlayer(
             tracks = emptyList()
             asking.live = p.live
             buffering.live = p.live
-            if (p.live) beginning.opens() else beginning.over()
+            if (p.live && !p.stocked) beginning.opens() else beginning.over()
             aim(p.wishes)
             handedAt = SystemClock.elapsedRealtime()
             times = times.copy(handed = handedAt - pressedAt)

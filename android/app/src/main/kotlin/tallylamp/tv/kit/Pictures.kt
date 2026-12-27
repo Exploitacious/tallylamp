@@ -45,7 +45,7 @@ val LocalGallery = staticCompositionLocalOf<Gallery?> { null }
 
 /** A picture of the house by its id, at the size it is shown at. [instead] stands there when there is none, or while it is not here yet. */
 @Composable
-fun Art(id: String, width: Dp, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, instead: @Composable () -> Unit = {}) {
+fun Art(id: String, width: Dp, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, /** There is none behind this id, or nobody can read it. */ onNone: () -> Unit = {}, instead: @Composable () -> Unit = {}) {
     val from = LocalGallery.current
     var here by remember(id) { mutableStateOf(false) }
     Box(modifier) {
@@ -54,7 +54,7 @@ fun Art(id: String, width: Dp, modifier: Modifier = Modifier, scale: ContentScal
             val pixels = with(LocalDensity.current) { width.roundToPx() }
             AsyncImage(
                 remember(id, pixels, from) { from.at(id, pixels) }, null, from.loader, Modifier.fillMaxSize(),
-                onSuccess = { here = true }, onError = { here = false }, contentScale = scale,
+                onSuccess = { here = true }, onError = { here = false; onNone() }, contentScale = scale,
             )
         }
     }
@@ -105,8 +105,9 @@ private fun Still(card: Card, picture: String, width: Dp, height: Dp, modifier: 
     val tones = look.tones
     val shape = RoundedCornerShape(look.space.tube)
     Box(modifier.size(width, height).clip(shape).background(toneOf(card.tone) ?: tones.bar(card.hue).wash).border(0.5.dp, tones.line, shape)) {
-        Art(picture, width, Modifier.fillMaxSize()) {
-            if (picture.isEmpty()) Box(Modifier.fillMaxSize().padding(look.space.s12), Alignment.BottomStart) {
+        var none by remember(picture) { mutableStateOf(picture.isEmpty()) }
+        Art(picture, width, Modifier.fillMaxSize(), onNone = { none = true }) {
+            if (none) Box(Modifier.fillMaxSize().padding(look.space.s12), Alignment.BottomStart) {
                 Words(card.title, style = if (width < 116.dp) look.type.cell else look.type.head, lines = if (height > width) 5 else 3)
             }
         }

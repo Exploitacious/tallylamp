@@ -113,6 +113,7 @@ class BoxPlayer(
                 facts = with(s.quality) { if (s.rate > 0) Facts(width, height, s.rate) else Facts(width, height, fps, interlace) },
                 beside = s.text.filter { it.url.isNotEmpty() }.map { Beside(address(it.url), it.lang, it.name, forced = it.forced) },
                 wishes = wishesOf(s, settings(), prefs()),
+                stocked = s.joined,
                 title = s.card.title,
                 under = s.card.on?.title ?: s.card.sub,
                 tag = m.id.toString(),

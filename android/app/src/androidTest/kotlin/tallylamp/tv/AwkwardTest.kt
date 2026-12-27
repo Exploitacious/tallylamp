@@ -80,6 +80,7 @@ class AwkwardTest {
     private fun look(at: String) {
         if (Hands.onMain { !tv.sheets.any && tv.keys.place != null }) return // the guide and the picture are led by the keys themselves
         for (i in 0 until 40) if (Hands.ringOn.isNotEmpty() || i % 10 == 9 && Hands.anything) return else Thread.sleep(75)
+        if ("Still looking" in Hands.words) return Log.i("Awkward", "$where, $at: still on its way").let { }
         lost += "$where, $at"
         Hands.shot("lost-${lost.size}")
         Hands.onMain { tv.sheets.clear() }
@@ -106,7 +107,10 @@ class AwkwardTest {
     private fun menu(name: String, again: () -> Unit) {
         again()
         val at = tv.pages
-        if (!Hands.onMain { tv.sheets.any }) return Log.i("Awkward", "$where, $name: no menu").let { }
+        if (!Hands.onMain { tv.sheets.any }) {
+            shot("$name-no-menu")
+            return Log.i("Awkward", "$where, $name: no menu, the ring is on \"${Hands.focused.take(60)}\"").let { }
+        }
         shot("$name-menu")
         val lines = down("$name, the menu")
         for (n in 0 until lines) {

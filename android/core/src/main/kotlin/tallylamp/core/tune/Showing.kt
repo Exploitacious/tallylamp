@@ -2,6 +2,7 @@ package tallylamp.core.tune
 
 import kotlin.time.Duration.Companion.milliseconds
 import tallylamp.core.wire.Prompt
+import tallylamp.core.words.Say
 
 /** Standing still for less than this is not worth a word. */
 internal val A_BREATH = 700.milliseconds
@@ -54,6 +55,7 @@ internal fun Seat.shown(now: Long, unheard: Int, typed: Typed?, prompt: Prompt?,
             o?.film?.waiting == "provider" -> "The provider isn't sending the rest of it yet."
             o?.film?.waiting == "disk" -> "There is no room on the disk for the rest of it."
             o?.held == true -> "Going there as soon as it is here"
+            o?.aim != null && o.live == null -> "Going to ${Say.place(o.aim!!)}"
             o != null && silent(o) -> "${o.card.title} has stopped sending. Trying again."
             o?.archive == true -> "The archive is still sending this part."
             else -> "Catching up"

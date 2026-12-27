@@ -33,6 +33,17 @@ class SeekTest {
     }
 
     @Test
+    fun `a far jump says where it goes for as long as that takes`() = evening {
+        watchingFilm(start = 100.0)
+        player.arrives = false
+        tuner.seek(4980.0)
+        player.starve()
+        pass(1.seconds)
+        assertEquals(4980.0, state.place.at, 0.0)
+        assertEquals("Going to 1:23:00", state.waiting)
+    }
+
+    @Test
     fun `without an archive the reel is all there is`() = evening {
         watching(1, long = 5.seconds)
         tuner.seek(at - 9000)
