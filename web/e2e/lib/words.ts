@@ -60,3 +60,20 @@ export const record = {
   recordOrKeep: 'Record or keep',
   playerRecording: (title: string) => `Recording ${title}`,
 };
+
+/** Settings, People, and the form for one person. The form's choices are found by their order. */
+export const people = {
+  newOne: 'Someone new',
+  name: 'Name',
+  setPinFor: (name: string) => `Set one for ${name}`,
+  remove: (name: string) => `Remove ${name}`,
+  confirmRemove: (name: string) => `Yes, remove ${name}`,
+  keep: 'Keep them',
+};
+
+/** The pad for a PIN, and the settings of this screen. */
+export const pin = {
+  /** A digit button is named by its digit; only these two are words. */
+  lockAgain: 'Lock again now',
+  askSettings: /^Ask before the house's settings/,
+};
