@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app a preference is saved in the order it was chosen, the newest choice wins, and it is not lost when the page is reloaded or another profile is chosen right after the press. A change the server refuses goes back and says why.
 - The web app's text has one set of sizes on a computer, a phone and in TV mode, where it now matches the TV app. Nothing is set under 13 px, small text is no longer narrowed, links inside sentences are underlined, a button that cannot be pressed yet steps back, settings stand in one kind of row with the control beside the name (below it on a phone), and everything pressed with a finger is at least 44 px high.
 - What the server refused is now said and nothing closes over it: renaming a screen or a list, recording by time, merging two movies, "Lock again now", signing a screen out, taking a gone program off the watchlist, and Trakt, online services, program keys and subtitles that did not load.
 - Every result of "Find a setting" now opens its page, shows the setting and puts the focus on it, also on a TV and while the page is already open. Eight settings are found by their own names again ("24-hour clock", "Still watching?"), and a child is no longer offered ones only a grown-up has.

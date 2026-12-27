@@ -131,6 +131,8 @@ class Session {
   /** Why the first answer has not come. */
   problem = $state.raw<ApiError | undefined>(undefined);
   prefs = $state.raw<T.Prefs>(DEFAULT_PREFS);
+  /** Lays what was chosen here, and is not on the server yet, over what an answer says. Set by acts.ts, which saves it. */
+  chosen: (profile: string | undefined, prefs: T.Prefs) => T.Prefs = (_, prefs) => prefs;
   /** First run is not finished on this screen: the house exists, but languages, city and favorites are still being chosen. */
   settling = $state(readNow<boolean>('screen:settling')?.value ?? false);
   /** A newer version of the app is on the server. */
@@ -216,8 +218,8 @@ class Session {
     const { home, ...rest } = boot;
     this.boot = rest;
     if (boot.prefs) {
-      this.prefs = boot.prefs;
-      look.follow(boot.prefs);
+      this.prefs = this.chosen(boot.profile?.id, boot.prefs);
+      look.follow(this.prefs);
     }
     if (!live) return;
     if (home) data.home().put(home); // before the line: they belong together

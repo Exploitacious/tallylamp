@@ -142,7 +142,8 @@ export const later = {
   // What a person marks and changes, and who is here (acts.ts).
   signOut: (o?: CallOptions) => post<void>('signout', undefined, o),
   chooseProfile: (req: T.SelectProfile, o?: CallOptions) => post<T.Boot>('profile', req, o),
-  savePrefs: (p: T.Prefs, o?: CallOptions) => put<T.Prefs>('prefs', p, o),
+  /** Only what is given changes: the server keeps the rest as it was. */
+  savePrefs: (p: Partial<T.Prefs>, o?: CallOptions) => put<T.Prefs>('prefs', p, o),
   setSeen: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`seen/${key(k)}`, undefined, o) : del<void>(`seen/${key(k)}`, o),
   setSeenAll: (keys: string[], seen: boolean, o?: CallOptions) => put<void>('seen', { keys, seen }, o),
