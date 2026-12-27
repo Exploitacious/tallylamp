@@ -156,7 +156,7 @@ What is still there, and for whom:
 
 ## Another app on the box
 
-`PlayRequest.external` asks for an address that another app, such as VLC, opens ([API.md](API.md), "Another app plays it"). A child's holds none of the earlier hours of a channel that were not for them, since no beats say where they are in it. A channel that a PIN opened goes on when the time of the PIN is over. The session has the line, the locks and the kid rules of whoever asked for it at that moment, and ends what the screen played
+`PlayRequest.external` asks for an address that another app, such as VLC, opens ([API.md](API.md), "Another app plays it"). A child's holds none of the earlier hours of a channel that were not for them, as on their own page. A channel that a PIN opened goes on when the time of the PIN is over. The session has the line, the locks and the kid rules of whoever asked for it at that moment, and ends what the screen played
 before. It sends no beats: it lives while something is fetched, two minutes without for a channel and ten for the rest. A connection that only stands open is nothing fetched (rule 12). It ends when somebody else is picked on the screen, when the screen
 signs out, when the channel is locked there or what is on stops being for that child, after the screen's "Still watching?" time (nobody can be asked), and at the next press on the screen. The address is good for nothing afterwards.
 

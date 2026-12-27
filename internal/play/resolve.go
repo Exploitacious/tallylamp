@@ -113,6 +113,7 @@ type item struct {
 	title    string // for sentences
 	noun     string // movie, show, game, channel
 	tries    []try  // best first
+	feeds    []try  // of a channel or a game whose feed somebody picked by hand: all of them, in the order they would have been tried
 	others   []try  // copies nobody plays without asking: in a language this person may not understand, or not the one they picked
 	odd      int    // so many of them, the first, were tried and turned out to be in such a language
 	sound    string // films: the language they chose to hear it in, "" when they never did
@@ -350,7 +351,8 @@ func (it *item) choose(src model.SourceID) error {
 	if i < 0 {
 		return errSource
 	}
-	it.tries, it.explicit = it.tries[i:i+1:i+1], true
+	it.feeds = it.tries
+	it.tries, it.explicit = []try{it.tries[i]}, true // a list of its own: what is taken out of it stays in feeds
 	return nil
 }
 

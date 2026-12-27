@@ -634,7 +634,11 @@ func (p *Player) answer(s *session) *api.Session {
 		if c := out.Live.Comes; c != nil {
 			out.Line, out.Here, out.Rate, out.Audio, out.Text = c.Line, c.Here, c.Rate, c.Audio, c.Text
 		}
-		for i, t := range it.tries {
+		feeds := it.tries
+		if it.explicit { // no other one is tried, and all of them can still be picked
+			feeds = it.feeds
+		}
+		for i, t := range feeds {
 			m, _ := p.d.Store.Measured(t.src)
 			out.Variants = append(out.Variants, api.CopyLine{Source: t.src, Label: t.label, RawName: t.rawName, Spec: spec(m), Best: i == 0})
 		}

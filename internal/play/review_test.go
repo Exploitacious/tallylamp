@@ -23,9 +23,9 @@ func TestAChildPlaysNoRecordingThatIsHiddenFromThem(t *testing.T) {
 	})
 }
 
-// Another app sends no beats that could say where somebody is, so a child's gets only what is for them: what the
-// reel holds from before is not listed, a stretch stops where it stops being theirs, and so does the part of it on the disk.
-func TestAChildsOtherAppGetsNothingOfTheGrownUpHours(t *testing.T) {
+// A child gets only what is for them, in another app, which sends no beats that could say where somebody is, and on
+// their own page: what the reel holds from before is not listed, a stretch stops where it stops being theirs, and so does the part of it on the disk.
+func TestAChildGetsNothingOfTheGrownUpHours(t *testing.T) {
 	inHome(t, func(h *home) {
 		over := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
 		h.under(func() {
@@ -37,12 +37,18 @@ func TestAChildsOtherAppGetsNothingOfTheGrownUpHours(t *testing.T) {
 				t.Errorf("kept to %v, the block ended %v", h.live.kept, over)
 			}
 		})
-		// A grown-up's, and the child's own page, which beats, have the whole reel.
+		// Their own page has beats, but what a page may ask for by its number is not theirs either. A grown-up's has the whole reel.
 		h.play(sam, "c:us:espn", external)
-		h.play(mila, "c:us:espn")
+		h.play(sam, "c:us:espn")
 		h.under(func() {
 			if len(h.live.kept) != 1 {
-				t.Errorf("kept to %v", h.live.kept)
+				t.Errorf("a grown-up is kept to %v", h.live.kept)
+			}
+		})
+		h.play(mila, "c:us:espn")
+		h.under(func() {
+			if len(h.live.kept) != 2 || h.live.kept[1][0].Before(over) {
+				t.Errorf("a child's own page is kept to %v, the block ended %v", h.live.kept, over)
 			}
 		})
 	})

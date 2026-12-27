@@ -5,7 +5,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - What a screen watched privately is not named afterwards in the house log or the list of what can stand beside, also after a reconnect; the sheet about it says no kind.
-- A child's address for another app holds nothing from a channel's grown-up hours, and a recording that is hidden from a child is not played to them by its number.
+- A child gets nothing from a channel's grown-up hours, on their own page or in another app, also not by the number of a piece, and a recording that is hidden from a child is not played to them by its number.
+- Whoever picked one feed of a channel by hand still sees the others to change to.
 - A film another app reads over one request neither stalls nor loses its address while it is read, and a channel a PIN opened stays open there when the PIN's time is over.
 - After going on into the next stretch of the archive the picture is the screen's own again, changing the small picture leaves the big one alone, and nothing that has not been on is offered as next.
 - "Goes on" is now "Deleted on" (recordings) and "Leaves the list" (saved programs), the search calls what has been on "Earlier" and says when it ended, and History on a phone keeps "Watch it again".

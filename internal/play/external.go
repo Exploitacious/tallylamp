@@ -116,10 +116,10 @@ const (
 	archiveOff = 2 * time.Minute // the archive begins on a whole minute, before the moment that was asked for
 )
 
-// keptTo keeps what another app is given of a channel to what is for a child. It sends no beats, so nothing
-// would notice it going back into what was on before.
+// keptTo keeps what a child is given of a channel to what is for them. Another app sends no beats, so nothing would
+// notice it going back into what was on before, and a page could ask for a piece of it by its number.
 func (p *Player) keptTo(s *session, it *item, channel string, r model.LiveReader) error {
-	if !s.external || s.who.Adult || it.way == wayKept || it.way == wayFilm {
+	if s.who.Adult || it.way == wayKept || it.way == wayFilm {
 		return nil
 	}
 	now := time.Now()
