@@ -47,7 +47,7 @@ export async function remove(r: Recording): Promise<void> {
     id: idOf(r),
     say:
       r.state === 'scheduled' || r.state === 'waiting'
-        ? `${what} won't be recorded.`
+        ? `${what.charAt(0).toUpperCase()}${what.slice(1)} won't be recorded.` // "Something on …" starts the sentence
         : r.state === 'missed'
           ? `Removed ${what}.`
           : `Deleted the recording of ${what}.`,

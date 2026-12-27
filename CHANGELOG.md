@@ -4,6 +4,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A search hit for the household's groups opens the Groups tab again, and a toast about a locked recording starts with a capital.
+- Editing a channel keeps a number typed while its name is still being saved.
 - In the player the time on the knob and where the buffer begins are no longer printed over each other, a track no longer reads "English, en", and seconds are written out.
 - A free provider connection reads "Nothing is streaming"; the Activity sheet names what is being saved from earlier, and a long set of actions under the guide wraps instead of being cut.
 - In TV mode what the guide says about a program fits above the grid (six rows now), times stay on one line, the Settings names each keep a line, and a channel's name stays in sight.

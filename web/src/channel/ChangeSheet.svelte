@@ -23,9 +23,10 @@
   let logo = $state<'' | 'channel' | 'address'>('');
   let address = $state('');
   let busy = $state(false);
+  // By value: the page hands the key over anew with every refresh, and a refresh must not clear what is being typed.
+  const which = $derived(open ? of : undefined);
   $effect(() => {
-    void of;
-    if (!open) return;
+    if (which === undefined) return;
     name = number = undefined;
     logo = '';
     address = '';
@@ -34,9 +35,6 @@
   const told = $derived(changes(c?.edit, c?.was));
   const nameNow = $derived(name ?? title);
   const numberNow = $derived(number ?? String(c?.card.number ?? ''));
-  const dirty = $derived(
-    !!c && (nameNow.trim() !== title || Number(numberNow) !== (c.card.number ?? 0)) && /^\d{0,5}$/.test(numberNow),
-  );
   async function run(work: () => Promise<boolean>) {
     busy = true;
     const ok = await work();
@@ -47,16 +45,30 @@
    * Name and number are saved as the rest of this sheet is: at once, when the field is left or on Enter. A button of their own
    * halfway down let "Done" drop what had been typed. An emptied field goes back to what it was.
    */
-  async function save() {
-    if (!of || !c || busy) return;
+  /** What was sent and may not be on the card yet. */
+  let asked: { key?: string; name?: string; number?: number } = {};
+  let sending: Promise<void> = Promise.resolve();
+  /** One save after another: what is left while one is on its way goes after it, and is not dropped. */
+  function save(): void {
+    if (!of || !c) return;
     const next = nameNow.trim();
     if (!next || !numberNow) return void (name = number = undefined);
-    if (!dirty) return;
+    if (!/^\d{0,5}$/.test(numberNow)) return;
+    const key = of;
+    if (asked.key !== key) asked = { key };
     const set = {
-      ...(next !== title ? { name: next } : {}),
-      ...(Number(numberNow) !== (c.card.number ?? 0) ? { number: Number(numberNow) } : {}),
+      ...(next !== (asked.name ?? title) ? { name: next } : {}),
+      ...(Number(numberNow) !== (asked.number ?? c.card.number ?? 0) ? { number: Number(numberNow) } : {}),
     };
-    if (await run(() => change(of, set, next !== title ? `Renamed to ${next}.` : undefined))) name = number = undefined;
+    if (set.name === undefined && set.number === undefined) return;
+    asked = { ...asked, ...set };
+    const say = set.name === undefined ? undefined : `Renamed to ${set.name}.`;
+    sending = sending.then(async () => {
+      if (await run(() => change(key, set, say))) {
+        if (set.name !== undefined && name?.trim() === set.name) name = undefined;
+        if (set.number !== undefined && Number(number) === set.number) number = undefined;
+      } else asked = { key }; // refused: what is in the fields stays, and can be sent again
+    });
   }
   const setLogo = async (v: string) => {
     if (of && (await run(() => change(of, { logo: v })))) logo = '';
@@ -94,8 +106,8 @@
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="fields"
-        onfocusout={() => void save()}
-        onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), void save())}
+        onfocusout={save}
+        onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}
       >
         <Field value={nameNow} oninput={(e) => (name = e.currentTarget.value)} label="Name" maxlength={60} />
         <Field
@@ -166,7 +178,7 @@
       </Button>
     {/if}
     <!-- A phone's browser may not take the focus to a button: what was typed is saved by this press as well. -->
-    <Button onclick={() => (void save(), (open = false))}>Done</Button>
+    <Button onclick={() => (save(), (open = false))}>Done</Button>
   {/snippet}
 </Sheet>
 
