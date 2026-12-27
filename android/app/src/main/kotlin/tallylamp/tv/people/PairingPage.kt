@@ -57,7 +57,7 @@ fun PairingPage() {
     var another by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().padding(horizontal = look.space.gutterX, vertical = look.space.gutterY), Alignment.Center) {
         val house = hub
-        // Whoever pressed "Another address" by mistake finds the code again.
+        // Whoever pressed "Change server" by mistake finds the code again.
         BackHandler(house != null && another) { another = false }
         if (house == null || another) FindHouse { address ->
             another = false
@@ -84,18 +84,18 @@ private fun FindHouse(onHouse: (HttpUrl) -> Unit) {
     fun go(text: String) {
         typed = text
         val tries = HouseClient.addresses(text)
-        say = if (tries.isEmpty()) "That is no address. It looks like 192.168.1.5 or tallylamp.local." else "Knocking. This can take a quarter of a minute."
+        say = if (tries.isEmpty()) "That isn't an address. It looks like 192.168.1.5 or tallylamp.local." else "Connecting. This may take up to 15 seconds."
         scope.launch {
             for (address in tries) isHouse(address)?.let { return@launch onHouse(it.address) }
-            if (tries.isNotEmpty()) say = "No Tallylamp answers there. Check the address, and that this TV is on the house network."
+            if (tries.isNotEmpty()) say = "No Tallylamp answers there. Check the address, and that this TV is on your home network."
         }
     }
     Column(Modifier.widthIn(max = 480.dp), Arrangement.spacedBy(look.space.s16)) {
-        Words("Where is your Tallylamp?", style = look.type.display, lines = 2)
-        Words(if (looking) "Looking on your network" else if (found.isEmpty()) "None was found on this network. Type its address: it is the one you open in a browser." else "Pick yours, or type an address.", color = look.tones.ink2, lines = 3)
+        Words("Connect to your Tallylamp server", style = look.type.display, lines = 2)
+        Words(if (looking) "Searching the local network…" else if (found.isEmpty()) "No server was found on this network. Type its address, the one you open in a browser." else "Choose your server, or type its address.", color = look.tones.ink2, lines = 3)
         for ((i, h) in found.withIndex()) ListRow(h.address.host, { onHouse(h.address) }, Modifier.focusName("house/${h.address}", begins = i == 0), if (h.state == "setup") "Not set up yet" else "Tallylamp", icon = Icon.HOUSE)
         Entry(typed, { typed = it }, ::go, Modifier.focusName("address", begins = found.isEmpty()), "Address, such as 192.168.1.5", Icon.GLOBE, address = true)
-        Words(say, style = look.type.small, color = look.tones.ink2, lines = 2)
+        Words(say, color = look.tones.ink2, lines = 3)
     }
 }
 
@@ -105,7 +105,7 @@ private fun ownNetwork(context: Context): Pair<InetAddress, Int>? {
     return net.getLinkProperties(net.activeNetwork)?.linkAddresses?.firstOrNull { it.address is java.net.Inet4Address && it.address.isSiteLocalAddress }?.let { it.address to it.prefixLength }
 }
 
-/** What this box is called until a grown-up calls it something else (Settings, Screens). */
+/** What this box is called until a grown-up calls it something else (Settings, This TV). */
 private fun nameOf(context: Context): String = Global.getString(context.contentResolver, Global.DEVICE_NAME)?.ifBlank { null } ?: Build.MODEL
 
 @Composable
@@ -127,26 +127,26 @@ private fun LetIn(hub: Hub, another: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(look.space.s24)) {
         when {
             standing == Standing.NotSetUp -> {
-                Words("This Tallylamp is new", style = look.type.display)
+                Words("Your server isn't set up yet", style = look.type.display)
                 Row(horizontalArrangement = Arrangement.spacedBy(look.space.s32), verticalAlignment = Alignment.CenterVertically) {
                     QrCode(hub.address.toString(), 176.dp, "The address of your Tallylamp")
-                    Words("Set it up on a phone or a computer first: scan this, or open $host there. This TV goes on by itself after that.", Modifier.widthIn(max = 320.dp), lines = 5)
+                    Words("Set it up first: scan this with a phone, or open $host in a browser. This TV then continues by itself.", Modifier.widthIn(max = 320.dp), lines = 6)
                 }
                 LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(4000); hub.greet() } }
             }
             code != null -> code?.let { c ->
-                Words("Let this TV in", style = look.type.display)
+                Words("Pair this TV", style = look.type.display)
                 Row(horizontalArrangement = Arrangement.spacedBy(look.space.s32), verticalAlignment = Alignment.CenterVertically) {
-                    QrCode(c.at.toString(), 184.dp, "Code to scan with a phone that is signed in")
+                    QrCode(c.at.toString(), 184.dp, "Code to scan with a signed-in phone")
                     Column(Modifier.widthIn(max = 340.dp), Arrangement.spacedBy(look.space.s16)) {
-                        Words("Scan this with a phone that already watches here, or open $host/pair on it and type", lines = 3)
+                        Words("Scan with a signed-in phone, or open $host/pair on it and enter this code:", lines = 4)
                         Words(c.code.chunked(3).joinToString(" "), style = look.type.digits)
-                        Words((step as? PairStep.Trouble)?.why?.say ?: "This TV goes on by itself.", style = look.type.small, color = look.tones.ink2, lines = 3)
+                        Words((step as? PairStep.Trouble)?.why?.say ?: "This TV then continues by itself.", color = look.tones.ink2, lines = 3)
                     }
                 }
             }
-            else -> Words((step as? PairStep.Trouble)?.why?.say ?: away?.say ?: "Asking $host", style = look.type.head, lines = 3, align = TextAlign.Center)
+            else -> Words((step as? PairStep.Trouble)?.why?.say ?: away?.say ?: "Connecting to $host", style = look.type.head, lines = 3, align = TextAlign.Center)
         }
-        Button("Another address", another, Modifier.focusName("another", begins = true), Weight.QUIET, Icon.GLOBE)
+        Button("Change server", another, Modifier.focusName("another", begins = true), Weight.QUIET, Icon.GLOBE)
     }
 }

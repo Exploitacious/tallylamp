@@ -9,18 +9,27 @@ import kotlinx.serialization.json.intOrNull
 /** The parts of the settings, in the order in which they are shown. */
 enum class Group(val label: String) {
     THIS_TV("This TV"),
-    PICTURE("Picture and sound"),
+    PICTURE("Picture"),
+    AUDIO("Audio and subtitles"),
     REMOTE("Remote"),
     GUIDE("Guide"),
-    BANNER("Banner and lists"),
+    BANNER("Channel info and lists"),
     CHANNELS("Channels"),
     RECORDINGS("Recordings and reminders"),
-    TITLES("Movies and shows"),
-    SEARCH("Search"),
-    PEOPLE("People and locks"),
-    LOOK("Look"),
-    HOUSE("House"),
+
+    /** Movies, shows and search. */
+    TITLES("Browsing and search"),
+    PEOPLE("Profiles and locks"),
+    LOOK("Appearance"),
+    HOUSE("Household"),
     ABOUT("About"),
+}
+
+/** Whom a choice holds for, which the page says beside every one of them. */
+enum class Holds(val says: String) {
+    TV("Applies to this TV."),
+    PROFILE("Applies to your profile on all devices."),
+    EVERYONE("Applies to everyone in your household."),
 }
 
 /** What a setting may be chosen for apart from all the rest: [Settings.get] with the key of one. */

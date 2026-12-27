@@ -25,7 +25,7 @@ class UpdateTest {
         Hands.focusOn("Update")
         Hands.press(KEYCODE_DPAD_CENTER)
         if (!app.packageManager.canRequestPackageInstalls()) { // the first of the two runs
-            Hands.sees("This TV has to allow it first")
+            Hands.sees("Permission required")
             Hands.focusOn("Open that list")
             Hands.shot("21-not-allowed")
             return

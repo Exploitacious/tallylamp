@@ -152,10 +152,10 @@ class WatchBarTest {
     @Test
     fun d_theSheets() {
         opens("picture", "Changes apply right away")
-        Hands.focusOn("Whole picture")
+        Hands.focusOn(tallylamp.core.settings.PictureShape.FIT.label)
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         assertEquals("for this channel alone", PictureShape.ZOOM to PictureShape.FIT, tv.settings.now[All.Picture.shape, a.key] to tv.settings.now[All.Picture.shape])
-        Hands.sees("How much larger")
+        Hands.sees(tallylamp.core.settings.All.Picture.zoom.label)
         Hands.shot("b10-picture")
         while (!Hands.focused.contains("Set as default")) Hands.press(KEYCODE_DPAD_DOWN)
         Hands.press(KEYCODE_DPAD_CENTER)
@@ -165,7 +165,7 @@ class WatchBarTest {
         Hands.focusOn("Picture: A little larger") // back in the bar, on the button it came from
         Evening.shut()
 
-        opens("sound", "Audio delay")
+        opens("sound", tallylamp.core.settings.All.Picture.soundDelay.label)
         Hands.shot("b11-sound")
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_RIGHT)
         assertEquals("a number moves under Left and Right", 50, tv.settings.now[All.Picture.soundDelay, a.key])

@@ -21,7 +21,8 @@ class SettingsInUseTest {
     private val names: Map<String, String> by lazy {
         var part = ""
         buildMap {
-            for (line in File(android, "core/src/main/kotlin/tallylamp/core/settings/All.kt").readLines()) {
+            // A long one has its name on the line after.
+            for (line in File(android, "core/src/main/kotlin/tallylamp/core/settings/All.kt").readText().replace(Regex("""add\(\s+"""), "add(").lines()) {
                 Regex("""^ {4}object (\w+) : Part""").find(line)?.let { part = it.groupValues[1] }
                 Regex("""^ {8}val (\w+) = add\("([^"]+)"""").find(line)?.let { put(it.groupValues[2], "All.$part.${it.groupValues[1]}") }
             }

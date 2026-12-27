@@ -1,6 +1,7 @@
 package tallylamp.tv.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import tallylamp.tv.kit.each
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Kind
+import tallylamp.core.settings.Person
 import tallylamp.core.settings.Settings
 import tallylamp.tv.box.Tv
 import tallylamp.tv.frame.LocalHub
@@ -60,11 +62,18 @@ import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
 import tallylamp.tv.recordings.ChannelPicker
 
+/** What a line says while it is carried up and down. */
+internal const val MOVES = "Move with Up or Down"
+
+/** A color shown as such, with an edge in the ink of its line: on a line with focus, which has the accent color, the color of the focus would vanish. */
+@Composable
+internal fun Swatch(color: Color, ink: Color) = Box(Modifier.size(20.dp).background(color, CircleShape).border(2.dp, ink, CircleShape))
+
 /** The name of what is chosen, over whatever is there to choose from. */
 @Composable
 internal fun InsideHead(title: String, sub: String = "") = Column(Modifier.padding(start = look.space.s12, bottom = look.space.s8)) {
-    Words(title, style = look.type.head, lines = 2)
-    if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = look.tones.ink2, lines = 2)
+    Words(title, style = look.type.head, lines = 3)
+    if (sub.isNotEmpty()) Words(sub, style = look.type.body, color = look.tones.ink2, lines = 4)
 }
 
 /** One of several, in the middle of the page. [stays]: it stays open after a choice, because somebody tries one after the other. */
@@ -80,7 +89,7 @@ internal fun <T : Any> Choose(title: String, all: List<T>, chosen: @Composable (
             ListRow(say(o), {
                 onChoose(o)
                 if (!stays) desk.close()
-            }, Modifier.focusName("in/$i", begins = i == begins), chosen = o == now, before = color?.let { c -> { Box(Modifier.size(20.dp).background(c(o), CircleShape)) } })
+            }, Modifier.focusName("in/$i", begins = i == begins), chosen = o == now, before = color?.let { c -> { ink -> Swatch(c(o), ink) } })
         }
     }
 }
@@ -129,7 +138,7 @@ internal fun Dial(title: String, kind: Kind.Number, value: (Settings) -> Int, fi
             }) { Box(Modifier.padding(vertical = look.space.s8)) }
         }
     }
-    Words("Left and Right change it, held they go faster. OK when it is right.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink2, lines = 2)
+    Words("Use Left or Right to adjust, and hold to go faster. Press OK when done.", Modifier.padding(look.space.s12), look.type.body, look.tones.ink2, lines = 3)
 }
 
 /** What is carried has moved under the finger, and focus goes with it. A list keeps the line at its top in place, which would hide what stands before that one now. */
@@ -150,7 +159,7 @@ internal fun Languages(desk: Desk, onChange: (List<String>) -> Unit) {
     val mine = prefs.languages
     val all = mine + LANGUAGES.filter { it !in mine }
     var carried by remember { mutableStateOf<String?>(null) }
-    InsideHead("My languages", "The first is what sound begins with. Right picks one up, to move it.")
+    InsideHead(Person.languages.label, "Video starts with the first. OK adds or removes one, and Right moves it.")
     Begins("in/${all.first()}")
     val list = rememberLazyListState()
     LaunchedEffect(mine) { carried?.let { c -> list.follows(memory, c, mine.indexOf(c)) } }
@@ -163,7 +172,7 @@ internal fun Languages(desk: Desk, onChange: (List<String>) -> Unit) {
                     when {
                         carried != null -> carried = null
                         on && mine.size > 1 -> onChange(mine - l)
-                        on -> desk.tv.notices.say("Somebody has to understand something: one language stays.")
+                        on -> desk.tv.notices.say("Keep at least one preferred language.")
                         else -> onChange(mine + l)
                     }
                 },
@@ -182,7 +191,7 @@ internal fun Languages(desk: Desk, onChange: (List<String>) -> Unit) {
                         else -> false
                     }
                 },
-                chosen = on, end = if (carried == l) "Up and Down move it" else if (on) "${i + 1}" else "",
+                chosen = on, end = if (carried == l) MOVES else if (on) "${i + 1}" else "",
             )
         }
     }
@@ -193,7 +202,7 @@ internal fun Languages(desk: Desk, onChange: (List<String>) -> Unit) {
 internal fun Ordered(title: String, all: List<Pair<String, String>>, on: (String) -> Boolean, onTurn: (String) -> Unit, onOrder: (List<String>) -> Unit) {
     val memory = LocalFocusMemory.current
     var carried by remember { mutableStateOf<String?>(null) }
-    InsideHead(title, "OK takes one in or out. Right picks it up, to move it.")
+    InsideHead(title, "Press OK to show or hide one, and Right to move it.")
     all.firstOrNull()?.let { Begins("in/${it.first}") }
     val ids = all.map { it.first }
     val list = rememberLazyListState()
@@ -216,7 +225,7 @@ internal fun Ordered(title: String, all: List<Pair<String, String>>, on: (String
                         else -> false
                     }
                 },
-                chosen = on(id), end = if (carried == id) "Up and Down move it" else "",
+                chosen = on(id), end = if (carried == id) MOVES else "",
             )
         }
     }
@@ -227,7 +236,7 @@ internal fun startChannel(tv: Tv) = tv.sheets.show("start-channel") {
     ChannelPicker(tv.settings.now[All.ThisTv.channel]) { c ->
         tv.sheets.close("start-channel")
         tv.settings.choose(All.ThisTv.channel, c.key)
-        tv.notices.say("The app begins with ${c.title}.", tallylamp.tv.kit.Notices.Kind.GOOD)
+        tv.notices.say("${c.title} is now the startup channel.", tallylamp.tv.kit.Notices.Kind.GOOD)
     }
 }
 
@@ -299,8 +308,8 @@ internal fun Margins() {
         ) {
             Column(Modifier.widthIn(max = 420.dp), Arrangement.spacedBy(look.space.s12), Alignment.CenterHorizontally) {
                 Words("Do you see all four corners?", style = look.type.title, align = TextAlign.Center, lines = 2)
-                Words("If one is cut off, press the arrows until all of them are whole: Right and Left for the sides, Down and Up for the top and the bottom. OK when it is right.", color = tones.ink2, align = TextAlign.Center, lines = 5)
-                Words("$x % at the sides, $y % at the top and bottom", style = look.type.label)
+                Words("If one is cut off, use Left and Right for the sides, and Up and Down for the top and bottom. Press OK when all four are visible.", color = tones.ink2, align = TextAlign.Center, lines = 5)
+                Words("Sides $x%, top and bottom $y%", style = look.type.label)
             }
         }
     }

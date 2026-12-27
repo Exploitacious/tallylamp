@@ -55,9 +55,9 @@ internal fun MustUpdate(s: Updates.State) {
     val tv = LocalTv.current
     if (s == Updates.State.None) {
         QuestionSheet(
-            "This app is too old for the house",
-            "It is version ${BuildConfig.VERSION_NAME}, and the house has no newer one to give. Put one into its app folder, or install one here by hand.",
-            listOf(Answer("Look again", primary = true) { tv.hub.value?.greet() }, Answer("Leave") { tv.leave() }),
+            "Update required",
+            "This version, ${BuildConfig.VERSION_NAME}, no longer works with your server, which has no newer one. Put a newer APK in the server's app folder, or install one on this TV yourself.",
+            listOf(Answer("Try again", primary = true) { tv.hub.value?.greet() }, Answer("Exit app") { tv.leave() }),
         )
     } else UpdateQuestion(s, tv.updates, later = null)
 }
@@ -68,23 +68,23 @@ private fun UpdateQuestion(s: Updates.State, updates: Updates, later: (() -> Uni
     fun size(app: AppOffer) = "${maxOf(1, app.size / 1_000_000)} MB"
     fun answers(vararg a: Answer) = listOfNotNull(*a, later?.let { Answer("Later", onPress = it) })
     when (s) {
-        Updates.State.None -> QuestionSheet("This is the newest version", "Version ${BuildConfig.VERSION_NAME}.", listOf(Answer("OK") { later?.invoke() }))
+        Updates.State.None -> QuestionSheet("You have the newest version", "Version ${BuildConfig.VERSION_NAME}.", listOf(Answer("OK") { later?.invoke() }))
         is Updates.State.Offered -> QuestionSheet(
-            if (s.must) "This app has to be updated first" else "There is a new version of Tallylamp",
-            "Version ${s.app.versionName}, ${size(s.app)}, from your house. This TV asks once before it puts it in, and what you chose stays.",
+            if (s.must) "Update required" else "Update available",
+            "Version ${s.app.versionName}, ${size(s.app)}, from your server. Android asks once before installing, and your settings are kept.",
             answers(Answer("Update", primary = true, onPress = updates::start)),
         )
-        is Updates.State.Fetching -> QuestionSheet("Fetching version ${s.app.versionName}", answers = answers()) {
+        is Updates.State.Fetching -> QuestionSheet("Downloading version ${s.app.versionName}", answers = answers()) {
             Passed(s.far, look.tones.ink1, Modifier.fillMaxWidth(), 4.dp)
         }
         is Updates.State.NotAllowed -> QuestionSheet(
-            "This TV has to allow it first",
+            "Permission required",
             // Android 11 ends an app at the moment it is allowed this. The offer is there again after the start.
-            "Turn Tallylamp on in the list of apps that may install others. The TV may close the app when you do: open it again after that.",
-            answers(Answer("Open that list", primary = true) { updates.allow() }, Answer("I did", onPress = updates::start)),
+            "In Android's list of apps that may install others, turn on Tallylamp. The TV may close the app when you do: open it again.",
+            answers(Answer("Open permissions", primary = true) { updates.allow() }, Answer("Try again", onPress = updates::start)),
         )
-        is Updates.State.Installing -> QuestionSheet("Ready to install", "This TV asks whether to put it in: go to Install there and press OK. Tallylamp starts anew after that. If it doesn't by itself, open it again.", answers(Answer("Ask again", onPress = updates::start)))
-        is Updates.State.Failed -> QuestionSheet("The update did not work", s.say, answers(Answer("Try again", primary = true, onPress = updates::start)))
+        is Updates.State.Installing -> QuestionSheet("Ready to install", "Android asks whether to install: choose Install and press OK. Tallylamp restarts after that. If it doesn't, open it again.", answers(Answer("Ask again", onPress = updates::start)))
+        is Updates.State.Failed -> QuestionSheet("The update didn't work", s.say, answers(Answer("Try again", primary = true, onPress = updates::start)))
     }
 }
 
@@ -92,7 +92,7 @@ private fun UpdateQuestion(s: Updates.State, updates: Updates, later: (() -> Uni
 @Composable
 internal fun KeyPanel(keys: List<Heard>, modifier: Modifier = Modifier) = Box(modifier.fillMaxSize(), Alignment.TopStart) {
     Column(Modifier.widthIn(min = 260.dp).background(look.tones.over, RoundedCornerShape(look.space.control)).padding(look.space.s12), Arrangement.spacedBy(2.dp)) {
-        Words("Press a key", style = look.type.small, color = look.tones.ink3)
+        Words("Press a button", style = look.type.small, color = look.tones.ink3)
         for (k in keys.takeLast(8)) Words(if (k.secret) "A digit of a PIN: ${k.became}" else "${k.key.label}${if (k.repeat > 0) " (${k.repeat})" else ""}, ${k.name.removePrefix("KEYCODE_")} ${k.code}: ${k.became}", style = look.type.small)
     }
 }

@@ -102,12 +102,12 @@ class LocksOnTvTest {
         Hands.walkTo("Lock")
         Hands.picture("lock-01-menu")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("You need a PIN first")
+        Hands.sees(tallylamp.tv.settings.NEEDS_PIN)
         Hands.picture("lock-02-no-pin-yet")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("A new PIN for Sam")
+        Hands.sees(tallylamp.tv.settings.newPinSays("Sam"))
         types("2468")
-        Hands.sees("The same once more")
+        Hands.sees(tallylamp.tv.settings.AGAIN)
         types("2468")
         Hands.sees("${c.name} is locked")
         shut(c.key)
@@ -233,16 +233,16 @@ class LocksOnTvTest {
         Hands.onMain { tv.open(Page.Settings(Group.PEOPLE.name)) }
         Hands.focusOn(Group.PEOPLE.label)
         press(KEYCODE_DPAD_RIGHT)
-        Hands.walkTo("Locked channels and groups")
+        Hands.walkTo(tallylamp.tv.settings.LOCKED_THINGS)
         Hands.picture("lock-13-settings")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("OK takes a lock off")
+        Hands.sees("Press OK to unlock one")
         Hands.focusOn("News")
         Hands.picture("lock-14-what-is-locked")
         press(KEYCODE_BACK)
-        Hands.walkTo("Lock them again now")
+        Hands.walkTo("Lock now")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("asks for a PIN again")
+        Hands.sees("Locked again")
         until("shut") { e.hub.boot.value?.locks?.open == false }
     }
 
@@ -251,23 +251,23 @@ class LocksOnTvTest {
         Hands.onMain { tv.open(Page.Settings(Group.PEOPLE.name)) }
         Hands.focusOn(Group.PEOPLE.label)
         press(KEYCODE_DPAD_RIGHT)
-        Hands.walkTo("A PIN opens it for")
+        Hands.walkTo(tallylamp.tv.settings.PIN_FOR)
         press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("This once")
+        Hands.focusOn("Ask every time")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         Hands.picture("lock-15-how-long")
         press(KEYCODE_DPAD_CENTER)
         until("30 minutes") { e.hub.boot.value?.locks?.minutes == 30 }
-        Hands.focusOn("A PIN opens it for")
-        Hands.walkTo("A PIN for the settings")
+        Hands.focusOn(tallylamp.tv.settings.PIN_FOR)
+        Hands.walkTo(tallylamp.tv.settings.PIN_FOR_SETTINGS)
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Settings ask again each time")
+        Hands.sees(All.Locks.channelsOnly.label)
         Hands.picture("lock-16-settings-locked")
         press(KEYCODE_DPAD_CENTER) // off again: whoever is in here may
         until("off") { e.hub.boot.value?.locks?.settings == false }
         press(KEYCODE_DPAD_CENTER)
         until("on, and the house has it") { phone { changedChannels() }; e.hub.boot.value?.locks?.settings == true }
-        Hands.walkTo("Settings ask again each time")
+        Hands.walkTo(All.Locks.channelsOnly.label)
         press(KEYCODE_DPAD_CENTER)
         until("it closes behind them") { tv.settings.now[All.Locks.channelsOnly] }
         Hands.onMain { tv.only(Page.Home) }

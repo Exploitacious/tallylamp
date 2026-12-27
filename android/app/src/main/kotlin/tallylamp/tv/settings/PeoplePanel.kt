@@ -29,6 +29,7 @@ import tallylamp.core.locks.Door
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Group
+import tallylamp.core.settings.Holds
 import tallylamp.core.settings.Setting
 import tallylamp.core.settings.Settings
 import tallylamp.core.wire.Profile
@@ -51,6 +52,7 @@ import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.locks.LockDesk
 import tallylamp.tv.look.look
+import tallylamp.tv.people.meant
 
 /** Who watches here, and what asks for a PIN on this TV. */
 @Composable
@@ -61,24 +63,31 @@ internal fun people(s: Settings, desk: Desk): List<Line> {
     val me = boot?.profile
     val grown = me?.kind != "kid"
     return buildList {
-        add(Line.Head("Who watches here"))
+        add(Line.Head("Profiles"))
         for (p in boot?.profiles.orEmpty()) add(
             Line.Does(
-                "person/${p.id}", p.name, if (p.id == me?.id) "Here now" else "", if (p.kind == "kid") if (p.sees == "family") "A child, sees what is for families" else "A child, sees what is made for children" else if (p.hasPin) "Has a PIN" else "",
-                "Favorites, places, languages and reminders are each person's own." + if (p.kind == "kid") " A child sees only what is for them, on every screen." else "", before = { Face(p, 28.dp) },
+                "person/${p.id}", p.name, if (p.id == me?.id) "Current profile" else "", if (p.kind == "kid") "Child, ${seesSay(p.sees).lowercase()}" else if (p.hasPin) "PIN enabled" else "",
+                "Each profile has its own favorites, progress, languages and reminders." + if (p.kind == "kid") " A child sees only what is allowed for them, on every device." else "",
+                before = { Face(p, FACE) }, holds = Holds.EVERYONE,
             ) { if (grown) tv.sheets.show("person") { PersonSheet(p.id) } else tv.open(Page.People) },
         )
-        add(Line.Does("person/other", "Somebody else is watching", icon = Icon.PEOPLE) { tv.open(Page.People) })
-        if (grown) add(Line.Does("person/new", "Add a person", about = "A grown-up, or a child who sees only what is for children.", icon = Icon.PLUS) { tv.sheets.show("new") { NewPerson() } })
+        add(Line.Does("person/other", "Switch profile", icon = Icon.PEOPLE, thing = true) { tv.open(Page.People) })
+        if (grown) add(Line.Does("person/new", ADD_PROFILE, about = "For an adult, or for a child who sees only what is for children.", icon = Icon.PLUS, thing = true, holds = Holds.EVERYONE) { tv.sheets.show("new") { NewPerson() } })
         if (grown) {
             add(Line.Head("Watching privately"))
-            add(Line.Does("private", "Watch privately", on = boot?.screen?.private == true, about = "Nothing goes into the history, no place is kept, and others read only that something is on. The buttons over the picture have it too.") { hub.togglePrivate() })
+            add(Line.Does("private", PRIVATELY, on = boot?.screen?.private == true, about = "Nothing goes into the history, no place is saved, and others only see that something is playing. The player controls have it too.", holds = Holds.TV) { hub.togglePrivate() })
             add(Line.Screen(All.Locks.privateStays))
         }
-        add(Line.Head("Locks on this TV"))
-        if (grown) addAll(locksHere(s, desk)) else add(Line.Says("lock/kid", "A grown-up can lock things here."))
+        add(Line.Head("PIN settings"))
+        if (grown) addAll(locksHere(s, desk)) else add(Line.Says("lock/kid", "Only an adult profile can manage locks on this TV."))
     }
 }
+
+internal const val ADD_PROFILE = "Add profile"
+internal const val PRIVATELY = "Watch privately"
+
+/** What a child may see, as the house keeps it in two words. */
+internal fun seesSay(sees: String) = if (sees == "family") "All except adult content" else "Children and family titles"
 
 /** What stands before the settings of this TV, where somebody has chosen that. The house checks the PIN and counts wrong ones. */
 @Composable
@@ -99,7 +108,7 @@ internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
         Door.Own -> content(true)
         Door.Wait -> Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Empty("Settings are locked on this TV", "Your house checks the PIN, and it isn't answering.", icon = Icon.LOCK, answer = Answer("Look again", icon = Icon.REFRESH) { hub.greet() })
+                Empty(LOCKED, "Your server checks the PIN, and it isn't answering.", icon = Icon.LOCK, answer = Answer("Try again", icon = Icon.REFRESH) { hub.greet() })
             }
             MainRail(Page.Settings())
         }
@@ -107,7 +116,7 @@ internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
         Door.Pin -> LaunchedEffect(Unit) { if (tv.locks.opens(LockDesk.SETTINGS, name = "Settings")) open = true else if (tv.pages.top is Page.Settings) tv.back() }
         Door.GrownUp -> Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Empty("Settings are locked on this TV", "A grown-up can open them: they say who they are first.", icon = Icon.LOCK, answer = Answer("Who's watching?", icon = Icon.PEOPLE) { tv.open(Page.People) })
+                Empty(LOCKED, "Switch to an adult profile with a PIN to open Settings.", icon = Icon.LOCK, answer = Answer("Who's watching?", icon = Icon.PEOPLE) { tv.open(Page.People) })
             }
             MainRail(Page.Settings())
         }
@@ -115,6 +124,8 @@ internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
 }
 
 // ---- one person ----
+
+internal const val LOCKED = "Settings are locked on this TV"
 
 private fun save(tv: Tv, p: Profile, how: ProfileRequest, done: String, then: () -> Unit = {}) {
     val hub = tv.hub.value ?: return
@@ -138,7 +149,7 @@ internal fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show(
     var wrong by remember { mutableStateOf("") }
     BackHandler(first.isNotEmpty()) { first = "" }
     Box(Modifier.fillMaxSize().background(look.tones.glass0), Alignment.Center) {
-        PinPad(if (first.isEmpty()) "A new PIN for ${p.name}, four digits or more" else "The same once more", { pin ->
+        PinPad(if (first.isEmpty()) newPinSays(p.name) else AGAIN, { pin ->
             when {
                 first.isEmpty() -> {
                     wrong = ""
@@ -146,7 +157,7 @@ internal fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show(
                 }
                 pin != first -> {
                     first = ""
-                    wrong = "Those two were not the same. Begin again."
+                    wrong = "The PINs don't match. Enter a new PIN."
                 }
                 else -> {
                     tv.sheets.close("pin")
@@ -157,7 +168,10 @@ internal fun newPin(tv: Tv, p: Profile, then: () -> Unit = {}) = tv.sheets.show(
     }
 }
 
-private val COLORS = listOf("news" to "Blue", "sport" to "Green", "kids" to "Yellow", "film" to "Pink", "music" to "Purple", "docs" to "Cyan", "general" to "Gray")
+internal fun newPinSays(name: String) = "Enter 4 to 8 digits for $name's new PIN"
+internal const val AGAIN = "Enter the PIN again"
+
+private val COLORS = listOf("news" to "Blue", "sport" to "Green", "kids" to "Yellow", "film" to "Pink", "music" to "Purple", "docs" to "Teal", "general" to "Gray")
 
 @Composable
 private fun PersonSheet(id: String) {
@@ -166,38 +180,41 @@ private fun PersonSheet(id: String) {
     val boot by hub.boot.collectAsState()
     val p = boot?.profiles?.firstOrNull { it.id == id } ?: return
     val here = p.id == boot?.profile?.id
-    SideSheet(p.name, if (p.kind == "kid") "A child" else "A grown-up") {
-        if (!here) ListRow("Watch as ${p.name}", {
+    SideSheet(p.name, if (p.kind == "kid") "Child" else "Adult") {
+        if (!here) ListRow("Switch to ${p.name}", {
             tv.sheets.close("person")
+            meant = p.id // they are not asked a second time which
             tv.open(Page.People)
         }, Modifier.focusName("p/here", begins = true), icon = Icon.PERSON)
-        ListRow("Name", { typeName(tv, "What is their name?", p.name, "Name") { save(tv, p, p.request().copy(name = it), "They are called $it now.") } }, Modifier.focusName("p/name", begins = here), end = p.name)
+        ListRow("Name", { typeName(tv, "Profile name", p.name, "Name") { save(tv, p, p.request().copy(name = it), "Profile renamed to $it.") } }, Modifier.focusName("p/name", begins = here), end = p.name)
         ListRow("Color", {
             tv.sheets.show("color") {
                 SideSheet("Color of ${p.name}") {
-                    for ((c, name) in COLORS) ListRow(name, { tv.sheets.close("color"); save(tv, p, p.request().copy(color = c), "${p.name} is ${name.lowercase()} now.") }, Modifier.focusName("color/$c", begins = c == p.color), chosen = c == p.color, before = { Box(Modifier.size(20.dp).background(look.tones.bar(c).mark, CircleShape)) })
+                    for ((c, name) in COLORS) ListRow(name, { tv.sheets.close("color"); save(tv, p, p.request().copy(color = c), "${p.name}'s color is now ${name.lowercase()}.") }, Modifier.focusName("color/$c", begins = c == p.color), chosen = c == p.color, before = { ink -> Swatch(look.tones.bar(c).mark, ink) })
                 }
             }
         }, Modifier.focusName("p/color"), end = COLORS.firstOrNull { it.first == p.color }?.second.orEmpty())
-        if (p.kind == "kid") ListRow("Sees", {
+        if (p.kind == "kid") ListRow(ALLOWED, {
             tv.sheets.show("sees") {
-                SideSheet("What ${p.name} sees") {
-                    for ((v, name, sub) in listOf(Triple("kids", "What is made for children", "Children's channels, family and animated titles"), Triple("family", "What is for families", "Everything that is not for adults only")))
-                        ListRow(name, { tv.sheets.close("sees"); save(tv, p, p.request().copy(sees = v), "$name, from now on.") }, Modifier.focusName("sees/$v", begins = v == p.sees), sub, chosen = v == p.sees, subLines = 2)
+                SideSheet("What ${p.name} can watch") {
+                    for ((v, sub) in listOf("kids" to "Children's channels, and family and animated movies and shows. Search finds nothing else.", "family" to "General TV, movies and shows. Only adult content is blocked."))
+                        ListRow(seesSay(v), { tv.sheets.close("sees"); save(tv, p, p.request().copy(sees = v), "${p.name} can now watch ${seesSay(v).lowercase()}.") }, Modifier.focusName("sees/$v", begins = v == p.sees), sub, chosen = v == p.sees, subLines = 4)
                 }
             }
-        }, Modifier.focusName("p/sees"), end = if (p.sees == "family") "For families" else "For children")
-        ListRow(if (p.hasPin) "Change the PIN" else "Give ${p.name} a PIN", { newPin(tv, p) }, Modifier.focusName("p/pin"), "On a TV that everybody uses it is asked for before ${p.name}'s things are shown", icon = Icon.LOCK, subLines = 3)
-        if (p.hasPin) ListRow("Take the PIN off", { save(tv, p, p.request().copy(pin = ""), "${p.name} has no PIN any more.") }, Modifier.focusName("p/no-pin"))
-        ListRow("Take ${p.name} off", { tv.sheets.show("phone") { OnPhone("People", "settings/people") } }, Modifier.focusName("p/off"), "On a phone, because all of their things go too", icon = Icon.TRASH, subLines = 2)
+        }, Modifier.focusName("p/sees"), end = seesSay(p.sees))
+        ListRow(if (p.hasPin) "Change PIN" else "Set a PIN", { newPin(tv, p) }, Modifier.focusName("p/pin"), "Asked on a shared TV before ${p.name}'s profile opens.", icon = Icon.LOCK, subLines = 3)
+        if (p.hasPin) ListRow("Remove PIN", { save(tv, p, p.request().copy(pin = ""), "PIN removed for ${p.name}.") }, Modifier.focusName("p/no-pin"))
+        ListRow("Delete ${p.name}'s profile", { tv.sheets.show("phone") { OnPhone("Profiles", "settings/people") } }, Modifier.focusName("p/off"), "On a phone, because their saved data is deleted too.", icon = Icon.TRASH, subLines = 3)
     }
 }
+
+internal const val ALLOWED = "Allowed content"
 
 @Composable
 private fun NewPerson() {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
-    fun add(kind: String) = typeName(tv, "What is their name?", "", "Name") { name ->
+    fun add(kind: String) = typeName(tv, "Profile name", "", "Name") { name ->
         tv.scope.launch {
             when (val a = hub.client.addPerson(ProfileRequest(name, kind))) {
                 is Good -> {
@@ -209,8 +226,8 @@ private fun NewPerson() {
             hub.greet()
         }
     }
-    SideSheet("Add a person") {
-        ListRow("A child", { add("kid") }, Modifier.focusName("new/kid", begins = true), "Sees only what is for children. Grown-ups need a PIN then.", icon = Icon.PERSON, subLines = 2)
-        ListRow("A grown-up", { add("adult") }, Modifier.focusName("new/adult"), icon = Icon.PERSON)
+    SideSheet(ADD_PROFILE) {
+        ListRow("Child", { add("kid") }, Modifier.focusName("new/kid", begins = true), "Sees only what is for children. Each adult profile then needs a PIN.", icon = Icon.PERSON, subLines = 3)
+        ListRow("Adult", { add("adult") }, Modifier.focusName("new/adult"), icon = Icon.PERSON)
     }
 }

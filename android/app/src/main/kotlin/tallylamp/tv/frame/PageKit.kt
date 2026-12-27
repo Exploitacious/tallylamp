@@ -30,6 +30,10 @@ import tallylamp.tv.kit.rememberBars
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.look.look
 
+/** Two entries of the menu, whose names tests go by. */
+internal const val GUIDE_NAME = "Guide"
+internal const val WATCHLIST_NAME = "Watchlist"
+
 /** The menu at the side, with where it leads. Every page but the full picture has it. */
 @Composable
 fun MainRail(at: Page, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, onHere: (() -> Unit)? = null) {
@@ -42,12 +46,12 @@ fun MainRail(at: Page, modifier: Modifier = Modifier, onBack: (() -> Unit)? = nu
     val places = listOfNotNull(
         Place("search", "Search", Icon.SEARCH) { tv.open(Page.Search()) },
         Place("home", "Home", Icon.HOME) { tv.open(Page.Home) },
-        Place("guide", "TV", Icon.GUIDE) { tv.open(Page.Guide) },
+        Place("guide", GUIDE_NAME, Icon.GUIDE) { tv.open(Page.Guide) },
         Place("events", "Events", Icon.EVENTS) { tv.open(Page.Events) },
         if (titles) Place("movies", "Movies", Icon.MOVIES) { tv.open(Page.Movies) } else null,
         if (titles) Place("shows", "Shows", Icon.SHOWS) { tv.open(Page.Shows) } else null,
         Place("recordings", "Recordings", Icon.RECORD) { tv.open(Page.Recordings) },
-        Place("my-list", "My list", Icon.LIBRARY) { tv.open(Page.MyList) },
+        Place("my-list", WATCHLIST_NAME, Icon.LIBRARY) { tv.open(Page.MyList) },
         Place("settings", "Settings", Icon.SETTINGS) { tv.open(Page.Settings()) },
     )
     Rail(places, at.id, modifier, boot?.profile, { tv.open(Page.People) }, lampOf(line), line?.say.orEmpty(), onLamp = { line?.let { if (it.say.isNotEmpty()) tv.notices.say(it.say) } }, onBack = onBack, onHere = onHere,
@@ -86,7 +90,7 @@ fun PageFrame(page: Page, title: String, sub: String = "", content: @Composable 
 fun SmallPicture(modifier: Modifier = Modifier, around: androidx.compose.ui.graphics.Color? = look.tones.glass0) {
     val hub = LocalHub.current
     val s by hub.tuner.state.collectAsState()
-    if (s.card == null || s.phase == Phase.IDLE) return Box(modifier)
+    if (s.card == null || s.phase == Phase.IDLE) return // no room for what is not there (a page that keeps its place says so itself)
     PictureSlot(modifier, around = around) {
         val tuning = s.tuning
         val name = (s.passing ?: s.card)?.title.orEmpty()

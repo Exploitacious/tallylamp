@@ -46,6 +46,7 @@ import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.kit.Icon
+import tallylamp.tv.kit.iconOf
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
@@ -320,13 +321,6 @@ private fun ScreensSheet(s: TunerState) {
             for (x in away) ListRow(x.name, { tv.notices.say("Open Tallylamp on ${x.name} first") }, Modifier.focusName("away/${x.id}", begins = there.isEmpty() && x == away.first()), icon = iconOf(x.kind))
         }
     }
-}
-
-private fun iconOf(kind: String) = when (kind) {
-    "tv" -> Icon.TV
-    "phone" -> Icon.PHONE
-    "tablet" -> Icon.TABLET
-    else -> Icon.DESKTOP
 }
 
 /** What is on, at the moment it is at: a film with its place, a channel at now, or at the moment somebody went back to. */

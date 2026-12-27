@@ -220,7 +220,7 @@ private fun Wheel(name: String, shows: String, says: String, begins: Boolean, on
             },
             says = says, align = Alignment.Center,
         ) { focused ->
-            Box(Modifier.background(if (focused) look.tones.glass4 else look.tones.glass2, RoundedCornerShape(look.space.control)).size(72.dp, 60.dp), Alignment.Center) { Words(shows, style = look.type.digits.copy(fontSize = look.type.digits.fontSize * 0.8f)) }
+            Box(Modifier.background(if (focused) look.tones.glass4 else look.tones.glass2, RoundedCornerShape(look.space.control)).size(72.dp, 60.dp), Alignment.Center) { Words(shows, style = look.type.digitsSmall) }
         }
         Drawing(Icon.DOWN, size = 14.dp, color = look.tones.ink3)
     }

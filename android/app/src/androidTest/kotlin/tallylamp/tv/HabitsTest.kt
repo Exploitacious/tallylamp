@@ -1,5 +1,6 @@
 package tallylamp.tv
 
+import tallylamp.tv.frame.GUIDE_NAME
 import android.view.KeyEvent.*
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -182,20 +183,20 @@ class HabitsTest {
         full("c:us:foundry")
         press(KEYCODE_BACK); Thread.sleep(700)
         press(KEYCODE_DPAD_LEFT); Thread.sleep(300); press(KEYCODE_DPAD_LEFT)
-        Hands.focusOn("TV")
+        Hands.focusOn(GUIDE_NAME)
         Hands.shot("h-9-menu")
         press(KEYCODE_DPAD_CENTER); Thread.sleep(600)
-        assertTrue("still in the menu: ${Hands.focused}", "TV" !in Hands.focused)
+        assertTrue("still in the menu: ${Hands.focused}", GUIDE_NAME !in Hands.focused)
         assertEquals("the keys are the grid's", tallylamp.tv.guide.On.GRID, Hands.onMain { GuideDesk.now!!.on })
         // One thing at a time: from the menu to the groups, and from the groups to the grid.
-        press(KEYCODE_DPAD_LEFT); Thread.sleep(300); press(KEYCODE_DPAD_LEFT); Hands.focusOn("TV")
+        press(KEYCODE_DPAD_LEFT); Thread.sleep(300); press(KEYCODE_DPAD_LEFT); Hands.focusOn(GUIDE_NAME)
         press(KEYCODE_BACK); Thread.sleep(400)
         assertEquals(tallylamp.tv.guide.On.GROUPS, Hands.onMain { GuideDesk.now!!.on })
         // On another page Back closes the menu, and the page stays.
         Hands.onMain { tv.open(Page.Movies) }
         Thread.sleep(2500)
         press(KEYCODE_DPAD_LEFT)
-        for (n in 0 until 8) if ("Movies" in Hands.focused && "TV" !in Hands.focused) break else { press(KEYCODE_DPAD_LEFT); Thread.sleep(300) }
+        for (n in 0 until 8) if ("Movies" in Hands.focused && GUIDE_NAME !in Hands.focused) break else { press(KEYCODE_DPAD_LEFT); Thread.sleep(300) }
         Hands.focusOn("Movies")
         press(KEYCODE_BACK); Thread.sleep(500)
         assertEquals(Page.Movies, tv.pages.top)

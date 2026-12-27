@@ -2,6 +2,7 @@ package tallylamp.tv.kit
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,19 +78,23 @@ fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnS
     val in_ = remember { Animatable(0f) }
     val move = look.move
     LaunchedEffect(Unit) { in_.animateTo(1f, move.calm()) }
-    Box(Modifier.fillMaxSize(), Alignment.CenterEnd) {
+    // Over a page it dims what it lies on and has an edge: both are glass of nearly one shade, and words of the page would run into those of the sheet.
+    val solid = LocalSolid.current
+    val shape = RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet)
+    Box(Modifier.fillMaxSize().then(if (solid) Modifier.background(look.tones.veil) else Modifier), Alignment.CenterEnd) {
         Column(
             Modifier.graphicsLayer {
                 alpha = in_.value
                 translationX = (1 - in_.value) * 24.dp.toPx()
             }.fillMaxHeight().width(space.sheetWidth + space.gutterX - space.s24)
-                .background(if (LocalSolid.current) look.tones.glass1 else look.tones.over, RoundedCornerShape(topStart = space.sheet, bottomStart = space.sheet))
+                .background(if (solid) look.tones.glass1 else look.tones.over, shape)
+                .then(if (solid) Modifier.border(1.dp, look.tones.lineStrong, shape) else Modifier)
                 .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
             Arrangement.spacedBy(space.s12),
         ) {
             if (title.isNotEmpty()) Column(Modifier.padding(horizontal = space.s12)) {
-                Words(title, style = look.type.head, lines = 2)
-                if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = look.tones.ink2, lines = 2)
+                Words(title, style = look.type.head, lines = 3)
+                if (sub.isNotEmpty()) Words(sub, style = look.type.body, color = look.tones.ink2, lines = 4)
             }
             Column(Modifier.verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
         }
@@ -98,7 +103,7 @@ fun SideSheet(title: String = "", sub: String = "", content: @Composable ColumnS
 
 /** A line between the parts of a menu, with the name of the part. */
 @Composable
-fun MenuPart(name: String) = Words(name, Modifier.padding(start = look.space.s12, top = look.space.s12, bottom = look.space.s4), look.type.small, look.tones.ink3)
+fun MenuPart(name: String) = Words(name, Modifier.padding(start = look.space.s12, top = look.space.s16, bottom = look.space.s4), look.type.head, look.tones.ink2, lines = 2)
 
 /** One answer to a question. [stops]: it ends what somebody else watches. */
 class Answer(val label: String, val note: String = "", val primary: Boolean = false, val icon: Icon? = null, val onPress: () -> Unit)
@@ -112,7 +117,7 @@ fun QuestionSheet(title: String, body: String = "", answers: List<Answer>, /** W
             Modifier.widthIn(max = 460.dp).background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s24),
             Arrangement.spacedBy(space.s16),
         ) {
-            Words(title, style = look.type.title.copy(fontSize = look.type.head.fontSize * 1.15f), lines = 3)
+            Words(title, style = look.type.title, lines = 3)
             if (body.isNotEmpty()) Words(body, color = look.tones.ink2, lines = 6)
             extra()
             val few = answers.size <= 2 && answers.all { it.note.isEmpty() }
