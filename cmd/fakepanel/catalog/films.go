@@ -216,6 +216,7 @@ func (c *Catalog) buildFilms(used map[string]bool) {
 		f.Cast = cast(r, 3+r.IntN(3))
 		f.Director = fullName(r)
 		f.Art = ArtHash("film", f.Title, fmt.Sprint(f.Year))
+		f.Cast = starring(f.Art, f.Cast)
 		c.Films = append(c.Films, f)
 		c.artFilm[f.Art] = f
 

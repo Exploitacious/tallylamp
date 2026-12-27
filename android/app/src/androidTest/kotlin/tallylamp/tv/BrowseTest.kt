@@ -312,6 +312,17 @@ class BrowseTest {
         Hands.until("and back") { top() == Page.Title(film.key) }
     }
 
+    /** The house calls that shelf "cast", and the page had a row of that name itself: the app ended as it came into sight. */
+    @Test
+    fun aPageGoesDownToMoreWithTheSamePerson() {
+        val of = house.ask { browse("shows", mapOf("sort" to "rating")) }.cards.firstNotNullOf { c -> house.ask { title(c.key) }.let { p -> p.more.firstOrNull { it.id == "cast" }?.let { p to it } } }
+        Hands.onMain { tv.open(Page.Title(of.first.card.key)) }
+        Hands.sees(of.first.card.title)
+        repeat(8) { press(KEYCODE_DPAD_DOWN) }
+        Hands.sees(of.second.title)
+        Hands.shot("title-9-same-person")
+    }
+
     @Test
     fun aFilmPlaysFromItsPageAndItsPageSaysThatItPlays() {
         val film = house.ask { browse("films", mapOf("sort" to "title")) }.cards.first { "4K" !in it.badges }

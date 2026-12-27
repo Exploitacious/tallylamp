@@ -305,6 +305,17 @@ func cast(r *rand.Rand, n int) []string {
 	return out
 }
 
+// stars are in many titles, as the famous are: the pages of those titles have more with the same person.
+var stars = []string{"Ottoline Brannock", "Percival Calloway"}
+
+// starring gives one title in three a star. It goes by the picture and draws nothing, so everything else stays as it was.
+func starring(art string, names []string) []string {
+	if n, err := strconv.ParseUint(art[:4], 16, 32); err == nil && n%3 == 0 {
+		names[0] = stars[n/3%uint64(len(stars))]
+	}
+	return names
+}
+
 func plot(r *rand.Rand) string {
 	who := pick(r, jobs)
 	article := "a"
