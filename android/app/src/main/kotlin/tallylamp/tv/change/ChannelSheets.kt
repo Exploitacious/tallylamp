@@ -86,7 +86,7 @@ internal fun NameEntry(title: String, before: String, came: String, onDone: (Str
         })
     }
     SideSheet(title, if (before.isNotEmpty()) "It is called $before now" else "") {
-        Entry(name, { name = it }, { name = it; done(it) }, Modifier.focusName("name", begins = true).padding(bottom = look.space.s4), hint = "OK opens the keyboard", icon = Icon.EDIT)
+        Entry(name, { name = it }, { name = it; done(it) }, Modifier.focusName("name", begins = true).padding(vertical = look.space.s4), hint = "OK opens the keyboard", icon = Icon.EDIT, opens = true)
         if (no.isNotEmpty()) Words(no, Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
         ListRow("Save", { done(name) }, Modifier.focusName("save"), if (name.isBlank() || name.trim() == before) "" else name.trim(), icon = Icon.CHECK)
         if (ear != null) ListRow("Say it", { listens = !listens }, Modifier.focusName("say"), icon = Icon.MICROPHONE)
@@ -199,7 +199,7 @@ private fun Choice(name: String, says: String, begins: Boolean = false, onFocus:
 @Composable
 internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<Program>?, times: tallylamp.core.words.Say, now: Long, onDone: (Int) -> Unit) {
     var to by remember(had) { mutableIntStateOf(had) }
-    SideSheet("Time offset", "$name, ${Shift.say(had).replaceFirstChar { it.lowercase() }} now") {
+    SideSheet("Time offset", if (had == 0) name else "$name, ${Shift.say(had)} now") {
         Pressable(
             { onDone(to) }, Modifier.fillMaxWidth().padding(vertical = look.space.s4).focusName("dial", begins = true).onPreviewKeyEvent { e ->
                 val by = when (e.nativeKeyEvent.keyCode) {
@@ -221,7 +221,7 @@ internal fun ShiftDial(name: String, looksAt: String, had: Int, schedule: List<P
         }
         Words("Left and Right by half hours, OK when it is right.", Modifier.padding(horizontal = look.space.s12), look.type.small, look.tones.ink2, lines = 2)
         Column(Modifier.fillMaxWidth().padding(look.space.s12)) {
-            Words(if (looksAt == name) "On now, then" else "On $looksAt now, then", style = look.type.small, color = look.tones.ink3)
+            Words(if (looksAt == name) "This would be on now" else "This would be on $looksAt now", style = look.type.small, color = look.tones.ink3)
             val p = schedule?.let { Shift.onNow(it, now, had, to) }
             Words(p?.title ?: if (schedule == null) " " else "Nothing in the guide", style = look.type.label, lines = 2)
             Words(if (p != null) times.range(p.start, p.stop) else " ", style = look.type.small, color = look.tones.ink2)

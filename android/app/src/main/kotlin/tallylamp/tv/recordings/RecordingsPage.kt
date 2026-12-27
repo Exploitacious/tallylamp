@@ -114,7 +114,7 @@ fun RecordingsPage() {
             Column(Modifier.width(SIDE).fillMaxHeight().padding(top = look.space.gutterY), Arrangement.spacedBy(look.space.s16)) {
                 SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
                 val several = ticked
-                if (several != null) Several(several, kept) { ticked = null } else looked?.takeIf { it.isIn(kept) }?.let { Told(it) }
+                if (several != null) Several(several, kept) { ticked = null } else looked?.asIn(kept)?.let { Told(it) }
             }
         }
         MainRail(Page.Recordings)
@@ -135,10 +135,10 @@ private fun room(k: Kept?, keeping: Keeping): String = listOfNotNull(
     k?.bytes?.takeIf { it > 0 }?.let { "${Say.size(it)} of recordings" }, keeping.free?.let { "${Say.size(it)} free" },
 ).joinToString(", ")
 
-/** What was taken away a moment ago has nothing more to say. */
-private fun Looked.isIn(k: Kept?): Boolean = k != null && when (this) {
-    is Looked.At -> (k.running + k.coming + k.single + k.missed).any { it.id == r.id } || k.shows.any { s -> s.episodes.any { it.id == r.id } }
-    is Looked.Of -> k.show(s.id) != null
+/** As the page has it now: what was taken away a moment ago has nothing more to say, and one that was locked since only that. */
+internal fun Looked.asIn(k: Kept?): Looked? = if (k == null) null else when (this) {
+    is Looked.At -> (k.running + k.coming + k.single + k.missed + k.shows.flatMap { it.episodes }).firstOrNull { it.id == r.id }?.let(Looked::At)
+    is Looked.Of -> k.show(s.id)?.let(Looked::Of)
 }
 
 /** The name of a page and what can be done on it, in one line. */

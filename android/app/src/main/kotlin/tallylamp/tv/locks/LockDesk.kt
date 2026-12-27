@@ -14,6 +14,8 @@ import kotlinx.coroutines.withContext
 import tallylamp.core.house.Doorkeeper
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.locks.Door
+import tallylamp.core.settings.All
 import tallylamp.tv.box.BoxClock
 import tallylamp.tv.box.Hub
 import tallylamp.tv.box.Tv
@@ -55,7 +57,7 @@ class LockDesk(private val tv: Tv) {
         return one.withLock {
             // Two things that were pressed together want the same PIN: the second goes in behind the first.
             last?.let { if (lastAt >= since && it.what == what && (it.key == key || !alone)) return true }
-            val ask = Ask(what, key, titleOf(what, key, name), subOf(what))
+            val ask = Ask(what, key, titleOf(what, key, name), subOf(what, if (what == SETTINGS && name.isNotEmpty()) "them" else "it"))
             wrong = ""
             asks = ask
             try {
@@ -85,12 +87,18 @@ class LockDesk(private val tv: Tv) {
         else -> "This channel is locked"
     }
 
-    private fun subOf(what: String) = when (val m = locks?.minutes ?: 0) {
-        0 -> if (what == SETTINGS) "A grown-up's PIN opens it" else "A grown-up's PIN opens it this once"
-        -1 -> "A grown-up's PIN opens it until the app starts again"
-        60 -> "A grown-up's PIN opens it for an hour"
-        120 -> "A grown-up's PIN opens it for two hours"
-        else -> "A grown-up's PIN opens it for $m minutes"
+    /** For how long, so that nobody is surprised by what is open afterwards. */
+    private fun subOf(what: String, it: String): String {
+        val l = locks
+        val opens = "A grown-up's PIN opens $it"
+        if (what == SETTINGS && l != null && Door.closesBehind(l, tv.settings.now[All.Locks.channelsOnly])) return opens
+        return when (val m = l?.minutes ?: 0) {
+            0 -> if (what == SETTINGS) opens else "$opens this once"
+            -1 -> "$opens until the app starts again"
+            60 -> "$opens for an hour"
+            120 -> "$opens for two hours"
+            else -> "$opens for $m minutes"
+        }
     }
 
     fun types(pin: String) {

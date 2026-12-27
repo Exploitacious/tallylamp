@@ -344,7 +344,7 @@ class GuideOnTvTest {
         e.hold(KEYCODE_DPAD_CENTER)
         Hands.walkTo("Sort the channels")
         press(KEYCODE_DPAD_CENTER)
-        Hands.focusOn("By number")
+        Hands.focusOn("As the house lists them")
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)
         Hands.picture("guide-17-sort")
         press(KEYCODE_BACK, KEYCODE_BACK)

@@ -174,7 +174,7 @@ object All {
     /** What is locked, and how this TV asks for a PIN, is the house's: it checks the PIN, and nothing on the box can take a lock off (Boot.locks, tallylamp.core.locks). */
     object Locks : Part(Group.PEOPLE) {
         val ask = add("lock.at-start", "Ask who is watching at every start", false, Switch)
-        val channelsOnly = add("lock.channels-only", "That is for channels, settings ask again", false, Switch, "Settings are closed again as soon as somebody leaves them.")
+        val channelsOnly = add("lock.channels-only", "Settings ask again each time", false, Switch, "The time after a PIN is for channels alone then: the settings are closed again as soon as somebody leaves them.")
         val private = add("history.private", "Leave no traces for now", false, Switch, "What is watched here goes into no history.")
     }
 

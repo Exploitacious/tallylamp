@@ -54,7 +54,7 @@ internal fun LockPad(tv: Tv) {
     FocusArea(Modifier.fillMaxSize(), closed = true) {
         Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
             Box(Modifier.background(look.tones.glass1, RoundedCornerShape(look.space.sheet)).padding(horizontal = look.space.s32, vertical = look.space.s24)) {
-                key(ask, desk.tries) { PinPad(ask.title, desk::types, desk.wrong, desk.busy, ask.sub) }
+                key(ask) { PinPad(ask.title, desk::types, desk.wrong, desk.busy, ask.sub, desk.tries) }
             }
         }
     }
@@ -108,21 +108,19 @@ fun ClosedPage() {
         // Without the house nobody can say whether a PIN is right. It is asked again by itself, and until then this says why nothing goes on.
         val why = away?.say.orEmpty()
         Box(Modifier.align(Alignment.Center)) {
-            key(tries) {
-                PinPad("Enter a PIN to go on", { pin ->
-                    busy = true
-                    tv.scope.launch {
-                        when (val answer = hub.client.unlock(pin, LockDesk.APP)) {
-                            is Good -> hub.greet()
-                            is Failed -> {
-                                wrong = answer.say
-                                tries++
-                            }
+            PinPad("Enter a PIN to go on", { pin ->
+                busy = true
+                tv.scope.launch {
+                    when (val answer = hub.client.unlock(pin, LockDesk.APP)) {
+                        is Good -> hub.greet()
+                        is Failed -> {
+                            wrong = answer.say
+                            tries++
                         }
-                        busy = false
                     }
-                }, wrong.ifEmpty { why }, busy)
-            }
+                    busy = false
+                }
+            }, wrong.ifEmpty { why }, busy, tries = tries)
         }
     }
 }

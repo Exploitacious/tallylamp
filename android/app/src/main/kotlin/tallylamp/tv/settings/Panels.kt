@@ -67,6 +67,9 @@ internal fun Panel(group: Group, s: Settings, desk: Desk, onKeys: () -> Unit): L
     Group.HOUSE -> house(desk)
     Group.CHANNELS -> channels(s, desk)
     Group.BANNER -> banner(s, desk)
+    Group.TITLES -> linesOf(group, s) + listOf("films" to "Kinds of movies that are shown", "shows" to "Kinds of shows that are shown").map { (shelf, name) ->
+        Line.Does("title/$shelf", name, about = "What is off is in none of your lists, on any screen. Search still finds it.", icon = if (shelf == "films") Icon.MOVIES else Icon.SHOWS) { desk.tv.sheets.show("kinds") { KindsSheet(shelf) } }
+    } + mineOf(group)
     Group.ABOUT -> about(s)
     else -> linesOf(group, s) + mineOf(group)
 }.ifEmpty { listOf(Line.Says("nothing", "There is nothing to choose here yet.")) }

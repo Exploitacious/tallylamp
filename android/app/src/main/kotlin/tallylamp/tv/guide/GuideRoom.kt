@@ -287,7 +287,10 @@ class GuideRoom(private val tv: Tv, val hub: Hub) {
                 when (what) {
                     "recordings", "series", "reminders" -> details.clear() // what can be done with a program has changed with it
                     "favorites", "lists", "hidden", "catalog", "channels", "prefs", "all" -> {
-                        if (what == "all") logos = null
+                        if (what == "all") {
+                            logos = null
+                            details.clear() // one that was locked since says nothing of what is on
+                        }
                         expire()
                         refresh()
                     }

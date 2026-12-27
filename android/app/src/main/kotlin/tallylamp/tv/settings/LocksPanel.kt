@@ -14,6 +14,7 @@ import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
 import tallylamp.core.locks.Door
 import tallylamp.core.settings.All
+import tallylamp.core.settings.Group
 import tallylamp.core.settings.Settings
 import tallylamp.core.wire.LockRules
 import tallylamp.core.wire.Locks
@@ -69,10 +70,12 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
                 Choose("A PIN opens it for", TIMES.map { it.first }, { now?.locks?.minutes ?: 0 }, { m -> TIMES.first { it.first == m }.second }, desk, stays = false) { save(rules.copy(minutes = it)) }
             }
         })
-        add(Line.Does("lock/start", "A PIN when the app opens", on = l.start, about = "Nothing of the house is seen before it. Back within a few minutes it is not asked for again (This TV, As it was).", icon = Icon.PLAY) { needsPin(tv, rules.start) { save(rules.copy(start = !l.start)) } })
+        add(Line.Does("lock/start", "A PIN when the app opens", on = l.start, about = "Nothing of the house is seen before it. Back within a few minutes it is not asked for again (This TV, As it was).", icon = Icon.TV) { needsPin(tv, rules.start) { save(rules.copy(start = !l.start)) } })
         add(Line.Does("lock/settings", "A PIN for the settings", on = l.settings, about = "And for everything a grown-up changes about the house from this TV: names, numbers and locks among it.", icon = Icon.SETTINGS) { needsPin(tv, rules.settings) { save(rules.copy(settings = !l.settings)) } })
         // Only where somebody else would find the settings open, because the PIN was given for a channel a moment ago.
-        for (it in linesOf(tallylamp.core.settings.Group.PEOPLE, s)) if (it.id != All.Locks.channelsOnly.id || l.settings && l.minutes != 0) add(it)
+        val again = linesOf(Group.PEOPLE, s)
+        if (l.settings && l.minutes != 0) addAll(again.filter { it.id == All.Locks.channelsOnly.id })
+        addAll(again.filter { it.id != All.Locks.channelsOnly.id })
         if (!l.pin) add(Line.Says("lock/no-pin", "No grown-up here has a PIN yet. The first lock asks for one."))
         else if (!l.asks) add(Line.Says("lock/own", "This TV is a grown-up's own, and opens what is locked without a PIN. Who a screen belongs to is chosen on a phone: Settings, Screens."))
     }

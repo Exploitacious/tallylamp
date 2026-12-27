@@ -320,7 +320,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         val l = booted.value?.locks ?: return
         if (!Door.closesBehind(l, tv.settings.now[All.Locks.channelsOnly])) return
         booted.value = booted.value?.copy(locks = l.copy(door = false))
-        scope.launch { client.lockAgain(settings = true) }
+        scope.launch {
+            (client.lockAgain(settings = true) as? Failed)?.let {
+                Log.w(TAG, "the settings are not closed: ${it.code}")
+                greet() // they are open until their time is over, and then the page may as well know it
+            }
+        }
     }
 
     /** Nothing that was read is sure to be true any more: names, numbers, logos and locks are in nearly every answer. */

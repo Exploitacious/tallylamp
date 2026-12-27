@@ -61,14 +61,18 @@ class LocksOnTvTest {
     }
 
     private fun open() {
-        for (c in phone { changedChannels() }) phone { restoreChannel(c.card.key) }
-        for (g in phone { groups() }.groups) if (g.locked) phone { saveGroup(g.id, GroupChange(locked = false)) }
+        // The phone is a shared one, and has to be let past its own locks.
+        e.phone.door = tallylamp.core.house.Doorkeeper { no -> listOf("1357", "2468").any { runBlocking { e.phone.unlock(it, if (no.key.isEmpty()) "settings" else "channels", no.key) } is tallylamp.core.house.Good } }
+        for (c in phone { past { changedChannels() } }) phone { restoreChannel(c.card.key) }
+        for (g in phone { past { groups() } }.groups) if (g.locked) phone { saveGroup(g.id, GroupChange(locked = false)) }
     }
 
     @After
     fun over() {
         rules()
         open()
+        pin("Ada", "1357")
+        pin("Sam", "") // the next test lets a phone in as him
         Hands.onMain { tv.settings.change { Settings() }; tv.sheets.clear() }
     }
 
@@ -181,6 +185,9 @@ class LocksOnTvTest {
         press(KEYCODE_BACK)
         until("as it was") { e.state.shut == null && e.state.session?.key == three[0].key }
         // The list over the picture says it too.
+        runBlocking { e.hub.client.lockAgain() }
+        Hands.onMain { e.hub.stale() }
+        until("the arrows know it") { e.hub.lineup.value?.get(three[1].key)?.lock == "shut" }
         press(KEYCODE_DPAD_LEFT)
         until("the list") { e.desk != null && desk.grid.channel != null }
         Hands.picture("lock-08-list")
@@ -252,13 +259,13 @@ class LocksOnTvTest {
         Hands.focusOn("A PIN opens it for")
         Hands.walkTo("A PIN for the settings")
         press(KEYCODE_DPAD_CENTER)
-        Hands.sees("That is for channels, settings ask again")
+        Hands.sees("Settings ask again each time")
         Hands.picture("lock-16-settings-locked")
         press(KEYCODE_DPAD_CENTER) // off again: whoever is in here may
         until("off") { e.hub.boot.value?.locks?.settings == false }
         press(KEYCODE_DPAD_CENTER)
         until("on, and the house has it") { phone { changedChannels() }; e.hub.boot.value?.locks?.settings == true }
-        Hands.walkTo("That is for channels, settings ask again")
+        Hands.walkTo("Settings ask again each time")
         press(KEYCODE_DPAD_CENTER)
         until("it closes behind them") { tv.settings.now[All.Locks.channelsOnly] }
         Hands.onMain { tv.only(Page.Home) }
@@ -278,6 +285,7 @@ class LocksOnTvTest {
         Thread.sleep(1500)
         e.guide()
         val c = row(0)
+        assertTrue("the house has closed them", runBlocking { e.hub.client.groups() } is tallylamp.core.house.Failed)
         Hands.onMain { tallylamp.tv.change.Changes(desk).rename(c, tallylamp.core.wire.ChannelEdit(), "Morning One") }
         Hands.sees("This needs a PIN")
         types("2468")
@@ -291,6 +299,8 @@ class LocksOnTvTest {
         until("the TV knows") { tv.known.closed }
         Hands.shell("input keyevent $KEYCODE_HOME")
         Hands.until("the app is left") { !tv.isShown }
+        val at = System.currentTimeMillis() / 1000 + 5 * 60 + 45
+        val told = "${three[1].key}@$at"
         fun opens() {
             tv.app.startActivity(android.content.Intent(tv.app, tallylamp.tv.MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             Hands.until("the app is in front") { tv.isShown }
@@ -298,6 +308,8 @@ class LocksOnTvTest {
         opens()
         Thread.sleep(1500)
         assertFalse("back within a moment it is as it was", tv.pages.top.gate)
+        phone { remind(told, tallylamp.core.wire.ReminderRequest(three[1].key, at, "Secret Evening", 5)) }
+        until("the TV has it") { tv.keeping.isTold(told) }
         Hands.onMain { tv.settings.choose(All.ThisTv.asLeft, 0) }
         Hands.shell("input keyevent $KEYCODE_HOME")
         Hands.until("the app is left") { !tv.isShown }
@@ -312,14 +324,17 @@ class LocksOnTvTest {
         Hands.onMain { tv.watch(three[2]) }
         assertEquals("nor does a phone", Page.Closed, tv.pages.top)
         // What is due meanwhile says that something is, and not what.
-        val now = System.currentTimeMillis() / 1000
-        phone { remind("${three[1].key}@${now + 100}", tallylamp.core.wire.ReminderRequest(three[1].key, now + 100, "Secret Evening", 5)) }
+        Hands.sees("Something you wanted to see begins", 60_000)
+        Hands.picture("lock-18-closed-reminded")
+        assertFalse(Hands.words, "Secret Evening" in Hands.words)
+        press(KEYCODE_BACK)
+        until("it is gone") { tv.reminders.card == null }
         types("1111")
         Hands.sees("isn't right")
         types("2468")
         Hands.until("in", 30_000) { !tv.pages.top.gate && e.hub.boot.value?.profile?.name == "Sam" }
         Hands.picture("lock-19-after-the-pin")
-        phone { forgetReminder("${three[1].key}@${now + 100}") }
+        phone { forgetReminder(told) }
     }
 
     @Test
@@ -327,7 +342,9 @@ class LocksOnTvTest {
         e.watch(three[0])
         val now = System.currentTimeMillis() / 1000
         val r = phone { record(RecordRequest(channel = three[0].key, start = now - 60, stop = now + 8, title = "Quiet Harbor", fromReel = true, padStart = 0, padStop = 0)) }
-        Hands.eventually("it is made", 90_000) { phone { recordings() }.first { it.id == r.id }.state in setOf("done", "partial") }
+        Thread.sleep(8000)
+        runBlocking { e.phone.stopRecording(r.id) } // or it is over already
+        Hands.eventually("it is made", 90_000) { phone { recordings() }.firstOrNull { it.id == r.id }.let { it != null && it.state in setOf("done", "partial") && it.secs > 0 } }
         Hands.onMain { e.hub.tuner.stop() }
         lock(three[0].key)
         Hands.onMain { tv.open(Page.Recordings) }

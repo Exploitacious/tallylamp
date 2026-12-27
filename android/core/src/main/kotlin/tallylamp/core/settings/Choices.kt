@@ -61,8 +61,8 @@ enum class FromNow(override val id: String, override val label: String) : Named 
 
 enum class Order(override val id: String, override val label: String) : Named {
     NUMBER("number", "As the house lists them"),
-    NUMBERS("numbers", "By number"),
     NAME("name", "By name"),
+    NUMBERS("numbers", "By number"),
     PROVIDER("provider", "As the provider lists them"),
     ADDED("added", "Newest first"),
     WATCHED("watched", "Most watched first"),

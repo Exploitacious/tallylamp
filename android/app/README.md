@@ -13,6 +13,8 @@
 | `look` | colors, type, distances and movement, from the settings of this screen |
 | `kit` | what pages are made of: buttons, tiles, shelves, rows, sheets, the PIN pad, notices, the tuning card, QR codes |
 | `cards` | what every page of films, games and channels shares: `Catalogue` (what the house was asked, and what was said here since), `Acts` (what OK and holding OK do with a card), the tiles, and `Stack` |
+| `locks` | whatever waits for a grown-up's PIN: the one pad (`LockDesk`, `tv.locks`), a locked channel in passing, and the page before a TV that asks for a PIN when the app opens |
+| `change` | what a grown-up changes about channels and groups with the remote: one small sheet for each thing, many at once, and `Changes`, which tells the house and knows the way back |
 | `remind` | reminders: the box's alarms, the card, the same card over another app |
 | `watch`, `guide`, `home`, `titles`, `search`, `library`, `recordings`, `settings`, `people` | the pages, each in a package of its own |
 
@@ -134,13 +136,30 @@ forms send is in `tallylamp.core.keep`, tested without a TV.
 A reminder is the house's; when it rings is the box's own alarm, set anew with every change (`reminders` on the event stream), at the start of the box and every half hour. `tallylamp.core.remind` decides which card is due and what
 happens when nobody answers. With "And then: the channel changes" it changes as the program begins, never minutes before, and never when somebody else would lose the picture.
 
+## Locks and the PIN
+
+What is locked, who may open it and for how long is the house's (`Boot.locks`, docs/API.md "Locks and the PIN"). Here is what a page has to know:
+
+- **Nothing asks for a PIN by itself.** Every request that changes something goes through `HouseClient.past`: when the house answers `locked` or `settings_locked`, the pad comes, and after the PIN the very same request goes out again. Whoever leaves the pad gets a `Failed`
+  with the code `left` and no words, which `Notices` does not show. What is only read says that it is locked and asks nobody; where somebody pressed for that, wrap it: `client.past { client.groups() }`.
+- **Playing** is the tuner's: `TunerState.shut` while somebody who picked a locked channel is asked (what was on goes on under it), and `trouble` with the code `locked` where the arrows came to one.
+- **What is told later**, such as deleting with Undo, asks at the press: `tv.locks.opens(LockDesk.CHANNELS, key, name) { … }`.
+- **Drawing.** `ChannelRow.shut` and `Card.lock == LockShut`: the plate and the name stay, and where a program would be it says "Locked" with the small lock. Never "No listings".
+- **Reading again.** A lock, a name or a number is in nearly every answer, so `Hub.stale()` has everything on the screen read again. It comes by itself with the house's word (`channels`, `locks`, `profiles`, and any word this app does not know) and when the time of a PIN is over.
+
+## Changing channels and groups
+
+`Changes(where)` has one call for each thing, says what came of it in the house's own words, and offers Undo with how it was. Names, numbers and locks are the house's; how a list is sorted (`Settings.sortOf`, `favsOf` in core, for the guide, the lists over the
+picture and the arrows alike) is kept with this TV, but for an order made by hand, which the house keeps for the person. A mode that goes through many channels is an `Editing` of the guide: `Ticking` tells each tick as it is made, `Marking` only collects them for `ManySheet`,
+which has the house count first, and `Ordering` carries one row (`Hand` in core: pages when it is held, digits to a place).
+
 ## Settings
 
 The page draws `All` by its groups and `Kind`; `Panels.kt` adds what belongs to the house or the box. **A setting that nothing reads is not shown.** Those stand in `core/settings/Idle.kt`, and actions no page does yet in
 `core/keys/Offers.kt`. `SettingsInUseTest` looks through the sources and says what to take out when somebody has built on: after a merge that is the first thing to run.
 
-No arrow changes anything on that page: Left always leads back to the groups. One of several, or a number, opens in the middle of the page beside the picture; a long row of numbers is a dial. A lock on the settings asks
-for the PIN of whoever is there, and the house checks it (`POST /api/profile`).
+No arrow changes anything on that page: Left always leads back to the groups. One of several, or a number, opens in the middle of the page beside the picture; a long row of numbers is a dial. A lock on the settings is the house's
+(`LockRules.settings`): any grown-up's PIN opens them, and they are closed again as somebody leaves them where a PIN is good for one thing at a time (`Door.closesBehind`).
 
 ## Start by itself
 
@@ -175,6 +194,9 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what so
 app/evening.sh -s emulator-5554 tallylamp.tv.HoldsTest                 # the gate, the windows, Undo and the line, whatever else happens on the box
 app/evening.sh -s emulator-5554 tallylamp.tv.ChildTest                 # a child and a grown-up on one TV; alone, because it leaves a child in the house
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LargeGroupTest    # the arrows in a group of thousands
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.locks.LocksOnTvTest       # locks, the pad, and a PIN before the app opens
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.change.ChangesOnTvTest    # names, numbers, logos, times, orders by hand, many at once
+app/evening.sh -a -s emulator-5554 -o /tmp/shots tallylamp.tv.change.GroupsOnTvTest  # the provider's groups, those for adults (-a), and a second guide
 app/evening.sh -l                                                      # the lock on the settings, also without a network
 app/evening.sh -r tallylamp.tv.BeforeARestartTest                      # the box is really started anew, and the app has to be in front
 app/evening.sh -u newer.apk tallylamp.tv.UpdateTest                    # an update through the box's own Install, with one built with -PversionCode=2

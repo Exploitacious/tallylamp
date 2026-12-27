@@ -59,13 +59,17 @@ fun Entry(
     icon: Icon? = null,
     /** An address: no capital letters, no guessing at words. */
     address: Boolean = false,
+    /** The keyboard is there at once, for a sheet that is about this line alone. */
+    opens: Boolean = false,
 ) {
     val tones = look.tones
     val space = look.space
-    var typing by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(opens) }
+    var left by remember { mutableStateOf(false) } // for something beside it, which has the focus then and keeps it
     val box = remember { FocusRequester() }
     val button = remember { FocusRequester() }
     val value = remember(typing) { TextFieldState(text) } // begins behind what is there
+    val had = remember(typing) { booleanArrayOf(false) } // the focus, since it was opened
     val shape = RoundedCornerShape(space.control)
     val frame = Modifier.fillMaxWidth().height(40.dp)
 
@@ -87,7 +91,13 @@ fun Entry(
             Box(frame.background(tones.glass3, shape).ring(true, space.control), Alignment.CenterStart) {
                 Inside {
                     BasicTextField(
-                        value, Modifier.fillMaxWidth().focusRequester(box).semantics { contentDescription = hint }.onPreviewKeyEvent {
+                        value, Modifier.fillMaxWidth().focusRequester(box).onFocusChanged {
+                            if (it.isFocused) left = false else if (!left && had[0]) {
+                                left = true
+                                typing = false
+                            }
+                            had[0] = it.isFocused
+                        }.semantics { contentDescription = hint }.onPreviewKeyEvent {
                             // Back has put the keyboard away already when it comes here: then they are done with typing, not with the page.
                             if (it.key == Key.Back) { if (it.type == KeyEventType.KeyUp) end(false); true } else false
                         },
@@ -105,7 +115,7 @@ fun Entry(
     }
     var was by remember { mutableStateOf(false) }
     LaunchedEffect(typing) {
-        if (was && !typing) button.requestFocus()
+        if (was && !typing && !left) button.requestFocus()
         was = typing
     }
 }
@@ -114,8 +124,8 @@ fun Entry(
  * Four to eight digits, by a pad for the arrows or by the digits of a remote that has them. What was typed is not shown, only how much. [wrong] says that the last one was not it.
  */
 @Composable
-fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boolean = false, /** What a PIN does here. */ sub: String = "") {
-    var pin by remember(wrong, title) { mutableStateOf("") }
+fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boolean = false, /** What a PIN does here. */ sub: String = "", /** Another number empties the pad, also when [wrong] says the same twice. */ tries: Int = 0) {
+    var pin by remember(wrong, title, tries) { mutableStateOf("") }
     val keys = LocalContext.current.tv.keys
     DisposableEffect(keys) {
         keys.secrets++ // the panel that shows what the remote sends stands beside this one
@@ -128,7 +138,7 @@ fun PinPad(title: String, onPin: (String) -> Unit, wrong: String = "", busy: Boo
         pin += d
     }
     // Whoever has digits on the remote has only OK left to press. Fast fingers are done before the pad has found its own beginning, so it is said for some frames.
-    var typed by remember(wrong, title) { mutableStateOf(false) }
+    var typed by remember(wrong, title, tries) { mutableStateOf(false) }
     LaunchedEffect(typed && pin.length >= 4) {
         if (typed && pin.length >= 4) repeat(8) {
             memory?.go("pin/>")

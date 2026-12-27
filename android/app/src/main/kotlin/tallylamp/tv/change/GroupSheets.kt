@@ -51,7 +51,7 @@ internal fun NewGroupSheet(at: Where, keys: List<String>) {
         if (name.isNotBlank()) at.closing { Changes(at).newGroup(name.trim(), keys, all) }
     }
     SideSheet("New group", if (keys.isEmpty()) "Hold OK on a channel to put it in" else Say.many(keys.size, "channel")) {
-        Entry(name, { name = it }, { name = it }, Modifier.focusName("name", begins = true).padding(bottom = look.space.s8), hint = "What is it called?", icon = Icon.EDIT)
+        Entry(name, { name = it }, { name = it }, Modifier.focusName("name", begins = true).padding(top = look.space.s4, bottom = look.space.s8), hint = "What is it called?", icon = Icon.EDIT, opens = true)
         ListRow("For me", { make(false) }, Modifier.focusName("mine"), "On every screen where you watch", icon = Icon.PERSON)
         if (at.room.grownUp) ListRow("For everybody here", { make(true) }, Modifier.focusName("all"), "A group of the house, for the children only what is for them", icon = Icon.PEOPLE, subLines = 2)
         if (name.isBlank()) Words("It needs a name first.", Modifier.padding(look.space.s12), look.type.small, look.tones.ink3)

@@ -99,7 +99,7 @@ fun RecordedPage(id: String) {
             }
             Column(Modifier.width(SIDE).fillMaxHeight().padding(top = look.space.gutterY), Arrangement.spacedBy(look.space.s16)) {
                 SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
-                looked?.let { Told(it) }
+                looked?.asIn(tv.keeping.kept())?.let { Told(it) }
             }
         }
         MainRail(Page.Recordings)
