@@ -85,13 +85,16 @@ sealed class Kind<T : Any> {
 
     /** A number out of [offered]. Another one between the least and the most is taken as it is: a later version may offer more. */
     class Number(val offered: List<Int>, private val words: (Int) -> String) : Kind<Int>() {
-        override fun read(e: JsonElement) = (e as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it in offered.min()..offered.max() }
+        /** They are steps of one scale. Otherwise some of them mean something of their own: then only those that are offered are any. */
+        val isScale = offered.zipWithNext().all { (a, b) -> a < b }
+        override fun read(e: JsonElement) = (e as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { if (isScale) it in offered.min()..offered.max() else it in offered }
         override fun write(value: Int) = JsonPrimitive(value)
         override fun say(value: Int) = words(value)
 
         /** One step on, for left and right. It stops at the ends. */
         fun beside(value: Int, by: Int): Int =
-            if (by > 0) offered.sorted().firstOrNull { it > value } ?: value else offered.sorted().lastOrNull { it < value } ?: value
+            if (!isScale) offered.getOrNull(offered.indexOf(value) + if (by > 0) 1 else -1) ?: value
+            else if (by > 0) offered.sorted().firstOrNull { it > value } ?: value else offered.sorted().lastOrNull { it < value } ?: value
     }
 
     object Text : Kind<String>() {

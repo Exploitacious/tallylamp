@@ -15,7 +15,7 @@ val Action.offer: Offer
     get() = when (this) {
         Action.CHANNEL_UP, Action.CHANNEL_DOWN, Action.CHANNEL_LAST, Action.LOOK_UP, Action.LOOK_DOWN, Action.TUNE, Action.FAVORITE, Action.NUMBER, Action.VERSIONS -> Offer.CHANNELS
         Action.PLAY_PAUSE, Action.STOP, Action.RESTART, Action.LIVE, Action.SEEK_BACK, Action.SEEK_AHEAD, Action.SPEED, Action.ELSEWHERE, Action.CAPTIONS, Action.AUDIO, Action.AUDIO_DELAY,
-        Action.PICTURE, Action.CORNER, Action.STATS, Action.SLEEP, Action.MULTIVIEW, Action.RECORD, Action.REMIND,
+        Action.PICTURE, Action.CORNER, Action.OVER_APPS, Action.PRIVATE, Action.STATS, Action.SLEEP, Action.MULTIVIEW, Action.RECORD, Action.REMIND,
         -> Offer.PLAYBACK
         Action.BANNER, Action.CONTROLS, Action.BANNER_CONTROLS, Action.DETAILS, Action.MENU, Action.RECENT, Action.HISTORY -> Offer.OVER
         Action.CHANNELS_OVER, Action.CHANNELS_BESIDE, Action.GROUPS_OVER, Action.GROUPS_BESIDE, Action.SCHEDULE_OVER, Action.SCHEDULE_BESIDE, Action.GUIDE_OVER, Action.GUIDE_BESIDE,
@@ -31,7 +31,7 @@ val Action.offer: Offer
  * Actions that no page does anything about yet. They are not offered: a key that does nothing is worse than one that cannot be chosen. SettingsInUseTest of the app looks through its sources
  * and says when this is not true any more.
  */
-val IDLE_ACTIONS: Set<Action> = setOf(Action.ELSEWHERE, Action.MULTIVIEW)
+val IDLE_ACTIONS: Set<Action> = emptySet()
 
 /** Places where a cursor is moved by actions, so that a key can be given moving and choosing there. Over the picture there is none. */
 private val MOVED = setOf(Action.MOVE_UP, Action.MOVE_DOWN, Action.MOVE_LEFT, Action.MOVE_RIGHT, Action.SELECT, Action.OPTIONS)

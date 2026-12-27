@@ -32,10 +32,12 @@ object All {
         val wake = add("start.wake", "Open when the box wakes up", false, Switch, "Not needed when the app was open as it went to sleep: then it still is.")
         val twice = add("leave.twice", "Leave with a second press of Back", true, Switch)
         val corner = add("leave.corner", "Home keeps the picture in a corner", false, Switch, "Otherwise the picture stops and others can watch.")
-        val still = add("still.hours", "Ask whether anybody still watches", -1, Number((-1..8).toList()) {
+        // 15 and 30 are minutes, and the others hours: nobody asks after fifteen of those.
+        val still = add("still.hours", "Ask whether anybody still watches", -1, Number(listOf(-1, 0, 15, 30, 1, 2, 3, 4, 5, 6, 7, 8)) {
             when (it) {
                 -1 -> "As the person has it"
                 0 -> "Never"
+                15, 30 -> "After ${minutes(it)}"
                 else -> "After ${minutes(it * 60)}"
             }
         })
@@ -63,7 +65,12 @@ object All {
         val wordsDelay = add("words.delay", "Subtitle delay", 0, Number((-10_000..10_000 step 250).toList()) { signed(it, "ms") }, "Subtitles later or earlier.", apart = Apart.PLAYING)
         val memory = add("picture.memory", "Buffer", Memory.NORMAL, One(Memory.entries), "How much is kept ready. A large one carries over a short break and takes a moment longer to begin.")
         val software = add("picture.software", "Software decoder", false, Switch, "The picture is made without the video chip of this box. For the one channel the chip stumbles over.", Apart.CHANNEL)
-        val elsewhere = add("play.elsewhere", "Play in another app", Elsewhere.NEVER, One(Elsewhere.entries), "An external player.", apart = Apart.GROUP)
+        val elsewhere = add("play.elsewhere", "Play in another app", Elsewhere.NEVER, One(Elsewhere.entries), "An external player, such as VLC. Your place, the next episode and the questions of the house stay behind here.", apart = Apart.GROUP)
+        val elsewhereApp = add("play.elsewhere-app", "That app", "", Kind.Text)
+        val besideSound = add("beside.sound", "Sound of several pictures", SoundGoes.WITH_RING, One(SoundGoes.entries), "Of all the pictures on the screen one is heard.")
+        val besideAt = add("beside.corner", "The small picture stands", Corner.TOP_RIGHT, One(listOf(Corner.TOP_LEFT, Corner.TOP_RIGHT, Corner.BOTTOM_LEFT, Corner.BOTTOM_RIGHT)), "Hold OK, then Corner picture. While it has the ring the arrows move it.")
+        val besideLarge = add("beside.large", "The small picture is larger", false, Switch)
+        val besideLast = add("beside.last", "The last pictures", emptyList(), Kind.Keys)
     }
 
     object Remote : Part(Group.REMOTE) {
@@ -121,7 +128,7 @@ object All {
         val historyButton = add("bar.history", "History button in the bar", true, Switch)
         val historyDays = add("history.days", "Days of history", 7, Number(listOf(1, 3, 7, 14, 30)) { if (it == 1) "1 day" else "$it days" })
         val buttons = add("menu.order", "Buttons, in this order", emptyList(), Kind.Keys, "Empty: as they are out of the box.")
-        val buttonsOff = add("menu.off", "Buttons left out", listOf(MenuButton.RECORDINGS, MenuButton.MOVIES, MenuButton.SHOWS, MenuButton.LEAVE).map { it.id }, Kind.Keys)
+        val buttonsOff = add("menu.off", "Buttons left out", listOf(MenuButton.OVER_APPS, MenuButton.RECORDINGS, MenuButton.MOVIES, MenuButton.SHOWS, MenuButton.LEAVE).map { it.id }, Kind.Keys)
 
         val listForm = add("list.form", "The channel list opens", ListForm.OVER, One(ListForm.entries))
         val listStays = add("list.stays", "The list stays open after a choice", false, Switch)
@@ -182,7 +189,7 @@ object All {
         })
         val channelsOnly = add("lock.channels-only", "That is for channels, settings ask again", false, Switch)
         val settings = add("lock.settings", "Settings ask for a PIN", false, Switch)
-        val private = add("history.private", "Leave no traces for now", false, Switch, "What is watched here goes into no history.")
+        val privateStays = add("history.private-stays", "Private until it is turned off", false, Switch, "Otherwise watching privately is over when the app is opened again.")
     }
 
     object Look : Part(Group.LOOK) {
