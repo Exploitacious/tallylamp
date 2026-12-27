@@ -31,6 +31,7 @@ type Options struct {
 	Seed  uint64
 	Now   time.Time
 	Zone  *time.Location // of the house, for programs that are on at an hour of the night; local when nil
+	Late  bool           // groups for adults too, after everything else, so that no other row is another one
 }
 
 // Category is a provider group.
@@ -175,6 +176,7 @@ type Catalog struct {
 	Seed  uint64
 	Now   time.Time
 	Zone  *time.Location
+	late  bool
 
 	LiveCategories   []*Category
 	FilmCategories   []*Category
@@ -221,7 +223,7 @@ func Build(o Options) (*Catalog, error) {
 		o.Zone = time.Local
 	}
 	c := &Catalog{
-		Scale: o.Scale, Seed: o.Seed, Now: o.Now.UTC().Truncate(time.Minute), Zone: o.Zone,
+		Scale: o.Scale, Seed: o.Seed, Now: o.Now.UTC().Truncate(time.Minute), Zone: o.Zone, late: o.Late,
 		channelByID: map[int]*Channel{}, movieByID: map[int]*Movie{}, seriesByID: map[int]*Series{},
 		artFilm: map[string]*Film{}, artShow: map[string]*Show{},
 	}

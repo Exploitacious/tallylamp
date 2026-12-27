@@ -3,6 +3,7 @@ package panel
 import (
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -206,5 +207,40 @@ func TestFilmRanges(t *testing.T) {
 	}
 	if c := p.Counters(); c.Violations != 0 {
 		t.Errorf("counters %+v", c)
+	}
+}
+
+// A guide by somebody else, for a house that follows more than one: readable without an account, and gone when a test says so.
+func TestAnotherGuide(t *testing.T) {
+	_, s := start(t, Config{})
+	code, body := get(t, s.URL+"/another/guide.xml")
+	var guide struct {
+		Channels []struct {
+			ID   string `xml:"id,attr"`
+			Name string `xml:"display-name"`
+		} `xml:"channel"`
+		Programmes []struct {
+			Channel string `xml:"channel,attr"`
+			Title   string `xml:"title"`
+		} `xml:"programme"`
+	}
+	if err := xml.Unmarshal(body, &guide); err != nil || code != http.StatusOK {
+		t.Fatal(code, err)
+	}
+	if len(guide.Channels) < 100 || len(guide.Programmes) < 100*len(guide.Channels) {
+		t.Errorf("%d channels, %d programs", len(guide.Channels), len(guide.Programmes))
+	}
+	res, err := http.Post(s.URL+"/_panel/fail?source=guide&mode=refuse", "", nil) //nolint:noctx // a server in this process
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _ = res.Body.Close(); res.StatusCode != http.StatusOK {
+		t.Fatalf("the panel said %d", res.StatusCode)
+	}
+	if code, _ := get(t, s.URL+"/another/guide.xml"); code == http.StatusOK {
+		t.Error("it is still there")
+	}
+	if code, _ := get(t, s.URL+"/xmltv.php?username=demo&password=demo"); code != http.StatusOK {
+		t.Errorf("the provider's own went with it: %d", code)
 	}
 }

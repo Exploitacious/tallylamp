@@ -151,7 +151,11 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, who Who) error {
 }
 
 func (s *Server) relock(w http.ResponseWriter, r *http.Request, who Who) error {
-	d, err := s.auth.Relock(r.Context(), who.Screen)
+	what := r.URL.Query().Get("what")
+	if what != "" && what != auth.OpenSettings {
+		return badRequest("The settings alone can be closed, or everything.")
+	}
+	d, err := s.auth.Relock(r.Context(), who.Screen, what)
 	if err != nil {
 		return err
 	}

@@ -58,6 +58,7 @@ func run(args []string) error {
 	firstByte := fs.Duration("first-byte", 0, "live first-byte delay (default 2.3s, fast 50ms)")
 	movieFirstByte := fs.Duration("movie-first-byte", 0, "film first-byte delay (default 700ms, fast 20ms)")
 	burst := fs.Duration("burst", 0, "media sent at once when a live stream opens (default 15s, fast 6s)")
+	fs.BoolVar(&cfg.Catalog.Late, "adult-groups", false, "list groups for adults too")
 	movieRate := fs.Int64("movie-rate", -1, "film bytes per second, 0 unlimited (default 4 MB/s)")
 	capRate := fs.Int64("cap", 0, "throughput cap for every stream in bytes per second")
 	busyWait := fs.Duration("busy-wait", 0, "how long a request waits for the line before 503 (default 3s)")
@@ -93,7 +94,7 @@ func run(args []string) error {
 	timing.Cap = *capRate
 	cfg.Timing = timing
 
-	cfg.Catalog = catalog.Options{Scale: catalog.Scale(*scale), Seed: *seed}
+	cfg.Catalog.Scale, cfg.Catalog.Seed = catalog.Scale(*scale), *seed
 	if *anchor != "" {
 		t, err := time.Parse(time.RFC3339, *anchor)
 		if err != nil {

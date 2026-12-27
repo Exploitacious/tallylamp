@@ -51,6 +51,9 @@ func (b *Browse) Scopes(ctx context.Context, who model.Viewer) ([]api.Scope, err
 	of := func(kinds ...string) {
 		for _, x := range v.kinds(kinds...) {
 			wire := api.Scope{ID: x.ID, Name: x.Name, Kind: x.Kind, Hue: x.Hue, Adult: x.Adult}
+			if x.Kind == "group" {
+				wire.Place = x.Place + 1
+			}
 			if x.Name != x.Was {
 				wire.Was = x.Was
 			}

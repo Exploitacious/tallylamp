@@ -11,7 +11,7 @@
 //	POST /_panel/hold     ?source=live:ID&name=&seconds=&queue=1  an outside app takes the line;
 //	                      still=SECONDS: it was sent all it wanted that long ago; over=1: only the stats still list it
 //	POST /_panel/release  ?id=  end a hold (no id: all holds); ?all=1 cuts every connection
-//	POST /_panel/fail     ?source=live:ID|movie:ID|episode:ID|api|*&mode=refuse|stall|drop|slow|404|denied|error|off
+//	POST /_panel/fail     ?source=live:ID|movie:ID|episode:ID|api|guide|*&mode=refuse|stall|drop|slow|404|denied|error|off
 //	                      with times=, after= (drop), bytes= (file drop), rate= (slow)
 //	POST /_panel/rename   ?source=live:ID&name=  (no name: a new game in an event slot; reset=1)
 //	POST /_panel/lose     ?series=ID&season=&episode=  take an episode out of every copy of a show (0 and 0: all are back)
@@ -212,6 +212,7 @@ func (p *Panel) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/player_api.php", p.playerAPI)
 	mux.HandleFunc("GET /xmltv.php", p.xmltv)
+	mux.HandleFunc("GET /another/guide.xml", p.another) // by somebody else than the provider, without an account
 	mux.HandleFunc("GET /get.php", p.playlist)
 	mux.HandleFunc("GET /live/{user}/{pass}/{file}", p.live)
 	mux.HandleFunc("GET /movie/{user}/{pass}/{file}", p.movie)

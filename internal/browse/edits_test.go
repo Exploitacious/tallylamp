@@ -206,6 +206,19 @@ func TestTheRailInTheOrderSomebodyWants(t *testing.T) {
 	if got := groups(w.sam); got[0] != "group:USA | NEWS" || got[1] != "group:USA | SPORTS" {
 		t.Errorf("the provider's: %v", got)
 	}
+	// A screen that keeps an order of its own is told the provider's too, whatever this answer is sorted by.
+	rules(catalog.GroupRules{Clean: true})
+	all, err := w.b.Scopes(ctx, w.sam)
+	w.ok(err)
+	place := map[string]int{}
+	for _, x := range all {
+		if place[x.ID] = x.Place; (x.Kind == "group") != (x.Place > 0) {
+			t.Errorf("%s has the place %d", x.ID, x.Place)
+		}
+	}
+	if place["group:USA | NEWS"] >= place["group:USA | SPORTS"] || place["group:USA | SPORTS"] >= place["group:USA | ESPN PLUS"] {
+		t.Errorf("the provider's order: %v", place)
+	}
 	rules(catalog.GroupRules{By: catalog.GroupsHand, Keys: []string{"group:USA | KIDS", "mine"}})
 	if got := w.rail(w.sam); got[0] != "group:USA | KIDS" || got[1] != "mine" || got[2] != "fav" {
 		t.Errorf("by hand: %v", got)

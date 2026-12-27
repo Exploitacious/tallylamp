@@ -102,9 +102,13 @@ func (s *Service) Unlock(ctx context.Context, screen, what, key, pin string) (st
 	return d, s.st.SetOpened(ctx, d.ID, d.Open)
 }
 
-// Relock closes everything a PIN has opened on a screen.
-func (s *Service) Relock(ctx context.Context, d store.Device) (store.Device, error) {
-	d.Open = store.Opened{Closed: d.Open.Closed}
+// Relock closes what a PIN has opened on a screen: the settings alone, or everything.
+func (s *Service) Relock(ctx context.Context, d store.Device, what string) (store.Device, error) {
+	if what == OpenSettings {
+		d.Open.Door = 0
+	} else {
+		d.Open = store.Opened{Closed: d.Open.Closed}
+	}
 	return d, s.st.SetOpened(ctx, d.ID, d.Open)
 }
 

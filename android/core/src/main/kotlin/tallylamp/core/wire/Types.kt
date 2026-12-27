@@ -545,6 +545,8 @@ data class Scope(
     val sort: String = "",
     /** its name in the lists, when it goes by another here */
     val was: String = "",
+    /** of a provider's group in their own order, from 1 */
+    val place: Int = 0,
 )
 
 /**

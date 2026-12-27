@@ -446,7 +446,11 @@ func (c *Catalog) buildLive() error {
 	if c.Scale == Full {
 		b.archive = 349
 	}
-	for i, s := range liveSections() {
+	sections := liveSections()
+	if c.late {
+		sections = append(sections, section{"XXX | AFTER DARK", 40, 4, late}, section{"FOR ADULTS | LATE LOUNGE", 12, 3, late})
+	}
+	for i, s := range sections {
 		n := s.demo
 		if c.Scale == Full {
 			n = s.full
@@ -540,6 +544,18 @@ func regionals(b *liveBuilder, cat *Category, n int) {
 		ch := b.add(cat, br, name, b.video("HD"), GuideDummy)
 		b.catchup(ch, 0.2)
 		n--
+	}
+}
+
+// late has channels for adults, marked as such as most providers do.
+func late(b *liveBuilder, cat *Category, n int) {
+	for i := range n {
+		name := lateBrands[i%len(lateBrands)]
+		if i >= len(lateBrands) {
+			name = fmt.Sprintf("%s %d", name, i/len(lateBrands)+1)
+		}
+		ch := b.add(cat, b.brand(name, ThemeFilm), "XXX - "+strings.ToUpper(name)+" HD", b.video("HD"), GuideReal)
+		ch.Adult = true
 	}
 }
 

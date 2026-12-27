@@ -23,7 +23,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/profile` | SelectProfile | Boot; 403 `pin_needed` or `wrong_pin`; 429 `pin_locked` after five wrong ones on this screen, or ten on all the screens where that PIN was never right. A PIN that is sent is checked, also where none is needed and for who is there already: that is how an app asks for one by itself |
 | POST, PUT, DELETE `/api/profiles[/{id}]` S | Profile plus optional pin | Profile |
 | POST `/api/unlock` | Unlock | Locks; 403 `wrong_pin`, 429 `pin_locked`, counted like the tries at a profile; 409 `no_pin` when no grown-up has one |
-| DELETE `/api/unlock` | | Locks; what a PIN had opened here is closed again |
+| DELETE `/api/unlock` | what | Locks; what a PIN had opened here is closed again, with `what=settings` the settings alone |
 | GET, PUT `/api/prefs` P | Prefs | Prefs |
 | GET `/api/stream` | | server-sent events |
 | GET `/api/home` P | | Home |
@@ -340,7 +340,7 @@ What a household changes, in detail. It is kept by the key of a channel and laid
   and never asks there again. The address is one a grown-up typed, so it may be inside the house, as that of a guide may: a picture on the own NAS works. Nothing else inside is reached by it, not after a redirect either. `ChannelEdit.logo` then says `own`.
 - **`shift`** is in minutes and comes on top of the shift that was found out (`ChannelGuide.shift`). `bare=1` in `/api/guide` lists the channels without any listings.
 - **Groups.** `GroupRules.clean` words the provider's names ("USA | SPORTS HD" is "Sports HD"), `strip` takes other beginnings away; two that would read alike keep what tells them apart. `/api/groups/preview` shows
-  it before. A name given by hand wins. `Scope.was` and `Group.was` have the original. `Scope.adult` marks the provider's groups that are mostly for adults, for a client that shows them only when asked. The
+  it before. A name given by hand wins. `Scope.was` and `Group.was` have the original, and `Scope.place` is where the provider has a group in its own list, for a screen that keeps an order of its own. `Scope.adult` marks the provider's groups that are mostly for adults, for a client that shows them only when asked. The
   provider's groups keep their channels: copy them to a group of the house. When the provider words a group another way, its name here and its lock go along: it is known by its channels. When it cannot be told which group it is
   now, `Groups` still has it, with `gone`: its lock is on each of the `count` channels of it that are in other groups by then, and DELETE (or `locked: false`) takes it off.
 - **`sort`** left out of `/api/guide` is what this person chose for that list. `hand` is the order they made: what is new stands behind it. `favs=first`, `only` or `mixed` says it for one question.

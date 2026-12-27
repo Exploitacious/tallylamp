@@ -468,6 +468,7 @@ export interface Scope {
   lock?: string; // as on Card: the whole group is locked
   sort?: string; // how this person sorts it, when they said so (ScopeChoice)
   was?: string; // its name in the lists, when it goes by another here
+  place?: number /* int */; // of a provider's group in their own order, from 1
 }
 /**
  * ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
