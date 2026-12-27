@@ -138,7 +138,7 @@
 
   // ---- what it would do ----
   /** What the recordings are called when nobody says. */
-  const usual = $derived(channel && at ? `${channel.title} at ${clockTime(timeToday(at), h24)}` : 'Show title');
+  const usual = $derived(channel && at ? `${channel.title} at ${clockTime(timeToday(at), h24)}` : 'Optional');
   const rule = $derived<SeriesRule | undefined>(
     channel && (clocked ? at : title.trim())
       ? {

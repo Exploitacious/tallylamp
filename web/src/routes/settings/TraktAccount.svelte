@@ -9,25 +9,26 @@
   import Item from './Item.svelte';
 
   /** One profile's own Trakt account: a code to type there, what to send, what to bring in. */
-  /** The one answer the search of Settings reads too: it offers the switches of an account while there is one. */
-  const answer = laterData.trakt();
-  const t = $derived(answer.data);
+  let t = $state.raw<Trakt>();
   let busy = $state(false);
   let sure = $state(false);
-  $effect(() => void (answer.error && notices.fail(answer.error)));
+  $effect(() => void later.trakt().then((v) => (t = v), notices.fail));
+  // The search of Settings offers the switches of an account while there is one, and reads the same answer.
+  $effect(() => {
+    if (t) laterData.trakt().put(t);
+  });
   // While a code waits for somebody, ask whether it was typed.
   $effect(() => {
     if (!t?.code) return;
-    const again = setInterval(() => void answer.refresh(), 3000);
+    const again = setInterval(() => void later.trakt().then((v) => (t = v), notices.fail), 3000);
     return () => clearInterval(again);
   });
-  const take = (v: Trakt) => answer.put(v);
 
   async function doing(run: () => Promise<Trakt | void>) {
     busy = true;
     sure = false;
     try {
-      take((await run()) ?? (await later.trakt()));
+      t = (await run()) ?? (await later.trakt());
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       notices.fail(err);

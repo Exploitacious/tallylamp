@@ -195,7 +195,8 @@ function every(): Command[] {
             (err: unknown) => notices.fail(err),
           ),
       })),
-    {
+    // A screen that is only touched has no keys to list, as About and the settings search say too.
+    (!look.touch || look.tv) && {
       id: 'keys',
       label: 'Keyboard shortcuts',
       icon: 'keyboard',

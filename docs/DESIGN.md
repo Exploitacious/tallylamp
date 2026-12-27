@@ -318,7 +318,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 **Devices** also has the logs that the app on a device left (Read, Download, Delete with Undo), with a line that says what was taken out of them and that they are sent nowhere.
 
-**Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), community guides for the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Files a volunteer collects and gives away. Nobody here runs it: it may be wrong, or gone tomorrow." First run offers them with one switch that is off. A channel's page says under its feeds where its listings come from and why, with "Not right?" for adults.
+**Program guides** has three parts: the guides in use (a switch, how many of your channels follow it and until when, trouble in a sentence), community guides for the household's countries with one press each, and an address of one's own. It says plainly whose files they are: "Volunteers collect these listings from <source>. Listings may be inaccurate or stop updating." First run offers them with one switch that is off. A channel's page says under its feeds where its listings come from and why, with "Not right?" for adults.
 
 ## Words
 

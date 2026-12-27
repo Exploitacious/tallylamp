@@ -4,6 +4,7 @@ vi.mock('../player', () => ({ player: { on: false, sleep: { choice: 'off' } } })
 vi.mock('../../router', () => ({
   router: { href: (n: string, _p: object, q: object) => `${n}?${JSON.stringify(q)}` },
 }));
+import { look } from '../look.svelte';
 import { commands, minutesOf, momentOf } from './commands';
 import { withRecent } from './recent.svelte';
 
@@ -44,6 +45,12 @@ it('minutes are read the way people write them', () => {
 
 describe('commands', () => {
   const ids = (t: string) => commands(t).map((c) => c.id);
+  it('offer the list of keys only where there are keys', () => {
+    expect(ids('>shortcuts')).toEqual(['keys']);
+    look.touch = true;
+    expect(ids('>shortcuts')).toEqual([]);
+    look.touch = false;
+  });
   it('are found by any of their words', () => {
     expect(ids('>dark')).toEqual(['theme-dark', 'theme-black']);
     expect(ids('> sett')).toEqual(['go-Settings']);

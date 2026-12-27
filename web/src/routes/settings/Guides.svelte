@@ -146,7 +146,7 @@
     <Item
       id="guides-free"
       title="Community guides"
-      note={`Unofficial listings that volunteers collect, from ${g.offers[0]?.host ?? 'a public source'}. Nobody here runs it: they may be wrong or stop. Your server checks once a day.`}
+      note={`Volunteers collect these listings from ${g.offers[0]?.host ?? 'a public source'}. Listings may be inaccurate or stop updating. Your server checks daily.`}
     >
       {#if ours.length}{@render offers(ours)}{:else}<p class="t-body ink-2">
           You already have the guides for your countries.
