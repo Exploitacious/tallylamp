@@ -106,7 +106,7 @@ export function setPrefs(change: Partial<T.Prefs>): void {
       session.prefs = await later.savePrefs(session.prefs);
       if (session.boot) session.boot = { ...session.boot, prefs: session.prefs };
       // Only how things look does not change what is on the pages.
-      if (/lang|follow|without|home|spoil|pict|sound|subtitles\b|When/.test(Object.keys(change).join()))
+      if (/lang|follow|without|home|pict|sound|subtitles\b|When/.test(Object.keys(change).join()))
         invalidate('home', 'browse', 'shelves', 'events', 'search', 'title', 'scopes');
     } catch (err) {
       session.prefs = before;

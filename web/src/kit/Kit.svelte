@@ -237,7 +237,7 @@
         ]}
       />
       <Switch bind:checked={on} label="Play the next episode" note="With ten seconds to say no." />
-      <Switch bind:checked={off} label="Show scores" />
+      <Switch bind:checked={off} label="Open on the last channel" />
       <Stepper
         label="Skip ahead"
         note="By 5 seconds"

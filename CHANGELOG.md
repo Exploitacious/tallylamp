@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- The web app no longer offers "Show scores" in Settings: nothing ever read it, and the listings carry no scores. The server still takes and gives the field, so that older apps go on working.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.

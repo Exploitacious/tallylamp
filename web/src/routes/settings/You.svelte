@@ -198,14 +198,6 @@
       Asked when nobody has pressed anything for that long, and it stops unless somebody answers.
     </p>
   </Item>
-  <Item id="spoilers">
-    <Switch
-      checked={p.spoilers}
-      label="Show scores"
-      note="Off: results are taken out of the names of games"
-      onchange={(spoilers) => set({ spoilers })}
-    />
-  </Item>
 </section>
 <GuideLists />
 

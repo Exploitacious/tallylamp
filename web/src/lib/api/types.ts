@@ -183,7 +183,7 @@ export interface Prefs {
   skipBack: number /* int */;
   skipAhead: number /* int */;
   resumeLive: boolean; // open on the last channel
-  spoilers: boolean; // true: show scores and results in names
+  spoilers: boolean; // nothing reads it and the web app offers no switch: still taken and given back, so that older apps go on working
   homeRows?: string[];
   clock24: boolean;
   /**

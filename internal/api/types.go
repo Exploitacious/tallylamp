@@ -160,7 +160,7 @@ type Prefs struct {
 	SkipBack      int      `json:"skipBack"`
 	SkipAhead     int      `json:"skipAhead"`
 	ResumeLive    bool     `json:"resumeLive"` // open on the last channel
-	Spoilers      bool     `json:"spoilers"`   // true: show scores and results in names
+	Spoilers      bool     `json:"spoilers"`   // nothing reads it and the web app offers no switch: still taken and given back, so that older apps go on working
 	HomeRows      []string `json:"homeRows,omitempty"`
 	Clock24       bool     `json:"clock24"`
 	// StillHours is after how long without anybody touching the player it asks "Still
