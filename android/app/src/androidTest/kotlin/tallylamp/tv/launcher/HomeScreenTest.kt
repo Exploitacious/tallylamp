@@ -1,5 +1,6 @@
 package tallylamp.tv.launcher
 
+import android.content.ContentValues
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.media.tv.TvContract
@@ -698,6 +699,34 @@ class HomeScreenTest {
             Hands.until("both have been", 60_000) { desk.times >= was + 2 && job.isCompleted }
             Thread.sleep(500)
             eachHasItsPicture("round $round")
+        }
+    }
+
+    /** A launcher puts a tile into Watch Next by hand as a copy of its line, made here as it makes it: walking Google's launcher to the tile is another test's business. */
+    @Test
+    fun aCopySomebodyMadeInWatchNextGoesWhenItsChannelIsLocked() {
+        anEvening()
+        val kept = house.channels()[0]
+        leaves()
+        val tile = row().first { it.id == kept.key }
+        val copy = ContentValues().apply {
+            for (column in listOf(PreviewPrograms.COLUMN_INTERNAL_PROVIDER_ID, PreviewPrograms.COLUMN_TITLE, PreviewPrograms.COLUMN_POSTER_ART_URI, PreviewPrograms.COLUMN_INTENT_URI)) put(column, tile[column])
+            put(PreviewPrograms.COLUMN_TYPE, PreviewPrograms.TYPE_CHANNEL)
+            put(WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE, WatchNextPrograms.WATCH_NEXT_TYPE_WATCHLIST)
+            put(WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS, System.currentTimeMillis())
+        }
+        assertNotNull(app.contentResolver.insert(WatchNextPrograms.CONTENT_URI, copy))
+        try {
+            make()
+            assertTrue("it stays where it was put: ${next()}", next().any { it.id == kept.key })
+            house.ask { changeChannel(kept.key, ChannelChange(locked = true)) }
+            make()
+            assertEquals("and is gone with the lock, as its tile is: ${next() + row()}", emptyList<String>(), (next() + row()).map { it.id }.filter { it == kept.key })
+        } finally {
+            runBlocking {
+                house.phone.unlock("1357", "settings")
+                house.phone.restoreChannel(kept.key)
+            }
         }
     }
 
