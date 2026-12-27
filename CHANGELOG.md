@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a long sentence on the card of a channel that is opening takes a second line instead of being cut off.
 - Fixed in the TV app: with large words or screen margins, the menu at the side no longer squeezes its Settings entry to a sliver under the lamp.
 - Fixed in the TV app: with large words or screen margins, the help beside the start-up settings in Settings is whole again, down to what a long press does. The small picture makes way for it there.
 - Fixed in the TV app: with no other device to send to or bring from, the player's Devices sheet has a Close button under the ring instead of nothing, and when the list does not load it offers to try again.

@@ -25,7 +25,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
+import tallylamp.core.settings.Size
 import tallylamp.core.settings.Theme
+import tallylamp.core.tune.Tuning
 import tallylamp.core.wire.Card
 import tallylamp.tv.gallery.GalleryActivity
 import tallylamp.tv.gallery.galleryPages
@@ -40,6 +42,7 @@ import tallylamp.tv.kit.SheetHost
 import tallylamp.tv.kit.Sheets
 import tallylamp.tv.kit.Shelf
 import tallylamp.tv.kit.SideSheet
+import tallylamp.tv.kit.TuningCard
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.WithLook
 
@@ -56,6 +59,17 @@ class KitOnTvTest {
     private fun press(vararg codes: Int) = Hands.press(*codes)
 
     private fun cards(vararg names: String) = names.map { Card("c:$it", "channel", it) }
+
+    /** What the server says while a channel is on its way stands whole on the card, also the longest of it (internal/play/words.go) with large words. */
+    @Test
+    fun theTuningCardSaysItsLineWhole() {
+        val say = "Your server has only just started, so this may take longer"
+        Hands.onMain { window.setContent { WithLook(Settings().with(All.Look.text, Size.LARGE)) { TuningCard("Harbor News", Tuning("opening", say), { 0L }, sub = "Evening Watch") } } }
+        Hands.sees(say)
+        Thread.sleep(500)
+        Hands.shot("kit-tuning-card")
+        assertEquals("no words are cut", emptySet<String>(), Hands.cut)
+    }
 
     @Test
     fun theGalleryInBothThemes() {
