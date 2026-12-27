@@ -209,7 +209,7 @@ Games and shows found in the provider's slot names. Tabs: On now, Today, This we
 
 The page is a board, read from left to right: *On now*, then a column for every hour ("9 PM, in 42 min"), and in each the games league by
 league, the big leagues first. *On now* has a column for every sport, *This week* one for every day. All columns are in sight; what does not
-fit shares the last one. On a phone they stand below each other. A tournament with a slot for every mat is one tile that opens to its mats.
+fit shares the last one. A long team name takes a second line, and across a room long names mean wider columns and fewer of them. On a phone they stand below each other. A tournament with a slot for every mat is one tile that opens to its mats.
 Leftovers of earlier days are folded away under *No time given*. The star follows a team, not a slot. Pressing an upcoming event offers Remind me, Record, and Tune anyway. No scores, ever.
 
 ## Movies and Shows
@@ -262,7 +262,7 @@ Touch: tap for controls, double tap left or right third to skip (every further t
 pinch to fill. Hold for 2x speed on movies. Pulling a finger away from the bar while dragging makes the same movement count for less, down to seconds.
 
 **A phone or tablet held upright** does not lay controls over the picture at all: the picture sits at the top, and under it the name, the bar, large controls with
-words, and the channel list or the episodes, so the phone is a remote with a screen in it. They never fade. On its side the picture has the whole screen and sheets
+words, and the channel list or the episodes, so the phone is a remote with a screen in it. They never fade. Playback statistics, when asked for, take the room of the list, so that the name and the buttons stay in reach. On its side the picture has the whole screen and sheets
 come in from the right. Where a browser has no full screen (iPhone) there is no button for it; the player fills the window either way.
 
 **On a TV** the picture is first: OK brings the controls with the focus on Pause, Left the channel list, Up and Down change the channel, and Back takes away
