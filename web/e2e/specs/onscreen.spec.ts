@@ -193,6 +193,30 @@ test('a part whose code did not come can be loaded again from what says so', asy
   await expect(app.page.getByRole('dialog', { name: words.house.sheet })).toBeVisible();
 });
 
+test('a sheet about a list that did not load does not come by itself later', async ({ app }) => {
+  const made = await app.api<{ id: string }>('POST', 'lists', { name: 'Porch', keys: [] });
+  // Its styles alone, as for the house's sheet above.
+  const part = /\/assets\/ListSheet-[^/]*\.css$/;
+  await app.page.route(part, (route) => route.abort('connectionrefused'));
+  await app.page.goto(`${app.url}/library/favorites?list=${made.id}`);
+  const rename = async () => {
+    await app.page.getByRole('button', { name: words.lists.moreFor('Porch') }).click();
+    await app.page.getByRole('menuitem', { name: words.lists.rename, exact: true }).click();
+  };
+  await rename();
+  await expect(app.page.getByRole('status').getByRole('group').getByRole('button').first()).toBeVisible();
+  await app.page.unroute(part);
+  // Another page, in the same visit: that is one of the changes that asks what is wanted now.
+  await app.nav(words.nav.home).click();
+  await expect(app.page.locator('a.tile').first()).toBeVisible();
+  await app.page.waitForTimeout(1_500); // time for a sheet that was still wanted to come: its file is on this machine
+  await expect(app.page.getByRole('dialog')).toHaveCount(0);
+  // Asked for again, it is there.
+  await app.page.goBack();
+  await rename();
+  await expect(app.page.getByRole('dialog', { name: words.lists.renaming }).getByRole('textbox')).toHaveValue('Porch');
+});
+
 test('what a blink of the network drops is asked for once more: the search is not left blank', async ({ app }) => {
   await app.page.reload(); // nothing of the search is here yet
   await expect(app.page.getByRole('main')).toBeVisible();

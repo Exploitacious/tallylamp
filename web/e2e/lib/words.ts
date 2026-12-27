@@ -81,6 +81,13 @@ export const record = {
   playerRecording: (title: string) => `Recording ${title}`,
 };
 
+/** Library, Favorites: the menu of one of a person's own lists, and the sheet that renames it. */
+export const lists = {
+  moreFor: (name: string) => `More for the list ${name}`,
+  rename: 'Rename',
+  renaming: 'Rename the list',
+};
+
 /** Settings, People, and the form for one person. The form's choices are found by their order. */
 export const people = {
   newOne: 'Someone new',
