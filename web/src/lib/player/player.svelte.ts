@@ -1599,6 +1599,10 @@ class Player {
   }
   #stopped(e: Stopped): void {
     if (e.session !== this.session?.id || this.#gone) return;
+    // Something else is being asked for in its place: the end of what is being left is no answer to that. A screen that
+    // agrees to go over to a recording is told to play it, and only then that its picture was taken; halting there threw
+    // the answer away, and the screen stood on a card while the server held the line for it.
+    if (this.#posting && this.target?.key !== this.session.key) return;
     const say = e.title.replace(/([^.])$/, '$1.');
     this.#halt('stopped', e.saved && !/saved/.test(say) ? `${say} Your place is saved.` : say, e.resume, e.options);
   }

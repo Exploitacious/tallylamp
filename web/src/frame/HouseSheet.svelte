@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { house, notices, session, type Screen } from '../lib/api';
+  import { untrack } from 'svelte';
+  import { data, house, notices, session, type Screen } from '../lib/api';
   import { stopLine } from '../lib/api/acts';
   import { joinLine, play, watchHref } from '../lib/actions';
   import { router } from '../router';
@@ -28,6 +29,13 @@
   let sure = $state(false);
   $effect(() => {
     if (!open) sure = false;
+  });
+  // The list of screens is read again when the sheet opens and when the line changes under it: the server does not say
+  // that a screen joined or left what was on already, and a screen listed with nothing on cannot be stopped from here.
+  $effect(() => {
+    if (!open) return;
+    void house.line;
+    untrack(() => data.screens().expire());
   });
 
   const KIND: Record<string, IconName> = { tv: 'tv', phone: 'phone', tablet: 'tablet', desktop: 'desktop' };

@@ -24,7 +24,7 @@ const THEIRS: Record<string, string[]> = {
   // the sample of the subtitle size being chosen
   'routes/settings/You.svelte': ['calc(var(--t-body) * var(--size))'],
   // the words on the picture: as large as the person chose, of the picture they stand on
-  'watch/Subtitles.svelte': ['1.25rem', 'calc( clamp(0.8125rem, 5.4cqh, 4.6cqw) * var(--size) )'],
+  'watch/Subtitles.svelte': ['1.25rem', 'max(0.8125rem, clamp(0.8125rem, 5.4cqh, 4.6cqw) * var(--size))'],
   // a channel without a logo: its short name drawn as one, fitted to the plate
   'guide/Grid.svelte': ['0.75rem', 'min(0.94rem, calc(3.64rem / var(--n)))', '660', '118%'],
 };

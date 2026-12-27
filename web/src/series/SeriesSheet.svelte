@@ -344,11 +344,7 @@
           words={(n) => (n ? duration(n) : 'None')}
           onchange={(n) => (after = n)}
         />
-        <Switch
-          bind:checked={must}
-          label="Record even if someone is watching"
-          note={mustSays}
-        />
+        <Switch bind:checked={must} label="Record even if someone is watching" note={mustSays} />
       {:else}
         <button type="button" class="more t-label" onclick={() => (more = true)}>
           <Icon name="down" size={1.125} />More options

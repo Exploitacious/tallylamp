@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // MinPassword is the shortest household password accepted anywhere.
@@ -42,6 +43,9 @@ type Config struct {
 	Provider       Provider
 	Ear            Ear
 	Services       Services
+	// TestStillAfter (TALLYLAMP_TEST_STILL_AFTER, a duration such as 5s) is for the browser tests only: a screen that
+	// would be asked "Still watching?" after hours is asked after this long. It has no place in a household.
+	TestStillAfter time.Duration
 }
 
 // Services are stand-ins for the services the house can use, for tests: the addresses are trusted
@@ -134,6 +138,13 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, [
 	c := Config{Listen: *listen, DataDir: *data, MediaDir: *media, Demo: *demo, GPU: renderNode(*gpu),
 		Ear: Ear{Hear: env("HEAR", ""), Model: env("HEAR_MODEL", ""), Tesseract: env("TESSERACT", "")}}
 	c.Services = Services{SubtitlesURL: env("OPENSUBTITLES_URL", ""), TraktURL: env("TRAKT_URL", "")}
+	if v := env("TEST_STILL_AFTER", ""); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return Config{}, nil, errors.New("TALLYLAMP_TEST_STILL_AFTER is for the tests and takes a duration such as 5s.")
+		}
+		c.TestStillAfter = d
+	}
 	for name, at := range map[string]string{"OPENSUBTITLES_URL": c.Services.SubtitlesURL, "TRAKT_URL": c.Services.TraktURL} {
 		if at != "" {
 			if _, err := HTTPURL(at); err != nil {

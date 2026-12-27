@@ -1,6 +1,7 @@
 /** The subtitles the house keeps, when one is added, moved or removed while its film plays: read anew and drawn like the others. */
 import { BASE } from '../api';
 import { get } from '../api/client';
+import { textFile } from '../api/file';
 import type { Subtitles } from '../api/types';
 import { trackName } from './engine';
 import type { player as thePlayer } from './player.svelte';
@@ -17,13 +18,12 @@ export async function readHouse(player: typeof thePlayer, pick?: number): Promis
   const { items } = await get<Subtitles>(`titles/${encodeURIComponent(session.key)}/subtitles`);
   const list = await Promise.all(
     items.map(async (s, i) => {
-      const res = await fetch(`${BASE}api/subtitles/${s.id}/text`);
-      if (!res.ok) throw new Error(`subtitles ${s.id}: ${res.status}`);
+      const text = await textFile(`${BASE}api/subtitles/${s.id}/text`);
       return {
         id: HOUSE + s.id,
         label: trackName({ name: s.name, lang: s.lang }, i),
         lang: s.lang ?? '',
-        cues: parse(await res.text()).map((c) => new VTTCue(c.from, c.to, c.text)),
+        cues: parse(text).map((c) => new VTTCue(c.from, c.to, c.text)),
       };
     }),
   );

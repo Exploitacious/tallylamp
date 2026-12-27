@@ -302,6 +302,22 @@ describe('what the server hears', () => {
     expect(player.session).toBeUndefined(); // the small picture goes, and a notice says who it was
     expect(h.play).toHaveBeenCalledTimes(asked);
   });
+  // A screen that agreed to go over to a recording is told so, and then that what it was playing has ended. The second
+  // word arrives while the first is being asked for: it is about what is being left, and must not stop what comes.
+  it('does not stop what is on its way when the old one is said to have ended', async () => {
+    await watching();
+    let answer!: (s: Session) => void;
+    h.play.mockReturnValueOnce(new Promise<Session>((done) => (answer = done)));
+    void player.play({ key: 'm:arrival-2016' });
+    await settle();
+    h.told.get('stopped')!({ session: 's1', title: 'Recording Dune now', saved: true });
+    answer(film('s2', { key: 'm:arrival-2016', card: { key: 'm:arrival-2016', kind: 'film', title: 'Arrival' } }));
+    await settle();
+    screen.show();
+    await settle();
+    expect(player.failure).toBeUndefined();
+    expect(player.session?.id).toBe('s2');
+  });
   it('is numbered, says when somebody is there, and an ended session is opened again', async () => {
     await watching();
     await vi.advanceTimersByTimeAsync(5100);

@@ -15,7 +15,7 @@
   // Every time the search leads here, also while the page is already open.
   $effect.pre(() => {
     const at = router.match?.name === 'settings' ? router.match.query.get('at') : null;
-    // "groups-own" is a setting on the Groups tab: the part is what stands before the dash.
+    // A setting inside a tab is named for it: groups-own is on the groups.
     part = (at && PART[at.split('-')[0]!]) || untrack(() => part);
   });
 </script>

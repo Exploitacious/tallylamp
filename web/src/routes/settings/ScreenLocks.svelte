@@ -28,12 +28,13 @@
     }
     await session.refresh();
   }
+  /** Said when it did not work: whoever pressed it walks away believing that what they opened is shut. */
   async function relock() {
     try {
       await later.relock();
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
-      notices.fail(err); // it is still open, which has to be said
+      notices.fail(err);
     }
     await session.refresh();
   }

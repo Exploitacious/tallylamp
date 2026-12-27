@@ -52,6 +52,9 @@ type Options struct {
 	Log      *slog.Logger
 	// Unnamed says whether nobody has named the device at an address, or refused to.
 	Unnamed func(addr string) bool
+	// TestStillAfter is for the browser tests, which cannot sit out a quarter of an hour: when set, whoever would be
+	// asked "Still watching?" at all is asked after this long instead. Never stays never.
+	TestStillAfter time.Duration
 }
 
 // Player holds every session. There is one per server.
@@ -455,6 +458,9 @@ func (p *Player) start(ctx context.Context, who model.Viewer, it *item, view Vie
 	still, err := p.stillAfter(ctx, who.Profile, view.Still, view.StillMinutes)
 	if err != nil {
 		return nil, nil, err
+	}
+	if still > 0 && p.o.TestStillAfter > 0 {
+		still = p.o.TestStillAfter
 	}
 	now := time.Now()
 	s := &session{

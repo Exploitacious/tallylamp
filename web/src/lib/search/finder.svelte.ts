@@ -145,7 +145,7 @@ export class Finder {
   }
 
   async #numbers(q: string): Promise<Card[]> {
-    if (!/^\d{1,4}$/.test(q)) return [];
+    if (!/^[1-9]\d{0,3}$/.test(q)) return []; // no channel's number begins with 0, and the server refuses to look for one
     try {
       return await api.tune(q);
     } catch {

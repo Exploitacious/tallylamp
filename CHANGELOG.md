@@ -37,6 +37,13 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - The live bar reads left to right: where the buffer begins, the time on the knob when you are behind, and live at the right end.
 - In the web app a preference is saved in the order it was chosen, the newest choice wins, and it is not lost when the page is reloaded or another profile is chosen right after the press. A change the server refuses goes back and says why.
 - The web app's text has one set of sizes on a computer, a phone and in TV mode, where it now matches the TV app. Nothing is set under 13 px, small text is no longer narrowed, links inside sentences are underlined, a button that cannot be pressed yet steps back, settings stand in one kind of row with the control beside the name (below it on a phone), and everything pressed with a finger is at least 44 px high.
+- A part of the app that a blink of the network drops is asked for once more. The search could stay blank, a button (the lamp, a menu) could do nothing until the page was reloaded, and the sign-in page could stay white. What does not come the second time either is said, with a way to load it again.
+- A screen's log or the subtitles the house keeps for a film are given up after 15 seconds when they do not arrive. The log's sheet could say "Reading it..." for as long as the page was open.
+- The web player no longer breaks on a channel that has no listings (a team's channel, a game): the controls stopped answering.
+- On a phone the search page is no wider than the screen, and the words of the card that shows while a channel opens are at least 12 px, as are the smallest subtitles. Small drawn covers no longer set words too small to read.
+- TV mode switched on from a phone keeps words at their usual size. They were a few pixels high, and the switch to turn it off again could not be read.
+- With a TV remote, the buttons above a page of the Library (Record a show, Record a time, Clear history) can be reached from the list under them.
+- A robot walks the web app in the browser tests: every page on a desk, a phone and a TV, and presses at random with a seed. CI runs the browser tests.
 - What the server refused is now said and nothing closes over it: renaming a screen or a list, recording by time, merging two movies, "Lock again now", signing a screen out, taking a gone program off the watchlist, and Trakt, online services, program keys and subtitles that did not load.
 - Every result of "Find a setting" now opens its page, shows the setting and puts the focus on it, also on a TV and while the page is already open. Eight settings are found by their own names again ("24-hour clock", "Still watching?"), and a child is no longer offered ones only a grown-up has.
 - Everything the server says is in plain US English, in the same words as the apps: the provider connection and streams instead of "the line", your server and the household instead of "the house", versions and feeds instead of copies, devices,
@@ -48,6 +55,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Subtitle size has the same five steps (75 to 220 %) in Settings and in the player. A size set elsewhere shows as the nearest step and stays as it is until you press.
 - Who else is watching is shown as a list; its rows no longer look like something to press.
 - The web app no longer offers "Show scores" in Settings: nothing ever read it, and the listings carry no scores. The server still takes and gives the field, so that older apps go on working.
+- "In the house" reads again what the other screens play when it is opened and while it is open. A screen that had joined what was already on could stand there as "Nothing on", with no way to stop it.
+- A screen that agrees to give way to a recording now goes on with that channel. It could stop on the card that says its picture was taken, while the line stayed held for the new one.
 - The TV app's Events page shows the games of the part that is chosen, also when that part was open before. "Your teams" without a team has an OK, so the ring is never gone.
 - In the TV app a program that is still on and comes from the provider's archive ("Start over") says how far behind now it is, Live leads to live, and where the archive ends it goes on live by itself instead of standing still for a
   minute. Rewind in the first seconds of a channel stays on what is there, because no archive has that part yet (`LiveInfo.now`). The web app no longer calls such a program live either.

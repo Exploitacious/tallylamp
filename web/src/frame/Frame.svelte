@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { menusLater } from '../lib/actions';
+  import { again } from '../lib/again';
   import { house, invalidate, notices, session, wire, events, type Command } from '../lib/api';
   import { currentFocusKey, settleFocus, watchFocus } from '../lib/focus/engine';
   import { keys } from '../lib/focus';
@@ -35,6 +36,31 @@
     letters: () => import('../routes/search/LetterPad.svelte'),
   };
   let wanted = $state<Record<string, boolean>>({});
+  /** Said for a part that did not come, with the way out for a browser that will not ask for it again. */
+  function missed() {
+    notices.say('The connection dropped, or a new version just arrived.', {
+      kind: 'warn',
+      action: { label: 'Load it again', run: () => void loadLatest() },
+    });
+  }
+  /**
+   * A part for the screen. One that does not come is let go of, so that the next press asks for it again, and that it did
+   * not come is said: held on to, what was pressed did nothing until the page was reloaded.
+   */
+  function come<M>(name: keyof typeof parts, load: () => Promise<M>): Promise<M> {
+    return again(load).catch((err: unknown) => {
+      console.warn(name, err);
+      wanted[name] = false;
+      if (sheet === name) sheet = undefined;
+      if (name === 'menu') {
+        menu.close();
+        menu.asked = false;
+      }
+      if (name === 'player' && early) early = { digits: '', commands: [] }; // what was typed then is stale later
+      if (name !== 'tips') missed(); // a hint that did not come is no loss
+      return new Promise<never>(() => {}); // its block is gone with `wanted`
+    });
+  }
   $effect(() => {
     if (sheet) wanted[sheet] = true;
     if (menu.now || menu.asked) wanted.menu = true;
@@ -170,24 +196,24 @@
   {/if}
 </main>
 
-{#if wanted.house}{#await parts.house() then m}<m.default
+{#if wanted.house}{#await come('house', parts.house) then m}<m.default
       bind:open={() => sheet === 'house', (v) => !v && sheet === 'house' && (sheet = undefined)}
     />{/await}{/if}
-{#if wanted.person}{#await parts.person() then m}<m.default
+{#if wanted.person}{#await come('person', parts.person) then m}<m.default
       bind:open={() => sheet === 'person', (v) => !v && sheet === 'person' && (sheet = undefined)}
       onhelp={() => setTimeout(() => (sheet = 'help'), 0)}
     />{/await}{/if}
-{#if wanted.help}{#await parts.help() then m}<m.default
+{#if wanted.help}{#await come('help', parts.help) then m}<m.default
       bind:open={() => sheet === 'help', (v) => !v && sheet === 'help' && (sheet = undefined)}
     />{/await}{/if}
-{#if wanted.player}{#await parts.player() then m}<m.default onready={playerCame} />{/await}{/if}
+{#if wanted.player}{#await come('player', parts.player) then m}<m.default onready={playerCame} />{/await}{/if}
 
-{#if wanted.prompt}{#await parts.prompt() then m}<m.default />{/await}{/if}
-{#if wanted.lists}{#await parts.lists() then m}<m.default />{/await}{/if}
-{#if wanted.menu}{#await parts.menu() then m}<m.default />{/await}{/if}
-<SearchLayer />
+{#if wanted.prompt}{#await come('prompt', parts.prompt) then m}<m.default />{/await}{/if}
+{#if wanted.lists}{#await come('lists', parts.lists) then m}<m.default />{/await}{/if}
+{#if wanted.menu}{#await come('menu', parts.menu) then m}<m.default />{/await}{/if}
+<SearchLayer {missed} />
 <NoticeHost />
-{#if wanted.tips}{#await parts.tips() then m}<m.default />{/await}{/if}
+{#if wanted.tips}{#await come('tips', parts.tips) then m}<m.default />{/await}{/if}
 
 <style>
   .skip {

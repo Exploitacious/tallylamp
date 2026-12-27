@@ -5,7 +5,7 @@
  * when a focused field is removed.
  */
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { data } from '../lib/api';
 import { later } from '../lib/api/later';
 import { router } from '../router';
@@ -13,7 +13,7 @@ import ChangeSheet from './ChangeSheet.svelte';
 
 const KEY = 'c:us:beacon';
 let close: () => void;
-let sent: ReturnType<typeof vi.spyOn<typeof later, 'changeChannel'>>;
+let sent: MockInstance<typeof later.changeChannel>;
 
 async function settle() {
   for (let i = 0; i < 3; i++) {
@@ -28,7 +28,7 @@ beforeEach(async () => {
   // Nothing here has a server: what the sheet reads besides the channel stays on its way.
   vi.stubGlobal('fetch', () => new Promise(() => {}));
   data.channel(KEY).put({ card: { key: KEY, kind: 'channel', title: 'Beacon', number: 4 } } as never);
-  sent = vi.spyOn(later, 'changeChannel').mockResolvedValue({});
+  sent = vi.spyOn(later, 'changeChannel').mockResolvedValue({ count: 1 });
   const stop = router.start(); // what hears the browser's Back
   const sheet = mount(ChangeSheet, { target: document.querySelector('main')!, props: { open: true, of: KEY } });
   close = () => (stop(), void unmount(sheet));

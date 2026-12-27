@@ -69,7 +69,8 @@
     </div>
   {/if}
 
-  <div class="part">
+  <!-- A column of its own for the arrows, as in Settings: Up from a row finds the buttons above it, not the places beside it. -->
+  <div class="part" data-nav={look.tv ? 'column' : undefined}>
     {#if place?.id === 'history'}
       <History />
     {:else if l}
