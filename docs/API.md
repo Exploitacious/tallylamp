@@ -25,7 +25,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST, PUT, DELETE `/api/profiles[/{id}]` S | Profile plus optional pin | Profile |
 | POST `/api/unlock` | Unlock | Locks; 403 `wrong_pin`, 429 `pin_locked`, counted like the tries at a profile; 409 `no_pin` when no grown-up has one |
 | DELETE `/api/unlock` | | Locks; what a PIN had opened here is closed again |
-| GET, PUT `/api/prefs` P | Prefs | Prefs |
+| GET, PUT `/api/prefs` P | Prefs: on PUT any part of it, laid over what is kept; `press` if you like, a number that only grows on a device | Prefs; a field that a later `press` of the same screen set within the last minute is left as that one set it, whichever of the two arrived first |
 | GET `/api/stream` | | server-sent events |
 | GET `/api/home` P | | Home |
 | GET `/api/scopes` P | | []Scope |
