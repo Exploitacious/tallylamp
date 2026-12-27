@@ -35,6 +35,8 @@ data class Start(val pages: Pages, val plays: Plays) {
             // The clock begins anew with the box, so what was left before that was left long ago.
             val lately = left != null && left.boot == boot && now - left.at in 0 until within
             val pages = left?.pages?.takeUnless { it.top.gate }
+            // Who wants to begin at Home never lands in a picture, also when they were away for a moment only. What they were in the middle of is the first thing there.
+            if (opens == Opens.HOME && (!lately || pages == null || pages.top == Page.Watching)) return Start(Pages(Page.Home), Plays.Nothing)
             if (pages != null && lately) return Start(pages, Plays.AsItWas)
             // It goes before what the app opens with otherwise. After hours it asks first, which is the tuner's to know (TunerState.left).
             if (title && settings[All.ThisTv.resume]) return Start(Pages(Page.Watching), Plays.AsItWas)

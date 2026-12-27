@@ -144,9 +144,9 @@ class LifeTest {
         Hands.onMain { tv.watch(film) }
         h.plays("a movie", film.key)
         again { with(All.ThisTv.opens, Opens.HOME) }
-        Hands.until("the movie goes before that") { tv.pages.top == Page.Watching && (h.state.card?.key == film.key || h.state.left?.key == film.key) }
-        again { with(All.ThisTv.opens, Opens.HOME).with(All.ThisTv.resume, false) }
-        Hands.until("unless nobody wants that") { tv.pages.top == Page.Home }
+        Hands.until("Home, where the movie is the first thing") { tv.pages.top == Page.Home }
+        again { with(All.ThisTv.opens, Opens.LAST) }
+        Hands.until("the movie goes before the last channel") { tv.pages.top == Page.Watching && (h.state.card?.key == film.key || h.state.left?.key == film.key) }
         assertTrue(h.state.phase != Phase.FAILED)
     }
 
