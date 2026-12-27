@@ -1,8 +1,22 @@
+import type { Window } from 'happy-dom';
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, marks, type Home } from '../../lib/api';
 import { watchFocus } from '../../lib/focus/engine';
 import Page from '../Home.svelte';
+
+// happy-dom really asks localhost:3000 for what the app asks its server, and whatever answers there would be part of the test.
+// Nobody answers here, also after a test: what is asked again later must find the same. Anything that gets past is counted.
+const nobody = async () => new Response('{}', { status: 503 });
+const out: string[] = [];
+(window as unknown as Window).happyDOM.settings.fetch.interceptor = {
+  beforeAsyncRequest: async ({ request }) => {
+    out.push(request.url);
+    throw new Error('a test asks no real server');
+  },
+};
+vi.stubGlobal('fetch', nobody);
+afterAll(() => expect(out).toEqual([]));
 
 const later = 4_000_000_000;
 const card = (title: string, about?: string) => ({
