@@ -237,6 +237,10 @@ const ANSWERED: { why: string; is: (f: Failed) => boolean }[] = [
     why: 'the pieces of a picture are asked for again and again; a player in trouble says so itself, in its own time',
     is: (f) => f.path.includes('/m/'),
   },
+  {
+    why: 'the screen itself asked for something else meanwhile (a digit after a tap on the line): what it asked last shows',
+    is: (f) => f.status === 410 && f.code === 'superseded',
+  },
   { why: 'the pad for the PIN comes up', is: (f) => f.code === 'pin_needed' || f.code === 'app_locked' },
   { why: 'the screen has just been signed out, and the page goes to the door', is: (f) => f.status === 401 },
   {
@@ -509,6 +513,11 @@ function measure(width: number): [string, string][] {
       if (r - l <= 2 || bottom - t <= 2 || a.el.contains(b.el) || b.el.contains(a.el)) continue;
       // A notice lies over what is under it for a moment, can be dismissed, and goes by itself.
       if (!a.el.closest('[popover]') !== !b.el.closest('[popover]')) continue;
+      // The panel of picture facts is opened by hand and lies over the page until its X is pressed: on a phone held upright
+      // that is over the title and the row of buttons. Only that is let be, the panel on top in a window of a phone's width.
+      // Whatever lies over the panel, and the panel over anything on a wider screen, is found like the rest.
+      const [panel, more] = [a, b].filter((c) => c.el.closest('.facts'));
+      if (width < 600 && panel && !more && reaches(panel, (l + r) / 2, (t + bottom) / 2)) continue;
       // Content that scrolls under a bar is not lying over it, nor is what stands still on the page under the top bar.
       if (a.floats !== b.floats || !a.el.closest('header[data-fixed]') !== !b.el.closest('header[data-fixed]'))
         continue;

@@ -56,6 +56,8 @@
         menu.close();
         menu.asked = false;
       }
+      // What was asked of the list sheet goes with it: kept, it opened by itself at the next change the effect below read.
+      if (name === 'lists') lists.adding = lists.naming = undefined;
       if (name === 'player' && early) early = { digits: '', commands: [] }; // what was typed then is stale later
       if (name !== 'tips') missed(); // a hint that did not come is no loss
       return new Promise<never>(() => {}); // its block is gone with `wanted`

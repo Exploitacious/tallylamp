@@ -2,7 +2,7 @@
   import { data, session } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
   import { COMMON_LANGS, langName } from '../../lib/format/langs';
-  import { stillChoices, subtitleSizes, subtitleStep } from '../../lib/format/choices';
+  import { stillChoices } from '../../lib/format/choices';
   import { Picks, Select, Stepper, Switch } from '../../lib/ui';
   import GuideLists from './GuideLists.svelte';
   import Item from './Item.svelte';
@@ -138,11 +138,12 @@
   <Item id="subtitle-size">
     <Stepper
       label="Subtitle size"
-      value={subtitleStep(p.subtitleSize)}
-      min={0}
-      max={subtitleSizes.length - 1}
-      words={(i) => `${subtitleSizes[i]!.percent}%`}
-      onchange={(i) => set({ subtitleSize: subtitleSizes[i]!.percent })}
+      value={p.subtitleSize}
+      min={50}
+      max={250}
+      step={25}
+      words={(v) => `${v}%`}
+      onchange={(subtitleSize) => set({ subtitleSize })}
     />
   </Item>
   <Item id="subtitle-back">

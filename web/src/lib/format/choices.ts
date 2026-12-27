@@ -39,7 +39,7 @@ export const mustSays =
   'Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording.';
 
 /**
- * The sizes subtitles can be had in, in percent of the normal one: the player offers them by name, Settings steps through them.
+ * The sizes the player offers by name, in percent of the normal one. Settings, here and in the TV app, steps from 50 to 250 by 25.
  */
 export const subtitleSizes = [
   { percent: 75, name: 'Small' },
@@ -50,8 +50,8 @@ export const subtitleSizes = [
 ] as const;
 
 /**
- * Which step a size is shown as: the nearest. The server takes any size from 50 to 250 and another app may have set one in
- * between; it is drawn as it is and stays so until somebody presses, so looking at it changes nothing.
+ * Which of them the player marks for a size: the nearest. Settings or another app may have set one in between; it is drawn
+ * as it is and stays so until somebody presses, so looking at it changes nothing.
  */
 export const subtitleStep = (percent: number): number =>
   subtitleSizes.reduce(

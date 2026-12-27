@@ -1,7 +1,8 @@
 /** Two screens and one line: every case and its words are in docs/LINE.md. */
 import { expect, test } from '../lib/test.ts';
 import { beacon, waitForPicture } from '../lib/picture.ts';
-import { film, literal, news, other } from '../lib/catalog.ts';
+import { api } from '../lib/house.ts';
+import { channelKey, film, literal, news, other, unkept } from '../lib/catalog.ts';
 import type { App } from '../lib/app.ts';
 import type { Panel } from '../lib/panel.ts';
 
@@ -14,6 +15,35 @@ const shows = async (app: App, panel: Panel, rows: RegExp) =>
     .toBe(true);
 
 type Another = (name: string, kind?: string, profile?: string) => Promise<App>;
+
+// The house asks about a recording of something it cannot fetch later. Whoever agrees to switch is sent to that channel,
+// and may hear that their own picture was taken before the new one is granted.
+test.describe('giving way to a recording', () => {
+  test.use({ serviceWorkers: 'block' }); // the request for the new picture is held back by the browser's routing
+
+  test('the screen that agrees goes over to its channel, also when the old picture ends first', async ({
+    app,
+    panel,
+  }) => {
+    await app.watch(news.name);
+    let held = 0;
+    // Longer than the house takes to look at its sessions (a second), so that the end of the old one comes first.
+    await app.page.route(api('play'), async (route) => {
+      held++;
+      await new Promise((done) => setTimeout(done, 4_000));
+      await route.continue();
+    });
+    const channel = channelKey(unkept.name);
+    const start = Math.floor(Date.now() / 1000) + 20;
+    await app.api('POST', 'recordings', { channel, start, stop: start + 600, title: 'Porch Hour', padStart: 0 });
+    await app.question.getByRole('button').first().click(); // the first answer is to switch, when it starts
+    await expect(app.page).toHaveURL(new RegExp(`/watch/${channel}$`), { timeout: 40_000 });
+    await shows(app, panel, unkept.rows);
+    await waitForPicture(app.page);
+    expect(held).toBe(1);
+    expect(await panel.ours()).toHaveLength(1);
+  });
+});
 
 test('join from a second screen without a second connection', async ({ app, otherScreen, panel }) => {
   await app.watch(news.name);

@@ -104,18 +104,20 @@ test('the robot sees what it is looking for', async ({ browser }) => {
   await page.route('http://walk.test/**', (route) =>
     route.request().url().endsWith('/api/no')
       ? route.fulfill({ status: 500, json: { error: { code: 'no', message: 'Nobody ever says this.' } } })
-      : route.fulfill({
-          contentType: 'text/html',
-          body: `<main>
+      : route.request().url().endsWith('/api/overtaken')
+        ? route.fulfill({ status: 410, json: { error: { code: 'superseded', message: 'Nor this.' } } })
+        : route.fulfill({
+            contentType: 'text/html',
+            body: `<main>
             <div style="width:60px;overflow:hidden;white-space:nowrap">A sentence that is cut off at the side</div>
             <p style="font-size:9px">Small words</p>
             <button style="${at};left:0;top:200px">One</button>
             <button style="${at};left:50px;top:220px">Two</button>
             <button style="width:40px;height:40px"></button>
             <div style="width:900px;height:4px"></div>
-            <script>fetch('/api/no'); setTimeout(() => missing.thing)</script>
+            <script>fetch('/api/no'); fetch('/api/overtaken'); setTimeout(() => missing.thing)</script>
           </main>`,
-        }),
+          }),
   );
   await page.goto('http://walk.test/');
   await watch.settle();
@@ -124,6 +126,33 @@ test('the robot sees what it is looking for', async ({ browser }) => {
   await watch.names();
   const kinds = [...new Set([...watch.problems].map((p) => p.split(':')[0]))].sort();
   expect(kinds).toEqual(['cut', 'error', 'over', 'small', 'unnamed', 'unsaid', 'wide']);
+  // What the page itself overtook needs no sentence.
+  expect([...watch.problems].filter((p) => p.startsWith('unsaid') && p.includes('/api/overtaken'))).toEqual([]);
+  await context.close();
+});
+
+test('the robot lets the panel of picture facts lie over a page on a phone, and nothing else', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const button = (name: string, left: number, top: number) =>
+    `<button style="position:absolute;left:${left}px;top:${top}px;width:100px;height:40px">${name}</button>`;
+  // What comes later lies on top: the panel over a button of the page, and a button of the page over the panel.
+  await page.setContent(`<main>
+    ${button('Title', 0, 0)}<div class="facts">${button('Panel on top', 50, 20)}</div>
+    <div class="facts">${button('Panel below', 0, 200)}</div>${button('Over it', 50, 220)}
+  </main>`);
+  const found = async (width: number) => {
+    await page.setViewportSize({ width, height: 600 });
+    const watch = new Watch(page, width);
+    await watch.layout();
+    return [...watch.problems].sort();
+  };
+  const onPhone = await found(400);
+  expect(onPhone).toHaveLength(1);
+  expect(onPhone[0]).toContain('Panel below');
+  const onDesk = await found(1440);
+  expect(onDesk).toHaveLength(2);
+  expect(onDesk.join(' ')).toContain('Panel on top');
   await context.close();
 });
 

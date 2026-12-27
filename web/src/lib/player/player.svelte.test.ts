@@ -302,21 +302,45 @@ describe('what the server hears', () => {
     expect(player.session).toBeUndefined(); // the small picture goes, and a notice says who it was
     expect(h.play).toHaveBeenCalledTimes(asked);
   });
-  // A screen that agreed to go over to a recording is told so, and then that what it was playing has ended. The second
-  // word arrives while the first is being asked for: it is about what is being left, and must not stop what comes.
-  it('does not stop what is on its way when the old one is said to have ended', async () => {
+  // A screen that agreed to go over to a recording is sent there, and then told that what it was playing has ended. The
+  // second word arrives while the first is being asked for: it is about what is being left, and must not stop what comes.
+  const next = () =>
+    film('s2', { key: 'm:arrival-2016', card: { key: 'm:arrival-2016', kind: 'film', title: 'Arrival' } });
+  const ended = { session: 's1', title: 'Recording Dune now', saved: true };
+  /** Something else is asked for over what is on, and not answered until `answer` is called. */
+  async function asking(how: { sent?: boolean }) {
     await watching();
     let answer!: (s: Session) => void;
     h.play.mockReturnValueOnce(new Promise<Session>((done) => (answer = done)));
-    void player.play({ key: 'm:arrival-2016' });
+    void player.play({ key: 'm:arrival-2016' }, how);
     await settle();
-    h.told.get('stopped')!({ session: 's1', title: 'Recording Dune now', saved: true });
-    answer(film('s2', { key: 'm:arrival-2016', card: { key: 'm:arrival-2016', kind: 'film', title: 'Arrival' } }));
+    return () => answer(next());
+  }
+  it('does not stop what was sent here when the old one is said to have ended', async () => {
+    const answer = await asking({ sent: true });
+    h.told.get('stopped')!(ended);
+    answer();
     await settle();
     screen.show();
     await settle();
     expect(player.failure).toBeUndefined();
     expect(player.session?.id).toBe('s2');
+  });
+  it('stops, also while somebody here has pressed for something else', async () => {
+    const answer = await asking({});
+    h.told.get('stopped')!({ session: 's1', title: 'A grown-up locked this', saved: true });
+    answer();
+    await settle();
+    expect(player.status).toBe('idle');
+    expect(player.session).toBeUndefined();
+  });
+  // The watchdog asks the house about the old session while the new one is being asked for.
+  it('still ends the wait for what was sent here, when the old one is found to have ended', async () => {
+    await asking({ sent: true });
+    h.beat.mockResolvedValue({ ok: false, stopped: ended });
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(player.tune).toBeUndefined();
+    expect(player.failure?.code).toBe('no_answer');
   });
   it('is numbered, says when somebody is there, and an ended session is opened again', async () => {
     await watching();
