@@ -68,7 +68,7 @@ small decoder of our own: layer 2 is a filter bank and a table, and minimp3 (CC0
 
 ```sh
 ./gradlew :player:testDebugUnitTest             # the rules
-./gradlew :player:connectedDebugAndroidTest     # a real player on a running emulator or box, against a server that misbehaves
+ANDROID_SERIAL=emulator-5554 ./gradlew :player:connectedDebugAndroidTest     # a real player on a running emulator or box, against a server that misbehaves
 ```
 
 `src/androidTest/make-media.py` makes the media for the second ones, with captions of both kinds and subtitles that are pictures.

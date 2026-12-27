@@ -44,7 +44,7 @@ class SmokeTest {
         Hands.sees("Who's watching?")
         Hands.focusOn("Sam")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Nothing is on") // the guide of a new box
+        Hands.sees("OK watches what is on") // the guide of a new box, where nothing plays yet
         Hands.hold(KEYCODE_BACK)
         Hands.press(KEYCODE_DPAD_LEFT)
         Hands.shot("30-smoke")
