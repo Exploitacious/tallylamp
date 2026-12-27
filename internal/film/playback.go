@@ -69,7 +69,7 @@ func (e *CannotPlay) Error() string { return "film: " + e.Say }
 // Play opens a film from a position for one screen and decides how it plays
 // there. Closing the playback closes the film. line is as in OpenAt.
 func (s *Store) Play(ctx context.Context, src model.SourceID, ext string, at time.Duration, ask Ask, line func(model.Priority) (model.Grant, error)) (*Playback, error) {
-	r, err := s.openAt(ctx, src, ext, at, line, opening{direct: ask.Caps.MKV})
+	r, err := s.openAt(ctx, src, ext, at, line, opening{direct: ask.Caps.MKV || ask.Original})
 	if err != nil {
 		return nil, err
 	}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { size } from '../../lib/format/words';
+  import { keepFor } from '../../lib/format/choices';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Progress, Select, Skeleton, Stepper, Switch } from '../../lib/ui';
   import Item from './Item.svelte';
@@ -65,6 +66,7 @@
           {/each}
         </dl>
       </div>
+      {#if h.disk.short}<p class="t-label over" role="alert">{h.disk.short}</p>{/if}
     </Item>
   </section>
 
@@ -115,7 +117,9 @@
         That is {size(wants - h.disk.freeBytes)} more than the disk has left. Old things will go sooner than it says here.
       </p>
     {/if}
-    <p class="t-body ink-2">Recordings stay until somebody deletes them.</p>
+    <p class="t-body ink-2">
+      Recordings stay until somebody deletes them, unless a number of days or a series says otherwise.
+    </p>
   </section>
 
   <section>
@@ -163,6 +167,18 @@
 
   <section>
     <h2 class="t-head">Recordings</h2>
+    <Item id="record-days">
+      <Select
+        label="Delete single recordings by themselves"
+        value={h.recordDays ?? 0}
+        options={keepFor(h.recordDays ?? 0)}
+        onchange={(recordDays) => set({ recordDays })}
+      />
+      <p class="t-small ink-2">
+        The days count from the recording, or from today for what is here already. Never a series, one marked to keep,
+        or one somebody is in the middle of.
+      </p>
+    </Item>
     <Item id="padding">
       <Stepper
         label="Start early"

@@ -311,7 +311,7 @@ func (b *Browse) Library(ctx context.Context, who model.Viewer) (*api.Library, e
 	if err != nil {
 		return nil, err
 	}
-	out := &api.Library{Continue: []api.Card{}, Watchlist: []api.Card{}, Favorites: []api.Card{}, Shows: []api.Card{}, Lists: []api.Scope{},
+	out := &api.Library{Continue: []api.Card{}, Watchlist: []api.Card{}, Programs: []api.SavedProgram{}, Favorites: []api.Card{}, Shows: []api.Card{}, Lists: []api.Scope{},
 		Teams: []api.Team{}, Recordings: []api.Recording{}, InHouse: v.houseCards(ctx, 100)}
 	list, err := v.goings(ctx)
 	if err != nil {
@@ -333,6 +333,9 @@ func (b *Browse) Library(ctx context.Context, who model.Viewer) (*api.Library, e
 		if c, ok := v.saved(ctx, it); ok {
 			out.Watchlist = append(out.Watchlist, c)
 		}
+	}
+	if out.Programs, err = v.programs(ctx); err != nil {
+		return nil, err
 	}
 	for _, it := range v.p.favorites {
 		if c, ok := v.saved(ctx, it); ok {

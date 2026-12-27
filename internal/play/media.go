@@ -61,7 +61,11 @@ func (p *Player) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		mediaError(w, http.StatusGone, "ended", "This stream has ended.")
 		return
 	}
-	p.heardOf(s)
+	p.heardOf(s, false)
+	if s.external && r.Method == http.MethodGet {
+		// Another app may read a whole film over one request, and sends nothing else.
+		w = &fetching{w, s.ctx, func() { p.heardOf(s, true) }}
+	}
 	// The first request usually arrives before the first picture and waits for it
 	// here, whichever source it ends up coming from. tune bounds that.
 	select {
@@ -75,6 +79,7 @@ func (p *Player) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case trouble != nil:
 		mediaError(w, http.StatusServiceUnavailable, "no_picture", trouble.Title)
+	case film != nil && p.serveHouseText(w, r, s, name):
 	case film != nil:
 		r2 := r.Clone(r.Context())
 		r2.URL.Path, r2.URL.RawPath = "/"+name, ""

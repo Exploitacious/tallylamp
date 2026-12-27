@@ -1,16 +1,21 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { playCard } from '../../lib/actions';
+  import { play, playCard } from '../../lib/actions';
+  import { cardMenu } from '../../lib/menus';
   import { ApiError, invalidate, marks, notices, session, type HistoryItem } from '../../lib/api';
+  import { setPrefs } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { clockTime, left, span } from '../../lib/format/time';
   import { episodeCode } from '../../lib/format/words';
-  import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton } from '../../lib/ui';
+  import { Button, EmptyState, IconButton, RowCard, Sheet, Skeleton, Switch } from '../../lib/ui';
   import { byDay, lastWeek, weekIsShort } from './days';
   import Head from './Head.svelte';
   import { later, laterData } from '../../lib/api/later';
 
-  const newest = laterData.history();
+  /** This person's choice: leave out what can't be played. The hours of the week count all of it either way. */
+  const only = $derived(!!session.prefs.historyPlayable);
+  const newest = $derived(laterData.history(only ? 1 : 0));
+  const unfiltered = $derived(only ? laterData.history(0) : newest);
   /** Everything older than the newest page. */
   let older = $state.raw<HistoryItem[]>([]);
   let more = $state<boolean>();
@@ -18,6 +23,13 @@
   let problem = $state.raw<ApiError>();
   let sure = $state(false);
 
+  $effect(() => {
+    void only; // another list: what was older belongs to the other one
+    untrack(() => {
+      older = [];
+      more = undefined;
+    });
+  });
   const all = $derived.by(() => {
     const first = newest.data?.items ?? [];
     const end = first[first.length - 1]?.at ?? Infinity;
@@ -26,7 +38,8 @@
   const goesOn = $derived(more ?? newest.data?.more ?? false);
   const now = $derived(clock.minute);
   const days = $derived(byDay(all, now));
-  const week = $derived(lastWeek(all, now));
+  const counted = $derived(only ? (unfiltered.data?.items ?? []).filter((h) => !marks.gone(`history/${h.id}`)) : all);
+  const week = $derived(lastWeek(counted, now));
   const most = $derived(Math.max(...week.days.map((d) => d.secs), 1));
   const h24 = $derived(session.prefs.clock24);
 
@@ -37,7 +50,7 @@
     busy = true;
     problem = undefined;
     try {
-      const h = await later.history(end.at);
+      const h = await later.history(end.at, undefined, only ? 1 : 0);
       older = [...older, ...h.items];
       more = h.more;
     } catch (err) {
@@ -49,9 +62,9 @@
   }
   // The week is only told when all of it is here.
   $effect(() => {
-    if (weekIsShort(all, goesOn, now) && !busy && !problem) untrack(() => void read());
+    if (!only && weekIsShort(all, goesOn, now) && !busy && !problem) untrack(() => void read());
   });
-  const whole = $derived(!weekIsShort(all, goesOn, now));
+  const whole = $derived(!weekIsShort(counted, only ? (unfiltered.data?.more ?? true) : goesOn, now));
 
   /** The end of the page asks for the next one. */
   const near = (el: Element) => {
@@ -62,6 +75,7 @@
 
   const say = (h: HistoryItem) =>
     [
+      h.then ?? '',
       h.card.kind === 'episode' ? episodeCode(h.card.key) : '',
       `${span(h.secs)}${h.where && h.where !== session.screen?.name ? ` on ${h.where}` : ''}`,
     ]
@@ -86,6 +100,7 @@
       older = [];
       more = false;
       newest.patch(() => ({ items: [], more: false }));
+      unfiltered.patch(() => ({ items: [], more: false }));
       invalidate('history', 'home');
       notices.say('Your history is empty.', { kind: 'good' });
     } catch (err) {
@@ -97,6 +112,15 @@
 <Head title="History">
   {#if all.length}<Button size="s" onclick={() => (sure = true)}>Clear history</Button>{/if}
 </Head>
+
+<div class="only">
+  <Switch
+    checked={only}
+    label="Only what can still be played"
+    note="Leaves out what no archive or recording has any more."
+    onchange={(v) => setPrefs({ historyPlayable: v })}
+  />
+</div>
 
 {#if all.length}
   <section class="week" aria-label="Watched in the last seven days">
@@ -125,9 +149,38 @@
             <div class="line">
               <span class="time t-small ink-2 num">{clockTime(h.at, h24)}</span>
               <div class="card">
-                <RowCard card={h.card} shape="wide" sub={say(h)}>
+                <RowCard
+                  card={h.card}
+                  shape="wide"
+                  sub={say(h)}
+                  menu={h.replay
+                    ? () => [
+                        { label: 'Watch it again', icon: 'restart', run: () => play(h.replay!, h.card) },
+                        null,
+                        ...cardMenu(h.card),
+                      ]
+                    : undefined}
+                >
                   {#snippet trailing()}
                     <span class="tools">
+                      {#if h.replay}<Button
+                          size="s"
+                          kind="quiet"
+                          icon="restart"
+                          tabindex={-1}
+                          onclick={() => play(h.replay!, h.card)}
+                        >
+                          Watch it again
+                        </Button>{/if}
+                      {#if h.replay}<span class="again">
+                          <IconButton
+                            icon="restart"
+                            label="Watch it again"
+                            size="s"
+                            tabindex={-1}
+                            onclick={() => play(h.replay!, h.card)}
+                          />
+                        </span>{/if}
                       <Button size="s" kind="quiet" icon="play" tabindex={-1} onclick={() => playCard(h.card)}>
                         {again(h)}
                       </Button>
@@ -155,7 +208,7 @@
   {/if}
 {:else if newest.data}
   <EmptyState
-    title="Nothing watched yet"
+    title={only && unfiltered.data?.items.length ? 'Nothing here can be played any more' : 'Nothing watched yet'}
     say="What you watch, on any screen in the house, is listed here by day."
     icon="clock"
   />
@@ -180,6 +233,10 @@
 </Sheet>
 
 <style>
+  .only {
+    max-width: 34rem;
+    margin-bottom: var(--s16);
+  }
   .week {
     display: flex;
     flex-wrap: wrap;
@@ -255,6 +312,10 @@
   .tools:focus-within {
     opacity: 1;
   }
+  /* Where there is no room or no pointer for the words, the way back to a program stays as its sign. */
+  .again {
+    display: none;
+  }
   .end {
     display: flex;
     align-items: center;
@@ -277,6 +338,18 @@
     }
     .tools > :global(.button) {
       display: none;
+    }
+    .again {
+      display: contents;
+    }
+  }
+  /* A narrow window has no room for words beside the name; the row's menu has the rest. */
+  @media (max-width: 699px) {
+    .tools > :global(.button) {
+      display: none;
+    }
+    .again {
+      display: contents;
     }
   }
   :global([data-tv]) .tools {

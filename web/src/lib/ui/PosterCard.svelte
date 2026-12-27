@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cardHref, cardMenu, playCard } from '../actions';
+  import { cardHref, laterMenu, playCard } from '../actions';
   import { marks, type Card } from '../api';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
@@ -32,7 +32,7 @@
     {tabindex}
     draggable="false"
     {@attach contextMenu(
-      () => menu?.() ?? cardMenu(card),
+      () => menu?.() ?? laterMenu.card(card),
       () => card.title,
     )}
   >

@@ -111,6 +111,10 @@ Two ideas carry the design:
 | `internal/store` | SQLite: households, profiles, devices, favorites, lists, progress, history, reminders, follows, keeps, settings | |
 | `internal/push` | notifications to closed screens: the house's key, encryption, the push services it may write to | say more than a title and a line |
 | `internal/img` | artwork: fetch by known id, check the address, decode, resize, cache | accept a URL from a client |
+| `internal/subs` | reading subtitle files of any encoding as hostile input. Pure | do I/O |
+| `internal/polite` | the one way to a service on the internet: netguard, time and size limits, patience | follow a redirect to another host, or name an address in an error |
+| `internal/opensubtitles` | the OpenSubtitles API: sign-in, search, download, the day's number, the file hash | fetch anything nobody asked for |
+| `internal/trakt` | the Trakt API and what is told and asked for each person | tell anything of a child's profile, a channel, or a title without a number |
 | `internal/media/*` | formats: `ts`, `mkv`, `mp4`, `hls`, `vtt`; pure, no network, no line | |
 | `cmd/fakepanel` | a synthetic Xtream server with one line, generated streams and a messy catalog: development, tests, demo | contain real names or art |
 | `web` | the app: Svelte 5, TypeScript, Vite | call anything but `/api`, `/m`, `/img` |
@@ -191,6 +195,12 @@ same channels under another name are the same group, and where nobody can say wh
 minutes, the house opens them one by one, the best known first, reads the header (`film.Store.Glance`) and lets go. It claims the line with the lowest priority, so whoever wants to watch takes it at once. 25 s lie between two, 400 is the most for a night, and five
 failures in a row end it for that night. `House.details` turns it off together with the job above.
 
+**What can still be had of the past** (`internal/browse/replay.go`). A program that was saved, watched or searched for can be played when a recording holds most of it, when the channel's archive still reaches its start, or
+when the channel's reel on the disk has it, or lacks only the first minute of it (`model.LateStart`, which the player goes by too). My list, the history and the search's "Already on" all ask this one place; a locked channel counts for none of them beyond that it keeps an archive. Once an hour what was saved and
+can't be had is dated, and after a week of that it leaves the list; before the lists are read nothing is touched.
+
+**What a screen writes down** (`internal/api/screenlog.go`, `scrub.go`). The app's own log, scrubbed on arrival and kept for a month, four a screen. It is in no export, never in the server's log, and goes nowhere.
+
 **What the file does not say** (`internal/app/ears.go`). About half of those the house looks into have one sound track that names no language and no subtitles for them. The same job listens to these,
 glances first where two are as well known, 80 a night and two minutes apart. `film.Store.Listen` takes 30 s of sound and 15 pictures of the lower two fifths at two places, 20% and 35% into the film,
 by ffmpeg over loopback, fetching only what they need; it is as modest as a glance, ends at once when somebody wants the line or the film, and keeps nothing, not even when the server is cut off in the
@@ -214,6 +224,16 @@ three they like best. A film that leads the page or waits in Continue watching i
 from the reel that still runs, because a stretch that stopped plays to where it stopped. A program that is nothing of the library is there only on a channel they usually watch at this hour. The score is taken down by the hour (what begins soon is best, then what has just
 begun) and, for a show that is on all evening, by how often it is on. Then the row is dealt: one showing of a thing, two from a channel, two of the news, three for one reason, films, shows and games by turns. The hour counts in
 steps of 15 minutes, so the order holds still in between. Fewer than four cards are no row. What a title in the guide stands for is kept with the shelves, and how well each title fits with the person, so the row takes about 3 ms on a guide of 180,000 programs.
+
+**Subtitles of the house** (`internal/app/subtitles.go`, `store.Subtitle`). A file somebody gave a film or an episode, or one fetched from OpenSubtitles,
+is read once (`internal/subs`), kept as cues beside the title's key and given to every session of it as a WebVTT file of its own under the session's
+media address, moved by the timing somebody set. The player draws it like any other; the file's own tracks stay as they are. They go into export and import.
+
+**What goes to and comes from Trakt** (`internal/trakt/sync.go`). The player says when a film or episode is finished, by the rule that ticks it
+(`play.Watcher`); for a connected grown-up that waits in the store and is sent when Trakt can be, held against what Trakt has already, because Trakt
+takes every double. What Trakt answers that it does not know stays queued apart and is told again daily for a week. A sign-in that is not surely
+the same account starts from nothing. What they watched elsewhere comes in as ticks that overwrite nothing, each applied once. A title is named only by its TMDB number
+(`model.Title.TMDB`), which only rows that agree give.
 
 **How far a profile sees** is one ordered value per channel, game and title: kids, family, everyone. Kids is a list of what is allowed (kids'
 channels, titles filed under family or children, minus the genres and the cartoons that are not for them), so anything unknown stays out, and games
@@ -248,6 +268,16 @@ and offered as a way back until ten minutes have been watched at the new one. Th
 **When something is over.** The server alone decides from where a title counts as watched and from where the next one is offered (`seenFrom` and `guessCredits` in
 `internal/play/progress.go`), for any length, and the first is never after the second. The app shows the offer from `Session.credits` on and works nothing out itself. An episode
 that the library lacks is named in the offer, which then waits to be told.
+
+### Several pictures on a screen
+
+A screen has one set of sessions that stand beside each other (`internal/play/beside.go`). `PlayRequest.beside` or a `replace` that names one of them keeps the others; every other press ends them all. The one-connection rule is not kept by a look before the
+press: a second picture's claim says so (`model.Claim.Beside`), and the line decides inside its own state machine that it takes nothing from anybody but, at most, the grant of the picture it takes the place of (`model.Claim.Instead`,
+`internal/line/beside.go`; the model test of T1 has second pictures among its actions). A picture whose feed went to another picture of its own screen plays on from the disk. A second conversion of a picture at the same time is refused, so a second
+picture never makes the first one stutter.
+
+**Watching privately** (`internal/play/private.go`) is a property of the session: it writes nothing, and the line's holder is `private` when every screen on it is, or when every one that was last on it was (the line keeps it while it still has the stream), which is what the sentences for others go by. **Another app** (`external.go`) is a session that
+lives by what is fetched, with its rights looked at again every few seconds. **The archive's next and previous stretch** are offered by the session (`stretch.go`); the reel says when the disk, not the settings, shortens it (`internal/live/room.go`).
 
 ### Live
 
@@ -360,7 +390,7 @@ behind it. A stop closes the provider's connection first, saves every place, tel
 - `/data/app`: `tallylamp.apk`, the TV app somebody copied there for screens to install. Empty by default.
 - `/media/reel`, `/media/film`: the house copies. A byte budget each, least recently watched goes first. Not worth backing up. The reel leaves 1 GB of the
   disk free and movies 1.5 GB, so that a movie gives way first; one that is larger than what is free comes in as it is watched (`film/pull.go`, `look`).
-- `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so.
+- `/media/keep`: recordings. Never deleted by the budget; episodes of a series go when their series says so, single recordings only when somebody chose a number of days for them (`internal/keep/age.go`).
 
 ## Security
 

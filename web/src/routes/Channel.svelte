@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { data, marks, session } from '../lib/api';
+  import { setHidden } from '../lib/api/acts';
   import type { Program } from '../lib/api/model';
   import { clock } from '../lib/clock.svelte';
   import { clockTime, dayName, left, through } from '../lib/format/time';
@@ -116,7 +117,7 @@
         {
           label: 'Hide this channel',
           icon: 'close',
-          run: () => marks.setHidden(c.card.key, true, c.card.title),
+          run: () => setHidden(c.card.key, true, c.card.title),
         },
       ],
       { at: e.currentTarget as Element, title: c.card.title },

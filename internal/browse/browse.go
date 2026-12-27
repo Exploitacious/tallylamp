@@ -121,6 +121,7 @@ type person struct {
 	own       map[string]bool // channels in their favorites and lists
 	watchlist []store.Item
 	listed    map[string]bool
+	saved     map[string]bool  // the programs on their list, by channel@start
 	hidden    map[string]bool  // channels
 	groups    map[string]bool  // hidden provider groups
 	aside     map[string]int64 // shows not to offer, since when
@@ -184,13 +185,20 @@ func (b *Browse) person(ctx context.Context, id string) (*person, error) {
 		return nil, err
 	}
 	old := p
-	p = &person{id: id, rev: rev, reach: Reach(pr.Kind, pr.Sees), fav: map[string]bool{}, own: map[string]bool{}, listed: map[string]bool{}, hidden: map[string]bool{},
+	p = &person{id: id, rev: rev, reach: Reach(pr.Kind, pr.Sees), fav: map[string]bool{}, own: map[string]bool{}, listed: map[string]bool{}, saved: map[string]bool{}, hidden: map[string]bool{},
 		groups: map[string]bool{}, aside: map[string]int64{}, followed: map[string]bool{}, seen: map[*catalog.Wall]catalog.Bits{}, kept: map[*catalog.Wall]catalog.Bits{}, watchedAt: b.now()}
 	var hidden []store.Item
 	for _, read := range []func() error{
 		func() (err error) { p.prefs, err = api.ReadPrefs(ctx, b.st, id); p.wish = p.prefs.Wish(); return },
 		func() (err error) { p.favorites, err = b.st.Favorites(ctx, id); return },
 		func() (err error) { p.watchlist, err = b.st.Watchlist(ctx, id); return },
+		func() error {
+			all, err := b.st.SavedPrograms(ctx, id)
+			for _, x := range all {
+				p.saved[savedKey(x.Channel, x.Start)] = true
+			}
+			return err
+		},
 		func() (err error) { hidden, err = b.st.Hidden(ctx, id); return },
 		func() (err error) { p.follows, err = b.st.Follows(ctx, id); return },
 		func() (err error) { p.reminders, err = b.st.Reminders(ctx, id); return },
@@ -341,8 +349,9 @@ type view struct {
 	at  time.Time
 	now int64
 
-	known map[*catalog.Wall]*catalog.Formats
-	here  map[string]bool // keys of what is whole on the disk; built when first asked
+	known      map[*catalog.Wall]*catalog.Formats
+	here       map[string]bool // keys of what is whole on the disk; built when first asked
+	recordings []api.Recording // those they may see; read when first asked
 }
 
 func (b *Browse) view(ctx context.Context, who model.Viewer) (*view, error) {

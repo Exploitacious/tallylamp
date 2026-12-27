@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { marks, notices, session, type Card } from '../../lib/api';
+  import { setPrefs } from '../../lib/api/acts';
   import { recover } from '../../lib/focus';
   import { listWords } from '../../lib/format/langs';
   import Picker from '../../lib/taste/Picker.svelte';
@@ -13,7 +14,7 @@
   const t = $derived(taste.data);
   const without = $derived(session.prefs.without ?? []);
   const flip = (id: string) =>
-    session.setPrefs({ without: without.includes(id) ? without.filter((g) => g !== id) : [...without, id] });
+    setPrefs({ without: without.includes(id) ? without.filter((g) => g !== id) : [...without, id] });
   const said = (list: Card[] | undefined, is: string) =>
     (list ?? []).filter((c) => marks.taste({ key: c.key, taste: c.taste ?? is }) === is);
   const lists = $derived([

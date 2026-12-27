@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { pageHref } from '../../lib/actions';
-  import { session, type Card } from '../../lib/api';
+  import { notices, session, type Card } from '../../lib/api';
+  import { later } from '../../lib/api/later';
   import { clock } from '../../lib/clock.svelte';
   import { firstDo } from '../../lib/does';
   import { focus, focusFirst, navHost, type Dir } from '../../lib/focus';
@@ -11,6 +12,7 @@
   import { rem } from '../../lib/ui';
   import { router } from '../../router';
   import { arrange, firstOf, nameOf, type Section } from './arrange';
+  import { overLine } from './over';
   import Commands from './Commands.svelte';
   import RowTools from './RowTools.svelte';
   import Start from './Start.svelte';
@@ -25,7 +27,7 @@
       (finder.answers?.q.length ?? 0) > 3 &&
       /\p{L}/u.test(finder.answers?.q ?? '') &&
       (!finder.found?.top || finder.found.top.kind === 'show') &&
-      !finder.found?.groups.some((g) => /^(?:on-now|upcoming)$/.test(g.id) && g.cards.length > 0),
+      !finder.found?.groups.some((g) => /^(?:on-now|past|upcoming)$/.test(g.id) && g.cards.length > 0),
   );
   function wish() {
     const title = finder.answers?.q.trim();
@@ -51,11 +53,39 @@
       ? { ...all, top: all.top && KINDS[all.top.kind] === only.id ? all.top : undefined, columns: [[only]] }
       : all,
   );
+  /** All of one kind: the pages of it that were asked for, in the order of the search. */
+  const PAGED = ['channels', 'films', 'shows'];
+  let pages = $state.raw<{ kind: string; cards: Card[]; total: number }>();
+  let paging = $state(false);
+  async function more(id: string): Promise<void> {
+    const q = finder.answers?.q;
+    const every = finder.answers?.all ?? false;
+    if (!q || paging) return;
+    paging = true;
+    try {
+      const had = pages?.kind === id ? pages.cards : [];
+      const got = (await later.searchPage(q, every, id, had.length)).groups[0];
+      // Somebody typed on meanwhile: this page answers the old words.
+      if (finder.answers?.q === q && got) pages = { kind: id, cards: [...had, ...got.cards], total: got.total };
+    } catch (err) {
+      notices.fail(err);
+    } finally {
+      paging = false;
+    }
+  }
+  function every(id: string): void {
+    kind = id;
+    if (pages?.kind !== id) void more(id);
+  }
+  const paged = $derived(pages && only && pages.kind === only.id ? pages : undefined);
+
   /** Groups somebody asked to see all of. A new question starts over. */
   let whole = $state<string[]>([]);
   $effect(() => {
     void finder.answers?.q;
+    void finder.answers?.all;
     whole = [];
+    pages = undefined;
   });
   const shown = (s: Section, i: number) =>
     only || whole.includes(s.id) ? s.cards.length : firstOf(s, columns, i === 0);
@@ -204,21 +234,25 @@
                   {s.title}<span class="t-small ink-2 num">{count(s.total)}</span>
                 </h2>
                 <div class="rows" data-nav="grid">
-                  {#each s.cards.slice(0, shown(s, i)) as card (nameOf(card))}
-                    <RowCard {card}>{#snippet trailing()}<RowTools {card} />{/snippet}</RowCard>
+                  {#each paged ? paged.cards : s.cards.slice(0, shown(s, i)) as card (nameOf(card))}
+                    <RowCard {card} sub={overLine(card, clock.minute, session.prefs.clock24)}>
+                      {#snippet trailing()}<RowTools {card} />{/snippet}
+                    </RowCard>
                   {/each}
                 </div>
-                {#if s.cards.length > shown(s, i)}
+                {#if paged}
+                  {#if paged.cards.length < paged.total}
+                    <Button kind="quiet" size="s" busy={paging} onclick={() => void more(s.id)}>
+                      {count(paged.total - paged.cards.length)} more
+                    </Button>
+                  {/if}
+                {:else if PAGED.includes(s.id) && s.total > s.cards.length}
+                  <Button kind="quiet" size="s" busy={paging} onclick={() => every(s.id)}>
+                    All {many(s.total, s.id === 'films' ? 'movie' : s.id.slice(0, -1))}
+                  </Button>
+                {:else if s.cards.length > shown(s, i)}
                   <Button kind="quiet" size="s" onclick={() => (whole = [...whole, s.id])}>
                     {s.cards.length - shown(s, i)} more
-                  </Button>
-                {:else if s.total > s.cards.length && (s.id === 'films' || s.id === 'shows')}
-                  <Button
-                    kind="quiet"
-                    size="s"
-                    href={router.href(s.id === 'films' ? 'moviesAll' : 'showsAll', {}, { q: finder.words })}
-                  >
-                    All {many(s.total, s.id === 'films' ? 'movie' : 'show')}
                   </Button>
                 {/if}
               </section>

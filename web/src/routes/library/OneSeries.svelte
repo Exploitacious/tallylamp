@@ -78,7 +78,7 @@
           run: () => void removeAll(done, group.title),
         },
         s && {
-          label: 'Stop recording this show',
+          label: s.rule.minutes ? 'Stop recording this time' : 'Stop recording this show',
           note: 'What is here stays',
           icon: 'stop',
           run: () => {

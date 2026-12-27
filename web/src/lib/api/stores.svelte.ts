@@ -95,22 +95,6 @@ class House {
   withdraw(id: string): void {
     this.prompts = this.prompts.filter((p) => p.id !== id);
   }
-  async answer(p: T.Prompt, option: T.PromptOption): Promise<void> {
-    this.withdraw(p.id);
-    try {
-      await api.answer(p.id, option.id);
-    } catch (err) {
-      // Too late, or answered on another screen: the question is gone either way.
-      if (!(err instanceof ApiError && err.status === 410)) notices.fail(err);
-    }
-  }
-  async stopLine(): Promise<void> {
-    try {
-      await api.stopLine(this.line.holder);
-    } catch (err) {
-      notices.fail(err);
-    }
-  }
 }
 export const house = new House();
 
@@ -149,7 +133,6 @@ class Session {
   /** A newer version of the app is on the server. */
   outdated = $state(false);
   #build: string | undefined;
-  #saving: ReturnType<typeof setTimeout> | undefined;
 
   state = $derived(this.boot?.state ?? 'waiting');
   profile = $derived(this.boot?.profile);
@@ -211,7 +194,7 @@ class Session {
 
   #take(boot: T.Boot, live: boolean): void {
     if (live && !boot.screen) {
-      if (this.boot?.screen) return void this.#leave(); // somebody signed this screen out from another one
+      if (this.boot?.screen) return void this.leave(); // somebody signed this screen out from another one
       void forgetAll();
     }
     const before = this.boot?.profile?.id;
@@ -243,27 +226,6 @@ class Session {
     else events.stop();
   }
 
-  /** Changes a preference: at once here, a moment later on the server. */
-  setPrefs(change: Partial<T.Prefs>): void {
-    const before = this.prefs;
-    this.prefs = { ...before, ...change };
-    look.follow(this.prefs);
-    clearTimeout(this.#saving);
-    this.#saving = setTimeout(async () => {
-      try {
-        this.prefs = await api.savePrefs(this.prefs);
-        if (this.boot) this.boot = { ...this.boot, prefs: this.prefs };
-        // Only how things look does not change what is on the pages.
-        if (/lang|follow|without|home|spoil|pict|sound|subtitles\b|When/.test(Object.keys(change).join()))
-          invalidate('home', 'browse', 'shelves', 'events', 'search', 'title', 'scopes');
-      } catch (err) {
-        this.prefs = before;
-        look.follow(before);
-        notices.fail(err);
-      }
-    }, 400);
-  }
-
   settle(on: boolean): void {
     this.settling = on;
     persistFor(undefined);
@@ -271,24 +233,8 @@ class Session {
     persistFor(this.boot?.profile?.id);
   }
 
-  async choose(id: string, pin?: string): Promise<void> {
-    await marks.flush(); // what still waits for Undo is this person's: the server has it before the next one is there
-    const boot = await api.chooseProfile(pin === undefined ? { id } : { id, pin });
-    this.apply(boot);
-  }
-
-  async signOut(): Promise<void> {
-    await marks.flush();
-    try {
-      await api.signOut();
-    } catch (err) {
-      notices.fail(err);
-      return;
-    }
-    await this.#leave();
-  }
   /** Out of the house. The page is loaded again, so nothing stays in memory either. */
-  async #leave(): Promise<void> {
+  async leave(): Promise<void> {
     events.stop();
     clearCache();
     await forgetAll();
@@ -298,6 +244,7 @@ class Session {
 export const session = new Session();
 
 // ---- what a person marked, shown before the server has agreed ----
+// What only pages that load later do to these, and to who is here, is in acts.ts.
 
 /** Being told also when the app is closed: worth offering right after somebody asked to be told. */
 export const offerClosed = (say?: string) =>
@@ -337,24 +284,25 @@ class Said extends SvelteMap<string, boolean | string> {
 }
 
 class Marks {
-  #over = new Said();
+  /** What was said here. Read and written by this class and acts.ts. */
+  readonly over = new Said();
   #pending = new Map<string, number>();
   /** Things taken away, until the server's next answer leaves them out. */
   #gone = new SvelteMap<string, true>();
 
   #is(mark: Mark, key: string, given: boolean | undefined): boolean {
-    return (this.#over.get(`${mark}/${key}`) as boolean | undefined) ?? given ?? false;
+    return (this.over.get(`${mark}/${key}`) as boolean | undefined) ?? given ?? false;
   }
   fav = (c: { key: string; fav?: boolean }) => this.#is('fav', c.key, c.fav);
   /** Changes with every star that is given or taken here. */
   get stars(): number {
-    return this.#over.favs;
+    return this.over.favs;
   }
   listed = (c: { key: string; listed?: boolean }) => this.#is('listed', c.key, c.listed);
   /** The narrowest thing said here wins: an episode, else its season, else its show, else what the server said. */
   seen = (c: { key: string; seen?: boolean }): boolean => {
     for (let k = c.key; ; k = k.slice(0, k.lastIndexOf('/'))) {
-      const said = this.#over.get(`seen/${k}`) as boolean | undefined;
+      const said = this.over.get(`seen/${k}`) as boolean | undefined;
       if (said !== undefined) return said;
       if (!k.includes('/')) return c.seen ?? false;
     }
@@ -365,7 +313,7 @@ class Marks {
   /** "more", "less" or nothing, about a film or a show. An episode speaks for its show. */
   taste = (c: { key: string; taste?: string }): string => {
     const k = `taste/${c.key.split('/')[0]}`;
-    return this.gone(k) ? 'less' : ((this.#over.get(k) as string | undefined) ?? c.taste ?? '');
+    return this.gone(k) ? 'less' : ((this.over.get(k) as string | undefined) ?? c.taste ?? '');
   };
   gone = (id: string) => this.#gone.has(id);
   removed = (key: string) => this.gone(`progress/${key}`);
@@ -379,18 +327,18 @@ class Marks {
     stale: string[],
   ): Promise<boolean> {
     const k = `${mark}/${key}`;
-    const before = this.#over.get(k);
+    const before = this.over.get(k);
     const turn = (this.#pending.get(k) ?? 0) + 1;
     this.#pending.set(k, turn);
-    this.#over.set(k, on);
+    this.over.set(k, on);
     try {
       await send();
       invalidate(...stale);
       return true;
     } catch (err) {
       if (this.#pending.get(k) === turn) {
-        if (before === undefined) this.#over.delete(k);
-        else this.#over.set(k, before);
+        if (before === undefined) this.over.delete(k);
+        else this.over.set(k, before);
       }
       notices.fail(err);
       return false;
@@ -405,12 +353,7 @@ class Marks {
         kind: 'good',
         action: { label: 'Undo', run: () => this.setFavorite(key, false) },
       });
-    else this.#undo(`${name} is no longer a favorite.`, () => this.setFavorite(key, true));
-  }
-  /** Out of every list. Search still finds it. */
-  setHidden(key: string, on: boolean, name?: string): void {
-    void this.set('hidden', key, on, () => api.setHidden(key, on), ['guide', 'home', 'scopes', 'library']);
-    if (on && name) this.#undo(`${name} is hidden. Search still finds it.`, () => this.setHidden(key, false));
+    else this.undo(`${name} is no longer a favorite.`, () => this.setFavorite(key, true));
   }
   setListed(key: string, on: boolean, name?: string): void {
     void this.set('listed', key, on, () => api.setWatchlist(key, on), ['library', 'home', 'title']);
@@ -420,39 +363,8 @@ class Marks {
           kind: 'good',
           action: { label: 'Undo', run: () => this.setListed(key, false) },
         });
-      else this.#undo(`${name} is off your watchlist.`, () => this.setListed(key, true));
+      else this.undo(`${name} is off your watchlist.`, () => this.setListed(key, true));
     }
-  }
-  /** A film, an episode, or a whole show: that replaces what was said about its episodes. */
-  setSeen(key: string, on: boolean, name?: string): void {
-    for (const k of [...this.#over.keys()]) if (k.startsWith(`seen/${key}/`)) this.#over.delete(k);
-    void this.set('seen', key, on, () => api.setSeen(key, on), ['library', 'home', 'title', 'history']);
-    if (name)
-      this.#undo(on ? `${name} is marked as watched.` : `${name} is marked as not watched.`, () =>
-        this.setSeen(key, !on),
-      );
-  }
-  /** Many episodes at once. Hand it only the ones that change, so Undo puts back exactly what was there. */
-  async setSeenAll(keys: string[], on: boolean, say?: string): Promise<void> {
-    if (!keys.length) return;
-    const before = keys.map((k) => this.#over.get(`seen/${k}`) as boolean | undefined);
-    for (const k of keys) this.#over.set(`seen/${k}`, on);
-    if (say) this.#undo(say, () => void this.setSeenAll(keys, !on));
-    try {
-      await api.setSeenAll(keys, on);
-      invalidate('library', 'home', 'title', 'history');
-    } catch (err) {
-      keys.forEach((k, i) => {
-        if (before[i] === undefined) this.#over.delete(`seen/${k}`);
-        else this.#over.set(`seen/${k}`, before[i]);
-      });
-      notices.fail(err);
-    }
-  }
-  setFollow(team: string, on: boolean, name?: string): void {
-    void this.set('followed', team, on, () => api.setFollow(team, on), ['library', 'home', 'events']);
-    if (name && on) notices.say(`You'll see ${name} first in Events.`, { kind: 'good' });
-    if (name && !on) this.#undo(`You're not following ${name} anymore.`, () => this.setFollow(team, true));
   }
   setReminder(key: string, r: Parameters<typeof api.remind>[1] | null, name?: string): void {
     void this.set('reminded', key, r !== null, () => (r ? api.remind(key, r) : api.forgetReminder(key)), [
@@ -486,15 +398,6 @@ class Marks {
     this.#unsent.delete(id);
     this.#gone.delete(id);
   }
-  /** Takes something out of Continue watching. */
-  removeProgress(key: string, name: string): void {
-    this.remove({
-      id: `progress/${key}`,
-      say: `${name} is out of Continue watching.`,
-      send: (o) => api.forgetProgress(key, o),
-      stale: ['home', 'library', 'title'],
-    });
-  }
   /** It is being watched again: it belongs in Continue watching whatever was done before. */
   resumed(key: string): void {
     const id = `progress/${key}`;
@@ -521,7 +424,8 @@ class Marks {
     await Promise.all([...this.#unsent.keys()].map((id) => this.#sendRemoval(id, true)));
   }
 
-  #undo(say: string, back: () => void): void {
+  /** A sentence with its way back. */
+  undo(say: string, back: () => void): void {
     notices.say(say, { action: { label: 'Undo', run: back } });
   }
 
@@ -542,12 +446,12 @@ class Marks {
     const gone = `${what}/${key}`;
     if ((what === 'progress' || what === 'taste') && key && !this.#unsent.has(gone)) this.#gone.delete(gone);
     if (!mark) return;
-    if (key) this.#over.delete(`${mark}/${key}`);
-    else for (const k of [...this.#over.keys()]) if (k.startsWith(`${mark}/`)) this.#over.delete(k);
+    if (key) this.over.delete(`${mark}/${key}`);
+    else for (const k of [...this.over.keys()]) if (k.startsWith(`${mark}/`)) this.over.delete(k);
   }
 
   clear(): void {
-    this.#over.clear();
+    this.over.clear();
     this.#gone.clear();
   }
 }

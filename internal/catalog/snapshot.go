@@ -279,14 +279,18 @@ func btoi(b bool) int {
 }
 
 // airing feeds the guide to the search index: what is on from now to a week ahead, under
-// the channel's own key.
+// the channel's own key, and of channels with an archive also what has been on as far back as that reaches.
 type airing struct{ s *Snapshot }
 
 func (l airing) Each(fn func(channel string, start, stop int64, title string)) {
-	from := time.Now().Add(-12 * time.Hour)
-	l.s.Guide.Each(from.Unix(), from.AddDate(0, 0, 8).Unix(), func(id string, p model.Program) bool {
+	now := time.Now()
+	recent, to := now.Add(-12*time.Hour).Unix(), now.AddDate(0, 0, 8).Unix()
+	l.s.Guide.Each(now.AddDate(0, 0, -7).Unix(), to, func(id string, p model.Program) bool {
 		for _, i := range l.s.airs[id] {
-			fn(l.s.Live.Channels[i].Key, p.Start, p.Stop, p.Title)
+			c := &l.s.Live.Channels[i]
+			if p.Stop > recent || p.Stop > now.Unix()-int64(c.Catchup)*24*3600 {
+				fn(c.Key, p.Start, p.Stop, p.Title)
+			}
 		}
 		return true
 	})

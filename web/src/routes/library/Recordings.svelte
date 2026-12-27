@@ -51,6 +51,7 @@
       midway(daysAgo(r.start) ? `${dayName(r.start, now)}` : ago(r.stop, now)),
       lengthOf(r),
       r.bytes ? size(r.bytes) : '',
+      r.keep ? 'Kept' : (r.goes ?? ''),
     ]
       .filter(Boolean)
       .join(', ');
@@ -76,7 +77,10 @@
 
 {#if one}<OneSeries group={one} {seen} />{:else}
   <Head title="Recordings">
-    {#if grown}<Button icon="record" onclick={() => openSeries()}>Record a show</Button>{/if}
+    {#if grown}
+      <Button icon="record" onclick={() => openSeries()}>Record a show</Button>
+      <Button icon="clock" onclick={() => openSeries({ clock: true })}>Record a time</Button>
+    {/if}
   </Head>
 
   {#if used > 0 || free}

@@ -194,10 +194,6 @@ export interface Reminder {
 export const api = {
   /** `home`: with the answer the first screen shows, so that opening is one question. */
   boot: (home = false, start?: boolean) => get<T.Boot>('boot', { with: home && 'home', start }),
-  signOut: (o?: CallOptions) => post<void>('signout', undefined, o),
-  chooseProfile: (req: T.SelectProfile, o?: CallOptions) => post<T.Boot>('profile', req, o),
-  savePrefs: (p: T.Prefs, o?: CallOptions) => put<T.Prefs>('prefs', p, o),
-
   home: (o?: CallOptions) => get<T.Home>('home', undefined, o),
   scopes: (o?: CallOptions) => get<T.Scope[]>('scopes', undefined, o),
   guide: (q: GuideQuery, o?: CallOptions) => get<T.GuideWindow>('guide', { ...q }, o),
@@ -217,22 +213,9 @@ export const api = {
     on ? put<void>(`favorites/${key(k)}`, undefined, o) : del<void>(`favorites/${key(k)}`, o),
   setWatchlist: (k: string, on: boolean, o?: CallOptions) =>
     on ? put<void>(`watchlist/${key(k)}`, undefined, o) : del<void>(`watchlist/${key(k)}`, o),
-  setSeen: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`seen/${key(k)}`, undefined, o) : del<void>(`seen/${key(k)}`, o),
-  setSeenAll: (keys: string[], seen: boolean, o?: CallOptions) => put<void>('seen', { keys, seen }, o),
-  forgetProgress: (k: string, o?: CallOptions) => del<void>(`progress/${key(k)}`, o),
-  setFollow: (team: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
   remind: (k: string, r: Reminder, o?: CallOptions) => put<void>(`reminders/${key(k)}`, r, o),
   forgetReminder: (k: string, o?: CallOptions) => del<void>(`reminders/${key(k)}`, o),
-  setHidden: (k: string, on: boolean, o?: CallOptions) =>
-    on ? put<void>(`hidden/${key(k)}`, undefined, o) : del<void>(`hidden/${key(k)}`, o),
   lists: (o?: CallOptions) => get<T.Scope[]>('lists', undefined, o),
-  removeList: (list: string, o?: CallOptions) => del<void>(`lists/${id(list)}`, o),
-  addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
-  saveList: (list: string, name: string, keys: string[], o?: CallOptions) =>
-    put<T.Scope>(`lists/${id(list)}`, { name, keys }, o),
-
   recordings: (o?: CallOptions) => get<T.Recording[]>('recordings', undefined, o),
 
   /**
@@ -247,9 +230,6 @@ export const api = {
   stop: (session: string, o?: CallOptions) => del<void>(`play/${id(session)}`, o),
 
   line: (o?: CallOptions) => get<T.Line>('line', undefined, o),
-  /** `holder` is who had it when the button was drawn: somebody else by now is not stopped. */
-  stopLine: (holder?: string, o?: CallOptions) => post<void>('line/stop', { holder }, o),
-  answer: (prompt: string, option: string, o?: CallOptions) => post<void>(`prompts/${id(prompt)}`, { option }, o),
   screens: (o?: CallOptions) => get<T.Screen[]>('screens', undefined, o),
   house: (o?: CallOptions) => get<T.House>('house', undefined, o),
 };

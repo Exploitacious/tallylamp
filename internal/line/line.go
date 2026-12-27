@@ -247,7 +247,7 @@ func (l *Line) Changed() <-chan struct{} { return l.status.Load().next }
 // Watching replaces who is watching the holder's stream.
 func (l *Line) Watching(src model.SourceID, who []model.Viewer) {
 	who = slices.Clone(who)
-	l.onHolder(src, func(g *grant) { g.viewers = who })
+	l.onHolder(src, func(g *grant) { g.sees(who) })
 }
 
 // Recording says a recording runs on the holder's stream; nil ends it.
@@ -428,9 +428,12 @@ func (l *Line) advance(now time.Time) {
 }
 
 func (l *Line) arrive(r *request) {
-	if r.claim.Priority == model.PriPerson && r.claim.Who.Screen != "" {
+	if r.claim.Beside {
+		r.claim.Take, r.claim.First = false, false // whatever it says: a second picture takes nothing from anybody
+	}
+	if r.claim.Priority == model.PriPerson && r.claim.Who.Screen != "" && !r.claim.Beside {
 		l.wants = slices.DeleteFunc(l.wants, func(w *request) bool {
-			same := w.claim.Priority == model.PriPerson && w.claim.Who.Screen == r.claim.Who.Screen
+			same := w.claim.Priority == model.PriPerson && w.claim.Who.Screen == r.claim.Who.Screen && !w.claim.Beside
 			if same {
 				l.reply(w, result{err: ErrSuperseded})
 			}
@@ -488,9 +491,16 @@ func (l *Line) decide(r *request) (g *grant, err error, wait bool) {
 		return nil, nil, true
 	case held:
 		h, s := l.holder, elsewhere(c, l.sharers(l.holder, now))
+		if c.Beside && !h.standsAside(c) {
+			return nil, l.busyWithUs(c.Who, now), false
+		}
 		if !h.givesWay(c) {
 			if c.First && h.keptFrom(c.Who) {
-				l.asks(c.Source, !c.Pressed.IsZero(), now)
+				wants := c.Source
+				if c.Who.Private {
+					wants = "" // that it asks is told, and not for what
+				}
+				l.asks(wants, !c.Pressed.IsZero(), now)
 			}
 			return nil, l.busyWithUs(c.Who, now), false
 		}
@@ -566,7 +576,7 @@ func (l *Line) grant(r *request, take []model.ExternalUse, now time.Time) *grant
 		}
 	default:
 		if c.Who.Name != "" || c.Who.Screen != "" {
-			g.viewers = []model.Viewer{c.Who}
+			g.sees([]model.Viewer{c.Who})
 		}
 	}
 	if c.Who.First { // whatever was kept from the TV, it has the line
@@ -700,7 +710,9 @@ func (l *Line) useOf(g *grant, now time.Time) model.LineUse {
 		Use: g.claim.Use, Source: g.claim.Source, Channel: g.claim.Channel, Key: g.claim.Key, Title: g.claim.Title,
 		Viewers: slices.Clone(g.viewers), Since: g.at, Glance: g.claim.Glance,
 	}
+	u.Private = private(g)
 	for _, s := range l.sharers(g, now) {
+		u.Private = false // another app shows it to whoever is there
 		u.Viewers = append(u.Viewers, viewerOf(s))
 		if u.External == nil {
 			u.External = &s

@@ -100,7 +100,7 @@ func (a *App) readHouse(ctx context.Context) (api.House, error) {
 	if err != nil {
 		return h, err
 	}
-	h.PasswordSetBy, h.Ear, h.Expires = "", "", 0
+	h.PasswordSetBy, h.Ear, h.Expires, h.Connections = "", "", 0, a.Playback.SubscriptionConnections()
 	if ends := a.Playback.SubscriptionEnds(); !ends.IsZero() {
 		h.Expires = ends.Unix()
 	}
@@ -200,8 +200,12 @@ func (a *App) putHouse(w http.ResponseWriter, r *http.Request, who api.Who) erro
 			return err
 		}
 	}
+	// A new number of days counts from now, so that nothing goes the moment somebody chooses it.
+	if in.RecordSince = old.RecordSince; in.RecordDays != old.RecordDays {
+		in.RecordSince = time.Now().Unix()
+	}
 	keep := in
-	keep.Source, keep.Disk, keep.PasswordSetBy, keep.Ear, keep.Expires = api.SourceSettings{}, api.Disk{}, "", "", 0
+	keep.Source, keep.Disk, keep.PasswordSetBy, keep.Ear, keep.Expires, keep.Connections = api.SourceSettings{}, api.Disk{}, "", "", 0, 0
 	keep.Names, keep.Markets, keep.LanguagesFound, keep.CountriesFound = nil, nil, nil, nil
 	if err := st.SetSetting(ctx, api.HouseSetting, keep); err != nil {
 		return err
@@ -277,6 +281,8 @@ func checkHouse(h *api.House) error {
 		return bad("Movies come in whenever nobody watches, at set hours, or never.")
 	case h.FetchFrom < 0 || h.FetchFrom > 23 || h.FetchTo < 0 || h.FetchTo > 23:
 		return bad("Hours run from 0 to 23.")
+	case h.RecordDays < 0 || h.RecordDays > 3650:
+		return bad("Recordings can stay for a number of days, or 0 for until somebody deletes them.")
 	case h.PadStart < 0 || h.PadStart > 60 || h.PadStop < 0 || h.PadStop > 180:
 		return bad("Recordings can start up to 60 minutes early and run up to 180 over.")
 	case len(h.Names) > 200:

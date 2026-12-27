@@ -64,6 +64,7 @@ type connection struct {
 
 	payer   *upstream.Client // the provider's own login, whatever the engine: asked when the subscription ends
 	ends    atomic.Int64     // when the subscription ends, unix; 0 while nobody said
+	allowed atomic.Int32     // connections the subscription allows, from the same answer
 	endsDue time.Time        // when to ask again; only askEnds touches it
 
 	tvWorks   atomic.Bool

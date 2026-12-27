@@ -21,6 +21,7 @@ const SIDE: Record<string, Section['side']> = {
   numbers: 'air',
   channels: 'air',
   'on-now': 'air',
+  past: 'air',
   events: 'air',
   upcoming: 'air',
   films: 'films',

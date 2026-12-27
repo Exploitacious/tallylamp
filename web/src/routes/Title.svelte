@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { play } from '../lib/actions';
   import { data, invalidate, marks, notices, session, type Card } from '../lib/api';
+  import { setSeen } from '../lib/api/acts';
   import { clock } from '../lib/clock.svelte';
   import { beforeWords } from '../lib/format/before';
   import { around, left } from '../lib/format/time';
@@ -10,6 +11,7 @@
   import { Button, CardShelf, Chips, EmptyState, RowCard, Skeleton, tip } from '../lib/ui';
   import { router } from '../router';
   import CopySheet from './titles/CopySheet.svelte';
+  import SubtitleSheet from '../subtitles/SubtitleSheet.svelte';
   import { onNow, parts, primary, trailerUrl } from './titles/episodes';
   import Episodes from './titles/Episodes.svelte';
   import HouseLine from './titles/HouseLine.svelte';
@@ -47,6 +49,8 @@
   /** The copy that will play: the server puts it first. */
   const copy = $derived(t?.copies[0]);
   let copies = $state(false);
+  // A TV shows this page's address with "?subtitles=1" for a phone to add a file at.
+  let subtitles = $state(untrack(() => router.match?.query.get('subtitles') === '1'));
 
   function start(over = false) {
     if (!t || !main) return;
@@ -86,7 +90,7 @@
 
   function watched() {
     if (!t) return;
-    marks.setSeen(t.title.key, !seen, t.card.title);
+    setSeen(t.title.key, !seen, t.card.title);
   }
   const copyWords = $derived(t?.line || copy?.label || '');
   async function other(source: string) {
@@ -160,6 +164,11 @@
           <span class="ink-2">{t.copies.length > 1 ? `Compare ${t.copies.length} copies` : 'About this copy'}</span>
         </Button>
       {/if}
+      {#if !show}
+        <Button kind="quiet" icon="captions" onclick={() => (subtitles = true)} aria-haspopup="dialog">
+          Subtitles
+        </Button>
+      {/if}
       {#if t.speech}<p class="told spoken t-small ink-2">{t.speech}.</p>{/if}
       {#if copy?.way === 'changed' || copy?.way === 'no'}<p class="told t-small ink-2">{copy.here}.</p>{/if}
       {#if t.note}<p class="told t-small ink-2">
@@ -228,6 +237,9 @@
     {#each t.more ?? [] as row (row.id)}<CardShelf {row} />{/each}
   </div>
   <CopySheet bind:open={copies} page={t} onplay={() => start()} />
+  {#if !show}
+    <SubtitleSheet bind:open={subtitles} key={t.title.key} title={t.card.title} source={copy?.source} />
+  {/if}
 {:else if page.error}
   <EmptyState
     title={page.error.status === 404 ? "This title isn't here" : "This page didn't load"}

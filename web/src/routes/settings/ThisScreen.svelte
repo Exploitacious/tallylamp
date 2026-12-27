@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ApiError, house, notices, session } from '../../lib/api';
-  import { stillChoices } from '../../lib/format/still';
+  import { stillChoices } from '../../lib/format/choices';
   import { look } from '../../lib/look.svelte';
   import { push, type Told } from '../../lib/push.svelte';
   import { Button, Field, Select, Switch } from '../../lib/ui';
@@ -32,6 +32,19 @@
     }
   }
   $effect(() => void push.look().catch(() => undefined)); // without an answer the switch is not there
+  async function watchPrivately(on: boolean) {
+    busy = true;
+    try {
+      await later.private(on);
+      await session.refresh();
+      house.screens = house.screens.map((s) => (s.this ? { ...s, private: on } : s));
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      notices.fail(err);
+    } finally {
+      busy = false;
+    }
+  }
   const TOLD: Record<Told, string> = {
     on: 'Reminders and "Tell me when it is free" also arrive when Tallylamp is closed. They go through the push service of whoever makes this browser, locked so that only this browser can read them.',
     off: 'Reminders and "Tell me when it is free" also arrive when Tallylamp is closed. They go through the push service of whoever makes this browser, locked so that only this browser can read them.',
@@ -108,6 +121,17 @@
 {#if adult}
   <section>
     <h2 class="t-head">Playing here</h2>
+    {#if me?.trust !== 'kid'}
+      <Item id="private">
+        <Switch
+          label="Watch privately"
+          note="Until this is turned off, nothing watched on this screen is written down: no place to go on from, no history, no last channel, nothing for the picks. Others read that something is on, not what. A kid who is picked here is not private."
+          checked={!!(me?.private ?? session.screen?.private)}
+          disabled={busy}
+          onchange={(on) => void watchPrivately(on)}
+        />
+      </Item>
+    {/if}
     <Item id="still-screen">
       <Select
         label="Still watching? on this screen"

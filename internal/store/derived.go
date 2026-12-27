@@ -69,6 +69,7 @@ var keyed = []struct{ table, owner, newest string }{
 	{"guide_choices", "", ""},
 	{"channel_edits", "", ""},
 	{"house_group_items", "grp", ""},
+	{"subtitles", "", ""},
 }
 
 // unsourced also follow a renamed key, but do not know the rows behind it.
@@ -167,6 +168,12 @@ func rewrite(ctx context.Context, tx *sql.Tx, old, nw string) error {
 			return fmt.Errorf("store: alias %s: %w", t.table, err)
 		}
 	}
+	// Two channels that become one may both have been saved at the same hour: then it is one.
+	for _, q := range []string{"UPDATE OR IGNORE saved_programs SET channel = ?2 WHERE channel = ?1", "DELETE FROM saved_programs WHERE channel = ?1 AND ?2 <> ''"} {
+		if _, err := tx.ExecContext(ctx, q, old, nw); err != nil {
+			return fmt.Errorf("store: alias saved_programs: %w", err)
+		}
+	}
 	for _, t := range references {
 		up := fmt.Sprintf("UPDATE %s SET %s = %s WHERE %s", t.table, t.column, moved(t.column), match(t.column))
 		if _, err := tx.ExecContext(ctx, up, old, nw, lo, hi); err != nil {
@@ -201,6 +208,9 @@ func (s *Store) Reconcile(ctx context.Context, idx KeyIndex) (int, error) {
 		if err != nil {
 			return err
 		}
+		// A reminder's key is channel@start. The channel is what moves; renaming the whole key to its
+		// channel would make two reminders on one channel one.
+		key, _, _ = strings.Cut(key, "@")
 		root, episode := key, false
 		if i := strings.IndexByte(key, '/'); i > 0 && key[0] == 's' {
 			root, episode = key[:i], true
@@ -225,7 +235,7 @@ func (s *Store) Reconcile(ctx context.Context, idx KeyIndex) (int, error) {
 	for _, t := range keyed {
 		queries = append(queries, "SELECT key, snap FROM "+t.table)
 	}
-	queries = append(queries, "SELECT key, snap FROM history", "SELECT channel, snap FROM recordings")
+	queries = append(queries, "SELECT key, snap FROM history", "SELECT channel, snap FROM recordings", "SELECT channel, snap FROM saved_programs")
 	for _, q := range queries {
 		err := s.query(ctx, func(r *sql.Rows) error {
 			var key, snap string

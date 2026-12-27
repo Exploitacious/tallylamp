@@ -168,8 +168,12 @@ func (p *Player) lateBeat(ctx context.Context, who model.Viewer, b api.Beat) err
 	pl := Place{Key: b.Key, Pos: clean(b.Pos), Dur: was.Dur, Where: who.Where, Updated: now, Screen: who.Screen, Acted: actedAt(now, b.Ago),
 		Fresh: true, Meant: true}
 	pl.Done = b.State == "ended" || b.Act == "next" || (pl.Dur > 0 && pl.Pos >= seenFrom(pl.Dur, 0))
-	if _, err := p.d.Store.SavePlace(ctx, who.Profile, pl); err != nil {
+	later, err := p.d.Store.SavePlace(ctx, who.Profile, pl)
+	if err != nil {
 		return fmt.Errorf("play: saving a late place: %w", err)
+	}
+	if !later && pl.Done && b.Key[0] != 'r' && p.d.Watcher != nil {
+		p.d.Watcher.Watched(ctx, who, b.Key)
 	}
 	p.changed(who, "progress", b.Key, true)
 	return nil

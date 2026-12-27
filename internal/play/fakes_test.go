@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -145,7 +146,7 @@ func (h *home) paused(who model.Viewer, s *api.Session, pos float64, d time.Dura
 
 // under changes or reads a fake while the player is running.
 func (h *home) under(fn func()) {
-	for _, mu := range []*sync.Mutex{&h.cat.mu, &h.store.mu, &h.live.mu, &h.films.mu, &h.recs.mu, &h.tv.mu} {
+	for _, mu := range []*sync.Mutex{&h.cat.mu, &h.store.mu, &h.live.mu, &h.films.mu, &h.recs.mu, &h.tv.mu, &h.hub.mu} {
 		mu.Lock()
 		defer mu.Unlock()
 	}
@@ -246,6 +247,8 @@ type fakeCatalog struct {
 	kids     map[string]bool // made for them
 	facts    map[model.SourceID]*model.Facts
 	kept     map[model.SourceID]model.SourceID // rows with another number
+	house    []api.Card                        // what InHouse lists, when set
+	grownUps map[string][]model.Stretch        // by channel: when what is on is not for a child
 }
 
 func (c *fakeCatalog) Kept(src model.SourceID) model.SourceID {
@@ -332,7 +335,20 @@ func (c *fakeCatalog) Programs(ch string, from, to time.Time) []model.Program {
 	}
 	return out
 }
-func (c *fakeCatalog) Around(string) (string, string) { return "c:us:abc", "c:us:cnn" }
+
+// OpenAt and Suits make it a Guardian: everything is for everybody but what grownUps says.
+func (c *fakeCatalog) OpenAt(profile, ch string, at time.Time) (bool, time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, s := range c.grownUps[ch] {
+		if profile == mila.Profile && !at.Before(s.From) && at.Before(s.To) {
+			return false, s.To
+		}
+	}
+	return true, time.Time{}
+}
+func (c *fakeCatalog) Suits(string, model.Program) bool { return true }
+func (c *fakeCatalog) Around(string) (string, string)   { return "c:us:abc", "c:us:cnn" }
 func (c *fakeCatalog) Allowed(profile, key string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -350,6 +366,9 @@ func (c *fakeCatalog) Card(_, key string) (api.Card, bool) {
 	return api.Card{Key: key, On: &api.OnAir{Title: "On " + key}}, true
 }
 func (c *fakeCatalog) InHouse(string, int) []api.Card {
+	if c.house != nil {
+		return c.house
+	}
 	return []api.Card{{Key: "m:already-here-2001"}}
 }
 
@@ -470,9 +489,13 @@ type fakeLive struct {
 	slow   map[model.SourceID]time.Duration // no bytes before that, and then a picture
 	up     model.Opener
 	cannot map[model.SourceID]string // comes in, and this screen cannot be given it: why
+	remade map[model.SourceID]bool   // its picture has to be converted, which only the first of it shows
+	known  bool                      // or, for readers from now on, at once, a second before their first picture
 	spans  map[string][]model.Stretch
 	opens  map[model.SourceID]int
-	shy    bool // what is on is not on the air yet: it is only being opened
+	shy    bool           // what is on is not on the air yet: it is only being opened
+	tight  bool           // the disk is nearly full
+	kept   [][2]time.Time // what readers were kept to, in the order of it
 	wg     sync.WaitGroup
 }
 
@@ -651,11 +674,48 @@ func (l *fakeLive) Catchup(_ context.Context, src model.SourceID, ch string, _, 
 }
 
 func (l *fakeLive) Fit(r model.LiveReader, _ View) model.LiveReader {
-	if say := l.cannot[r.(*reader).in.src]; say != "" {
+	src := r.(*reader).in.src
+	if say := l.cannot[src]; say != "" {
 		return refusing{r, say}
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.remade[src] {
+		f := &remade{LiveReader: r}
+		if l.known {
+			f.came.Store(true)
+			f.late = time.Second
+		}
+		return f
 	}
 	return r
 }
+
+// remade is a channel that this screen gets converted, and that says so once it has a picture.
+type remade struct {
+	model.LiveReader
+	model.LiveScreen // what nothing here asks for
+	came             atomic.Bool
+	late             time.Duration
+}
+
+func (r *remade) Playlist(ctx context.Context, w io.Writer) error {
+	err := r.LiveReader.Playlist(ctx, w)
+	if err == nil {
+		sleep(ctx, r.late)
+		r.came.Store(true)
+	}
+	return err
+}
+
+func (r *remade) Path() string {
+	if r.came.Load() {
+		return "converted"
+	}
+	return "as is"
+}
+func (r *remade) Rate() float64         { return 60 }
+func (r *remade) Tracks() []model.Track { return nil }
 
 // refusing is a source that comes in and that this screen cannot be given.
 type refusing struct {
@@ -673,6 +733,16 @@ type reader struct {
 	disk bool
 	to   time.Time
 	once sync.Once
+}
+
+// Within notes what a reader was kept to.
+func (r *reader) Within(from, to time.Time) {
+	if r.live == nil {
+		return
+	}
+	r.live.mu.Lock()
+	defer r.live.mu.Unlock()
+	r.live.kept = append(r.live.kept, [2]time.Time{from, to})
 }
 
 func (r *reader) Playlist(ctx context.Context, w io.Writer) error {
@@ -744,6 +814,7 @@ type fakeFilms struct {
 	bad     map[model.SourceID]error
 	speak   map[model.SourceID][]string // what their headers say; English when nothing is set
 	credits float64
+	remade  map[model.SourceID]bool // their picture has to be converted
 	wg      sync.WaitGroup
 }
 
@@ -785,7 +856,7 @@ func (f *fakeFilms) Open(ctx context.Context, ask FilmAsk) (Film, error) {
 	if err := f.bad[ask.Source]; err != nil {
 		return nil, err
 	}
-	film := &fakeFilm{over: make(chan struct{}), credits: f.credits, from: ask.From, speaks: []string{"en"}}
+	film := &fakeFilm{over: make(chan struct{}), credits: f.credits, from: ask.From, speaks: []string{"en"}, remade: f.remade[ask.Source]}
 	if l, ok := f.speak[ask.Source]; ok {
 		film.speaks = l
 	}
@@ -829,6 +900,7 @@ type fakeFilm struct {
 	credits float64
 	from    float64
 	speaks  []string
+	remade  bool
 }
 
 func (f *fakeFilm) Info() model.FilmInfo {
@@ -839,7 +911,12 @@ func (f *fakeFilm) Info() model.FilmInfo {
 	return i
 }
 func (f *fakeFilm) Mode() string { return "file" }
-func (f *fakeFilm) Path() string { return "as is" }
+func (f *fakeFilm) Path() string {
+	if f.remade {
+		return "converted"
+	}
+	return "as is"
+}
 func (f *fakeFilm) Text() []api.TextTrack {
 	return []api.TextTrack{{Track: model.Track{ID: 3, Kind: "text"}, URL: "text/3.vtt"}}
 }
@@ -856,7 +933,14 @@ type fakeRecs struct {
 	mu      sync.Mutex
 	running *api.Recording
 	all     map[int64]api.Recording
+	hidden  map[int64]bool // from a child, by the recorder's own rule
 	stop    func()
+}
+
+func (f *fakeRecs) May(who model.Viewer, id int64) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return who.Adult || !f.hidden[id]
 }
 
 func (f *fakeRecs) Recording(_ context.Context, id int64) (api.Recording, error) {

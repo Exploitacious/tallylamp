@@ -97,7 +97,15 @@ func (b *Browse) Routes(s *api.Server) {
 	s.Handle("DELETE /api/titles/{key}/copy", b.putCopy)
 	s.Handle("GET /api/search", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		q := params{r: r}
-		return answer(w, r)(b.Search(r.Context(), who.Viewer(), q.text("q"), q.yes("all")))
+		words, all, kind := q.text("q"), q.yes("all"), q.text("kind")
+		if kind == "" {
+			return answer(w, r)(b.Search(r.Context(), who.Viewer(), words, all))
+		}
+		offset, limit := q.whole("offset"), q.whole("limit")
+		if q.err != nil {
+			return q.err
+		}
+		return answer(w, r)(b.SearchPage(r.Context(), who.Viewer(), words, all, kind, offset, limit))
 	})
 	s.Handle("GET /api/library", func(w http.ResponseWriter, r *http.Request, who api.Who) error {
 		return answer(w, r)(b.Library(r.Context(), who.Viewer()))

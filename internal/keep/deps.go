@@ -39,10 +39,12 @@ type Rec struct {
 	PadStart time.Duration
 	PadStop  time.Duration
 	Must     bool
-	Series   int64  // the rule that made it
-	Asked    bool   // a person asked for this very showing: its rule leaves it alone
-	Held     bool   // stays whatever its series says about how long episodes do
-	Profile  string // who asked
+	Series   int64     // the rule that made it
+	Asked    bool      // a person asked for this very showing: its rule leaves it alone
+	Held     bool      // stays whatever its series says about how long episodes do
+	GoDays   int       // days it stays when no series governs it: 0 as the house has it, -1 for good
+	GoSince  time.Time // when that was chosen
+	Profile  string    // who asked
 	State    State
 	Note     string // why it is what it is
 	Archive  bool   // waiting to be fetched from catch-up

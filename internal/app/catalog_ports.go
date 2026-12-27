@@ -25,6 +25,7 @@ type Playable struct{ c *Catalog }
 var (
 	_ play.Catalog  = Playable{}
 	_ keep.Guide    = Playable{}
+	_ keep.Rater    = Playable{}
 	_ play.Chooser  = Playable{}
 	_ play.Guardian = Playable{}
 	_ play.Warden   = Playable{}
@@ -147,6 +148,9 @@ func (p Playable) Suits(profile string, x model.Program) bool {
 	defer cancel()
 	return p.c.Browse.Suits(ctx, profile, x)
 }
+
+// FromAge implements keep.Rater.
+func (p Playable) FromAge(x model.Program) int { return catalog.FromAge(&x) }
 
 // Card is how a key looks to a profile.
 func (p Playable) Card(profile, key string) (api.Card, bool) {

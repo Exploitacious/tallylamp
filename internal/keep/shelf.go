@@ -30,21 +30,21 @@ type stay struct {
 func (s stay) say(now time.Time, z *time.Location) string {
 	switch {
 	case s.still:
-		return "Goes when it has been watched"
+		return "Deleted once it has been watched"
 	case s.next:
-		return "Goes when the next one is here"
+		return "Deleted when the next one is here"
 	case s.at.IsZero():
 		return ""
 	case !s.at.After(now):
-		return "Goes today"
+		return "Deleted today"
 	}
 	switch day := s.at.In(z); {
 	case evening(day, z).Equal(evening(now, z)):
-		return "Goes today"
+		return "Deleted today"
 	case evening(day, z).Sub(evening(now, z)) == 24*time.Hour:
-		return "Goes tomorrow"
+		return "Deleted tomorrow"
 	default:
-		return "Goes on " + day.Format("January 2")
+		return "Deleted on " + day.Format("January 2")
 	}
 }
 
@@ -121,14 +121,41 @@ func (k *Keeper) tidy(ctx context.Context, now time.Time) {
 	k.mu.Unlock()
 	rules := slices.DeleteFunc(k.Rules(), func(r Rule) bool { return r.Keep == KeepAll })
 	goes := map[int64]stay{}
-	if len(rules) > 0 {
+	singles := slices.ContainsFunc(k.all(), k.single)
+	if len(rules) > 0 || singles {
 		seen, err := k.d.Store.Viewings(ctx)
 		if err != nil {
 			k.log.Error("keep: who has seen what could not be read, so nothing is deleted", "error", err)
 			return
 		}
+		watching := func(id int64) bool { return k.d.People.Watches(keyOf(id)) }
+		if singles {
+			gone, will := k.aged(k.all(), seen, now, watching)
+			for id, s := range will {
+				goes[id] = s
+			}
+			for _, id := range gone {
+				// Hold and GoAfter may have saved a new choice while the list was being
+				// checked. Recheck it under the same lock and keep it through removal.
+				k.saving.Lock()
+				r, err := k.find(id)
+				if err == nil {
+					if due, _ := k.aged([]Rec{r}, seen, now, watching); len(due) == 0 || k.busy(id) {
+						k.saving.Unlock()
+						continue
+					}
+					err = k.remove(ctx, r)
+				}
+				k.saving.Unlock()
+				if err != nil {
+					k.log.Error("keep: an old recording could not be deleted", "id", id, "error", err)
+					continue
+				}
+				k.log.Info("keep: a recording had its days", "id", id)
+			}
+		}
 		for _, r := range rules {
-			gone, will := r.stays(k.all(), seen, now, func(id int64) bool { return k.d.People.Watches(keyOf(id)) })
+			gone, will := r.stays(k.all(), seen, now, watching)
 			for id, s := range will {
 				goes[id] = s
 			}

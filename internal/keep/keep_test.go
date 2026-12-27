@@ -31,7 +31,8 @@ type den struct {
 	people *fakePeople
 	guide  *fakeGuide
 	tv     *fakeEngine
-	care   func() // stops looking at the TV
+	age    func() (int, time.Time) // what the house chose for single recordings; a recorder is given it when it starts
+	care   func()                  // stops looking at the TV
 	stop   func()
 }
 
@@ -62,7 +63,7 @@ func inDen(t *testing.T, fn func(d *den)) {
 }
 
 func (d *den) start() {
-	k, err := New(d.t.Context(), Deps{Line: d.line, Reel: d.reel, Guide: d.guide, Store: d.store}, Options{Zone: func() *time.Location { return time.UTC }})
+	k, err := New(d.t.Context(), Deps{Line: d.line, Reel: d.reel, Guide: d.guide, Store: d.store}, Options{Zone: func() *time.Location { return time.UTC }, Age: d.age})
 	if err != nil {
 		d.t.Fatal(err)
 	}

@@ -177,6 +177,8 @@ export class Room {
   prefs: Prefs = { ...PREFS };
   favorites: string[] = [];
   watchlist = new Set<string>();
+  /** Programs saved for later, by channel@start. */
+  programs = new Set<string>();
   seen = new Set<string>();
   hidden = new Set<string>();
   follows = new Set<string>();
@@ -209,6 +211,7 @@ export class Room {
       languages: ['en'],
       countries: ['US', 'UK', 'CA'],
       numbers: '',
+      recordDays: 0,
       market: 'Portland OR',
       zone: 'America/Los_Angeles',
       reelHours: 3,
@@ -234,6 +237,7 @@ export class Room {
     this.prefs = { ...PREFS };
     this.favorites = [];
     this.watchlist.clear();
+    this.programs.clear();
     this.seen.clear();
     this.hidden.clear();
     this.follows.clear();
@@ -385,7 +389,7 @@ export class Room {
         9,
         'Theo Brandt',
         'Nora Whitlock hosts. Theo Brandt brings the machine he built from three broken pianos.',
-        { code: 'S5 E65', goes: 'Goes when the next one is here' },
+        { code: 'S5 E65', goes: 'Deleted when the next one is here' },
         { progress: { pos: 1260, dur: 2700, updated: t - 86_400 } },
       ),
       quill(
@@ -677,6 +681,25 @@ export class Room {
     return {
       continue: this.continuing(),
       watchlist: [...this.watchlist].map((k) => this.card(k)).filter((c): c is Card => !!c),
+      programs: [...this.programs].flatMap((key) => {
+        const [channel = '', at = '0'] = key.split('@');
+        const card = this.card(channel);
+        const start = Number(at);
+        const state = start > now() ? 'coming' : 'archive';
+        const play = state === 'archive' ? { key: channel, start, stop: start + 1800 } : undefined;
+        return card
+          ? [
+              {
+                key,
+                channel,
+                start,
+                stop: start + 1800,
+                state,
+                card: { ...card, kind: 'program', starts: start, ...(play ? { play } : {}) },
+              },
+            ]
+          : [];
+      }),
       favorites: this.favorites.map((k) => this.card(k)).filter((c): c is Card => !!c),
       shows: this.continuing()
         .filter((c) => c.kind === 'episode')

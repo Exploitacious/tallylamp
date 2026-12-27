@@ -19,9 +19,16 @@ import (
 func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Beat) (api.BeatReply, error) {
 	s := p.of(who, id)
 	if s == nil {
-		return api.BeatReply{Stopped: p.whyStopped(who.Screen, id)}, p.lateBeat(ctx, who, b)
+		p.mu.Lock()
+		quiet := p.hush(id)
+		p.mu.Unlock()
+		reply := api.BeatReply{Stopped: p.whyStopped(who.Screen, id)}
+		if quiet || who.Private {
+			return reply, nil // it was watched privately, or the screen is private now
+		}
+		return reply, p.lateBeat(ctx, who, b)
 	}
-	p.heardOf(s)
+	p.heardOf(s, false)
 	now := time.Now()
 	p.mu.Lock()
 	if b.Seq > 0 && b.Seq <= s.seq { // overtaken on the way: a later one is in already
@@ -58,7 +65,7 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	settled := s.state != b.State || b.Act != "" // pausing, resuming, going somewhere and ending are worth keeping at once
 	s.state = b.State
 	it, x := s.item, s.playing()
-	reader, src, let := s.reader, s.src, s.entitled()
+	reader, src, let, private := s.reader, s.src, s.entitled(), s.private
 	p.mu.Unlock()
 
 	// The evening's cartoons end, and a small child is still sitting there.
@@ -67,6 +74,10 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 			p.finish(s, "What comes now is for grown-ups")
 			return api.BeatReply{}, nil
 		}
+	} else if it.way == wayKept && !who.Adult && !p.d.Recordings.May(who, it.rec.ID) {
+		// The guide may have rated the hour since the recording started.
+		p.finish(s, "This is for grown-ups")
+		return api.BeatReply{}, nil
 	}
 	// Somebody locked it just now. What was opened with a PIN plays on, also when its time is over.
 	if !let && p.shut(who, x.channel) {
@@ -74,12 +85,15 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 		return api.BeatReply{}, nil
 	}
 	err := p.keep(ctx, s, settled)
-	if b.Chose != nil {
+	if b.Chose != nil && !private {
 		if e := p.d.Store.SaveTracks(ctx, who.Profile, it.tracksKey(), *b.Chose); e != nil {
 			err = errors.Join(err, fmt.Errorf("play: remembering the tracks: %w", e))
 		}
 	}
 	p.describe()
+	if b.State == "playing" || b.State == "paused" {
+		p.telling(s, it, b.State)
+	}
 	reply := api.BeatReply{OK: true}
 	if it.way == wayFilm {
 		st := p.d.Films.Status(src)
@@ -87,6 +101,8 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 		p.filmBeat(s, st)
 	} else if it.way != wayKept {
 		reply.Live = p.liveInfo(reader, x.channel, x.days, it)
+		p.offers(s, reply.Live, it, x.channel, x.days)
+		reply.Live.Room = p.room(s, it)
 	}
 	if screen, ok := reader.(model.LiveScreen); ok {
 		if it.way == wayKept {
@@ -102,10 +118,13 @@ func (p *Player) Beat(ctx context.Context, who model.Viewer, id string, b api.Be
 	return reply, err
 }
 
-// heardOf notes a sign of life. A film that had stopped coming in goes on.
-func (p *Player) heardOf(s *session) {
+// A request wakes a resting film before its first read. Only bytes sent keep an external address alive.
+func (p *Player) heardOf(s *session, sent bool) {
 	p.mu.Lock()
 	s.seenAt = time.Now()
+	if sent {
+		s.fetched = s.seenAt
+	}
 	f, was := s.film, s.away
 	s.away = false
 	p.mu.Unlock()
@@ -118,6 +137,10 @@ func (p *Player) heardOf(s *session) {
 // save (place.go). now says a change just happened that must not be lost.
 func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 	p.mu.Lock()
+	if s.private {
+		p.mu.Unlock()
+		return nil
+	}
 	w, it, over := s.run, s.item, s.ended
 	pl, place := s.placeNow(now, time.Now())
 	sitting := w.inHistory() && (now || time.Since(s.keptAt) >= idleAfter)
@@ -125,7 +148,7 @@ func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 		s.keptAt = time.Now()
 	}
 	channel := ""
-	if !s.noted && it.way == wayLive && w.watched >= lastAfter.Seconds() {
+	if !s.noted && !s.corner && it.way == wayLive && w.watched >= lastAfter.Seconds() {
 		channel = s.playing().channel
 	}
 	p.mu.Unlock()
@@ -139,6 +162,7 @@ func (p *Player) keep(ctx context.Context, s *session, now bool) error {
 			p.mu.Lock()
 			s.saved(pl, later)
 			p.mu.Unlock()
+			p.tellWatched(ctx, s, it, pl.Done)
 		}
 		errs = append(errs, err)
 		place = !later
@@ -199,7 +223,21 @@ func (p *Player) finish(s *session, why string) {
 	s.ended = true
 	delete(p.sessions, s.id)
 	delete(p.tokens, s.token)
-	w, it, open := s.run, s.item, s.open && s.err == nil && s.trouble == nil
+	w, it, open, private := s.run, s.item, s.open && s.err == nil && s.trouble == nil, s.private
+	if private {
+		p.hushed[s.id] = time.Now()
+	}
+	p.inherit(s)
+	// What was brought in beside this one to go on with it is now what its screen shows in its place.
+	for _, o := range p.sessions {
+		if o.after == s.id {
+			o.guest, o.corner, o.after = s.guest, s.corner, ""
+		}
+	}
+	if len(p.pictures(s.who.Screen, nil)) == 0 && p.stills[s.who.Screen] != nil {
+		p.stills[s.who.Screen]() // nothing is left to ask about
+		delete(p.stills, s.who.Screen)
+	}
 	src, stay := s.src, s.src != "" && s.who.First && len(p.onSource(s.src)) > 0
 	p.mu.Unlock()
 
@@ -214,9 +252,10 @@ func (p *Player) finish(s *session, why string) {
 		if err := p.keep(p.ctx, s, true); err != nil {
 			p.log.Error("play: saving the place", "error", err)
 		}
+		p.telling(s, it, "stopped")
 		// Being behind live, or being stopped, is a place too: a moment on the reel.
 		behind := time.Since(time.Unix(int64(w.pos), 0))
-		if w.live && it.way == wayLive && w.beaten && (why != "" || behind > time.Minute) {
+		if !private && w.live && it.way == wayLive && w.beaten && (why != "" || behind > time.Minute) {
 			ctx, cancel := context.WithTimeout(context.WithoutCancel(p.ctx), saveLimit)
 			_, err := p.d.Store.SavePlace(ctx, s.who.Profile, Place{Key: it.key, Pos: w.pos, Where: s.who.Where, Updated: time.Now(), Screen: s.who.Screen, Acted: s.stamp})
 			cancel()
@@ -251,7 +290,9 @@ func (p *Player) viewersOf(src model.SourceID, except *session) []model.Viewer {
 	var out []model.Viewer
 	for _, s := range p.onSource(src) {
 		if s != except {
-			out = append(out, s.who)
+			v := s.who
+			v.Private = s.private // the switch may have been turned on since the session began
+			out = append(out, v)
 		}
 	}
 	return out
@@ -261,7 +302,7 @@ func (p *Player) viewersOf(src model.SourceID, except *session) []model.Viewer {
 func (p *Player) onSource(src model.SourceID) []*session {
 	var out []*session
 	for _, s := range p.sessions {
-		if src != "" && s.src == src && !s.ended && s.leaving == nil {
+		if src != "" && s.src == src && !s.ended && s.leaving == nil && !s.loose {
 			out = append(out, s)
 		}
 	}
@@ -305,7 +346,13 @@ func (p *Player) describe() {
 	back := false       // one of them had lent the line, and has it again
 	who := make([]model.Viewer, 0, len(on))
 	for _, s := range on {
-		who = append(who, s.who)
+		v := s.who
+		v.Private = s.private
+		if i := slices.IndexFunc(who, func(o model.Viewer) bool { return o.Screen == v.Screen }); i >= 0 {
+			who[i].Private = who[i].Private && v.Private // two pictures of one screen are one to everybody else
+		} else {
+			who = append(who, v)
+		}
 		paused := !s.pausedAt.IsZero()
 		switch {
 		case s.item.way == wayFilm && !paused:
@@ -384,8 +431,10 @@ func (p *Player) tend(now time.Time) {
 		to  *model.LineEnd
 	}
 	var ends []end
-	var still, there []*session
+	var there []*session
 	var away []Film
+	var gone []string // screens whose picture lives off a feed that has gone to another of their pictures
+	screens := map[string]*sitting{}
 	var silent []model.SourceID // of screens that come first
 	p.mu.Lock()
 	for src, at := range p.failures {
@@ -415,12 +464,33 @@ func (p *Player) tend(now time.Time) {
 		if !s.open {
 			continue
 		}
-		if now.Sub(s.seenAt) >= idleAfter {
+		last := s.seenAt
+		if s.external {
+			last = s.fetched
+		}
+		if now.Sub(last) >= s.unfetched() {
 			ends = append(ends, end{s: s})
 			continue
 		}
+		loose := s.loose
 		if why, to, gone := p.lost(s, st, onAir, on, now); gone {
 			ends = append(ends, end{s, why, to})
+			continue
+		}
+		if s.loose && !loose && s.item.way == wayLive {
+			gone = append(gone, s.who.Screen)
+			p.send(s.who.Screen, "notice", api.Notice{Say: sayFeedGone(s.item.title), Kind: "info"})
+		}
+		if s.external {
+			// Nobody can be asked, so after the time for that question it is over.
+			if s.still > 0 && now.Sub(s.began) >= s.still {
+				ends = append(ends, end{s: s})
+			} else if !s.away && now.Sub(s.seenAt) >= 3*awayAfter {
+				s.away = true
+				if s.film != nil {
+					away = append(away, s.film)
+				}
+			}
 			continue
 		}
 		if !s.away && now.Sub(s.seenAt) >= awayAfter {
@@ -433,11 +503,13 @@ func (p *Player) tend(now time.Time) {
 			}
 		}
 		paused := !s.pausedAt.IsZero()
-		alone := len(p.onSource(s.src)) == 1 && !(isRecording && recording.Channel == s.playing().channel)
-		if s.item.way == wayLive && paused && now.Sub(s.pausedAt) >= askPaused && alone {
+		alone := !slices.ContainsFunc(p.onSource(s.src), func(o *session) bool { return o.who.Screen != s.who.Screen }) &&
+			!(isRecording && recording.Channel == s.playing().channel)
+		if s.item.way == wayLive && paused && now.Sub(s.pausedAt) >= askPaused && alone && !s.loose &&
+			!slices.ContainsFunc(there, func(o *session) bool { return o.who.Screen == s.who.Screen }) {
 			there = append(there, s)
-		} else if !paused && s.still > 0 && now.Sub(s.touchAt) >= s.still {
-			still = append(still, s)
+		} else {
+			sits(screens, s)
 		}
 	}
 	p.mu.Unlock()
@@ -459,9 +531,12 @@ func (p *Player) tend(now time.Time) {
 	for _, s := range there {
 		p.askStill(s, sayStillThere(s.item.title), sayKeepIt, stillFor)
 	}
-	for _, s := range still {
-		p.askStill(s, sayStill, sayYes, touchFor)
+	for screen, x := range screens {
+		if x.due(now) {
+			p.askStillWatching(screen, x)
+		}
 	}
+	p.allowedOutside(now)
 	p.describe()
 	p.tellWaiting(st, now)
 	p.tendTaken(st, now)
@@ -471,7 +546,7 @@ func (p *Player) tend(now time.Time) {
 // at once when the line was taken from it, after a few seconds otherwise, because
 // the reel may be reconnecting. to is whom it was given to, when it was; the sentence is about that then.
 func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on bool, now time.Time) (why string, to *model.LineEnd, gone bool) {
-	if s.item.way != wayLive && s.item.way != wayCatchup {
+	if s.item.way != wayLive && s.item.way != wayCatchup || s.loose {
 		return "", nil, false
 	}
 	taken := slices.IndexFunc(st.Ended, func(e model.LineEnd) bool {
@@ -490,6 +565,12 @@ func (p *Player) lost(s *session, st model.LineStatus, onAir model.SourceID, on 
 	}
 	if taken >= 0 {
 		e := st.Ended[taken]
+		// Another picture of this very screen has the line now: what this one shows of the channel is on the disk, and
+		// it plays that (beside.go). Nobody else took it.
+		if e.To == nil && e.For.Source != "" && e.For.Who.Screen == s.who.Screen && len(p.pictures(s.who.Screen, s)) > 0 {
+			s.loose = true
+			return "", nil, false
+		}
 		s.lostTo = tvOf(s.who, e)
 		return "", &e, true
 	}
@@ -567,7 +648,7 @@ func (p *Player) filmBeat(s *session, st model.FilmStatus) {
 // line. It is asked for once; the film side queues it behind everything else.
 func (p *Player) fetchNext(s *session) {
 	p.mu.Lock()
-	next, sent := s.item.next, s.next
+	next, sent := s.item.next, s.next || s.guest || s.private // what comes in ahead says what is watched
 	p.mu.Unlock()
 	if sent || next == "" || !p.quiet() {
 		return

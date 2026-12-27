@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, invalidate, notices, session, type Prefs } from '../../lib/api';
+  import { invalidate, notices, session, type Prefs } from '../../lib/api';
   import { clock } from '../../lib/clock.svelte';
   import { later, laterData } from '../../lib/api/later';
   import { many } from '../../lib/format/words';
@@ -11,7 +11,7 @@
   const p = $derived(session.prefs);
   async function set(change: Partial<Prefs>, say?: string) {
     try {
-      session.prefs = await api.savePrefs({ ...session.prefs, ...change });
+      session.prefs = await later.savePrefs({ ...session.prefs, ...change });
       invalidate('scopes', 'guide');
       if (say) notices.say(say, { kind: 'good' });
     } catch (err) {

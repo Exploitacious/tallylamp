@@ -50,7 +50,7 @@
 </script>
 
 <script lang="ts">
-  import { cardHref, cardMenu, cardPress, eventHref, eventMenu, eventPress } from '../actions';
+  import { cardHref, cardPress, eventHref, eventPress, laterMenu } from '../actions';
   import { marks, session } from '../api';
   import { clock } from '../clock.svelte';
   import { around, clockTime } from '../format/time';
@@ -81,7 +81,7 @@
     return around(v.begins, now, h24);
   });
   const follow = $derived(v.team ? marks.followed(v.team, v.follow) : v.follow);
-  const items = () => menu?.() ?? (full(event) ? eventMenu(v, live) : cardMenu(event));
+  const items = () => menu?.() ?? (full(event) ? laterMenu.event(v, live) : laterMenu.card(event));
   /** Made when a mouse first comes near. */
   let near = $state(false);
   const reminded = $derived(marks.reminded(v.key, 'reminder' in event ? event.reminder : false));

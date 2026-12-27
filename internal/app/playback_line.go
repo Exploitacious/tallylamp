@@ -94,11 +94,16 @@ func (h hub) Online() []model.Viewer {
 			h.missing(err)
 			continue
 		}
-		v := model.Viewer{Profile: p.ID, Name: p.Name, Screen: d.ID, Where: d.Name, Adult: l.Adult, First: d.First}
-		v.Shut, v.Opened = auth.Shut(d, l.Adult, time.Now())
-		out = append(out, v)
+		out = append(out, h.viewer(d, p, l.Adult))
 	}
 	return out
+}
+
+// viewer is somebody on a screen as the player names people.
+func (h hub) viewer(d store.Device, p store.Profile, adult bool) model.Viewer {
+	v := model.Viewer{Profile: p.ID, Name: p.Name, Screen: d.ID, Where: d.Name, Adult: adult, First: d.First, Private: d.Private && adult}
+	v.Shut, v.Opened = auth.Shut(d, adult, time.Now())
+	return v
 }
 
 // missing: somebody who signed out a moment ago is no trouble.
@@ -173,6 +178,9 @@ func holding(st model.LineStatus) string {
 	case use.Use == model.UseExternal || use.Use == model.UseLive || use.Use == model.UseFilm:
 		kind = "watching"
 	}
+	if use.Private {
+		kind += " privately" // an entry of its own, which does not say what
+	}
 	return strings.Join([]string{app, kind, string(use.Source), use.Title}, "\n")
 }
 
@@ -188,6 +196,8 @@ func (w *watchers) add(use model.LineUse) (more bool) {
 	}
 	for _, v := range use.Viewers {
 		switch {
+		case v.Private && !use.Private:
+			continue // watching privately beside others: what they are on is not theirs to be named with
 		case v.External:
 			to(&w.apps, v.Name)
 			continue
@@ -231,6 +241,9 @@ func entry(use model.LineUse, on watchers) store.LineEntry {
 		// What cannot be looked up cannot be checked for a child either.
 		Adult: use.Key == "",
 	}
+	if use.Private {
+		e.What, e.Key, e.Channel, e.Adult = "Something private", "", "", true
+	}
 	switch use.Use {
 	case model.UseFetch:
 		e.Who = "Tallylamp"
@@ -247,6 +260,9 @@ func cameAfter(st model.LineStatus) string {
 		return ""
 	}
 	c := st.Ended[len(st.Ended)-1].For
+	if c.Who.Private {
+		return ""
+	}
 	return cmp.Or(c.Channel, c.Key)
 }
 
@@ -260,6 +276,8 @@ func whyEnded(st model.LineStatus) string {
 		return "" // it was let go, not taken
 	case e.To != nil:
 		return e.To.Client + " asked for the line"
+	case e.For.Priority == model.PriPerson && e.For.Who.Private:
+		return inLog(e.By) + " switched to something private"
 	case e.For.Priority == model.PriPerson && e.For.Title != "":
 		return inLog(e.By) + " switched to " + e.For.Title
 	case e.For.Priority == model.PriRecording && e.For.Title != "":

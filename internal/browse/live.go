@@ -782,6 +782,8 @@ func (b *Browse) Program(ctx context.Context, who model.Viewer, key string, star
 		return &api.ProgramDetail{Channel: v.channel(i), Program: v.veil(p), Actions: []api.Action{}}, nil
 	}
 	out := &api.ProgramDetail{Channel: v.channel(i), Program: p, Desc: p.Desc, Year: p.Year, Aired: p.Aired, Rating: p.Rating, Actions: v.actions(c, p)}
+	out.Saved = v.p.saved[savedKey(c.Key, p.Start)]
+	out.Savable = v.savable(i, p)
 	if v.im != nil {
 		out.Art = v.im.Register(img.Still, p.Art)
 	}
@@ -801,10 +803,7 @@ func (b *Browse) Program(ctx context.Context, who model.Viewer, key string, star
 func (v *view) actions(c *model.Channel, p model.Program) []api.Action {
 	out := []api.Action{}
 	whole := &api.Target{Key: c.Key, Start: p.Start, Stop: p.Stop}
-	back := v.now-p.Start < int64(c.Catchup)*24*3600
-	for _, s := range v.b.house.Reel(c.Key) {
-		back = back || s.From.Unix() <= p.Start+60 && s.To.Unix() > p.Start+60
-	}
+	back := v.now-p.Start < int64(c.Catchup)*24*3600 || v.onDisk(c.Key, p.Start)
 	on, past := p.Start <= v.now && p.Stop > v.now, p.Stop <= v.now
 	switch {
 	case on:

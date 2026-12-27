@@ -16,9 +16,10 @@ type Rule struct {
 	ID      int64
 	Channel string
 	Title   string
-	Nights  uint8 // a bit for each day of the week, Sunday first; 0 is every night
-	At      int   // minutes after midnight, in the household's time; anytime for no matter when
-	New     bool  // no repeats
+	Nights  uint8         // a bit for each day of the week, Sunday first; 0 is every night
+	At      int           // minutes after midnight, in the household's time; anytime for no matter when
+	New     bool          // no repeats
+	Span    time.Duration // not 0: by the clock, from At on for this long, whatever the guide has there
 	Names   []string
 	Either  bool // the nights or the names; otherwise both have to be right
 
@@ -172,6 +173,10 @@ func oclock(t time.Time, h24 bool) string {
 // Say is the whole rule in one sentence without its period: "The Daily Show, Mondays about 11 PM on
 // Comedy Central, new episodes, keeps the last 10".
 func (r *Rule) Say(channel string, h24 bool) string {
+	if r.Span > 0 {
+		from := time.Date(2000, 1, 1, 0, r.At, 0, 0, time.UTC)
+		return r.kept(r.Title + ", " + cmp.Or(nightsSaid(r.Nights), "every day") + " from " + oclock(from, h24) + " to " + oclock(from.Add(r.Span), h24) + " on " + channel)
+	}
 	who := listed(r.Names, "or")
 	when := nightsSaid(r.Nights)
 	switch {
@@ -197,6 +202,11 @@ func (r *Rule) Say(channel string, h24 bool) string {
 	} else {
 		s += ", repeats too"
 	}
+	return r.kept(s)
+}
+
+// kept ends the sentence with how long the episodes stay, and with who gives way.
+func (r *Rule) kept(s string) string {
 	switch {
 	case r.Keep == KeepLast && r.KeepN == 1:
 		s += ", keeps only the newest"

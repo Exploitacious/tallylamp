@@ -44,15 +44,19 @@ type Options struct {
 	Log     *slog.Logger
 
 	ArchiveLag time.Duration // how long after its end a program is in the archive; 5 minutes when zero
+	// Age is what the house chose for single recordings: after how many days they go, and since when
+	// that holds. No days, or nil: never.
+	Age func() (days int, since time.Time)
 }
 
 // Keeper is the recorder. There is one per server.
 type Keeper struct {
-	d    Deps
-	o    Options
-	log  *slog.Logger
-	wake chan struct{}
-	wg   sync.WaitGroup
+	d       Deps
+	o       Options
+	log     *slog.Logger
+	wake    chan struct{}
+	wg      sync.WaitGroup
+	started time.Time // wall and monotonic time together, for age.go
 
 	saving    sync.Mutex // held while a recording or a rule is changed and stored
 	following sync.Mutex // held while a series is laid over the guide; taken before saving
@@ -121,7 +125,7 @@ func New(ctx context.Context, d Deps, o Options) (*Keeper, error) {
 		o.Changed = func() {}
 	}
 	k := &Keeper{
-		d: d, o: o, log: o.Log, wake: make(chan struct{}, 1),
+		d: d, o: o, log: o.Log, wake: make(chan struct{}, 1), started: time.Now(),
 		recs: map[int64]Rec{}, rules: map[int64]Rule{}, jobs: map[int64]*job{}, asked: map[int64]*question{}, tried: map[int64]bool{}, begun: map[int64]time.Time{},
 		goes: map[int64]stay{}, hunts: map[int64]hunt{},
 	}
@@ -270,6 +274,7 @@ func (k *Keeper) put(ctx context.Context, r Rec) (Rec, error) {
 
 // store needs k.saving.
 func (k *Keeper) store(ctx context.Context, r Rec) (Rec, error) {
+	k.learn(&r) // before anybody can ask for it: the next guide may be a while, and it is playable now
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveLimit)
 	defer cancel()
 	id, err := k.d.Store.SaveRecording(ctx, r)
@@ -777,10 +782,21 @@ func (k *Keeper) closed(who model.Viewer, r Rec) bool {
 	return who.Opened != keyOf(r.ID) && (r.Event == "" || who.Opened != r.Event) && k.shut(who, r.Channel)
 }
 
+// May is sees for whoever asks by a number: what is in no list of theirs is not played to them either. It is
+// play.Recordings.
+func (k *Keeper) May(who model.Viewer, id int64) bool {
+	r, err := k.find(id)
+	return err == nil && k.sees(who, r)
+}
+
 // sees reports whether a recording is one that this viewer may know of.
 func (k *Keeper) sees(who model.Viewer, r Rec) bool {
+	p := model.Program{Title: r.Title, Sub: r.Sub, Age: r.Age}
+	if r.Age > 0 {
+		p.Rating = "rated" // an age is only ever held against somebody where there is a rating, and a recording keeps no name of one
+	}
 	return k.d.Guide.Allowed(who.Profile, r.Channel) && (r.Event == "" || k.d.Guide.Allowed(who.Profile, r.Event)) &&
-		k.d.Guide.Suits(who.Profile, model.Program{Title: r.Title, Sub: r.Sub, Age: r.Age})
+		k.d.Guide.Suits(who.Profile, p)
 }
 
 func (k *Keeper) mayTouch(who model.Viewer, r Rec) error {
@@ -851,6 +867,9 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 	k.mu.Unlock()
 	if will {
 		out.Goes = goes.say(time.Now(), k.o.Zone())
+	}
+	if r.Series == 0 {
+		out.GoAfter = r.GoDays
 	}
 	switch r.State {
 	case Recording, Done, Partial:

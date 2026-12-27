@@ -63,6 +63,7 @@ type grant struct {
 
 	// Owned by the line's goroutine.
 	viewers   []model.Viewer
+	private   bool // whoever was on it last watched privately, which holds when they are gone (beside.go)
 	recording *model.LineRecording
 	yield     bool
 	step      model.LineStep

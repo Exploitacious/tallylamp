@@ -387,6 +387,12 @@ func (h *house) Stop(_ context.Context, id string) error {
 	return nil
 }
 
+// opened is how often a channel was opened so far, read while something may be opening one.
+func (h *house) opened() (n int) {
+	h.with(func() { n = h.opens })
+	return n
+}
+
 func (h *house) with(fn func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

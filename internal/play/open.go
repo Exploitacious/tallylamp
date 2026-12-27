@@ -60,6 +60,10 @@ func (p *Player) tune(s *session) {
 			p.settled(s, now.tries[i], nil, nil)
 			return
 		}
+		if errors.Is(err, errCrowded) {
+			p.settled(s, try{}, nil, errCrowded)
+			return
+		}
 		if odd, is := errors.AsType[*otherSound](err); is {
 			// The provider is there, so whoever was silent has nothing to send.
 			p.gave(quiet)
@@ -124,6 +128,14 @@ func (p *Player) tune(s *session) {
 	}
 	if len(quiet) > 0 {
 		p.learn(it.way, pace.silent)
+	}
+	// A second picture never gets the sheet: that would offer to take the line from somebody.
+	p.mu.Lock()
+	guest := s.guest
+	p.mu.Unlock()
+	if _, busy := errors.AsType[*model.Busy](err); guest && (busy || errors.Is(err, model.ErrLineBusy)) {
+		p.settled(s, try{}, nil, errNeedsLine)
+		return
 	}
 	if cannot != nil && !errors.Is(err, model.ErrLineBusy) {
 		if _, busy := errors.AsType[*model.Busy](err); !busy {
@@ -206,7 +218,8 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	}
 
 	if it.way == wayFilm {
-		film, err := p.d.Films.Open(ctx, FilmAsk{Source: x.src, Ext: x.ext, From: it.at, View: s.view, Stereo: it.wish.Stereo, Surround: it.wish.Surround, Save: it.wish.Picture == "save", Languages: it.listens(), Grant: grant})
+		film, err := p.d.Films.Open(ctx, FilmAsk{Source: x.src, Ext: x.ext, From: it.at, View: s.view, Stereo: it.wish.Stereo, Surround: it.wish.Surround, Save: it.wish.Picture == "save", Languages: it.listens(), Grant: grant,
+			Original: s.external})
 		if err != nil {
 			return fail(err)
 		}
@@ -214,6 +227,10 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 		if now, odd := it.surprises(x, info, p.asks(s.view)); odd {
 			film.Close() // before anybody hears it, and before the next one asks for the line
 			return fail(&otherSound{now})
+		}
+		if err := p.makes(s, film.Path()); err != nil {
+			film.Close()
+			return fail(err)
 		}
 		p.mu.Lock()
 		s.film, s.path, s.quality, s.joined = film, film.Path(), info.Quality, !asked
@@ -241,6 +258,10 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	if err != nil {
 		return fail(err)
 	}
+	if err := p.keptTo(s, it, x.channel, r); err != nil {
+		r.Close()
+		return fail(err)
+	}
 	view := s.view
 	view.Wish, view.Safe = it.wish, p.careful(s.who.Screen, x.src, view.Safe)
 	fitted := p.d.Live.Fit(r, view)
@@ -248,6 +269,12 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	s.reader, s.joined = fitted, !asked
 	p.mu.Unlock()
 	s.gotOnce.Do(func() { close(s.got) })
+	// What is on the disk already says before anything is made of it.
+	if screen, ok := fitted.(model.LiveScreen); ok {
+		if err := p.makes(s, screen.Path()); err != nil {
+			return fail(err)
+		}
+	}
 	if err := fitted.Playlist(ctx, io.Discard); err != nil {
 		return fail(err)
 	}
@@ -257,6 +284,9 @@ func (p *Player) attempt(s *session, it *item, x try, usual pace, patience func(
 	q, path := fitted.Quality(), "as is"
 	if screen, ok := fitted.(model.LiveScreen); ok {
 		path = screen.Path()
+	}
+	if err := p.makes(s, path); err != nil {
+		return fail(err)
 	}
 	p.mu.Lock()
 	s.quality, s.path = q, path
@@ -361,7 +391,12 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 		return nil, errOver
 	}
 	before := p.d.Line.Status()
-	first := s.who.First && s.there && !s.gave && pri == model.PriPerson
+	// A second picture takes nothing and comes first nowhere, also on a screen that does.
+	beside, instead := p.besides(s), ""
+	if beside {
+		instead = p.instead(s, before)
+	}
+	first := s.who.First && s.there && !s.gave && pri == model.PriPerson && !beside
 	if first && !s.same && it.way == wayLive && !it.explicit && before.Grant != "" && before.Use.Use == model.UseLive &&
 		before.Use.Channel == x.channel && before.Use.Source != x.src {
 		// Somebody has just come on with the very channel this one wants, in another feed. That is
@@ -370,7 +405,7 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 		p.mu.Unlock()
 		return nil, &model.Busy{Holder: before.Use, CanTake: true}
 	}
-	take := s.take
+	take := s.take && !beside
 	s.take = false // one confirmation is good for one takeover
 	pressed, rest := s.pressed, s.open
 	if rest {
@@ -379,8 +414,13 @@ func (p *Player) claim(ctx context.Context, s *session, it *item, x try, pri mod
 	p.mu.Unlock()
 	c := model.Claim{
 		Use: model.UseLive, Source: x.src, Channel: x.channel, Key: it.key, Title: it.title, Priority: pri,
-		Who: s.who, Take: take, First: first, Pressed: pressed, Reason: saySwitched(s.who.Name, it.title),
+		Who: s.who, Take: take, First: first, Pressed: pressed, Reason: saySwitched(s.who.Name, it.title), Beside: beside, Instead: instead,
 	}
+	p.mu.Lock()
+	if s.private {
+		c.Who.Private, c.Reason = true, saySwitched(s.who.Name, somethingElse)
+	}
+	p.mu.Unlock()
 	switch it.way {
 	case wayCatchup:
 		c.Use = model.UseCatchup
@@ -424,8 +464,9 @@ func (p *Player) settled(s *session, x try, trouble *api.Conflict, err error) {
 	if s.err == nil {
 		s.err = err
 	}
-	s.seenAt, s.beatAt = now, now
+	s.seenAt, s.beatAt, s.fetched = now, now, now
 	ok := trouble == nil && s.err == nil
+	failed := s.err
 	if ok {
 		s.state = "playing"
 		delete(p.failures, x.src)
@@ -439,6 +480,10 @@ func (p *Player) settled(s *session, x try, trouble *api.Conflict, err error) {
 
 	if !ok {
 		if replied {
+			if no, is := errors.AsType[*Problem](failed); trouble == nil && is {
+				// A second picture that was refused after its screen had the session: the sentence, and nothing to press.
+				trouble = &api.Conflict{Title: no.Message, Holder: p.LineFor(s.who), Options: []api.ConflictOption{}}
+			}
 			if trouble != nil {
 				p.send(s.who.Screen, "stage", api.Stage{Session: s.id, Stage: "failed", Ms: time.Since(s.began).Milliseconds(), Say: trouble.Title, Trouble: trouble})
 			}
@@ -491,8 +536,11 @@ func (p *Player) answer(s *session) *api.Session {
 	out := &api.Session{
 		ID: s.id, Key: it.key, Kind: it.kind, Mode: "hls", URL: p.mediaURL(s, "index.m3u8"),
 		Card: p.card(profile, &it), Duration: it.dur, Quality: q, Path: path, Joined: joined && it.way == wayLive,
-		With: p.with(s, src),
+		With: p.with(s, src), External: s.external,
 	}
+	p.mu.Lock()
+	out.Private = s.private
+	p.mu.Unlock()
 	if chosen != (api.TracksChoice{}) {
 		out.Choice = &chosen
 	}
@@ -539,6 +587,7 @@ func (p *Player) answer(s *session) *api.Session {
 			}
 			out.Credits = film.Credits()
 		}
+		p.houseTracks(ctx, s, &it, out, s.view.Caps)
 		out.Prev, out.Next = neighbour(it.prev), neighbour(it.next)
 		if out.Next != nil && out.Credits == 0 {
 			out.Credits = guessCredits(it.dur)
@@ -568,6 +617,8 @@ func (p *Player) answer(s *session) *api.Session {
 		out.Credits = it.goesOn()
 	default:
 		out.Live = p.liveInfo(reader, x.channel, x.days, &it)
+		p.offers(s, out.Live, &it, x.channel, x.days)
+		out.Live.Room = p.room(s, &it)
 		if !it.from.IsZero() {
 			out.Start = max(0, float64(out.Live.Edge-it.from.Unix()))
 		}
@@ -577,13 +628,17 @@ func (p *Player) answer(s *session) *api.Session {
 		}
 		if it.way == wayCatchup || it.way == wayReel {
 			// It ends with the program, and then there is the one that followed.
-			out.Prev, out.Next = nil, p.following(profile, &it)
+			out.Prev, out.Next = nil, p.following(s.who, &it)
 			out.Credits = float64(it.to.Unix()) - pastOffer
 		}
 		if c := out.Live.Comes; c != nil {
 			out.Line, out.Here, out.Rate, out.Audio, out.Text = c.Line, c.Here, c.Rate, c.Audio, c.Text
 		}
-		for i, t := range it.tries {
+		feeds := it.tries
+		if it.explicit { // no other one is tried, and all of them can still be picked
+			feeds = it.feeds
+		}
+		for i, t := range feeds {
 			m, _ := p.d.Store.Measured(t.src)
 			out.Variants = append(out.Variants, api.CopyLine{Source: t.src, Label: t.label, RawName: t.rawName, Spec: spec(m), Best: i == 0})
 		}
@@ -593,12 +648,15 @@ func (p *Player) answer(s *session) *api.Session {
 }
 
 // following is the program after the one an item shows, on the same channel.
-func (p *Player) following(profile string, it *item) *api.Card {
+func (p *Player) following(who model.Viewer, it *item) *api.Card {
 	for _, pr := range p.d.Catalog.Programs(it.channel(), it.to.Add(time.Second), it.to.Add(time.Hour)) {
-		if pr.Start < it.to.Add(-time.Minute).Unix() || pr.Title == "" {
+		if pr.Start < it.to.Add(-time.Minute).Unix() || pr.Start > time.Now().Unix() || pr.Title == "" { // what has not been on cannot be played
 			continue
 		}
-		c := p.card(profile, it)
+		if p.guard(who, it.channel(), it.title, time.Unix(pr.Start, 0)) != nil {
+			return nil
+		}
+		c := p.card(who.Profile, it)
 		if c.Sub = c.Title; c.Sub == pr.Title {
 			c.Sub = ""
 		}
@@ -662,7 +720,7 @@ func (p *Player) liveActions(it *item, l *api.LiveInfo) []api.Action {
 		if pr.Start > now || pr.Stop <= now {
 			continue
 		}
-		if pr.Start >= l.WindowStart-int64(spanSlack.Seconds()) && pr.Start < l.Edge-60 {
+		if pr.Start >= l.WindowStart-int64(model.LateStart.Seconds()) && pr.Start < l.Edge-60 {
 			out = append(out, api.Action{ID: "start-over", Label: sayFromStart, Target: &api.Target{Key: it.key, Start: pr.Start}})
 		}
 		rec, on := p.d.Recordings.Running()
@@ -688,7 +746,7 @@ func (p *Player) with(s *session, src model.SourceID) []model.Viewer {
 	if src == "" {
 		return nil
 	}
-	out := onWire(p.viewersOf(src, s))
+	out := onWire(slices.DeleteFunc(p.viewersOf(src, s), func(v model.Viewer) bool { return v.Screen == s.who.Screen || v.Private }))
 	for _, u := range p.d.Line.Status().Others {
 		if u.Source == src && !s.who.SameBox(u) { // the other app on this very box is no company
 			out = append(out, model.Viewer{Name: u.Client, Where: u.Client, External: true})

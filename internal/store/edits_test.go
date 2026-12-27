@@ -247,8 +247,10 @@ func TestAnOldExportTakesNothingAwayThatItDoesNotKnow(t *testing.T) {
 	ok(t, s.EditGroup(ctx, "news", ptr("Headlines"), ptr(true)))
 	ok(t, s.SetLocks(ctx, "tv", Locks{Minutes: 30}))
 	got(s.SaveScreenConfig(ctx, ScreenConfig{Screen: "tv", Name: "TV", Body: `{"a":1}`}, 0))(t)
+	got(s.AddSubtitle(ctx, Subtitle{Key: "m:x-2000", Name: "x", Cues: 1}, []byte{1}, Snap{}))(t)
 	for _, who := range []string{"sam", "ada"} {
 		ok(t, s.SetSort(ctx, who, "news", ByHand, []string{"c:us:cnn", "c:us:espn"}))
+		ok(t, s.SaveProgram(ctx, SavedProgram{Profile: who, Channel: "c:us:cnn", Start: 1000, Stop: 2000, Title: "Harbor Report"}))
 	}
 	rows := func() map[string]int {
 		out := map[string]int{}
@@ -264,7 +266,7 @@ func TestAnOldExportTakesNothingAwayThatItDoesNotKnow(t *testing.T) {
 		must(t, n > 0, "the test has nothing in %s", table)
 	}
 	ok(t, s.Import(ctx, bytes.NewReader(before)))
-	had["scope_sorts"], had["scope_items"] = had["scope_sorts"]/2, had["scope_items"]/2 // Ada's went with her
+	had["scope_sorts"], had["scope_items"], had["saved_programs"] = had["scope_sorts"]/2, had["scope_items"]/2, had["saved_programs"]/2 // Ada's went with her
 	must(t, maps.Equal(rows(), had), "%v, before %v", rows(), had)
 	by, hand, err := s.Sorts(ctx, "sam")
 	ok(t, err)

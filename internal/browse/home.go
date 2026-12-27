@@ -500,7 +500,7 @@ func (v *view) lead(ctx context.Context, list []going, hs []habit, games []int32
 // request, so the next few are asked for in passing.
 func (v *view) newest(ctx context.Context) *api.Lead {
 	p := v.picked()
-	name := "New in " + catalog.LanguageName(v.p.prefs.Languages[0])
+	name := v.newIn()
 	var spare *api.Lead
 	const looked = 6
 	films, _ := v.wall(model.Film)

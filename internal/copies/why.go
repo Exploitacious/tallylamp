@@ -24,6 +24,10 @@ func why(at int, first, second *Choice, n int, w Wish, s Screen) string {
 		return "Another copy was filmed in a cinema."
 	case 5:
 		switch {
+		case second.Way.Mode != "" && first.Way.Convert == second.Way.Convert: // the next one is SD
+			return whyPicture(first, second, w, s)
+		case second.Way.Mode != "" && first.Way.Convert:
+			return "It is converted for this screen, and still sharper than the next copy."
 		case first.Way.Convert:
 			return "It can be converted for this screen."
 		case !seen:

@@ -122,6 +122,7 @@ type Reel struct {
 	kept    map[string]*shelf // recordings that are open, by directory
 	bytes   int64
 	closed  bool
+	tight   bool // the disk has made the reel shorter than it is set to be (room.go)
 
 	pictures, voices places // the conversions of segments that run, and those that wait for their turn
 }
@@ -457,6 +458,9 @@ func (r *Reel) trim(need int64, force bool) {
 		limit = min(limit, r.bytes+free)
 	}
 	old := now.Add(-r.cfg.Hours)
+	if r.cfg.MinFree > 0 && free != math.MaxInt64 && free >= roomEnough {
+		r.tight = false
+	}
 	var dead []string
 	for {
 		sh, i := r.oldest()
@@ -466,6 +470,9 @@ func (r *Reel) trim(need int64, force bool) {
 		s := sh.segs[i]
 		if r.bytes <= limit && sh.age(s).After(old) {
 			break
+		}
+		if urgent && sh.age(s).After(old) && r.bytes <= r.cfg.Bytes {
+			r.tight = true // it goes for the disk's sake: neither its age nor the reel's size asked for that
 		}
 		sh.remove(i)
 		r.bytes -= s.size()
