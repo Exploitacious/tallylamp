@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GuideWindow } from '../api/types';
+import { writeNow } from '../api/persist';
 import { clock } from '../clock.svelte';
 import { homeAt, HOUR } from './axis';
 
@@ -151,6 +152,26 @@ describe('asking for the guide', () => {
     expect(s.problem).toBeUndefined();
     s.rest();
     clock.mockRestore();
+  });
+
+  it('asks again about an empty list it remembers, and calls it empty only when the server does', async () => {
+    const now = clock.now();
+    writeNow('guide:first', {
+      ...answerTo({ offset: 0, limit: ROWS, from: now - HOUR, hours: 4 }, {}),
+      total: 0,
+      channels: [],
+      rows: [],
+    });
+    const s = new GuideSource('x');
+    s.watched = true;
+    s.look(view);
+    expect([s.total, s.confirmed]).toEqual([0, false]);
+    expect(asked).toHaveLength(1);
+    await asked[0]!.answer({ total: 0, channels: [], rows: [] });
+    expect([s.total, s.confirmed]).toEqual([0, true]);
+    // Something changed: what was said is old again until the next answer.
+    s.expire();
+    expect(s.confirmed).toBe(false);
   });
 
   it('draws a channel without listings as one box, and one that is not here yet as none', async () => {

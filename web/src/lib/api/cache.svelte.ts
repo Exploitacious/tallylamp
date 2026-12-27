@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
 import { aborted, ApiError, type CallOptions } from './client';
 import { readLater, readNow, writeLater, writeNow } from './persist';
@@ -28,7 +29,8 @@ export class Resource<T> {
   #busy = $state(false);
   #load: (o: CallOptions) => Promise<T>;
   #opts: ResourceOptions;
-  #at = 0;
+  /** When the server last said it; 0 when it has not, or something has changed since. */
+  #at = $state.raw(0);
   #failedAt = 0;
   #run: { stop: AbortController; done: Promise<T | undefined> } | undefined;
   #hydrated = false;
@@ -66,6 +68,14 @@ export class Resource<T> {
   get busy(): boolean {
     return this.#busy;
   }
+  /**
+   * `data` is what the server says now, not what this device kept from before or what a change has made old. Only such an
+   * answer may say that there is nothing: see `nothing`.
+   */
+  get confirmed(): boolean {
+    this.#subscribe();
+    return this.#at > 0;
+  }
   /** Nothing to show yet: draw a skeleton. */
   get waiting(): boolean {
     this.#subscribe();
@@ -82,7 +92,9 @@ export class Resource<T> {
 
   /** Makes sure there is a current answer. Cheap to call again and again. */
   async warm(): Promise<T | undefined> {
-    if (Date.now() - this.#at < (this.#opts.fresh ?? FRESH) || Date.now() - this.#failedAt < REST) return this.#data;
+    // Asked from an effect, the age is not something to run it again for.
+    const at = untrack(() => this.#at);
+    if (Date.now() - at < (this.#opts.fresh ?? FRESH) || Date.now() - this.#failedAt < REST) return this.#data;
     return this.refresh();
   }
 
@@ -111,7 +123,7 @@ export class Resource<T> {
   expect(other: Promise<unknown>): void {
     if (this.#run) return;
     const stop = new AbortController();
-    const from = this.#at;
+    const from = untrack(() => this.#at);
     const then = () => (stop.signal.aborted || this.#at !== from || !this.#watched ? this.#data : this.#ask(stop));
     const run = { stop, done: other.then(then, then) };
     this.#run = run;
@@ -169,6 +181,15 @@ export class Resource<T> {
     this.#data = undefined;
     this.#error = undefined;
   }
+}
+
+/**
+ * What a page with nothing on it may say. `none`: the server has answered and there is nothing. `failed`: it cannot be
+ * asked. Until either, `waiting`, drawn as a page on its way: an answer kept from before is no proof that there is still
+ * nothing.
+ */
+export function nothing(r: { confirmed: boolean; error: ApiError | undefined }): 'none' | 'failed' | 'waiting' {
+  return r.confirmed ? 'none' : r.error ? 'failed' : 'waiting';
 }
 
 /**

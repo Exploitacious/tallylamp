@@ -13,6 +13,7 @@
   import GameSheet from '../events/GameSheet.svelte';
 
   const WHENS: When[] = ['now', 'today', 'week', 'undated'];
+  const SPAN: Record<When, string> = { now: 'right now', today: 'today', week: 'this week', undated: 'without a time' };
   const asked = $derived(router.match?.params.when as When | undefined);
   const when = $derived<When>(asked && WHENS.includes(asked) ? asked : 'today');
   const sport = $derived(router.match?.query.get('sport') ?? '');
@@ -150,7 +151,8 @@
   </div>
 {/if}
 
-{#if given}
+<!-- An empty answer kept from before is waited out: it is no proof that there are still no games. -->
+{#if given && (answer.confirmed || given.events.length)}
   {#if mine.length}
     <div class="mine">
       <Shelf title="Your teams" items={mine} width={17} height={8.25} key={(e) => e.key} name="teams" first>
@@ -171,8 +173,13 @@
       <p class="t-body ink-2 say">Your provider gives no time for these. Open one to see whether it's on.</p>
     {/if}
     <Board {columns} byTime={when === 'week'} {wide} onpress={press} {items} />
-  {:else if !old.length}
-    {#if q}
+  {:else if !old.length && answer.confirmed}
+    {#if sport && all.length}
+      <!-- Nothing in the chosen sport, which says nothing about the others. -->
+      <EmptyState title="No games {SPAN[when]} in this sport" say="There are games in other sports." icon="events">
+        <Button kind="primary" onclick={() => router.query({ sport: undefined })}>Show all sports</Button>
+      </EmptyState>
+    {:else if q}
       <EmptyState title="No matching games" say="Try another day, or search for the league." icon="search">
         {#if when !== 'week'}<Button kind="primary" onclick={() => go('week')}>Show this week</Button>{/if}
         <Button onclick={() => (words = '')}>Clear search</Button>
@@ -192,8 +199,10 @@
       <EmptyState title="All games have a time" say="Nothing is listed without one." icon="events" />
     {:else}
       <EmptyState
-        title="No games {when === 'today' ? 'today' : 'this week'}"
-        say="Games appear here when your provider lists them."
+        title="No games {SPAN[when]}"
+        say={session.kid
+          ? 'Only games this profile may watch appear here.'
+          : 'Games appear here when your provider lists them.'}
         icon="events"
       >
         {#if when === 'today'}<Button kind="primary" onclick={() => go('week')}>Show this week</Button>{/if}

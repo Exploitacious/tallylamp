@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { marks, type Card } from '../api';
+  import { marks, session, type Card } from '../api';
   import { Button, EmptyState, Icon, Poster, Sheet, Skeleton } from '../ui';
   import { setTaste, tasteData } from './say';
 
@@ -43,7 +43,11 @@
       {/each}
     </ul>
   {:else if offer}
-    <EmptyState small title="No titles yet" say="Movies and shows are still loading." />
+    {#if session.boot?.catalog.state === 'loading'}
+      <EmptyState small title="No titles yet" say="Movies and shows are still loading." />
+    {:else}
+      <EmptyState small title="No titles to choose from" say="What you watch still shapes your recommendations." />
+    {/if}
   {:else if taste.error}
     <EmptyState small title="Couldn't load titles" say={taste.error.message}>
       <Button kind="primary" onclick={() => void taste.refresh()}>Try again</Button>

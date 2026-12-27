@@ -1,7 +1,7 @@
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './client';
-import { clearCache, invalidate, resource } from './cache.svelte';
+import { clearCache, invalidate, nothing, resource } from './cache.svelte';
 import { persistFor } from './persist';
 
 const settle = () => new Promise((done) => setTimeout(done, 5));
@@ -24,6 +24,26 @@ describe('answers', () => {
     done('today');
     await asked;
     expect(again.peek()).toBe('today');
+  });
+  it('may say that there is nothing only of an answer the server has just given', async () => {
+    await resource('home', async () => 'none', { keep: 'now' }).refresh();
+    clearCache();
+    let done: (v: string) => void = () => undefined;
+    const r = resource('home', () => new Promise<string>((ok) => (done = ok)), { keep: 'now' });
+    const asked = r.warm();
+    expect([r.peek(), r.confirmed, nothing(r)]).toEqual(['none', false, 'waiting']);
+    done('none');
+    await asked;
+    expect([r.confirmed, nothing(r)]).toEqual([true, 'none']);
+    r.expire(); // something changed: what was said is old
+    expect(nothing(r)).toBe('waiting');
+  });
+  it('says that nobody answers, where nobody does', async () => {
+    const r = resource('home', async () => {
+      throw new ApiError(0, 'unreachable', 'away');
+    });
+    await r.refresh();
+    expect(nothing(r)).toBe('failed');
   });
   it("never shows one person another person's answers", async () => {
     await resource('home', async () => "Sam's", { keep: 'now' }).refresh();

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { house, notices, type Screen } from '../lib/api';
+  import { data, house, notices, type Screen } from '../lib/api';
   import { player } from '../lib/player';
-  import { Button, EmptyState, Icon, Sheet, type IconName } from '../lib/ui';
+  import { Button, EmptyState, Icon, Sheet, Skeleton, type IconName } from '../lib/ui';
   import { stage } from './stage.svelte';
   import { later } from '../lib/api/later';
 
@@ -59,7 +59,9 @@
 </script>
 
 <Sheet bind:open={() => open, (v) => !v && close()} title="Other devices" over>
-  {#if ready.length === 0}
+  {#if !data.screens().data}
+    <Skeleton w="60%" /><Skeleton w="40%" />
+  {:else if ready.length === 0}
     <EmptyState
       small
       title="No other devices are on"
