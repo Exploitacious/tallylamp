@@ -396,6 +396,11 @@
       background: none;
       color: var(--ink-1);
     }
+    /* Four to a row leave no room for "More like this" on one line: the word goes to a second one and is never cut. */
+    :global(:root:not([data-tv])) .side > :global(.button .cut) {
+      white-space: normal;
+      text-align: center;
+    }
     :global(:root:not([data-tv])) .side > :global(.button[aria-pressed='true']) {
       background: var(--glass-2);
     }
