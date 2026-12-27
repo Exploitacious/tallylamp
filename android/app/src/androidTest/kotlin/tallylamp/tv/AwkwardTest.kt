@@ -136,8 +136,9 @@ class AwkwardTest {
         shot("$name-menu")
         val lines = down("$name, the menu")
         for (n in 0 until lines) {
-            Hands.onMain { tv.sheets.clear(); if (tv.pages != at) tv.only(at.top) }
-            Thread.sleep(400)
+            // A page that was left is drawn anew, and its list has to come first.
+            val left = Hands.onMain { tv.sheets.clear(); (tv.pages != at).also { if (it) tv.only(at.top) } }
+            Thread.sleep(if (left) 2000 else 400)
             again()
             if (!Hands.onMain { tv.sheets.any }) return Log.i("Awkward", "$where, $name: line $n could not be tried").let { }
             repeat(n) { press(KEYCODE_DPAD_DOWN) }
