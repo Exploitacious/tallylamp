@@ -148,7 +148,16 @@ private fun TraktSheet() {
     SideSheet("Trakt", listOf("Connected as ${t.name.ifEmpty { "you" }}", t.problem).filter { it.isNotEmpty() }.joinToString(". ")) {
         fun edit(e: TraktEdit, seen: Trakt) {
             at = seen
-            asks({ hub.client.saveTrakt(e) }) { at = it }
+            scope.launch {
+                when (val a = hub.client.saveTrakt(e)) {
+                    is Good -> at = a.value
+                    is Failed -> {
+                        // What was refused goes back at once, and not with the next look at the account.
+                        at = at?.let { now -> now.copy(playing = if (e.playing != null) t.playing else now.playing, watchlist = if (e.watchlist != null) t.watchlist else now.watchlist) }
+                        tv.notices.say(a.say, Notices.Kind.WARN)
+                    }
+                }
+            }
         }
         SwitchRow(SHARE_PLAYBACK, t.playing, { edit(TraktEdit(playing = it), t.copy(playing = it)) }, Modifier.focusName("trakt/playing", begins = true), "Tells Trakt when you play or pause a movie or episode.")
         SwitchRow("Import my Trakt watchlist", t.watchlist, { edit(TraktEdit(watchlist = it), t.copy(watchlist = it)) }, Modifier.focusName("trakt/watchlist"), "Adds its titles that are available here to your watchlist.")

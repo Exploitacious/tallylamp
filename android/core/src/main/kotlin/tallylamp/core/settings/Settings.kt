@@ -45,6 +45,19 @@ class Settings(entries: Map<String, JsonElement> = emptyMap()) {
         return if (group == Group.REMOTE) rest.with(KeyMap.DEFAULT) else rest
     }
 
+    /**
+     * Undo of what turned [before] into [after]: only what that set or took away goes back, and of it only what nobody has changed since. So a choice made after a reset stays.
+     */
+    fun undone(before: Settings, after: Settings): Settings {
+        val out = LinkedHashMap(entries)
+        for (name in before.entries.keys + after.entries.keys) {
+            val was = before.entries[name]
+            if (was == after.entries[name] || entries[name] != after.entries[name]) continue
+            if (was == null) out.remove(name) else out[name] = was
+        }
+        return Settings(out)
+    }
+
     /** What the keys do. A key that is not in here is as it was out of the box. */
     val keys: KeyMap by lazy { KeyMap.read(changedKeys(entries)).map }
 

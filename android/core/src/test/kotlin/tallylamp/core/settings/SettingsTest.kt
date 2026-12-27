@@ -18,6 +18,21 @@ import tallylamp.core.keys.Place
 import tallylamp.core.keys.Press
 
 class SettingsTest {
+    @org.junit.Test
+    fun `Undo gives back what a reset took and leaves what was chosen since`() {
+        val had = Settings().with(All.Guide.numbers, true).with(All.Guide.hours, 4).with(All.Picture.shape, PictureShape.FILL)
+            .with(All.Picture.shape, PictureShape.STRETCH, "c:a")
+        val reset = had.without(All.Guide.numbers).without(All.Picture.shape)
+        // After the reset: the preview is turned off, and one channel gets a shape anew.
+        val since = reset.with(All.Guide.window, false).with(All.Picture.shape, PictureShape.ZOOM, "c:a")
+        val back = since.undone(had, reset)
+        org.junit.Assert.assertEquals("what the reset took is back", true, back[All.Guide.numbers])
+        org.junit.Assert.assertEquals("what was chosen since stays", false, back[All.Guide.window])
+        org.junit.Assert.assertEquals("also where it was the same entry", PictureShape.ZOOM, back[All.Picture.shape, "c:a"])
+        org.junit.Assert.assertEquals(4, back[All.Guide.hours])
+        org.junit.Assert.assertEquals("with nothing in between it is as it was", had, reset.undone(had, reset))
+    }
+
     private val none = Settings()
 
     @Test

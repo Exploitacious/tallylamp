@@ -163,7 +163,7 @@ class LongEveningTest {
         menu()
         Hands.walkTo("Cancel recording")
         ok()
-        Hands.sees("won't be recorded.")
+        Hands.sees("Canceling the recording of")
         assertTrue(Hands.onMain { guide.marks.recording(b.key, p.start, p.stop) == null })
         press(KEYCODE_DPAD_DOWN)
         Hands.focusOn("Undo")

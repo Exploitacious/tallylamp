@@ -242,7 +242,7 @@ class GuideOnTvTest {
         Hands.walkTo("Cancel recording")
         press(KEYCODE_DPAD_CENTER)
         until("off the list") { desk.marks.recording(c.key, p.start, p.stop) == null }
-        Hands.sees("won't be recorded")
+        Hands.sees("Canceling the recording of")
         // The first press down leads to Undo, and OK takes it.
         press(KEYCODE_DPAD_DOWN)
         until("on Undo") { desk.on == On.NOTICE }

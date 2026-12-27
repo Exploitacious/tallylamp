@@ -85,7 +85,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         ask({ hub.client.hidden(c.key, true) }, no = { marks.show(Of.HIDDEN, c.key, null) }, did = "hidden") {
             tv.notices.undo("${c.name} is hidden.", back = {
                 marks.show(Of.HIDDEN, c.key, null)
-                ask({ hub.client.hidden(c.key, false) }, did = "hidden")
+                ask({ hub.client.hidden(c.key, false) }, no = { marks.show(Of.HIDDEN, c.key, Marked.YES) }, did = "hidden")
             }, gone = {})
         }
     }
@@ -133,7 +133,8 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         val off = tv.settings.now[All.Channels.groupsOff]
         tv.settings.choose(All.Channels.groupsOff, off + id)
         val back: () -> Unit = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
-        tv.notices.undo("Deleted $name.", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } })
+        // The house is told when Undo has passed, and nothing is deleted before: the sentence says what is about to happen.
+        tv.notices.undo("Deleting the list $name.", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } })
     }
 
     // ---- groups ----

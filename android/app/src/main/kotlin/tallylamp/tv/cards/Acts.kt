@@ -246,17 +246,19 @@ class Acts(val tv: Tv, val hub: Hub) {
             }
         })
 
-    /** "Not for me" takes it off every shelf, and Undo says what was said of it before. Said of an episode, it is said of its show. */
+    /**
+     * "Not for me" takes it off every shelf, so like everything that takes something away it is told to the house only when Undo has passed, and the sentence says what is about to happen and not that it has.
+     * Said of an episode, it is said of its show.
+     */
     fun judge(c: Card, verdict: String) {
         val key = (if (c.kind == "program") c.about else c.titleKey)
-        val was = marked[Of.TASTE, key] ?: c.taste
-        fun tell(v: String, yes: () -> Unit) = marks.set<Unit>(Of.TASTE, key, v, { yes() }) { client.judge(key, v.ifEmpty { null }) }
-        tell(verdict) {
-            when (verdict) {
-                Marked.LESS -> tv.notices.show("${nameOf(c)} won't be suggested anymore", Notices.Kind.INFO, Notices.UNDO, { tell(was) {} })
-                Marked.MORE -> tv.notices.say("You'll see more like ${nameOf(c)}", Notices.Kind.GOOD)
-                else -> tv.notices.say("Rating removed: ${nameOf(c)}")
-            }
+        val was = marked[Of.TASTE, key]
+        fun tell(v: String, yes: () -> Unit) = marks.tell<Unit>(Of.TASTE, key, was, { yes() }) { client.judge(key, v.ifEmpty { null }) }
+        marks.show(Of.TASTE, key, verdict)
+        when (verdict) {
+            Marked.LESS -> tv.notices.undo("Removing ${nameOf(c)} from your suggestions.", { marks.show(Of.TASTE, key, was) }, { tell(verdict) {} })
+            Marked.MORE -> tell(verdict) { tv.notices.say("You'll see more like ${nameOf(c)}", Notices.Kind.GOOD) }
+            else -> tell("") { tv.notices.say("Rating removed: ${nameOf(c)}") }
         }
     }
 

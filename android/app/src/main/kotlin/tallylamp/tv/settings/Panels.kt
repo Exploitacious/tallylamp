@@ -258,7 +258,8 @@ private fun CopyFrom() {
                             when (val a = tv.settings.copyFrom(o.id)) {
                                 is Good -> {
                                     tv.sheets.close("copy")
-                                    tv.notices.undo("Copied the settings of ${o.name}.", back = { tv.settings.change { had } }, gone = {})
+                                    val after = tv.settings.now
+                                    tv.notices.undo("Copied the settings of ${o.name}.", back = { tv.settings.change { it.undone(had, after) } }, gone = {})
                                 }
                                 is Failed -> tv.notices.say(a.say, Notices.Kind.WARN)
                             }
@@ -441,13 +442,13 @@ private fun HiddenThings() {
         }
         if (f.groups.isEmpty() && f.channels.isEmpty()) NothingHere("Nothing is hidden. Long press OK on a channel to hide it.") { tv.sheets.close() }
         fun turn(key: String, name: String) {
-            val was = shown
-            val hide = key in was
-            shown = if (hide) was - key else was + key
+            val hide = key in shown
+            shown = if (hide) shown - key else shown + key
             tv.scope.launch {
                 val no = hub.client.hidden(key, hide) as? Failed
                 if (no != null) {
-                    shown = was
+                    // This one alone: what was pressed since stays as it is.
+                    shown = if (hide) shown + key else shown - key
                     tv.notices.say(no.say, Notices.Kind.WARN)
                 } else tv.notices.say(if (hide) "$name is hidden." else "$name is shown again.", Notices.Kind.GOOD)
                 hub.did("hidden")

@@ -213,12 +213,12 @@ private fun ScreenSheet(of: Screen) {
     val tv = LocalTv.current
     val hub = tv.hub.value ?: return
     var it by remember { mutableStateOf(of) }
-    fun edit(e: ScreenEdit, next: Screen) {
-        val was = it
+    /** [back] undoes this change alone on what stands by then. */
+    fun edit(e: ScreenEdit, next: Screen, back: (Screen) -> Screen) {
         it = next
         tv.scope.launch {
             (hub.client.editScreen(of.id, e) as? Failed)?.let { no ->
-                it = was
+                it = back(it)
                 tv.notices.say(no.say, Notices.Kind.WARN)
             }
             hub.did("screens")
@@ -226,8 +226,8 @@ private fun ScreenSheet(of: Screen) {
         }
     }
     SideSheet(it.name, it.playing?.let { p -> "Watching ${p.title}" }.orEmpty()) {
-        SwitchRow(FIRST, it.first, { on -> edit(ScreenEdit(first = on), it.copy(first = on)) }, Modifier.focusName("screen/first", begins = true), FIRST_SAYS)
-        ListRow("Rename", { typeName(tv, "Device name", it.name, "Kitchen iPad") { n -> edit(ScreenEdit(name = n), it.copy(name = n)) } }, Modifier.focusName("screen/name"), icon = Icon.EDIT)
+        SwitchRow(FIRST, it.first, { on -> val was = it.first; edit(ScreenEdit(first = on), it.copy(first = on)) { s -> s.copy(first = was) } }, Modifier.focusName("screen/first", begins = true), FIRST_SAYS)
+        ListRow("Rename", { typeName(tv, "Device name", it.name, "Kitchen iPad") { n -> val was = it.name; edit(ScreenEdit(name = n), it.copy(name = n)) { s -> s.copy(name = was) } } }, Modifier.focusName("screen/name"), icon = Icon.EDIT)
         ListRow("Sign out on a phone", { tv.sheets.show("phone") { OnPhone("Devices and sign-in", "settings/screens") } }, Modifier.focusName("screen/out"), "Scan to open Devices and sign-in.", icon = Icon.SIGN_OUT)
     }
 }

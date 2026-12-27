@@ -135,7 +135,7 @@ class BrowseTest {
         Hands.walkTo("Not for me")
         ok()
         on(shelf[2].title) // the one that moves up has the ring
-        Hands.sees("won't be suggested anymore")
+        Hands.sees("from your suggestions")
         Hands.shot("movies-3-gone")
         assertNull("the house is told when nobody took it back", house.ask { taste() }.less.firstOrNull { it.key == shelf[1].key })
         press(KEYCODE_DPAD_DOWN)

@@ -56,8 +56,10 @@ private fun PresetSheet(tv: Tv, to: KeyPreset, from: KeyMap) {
             Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
                 Button("Change buttons", {
                     tv.sheets.close("preset")
+                    val had = tv.settings.now
                     tv.settings.change { it.with(to.keys) }
-                    tv.notices.undo("${to.label}.", back = { tv.settings.change { it.with(from) } }, gone = {})
+                    val after = tv.settings.now
+                    tv.notices.undo("${to.label}.", back = { tv.settings.change { it.undone(had, after) } }, gone = {})
                 }, Modifier.focusName("preset/yes", begins = true), Weight.PRIMARY, Icon.CHECK)
                 Button("Cancel", { tv.sheets.close("preset") }, Modifier.focusName("preset/no"))
             }

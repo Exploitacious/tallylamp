@@ -141,7 +141,11 @@ class RecordingsOnTvTest {
         h.goTo("Save")
         h.shot("r-13-times")
         h.ok()
-        Hands.sees("will be recorded")
+        // It overlaps the other one: the house's words say which wins, in a sheet that has room for all of them.
+        Hands.sees("Recording conflict for")
+        Hands.focusOn("OK")
+        h.shot("r-13b-conflict")
+        h.ok()
         val it = all.first { it.channel == b.key }
         assertEquals("forty minutes, one hour more and five minutes", 105 * 60L, it.stop - it.start)
         assertEquals("a zero is a zero, and not what the house has", 0, it.padStop)
@@ -259,7 +263,7 @@ class RecordingsOnTvTest {
         Hands.sees("2 selected")
         h.goTo("Delete ", KEYCODE_DPAD_RIGHT, 3)
         h.ok()
-        Hands.sees("2 recordings deleted")
+        Hands.sees("Deleting 2 recordings")
         Hands.focusOn("Mango Hour")
         h.shot("r-40-two-gone")
         Hands.until("the house has one", 20_000) { tv.keeping.all?.size == 1 }

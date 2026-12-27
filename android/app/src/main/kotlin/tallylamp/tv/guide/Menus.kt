@@ -316,8 +316,7 @@ fun SortSheet(at: Where, g: Scope) {
         )
         if (now == Order.WATCHED && prefs != null) ListRow("Reset watch counts", {
             val was = prefs.watchedFrom
-            at.room.hub.prefer { it.copy(watchedFrom = at.room.clock.now()) }
-            at.tv.notices.undo("Watch counts were reset.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {})
+            at.room.hub.prefer(yes = { at.tv.notices.undo("Watch counts were reset.", back = { at.room.hub.prefer { it.copy(watchedFrom = was) } }, gone = {}) }) { it.copy(watchedFrom = at.room.clock.now()) }
         }, Modifier.focusName("order/anew"), icon = Icon.RESTART)
         if (g.id != "all" || at.room.grownUp) {
             MenuPart("Favorites")

@@ -211,7 +211,7 @@ class HoldsTest {
         val there = (runBlocking { h.phone.recordings() } as Good).value.any { it.id == r.id }
         say("a recording taken off, and the app left: still planned=$there")
         runBlocking { h.phone.removeRecording(r.id) }
-        assertFalse("\"won't be recorded\", it said, and it will", there)
+        assertFalse("\"Canceling the recording\", it said, and it will", there)
     }
 
     @Test fun wakeSwitchedOnAndOff() {
@@ -268,7 +268,7 @@ class HoldsTest {
         val there = (runBlocking { h.phone.recordings() } as Good).value.any { it.id == r.id }
         say("a recording taken off, and Home: still planned=$there")
         runBlocking { h.phone.removeRecording(r.id) }
-        assertFalse("\"won't be recorded\", it said, and it will", there)
+        assertFalse("\"Canceling the recording\", it said, and it will", there)
     }
 
     @Test fun madeAnewByTheBox() {

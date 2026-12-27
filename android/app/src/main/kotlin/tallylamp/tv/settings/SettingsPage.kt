@@ -468,7 +468,10 @@ private fun <T : Any> SettingMenu(of: Setting<T>) {
     fun resets(said: String, how: (Settings) -> Settings) = {
         tv.sheets.close("setting")
         val had = tv.settings.now
-        if (tv.settings.change(how) && tv.settings.now != had) tv.notices.undo(said, back = { tv.settings.change { had } }, gone = {})
+        val took = tv.settings.change(how)
+        val after = tv.settings.now
+        // Undo gives back what this reset took and nothing else: a choice made since stays.
+        if (took && after != had) tv.notices.undo(said, back = { tv.settings.change { it.undone(had, after) } }, gone = {})
     }
     SideSheet(of.label) {
         ListRow(
