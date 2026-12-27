@@ -20,10 +20,12 @@ import tallylamp.core.wire.Guides
 import tallylamp.core.words.Say
 import tallylamp.tv.change.BareSheet
 import tallylamp.tv.change.NameEntry
+import tallylamp.tv.kit.Answer as Press
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
 import tallylamp.tv.kit.MenuPart
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.kit.QuestionSheet
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.SwitchMark
 import tallylamp.tv.kit.Words
@@ -59,7 +61,6 @@ fun GuidesSheet(at: Where) {
         read(first)
         at.room.hub.changed.collect { if (it == "guides" || it == "all") read(client.guides()) }
     }
-    /** Taken away for good, once nobody has taken it back. */
     fun really(those: List<GuideSource>) {
         at.room.scope.launch {
             for (s in those) {
@@ -70,10 +71,23 @@ fun GuidesSheet(at: Where) {
             read(client.guides())
         }
     }
+    /** They go for good, and nothing here can bring one back: so it is asked first. */
     fun remove(those: List<GuideSource>) {
-        all = all?.let { g -> g.copy(sources = g.sources - those.toSet()) }
-        val said = those.singleOrNull()?.let { "Removed ${it.name}." } ?: "Removed ${Say.many(those.size, "guide")}."
-        at.tv.notices.undo(said, back = { at.room.scope.launch { read(client.guides()) } }, gone = { really(those) })
+        val one = those.singleOrNull()
+        val used = those.sumOf { it.channels }
+        at.sheet("sure") {
+            QuestionSheet(
+                if (one != null) "Remove ${one.name}?" else "Remove ${Say.many(those.size, "guide")}?",
+                if (used > 0) "${Say.many(used, "channel")} will use the provider's guide again." else "No channel uses ${if (one != null) "it" else "them"}.",
+                listOf(
+                    Press("Cancel", primary = true) { at.tv.sheets.close("sure") },
+                    Press("Remove", icon = Icon.TRASH) {
+                        at.tv.sheets.close("sure")
+                        really(those)
+                    },
+                ),
+            )
+        }
     }
     val boot = at.room.hub.boot.value
     val read = boot?.catalog?.guide ?: 0

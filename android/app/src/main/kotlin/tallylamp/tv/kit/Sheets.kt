@@ -102,15 +102,16 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
             }.fillMaxHeight().width(width + space.gutterX - space.s24)
                 .background(if (solid) look.tones.glass1 else look.tones.over, shape)
                 .then(if (solid) Modifier.border(1.dp, look.tones.lineStrong, shape) else Modifier)
-                .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY),
-            Arrangement.spacedBy(space.s12),
+                .padding(start = space.s16, end = space.gutterX - space.s12, top = space.gutterY, bottom = space.gutterY - space.ringRoom),
+            // The list below keeps room for a ring at both of its ends, and the gaps around it are that much smaller.
+            Arrangement.spacedBy(space.s12 - space.ringRoom),
         ) {
             if (title.isNotEmpty()) Column(Modifier.padding(horizontal = space.s12)) {
                 Words(title, style = look.type.head, lines = 3)
                 if (sub.isNotEmpty()) Words(sub, style = look.type.body, color = look.tones.ink2, lines = 4)
             }
             // A group of its own where there is a foot: an arrow down goes through all of the rows first, also those that are not yet on the screen, and only then to the button.
-            Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).verticalScroll(rememberScrollState()).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+            Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).verticalScroll(rememberScrollState()).padding(vertical = space.ringRoom).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
             if (foot != null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(look.tones.line)) // what is above it scrolls
                 foot()
