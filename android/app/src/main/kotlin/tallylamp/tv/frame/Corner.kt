@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -137,11 +136,8 @@ internal fun CornerCard(modifier: Modifier = Modifier, content: @Composable () -
 internal fun Corner(tv: Tv, hub: Hub) {
     val desk = tv.corner
     val prompt = hub.tuner.state.collectAsState().value.prompt
+    if (prompt != null && isStill(prompt)) return StillThere(prompt)
     val due = tv.reminders.card?.due
-    val still = prompt != null && isStill(prompt)
-    // What somebody had gone to is over: while the corner counted as entered the page would stay covered, with nothing under the ring.
-    if (desk.entered && (still || prompt == null && (due == null || !tv.isShown))) LaunchedEffect(Unit) { desk.leaves() }
-    if (prompt != null && still) return StillThere(prompt)
     if (prompt == null && (due == null || !tv.isShown)) return
     if (desk.entered) {
         TakesKeys(null, Layer.SHEET + 1) { false }
