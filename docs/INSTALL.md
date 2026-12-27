@@ -249,6 +249,15 @@ Tallylamp also writes an export of everybody's choices to `data/export` every da
 holds profiles (with their PINs scrambled), favorites, lists, history, places and settings. It does not hold the house
 password, the server login or any key. Settings, Data and about, downloads one and restores one.
 
+### Bringing a file in
+
+The file replaces the household and the server goes by it at once; nothing has to be started again.
+
+- While something is being recorded the file is refused, with the recording's name. Stop the recording, or bring the file in when it is over.
+- What plays on any screen ends, and writes nothing: places and history are the file's. Every screen asks who is watching.
+- Recordings are the file's list. Nothing that was recorded is deleted by it: what the list has no place for stays in `media/keep`. A file from another server can give a number that is in use here to another recording; what was
+  recorded here is then moved to `media/keep/aside`, is neither shown nor played, and comes back with a file that lists it. Delete that folder when you want the room.
+
 ### Everything
 
 The archive holds your server login. Keep it private.

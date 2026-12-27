@@ -343,6 +343,32 @@ func (p *Playback) filesFrom() string {
 	return ""
 }
 
+// importing is called before a file replaces everything people decided, and holds still what has a part of it in
+// memory. The function it returns is called with whether the file was taken in, and reads it anew.
+func (p *Playback) importing(ctx context.Context) (func(context.Context, bool) error, error) {
+	recorder, err := p.keep.Replacing(ctx)
+	if err != nil {
+		return nil, said(err)
+	}
+	player := p.play.Replacing()
+	return func(ctx context.Context, replaced bool) error {
+		if !replaced {
+			player(false)
+			return recorder(ctx, false)
+		}
+		h, err := ReadHouse(ctx, p.c.Store)
+		if err == nil {
+			p.house.Store(&h) // before the recorder looks: the padding and the time zone are the file's
+		}
+		player(true) // before the recorder, so that nobody is reading what it may move
+		err = errors.Join(err, recorder(ctx, true))
+		if now := p.house.Load(); now != nil {
+			p.settings(ctx, *now)
+		}
+		return err
+	}, nil
+}
+
 // ---- background work ----
 
 // mayFetch is docs/LINE.md rule 6: nothing is brought in for later while the TV could be
