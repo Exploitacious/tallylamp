@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -488,8 +490,63 @@ type historyEpisode struct {
 	At     string `json:"watched_at"`
 }
 
-// AddHistory tells Trakt what was watched. It does not check for doubles: the caller must.
-func (c *Client) AddHistory(ctx context.Context, a App, access string, plays []Play) error {
+// missing is what a history names under not_found, in the shape it was sent in: a film, a whole show, or a
+// show once more for each season or episode of it that is not there, holding only that one.
+type missing struct {
+	Movies   []titled      `json:"movies"`
+	Shows    []historyShow `json:"shows"`
+	Seasons  []historyShow `json:"seasons"`
+	Episodes []historyShow `json:"episodes"`
+}
+
+// among are the sent plays that it names, found by their numbers. An entry that names none of them
+// leaves open which one was not taken, so the whole answer is no good.
+func (m missing) among(plays []Play) ([]Item, error) {
+	out := map[Item]bool{}
+	name := func(is func(Item) bool) error {
+		found := false
+		for _, p := range plays {
+			if is(p.Item) {
+				out[p.Item], found = true, true
+			}
+		}
+		if !found {
+			return fmt.Errorf("%w: an answer about something that was not sent", ErrAway)
+		}
+		return nil
+	}
+	for _, x := range m.Movies {
+		if err := name(func(it Item) bool { return !it.Episode && it.TMDB == x.IDs.TMDB }); err != nil {
+			return nil, err
+		}
+	}
+	for _, s := range slices.Concat(m.Shows, m.Seasons, m.Episodes) {
+		of := func(it Item) bool { return it.Episode && it.TMDB == s.IDs.TMDB }
+		if len(s.Seasons) == 0 {
+			if err := name(of); err != nil {
+				return nil, err
+			}
+		}
+		for _, season := range s.Seasons {
+			in := func(it Item) bool { return of(it) && it.Season == season.Number }
+			if len(season.Episodes) == 0 {
+				if err := name(in); err != nil {
+					return nil, err
+				}
+			}
+			for _, e := range season.Episodes {
+				if err := name(func(it Item) bool { return in(it) && it.Number == e.Number }); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	return slices.Collect(maps.Keys(out)), nil
+}
+
+// AddHistory tells Trakt what was watched. It does not check for doubles: the caller must. It returns
+// what Trakt does not know and so has not taken; an answer that does not say is an error.
+func (c *Client) AddHistory(ctx context.Context, a App, access string, plays []Play) ([]Item, error) {
 	var body history
 	shows := map[int]*historyShow{}
 	for _, p := range plays {
@@ -518,12 +575,21 @@ func (c *Client) AddHistory(ctx context.Context, a App, access string, plays []P
 	}
 	res, err := c.send(ctx, a, access, http.MethodPost, c.api+"/sync/history", body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if res.Status != http.StatusOK && res.Status != http.StatusCreated {
-		return refusal(res)
+		return nil, refusal(res)
 	}
-	return nil
+	var got struct {
+		NotFound *missing `json:"not_found"`
+	}
+	if err := read(res, &got); err != nil {
+		return nil, err
+	}
+	if got.NotFound == nil {
+		return nil, fmt.Errorf("%w: an answer that does not say what was taken", ErrAway)
+	}
+	return got.NotFound.among(plays)
 }
 
 // Scrobble says that something plays ("start") or has stopped where it is ("pause"), in percent. It is

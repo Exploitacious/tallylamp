@@ -433,7 +433,7 @@ func (s *services) answerTrakt(w http.ResponseWriter, r *http.Request, who api.W
 	if err != nil {
 		return err
 	}
-	out := api.Trakt{Available: on, Connected: st.Connected, Name: st.Name, Playing: st.Playing, Watchlist: st.Watchlist, Waiting: st.Waiting, Problem: st.Problem}
+	out := api.Trakt{Available: on, Connected: st.Connected, Name: st.Name, Playing: st.Playing, Watchlist: st.Watchlist, Waiting: st.Waiting, Unknown: st.Unknown, Problem: st.Problem}
 	if !st.Synced.IsZero() {
 		out.Synced = st.Synced.Unix()
 	}

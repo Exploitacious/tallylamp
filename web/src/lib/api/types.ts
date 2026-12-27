@@ -2276,6 +2276,7 @@ export interface Trakt {
   playing?: boolean; // tell what plays now
   watchlist?: boolean; // bring the watchlist in
   waiting?: number /* int */; // watched here and not yet told
+  unknown?: number /* int */; // films and episodes Trakt does not know; tried daily for a week
   synced?: number /* int64 */;
   problem?: string;
   code?: TraktCode; // a sign-in that waits for somebody

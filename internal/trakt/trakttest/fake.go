@@ -51,9 +51,12 @@ type State struct {
 type Fake struct {
 	mu       sync.Mutex
 	state    State
-	codes    map[string]*code // by device code
-	access   map[string]bool
-	refresh  map[string]bool
+	codes    map[string]*code  // by device code
+	access   map[string]string // by token, whose it is
+	refresh  map[string]string
+	user     string // who types the next code
+	lacks    []Play
+	garbled  bool
 	n        int
 	asked    []string
 	away     bool
@@ -70,7 +73,7 @@ type code struct {
 
 // New is a fresh one.
 func New() *Fake {
-	return &Fake{codes: map[string]*code{}, access: map[string]bool{}, refresh: map[string]bool{}, life: 7 * 86400}
+	return &Fake{codes: map[string]*code{}, access: map[string]string{}, refresh: map[string]string{}, user: "stand-in-viewer", life: 7 * 86400}
 }
 
 func (f *Fake) set(fn func()) {
@@ -119,6 +122,17 @@ func (f *Fake) Want(tmdb int, show bool) {
 	})
 }
 
+// Lack makes the stand-in not know something, so that a history it is sent names it under not_found: a
+// film or a whole show by its number, a season with Episode and no Number, or one episode. Know takes all of that back.
+func (f *Fake) Lack(p Play) { f.set(func() { f.lacks = append(f.lacks, p) }) }
+func (f *Fake) Know()       { f.set(func() { f.lacks = nil }) }
+
+// Garble makes it answer a history it was sent with a page that is no answer of its API.
+func (f *Fake) Garble(on bool) { f.set(func() { f.garbled = on }) }
+
+// SignsIn is who types the codes from now on; "" is an account that does not say its name.
+func (f *Fake) SignsIn(user string) { f.set(func() { f.user = user }) }
+
 // Approve lets the sign-in with that code through; Deny says no to it. False: there is no such code.
 func (f *Fake) Approve(user string) bool { return f.decide(user, true) }
 
@@ -157,6 +171,69 @@ type ids struct {
 }
 
 type obj = map[string]any
+
+type sentMovie struct {
+	IDs ids    `json:"ids"`
+	At  string `json:"watched_at"`
+}
+
+type sentShow struct {
+	IDs     ids          `json:"ids"`
+	Seasons []sentSeason `json:"seasons,omitempty"`
+}
+
+type sentSeason struct {
+	Number   int           `json:"number"`
+	Episodes []sentEpisode `json:"episodes,omitempty"`
+}
+
+type sentEpisode struct {
+	Number int    `json:"number"`
+	At     string `json:"watched_at"`
+}
+
+// add takes a history into its own, but for what it does not know, and answers as the service does: what
+// is missing under a show comes back as that show once for each miss, holding only that season or episode.
+func (f *Fake) add(movies []sentMovie, shows []sentShow) obj {
+	lacks := func(want Play) bool {
+		return slices.ContainsFunc(f.lacks, func(p Play) bool {
+			return p.TMDB == want.TMDB && p.Episode == want.Episode && p.Season == want.Season && p.Number == want.Number
+		})
+	}
+	noMovies, noShows, noSeasons, noEpisodes := []sentMovie{}, []sentShow{}, []sentShow{}, []sentShow{}
+	added := obj{"movies": 0, "episodes": 0}
+	for _, m := range movies {
+		if lacks(Play{TMDB: m.IDs.TMDB}) {
+			noMovies = append(noMovies, m)
+			continue
+		}
+		added["movies"] = added["movies"].(int) + 1
+		f.state.History = append(f.state.History, Play{TMDB: m.IDs.TMDB, At: m.At})
+	}
+	for _, s := range shows {
+		if lacks(Play{TMDB: s.IDs.TMDB}) {
+			noShows = append(noShows, s)
+			continue
+		}
+		for _, season := range s.Seasons {
+			if lacks(Play{TMDB: s.IDs.TMDB, Episode: true, Season: season.Number}) {
+				noSeasons = append(noSeasons, sentShow{s.IDs, []sentSeason{season}})
+				continue
+			}
+			for _, e := range season.Episodes {
+				if lacks(Play{TMDB: s.IDs.TMDB, Episode: true, Season: season.Number, Number: e.Number}) {
+					noEpisodes = append(noEpisodes, sentShow{s.IDs, []sentSeason{{season.Number, []sentEpisode{e}}}})
+					continue
+				}
+				added["episodes"] = added["episodes"].(int) + 1
+				f.state.History = append(f.state.History, Play{TMDB: s.IDs.TMDB, Episode: true, Season: season.Number, Number: e.Number, At: e.At})
+			}
+		}
+	}
+	f.changed++
+	return obj{"added": added, "updated": obj{"movies": 0, "episodes": 0},
+		"not_found": obj{"movies": noMovies, "shows": noShows, "seasons": noSeasons, "episodes": noEpisodes}}
+}
 
 // ServeHTTP answers below wherever it is mounted.
 func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -215,29 +292,17 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			IDs ids `json:"ids"`
 		} `json:"show"`
 		Episode *struct{ Season, Number int } `json:"episode"`
-		Movies  []struct {
-			IDs ids    `json:"ids"`
-			At  string `json:"watched_at"`
-		} `json:"movies"`
-		Shows []struct {
-			IDs     ids `json:"ids"`
-			Seasons []struct {
-				Number   int `json:"number"`
-				Episodes []struct {
-					Number int    `json:"number"`
-					At     string `json:"watched_at"`
-				} `json:"episodes"`
-			} `json:"seasons"`
-		} `json:"shows"`
+		Movies  []sentMovie                   `json:"movies"`
+		Shows   []sentShow                    `json:"shows"`
 	}
 	if r.Method == http.MethodPost && json.NewDecoder(r.Body).Decode(&in) != nil {
 		say(w, http.StatusBadRequest, obj{})
 		return
 	}
-	issue := func() {
+	issue := func(user string) {
 		f.n++
 		a, b := "access-"+strconv.Itoa(f.n), "refresh-"+strconv.Itoa(f.n)
-		f.access[a], f.refresh[b] = true, true
+		f.access[a], f.refresh[b] = user, user
 		say(w, http.StatusOK, obj{"access_token": a, "refresh_token": b, "expires_in": f.life, "created_at": time.Now().Unix(), "token_type": "bearer"})
 	}
 	switch path {
@@ -262,16 +327,17 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			say(w, http.StatusBadRequest, nil)
 		default:
 			c.used = true
-			issue()
+			issue(f.user)
 		}
 		return
 	case "/oauth/token":
-		if !f.refresh[in.Refresh] {
+		user, ok := f.refresh[in.Refresh]
+		if !ok {
 			say(w, http.StatusBadRequest, obj{"error": "invalid_grant", "error_description": "session not found"})
 			return
 		}
 		delete(f.refresh, in.Refresh) // good once
-		issue()
+		issue(user)
 		return
 	case "/oauth/revoke":
 		delete(f.access, in.Token)
@@ -279,13 +345,14 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		say(w, http.StatusOK, obj{})
 		return
 	}
-	if !f.access[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")] {
+	user, signed := f.access[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
+	if !signed {
 		say(w, http.StatusUnauthorized, nil)
 		return
 	}
 	switch {
 	case path == "/users/settings":
-		say(w, http.StatusOK, obj{"user": obj{"username": "stand-in-viewer"}})
+		say(w, http.StatusOK, obj{"user": obj{"username": user}})
 	case path == "/sync/last_activities":
 		at := strconv.Itoa(f.changed)
 		say(w, http.StatusOK, obj{"movies": obj{"watched_at": at, "watchlisted_at": at}, "episodes": obj{"watched_at": at}, "shows": obj{"watchlisted_at": at}})
@@ -347,18 +414,13 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Pagination-Page-Count", strconv.Itoa(max((len(list)+size-1)/size, 1)))
 		say(w, http.StatusOK, out)
 	case path == "/sync/history" && r.Method == http.MethodPost:
-		for _, m := range in.Movies {
-			f.state.History = append(f.state.History, Play{TMDB: m.IDs.TMDB, At: m.At})
+		if f.garbled {
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte("<html>one moment</html>")) // the reader hung up: nothing to do
+			return
 		}
-		for _, s := range in.Shows {
-			for _, season := range s.Seasons {
-				for _, e := range season.Episodes {
-					f.state.History = append(f.state.History, Play{TMDB: s.IDs.TMDB, Episode: true, Season: season.Number, Number: e.Number, At: e.At})
-				}
-			}
-		}
-		f.changed++
-		say(w, http.StatusCreated, obj{"added": obj{"movies": len(in.Movies)}})
+		say(w, http.StatusCreated, f.add(in.Movies, in.Shows))
 	case strings.HasPrefix(path, "/scrobble/"):
 		s := Scrobble{Action: strings.TrimPrefix(path, "/scrobble/"), Progress: in.Progress}
 		if in.Movie != nil {

@@ -231,7 +231,8 @@ media address, moved by the timing somebody set. The player draws it like any ot
 
 **What goes to and comes from Trakt** (`internal/trakt/sync.go`). The player says when a film or episode is finished, by the rule that ticks it
 (`play.Watcher`); for a connected grown-up that waits in the store and is sent when Trakt can be, held against what Trakt has already, because Trakt
-takes every double. What they watched elsewhere comes in as ticks that overwrite nothing, each applied once. A title is named only by its TMDB number
+takes every double. What Trakt answers that it does not know stays queued apart and is told again daily for a week. A sign-in that is not surely
+the same account starts from nothing. What they watched elsewhere comes in as ticks that overwrite nothing, each applied once. A title is named only by its TMDB number
 (`model.Title.TMDB`), which only rows that agree give.
 
 **How far a profile sees** is one ordered value per channel, game and title: kids, family, everyone. Kids is a list of what is allowed (kids'

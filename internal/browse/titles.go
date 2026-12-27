@@ -434,7 +434,7 @@ func (b *Browse) Shelves(ctx context.Context, who model.Viewer, kind model.Title
 			rows = append(rows, api.Row{ID: id, Title: title, Shape: "poster", Cards: cards, More: path + more})
 		}
 	}
-	add("new", "New in "+catalog.LanguageName(v.p.prefs.Languages[0]), v.deal(ctx, on, w, v.suit(ctx, w, p.fresh[kind]), shelfCards, false), "sort=new")
+	add("new", v.newIn(), v.deal(ctx, on, w, v.suit(ctx, w, p.fresh[kind]), shelfCards, false), "sort=new")
 	add("top", "Top rated", v.deal(ctx, on, w, p.best[kind], shelfCards, false), "sort=rating")
 	add("uhd", "4K", v.deal(ctx, on, w, v.suit(ctx, w, v.today("uhd", p.uhd[kind])), shelfCards, false), "uhd=1")
 	genres := v.genres(ctx, kind, p.genre[kind])

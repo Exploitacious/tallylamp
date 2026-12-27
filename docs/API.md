@@ -436,7 +436,7 @@ A film or an episode can have subtitles of the house's own, from a file or from 
 file's own, in `Session.text` with `house` (their number), an `id` of a million and more, and a `url` under the session's media address
 (`text/house-{n}.vtt`); a player loads it beside the picture, also for `mode` "file". The words are WebVTT with only `<b>`, `<i>` and `<u>`, moved by
 `shift`. `POST` takes .srt, .vtt, .ass and .ssa (ass and ssa as plain words) in any common encoding; `lang` helps to tell old encodings apart, and
-without one the file's name is read ("Film.de.srt"), else the person's first language is taken; "none" says that nobody knows. A screen with no file picker shows the title page's address as a code for a phone.
+without one the file's name is read ("Film.de.srt"), else the person's first language is taken, and where they have named none it stays unknown; "none" says that nobody knows. A screen with no file picker shows the title page's address as a code for a phone.
 
 The `title` event with a film's or a show's key says that its subtitles changed: read them again. That is also how one that was fetched by itself
 arrives.
@@ -444,10 +444,13 @@ arrives.
 Searching asks OpenSubtitles only when somebody asks, by TMDB number where the title has one (else its name and year) and by the file's hash where
 both ends of a copy are in the house. An offer has `match` (made for this very file), `fps` only when it differs from the file's, `machine`, `ai`,
 `hearing`, `foreign` and `kept` (in the house already). Fetching costs one of the account's downloads of the day; `left`, `allowed` and `reset` say
-what the service last told. `429 quota` says it is used up, `502` `service_key`, `service_login` or `service_away` what else went wrong, each with a
+what the service last told. An offer is good for 30 minutes; after that, fetching it answers `409 search_again`. `429 quota` says it is used up, `502` `service_key`, `service_login` or `service_away` what else went wrong, each with a
 sentence to show.
 
-Trakt: `GET /api/trakt` is polled while `code` is set. `problem` is a sentence; `waiting` counts what was watched and is not yet told.
+Trakt: `GET /api/trakt` is polled while `code` is set. `problem` is a sentence; `waiting` counts what was watched and is not yet told. `unknown`
+counts the films and episodes Trakt has answered that it does not know: each is told again once a day for seven days, then given up.
+Connecting while connected keeps what waits, what was brought in and the two choices when Trakt names the same account. Another account, or one
+that gives no name, is connected as after `DELETE /api/trakt`.
 
 ## Events
 

@@ -280,7 +280,7 @@ func (s *services) addSubtitle(w http.ResponseWriter, r *http.Request, who api.W
 		return bad("The file did not arrive whole. Try again.")
 	}
 	name := named(in.Name)
-	// What somebody said, else what the file's name says, else the language they watch in first.
+	// What somebody said, else what the file's name says, else the language they watch in first, else unknown.
 	lang := text.Lang(in.Lang)
 	if in.Lang == "" {
 		if lang = fromName(in.Name); lang == "" {
@@ -288,7 +288,9 @@ func (s *services) addSubtitle(w http.ResponseWriter, r *http.Request, who api.W
 			if err != nil {
 				return err
 			}
-			lang = text.Lang(prefs.Languages[0])
+			if len(prefs.Languages) > 0 {
+				lang = text.Lang(prefs.Languages[0])
+			}
 		}
 	}
 	file, err := subs.Parse(data, lang)
@@ -571,7 +573,8 @@ func (s *services) fetchSubtitle(w http.ResponseWriter, r *http.Request, who api
 	s.mu.Lock()
 	o, ok := s.offers[at.key+" "+in.ID]
 	s.mu.Unlock()
-	if !ok {
+	// A search clears out old offers, but there may have been none since.
+	if !ok || time.Since(o.at) > offersKept {
 		return &api.Fail{Status: http.StatusConflict, Code: "search_again", Message: "That list is old. Search again."}
 	}
 	v, err := s.fetch(r.Context(), at, o.Result)

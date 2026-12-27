@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -60,6 +62,7 @@ type State struct {
 	Playing   bool
 	Watchlist bool
 	Waiting   int // watched here and not yet told
+	Unknown   int // films and episodes Trakt said it does not know
 	Synced    time.Time
 	Problem   string
 	SignIn    *SignIn
@@ -88,6 +91,8 @@ const (
 	fullEvery  = 24 * time.Hour // the lists are read anew, also when Trakt says nothing changed
 	sameWatch  = 12 * time.Hour // a play there this close before ours is ours
 	nameless   = 72 * time.Hour // how long a title without a number is waited for
+	askAgain   = 24 * time.Hour // when what Trakt did not know is told once more
+	retries    = 7              // and how often, so for seven days
 	longestOff = time.Hour
 	batch      = 100
 )
@@ -203,6 +208,9 @@ func (s *Service) State(ctx context.Context, profile string) (State, error) {
 		if out.Waiting, err = s.st.TraktWaiting(ctx, profile); err != nil {
 			return out, err
 		}
+		if out.Unknown, err = s.st.TraktUnknown(ctx, profile); err != nil {
+			return out, err
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -309,6 +317,7 @@ func (s *Service) signedIn(ctx context.Context, profile string, app App, g *sign
 	name, err := s.client.Name(ctx, app, t.Access)
 	if err != nil {
 		s.log.Warn("trakt: asking who signed in", "err", err) // it works without a name
+		name = ""
 	}
 	s.working.Lock()
 	defer s.working.Unlock()
@@ -323,9 +332,22 @@ func (s *Service) signedIn(ctx context.Context, profile string, app App, g *sign
 	if !current { // somebody stopped it while the answer was on its way
 		return s.client.Revoke(context.WithoutCancel(ctx), app, t.Access)
 	}
-	a, _, err := s.st.TraktAccount(ctx, profile)
+	a, connected, err := s.st.TraktAccount(ctx, profile)
 	if err != nil {
 		return err
+	}
+	// What waits, what was brought in and what they chose belong to one account at Trakt. Unless this
+	// is surely that one, it is disconnected first.
+	if connected && (name == "" || !strings.EqualFold(name, a.Name)) {
+		if _, err := s.drop(ctx, profile); err != nil {
+			return err
+		}
+		a = store.TraktAccount{}
+		s.mu.Lock()
+		delete(s.told, profile)
+		delete(s.misses, profile)
+		delete(s.forced, profile)
+		s.mu.Unlock()
 	}
 	a.Profile, a.Access, a.Refresh, a.Expires, a.Name = profile, t.Access, t.Refresh, t.Expires, name
 	a.Problem, a.Marks, a.Synced = "", "", time.Time{}
@@ -552,13 +574,13 @@ func (s *Service) settle(ctx context.Context, profile string, spoke bool, err er
 // push tells what waits, without doubling what Trakt has.
 func (s *Service) push(ctx context.Context, app App, a store.TraktAccount) error {
 	for range 20 {
-		items, err := s.st.TraktQueue(ctx, a.Profile, batch)
+		items, err := s.st.TraktQueue(ctx, a.Profile, s.now(), batch)
 		if err != nil || len(items) == 0 {
 			return err
 		}
-		var done []int64
+		var done, refused []int64
 		var plays []Play
-		var told []int64
+		var told []store.TraktItem // the queue's entry of each of plays
 		movies, episodes := false, false
 		for _, q := range items {
 			it, adult, known := s.lib.Item(ctx, q.Key)
@@ -567,7 +589,7 @@ func (s *Service) push(ctx context.Context, app App, a store.TraktAccount) error
 				done = append(done, q.ID)
 			case !known: // its number may still be learned
 			default:
-				plays, told = append(plays, Play{it, q.At}), append(told, q.ID)
+				plays, told = append(plays, Play{it, q.At}), append(told, q)
 				movies, episodes = movies || !it.Episode, episodes || it.Episode
 			}
 		}
@@ -588,23 +610,43 @@ func (s *Service) push(ctx context.Context, app App, a store.TraktAccount) error
 			}
 		}
 		var send []Play
-		for _, p := range plays {
+		var sent []store.TraktItem // the queue's entry of each of send
+		for i, p := range plays {
 			if at, ok := have[p.Item]; !ok || at.Before(p.At.Add(-sameWatch)) {
-				send = append(send, p)
+				send, sent = append(send, p), append(sent, told[i])
 				have[p.Item] = p.At
+			} else {
+				done = append(done, told[i].ID) // Trakt has this watching, or is told it in this batch
 			}
 		}
+		var unknown []Item
 		if len(send) > 0 {
-			if err := s.client.AddHistory(ctx, app, a.Access, send); err != nil {
+			if unknown, err = s.client.AddHistory(ctx, app, a.Access, send); err != nil {
 				return err
 			}
 		}
-		done = append(done, told...)
-		if len(done) == 0 {
+		var dropped []Item
+		for i, p := range send {
+			switch {
+			case !slices.Contains(unknown, p.Item):
+				done = append(done, sent[i].ID)
+			case sent[i].Refused < retries:
+				refused = append(refused, sent[i].ID)
+			default:
+				done, dropped = append(done, sent[i].ID), append(dropped, p.Item)
+			}
+		}
+		if len(done)+len(refused) == 0 {
 			return nil // what is left waits for its number
+		}
+		if err := s.st.TraktRefused(context.WithoutCancel(ctx), refused, s.now().Add(askAgain)); err != nil {
+			return err
 		}
 		if err := s.st.TraktDone(context.WithoutCancel(ctx), done); err != nil {
 			return err
+		}
+		for _, it := range dropped { // numbers only: nothing here says whose it was
+			s.log.Info("trakt: given up on what Trakt does not know", "tmdb", it.TMDB, "season", it.Season, "episode", it.Number)
 		}
 		if len(items) < batch {
 			return nil
@@ -678,10 +720,19 @@ func (s *Service) pull(ctx context.Context, app App, a store.TraktAccount) error
 		s.full[a.Profile] = s.now()
 		s.mu.Unlock()
 	}
+	stale := false
 	if _, err := s.st.UpdateTraktAccount(context.WithoutCancel(ctx), a.Profile, func(x *store.TraktAccount) {
+		// The watchlist was turned on or off while this read: what it read does not count as read.
+		if stale = x.Watchlist != a.Watchlist; stale {
+			x.Marks, x.Synced = "", time.Time{}
+			return
+		}
 		x.Marks, x.Synced = marks, s.now()
 	}); err != nil {
 		return err
+	}
+	if stale {
+		s.poke()
 	}
 	if added > 0 {
 		s.lib.Changed(a.Profile)

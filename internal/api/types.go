@@ -2010,6 +2010,7 @@ type Trakt struct {
 	Playing   bool       `json:"playing,omitempty"`   // tell what plays now
 	Watchlist bool       `json:"watchlist,omitempty"` // bring the watchlist in
 	Waiting   int        `json:"waiting,omitempty"`   // watched here and not yet told
+	Unknown   int        `json:"unknown,omitempty"`   // films and episodes Trakt does not know; tried daily for a week
 	Synced    int64      `json:"synced,omitempty"`
 	Problem   string     `json:"problem,omitempty"`
 	Code      *TraktCode `json:"code,omitempty"` // a sign-in that waits for somebody

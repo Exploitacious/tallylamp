@@ -78,6 +78,12 @@
           {#if t.synced}Checked {ago(t.synced, clock.minute)}.{/if}
           {#if t.waiting}{t.waiting === 1 ? '1 title waits' : `${t.waiting} titles wait`} to be sent.{/if}
         </p>
+        {#if t.unknown}
+          <p class="t-small ink-2">
+            Trakt doesn't know {t.unknown === 1 ? '1 title' : `${t.unknown} titles`} you finished. Each is tried once a day
+            for a week, then left out.
+          </p>
+        {/if}
         {#if t.problem}<p class="t-body warn" role="alert">{t.problem}</p>{/if}
         <Switch
           checked={!!t.playing}
