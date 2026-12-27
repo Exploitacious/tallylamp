@@ -105,17 +105,19 @@ function spawnImage(name: string, port: number, env: Record<string, string>) {
   return spawn('docker', [...args, name], { stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-/** The Tallylamp server, set up from the environment against a panel. */
-export async function startServer(panelUrl: string): Promise<Proc> {
+/**
+ * The Tallylamp server, set up from the environment against a panel. `bare` leaves everything about the
+ * household out of the environment, as for somebody who installs it and opens it in a browser: it shows
+ * the first run and prints its setup token.
+ */
+export async function startServer(
+  panelUrl: string,
+  { bare = false, env: extra = {} }: { bare?: boolean; env?: Record<string, string> } = {},
+): Promise<Proc> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'tallylamp-e2e-server-'));
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
-  const env = {
-    PATH: process.env.PATH ?? '',
-    HOME: dir,
-    TALLYLAMP_LISTEN: `127.0.0.1:${port}`,
-    TALLYLAMP_DATA: path.join(dir, 'data'),
-    TALLYLAMP_MEDIA: path.join(dir, 'media'),
+  const household = {
     TALLYLAMP_PASSWORD: accounts.password,
     TALLYLAMP_PROFILE: accounts.profile,
     TALLYLAMP_SOURCE_URL: panelUrl,
@@ -128,10 +130,19 @@ export async function startServer(panelUrl: string): Promise<Proc> {
     TALLYLAMP_PROVIDER_PASSWORD: 'provider',
     TALLYLAMP_TV_USERNAME: 'tv',
     TALLYLAMP_TV_PASSWORD: 'tv',
+  };
+  const env: Record<string, string> = {
+    PATH: process.env.PATH ?? '',
+    HOME: dir,
+    TALLYLAMP_LISTEN: `127.0.0.1:${port}`,
+    TALLYLAMP_DATA: path.join(dir, 'data'),
+    TALLYLAMP_MEDIA: path.join(dir, 'media'),
+    ...(bare ? {} : household),
     // Stand-ins for the two online services; both stay off until a spec enters a key.
     TALLYLAMP_OPENSUBTITLES_URL: `${panelUrl}/_fake/opensubtitles/api/v1`,
     TALLYLAMP_TRAKT_URL: `${panelUrl}/_fake/trakt`,
     TZ: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ...extra,
   };
   const child = image ? spawnImage(image, port, env) : spawn(serverBin, [], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   const w = watch(child);

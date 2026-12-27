@@ -103,7 +103,7 @@ class Programs {
       m.openSeries({ title: p.t, start: p.s, channel: { ...on, title: on.name } }),
     );
   }
-  /** False when the server did not take it, which has been said. */
+  /** False when the server did not take it, which has been said: a form that asked stays open with what was typed. */
   async record(on: On, p: Program): Promise<boolean> {
     const key = reminderKey(on.key, p.s);
     this.#over.set(key, true);
