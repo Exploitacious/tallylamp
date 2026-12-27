@@ -86,9 +86,9 @@ test('an import replaces what is here only when it is said twice, and a server t
 });
 
 // Open: the recorder reads the recordings and series rules once, when it starts, and an import does not tell it. Until
-// Tallylamp is restarted the list after "replace everything" is the old one, and a change to a recording writes its old
-// row back over the file's. This test is expected to fail until the recorder reads again after an import; when it
-// passes, Playwright says so, and the `test.fail` line goes.
+// Tallylamp is restarted the list after "replace everything" is the old one (and by the code, internal/keep, a change to
+// one of those would write its old row back over the file's). This test is expected to fail until the recorder reads
+// again after an import; when it passes, Playwright says so, and the `test.fail` line goes.
 test('an import brings back the recordings of the file, without a restart', async ({ app }, testInfo) => {
   test.fail();
   const now = Math.floor(Date.now() / 1000);
