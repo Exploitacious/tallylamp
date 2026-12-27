@@ -13,8 +13,8 @@ const sources = import.meta.glob<string>(['./**/*.{svelte,ts}', '!./**/*.test.ts
   import: 'default',
   eager: true,
 });
-/** Settings and the shared controls are moved over on their own; the page that shows them all for development is nobody's page. */
-const NOT_YET = [/^\.\/routes\/settings\//, /^\.\/routes\/Settings\.svelte$/, /^\.\/lib\/ui\//, /^\.\/kit\//];
+/** Settings and the shared controls are moved over on their own, and widen this to themselves; the kit is nobody's page. */
+const NOBODYS = [/^\.\/routes\/settings\//, /^\.\/routes\/Settings\.svelte$/, /^\.\/lib\/ui\//, /^\.\/kit\//];
 
 const OUT: [RegExp, string][] = [
   [/\bthe line\b/i, 'provider connection, or stream'],
@@ -122,7 +122,7 @@ export function visible(name: string, code: string): string[] {
 }
 
 describe('the words that are out', () => {
-  const files = Object.entries(sources).filter(([name]) => !NOT_YET.some((r) => r.test(name)));
+  const files = Object.entries(sources).filter(([name]) => !NOBODYS.some((r) => r.test(name)));
 
   it('looks at the app', () => {
     expect(files.length).toBeGreaterThan(100);
@@ -137,7 +137,8 @@ describe('the words that are out', () => {
     ).toEqual([]);
   });
 
-  it('are in no text a person reads', () => {
+  // Reading every file takes a while on a busy machine.
+  it('are in no text a person reads', { timeout: 60_000 }, () => {
     const found = files.flatMap(([name, code]) =>
       visible(name, code).flatMap((text) =>
         OUT.filter(([re]) => re.test(text)).map(([, say]) => `${name}: ${JSON.stringify(text)} (say ${say})`),

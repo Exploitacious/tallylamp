@@ -80,7 +80,7 @@
           </Button>{/if}
       </form>
     </Item>
-    <Item id="trust">
+    <Item id="trust" also={me?.trust === 'kid' ? 'first private' : ''}>
       <Select
         label="Whose it is"
         value={me?.trust ?? 'shared'}

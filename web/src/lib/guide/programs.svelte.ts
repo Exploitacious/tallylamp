@@ -103,7 +103,8 @@ class Programs {
       m.openSeries({ title: p.t, start: p.s, channel: { ...on, title: on.name } }),
     );
   }
-  async record(on: On, p: Program): Promise<void> {
+  /** False when the server did not take it, which has been said. */
+  async record(on: On, p: Program): Promise<boolean> {
     const key = reminderKey(on.key, p.s);
     this.#over.set(key, true);
     try {
@@ -127,9 +128,11 @@ class Programs {
       // known here and not of the server's sentence, which may be worded anew.
       if (!session.kid && r.state === 'scheduled' && !r.must && !on.catchup)
         offerClosed('If another TV app is streaming then, you are asked here while Tallylamp is open.');
+      return true;
     } catch (err) {
       this.#over.delete(key);
       notices.fail(err);
+      return false;
     }
   }
 

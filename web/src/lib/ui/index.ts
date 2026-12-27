@@ -20,6 +20,7 @@ export { default as Poster } from './Poster.svelte';
 export { default as PosterCard } from './PosterCard.svelte';
 export { default as Progress } from './Progress.svelte';
 export { default as Qr } from './Qr.svelte';
+export { default as Row } from './Row.svelte';
 export { default as RowCard } from './RowCard.svelte';
 export { default as Select } from './Select.svelte';
 export { default as Sheet } from './Sheet.svelte';

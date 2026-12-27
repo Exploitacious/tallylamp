@@ -74,7 +74,7 @@
 
 <div
   bind:this={el}
-  class={['rail t-small num', { years, held }]}
+  class={['rail t-cell num', { held }]}
   role="slider"
   tabindex="0"
   aria-label={label}
@@ -137,12 +137,8 @@
     background: var(--ink-3);
     opacity: 0.6;
   }
-  .years .mark {
-    font-stretch: 70%;
-  }
   .on {
     color: var(--ink-1);
-    font-weight: 680;
   }
   .on.tick::before {
     width: 1rem;

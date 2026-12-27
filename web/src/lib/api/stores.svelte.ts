@@ -44,14 +44,17 @@ class Notices {
       );
     return id;
   }
-  /** A failure, in the words it came with. */
-  fail(err: unknown, action?: NoticeItem['action']): number {
+  /**
+   * A failure, in the words it came with. An arrow, so that it can be handed to a promise as it is: as a method it lost what
+   * it belongs to there, and the failure was never said.
+   */
+  fail = (err: unknown, action?: NoticeItem['action']): number => {
     if (!(err instanceof ApiError)) console.error(err);
     return this.say(err instanceof ApiError ? err.message : "That didn't work. Try again in a moment.", {
       kind: 'warn',
       action,
     });
-  }
+  };
   close(id: number): void {
     clearTimeout(this.#timers.get(id));
     this.#timers.delete(id);
@@ -128,6 +131,8 @@ class Session {
   /** Why the first answer has not come. */
   problem = $state.raw<ApiError | undefined>(undefined);
   prefs = $state.raw<T.Prefs>(DEFAULT_PREFS);
+  /** Lays what was chosen here, and is not on the server yet, over what an answer says. Set by acts.ts, which saves it. */
+  chosen: (profile: string | undefined, prefs: T.Prefs) => T.Prefs = (_, prefs) => prefs;
   /** First run is not finished on this screen: the house exists, but languages, city and favorites are still being chosen. */
   settling = $state(readNow<boolean>('screen:settling')?.value ?? false);
   /** A newer version of the app is on the server. */
@@ -213,8 +218,8 @@ class Session {
     const { home, ...rest } = boot;
     this.boot = rest;
     if (boot.prefs) {
-      this.prefs = boot.prefs;
-      look.follow(boot.prefs);
+      this.prefs = this.chosen(boot.profile?.id, boot.prefs);
+      look.follow(this.prefs);
     }
     if (!live) return;
     if (home) data.home().put(home); // before the line: they belong together

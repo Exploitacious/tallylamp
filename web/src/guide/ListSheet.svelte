@@ -32,8 +32,7 @@
     if (!to || busy) return;
     busy = true;
     if (list) {
-      await renameList(list.id, to);
-      open = false;
+      if (await renameList(list.id, to)) open = false;
     } else {
       const made = await addList(to, channel ? [channel.key] : []);
       if (made && channel) {

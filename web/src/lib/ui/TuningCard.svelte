@@ -136,21 +136,29 @@
           <Lamp state={past.bytes && !failure ? 'on' : past.opening && !failure ? 'asking' : 'free'} size={1} />
         </div>
         <div class="who">
-          <p class="name" style:font-size="{size}em">{name}</p>
+          <p class="name" style:font-size="max({size}em, var(--t-small))">{name}</p>
           {#if sub}<p class="sub">{sub}</p>{/if}
         </div>
-        {#if failure}
-          <p class="words bad">{words}</p>
-          <div class="actions">{@render actions?.()}</div>
-        {:else}
+        {#if !failure}
           <div class="bars" aria-hidden="true">
             {#each BARS as hue, i (hue)}<i class={{ full: i < filled }} data-hue={hue}><b></b></i>{/each}
           </div>
           <p class="words">
-            {words}{#if number && !words}<span class="num">{number}</span>{/if}
+            <span>
+              {words}{#if number && !words}<span class="num">{number}</span>{/if}
+            </span>
           </p>
         {/if}
       </div>
+
+      {#if failure}
+        <!-- One box, and not inside the disc: the buttons stand under the sentence however many lines it takes, and the
+             circle does not cut them. -->
+        <div class="trouble">
+          <p class="words bad"><span>{words}</span></p>
+          <div class="actions">{@render actions?.()}</div>
+        </div>
+      {/if}
 
       <div class={['ring', { closed: past.bytes }]} aria-hidden="true">
         <span class="half left"><i></i></span><span class="half right"><i></i></span>
@@ -359,7 +367,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 1.3em; /* tokens-ok */
+    /* The card shrinks with its picture; its words do not go below the smallest role. */
+    font-size: max(1.3em, var(--t-small)); /* tokens-ok */
     line-height: 1.25;
     font-weight: 460;
     color: var(--over-ink-2);
@@ -395,15 +404,26 @@
     font-weight: 520;
     color: var(--over-ink-2);
   }
+  /* The card shrinks with its picture; its words do not go below the smallest role. Where they stand stays in card units. */
+  .words > span {
+    display: block;
+    font-size: max(1em, var(--t-small)); /* tokens-ok */
+  }
+  .trouble {
+    position: absolute;
+    z-index: 1;
+    inset: 16.7em 9.5em auto;
+    display: grid;
+    gap: 0.5rem;
+    text-align: center;
+  }
   .bad {
-    inset: 14.2em 3em auto;
+    position: static;
     font-size: 1.05em; /* tokens-ok */
     color: var(--over-ink);
   }
   .actions {
-    position: absolute;
     pointer-events: auto;
-    inset: 18.4em 2em auto;
     display: flex;
     justify-content: center;
     flex-wrap: wrap;
@@ -468,30 +488,51 @@
     .sub {
       display: none;
     }
-    .failed .who {
-      height: 5.5em;
+  }
+  /* On a phone the card is small and the words are not: the name and the bars move up to make them room. */
+  @container (min-width: 15rem) and (max-width: 36rem) {
+    .who {
+      height: 7.5em;
     }
-    .failed .name {
-      font-size: 2.1em !important; /* tokens-ok: part of the drawing */
+    /* Across the room the smallest role is twice as large: a small card has room for the name and what it waits for. */
+    :global([data-tv]) .who {
+      height: 8em;
+      gap: 0;
+    }
+    :global([data-tv]) .sub {
+      display: none;
+    }
+    :global([data-tv]) .name {
       -webkit-line-clamp: 2;
       line-clamp: 2;
     }
-    .failed .actions {
-      inset-block-start: 16em;
+    .failed .who {
+      height: 6em;
     }
-  }
-  /* On a phone the card is small and the words are not. */
-  @container (min-width: 15rem) and (max-width: 36rem) {
+    .failed .sub {
+      display: none;
+    }
+    .failed .name {
+      font-size: max(2.1em, var(--t-small)) !important; /* tokens-ok: part of the drawing */
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    .bars {
+      inset: 12.6em 0 auto;
+      height: 4em;
+    }
     .words {
       font-size: 1.3em; /* tokens-ok */
-      inset: 15.6em 2.4em auto;
+      inset: 13.3em 2.4em auto;
+    }
+    .trouble {
+      inset: 13em 8em auto;
     }
     .bad {
       font-size: 1.35em; /* tokens-ok */
-      inset: 10.6em 1.4em auto;
     }
     .sub {
-      font-size: 1.5em; /* tokens-ok */
+      font-size: max(1.5em, var(--t-small)); /* tokens-ok */
       max-width: 13em;
     }
   }

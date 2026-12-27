@@ -123,7 +123,7 @@
       />
     </Item>
   {/if}
-  <Item id="subtitles">
+  <Item id="subtitles" also={p.subtitles === 'off' || p.subtitles === 'auto' ? 'subtitles-when' : ''}>
     <Select
       label="Subtitles"
       value={p.subtitles}

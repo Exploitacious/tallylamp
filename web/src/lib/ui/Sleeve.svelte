@@ -82,14 +82,14 @@
     display: flex;
     align-items: center;
     gap: 3.5cqw;
-    font-size: 0.75rem; /* tokens-ok */
-    font-size: max(7.5cqw, 0.6875rem); /* tokens-ok */
+    font-size: 0.8125rem; /* tokens-ok */
+    font-size: max(7.5cqw, 0.8125rem); /* tokens-ok */
     font-weight: 560;
     line-height: 1;
   }
   .wide .foot {
     gap: 2cqw;
-    font-size: max(4.4cqw, 0.6875rem); /* tokens-ok */
+    font-size: max(4.4cqw, 0.8125rem); /* tokens-ok */
   }
   .tape {
     width: 9cqw;

@@ -112,16 +112,18 @@
       </span>
     </span>
     {#if v.sides}
-      <span class="sides t-head"><span class="cut">{v.sides[0]}</span><span class="cut">{v.sides[1]}</span></span>
+      <span class="sides t-label"><span class="cut">{v.sides[0]}</span><span class="cut">{v.sides[1]}</span></span>
     {:else}
-      <span class="sides t-head"><span class="cut-2">{v.title}</span></span>
+      <span class="sides t-label"><span class="cut-2">{v.title}</span></span>
     {/if}
     {#if 'why' in event}<span class="t-small ink-2 cut">{event.why}</span>{/if}
   </a>
   {#if v.feeds.length > 1}
     <div class="choice">
       {#each v.feeds.slice(0, 2) as f (f.source ?? f.label)}
-        <button type="button" class="feed t-small cut" tabindex="-1" onclick={() => onfeed?.(f)}>{f.label}</button>
+        <button type="button" class="feed t-small" tabindex="-1" onclick={() => onfeed?.(f)}>
+          <span class="cut">{f.label}</span>
+        </button>
       {/each}
       {#if v.feeds.length > 2}<span class="t-small ink-2 num">{v.feeds.length - 2} more</span>{/if}
     </div>
@@ -153,6 +155,10 @@
     position: relative;
     height: 8.25rem;
   }
+  /* Across the room the lines are taller (CardShelf keeps the same room for it). */
+  :global([data-tv]) .wrap {
+    height: 9.5rem;
+  }
   .tile {
     display: flex;
     flex-direction: column;
@@ -181,7 +187,6 @@
     flex: 1;
     min-width: 0;
     color: var(--mark);
-    font-weight: 560;
   }
   .state {
     display: inline-flex;
@@ -216,11 +221,22 @@
     min-width: 0;
   }
   .feed {
+    position: relative;
+    display: flex;
+    align-items: center;
     min-width: 0;
     height: 1.5rem;
     padding: 0 0.5rem;
     border-radius: 6px;
     background: var(--lit);
+  }
+  /* Drawn small, pressed large: 44 px of it under a finger. */
+  @media (pointer: coarse) {
+    .feed::after {
+      content: '';
+      position: absolute;
+      inset: -0.625rem 0;
+    }
   }
   .over .tile {
     background: var(--glass-1);

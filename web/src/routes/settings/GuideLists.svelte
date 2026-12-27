@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invalidate, notices, session, type Prefs } from '../../lib/api';
+  import { setPrefs } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { later, laterData } from '../../lib/api/later';
   import { many } from '../../lib/format/words';
@@ -10,13 +11,7 @@
   const hidden = laterData.hidden();
   const p = $derived(session.prefs);
   async function set(change: Partial<Prefs>, say?: string) {
-    try {
-      session.prefs = await later.savePrefs({ ...session.prefs, ...change });
-      invalidate('scopes', 'guide');
-      if (say) notices.say(say, { kind: 'good' });
-    } catch (err) {
-      notices.fail(err);
-    }
+    if ((await setPrefs(change)) && say) notices.say(say, { kind: 'good' });
   }
   async function back(key: string, name: string) {
     try {
@@ -38,7 +33,7 @@
       onchange={(on) => void set({ favsFirst: on })}
     />
   </Item>
-  <Item id="groups-by">
+  <Item id="groups-by" also={hidden.data && !hidden.data.groups.length ? 'hidden-lists' : ''}>
     <Select
       label="Order of the lists"
       value={p.groupsBy ?? ''}

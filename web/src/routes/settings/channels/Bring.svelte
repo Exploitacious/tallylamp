@@ -80,7 +80,7 @@
 
 {#if !found}
   <Item
-    id="bring"
+    id="bring-from"
     title="Favorites from another app"
     note="Names, or channel numbers, one a line. An M3U playlist or a JSON file works too. It is read once and not kept."
   >
