@@ -239,20 +239,21 @@ class LongEveningTest {
         Hands.until("on that channel") { guide.grid.channel?.key == c.key }
     }
 
-    /** A movie with subtitles in its file, whatever its label says: once it has come in the house has looked. */
-    private fun film(): Card = runBlocking {
-        (Evening.phone.browse("films", mapOf("sort" to "title")) as Good).value.cards.filter { "4K" !in it.badges }.take(16).first { f ->
-            for (i in 0 until 75) if ((Evening.phone.bringIn(f.key) as? Good)?.value?.complete != false) break else Thread.sleep(400)
-            (Evening.phone.title(f.key) as? Good)?.value?.copies?.firstOrNull { it.best }?.facts?.text?.isNotEmpty() == true
+    /** A movie with subtitles in its file. A label may lie, so each is looked into for a moment, and forgotten again. */
+    private fun film(): Card {
+        val all = runBlocking { (Evening.phone.browse("films", mapOf("sort" to "title")) as Good).value.cards.filter { "4K" !in it.badges && it.progress == null }.take(16) }
+        return all.first { f ->
+            Evening.watch(f)
+            val has = Hands.onMain { tallylamp.tv.watch.wordsOf(tv.player.state.value).any { it.playable } }
+            Hands.onMain { hub.tuner.stop() }
+            runBlocking { Evening.phone.forgetPlace(f.key) }
+            has
         }
     }
 
     @Test
     fun f_aFilmWithSubtitlesAndItsPlace() {
         Evening.begins()
-        // It has to come in, and for that nothing else may have the line.
-        Hands.onMain { hub.tuner.stop() }
-        runBlocking { (Evening.phone.recordings() as Good).value.filter { it.state == "recording" }.forEach { Evening.phone.stopRecording(it.id) } }
         val film = film()
         Evening.watch(Evening.channels[0])
         Hands.onMain { tv.open(Page.Movies) }
