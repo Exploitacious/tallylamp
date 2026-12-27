@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keys.KeyChange
+import tallylamp.core.settings.Holds
 import tallylamp.core.keys.KeyMap
 import tallylamp.core.keys.KeyPreset
 import tallylamp.core.keys.Press
@@ -31,8 +32,8 @@ internal fun presets(tv: Tv, map: KeyMap): List<Line> {
     val now = KeyPreset.of(map)
     return KeyPreset.entries.map { p ->
         Line.Does(
-            "keys/${p.id}", p.label, end = if (p == now) "In use" else "", about = p.about + if (p == now) " These are in use." else " OK shows what changes before it does.",
-            onPress = { if (p == now) tv.notices.say("These are in use already") else tv.sheets.show("preset") { PresetSheet(tv, p, map) } },
+            "keys/${p.id}", p.label, end = if (p == now) "In use" else "", about = p.about + if (p == now) " These are in use." else " Press OK to see what changes first.",
+            onPress = { if (p == now) tv.notices.say("Already in use") else tv.sheets.show("preset") { PresetSheet(tv, p, map) } }, holds = Holds.TV,
         )
     }
 }
@@ -47,18 +48,18 @@ private fun PresetSheet(tv: Tv, to: KeyPreset, from: KeyMap) {
     Box(Modifier.fillMaxSize().background(look.tones.veil), Alignment.Center) {
         Column(Modifier.width(780.dp).background(look.tones.glass1, RoundedCornerShape(space.sheet)).padding(space.s24), Arrangement.spacedBy(space.s12)) {
             Words(to.label, style = look.type.title)
-            if (to.makesArrowsWait(from)) Words("Up and Down get a second meaning when they are held. So a short press counts as the finger lifts, a moment later than now, and holding one no longer runs through the channels.", color = look.tones.ink2, lines = 4)
+            if (to.makesArrowsWait(from)) Words("Up and Down get a long press. A short press then happens as you let go, a moment later than now, and holding them no longer runs through the channels.", color = look.tones.ink2, lines = 4)
             Column {
                 changes.take(SHOWN).forEachIndexed { i, c -> Change(c, c.place != changes.getOrNull(i - 1)?.place) }
                 if (changes.size > SHOWN) Words("And ${changes.size - SHOWN} more", Modifier.padding(top = space.s4), look.type.small, look.tones.ink3)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-                Button("Change them", {
+                Button("Change buttons", {
                     tv.sheets.close("preset")
                     tv.settings.change { it.with(to.keys) }
                     tv.notices.undo("${to.label}.", back = { tv.settings.change { it.with(from) } }, gone = {})
                 }, Modifier.focusName("preset/yes", begins = true), Weight.PRIMARY, Icon.CHECK)
-                Button("Leave them", { tv.sheets.close("preset") }, Modifier.focusName("preset/no"))
+                Button("Cancel", { tv.sheets.close("preset") }, Modifier.focusName("preset/no"))
             }
         }
     }
@@ -68,7 +69,7 @@ private fun PresetSheet(tv: Tv, to: KeyPreset, from: KeyMap) {
 @Composable
 private fun Change(c: KeyChange, first: Boolean) = Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), Arrangement.spacedBy(look.space.s12)) {
     Words(if (first) c.place.label else "", Modifier.width(72.dp), look.type.small, look.tones.ink3)
-    Words(c.key.label + if (c.press == Press.HOLD) ", held" else "", Modifier.width(120.dp), look.type.small)
-    Words(c.becomes?.label ?: if (c.press == Press.HOLD) "The same as pressed" else "Nothing", Modifier.weight(1f), look.type.small.copy(fontWeight = look.type.label.fontWeight))
-    Words("was: ${(c.was?.label ?: "nothing").replaceFirstChar { it.lowercase() }}", Modifier.width(190.dp), look.type.small, look.tones.ink2)
+    Words(c.key.label + if (c.press == Press.HOLD) ", ${LONG.lowercase()}" else "", Modifier.width(150.dp), look.type.small, lines = 2)
+    Words(c.becomes?.label ?: if (c.press == Press.HOLD) SAME else "Nothing", Modifier.weight(1f), look.type.label, lines = 2)
+    Words("Before: ${(c.was?.label ?: "nothing").replaceFirstChar { it.lowercase() }}", Modifier.width(190.dp), look.type.small, look.tones.ink2, lines = 2)
 }

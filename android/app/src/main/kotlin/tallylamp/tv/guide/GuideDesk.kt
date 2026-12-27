@@ -398,7 +398,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         val c = channel ?: return
         val p = program
         val kept = detailHere()?.actions?.any { it.id == "catchup" } == true
-        val whole = s[All.Guide.ok] == FirstOk.FULL
+        // Without the preview the small picture is nowhere to be seen, so OK does not play into it first.
+        val whole = s[All.Guide.ok] == FirstOk.FULL || !s[All.Guide.window]
         when (okOn(grid.here, c, now(), room.glass, kept)) {
             Ok.WATCH -> {
                 deeds.watch(c, group.id, whole && !over, p)

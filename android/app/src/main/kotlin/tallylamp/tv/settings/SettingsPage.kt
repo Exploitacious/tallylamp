@@ -11,11 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,7 +44,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -54,10 +53,12 @@ import tallylamp.core.settings.Accent
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Glass
 import tallylamp.core.settings.Group
+import tallylamp.core.settings.Holds
 import tallylamp.core.settings.Kind
 import tallylamp.core.settings.PersonSetting
 import tallylamp.core.settings.Setting
 import tallylamp.core.settings.Settings
+import tallylamp.core.settings.startOrder
 import tallylamp.core.wire.Prefs
 import tallylamp.core.words.Say
 import tallylamp.tv.box.Tv
@@ -69,6 +70,7 @@ import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.FocusMemory
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
+import tallylamp.tv.kit.NameAndValue
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Pressable
 import tallylamp.tv.kit.SideSheet
@@ -88,13 +90,13 @@ private fun colorOf(of: Setting<*>, s: Settings): ((Any) -> Color)? = when (of.i
 private fun Group.icon() = when (this) {
     Group.THIS_TV -> Icon.TV
     Group.PICTURE -> Icon.SHAPE
+    Group.AUDIO -> Icon.AUDIO
     Group.REMOTE -> Icon.KEYBOARD
     Group.GUIDE -> Icon.GUIDE
     Group.BANNER -> Icon.DOCK
     Group.CHANNELS -> Icon.CHANNELS
     Group.RECORDINGS -> Icon.RECORD
     Group.TITLES -> Icon.MOVIES
-    Group.SEARCH -> Icon.SEARCH
     Group.PEOPLE -> Icon.PEOPLE
     Group.LOOK -> Icon.SUN
     Group.HOUSE -> Icon.HOUSE
@@ -122,7 +124,7 @@ fun SettingsPage(group: String) = Guarded { own ->
     var keys by rememberSaveable(group) { mutableStateOf(group == KEYS) }
     BackHandler(keys && !LocalTv.current.sheets.any) { keys = false }
     var were by remember { mutableStateOf(false) }
-    if (keys && !own) KeysPage { keys = false }.also { were = true } else Groups(group, if (were) "keys" else null, own) { keys = true }
+    if (keys && !own) KeysPage().also { were = true } else Groups(group, if (were) "keys" else null, own) { keys = true }
 }
 
 @Composable
@@ -134,7 +136,7 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
     val grown = boot?.profile?.kind != "kid"
     // A part in which nothing can be chosen yet is not there: some hold only what the model has.
     // A child has what goes with them, who is watching, and what this app is. How this TV is for everybody is not theirs to change.
-    val groups = if (own) Group.entries.filter { it == Group.PEOPLE || it == Group.ABOUT || mineOf(it).isNotEmpty() } else Group.entries.filter { g -> (g != Group.HOUSE || grown) && (g !in setOf(Group.GUIDE, Group.BANNER, Group.TITLES, Group.SEARCH) || linesOf(g, s).isNotEmpty() || mineOf(g).isNotEmpty()) }
+    val groups = if (own) Group.entries.filter { it == Group.PEOPLE || it == Group.ABOUT || mineOf(it).isNotEmpty() } else Group.entries.filter { g -> (g != Group.HOUSE || grown) && (g !in setOf(Group.GUIDE, Group.BANNER, Group.TITLES) || linesOf(g, s).isNotEmpty() || mineOf(g).isNotEmpty()) }
     val begins = groups.firstOrNull { it.name == group } ?: groups.first()
     var at by rememberSaveable(group) { mutableStateOf(begins) }
     var focus by remember(group) { mutableStateOf(at) }
@@ -172,7 +174,7 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
     Box(Modifier.fillMaxSize()) {
         val space = look.space
         Row(Modifier.fillMaxSize().padding(start = space.rail + space.gutterX - space.s32 + space.s12, end = space.gutterX), Arrangement.spacedBy(space.s16)) {
-            Column(Modifier.width(210.dp).padding(top = space.gutterY)) {
+            Column(Modifier.width(CATEGORIES).padding(top = space.gutterY)) {
                 Words("Settings", Modifier.padding(start = space.s12, bottom = space.s12), look.type.title)
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.gutterY).focusGroup().onPreviewKeyEvent { e ->
@@ -186,7 +188,6 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
                         }
                         true
                     },
-                    Arrangement.spacedBy(1.dp),
                 ) {
                     for (g in groups) GroupRow(g, g == at && (inChoices || inside != null), g == begins) { if (!inChoices && inside == null || it) focus = g }
                 }
@@ -203,21 +204,22 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
                         }.focusGroup(),
                         state, contentPadding = PaddingValues(top = space.s4, bottom = space.gutterY + space.s24),
                     ) {
-                        each(lines, { it.id }) { _, l ->
+                        each(lines, { it.id }) { i, l ->
                             Box(Modifier.onFocusChanged {
                                 if (it.hasFocus) {
                                     lasts[at] = l.id
                                     said = l
                                 }
-                            }) { LineOf(l, s, boot?.prefs, desk) }
+                            }) { LineOf(l, i == 0, s, boot?.prefs, desk) }
                         }
                     }
                 }
             }
             Column(Modifier.width(SIDE).fillMaxHeight().padding(top = space.gutterY), Arrangement.spacedBy(space.s16)) {
                 SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
-                val of = said?.takeIf { l -> inChoices || inside != null && l.id == inside?.from }
-                if (of != null) About(of, s) else Words(aboutOf(at), Modifier.padding(horizontal = space.s4), look.type.small, look.tones.ink2, lines = 5)
+                // A line that is drawn anew says what it says now, such as how many are hidden.
+                val of = said?.takeIf { l -> inChoices || inside != null && l.id == inside?.from }?.let { l -> lines.firstOrNull { it.id == l.id } ?: l }
+                if (of != null) About(of, s) else Words(aboutOf(at), Modifier.padding(horizontal = space.s4), look.type.body, look.tones.ink2, lines = 8)
             }
         }
         MainRail(Page.Settings())
@@ -226,7 +228,7 @@ private fun Groups(group: String, from: String?, own: Boolean, onKeys: () -> Uni
 
 /** The rest is for grown-ups, and they get to it as themselves. */
 private fun asksForGrownUp(at: Group, tv: Tv): List<Line> = if (at == Group.ABOUT || at == Group.PEOPLE) emptyList() else listOf(
-    Line.Does("own/more", "The rest is for grown-ups", about = "How this TV works for everybody is a grown-up's to change. They say that it is them who is watching, and find it here.", icon = Icon.LOCK) { tv.open(Page.People) },
+    Line.Does("own/more", "Switch to an adult profile", about = "Only an adult profile can change what holds for this TV and for everyone.") { tv.open(Page.People) },
 )
 
 /** Something that is just being drawn has focus as soon as it is there, which mostly is the next frame: a key that comes after the one that opened it finds it already. */
@@ -244,22 +246,24 @@ internal fun Begins(name: String) {
     LaunchedEffect(Unit) { memory?.goSoon(name) }
 }
 
-internal val SIDE = 240.dp
+/** The page is categories, their lines and, at the right, what there is to say about the line in focus. */
+private val CATEGORIES = 208.dp
+internal val SIDE = 248.dp
 
 private fun aboutOf(g: Group) = when (g) {
-    Group.THIS_TV -> "How the app opens and is left on this TV, and what this TV is called."
-    Group.PICTURE -> "What reaches the television and the receiver, and what you understand."
-    Group.REMOTE -> "What each key does, and how far it skips."
-    Group.GUIDE -> "How the guide looks and what OK does in it."
-    Group.BANNER -> "What lies over the picture, and for how long."
-    Group.CHANNELS -> "Which groups there are, and in which order."
-    Group.RECORDINGS -> "How recordings begin and end, and how you are reminded."
-    Group.TITLES -> "Movies and shows in the lists."
-    Group.SEARCH -> "How searching begins."
-    Group.PEOPLE -> "Who watches here, and what asks for a PIN."
-    Group.LOOK -> "Colors, letters and movement on this TV."
-    Group.HOUSE -> "The line, the room on the disk, the guides and the screens. What is long is easier on a phone: scan the code beside it."
-    Group.ABOUT -> "Versions, and help with a remote or a channel that does not do what it should."
+    Group.THIS_TV -> "How Tallylamp starts and closes on this TV, the TV's name, screen margins and updates."
+    Group.PICTURE -> "How video fits the screen, frame rate matching, buffering and picture in picture."
+    Group.AUDIO -> "Languages, audio output and subtitles."
+    Group.REMOTE -> "What the remote buttons do, changing channels and skipping."
+    Group.GUIDE -> "How the guide looks and what its buttons do."
+    Group.BANNER -> "What appears over the video, and for how long."
+    Group.CHANNELS -> "Channel order, groups and hidden channels."
+    Group.RECORDINGS -> "Recording options, extra time and reminders."
+    Group.TITLES -> "Movies, shows and search."
+    Group.PEOPLE -> "Profiles, private watching and PIN protection."
+    Group.LOOK -> "Colors, text size and motion."
+    Group.HOUSE -> "Your provider connection, server storage, program guides, devices and backups."
+    Group.ABOUT -> "Versions, help with a remote or playback, and licenses."
 }
 
 @Composable
@@ -267,11 +271,12 @@ private fun GroupRow(g: Group, here: Boolean, begins: Boolean, onFocus: (press: 
     val tones = look.tones
     Pressable({ onFocus(true) }, Modifier.fillMaxWidth().focusName("group/$g", begins).onFocusChanged { if (it.isFocused) onFocus(false) }, ring = false) { focused ->
         Row(
-            Modifier.fillMaxWidth().background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)).heightIn(min = 32.dp).padding(horizontal = look.space.s12),
+            Modifier.fillMaxWidth().background(if (focused) tones.focus else if (here) tones.glass2 else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control))
+                .heightIn(min = look.space.controlHeight).padding(horizontal = look.space.s12, vertical = look.space.s4),
             Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically,
         ) {
             Drawing(g.icon(), size = 17.dp, color = if (focused) tones.onFocus else tones.ink2)
-            Words(g.label, style = look.type.cell.copy(fontSize = look.type.label.fontSize, lineHeight = look.type.label.lineHeight), color = if (focused) tones.onFocus else tones.ink1)
+            Words(g.label, style = look.type.label, color = if (focused) tones.onFocus else tones.ink1, lines = 2)
         }
     }
 }
@@ -279,15 +284,30 @@ private fun GroupRow(g: Group, here: Boolean, begins: Boolean, onFocus: (press: 
 // ---- one line ----
 
 @Composable
-private fun LineOf(l: Line, s: Settings, prefs: Prefs?, desk: Desk) = when (l) {
-    is Line.Head -> Words(l.name, Modifier.padding(start = look.space.s12, top = look.space.s12, bottom = look.space.s4), look.type.small, look.tones.ink3)
-    is Line.Says -> Words(l.words, Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), look.type.small, look.tones.ink2, lines = 6)
+private fun LineOf(l: Line, first: Boolean, s: Settings, prefs: Prefs?, desk: Desk) = when (l) {
+    is Line.Head -> Heading(l.name, first)
+    is Line.Says -> Words(l.words, Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), look.type.body, look.tones.ink2, lines = 8)
     is Line.Does -> Row2(
-        l.label, l.onPress, Modifier.focusName(l.id), l.sub, l.onHold, l.icon, end = l.end, before = l.before, after = l.on?.let { on -> { SwitchMark(on, inFocus = it) } },
+        l.label, l.onPress, Modifier.focusName(l.id), l.sub, l.onHold, end = l.end,
+        before = l.before?.let { face -> { _: Boolean -> face() } } ?: l.icon?.takeIf { l.thing }?.let { icon -> { inFocus: Boolean -> Sign(icon, inFocus) } },
+        trail = l.trail, on = l.on, opens = l.opens,
     )
     is Line.Screen -> ScreenLine(l.of, s, desk)
     is Line.Mine -> if (prefs != null) MineLine(l.of, prefs, desk) else Unit
 }
+
+/** A section begins: larger than its lines, and after the first one set off by a hairline. */
+@Composable
+private fun Heading(name: String, first: Boolean) = Column(Modifier.fillMaxWidth().padding(top = if (first) 0.dp else look.space.s12)) {
+    if (!first) Box(Modifier.fillMaxWidth().padding(horizontal = look.space.s12).height(1.dp).background(look.tones.line))
+    Words(name, Modifier.padding(start = look.space.s12, top = look.space.s12, bottom = look.space.s4), look.type.head, look.tones.ink2, lines = 2)
+}
+
+/** The sign of one thing of a list, as wide as a face, so that the names of all of them begin in one column. */
+@Composable
+private fun Sign(icon: Icon, inFocus: Boolean) = Box(Modifier.size(FACE), Alignment.Center) { Drawing(icon, size = 18.dp, color = if (inFocus) look.tones.onFocus else look.tones.ink1) }
+
+internal val FACE = 28.dp
 
 @Composable
 private fun <T : Any> ScreenLine(of: Setting<T>, s: Settings, desk: Desk) {
@@ -297,7 +317,7 @@ private fun <T : Any> ScreenLine(of: Setting<T>, s: Settings, desk: Desk) {
     if (switch != null) {
         @Suppress("UNCHECKED_CAST") val it = of as Setting<Boolean>
         val on = s[it]
-        Row2(it.label, { if (on) tv.settings.choose(it, false) else turnsOn(tv, it) }, Modifier.focusName(it.id), onHold = hold, after = { SwitchMark(on, inFocus = it) })
+        Row2(it.label, { if (on) tv.settings.choose(it, false) else turnsOn(tv, it) }, Modifier.focusName(it.id), onHold = hold, on = on)
     } else {
         val end = if (of.id == All.ThisTv.channel.id) nameOf(tv, s[All.ThisTv.channel]) else of.valueIn(s)
         Row2(of.label, { opens(of, desk) }, Modifier.focusName(of.id), onHold = hold, end = end)
@@ -312,7 +332,7 @@ private fun turnsOn(tv: Tv, it: Setting<Boolean>) = when (it) {
 
 private fun <T : Any> opens(of: Setting<T>, desk: Desk) {
     val tv = desk.tv
-    val stays = of.group in setOf(Group.PICTURE, Group.LOOK) // somebody tries one after the other and looks at the picture
+    val stays = of.group in setOf(Group.PICTURE, Group.AUDIO, Group.LOOK) // somebody tries one after the other and looks at the picture
     when (val k = of.kind) {
         is Kind.One<*> -> {
             @Suppress("UNCHECKED_CAST") val all = (k.options as List<T>).filter { it != tallylamp.core.settings.Order.HAND } // that is made in a list, and not chosen for all of them
@@ -334,7 +354,7 @@ private fun <T : Any> MineLine(of: PersonSetting<T>, prefs: Prefs, desk: Desk) {
     val now = of.get(prefs)
     when (val k = of.kind) {
         Kind.Switch -> {
-            @Suppress("UNCHECKED_CAST") Row2(of.label, { choose(!(now as Boolean) as T) }, Modifier.focusName(of.id), after = { SwitchMark(now as Boolean, inFocus = it) })
+            @Suppress("UNCHECKED_CAST") Row2(of.label, { choose(!(now as Boolean) as T) }, Modifier.focusName(of.id), on = now as Boolean)
         }
         Kind.Keys -> {
             @Suppress("UNCHECKED_CAST") val langs = now as List<String>
@@ -360,27 +380,29 @@ private fun <T : Any> MineLine(of: PersonSetting<T>, prefs: Prefs, desk: Desk) {
     }
 }
 
-/** A line of the page. What it is called may take two lines, and so may what is chosen: nothing here ends in dots. */
+/**
+ * A line of the page: its name, and at the right what is chosen ([NameAndValue]), a switch where it is one, or a small arrow where OK leads to more. [before] is for a list of things alone, such as
+ * faces and devices; all other names begin in one column.
+ */
 @Composable
 private fun Row2(
-    title: String, onPress: () -> Unit, modifier: Modifier = Modifier, sub: String = "", onHold: (() -> Unit)? = null, icon: Icon? = null, end: String = "", before: (@Composable () -> Unit)? = null, after: (@Composable (inFocus: Boolean) -> Unit)? = null,
+    title: String, onPress: () -> Unit, modifier: Modifier = Modifier, sub: String = "", onHold: (() -> Unit)? = null, end: String = "", before: (@Composable (inFocus: Boolean) -> Unit)? = null,
+    trail: (@Composable () -> Unit)? = null, on: Boolean? = null, opens: Boolean = true,
 ) {
     val tones = look.tones
     Pressable(onPress, modifier.fillMaxWidth(), onHold, ring = false) { focused ->
         Row(
-            Modifier.fillMaxWidth().background(if (focused) tones.focus else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control)).heightIn(min = 40.dp).padding(horizontal = look.space.s12, vertical = look.space.s8),
+            Modifier.fillMaxWidth().background(if (focused) tones.focus else tones.glass0.copy(alpha = 0f), RoundedCornerShape(look.space.control))
+                .heightIn(min = look.space.row).padding(horizontal = look.space.s12, vertical = look.space.s8),
             Arrangement.spacedBy(look.space.s12), Alignment.CenterVertically,
         ) {
             val ink = if (focused) tones.onFocus else tones.ink1
             val quiet = if (focused) tones.onFocus else tones.ink2
-            before?.invoke()
-            if (icon != null) Drawing(icon, size = 18.dp, color = ink)
-            Column(Modifier.weight(1f)) {
-                Words(title, style = look.type.label, color = ink, lines = 2)
-                if (sub.isNotEmpty()) Words(sub, style = look.type.small, color = quiet, lines = 2)
-            }
-            if (end.isNotEmpty()) Words(end, Modifier.widthIn(max = 168.dp), look.type.small, quiet, lines = 2, align = TextAlign.End)
-            after?.invoke(focused)
+            before?.invoke(focused)
+            NameAndValue(title, end, ink, quiet, Modifier.weight(1f), sub)
+            trail?.invoke()
+            if (on != null) SwitchMark(on, inFocus = focused)
+            else if (opens) Drawing(Icon.RIGHT, size = 12.dp, color = if (focused) tones.onFocus else tones.ink3)
         }
     }
 }
@@ -390,45 +412,72 @@ private fun Row2(
 @Composable
 private fun About(l: Line, s: Settings) = Column(Modifier.padding(horizontal = look.space.s4), Arrangement.spacedBy(look.space.s8)) {
     val quiet = look.tones.ink2
+    @Composable
+    fun Name(it: String) = Words(it, style = look.type.head, lines = 3)
+    @Composable
+    fun Says(it: String) {
+        if (it.isNotEmpty()) Words(it, style = look.type.body, color = quiet, lines = 9)
+    }
+    @Composable
+    fun Note(it: String) = Words(it, style = look.type.small, color = look.tones.ink3, lines = 3)
     when (l) {
         is Line.Screen -> {
-            Words(l.of.label, style = look.type.label, lines = 2)
-            val about = aboutOf(l.of, s)
-            if (about.isNotEmpty()) Words(about, style = look.type.small, color = quiet, lines = 6)
+            Name(l.of.label)
+            Says(aboutOf(l.of, s))
+            if (l.of.id in setOf(All.ThisTv.opens.id, All.ThisTv.asLeft.id, All.ThisTv.resume.id, All.ThisTv.channel.id)) Steps(s)
             val apart = s.entries.keys.count { it.startsWith(l.of.id + "@") }
-            if (apart > 0) Words("Chosen apart for ${Say.many(apart, "channel or title", "channels and titles")}.", style = look.type.small, color = quiet, lines = 2)
-            if (l.of.id in s.entries || apart > 0) Words("Hold OK to put it back" + firstOf(l.of), style = look.type.small, color = look.tones.ink3, lines = 3)
+            if (apart > 0) Words("Changed for ${Say.many(apart, "channel or title", "channels and titles")}.", style = look.type.small, color = quiet, lines = 2)
+            Note(Holds.TV.says)
+            Note("Hold OK to reset it.")
         }
         is Line.Mine -> {
-            Words(l.of.label, style = look.type.label, lines = 2)
-            if (l.of.about.isNotEmpty()) Words(l.of.about, style = look.type.small, color = quiet, lines = 6)
-            Words("This goes with you to every screen.", style = look.type.small, color = look.tones.ink3, lines = 2)
+            Name(l.of.label)
+            Says(l.of.about)
+            Note(Holds.PROFILE.says)
         }
         is Line.Does -> {
-            Words(l.label, style = look.type.label, lines = 2)
-            if (l.about.isNotEmpty()) Words(l.about, style = look.type.small, color = quiet, lines = 7)
+            Name(l.label)
+            Says(l.about)
             l.phone?.let { PhoneCode(it) }
+            l.holds?.let { Note(it.says) }
         }
         else -> Unit
     }
 }
 
-private fun <T : Any> firstOf(of: Setting<T>): String = of.kind.say(of.default).let { if (it.isEmpty() || of.kind == Kind.Keys) "." else ": $it." }
+/** The order in which the app decides what it opens with, since "Start screen" alone is not all of it. */
+@Composable
+private fun Steps(s: Settings) {
+    val tv = LocalTv.current
+    val boot by LocalHub.current.boot.collectAsState()
+    val channel = s[All.ThisTv.channel].takeIf { it.isNotEmpty() }?.let { nameOf(tv, it) }
+    Column(verticalArrangement = Arrangement.spacedBy(look.space.s4)) {
+        Words("When Tallylamp comes up:", style = look.type.small, color = look.tones.ink2)
+        startOrder(s, channel, boot?.locks?.start == true).forEachIndexed { i, step -> Words("${i + 1}. $step", style = look.type.small, lines = 4) }
+    }
+}
 
-/** Held: one that was changed can be as it was, and so can all of its part. */
+/** Held: a setting goes back to its default, or all of its section does, and either can be undone. */
 @Composable
 private fun <T : Any> SettingMenu(of: Setting<T>) {
     val tv = LocalTv.current
-    fun act(what: () -> Unit) = {
+    val s by tv.settings.state.collectAsState()
+    val apart = s.entries.keys.count { it.startsWith(of.id + "@") }
+    fun resets(said: String, how: (Settings) -> Settings) = {
         tv.sheets.close("setting")
-        what()
+        val had = tv.settings.now
+        if (tv.settings.change(how) && tv.settings.now != had) tv.notices.undo(said, back = { tv.settings.change { had } }, gone = {})
     }
     SideSheet(of.label) {
-        ListRow("As it was", act { tv.settings.change { it.without(of) } }, Modifier.focusName("back/one", begins = true), of.kind.say(of.default), icon = Icon.RESTART)
-        ListRow("All of ${of.group.label} as it was", act {
-            val had = tv.settings.now
-            tv.settings.change { it.without(of.group) }
-            tv.notices.undo("${of.group.label} is as it was out of the box.", back = { tv.settings.change { had } }, gone = {})
-        }, Modifier.focusName("back/all"), icon = Icon.RESTART, subLines = 2)
+        ListRow(
+            "Reset this setting", resets("${of.label} reset to its default.") { it.without(of) }, Modifier.focusName("back/one", begins = true),
+            "Default: ${of.kind.say(of.default).ifEmpty { "none" }}." + if (apart > 0) " Also clears the ${Say.many(apart, "change", "changes")} for single channels and titles." else "",
+            icon = Icon.RESTART, subLines = 4,
+        )
+        ListRow(
+            "Reset ${of.group.label} on this TV", resets("${of.group.label} reset to its defaults.") { it.without(of.group) }, Modifier.focusName("back/all"),
+            "Every setting of this section for this TV" + (if (of.group == Group.REMOTE) ", button assignments" else "") + ", and changes for single channels and titles. Profile and household settings stay.",
+            icon = Icon.RESTART, subLines = 5,
+        )
     }
 }

@@ -104,7 +104,7 @@ class WatchFilmTest {
         Hands.press(KEYCODE_BACK)
         to("SOUND")
         Hands.press(KEYCODE_DPAD_CENTER)
-        Hands.sees("Louder or quieter")
+        Hands.sees(tallylamp.core.settings.All.Picture.gain.label)
         Hands.shot("f07-sound")
         val heard = tv.player.voices().first { it.chosen }.id
         Hands.press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_CENTER)

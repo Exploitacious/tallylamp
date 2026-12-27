@@ -362,6 +362,6 @@ class AwkwardTest {
     }
 
     private companion object {
-        val MENU = setOf("Sam", "Search", "Home", "TV", "Events", "Movies", "Shows", "Recordings", "My list", "Settings")
+        val MENU = setOf("Sam", "Search", "Home", tallylamp.tv.frame.GUIDE_NAME, "Events", "Movies", "Shows", "Recordings", tallylamp.tv.frame.WATCHLIST_NAME, "Settings")
     }
 }

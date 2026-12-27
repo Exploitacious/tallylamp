@@ -49,7 +49,7 @@ class DoorTest {
             Hands.onMain { tv.open(Page.Settings()) }
             Thread.sleep(2000)
         }
-        assertFalse("the settings are locked, and this stands there: ${Hands.words.take(300)}", "What this TV is called" in Hands.words || "The app opens" in Hands.words)
+        assertFalse("the settings are locked, and this stands there: ${Hands.words.take(300)}", All.ThisTv.opens.label in Hands.words || tallylamp.core.settings.Group.THIS_TV.label in Hands.words)
     }
 
     @Test fun b_comesBack() = comes("d-2-after-a-restart")
