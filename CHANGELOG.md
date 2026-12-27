@@ -29,6 +29,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Escape closes the sheet on top also while you are typing in one of its fields.
 - Name and number of a channel are saved at once, like the rest of that sheet.
 - A name or number typed in Edit channel is saved however the sheet closes: Escape, Back and the close button too.
+- Words that did not match what happens are put right: the channel number hint (the two channels usually swap), "Record even if someone is watching" and its recording menu ("Let viewers keep watching"), the data rates under
+  Video quality and in the player, what a restore replaces, what OpenSubtitles receives, when the recording times apply to games, and whose limit of one stream it is ("Tallylamp plays one stream from your provider at a time.").
+- Two preferences saved at the same moment are both kept.
 - Episodes on the Saved on server wall say which they are, and can be filtered.
 - Subtitles stand above the player's controls, the title of a new channel and the next-episode card, measured as they are.
 - The live bar reads left to right: where the buffer begins, the time on the knob when you are behind, and live at the right end.

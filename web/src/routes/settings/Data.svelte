@@ -73,7 +73,7 @@
     <Item
       id="import"
       title="Restore from backup"
-      note="Replaces every profile and what it saved with what a backup holds."
+      note="Replaces every profile, and the household's settings, channel changes, guides and recordings, with what a backup holds. The provider login and household password stay."
     >
       <input
         bind:this={input}
@@ -87,10 +87,11 @@
       {#if file}
         <p class="t-body">
           {file.name} holds {file.people.join(', ')}. Restoring it replaces every profile here and everything they
-          saved. This can't be undone, so download a backup first.
+          saved, and the household's settings, channel changes, guides and recordings. This can't be undone, so download
+          a backup first.
         </p>
         <div class="do">
-          <Button kind="primary" {busy} onclick={() => void bring()}>Replace all profile data</Button>
+          <Button kind="primary" {busy} onclick={() => void bring()}>Replace with this backup</Button>
           <Button kind="quiet" onclick={() => (file = undefined)}>Cancel</Button>
         </div>
       {:else}

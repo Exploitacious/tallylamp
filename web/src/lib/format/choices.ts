@@ -31,6 +31,14 @@ export function keepFor(now: number, own = false): { value: number; label: strin
 export const keepSaid = (now: number) => keepFor(now, true).find((o) => o.value === now)?.label;
 
 /**
+ * What "Record even if someone is watching" does. A viewer here is asked first and can skip, except where catch-up has the
+ * channel: then nobody is asked and the stream stops all the same (keep/record.go askAbout). Another TV app cannot be asked, so
+ * a grown-up is, and without a yes it is left alone.
+ */
+export const mustSays =
+  'Stops what viewers in Tallylamp are watching, unless one is asked and skips the recording. Another TV app is stopped only if an adult chooses Start recording.';
+
+/**
  * The sizes subtitles can be had in, in percent of the normal one: the player offers them by name, Settings steps through them.
  */
 export const subtitleSizes = [

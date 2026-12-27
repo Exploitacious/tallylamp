@@ -58,7 +58,7 @@
       options={[
         { value: 'best', label: 'Best available', note: '4K and HDR when this device can show them.' },
         { value: '1080', label: 'Up to 1080p', note: 'Starts faster on a slow network.' },
-        { value: 'save', label: 'Data saver', note: 'Up to 720p, about 3 Mbps.' },
+        { value: 'save', label: 'Data saver', note: 'Converts streams above 3.5 Mbps to 720p.' },
       ]}
       onchange={(picture) => set({ picture })}
     />

@@ -12,7 +12,7 @@ import {
 import { span } from '../../lib/format/time';
 import { ask } from '../../lib/series/ask';
 import { menu, type MenuItems } from '../../lib/ui';
-import { keepFor, keepSaid } from '../../lib/format/choices';
+import { keepFor, keepSaid, mustSays } from '../../lib/format/choices';
 import { batches, idOf } from './batches.svelte';
 import { setSeen } from '../../lib/api/acts';
 import { asked, later } from '../../lib/api/later';
@@ -103,7 +103,7 @@ async function change(r: Recording, what: Partial<RecordRequest>, say: string): 
       ...what,
     });
     invalidate(...STALE);
-    notices.say(say, { kind: 'good' });
+    notices.say(say, { kind: 'good', stay: 9000 }); // two sentences are not read in the usual time
   } catch (err) {
     notices.fail(err);
   }
@@ -176,16 +176,9 @@ export function recordingMenu(r: Recording, series?: Series): MenuItems {
     grown && null,
     grown &&
       r.state === 'scheduled' && {
-        label: r.must ? 'Stop for viewers' : 'Record even if someone is watching',
+        label: r.must ? 'Let viewers keep watching' : 'Record even if someone is watching',
         icon: r.must ? 'people' : 'lock',
-        run: () =>
-          void change(
-            r,
-            { must: !r.must },
-            r.must
-              ? 'Anyone watching then keeps their stream.'
-              : 'Other streams stop when it starts. Viewers keep their place.',
-          ),
+        run: () => void change(r, { must: !r.must }, r.must ? 'Anyone watching then keeps their stream.' : mustSays),
       },
     grown && r.state === 'recording' && { label: 'Stop and keep', icon: 'stop', run: () => stopNow(r) },
     grown && series && { label: 'Stop recording this series', icon: 'loop', run: () => void endSeries(series) },

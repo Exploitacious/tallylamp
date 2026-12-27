@@ -112,7 +112,7 @@
           label="Number"
           inputmode="numeric"
           maxlength={5}
-          hint="If another channel has this number, that channel moves to a free one."
+          hint="If another channel has this number, the two usually swap numbers."
         />
       </div>
       <div class="row">

@@ -19,6 +19,7 @@
   import { laterData } from '../lib/api/later';
   import type { SeriesFind, SeriesRule, SeriesShow, SeriesShowing, SeriesTry } from '../lib/api/types';
   import { clock } from '../lib/clock.svelte';
+  import { mustSays } from '../lib/format/choices';
   import { clockTime, duration, midway, when } from '../lib/format/time';
   import { ask } from '../lib/series/ask';
   import { keepChoices, keepOf, keepValue, namesOf, NIGHTS, nightName, proper } from '../lib/series/shelf';
@@ -346,7 +347,7 @@
         <Switch
           bind:checked={must}
           label="Record even if someone is watching"
-          note="Other streams in Tallylamp may stop, and viewers keep their place. Other TV apps are asked first."
+          note={mustSays}
         />
       {:else}
         <button type="button" class="more t-label" onclick={() => (more = true)}>

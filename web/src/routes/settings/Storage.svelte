@@ -216,6 +216,8 @@
         words={minutes}
         onchange={(padStop) => set({ padStop })}
       />
+      <!-- A game is sent with its own two times (lib/record.ts, lib/guide/games.svelte.ts), so these two say nothing to it. -->
+      <p class="t-small ink-2">Games recorded from Events start 2 minutes early and end 30 minutes late.</p>
     </Item>
   </section>
 

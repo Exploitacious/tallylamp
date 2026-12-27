@@ -13,15 +13,18 @@
   const s = $derived(player.session);
   const live = $derived(player.isLive);
   const event = $derived(s?.kind === 'event');
+  // A movie or an episode is converted only when it is larger, at a higher rate than the server's live sizes. Channels,
+  // catch-up and recordings are made at those (internal/live/small.go).
+  const film = $derived(s?.kind === 'film' || s?.kind === 'episode');
   const list = $derived(s?.variants ?? []);
   const playing = $derived(s?.source ?? list.find((v) => v.best)?.source);
   const converts = $derived(person.features?.transcode !== false);
   const ways = $derived(
     [
-      { id: 'auto', label: 'Automatic', note: "Lower quality only when you're away from home" },
+      { id: 'auto', label: 'Automatic', note: "Lowers quality when you're away from home or use Data saver" },
       { id: 'original', label: 'Original', note: s ? qualityWords(s.quality) || 'Unchanged' : '' },
-      { id: '720', label: '720p', note: 'Uses about 3 Mbps' },
-      { id: '480', label: '480p', note: 'Uses about 1 Mbps' },
+      { id: '720', label: '720p', note: film ? 'Converts larger videos, up to about 4.5 Mbps' : 'Uses about 3 Mbps' },
+      { id: '480', label: '480p', note: film ? 'Converts larger videos, up to about 2 Mbps' : 'Uses about 1 Mbps' },
       { id: 'audio', label: 'Audio only', note: 'Listen without video' },
     ].filter((w) => converts || w.id === 'auto' || w.id === 'original'),
   );
