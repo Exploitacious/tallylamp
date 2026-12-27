@@ -64,6 +64,33 @@ func TestSignInByCodeAndItsRefusals(t *testing.T) {
 	}
 }
 
+func TestWatchedEpisodesAsksForSeasonProgress(t *testing.T) {
+	f := trakttest.New()
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	c, err := New("Tallylamp vtest", srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	app := App{ClientID: trakttest.ClientID}
+	code, err := c.DeviceCode(ctx, app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Approve(code.User)
+	tok, err := c.DeviceToken(ctx, app, code.Device)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Watched(trakttest.Play{Episode: true, TMDB: 321, Season: 2, Number: 3})
+	got, err := c.WatchedEpisodes(ctx, app, tok.Access)
+	want := Item{Episode: true, TMDB: 321, Season: 2, Number: 3}
+	if err != nil || len(got) != 1 || got[0].Item != want || got[0].At.IsZero() {
+		t.Fatalf("episode missing from watched history: %v %v", got, err)
+	}
+}
+
 // The stand-in gives two a page.
 func TestAWatchlistIsReadToItsEnd(t *testing.T) {
 	f := trakttest.New()

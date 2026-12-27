@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"path/filepath"
@@ -114,6 +115,49 @@ func TestSubtitlesAreBoundedAndFetchedOnce(t *testing.T) {
 	v.Key = "m:y-2000"
 	_, err = s.AddSubtitle(ctx, v, make([]byte, subtitlesRoom), Snap{})
 	must(t, err == ErrSubtitlesFull, "past the room: %v", err)
+}
+
+func TestTraktCanTickAnEpisodeNewerThanTheShowMark(t *testing.T) {
+	s, c := open(t)
+	const show = "s:harbor-2026"
+	const episode = show + "/1/5"
+	ok(t, s.MarkSeen(ctx, "sam", show, true, Snap{}))
+	added := c.advance(24 * time.Hour)
+	ticks := []TraktTick{{Key: episode, Item: "e:1:1:5", At: c.advance(time.Hour)}}
+	_, err := s.TickFromTrakt(ctx, "sam", ticks)
+	ok(t, err)
+	marks := got(s.SeenMarks(ctx, "sam"))(t)
+	must(t, marks.Seen(episode, added), "the new episode is still unwatched")
+	must(t, !marks.Seen(show+"/1/6", added), "the other new episode was marked too")
+}
+
+func TestTraktTickHonorsAPlaceBeingSaved(t *testing.T) {
+	s, c := open(t)
+	const key = "m:harbor-2026"
+	ticks := []TraktTick{{Key: key, Item: "m:1", At: c.now().Add(-time.Hour)}}
+	done := make(chan error, 1)
+	ok(t, s.Together(ctx, func(saving context.Context) error {
+		if _, err := s.SaveProgress(saving, "sam", Progress{Key: key, Pos: 120, Dur: 3600}); err != nil {
+			return err
+		}
+		// Hold the screen's uncommitted write until the import queues behind it.
+		waiting := s.w.Stats().WaitCount
+		go func() {
+			_, err := s.TickFromTrakt(ctx, "sam", ticks)
+			done <- err
+		}()
+		for until := time.Now().Add(5 * time.Second); s.w.Stats().WaitCount == waiting; {
+			if time.Now().After(until) {
+				return fmt.Errorf("the import never reached the writer")
+			}
+			time.Sleep(time.Millisecond)
+		}
+		return nil
+	}))
+	ok(t, <-done)
+	p := got(s.Progress(ctx, "sam", key))(t)
+	must(t, p.Pos == 120, "Trakt changed the place to %v", p.Pos)
+	must(t, !got(s.SeenMarks(ctx, "sam"))(t)[key].Seen, "Trakt marked a film in progress as watched")
 }
 
 func TestTraktQueueTakesOneWatchingOnce(t *testing.T) {

@@ -389,11 +389,8 @@ func (s *services) putTraktApp(w http.ResponseWriter, r *http.Request, _ api.Who
 	if _, err := s.st.Setting(ctx, store.TraktSetting, &v); err != nil {
 		return err
 	}
-	if v.ClientID != "" && v.ClientID != id {
-		// The sign-ins belong to the other app.
-		if err := s.trakt.DisconnectAll(ctx); err != nil {
-			return err
-		}
+	replace := v.ClientID != "" && v.ClientID != id
+	if replace {
 		v.ClientSecret = ""
 	}
 	v.ClientID = id
@@ -403,6 +400,12 @@ func (s *services) putTraktApp(w http.ResponseWriter, r *http.Request, _ api.Who
 			return bad("That is too long to be a client secret.")
 		}
 		v.ClientSecret = secret
+	}
+	// Only a valid change of app may revoke sign-ins and discard queued watches.
+	if replace {
+		if err := s.trakt.DisconnectAll(ctx); err != nil {
+			return err
+		}
 	}
 	if err := s.st.SetSetting(ctx, store.TraktSetting, v); err != nil {
 		return err

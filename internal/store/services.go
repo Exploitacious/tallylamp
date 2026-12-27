@@ -349,23 +349,24 @@ type TraktTick struct {
 // not a mark somebody set or took off since, not a place they are in the middle of, and each thing
 // only once however often Trakt names it. It returns how many it marked.
 func (s *Store) TickFromTrakt(ctx context.Context, profile string, ticks []TraktTick) (int, error) {
-	marks, err := s.SeenMarks(ctx, profile)
-	if err != nil {
-		return 0, err
-	}
-	// A place here, in the middle or at the end, says more than a list elsewhere.
-	placed := map[string]bool{}
-	err = s.query(ctx, func(r *sql.Rows) error {
-		var key string
-		err := r.Scan(&key)
-		placed[key] = true
-		return err
-	}, "SELECT key FROM progress WHERE profile = ? AND (finished = 1 OR pos >= 1)", profile)
-	if err != nil {
-		return 0, err
-	}
 	n := 0
-	err = s.Together(ctx, func(ctx context.Context) error {
+	err := s.Together(ctx, func(ctx context.Context) error {
+		// Take the writer first. MarkSeen clears progress, including a place a screen
+		// could otherwise save between these reads and the import.
+		marks, err := s.SeenMarks(ctx, profile)
+		if err != nil {
+			return err
+		}
+		placed := map[string]bool{}
+		err = s.query(ctx, func(r *sql.Rows) error {
+			var key string
+			err := r.Scan(&key)
+			placed[key] = true
+			return err
+		}, "SELECT key FROM progress WHERE profile = ? AND (finished = 1 OR pos >= 1)", profile)
+		if err != nil {
+			return err
+		}
 		for _, t := range ticks {
 			key := s.Resolve(t.Key)
 			first, err := s.takeFromTrakt(ctx, profile, t.Item, t.At)
@@ -373,7 +374,8 @@ func (s *Store) TickFromTrakt(ctx context.Context, profile string, ticks []Trakt
 				return err
 			}
 			mark, marked := nearest(marks, key)
-			if !first || placed[key] || marked && (mark.Seen || mark.At >= t.At.Unix()) {
+			// A show or season mark doesn't cover episodes that arrived later (Marks.Seen).
+			if !first || placed[key] || marks[key].Seen || marked && mark.At >= t.At.Unix() {
 				continue
 			}
 			if err := s.MarkSeen(ctx, profile, key, true, t.Snap); err != nil {
