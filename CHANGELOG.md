@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app the repeating rule of the Library is called "Set a weekly schedule", says that it repeats before anything is entered, and saves with "Save schedule"; on a phone a sheet's main button has twice the room of Cancel.
 - A page of the web app says that there is nothing only after the server has said so: not from what the device kept from before, not for a list still on its way, and not for one sport or one language alone. It offers the other channels, languages or sports instead.
 - Movies or shows too few for a shelf are shown all the same, in the web app and the TV app, where the page said there were none.
 - A row title takes a second line on a narrow sheet, and a feed with a wrong label reads "Labeled 4K, actually 720p50", as the server writes it.

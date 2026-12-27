@@ -171,7 +171,7 @@ What a person keeps. A rail on a wide screen and on a TV, doors on a phone; ever
 - **Teams**: each with its next game. **History**: by day, with the hours of the last seven days, and a switch, "Only what can still be played". A line whose program can still be had offers "Watch it again".
 - **Watchlist**: programs saved for later above the movies and shows, each saying "On now", when it comes, "Recorded", "There until Monday", or that it is not to be had and when it goes. **Empty** takes off a kind, or everything, at once and offers Undo.
   "Add to watchlist" is on a program's sheet, in the guide's menus and beside a program in the search.
-- **Schedule a recording** (beside "Record a series"): the same form "By date and time": name, channel, nights, from, for how long. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
+- **Set a weekly schedule** (beside "Record a series"): the same form "By day and time": name, channel, days, from, for how long. It repeats, and says so before anything is entered; one date and time is "Schedule a recording" under More on a channel's page. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
 
 Nothing is deleted at once: it leaves the screen, says so with Undo for six seconds, and only then goes. Clearing the whole history asks first.
 On a TV the first Down after such a notice goes to Undo.
@@ -347,7 +347,7 @@ Plain US English that a person on a sofa understands without help. Sentence case
 | And then, it goes away | "When the program starts": "Dismiss the reminder" or "Switch to the channel" |
 | Begin early, Run over, Go on after the end; Not a minute | "Start early", "End late"; "None" |
 | Whoever is watching gives way | "Record even if someone is watching", with who and what stops |
-| a time of my own, record a show | "Schedule a recording", "Record a series" |
+| a time of my own, record a show | "Set a weekly schedule" (it repeats) or "Schedule a recording" (one date), "Record a series" |
 | My list | "Watchlist" for titles; a person's own channel lists are "channel lists", the provider's are "groups" |
 | TV (in the TV app's menu) | "Guide" |
 | key, held, pressed | "button", "long press", "short press"; on a computer "keyboard shortcut" |

@@ -227,7 +227,7 @@
 
 <Sheet
   bind:open
-  title={editing ? 'Edit recording' : clocked ? 'Schedule a recording' : 'Record a series'}
+  title={editing ? 'Edit recording' : clocked ? 'Set a weekly schedule' : 'Record a series'}
   size="m"
   {onclose}
 >
@@ -239,11 +239,13 @@
         value={clocked ? 'clock' : 'show'}
         chips={[
           { value: 'show', label: 'Series' },
-          { value: 'clock', label: 'By date and time' },
+          { value: 'clock', label: 'By day and time' },
         ]}
         onchange={(v) => (clocked = v === 'clock')}
       />
     {/if}
+    <!-- Said before anything is entered: every day is chosen from the start, and there is no date to give. -->
+    {#if clocked}<p class="t-body ink-2">Record at the same time every week on the days you choose.</p>{/if}
     <Field
       label={clocked ? 'Name' : 'Show title'}
       bind:value={title}
@@ -413,9 +415,8 @@
         Open
       </Button>
     {:else}
-      <!-- No drawing beside the words: with it a phone cuts "Schedule recording". -->
       <Button kind="primary" type="submit" form="series" disabled={!rule || !!wrong} {busy}>
-        {editing ? 'Save' : clocked ? 'Schedule recording' : 'Record series'}
+        {editing ? 'Save' : clocked ? 'Save schedule' : 'Record series'}
       </Button>
     {/if}
   {/snippet}

@@ -239,8 +239,12 @@
   .phone footer {
     padding: var(--s12) var(--s16) calc(var(--s12) + env(safe-area-inset-bottom, 0px));
   }
+  /* They share the row; the one that does what the sheet is for has the larger share, for its longer words. */
   .phone footer > :global(*) {
     flex: 1;
+  }
+  .phone footer > :global(.primary) {
+    flex: 2;
   }
   .grip {
     position: absolute;
