@@ -33,7 +33,7 @@
       .filter(Boolean)
       .join(', ');
   const card = (r: Recording) => ({ ...r.card, title: named(r) || date(r), seen: seen(r) });
-  /** "Resume Ada Park, 24 min left". With one episode its name says nothing. */
+  /** "Resume Ada Park, 24 minutes left". With one episode its name says nothing. */
   const verb = (r: Recording) => {
     const p = r.card.progress;
     const what = group.episodes.length > 1 ? ` ${named(r) || date(r)}` : '';

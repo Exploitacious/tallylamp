@@ -19,10 +19,12 @@
     empty: { title: string; say: string; icon: 'plus' | 'inHouse' };
     /** What else the page keeps: with it the wall is never called empty. */
     others?: number;
+    /** What one of those is called, to count them beside the titles. */
+    other?: string;
     tools?: Snippet;
     above?: Snippet;
   }
-  let { title, name, cards, listed = false, about, empty, others = 0, tools, above }: Props = $props();
+  let { title, name, cards, listed = false, about, empty, others = 0, other, tools, above }: Props = $props();
 
   type Kind = 'all' | 'film' | 'show' | 'episode' | 'recording' | 'unseen';
   type Sort = 'added' | 'title' | 'year' | 'rating';
@@ -56,7 +58,12 @@
   );
 </script>
 
-<Head {title} note={here.length ? many(here.length, 'title') : undefined}>
+<Head
+  {title}
+  note={[here.length ? many(here.length, 'title') : '', other && others ? many(others, other) : '']
+    .filter(Boolean)
+    .join(', ') || undefined}
+>
   {#if here.length > 3}
     <Select
       inline

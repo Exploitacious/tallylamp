@@ -105,7 +105,7 @@
   }
   const phone = $derived(look.frame === 'phone');
   const h24 = $derived(session.prefs.clock24);
-  /** "On now, 42 min left", "Tomorrow 8:00 PM". */
+  /** "On now, 42 minutes left", "Tomorrow 8:00 PM". */
   const airs = (c: Card) =>
     c.on && c.on.stop > clock.minute
       ? `On now, ${left(c.on.stop - clock.minute)}`

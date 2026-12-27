@@ -66,7 +66,7 @@
             )}
           >
             <Plate name={c.title} logo={c.logo} plate={c.plate} hue={c.hue} width={phone ? 5.5 : 6} />
-            <span class="t-small cut">{c.title}</span>
+            <span class="t-small cut-2">{c.title}</span>
           </a>
         {/each}
       </div>

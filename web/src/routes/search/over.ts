@@ -2,7 +2,7 @@ import type { Card } from '../../lib/api';
 import { midway, span, when } from '../../lib/format/time';
 
 /**
- * When a program that is over was: "ended 1 h 5 min ago", later the time it began. Nothing for one that is not over, so
+ * When a program that is over was: "ended 1 hour 5 minutes ago", later the time it began. Nothing for one that is not over, so
  * that it is not said to have started. Here and not beside the other words for times, which are in the first script.
  */
 export function over(c: Card, now: number, h24 = false): string | undefined {

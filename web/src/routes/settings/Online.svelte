@@ -91,7 +91,7 @@
           What OpenSubtitles receives, only when you search: the title's name or ID, the episode, the languages, a
           fingerprint of the file when it is on your server, and your key and login. Nothing about who is watching.
         </p>
-        <p class="t-body" role="status">{s.subtitles.on ? `On. ${left}` : 'Off.'}</p>
+        <p class="t-body" role="status">{s.subtitles.on ? `On. ${left}` : 'Not set up yet.'}</p>
         {#if s.subtitles.problem}<p class="t-body warn" role="alert">{s.subtitles.problem}</p>{/if}
         <form onsubmit={saveOnline}>
           <Field
@@ -164,7 +164,7 @@
             ? s.trakt.people.length
               ? `On. Connected: ${s.trakt.people.join(', ')}.`
               : 'On. No profile is connected yet.'
-            : 'Off.'}
+            : 'Not set up yet.'}
         </p>
         <form onsubmit={saveTrakt}>
           <Field label="Client ID" autocomplete="off" bind:value={clientId} />

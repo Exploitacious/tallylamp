@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ApiError, house, notices, type DeviceName, type Screen } from '../../lib/api';
+  import { ApiError, data, house, notices, type DeviceName, type Screen } from '../../lib/api';
   import { signOut } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
@@ -129,7 +129,9 @@
   <Item
     id="password"
     title="Household password"
-    note="Signs in a new device. If it is forgotten, reset it on the server: see Install in the docs."
+    note={data.house().data?.passwordSetBy
+      ? 'Signs in a new device.'
+      : 'Signs in a new device. If it is forgotten, reset it on the server: see Install in the docs.'}
   >
     <Password />
   </Item>

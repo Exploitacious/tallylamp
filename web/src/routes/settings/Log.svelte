@@ -78,7 +78,7 @@
           <span class="words">
             <span class="t-label">{e.what}{e.also ? ` and ${e.also} more, briefly` : ''}</span>
             <span class="t-small ink-2 num">
-              {who(e)}{e.until ? `, for ${span(e.until - e.at)}` : ', still playing'}{e.why ? `. ${e.why}` : ''}
+              {who(e)}{e.until ? `, for ${span(e.until - e.at)}` : ', still streaming'}{e.why ? `. ${e.why}` : ''}
             </span>
           </span>
         </li>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { session, type EventCard } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
-  import { clockTime, span, when } from '../lib/format/time';
+  import { clockTime, when } from '../lib/format/time';
   import { isLive, isOver, leagueOf, slotOf, type Game } from '../lib/guide/board';
   import { games } from '../lib/guide/games.svelte';
   import { contextMenu, Icon, type MenuItems } from '../lib/ui';
@@ -31,7 +31,7 @@
     live
       ? now - e.begins < 120
         ? 'Just started'
-        : `Started ${span(now - e.begins)} ago`
+        : `Started ${clockTime(e.begins, h24)}` // the hour: "1 hour 13 minutes ago" would cut the names
       : over
         ? 'Ended'
         : !e.begins || (league && at === undefined)
@@ -124,14 +124,16 @@
     max-width: 55%;
     color: var(--ink-2);
   }
+  /* In a narrow column the words take a second line: they never run over the names. */
   .state {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    white-space: nowrap;
+    text-align: right;
   }
   .lamp,
   .rec {
+    flex: none;
     width: 0.5625rem;
     height: 0.5625rem;
     border-radius: 50%;

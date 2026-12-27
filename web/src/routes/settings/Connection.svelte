@@ -247,6 +247,10 @@
     display: grid;
     gap: var(--s16);
   }
+  /* The key is a field of its own item, and keeps the distance the fields above it have. */
+  section > :global([data-setting='key']) {
+    margin-top: var(--s12);
+  }
   .two {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));

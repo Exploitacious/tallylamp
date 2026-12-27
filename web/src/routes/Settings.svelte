@@ -217,7 +217,7 @@
     scrollbar-width: thin;
   }
   aside h1 {
-    margin-bottom: var(--s16);
+    margin-bottom: var(--s12);
   }
   .find {
     margin-bottom: var(--s8);
@@ -228,6 +228,13 @@
   }
   nav h2 {
     padding: var(--s16) var(--s12) var(--s4);
+  }
+  /* With a mouse all sixteen places are in sight on a laptop's screen. */
+  :global(:root:not([data-tv])[data-density='compact']) .place {
+    min-height: 2.25rem;
+  }
+  :global(:root:not([data-tv])[data-density='compact']) nav h2 {
+    padding-top: var(--s12);
   }
   .place {
     display: flex;

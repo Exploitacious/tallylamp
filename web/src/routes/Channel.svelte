@@ -4,7 +4,7 @@
   import { setHidden } from '../lib/api/acts';
   import type { Program } from '../lib/api/model';
   import { clock } from '../lib/clock.svelte';
-  import { clockTime, dayName, left, through } from '../lib/format/time';
+  import { clockTime, dayName, left, through, within } from '../lib/format/time';
   import { many } from '../lib/format/words';
   import { play } from '../lib/actions';
   import { midnight } from '../lib/guide/axis';
@@ -231,7 +231,7 @@
           </div>
           {#if past && !showPast}
             <Button kind="quiet" icon="up" onclick={() => void earlier()}>
-              Earlier programs, back to {dayName(days[0] ?? now, now)}
+              Earlier programs, back to {within(dayName(days[0] ?? now, now))}
             </Button>
           {/if}
           <Schedule
@@ -252,7 +252,7 @@
         <Variants {c} onplay={start} />
         <GuideLine {c} />
         {#if !session.kid}
-          <Button size="s" icon="edit" onclick={() => (changing = true)}>Edit channel</Button>
+          <div><Button size="s" icon="edit" onclick={() => (changing = true)}>Edit channel</Button></div>
         {/if}
       </aside>
     {/if}

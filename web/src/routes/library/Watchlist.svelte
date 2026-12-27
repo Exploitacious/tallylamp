@@ -110,6 +110,7 @@
   {cards}
   listed
   others={shown.length}
+  other="program"
   empty={{
     title: 'Your watchlist is empty',
     say: 'Select Add to watchlist on a movie, show or program to save it here.',

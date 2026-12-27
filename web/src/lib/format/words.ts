@@ -6,6 +6,8 @@ export const count = (n: number) => String(Math.round(n)).replace(/\B(?=(?:\d{3}
 export const many = (n: number, one: string, more = `${one}s`) => `${count(n)} ${n === 1 ? one : more}`;
 /** "4.2 GB" */
 export function size(bytes: number): string {
+  // Nothing is nothing: "1 MB" is for the little that is there.
+  if (bytes <= 0) return '0 MB';
   const gb = bytes / 1e9;
   return gb >= 100
     ? `${Math.round(gb)} GB`
