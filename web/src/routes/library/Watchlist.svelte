@@ -2,6 +2,7 @@
   import { cardMenu } from '../../lib/menus';
   import { data, invalidate, marks, notices, type Card } from '../../lib/api';
   import { later, type ListKind } from '../../lib/api/later';
+  import { inTurn } from '../../lib/api/turns';
   import type { SavedProgram } from '../../lib/api/types';
   import { clock } from '../../lib/clock.svelte';
   import { dayName } from '../../lib/format/time';
@@ -49,14 +50,14 @@
     // One that nothing can play any more can't be saved again, so it gets no Undo.
     if (p.state === 'gone') {
       try {
-        await later.removeProgram(p.key);
+        await inTurn(`listed/${p.key}`, () => later.removeProgram(p.key));
         invalidate('library');
         void data.library().refresh();
       } catch (err) {
         off = off.filter((k) => k !== p.key); // it is still on the list
         notices.fail(err);
       }
-    } else if (!(await saveProgram(p.channel, p.start, name, false))) off = off.filter((k) => k !== p.key);
+    } else if ((await saveProgram(p.channel, p.start, name, false)) === false) off = off.filter((k) => k !== p.key);
   }
 
   const items = (p: SavedProgram): MenuItems => [
@@ -65,6 +66,7 @@
   ];
 
   const again = () => {
+    marks.forget('watchlist'); // what was pressed before is older than this
     invalidate('library', 'home', 'watchlist');
     void data.library().refresh();
   };

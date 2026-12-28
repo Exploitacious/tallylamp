@@ -1,5 +1,6 @@
 import { notices } from './api';
 import { later } from './api/later';
+import { inTurn } from './api/turns';
 
 /**
  * Being told things while Tallylamp is closed on this screen: reminders, and "tell me when it's free". Nothing is asked of the
@@ -47,7 +48,11 @@ class Push {
   }
 
   /** Only from a press: the browser asks the person, and wants to see one. */
-  turnOn = async (): Promise<boolean> => {
+  /** Each in its turn: turning off must not reach the server before the turning on it takes back. */
+  turnOn = (): Promise<boolean> => inTurn('push', this.#turnOn);
+  turnOff = (): Promise<boolean> => inTurn('push', this.#turnOff);
+
+  #turnOn = async (): Promise<boolean> => {
     try {
       if ((await Notification.requestPermission()) !== 'granted') {
         await this.look();
@@ -73,7 +78,7 @@ class Push {
     }
   };
 
-  turnOff = async (): Promise<boolean> => {
+  #turnOff = async (): Promise<boolean> => {
     try {
       await later.dropPush();
       const reg = await navigator.serviceWorker.getRegistration();

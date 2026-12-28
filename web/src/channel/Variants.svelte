@@ -21,14 +21,18 @@
 
   let asked = $state<string | null | undefined>();
   const first = $derived(asked === undefined ? c.first : (asked ?? undefined));
+  let turn = 0;
   async function choose(source: string | undefined) {
-    const before = asked;
+    const mine = ++turn;
     asked = source ?? null;
     try {
       await later.setFirst(c.card.key, source);
       invalidate(`channel/${c.card.key}`);
     } catch (err) {
-      asked = before;
+      if (mine === turn) {
+        asked = undefined; // the channel as the server has it
+        invalidate(`channel/${c.card.key}`);
+      }
       notices.fail(err);
     }
   }

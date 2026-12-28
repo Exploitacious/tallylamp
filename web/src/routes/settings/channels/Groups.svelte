@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiError, marks, notices, type Group, type GroupName, type GroupRules } from '../../../lib/api';
   import { later, laterData } from '../../../lib/api/later';
+  import { remove } from '../../../lib/api/turns';
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
   import { Button, Field, Icon, menu, Select, Switch } from '../../../lib/ui';
@@ -52,7 +53,7 @@
    */
   async function drop(g: Group) {
     if (!g.locked) {
-      return marks.remove({
+      return remove({
         id: `group/${g.id}`,
         say: `Deleting ${g.name}.`,
         send: (o) => later.dropGroup(g.id, o).then(channelsChanged),
@@ -62,7 +63,10 @@
     if (await run(() => later.dropGroup(g.id)))
       marks.undo(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))));
   }
-  async function move(g: Group, by: number) {
+  let moving = Promise.resolve<unknown>(undefined);
+  /** One after another: each is counted from the order the one before it left, or it would put that one back. */
+  const move = (g: Group, by: number) => (moving = moving.then(() => shift(g, by)));
+  async function shift(g: Group, by: number) {
     const ids = groups.map((x) => x.id);
     const i = ids.indexOf(g.id);
     ids.splice(i, 1);

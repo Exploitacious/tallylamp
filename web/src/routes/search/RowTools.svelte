@@ -59,7 +59,7 @@
           tabindex={-1}
           icon={isSaved(card) ? 'check' : 'plus'}
           label={saveLabel(card)}
-          onclick={() => void toggleSaved(card)}
+          onclick={() => toggleSaved(card)}
         />{/if}
     {/if}
     <IconButton

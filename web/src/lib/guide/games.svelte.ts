@@ -3,9 +3,10 @@ import { play } from '../actions';
 import { data, invalidate, marks, notices, session, type Card, type EventCard, type Recording } from '../api';
 import { setFollow } from '../api/acts';
 import { later, laterData } from '../api/later';
+import { queue } from '../api/turns';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
-import { toldRecording } from '../record';
+import { gameKey, toldRecording } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
 
@@ -40,31 +41,35 @@ class Games {
   }
   async record(e: EventCard, on: boolean): Promise<void> {
     this.#over.set(e.key, on);
-    try {
-      if (on) {
-        const start = e.begins || clock.now();
-        const r = await later.record({
-          channel: e.feeds[0]?.channel ?? e.key,
-          start,
-          stop: e.ends || start + 3 * 3600,
-          title: e.title,
-          padStart: 2,
-          padStop: 30, // games run over
-          fromReel: start < clock.now(),
-          event: e.key,
-        });
-        data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
-        toldRecording(r, () => void this.record(e, false));
-      } else {
+    // What is known of the recordings is changed before its turn ends: the press that waits behind it looks there.
+    const turn = queue(gameKey(e.key), async () => {
+      if (!on) {
         const r = this.recordingOf(e);
-        if (r) {
-          await later.removeRecording(r.id);
-          data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
-        }
+        if (!r) return;
+        await later.removeRecording(r.id);
+        data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
+        return;
       }
+      const start = e.begins || clock.now();
+      const r = await later.record({
+        channel: e.feeds[0]?.channel ?? e.key,
+        start,
+        stop: e.ends || start + 3 * 3600,
+        title: e.title,
+        padStart: 2,
+        padStop: 30, // games run over
+        fromReel: start < clock.now(),
+        event: e.key,
+      });
+      data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
+      return r;
+    });
+    try {
+      const r = await turn.done;
       invalidate('recordings', 'library', 'events');
+      if (r && turn.latest()) toldRecording(r, () => void this.record(e, false));
     } catch (err) {
-      this.#over.delete(e.key);
+      if (turn.latest()) this.#over.delete(e.key);
       notices.fail(err);
     }
   }

@@ -4,6 +4,7 @@
   import { cardMenu } from '../../lib/menus';
   import { ApiError, invalidate, marks, notices, session, type HistoryItem } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
+  import { remove } from '../../lib/api/turns';
   import { clock } from '../../lib/clock.svelte';
   import { clockTime, left, span } from '../../lib/format/time';
   import { episodeCode } from '../../lib/format/words';
@@ -86,7 +87,7 @@
     return p && p.dur > p.pos ? `Resume, ${left(p.dur - p.pos)}` : h.card.kind === 'channel' ? 'Watch' : 'Play again';
   };
   function forget(h: HistoryItem) {
-    marks.remove({
+    remove({
       id: `history/${h.id}`,
       say: `Removing ${h.card.title} from your history.`,
       send: (o) => later.forgetHistory(h.id, o),

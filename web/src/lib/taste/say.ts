@@ -1,6 +1,7 @@
 import { tick } from 'svelte';
 import { invalidate, marks, notices, resource, type Card, type Taste, type TasteChoice, type Undoable } from '../api';
 import { del, get, put, type CallOptions } from '../api/client';
+import { inTurn, remove, takeBack } from '../api/turns';
 import { STALE } from '../api/stores.svelte';
 import { recover } from '../focus';
 
@@ -32,10 +33,10 @@ export function setTaste(c: Said, verdict: string, quiet = false): Promise<boole
   const before = marks.taste(c);
   marks.keep(id); // what was still waiting to be sent no longer counts
   if (verdict === 'less') {
-    marks.remove({
+    remove({
       id,
       say: `${c.title} won't be recommended.`,
-      send: (o) => tell(key, verdict, o),
+      send: (o) => inTurn(id, () => tell(key, verdict, o)),
       stale: STALE['taste']!,
     });
     // The card left its row: the ring goes to the one that moved up to its place.
@@ -43,28 +44,27 @@ export function setTaste(c: Said, verdict: string, quiet = false): Promise<boole
     return Promise.resolve(true); // told later, when Undo has passed
   }
   let press = '';
-  const send = async () => {
-    if (verdict) await tell(key, verdict);
-    else press = (await forget(key)).undo;
-  };
-  return marks.set('taste', key, verdict, send, STALE['taste']!).then((ok) => {
-    if (ok === false) return false;
-    if (!ok || quiet) return true;
-    const undo = verdict
-      ? () => setTaste(c, before, true)
-      : () => void marks.takeBack(press, [{ mark: 'taste', key }], STALE['taste']!);
-    notices.say(verdict ? `You'll see more like ${c.title}.` : `Removed your rating for ${c.title}.`, {
-      kind: verdict ? 'good' : 'info',
-      action: { label: 'Undo', run: undo },
+  const send = async () => (verdict ? await tell(key, verdict) : (await forget(key)).undo);
+  return marks
+    .set('taste', key, verdict, send, STALE['taste']!, (id) => (press = id as string))
+    .then((ok) => {
+      if (ok === false) return false;
+      if (!ok || quiet) return true;
+      const undo = verdict
+        ? () => setTaste(c, before, true)
+        : () => void takeBack(press, [{ mark: 'taste', key }], STALE['taste']!);
+      notices.say(verdict ? `You'll see more like ${c.title}.` : `Removed your rating for ${c.title}.`, {
+        kind: verdict ? 'good' : 'info',
+        action: { label: 'Undo', run: undo },
+      });
+      return true;
     });
-    return true;
-  });
 }
 
 /** Every verdict at once. */
 export async function startOver(said: Taste): Promise<boolean> {
   try {
-    await del<void>('taste');
+    await inTurn('taste', () => del<void>('taste'));
   } catch (err) {
     notices.fail(err);
     return false;

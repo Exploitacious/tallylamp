@@ -1,5 +1,5 @@
 import { mount, tick, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { router } from '../../router';
 import MenuHost from './MenuHost.svelte';
 import { menu, type MenuItems } from './menu.svelte';
@@ -15,6 +15,8 @@ const shown = () => menu.now?.items.map((i) => i?.label);
 const at = { x: 1, y: 1 };
 
 afterEach(() => menu.close());
+// A closed menu gives up its history entry a moment later: not after the test's page is gone.
+afterAll(() => new Promise((done) => setTimeout(done, 100)));
 
 describe('a menu whose items are still on their way', () => {
   it('says at the press that it opens, so the press is taken, and opens when they come', async () => {

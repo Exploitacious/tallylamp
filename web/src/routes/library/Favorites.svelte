@@ -8,6 +8,7 @@
   import { keys } from '../../lib/focus';
   import { many } from '../../lib/format/words';
   import { removeList, saveList } from '../../lib/api/acts';
+  import { takeBack } from '../../lib/api/turns';
   import { lists } from '../../lib/lists.svelte';
   import { finder } from '../../lib/search/finder.svelte';
   import { Button, EmptyState, Icon, IconButton, menu, Skeleton, type MenuItems } from '../../lib/ui';
@@ -110,7 +111,7 @@
     const back = async () => {
       for (let i = gone.length - 1; i >= 0; i--) {
         const press = presses[i];
-        if (press) await marks.takeBack(press, [{ mark: 'fav', key: gone[i]!, back: true }], STALE['favorites']!);
+        if (press) await takeBack(press, [{ mark: 'fav', key: gone[i]!, back: true }], STALE['favorites']!);
       }
     };
     if (presses.some((p) => !p)) return void back();
