@@ -7,6 +7,7 @@
   import { changes } from '../../../lib/channels/words';
   import { Button, EmptyState, Plate } from '../../../lib/ui';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
+  import Unread from '../Unread.svelte';
 
   /** Every channel the household edited, those that are unavailable for now too. */
   const page = laterData.channelEdits();
@@ -25,7 +26,14 @@
   }
 </script>
 
-{#if page.data && !list.length}
+{#if !page.data && page.error}
+  <Unread
+    title="Couldn't load the edited channels"
+    why={page.error.message}
+    busy={page.busy}
+    again={() => page.refresh()}
+  />
+{:else if page.data && !list.length}
   <EmptyState
     small
     title="No edited channels"
