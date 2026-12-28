@@ -9,7 +9,7 @@ import type { App } from '../lib/app.ts';
 import { bare } from '../lib/house.ts';
 import { channelKey, news, nightly, other } from '../lib/catalog.ts';
 import { accounts } from '../lib/stack.ts';
-import { type Shape, shaped } from '../lib/shape.ts';
+import { cut, type Shape, shaped } from '../lib/shape.ts';
 
 // Answers are changed by the browser's routing, which a service worker would go round.
 test.use({ serviceWorkers: 'block' });
@@ -23,6 +23,9 @@ const PHONES: Shape[] = [
 ];
 const TABLET: Shape = { width: 768, height: 1024, text: 32 };
 const DESK: Shape = { width: 1280, height: 720, text: 32 };
+
+/** A second device of the house, with a name that takes two lines of a phone. */
+const BEDROOM = 'The television in the back bedroom';
 
 /** A list's name longer than any sheet is wide. */
 const LIST = 'Saturday morning cartoons for the grandchildren';
@@ -271,7 +274,8 @@ async function keep(app: App) {
   const shows = (await app.api<{ cards: Card[] }>('GET', 'browse/shows?limit=12')).cards;
   const film = longest(films);
   const show = longest(shows);
-  for (const c of [film, show, films[0]!]) await app.api('PUT', `watchlist/${c.key}`);
+  // Enough titles that they can be put in another order, which the head of the page offers.
+  for (const c of [film, show, films[0]!, films[1]!, films[2]!]) await app.api('PUT', `watchlist/${c.key}`);
   // A show's episodes arrive from the provider when they are first asked for.
   let episode = '';
   await expect
@@ -332,6 +336,13 @@ test('the library keeps its names, days and buttons whole at large text', async 
     [
       ...tabs.map((t) => ({ name: `library ${t}`, path: `library/${t}` })),
       // Where a computer's columns are what large text makes narrow.
+      {
+        // Its rows are drawn when they come near.
+        name: "the library's row of favorites",
+        path: 'library',
+        open: (page) => main(page).getByRole('heading', { name: 'Favorites' }).scrollIntoViewIfNeeded(),
+        at: [PHONES[1]!],
+      },
       { name: 'favorites on a tablet', path: 'library/favorites', at: [TABLET, DESK] },
       { name: 'history on a tablet', path: 'library/history', at: [TABLET, DESK] },
       { name: 'one series', path: `library/recordings?show=${kept.series}`, at: [PHONE] },
@@ -453,8 +464,15 @@ test('titles, their walls and the events keep their names whole at large text', 
   );
 });
 
-test('every page and form of the settings keeps its words whole at large text', async ({ app, browser, mistakes }) => {
+test('every page and form of the settings keeps its words whole at large text', async ({
+  app,
+  browser,
+  mistakes,
+  otherScreen,
+}) => {
   test.setTimeout(400_000);
+  // Another device of the house, with a long name, which Activity and the list of devices show.
+  await otherScreen(BEDROOM);
   // Somebody whose face asks for a PIN.
   await app.api('POST', 'profiles', { name: 'Robin', kind: 'adult', color: 'sport', pin: '2468' });
   const films = (await app.api<{ cards: Card[] }>('GET', 'browse/films?limit=24')).cards;
@@ -530,6 +548,8 @@ test('every page and form of the settings keeps its words whole at large text', 
             .click();
           await expect(sheet(page)).toBeVisible();
         },
+        // A device's name is read whole, also where a dozen letters of it would fit on its line.
+        more: async (page, at) => expect.soft(await cut(sheet(page).getByText(BEDROOM)), at).toEqual([]),
         at: [PHONE],
       },
     ],
