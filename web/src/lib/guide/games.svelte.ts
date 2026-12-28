@@ -36,7 +36,10 @@ class Games {
       .data?.filter((r) => r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting');
     return (
       open?.find((r) => r.event === e.key) ??
-      open?.find((r) => (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600)
+      // One that somebody made of the channel at that hour. What was asked for another game is not this one's.
+      open?.find(
+        (r) => !r.event && (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600,
+      )
     );
   }
   /** Something of it is kept: from the list of recordings, else as the games came with it. */

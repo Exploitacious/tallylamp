@@ -600,6 +600,47 @@ func TestAGameSaysWhatBecameOfItsRecording(t *testing.T) {
 	}
 }
 
+// Two games on one channel, one after the other: the recording of the first runs into the second, and is not its own.
+func TestAGameIsNotMarkedByItsNeighborsRecording(t *testing.T) {
+	w := newWorld(t, func(e *catalogtest.Engine) {
+		e.Channel("USA | ESPN PLUS", "US - ESPN+ 006 : HOCKEY – OTTERS @ HERONS", 0)
+	})
+	var all []api.EventCard
+	for _, when := range []string{"today", "week"} {
+		e, err := w.b.Events(ctx, w.sam, when, "", "")
+		w.ok(err)
+		all = append(all, e.Events...)
+	}
+	i := slices.IndexFunc(all, func(e api.EventCard) bool { return e.Begins > 0 })
+	j := slices.IndexFunc(all, func(e api.EventCard) bool { return i >= 0 && e.Begins > 0 && e.Key != all[i].Key })
+	if j < 0 {
+		t.Fatalf("the test needs two games with a time: %+v", all)
+	}
+	mine, other := all[i], all[j]
+	marked := func(event string) bool {
+		w.h.recs = []api.Recording{{Event: event, Channel: mine.Feeds[0].Channel, Card: api.Card{Title: mine.Title}, Start: mine.Begins, Stop: mine.Ends, State: "scheduled"}}
+		for _, when := range []string{"today", "week"} {
+			e, err := w.b.Events(ctx, w.sam, when, "", "")
+			w.ok(err)
+			for _, x := range e.Events {
+				if x.Key == mine.Key {
+					return x.Record
+				}
+			}
+		}
+		t.Fatal("the game is gone")
+		return false
+	}
+	if marked(other.Key) {
+		t.Error("marked by the recording of another game")
+	}
+	for _, event := range []string{"", mine.Key, "e:20200101:called-otherwise-then"} {
+		if !marked(event) {
+			t.Errorf("not marked by its own, which says %q", event)
+		}
+	}
+}
+
 // Nothing but the game itself says that the recording of one without a time is its own: the hours are those of whoever asked.
 func TestAGameWithNoTimeKnowsItsRecording(t *testing.T) {
 	w := newWorld(t, func(e *catalogtest.Engine) {

@@ -181,6 +181,7 @@
           title={t.title.key}
           name={show ? `Save ${code} to server` : 'Save to server'}
           {here}
+          plays={show || !copy || !!copy.inHouse}
           source={show ? undefined : copy?.source}
           status={show ? undefined : (t.fetch ?? null)}
         />

@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A title page says "Plays without using your provider connection" only where the saved copy is the one that plays, and otherwise that another version is saved for when the connection is in use. A game is no longer marked as recorded by the recording of another game on its channel.
 - Events does not say a sport twice any more ("Basketball" over "Basketball"): games of no league stand under their sport without a second heading, and as "Other" beside leagues.
 - A screen that asks for a PIN every time asks again when somebody comes back to a locked channel after watching something else. Before, the channel stayed open there for two minutes whatever was watched meanwhile.
 - In TV mode the guide keeps the words about a program beside its picture in a window that is not as wide as a TV, where they were cut or gone, and a taller window shows more channels.
