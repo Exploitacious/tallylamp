@@ -55,6 +55,7 @@ fun NotYet(of: Read<*>) {
     val out: () -> Unit = { tv.sheets.close() }
     val no = of.no ?: return SheetWaiting(close = out)
     Words(no.say, Modifier.padding(horizontal = look.space.s12, vertical = look.space.s4), color = look.tones.ink2, lines = 4)
-    ListRow("Try again", of.again, Modifier.focusName("${WAITING}again", begins = true), if (of.asks) "Trying now" else "It also retries by itself".takeIf { no is Failed.Unreachable }.orEmpty(), icon = Icon.REFRESH)
-    ListRow("Close", out, Modifier.focusName("${WAITING}close"))
+    // Named apart from the row that waited: whoever stood on its Close is taken to Try again, which is what the failure asks for.
+    ListRow("Try again", of.again, Modifier.focusName("read/again", begins = true), if (of.asks) "Trying now" else "It also retries by itself".takeIf { no is Failed.Unreachable }.orEmpty(), icon = Icon.REFRESH)
+    ListRow("Close", out, Modifier.focusName("read/close"))
 }

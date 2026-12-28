@@ -201,7 +201,8 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
         val by = at.tv.settings.now[All.Channels.order, g.id]
         add(Doing("sort", SORT_CHANNELS, Icon.SORT, by.label) { at.sheet("sort") { SortSheet(at, g) } })
     }
-    if (open && (g.id == "fav" || own)) add(Doing("order", "Reorder channels", Icon.GRIP) { at.closing { at.inGuide { order(carry = !here) } } })
+    // Nothing to put in order with fewer than two, and in an empty list the mode has no row for the ring.
+    if (open && (g.id == "fav" || own) && g.count > 1) add(Doing("order", "Reorder channels", Icon.GRIP) { at.closing { at.inGuide { order(carry = !here) } } })
     if (grown && !personal) {
         add(Doing("shift", Menus.SHIFT_TIMES, Icon.CLOCK, Menus.SHIFT_WHY) { at.sheet("shift") { ShiftGroupSheet(at, g) } })
         val locked = g.lock.isNotEmpty()
