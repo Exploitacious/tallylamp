@@ -50,8 +50,11 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
     val hub = LocalHub.current
     val boot by hub.boot.collectAsState()
     val l = boot?.locks ?: return listOf(Line.Says("lock/wait", "Your server hasn't said yet what is locked here."))
-    fun save(next: LockRules) = saveLocks(tv, hub, l, next)
     val rules = LockRules(l.minutes, l.start, l.settings)
+    // Choosing what is chosen already changes nothing, and so asks for no PIN.
+    fun save(next: LockRules) {
+        if (next != rules) saveLocks(tv, hub, l, next)
+    }
     return buildList {
         add(Line.Does("lock/things", LOCKED_THINGS, if (l.any) "" else "None", about = "Long press OK on a channel or a group and choose Lock. A locked one asks for an adult's PIN here before it plays or shows its schedule.", holds = Holds.EVERYONE) {
             tv.sheets.show("locked") { LockedThings() }

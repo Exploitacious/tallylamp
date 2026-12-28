@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: choosing the time under "Remember PIN for" that is already set no longer asks for a PIN.
 - Fixed in the TV app: when the time of a PIN is over, what it opened shuts by the clock and no longer waits for your server's answer. Settings that need a PIN ask again once nobody has pressed a key for a minute; before, they stayed open for as long as the page did.
 - In the TV app a recording that lost its hour to another one has a warning sign in the guide, on games and in menus, not the mark of one that will be made, and one that has no picture yet says "Waiting to record".
 - Fixed in the TV app: a game knows its recording by the game it was made for, so one without a start time is marked too, and a neighbor's recording is not taken for its own.
