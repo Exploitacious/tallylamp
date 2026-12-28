@@ -7,6 +7,7 @@ import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../lib/test.ts';
 import { api } from '../lib/house.ts';
 import { channelKey, news, other, show, unkept } from '../lib/catalog.ts';
+import { waitForPicture } from '../lib/picture.ts';
 import * as words from '../lib/words.ts';
 import type { App } from '../lib/app.ts';
 
@@ -385,6 +386,47 @@ async function asksEveryTime(app: App) {
   await app.api('PUT', `channels/${encodeURIComponent(key)}`, { locked: true });
   return () => app.api('POST', 'unlock', { pin: '2468', what: 'channels', key });
 }
+
+test('a channel that was left names nothing behind the PIN pad when somebody comes back to it', async ({ app }) => {
+  const { page } = app;
+  const open = await asksEveryTime(app);
+  await open();
+  const key = channelKey(news.name);
+  // By way of its own page, whose answer this device then holds.
+  await page.goto(`${app.url}/channel/${encodeURIComponent(key)}`);
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /^Watch/ })
+    .first()
+    .click();
+  await waitForPicture(page, 30_000);
+  const now = Date.now() / 1000;
+  const guide = await app.api<{ channels: { key: string }[]; rows: { s: number; e: number; t: string }[][] }>(
+    'GET',
+    `guide?scope=mine&limit=100`,
+  );
+  const on = guide.rows[guide.channels.findIndex((c) => c.key === key)]!.find((p) => p.s <= now && p.e > now)!.t;
+  await app.wake();
+  await expect(page.getByText(on).first()).toBeVisible();
+
+  const pad = page.getByRole('dialog', { name: 'Adult PIN' });
+  const shut = async () => (await app.api<{ locks: { keyUntil?: number } }>('GET', 'boot')).locks.keyUntil;
+  // One channel on and one back, then on again and back to the one before: both come from what this device holds.
+  for (const back of ['ArrowDown', 'Backspace']) {
+    await app.key('ArrowUp');
+    await expect(page.getByText(on)).toHaveCount(0);
+    await waitForPicture(page, 30_000);
+    await expect.poll(shut).toBeFalsy();
+    await app.key(back);
+    await expect(pad, back).toBeVisible();
+    await expect(page.getByText(on), back).toHaveCount(0);
+    for (const d of '2468') await pad.getByRole('button', { name: d, exact: true }).click();
+    await pad.getByRole('button', { name: /^(OK|Unlock)$/ }).click();
+    await waitForPicture(page, 30_000);
+    await app.wake();
+    await expect(page.getByText(on).first()).toBeVisible();
+  }
+});
 
 test('a page that shows nothing a PIN opened is left as it is when its time is over', async ({ app }) => {
   const { page } = app;

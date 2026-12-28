@@ -1880,7 +1880,9 @@ keepsItself(
   'lineup',
   () => undefined,
   () => {
-    player.lineup = player.lineup.map(({ on: _, ...c }) => c);
+    const bare = ({ on: _, ...c }: Card): Card => c;
+    player.lineup = player.lineup.map(bare);
+    if (player.previous) player.previous = bare(player.previous);
     player.channels.refresh();
   },
 );
