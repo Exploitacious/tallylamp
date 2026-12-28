@@ -788,15 +788,22 @@ class AsAskedTest {
             pic("closed-offline-after-the-pin")
             expect("still closed without a server", Hands.onMain { tv.pages.top == Page.Closed })
             online()
-            SystemClock.sleep(3000)
+            holds("what was said of the server goes once it is heard", 40_000) { hub.away.value == null }
+            SystemClock.sleep(1500)
+            expect("the page no longer says that the server cannot be reached", "Can't reach" !in Hands.words)
+            pic("closed-server-back")
+            // Started without a server, and the PIN typed as soon as it is back, before the app has heard of it: one try has to do.
+            Hands.shell("cmd connectivity airplane-mode enable")
+            SystemClock.sleep(4000)
             reopen()
-            holds("closed still") { tv.pages.top == Page.Closed }
-            // The server is back, and the start of the app may not have reached it yet: one try has to do all the same.
-            expect("nothing is said of the server any more", "Can't reach" !in Hands.words)
+            holds("closed again without a server") { tv.pages.top == Page.Closed }
+            online()
             for (d in "2468") press(KEYCODE_0 + (d - '0'))
             a_ringOn("four digits lead to the check mark", "Done")
+            SystemClock.sleep(600)
+            pic("typed-as-the-server-is-back")
             ok()
-            holds("in again", 40_000) { tv.pages.top != Page.Closed }
+            holds("in at the first try", 40_000) { tv.pages.top != Page.Closed }
             SystemClock.sleep(1500)
             pic("in")
         }
