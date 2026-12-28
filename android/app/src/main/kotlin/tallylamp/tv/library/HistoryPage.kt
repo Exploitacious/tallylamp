@@ -165,7 +165,7 @@ private fun TheHistory(page: Page.History) {
                 // What "only still available" leaves out, the server does not send at all: an empty answer under it does not mean that nothing was watched.
                 shown.isEmpty() && list.items.isEmpty() && list.renewing -> Waiting(modifier = Modifier.padding(start = space.s8))
                 shown.isEmpty() && list.items.isEmpty() && !onlyPlayable -> Empty(
-                    "Nothing watched yet", "Channels appear after 2 minutes of watching, movies after 30 seconds.", Modifier.padding(start = space.s8), Icon.CLOCK,
+                    "Nothing watched yet", "Channels appear after 2 minutes of watching, movies and episodes after 30 seconds.", Modifier.padding(start = space.s8), Icon.CLOCK,
                     answer = Answer("Home", icon = Icon.HOME) { tv.open(Page.Home) },
                 )
                 shown.isEmpty() -> Empty(
