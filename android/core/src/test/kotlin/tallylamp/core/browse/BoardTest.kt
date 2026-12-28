@@ -47,6 +47,14 @@ class BoardTest {
     }
 
     @Test
+    fun aSportIsNotSaidTwice() {
+        val free = game("Free", "", at(18))
+        assertEquals("Hockey over Hockey says nothing", listOf(""), board(Board.When.NOW, free).single().bunches.map { it.label })
+        assertEquals(listOf("NHL", "Other"), board(Board.When.NOW, free, game("On", "NHL", at(18))).single().bunches.map { it.label })
+        assertEquals("under a time it says which sport it is", listOf("Hockey"), board(Board.When.TODAY, free).single().bunches.map { it.label })
+    }
+
+    @Test
     fun aWeekIsReadByDay() {
         val all = board(Board.When.WEEK, game("A", "NHL", at(21)), game("B", "NHL", at(20, day = 27)), game("C", "NHL", at(20, day = 28)), game("D", "NBA", at(13, day = 27)))
         assertEquals(listOf("Later today", "Tomorrow", "Monday"), all.map { it.title })

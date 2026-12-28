@@ -53,12 +53,15 @@ object Board {
     private fun byLeague(list: List<EventCard>, follows: (EventCard) -> Boolean) =
         bunches(list, ::league, follows).sortedWith(compareByDescending<Bunch> { b -> b.games.any { follows(it.e) } }.thenBy { weight(it.label) })
 
+    /** Games of no league are called after their sport. Under that sport they do not say it once more: alone they need no heading, and beside leagues they are the others. */
+    private fun under(title: String, all: List<Bunch>) = all.map { if (it.label.equals(title, ignoreCase = true)) it.copy(label = if (all.size == 1) "" else "Other") else it }
+
     fun columns(events: List<EventCard>, on: When, now: Long, say: Say, sport: (String) -> String, follows: (EventCard) -> Boolean): List<Column> {
         val out = mutableListOf<Column>()
         val mine = if (on == When.UNDATED) emptyList() else events.filter(follows).sortedBy { it.begins }
         if (mine.isNotEmpty()) out += Column("mine", "Your teams", listOf(Bunch("", bunches(mine, { "" }, { false }).flatMap { it.games })), live = mine.all { isLive(it, now) })
         if (on == When.NOW || on == When.UNDATED) {
-            return out + events.groupBy { it.sport.ifEmpty { "other" } }.map { (id, list) -> Column(id, sport(id), byLeague(list, follows), live = on == When.NOW) }.sortedByDescending { it.count }
+            return out + events.groupBy { it.sport.ifEmpty { "other" } }.map { (id, list) -> Column(id, sport(id), under(sport(id), byLeague(list, follows)), live = on == When.NOW) }.sortedByDescending { it.count }
         }
         val live = events.filter { isLive(it, now) }
         val ahead = events.filter { it.begins > now }
