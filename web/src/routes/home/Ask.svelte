@@ -90,9 +90,26 @@
       background: var(--glass-3);
     }
   }
-  /* A phone has no room for the word: the whole card is what is pressed. */
-  @media (max-width: 639px) {
+  /* A phone has no room for the word: the whole card is what is pressed. In rem, as large text leaves as little. */
+  @media (max-width: 39.9375rem) {
     :global(:root:not([data-tv])) .go {
+      display: none;
+    }
+  }
+  /* Large text on a narrow phone: the close button goes above, and the words have the card. */
+  @media (max-width: 19rem) {
+    .ask {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: end;
+    }
+    .ask > :global(.ib) {
+      order: -1;
+    }
+    .in {
+      justify-self: stretch;
+    }
+    .mark {
       display: none;
     }
   }

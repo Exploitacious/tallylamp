@@ -159,7 +159,7 @@
       <h2 id="{uid}-t" class="t-head cut-2">
         {#if href && !look.tv}<a {href}>{title}</a>{:else}{title}{/if}
       </h2>
-      {#if note}<span class="t-small ink-2 num cut">{note}</span>{/if}
+      {#if note}<span class="t-small ink-2 num">{note}</span>{/if}
       {#if edges && !(edges.start && edges.end)}
         <span class="pages">
           <IconButton
@@ -277,7 +277,8 @@
     margin-block: -0.625rem;
     padding-block: 1rem;
   }
-  @media (max-width: 699px) {
+  /* A phone, or a window as narrow for its text: the note takes a line under the title, and as many as it needs. */
+  @media (max-width: 699px), (max-width: 43rem) {
     :global(:root:not([data-tv])) header {
       flex-wrap: wrap;
       row-gap: 0;
