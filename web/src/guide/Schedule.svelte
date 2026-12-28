@@ -171,7 +171,7 @@
   section {
     content-visibility: auto;
     contain-intrinsic-size: auto calc(var(--n) * 3.5rem + 2.75rem);
-    scroll-margin-top: calc(var(--bar) + var(--stand, 0rem));
+    scroll-margin-top: var(--stand, 0rem); /* the bar is the page's own padding (base.css) */
     /* Room for the rounded ends of the lines: what reaches out of a section is cut. */
     margin: 0 calc(-1 * var(--s8));
     padding: 0 var(--s8);
@@ -199,7 +199,7 @@
     margin: 0 calc(-1 * var(--s8));
     padding-right: var(--s8);
     border-radius: var(--round);
-    scroll-margin-top: calc(var(--bar) + var(--stand, 0rem) + 2.75rem);
+    scroll-margin-top: calc(var(--stand, 0rem) + 2.75rem);
   }
   .inside .line {
     scroll-margin-top: 2.75rem;

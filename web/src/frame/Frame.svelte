@@ -235,7 +235,7 @@
   main {
     display: block;
     min-height: calc(100vh - var(--bar));
-    padding: var(--s16) var(--gutter) calc(var(--s48) + var(--tabs) + var(--dock));
+    padding: var(--s16) var(--gutter) calc(var(--s48) + var(--tabs) + var(--dock) + var(--corner, 0px));
     outline: none;
   }
   /* The player's page lets presses through to the picture under it; what says that it broke takes them. */

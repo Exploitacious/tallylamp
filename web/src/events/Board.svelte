@@ -83,6 +83,11 @@
     padding: var(--s8) 0;
     background: var(--glass-0);
   }
+  /* What Tab brings back into sight stands under the sport's name, which stays at the top, not behind it. */
+  section :global(button),
+  section :global(a) {
+    scroll-margin-top: 3rem;
+  }
   .n {
     margin-left: auto;
   }
