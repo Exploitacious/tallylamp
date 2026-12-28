@@ -27,8 +27,10 @@ function land(node: HTMLElement, at: string): void {
   const stand = (to: HTMLElement) => {
     // What is small is centered whole, so that its name is in sight with it; of what is tall, the control. What is only read and
     // taller than the window has none: it starts at its heading, under the bar.
-    const read =
-      to === node && node.offsetHeight > innerHeight - 2 * parseFloat(getComputedStyle(node).scrollMarginTop || '0');
+    const above =
+      parseFloat(getComputedStyle(node).scrollMarginTop || '0') +
+      (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+    const read = to === node && node.offsetHeight > innerHeight - 2 * above;
     (node.offsetHeight < innerHeight / 2 ? node : to).scrollIntoView({
       block: read ? 'start' : 'center',
       behavior: 'instant',

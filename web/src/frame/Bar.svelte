@@ -300,6 +300,34 @@
   .where.named {
     opacity: 1;
   }
+  /*
+   * Large text on a phone: beside the buttons the name would be a letter or two, so it stands under the bar, over the page
+   * that has scrolled beneath it. Its room above and below is a border: a clamp shows the next line in its own padding.
+   */
+  @media (max-width: 18rem) {
+    .phone .where {
+      position: absolute;
+      inset: 100% 0 auto;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      padding-inline: var(--s8);
+      border-block: var(--s4) solid var(--glass-0);
+      /* A label's size: "Recommendations" is one word, and a heading's is wider than the phone. */
+      font-size: var(--t-label);
+      line-height: var(--t-label-l);
+      font-stretch: var(--t-label-w);
+      background: var(--glass-0);
+      box-shadow: 0 1px var(--line-1);
+      white-space: normal;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .phone .where.named {
+      visibility: visible;
+    }
+  }
   .phone .right {
     gap: 0;
   }
