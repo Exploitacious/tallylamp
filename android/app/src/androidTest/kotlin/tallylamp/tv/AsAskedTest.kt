@@ -791,6 +791,8 @@ class AsAskedTest {
             SystemClock.sleep(3000)
             reopen()
             holds("closed still") { tv.pages.top == Page.Closed }
+            // The server is back, and the start of the app may not have reached it yet: one try has to do all the same.
+            expect("nothing is said of the server any more", "Can't reach" !in Hands.words)
             for (d in "2468") press(KEYCODE_0 + (d - '0'))
             a_ringOn("four digits lead to the check mark", "Done")
             ok()

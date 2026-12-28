@@ -317,6 +317,12 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
         return if (!waits()) null else says.withLock { if (waits()) asks() else null }
     }
 
+    /**
+     * The server hears that the app has started before it is given a PIN. It shuts what a PIN had opened when it hears of a start, so a TV that started without it and said so only afterwards took
+     * back the PIN that had just been typed. Null when it has heard.
+     */
+    suspend fun toldOfTheStart(): Failed? = says.withLock { if (begins) asks() else null }
+
     private suspend fun askUntilAnswered() {
         var wait = 1.seconds
         while (true) {
