@@ -5,8 +5,9 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../lib/test.ts';
-import { channelKey, film, literal, news, other, show } from '../lib/catalog.ts';
+import { channelKey, film, literal, news, other } from '../lib/catalog.ts';
 import type { App } from '../lib/app.ts';
+import type { Panel } from '../lib/panel.ts';
 import { cut, type Shape, shaped } from '../lib/shape.ts';
 import { waitForPicture } from '../lib/picture.ts';
 import * as words from '../lib/words.ts';
@@ -94,6 +95,22 @@ const sideways = (what: Locator) => what.evaluate((el) => el.scrollWidth - el.cl
 const keyOf = async (app: App, title: string) =>
   (await app.api<{ top: { key: string } }>('GET', `search?q=${encodeURIComponent(title)}`)).top.key;
 
+/** The first episode of an English show that has a second season, so that its list has seasons to choose from. */
+async function firstOfLongShow(app: App, panel: Panel): Promise<string> {
+  for (const row of await panel.series()) {
+    const title = /^EN - ([^[\]:(]+)$/.exec(row.name)?.[1]?.trim();
+    if (!title) continue;
+    const key = await keyOf(app, title);
+    if (!key.startsWith('s:')) continue;
+    const titled = () =>
+      app.api<{ seasons?: { episodes: { key: string }[] }[] }>('GET', `titles/${encodeURIComponent(key)}`);
+    await expect.poll(async () => (await titled()).seasons?.length ?? 0).toBeGreaterThan(0);
+    const { seasons } = await titled();
+    if (seasons!.length > 1) return seasons![0]!.episodes[0]!.key;
+  }
+  throw new Error('the demo catalog has no English show of two seasons');
+}
+
 /** A page in a shape of its own, closed when what is asked of it is done. */
 async function inShape(open: Promise<Page>, look: (page: Page) => Promise<void>) {
   const page = await open;
@@ -125,9 +142,19 @@ test("the guide's tools and reader keep every button at large text", async ({ ap
   }
 });
 
+test("the guide's list leaves its names the width at large text", async ({ app, browser, mistakes }) => {
+  await inShape(shaped(browser, app, { ...phone, text: 24 }, mistakes), async (page) => {
+    await page.goto(`${app.url}/guide`);
+    const names = page.getByRole('main').locator('[data-item] .words');
+    await expect(names.first()).toBeVisible();
+    const narrow = await names.evaluateAll((all) => all.map((el) => el.clientWidth).filter((w) => w < 230));
+    expect(narrow).toEqual([]);
+  });
+});
+
 test("search's best answer keeps its name and its buttons at large text", async ({ app, browser, panel, mistakes }) => {
   const movie = await film(panel);
-  for (const shape of [small, phone, laptop, desktop, { ...desktop, text: 24 }]) {
+  for (const shape of [small, phone, { ...phone, text: 24 }, laptop, desktop, { ...desktop, text: 24 }]) {
     await inShape(shaped(browser, app, shape, mistakes), async (page) => {
       for (const name of [other.name, movie]) {
         const at = `${name} ${said(shape)}`;
@@ -210,6 +237,10 @@ test("the player's controls stay in reach at large text", async ({ app, browser,
         // The list under the buttons has room for a channel.
         const list = page.getByRole('region', { name: 'Channels', exact: true });
         expect((await list.boundingBox())!.height, `the channel list ${at}`).toBeGreaterThanOrEqual(8 * shape.text!);
+        if (shape === tablet) {
+          const row = list.getByRole('listitem').first().locator('.words');
+          expect((await row.boundingBox())!.width, `a row of the list ${at}`).toBeGreaterThan(300);
+        }
       }
     });
   }
@@ -251,6 +282,22 @@ test("search's start and its commands keep their words at large text", async ({ 
       const commands = main.getByRole('button', { name: /Playback statistics|Recordings|Dark theme/ });
       await expect(commands.first(), at).toBeVisible();
       expect(await cut(main.locator('[data-nav="list"] button .t-label')), at).toEqual([]);
+    });
+  }
+});
+
+test("Home's note and card for choosing titles keep their words at large text", async ({ app, browser, mistakes }) => {
+  for (const shape of [small, tablet]) {
+    await inShape(shaped(browser, app, shape, mistakes), async (page) => {
+      const at = said(shape);
+      await page.goto(app.url);
+      const note = page.getByRole('main').getByText(/to add it to Favorites$/);
+      await expect(note, at).toBeVisible();
+      expect(await cut(note), `the note ${at}`).toEqual([]);
+      const ask = page.getByRole('button', { name: /Choose titles you like/ });
+      await expect(ask, at).toBeVisible();
+      for (const line of await ask.locator('.words > span').all())
+        expect(await sideways(line), `the card ${at}`).toBeLessThanOrEqual(1);
     });
   }
 });
@@ -305,6 +352,41 @@ test('the list of devices and a tooltip stay whole on a narrow phone', async ({
     const tip = page.getByRole('tooltip');
     await expect(tip).toBeVisible();
     expect(await lost(tip)).toBeLessThanOrEqual(1);
+  });
+});
+
+test('the clip panel fits a phone of 320 px', async ({ app, browser, mistakes }) => {
+  await inShape(shaped(browser, app, { width: 320, height: 640, touch: true }, mistakes), async (page) => {
+    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+    await waitForPicture(page);
+    await page.getByRole('button', { name: 'Recording options', exact: true }).click();
+    await page.getByRole('menuitem', { name: /^Save a clip/ }).click();
+    const keep = page.getByRole('region', { name: 'Save a clip' });
+    await whole(keep.getByRole('button'), 'in the clip panel');
+  });
+});
+
+test("a desktop's clip panel and statistics keep their places at large text", async ({ app, browser, mistakes }) => {
+  await inShape(shaped(browser, app, { ...laptop, text: 24 }, mistakes), async (page) => {
+    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+    await waitForPicture(page);
+    const controls = async () => {
+      await page.mouse.move(300, 300);
+      await page.mouse.move(340, 330, { steps: 4 });
+    };
+    await controls();
+    await page.getByRole('button', { name: 'Recording options', exact: true }).click();
+    await page.getByRole('menuitem', { name: /^Save a clip/ }).click();
+    const keep = page.getByRole('region', { name: 'Save a clip' });
+    const title = keep.getByRole('textbox', { name: 'Clip title' });
+    expect((await title.boundingBox())!.width, "the clip's title").toBeGreaterThan(300);
+    await keep.getByRole('button', { name: 'Close without saving' }).click();
+    await controls();
+    await page.getByRole('button', { name: 'Playback statistics', exact: true }).click();
+    const facts = page.getByRole('complementary', { name: 'Playback statistics' });
+    await expect(facts.locator('dd').first()).toBeVisible();
+    await controls();
+    await expect.poll(() => over(facts, page.getByRole('slider', { name: words.frame.place }))).toBe(false);
   });
 });
 
@@ -374,12 +456,19 @@ test('the next episode and the end leave the buttons of a narrow phone alone', a
   panel,
   mistakes,
 }) => {
-  const series = await keyOf(app, await show(panel));
-  const titled = () =>
-    app.api<{ seasons?: { episodes: { key: string }[] }[] }>('GET', `titles/${encodeURIComponent(series)}`);
-  await expect.poll(async () => (await titled()).seasons?.length ?? 0).toBeGreaterThan(0);
-  const first = (await titled()).seasons![0]!.episodes[0]!.key;
+  const first = await firstOfLongShow(app, panel);
   const movie = await keyOf(app, await film(panel));
+  // Beside the picture the list is a sheet, and its row of seasons stays inside it.
+  await inShape(shaped(browser, app, { ...laptop, text: 24 }, mistakes), async (page) => {
+    await page.goto(`${app.url}/watch/${encodeURIComponent(first)}`);
+    await waitForPicture(page);
+    await page.mouse.move(300, 300);
+    await page.mouse.move(340, 330, { steps: 4 });
+    await page.getByRole('button', { name: 'All episodes', exact: true }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('radio', { name: /^Season 2/ })).toBeVisible();
+    expect(await sideways(sheet.locator('.content'))).toBeLessThanOrEqual(1);
+  });
   await inShape(shaped(browser, app, small, mistakes), async (page) => {
     const near = (left: number) =>
       page.evaluate((left) => {
@@ -391,6 +480,8 @@ test('the next episode and the end leave the buttons of a narrow phone alone', a
     // The episode's name in the list under the buttons has its line.
     const episode = page.getByRole('button', { name: /^1\. / }).locator('.words');
     expect((await episode.boundingBox())!.width, "the episode's name").toBeGreaterThan(200);
+    // The list is scrolled to it, and the title above the list stays where it was.
+    await expect(page.getByRole('link', { name: /view details$/ })).toBeInViewport();
     await near(12);
     const play = page.getByRole('button', { name: 'Play now' });
     await expect(play).toBeVisible();
