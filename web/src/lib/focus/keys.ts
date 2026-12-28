@@ -1,4 +1,4 @@
-import { KEYMAP, type ActionId, type Binding, type Scope } from './keymap';
+import { GLOBAL_KEYS, type ActionId, type Binding, type Scope } from './keymap';
 import { isRemote, move, setRepeating, topLayer, type Dir } from './engine';
 import { afterFrame } from '../quiet';
 import { keyboard } from './keyboard.svelte';
@@ -89,26 +89,24 @@ export function nameOf(
   return key;
 }
 
-const byScope = (scope: Scope) => (KEYMAP as readonly Binding[]).filter((b) => b.scope === scope);
-const TABLE: Record<Scope, Binding[]> = {
-  player: byScope('player'),
-  guide: byScope('guide'),
-  global: byScope('global'),
-};
-
 const typing = (el: Element | null) =>
   !!el?.closest(
     'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]),textarea,[contenteditable=true]',
   );
 
 class Keys {
+  /** What each scope answers to. Those of a page come with it (`bind`). */
+  #tables: Partial<Record<Scope, readonly Binding[]>> = { global: GLOBAL_KEYS };
   #bound = new Map<Scope, Handlers[]>();
   #hold: ReturnType<typeof setTimeout> | undefined;
   #held = false;
   #down: Element | null = null;
 
-  /** Binds handlers while a component lives: `onMount(() => keys.bind('player', {...}))`. */
-  bind(scope: Scope, handlers: Handlers): () => void {
+  /** Binds handlers while a component lives: `onMount(() => keys.bind('player', {...}, PLAYER_KEYS))`. */
+  bind(scope: 'global', handlers: Handlers): () => void;
+  bind(scope: Scope, handlers: Handlers, table: readonly Binding[]): () => void;
+  bind(scope: Scope, handlers: Handlers, table?: readonly Binding[]): () => void {
+    if (table) this.#tables[scope] = table;
     const list = this.#bound.get(scope) ?? [];
     list.unshift(handlers);
     this.#bound.set(scope, list);
@@ -125,13 +123,15 @@ class Keys {
   /** The bindings the help sheet shows: what works right here, nearest first. */
   help(): Binding[] {
     return (['player', 'guide', 'global'] as const).flatMap((s) =>
-      this.active(s) ? TABLE[s].filter((b) => !b.quiet) : [],
+      this.active(s) ? (this.#tables[s]?.filter((b) => !b.quiet) ?? []) : [],
     );
   }
 
   /** Runs an action as if its key had been pressed. */
   run(id: ActionId, press: Partial<Press> = {}): boolean {
-    const b = (KEYMAP as readonly Binding[]).find((x) => x.id === id);
+    const b = Object.values(this.#tables)
+      .flat()
+      .find((x) => x.id === id);
     return b ? this.#offer(b, { key: '', repeat: false, digit: 0, ...press }) : false;
   }
 
@@ -141,7 +141,7 @@ class Keys {
     const scopes: Scope[] = inLayer ? ['global'] : ['player', 'guide', 'global'];
     const press: Press = { key: name, repeat, digit: Number(name) };
     for (const scope of scopes) {
-      for (const b of TABLE[scope]) {
+      for (const b of this.#tables[scope] ?? []) {
         if (!b.keys.includes(name)) continue;
         if (inLayer && !['back', 'help', 'menu'].includes(b.id) && !b.id.startsWith('media')) continue;
         if (repeat && !b.repeat) {

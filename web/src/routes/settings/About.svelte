@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, session, type DetailsWork } from '../../lib/api';
-  import { KEYMAP, type ActionId, type Binding } from '../../lib/focus';
+  import type { ActionId, Binding } from '../../lib/focus';
+  import { KEYMAP } from '../../lib/focus/keymap-all';
   import { keyLabel, KEYWORDS } from '../../lib/focus/keywords';
   import { count } from '../../lib/format/words';
   import CatalogLine from '../../lib/house/CatalogLine.svelte';

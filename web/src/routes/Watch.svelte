@@ -24,6 +24,7 @@
   import { second } from '../watch/second/second.svelte';
   import { recordMenu, canRecord, running } from '../watch/record.svelte';
   import { stage, type Panel } from '../watch/stage.svelte';
+  import { PLAYER_KEYS } from '../lib/focus/keymap-player';
   import { named } from '../lib/focus/named';
   import { louder, playPause, skip, skipBy } from '../watch/surface';
   import Timeline from '../watch/Timeline.svelte';
@@ -258,34 +259,39 @@
     begin();
     deck.poke(remote ? 6000 : undefined);
     const off = [
-      keys.bind('player', {
-        toggle: playPause,
-        skipBack: () => (skip(-1), deck.poke()),
-        skipAhead: () => (skip(1), deck.poke()),
-        nudgeBack: (p) => sideways(-1, p.repeat),
-        nudgeAhead: (p) => sideways(1, p.repeat),
-        up: () => upDown(1),
-        down: () => upDown(-1),
-        channelUp: () => (channel ? player.zap(1) : upNext.shown ? upNext.now() : player.playNext()),
-        channelDown: () => (channel ? player.zap(-1) : player.playPrev()),
-        channels: () => (channel ? stage.toggle('strip') : player.card?.kind === 'episode' ? open('episodes') : false),
-        last: () => player.last(),
-        mute: () => {
-          player.toggleMute();
-          stage.say({ kind: 'volume', level: player.muted ? 0 : player.volume });
+      keys.bind(
+        'player',
+        {
+          toggle: playPause,
+          skipBack: () => (skip(-1), deck.poke()),
+          skipAhead: () => (skip(1), deck.poke()),
+          nudgeBack: (p) => sideways(-1, p.repeat),
+          nudgeAhead: (p) => sideways(1, p.repeat),
+          up: () => upDown(1),
+          down: () => upDown(-1),
+          channelUp: () => (channel ? player.zap(1) : upNext.shown ? upNext.now() : player.playNext()),
+          channelDown: () => (channel ? player.zap(-1) : player.playPrev()),
+          channels: () =>
+            channel ? stage.toggle('strip') : player.card?.kind === 'episode' ? open('episodes') : false,
+          last: () => player.last(),
+          mute: () => {
+            player.toggleMute();
+            stage.say({ kind: 'volume', level: player.muted ? 0 : player.volume });
+          },
+          fullscreen: () => void player.toggleFull(),
+          pip: () => void player.togglePip(),
+          captions: () => open('tracks'),
+          audio: () => open('tracks'),
+          quality: () => open('quality'),
+          favorite: star,
+          record,
+          skip: skipOrList,
+          next: () => (upNext.shown ? upNext.now() : player.playNext()),
+          live: () => (live ? player.toLive() : false),
+          info: () => void (stage.nerd = !stage.nerd),
         },
-        fullscreen: () => void player.toggleFull(),
-        pip: () => void player.togglePip(),
-        captions: () => open('tracks'),
-        audio: () => open('tracks'),
-        quality: () => open('quality'),
-        favorite: star,
-        record,
-        skip: skipOrList,
-        next: () => (upNext.shown ? upNext.now() : player.playNext()),
-        live: () => (live ? player.toLive() : false),
-        info: () => void (stage.nerd = !stage.nerd),
-      }),
+        PLAYER_KEYS,
+      ),
       // Back takes away what lies over the picture before it leaves it.
       keys.bind('global', {
         back: () => {

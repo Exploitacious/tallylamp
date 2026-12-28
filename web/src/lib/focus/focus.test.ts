@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { distance, recover, watchFocus } from './engine';
 import './hand-on';
-import { KEYMAP } from './keymap';
+import { KEYMAP } from './keymap-all';
 import { nameOf } from './keys';
 
 const box = (x: number, y: number, w = 100, h = 50) => new DOMRect(x, y, w, h);
