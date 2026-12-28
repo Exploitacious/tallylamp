@@ -121,8 +121,17 @@ export function columnsOf(
   };
   if (when === 'now' || when === 'undated') {
     for (const e of events) put(e.sport || 'other', e);
+    // Games of no league are called after their sport. Under that sport they do not say it once more: alone they need no
+    // heading, and beside leagues they are the others.
+    const under = (title: string, all: Bunch[]) =>
+      all.map((b) =>
+        b.label.toLowerCase() === title.toLowerCase() ? { ...b, label: all.length === 1 ? '' : 'Other' } : b,
+      );
     return [...groups]
-      .map(([id, list]) => make(id, o.sportName(id), list, byLeague(list), { live: when === 'now' }))
+      .map(([id, list]) => {
+        const title = o.sportName(id);
+        return make(id, title, list, under(title, byLeague(list)), { live: when === 'now' });
+      })
       .sort((a, b) => b.count - a.count);
   }
   const live = events.filter((e) => isLive(e, now));
@@ -174,7 +183,7 @@ export function fit(columns: Column[], most: number, rest: string): Column[] {
       bunches: over.flatMap((c) =>
         c.bunches.map((b) => ({
           id: `${c.id}/${b.id}`,
-          label: b.label === c.title ? c.title : `${c.title}, ${b.label}`,
+          label: b.label ? `${c.title}, ${b.label}` : c.title,
           games: b.games,
         })),
       ),
