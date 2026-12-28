@@ -15,6 +15,7 @@ import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.Settings
 import tallylamp.core.settings.Size
+import tallylamp.core.browse.Board
 import tallylamp.core.tune.Phase
 import tallylamp.core.wire.RecordRequest
 import tallylamp.core.wire.Recording
@@ -23,6 +24,7 @@ import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.KeyOutcome
 import tallylamp.core.keys.Press
+import tallylamp.tv.cards.Acts
 import tallylamp.tv.guide.GuideDesk
 import tallylamp.tv.recordings.LATE_ABOUT
 
@@ -173,6 +175,181 @@ class RecordingsOnTvTest {
         h.ok()
         Thread.sleep(9000)
         assertEquals("the new booking stands", listOf(since.id), all.map { it.id })
+    }
+
+    /** Books [p] the way another device does, and waits until this TV has read it and drawn what follows from it. */
+    private fun booksElsewhere(channel: String, start: Long, stop: Long, title: String): Recording {
+        val it = house { h.phone.record(RecordRequest(channel, start, stop, title, fromReel = false)) }
+        Hands.until("this TV knows of it") { tv.keeping.all?.any { r -> r.id == it.id } == true }
+        Thread.sleep(1500)
+        return it
+    }
+
+    /** One press, and what the house has once an Undo would have passed. */
+    private fun pressesAndWaits(): List<Long> {
+        h.ok()
+        Thread.sleep(9000)
+        return all.map { it.id }
+    }
+
+    private fun none() {
+        Hands.onMain { tv.sheets.clear(); tv.notices.finish() }
+        // One whose Undo has just passed may be going by itself.
+        for (r in all) runBlocking { h.phone.removeRecording(r.id) }
+        Hands.until("nothing is booked") { tv.keeping.all?.isEmpty() == true }
+    }
+
+    /** The ring stays on "Record" while another device books the same program, and the press takes nothing of theirs. */
+    private fun recordStaysUnderTheRing(channel: String, start: Long, stop: Long, title: String) {
+        val theirs = booksElsewhere(channel, start, stop, title)
+        assertTrue("still Record under the ring, and not ${Hands.ringOn}", "Record" in Hands.ringOn && "Cancel" !in Hands.ringOn)
+        assertEquals("their booking stands", listOf(theirs.id), pressesAndWaits())
+    }
+
+    @Test
+    fun theMenuOfTheGuideNeverTurnsRecordIntoACancelUnderTheRing() {
+        val c = h.channels[0]
+        val p = later(c.key)
+        guideAt(c.key, p.s)
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Record", KEYCODE_DPAD_DOWN)
+        recordStaysUnderTheRing(c.key, p.s, p.e, p.t)
+    }
+
+    @Test
+    fun aCancelInAMenuDrawnEarlierDoesNotTakeWhatWasBookedAnew() {
+        val c = h.channels[0]
+        val p = later(c.key)
+        val first = booksElsewhere(c.key, p.s, p.e, p.t)
+        guideAt(c.key, p.s)
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Cancel recording")
+        house { h.phone.removeRecording(first.id) }
+        val anew = booksElsewhere(c.key, p.s, p.e, p.t)
+        h.ok()
+        Hands.sees("was changed meanwhile, so it was not deleted.")
+        Thread.sleep(9000)
+        assertEquals("the new one stands", listOf(anew.id), all.map { it.id })
+    }
+
+    @Test
+    fun thePageOfAProgramNeverTurnsRecordIntoACancelUnderTheRing() {
+        val c = h.channels[0]
+        val p = later(c.key)
+        guideAt(c.key, p.s)
+        Hands.hold(KEYCODE_DPAD_CENTER)
+        h.goTo("Program details", KEYCODE_DPAD_DOWN)
+        h.ok()
+        Hands.sees("Record series")
+        h.goTo("Record", KEYCODE_DPAD_DOWN)
+        recordStaysUnderTheRing(c.key, p.s, p.e, p.t)
+    }
+
+    /** The sheet that asks what to record, where the program's own row is the Record choice. */
+    @Test
+    fun theSheetThatAsksWhatToRecordKeepsItsRows() {
+        val c = h.channels[0]
+        val p = later(c.key)
+        Hands.onMain { tv.keeping.asksWhat(h.hub.lineup.value!![c.key]!!, p) }
+        Hands.sees("Custom schedule")
+        Thread.sleep(600)
+        val row = Hands.ringOn
+        assertTrue("the ring is on the program's row: $row", p.t in row)
+        val theirs = booksElsewhere(c.key, p.s, p.e, p.t)
+        assertEquals("the row stands", row, Hands.ringOn)
+        assertEquals("their booking stands", listOf(theirs.id), pressesAndWaits())
+    }
+
+    /** The button beside the best answer of a search stands on a page, for as long as somebody likes. */
+    @Test
+    fun theButtonOfASearchKeepsItsWordsUnderTheRing() {
+        // A program that is the best answer to its own name: a title that the library has too is answered with that.
+        val best = h.channels.asSequence().flatMap { c -> house { h.phone.channel(c.key) }.schedule.asSequence().filter { it.s > now + 3600 }.map { it.t } }.distinct().take(80)
+            .firstNotNullOf { t -> house { h.phone.search(t) }.top?.takeIf { it.kind == "program" && it.starts > now + 3600 } }
+        Hands.onMain { tv.only(Page.Search(best.title)) }
+        Hands.sees("Record")
+        Thread.sleep(1500)
+        var found = false
+        for (n in 0 until 30) {
+            if (Hands.ringOn.trim() == "Record") { found = true; break }
+            Hands.press(if (n % 3 == 2) KEYCODE_DPAD_DOWN else KEYCODE_DPAD_RIGHT)
+        }
+        assertTrue("no way to the Record button, only to ${Hands.ringOn}: ${Hands.words}", found)
+        val theirs = booksElsewhere(best.key, best.starts, best.ends, best.title)
+        assertEquals("still Record under the ring", "Record", Hands.ringOn.trim())
+        h.shot("r-50-search-held")
+        assertEquals("their booking stands", listOf(theirs.id), pressesAndWaits())
+    }
+
+    @Test
+    fun aGameOnItsCardKnowsWhatIsBookedOfItToo() {
+        val e = house { h.phone.games("week") }.events.first { it.begins > now + 3600 && it.feeds.isNotEmpty() && it.ends - it.begins >= 3600 }
+        val card = Board.card(e, now)
+        fun menu() {
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); Acts(tv, h.hub).menu(card) }
+            Hands.sees("Try channel")
+        }
+        // A stretch booked by hand on one of its feeds, which the card alone does not name.
+        val part = booksElsewhere(e.feeds.first().channel, e.begins, e.begins + 900, "The first quarter of an hour")
+        menu()
+        Hands.sees("Cancel “The first quarter of an hour”")
+        Hands.sees("will record")
+        h.goTo("Record", KEYCODE_DPAD_DOWN) // and the whole game can still be booked
+        h.shot("r-51-game-card-part")
+        h.goTo("Cancel “", KEYCODE_DPAD_DOWN)
+        h.ok()
+        Hands.sees("Canceled “The first quarter of an hour”")
+        Hands.eventually("gone after its Undo", 20_000) { all.none { it.id == part.id } }
+
+        // Booked as the game it is: its card offers the cancel and no second Record.
+        Hands.onMain { tv.sheets.clear() }
+        val whole = house { h.phone.record(RecordRequest(e.feeds.first().channel, e.begins, e.ends, e.title, fromReel = false, event = e.key)) }
+        Hands.until("this TV knows of it") { tv.keeping.all?.any { it.id == whole.id } == true }
+        menu()
+        Hands.sees("Cancel recording")
+        h.shot("r-52-game-card-whole")
+        assertTrue("no second Record: ${Hands.words}", Hands.words.split(" | ").none { it == "Record" })
+    }
+
+    /** Two stretches with names as long as they come, which is the most that can be said under the times of a program. */
+    @Test
+    fun whatIsSaidOfAPartDoesNotRunOverTheHoursOfTheGuide() {
+        val c = h.channels[0]
+        val p = later(c.key)
+        val dp = tv.app.resources.displayMetrics.density
+        try {
+            for ((size, tag) in listOf(Size.NORMAL to "r-53-head", Size.LARGE to "r-54-head-large")) {
+                // Without the preview the head is at its lowest.
+                Hands.onMain { tv.settings.change { Settings().with(All.Look.text, size).with(All.Guide.window, false) } }
+                /** What lies right under the head, which ends 22 dp of margin and 146 of its own down: the day and the time over the channels. */
+                fun ruler(): Pair<Long, List<Int>> {
+                    guideAt(c.key, p.s)
+                    Thread.sleep(1500)
+                    val minute = now / 60
+                    val shot = Hands.now()
+                    val px = ArrayList<Int>()
+                    for (y in (169 * dp).toInt() until (194 * dp).toInt()) for (x in (32 * dp).toInt() until (240 * dp).toInt()) px += shot.getPixel(x, y)
+                    return minute to px
+                }
+                var same: Boolean? = null
+                for (n in 0 until 3) {
+                    val (before, bare) = ruler()
+                    booksElsewhere(c.key, p.e - 900, p.e, "Grandma wants the last quarter of this one because she is late again and will not ask anybody what happened in it")
+                    booksElsewhere(c.key, p.s, p.s + 900, "And the first quarter of an hour for the children, who have to be in bed long before the end of it comes around")
+                    val (after, booked) = ruler()
+                    h.shot(tag)
+                    none()
+                    // The clock in that corner moves with the minute.
+                    if (before == after) {
+                        same = bare == booked
+                        break
+                    }
+                }
+                assertEquals("$tag: the head stays off the hours", true, same)
+            }
+        } finally {
+            Hands.onMain { tv.sheets.clear(); tv.settings.change { Settings() } }
+        }
     }
 
     @Test
