@@ -70,8 +70,10 @@
     watch.observe(el);
     return () => watch.disconnect();
   };
-  const step = $derived((width + gap) * px);
-  const span = new Span('x', () => ({ count: items.length, size: step, over: 0.5 }));
+  // A card is no wider than the window, whose edges it keeps: with large text its own width is more than a phone has.
+  const fits = () => Math.min(width, innerWidth / px - 2);
+  const step = () => (fits() + gap) * px;
+  const span = new Span('x', () => ({ count: items.length, size: step(), over: 0.5 }));
   // The item a person was on stays drawn, so focus never falls out of the row.
   const first = $derived(Math.min(span.first, Math.max(0, Math.min(at, items.length - 1))));
   const last = $derived(Math.max(span.last, Math.min(items.length, at + 1)));
@@ -111,8 +113,8 @@
   /** A page is what fits whole. */
   function page(dir: 1 | -1) {
     if (!scroller) return;
-    const fit = Math.max(1, Math.floor((scroller.clientWidth - rem() * 2) / step));
-    scroller.scrollBy({ left: dir * fit * step, behavior: 'smooth' });
+    const fit = Math.max(1, Math.floor((scroller.clientWidth - rem() * 2) / step()));
+    scroller.scrollBy({ left: dir * fit * step(), behavior: 'smooth' });
   }
 
   function go(i: number): boolean {
@@ -128,7 +130,7 @@
     }
     if (!el) return false;
     // Where to first, then the focus: the other way round lays the page out twice.
-    span.show(i, scrollMode(), look.remote ? step * 0.5 : 0, [gutter(), gutter()]);
+    span.show(i, scrollMode(), look.remote ? step() * 0.5 : 0, [gutter(), gutter()]);
     focus(el);
     return true;
   }
@@ -159,7 +161,7 @@
       <h2 id="{uid}-t" class="t-head cut-2">
         {#if href && !look.tv}<a {href}>{title}</a>{:else}{title}{/if}
       </h2>
-      {#if note}<span class="t-small ink-2 num cut">{note}</span>{/if}
+      {#if note}<span class="t-small ink-2 num">{note}</span>{/if}
       {#if edges && !(edges.start && edges.end)}
         <span class="pages">
           <IconButton
@@ -187,9 +189,9 @@
       data-nav="row"
       role="list"
       aria-labelledby="{uid}-t"
-      style:--w="{width}rem"
+      style:--w="min({width}rem, 100vw - 2rem)"
       style:--g="{gap}rem"
-      style:--h={height === undefined ? null : `${height}rem`}
+      style:--h={height === undefined || fits() < width ? null : `${height}rem`}
       onscroll={edge}
       onfocusin={(e) => {
         const i = Number((e.target as HTMLElement).closest<HTMLElement>('[data-index]')?.dataset.index ?? NaN);
@@ -277,7 +279,8 @@
     margin-block: -0.625rem;
     padding-block: 1rem;
   }
-  @media (max-width: 699px) {
+  /* A phone, or a window as narrow for its text: the note takes a line under the title, and as many as it needs. */
+  @media (max-width: 699px), (max-width: 43rem) {
     :global(:root:not([data-tv])) header {
       flex-wrap: wrap;
       row-gap: 0;

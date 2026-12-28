@@ -244,7 +244,7 @@
   {const s = $derived(shows(r, at))}
   {const p = $derived(s.p)}
   {const on = $derived(!!p && phaseOf(p, now) === 'on')}
-  {const planned = $derived(p && programs().recordState(c.key, p.s, p.e))}
+  {const planned = $derived(p && programs().recordState(c.key, p))}
   <div class="row" data-hue={p?.h ?? c.hue}>
     <button
       type="button"
@@ -398,7 +398,7 @@
     }
   }
   /* At large text the logo and a full button would leave a program a few letters: the channel is named in words anyway. */
-  @media (max-width: 16rem) {
+  @media (max-width: 17rem) {
     .hit > :global(.plate) {
       display: none;
     }

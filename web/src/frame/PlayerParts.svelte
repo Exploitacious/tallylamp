@@ -32,7 +32,13 @@
   const docked = $derived(player.view === 'slot' && look.frame === 'phone' && !player.docked);
   /** What sits at the foot of the window, so questions and notices stand above it. */
   const foot = $derived(
-    docked ? '4rem' : player.view === 'full' && !stage.stacked ? (stage.deck.shown ? '6.5rem' : '0.5rem') : '0rem',
+    docked
+      ? 'var(--dock-h)'
+      : player.view === 'full' && !stage.stacked
+        ? stage.deck.shown
+          ? '6.5rem'
+          : '0.5rem'
+        : '0rem',
   );
   // A change on the root is a new style for everything on the page: not in the frame that answers a press.
   $effect(() => {

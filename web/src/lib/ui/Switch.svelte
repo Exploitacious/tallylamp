@@ -51,20 +51,22 @@
 </Row>
 
 <style>
+  /* Drawn in a unit of its own: large text on a phone does not make the switch wider than a thumb needs. */
   .track {
+    --u: min(1rem, 5vw);
     display: block;
-    width: 2.625rem;
-    height: 1.625rem;
-    padding: 0.1875rem;
-    border-radius: 0.625rem;
+    width: calc(2.625 * var(--u));
+    height: calc(1.625 * var(--u));
+    padding: calc(0.1875 * var(--u));
+    border-radius: calc(0.625 * var(--u));
     corner-shape: squircle;
     background: var(--glass-3);
   }
   .knob {
     display: block;
-    width: 1.25rem;
-    height: 1.25rem;
-    border-radius: 0.4375rem;
+    width: calc(1.25 * var(--u));
+    height: calc(1.25 * var(--u));
+    border-radius: calc(0.4375 * var(--u));
     corner-shape: squircle;
     background: var(--ink-2);
     transition: transform var(--quick) var(--ease);
@@ -74,6 +76,6 @@
   }
   :global([aria-checked='true']) .knob {
     background: var(--on-ink);
-    transform: translateX(1rem);
+    transform: translateX(var(--u));
   }
 </style>

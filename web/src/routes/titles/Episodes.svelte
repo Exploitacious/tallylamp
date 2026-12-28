@@ -189,6 +189,7 @@
   }
   .fold {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s12);
     width: calc(100% + 2 * var(--s12));

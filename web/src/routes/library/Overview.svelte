@@ -157,4 +157,13 @@
   .doors a:active {
     background: var(--glass-2);
   }
+  /* Large text on a phone: beside the drawing and the count a name is broken in the middle of its words. */
+  @media (max-width: 18rem) {
+    .doors a {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .doors a > :global(svg) {
+      display: none;
+    }
+  }
 </style>

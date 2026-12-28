@@ -79,7 +79,7 @@ describe('two tabs of one device', () => {
     await later.command('s2', { do: 'stop' });
     await api.stop('a-session');
     await crossed();
-    expect(heard).toEqual(['favorites', 'who', 'who', 'who']);
+    expect(heard).toEqual(['favorites c:a', 'who', 'who', 'who']);
   });
 
   it('take the other one’s write over an older press of their own', async () => {
@@ -130,6 +130,29 @@ describe('two tabs of one device', () => {
     await crossed();
     await arrive();
     expect(marks.fav(held), 'after another tab wrote').toBe(true);
+  });
+
+  it('show what the other one starred on a card that was never pressed here', async () => {
+    await later.relock(); // whatever writes is here, as beside a search
+    vi.spyOn(api, 'library').mockResolvedValue({
+      favorites: [{ key: 'c:a' }],
+      watchlist: [{ key: 's:b' }],
+      lists: [],
+      programs: [],
+      teams: [],
+    } as unknown as T.Library);
+    const found = { key: 'c:a', fav: false }; // an answer of the search
+    const show = { key: 's:b', listed: false };
+    other.postMessage('favorites c:a');
+    other.postMessage('watchlist s:b');
+    await crossed();
+    await arrive();
+    expect(marks.fav(found)).toBe(true);
+    expect(marks.listed(show)).toBe(true);
+    other.postMessage('watchlist'); // all of it was restored: no name
+    await crossed();
+    await arrive();
+    expect(marks.listed(show)).toBe(true);
   });
 
   it('are on the same person, and nothing of the one before acts on the next', async () => {

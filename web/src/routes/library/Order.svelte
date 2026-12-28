@@ -256,6 +256,7 @@
     position: relative;
     max-width: 52rem;
     margin-left: calc(-1 * var(--s8));
+    container-type: inline-size;
   }
   li {
     position: relative;
@@ -298,14 +299,37 @@
       flex-direction: column;
     }
   }
-  /* Large text: the number goes, and the two buttons stop growing, so that the name has the row. */
-  @media (max-width: 16rem) {
+  /* Large text: the number goes and the buttons stop growing, so that the name has the row. */
+  @media (max-width: 18rem) {
     .card :global(.nr) {
       display: none;
+    }
+    li > .box {
+      margin-inline: 0.125rem;
+    }
+    /* What is on, on its one line: a clamp would end it after its first word where the second does not fit. */
+    .card :global(.words > .t-small) {
+      display: block;
+      white-space: nowrap;
     }
     .handle,
     .card :global(.ib) {
       max-width: max(44px, 13vw);
+    }
+  }
+  /* Larger still, the handle goes too: the row's menu moves a channel as well. */
+  @media (max-width: 16rem) {
+    li > .handle {
+      display: none;
+    }
+  }
+  /* And where large text has made the column narrow in a wider window: what the row's menu has gives way to the name. */
+  @media (min-width: 700px) {
+    @container (max-width: 30rem) {
+      .card :global(.nr),
+      .card :global(.tools > :first-child:not(:only-child)) {
+        display: none;
+      }
     }
   }
   .handle {

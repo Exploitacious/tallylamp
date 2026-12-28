@@ -171,6 +171,45 @@
     grid-area: shut;
     align-self: start;
   }
+  /* Large text on a phone: every notice stacks as a long one does, within the window, and a long word breaks. */
+  @media (max-width: 18rem) {
+    .notices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .notice {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'mark say shut'
+        '. act act';
+      gap: 0 var(--s8);
+      padding-left: var(--s8);
+    }
+    /* A warning's mark shares the line of the close button, and the sentence has the whole width under them. */
+    .notice:not(.info) {
+      grid-template-areas:
+        'mark . shut'
+        'say say say'
+        '. act act';
+    }
+    .mark {
+      grid-area: mark;
+      align-self: center;
+    }
+    p {
+      grid-area: say;
+      overflow-wrap: anywhere;
+    }
+    .act {
+      grid-area: act;
+      justify-self: end;
+    }
+    .notice > :global(:last-child) {
+      grid-area: shut;
+      align-self: start;
+      max-width: max(44px, 13vw);
+    }
+  }
   @media (max-width: 999px) {
     :global(:root:not([data-tv])) .notices {
       inset-inline: var(--s8);
@@ -188,6 +227,37 @@
   @media (min-width: 1000px) {
     :global(:root[data-picture][data-strip]) .notices {
       left: calc(28rem + var(--gutter));
+    }
+  }
+  /* Large text on a narrow phone: the buttons stand beside and under the sentence, never past the window. */
+  @media (max-width: 19rem) {
+    .notices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .notice {
+      display: grid;
+      gap: 0 var(--s4);
+      padding-left: var(--s8);
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'say shut'
+        'act act';
+    }
+    /* The sentence says what the mark would. */
+    .mark {
+      display: none;
+    }
+    p {
+      grid-area: say;
+      overflow-wrap: anywhere;
+    }
+    .act {
+      grid-area: act;
+      justify-self: end;
+    }
+    .notice > :global(:last-child) {
+      grid-area: shut;
+      align-self: start;
     }
   }
   @keyframes in {

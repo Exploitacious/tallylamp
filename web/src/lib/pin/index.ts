@@ -35,8 +35,11 @@ export async function asked(err: ErrorBody, method: string, body: unknown): Prom
   return askPin(label, err.code === 'locked' ? 'channels' : 'settings', keyOf(body, err));
 }
 
-/** One pad at a time: whoever else needs the PIN meanwhile gets the same answer. */
-export function askPin(label: string, what: 'channels' | 'settings', key?: string): Promise<boolean> {
+/**
+ * One pad at a time: whoever else needs the PIN meanwhile gets the same answer. `page`: it stands before a page and not before
+ * something that was pressed, so it goes by itself once the page is open.
+ */
+export function askPin(label: string, what: 'channels' | 'settings', key?: string, page = false): Promise<boolean> {
   open ??= new Promise<boolean>((done) => {
     const host = document.body.appendChild(document.createElement('div'));
     const sheet = mount(PinSheet, {
@@ -45,6 +48,7 @@ export function askPin(label: string, what: 'channels' | 'settings', key?: strin
         label,
         what,
         key,
+        page,
         ondone: (right: boolean) => {
           open = undefined;
           done(right);

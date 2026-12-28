@@ -6,10 +6,11 @@
   import { listWords } from '../../lib/format/langs';
   import Picker from '../../lib/taste/Picker.svelte';
   import { setTaste, startOver, tasteData } from '../../lib/taste/say';
-  import { Button, Chips, EmptyState, RowCard, Skeleton } from '../../lib/ui';
+  import { Button, Chips, RowCard, Skeleton } from '../../lib/ui';
   import { rated, shows } from './facts.svelte';
   import Item from './Item.svelte';
   import { landing } from './landing';
+  import Unread from './Unread.svelte';
 
   /** What the picks go by: what they watch most, the genres they leave out, and what they said about single titles. */
   const taste = tasteData();
@@ -34,6 +35,7 @@
   async function forget() {
     busy = true;
     if (await startOver(t!)) {
+      notices.withdraw(['taste']); // what was said of one of them, with its Undo
       notices.say('Your ratings are cleared.', { kind: 'good' });
       sure = false;
     }
@@ -134,9 +136,7 @@
     {/if}
   </section>
 {:else if taste.error}
-  <EmptyState small title="Couldn't load this page" say={taste.error.message}>
-    <Button kind="primary" onclick={() => void taste.refresh()}>Try again</Button>
-  </EmptyState>
+  <Unread why={taste.error.message} busy={taste.busy} again={() => taste.refresh()} />
 {:else}
   <Skeleton w="60%" /><Skeleton w="40%" />
 {/if}
@@ -150,5 +150,15 @@
   }
   ul {
     margin-inline: calc(-1 * var(--s8));
+  }
+  /* Large text on a phone: "Remove" goes under the title it is about. */
+  @media (max-width: 18rem) {
+    li > :global(.row) {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    li > :global(.row > .hit) {
+      flex-basis: 8rem;
+    }
   }
 </style>

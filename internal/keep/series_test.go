@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
@@ -589,5 +590,36 @@ func TestEveryEpisodeOfWhatIsOn(t *testing.T) {
 		if got := d.story(); len(got) != 2 || !strings.HasSuffix(got[0], " done") || got[1] != "2 23:00 scheduled" {
 			t.Errorf("%v", got)
 		}
+	})
+}
+
+// What a series books is its programs' own, also one that was booked before that was noted; an hour by the clock is not,
+// whatever the guide lists in it.
+func TestWhatASeriesBooksIsTheProgram(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		show := model.Program{Title: "Jeopardy", Start: now.Add(time.Hour).Unix(), Stop: now.Add(2 * time.Hour).Unix()}
+		d.guide.set("c:abc", show)
+		d.wish(api.SeriesRule{Channel: "c:abc", Title: "Jeopardy"})
+		d.wish(api.SeriesRule{Channel: "c:espn", Title: "Night hour", At: "03:00", Minutes: 60})
+		check := func(when string) {
+			t.Helper()
+			synctest.Wait()
+			list := d.k.List(sam)
+			if len(list) < 2 {
+				t.Fatalf("%s: %d recordings", when, len(list))
+			}
+			for _, r := range list {
+				if r.OfProgram != (r.Channel == "c:abc") {
+					t.Errorf("%s: %s on %s: of a program %v", when, r.Card.Title, r.Channel, r.OfProgram)
+				}
+			}
+		}
+		check("made")
+		for _, r := range d.k.List(sam) {
+			d.k.mark(d.t.Context(), r.ID, func(r *Rec) { r.OfProgram = false })
+		}
+		d.guided("c:abc", show)
+		check("after the next guide")
 	})
 }

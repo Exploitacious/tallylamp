@@ -822,23 +822,16 @@ func (v *view) actions(c *model.Channel, p model.Program) []api.Action {
 		return out
 	}
 	if v.who.Adult {
-		scheduled, series := (*api.Recording)(nil), false
-		for _, r := range v.b.house.Recordings(v.who) {
-			if r.Channel == c.Key && open(r) && r.Start < p.Stop && r.Stop > p.Start {
-				scheduled, series = &r, series || r.Series != 0
-				break
-			}
-		}
-		if scheduled != nil {
-			label := "Cancel recording"
-			if scheduled.State == "recording" {
-				label = "Stop recording"
-			}
-			out = append(out, api.Action{ID: "cancel-record", Label: label, Target: &api.Target{Key: scheduled.Card.Key}})
+		kept, parts := v.booked(c.Key, p)
+		if kept != nil {
+			out = append(out, v.cancels(*kept, p))
 		} else {
 			out = append(out, api.Action{ID: "record", Label: "Record", Target: whole})
+			for _, r := range parts {
+				out = append(out, v.cancels(r, p))
+			}
 		}
-		if !series {
+		if kept == nil || kept.Series == 0 {
 			out = append(out, api.Action{ID: "record-series", Label: "Record series", Target: whole})
 		}
 	}
@@ -852,6 +845,59 @@ func (v *view) actions(c *model.Channel, p model.Program) []api.Action {
 		}
 	}
 	return out
+}
+
+// booked is what is still to be recorded of a program: the booking that keeps all of it, its own before another, and else
+// those that keep a part of it.
+func (v *view) booked(channel string, p model.Program) (kept *api.Recording, parts []api.Recording) {
+	best := model.CoversPart
+	for _, r := range v.b.house.Recordings(v.who) {
+		if r.Channel != channel || !open(r) {
+			continue
+		}
+		switch cover := model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title)); {
+		case cover == model.CoversPart:
+			parts = append(parts, r)
+		case cover > best:
+			kept, best = &r, cover
+		}
+	}
+	return kept, parts
+}
+
+// madeOf: the recording was asked for as a program of this name, not for hours somebody chose and called so.
+func madeOf(r api.Recording, title string) bool {
+	return r.OfProgram && strings.EqualFold(r.Card.Title, title)
+}
+
+// cancels is the button that takes a booking away. It names what goes, where that is not this program's own recording.
+func (v *view) cancels(r api.Recording, p model.Program) api.Action {
+	a := api.Action{ID: "cancel-record", Label: "Cancel recording", Target: &api.Target{Key: r.Card.Key}}
+	running := r.State == "recording"
+	if running {
+		a.Label = "Stop recording"
+	}
+	if r.Card.Lock == api.LockShut || model.Covers(r.Start, r.Stop, p.Start, p.Stop, madeOf(r, p.Title)) == model.CoversOwn {
+		return a
+	}
+	a.Label, a.Note = "Cancel “"+r.Card.Title+"”", v.hours(r.Start, r.Stop)
+	if running {
+		a.Label = "Stop and delete “" + r.Card.Title + "”"
+	}
+	return a
+}
+
+// hours is "8:00 to 9:30 PM" by this person's clock, the half of the day said once where it is the same.
+func (v *view) hours(from, to int64) string {
+	layout := "3:04 PM"
+	if v.p.prefs.Clock24 {
+		layout = "15:04"
+	}
+	a, b := time.Unix(from, 0).In(v.zone()).Format(layout), time.Unix(to, 0).In(v.zone()).Format(layout)
+	if !v.p.prefs.Clock24 && a[len(a)-2:] == b[len(b)-2:] {
+		a = a[:len(a)-3]
+	}
+	return a + " to " + b
 }
 
 // airingsRead is how many airings of a title are looked at: a network's film is on two

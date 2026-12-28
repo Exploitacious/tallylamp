@@ -149,7 +149,7 @@
 
   <div class="words">
     <p class="reason t-label">
-      {#if live}<span class="lamp"></span>{/if}<span class="cut">{lead.reason}</span>
+      {#if live}<span class="lamp"></span>{/if}<span>{lead.reason}</span>
     </p>
     <h2 class={['t-display', { two: lead.plot && !event?.sides }]} id="lead-title">
       <a href={pageHref(card)} tabindex={look.remote ? -1 : undefined}>
@@ -309,9 +309,11 @@
   h2 a:hover {
     text-decoration-color: var(--ink-3);
   }
+  /* What does not fit beside its neighbor, the time left for one, takes the next line. */
   .facts {
     display: flex;
-    gap: 0.875rem;
+    flex-wrap: wrap;
+    gap: 0 0.875rem;
     min-width: 0;
   }
   .facts > span {
@@ -369,10 +371,25 @@
     .do > :global(.button) {
       min-width: min-content;
     }
+    /* The words have half the card: a long title takes the smaller role, and a third line. */
+    :global(:root:not([data-tv])) h2 {
+      font-size: var(--t-title);
+      line-height: var(--t-title-l);
+      font-stretch: var(--t-title-w);
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+    /* Two plates, which grow with the text, stay in the card. */
+    .pair > :global(.plate) {
+      max-width: 17vw;
+    }
   }
 
-  /* A phone: the picture first, from edge to edge, the words where it has faded. */
-  @media (max-width: 699px) {
+  /*
+   * A phone: the picture first, from edge to edge, the words where it has faded. And a window that holds as little as one,
+   * because its text is set large.
+   */
+  @media (max-width: 699px), (max-width: 999px) and (max-width: 43rem) {
     :global(:root:not([data-tv])) .lead {
       display: block;
       height: auto;
@@ -437,6 +454,19 @@
       height: calc(var(--control) + 0.5rem);
       background: var(--glass-2);
       color: var(--ink-1);
+    }
+  }
+  /* Large text on a narrow phone: the title takes the smaller role, and two plates share the width. */
+  @media (max-width: 19rem) {
+    :global(:root:not([data-tv])) h2 {
+      font-size: var(--t-title);
+      line-height: var(--t-title-l);
+      font-stretch: var(--t-title-w);
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+    }
+    .pair > :global(.plate) {
+      max-width: 42vw;
     }
   }
 </style>

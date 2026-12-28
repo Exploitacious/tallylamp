@@ -2,12 +2,14 @@
 /** Settings pages: hours by the person's clock, a choice beside its name, and a Save that has something to save. */
 import { flushSync, mount, tick, unmount, type Component } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { data, DEFAULT_PREFS, session, type Boot, type House, type Services } from '../../lib/api';
+import { ApiError, data, DEFAULT_PREFS, session, type Boot, type House, type Services } from '../../lib/api';
 import { later } from '../../lib/api/later';
 import Bring from './channels/Bring.svelte';
-import { locked } from './facts.svelte';
+import { settingsShut } from '../../lib/pin/shut';
 import Online from './Online.svelte';
+import Programs from './Programs.svelte';
 import Storage from './Storage.svelte';
+import TraktAccount from './TraktAccount.svelte';
 
 let close: () => void;
 
@@ -44,14 +46,14 @@ describe('the lock before the household settings', () => {
     const now = Math.floor(Date.now() / 1000);
     const locks = (l: object) => (session.boot = { locks: { settings: true, ...l } } as unknown as Boot);
     locks({});
-    expect(locked()).toBe(true);
+    expect(settingsShut()).toBe(true);
     locks({ door: true });
-    expect(locked()).toBe(false);
+    expect(settingsShut()).toBe(false);
     locks({ door: true, doorUntil: now + 60 });
-    expect(locked()).toBe(false);
+    expect(settingsShut()).toBe(false);
     // The server is asked again a second later; until then it still says that the door is open.
     locks({ door: true, doorUntil: now - 1 });
-    expect(locked()).toBe(true);
+    expect(settingsShut()).toBe(true);
   });
 });
 
@@ -127,4 +129,26 @@ describe('Online services', () => {
     type('Client ID', 'abcd');
     expect(button('Save').disabled).toBe(false);
   });
+});
+
+describe('a page that could not be read', () => {
+  const down = () => new ApiError(502, 'bad_gateway', 'The server is starting.');
+  it.each([
+    ['API access', Programs, 'tokens', [], 'No API keys yet.'],
+    ['Trakt', TraktAccount, 'trakt', { available: false }, "Trakt isn't set up yet."],
+    ['Online services', Online, 'services', { subtitles: {}, trakt: {} }, 'Not set up yet.'],
+  ] as [string, Component, 'tokens' | 'trakt' | 'services', object, string][])(
+    'says why, and %s is there after another try',
+    async (_name, page, read, answer, there) => {
+      const ask = vi.spyOn(later, read).mockRejectedValueOnce(down());
+      ask.mockResolvedValue(answer as never);
+      await open(page);
+      expect(said()).toContain('The server is starting.');
+      expect(said()).not.toContain(there);
+      button('Try again').click();
+      await settle();
+      expect(said()).toContain(there);
+      expect(said()).not.toContain('The server is starting.');
+    },
+  );
 });

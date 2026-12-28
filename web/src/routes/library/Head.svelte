@@ -11,8 +11,8 @@
 </script>
 
 <header>
-  <h1 class="t-title cut">{title}</h1>
-  {#if note}<span class="note t-small ink-2 num cut">{note}</span>{/if}
+  <h1 class="t-title">{title}</h1>
+  {#if note}<span class="note t-small ink-2 num">{note}</span>{/if}
   {#if children}<div class="tools">{@render children()}</div>{/if}
 </header>
 

@@ -126,6 +126,12 @@
   .value:hover {
     background: var(--glass-3);
   }
+  /* Large text on a phone: the choice is read whole, on two lines. */
+  @media (max-width: 18rem) {
+    .value > .cut {
+      white-space: normal;
+    }
+  }
   .value > :global(svg) {
     color: var(--ink-2);
   }

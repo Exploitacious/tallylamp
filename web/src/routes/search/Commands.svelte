@@ -27,8 +27,8 @@
     >
       <Icon name={c.icon} size={1.375} />
       <span class="words">
-        <span class="t-label cut">{c.label}</span>
-        {#if c.note}<span class="t-small ink-2 num cut">{c.note}</span>{/if}
+        <span class="t-label">{c.label}</span>
+        {#if c.note}<span class="t-small ink-2 num">{c.note}</span>{/if}
       </span>
       {#if i === 0}<KeyHint keys="Enter" />{/if}
     </button>
@@ -58,12 +58,22 @@
     flex: 1;
     min-width: 0;
     gap: 0.125rem;
+    overflow-wrap: anywhere;
   }
   .first {
     background: var(--glass-2);
   }
   .none {
     padding: 0 var(--s12);
+  }
+  /* Large text on a narrow phone: the picture's room goes to the words, so that none is broken. */
+  @media (max-width: 17rem) {
+    .item {
+      gap: 0;
+    }
+    .item > :global(svg) {
+      display: none;
+    }
   }
   @media (hover: hover) {
     .item:hover {

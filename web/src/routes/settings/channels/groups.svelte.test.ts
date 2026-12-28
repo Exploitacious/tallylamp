@@ -2,15 +2,19 @@
 /** A group moved twice before the server has answered the first move. */
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { clearCache } from '../../../lib/api/cache.svelte';
 import { later, laterData } from '../../../lib/api/later';
-import type { Group, GroupRules, Groups as Page } from '../../../lib/api';
+import { notices, type Group, type GroupRules, type Groups as Page } from '../../../lib/api';
 import { menu } from '../../../lib/ui';
 import Groups from './Groups.svelte';
 
 let close: () => void = () => undefined;
 afterEach(() => {
   close();
+  notices.items = [];
+  clearCache();
   document.body.innerHTML = '';
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 // A closed menu gives up its history entry a moment later: not after the test's page is gone.
@@ -57,5 +61,32 @@ describe('the order of the groups', () => {
     }
     await down('Three');
     expect(sent.map((r) => r.keys!.join())).toEqual(['Two,One,Three', 'One,Two,Three', 'One,Two,Three']);
+  });
+});
+
+describe('a locked household group that was deleted', () => {
+  it('keeps its Undo beside a provider group of its name, and loses it once it is made again', async () => {
+    vi.stubGlobal('fetch', () => new Promise(() => undefined));
+    const theirs = { id: 'news', name: 'News', kind: 'group', count: 17 } as Group;
+    const mine = { id: 'house:1', name: 'News', kind: 'house', count: 1, keys: ['c:a'], locked: true } as Group;
+    let now = [theirs, mine];
+    const page = (): Page => ({ groups: structuredClone(now), rules: { by: 'ours' } });
+    vi.spyOn(later, 'groups').mockImplementation(async () => page());
+    vi.spyOn(later, 'dropGroup').mockImplementation(async () => void (now = [theirs]));
+    laterData.groups().put(page());
+    const made = mount(Groups, { target: document.body });
+    close = () => (menu.close(), void unmount(made));
+    await settle();
+    document.querySelector<HTMLButtonElement>('[aria-label="Edit News"]')!.click();
+    await settle();
+    menu.now!.items.find((i) => i && i.label === 'Delete this group')!.run!();
+    menu.close();
+    await settle();
+    laterData.groups().put(page()); // read again
+    await settle();
+    expect(notices.items.map((n) => n.say)).toEqual(['Deleted News.']);
+    laterData.groups().put({ groups: [theirs, { ...mine, id: 'house:2' }], rules: { by: 'ours' } });
+    await settle();
+    expect(notices.items).toEqual([]);
   });
 });

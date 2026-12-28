@@ -1,3 +1,4 @@
+import { holds } from '../holds.svelte';
 import { invalidate } from './cache.svelte';
 import { api, ApiError, page } from './client';
 import { events } from './events.svelte';
@@ -235,14 +236,18 @@ async function readAnew(keys: string[]): Promise<void> {
     listed: [...now.watchlist, ...now.programs],
     followed: now.teams,
   };
+  const otherwise: string[] = [];
   correct((m) => {
     for (const k of keys) {
       const at = k.indexOf('/');
       const thing = k.slice(at + 1);
       const there = has[k.slice(0, at)]!.some((c) => c.key === thing);
+      if (m.has(k) && m.get(k) !== there) otherwise.push(k);
       m.set(k, there);
     }
   });
+  // What was said of these is not so any more: the sentence goes, and its Undo.
+  notices.withdraw(otherwise);
 }
 
 /**
@@ -263,11 +268,28 @@ export function forget(what: string, key?: string): void {
     (k) => `${k}/`.startsWith(of) || of.startsWith(`${k}/`),
   );
   const held = touched.filter((k) => HELD.test(k));
+  // Never pressed here, a card that is held shows it as it was all the same.
+  const named = `${mark}/${key}`;
+  if (key && HELD.test(named) && !held.includes(named)) held.push(named);
   correct((m) => touched.forEach((k) => HELD.test(k) || m.delete(k)));
   if (held.length) void readAnew(held);
 }
-events.on('back', () => forget('all'));
-events.on('changed', (c) => forget(c.what, c.key));
+/**
+ * Another screen changed it, or nobody can say what was changed: what was said of it here goes, with its Undo. Of a star,
+ * the watchlist and a team that is known once the server has been asked (`readAnew`). What this screen pressed it is not told.
+ */
+function elsewhere(what: string, key?: string): void {
+  const mark = MARKS[what];
+  const said = [...marks.over.keys(), ...(marks.under?.had.keys() ?? [])].filter(
+    (k) => !HELD.test(k) && (what === 'all' || (mark && meets([k], [key ? `${mark}/${key}` : mark]))),
+  );
+  if (what === 'watchlist' || what === 'all') said.push('emptied');
+  if (what === 'lists' || what === 'all') said.push(key ? `list/${key}` : 'list');
+  notices.withdraw(said);
+  forget(what, key);
+}
+events.on('back', () => elsewhere('all'));
+events.on('changed', (c) => elsewhere(c.what, c.key));
 
 /**
  * Gives back what one press wrote over, in its turn, in one step and as the server had it. `back`: what is known to stand again
@@ -299,8 +321,8 @@ export async function takeBack(
 }
 
 /** A sentence, with Undo only for what a press did. `about`: the things it speaks of, by the names writes go by. */
-export function tell(say: string, back: (() => void) | undefined, about: string[], kind?: 'good'): void {
-  notices.say(say, { about, kind: kind ?? 'info', action: back && { label: 'Undo', run: back } });
+export function tell(say: string, back: (() => void) | undefined, about: string[], kind?: 'good'): number {
+  return notices.say(say, { about, kind: kind ?? 'info', action: back && { label: 'Undo', run: back } });
 }
 
 /**
@@ -336,6 +358,11 @@ export interface Removal {
   send: (o: { keepalive: boolean }) => Promise<void>;
   /** What is old once it is gone. */
   stale: string[];
+  /**
+   * Of what somebody else can change while this waits: '' once it is gone, a sentence once it was changed, and then it is
+   * left as it is. Undefined while it is as it was, and while nobody can tell.
+   */
+  moved?: () => string | undefined;
 }
 
 /** Takes something away with a way back. Deleting cannot be undone on the server, so it is told a little later. */
@@ -364,4 +391,17 @@ export function remove(removal: Removal): void {
   };
   const timer = setTimeout(() => void send(false), 6200);
   marks.unsent.set(id, { timer, send });
+  const { moved } = removal;
+  if (!moved) return;
+  // This removal, and not one that was asked for again since.
+  const waits = () => marks.taken.has(id) && marks.unsent.get(id)?.timer === timer;
+  holds(
+    () => waits() && moved() === undefined,
+    () => {
+      const why = waits() ? moved() : undefined;
+      if (why === undefined) return;
+      marks.keep(id);
+      if (why) notices.say(why);
+    },
+  );
 }

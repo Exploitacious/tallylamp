@@ -171,6 +171,22 @@
       padding-right: 1.875rem;
     }
   }
+  /* Large text on a phone: beside the logo the name would be a letter or two, and the name is what it stands for. */
+  @media (max-width: 18rem) {
+    .top > :global(.plate) {
+      display: none;
+    }
+  }
+  /* Large text on a phone or a tablet: one line holds a few letters of a long name. */
+  @media (max-width: 19rem), (min-width: 700px) and (max-width: 43rem) {
+    .who > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+  }
   @media (hover: hover) {
     .wrap:hover .tile {
       background: var(--lit);

@@ -1100,6 +1100,10 @@ type Recording struct {
 	PlanTimed  string `json:"planTimed,omitempty"`
 	NoteTimed  string `json:"noteTimed,omitempty"`
 	SayTimed   string `json:"sayTimed,omitempty"`
+
+	// OfProgram: it was asked for as the program the guide had then, so a recording of that name which ends with the
+	// program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
+	OfProgram bool `json:"ofProgram,omitempty"`
 }
 
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).

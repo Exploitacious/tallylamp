@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError, invalidate, notices, session } from '../../lib/api';
+  import { channelsShut, settingsShut } from '../../lib/pin/shut';
   import { forgetAll } from '../../lib/api/persist';
   import { Button } from '../../lib/ui';
   import { shows } from './facts.svelte';
@@ -34,9 +35,7 @@
    */
   let pinned = false;
   async function download(e: MouseEvent) {
-    const l = session.boot?.locks;
-    const asks = !!l && ((l.settings && !l.door) || (l.any && l.asks && !l.open));
-    if (!asks || pinned) return void (pinned = false);
+    if ((!settingsShut() && !channelsShut()) || pinned) return void (pinned = false);
     e.preventDefault();
     const link = e.currentTarget as HTMLAnchorElement;
     const { askPin } = await import('../../lib/pin');

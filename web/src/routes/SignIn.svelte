@@ -82,6 +82,7 @@
 <style>
   main {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     justify-items: stretch;
     gap: var(--s32);

@@ -111,7 +111,8 @@ test('a recording can be stopped before anything of it is here, and after', asyn
   await record.click();
   await expect(recording(app)).toBeVisible();
   await app.key('r');
-  await app.page.getByRole('menuitem', { name: /^stop recording/i }).click();
+  // Nothing of it is here, so there is nothing to stop and keep; it may have come in just now.
+  await app.page.getByRole('menuitem', { name: /^(cancel|stop) recording/i }).click();
   await expect(app.says(/^Nothing was recorded yet|^Saved .* of/)).toBeVisible();
   await waitForPicture(app.page, 30_000); // and the channel itself goes on
 });

@@ -272,4 +272,21 @@
       display: none;
     }
   }
+  /* Large text on a phone: the logo and the number leave a name no letters, and the button stops growing. */
+  @media (max-width: 18rem) {
+    .pick {
+      gap: var(--s8);
+      padding: 0 0.125rem;
+    }
+    .pick > :global(.plate),
+    .num {
+      display: none;
+    }
+    .pick > .t-label {
+      overflow-wrap: anywhere;
+    }
+    .row > :global(.ib) {
+      max-width: max(44px, 13vw);
+    }
+  }
 </style>

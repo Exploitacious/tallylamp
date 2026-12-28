@@ -4,6 +4,7 @@
   import { ago, midway } from '../../lib/format/time';
   import { Button, Field, IconButton, Select, Skeleton } from '../../lib/ui';
   import Item from './Item.svelte';
+  import Unread from './Unread.svelte';
   import { later } from '../../lib/api/later';
 
   /** API keys an adult gives to other programs at home. A key is shown once, right after it was made. */
@@ -12,7 +13,14 @@
   let name = $state('');
   let scope = $state('read');
   let busy = $state(false);
-  const read = () => later.tokens().then((k) => (keys = k), notices.fail);
+  let unread = $state('');
+  const read = () => {
+    unread = '';
+    return later.tokens().then(
+      (k) => (keys = k),
+      (e: Error) => (keys ? notices.fail(e) : (unread = e.message)),
+    );
+  };
   $effect(() => void read());
 
   async function make(e: SubmitEvent) {
@@ -85,7 +93,9 @@
 
 <section>
   <h2 class="t-head">Active API keys</h2>
-  {#if !keys}
+  {#if unread}
+    <Unread title="Couldn't load the API keys" why={unread} again={read} />
+  {:else if !keys}
     <Skeleton kind="text" w="14rem" />
   {:else if !keys.length}
     <p class="t-body ink-2">No API keys yet.</p>

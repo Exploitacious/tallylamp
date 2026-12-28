@@ -20,10 +20,17 @@ const LATE = 2000;
 const STEP = 15_000;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+/** A PIN holds channels open here, all of them or one. */
+let held = false;
+const holds = (l: Locks | undefined): boolean => !!l && (!!l.open || !!l.keyUntil);
+
 /** Waits for the next end of what is open. */
 function watch(): void {
   clearTimeout(timer);
   const l = session.boot?.locks;
+  // Shut by the server and not by the clock: this device went on to something else, or was locked from another tab.
+  if (held && l?.any && l.asks && !holds(l)) drop();
+  held = holds(l);
   const ends = [l?.until, l?.keyUntil, l?.doorUntil].filter((t): t is number => !!t);
   if (!l || !ends.length) return;
   const wait = Math.min(...ends) * 1000 - clock.ms();
@@ -53,6 +60,7 @@ function shut(l: Locks): void {
   // Every page, menu and search that goes by the locks reads them from here.
   session.boot = { ...session.boot!, locks: left };
   menu.close();
+  held = holds(left); // said here, and not once more when the answer above is seen
   if (channels && l.any) drop();
   setTimeout(() => {
     void session.refresh();

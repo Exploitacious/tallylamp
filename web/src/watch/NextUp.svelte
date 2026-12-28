@@ -159,9 +159,16 @@
     }
   }
   /* On the narrowest phones the picture makes room: the words say which episode it is, and the button keeps its line. */
-  @media (max-width: 360px) {
+  @media (max-width: 22.5rem) {
     .still {
       display: none;
+    }
+  }
+  /* Large text on an upright screen: at the foot it lies on the player's buttons, so it lies on the picture. */
+  @media (max-width: 19rem), (max-width: 40rem) and (max-height: 34rem) {
+    :global(.stacked) .next {
+      top: calc(3.25rem + env(safe-area-inset-top, 0px) + var(--s8));
+      bottom: auto;
     }
   }
   @keyframes in {

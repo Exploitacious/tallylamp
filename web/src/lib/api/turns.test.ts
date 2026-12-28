@@ -194,6 +194,17 @@ describe('a show and one of its episodes', () => {
   });
 });
 
+describe('a show saved while one of its episodes plays', () => {
+  it('shows on the episode, which the server described before', async () => {
+    const playing = { key: 's:a/1/2', listed: false };
+    marks.setListed('s:a', true);
+    expect(marks.listed(playing)).toBe(true);
+    await arrive();
+    expect(marks.listed(playing)).toBe(true);
+    expect(marks.listed({ key: 's:b/1/2', listed: true }), 'what the server said of another').toBe(true);
+  });
+});
+
 describe('a press that still waits', () => {
   const boot = (id: string) => ({ profile: { id, name: id, kind: 'adult' } }) as unknown as T.Boot;
 
@@ -225,7 +236,8 @@ describe('a recording asked for and canceled before the answer', () => {
     vi.spyOn(later, 'record').mockImplementation((r) =>
       slow('record', () => {
         kept.add(7);
-        return { id: 7, channel: r.channel, start: r.start, stop: r.stop, state: 'scheduled' } as T.Recording;
+        const card = { key: 'r:7', kind: 'recording', title: r.title };
+        return { id: 7, channel: r.channel, start: r.start, stop: r.stop, state: 'scheduled', card } as T.Recording;
       }),
     );
     vi.spyOn(later, 'removeRecording').mockImplementation((id) => slow('cancel', () => void kept.delete(id)));
@@ -235,7 +247,7 @@ describe('a recording asked for and canceled before the answer', () => {
     void programs().unrecord(on, p);
     await arrive();
     expect([...kept], 'it is still recorded').toEqual([]);
-    expect(programs().records('c:a', p.s, p.e)).toBe(false);
+    expect(programs().records('c:a', p)).toBe(false);
   });
 });
 

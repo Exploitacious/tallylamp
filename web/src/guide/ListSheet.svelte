@@ -101,8 +101,10 @@
 </Sheet>
 
 <style>
+  /* A long name is cut or wraps in the sheet's own width, and never widens it. */
   .lists {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin: 0 calc(-1 * var(--s8)) var(--s8);
   }
   .list {
@@ -126,6 +128,21 @@
   .list[aria-checked='true'] .tick {
     background: var(--ink-1);
     color: var(--on-ink);
+  }
+  /* Large text on a phone: the count goes under the name, which is read whole. */
+  @media (max-width: 18rem) {
+    .list {
+      grid-template-columns: 1.5rem minmax(0, 1fr);
+      padding-block: var(--s4);
+    }
+    .list > .cut {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .list > .t-small {
+      grid-column: 2;
+      text-align: left;
+    }
   }
   form {
     display: grid;

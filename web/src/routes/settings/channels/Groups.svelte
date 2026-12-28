@@ -4,6 +4,7 @@
   import { remove, tell } from '../../../lib/api/turns';
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
+  import { read, standsWhile } from '../../../lib/holds.svelte';
   import { Button, Field, Icon, menu, Select, Switch } from '../../../lib/ui';
   import Item from '../Item.svelte';
 
@@ -51,6 +52,8 @@
    * Gone at once, deleted when Undo has passed: until then nothing about it is lost, its place in the order among it. A locked
    * one asks for the PIN, which belongs to the press: it goes at once, and Undo makes it again.
    */
+  /** What somebody can change of a group: a removal that waits is not carried out over that. */
+  const asMade = (g: Group) => JSON.stringify([g.name, g.keys ?? [], !!g.locked]);
   async function drop(g: Group) {
     if (!g.locked) {
       return remove({
@@ -58,10 +61,21 @@
         say: `Deleting ${g.name}.`,
         send: (o) => later.dropGroup(g.id, o).then(channelsChanged),
         stale: [],
+        moved: () =>
+          read(page, (all) => {
+            const now = all.groups.find((x) => x.id === g.id);
+            if (!now) return '';
+            return asMade(now) === asMade(g) ? undefined : `${g.name} was changed meanwhile, so it was not deleted.`;
+          }),
       });
     }
-    if (await run(() => later.dropGroup(g.id)))
-      tell(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))), [`group/${g.id}`]);
+    const had = new Set(page.data?.groups.map((x) => x.id));
+    if (!(await run(() => later.dropGroup(g.id)))) return;
+    const note = tell(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))), [`group/${g.id}`]);
+    // Made again elsewhere: the Undo would make a second one. Only a household group that is new here is that; the
+    // provider has groups of such names too.
+    const anew = (x: Group) => x.kind === 'house' && x.name === g.name && !had.has(x.id);
+    standsWhile(note, () => read(page, (all) => !all.groups.some(anew)));
   }
   let moving = Promise.resolve<unknown>(undefined);
   /** One after another: each is counted from the order the one before it left, or it would put that one back. */
@@ -247,6 +261,7 @@
 <style>
   ul {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
     margin: 0;
     padding: 0;
@@ -260,8 +275,10 @@
   }
   .words {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     flex: 1;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   .name {
     display: flex;
@@ -285,5 +302,16 @@
   .do {
     display: flex;
     gap: var(--s8);
+  }
+  /* Large text on a phone: the buttons go under what they are about. */
+  @media (max-width: 18rem) {
+    li,
+    form {
+      flex-wrap: wrap;
+    }
+    .words,
+    form > :global(:first-child) {
+      flex-basis: 8rem;
+    }
   }
 </style>

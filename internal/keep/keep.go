@@ -396,9 +396,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		if !ok || len(ev.Feeds) == 0 {
 			return api.Recording{}, errChannel
 		}
-		// Of several channels it is on, the first that is not locked, as when somebody plays it.
-		open := slices.IndexFunc(ev.Feeds, func(f model.Feed) bool { return who.Opened == ev.Key || !k.shut(who, f.Channel) })
-		r.Channel, r.Event = ev.Feeds[max(open, 0)].Channel, ev.Key
+		r.Channel, r.Event = k.feed(who, ev, r.Start, r.Stop, now), ev.Key
 		if r.Title == "" {
 			r.Title = ev.Title
 		}
@@ -439,6 +437,10 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	if r.Title == "" {
 		r.Title = name
 	}
+	// Asked for as a program: what a screen shows now, up to that program's end, or its own hours.
+	r.OfProgram = slices.ContainsFunc(k.d.Guide.Listings(r.Channel, r.Start, r.Stop), func(p model.Program) bool {
+		return sameTitle(r.Title, p.Title) && p.Stop == r.Stop.Unix() && (q.Start == 0 || p.Start == r.Start.Unix())
+	})
 	if t := []rune(r.Title); len(t) > mostTitle {
 		r.Title = string(t[:mostTitle])
 	}
@@ -458,12 +460,16 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		if o.open() && o.Profile == who.Profile {
 			theirs++
 		}
-		// One that somebody has stopped is no answer to whoever wants the rest of it.
+		// One that somebody has stopped is no answer to whoever wants the rest of it, and one that keeps only a stretch of
+		// what is asked for is none either: both are recorded then, from one connection.
 		same := o.Start.Equal(r.Start) && (o.Stop.After(now) || !r.Stop.After(now)) || q.Start == 0 && o.open() && o.Start.Before(now) && sameTitle(o.Title, r.Title)
-		if o.Channel == r.Channel && same && o.State != Missed && o.State != Skipped {
+		all := q.Stop == 0 && o.Stop.After(now) || model.Covers(o.Start.Unix(), o.Stop.Unix(), r.Start.Unix(), r.Stop.Unix(), false) >= model.CoversAll
+		if o.Channel == r.Channel && same && all && o.State != Missed && o.State != Skipped {
 			k.mu.Unlock()
-			if r.Series != 0 && o.Series != r.Series {
-				k.mark(ctx, o.ID, func(o *Rec) { o.Series = r.Series })
+			// The one that serves is the program's from now on, where the program is what was asked for.
+			of := r.OfProgram && sameTitle(o.Title, r.Title)
+			if of && !o.OfProgram || r.Series != 0 && o.Series != r.Series {
+				k.mark(ctx, o.ID, func(o *Rec) { o.OfProgram, o.Series = o.OfProgram || of, cmp.Or(r.Series, o.Series) })
 			}
 			if q.Series {
 				k.guideChanged(ctx)
@@ -494,6 +500,31 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	}
 	k.nudge()
 	return k.told(who, r.ID, false, q.Series)
+}
+
+// feed is which of the channels a game is on records it: the first that is not locked, as when somebody plays it. One
+// that has something booked at those hours comes before it, as one connection to one channel serves both and two
+// channels cannot overlap; but not away from the one that is being watched this moment.
+func (k *Keeper) feed(who model.Viewer, ev model.Event, from, to, now time.Time) string {
+	may := func(f model.Feed) bool { return who.Opened == ev.Key || !k.shut(who, f.Channel) }
+	first := ev.Feeds[max(slices.IndexFunc(ev.Feeds, may), 0)].Channel
+	if use := k.d.Line.Status().Use; !from.After(now) && (use.Use == model.UseLive || use.Use == model.UseExternal) && use.Channel == first {
+		return first
+	}
+	k.mu.Lock()
+	var taken []string
+	for _, o := range k.recs {
+		if o.open() && !o.Archive && o.Start.Before(to) && from.Before(o.Stop) {
+			taken = append(taken, o.Channel)
+		}
+	}
+	k.mu.Unlock()
+	for _, f := range ev.Feeds {
+		if ch, ok := k.d.Guide.Channel(f.Channel); ok && slices.Contains(taken, ch.Key) && may(f) && k.d.Guide.Allowed(who.Profile, ch.Key) {
+			return f.Channel
+		}
+	}
+	return first
 }
 
 // keepPast is "keep this" after the fact: what the reel has, and the rest from
@@ -550,8 +581,8 @@ func (k *Keeper) Update(ctx context.Context, who model.Viewer, id int64, q api.R
 	var refused error
 	r, err = k.change(ctx, id, func(r *Rec) {
 		n := *r
-		if n.State == Scheduled && q.Start > 0 {
-			n.Start = time.Unix(q.Start, 0)
+		if n.State == Scheduled && q.Start > 0 && q.Start != n.Start.Unix() {
+			n.Start, n.OfProgram = time.Unix(q.Start, 0), false // hours of somebody's own now
 		}
 		if q.Stop > 0 {
 			n.Stop = time.Unix(q.Stop, 0)
@@ -866,7 +897,8 @@ func (k *Keeper) wire(who model.Viewer, r Rec, s slot) api.Recording {
 		note = written(note, h24, k.o.Zone())
 	}
 	out := api.Recording{
-		ID: r.ID, Channel: r.Channel, Name: name, Event: r.Event, Start: r.Start.Unix(), Stop: r.Stop.Unix(), State: string(r.State), Note: note,
+		ID: r.ID, Channel: r.Channel, Name: name, Event: r.Event, OfProgram: r.OfProgram, Start: r.Start.Unix(), Stop: r.Stop.Unix(),
+		State: string(r.State), Note: note,
 		Bytes: r.Bytes, Must: r.Must, Series: r.Series, Code: r.Code, About: r.About, Aired: r.Aired, Keep: r.Held, NoteTimed: noteTimed,
 		Card: api.Card{Key: keyOf(r.ID), Kind: "recording", Title: r.Title, Sub: name, Logo: logo, Hue: hue, Starts: r.Start.Unix()},
 	}

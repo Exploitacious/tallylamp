@@ -1,5 +1,6 @@
-import { invalidate, notices, session, type Scope } from '../api';
+import { data, invalidate, notices, session, type Scope } from '../api';
 import { later } from '../api/later';
+import { onceSo, read, standsWhile } from '../holds.svelte';
 import type { MenuItems } from '../ui';
 import { router } from '../../router';
 
@@ -42,14 +43,16 @@ export function scopeMenu(s: Scope): MenuItems {
       label: 'Hide list',
       icon: 'close' as const,
       run: () =>
-        void choose(() => later.chooseScope(s.id, { hidden: true })).then(
-          (ok) =>
-            ok &&
-            notices.say(`${s.name} is hidden.`, {
-              about: [`scope/${s.id}`],
-              action: { label: 'Undo', run: () => void choose(() => later.chooseScope(s.id, { hidden: false })) },
-            }),
-        ),
+        void choose(() => later.chooseScope(s.id, { hidden: true })).then((ok) => {
+          if (!ok) return;
+          const note = notices.say(`${s.name} is hidden.`, {
+            about: [`scope/${s.id}`],
+            action: { label: 'Undo', run: () => void choose(() => later.chooseScope(s.id, { hidden: false })) },
+          });
+          // Shown again from elsewhere.
+          const gone = () => read(data.scopes(), (all) => !all.some((x) => x.id === s.id));
+          standsWhile(note, onceSo(gone));
+        }),
     },
     !session.kid &&
       locks && {

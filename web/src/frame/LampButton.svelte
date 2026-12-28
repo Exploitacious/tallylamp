@@ -52,4 +52,13 @@
       background: var(--glass-2);
     }
   }
+  /* Large text leaves them a few letters of a name in the bar: the lamp says it, and its name to a screen reader has all of them. */
+  @media (max-width: 52rem) {
+    :global(:root:not([data-tv])) .lamp {
+      padding: 0;
+    }
+    :global(:root:not([data-tv])) .lamp > .cut {
+      display: none;
+    }
+  }
 </style>

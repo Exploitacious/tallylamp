@@ -1541,6 +1541,11 @@ data class Recording(
     val planTimed: String = "",
     val noteTimed: String = "",
     val sayTimed: String = "",
+    /**
+     * OfProgram: it was asked for as the program the guide had then, so a recording of that name which ends with the
+     * program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
+     */
+    val ofProgram: Boolean = false,
 )
 
 /** KeepRequest is PUT /api/recordings/{id}/keep (adults). */

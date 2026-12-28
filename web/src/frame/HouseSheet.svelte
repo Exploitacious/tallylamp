@@ -263,4 +263,23 @@
   h3 {
     margin-bottom: var(--s4);
   }
+  /* Large text on a narrow phone: the picture gives the words its room, and names take the lines they need. */
+  @media (max-width: 19rem) {
+    .line {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .art {
+      display: none;
+    }
+    .row {
+      flex-wrap: wrap;
+    }
+    .row > .what {
+      flex-basis: 60%;
+    }
+    .what > .cut {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
 </style>

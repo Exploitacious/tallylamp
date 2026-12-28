@@ -81,9 +81,11 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 8rem;
   }
+  /* Where large text leaves the words no room beside the picture, they go under it. */
   .hit {
     display: flex;
     flex: 1;
+    flex-wrap: wrap;
     gap: var(--s24);
     min-width: 0;
     padding: var(--s12);
@@ -97,6 +99,7 @@
     flex: none;
     align-self: flex-start;
     width: 11.25rem;
+    max-width: 100%;
     aspect-ratio: 16 / 9;
     border-radius: var(--tube-s);
     corner-shape: squircle;
@@ -136,7 +139,7 @@
   }
   .words {
     display: grid;
-    flex: 1;
+    flex: 1 1 12rem;
     align-content: start;
     gap: 0.25rem;
     min-width: 0;
@@ -206,12 +209,24 @@
     :global(:root:not([data-tv])) .still {
       width: 7.5rem;
     }
+    :global(:root:not([data-tv])) .words {
+      flex-basis: 6rem;
+    }
     :global(:root:not([data-tv])) .plot {
       display: none;
     }
     /* The menu is a long press away here; the mark is what a thumb needs. */
+    :global(:root:not([data-tv])) .tools :global(.tick) {
+      max-width: max(44px, 13vw);
+    }
     :global(:root:not([data-tv])) .tools :global(.ib:not(.tick)) {
       display: none;
+    }
+  }
+  /* Large text on a phone: a long word of an episode's name has the air beside it. */
+  @media (max-width: 18rem) {
+    :global(:root:not([data-tv])) .row .hit {
+      padding-inline: var(--s4);
     }
   }
 </style>

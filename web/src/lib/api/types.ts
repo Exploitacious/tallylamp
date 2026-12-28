@@ -1247,6 +1247,11 @@ export interface Recording {
   planTimed?: string;
   noteTimed?: string;
   sayTimed?: string;
+  /**
+   * OfProgram: it was asked for as the program the guide had then, so a recording of that name which ends with the
+   * program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
+   */
+  ofProgram?: boolean;
 }
 /**
  * KeepRequest is PUT /api/recordings/{id}/keep (adults).

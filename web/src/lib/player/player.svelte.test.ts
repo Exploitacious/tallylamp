@@ -624,3 +624,29 @@ describe('a channel without listings', () => {
     expect(player.program).toBeUndefined();
   });
 });
+
+describe('a button on a sentence that has grown old', () => {
+  const offers = (words: string) => notices.items.some((n) => n.action?.label === words);
+  afterEach(() => void (notices.items = []));
+
+  it('"Resume" goes once something else is asked for here', async () => {
+    await watching();
+    h.told.get('stopped')!({ session: player.session!.id, title: 'Sam turned it off', saved: true });
+    await settle();
+    expect(offers('Resume')).toBe(true);
+    h.play.mockResolvedValueOnce(film('s2'));
+    void player.play({ key: 'c:us:cnn' });
+    await settle();
+    expect(offers('Resume')).toBe(false);
+  });
+
+  it('"Keep watching" goes once the sleep timer is set anew', async () => {
+    await watching();
+    const now = Date.now();
+    player.sleep.set(2, now);
+    player.sleep.tick(undefined, now + 61_000);
+    expect(offers('Keep watching')).toBe(true);
+    player.sleep.set('off');
+    expect(offers('Keep watching')).toBe(false);
+  });
+});

@@ -90,4 +90,20 @@
   .blank {
     padding-left: 3rem;
   }
+  /* Large text in a narrow window: the bar says how far what is on has got, and the names have the words' room. */
+  @media (max-width: 19rem), (min-width: 700px) and (max-width: 43rem) {
+    .left {
+      display: none;
+    }
+  }
+  /* And on a narrow phone the number and the logo would leave them none at all. */
+  @media (max-width: 19rem) {
+    .row {
+      padding-left: var(--s8);
+    }
+    .row > :global(.plate),
+    .n {
+      display: none;
+    }
+  }
 </style>

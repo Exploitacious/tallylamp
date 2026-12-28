@@ -7,7 +7,7 @@ import { STALE, wire } from '../api/stores.svelte';
 import type { Boot, Recording } from '../api/types';
 import { again, channelsChanged } from '../channels/edit';
 import { remove } from '../../routes/library/recordings';
-import { keyOf } from '.';
+import { askPin, keyOf } from '.';
 
 // happy-dom really asks localhost:3000 for what the app asks its server, and whatever answers there would be part of the test.
 // Nobody answers here, also after a test: what is asked again later must find the same. Anything that gets past is counted.
@@ -98,6 +98,42 @@ describe('the pad', () => {
     expect(sent(asked)).toEqual(['POST unlock']);
     await marks.flush();
     expect(sent(asked)).toEqual(['POST unlock', 'DELETE recordings/5']);
+  });
+});
+
+describe('the pad while the same is unlocked in another tab', () => {
+  const locks = (l: object) => (session.boot = { ...session.boot, locks: { any: true, asks: true, ...l } } as Boot);
+  const said = () => document.querySelector('dialog')?.textContent ?? '';
+  it('goes by itself where it stands before a page', async () => {
+    locks({ settings: true });
+    const answer = askPin('Enter an adult PIN to see household settings.', 'settings', undefined, true);
+    await vi.waitFor(() => expect(said()).toContain('household settings'));
+    locks({ settings: true, door: true });
+    expect(await answer).toBe(true);
+  });
+  it('does what was pressed only after another press', async () => {
+    locks({ settings: true });
+    const done = vi.fn();
+    const answer = askPin('Enter an adult PIN to continue.', 'channels').then(done);
+    await vi.waitFor(() => expect(said()).toContain('to continue'));
+    locks({ settings: true, door: true }); // something else, not the channels
+    await new Promise((later) => setTimeout(later, 30));
+    expect(said()).toContain('to continue');
+    locks({ open: true });
+    await vi.waitFor(() => expect(said()).toContain('This is unlocked now.'));
+    expect(done).not.toHaveBeenCalled();
+    const go = [...document.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Continue')!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(go));
+    go.click();
+    await answer;
+    expect(done).toHaveBeenCalledWith(true);
+  });
+  it('goes without an answer when somebody else is here', async () => {
+    locks({ settings: true });
+    const answer = askPin('Enter an adult PIN to continue.', 'settings');
+    await vi.waitFor(() => expect(said()).toContain('to continue'));
+    session.boot = { ...session.boot, profile: { id: 'ada', name: 'Ada', kind: 'adult', color: 'news' } } as Boot;
+    expect(await answer).toBe(false);
   });
 });
 

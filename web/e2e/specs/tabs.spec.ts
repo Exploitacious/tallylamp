@@ -2,6 +2,7 @@
  * Two tabs of one browser. The server takes them for one device and tells a device nothing of its own writes, so the tabs
  * have to keep each other right: what was marked, who is here, what plays.
  */
+import type { Page } from '@playwright/test';
 import { expect, test } from '../lib/test.ts';
 import { channelKey, news, other } from '../lib/catalog.ts';
 import { waitForPicture } from '../lib/picture.ts';
@@ -43,4 +44,32 @@ test('playing in a second tab tells the first where it went, and offers it back'
   await page.getByRole('button', { name: 'Resume' }).click();
   await waitForPicture(page, 30_000);
   await expect(second.getByText(`This device switched to ${other.name} in another tab.`)).toBeVisible();
+});
+
+test('household settings unlocked in one tab ask for nothing in the other', async ({ app }) => {
+  const { page } = app;
+  const boot = await app.api<{ profile: { id: string; name: string }; screen: { id: string } }>('GET', 'boot');
+  await app.api('PUT', `profiles/${boot.profile.id}`, {
+    name: boot.profile.name,
+    kind: 'adult',
+    color: 'news',
+    pin: '2468',
+  });
+  await app.api('PUT', `screens/${boot.screen.id}/locks`, { minutes: 10, settings: true });
+  await app.api('DELETE', 'unlock');
+  const pad = (of: Page) => of.getByRole('dialog', { name: 'Adult PIN' });
+  await page.goto(`${app.url}/settings/people`);
+  await expect(pad(page)).toBeVisible();
+  const second = await page.context().newPage();
+  await second.goto(`${app.url}/settings/screens`);
+  await expect(pad(second)).toBeVisible();
+  await second.waitForLoadState('networkidle').catch(() => undefined);
+
+  for (const d of '2468') await pad(page).getByRole('button', { name: d, exact: true }).click();
+  await pad(page)
+    .getByRole('button', { name: /^(OK|Unlock)$/ })
+    .click();
+  await expect(page.getByRole('button', { name: 'Add profile' })).toBeVisible();
+  await expect(pad(second)).toHaveCount(0);
+  await expect(second.getByRole('heading', { name: 'Signed-in devices' })).toBeVisible();
 });

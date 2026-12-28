@@ -665,6 +665,9 @@ func (l *fakeLive) ingest(src model.SourceID, ch string, g func() (model.Grant, 
 		for run := true; run; {
 			select {
 			case <-first:
+				if bad != nil {
+					grant.Release() // before anybody hears of it, as an ingest does
+				}
 				c.err = bad
 				close(c.ready)
 				first = nil

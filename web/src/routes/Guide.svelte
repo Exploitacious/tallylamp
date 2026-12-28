@@ -50,18 +50,27 @@
 
   const roomy = matchMedia('(min-width: 700px)');
   let isRoomy = $state(roomy.matches);
+  // Counted in the text's size: beside the rail and under the reader's buttons, large text needs a wider window. The
+  // second is what the picture beside the reader needs on top of that.
+  const spread = matchMedia('(min-width: 60rem)');
+  let isSpread = $state(spread.matches);
+  const vast = matchMedia('(min-width: 68rem)');
+  let isVast = $state(vast.matches);
   let height = $state(innerHeight);
   onMount(() => {
-    const sized = () => (isRoomy = roomy.matches);
+    const sized = () => ((isRoomy = roomy.matches), (isSpread = spread.matches), (isVast = vast.matches));
     const tall = () => (height = innerHeight);
-    roomy.addEventListener('change', sized);
+    const widths = [roomy, spread, vast];
+    widths.forEach((m) => m.addEventListener('change', sized));
     addEventListener('resize', tall);
     return () => {
-      roomy.removeEventListener('change', sized);
+      widths.forEach((m) => m.removeEventListener('change', sized));
       removeEventListener('resize', tall);
     };
   });
-  const shape = $derived(look.frame === 'tv' ? 'tv' : look.frame === 'desktop' ? 'wide' : isRoomy ? 'mid' : 'list');
+  const shape = $derived(
+    look.frame === 'tv' ? 'tv' : look.frame === 'desktop' && isSpread ? 'wide' : isRoomy ? 'mid' : 'list',
+  );
   const size = $derived(
     shape === 'tv'
       ? { head: 14, row: 3.25, minute: 0.4 }
@@ -238,7 +247,8 @@
           const p = pointed?.cell?.p;
           if (!pointed || !p || p.e <= clock.now()) return false;
           const mine = programs();
-          if (mine.records(pointed.channel.key, p.s, p.e)) void mine.unrecord(pointed.channel, p);
+          if (mine.records(pointed.channel.key, p))
+            void mine.unrecord(pointed.channel, p, mine.recordingOf(pointed.channel.key, p));
           else void mine.record(pointed.channel, p);
         },
         details: () => {
@@ -267,9 +277,10 @@
     const i = player.target ? source.indexOf(player.target.key) : -1;
     if (i > 0) grid.show(i, true);
   });
-  const picture = $derived(player.view !== 'none' && shape === 'wide' && height >= 700);
+  const picture = $derived(player.view !== 'none' && shape === 'wide' && isVast && height >= 700);
   $effect(() => {
-    const foot = shape === 'wide' ? (picture ? '9.25rem' : '4.5rem') : shape === 'mid' ? '6.75rem' : '0rem';
+    // The narrower reader says its own height (guide/Reader.svelte).
+    const foot = shape === 'wide' ? (picture ? '9.25rem' : '4.5rem') : shape === 'mid' ? 'var(--reader)' : '0rem';
     document.documentElement.style.setProperty('--foot', foot);
     return () => document.documentElement.style.removeProperty('--foot');
   });
@@ -399,7 +410,11 @@
     position: absolute;
     inset: 2rem 0 0;
     display: grid;
-    place-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    /* What is taller than the room, at large text, begins at the top and scrolls. */
+    align-content: safe center;
+    overflow-y: auto;
     background: var(--glass-0);
   }
   .mid {

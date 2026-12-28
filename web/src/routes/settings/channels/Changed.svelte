@@ -3,6 +3,7 @@
   import { tell } from '../../../lib/api/turns';
   import { later, laterData } from '../../../lib/api/later';
   import { change, doing } from '../../../lib/channels/edit';
+  import { read, standsWhile } from '../../../lib/holds.svelte';
   import { changes } from '../../../lib/channels/words';
   import { Button, EmptyState, Plate } from '../../../lib/ui';
   import ChangeSheet from '../../../channel/ChangeSheet.svelte';
@@ -18,7 +19,9 @@
     if (!(await doing(() => later.restoreChannel(key)))) return;
     const say = `Restored the defaults of ${was.name}.`;
     const undo = edit && edit.logo !== 'own' ? () => void change(key, edit) : undefined;
-    tell(say, undo, [`channel/${key}`], undo ? undefined : 'good');
+    const note = tell(say, undo, [`channel/${key}`], undo ? undefined : 'good');
+    // Edited again since, by anybody: the Undo would write over that.
+    standsWhile(note, () => read(laterData.channelEdits(), (now) => !now.channels.some((c) => c.card.key === key)));
   }
 </script>
 

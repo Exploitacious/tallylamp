@@ -26,7 +26,8 @@
   const detail = $derived(settled?.cell?.p ? data.program(settled.channel.key, settled.cell.p.s) : undefined);
   const about = $derived(detail?.data?.program.s === program?.s ? detail?.data : undefined);
   const phase = $derived(program && phaseOf(program, now));
-  const planned = $derived(p && program ? programs().recordState(p.channel.key, program.s, program.e) : undefined);
+  const planned = $derived(p && program ? programs().recordState(p.channel.key, program) : undefined);
+  const parts = $derived(p && program ? programs().partsSaid(p.channel.key, program) : []);
   const told = $derived(!!p && !!program && programs().reminded(p.channel.key, program.s));
   const picture = $derived(player.view !== 'none');
   const does = $derived(
@@ -62,7 +63,10 @@
       {#if phase === 'on' && program}<div class="bar" data-hue={program.h ?? p.channel.hue}>
           <Progress value={through(program.s, program.e, now)} hue />
         </div>{/if}
-      <p class="t-body ink-2 desc">{about?.desc ?? ''}</p>
+      <p class="t-body ink-2 desc">
+        {#if parts.length}<span class="part">{parts.join(' ')}</span>{/if}
+        {about?.desc ?? ''}
+      </p>
       <p class="t-small ink-3 hint">
         {[does, 'long press OK for options', 'press left for channel lists']
           .filter(Boolean)
@@ -130,6 +134,9 @@
     max-width: 38rem;
     margin-top: 0.5rem;
     overflow: hidden;
+  }
+  .part {
+    color: var(--ink-1);
   }
   .hint {
     margin-top: auto;

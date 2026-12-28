@@ -309,12 +309,12 @@ func (v *view) badges(t *model.Title) []string {
 func (v *view) episode(show model.Title, e *model.Episode) api.Card {
 	return api.Card{Key: e.Key, Kind: "episode", Title: show.Name, Sub: e.Name, Wide: first(e.StillID, show.BackdropID), Poster: show.PosterID,
 		Tone: v.tone(e.StillID, show.BackdropID, show.PosterID), Hue: titleHue(show.Genres), Seen: v.p.marks.Seen(e.Key, e.Added),
-		Taste: v.said(show.Key), InHouse: v.inHouse(e.Key), Play: &api.Target{Key: e.Key}}
+		Listed: v.p.listed[show.Key], Taste: v.said(show.Key), InHouse: v.inHouse(e.Key), Play: &api.Target{Key: e.Key}}
 }
 
 func (v *view) bareEpisode(show model.Title, key string) api.Card {
 	return api.Card{Key: key, Kind: "episode", Title: show.Name, Wide: show.BackdropID, Poster: show.PosterID, Tone: v.tone(show.BackdropID, show.PosterID),
-		Hue: titleHue(show.Genres), Seen: v.p.marks.Seen(key, time.Time{}), Taste: v.said(show.Key), InHouse: v.inHouse(key), Play: &api.Target{Key: key}}
+		Hue: titleHue(show.Genres), Seen: v.p.marks.Seen(key, time.Time{}), Listed: v.p.listed[show.Key], Taste: v.said(show.Key), InHouse: v.inHouse(key), Play: &api.Target{Key: key}}
 }
 
 func first(of ...string) string {

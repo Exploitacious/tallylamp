@@ -83,6 +83,18 @@
     gap: var(--s8);
     pointer-events: auto;
   }
+  /* Large text on a narrow phone: the sentence in the size of the title above does not fit the picture. */
+  @media (max-width: 19rem) {
+    .full p.t-title {
+      font-size: var(--t-label);
+      line-height: var(--t-label-l);
+      font-stretch: var(--t-label-w);
+    }
+    .full {
+      gap: var(--s12);
+      padding: var(--s8);
+    }
+  }
   @keyframes late {
     from {
       opacity: 0;

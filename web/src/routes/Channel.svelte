@@ -8,7 +8,7 @@
   import { many } from '../lib/format/words';
   import { play } from '../lib/actions';
   import { midnight } from '../lib/guide/axis';
-  import { actsOf, canReplay, cardOf, flagOf, watch, whenOf, type On } from '../lib/guide/programs.svelte';
+  import { actsOf, programs, canReplay, cardOf, flagOf, watch, whenOf, type On } from '../lib/guide/programs.svelte';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { Button, Chips, EmptyState, IconButton, menu, Plate, Progress, Sheet, Skeleton } from '../lib/ui';
@@ -189,6 +189,11 @@
                   : 'You can still watch this channel, or schedule a recording.'}
             </p>
           {/if}
+          {#if on && current}
+            {#each programs().partsSaid(on.key, current) as part (part)}<p class="t-label">
+                {part}
+              </p>{/each}
+          {/if}
           <div class="do" data-nav="row">
             {#if acts.length}
               {#each acts as a (a.id)}
@@ -196,6 +201,7 @@
                   kind={a.first ? 'primary' : 'plain'}
                   icon={a.icon}
                   pressed={a.on}
+                  note={a.id.startsWith('record') ? a.note : undefined}
                   data-autofocus={a.first ? '' : undefined}
                   onclick={() => {
                     if (!/^re(?:cord|mind)/.test(a.id)) start();
@@ -429,6 +435,14 @@
   }
   .wait {
     padding: 1rem 0;
+  }
+  /* Large text on a narrow phone: what is on takes the smaller role, so that no word of it is broken. */
+  @media (max-width: 17rem) {
+    :global(:root:not([data-tv])) .now h2 {
+      font-size: var(--t-head);
+      line-height: var(--t-head-l);
+      font-stretch: var(--t-head-w);
+    }
   }
   /* At large text the side column would take what the schedule and the name need: it goes under them. */
   @media (max-width: 60rem) {
