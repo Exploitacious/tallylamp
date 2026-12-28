@@ -419,5 +419,15 @@
     .state > .cut {
       white-space: normal;
     }
+    /* What runs: its buttons have the card from side to side, their words without the drawings. */
+    .now {
+      padding-inline: var(--s8);
+    }
+    .now .do > :global(.button) {
+      padding-inline: var(--s8);
+    }
+    .now .do > :global(.button svg) {
+      display: none;
+    }
   }
 </style>

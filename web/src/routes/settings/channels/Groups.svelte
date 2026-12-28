@@ -266,17 +266,6 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  /* Large text on a phone: the buttons go under what they are about. */
-  @media (max-width: 18rem) {
-    li,
-    form {
-      flex-wrap: wrap;
-    }
-    .words,
-    form > :global(:first-child) {
-      flex-basis: 8rem;
-    }
-  }
   .name {
     display: flex;
     align-items: center;
@@ -299,5 +288,16 @@
   .do {
     display: flex;
     gap: var(--s8);
+  }
+  /* Large text on a phone: the buttons go under what they are about. */
+  @media (max-width: 18rem) {
+    li,
+    form {
+      flex-wrap: wrap;
+    }
+    .words,
+    form > :global(:first-child) {
+      flex-basis: 8rem;
+    }
   }
 </style>

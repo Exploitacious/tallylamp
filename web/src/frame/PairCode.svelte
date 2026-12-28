@@ -102,6 +102,7 @@
   .pair {
     display: flex;
     flex-wrap: wrap;
+    max-width: 100%;
     align-items: center;
     gap: var(--s32);
   }

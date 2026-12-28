@@ -108,4 +108,10 @@
   :global([data-tv]) header {
     position: static;
   }
+  /* Large text on a phone: the board takes some of the margin, or "Wednesday" is broken in two. */
+  @media (max-width: 18rem) {
+    .board {
+      margin-inline: calc(-1 * var(--s8));
+    }
+  }
 </style>
