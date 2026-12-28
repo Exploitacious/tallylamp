@@ -50,7 +50,8 @@ fun Tabs(names: List<String>, at: Int, onChange: (Int) -> Unit, modifier: Modifi
         contentPadding = PaddingValues(horizontal = edge, vertical = room), horizontalArrangement = Arrangement.spacedBy(look.space.s4),
     ) {
         itemsIndexed(names) { i, name ->
-            Pressable({ onChange(i) }, (if (i == at) Modifier.focusRequester(chosen) else Modifier).onFocusChanged { if (it.isFocused && i != at) onChange(i) }, onHold = onHold?.let { { it(i) } }) { focused ->
+            // A tab has a name for the focus as everything else does: without one the ring counted as still on a row of the list, and was taken from the tabs as that row left with the change of tab.
+            Pressable({ onChange(i) }, (if (i == at) Modifier.focusRequester(chosen) else Modifier).focusName("tab/$i").onFocusChanged { if (it.isFocused && i != at) onChange(i) }, onHold = onHold?.let { { it(i) } }) { focused ->
                 Column(Modifier.padding(horizontal = look.space.s12, vertical = look.space.s8), horizontalAlignment = Alignment.CenterHorizontally) {
                     Words(name, style = look.type.label, color = if (focused || i == at) tones.ink1 else tones.ink2)
                     Box(Modifier.padding(top = look.space.s4).width(20.dp).height(2.dp).background(if (i == at) tones.focus else tones.glass0.copy(alpha = 0f)))

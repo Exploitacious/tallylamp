@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: moving along the tabs of Recordings (and of Events and the remote's buttons) keeps the ring on the tabs, instead of jumping into the list as its rows changed.
+- Fixed in the TV app: when a sheet cannot read what it is about, the ring goes to "Try again" and no longer stays on "Close".
+- Fixed in the TV app: an empty list of favorites no longer offers to reorder it, which opened a mode with nothing in it and no ring.
 - Fixed in the TV app: choosing several in the watchlist no longer ticks protected recordings, which it cannot take off, and Back ends the choosing.
 - Fixed in the TV app: Undo of a settings reset (and of a new group order, copied settings and remote buttons) gives back only what that changed, so a choice made after it stays; a refused hide, genre, device or Trakt switch goes back alone.
 - Fixed in the TV app: every time of a recording is on this TV's clock, with the day where it differs, also when the household is in another time zone and over a change to daylight saving time; a repeat says when it comes next. A rule by the clock no longer offers "Never", which made one more recording and left the rule running.
