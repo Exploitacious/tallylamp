@@ -173,11 +173,7 @@ private fun thisTv(s: Settings, desk: Desk): List<Line> {
             add(l)
             if (l is Line.Screen && l.of == All.ThisTv.wake && (s[All.ThisTv.wake] || s[All.ThisTv.boot]) && !may) add(permission(tv))
         }
-        val news = when (val u = updates) {
-            is Updates.State.Offered -> "Version ${u.app.versionName} available"
-            Updates.State.None -> BuildConfig.VERSION_NAME
-            else -> "Updating"
-        }
+        val news = appVersion(updates)
         add(Line.Does("tv/version", "TV app version", news, about = "Press OK to check your server for an update. Android may ask for permission before you install it.", holds = Holds.TV) {
             hub.greet()
             tv.sheets.show("update") { UpdateSheet() }
@@ -492,10 +488,12 @@ private fun HiddenThings() {
 }
 
 /** This TV's app, as far as there is anything to say: the version that runs, the one the server has, or that it is on its way. */
-private fun appVersion(u: Updates.State) = when (u) {
+internal fun appVersion(u: Updates.State) = when (u) {
     is Updates.State.Offered -> "Version ${u.app.versionName} available"
     Updates.State.None -> BuildConfig.VERSION_NAME
-    else -> "Updating"
+    is Updates.State.NotAllowed -> "Permission required" // the question was left: nothing is on its way
+    is Updates.State.Failed -> "Update failed"
+    is Updates.State.Fetching, is Updates.State.Installing -> "Updating"
 }
 
 @Composable
