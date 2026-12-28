@@ -15,6 +15,7 @@
     "padStart": 1,
     "padStop": 5,
     "plan": "If something else is streaming then, this is saved from catch-up later.",
+    "stamp": "some-stamp",
     "start": 1931130000,
     "state": "scheduled",
     "stop": 1931130000

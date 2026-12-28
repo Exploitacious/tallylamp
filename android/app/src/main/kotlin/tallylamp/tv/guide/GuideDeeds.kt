@@ -128,11 +128,11 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     }
 
     /** Taken out of the groups at once, and really gone when nobody took it back. */
-    fun removeList(id: String, name: String) {
+    fun removeList(id: String, name: String, stamp: String = "") {
         val off = tv.settings.now[All.Channels.groupsOff]
         tv.settings.choose(All.Channels.groupsOff, off + id)
         val back: () -> Unit = { tv.settings.choose(All.Channels.groupsOff, tv.settings.now[All.Channels.groupsOff] - id) }
-        tv.notices.undo("$name is gone.", back = back, gone = { ask({ hub.client.removeList(id) }, { back() }, "lists") { back() } })
+        tv.notices.undo("$name is gone.", back = back, gone = { ask({ hub.client.removeList(id, stamp) }, { back() }, "lists") { back() } })
     }
 
     // ---- groups ----

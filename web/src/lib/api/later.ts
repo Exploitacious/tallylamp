@@ -15,6 +15,8 @@ import type * as T from './types';
 const id = (s: string | number) => encodeURIComponent(s);
 /** Keys have slashes that are part of the path. */
 const key = (s: string) => s.split('/').map(encodeURIComponent).join('/');
+/** A DELETE of the thing as it was pressed on: the server keeps one that was changed since (409 `changed`). */
+const pressed = (path: string, stamp: string | undefined) => (stamp ? `${path}?stamp=${id(stamp)}` : path);
 
 export const later = {
   setupTest: (source: T.SourceSettings, token?: string, o: CallOptions = {}) =>
@@ -89,9 +91,10 @@ export const later = {
     inTurn(`recording/${rid}`, () => put<T.Recording>(`recordings/${rid}`, r, o)),
   stopRecording: (rid: number, o?: CallOptions) =>
     inTurn(`recording/${rid}`, () => post<T.Recording>(`recordings/${rid}/stop`, undefined, o)),
-  removeRecording: (rid: number, o?: CallOptions) =>
-    inTurn(`recording/${rid}`, () => del<void>(`recordings/${rid}`, o)),
-  endSeries: (sid: number, o?: CallOptions) => inTurn(`series/${sid}`, () => del<void>(`series/${sid}`, o)),
+  removeRecording: (rid: number, stamp?: string, o?: CallOptions) =>
+    inTurn(`recording/${rid}`, () => del<void>(pressed(`recordings/${rid}`, stamp), o)),
+  endSeries: (sid: number, stamp?: string, o?: CallOptions) =>
+    inTurn(`series/${sid}`, () => del<void>(pressed(`series/${sid}`, stamp), o)),
   giveBack: (holder?: string, o?: CallOptions) => post<T.LineBack>('line/back', { holder: holder ?? '' }, o),
   nameDevice: (addr: string, name: string, o?: CallOptions) => post<void>('house/device', { addr, name }, o),
   changePassword: (c: T.PasswordChange, o?: CallOptions) => post<T.PasswordChanged>('house/password', c, o),
@@ -134,7 +137,8 @@ export const later = {
   previewGroups: (r: T.GroupRules) => post<T.GroupName[]>('groups/preview', r),
   addGroup: (g: T.GroupChange) => post<T.Group>('groups', g),
   changeGroup: (g: string, c: T.GroupChange) => inTurn(`group/${g}`, () => put<T.Group>(`groups/${key(g)}`, c)),
-  dropGroup: (g: string, o?: CallOptions) => inTurn(`group/${g}`, () => del<void>(`groups/${key(g)}`, o)),
+  dropGroup: (g: string, stamp?: string, o?: CallOptions) =>
+    inTurn(`group/${g}`, () => del<void>(pressed(`groups/${key(g)}`, stamp), o)),
   chooseScope: (s: string, c: T.ScopeChoice) => inTurn(`scope/${s}`, () => put<void>(`scopes/${key(s)}`, c)),
   hideMany: (keys: string[], hidden: boolean) =>
     inTurn(
@@ -186,7 +190,8 @@ export const later = {
     on ? put<void>(`follows/${key(team)}`, undefined, o) : del<void>(`follows/${key(team)}`, o),
   unfollow: (team: string) => del<T.Undoable>(`follows/${key(team)}?undo=1`),
   hide: (k: string) => put<T.Undoable>(`hidden/${key(k)}?undo=1`, undefined, { twice: false }),
-  removeList: (list: string, o?: CallOptions) => inTurn(`list/${list}`, () => del<void>(`lists/${id(list)}`, o)),
+  removeList: (list: string, stamp?: string, o?: CallOptions) =>
+    inTurn(`list/${list}`, () => del<void>(pressed(`lists/${id(list)}`, stamp), o)),
   addList: (name: string, keys: string[], o?: CallOptions) => post<T.Scope>('lists', { name, keys }, o),
   /** `was`: the channels it had. Those this adds or takes off were pressed again; the rest of the list was not. */
   saveList: (list: string, name: string, keys: string[], was: string[] = keys) =>

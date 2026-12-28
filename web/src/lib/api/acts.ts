@@ -1,4 +1,3 @@
-import { read } from '../holds.svelte';
 import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
@@ -6,7 +5,7 @@ import { later, type ListEdit } from './later';
 import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
-import { remove, said, takeBack, tell, written } from './turns';
+import { remove, said, since, takeBack, tell, written } from './turns';
 import type * as T from './types';
 
 /**
@@ -121,19 +120,13 @@ export async function createList(name: string, keys: string[]): Promise<T.Scope 
   }
 }
 export function removeList(list: T.Scope): void {
+  const changed = `${list.name} was changed meanwhile, so it was not deleted.`;
   remove({
     id: `list/${list.id}`,
     say: `Deleting the list ${list.name}.`,
-    send: (o) => later.removeList(list.id, o),
+    send: (o) => later.removeList(list.id, list.stamp, o),
     stale: ['library', 'lists', 'scopes', 'guide'],
-    anew: () => data.library().refresh(),
-    moved: () =>
-      read(data.library(), (all) => {
-        const now = all.lists.find((l) => l.id === list.id);
-        if (!now) return '';
-        const same = now.name === list.name && (!list.keys || `${now.keys}` === `${list.keys}`);
-        return same ? undefined : `${list.name} was changed meanwhile, so it was not deleted.`;
-      }),
+    moved: since(data.library(), (all) => all.lists, [list], changed),
   });
 }
 

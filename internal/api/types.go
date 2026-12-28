@@ -412,6 +412,8 @@ type Scope struct {
 	Lock  string    `json:"lock,omitempty"`  // as on Card: the whole group is locked
 	Sort  string    `json:"sort,omitempty"`  // how this person sorts it, when they said so (ScopeChoice)
 	Was   string    `json:"was,omitempty"`   // its name in the lists, when it goes by another here
+	// Stamp, of a person's own list: its name and channels in short. A DELETE that carries it is refused once they differ.
+	Stamp string `json:"stamp,omitempty"`
 }
 
 // ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
@@ -529,6 +531,8 @@ type Group struct {
 	// its lock holds for the Count channels of it that are elsewhere now, and for what was recorded of the others. DELETE takes it off.
 	Gone bool     `json:"gone,omitempty"`
 	Keys []string `json:"keys,omitempty"` // of a group of the house: its channels in order, those that are away too
+	// Stamp, of a group of the house: its name, channels and lock in short, for the DELETE (as Scope.Stamp).
+	Stamp string `json:"stamp,omitempty"`
 }
 
 // GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview.
@@ -1094,6 +1098,10 @@ type Recording struct {
 	// OfProgram: it was asked for as the program the guide had then, so a recording of that name which ends with the
 	// program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
 	OfProgram bool `json:"ofProgram,omitempty"`
+
+	// Stamp is what a person can change of it, in short: its hours, padding, priority, protection and time to go. A DELETE
+	// that carries it is refused once one of them differs; what only time changes is not in it.
+	Stamp string `json:"stamp,omitempty"`
 }
 
 // KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1202,6 +1210,8 @@ type Series struct {
 	// Warn is in the answer to POST and PUT /api/series when something of what the rule will record has no room: which, and
 	// why, in sentences to show after Say.
 	Warn string `json:"warn,omitempty"`
+	// Stamp is the rule in short, for the DELETE (as Recording.Stamp).
+	Stamp string `json:"stamp,omitempty"`
 }
 
 type RecordRequest struct {

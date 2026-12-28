@@ -95,6 +95,8 @@ func (k *Keeper) aged(recs []Rec, seen []Viewing, now time.Time, on func(id int6
 func (k *Keeper) GoAfter(ctx context.Context, who model.Viewer, id int64, days int) (api.Recording, error) {
 	k.world.RLock()
 	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err

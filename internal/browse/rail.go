@@ -65,7 +65,7 @@ func (b *Browse) Scopes(ctx context.Context, who model.Viewer) ([]api.Scope, err
 	of("lineup")
 	add(api.Scope{ID: recentScope, Name: "Recently watched", Kind: "personal"}, false)
 	for _, l := range v.p.lists {
-		add(api.Scope{ID: "list:" + strconv.FormatInt(l.ID, 10), Name: l.Name, Kind: "personal"}, true)
+		add(api.Scope{ID: "list:" + strconv.FormatInt(l.ID, 10), Name: l.Name, Kind: "personal", Stamp: l.Stamp(false)}, true)
 	}
 	of("house")
 	of("genre", "country", "group")
@@ -139,22 +139,24 @@ func (b *Browse) Groups(ctx context.Context, who model.Viewer) (*api.Groups, err
 	if err != nil {
 		return nil, err
 	}
-	keys := map[string][]string{}
+	house := map[string]store.List{}
 	for _, g := range own {
-		k := []string{}
-		for _, it := range g.Items {
-			k = append(k, it.Key)
-		}
-		keys["house:"+strconv.FormatInt(g.ID, 10)] = k
+		house["house:"+strconv.FormatInt(g.ID, 10)] = g
 	}
 	r := v.s.Rules()
 	out := &api.Groups{Groups: []api.Group{}, Rules: RulesOf(r)}
 	v.p = &person{id: v.p.id, reach: v.p.reach, prefs: v.p.prefs, hidden: v.p.hidden, groups: v.p.groups}
 	v.p.prefs.GroupsBy = r.By // in the order of the house, whatever the one who asks has
 	for _, x := range v.kinds("lineup", "house", "genre", "country", "group") {
-		g := api.Group{ID: x.ID, Name: x.Name, Named: x.Named, Kind: x.Kind, Count: len(x.Channels), Adult: x.Adult, Locked: x.Locked, Hidden: v.p.hidesScope(x.ID), Keys: keys[x.ID]}
+		g := api.Group{ID: x.ID, Name: x.Name, Named: x.Named, Kind: x.Kind, Count: len(x.Channels), Adult: x.Adult, Locked: x.Locked, Hidden: v.p.hidesScope(x.ID)}
 		if x.Name != x.Was {
 			g.Was = x.Was
+		}
+		if l, ok := house[x.ID]; ok {
+			g.Keys, g.Stamp = []string{}, l.Stamp(x.Locked)
+			for _, it := range l.Items {
+				g.Keys = append(g.Keys, it.Key)
+			}
 		}
 		out.Groups = append(out.Groups, g)
 	}

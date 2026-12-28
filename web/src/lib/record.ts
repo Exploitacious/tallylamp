@@ -91,7 +91,7 @@ export async function recordProgram(c: Card): Promise<void> {
 }
 async function unrecord(r: Recording, about: string): Promise<void> {
   try {
-    await inTurn(about, () => later.removeRecording(r.id));
+    await inTurn(about, () => later.removeRecording(r.id, r.stamp));
     invalidate(...STALE);
   } catch (err) {
     notices.fail(err);

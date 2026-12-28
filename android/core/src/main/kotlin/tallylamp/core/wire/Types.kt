@@ -546,6 +546,8 @@ data class Scope(
     val sort: String = "",
     /** its name in the lists, when it goes by another here */
     val was: String = "",
+    /** Stamp, of a person's own list: its name and channels in short. A DELETE that carries it is refused once they differ. */
+    val stamp: String = "",
 )
 
 /**
@@ -711,6 +713,8 @@ data class Group(
     val gone: Boolean = false,
     /** of a group of the house: its channels in order, those that are away too */
     val keys: List<String> = emptyList(),
+    /** Stamp, of a group of the house: its name, channels and lock in short, for the DELETE (as Scope.Stamp). */
+    val stamp: String = "",
 )
 
 /** GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview. */
@@ -1532,6 +1536,11 @@ data class Recording(
      * program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
      */
     val ofProgram: Boolean = false,
+    /**
+     * Stamp is what a person can change of it, in short: its hours, padding, priority, protection and time to go. A DELETE
+     * that carries it is refused once one of them differs; what only time changes is not in it.
+     */
+    val stamp: String = "",
 )
 
 /** KeepRequest is PUT /api/recordings/{id}/keep (adults). */
@@ -1687,6 +1696,8 @@ data class Series(
      * why, in sentences to show after Say.
      */
     val warn: String = "",
+    /** Stamp is the rule in short, for the DELETE (as Recording.Stamp). */
+    val stamp: String = "",
 )
 
 @Serializable

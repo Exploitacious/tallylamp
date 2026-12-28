@@ -468,6 +468,10 @@ export interface Scope {
   lock?: string; // as on Card: the whole group is locked
   sort?: string; // how this person sorts it, when they said so (ScopeChoice)
   was?: string; // its name in the lists, when it goes by another here
+  /**
+   * Stamp, of a person's own list: its name and channels in short. A DELETE that carries it is refused once they differ.
+   */
+  stamp?: string;
 }
 /**
  * ScopeChoice is PUT /api/scopes/{id}: how this person wants a list of the guide. What is left out
@@ -599,6 +603,10 @@ export interface Group {
    */
   gone?: boolean;
   keys?: string[]; // of a group of the house: its channels in order, those that are away too
+  /**
+   * Stamp, of a group of the house: its name, channels and lock in short, for the DELETE (as Scope.Stamp).
+   */
+  stamp?: string;
 }
 /**
  * GroupRules is PUT /api/groups (adults), where what is left out stays, and POST /api/groups/preview.
@@ -1238,6 +1246,11 @@ export interface Recording {
    * program is that program's also where it began late. Hours somebody chose are not, whatever they are called.
    */
   ofProgram?: boolean;
+  /**
+   * Stamp is what a person can change of it, in short: its hours, padding, priority, protection and time to go. A DELETE
+   * that carries it is refused once one of them differs; what only time changes is not in it.
+   */
+  stamp?: string;
 }
 /**
  * KeepRequest is PUT /api/recordings/{id}/keep (adults).
@@ -1370,6 +1383,10 @@ export interface Series {
    * why, in sentences to show after Say.
    */
   warn?: string;
+  /**
+   * Stamp is the rule in short, for the DELETE (as Recording.Stamp).
+   */
+  stamp?: string;
 }
 export interface RecordRequest {
   channel: string;

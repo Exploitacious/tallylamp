@@ -34,7 +34,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | PUT `/api/scopes/{id}` P | ScopeChoice | 204; how this person sorts a list, the order they made by hand, and whether it is in their rail |
 | GET, PUT `/api/groups` S | GroupRules; a field left out stays as it is | Groups: every list that is the house's, in its order |
 | POST `/api/groups/preview` S | GroupRules | []GroupName: how the provider's groups would read |
-| POST `/api/groups` S; PUT, DELETE `/api/groups/{id}` S | GroupChange | Group. DELETE takes a group of the house away, and gives any other its own name back and takes its lock off, also one the provider no longer has (`gone`) |
+| POST `/api/groups` S; PUT, DELETE `/api/groups/{id}` S | GroupChange; DELETE `?stamp=` | Group. DELETE takes a group of the house away, and gives any other its own name back and takes its lock off, also one the provider no longer has (`gone`) |
 | GET `/api/guide/sync` P | scope, from, hours, sort, all, since | GuideSync: a whole list with its listings, gzipped; 304 when `since` still names it |
 | GET `/api/channels/{key}` P | | ChannelDetail |
 | PUT, DELETE `/api/channels/{key}` S | ChannelChange, any part of it | ChannelsChanged; DELETE gives back everything the house changed about it |
@@ -89,11 +89,11 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/do` T | Do | what the app's own route answers |
 | GET `/api/reminders` P | | []Reminder |
 | PUT, DELETE `/api/reminders/{key}` P | {channel, start, title, before}; PUT with `?undo=1` | 204; PUT with `?undo=1` Undoable |
-| GET, POST `/api/lists`; PUT, DELETE `/api/lists/{id}` P | {name, keys} | Scope |
+| GET, POST `/api/lists`; PUT, DELETE `/api/lists/{id}` P | {name, keys}; DELETE `?stamp=` | Scope |
 | GET `/api/hidden` P | | Hidden: the channels and groups this person hid, with their names |
 | PUT `/api/hidden` P | HideRequest | 204; many at once, 20,000 at most |
 | PUT, DELETE `/api/hidden/{key}` P | channel, `group:<name>`, `scope:<id>` (a list that is there by itself), `films:<genre>`, `shows:<genre>` or `films:c-<collection>`; PUT with `?undo=1` | 204; PUT with `?undo=1` Undoable |
-| GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest | Recording; the answer to POST and PUT has `say`, `warn` and `had` ("What a recording will do", below) |
+| GET, POST `/api/recordings`; PUT, DELETE `/api/recordings/{id}` A to delete | RecordRequest; DELETE `?stamp=` | Recording; the answer to POST and PUT has `say`, `warn` and `had` ("What a recording will do", below) |
 | PUT `/api/recordings/{id}/goes` A | GoesRequest | Recording; 409 `series_governs` for days on an episode of a series |
 | PUT `/api/recordings/{id}/keep` A | KeepRequest | Recording; one that is kept stays, however long its series keeps episodes |
 | POST `/api/recordings/{id}/stop` A | | Recording: it ends now, by the server's clock, and `secs` says how much is kept; `missed` with none means nothing had come in and nothing is left |
@@ -102,7 +102,7 @@ included, send `Origin` with the scheme, host and port being called (`Sec-Fetch-
 | POST `/api/series/try` A | SeriesRule | SeriesTry: what that rule would record and leave out |
 | GET `/api/series/find` P | q | SeriesFind: shows by that name in the guide |
 | POST `/api/series/{id}/record` A | SeriesRecord | Recording: a showing the series left out, with `say` and `warn` |
-| DELETE `/api/series/{id}` A | | 204 (ends a series; what was recorded stays) |
+| DELETE `/api/series/{id}` A | `?stamp=` | 204 (ends a series; what was recorded stays) |
 | POST `/api/play` P | PlayRequest | Session, or 409 Conflict |
 | POST `/api/play/{id}/beat` P | Beat | BeatReply; `stopped` says who ended a session that is over, and then it is not to be opened again unasked |
 | POST `/api/play/{id}/seek` P | {start} live moment outside the current window | Session; what a PIN opened goes on, also when its time is over |
@@ -364,6 +364,14 @@ What a household changes, in detail. It is kept by the key of a channel and laid
   countries, and its `stream_id` (or the number in its address) is not that of another one here; with several that are, they count for nothing, because then the other app is numbered some other way. A `stream_id` without a name is that row. A number with nothing
   beside it may be the number a channel has here, the one it has in the provider's list, or a row's: `sure` only when these are one channel. Everything else is `unsure`, with what it may be. `cards` have the number and the city or country: show them beside
   a sure one too, because several channels go by one name. The text is neither kept nor logged: a playlist holds the provider's login.
+
+A deletion that says what it deletes. An app that sends a deletion a while after the press (while it offers Undo) must not take away what somebody changed in that while. A recording, a series, a person's own list
+(everywhere it is listed: `/api/lists`, `/api/scopes`, `/api/library`, also an empty one) and a group of the house carry a `stamp`: a short word for what a person can change of it. Send it back as `?stamp=` with
+the DELETE. The server compares and deletes in one step, and when the stamps differ it deletes nothing and answers 409 `changed` with a sentence to show. Read the thing again: it has its new stamp.
+
+- A recording: its start and end, padding, priority, protection and time to go. So "Stop and keep" changes it, and so does a guide that moves a program; that it begins, grows and ends does not.
+- A series: its rule. A list or a group: its name, its channels and their order, and a group's lock.
+- Without `stamp` the deletion is as it always was, for apps and scripts that send none.
 
 Undo, in detail. A mark on a show clears the marks and places of every episode under it, which no app could list and write again, and a favorite that is put back would go to the end of the list. So the server keeps what a press wrote over:
 

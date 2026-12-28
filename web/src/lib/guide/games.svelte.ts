@@ -93,7 +93,8 @@ class Games {
         const r = made ?? this.recordingOf(e);
         if (!r) return;
         const said = canceledSaid(r, spanOf(e), session.prefs.clock24);
-        await later.removeRecording(r.id);
+        // An Undo takes back what its press made, and only as that was: the server keeps one that was changed since.
+        await later.removeRecording(r.id, undo ? r.stamp : undefined);
         data.recordings().patch((all) => all.filter((x) => x.id !== r.id));
         gone = said;
         return;

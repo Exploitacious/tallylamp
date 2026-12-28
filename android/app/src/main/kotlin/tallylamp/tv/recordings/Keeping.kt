@@ -310,7 +310,7 @@ class Keeping(private val tv: Tv) {
         }
         tv.notices.undo(say, back = { gone -= ids.toSet() }, gone = {
             does { hub ->
-                val no = ids.mapNotNull { hub.client.removeRecording(it) as? Failed }.filter { (it as? Failed.Refused)?.status != 404 }
+                val no = which.mapNotNull { hub.client.removeRecording(it.id, it.stamp) as? Failed }.filter { (it as? Failed.Refused)?.status != 404 }
                 all = all?.filter { it.id !in ids || no.isNotEmpty() }
                 gone -= ids.toSet()
                 no.firstOrNull()?.let { tv.notices.say(it.say, Notices.Kind.WARN) }
@@ -322,7 +322,7 @@ class Keeping(private val tv: Tv) {
         ended += s.id
         tv.notices.undo("${s.title} is not recorded any more. What is here stays.", back = { ended -= s.id }, gone = {
             does { hub ->
-                val no = hub.client.endSeries(s.id) as? Failed
+                val no = hub.client.endSeries(s.id, s.stamp) as? Failed
                 if (no == null) series = series.filter { it.id != s.id }
                 ended -= s.id
                 no?.let { tv.notices.say(it.say, Notices.Kind.WARN) }

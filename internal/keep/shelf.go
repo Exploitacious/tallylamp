@@ -181,6 +181,8 @@ func (k *Keeper) tidy(ctx context.Context, now time.Time) {
 func (k *Keeper) Hold(ctx context.Context, who model.Viewer, id int64, yes bool) (api.Recording, error) {
 	k.world.RLock()
 	defer k.world.RUnlock()
+	k.chosen.Lock()
+	defer k.chosen.Unlock()
 	r, err := k.find(id)
 	if err != nil {
 		return api.Recording{}, err

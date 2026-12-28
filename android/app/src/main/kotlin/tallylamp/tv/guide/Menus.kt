@@ -153,7 +153,7 @@ private fun groupEntries(at: Where, g: Scope, here: Boolean): List<Doing> = buil
     if (here && desk != null) add(Doing("move", "Move this group", Icon.GRIP) { at.closing { desk.carry(g.id) } })
     if (g.id.startsWith(OWN_LIST)) {
         add(Doing("rename", "Rename this list", Icon.EDIT) { at.sheet("name") { NameSheet("Rename ${g.name}", g.name) { name -> at.closing { at.deeds.renameList(g.id, name) } } } })
-        add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name) } })
+        add(Doing("remove", "Delete this list", Icon.TRASH) { at.closing { at.deeds.removeList(g.id, g.name, g.stamp) } })
     } else if (g.id != "hidden") add(Doing("hide-group", "Hide this group", Icon.CLOSE, if (g.id.startsWith(PROVIDER_GROUP)) "" else "On this TV") { at.closing { at.deeds.hideGroup(g) } })
     if (at.room.grownUp && !here) add(Doing("guides", "Program guides of the house", Icon.GUIDE) { at.sheet("guides") { GuidesSheet(at) } })
     add(Doing("groups", "Choose which groups are shown", Icon.CHANNELS) { at.sheet("groups") { GroupsSheet(at) } })

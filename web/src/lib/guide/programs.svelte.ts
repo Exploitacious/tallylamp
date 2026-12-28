@@ -195,7 +195,8 @@ class Programs {
       const { id } = r;
       // By what it is now: once it has gone it is in no list.
       other = canceledSaid(r, p, session.prefs.clock24);
-      await later.removeRecording(id);
+      // An Undo takes back what its press made, and only as that was: the server keeps one that was changed since.
+      await later.removeRecording(id, undo ? made?.stamp : undefined);
       data.recordings().patch((all) => all.filter((x) => x.id !== id));
     });
     try {

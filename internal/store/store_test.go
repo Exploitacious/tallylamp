@@ -539,7 +539,7 @@ func TestRevMovesWithEveryChoice(t *testing.T) {
 			return err
 		}},
 		{"list", func() (err error) { list, err = s.SaveList(ctx, p, 0, "One", nil); return err }},
-		{"unlist", func() error { return s.DeleteList(ctx, p, list) }},
+		{"unlist", func() error { _, err := s.DeleteList(ctx, p, list, ""); return err }},
 		{"reminder", func() error {
 			return s.SetReminder(ctx, Reminder{Profile: p, Key: "e:a", Channel: "c:us:a", Title: "A"})
 		}},

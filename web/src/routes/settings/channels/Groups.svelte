@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ApiError, marks, notices, type Group, type GroupName, type GroupRules } from '../../../lib/api';
   import { later, laterData } from '../../../lib/api/later';
-  import { remove, tell } from '../../../lib/api/turns';
+  import { remove, since, tell } from '../../../lib/api/turns';
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
   import { read, standsWhile } from '../../../lib/holds.svelte';
@@ -53,26 +53,19 @@
    * Gone at once, deleted when Undo has passed: until then nothing about it is lost, its place in the order among it. A locked
    * one asks for the PIN, which belongs to the press: it goes at once, and Undo makes it again.
    */
-  /** What somebody can change of a group: a removal that waits is not carried out over that. */
-  const asMade = (g: Group) => JSON.stringify([g.name, g.keys ?? [], !!g.locked]);
   async function drop(g: Group) {
     if (!g.locked) {
       return remove({
         id: `group/${g.id}`,
         say: `Deleting ${g.name}.`,
-        send: (o) => later.dropGroup(g.id, o).then(channelsChanged),
-        stale: [],
-        anew: () => page.refresh(),
-        moved: () =>
-          read(page, (all) => {
-            const now = all.groups.find((x) => x.id === g.id);
-            if (!now) return '';
-            return asMade(now) === asMade(g) ? undefined : `${g.name} was changed meanwhile, so it was not deleted.`;
-          }),
+        send: (o) => later.dropGroup(g.id, g.stamp, o).then(channelsChanged),
+        stale: ['scopes'],
+        moved: since(page, (all) => all.groups, [g], `${g.name} was changed meanwhile, so it was not deleted.`),
       });
     }
     const had = new Set(page.data?.groups.map((x) => x.id));
-    if (!(await run(() => later.dropGroup(g.id)))) return;
+    // Refused when it is another by now than the one here: that one is read and shown.
+    if (!(await run(() => later.dropGroup(g.id, g.stamp)))) return void page.refresh();
     const note = tell(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))), [`group/${g.id}`]);
     // Made again elsewhere: the Undo would make a second one. Only a household group that is new here is that; the
     // provider has groups of such names too.

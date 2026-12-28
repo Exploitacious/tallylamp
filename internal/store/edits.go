@@ -537,10 +537,24 @@ func (s *Store) addItems(ctx context.Context, tx *sql.Tx, table, owner string, i
 	return nil
 }
 
-// DeleteHouseGroup removes a group. Its channels stay where else they are.
-func (s *Store) DeleteHouseGroup(ctx context.Context, id int64) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM group_edits WHERE key = ?", fmt.Sprintf("house:%d", id)); err != nil {
+// DeleteHouseGroup removes a group. Its channels stay where else they are. A stamp is compared as in DeleteList.
+func (s *Store) DeleteHouseGroup(ctx context.Context, id int64, stamp string) (name string, err error) {
+	return name, s.tx(ctx, func(tx *sql.Tx) error {
+		key := fmt.Sprintf("house:%d", id)
+		if stamp != "" {
+			l, err := listNow(ctx, tx, "SELECT l.name, i.key FROM house_groups l LEFT JOIN house_group_items i ON i.grp = l.id WHERE l.id = ? ORDER BY i.pos, i.key", id)
+			if err != nil {
+				return err
+			}
+			e, err := groupEdit(ctx, tx, key)
+			if err != nil {
+				return err
+			}
+			if name = l.Name; l.Stamp(e.Locked) != stamp {
+				return ErrStale
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM group_edits WHERE key = ?", key); err != nil {
 			return fmt.Errorf("store: a group: %w", err)
 		}
 		res, err := tx.ExecContext(ctx, "DELETE FROM house_groups WHERE id = ?", id)

@@ -51,6 +51,11 @@ func badRequest(message string) *Fail {
 	return fail(http.StatusBadRequest, "bad_request", message)
 }
 
+// NotDeleted refuses a deletion that was pressed on another version of the thing than there is now.
+func NotDeleted(name string) *Fail {
+	return fail(http.StatusConflict, "changed", name+" was changed meanwhile, so it was not deleted.")
+}
+
 const (
 	maxBody     = 64 << 10
 	bodyWait    = 15 * time.Second
