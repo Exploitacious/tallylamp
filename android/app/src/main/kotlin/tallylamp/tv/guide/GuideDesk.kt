@@ -492,6 +492,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
     fun groups(now: List<Scope>) {
         if (now == groups) return standsBare()
         val at = groups.getOrNull(roll.index)?.id
+        val had = groups.any { it.id == group.id }
         groups = now
         roll.size(now.size, roll.full)
         val there = now.indexOfFirst { it.id == at }
@@ -499,6 +500,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
         now.firstOrNull { it.id == group.id }?.let { if (it != group) group = it }
         column.again()
         head.again()
+        // The group that is shown was hidden or deleted: its name over no rows, with the ring on another, says two things.
+        if (had && now.none { it.id == group.id }) now.getOrNull(roll.index)?.let(::choose)
         standsBare()
     }
 

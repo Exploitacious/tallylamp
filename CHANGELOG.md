@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: hiding the channel group you are looking at shows the next one, instead of the hidden group's name over no channels.
 - Fixed in the TV app: with every channel group switched off, the guide says so and offers "Show or hide groups", instead of standing there with nothing selected.
 - Fixed in the TV app: the menu at the side no longer leaves the channel groups' numbers sticking out beside it.
 - Fixed in the TV app: a look at the channel groups no longer leaves the guide half an hour earlier than it was.
