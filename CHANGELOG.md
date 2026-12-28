@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: the focused letter of Search has a ring like every other key, so it no longer looks like a second selection beside a light button.
 - Fixed in the TV app: the way back under the clock no longer cuts the name of a game short.
 - Fixed in the TV app: an empty History says that episodes appear after 30 seconds, as movies do.
 - Fixed in the TV app: in History, showing only channels left every movie and episode in the list.

@@ -285,7 +285,8 @@ private fun LetterPad(modifier: Modifier, begins: Boolean, onKey: (Char) -> Unit
 @Composable
 private fun PadKey(name: String, label: String, width: Dp, onPress: () -> Unit, modifier: Modifier = Modifier, begins: Boolean = false, small: Boolean = false) {
     val tones = look.tones
-    Pressable(onPress, modifier.focusName(name, begins), ring = false, says = label, align = Alignment.Center) { focused ->
+    // With its ring as every other key of the app: the light fill alone is also what the button that matters looks like, beside it on the same page.
+    Pressable(onPress, modifier.focusName(name, begins), radius = look.space.control, says = label, align = Alignment.Center) { focused ->
         Box(Modifier.size(width, KEY).background(if (focused) tones.focus else tones.glass1, RoundedCornerShape(look.space.control)), Alignment.Center) {
             Words(if (small) label else label.uppercase(), style = if (small) look.type.label else look.type.head, color = if (focused) tones.onFocus else tones.ink1)
         }
