@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a long sentence in passing, such as a warning from your server, is shown in up to four lines instead of being cut after two.
 - Fixed in the TV app: a channel that takes long to come no longer covers open player controls with its loading card, where the next OK pressed a button nobody could see.
 - Fixed in the TV app: subtitles keep their chosen size above the banner and the player controls, instead of shrinking with the room that is left.
 - Fixed in the TV app: a child is no longer offered to change the player controls, which only an adult can.
