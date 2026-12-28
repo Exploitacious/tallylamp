@@ -66,6 +66,16 @@ class HandlingTest {
     }
 
     @Test
+    fun `words above a banner are as large as without it`() {
+        val alone = wordHigh(150, 1080, 1080)
+        assertEquals(87.5f, alone, 0.1f)
+        assertEquals("the banner takes a third", alone, wordHigh(150, 1080, 720), 0f)
+        assertEquals("the bar takes two thirds", 87.5f, wordHigh(150, 1080, 360), 2.6f)
+        assertEquals("and where hardly anything is left, three lines still fit", 67.5f, wordHigh(150, 1080, 270), 0.1f)
+        assertEquals("a corner of the guide has its own size", alone / 4, wordHigh(150, 270, 270), 0.1f)
+    }
+
+    @Test
     fun `the proportions of a picture are those the library will tell`() {
         val old = Format.Builder().setWidth(720).setHeight(576).setPixelWidthHeightRatio(16f / 15).build()
         assertEquals(Proportions(720, 576, 16f / 15), proportionsOf(old, null))

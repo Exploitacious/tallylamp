@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.util.TypedValue
 import android.view.SurfaceView
 import android.view.View
 import android.widget.FrameLayout
@@ -28,6 +29,7 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
     private val cover = View(context)
     private var shape = Shape.FIT
     private var zoom = 1f
+    private var percent = 100
 
     /** What the picture was last fitted into, and its proportions. The player's own thread looks at them before it shows a picture. */
     @Volatile
@@ -143,7 +145,8 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
     }
 
     internal fun look(l: WordLook) {
-        words.setFractionalTextSize(TEXT * l.percent.coerceIn(50, 250) / 100f)
+        percent = l.percent
+        requestLayout()
         val back = when (l.back) {
             WordLook.Back.BOX -> 0xB8000000.toInt()
             WordLook.Back.SOLID -> Color.BLACK
@@ -172,6 +175,7 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
         // Words belong into the picture where it is narrower than the frame, and may use the bars above and below.
         val wide = minOf(w, s.first)
         val free = (h - under - over).coerceAtLeast(h / LEAST)
+        words.setFixedTextSize(TypedValue.COMPLEX_UNIT_PX, wordHigh(percent, h, free))
         // Pictures of words would be pulled out of shape in a lower part of the frame, so what holds them is made smaller as one.
         if (drawn > 0 && h > 0) words.measure(exactly((wide.toLong() * free / h).toInt()), exactly(free))
         else words.measure(exactly((wide - moved).coerceAtLeast(w / 3)), exactly(free))
@@ -188,13 +192,18 @@ class PictureFrame internal constructor(context: Context) : FrameLayout(context)
     private fun exactly(size: Int) = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
 
     private companion object {
-        const val TEXT = 0.054f
         /** However much lies over the picture, this part of its height stays for the words. */
         const val LEAST = 4
         const val ROUND_NS = 25_000_000L
         const val LATE_MS = 100L
     }
 }
+
+/**
+ * How high the letters of subtitles are, in dots, in a frame [h] high of which [free] is for them. The chosen size goes by the whole frame, so words that stand above a banner are as large as
+ * without it. Only where so little is free that three lines would not fit are they smaller.
+ */
+internal fun wordHigh(percent: Int, h: Int, free: Int): Float = minOf(0.054f * percent.coerceIn(50, 250) / 100f * h, free / 4f)
 
 /** The dots of a picture, and how much wider than high one of them is, which for old channels is not 1. */
 internal data class Proportions(val width: Int = 0, val height: Int = 0, val dot: Float = 1f) {
