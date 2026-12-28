@@ -101,7 +101,11 @@ test('the list of channels says a new name, number and order at once, and keeps 
   const row = (name: string) => page.getByRole('checkbox', { name: new RegExp(name) });
   const list = page.getByRole('list', { name: 'Channels' });
   const inList = () => list.locator(':focus');
-  const done = () => app.sheet.getByRole('button', { name: 'Done' }).click();
+  // The sheet takes a moment to leave, and until then what is typed behind it is lost.
+  const done = async () => {
+    await app.sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  };
   await expect(list.getByRole('listitem')).toHaveCount(1); // the filter has answered
 
   await edit(other.name).click();

@@ -6,6 +6,8 @@
 import { flushSync, mount, tick, unmount, type Component } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { data, type EventCard, type Recording } from '../lib/api';
+import { later } from '../lib/api/later';
+import { games } from '../lib/guide/games.svelte';
 import Schedule from '../guide/Schedule.svelte';
 import ProgramSheet from '../guide/ProgramSheet.svelte';
 import GameSheet from './GameSheet.svelte';
@@ -58,6 +60,7 @@ afterEach(async () => {
   await settle();
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** What a screen reader gets of it, and what stands there to be read. */
@@ -92,6 +95,33 @@ describe('a planned recording', () => {
     const list = show(Coming, { list: [lost] });
     await settle();
     expect(said(list)).toEqual(['Recording conflict']);
+  });
+
+  it('made here for a game with no time stays marked, and can be cancelled', async () => {
+    const g = game({ key: 'e:herons-otters', title: 'Herons vs Otters', begins: 0, ends: 0 });
+    const made = recording({
+      id: 9,
+      start: Math.floor(Date.now() / 1000),
+      card: { key: 'r:9', kind: 'recording', title: g.title },
+    });
+    vi.spyOn(later, 'record').mockResolvedValue(made);
+    const removed = vi.spyOn(later, 'removeRecording').mockResolvedValue();
+    data.recordings().put([]);
+    const sheet = show(GameSheet, { open: true, game: { e: g }, among: [g] });
+    await games.record(g, true);
+    await settle();
+    expect(said(sheet)).toEqual(['Will be recorded']);
+    expect(read(sheet)).toContain('Cancel recording');
+
+    // What the list says of it since is what the game says.
+    data.recordings().put([{ ...made, clash: 'Overlaps Comets at Vipers at 8:30 PM' }]);
+    await settle();
+    expect(said(sheet)).toEqual(['Recording conflict']);
+
+    await games.record(g, false);
+    await settle();
+    expect(removed).toHaveBeenCalledWith(9);
+    expect(said(sheet)).toEqual([]);
   });
 
   it('is marked from what the games came with while the recordings are not here', async () => {

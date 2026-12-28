@@ -12,6 +12,8 @@ import { isLive, leagueOf } from './board';
 /** What can be done with a game: watch a feed, be reminded, record it, follow a side. */
 class Games {
   #over = new SvelteMap<string, boolean>();
+  /** The one a press here made, by game: of one with no time of its own, nothing else says it is its recording. */
+  #made = new SvelteMap<string, number>();
 
   follows = (e: EventCard): boolean => {
     const sides = [e.home?.key, e.away?.key].filter((k): k is string => !!k);
@@ -29,14 +31,14 @@ class Games {
   records = (e: EventCard): boolean => this.#over.get(e.key) ?? (!!e.record || !!this.recordingOf(e));
   recordingOf(e: EventCard): Recording | undefined {
     const feeds = new Set(e.feeds.map((f) => f.channel));
-    return data
+    const made = this.#made.get(e.key);
+    const open = data
       .recordings()
-      .data?.find(
-        (r) =>
-          (r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting') &&
-          (r.card.title === e.title || feeds.has(r.channel)) &&
-          Math.abs(r.start - e.begins) < 3600,
-      );
+      .data?.filter((r) => r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting');
+    return (
+      open?.find((r) => r.id === made) ??
+      open?.find((r) => (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600)
+    );
   }
   /** What its mark shows and says: from the list of recordings, else as the games came with it. */
   recordState(e: EventCard): RecordState | undefined {
@@ -62,6 +64,7 @@ class Games {
           fromReel: start < clock.now(),
           event: e.key,
         });
+        this.#made.set(e.key, r.id);
         data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
         // The list has it now: what is done with it elsewhere is to show here too.
         if (data.recordings().peek()) this.#over.delete(e.key);
