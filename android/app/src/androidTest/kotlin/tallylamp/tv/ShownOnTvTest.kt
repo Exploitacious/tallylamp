@@ -154,8 +154,8 @@ class ShownOnTvTest {
         assertTrue("the sheet is still there", Hands.onMain { tv.sheets.any })
         assertTrue("and the ring is on it: ${Hands.ringOn}", Hands.ringOn.startsWith("Save"))
         Hands.shot("w-name-refused")
-        // Shorter, and sent again from the same sheet.
-        Hands.walk(KEYCODE_DPAD_UP, "Press OK to type")
+        // Shorter, and sent again from the same sheet. The line says what is in it first.
+        Hands.walk(KEYCODE_DPAD_UP, "A".repeat(61))
         g.press(KEYCODE_DPAD_CENTER)
         repeat(210) { Hands.press(KEYCODE_DEL) }
         Hands.shell("input text Morning")
