@@ -26,4 +26,16 @@ class MarksTest {
         assertEquals(1L, marks.recording("c:1", at("20:00"), at("21:00"))?.id)
         assertNull(marks.recording("c:1", at("21:00"), at("21:30")))
     }
+
+    @Test
+    fun `the words beside the ring promise nothing that will not happen`() {
+        val lost = rec(4, "20:00", "21:00").copy(clash = "Conflicts with another recording")
+        fun word(r: Recording, now: String) = Marks(listOf(r)).word("c:1", at("20:00"), at("21:00"), at(now))
+        assertEquals("Will be recorded", word(rec(1, "19:58", "21:10"), "18:00"))
+        assertEquals("Will be saved", word(rec(1, "19:58", "21:10"), "22:00"))
+        assertEquals("Recording", word(rec(2, "20:00", "21:00", "recording").copy(clash = "Conflicts with another recording"), "20:30"))
+        assertEquals("Waiting to record", word(rec(3, "20:00", "21:00", "waiting"), "20:30"))
+        assertEquals("Recording conflict", word(lost, "18:00"))
+        assertEquals("", word(rec(5, "22:00", "23:00"), "18:00"))
+    }
 }
