@@ -50,6 +50,8 @@
     try {
       await later.importAll(file.body);
       file = undefined;
+      // Where there is one profile it is picked again by itself, and nothing else would show that it worked.
+      notices.say('Backup restored.', { kind: 'good' });
       await session.refresh(); // every profile is new: it asks who is watching
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;

@@ -298,3 +298,43 @@ test('a hit lands also while its page is open already, and from its address', as
   await landed(page, entry('theme'), 'theme');
   await expect(page.locator('main [data-lit]')).toHaveCount(1);
 });
+
+test('a restored backup says so, a child is not told to search for a PIN, and a long page on a TV starts at its top', async ({
+  app,
+  otherScreen,
+}) => {
+  const { page } = app;
+  // With one profile it stays open over a restore.
+  await app.visit('settings/data');
+  const backup = await (await page.context().request.fetch(`${app.url}/api/export`)).body();
+  await page
+    .locator('main input[type=file]')
+    .setInputFiles({ name: 'house.json', mimeType: 'application/json', buffer: backup });
+  await page.getByRole('button', { name: 'Replace with this backup' }).click();
+  await expect(app.says('Backup restored.')).toBeVisible();
+
+  // TV mode: the list of keys is only read and taller than the window.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() =>
+    localStorage.setItem('tl-look', JSON.stringify({ theme: 'dark', density: 'auto', tv: true })),
+  );
+  await app.visit('settings/about?at=keys');
+  const found = page.locator('main [data-found="keys"]');
+  await expect(found).toBeVisible();
+  const height = await found.evaluate((e) => (e as HTMLElement).offsetHeight);
+  expect(height, 'the list is taller than the window').toBeGreaterThan(1080);
+  // Under the bar at the top, not behind it and not above the window.
+  const bar = (await page.getByRole('banner').boundingBox())!;
+  const heading = (await found.getByRole('heading').first().boundingBox())!;
+  expect(heading.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(heading.y).toBeLessThan(400);
+  await expect(found).toBeFocused();
+
+  await app.addPerson('June', 'kid', 'kids');
+  const june = await otherScreen("June's screen", 'desktop', 'June');
+  await june.visit('settings');
+  await june.page.getByLabel('Find a setting').fill('zzzz');
+  const none = june.page.locator('main');
+  await expect(none.getByText('No matching settings')).toBeVisible();
+  await expect(none.getByText('Try a shorter word, such as theme or subtitles.')).toBeVisible();
+});
