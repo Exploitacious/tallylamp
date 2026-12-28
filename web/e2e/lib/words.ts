@@ -184,3 +184,11 @@ export const notices = {
   willRecord: 'Cancel recording',
   lost: /Can't reach Tallylamp/,
 };
+
+/** A program of which only a stretch is booked, by hand, under a name of its own. */
+export const stretch = {
+  mark: /Part will be recorded/,
+  will: (title: string) => new RegExp(`“${title}” will record .+ of this\\.`),
+  cancel: (title: string) => `Cancel “${title}”`,
+  canceled: (title: string) => new RegExp(`^Canceled “${title}”, .+\\.$`),
+};

@@ -1,0 +1,147 @@
+/**
+ * Two ways a recording was lost. An Undo from before somebody else's say took away their booking; and fifteen minutes booked
+ * by hand stood for the whole program, so that it could not be recorded and "Cancel recording" removed the fifteen minutes.
+ */
+import { expect, test } from '../lib/test.ts';
+import { channelKey, other } from '../lib/catalog.ts';
+import * as words from '../lib/words.ts';
+import type { App } from '../lib/app.ts';
+
+interface Rec {
+  id: number;
+  channel: string;
+  start: number;
+  stop: number;
+  card: { title: string };
+}
+const list = (app: App) => app.api<Rec[]>('GET', 'recordings');
+const titles = async (app: App) => (await list(app)).map((r) => r.card.title).sort();
+const ids = async (app: App) => (await list(app)).map((r) => r.id);
+const undo = (app: App) => app.page.getByRole('button', { name: words.common.undo, exact: true });
+/** Time enough for what another device did to be heard of and read. */
+const SOON = { timeout: 4_000 };
+
+interface Game {
+  key: string;
+  title: string;
+  begins: number;
+}
+/** A game well ahead whose two names no other game of the week has, and its sheet. */
+async function gameAhead(app: App) {
+  const { events } = await app.api<{ events: Game[] }>('GET', 'events?when=week');
+  const sides = (g: Game) => g.title.split(/ (?:at|vs\.?) /);
+  const soon = Date.now() / 1000 + 3600;
+  const game = events.find(
+    (g) => g.begins > soon && sides(g).every((s) => events.filter((o) => o.title.includes(s)).length === 1),
+  )!;
+  expect(game, 'the demo catalog has a game to come').toBeTruthy();
+  await app.page.goto(`${app.url}/events/week`);
+  await app.page
+    .getByRole('main')
+    .getByRole('button', { name: new RegExp(sides(game)[0]!) })
+    .first()
+    .click();
+  return { game, sheet: app.page.getByRole('dialog', { name: game.title }) };
+}
+
+test("a game's Undo goes once another device has canceled it, and never takes that device's booking", async ({
+  app,
+  otherScreen,
+}) => {
+  const { game, sheet } = await gameAhead(app);
+  await sheet.getByRole('button', { name: words.record.record, exact: true }).click();
+  await expect.poll(() => titles(app)).toEqual([game.title]);
+  const [mine] = await list(app);
+  // Held while somebody is at it: it would not go by its time.
+  await undo(app).hover();
+  // Its own booking, read again, leaves it be.
+  await expect(sheet.getByRole('button', { name: words.record.willRecord, exact: true })).toBeVisible();
+  await app.page.waitForTimeout(1_500);
+  await expect(undo(app)).toBeVisible();
+
+  const phone = await otherScreen('Phone', 'phone');
+  await phone.api('DELETE', `recordings/${mine!.id}`);
+  await expect(undo(app)).toHaveCount(0, SOON);
+  await expect(sheet.getByRole('button', { name: words.record.record, exact: true })).toBeVisible();
+
+  const theirs = await phone.api<Rec>('POST', 'recordings', {
+    channel: mine!.channel,
+    start: mine!.start,
+    stop: mine!.stop,
+    title: game.title,
+    event: game.key,
+  });
+  await expect(sheet.getByRole('button', { name: words.record.willRecord, exact: true })).toBeVisible();
+  await expect(undo(app)).toHaveCount(0);
+  expect(await ids(app)).toEqual([theirs.id]);
+});
+
+interface Program {
+  s: number;
+  e: number;
+  t: string;
+}
+const channel = channelKey(other.name);
+/** One that is well ahead, with its row on the channel's page. */
+async function programAhead(app: App) {
+  const { schedule } = await app.api<{ schedule: Program[] }>('GET', `channels/${channel}`);
+  const now = Date.now() / 1000;
+  const p = schedule.find(
+    (x) => x.s > now + 3600 && x.e - x.s >= 1800 && schedule.filter((o) => o.t === x.t).length === 1,
+  )!;
+  expect(p, 'the demo catalog has a program of half an hour or more to come').toBeTruthy();
+  await app.page.goto(`${app.url}/channel/${channel}`);
+  const rows = app.page.getByRole('region', { name: words.record.schedule, exact: true });
+  return { p, row: rows.getByRole('listitem').filter({ hasText: p.t }) };
+}
+
+test('fifteen minutes booked by hand are not the program: "Record" stays, and a cancel names what goes', async ({
+  app,
+}) => {
+  const name = 'Last fifteen minutes';
+  const { p, row } = await programAhead(app);
+  await app.api('POST', 'recordings', { channel, start: p.e - 900, stop: p.e, title: name });
+
+  await expect(row.getByRole('button', { name: words.stretch.mark })).toBeVisible();
+  await row.getByRole('button', { name: words.stretch.mark }).click();
+  const sheet = app.page.getByRole('dialog', { name: p.t });
+  const button = (n: string) => sheet.getByRole('button', { name: n });
+  const record = sheet.getByRole('button', { name: words.record.record, exact: true });
+  await expect(sheet.getByText(words.stretch.will(name))).toBeVisible();
+  await expect(record).toBeVisible();
+  await expect(button(words.stretch.cancel(name))).toBeVisible();
+  await expect(button(words.record.willRecord)).toHaveCount(0);
+
+  // "Record" books the whole program, and the fifteen minutes stay.
+  await record.click();
+  await expect.poll(() => titles(app)).toEqual([p.t, name].sort());
+  await expect(sheet.getByText(words.stretch.will(name))).toHaveCount(0);
+  await button(words.record.willRecord).click();
+  await expect.poll(() => titles(app)).toEqual([name]);
+
+  // And what is canceled by its name is all that goes.
+  await button(words.stretch.cancel(name)).click();
+  await expect(app.says(words.stretch.canceled(name))).toBeVisible();
+  await expect.poll(() => titles(app)).toEqual([]);
+});
+
+test('"Cancel recording" on a menu that was open meanwhile leaves the booking another device made since', async ({
+  app,
+  otherScreen,
+}) => {
+  const { p, row } = await programAhead(app);
+  const book = (from: App) => from.api<Rec>('POST', 'recordings', { channel, start: p.s, stop: p.e, title: p.t });
+  const mine = await book(app);
+  await expect(row.getByRole('button', { name: /Will be recorded/ })).toBeVisible();
+  await row.getByRole('button', { name: /Will be recorded/ }).click({ button: 'right' });
+  const item = app.page.getByRole('menuitem', { name: words.record.willRecord }); // its key follows its words
+  await expect(item).toBeVisible();
+
+  const phone = await otherScreen('Phone', 'phone');
+  await phone.api('DELETE', `recordings/${mine.id}`);
+  const theirs = await book(phone);
+  await item.click();
+  // What the menu spoke of is gone, and that is said; the new booking is untouched.
+  await expect(app.says('This recording no longer exists.')).toBeVisible();
+  expect(await ids(app)).toEqual([theirs.id]);
+});
