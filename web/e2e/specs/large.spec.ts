@@ -49,7 +49,8 @@ async function whole(all: Locator, at: string) {
   for (const one of await all.all()) {
     if (!(await one.isVisible())) continue;
     const name = (await one.getAttribute('aria-label')) ?? (await one.textContent())!.trim();
-    expect(await lost(one), `${name} ${at}`).toBeLessThanOrEqual(1);
+    // A panel that slides in is measured where it comes to rest.
+    await expect.poll(() => lost(one), `${name} ${at}`).toBeLessThanOrEqual(1);
   }
 }
 

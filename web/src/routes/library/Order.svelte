@@ -307,6 +307,11 @@
     li > .box {
       margin-inline: 0.125rem;
     }
+    /* Every row has the one height, with two lines for the name; elsewhere a name may take three. */
+    .card :global(.words > .cut:first-child) {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
     /* What is on, on its one line: a clamp would end it after its first word where the second does not fit. */
     .card :global(.words > .t-small) {
       display: block;
