@@ -17,7 +17,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -68,22 +68,14 @@ private val VALUE_MOST = 160.dp
 
 /**
  * A name, a quieter line under it, and what is chosen. The name has two lines, and the value stands at the right in two lines at most. A value that needs more, or that would leave the name no room
- * for its two lines, stands under the name instead: nothing of a name or a choice is cut off.
+ * for its two lines or its longest word, stands under the name instead: nothing of a name or a choice is cut off.
  */
 @Composable
 fun NameAndValue(name: String, value: String, ink: Color, quiet: Color, modifier: Modifier = Modifier, sub: String = "", subLines: Int = 2) {
     val type = look.type
     val gap = look.space.s12
     val measurer = rememberTextMeasurer()
-    Layout(
-        contents = listOf<@Composable () -> Unit>(
-            { Words(name, style = type.label, color = ink, lines = 2) },
-            { if (sub.isNotEmpty()) Words(sub, style = type.small, color = quiet, lines = subLines) },
-            // At the end also with two lines. One that stands under the name is only as wide as its words, and so begins where the name does.
-            { if (value.isNotEmpty()) Words(value, style = type.value, color = quiet, lines = 2, align = TextAlign.End) },
-        ),
-        modifier = modifier,
-    ) { (names, subs, values), constraints ->
+    SubcomposeLayout(modifier) { constraints ->
         val wide = constraints.maxWidth
         val free = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
         val most = minOf(VALUE_MOST.roundToPx(), wide)
@@ -91,12 +83,15 @@ fun NameAndValue(name: String, value: String, ink: Color, quiet: Color, modifier
         if (value.isNotEmpty()) {
             val choice = measurer.measure(value, type.value, constraints = Constraints(maxWidth = most))
             val left = wide - choice.size.width - gap.roundToPx()
-            if (choice.lineCount <= 2 && left > 0 && measurer.measure(name, type.label, constraints = Constraints(maxWidth = left)).lineCount <= 2) besides = choice.size.width
+            val words = name.split(' ').all { measurer.measure(it, type.label).size.width <= left } // two lines can also be one word in two halves
+            if (choice.lineCount <= 2 && left > 0 && words && measurer.measure(name, type.label, constraints = Constraints(maxWidth = left)).lineCount <= 2) besides = choice.size.width
         }
         val narrow = free.copy(maxWidth = if (besides > 0) wide - besides - gap.roundToPx() else wide)
-        val title = names.first().measure(narrow)
-        val under = subs.firstOrNull()?.measure(narrow)
-        val chosen = values.firstOrNull()?.measure(free.copy(maxWidth = if (besides > 0) besides else wide))
+        val title = subcompose("name") { Words(name, style = type.label, color = ink, lines = 2) }.first().measure(narrow)
+        val under = subcompose("sub") { if (sub.isNotEmpty()) Words(sub, style = type.small, color = quiet, lines = subLines) }.firstOrNull()?.measure(narrow)
+        // At the right it ends where the row does, also with two lines; under the name both of them begin where the name does.
+        val end = if (besides > 0) TextAlign.End else TextAlign.Start
+        val chosen = subcompose(end) { if (value.isNotEmpty()) Words(value, style = type.value, color = quiet, lines = 2, align = end) }.firstOrNull()?.measure(free.copy(maxWidth = if (besides > 0) besides else wide))
         val beside = chosen.takeIf { besides > 0 }
         val below = chosen.takeIf { besides == 0 }
         val tall = title.height + (below?.height ?: 0) + (under?.height ?: 0)

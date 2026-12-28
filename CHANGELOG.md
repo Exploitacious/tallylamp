@@ -11,6 +11,23 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: a locked channel opened by PIN under "Ask every time" names nothing once you have gone on from it. Recent channels, the last channel, the channel list, the guide, search and Home no longer show what was on there, and the PIN pad stands over no program title when you go back.
 - Fixed in the TV app: Undo, and a deletion that waits for its Undo, act on what is there now. A recording, series or list that another device changed in those seconds is left as it is and you are told so, a sentence with Undo goes once what it speaks of was changed elsewhere, and a "Cancel recording" drawn earlier no longer takes a booking made since.
 - Fixed in the TV app: a stretch booked by hand, such as the last fifteen minutes of a program, no longer passes for all of it. The guide marks it as a part and says which hours and by which booking, Record books the whole program, and what cancels a booking names what goes.
+- Fixed in the TV app: after you take something off the Watchlist, the top of the page no longer keeps naming it over an empty list, and it counts again after Undo.
+- Fixed in the TV app: a saved recording that is named after its channel and time says the time once when you open its form, and takes its new time when you move it.
+- Fixed in the TV app: the sheet for "Buttons as in TiviMate" or "Default buttons" says that a long press with nothing of its own was the same as a short press, not "nothing".
+- In the TV app that sheet shows every change also with large text: press Down on its buttons to see the rest.
+- The TV app says of a saved movie what the web app says, and names your provider connection.
+- Fixed in the TV app: after the PIN for a locked line under Settings, the ring goes to what took that line's place, not to a line above it that acts at once.
+- Fixed in the TV app: on Recordings, the panel at the right no longer says "OK to change or cancel." while the ring is on a button or a tab.
+- Fixed in the TV app: Home no longer says "Playing" under a small picture that says "Paused".
+- Fixed in the TV app: with large text, a long value under a setting's name starts where the name does, also on its second line.
+- Fixed in the TV app: while a reminder or a question stands in the corner, a sentence in passing shows at the top, not on the line you have selected.
+- In the TV app, "Record even if someone is watching" and "Allow auto-delete" no longer show a closed lock.
+- The list of what can play beside something else calls what is already coming in "Streaming now", not "Playing on other devices": nobody else may be watching it.
+- Fixed in the TV app: with large captions, two captions that stand side by side are no longer put under one another.
+- In the TV app one title removed with "Select multiple" is named, and "Reset this setting" says what it clears in plain words.
+- Fixed in the TV app: Home no longer goes back to how it was when the app started, for example when you turn on private watching.
+- Fixed: a kind of movie or show that you turn off keeps its name in the list, "Action" and no longer "action".
+- Fixed in the TV app: with large text, a setting's name is no longer broken in the middle of a word ("Subscriptio n expires"). What is chosen goes under the name instead.
 - In the TV app a movie's page no longer says that it plays without a stream when the saved copy is another version than the one that would play.
 - Fixed in the TV app: what somebody takes away ("Not for me", Remove from Continue watching) is told to your server in their name also when the profile is switched before its Undo has passed. It went to the profile that came next.
 - Fixed in the TV app: digits typed into a PIN pad are no longer wiped when the message about your server goes away.

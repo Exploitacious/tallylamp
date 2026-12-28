@@ -12,12 +12,14 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,6 +74,16 @@ class KitOnTvTest {
         Thread.sleep(500)
         Hands.shot("kit-tuning-card")
         assertEquals("no words are cut", emptySet<String>(), Hands.cut)
+    }
+
+    /** A name beside what is chosen breaks between its words: where its longest word does not fit there, the value goes under the name. */
+    @Test
+    fun aNameBesideItsValueIsNotBrokenInsideAWord() {
+        Hands.onMain { window.setContent { WithLook(Settings().with(All.Look.text, Size.LARGE)) { Box(Modifier.width(220.dp)) { ListRow("Subscription expires", {}, end = "Mar 28, 2027") } } } }
+        Hands.sees("Mar 28, 2027")
+        Thread.sleep(500)
+        Hands.shot("kit-long-word-beside-a-value")
+        assertEquals("no word is broken", emptySet<String>(), Hands.broken)
     }
 
     @Test

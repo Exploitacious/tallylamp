@@ -121,8 +121,8 @@ internal class HouseSettings(val known: Known<House>, private val tv: Tv, privat
 
 /** The line that stands where something of the server's could not be had: locked, with the pad behind OK, or unavailable, with what the server said. */
 internal fun lacking(id: String, what: String, why: String, locked: Boolean, press: () -> Unit): Line.Does =
-    if (locked) Line.Does(id, what, "Locked", about = "OK asks for the PIN.", opens = false, onPress = press)
-    else Line.Does(id, "$what unavailable", sub = why, about = "Press OK to try again.", opens = false, onPress = press)
+    if (locked) Line.Does(id, what, "Locked", about = "OK asks for the PIN.", opens = false, onPress = press, lacks = true)
+    else Line.Does(id, "$what unavailable", sub = why, about = "Press OK to try again.", opens = false, onPress = press, lacks = true)
 
 @Composable
 internal fun rememberHouse(): HouseSettings {

@@ -97,7 +97,9 @@ internal fun LeadStage(lead: Lead) {
         if (playing) Column(Modifier.align(Alignment.TopEnd).padding(inset).width(PICTURE)) {
             StagePicture(Modifier.size(PICTURE, PICTURE * 9 / 16), around = null)
             val card = s.passing ?: s.card!!
-            Row(Modifier.padding(top = space.s8), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
+            // The picture itself says that it stands, and why: "Playing" under that would say the opposite.
+            val stands = s.paused || s.trouble != null || s.waiting != null
+            if (s.isLive || !stands) Row(Modifier.padding(top = space.s8), Arrangement.spacedBy(space.s8), Alignment.CenterVertically) {
                 if (s.isLive) Lamp(LampState.ON, size = 9.dp)
                 Words(if (s.isLive) card.title else "Playing", style = look.type.small, color = tones.ink2)
                 Words(s.program?.t ?: if (s.isLive) "" else card.title, Modifier.weight(1f), look.type.small)

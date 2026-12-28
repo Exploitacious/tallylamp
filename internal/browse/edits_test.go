@@ -303,6 +303,11 @@ func TestAHiddenKindOfMovie(t *testing.T) {
 		t.Fatal("no dramas")
 	}
 	w.ok(w.st.HideMany(ctx, "sam", []store.Item{{Key: "films:drama"}}, true))
+	h, err := w.b.Hidden(ctx, w.sam)
+	w.ok(err)
+	if len(h.Groups) != 1 || h.Groups[0].Name != "Drama" {
+		t.Errorf("turned off, it keeps the name it had in the list: %+v", h.Groups)
+	}
 	if has(model.Film) || !has(model.Show) {
 		t.Error("hidden for movies means for movies")
 	}

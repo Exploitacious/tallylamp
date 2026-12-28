@@ -1661,6 +1661,7 @@ class AsAskedTest {
             ok()
             b_opens("Day")
             pic("reopened-one")
+            sees("Marigold. Today, 6:15 to 7:15 PM.")
             sees("Ends at 7:15 PM")
             sees("6:15 PM")
             back()
@@ -1679,6 +1680,7 @@ class AsAskedTest {
             sees("Weekdays")
             sees("6:15 PM")
             sees("Name: Marigold 6:15 PM")
+            sees("Marigold. Weekdays, 6:15 to 7:15 PM.") // the hour is said once also when the name has come back from the server
             back()
             SystemClock.sleep(800)
             pic("after-back-from-rule")
@@ -1758,6 +1760,7 @@ class AsAskedTest {
             b_find("Edit recording rule")
             ok()
             sees("Weekdays")
+            sees("Marigold. Weekdays, 12:15 to 1:15 AM.")
             pic("early-rule-reopened")
             back()
         }
@@ -2097,16 +2100,31 @@ class AsAskedTest {
                 SystemClock.sleep(600)
                 b_find("Set reminder")
                 pic("lead-on-save")
+                val row = android.graphics.Rect()
+                // The sentence goes after a few seconds, and reading the screen through the box takes longer than that when it is busy: the app itself is asked.
+                val heard = b_listens()
                 ok()
-                sees("so you're reminded right away", 20_000)
-                // While both are there: the sentence goes after a few seconds.
-                b_wait("the card") { tv.reminders.card != null }
+                val words = "so you're reminded right away"
+                b_wait("the card", 60_000) { tv.reminders.card != null && Hands.stands("Back dismisses it") != null }
                 SystemClock.sleep(300)
-                b_apart("so you're reminded right away", "Remind at start", "Back dismisses it")
-                pic("lead-alert")
+                expect("it is said: $heard", heard.any { words in it })
+                // The card comes with the server's word of it, which on a busy machine can be after the sentence has left: then the test says it again, to see where it goes beside the card.
+                if (Hands.stands(words) == null) {
+                    note("the sentence had left before the card came: said again by the test")
+                    Hands.onMain { tv.notices.say(heard.lastOrNull { words in it }?.removeSuffix(".") ?: words) }
+                }
+                b_wait("the sentence beside the card") { Hands.stands(words) != null }
+                SystemClock.sleep(300)
+                val said = Hands.stands(words)
+                val card = Hands.stands("Back dismisses it")
+                // The picture first: the sentence goes by itself.
+                Hands.shot("11-lead-alert")
+                expect("the alert is possible: it comes now", tv.reminders.card != null)
+                expect("the sentence at $said is not on the card at $card", said?.let { a -> card?.let { b -> !android.graphics.Rect.intersects(a, b) } } == true)
+                Hands.stands("Set a custom reminder")?.let(row::set)
+                expect("nor on the line with the ring: $said, $row", !row.isEmpty && said?.let { !android.graphics.Rect.intersects(it, row) } == true)
                 SystemClock.sleep(1500)
                 pic("lead-card")
-                expect("the alert is possible: it comes now", tv.reminders.card != null)
                 if (tv.reminders.card != null) {
                     b_to("Dismiss", KEYCODE_DPAD_RIGHT, 3)
                     pic("lead-on-dismiss")
@@ -2617,7 +2635,7 @@ class AsAskedTest {
             right()
             Hands.until("the ring is in ${g.label}", 40_000) { !Hands.ringOn.startsWith(g.label) }
         }
-        find(row)
+        a_find(row) // by what the app says of its own screen: through the box a column of settings takes minutes on a busy machine
     }
 
     /** The picture with nothing over it. */
@@ -2992,10 +3010,11 @@ class AsAskedTest {
                 pic("reset-selected")
                 ok()
                 // Undo waits six seconds, and a picture here takes two: the way to it is pressed as a person does, and the picture on Undo shows the reset value and the preview off.
-                goTo("Show video preview", KEYCODE_DPAD_UP, 20)
+                // The ring is read from the app: through the box the way up takes longer than Undo waits on a busy machine.
+                a_to("Show video preview", KEYCODE_DPAD_UP, 20)
                 ok()
                 press(KEYCODE_DPAD_DOWN)
-                Hands.focusOn("Undo")
+                Hands.until("Undo has the ring, not \"${Hands.ringOn}\"", 8000) { "Undo" in Hands.ringOn }
                 pic("on-undo")
                 expect("reset, and the preview off", !tv.settings.now[All.Guide.numbers] && !tv.settings.now[All.Guide.window])
                 ok()
@@ -3127,6 +3146,9 @@ class AsAskedTest {
             ok()
             sees("Change buttons")
             pic("diff")
+            // A long press with nothing of its own repeats the short one: the sheet says so before and after alike.
+            sees("Before: same as short press")
+            notSees("Before: nothing")
             goTo("Cancel", KEYCODE_DPAD_RIGHT, 3)
             pic("cancel-selected")
             ok()
@@ -3676,6 +3698,7 @@ class AsAskedTest {
             SystemClock.sleep(900)
             pic("beside-a-movie")
             sees("You can add one more live channel.")
+            notSees("Playing on other devices")
             goTo(other.title.orEmpty(), KEYCODE_DPAD_DOWN, 60)
             SystemClock.sleep(600)
             pic("locked-selected")
@@ -3898,6 +3921,15 @@ class AsAskedTest {
         }
         part("privately") {
             returns()
+            // The control, watched openly: History leaves out what was looked at for less than half a minute, so both movies are on for longer.
+            page(Page.Title(movie.key), movie.title)
+            SystemClock.sleep(1500)
+            ok()
+            e.plays(movie.title, movie.key)
+            SystemClock.sleep(36_000)
+            back()
+            Hands.onMain { hub.tuner.stop() }
+            house("the control is in the history") { phone { history() }.items.any { it.card.key == movie.key } }
             settings(Group.PEOPLE, "Profiles and locks")
             find("Watch privately")
             pic("private-switch")
@@ -3913,7 +3945,7 @@ class AsAskedTest {
             e.plays(other.title, other.key)
             SystemClock.sleep(2000)
             press(KEYCODE_MEDIA_FAST_FORWARD, KEYCODE_MEDIA_FAST_FORWARD)
-            SystemClock.sleep(6000)
+            SystemClock.sleep(36_000) // as long as the ordinary one, or History would leave it out whether private or not
             pic("private-watching")
             val screens = phone { screens() }.map { "${it.name}: ${it.playing?.title}" }
             note("what the household sees of the screens: $screens")
@@ -3933,7 +3965,8 @@ class AsAskedTest {
             page(Page.History(), "History")
             SystemClock.sleep(2000)
             pic("history")
-            expect("no private title in the history", other.title !in Hands.words && phone { history() }.items.none { it.card.key == other.key })
+            sees(movie.title) // the control: what was watched openly is there
+            expect("no private title in the history", other.title !in Hands.words && phone { history() }.items.let { all -> all.any { it.card.key == movie.key } && all.none { it.card.key == other.key } })
             expect("no private title in continue watching", phone { library() }.`continue`.none { it.key == other.key })
             settings(Group.HOUSE, "Provider connection")
             runCatching { find("Nothing is streaming") }
@@ -4316,8 +4349,9 @@ class AsAskedTest {
                 Hands.until("an episode plays", 60_000) { e.state.session?.key?.startsWith("s:") == true }
                 e.plays("the episode")
                 SystemClock.sleep(1500)
+                val named = Hands.words // the words over the picture leave by themselves, and a picture takes long on a busy machine
                 pic("episode")
-                expect("it is the episode that is named: ${Hands.words.take(200)}", "Masquerade and Orchard" in Hands.words || "Pilot" in Hands.words)
+                expect("it is the episode that is named: ${named.take(200)}", "Masquerade and Orchard" in named || "Pilot" in named)
                 back()
                 if (tv.pages.top == Page.Watching) back()
                 Hands.onMain { hub.tuner.stop() }
@@ -4351,6 +4385,7 @@ class AsAskedTest {
                 house("back on the list") { phone { library() }.watchlist.map { it.key }.toSet() == setOf(a.key, b.key) }
                 SystemClock.sleep(2000)
                 pic("undone")
+                expect("the head counts both again: ${Hands.words.take(200)}", Regex("[12] of 2") in Hands.words)
                 // And the last one there is, which leaves an empty page behind it.
                 phone { watchlist(b.key, false) }
                 Hands.onMain { hub.stale() }
@@ -4362,9 +4397,12 @@ class AsAskedTest {
                 sees("Your watchlist is empty")
                 sees("Undo")
                 pic("last-one-removed")
+                fun named() = expect("the page says what it is, and no more of what was taken off: ${Hands.words.take(300)}", "1 of 1" !in Hands.words && Hands.places("Watchlist").any { it.left > 150 && it.top < 200 })
+                named()
                 down()
                 Hands.focusOn("Undo")
                 pic("empty-on-undo")
+                named()
                 ok()
                 house("the last one is back") { phone { library() }.watchlist.map { it.key } == listOf(a.key) }
                 SystemClock.sleep(2000)
@@ -4473,7 +4511,7 @@ class AsAskedTest {
                 d.refuse = null
                 goTo("Try again")
                 ok()
-                SystemClock.sleep(2500)
+                sees("No activity yet.") // nothing has streamed in this household yet: the empty log, beside the one that could not be had
                 pic("activity-read-again")
                 back()
                 SystemClock.sleep(900)
@@ -4654,6 +4692,11 @@ class AsAskedTest {
                 if (here == last) break
                 last = here
                 if (n % 12 == 0) pic("$tag-${g.name.lowercase()}-row-${n + 1}")
+                if (tag == "large" && here.startsWith("Screen margins")) {
+                    pic("$tag-margins")
+                    val starts = Hands.begins("Sides 6%, top and bottom 6%")
+                    expect("what is chosen begins where the name does, on both its lines: $starts", starts.size == 2 && starts.all { it < 1f })
+                }
                 if (pickers && switches.none { here.startsWith(it) } && notHere.none { it in here }) {
                     val page = tv.pages.top
                     val stands = d_at()
@@ -5171,7 +5214,7 @@ class AsAskedTest {
             a_rail("Settings")
             pad("entry-again")
         }
-        for ((what, tag) in listOf("Program guides" to "guides", "Household settings" to "household")) part(tag) {
+        for ((what, tag, then) in listOf(Triple("Program guides", "guides", "Provider guide"), Triple("Household settings", "household", "Subscription expires"))) part(tag) {
             if (Hands.onMain { tv.pages.top !is Page.Settings }) {
                 a_backHome()
                 a_rail("Settings")
@@ -5202,7 +5245,7 @@ class AsAskedTest {
             note("after: ${Hands.ringOn}")
             fun noLock(where: String) = expect("$tag: no lock is left $where: ${Hands.words.take(900)}", "Locked" !in Hands.words.split(" | "))
             noLock("in sight")
-            expect("$tag: the ring stays on the page", Hands.ringOn.isNotEmpty())
+            a_ringOn("$tag: the ring is on what took the line's place", then)
             a_find("Living room TV")
             SystemClock.sleep(800)
             pic("$tag-devices")
@@ -5413,6 +5456,13 @@ class AsAskedTest {
             val no = Hands.where("Cancel")
             expect("both answers are on the screen: $yes, $no", yes != null && no != null && yes.bottom <= 1080 && no.bottom <= 1080)
             fits("the sheet of changes")
+            val more = Hands.find(Regex("And \\d+ more"))?.filter(Char::isDigit)?.toInt() ?: 0
+            note("changes that do not fit: $more")
+            repeat(more) { down() }
+            SystemClock.sleep(900)
+            pic("tivimate-the-rest")
+            expect("Down shows the rest, to the last: ${Hands.words.takeLast(400)}", "Back to full screen" in Hands.words && Hands.find(Regex("And \\d+ more")) == null)
+            expect("the ring stays on the answer: ${Hands.ringOn}", "Change buttons" in Hands.ringOn)
             back()
         }
     }
@@ -5704,8 +5754,9 @@ class AsAskedTest {
         expect("neither of the two has catch-up", catchup("Chapel Light") == 0 && catchup("Foundry") == 0)
         fun schedule(channel: String, hour: Int, minute: Int, repeat: String?, tag: String): String {
             b_form(channel, hour, minute, true, repeat, tag, pictures = true)
+            val heard = b_listens() // a sentence in passing is gone before a busy machine has read the screen
             ok()
-            val said = b_told(tag)
+            val said = b_told(tag) + " | " + synchronized(heard) { heard.joinToString(" | ") }
             b_putAway()
             return said
         }
@@ -5725,6 +5776,12 @@ class AsAskedTest {
             b_find("Foundry 11:15 PM")
             SystemClock.sleep(600)
             pic("upcoming-second-selected")
+            sees("OK to change or cancel.")
+            // Up leads to one of the two buttons over the list, whichever stands nearer.
+            runCatching { b_to("Schedule a recording", KEYCODE_DPAD_UP, 8) }.onFailure { b_to("Schedule a recording", KEYCODE_DPAD_RIGHT, 2) }
+            SystemClock.sleep(600)
+            pic("on-schedule")
+            notSees("OK to change or cancel.")
             back()
             SystemClock.sleep(800)
             pic("after-back")
@@ -5821,13 +5878,15 @@ class AsAskedTest {
                 goTo("Remove 1", KEYCODE_DPAD_LEFT, 3)
                 pic("remove-selected")
                 ok()
-                sees("Removed 1 from your watchlist")
-                house("the recording is still kept") { phone { recordings() }.any { it.id == r.id && it.keep } }
-                SystemClock.sleep(900)
-                pic("removed")
+                // Undo waits six seconds: what comes before it is asked of the app itself, which on a busy machine answers in time where the box does not.
+                holds("the one taken off is named") { tv.notices.now?.say?.startsWith("Removed ${movie.title} from your watchlist") == true }
+                val removed = Hands.now() // written down once the ring is on Undo, which holds the sentence there
+                val at = ++step
                 down()
-                Hands.focusOn("Undo")
+                Hands.until("Undo has the ring, not \"${Hands.ringOn}\"", 8000) { "Undo" in Hands.ringOn }
+                Hands.keep("L13-%02d-removed".format(at), removed)
                 pic("on-undo")
+                house("the recording is still kept") { phone { recordings() }.any { it.id == r.id && it.keep } }
                 ok()
                 house("the movie is back") { phone { library() }.watchlist.map { it.key } == listOf(movie.key) }
                 SystemClock.sleep(2000)
@@ -5957,6 +6016,7 @@ class AsAskedTest {
             runCatching { b_to("All", KEYCODE_DPAD_LEFT, 4) }.onFailure { b_to("All", KEYCODE_DPAD_RIGHT, 4) }
             SystemClock.sleep(600)
             pic("all-tab")
+            notSees("OK to change or cancel.") // OK here shows this part, and changes nothing
             b_to("One-time", KEYCODE_DPAD_RIGHT, 4)
             SystemClock.sleep(600)
             pic("one-time-tab")
@@ -6016,7 +6076,8 @@ class AsAskedTest {
     }
 
     @Test
-    fun n16_remoteRoundTripAndTheHomeRow() = walk("L16") {
+    // The info banner stays long here: a press and the look after it can take more than its five seconds on a busy machine, and the preview goes with the banner.
+    fun n16_remoteRoundTripAndTheHomeRow() = walk("L16", Settings().with(All.Banner.seconds, 30)) {
         val lumen = channel("Lumen")
         part("tivimate") {
             c_settings(Group.REMOTE, "Buttons as in TiviMate")
@@ -6036,7 +6097,9 @@ class AsAskedTest {
             c_alone()
             val here = lumen.key
             // Channel up and down: the preset has them look at the next channel, and OK goes there.
-            press(KEYCODE_CHANNEL_UP)
+            // There is nothing to look at before the list the arrows go through has come, which on a busy machine takes a while.
+            holds("the list the arrows go through", 90_000) { hub.lineup.value?.beside(lumen.key, 1) != null }
+            Hands.press(KEYCODE_CHANNEL_UP) // without the frames that press() waits for, which a busy machine draws seconds apart
             c_until("channel up shows the next channel") { tv.watch.looks != null }
             val next = Hands.onMain { tv.watch.looks!! }
             SystemClock.sleep(1500)
@@ -6048,7 +6111,7 @@ class AsAskedTest {
             c_alone()
             SystemClock.sleep(800)
             pic("channel-up-ok")
-            press(KEYCODE_CHANNEL_DOWN)
+            Hands.press(KEYCODE_CHANNEL_DOWN)
             c_until("channel down shows the channel before") { tv.watch.looks?.key == here }
             SystemClock.sleep(1500)
             pic("channel-down")

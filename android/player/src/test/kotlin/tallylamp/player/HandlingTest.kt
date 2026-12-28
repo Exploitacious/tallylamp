@@ -80,6 +80,7 @@ class HandlingTest {
         val lines = listOf(-1f, null, -2f, 1f)
         assertEquals("as they are made for, each keeps its place", listOf(listOf(0), listOf(1), listOf(2), listOf(3)), rowBlocks(lines, 100))
         assertEquals("what is no row, then the foot of the picture in its order, then its head", listOf(listOf(1), listOf(2, 0), listOf(3)), rowBlocks(lines, 150))
+        assertEquals("two on one line stand beside each other, and are not put under one another", listOf(listOf(0), listOf(1), listOf(2)), rowBlocks(listOf(-1f, -1f, 1f), 150))
     }
 
     @Test

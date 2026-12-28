@@ -100,14 +100,22 @@ data class OwnTime(
         fun of(channel: Card, p: Program, says: Say) = OwnTime(channel, p.t, says.date(p.s), minuteOf(p.s, says), ((p.e - p.s) / 60).toInt().coerceIn(5, LONGEST))
 
         fun of(r: Recording, says: Say) = OwnTime(
-            Card(r.channel, "channel", r.channelName, logo = r.card.logo, hue = r.card.hue), r.card.title, says.date(r.start), minuteOf(r.start, says), ((r.stop - r.start) / 60).toInt().coerceIn(5, LONGEST),
+            Card(r.channel, "channel", r.channelName, logo = r.card.logo, hue = r.card.hue), typed(r.card.title, r.channelName), says.date(r.start), minuteOf(r.start, says), ((r.stop - r.start) / 60).toInt().coerceIn(5, LONGEST),
             before = r.padStart, after = r.padStop, must = r.must, recording = r.id, runs = r.state == "recording",
         )
 
         fun of(s: Series, now: Long, says: Say, home: ZoneId): OwnTime {
             val wall = RuleClock.shown(s.rule, home, says.zone, now) ?: Wall(20 * 60, s.rule.nights.toSet())
-            return OwnTime(s.card, s.title, says.date(now), wall.at, s.rule.minutes, wall.nights, s.rule.padStart, s.rule.padStop, s.must, rule = s.id)
+            return OwnTime(s.card, typed(s.title, s.card.title), says.date(now), wall.at, s.rule.minutes, wall.nights, s.rule.padStart, s.rule.padStop, s.must, rule = s.id)
         }
+
+        /**
+         * The name somebody gave it, or "". One that [title] made from the channel and an hour is none, also when it comes back from the server: taken for typed it would have the form say the hour
+         * twice, and keep the old hour in the name of a recording that is moved. Whatever clock it was written by.
+         */
+        private fun typed(name: String, channel: String) = name.takeUnless { it.startsWith("$channel ") && MADE.matches(it.substring(channel.length + 1)) }.orEmpty()
+
+        private val MADE = Regex("\\d{1,2}:\\d\\d([ \u00a0][AP]M)?")
 
         private fun minuteOf(t: Long, says: Say) = java.time.Instant.ofEpochSecond(t).atZone(says.zone).let { it.hour * 60 + it.minute }
     }

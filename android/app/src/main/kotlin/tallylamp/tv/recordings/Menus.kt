@@ -45,7 +45,9 @@ private fun Does.icon() = when (this) {
     Does.FROM_START -> Icon.RESTART
     Does.RESUME, Does.PLAY -> Icon.PLAY
     Does.SEEN, Does.UNSEEN -> Icon.CHECK
-    Does.HOLD, Does.LET_GO, Does.COMES_FIRST -> Icon.LOCK
+    Does.HOLD -> Icon.LOCK
+    Does.LET_GO -> Icon.UNLOCK
+    Does.COMES_FIRST -> Icon.TO_TOP
     Does.BESIDE -> Icon.DOCK
     Does.ELSEWHERE -> Icon.OUTSIDE
     Does.GOES -> Icon.CALENDAR

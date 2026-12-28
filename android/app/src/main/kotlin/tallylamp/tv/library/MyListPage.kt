@@ -140,7 +140,8 @@ private fun TheList() {
         }
     }
     val none = if (rows.isEmpty()) listOf(StackRow("none", "empty") {
-        Empty("Your watchlist is empty", "Long press OK on a movie, show, program, or channel to save it here on all your devices.", Modifier.padding(start = space.s8), icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
+        // Its button is no card: the head names the page again, and not what was taken off last.
+        Empty("Your watchlist is empty", "Long press OK on a movie, show, program, or channel to save it here on all your devices.", Modifier.padding(start = space.s8).onFocusChanged { if (it.hasFocus) head.rests() }, icon = Icon.LIBRARY, answer = Answer("Movies", icon = Icon.MOVIES) { tv.open(Page.Movies) })
     }) else emptyList()
     Stack(Page.MyList, listOf(doors) + shelves + none) { CardHead(head, WATCHLIST, if (picks == null) summary(rows) else "Press OK on the ones to remove.") }
     HoldHint()
@@ -247,7 +248,8 @@ private fun takeOff(acts: Acts, rows: List<Row>, ids: Set<String>) {
         (refused.firstOrNull()?.third as? Failed ?: not)?.let { acts.tv.notices.say(it.say, Notices.Kind.WARN) }
         val many = taken.size + canceled.size
         if (many == 0) return@launch
-        acts.tv.notices.show("Removed ${Say.count(many)} from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
+        val what = gone.singleOrNull()?.second?.title?.ifEmpty { null } ?: Say.count(many)
+        acts.tv.notices.show("Removed $what from your watchlist", Notices.Kind.INFO, Notices.UNDO, {
             acts.tv.keeping.restores(canceled)
             for ((of, key, press) in taken) if (press.isNotEmpty()) acts.ask({ client.undo(press) }) {
                 marks.show(of, key, null)

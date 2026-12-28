@@ -221,12 +221,15 @@ internal fun wordHigh(percent: Int, h: Int, free: Int): Float = minOf(0.054f * p
 
 /**
  * Which cues are shown as one. Captions of the old kind give each row of the screen a place of its own. In letters larger than the rows were made for, a long row wraps and would lie over the
- * next one, so above that size the rows of one half of the picture ([lines] below 0 count from its foot) are one block, in their order. [lines]: null for what is no row.
+ * next one, so above that size the rows of one half of the picture ([lines] below 0 count from its foot) are one block, in their order. Two cues on one line stand beside each other, as two speakers
+ * do: a half that has such a pair is left as it is. [lines]: null for what is no row.
  */
 internal fun rowBlocks(lines: List<Float?>, percent: Int): List<List<Int>> {
     if (percent <= 100) return lines.indices.map(::listOf)
     val (rows, rest) = lines.indices.partition { lines[it] != null }
-    return rest.map(::listOf) + rows.groupBy { lines[it]!! < 0 }.values.map { half -> half.sortedBy { lines[it] } }
+    return rest.map(::listOf) + rows.groupBy { lines[it]!! < 0 }.values.flatMap { half ->
+        if (half.distinctBy { lines[it] }.size < half.size) half.map(::listOf) else listOf(half.sortedBy { lines[it] })
+    }
 }
 
 /** The dots of a picture, and how much wider than high one of them is, which for old channels is not 1. */

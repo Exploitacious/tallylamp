@@ -41,10 +41,11 @@ fi
 pids+=($!)
 panel=http://127.0.0.1:$((port + 1))
 # The emulator reaches this machine's own address as 10.0.2.2, so nothing has to listen to the network.
+# The provider behind the engine has a login of its own here too: asked about copies with the engine's, the fake panel takes it for the engine and loses a copy with each question.
 serve() {
 	TALLYLAMP_LISTEN=127.0.0.1:$port TALLYLAMP_DATA=$work/data TALLYLAMP_MEDIA=$work/media TALLYLAMP_DEMO=1 TALLYLAMP_PASSWORD=evening-lamp TALLYLAMP_PROFILE=Sam \
 		TALLYLAMP_SOURCE_URL=$panel TALLYLAMP_SOURCE_USERNAME=demo TALLYLAMP_SOURCE_PASSWORD=demo TALLYLAMP_ENGINE_ADMIN_URL=$panel TALLYLAMP_ENGINE_ADMIN_KEY=test-admin-key \
-		TALLYLAMP_PROVIDER_URL=$panel TALLYLAMP_PROVIDER_USERNAME=demo TALLYLAMP_PROVIDER_PASSWORD=demo TALLYLAMP_OPENSUBTITLES_URL=$panel/_fake/opensubtitles/api/v1 TALLYLAMP_TRAKT_URL=$panel/_fake/trakt \
+		TALLYLAMP_PROVIDER_URL=$panel TALLYLAMP_PROVIDER_USERNAME=provider TALLYLAMP_PROVIDER_PASSWORD=provider TALLYLAMP_OPENSUBTITLES_URL=$panel/_fake/opensubtitles/api/v1 TALLYLAMP_TRAKT_URL=$panel/_fake/trakt \
 		TALLYLAMP_TV_USERNAME=tv TALLYLAMP_TV_PASSWORD=tv "$work/tallylamp" >>"$work/server.log" 2>&1 &
 	echo $! >"$work/server.pid"
 }
@@ -125,7 +126,7 @@ if [ -n "$tiles" ]; then
 	place() { ask "$house/api/library" | python3 -c 'import json,sys; print(int(next((c["progress"]["pos"] for c in json.load(sys.stdin)["continue"] if c["key"] == sys.argv[1]), 0)))' "$1"; }
 	sam=$(ask "$house/api/boot" | python3 -c 'import json,sys; print(next(p["id"] for p in json.load(sys.stdin)["profiles"] if p["name"] == "Sam"))')
 	ask -o /dev/null -d "{\"id\":\"$sam\"}" "$house/api/profile"
-	wait_for() { local what=$1; shift; for i in $(seq 100); do "$@" && return; sleep 0.5; done; echo "not within 50 s: $what" >&2; "${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-failed.png"; exit 1; }
+	wait_for() { local what=$1; shift; for i in $(seq 360); do "$@" && return; sleep 0.5; done; echo "not within three minutes: $what" >&2; "${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-failed.png"; exit 1; }
 	mkdir -p "${out:-$work}"
 	while IFS='|' read -r kind key title intent <&3; do
 		"${adb[@]}" shell am force-stop $app </dev/null
@@ -146,6 +147,8 @@ if [ -n "$tiles" ]; then
 			sleep 2
 			[ "$kind" != film ] || { wait_for "it goes on from $before s" eval '[ "$(place "$key")" -gt "$before" ]'; echo "film: from $before s to $(place "$key") s"; }
 			wait_for "$kind: Home, and not out of the app" eval 'front && words | grep -q "Resume"'
+			# The film stands paused in the small picture: nothing under it says that it plays.
+			[ "$kind" != film ] || ! words | grep -q 'text="Playing"' || { echo "film: Home says Playing under a paused picture" >&2; exit 1; }
 			"${adb[@]}" exec-out screencap -p >"${out:-$work}/tile-$kind-back.png" </dev/null
 		fi
 		echo "$kind: as it should be"

@@ -94,13 +94,35 @@ object Hands {
 
     /** Words that do not fit where they stand, as the app itself laid them out: each whole. */
     val cut: Set<String>
-        get() = onMain {
-            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.mapNotNull { n ->
-                val laid = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
-                n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
-                laid.firstOrNull()?.takeIf { t -> (0 until t.lineCount).any(t::isLineEllipsized) || t.getLineEnd(t.lineCount - 1) < t.layoutInput.text.length }?.layoutInput?.text?.text
-            }.toSet()
-        }
+        get() = laidOut { t -> (0 until t.lineCount).any(t::isLineEllipsized) || t.getLineEnd(t.lineCount - 1) < t.layoutInput.text.length }
+
+    /** Where words stand that have [what] in them, read from the app itself: in no time, for what is gone again before the services of a busy box have told of it. */
+    fun stands(what: String): android.graphics.Rect? = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+            .firstOrNull { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { what in it.text } }
+            ?.boundsInRoot?.let { android.graphics.Rect(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt()) }
+    }
+
+    /** Where each line of these words begins, from the left edge of their own box. */
+    fun begins(text: String): List<Float> = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.firstNotNullOfOrNull { n ->
+            val laid = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
+            laid.firstOrNull()?.takeIf { it.layoutInput.text.text == text }
+        }?.let { t -> (0 until t.lineCount).map(t::getLineLeft) }.orEmpty()
+    }
+
+    /** Words of which a line ends inside a word. */
+    val broken: Set<String>
+        get() = laidOut { t -> (0 until t.lineCount - 1).any { t.layoutInput.text[t.getLineEnd(it) - 1].let { c -> !c.isWhitespace() && c != '-' } } }
+
+    private fun laidOut(such: (androidx.compose.ui.text.TextLayoutResult) -> Boolean): Set<String> = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).flatMap { roots(it.window.decorView) }.flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.mapNotNull { n ->
+            val laid = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(laid)
+            laid.firstOrNull()?.takeIf(such)?.layoutInput?.text?.text
+        }.toSet()
+    }
 
     private fun roots(v: View): List<RootForTest> = listOfNotNull(v as? RootForTest) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { roots(g.getChildAt(it)) } }.orEmpty())
     private fun says(n: SemanticsNode): String =
@@ -204,6 +226,9 @@ object Hands {
         }
         return seen.size
     }
+
+    /** Where each thing stands whose own words are [what] and no more. */
+    fun places(what: String): List<android.graphics.Rect> = nodes().filter { (it.text ?: it.contentDescription)?.toString() == what }.map { n -> android.graphics.Rect().also(n::getBoundsInScreen) }
 
     /** Where the words [what] stand on the screen, for a test that looks whether one thing lies over another. */
     fun where(what: String): android.graphics.Rect? = nodes().firstOrNull { what in (it.text ?: it.contentDescription ?: "") }?.let { n -> android.graphics.Rect().also(n::getBoundsInScreen) }
