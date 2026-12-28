@@ -270,6 +270,8 @@ class NeatOnTvTest {
             look("Search")
 
             Evening.watch(Evening.channels[0])
+            // The banner of the change may still stand, and then the button would take it away.
+            Evening.alone()
             Hands.press(KEYCODE_INFO)
             Hands.until("the banner") { tv.watch.over.shows == tallylamp.core.watch.Shows.BANNER }
             look("Banner")
