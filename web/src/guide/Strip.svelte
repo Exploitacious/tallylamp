@@ -164,4 +164,18 @@
   .tight .find {
     flex: 0 1 11rem;
   }
+  .date {
+    white-space: nowrap;
+  }
+  /* Large text in a narrow window: the filter takes a line of its own. */
+  @media (max-width: 39rem) {
+    .tight {
+      flex-wrap: wrap;
+      height: auto;
+      min-height: 3.25rem;
+    }
+    .tight .find {
+      flex: 1 1 11rem;
+    }
+  }
 </style>

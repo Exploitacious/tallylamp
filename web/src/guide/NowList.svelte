@@ -398,7 +398,7 @@
     }
   }
   /* At large text the logo and a full button would leave a program a few letters: the channel is named in words anyway. */
-  @media (max-width: 16rem) {
+  @media (max-width: 17rem) {
     .hit > :global(.plate) {
       display: none;
     }

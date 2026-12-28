@@ -147,11 +147,14 @@
     -webkit-line-clamp: 6;
     line-clamp: 6;
   }
+  :global(:root) {
+    --reader: 6.75rem;
+  }
   .tight {
     grid-template-columns: minmax(0, 1fr) auto;
     align-content: center;
     gap: var(--s4) var(--s16);
-    height: 6.75rem;
+    height: var(--reader);
   }
   .tight .desc {
     grid-area: 2 / 1 / 3 / 3;
@@ -164,5 +167,35 @@
     position: relative;
     align-self: center;
     aspect-ratio: 16 / 9;
+  }
+  /* A short screen, in the text's size: the description gives its lines to the grid. */
+  @media (max-height: 24rem) {
+    :global(:root) {
+      --reader: 4.5rem;
+    }
+    .tight .desc {
+      display: none;
+    }
+  }
+  /* Large text: the words keep a line's worth of room, and the buttons beside them take a second row. */
+  @media (max-width: 43rem) {
+    .tight {
+      grid-template-columns: minmax(14rem, 1fr) minmax(0, auto);
+    }
+  }
+  /* Where the buttons beside them would leave the words a few letters, the buttons stand under them. */
+  @media (max-width: 39rem) {
+    :global(:root) {
+      --reader: 8rem;
+    }
+    .tight {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tight .desc {
+      display: none;
+    }
+    .tight .do {
+      justify-content: flex-start;
+    }
   }
 </style>
