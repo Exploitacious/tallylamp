@@ -311,7 +311,8 @@ class LocksOnTvTest {
         Hands.sees("Settings are locked")
         types("2468")
         Hands.sees("Theme")
-        press(KEYCODE_DPAD_DOWN)
+        press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_UP)
+        Hands.sees("Theme")
         val ends = System.currentTimeMillis() / 1000 + 3
         Hands.onMain { e.hub.unlocked(e.hub.boot.value!!.locks!!.copy(open = true, until = ends, door = true, doorUntil = ends), LockDesk.SETTINGS) }
         until("it is over by the clock, and nobody was asked", 3_900) { e.hub.boot.value?.locks?.let { !it.door && !it.open } == true }
@@ -328,6 +329,7 @@ class LocksOnTvTest {
         Hands.picture("lock-18-settings-time-over")
         types("2468")
         Hands.sees("Theme")
+        Hands.onMain { tv.only(Page.Home) }
     }
 
     @Test
