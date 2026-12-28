@@ -1928,9 +1928,8 @@ class AsAskedTest {
         val several = channels.first { feeds(it) > 1 }
         note("one feed: ${one.title}; several: ${several.title} (${feeds(several)})")
         fun titles() = phone { browse("films", mapOf("sort" to "title", "limit" to "200")) }.cards
-        val dubbed = titles().take(80).firstOrNull { f -> phone { title(f.key) }.copies.firstOrNull()?.facts?.audio.orEmpty().size > 1 } ?: film("The Snow Orchard")
         val theater = titles().firstOrNull { f -> "CAM" in f.badges } ?: cards.first()
-        note("dubbed: ${dubbed.title}; theater: ${theater.title} ${theater.badges}")
+        note("theater: ${theater.title} ${theater.badges}")
         fun on(c: Card) {
             Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
             if (c.kind == "channel") e.watch(c) else {
@@ -1948,7 +1947,9 @@ class AsAskedTest {
             rewindDoes("audio.tracks", "Audio track", "track")
             on(one)
             rewind("track-one", "Only audio track")
-            on(dubbed)
+            // Which movies have two sound tracks only the player knows, once one is on.
+            val dubbed = titles().filter { "4K" !in it.badges }.take(30).firstOrNull { f -> on(f); SystemClock.sleep(1500); Hands.onMain { tv.player.voices().size > 1 } }
+            note("two audio tracks: ${dubbed?.title}")
             rewind("track-several", "") { expect("there are several to choose from: ${tv.player.voices().size}", tv.player.voices().size > 1) }
         }
         part("rewind-feeds") {
