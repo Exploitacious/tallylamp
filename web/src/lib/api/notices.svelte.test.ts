@@ -10,7 +10,7 @@ import { games } from '../guide/games.svelte';
 import { programs } from '../guide/programs.svelte';
 import { read, standsWhile } from '../holds.svelte';
 import { recent } from '../search/recent.svelte';
-import { remove } from '../../routes/library/recordings';
+import { endSeries, remove, removeAll } from '../../routes/library/recordings';
 import { removeList } from './acts';
 import { clearCache } from './cache.svelte';
 import { api } from './client';
@@ -189,6 +189,33 @@ describe('a removal that waits', () => {
     expect(marks.gone('recording/1')).toBe(false);
     await marks.flush();
     expect(removed).toEqual([]);
+  });
+  it('of episodes leaves them all once one of them was changed', async () => {
+    booked = [1, 2].map((n) => booking({ channel: 'c:a', start: at + n * 60, stop: at + n * 120, title: 'Mirror' }));
+    data.recordings().put(structuredClone(booked));
+    await removeAll(structuredClone(booked), 'Mirror');
+    await settle();
+    booked = [booked[0]!, { ...booked[1]!, keep: true }];
+    await elsewhere('recordings');
+    expect(said()).toEqual(['An episode of Mirror was changed meanwhile, so none of them was deleted.']);
+    await marks.flush();
+    expect(removed).toEqual([]);
+  });
+  it('of a series is not sent once its rule was changed', async () => {
+    const series = { id: 7, title: 'Mirror', card: {}, rule: { channel: 'c:a', title: 'Mirror' } } as T.Series;
+    let all = [series];
+    vi.spyOn(later, 'series').mockImplementation(async () => structuredClone(all));
+    const sent = vi.spyOn(later, 'endSeries').mockResolvedValue(undefined);
+    laterData.series().put(structuredClone(all));
+    await endSeries(series);
+    await settle();
+    all = [{ ...series, rule: { ...series.rule, keep: 'last' } }];
+    await elsewhere('series');
+    await laterData.series().refresh();
+    await settle();
+    expect(said()).toEqual(['The rule of Mirror was changed meanwhile, so it was not ended.']);
+    await marks.flush();
+    expect(sent).not.toHaveBeenCalled();
   });
   it('of a list goes the same way', async () => {
     const list = { id: 'list:1', name: 'Sunday', keys: ['c:a'] } as T.Scope;
