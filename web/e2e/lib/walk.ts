@@ -428,9 +428,10 @@ function measure(width: number): [string, string][] {
   };
 
   // What an action says is all there is to know about it: none of its words may be cut off, not even with an ellipsis to own
-  // up to it, none may stick out of it, and none may be broken in two. Sheets and menus too.
+  // up to it, none may stick out of it, and none may be broken in two. Sheets and menus too. The lamp in the bar is no action
+  // but a report: a long program name may end early there, its tooltip and its spoken name have the whole of it.
   const ACTION =
-    'button.button,a.button,.chip,[role=tab],.tabs a,[role^=menuitem],dialog footer button,button.t-label,a.t-label';
+    'button.button,a.button,.chip,[role=tab],.tabs a,[role^=menuitem],dialog footer button,button.t-label:not(.lamp),a.t-label';
   for (const action of document.querySelectorAll(ACTION)) {
     if (borrowed || !shown(action)) continue;
     const box = action.getBoundingClientRect();
@@ -636,7 +637,8 @@ async function arrows(): Promise<[string, string][]> {
     seen.add(up);
     queue.unshift(up);
   }
-  const end = Date.now() + 40_000;
+  // A slow machine needs its time; a walk that was cut short says so, and not that the rest is out of reach.
+  const end = Date.now() + 120_000;
   for (let n = 0; n < queue.length && Date.now() < end && targets.some((t) => t.isConnected && !seen.has(t)); n++) {
     const at = queue[n]!;
     for (const key of ['ArrowDown', 'ArrowRight', 'ArrowLeft', 'ArrowUp']) {
@@ -658,8 +660,10 @@ async function arrows(): Promise<[string, string][]> {
       }
     }
   }
-  for (const t of targets.filter((t) => !seen.has(t) && t.isConnected && rendered(t)).slice(0, 5))
-    out.push(['unreached', `the arrows do not come to ${what(t)}`]);
+  const left = targets.filter((t) => !seen.has(t) && t.isConnected && rendered(t));
+  if (left.length && Date.now() >= end)
+    out.push(['unreached', `not finished in two minutes: ${seen.size} controls visited, ${left.length} to go`]);
+  else for (const t of left.slice(0, 5)) out.push(['unreached', `the arrows do not come to ${what(t)}`]);
   return out;
 }
 

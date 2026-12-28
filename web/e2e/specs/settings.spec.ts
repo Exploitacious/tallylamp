@@ -41,7 +41,7 @@ const SHOWS: Record<string, RegExp> = {
   reach: /allowed content/i,
   people: /add profile|, you/i,
   'guides-list': /provider's guide|your channels|downloading/i,
-  padding: /start recording early[\s\S]*stop recording late/i,
+  padding: /start early[\s\S]*end late/i,
   version: /version/i,
   disk: /free/i,
   refresh: /refresh/i,
