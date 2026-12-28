@@ -128,9 +128,11 @@ private fun BoxScope.OverPicture(s: TunerState, on: Card) {
         long = true
     }
     if (player.isOnlyHeard) OnlySound(s, lineup?.get(on.key) ?: on, alone = desk.over.shows == Shows.NOTHING || tv.sheets.any)
+    // A bar that is up stays, and says itself that something is on its way. A card in its place would leave the keys with a bar that nobody sees, and OK would press it.
+    val covers = desk.over.shows != Shows.BAR
     // Nobody pressed for what comes back by itself, so there is no card that calls for attention: the picture of the title, and one line.
-    if (tuning != null && s.passing == null && tuning.again && tv.running == Running.TITLE && dark(player)) return ComesBack(on, tuning.say.ifEmpty { "Resuming where you left off" })
-    if (tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(on.title, if (tuning.at > 0) tuning.copy(say = "Going to ${desk.times.clock(tuning.at)}") else tuning, { BoxClock.now }, sub = (lineup?.get(on.key) ?: on).on?.title.orEmpty())
+    if (covers && tuning != null && s.passing == null && tuning.again && tv.running == Running.TITLE && dark(player)) return ComesBack(on, tuning.say.ifEmpty { "Resuming where you left off" })
+    if (covers && tuning != null && long && s.passing == null && desk.looks == null) return TuningCard(on.title, if (tuning.at > 0) tuning.copy(say = "Going to ${desk.times.clock(tuning.at)}") else tuning, { BoxClock.now }, sub = (lineup?.get(on.key) ?: on).on?.title.orEmpty())
 
     val card = desk.looks ?: s.passing ?: on
     val shows = desk.over.shows

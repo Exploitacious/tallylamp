@@ -165,7 +165,8 @@ fun NoticeHost(notices: Notices, modifier: Modifier = Modifier, top: Boolean = f
                 Arrangement.spacedBy(space.s12), Alignment.CenterVertically,
             ) {
                 if (it.kind == Notices.Kind.WARN) Drawing(Icon.WARN, size = 18.dp, color = look.tones.warn)
-                Words(it.say, Modifier.weight(1f, fill = false).padding(vertical = space.s4), look.type.label, lines = if (narrow) 6 else 2)
+                // Read whole or not at all: your server's own sentences run to three lines, and a cut one loses what to do.
+                Words(it.say, Modifier.weight(1f, fill = false).padding(vertical = space.s4), look.type.label, lines = if (narrow) 6 else 4)
                 if (it.action != null) {
                     Button(it.action, notices::act, Modifier.focusRequester(notices.button).onPreviewKeyEvent { e ->
                         val leaves = e.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Back)

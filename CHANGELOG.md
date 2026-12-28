@@ -36,6 +36,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: turning the minutes of a time or a duration no longer moves the hour with them, so an hour that was set stays as it was set.
 - In the TV app the form for a recording or a reminder says the channel and the hours once, labels the name, and its button lights up only when it has the ring, so one thing looks chosen at a time.
 - Fixed in the TV app: a recording that runs over midnight gives its end on one line, "today" is written the same everywhere, and a time in a question no longer breaks before "AM" or "PM".
+- Fixed in the TV app: the list of versions of a movie that has only one no longer says so twice.
+- In the TV app, after changing all remote buttons at once it says so in a sentence, not just with the name of the choice.
+- Fixed in the TV app: two-row captions in large letters no longer lie on each other.
+- Fixed in the TV app: closing a sheet with Back after a while no longer takes the player controls away with it.
+- Fixed in the TV app: a button you gave another action for full screen (Rewind for the audio track, say) does that while a movie or a recording plays too, unless you gave it one under Player controls.
+- Fixed in the TV app: a long sentence in passing, such as a warning from your server, is shown in up to four lines instead of being cut after two.
+- Fixed in the TV app: a channel that takes long to come no longer covers open player controls with its loading card, where the next OK pressed a button nobody could see.
+- Fixed in the TV app: subtitles keep their chosen size above the banner and the player controls, instead of shrinking with the room that is left.
+- Fixed in the TV app: a child is no longer offered to change the player controls, which only an adult can.
 - Fixed in the TV app: when the time of a PIN is over, what it opened shuts by the clock and no longer waits for your server's answer. Settings that need a PIN ask again once nobody has pressed a key for a minute; before, they stayed open for as long as the page did.
 - In the TV app a recording that lost its hour to another one has a warning sign in the guide, on games and in menus, not the mark of one that will be made, and one that has no picture yet says "Waiting to record".
 - Fixed in the TV app: a game knows its recording by the game it was made for, so one without a start time is marked too, and a neighbor's recording is not taken for its own.

@@ -252,7 +252,8 @@ private fun VersionsSheet(s: TunerState) {
     ) {
         for (v in all) {
             val name = listOf(v.spec.ifEmpty { v.picture }, v.label).filter { it.isNotEmpty() }.distinct().joinToString(", ")
-            val more = versionNotes(v.line.takeIf { !live }.orEmpty(), v.here, if (v.slow) "Recent streams from this $one have been slow" else "", v.why)
+            // Why it plays is a choice between several: of the only one, the head of the sheet has said that.
+            val more = versionNotes(v.line.takeIf { !live }.orEmpty(), v.here, if (v.slow) "Recent streams from this $one have been slow" else "", v.why.takeIf { all.size > 1 }.orEmpty())
             ListRow(name.ifEmpty { v.rawName }, { if (v.source != on) hub.tuner.useSource(v.source) }, Modifier.focusName("version/${v.source}", begins = v.source == on), more, end = sentence(v.size), chosen = v.source == on, subLines = 3)
         }
         // Until something else is on it stays with what was picked, also when that one fails.

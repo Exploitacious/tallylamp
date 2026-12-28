@@ -22,6 +22,7 @@ import tallylamp.core.keys.KeyOutcome
 import tallylamp.core.keys.Place
 import tallylamp.core.keys.Press
 import tallylamp.core.keys.bent
+import tallylamp.core.keys.fullScreenOwn
 import tallylamp.core.pages.Page
 import tallylamp.core.pages.Running
 import tallylamp.core.settings.All
@@ -351,9 +352,13 @@ class WatchDesk(private val tv: Tv) {
             if (!bar) tuner.state.first { it.tuning == null && it.passing == null }
             val s = seconds ?: settings[if (bar) All.Banner.panel else All.Banner.seconds]
             if (s == 0) return@launch
-            delay(s * 1000L)
-            // A sheet that was opened from the bar leads back to it.
-            while (tv.sheets.any || tv.corner.entered || over.carries != null) delay(500)
+            // A sheet that was opened from the bar leads back to it, and what it gave way to gets its time anew when that is closed: it does not leave under the finger that closed it.
+            fun held() = tv.sheets.any || tv.corner.entered || over.carries != null
+            while (true) {
+                delay(s * 1000L)
+                if (!held()) break
+                while (held()) delay(500)
+            }
             gone()
         }
     }
@@ -397,6 +402,9 @@ class WatchDesk(private val tv: Tv) {
             if (dozes != null && !stray(dozesAt)) return true.also { sleepsIn(30) }
             if (after is After.Offer && !stray(offeredAt)) return true.also { tuner?.next(taken = true) }
         }
+        val own = if (place(s) == Place.PANEL && alone) fullScreenOwn(settings.keys, run.key, run.press) else null
+        // What the picture itself does not do with it is done as everywhere.
+        if (own != null) return watching(own, run.copy(action = own), s) || tv.keys.does(own, run.repeat)
         return if (place(s) == Place.PANEL) panel(run, s) else watching(bent(run.action, run.key, run.press, tv.running, past(s), settings), run, s)
     }
 
@@ -659,8 +667,9 @@ class WatchDesk(private val tv: Tv) {
         put(BarRow.TIME, Things(emptyList()))
         put(BarRow.PLAY, Things(playKeys(s).map { it.second }, first = 1))
         if (tv.running != Running.TITLE) put(BarRow.RECENTS, recents(s).let { all -> Things(all.map { true }, first = all.indexOfFirst { it is RecentTile.Of }.coerceAtLeast(0)) })
-        // With every button left out, one stands there that leads to the list of them: the way back is where they were.
-        put(BarRow.BUTTONS, Things(buttons(s).map { true }.ifEmpty { listOf(true) }))
+        // With every button left out, one stands there that leads to the list of them: the way back is where they were. A child cannot change that list, so for a child there is no such row.
+        val round = buttons(s).map { true }.ifEmpty { listOfNotNull(true.takeIf { tv.keeping.grown }) }
+        if (round.isNotEmpty()) put(BarRow.BUTTONS, Things(round))
     }
 
     /** OK on what has the focus. */
@@ -690,7 +699,8 @@ class WatchDesk(private val tv: Tv) {
                 over = over.settled(rows(state))
                 rings(state)
             }
-            BarRow.BUTTONS -> sheet(if (buttons(s).isEmpty()) WatchSheet.BUTTONS else WatchSheet.BUTTON)
+            // What a held OK offers here changes this TV, which is not for a child: they get what holding OK gets above.
+            BarRow.BUTTONS -> sheet(if (!tv.keeping.grown) WatchSheet.ABOUT else if (buttons(s).isEmpty()) WatchSheet.BUTTONS else WatchSheet.BUTTON)
         }
         stays()
     }

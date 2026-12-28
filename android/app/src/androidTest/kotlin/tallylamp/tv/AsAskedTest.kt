@@ -2294,146 +2294,363 @@ class AsAskedTest {
         }
     }
 
+    /** Settings at [g], with the ring on the row that says [row]: from the list of parts, where the ring comes to the first time, by Right. */
+    private fun c_settings(g: Group, row: String) {
+        Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.open(Page.Settings(g.name)) }
+        Hands.until("Settings", 40_000) { tv.pages.top is Page.Settings && Hands.ringOn.isNotEmpty() }
+        SystemClock.sleep(700)
+        if (Hands.ringOn.startsWith(g.label)) {
+            right()
+            Hands.until("the ring is in ${g.label}", 40_000) { !Hands.ringOn.startsWith(g.label) }
+        }
+        find(row)
+    }
+
+    /** The picture with nothing over it. */
+    private fun c_alone() {
+        Hands.onMain { tv.sheets.clear(); tv.watch.gone() }
+        Hands.until("nothing over the picture") { tv.watch.over.shows == Shows.NOTHING }
+        SystemClock.sleep(600)
+    }
+
+    /** Waits for what a walk is about to picture, and writes down when it does not come. */
+    private fun c_until(what: String, ms: Long = 40_000, ok: () -> Boolean) = holds(what, ms, ok)
+
     @Test
     fun i15_emptyPlayerControls() = walk("15") {
-        fun offBoth() {
-            settings(Group.BANNER, "Channel info and lists")
-            for (what in listOf("Show Guide in recent channels", "Show History in recent channels")) {
-                find(what)
-                ok()
-            }
-            holds("both off") { !tv.settings.now[All.Banner.guideButton] && !tv.settings.now[All.Banner.historyButton] }
-            pic("both-off")
-            back()
-        }
-        fun alternative(c: Card, tag: String) {
-            Hands.onMain { hub.tuner.stop() }
-            e.watch(c)
-            Hands.onMain { tv.watch.gone() }
-            SystemClock.sleep(800)
+        val every = tallylamp.core.settings.MenuButton.entries.map { it.id }
+        fun noTiles() = Settings().with(All.Banner.guideButton, false).with(All.Banner.historyButton, false)
+        fun bar() = tv.watch.over.shows == Shows.BAR
+
+        /** OK and a held OK over the picture, and the arrows, OK and Back after them: something is selected at every step. */
+        fun tries(tag: String, restore: Boolean) {
+            c_alone()
             ok()
-            SystemClock.sleep(1500)
+            c_until("$tag: OK brings the controls") { bar() }
+            SystemClock.sleep(600)
             pic("$tag-ok")
-            holds("$tag: a usable thing is selected: ${Hands.ringOn}") { tv.watch.over.shows != Shows.BAR || tv.watch.buttons(e.state).isNotEmpty() }
-            expect("$tag: something is selected: ${Hands.ringOn}", Hands.ringOn.isNotEmpty())
+            expect("$tag: OK leaves a button selected: '${Hands.ringOn}'", Hands.ringOn.isNotEmpty())
             back()
+            c_alone()
+            held()
+            c_until("$tag: a held OK brings the controls") { bar() }
+            SystemClock.sleep(600)
+            pic("$tag-hold-ok")
+            val first = Hands.ringOn
+            expect("$tag: a held OK leaves something selected: '$first'", first.isNotEmpty())
+            if (restore) expect("$tag: it is the way back to the buttons: '$first'", "Customize player controls" in first)
+            up()
+            SystemClock.sleep(600)
+            pic("$tag-up")
+            expect("$tag: Up leads to another button: '$first' then '${Hands.ringOn}'", Hands.ringOn.isNotEmpty() && Hands.ringOn != first)
+            down()
+            SystemClock.sleep(600)
+            pic("$tag-down")
+            expect("$tag: Down leads back: '${Hands.ringOn}'", Hands.ringOn.isNotEmpty())
         }
+
         part("first-channel") {
             phone { forgetAllHistory() }
-            offBoth()
-            alternative(list.first { it.plain }, "first")
-        }
-        part("all-buttons-off") {
-            settings(Group.BANNER, "Channel info and lists")
-            find("Customize player controls")
+            Hands.onMain { hub.tuner.stop(); repeat(12) { tallylamp.core.watch.recentsOf(e.state).forEach { hub.tuner.forgetRecent(it.key) } } }
+            c_settings(Group.BANNER, "Show Guide in recent channels")
+            pic("guide-tile-on")
             ok()
-            SystemClock.sleep(1000)
-            pic("customize")
-            var n = 0
-            while (n < 30) {
-                val before = Hands.focused
-                if ("Shown" in before || "On" in before) ok()
-                down()
-                if (Hands.focused == before) break
-                n++
-            }
-            pic("all-left-out")
+            goTo("Show History in recent channels")
+            ok()
+            c_until("both off") { !tv.settings.now[All.Banner.guideButton] && !tv.settings.now[All.Banner.historyButton] }
+            pic("both-off")
             back()
             back()
+            Hands.onMain { hub.tuner.stop() }
             e.watch(list.first { it.plain })
-            Hands.onMain { tv.watch.gone() }
+            expect("no channel was on before this one", Hands.onMain { tallylamp.core.watch.recentsOf(e.state).isEmpty() })
+            c_alone()
+            pic("first-before-ok")
+            ok()
+            c_until("OK brings the controls") { bar() }
+            SystemClock.sleep(600)
+            pic("first-ok")
+            expect("a usable button stands in the place of the empty row: '${Hands.ringOn}'", Hands.ringOn.startsWith("Pause"))
+            ok()
+            c_until("it pauses") { e.state.paused }
+            SystemClock.sleep(800)
+            pic("first-paused")
+            ok()
+            c_until("and goes on") { !e.state.paused }
+            back()
+            SystemClock.sleep(600)
+            pic("first-after-back")
+            expect("Back leaves the picture alone", tv.watch.over.shows == Shows.NOTHING && tv.pages.top == Page.Watching)
+        }
+
+        part("all-buttons-off") {
+            c_settings(Group.BANNER, "Customize player controls")
+            pic("customize-row")
+            ok()
+            sees("Press OK to show or hide one")
+            SystemClock.sleep(800)
+            pic("list-top")
+            val order = Hands.onMain { tallylamp.core.watch.ordered(tv.settings.now[All.Banner.buttons]).map { it.id } }
+            for ((i, id) in order.withIndex()) {
+                if (Hands.onMain { id !in tv.settings.now[All.Banner.buttonsOff] }) ok()
+                if (i < order.lastIndex) down()
+            }
+            c_until("every button is left out") { tv.settings.now[All.Banner.buttonsOff].containsAll(every) }
+            SystemClock.sleep(600)
+            pic("all-off")
+            back()
+            SystemClock.sleep(800)
+            pic("row-says-none")
+            back()
+            back()
+            Hands.onMain { hub.tuner.stop() }
+            e.watch(list.first { it.plain })
+            tries("none-left", restore = true)
+            ok()
+            sees("Choose the buttons to show during playback")
+            SystemClock.sleep(600)
+            pic("restore-sheet")
+            expect("the list has the ring: '${Hands.ringOn}'", Hands.ringOn.startsWith("Search"))
+            back()
+            SystemClock.sleep(800)
+            pic("restore-back")
+            expect("Back returns to the button that opened it: '${Hands.ringOn}'", "Customize player controls" in Hands.ringOn)
+            back()
+            SystemClock.sleep(600)
+            pic("none-left-back")
+            expect("Back leaves the picture alone", tv.watch.over.shows == Shows.NOTHING && tv.pages.top == Page.Watching)
+        }
+
+        part("reinstate") {
+            // With the remote, all the way: one button back from the bar, then the others by "Reset to default".
+            c_alone()
             held()
-            SystemClock.sleep(1200)
-            pic("hold-ok")
-            expect("something is selected: ${Hands.ringOn}", Hands.ringOn.isNotEmpty())
+            c_until("the restore button") { "Customize player controls" in Hands.ringOn }
+            ok()
+            sees("Choose the buttons to show during playback")
+            ok()
+            c_until("Search is shown again") { "search" !in tv.settings.now[All.Banner.buttonsOff] }
+            SystemClock.sleep(600)
+            pic("one-on-again")
+            back()
+            SystemClock.sleep(800)
+            pic("one-button")
+            expect("the one button has the ring: '${Hands.ringOn}'", Hands.ringOn.startsWith("Search"))
+            held()
+            sees("Reset to default")
+            SystemClock.sleep(600)
+            pic("button-menu")
+            goTo("Reset to default")
+            pic("reset-selected")
+            ok()
+            c_until("all of them are back") { tv.settings.now[All.Banner.buttonsOff] == All.Banner.buttonsOff.default }
+            SystemClock.sleep(800)
+            pic("buttons-back")
+            back()
+            for (row in listOf("Show Guide in recent channels", "Show History in recent channels")) {
+                c_settings(Group.BANNER, row)
+                held()
+                sees("Reset this setting")
+                goTo("Reset this setting")
+                ok()
+                SystemClock.sleep(600)
+            }
+            c_until("both tiles are back") { tv.settings.now[All.Banner.guideButton] && tv.settings.now[All.Banner.historyButton] }
+            pic("tiles-back")
+            back()
+            back()
+        }
+
+        part("movie") {
+            val film = phone { browse("films", mapOf("sort" to "title")) }.cards.first { "4K" !in it.badges && !it.seen }
+            fun plays() {
+                Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop(); tv.watch(tallylamp.core.wire.Target(film.key, at = 0.0)) }
+                e.plays("the movie", film.key)
+            }
+            plays()
+            tries("movie", restore = false)
+            back()
+            Hands.onMain { tv.settings.change { noTiles().with(All.Banner.buttonsOff, every) } }
+            plays()
+            c_alone()
+            ok()
+            c_until("OK brings the controls") { bar() }
+            SystemClock.sleep(600)
+            pic("movie-none-ok")
+            expect("something is selected: '${Hands.ringOn}'", Hands.ringOn.isNotEmpty())
+            back()
+            c_alone()
+            held()
+            c_until("a held OK brings the controls") { bar() }
+            SystemClock.sleep(600)
+            pic("movie-none-hold-ok")
+            expect("the way back to the buttons has the ring: '${Hands.ringOn}'", "Customize player controls" in Hands.ringOn)
             up()
+            SystemClock.sleep(500)
+            pic("movie-none-up")
+            expect("Up leads to a button: '${Hands.ringOn}'", Hands.ringOn.isNotEmpty())
             down()
             ok()
-            SystemClock.sleep(800)
-            pic("up-down-ok")
-            expect("still something: ${Hands.ringOn}", Hands.ringOn.isNotEmpty() || tv.pages.top == Page.Watching)
+            sees("Choose the buttons to show during playback")
+            pic("movie-none-restore")
             back()
-            pic("back")
-        }
-        part("reinstated-movie") {
+            back()
+            expect("Back leaves the movie alone", tv.watch.over.shows == Shows.NOTHING && tv.pages.top == Page.Watching)
             Hands.onMain { tv.settings.change { Settings() } }
-            val movie = phone { browse("films") }.cards.first()
-            Hands.onMain { hub.tuner.stop(); tv.watch(movie) }
-            Hands.until("plays", 60_000) { e.state.session?.key == movie.key }
-            SystemClock.sleep(2000)
-            held()
-            SystemClock.sleep(1200)
-            pic("movie-bar")
-            expect("movie: something is selected", Hands.ringOn.isNotEmpty())
-            back()
-            back()
         }
+
         part("child") {
-            val kid = phone { boot() }.profiles.firstOrNull { it.kind == "kid" } ?: phone { addPerson(ProfileRequest("Mila", "kid", "", null)) }
-            runBlocking(kotlinx.coroutines.Dispatchers.Main) { hub.choose(kid.id) }
-            Hands.until("the child's list", 40_000) { hub.boot.value?.profile?.kind == "kid" && hub.lineup.value != null }
-            Hands.onMain { tv.settings.change { Settings().with(All.Banner.guideButton, false).with(All.Banner.historyButton, false) } }
-            e.watch(list.first())
-            Hands.onMain { tv.watch.gone() }
-            ok()
-            SystemClock.sleep(1200)
-            pic("child-ok")
-            expect("child: something is selected", Hands.ringOn.isNotEmpty())
-            back()
-            held()
-            SystemClock.sleep(1200)
-            pic("child-hold")
-            expect("child: something is selected in the bar", Hands.ringOn.isNotEmpty())
-            back()
+            val grown = hub.boot.value!!.profile!!
+            sam("2468")
+            val kid = phone { boot() }.profiles.firstOrNull { it.kind == "kid" } ?: phone { addPerson(ProfileRequest("Mila", "kid", sees = "family")) }
+            try {
+                Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
+                runBlocking(kotlinx.coroutines.Dispatchers.Main) { assertTrue(hub.choose(kid.id) == null) }
+                Hands.until("the child's list", 60_000) { hub.boot.value?.profile?.kind == "kid" && hub.lineup.value != null }
+                val first = Hands.onMain { hub.lineup.value!!.first()!! }
+                e.watch(first)
+                tries("child", restore = false)
+                // What a held OK offers on a button changes this TV: a child gets the program instead.
+                held()
+                c_until("a sheet") { tv.sheets.any }
+                SystemClock.sleep(900)
+                pic("child-held-on-a-button")
+                notSees("Move button")
+                notSees("Reset to default")
+                back()
+                back()
+                // What a grown-up left out on this TV is left out for a child too, who cannot put it back.
+                runBlocking(kotlinx.coroutines.Dispatchers.Main) { assertTrue(hub.choose(grown.id, "2468") == null) }
+                Hands.until("Sam again", 60_000) { hub.boot.value?.profile?.id == grown.id }
+                Hands.onMain { tv.answeredWho(); tv.settings.change { noTiles().with(All.Banner.buttonsOff, every) } }
+                runBlocking(kotlinx.coroutines.Dispatchers.Main) { assertTrue(hub.choose(kid.id) == null) }
+                Hands.until("the child again", 60_000) { hub.boot.value?.profile?.kind == "kid" && hub.lineup.value != null }
+                Hands.onMain { tv.answeredWho(); tv.only(Page.Home) }
+                e.watch(first)
+                c_alone()
+                ok()
+                c_until("OK brings the controls") { bar() }
+                SystemClock.sleep(600)
+                pic("child-none-ok")
+                expect("child: OK leaves a button selected: '${Hands.ringOn}'", Hands.ringOn.isNotEmpty())
+                back()
+                c_alone()
+                held()
+                c_until("a held OK brings the controls") { bar() }
+                SystemClock.sleep(600)
+                pic("child-none-hold-ok")
+                expect("child: a button that does something is selected: '${Hands.ringOn}'", Hands.ringOn.startsWith("Pause"))
+                down(3)
+                up()
+                down()
+                SystemClock.sleep(500)
+                pic("child-none-down")
+                expect("child: still selected: '${Hands.ringOn}'", Hands.ringOn.isNotEmpty())
+                notSees("Customize player controls")
+                back()
+            } finally {
+                Hands.onMain { tv.sheets.clear(); hub.tuner.stop() }
+                runBlocking(kotlinx.coroutines.Dispatchers.Main) { hub.choose(grown.id, "2468") }
+                Hands.until("Sam is on the TV again", 60_000) { hub.boot.value?.profile?.id == grown.id }
+                Hands.onMain { tv.answeredWho(); tv.settings.change { Settings() } }
+                phone { savePerson(kid.id, ProfileRequest(kid.name, "adult", kid.color, "2468")) } // no child is left, so Sam needs no PIN
+                phone { savePerson(grown.id, ProfileRequest(grown.name, grown.kind, grown.color, "", grown.sees)) }
+            }
         }
     }
 
     @Test
     fun i16_overlays() = walk("16") {
         val lumen = channel("Lumen")
+        fun facts() = tv.settings.now[All.About.facts]
+
+        /** Statistics on by its button, then the lists beside it, and back out one level at a time. */
         fun statistics(tag: String) {
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home) }
             e.watch(lumen)
-            Hands.onMain { tv.watch.gone() }
+            c_alone()
             held()
             bar("Playback statistics")
+            pic("$tag-statistics-button")
             ok()
-            SystemClock.sleep(1500)
+            c_until("$tag: statistics on") { facts() }
+            SystemClock.sleep(2500)
             pic("$tag-statistics-on")
-            if (tv.watch.over.shows == Shows.BAR) back()
+            if (tv.watch.over.shows == Shows.BAR) {
+                back()
+                SystemClock.sleep(1000)
+                pic("$tag-statistics-alone")
+            }
             left()
-            SystemClock.sleep(800)
+            c_until("$tag: Left opens the channels") { tv.watch.list != null }
+            SystemClock.sleep(2500)
             pic("$tag-channels")
             right()
-            SystemClock.sleep(1500)
+            SystemClock.sleep(3500)
             pic("$tag-schedule")
-            up(4)
-            pic("$tag-schedule-up")
-            back()
-            pic("$tag-back-1")
-            back()
-            pic("$tag-back-2")
+            for (n in 1..4) {
+                up()
+                SystemClock.sleep(1200)
+                pic("$tag-up-$n")
+                expect("$tag: up $n: something is selected", tv.watch.list != null && e.desk?.let { d -> d.on == On.PROGRAMS && d.programs.days?.all?.isNotEmpty() == true } == true)
+            }
+            var n = 0
+            while (tv.watch.list != null && n < 4) {
+                n++
+                back()
+                SystemClock.sleep(1500)
+                pic("$tag-back-$n")
+            }
+            expect("$tag: back on the picture after $n", tv.watch.list == null && tv.pages.top == Page.Watching)
         }
         part("normal") { statistics("normal") }
         part("large") {
-            Hands.onMain { tv.settings.change { Settings().with(All.Look.text, Size.LARGE).with(All.Look.over, tallylamp.core.settings.SeeThrough.MOST).with(All.About.facts, true) } }
+            Hands.onMain { tv.settings.change { Settings().with(All.Look.text, Size.LARGE).with(All.Look.over, tallylamp.core.settings.SeeThrough.MOST) } }
             statistics("large")
         }
+
+        /** The words of a notice stand clear of the sheet's foot and of the button under the ring. */
+        fun clear(tag: String, says: String, notice: android.graphics.Rect? = Hands.where(says)) {
+            val button = Hands.where("Set reminder")
+            note("$tag: the notice at $notice, the button at $button")
+            expect("$tag: the notice is on the screen", notice != null)
+            expect("$tag: the notice does not cover the button", notice != null && button != null && !android.graphics.Rect.intersects(notice, button))
+        }
+
         part("notice-over-sheet") {
             Hands.onMain { tv.settings.change { Settings() } }
-            page(Page.Home, "Home")
             val p = list.first { it.plain }
-            Hands.onMain { tv.keeping.record(p.key, now + 7200, now + 9000, "A Saved Recording") }
-            SystemClock.sleep(1500)
+            guideOn(p.title)
+            press(KEYCODE_DPAD_RIGHT)
+            SystemClock.sleep(600)
+            held()
+            sees("Record")
+            goTo("Record")
+            pic("record-selected")
+            ok()
+            // Immediately: the form is opened by a call, for the keys through the menu take longer than the words stay.
             Hands.onMain { tv.keeping.remindAt(p) }
             sees("Set a custom reminder")
-            pic("sheet-with-notice")
+            pic("notice-over-sheet")
             goTo("Set reminder")
+            val says = Hands.onMain { tv.notices.now?.say }
+            note("notice now: $says")
+            val at = says?.let { Hands.where(it) } // before the picture: the words leave after a few seconds
             pic("footer-focused")
+            if (at != null) clear("after recording", says, at) else note("the words of the recording had left before the ring reached the foot")
+            Hands.onMain { tv.notices.say("Recording saved: ${p.title}. You find it under Recordings.", tallylamp.tv.kit.Notices.Kind.GOOD) }
+            SystemClock.sleep(900)
+            pic("saved-notice-over-foot")
+            clear("short notice", "Recording saved")
         }
         part("long-failure") {
-            Hands.onMain { tv.notices.say("Your server didn't answer in time, so nothing was saved. Check the connection to your server and try the same thing again in a moment.", tallylamp.tv.kit.Notices.Kind.WARN) }
-            SystemClock.sleep(1000)
+            val long = "Your server didn't answer in time, so nothing was saved. Check the connection to your server and try the same thing again in a moment."
+            Hands.onMain { tv.notices.say(long, tallylamp.tv.kit.Notices.Kind.WARN) }
+            SystemClock.sleep(900)
             pic("long-warning-over-sheet")
+            clear("long warning", "didn't answer in time")
+            expect("the ring stays on the button: '${Hands.ringOn}'", "Set reminder" in Hands.ringOn)
+            expect("nothing is cut: ${Hands.cut}", Hands.cut.none { it in long })
         }
     }
 
@@ -2483,299 +2700,741 @@ class AsAskedTest {
     @Test
     fun i18_presetAndRemapping() = walk("18") {
         val before = Hands.onMain { tv.settings.now.entries.toMap() }
-        part("cancel") {
-            settings(Group.REMOTE, "Buttons as in TiviMate")
-            find("Buttons as in TiviMate")
+        val history = tallylamp.core.keys.KeyPreset.TIVIMATE
+
+        /** A short press of one of the remote's buttons for [a] over the picture, and what is selected then. */
+        fun rewindDoes(a: String, line: String, tag: String) {
+            c_settings(Group.REMOTE, "Customize remote buttons")
             ok()
-            sees("Change buttons")
-            pic("diff")
-            find("Cancel")
+            Hands.sees("Remote buttons")
+            SystemClock.sleep(600)
+            goTo("Rewind", KEYCODE_DPAD_DOWN, 20)
+            pic("$tag-rewind-row")
             ok()
-            expect("nothing changed", Hands.onMain { tv.settings.now.entries.toMap() } == before)
-            pic("cancelled")
-        }
-        part("change") {
-            find("Buttons as in TiviMate")
+            sees("Press OK to choose another action")
+            goTo("Short press", KEYCODE_DPAD_DOWN, 3)
+            pic("$tag-short-press")
             ok()
-            find("Change buttons")
-            ok()
-            SystemClock.sleep(1000)
-            pic("changed")
-        }
-        part("live-buttons") {
-            val a = list.first { it.plain }
-            val b = list.filter { it.plain }[1]
-            e.watch(a)
-            e.watch(b)
-            Hands.onMain { tv.watch.gone() }
-            press(KEYCODE_DPAD_UP)
-            SystemClock.sleep(4000)
-            pic("up-one-channel")
-            Hands.onMain { tv.watch.gone() }
-            e.hold(KEYCODE_DPAD_UP)
-            SystemClock.sleep(1500)
-            pic("hold-up-history")
-            note("after hold Up: ${tv.pages.top} ${tv.watch.list}")
-            back()
-            Hands.onMain { if (tv.pages.top != Page.Watching) tv.open(Page.Watching) }
-            Hands.onMain { tv.watch.gone() }
-            e.hold(KEYCODE_DPAD_DOWN)
-            SystemClock.sleep(1500)
-            pic("hold-down-search")
-            note("after hold Down: ${tv.pages.top}")
-            back()
-        }
-        part("guide-play") {
-            e.guide()
-            press(KEYCODE_MEDIA_PLAY_PAUSE)
-            SystemClock.sleep(1000)
-            pic("guide-play-details")
-            back()
-            e.hold(KEYCODE_MEDIA_PLAY_PAUSE)
-            SystemClock.sleep(1500)
-            pic("guide-hold-play")
-            back()
-        }
-        part("defaults") {
-            settings(Group.REMOTE, "Default buttons")
-            find("Default buttons")
-            ok()
-            SystemClock.sleep(800)
-            pic("default-asked")
-            if (tv.sheets.any) { runCatching { find("Change buttons") }; ok() }
-            pic("defaults")
-        }
-        fun map(line: String, tag: String) {
-            settings(Group.REMOTE, "Customize remote buttons")
-            find("Customize remote buttons")
-            ok()
-            SystemClock.sleep(1000)
-            find("Rewind")
-            ok()
-            goTo("Short press")
-            ok()
+            SystemClock.sleep(600)
             find(line)
             pic("$tag-chosen")
             ok()
+            c_until("Rewind is $line now") { tv.settings.now.keys.action(tallylamp.core.keys.Place.WATCHING, tallylamp.core.keys.Key.REWIND, tallylamp.core.keys.Press.SHORT)?.id == a }
             SystemClock.sleep(600)
+            pic("$tag-row-after")
+            back()
             back()
             back()
         }
-        for ((line, tag) in listOf("Audio delay" to "delay", "Audio track" to "track", "Channel feeds" to "feeds")) part("rewind-$tag") {
-            map(line, tag)
-            e.watch(list.first { it.plain })
-            Hands.onMain { tv.watch.gone() }
+
+        /** Rewind during playback: the sheet, with the ring in it. */
+        fun rewind(tag: String, expected: String, also: () -> Unit = {}) {
+            c_alone()
             press(KEYCODE_MEDIA_REWIND)
-            SystemClock.sleep(2500)
+            c_until("$tag: a sheet opens") { tv.sheets.any }
+            SystemClock.sleep(1800)
             pic("$tag-pressed")
-            expect("$tag: something is selected: ${Hands.ringOn}", Hands.ringOn.isNotEmpty())
-            note("$tag: ${Hands.words.take(400)}")
+            expect("$tag: the ring is on '$expected': '${Hands.ringOn}'", expected in Hands.ringOn)
+            note("$tag words: ${Hands.words.take(500)}")
+            also()
             back()
-            back()
+            c_until("$tag: Back closes it") { !tv.sheets.any }
+            SystemClock.sleep(600)
+            pic("$tag-back")
+            expect("$tag: Back returns to the picture", tv.pages.top == Page.Watching && tv.watch.list == null)
         }
-        part("playable-title") {
-            val movie = phone { browse("films") }.cards.first()
-            Hands.onMain { hub.tuner.stop(); tv.watch(movie) }
-            Hands.until("plays", 60_000) { e.state.session?.key == movie.key }
+
+        part("cancel") {
+            c_settings(Group.REMOTE, "Buttons as in TiviMate")
+            pic("preset-selected")
+            ok()
+            sees("Change buttons")
+            pic("diff")
+            goTo("Cancel", KEYCODE_DPAD_RIGHT, 3)
+            pic("cancel-selected")
+            ok()
+            SystemClock.sleep(800)
+            expect("nothing changed", Hands.onMain { tv.settings.now.entries.toMap() } == before)
+            pic("cancelled")
+            expect("the ring is back on the preset: '${Hands.ringOn}'", "Buttons as in TiviMate" in Hands.ringOn)
+        }
+        part("change") {
+            ok()
+            sees("Change buttons")
+            expect("the ring begins on Change buttons: '${Hands.ringOn}'", "Change buttons" in Hands.ringOn)
+            pic("reopened")
+            ok()
+            c_until("the preset holds") { tv.settings.now.keys == history.keys }
+            sees("The remote buttons now work as in TiviMate.")
+            SystemClock.sleep(800)
+            pic("changed")
+        }
+        part("live-buttons") {
+            val (a, b) = list.filter { it.plain }.let { it[0] to it[1] }
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
+            e.watch(a)
+            e.watch(b)
+            c_alone()
+            val was = e.state.session?.key
+            press(KEYCODE_DPAD_UP)
+            c_until("Up is one channel on") { e.state.session?.key.let { it != null && it != was } }
+            e.plays("the next channel")
+            SystemClock.sleep(1500)
+            pic("up-one-channel")
+            c_alone()
+            e.hold(KEYCODE_DPAD_UP)
+            c_until("a held Up opens History") { tv.pages.top is Page.History }
             SystemClock.sleep(2000)
-            Hands.onMain { tv.watch.gone() }
-            press(KEYCODE_MEDIA_REWIND)
+            pic("hold-up-history")
+            back()
+            c_until("Back returns to the picture") { tv.pages.top == Page.Watching }
+            SystemClock.sleep(1000)
+            pic("history-back")
+            c_alone()
+            e.hold(KEYCODE_DPAD_DOWN)
+            c_until("a held Down opens Search") { tv.pages.top is Page.Search }
             SystemClock.sleep(2000)
-            pic("movie-rewind")
+            pic("hold-down-search")
             back()
+            SystemClock.sleep(1500)
+            if (tv.pages.top is Page.Search) back()
+            c_until("Back returns to the picture") { tv.pages.top == Page.Watching }
+            pic("search-back")
+        }
+        part("guide-play") {
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home) }
+            e.guide()
+            press(KEYCODE_DPAD_RIGHT)
+            SystemClock.sleep(800)
+            pic("guide-before")
+            press(KEYCODE_MEDIA_PLAY_PAUSE)
+            c_until("Play shows the details") { tv.sheets.any }
+            SystemClock.sleep(1200)
+            pic("guide-play-details")
             back()
+            c_until("Back closes them") { !tv.sheets.any }
+            SystemClock.sleep(600)
+            pic("guide-after-back")
+            e.hold(KEYCODE_MEDIA_PLAY_PAUSE)
+            c_until("a held Play offers the other apps") { tv.sheets.any }
+            sees("Play in another app")
+            SystemClock.sleep(1000)
+            pic("guide-hold-play")
+            back()
+            c_until("Back closes that") { !tv.sheets.any }
+            pic("guide-hold-back")
+        }
+        part("defaults") {
+            c_settings(Group.REMOTE, "Default buttons")
+            pic("default-selected")
+            ok()
+            sees("Change buttons")
+            pic("default-diff")
+            goTo("Change buttons", KEYCODE_DPAD_LEFT, 2)
+            ok()
+            c_until("the default buttons hold") { tv.settings.now.keys == tallylamp.core.keys.KeyMap.DEFAULT }
+            sees("The remote buttons are back to default.")
+            SystemClock.sleep(800)
+            pic("defaults")
+        }
+
+        // One audio track and several feeds: a channel. Several audio tracks: a movie with dubbing. A movie whose other version was filmed in a theater.
+        val cards = phone { browse("films", mapOf("sort" to "title")) }.cards
+        val channels = list.filter { it.plain }
+        fun feeds(c: Card) = phone { channel(c.key) }.channel.variants.size
+        val one = channels.first { feeds(it) == 1 }
+        val several = channels.first { feeds(it) > 1 }
+        note("one feed: ${one.title}; several: ${several.title} (${feeds(several)})")
+        fun titles() = phone { browse("films", mapOf("sort" to "title", "limit" to "200")) }.cards
+        val theater = titles().firstOrNull { f -> "CAM" in f.badges } ?: cards.first()
+        note("theater: ${theater.title} ${theater.badges}")
+        fun on(c: Card) {
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
+            if (c.kind == "channel") e.watch(c) else {
+                Hands.onMain { tv.watch(tallylamp.core.wire.Target(c.key, at = 0.0)) }
+                e.plays(c.title.orEmpty(), c.key)
+            }
+        }
+
+        part("rewind-delay") {
+            rewindDoes("audio.delay", "Audio delay", "delay")
+            on(one)
+            rewind("delay-channel", "Audio delay")
+        }
+        part("rewind-track") {
+            rewindDoes("audio.tracks", "Audio track", "track")
+            on(one)
+            rewind("track-one", "Only audio track")
+            // Which movies have two sound tracks only the player knows, once one is on.
+            val dubbed = titles().filter { "4K" !in it.badges }.take(30).firstOrNull { f -> on(f); SystemClock.sleep(1500); Hands.onMain { tv.player.voices().size > 1 } }
+            note("two audio tracks: ${dubbed?.title}")
+            rewind("track-several", "") { expect("there are several to choose from: ${tv.player.voices().size}", tv.player.voices().size > 1) }
+        }
+        part("rewind-feeds") {
+            rewindDoes("channel.versions", "Channel feeds", "feeds")
+            on(one)
+            rewind("feeds-one", "")
+            on(several)
+            rewind("feeds-several", "")
+            on(theater)
+            rewind("feeds-theater", "") { expect("the only version is said to be the only one once", "Only version available" !in Hands.words) }
         }
     }
+
+    /** Held OK for the buttons, the one for subtitles, and the ring in its sheet. */
+    private fun c_subtitles() {
+        c_alone()
+        held()
+        bar("Subtitles")
+        ok()
+        Hands.sees("Subtitle appearance", 40_000)
+        SystemClock.sleep(800)
+    }
+
+    /**
+     * What lay over the picture, pictured while it fades: the box's animations run ten times as slow meanwhile, for a fade of a fifth of a second is over before a picture of it is taken. The words of
+     * the subtitles stay clear of it all the while.
+     */
+    private fun c_fading(name: String, leaves: () -> Unit) {
+        try {
+            Hands.shell("settings put global animator_duration_scale 10")
+            SystemClock.sleep(800)
+            leaves()
+            c_until("$name: it is on its way out") { tv.watch.over.shows == Shows.NOTHING }
+            SystemClock.sleep(500)
+            val screen = Hands.now()
+            val clear = Hands.onMain { tv.player.glass!!.frame.under }
+            Hands.keep("$item-$name", screen)
+            note("$item-$name: taken as it fades | words kept $clear dots clear of the foot | words: $c_words")
+            expect("$name: the words stay above what still fades", clear > 0)
+        } finally {
+            Hands.shell("settings put global animator_duration_scale 1")
+        }
+        c_until("$name: and come down when it is gone", 30_000) { tv.player.glass!!.frame.under == 0 }
+    }
+
+    private val c_words get() = tv.player.glass!!.frame.saying.joinToString(" / ")
 
     @Test
     fun i19_subtitlesAndBanners() = walk("19") {
         part("caption-size") {
-            settings(Group.AUDIO, "Subtitle size")
-            find("Subtitle size")
+            c_settings(Group.AUDIO, "Subtitle size")
+            pic("size-row")
             ok()
-            find("250")
+            SystemClock.sleep(800)
+            find("250%")
             pic("250-selected")
             ok()
+            c_until("250% is chosen") { hub.boot.value?.prefs?.subtitleSize == 250 }
+            SystemClock.sleep(800)
+            pic("250-chosen")
             back()
         }
         part("captions") {
-            val beacon = phone { search("BEACON ONE") }.let { r -> (listOfNotNull(r.top) + r.groups.flatMap { it.cards }).first { it.kind == "channel" && "BEACON ONE" in it.title.uppercase() } }
-            Hands.onMain { hub.tuner.stop(); tv.watch(beacon) }
-            Hands.until("plays", 60_000) { e.state.session?.key == beacon.key }
-            Hands.onMain { tv.watch.gone() }
-            held()
-            bar("Subtitles")
-            ok()
-            SystemClock.sleep(1500)
+            val c = beacon()
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
+            e.watch(c)
+            c_subtitles()
+            c_until("captions are offered", 60_000) { tallylamp.tv.watch.wordsOf(tv.player.state.value).let { it.isNotEmpty() && it.none { t -> t.silent } } }
             pic("sheet")
-            find("Spanish")
+            find("English")
+            pic("english-selected")
             ok()
-            SystemClock.sleep(2500)
+            c_until("a line of two stands", 60_000) { "It is " in c_words }
+            SystemClock.sleep(600)
             pic("sheet-with-words")
             back()
-            SystemClock.sleep(600)
-            Hands.onMain { tv.watch.gone() }
-            SystemClock.sleep(3000)
+            SystemClock.sleep(1500)
+            pic("after-back")
+            c_alone()
+            c_until("a line stands", 40_000) { "It is " in c_words }
+            pic("captions-alone")
             Hands.press(KEYCODE_INFO)
-            SystemClock.sleep(1200)
+            c_until("the banner") { tv.watch.over.shows == Shows.BANNER }
+            SystemClock.sleep(1500)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
             pic("banner-full")
-            Hands.press(KEYCODE_BACK)
-            SystemClock.sleep(60)
-            pic("banner-fading")
-            SystemClock.sleep(2000)
+            c_fading("banner-fading") { Hands.press(KEYCODE_BACK) }
+            SystemClock.sleep(1000)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
             pic("banner-gone")
         }
-        part("next-up-and-sleep") {
+        part("bitmap") {
+            val c = phone { search("NORTH PIER") }.let { r -> (listOfNotNull(r.top) + r.groups.flatMap { it.cards }).first { it.kind == "channel" && "NORTH PIER" in it.title.uppercase() } }
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
+            e.watch(c)
+            c_subtitles()
+            c_until("subtitles as pictures are offered", 60_000) { tallylamp.tv.watch.wordsOf(tv.player.state.value).any { it.kind == tallylamp.player.Track.Kind.SUBTITLE_PICTURES } }
+            goTo("Image subtitles", KEYCODE_DPAD_DOWN, 8)
+            pic("bitmap-selected")
+            ok()
+            c_until("it is chosen") { tv.player.state.value.tracks.any { it.kind == tallylamp.player.Track.Kind.SUBTITLE_PICTURES && it.chosen } }
+            back()
+            c_alone()
+            SystemClock.sleep(4500)
+            pic("bitmap-alone")
+            Hands.press(KEYCODE_INFO)
+            SystemClock.sleep(2500)
+            pic("bitmap-above-banner")
+        }
+        part("next-up") {
+            val show = phone { browse("shows") }.cards.take(12).firstNotNullOf { s ->
+                var page = phone { title(s.key) }
+                for (i in 0 until 40) if (page.seasons.isEmpty()) { SystemClock.sleep(300); page = phone { title(s.key) } }
+                page.seasons.firstOrNull { it.number == 1 }?.episodes?.takeIf { it.size > 2 }?.get(0)?.key
+            }
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop(); tv.watch(tallylamp.core.wire.Target(show, at = 0.0)) }
+            e.plays("an episode", show)
+            c_until("the server says where the credits begin") { (e.state.session?.credits ?: 0.0) > 0 }
+            Hands.onMain { hub.tuner.seek(e.state.session!!.credits - 1) }
+            c_until("Next up", 60_000) { tv.watch.after is tallylamp.core.watch.After.Offer }
+            SystemClock.sleep(1200)
+            pic("next-up")
+            back()
+            c_until("Back closes it") { tv.watch.after == tallylamp.core.watch.After.Nothing }
+            SystemClock.sleep(800)
+            pic("next-up-closed")
+        }
+        part("sleep") {
+            val c = beacon()
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop(); hub.prefer { it.copy(subtitleSize = 250) } }
+            e.watch(c)
+            c_alone()
             held()
             bar("Sleep timer")
+            pic("sleep-button")
             ok()
-            SystemClock.sleep(1000)
-            pic("sleep")
-            back()
-            back()
+            sees("Fades out")
+            SystemClock.sleep(600)
+            goTo("15 minutes", KEYCODE_DPAD_DOWN, 8)
+            pic("sleep-choice")
+            ok()
+            c_until("the timer is set") { tv.watch.sleep is tallylamp.core.watch.SleepAt.Time }
+            SystemClock.sleep(800)
+            pic("sleep-set")
+            c_alone()
+            // Its end is brought near by a call: nobody waits a quarter of an hour.
+            Hands.onMain { tv.watch.sleeps(tallylamp.core.watch.SleepAt.Time(tallylamp.tv.box.BoxClock.now + 55_000, 15)) }
+            sees("Sleep timer ending soon", 40_000)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
+            SystemClock.sleep(600)
+            pic("sleep-prompt")
+            ok()
+            c_until("OK gives more time") { tv.watch.dozes == null }
+            SystemClock.sleep(600)
+            pic("sleep-ok")
+            Hands.onMain { tv.watch.sleeps(tallylamp.core.watch.SleepAt.Never) }
         }
         part("online-and-file") {
-            val movie = phone { browse("films") }.cards.first()
-            page(Page.Title(movie.key), movie.title)
-            goTo("More", KEYCODE_DPAD_RIGHT, 8)
+            Hands.onMain { hub.prefer { it.copy(subtitleSize = 100) } }
+            val film = phone { browse("films", mapOf("sort" to "title")) }.cards.first { "4K" !in it.badges }
+            phone { subtitles(film.key) }.items.forEach { phone { removeSubtitles(it.id) } }
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop(); tv.watch(tallylamp.core.wire.Target(film.key, at = 0.0)) }
+            e.plays("a movie", film.key)
+            c_subtitles()
+            goTo("Search online", KEYCODE_DPAD_DOWN, 20)
+            pic("search-no-key")
             ok()
-            find("Subtitles")
-            ok()
-            SystemClock.sleep(2000)
-            pic("movie-subtitles")
-            note("sheet: ${Hands.words.take(800)}")
-            find("Search online")
-            ok()
-            SystemClock.sleep(3000)
-            pic("search-online")
-            note("search: ${Hands.words.take(800)}")
+            SystemClock.sleep(2500)
+            pic("search-no-key-says")
+            note("no key: ${Hands.words.take(500)}")
             back()
-            runCatching { find("From a file") }.onSuccess { ok(); SystemClock.sleep(1500); pic("from-a-file"); note("file: ${Hands.words.take(600)}"); back() }
             back()
+            phone { saveSubtitleService(tallylamp.core.wire.SubtitleServiceEdit(key = "stand-in-key", username = "stand-in-user", password = "stand-in-password")) }
+            c_subtitles()
+            Hands.onMain { hub.did("title:${film.key}") } // the server has a service now, which the app hears of the next time a movie begins
+            c_until("it can search", 60_000) { tv.words.kept?.find == true }
+            goTo("Search online", KEYCODE_DPAD_DOWN, 20)
+            pic("search-row")
+            ok()
+            sees("downloads left today", 40_000)
+            SystemClock.sleep(800)
+            pic("results")
+            goTo("Language", KEYCODE_DPAD_UP, 10)
+            pic("language-row")
+            ok()
+            SystemClock.sleep(1000)
+            goTo("German", KEYCODE_DPAD_DOWN, 60)
+            pic("german-selected")
+            ok()
+            sees("Stand In German", 40_000)
+            SystemClock.sleep(800)
+            pic("german-results")
+            goTo("Stand In German", KEYCODE_DPAD_DOWN, 10)
+            ok()
+            c_until("on with one press", 40_000) { c_words.isNotEmpty() }
+            SystemClock.sleep(1000)
+            pic("got-it")
+            note("words: $c_words")
+            back()
+            c_alone()
+            c_subtitles()
+            pic("reopened")
+            goTo("Subtitle delay", KEYCODE_DPAD_DOWN, 20)
+            right(2)
+            c_until("half a second later") { tv.settings.now[All.Picture.wordsDelay, film.key] != 0 }
+            SystemClock.sleep(600)
+            pic("delay")
+            goTo("From a file", KEYCODE_DPAD_DOWN, 20)
+            pic("from-a-file-row")
+            ok()
+            sees("On this TV", 30_000)
+            SystemClock.sleep(800)
+            pic("from-a-file")
+            note("from a file: ${Hands.words.take(500)}")
+            answer("On this TV")
+            pic("on-this-tv-selected")
+            ok()
+            c_until("the movie is back, and the file's words are on", 90_000) { tv.isShown && "from the box" in c_words }
+            SystemClock.sleep(1000)
+            pic("file-on")
+            c_subtitles()
+            pic("file-listed")
+            goTo("The Film", KEYCODE_DPAD_DOWN, 20)
+            held()
+            sees("Remove")
+            SystemClock.sleep(600)
+            pic("its-menu")
+            ok()
+            c_until("it leaves the movie at once") { "from the box" !in c_words }
+            Hands.focusOn("Removed. Press OK to undo.", 8000)
+            Hands.shot("19-undo-offered")
+            note("19-undo-offered | ring: ${Hands.ringOn}")
+            ok()
+            c_until("Undo brings it back", 30_000) { "from the box" in c_words || tv.player.state.value.tracks.any { it.chosen && it.id.startsWith("beside:house/") } }
+            SystemClock.sleep(1200)
+            pic("undone")
+            back()
+            phone { subtitles(film.key) }.items.forEach { phone { removeSubtitles(it.id) } }
         }
+    }
+
+    /** Three movies somebody has begun, with letters that reach below the line: they are what the sheet offers to put beside what is on. */
+    private fun c_begun() {
+        val films = phone { browse("films", mapOf("sort" to "title", "limit" to "200")) }.cards.filter { "4K" !in it.badges && "CAM" !in it.badges }
+        for (f in films.sortedBy { f -> f.title.orEmpty().none { it in "gjpqy" } }.take(3)) {
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop(); tv.watch(tallylamp.core.wire.Target(f.key, at = 40.0)) }
+            e.plays(f.title.orEmpty(), f.key)
+            SystemClock.sleep(3000)
+        }
+        Hands.onMain { hub.tuner.stop(); tv.only(Page.Home) }
+        SystemClock.sleep(1500)
+    }
+
+    /** The row of the sheet that is this movie: by how it begins, since the line for the last set names movies too. */
+    private fun c_take(title: String) = Hands.walk(KEYCODE_DPAD_DOWN, title, 40)
+
+    /** The n-th movie that may stand beside what is on, as the sheet names it. */
+    private fun c_offered(n: Int = 0): String {
+        Hands.until("the sheet has movies to offer", 40_000) { tv.pictures.offers?.rows?.any { it.id == "films" && it.cards.size > n } == true }
+        return Hands.onMain { tv.pictures.offers!!.rows.first { it.id == "films" }.cards[n].title }
+    }
+
+    private fun c_allPlay(n: Int) = c_until("$n pictures play", 90_000) {
+        tv.pictures.all.size == n && tv.pictures.all.all { it.state.phase == tallylamp.core.tune.Phase.PLAYING || it.state.phase == tallylamp.core.tune.Phase.ENDED }
+    }
+
+    /** The sheet of what can be added: where the last set is offered too, the page comes first, with the ring on the place for another one. */
+    private fun c_adds() {
+        SystemClock.sleep(1500)
+        if (tv.sheets.any) return
+        pic("page-before-the-sheet")
+        expect("the ring is on the place for another: '${Hands.ringOn}'", Hands.ringOn.startsWith("Add a picture"))
+        ok()
     }
 
     @Test
     fun i20_twoToFourPictures() = walk("20") {
         val lumen = channel("Lumen")
-        Hands.onMain { tv.pictures.strict = false }
-        fun add(tag: String) {
-            Hands.onMain { tv.watch.gone() }
+        val desk = tv.pictures
+        Hands.onMain { desk.strict = false; desk.closes() } // no emulator has a chip for this
+        c_begun()
+
+        fun tileMenu(line: String, tag: String) {
             held()
-            bar("Multiview")
+            c_until("the menu of the highlighted video") { tv.sheets.any }
+            SystemClock.sleep(900)
+            pic("$tag-menu")
+            goTo(line, KEYCODE_DPAD_DOWN, 10)
+            pic("$tag-selected")
             ok()
-            SystemClock.sleep(1500)
-            pic("$tag-choose")
-            find("Add a video")
-            ok()
-            SystemClock.sleep(1500)
-            ok()
-            SystemClock.sleep(4000)
-            pic("$tag-added")
         }
+
         part("picture-in-picture") {
             e.watch(lumen)
-            Hands.onMain { tv.watch.gone() }
+            c_alone()
             held()
             bar("Picture in picture")
+            pic("button")
             ok()
-            SystemClock.sleep(1500)
+            val first = c_offered()
+            SystemClock.sleep(800)
             pic("choose")
+            c_take(first)
+            pic("title-selected")
             ok()
-            SystemClock.sleep(5000)
+            c_until("the small one plays beside the channel", 90_000) { desk.small?.state?.phase == tallylamp.core.tune.Phase.PLAYING && e.state.card?.key == lumen.key }
+            SystemClock.sleep(3000)
             pic("small")
-            Hands.onMain { tv.watch.gone() }
             held()
-            repeat(4) { down() }
+            c_until("the controls") { tv.watch.over.shows == Shows.BAR }
+            var n = 0
+            while (!desk.entered && n++ < 5) down()
+            expect("Down past the last row enters the small picture, after $n", desk.entered)
+            SystemClock.sleep(900)
             pic("in-the-small")
-            right()
-            pic("moved")
+            expect("the ring says what it is on: '${Hands.ringOn}'", Hands.ringOn.startsWith("Small picture:"))
+            val corner = { Hands.onMain { tv.settings.now[All.Picture.besideAt] } }
+            val begins = corner()
+            down()
+            c_until("an arrow moves it down") { corner() != begins }
+            SystemClock.sleep(900)
+            pic("moved-down")
             left()
+            SystemClock.sleep(900)
+            pic("moved-left")
+            expect("and the other way: ${corner()}", corner() == tallylamp.core.settings.Corner.BOTTOM_LEFT)
             ok()
-            SystemClock.sleep(5000)
+            c_until("OK swaps them", 60_000) { e.state.card?.key != lumen.key && desk.small?.state?.card?.key == lumen.key }
+            SystemClock.sleep(3000)
             pic("swapped")
-            held()
-            SystemClock.sleep(1000)
-            pic("small-menu")
-            goTo("Multiview")
-            ok()
-            SystemClock.sleep(4000)
+            // The ring is still on the small one.
+            expect("the ring stays on the small picture: '${Hands.ringOn}'", desk.entered && Hands.ringOn.startsWith("Small picture:"))
+            tileMenu("Multiview", "small")
+            c_until("the page of all of them", 40_000) { tv.pages.top == Page.Pictures }
+            c_allPlay(2)
+            SystemClock.sleep(3000)
             pic("multiview")
         }
         part("four") {
-            for (n in 0 until 2) {
-                held()
-                goTo("Add")
+            for (n in 3..4) {
+                answer("Add a picture")
+                pic("add-selected-$n")
                 ok()
-                SystemClock.sleep(1500)
+                val next = c_offered()
+                SystemClock.sleep(800)
+                pic("add-sheet-$n")
+                c_take(next)
                 ok()
-                SystemClock.sleep(5000)
-                pic("grid-$n")
+                c_allPlay(n)
+                SystemClock.sleep(3000)
+                pic("grid-of-$n")
             }
-            right()
-            down()
-            pic("ring-moved")
+            notSees("Add a picture")
+            val ring = { Hands.ringOn }
+            val at = ring()
+            left()
+            SystemClock.sleep(800)
+            pic("ring-left")
+            up()
+            SystemClock.sleep(800)
+            pic("ring-up")
+            expect("the arrows move the ring: '$at' then '${ring()}'", ring() != at)
+            // Sound from the highlighted one, then that one stands.
+            val named = ring().substringBefore(',')
             held()
-            SystemClock.sleep(1000)
+            c_until("its menu") { tv.sheets.any }
+            SystemClock.sleep(900)
             pic("tile-menu")
-            back()
+            if ("Audio from this one" in Hands.words) {
+                goTo("Audio from this one", KEYCODE_DPAD_DOWN, 8)
+                ok()
+            } else {
+                note("the highlighted video has the audio already")
+                back()
+            }
+            c_until("'$named' is heard") { ring().startsWith(named) && "audio on" in ring() }
+            SystemClock.sleep(900)
+            pic("audio-on-it")
+            tileMenu("Pause", "pause")
+            c_until("'$named' stands, and no other", 30_000) { desk.all.count { it.state.paused } == 1 && ring().startsWith(named) && "paused" in ring() }
+            SystemClock.sleep(1500)
+            pic("paused")
             ok()
+            c_until("OK fills the screen with it", 40_000) { tv.pages.top == Page.Watching }
             SystemClock.sleep(2500)
             pic("tile-full-screen")
+            expect("it is the one under the ring", Hands.onMain { e.state.card?.title.orEmpty() }.let { it.isNotEmpty() && named.startsWith(it) })
+            c_alone()
             back()
+            c_until("Back returns to all of them") { tv.pages.top == Page.Pictures }
+            SystemClock.sleep(3000)
             pic("grid-again")
+            expect("four again", desk.all.size == 4)
             back()
-            SystemClock.sleep(2500)
+            c_until("Back again leaves one", 40_000) { tv.pages.top == Page.Watching && !desk.several }
+            SystemClock.sleep(900)
             pic("one-again")
         }
+        part("unavailable") {
+            Hands.onMain { tv.sheets.clear(); desk.closes(); tv.only(Page.Home); hub.tuner.stop() }
+            e.watch(lumen)
+            c_alone()
+            held()
+            bar("Multiview")
+            ok()
+            c_adds()
+            c_offered()
+            SystemClock.sleep(900)
+            pic("one-channel-only")
+            sees("Only one channel can stream at a time.")
+            back()
+            back()
+        }
+        part("locked") {
+            val other = list.filter { it.plain && it.key != lumen.key }[1]
+            val film = phone { browse("films", mapOf("sort" to "title")) }.cards.first { "4K" !in it.badges }
+            Hands.onMain { tv.sheets.clear(); desk.closes(); tv.only(Page.Home); hub.tuner.stop() }
+            phone { changeChannel(other.key, ChannelChange(locked = true)) }
+            sam("1357")
+            phone { lockAgain() }
+            Hands.onMain { hub.did("locks"); tv.watch(tallylamp.core.wire.Target(film.key, at = 0.0)) }
+            e.plays("a movie, which leaves the line free", film.key)
+            c_alone()
+            held()
+            bar("Multiview")
+            ok()
+            c_adds()
+            c_offered()
+            SystemClock.sleep(900)
+            pic("beside-a-movie")
+            sees("You can add one more live channel.")
+            goTo(other.title.orEmpty(), KEYCODE_DPAD_DOWN, 60)
+            SystemClock.sleep(600)
+            pic("locked-selected")
+            expect("it says that it is locked: '${Hands.ringOn}'", "Locked" in Hands.ringOn)
+            ok()
+            c_until("the PIN pad", 40_000) { tv.locks.asks != null }
+            SystemClock.sleep(1000)
+            pic("pin-pad")
+            back()
+            c_until("Back leaves it", 30_000) { tv.locks.asks == null }
+            SystemClock.sleep(1500)
+            pic("after-pad")
+            expect("what was there is still there, and nothing else", desk.all.size == 1 && e.state.session?.key == film.key)
+        }
     }
+
+    /** The player's sheet of other apps, from its button. */
+    private fun c_elsewhere() {
+        c_alone()
+        held()
+        bar("Play in another app")
+        ok()
+        Hands.sees("From now on", 30_000)
+        SystemClock.sleep(800)
+    }
+
+    private fun c_otherLog() = Hands.shell("logcat -d -s OtherPlayer:I")
 
     @Test
     fun i21_externalPlayer() = walk("21") {
         val lumen = channel("Lumen")
+        fun row(what: String) = goTo(what, KEYCODE_DPAD_DOWN, 8)
+
         part("default-always") {
             e.watch(lumen)
-            Hands.onMain { tv.watch.gone() }
+            c_alone()
             held()
             bar("Play in another app")
+            pic("button")
             ok()
-            SystemClock.sleep(1200)
+            Hands.sees("From now on", 30_000)
+            SystemClock.sleep(900)
             pic("sheet")
-            find("Default player")
-            for (i in 0 until 3) if ("Always" !in Hands.focused) ok()
-            pic("default-always")
-            sees("Player for Lumen")
-            find("Same as other videos")
-            pic("for-lumen-before")
-            note("the choice under Player for Lumen: ${Hands.focused}")
-            find("Tallylamp")
+            expect("the ring begins on the player: '${Hands.ringOn}'", "Other player" in Hands.ringOn)
+            row("Default player for other videos")
+            pic("default-selected")
             ok()
-            SystemClock.sleep(800)
+            sees("Another app for movies and shows")
+            SystemClock.sleep(700)
+            pic("default-choices")
+            goTo("Another app", KEYCODE_DPAD_DOWN, 1)
+            goTo("Another app", KEYCODE_DPAD_DOWN, 3)
+            if ("movies" in Hands.ringOn) down()
+            pic("always-selected")
+            ok()
+            c_until("the default is another app") { tv.settings.now[All.Picture.elsewhere] == tallylamp.core.settings.Elsewhere.ALWAYS }
+            SystemClock.sleep(900)
+            pic("default-always")
+            expect("the sheet says it on the default's row", "Default player for other videos" in Hands.ringOn && "Another app" in Hands.ringOn)
+            expect("and Lumen's row says what that means for it: ${Hands.words.take(400)}", "Default: another app" in Hands.words)
+            goTo("Player for Lumen", KEYCODE_DPAD_UP, 3)
+            pic("for-lumen-before")
+            expect("Lumen's row before: '${Hands.ringOn}'", "Default: another app" in Hands.ringOn)
+            ok()
+            sees("Same as other videos")
+            SystemClock.sleep(700)
+            pic("for-lumen-choices")
+            expect("the choice that holds has the ring: '${Hands.ringOn}'", "Same as other videos" in Hands.ringOn)
+            goTo("Tallylamp", KEYCODE_DPAD_DOWN, 3)
+            pic("tallylamp-selected")
+            ok()
+            c_until("Lumen has a choice of its own") { tv.settings.now.apart(All.Picture.elsewhere, lumen.key) == tallylamp.core.settings.Elsewhere.NEVER }
+            SystemClock.sleep(900)
             pic("for-lumen-after")
-            sees("Player for Lumen")
+            expect("Lumen's row after: '${Hands.ringOn}'", "Player for Lumen" in Hands.ringOn && "Tallylamp" in Hands.ringOn)
             back()
-            Hands.onMain { tv.sheets.clear() }
+            SystemClock.sleep(900)
+            pic("back")
+            expect("Back leaves the sheet for the controls: '${Hands.ringOn}'", "Play in another app" in Hands.ringOn)
+            back()
         }
         part("again") {
             e.watch(lumen)
-            Hands.onMain { tv.watch.gone() }
-            held()
-            bar("Play in another app")
-            ok()
-            SystemClock.sleep(1200)
+            c_elsewhere()
             pic("reopened")
-            note(Hands.words.take(800))
-            find("Test player")
+            goTo("Player for Lumen", KEYCODE_DPAD_DOWN, 8)
+            expect("it is still so after reopening: '${Hands.ringOn}'", "Tallylamp" in Hands.ringOn)
+            pic("reopened-for-lumen")
+            goTo("Other player", KEYCODE_DPAD_UP, 4)
             pic("test-player-selected")
+            Hands.shell("logcat -c")
             ok()
-            SystemClock.sleep(3000)
-            pic("opened-in-test-player")
-            back()
-            SystemClock.sleep(3000)
+            Hands.eventually("the other app fetches it", 60_000) { "fetched status=200" in c_otherLog() }
+            Hands.until("this app is out of sight", 30_000) { !tv.isShown }
+            SystemClock.sleep(1500)
+            Hands.shot("21-opened-in-test-player")
+            note("21-opened-in-test-player | ${c_otherLog().lines().firstOrNull { "opened" in it }?.substringAfter("OtherPlayer:").orEmpty()}")
+            Hands.shell("input keyevent $KEYCODE_BACK") // the other app is in front: a test's keys go to its own app alone
+            Hands.until("back in this app", 60_000) { tv.isShown }
+            e.plays("the channel is back", lumen.key)
+            SystemClock.sleep(2500)
             pic("returned")
+            expect("it opened once: ${c_otherLog()}", Regex("opened ").findAll(c_otherLog()).count() == 1)
         }
-        part("restore") {
-            Hands.onMain { tv.settings.change { Settings() } }
+        part("no-player") {
+            val apps = tv.outside.javaClass.getDeclaredField("known").apply { isAccessible = true }
+            try {
+                Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
+                // The box has no other app: said by a call, as its own player cannot be taken away while its test runs in this one.
+                Hands.onMain { apps.set(tv.outside, emptyList<tallylamp.tv.outside.OtherApp>()) }
+                // Lumen follows the default again, which still says another app: it has to play here.
+                Hands.onMain { tv.settings.change { it.without(All.Picture.elsewhere, lumen.key) } }
+                e.watch(lumen)
+                expect("it plays here", e.state.session?.key == lumen.key && tv.isShown)
+                c_alone()
+                held()
+                c_until("the controls") { tv.watch.over.shows == Shows.BAR }
+                SystemClock.sleep(900)
+                pic("no-player-buttons")
+                notSees("Play in another app")
+                back()
+                c_settings(Group.PICTURE, "Play in another app")
+                SystemClock.sleep(900)
+                pic("no-player-setting")
+                note("the setting with no player: ${Hands.words.take(700)}")
+                ok()
+                SystemClock.sleep(900)
+                pic("no-player-choices")
+                goTo("Never", KEYCODE_DPAD_UP, 4)
+                ok()
+                c_until("the default is restored") { tv.settings.now[All.Picture.elsewhere] == tallylamp.core.settings.Elsewhere.NEVER }
+                SystemClock.sleep(900)
+                pic("restored")
+            } finally {
+                Hands.onMain { apps.set(tv.outside, null); tv.sheets.clear() }
+            }
         }
     }
 
@@ -3073,36 +3732,72 @@ class AsAskedTest {
 
     private fun beacon(): Card = phone { search("BEACON ONE") }.let { r -> (listOfNotNull(r.top) + r.groups.flatMap { it.cards }).first { it.kind == "channel" && "BEACON ONE" in it.title.uppercase() } }
 
+    /** How high the letters of the subtitles are on the screen, in dots: what the view that draws them was told, which it keeps to itself. */
+    private fun c_letters(): Float = Hands.onMain {
+        val frame = tv.player.glass!!.frame
+        val words = frame.javaClass.getDeclaredField("words").apply { isAccessible = true }.get(frame) as android.view.View
+        fun of(name: String) = words.javaClass.getDeclaredField(name).apply { isAccessible = true }
+        val size = of("defaultTextSize").getFloat(words)
+        val absolute = 2 // Cue.TEXT_SIZE_TYPE_ABSOLUTE
+        if (of("defaultTextSizeType").getInt(words) == absolute) size else size * (words.height - words.paddingTop - words.paddingBottom)
+    }
+
     @Test
     fun n01_largeCaptionsAboveTheBanner() = walk("L1") {
         part("captions-at-150") {
             val c = beacon()
-            Hands.onMain { hub.tuner.stop(); tv.watch(c) }
-            Hands.until("plays", 60_000) { e.state.session?.key == c.key }
-            Hands.onMain { tv.watch.gone() }
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
+            e.watch(c)
+            c_alone()
             held()
             bar("Subtitles")
+            pic("subtitles-button")
             ok()
-            SystemClock.sleep(1500)
-            find("Spanish")
+            Hands.sees("Subtitle appearance", 40_000)
+            c_until("captions are offered", 60_000) { tallylamp.tv.watch.wordsOf(tv.player.state.value).let { it.isNotEmpty() && it.none { t -> t.silent } } }
+            goTo("Spanish", KEYCODE_DPAD_DOWN, 8)
+            pic("spanish-selected")
             ok()
-            SystemClock.sleep(2000)
-            find("Subtitle size")
+            c_until("a line stands", 60_000) { "Son las " in c_words }
+            goTo("Subtitle size", KEYCODE_DPAD_DOWN, 12)
+            pic("size-row")
             right(2)
-            pic("size-150")
-            note("size now ${Hands.onMain { hub.boot.value?.prefs?.subtitleSize }}")
-            Hands.until("a line stands", 40_000) { tv.player.glass!!.frame.saying.isNotEmpty() }
-            SystemClock.sleep(800)
-            pic("beside-the-sheet")
+            c_until("150%") { hub.boot.value?.prefs?.subtitleSize == 150 }
+            SystemClock.sleep(1000)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
+            pic("size-150-beside-the-sheet")
+            val beside = c_letters()
+            note("letters beside the sheet: $beside")
             back()
-            SystemClock.sleep(2000)
+            SystemClock.sleep(1500)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
+            pic("after-back")
+            val barred = c_letters()
+            note("letters with the controls up: $barred")
+            expect("they keep their size above the controls: $beside and $barred", kotlin.math.abs(beside - barred) < 1)
+            c_alone()
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
             ok()
+            c_until("the controls") { tv.watch.over.shows == Shows.BAR }
             SystemClock.sleep(2000)
-            pic("above-the-banner")
-            Hands.press(KEYCODE_BACK)
-            SystemClock.sleep(80)
-            pic("banner-fading")
-            SystemClock.sleep(2000)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
+            pic("above-the-controls")
+            val steady = c_letters()
+            expect("and after OK: $steady", kotlin.math.abs(beside - steady) < 1)
+            c_fading("controls-fading") { Hands.press(KEYCODE_BACK) }
+            SystemClock.sleep(1000)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
+            pic("controls-gone")
+            expect("and alone: ${c_letters()}", kotlin.math.abs(beside - c_letters()) < 1)
+            Hands.press(KEYCODE_INFO)
+            c_until("the banner") { tv.watch.over.shows == Shows.BANNER }
+            SystemClock.sleep(1200)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
+            pic("banner-steady")
+            expect("and above the banner: ${c_letters()}", kotlin.math.abs(beside - c_letters()) < 1)
+            c_fading("banner-fading-by-itself") {} // after its time, without a key
+            SystemClock.sleep(1000)
+            c_until("a line stands", 8000) { c_words.isNotEmpty() }
             pic("banner-gone")
         }
     }
@@ -3498,86 +4193,165 @@ class AsAskedTest {
 
     @Test
     fun n09_multiviewAtLargeText() = walk("L9", Settings().with(All.Look.text, Size.LARGE)) {
-        Hands.onMain { tv.pictures.strict = false }
+        val desk = tv.pictures
+        Hands.onMain { desk.strict = false; desk.closes() }
+        c_begun()
         part("four-tiles") {
             e.watch(channel("Lumen"))
-            Hands.onMain { tv.watch.gone() }
+            c_alone()
             held()
             bar("Multiview")
+            pic("multiview-button")
             ok()
-            SystemClock.sleep(1500)
-            pic("multiview-empty")
-            for (n in 0 until 3) {
-                if (n > 0) held() else Unit
-                goTo("Add")
-                ok()
-                SystemClock.sleep(1500)
-                down(n)
-                ok()
-                SystemClock.sleep(5000)
-                pic("tiles-${n + 2}")
+            c_adds()
+            val first = c_offered()
+            SystemClock.sleep(900)
+            pic("add-first")
+            c_take(first)
+            ok()
+            for (n in 2..4) {
+                if (n > 2) {
+                    answer("Add a picture")
+                    ok()
+                    val next = c_offered()
+                    SystemClock.sleep(800)
+                    pic("add-sheet-$n")
+                    c_take(next)
+                    ok()
+                }
+                c_allPlay(n)
+                SystemClock.sleep(3000)
+                pic("tiles-$n")
+                note("cut words with $n: ${Hands.cut}")
             }
-            right()
-            pic("ring-right")
-            down()
-            pic("ring-down")
-            left()
-            up()
+            val names = mutableSetOf(Hands.ringOn)
+            for ((code, tag) in listOf(KEYCODE_DPAD_LEFT to "left", KEYCODE_DPAD_UP to "up", KEYCODE_DPAD_RIGHT to "right", KEYCODE_DPAD_DOWN to "down")) {
+                press(code)
+                SystemClock.sleep(1200)
+                pic("ring-$tag")
+                names += Hands.ringOn
+                expect("$tag: something is selected: '${Hands.ringOn}'", Hands.ringOn.isNotEmpty())
+            }
+            expect("the arrows reach all four: $names", names.size == 4)
             held()
-            SystemClock.sleep(1000)
+            c_until("the menu of one") { tv.sheets.any }
+            SystemClock.sleep(900)
             pic("tile-menu")
             back()
+            c_until("Back closes the menu") { !tv.sheets.any }
+            SystemClock.sleep(600)
+            pic("tile-menu-closed")
             back()
-            SystemClock.sleep(2500)
+            c_until("Back again leaves one", 40_000) { tv.pages.top == Page.Watching && !desk.several }
+            SystemClock.sleep(1500)
             pic("one-again")
         }
         part("corner") {
-            Hands.onMain { tv.watch.gone() }
+            Hands.onMain { tv.sheets.clear(); desk.closes(); tv.only(Page.Home); hub.tuner.stop() }
+            e.watch(channel("Lumen"))
+            c_alone()
             held()
             bar("Picture in picture")
+            pic("button")
             ok()
-            SystemClock.sleep(1500)
-            down()
+            val first = c_offered()
+            SystemClock.sleep(900)
+            pic("choose")
+            c_take(first)
             ok()
-            SystemClock.sleep(5000)
-            Hands.onMain { tv.watch.gone() }
+            c_until("the small one plays", 90_000) { desk.small?.state?.phase == tallylamp.core.tune.Phase.PLAYING }
+            SystemClock.sleep(3000)
+            pic("small")
             held()
-            repeat(4) { down() }
+            c_until("the controls") { tv.watch.over.shows == Shows.BAR }
+            var n = 0
+            while (!desk.entered && n++ < 5) down()
+            expect("the small picture has the ring", desk.entered)
+            SystemClock.sleep(900)
             pic("small-focused")
+            val at = { Hands.onMain { tv.settings.now[All.Picture.besideAt] } }
             left()
+            c_until("to the left") { at() == tallylamp.core.settings.Corner.TOP_LEFT }
+            SystemClock.sleep(900)
             pic("moved-left")
             down()
+            c_until("and down") { at() == tallylamp.core.settings.Corner.BOTTOM_LEFT }
+            SystemClock.sleep(900)
             pic("moved-down")
+            right()
+            SystemClock.sleep(900)
+            pic("moved-right")
             back()
+            c_until("Back lets go of it") { !desk.entered }
+            SystemClock.sleep(900)
             pic("after-back")
+            // Closed from its menu: nothing of it is left on the screen.
+            held()
+            c_until("the controls") { tv.watch.over.shows == Shows.BAR }
+            n = 0
+            while (!desk.entered && n++ < 5) down()
+            held()
+            c_until("its menu") { tv.sheets.any }
+            SystemClock.sleep(900)
+            pic("small-menu")
+            goTo("Close", KEYCODE_DPAD_DOWN, 12)
+            ok()
+            c_until("it is gone") { !desk.several }
+            c_alone()
+            SystemClock.sleep(1200)
+            pic("closed")
         }
     }
 
     @Test
     fun n10_playInAnotherAppWhenTheDefaultIsAlways() = walk("L10") {
+        val lumen = channel("Lumen")
         part("always") {
-            e.watch(channel("Lumen"))
-            Hands.onMain { tv.watch.gone() }
+            e.watch(lumen)
+            c_alone()
             held()
             bar("Play in another app")
+            pic("button")
             ok()
-            SystemClock.sleep(1200)
-            find("Default player")
-            for (i in 0 until 3) if ("Always" !in Hands.focused) ok()
-            pic("default-always")
-            sees("Player for Lumen")
-            find("Same as other videos")
-            pic("for-lumen")
-            note("same as other videos: ${Hands.focused}")
-            find("Tallylamp")
-            val was = Hands.focused
-            ok()
-            SystemClock.sleep(800)
-            pic("pressed")
-            expect("the choice is not stuck: '$was' then '${Hands.focused}'", Hands.focused != was)
-            find("Default player")
-            for (i in 0 until 3) if ("Never" !in Hands.focused) ok()
+            Hands.sees("From now on", 30_000)
+            SystemClock.sleep(900)
+            goTo("Default player for other videos", KEYCODE_DPAD_DOWN, 8)
             pic("default-never")
+            ok()
+            sees("Another app for movies and shows")
+            goTo("Another app", KEYCODE_DPAD_DOWN, 1)
+            goTo("Another app", KEYCODE_DPAD_DOWN, 3)
+            if ("movies" in Hands.ringOn) down()
+            ok()
+            c_until("the default is another app") { tv.settings.now[All.Picture.elsewhere] == tallylamp.core.settings.Elsewhere.ALWAYS }
+            SystemClock.sleep(900)
+            pic("default-always")
+            goTo("Player for Lumen", KEYCODE_DPAD_UP, 3)
+            pic("for-lumen")
+            expect("Lumen's row says what holds for it: '${Hands.ringOn}'", "Default: another app" in Hands.ringOn)
+            val was = Hands.ringOn
+            ok()
+            sees("Same as other videos")
+            SystemClock.sleep(700)
+            pic("for-lumen-pressed")
+            goTo("Tallylamp", KEYCODE_DPAD_DOWN, 3)
+            ok()
+            c_until("Lumen plays here") { tv.settings.now.apart(All.Picture.elsewhere, lumen.key) == tallylamp.core.settings.Elsewhere.NEVER }
+            SystemClock.sleep(900)
+            pic("for-lumen-switched")
+            expect("the row says the new choice: '$was' then '${Hands.ringOn}'", Hands.ringOn != was && "Tallylamp" in Hands.ringOn)
+            goTo("Default player for other videos", KEYCODE_DPAD_DOWN, 3)
+            ok()
+            sees("Another app for movies and shows")
+            goTo("Tallylamp", KEYCODE_DPAD_UP, 3)
+            ok()
+            c_until("the default is Tallylamp again") { tv.settings.now[All.Picture.elsewhere] == tallylamp.core.settings.Elsewhere.NEVER }
+            SystemClock.sleep(900)
+            pic("default-restored")
+            back()
+            SystemClock.sleep(900)
+            pic("back")
+            expect("Back leaves the sheet for the controls: '${Hands.ringOn}'", "Play in another app" in Hands.ringOn)
             back()
         }
     }
@@ -3821,51 +4595,104 @@ class AsAskedTest {
 
     @Test
     fun n16_remoteRoundTripAndTheHomeRow() = walk("L16") {
+        val lumen = channel("Lumen")
         part("tivimate") {
-            settings(Group.REMOTE, "Buttons as in TiviMate")
-            find("Buttons as in TiviMate")
+            c_settings(Group.REMOTE, "Buttons as in TiviMate")
+            pic("preset-selected")
             ok()
             sees("Change buttons")
             pic("diff")
-            find("Change buttons")
+            sees("Preview next channel")
             ok()
+            c_until("the preset holds") { tv.settings.now.keys == tallylamp.core.keys.KeyPreset.TIVIMATE.keys }
             SystemClock.sleep(800)
-            e.watch(channel("Lumen"))
-            Hands.onMain { tv.watch.gone() }
-            val was = e.state.session?.key
+            pic("changed")
+            back()
+            back()
+            Hands.onMain { tv.only(Page.Home); hub.tuner.stop() }
+            e.watch(lumen)
+            c_alone()
+            val here = lumen.key
+            // Channel up and down: the preset has them look at the next channel, and OK goes there.
             press(KEYCODE_CHANNEL_UP)
-            holds("channel up zaps", 30_000) { e.state.session?.key != was }
+            c_until("channel up shows the next channel") { tv.watch.looks != null }
+            val next = Hands.onMain { tv.watch.looks!! }
+            SystemClock.sleep(1500)
             pic("channel-up")
-            press(KEYCODE_CHANNEL_DOWN)
-            holds("channel down zaps back", 30_000) { e.state.session?.key == was }
-            pic("channel-down")
-            Hands.onMain { tv.watch.gone() }
-            held()
+            expect("the picture stays meanwhile", e.state.session?.key == here)
+            ok()
+            c_until("OK watches it", 60_000) { e.state.session?.key == next.key }
+            e.plays("the next channel")
+            c_alone()
             SystemClock.sleep(800)
+            pic("channel-up-ok")
+            press(KEYCODE_CHANNEL_DOWN)
+            c_until("channel down shows the channel before") { tv.watch.looks?.key == here }
+            SystemClock.sleep(1500)
+            pic("channel-down")
+            back()
+            c_until("Back puts the preview away") { tv.watch.looks == null }
+            SystemClock.sleep(800)
+            pic("channel-down-back")
+            expect("and nothing has changed", e.state.session?.key == next.key && tv.pages.top == Page.Watching)
+            c_alone()
+            ok()
+            c_until("OK brings the recent channels") { tv.watch.over.shows == Shows.BAR }
+            SystemClock.sleep(900)
+            pic("ok-recent")
+            back()
+            c_until("Back closes them") { tv.watch.over.shows == Shows.NOTHING }
+            c_alone()
+            held()
+            c_until("a held OK brings the buttons") { tv.watch.over.shows == Shows.BAR }
+            SystemClock.sleep(900)
             pic("held-ok")
             back()
-            settings(Group.REMOTE, "Default buttons")
-            find("Default buttons")
+            c_settings(Group.REMOTE, "Default buttons")
+            pic("default-selected")
             ok()
+            sees("Change buttons")
+            pic("default-diff")
+            goTo("Change buttons", KEYCODE_DPAD_LEFT, 2)
+            ok()
+            c_until("the default buttons are back") { tv.settings.now.keys == tallylamp.core.keys.KeyMap.DEFAULT }
             SystemClock.sleep(800)
-            if (tv.sheets.any) { ok() }
             pic("defaults-restored")
+            back()
+            back()
+            Hands.onMain { tv.only(Page.Home); hub.tuner.stop() }
+            e.watch(lumen)
+            c_alone()
+            press(KEYCODE_CHANNEL_UP)
+            c_until("channel up changes the channel again", 60_000) { e.state.session?.key.let { it != null && it != here } }
+            e.plays("the next one")
+            SystemClock.sleep(1500)
+            pic("channel-up-default")
         }
         part("back-twice") {
-            page(Page.Home, "Home")
-            Hands.onMain { hub.tuner.stop() }
+            Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); hub.tuner.stop() }
+            Hands.sees("Home")
+            SystemClock.sleep(900)
+            pic("home")
             back()
-            SystemClock.sleep(600)
+            SystemClock.sleep(900)
             pic("back-once")
-            note("after one Back: ${Hands.words.take(300)}")
-            Hands.press(KEYCODE_BACK)
-            SystemClock.sleep(2000)
-            pic("back-twice")
-        }
-        part("home-row") {
+            if ("Press Back again to exit" !in Hands.words) {
+                // The first Back of Home goes to the top of the page or to the menu.
+                note("first Back: ${Hands.ringOn}")
+                back()
+                SystemClock.sleep(900)
+                pic("back-once-more")
+            }
+            sees("Press Back again to exit")
+            // The picture above takes longer than the two presses may lie apart: so twice now, without one between.
+            Hands.press(KEYCODE_BACK, KEYCODE_BACK)
+            c_until("the app is left", 30_000) { !tv.isShown }
+            SystemClock.sleep(1500)
+            Hands.shot("L16-after-exit")
+            note("L16-after-exit: the box's own home screen")
             app.startActivity(android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            Hands.until("back") { tv.isShown }
-            note("the tiles of the box's home screen are pressed by launcher.ColdPressTest (evening.sh -t) with the app closed, and HomeScreenTest: run with the whole suite")
+            Hands.until("back", 30_000) { tv.isShown }
         }
     }
 }
