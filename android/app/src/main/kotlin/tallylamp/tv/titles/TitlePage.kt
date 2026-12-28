@@ -178,6 +178,8 @@ private fun fetched(page: Told?): String? {
     val f = page?.fetch
     return when {
         page == null || page.isShow -> null
+        // The best version is played where the connection is free, also when another one is on the server.
+        (page.card.inHouse || f?.complete == true) && page.copies.firstOrNull()?.inHouse == false -> "Another version is saved on your server, and plays when the connection is in use"
         page.card.inHouse || f?.complete == true -> "$SAVED, so it plays without using a stream"
         f == null -> null
         f.waiting == "disk" -> "Not enough server storage to save it"

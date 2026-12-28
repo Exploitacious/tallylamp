@@ -139,7 +139,7 @@ class Acts(val tv: Tv, val hub: Hub) {
                 val say = LocalSay.current
                 val at = LocalNow.current
                 // As it was when it was opened: a line that changes its words under a thumb is pressed for the wrong thing.
-                val entries = remember(c) { if (c.kind == "channel") listOf(Entry(Do.PLAY, "Watch")) else Menus.of(c, m, at, mayOf(c), tv.keeping.isTold(Menus.reminder(c))) }
+                val entries = remember(c) { if (c.kind == "channel") listOf(Entry(Do.PLAY, if (more.any { it.first.does == Do.RESTART }) "Watch live" else "Watch")) else Menus.of(c, m, at, mayOf(c), tv.keeping.isTold(Menus.reminder(c))) }
                 SideSheet(nameOf(c), factsOf(c, m, say, at).joinToString(", ")) {
                     Parts(entries) { does(it, c) }
                     if (more.isNotEmpty()) Box(Modifier.height(look.space.s8))
