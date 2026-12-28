@@ -192,6 +192,9 @@ class ScaleOnTvTest {
             assertTrue("$frames frames", frames < 60)
             val after = (0 until 50).map { frame() }.drop(10)
             assertEquals(0L, after.maxOf { it.first })
+            // Far down a list the numbers have four digits, and they are not written anew with every frame either.
+            val far = (0 until 40).map { own(each) }.average()
+            assertTrue("$far objects a frame far down, $atTop at the top", far < atTop + 12)
 
             val scrolls = held.filter { it.first == 0L }
             println("SCALE of these ${scrolls.size} frames brought no new words into sight: ${scrolls.map { it.third }.average()} objects a frame")
