@@ -65,16 +65,21 @@ export class App {
   }
 
   /**
-   * A page by its address. A menu or sheet that closed takes its entry in the history with it a moment later, and a page
-   * asked for in that moment is cancelled by it (net::ERR_ABORTED): so that is waited for first.
+   * A menu or sheet that closed takes its entry in the history with it a moment later, and a page asked for in that
+   * moment, by its address or by a reload, is cancelled by it (net::ERR_ABORTED): wait for that first.
    */
-  async visit(path: string) {
+  async settled() {
     await expect
       .poll(
         () => this.page.evaluate(() => (history.state as { layer?: number } | null)?.layer ?? 0),
         'a menu or sheet is still open',
       )
       .toBe(0);
+  }
+
+  /** A page by its address. */
+  async visit(path: string) {
+    await this.settled();
     await this.page.goto(`${this.url}/${path}`);
   }
 

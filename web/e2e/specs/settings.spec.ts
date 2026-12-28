@@ -250,6 +250,7 @@ test('the tabs of Channels and the list they work on are in the address, so a re
   await tabs.nth(0).click();
   await page.getByRole('button', { name: /^List/ }).click();
   await page.getByRole('menuitemradio', { name: /^News/ }).click();
+  await app.settled();
   await page.reload();
   await expect(page.getByRole('button', { name: /^List News/ })).toBeVisible();
 });
