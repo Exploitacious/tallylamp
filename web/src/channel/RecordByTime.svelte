@@ -56,12 +56,24 @@
           : '',
   );
 
+  // The browser writes its time fields by its own language, AM and PM or not. So the sheet says the two times back
+  // by this person's clock, also beside what is wrong with them.
+  const h24 = $derived(session.prefs.clock24);
+  const chosen = $derived(
+    Number.isNaN(start) || Number.isNaN(stop) ? '' : `${clockTime(start, h24)} to ${clockTime(stop, h24)}`,
+  );
+  const said = $derived(
+    wrong
+      ? [chosen && `${chosen}.`, wrong].filter(Boolean).join(' ')
+      : `${chosen}, ${span(stop - start)}${midnight(stop) !== midnight(start) ? ', ends the next day' : ''}.`,
+  );
+
   const pending = new Pending();
   async function save(e: SubmitEvent) {
     e.preventDefault();
     if (wrong || busy) return;
     busy = true;
-    const name = title.trim() || `${on.name}, ${clockTime(start, session.prefs.clock24)}`;
+    const name = title.trim() || `${on.name}, ${clockTime(start, h24)}`;
     const done = await pending.track(programs().record(on, { s: start, e: stop, t: name }));
     busy = false;
     if (done) open = false; // else the day, the times and the name stay as they were typed
@@ -77,7 +89,7 @@
     </div>
     <Field label="Name" bind:value={title} placeholder={on.name} maxlength={120} />
     <p class={['t-small', wrong ? 'wrong' : 'ink-2']} role="status">
-      {wrong || `${span(stop - start)}${midnight(stop) !== midnight(start) ? ', ends the next day' : ''}.`}
+      {said}
     </p>
   </form>
   {#snippet actions()}

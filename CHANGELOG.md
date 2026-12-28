@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Where the web app asks for a time, the sheet says it back by your clock (12 or 24 hours), which the browser's own time field may not follow. Schedule a recording says from when to when.
 - Restoring a backup no longer turns notifications off or revokes API keys for the profiles the file still has, and wrong PINs stay counted.
 - On a device that asks for a PIN at household settings, a result of "Find a setting" lands on its setting once the PIN is typed; the focus went back to the result.
 - In the web app a link that looks like a button passes its press and its attributes on: on a locked device Download backup now asks for the PIN, and after pairing a device Done has the focus.
