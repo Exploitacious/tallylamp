@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.house.Good
@@ -153,7 +154,8 @@ private fun WayBack(s: TunerState, card: Card) {
     val settings by LocalTv.current.settings.state.collectAsState()
     val byRight = settings.keys.action(Place.WATCHING, Key.RIGHT, Press.SHORT) == Action.CHANNEL_LAST
     Row(Modifier.padding(top = look.space.s8).widthIn(max = 200.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
-        Words("Back to ${back.title}", Modifier.weight(1f, fill = false), look.type.small, look.tones.overInk2)
+        // A game's name takes two lines here: cut, nobody knows where the key leads.
+        Words("Back to ${back.title}", Modifier.weight(1f, fill = false), look.type.small, look.tones.overInk2, lines = 2, align = TextAlign.End)
         if (byRight) Drawing(Icon.RIGHT, size = 12.dp, color = look.tones.overInk2)
     }
 }
