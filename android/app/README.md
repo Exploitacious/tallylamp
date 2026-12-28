@@ -295,6 +295,7 @@ app/evening.sh -A -o /tmp/shots tallylamp.tv.AwkwardTest               # every p
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.NeatOnTvTest  # nothing cut, lost or said twice: rings, times, captions and the banner, failed sheets, the PIN, words
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.HabitsTest  # what somebody trips over who has used another app for years
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.ShownOnTvTest   # the ring whatever goes away, what was typed, and nothing laid over what is read
+app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.AsAskedTest   # walks through the app, a picture and a note at each step; about an hour, better a few methods at a time (#i05_restoreAProviderGroup)
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.ThumbTest   # one key too many, or one that was meant for something else
 app/evening.sh -s emulator-5554 -w tallylamp.tv.LeftOpenNextTest tallylamp.tv.LeftOpenTest   # what a new start of the app closes; the others like it stand at the top of ProvedTest
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.pictures.PicturesOnTvTest,tallylamp.tv.outside.OutsideOnTvTest,tallylamp.tv.OnAndOnTest   # several pictures, another app, the archive across programs, over other apps
