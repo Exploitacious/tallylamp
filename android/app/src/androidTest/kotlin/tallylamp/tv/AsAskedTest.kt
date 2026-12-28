@@ -1508,8 +1508,10 @@ class AsAskedTest {
                 channelOf(a)
                 b_find("Time")
                 ok()
-                // Less than the five minutes of the lead, and more than it takes to press the rest.
-                wheels(slot(now + 90))
+                // Less than the five minutes of the lead, and more than it takes to press the rest. The wheels go in fives, so at some moments there is no such time yet: then it waits for one.
+                val start = slot(now + 60)
+                if (start - now > 270) Thread.sleep((start - now - 270) * 1000)
+                wheels(start)
                 pic("lead-time")
                 ok()
                 SystemClock.sleep(600)
@@ -1517,11 +1519,14 @@ class AsAskedTest {
                 pic("lead-on-save")
                 ok()
                 sees("so you're reminded right away", 20_000)
+                // While both are there: the sentence goes after a few seconds.
+                b_wait("the card") { tv.reminders.card != null }
+                SystemClock.sleep(300)
+                b_apart("so you're reminded right away", "Remind at start", "Back dismisses it")
                 pic("lead-alert")
                 SystemClock.sleep(1500)
                 pic("lead-card")
                 expect("the alert is possible: it comes now", tv.reminders.card != null)
-                b_apart("so you're reminded right away", "Remind at start", "Back dismisses it")
                 if (tv.reminders.card != null) {
                     b_to("Dismiss", KEYCODE_DPAD_RIGHT, 3)
                     pic("lead-on-dismiss")
