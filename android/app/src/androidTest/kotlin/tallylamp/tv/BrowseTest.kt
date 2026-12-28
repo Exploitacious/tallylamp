@@ -575,7 +575,7 @@ class BrowseTest {
         on(films[1].title)
         Hands.shot("history-1")
         hold()
-        on("Play")
+        on("Resume") // the history's card has the place too, so its menu goes on from there
         Hands.walk(KEYCODE_DPAD_DOWN, "Remove from history")
         Hands.shot("history-2-menu")
         ok()
