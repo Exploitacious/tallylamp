@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: the button that removes OpenSubtitles no longer shows the sign-out arrow.
 - Fixed in the TV app: the small picture no longer cuts the name of a show short when something is said over it.
 - Fixed in the TV app: while typing a channel number, long channel names take a second line instead of being cut.
 - Fixed in the TV app: with large text, "Change buttons" and "Cancel" of a button preset lay below the screen.

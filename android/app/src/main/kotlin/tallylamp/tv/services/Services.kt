@@ -177,8 +177,8 @@ private fun TraktSheet() {
 }
 
 @Composable
-private fun leaves(tv: Tv, title: String, body: String, id: String, does: String, yes: () -> Unit) =
-    QuestionSheet(title, body, listOf(Press("Cancel", primary = true) { tv.sheets.close(id) }, Press(does, icon = Icon.SIGN_OUT) { tv.sheets.close(id); yes() }))
+private fun leaves(tv: Tv, title: String, body: String, id: String, does: String, icon: Icon = Icon.SIGN_OUT, yes: () -> Unit) =
+    QuestionSheet(title, body, listOf(Press("Cancel", primary = true) { tv.sheets.close(id) }, Press(does, icon = icon) { tv.sheets.close(id); yes() }))
 
 /** The house's account for subtitles: what is left of the day, whether it looks by itself, and a way out. */
 @Composable
@@ -224,7 +224,7 @@ private fun SubtitleServiceSheet() {
         if (s.username.isNotEmpty()) ListRow("Sign out", { tv.sheets.show("os-out") { leaves(tv, "Sign out of OpenSubtitles?", "The API key stays. Without an account you get only a few downloads a day.", "os-out", "Sign out") { edit(SubtitleServiceEdit(signOut = true)) } } }, Modifier.focusName("os/signout"), icon = Icon.SIGN_OUT)
         ListRow(REMOVE_OS, {
             tv.sheets.show("os-out") {
-                leaves(tv, "Remove OpenSubtitles?", "Removes the API key and the sign-in. Subtitle search stops until a new API key is entered. Downloaded subtitles stay.", "os-out", "Remove") {
+                leaves(tv, "Remove OpenSubtitles?", "Removes the API key and the sign-in. Subtitle search stops until a new API key is entered. Downloaded subtitles stay.", "os-out", "Remove", Icon.CLOSE) {
                     scope.launch {
                         (hub.client.removeSubtitleService() as? Failed)?.let { tv.notices.say(it.say, Notices.Kind.WARN) } ?: tv.notices.say("The API key and sign-in for OpenSubtitles are removed")
                         asks()
