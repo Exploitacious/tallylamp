@@ -23,18 +23,18 @@ Avoid: pill-shaped tags on artwork, gradients as filler, glass blur, glow, monos
 
 Defined once in `web/src/styles/tokens.css` as OKLCH custom properties. Components use the role names, never values.
 
-| Role        | Dark (default)                | Light                         | For                                   |
-| ----------- | ----------------------------- | ----------------------------- | ------------------------------------- |
-| `--glass-0` | `oklch(0.225 0.014 195)`      | `oklch(0.955 0.006 195)`      | page                                  |
-| `--glass-1` | `oklch(0.262 0.015 195)`      | `oklch(0.985 0.004 195)`      | bars, sheets, menus                   |
-| `--glass-2` | `oklch(0.305 0.016 195)`      | `oklch(0.915 0.008 195)`      | inputs, guide cells, resting controls |
-| `--glass-3` | `oklch(0.36 0.017 195)`       | `oklch(0.87 0.010 195)`       | hover, selected                       |
-| `--line-1`  | `oklch(0.96 0.01 195 / 0.10)` | `oklch(0.25 0.02 195 / 0.12)` | hairlines                             |
-| `--ink-1`   | `oklch(0.965 0.008 195)`      | `oklch(0.23 0.02 195)`        | text, primary buttons, focus ring     |
-| `--ink-2`   | `oklch(0.80 0.012 195)`       | `oklch(0.43 0.02 195)`        | secondary text (7:1 on glass-0)       |
-| `--ink-3`   | `oklch(0.68 0.012 195)`       | `oklch(0.505 0.02 195)`       | tertiary text (4.5:1 minimum)         |
-| `--lamp`    | `oklch(0.66 0.21 27)`         | `oklch(0.57 0.21 27)`         | on the air, recording, the now line   |
-| `--warn`    | `oklch(0.80 0.13 75)`         | `oklch(0.58 0.12 65)`         | needs a decision                      |
+| Role | Dark (default) | Light | For |
+|---|---|---|---|
+| `--glass-0` | `oklch(0.225 0.014 195)` | `oklch(0.955 0.006 195)` | page |
+| `--glass-1` | `oklch(0.262 0.015 195)` | `oklch(0.985 0.004 195)` | bars, sheets, menus |
+| `--glass-2` | `oklch(0.305 0.016 195)` | `oklch(0.915 0.008 195)` | inputs, guide cells, resting controls |
+| `--glass-3` | `oklch(0.36 0.017 195)` | `oklch(0.87 0.010 195)` | hover, selected |
+| `--line-1` | `oklch(0.96 0.01 195 / 0.10)` | `oklch(0.25 0.02 195 / 0.12)` | hairlines |
+| `--ink-1` | `oklch(0.965 0.008 195)` | `oklch(0.23 0.02 195)` | text, primary buttons, focus ring |
+| `--ink-2` | `oklch(0.80 0.012 195)` | `oklch(0.43 0.02 195)` | secondary text (7:1 on glass-0) |
+| `--ink-3` | `oklch(0.68 0.012 195)` | `oklch(0.505 0.02 195)` | tertiary text (4.5:1 minimum) |
+| `--lamp` | `oklch(0.66 0.21 27)` | `oklch(0.57 0.21 27)` | on the air, recording, the now line |
+| `--warn` | `oklch(0.80 0.13 75)` | `oklch(0.58 0.12 65)` | needs a decision |
 
 A person chooses the theme by these names: **Dark**, **Light**, **Black** ("For OLED screens": `--glass-0` is black and 1 to 3 are about 0.06 L lower), or the device's own. The TV app also has **Background color**: Slate, Midnight, Plum, Warm wood, Stone.
 
@@ -50,17 +50,17 @@ Archivo variable (`wght` 100 to 900, `wdth` 62 to 125), self-hosted, Latin and L
 
 Size / line height, width, weight. TV app in sp, web in CSS px.
 
-| Role                 | For                                                                   | TV app                       | Web, computer | Web, phone     |
-| -------------------- | --------------------------------------------------------------------- | ---------------------------- | ------------- | -------------- |
-| display              | the lead title, title pages                                           | 32/37 112 640                | 40/45 112 640 | 30/35 108 640  |
-| title                | a page, a full dialog                                                 | 25/30 108 620                | 27/33 108 620 | 23/29 106 620  |
-| head                 | a section, a shelf, a sheet                                           | 18/23 103 620                | 19/25 103 610 | 18/24 102 610  |
-| label                | a setting's name, menu items, navigation, tiles, buttons (weight 590) | 16/21 100 560                | 15/21 100 550 | 16/22 100 550  |
-| value                | the current choice                                                    | 15/20 100 500                | 15/21 100 500 | 16/22 100 500  |
-| body                 | descriptions on the TV, prose, errors                                 | 15/21 100 440                | 15/22 100 435 | 16/23 100 435  |
-| small                | secondary lines; a setting's description on the web                   | 14/19 100 470                | 14/20 100 445 | 14/20 100 445  |
-| cell                 | guide cells, statistics, channel numbers                              | 14.5/18 90 520               | 14/18 92 520  | 13.5/17 92 520 |
-| digits, digits small | a channel being typed, a pairing code, a time wheel                   | 42/46 112 640, 32/36 110 620 | as display    | as display     |
+| Role | For | TV app | Web, computer | Web, phone |
+|---|---|---|---|---|
+| display | the lead title, title pages | 32/37 112 640 | 40/45 112 640 | 30/35 108 640 |
+| title | a page, a full dialog | 25/30 108 620 | 27/33 108 620 | 23/29 106 620 |
+| head | a section, a shelf, a sheet | 18/23 103 620 | 19/25 103 610 | 18/24 102 610 |
+| label | a setting's name, menu items, navigation, tiles, buttons (weight 590) | 16/21 100 560 | 15/21 100 550 | 16/22 100 550 |
+| value | the current choice | 15/20 100 500 | 15/21 100 500 | 16/22 100 500 |
+| body | descriptions on the TV, prose, errors | 15/21 100 440 | 15/22 100 435 | 16/23 100 435 |
+| small | secondary lines; a setting's description on the web | 14/19 100 470 | 14/20 100 445 | 14/20 100 445 |
+| cell | guide cells, statistics, channel numbers | 14.5/18 90 520 | 14/18 92 520 | 13.5/17 92 520 |
+| digits, digits small | a channel being typed, a pairing code, a time wheel | 42/46 112 640, 32/36 110 620 | as display | as display |
 
 Width 100 for everything that is read: names, values, descriptions, buttons, menus. Wide only for display, title and digits, slightly wide for headings, condensed only in the guide's cells, the statistics table and channel numbers. Nothing under 13 px on the web or 13.5 sp on the TV, except letters drawn inside a logo or an avatar. The TV app's "Text size" scales every role (small 0.94, large 1.12), and rows grow with it. Tracking: -0.015em on display and title, 0 elsewhere. Sentence case everywhere.
 
@@ -85,13 +85,13 @@ On the web a role is a class (`.t-display`, `.t-title`, `.t-head`, `.t-label`, `
 
 ## The frame
 
-**Desktop** (from 1000 px): one bar, 60 px, glass-0, no border until content scrolls under it. Left: the name _Tallylamp_ set wide, with the lamp in place of a dot. Then Home, Guide, Events, Movies, Shows, Library. Right: a search field that looks like a field ("Search channels, games, movies", `/`), the lamp button, the profile's initial on its color.
+**Desktop** (from 1000 px): one bar, 60 px, glass-0, no border until content scrolls under it. Left: the name *Tallylamp* set wide, with the lamp in place of a dot. Then Home, Guide, Events, Movies, Shows, Library. Right: a search field that looks like a field ("Search channels, games, movies", `/`), the lamp button, the profile's initial on its color.
 
 **Phone**: top bar 52 px (name, lamp, search, profile), bottom tabs 58 px plus the safe area: Home, Guide, Events, Browse, Library. Browse opens on a Movies or Shows switch at the top. The mini player docks above the tabs.
 
 **TV mode** (TV browsers, or chosen): same places in a top bar with large type. Everything works with arrows, OK and Back. Focus is the ring plus a 1.04 scale on tiles. Moving up from content reaches the bar; coming back restores the last focused item.
 
-**The lamp button** says what the line is doing in five words or fewer: nothing when free ("Nothing is streaming" on hover), "Living room: ESPN", "Saving Dune to server, 4 minutes", "Recording Jeopardy". Pressing it opens the _Activity sheet_: what is on and where, join or stop, what is coming into the house, the next recording, and other screens (with "Play here" and "Control").
+**The lamp button** says what the line is doing in five words or fewer: nothing when free ("Nothing is streaming" on hover), "Living room: ESPN", "Saving Dune to server, 4 minutes", "Recording Jeopardy". Pressing it opens the *Activity sheet*: what is on and where, join or stop, what is coming into the house, the next recording, and other screens (with "Play here" and "Control").
 A half disc means that somebody is asked for the line, or that a TV waits for one that was taken from it: "Living room TV is waiting", with "Give it back" in the Activity sheet, on Home and among the
 controls of the player. A phone's bar has room for the lamp alone; its words stand over Home, unless the lead says the same. A TV app that has no name yet is asked about once, on
 Home and in the Activity sheet: "What is this TV?", with three usual answers, one's own, and "Don't ask".
@@ -144,7 +144,7 @@ thing as a page; opening a title from a search leaves its answers behind it, so 
 - **One kind of it**: chips above the answers (channels, movies, shows and whatever else was found, each with its count). The choice stays while a person goes on typing.
 - **Still while typing.** One height for the sheet, the last answers until newer ones are here, no spinner under 0.4 s, then "Still looking".
 - **Down** leaves the field for the best answer, then the columns; typing from anywhere goes on in the field.
-- **Digits** are a channel number: that channel leads. **A wrong letter** is corrected and said ("This is what there is for _severance_").
+- **Digits** are a channel number: that channel leads. **A wrong letter** is corrected and said ("This is what there is for *severance*").
   **What was held back** (other languages, other countries, empty event channels) is counted at the bottom with "Show everything".
 - **Before a word is typed**: channels you watch, what was looked for lately, four things to try taken from this house, and what is half watched.
 - **Commands** start with `>`: stop, sleep 45, guide 8pm, black, stats, refresh the lists, another person. Enter runs the first.
@@ -185,7 +185,7 @@ The everyday lineup is a few hundred channels, not nine thousand: events live on
 
 The grid: a sticky channel column (232 px: number, plate, name, a star on hover) and a sticky time ruler. 48 px rows (compact) or 60. 6 px per minute at the default zoom, 15-minute snapping when paging. Resting cells are quiet: glass-2, 2 px gaps, near-square corners, and a 6 px square of the bar's mark before the title when the kind is known. Only the program on now is filled with its bar wash, with the elapsed part slightly brighter, so the column of now is the one band of color in the grid and the now line is felt before it is seen; the line itself is 2 px of lamp with the time on the ruler. The focused cell takes the wash too. Past programs fade unless the channel has catch-up. Titles stick to the left edge of the visible part of a long cell. A channel without a guide shows one flat cell with its name and "No listings", never invented programs.
 
-Hover or focus fills the _reader_ at the bottom (72 px): title, time, minutes left, one line of description, and the actions. No modal to read a description. Click a program on now to watch it, a past one with catch-up to replay it, a future one to open its sheet (Record, Record series, Remind me, other airings, "In your library"). Click the channel to watch it. Right click or hold for the menu.
+Hover or focus fills the *reader* at the bottom (72 px): title, time, minutes left, one line of description, and the actions. No modal to read a description. Click a program on now to watch it, a past one with catch-up to replay it, a future one to open its sheet (Record, Record series, Remind me, other airings, "In your library"). Click the channel to watch it. Right click or hold for the menu.
 
 Playing while browsing keeps the picture in the mini player, or in the reader's right end when the window is tall enough. There it has the mini player's buttons, and a press on it brings it back to full size.
 
@@ -208,10 +208,10 @@ whatever is open, and then does what was pressed.
 
 Games and shows found in the provider's slot names. Tabs: On now, Today, This week, No time given. Sport chips with counts. An event tile (row on phone): league, both sides stacked, state ("On now, started 7:00", "7:30 PM", "in 42 min"), and its feeds as small buttons when there is more than one. Followed teams come first. As in the guide, only what is on carries its wash, with the lamp; what is to come is quiet.
 
-The page is a board, read from left to right: _On now_, then a column for every hour ("9 PM, in 42 min"), and in each the games league by
-league, the big leagues first. _On now_ has a column for every sport, _This week_ one for every day. All columns are in sight; what does not
+The page is a board, read from left to right: *On now*, then a column for every hour ("9 PM, in 42 min"), and in each the games league by
+league, the big leagues first. *On now* has a column for every sport, *This week* one for every day. All columns are in sight; what does not
 fit shares the last one. A long team name takes a second line, and across a room long names mean wider columns and fewer of them. On a phone they stand below each other. A tournament with a slot for every mat is one tile that opens to its mats.
-Leftovers of earlier days are folded away under _No time given_. The star follows a team, not a slot. Pressing an upcoming event offers Remind me, Record, and Tune anyway. No scores, ever.
+Leftovers of earlier days are folded away under *No time given*. The star follows a team, not a slot. Pressing an upcoming event offers Remind me, Record, and Tune anyway. No scores, ever.
 
 ## Movies and Shows
 
@@ -226,9 +226,9 @@ Poster grid: 7 across at 1440, 3 on a phone, virtualized, stable scroll position
 **Title page.** Wide art across the top (max 480 px) fading into glass; on a phone the poster stands in its lower edge. Many titles have no wide art, so there are two more ways to draw the top, and neither may look like
 something is missing: with a poster only, it stands on a field in its own color with the ring of a test card behind it; with nothing at all, the name is the art, on its bar's wash with a strip of tape.
 Title in `display`, facts (year, runtime, rating, genres), the primary button ("Play", "Resume, 1:14:22", "Play S1 E1", "Watch again from S1 E1"), Watchlist, More like this and Not for me (drawings; with words on a phone), Mark watched, a quiet line about the language when it was not made in one of theirs ("Korean with English subtitles"; where only listening told, "Korean, by the sound of it, with English subtitles in the picture"), and one plain line about the copy
-that will play ("4K HDR, 5.1, English subtitles") that opens _Copies_. An adult corrects the curator there ("Not the same movie", "Same as another movie"). Beside it, where the bytes
+that will play ("4K HDR, 5.1, English subtitles") that opens *Copies*. An adult corrects the curator there ("Not the same movie", "Same as another movie"). Beside it, where the bytes
 are: "Save to server", how far it has come, or "Saved on server. Plays without using your provider connection." When somebody else has the connection, a sentence says that a question will come first.
-_Copies_ compares them all, grouped by language in the order they would play: picture, sound, subtitles and size in words, and at the right edge what this screen makes of each ("Plays as it is here",
+*Copies* compares them all, grouped by language in the order they would play: picture, sound, subtitles and size in words, and at the right edge what this screen makes of each ("Plays as it is here",
 "This screen gets 1080p without HDR"). The one that plays is filled and says why. Pressing another plays it and keeps it for this title; "Choose for me again" goes back. What nobody has looked at says so, and a
 label that is wrong is named: "Labelled 4K, really 1080p". When this screen cannot show a better copy as it is, a sentence under the buttons offers it. A show says it once for a season whose episodes are alike;
 an episode that differs says so itself.
@@ -282,7 +282,7 @@ Keys: Space or K play, J and L skip, Left and Right 5 s, Up and Down channel or 
 
 ### The tuning card
 
-A 4:3 test card centered on black: the grid, the circle, corner marks, the seven bars. The channel's name is set wide in the circle, the program under it. Four parts fill as the server reports real stages: _Opening_ (the grid draws), _Waiting for the provider_ (the bars fill one by one, all seven when it takes half as long again as it usually does here, 4 s at least), _First bytes_ (the circle closes), _Picture_ (the card opens like an iris to the video). A channel with no bytes after twice the usual time moves to its next variant on the same card ("Trying the backup feed"). When the bars are full it says what is slow. Past 25 s it fails with a sentence and choices; how the time is shared out is in [LINE.md](LINE.md). It is for opening something from a page. Zapping uses the strip, joining something already in the house uses neither. Lean screens skip the iris. Movies use the same card with the title.
+A 4:3 test card centered on black: the grid, the circle, corner marks, the seven bars. The channel's name is set wide in the circle, the program under it. Four parts fill as the server reports real stages: *Opening* (the grid draws), *Waiting for the provider* (the bars fill one by one, all seven when it takes half as long again as it usually does here, 4 s at least), *First bytes* (the circle closes), *Picture* (the card opens like an iris to the video). A channel with no bytes after twice the usual time moves to its next variant on the same card ("Trying the backup feed"). When the bars are full it says what is slow. Past 25 s it fails with a sentence and choices; how the time is shared out is in [LINE.md](LINE.md). It is for opening something from a page. Zapping uses the strip, joining something already in the house uses neither. Lean screens skip the iris. Movies use the same card with the title.
 
 ## When the line is in use
 
@@ -327,42 +327,42 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 Plain US English that a person on a sofa understands without help. Sentence case, no exclamation marks, no em dashes, no invented terms, no jargon ("timeout", "offset", "gain", "debugger", "transition" are out). Units are written the same everywhere: "30 seconds", "5 minutes", "2 hours", "100%". A time of day follows the person's clock, also inside a sentence or a list of choices: "5 AM" or "05:00", never "05". A setting's description ends like a sentence, and a status that follows a name in a list goes on in small letters ("Ada, on for 1 minute").
 
-| Out                                                                                                  | In                                                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the line                                                                                             | "provider connection" in settings and explanations, "stream" for what is playing. In a conflict, the device and the program: "Kitchen iPad is watching Harbor News." |
-| the line is free, comes first, gives way                                                             | "Nothing is streaming", "Give this device priority", name what stops                                                                                                 |
-| the house (people)                                                                                   | "household": the group of settings "Household", "Household password"                                                                                                 |
-| the house (software, disk)                                                                           | "your server"                                                                                                                                                        |
-| in the house, bring it into the house, coming in (a file)                                            | state "Saved on server", action "Save to server", progress "Saving to server"                                                                                        |
-| "In the house" (the live sheet), house log                                                           | "Activity", "Activity log"                                                                                                                                           |
-| the reel, winding back                                                                               | "live TV buffer", "rewind"                                                                                                                                           |
-| screen (a device)                                                                                    | "device": "This device", "Devices", "Pair a new device"; on the TV "This TV". "Screen" is the display                                                                |
-| the box                                                                                              | "this TV" or "this device"                                                                                                                                           |
-| people, somebody, grown-up, kid                                                                      | "profiles", "adult", "child"; the question stays "Who's watching?"                                                                                                   |
-| in sight                                                                                             | "shown" ("Hours shown")                                                                                                                                              |
-| as it was, out of the box, take back                                                                 | "Reset to default", "Default", "Undo"                                                                                                                                |
-| copies                                                                                               | movies and shows have "versions", channels and events "feeds"                                                                                                        |
-| facts                                                                                                | "playback statistics"; "frames", never "pictures"                                                                                                                    |
-| sound, picture (of a file)                                                                           | "audio", "video"; "picture" stays for shape, zoom and size                                                                                                           |
-| Look, Look and playing                                                                               | "Appearance", "Appearance and playback"                                                                                                                              |
-| Evening, Daylight, Black                                                                             | "Dark", "Light", "Black" with "For OLED screens"                                                                                                                     |
-| Glass: Tube and the others                                                                           | "Background color": Slate, Midnight, Plum, Warm wood, Stone                                                                                                          |
-| And then, it goes away                                                                               | "When the program starts": "Dismiss the reminder" or "Switch to the channel"                                                                                         |
-| Begin early, Start recording early, Run over, Stop recording late, Go on after the end; Not a minute | "Start early", "End late"; "None"                                                                                                                                    |
-| Whoever is watching gives way                                                                        | "Record even if someone is watching", with who and what stops                                                                                                        |
-| a time of my own, record a show                                                                      | "Set a weekly schedule" (it repeats) or "Schedule a recording" (one date), "Record a series"                                                                         |
-| My list                                                                                              | "Watchlist" for titles; a person's own channel lists are "channel lists", the provider's are "groups"                                                                |
-| TV (in the TV app's menu)                                                                            | "Guide"                                                                                                                                                              |
-| key, held, pressed                                                                                   | "button", "long press", "short press"; on a computer "keyboard shortcut"                                                                                             |
-| read again, read the lists                                                                           | "Refresh", "Refresh channels and movies"                                                                                                                             |
-| Go on                                                                                                | "Resume" (a place) or "Continue" (a step)                                                                                                                            |
-| Come in, Let this TV in                                                                              | "Sign in", "Pair this TV"                                                                                                                                            |
-| labelled, Grey, any more, 100 %, User name                                                           | labeled, Gray, anymore, 100%, Username                                                                                                                               |
-| cinema                                                                                               | "movie theater"                                                                                                                                                      |
-| s, min, h after a number                                                                             | "seconds", "minutes", "hours"                                                                                                                                        |
-| Match device; Sign out this device                                                                   | "Use device theme"; "Sign out of this device"                                                                                                                        |
-| TV app's username, TV app's password (the name of a field)                                           | "TV app username", "TV app password"                                                                                                                                 |
-| Languages and countries, Languages you watch, Channel countries                                      | "Languages and regions", "Default languages", "Channel regions"                                                                                                      |
+| Out | In |
+|---|---|
+| the line | "provider connection" in settings and explanations, "stream" for what is playing. In a conflict, the device and the program: "Kitchen iPad is watching Harbor News." |
+| the line is free, comes first, gives way | "Nothing is streaming", "Give this device priority", name what stops |
+| the house (people) | "household": the group of settings "Household", "Household password" |
+| the house (software, disk) | "your server" |
+| in the house, bring it into the house, coming in (a file) | state "Saved on server", action "Save to server", progress "Saving to server" |
+| "In the house" (the live sheet), house log | "Activity", "Activity log" |
+| the reel, winding back | "live TV buffer", "rewind" |
+| screen (a device) | "device": "This device", "Devices", "Pair a new device"; on the TV "This TV". "Screen" is the display |
+| the box | "this TV" or "this device" |
+| people, somebody, grown-up, kid | "profiles", "adult", "child"; the question stays "Who's watching?" |
+| in sight | "shown" ("Hours shown") |
+| as it was, out of the box, take back | "Reset to default", "Default", "Undo" |
+| copies | movies and shows have "versions", channels and events "feeds" |
+| facts | "playback statistics"; "frames", never "pictures" |
+| sound, picture (of a file) | "audio", "video"; "picture" stays for shape, zoom and size |
+| Look, Look and playing | "Appearance", "Appearance and playback" |
+| Evening, Daylight, Black | "Dark", "Light", "Black" with "For OLED screens" |
+| Glass: Tube and the others | "Background color": Slate, Midnight, Plum, Warm wood, Stone |
+| And then, it goes away | "When the program starts": "Dismiss the reminder" or "Switch to the channel" |
+| Begin early, Start recording early, Run over, Stop recording late, Go on after the end; Not a minute | "Start early", "End late"; "None" |
+| Whoever is watching gives way | "Record even if someone is watching", with who and what stops |
+| a time of my own, record a show | "Set a weekly schedule" (it repeats) or "Schedule a recording" (one date), "Record a series" |
+| My list | "Watchlist" for titles; a person's own channel lists are "channel lists", the provider's are "groups" |
+| TV (in the TV app's menu) | "Guide" |
+| key, held, pressed | "button", "long press", "short press"; on a computer "keyboard shortcut" |
+| read again, read the lists | "Refresh", "Refresh channels and movies" |
+| Go on | "Resume" (a place) or "Continue" (a step) |
+| Come in, Let this TV in | "Sign in", "Pair this TV" |
+| labelled, Grey, any more, 100 %, User name | labeled, Gray, anymore, 100%, Username |
+| cinema | "movie theater" |
+| s, min, h after a number | "seconds", "minutes", "hours" |
+| Match device; Sign out this device | "Use device theme"; "Sign out of this device" |
+| TV app's username, TV app's password (the name of a field) | "TV app username", "TV app password" |
+| Languages and countries, Languages you watch, Channel countries | "Languages and regions", "Default languages", "Channel regions" |
 
 These stay: Favorites, Watchlist, Sleep timer, and "Catch-up" for watching what was already on (people who come from other IPTV apps know it), always explained once where it is set: "Watch programs that already aired". The old words stay as search aliases in the web app's settings search, and nowhere else. A test in each app fails when one comes back in a visible text (`web/src/words.test.ts`).
 
