@@ -54,15 +54,20 @@
       />
     </div>
     <Switch
-      checked={look.tv}
+      checked={look.remote}
       label="TV mode"
-      note="Larger text and controls for a TV remote. This device only."
+      note="Larger text and controls for a TV remote. A narrow window keeps its usual layout. This device only."
       onchange={(on) => look.setTv(on)}
     />
 
     <div class="links" data-nav="list">
       <Button wide kind="quiet" icon="settings" onclick={() => router.go(router.href('settings'))}>Settings</Button>
-      {#if !look.touch || look.tv}<Button wide kind="quiet" icon="keyboard" onclick={() => ((open = false), onhelp())}>
+      {#if !look.touch || look.remote}<Button
+          wide
+          kind="quiet"
+          icon="keyboard"
+          onclick={() => ((open = false), onhelp())}
+        >
           Keyboard shortcuts
         </Button>{/if}
       {#if !session.kid}<Button wide kind="quiet" icon="signOut" onclick={() => void signOut()}>

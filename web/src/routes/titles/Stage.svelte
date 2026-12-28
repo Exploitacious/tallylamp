@@ -92,7 +92,7 @@
           <Icon name="starOn" size={0.8125} /><span class="vh">Rated</span>{card.rating.toFixed(1)}
         </span>{/if}
       {#each (t.genres ?? []).slice(0, 3) as g (g)}
-        <a href={router.href(wall, {}, { genre: slug(g) })} tabindex={look.tv ? -1 : undefined}>{g}</a>
+        <a href={router.href(wall, {}, { genre: slug(g) })} tabindex={look.remote ? -1 : undefined}>{g}</a>
       {/each}
       <!-- The line under the buttons says it better when it is there. -->
       {#if foreign && !page.speech}<span>{foreign}</span>{/if}

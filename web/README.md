@@ -96,7 +96,10 @@ now, a household with history, and video that really plays. The names and pictur
 
 ### Arrows
 
-In TV mode arrows reach everything by geometry. Elsewhere they work inside `data-nav="row|list|grid"`, or `column` for one of several side by side. Other marks: `data-enter="last|first|current"` (where focus
+TV mode is two attributes on `<html>`: `data-tv` draws for across the room (`look.tv`, from 960 px of width), `data-remote` says it is moved around
+with a remote (`look.remote`, at any width). Sizes and layouts ask the first, what is about the buttons asks the second.
+
+With a remote arrows reach everything by geometry. Elsewhere they work inside `data-nav="row|list|grid"`, or `column` for one of several side by side. Other marks: `data-enter="last|first|current"` (where focus
 lands coming in), `data-item` (reachable by arrows with tabindex -1), `data-fk="stable name"` (Back finds it again), `data-autofocus` (first on a page or sheet),
 `data-reveal` (scroll the whole block into view), `data-offer` (a button that is soon gone: on a TV the next Down goes to it).
 When the focused thing is taken away, `recover()` moves to the nearest one; menus do that by themselves. A component that draws a part of its items answers for the rest with `navHost({ move, enter })`.

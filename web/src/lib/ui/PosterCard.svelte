@@ -96,10 +96,10 @@
     outline-offset: var(--focus-gap);
     transform: scale(var(--lift));
   }
-  :global([data-tv]) .hit:focus {
+  :global([data-remote]) .hit:focus {
     outline: none;
   }
-  :global([data-tv]) .hit:focus :global(.art) {
+  :global([data-remote]) .hit:focus :global(.art) {
     outline: var(--focus) solid var(--ink-1);
     outline-offset: var(--focus-gap);
     transform: scale(var(--lift));

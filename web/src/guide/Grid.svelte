@@ -251,7 +251,7 @@
     } else {
       const on = p.cell.s <= now && now < p.cell.e;
       // Before what is on now there is nothing to watch unless the channel can be played back.
-      const back = !look.tv && !!p.channel.catchup;
+      const back = !look.remote && !!p.channel.catchup;
       if (p.cell.bare || p.cell.s <= source.extent.from || (on && !back))
         to(at.row, time(), { head: true, live: at.live });
       else to(at.row, p.cell.s - 1);
@@ -318,12 +318,12 @@
   const ALONE = /^[bfhnrtvi]$/;
   let typed: { key: string; timer: ReturnType<typeof setTimeout> } | undefined;
   function keydown(e: KeyboardEvent): void {
-    if (e.key === 'Enter' && !look.tv && !e.shiftKey) {
+    if (e.key === 'Enter' && !look.remote && !e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) press();
       return;
     }
-    if (!ontype || look.tv || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
+    if (!ontype || look.remote || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
     e.preventDefault();
     const key = e.key.toLowerCase();
     if (typed) {
@@ -1058,7 +1058,7 @@
 
   /* The ring is on the box, not around the whole grid. */
   .grid:focus-visible :global(.at),
-  :global([data-tv]) .grid:focus :global(.at) {
+  :global([data-remote]) .grid:focus :global(.at) {
     outline: var(--focus) solid var(--ink-1);
     outline-offset: calc(-1 * var(--focus));
   }

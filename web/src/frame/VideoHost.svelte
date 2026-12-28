@@ -83,7 +83,7 @@
 
   // On a TV the buttons that say what can be done take the focus: there is no pointer to go and find them.
   $effect(() => {
-    if (!player.failure || view !== 'full' || !look.tv) return;
+    if (!player.failure || view !== 'full' || !look.remote) return;
     const t = setTimeout(() => {
       const all = [...(host?.querySelectorAll<HTMLElement>('.ways button, .actions button') ?? [])];
       if (!all.includes(document.activeElement as HTMLElement)) all[0]?.focus();

@@ -104,7 +104,7 @@
   {#if !rows.length && !coming.length && !l.programs.length && !l.teams.length}
     <EmptyState
       title="Your library is empty"
-      say={look.tv
+      say={look.remote
         ? 'Long press OK on a channel or a movie to save it here.'
         : 'Add a favorite channel, or add a movie or show to your watchlist.'}
       icon="library"

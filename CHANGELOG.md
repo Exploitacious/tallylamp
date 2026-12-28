@@ -27,7 +27,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - A value that is past an end of a stepper stays as it is when the button that is off is pressed.
 - The design notes say where the playback statistics stand on an upright screen and how the events board treats long names.
 - The browser test of the playback statistics says what lies over the title within seconds, where it ran into its time limit.
-- TV mode in a window as narrow as a phone keeps its top bar within the window: the places take a line of their own.
+- In the web app TV mode in a window narrower than 960 px, such as a phone's, keeps the usual narrow layout, where columns lay over each other and controls were out of reach. The arrows of a remote still come to everything, the tabs at the foot included, and the layout follows the window as it turns or is resized.
+- On a television 960 px wide the words on a drawn poster, such as its year, stay at 13 px; they shrank to under 10.
 - Events: a long team name takes a second line on the board instead of being cut, and a TV with long names among those shown has wider columns and fewer of them.
 - On a phone or a tablet held upright the playback statistics stand under the player's buttons, where they lay over the program's title and the buttons. The walking robot of the browser tests walks a tablet too.
 - Subtitle size is a percentage from 50 to 250 in steps of 25 in the player too, with the same stepper as in Settings (the player offered five fixed sizes). A size set elsewhere is shown as it is until you change it, and at either end the button keeps the focus.

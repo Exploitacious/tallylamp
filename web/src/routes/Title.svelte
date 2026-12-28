@@ -114,7 +114,7 @@
 
 {#if t}
   <Stage page={t}>
-    <div class="do" data-nav={look.tv ? 'row' : undefined}>
+    <div class="do" data-nav={look.remote ? 'row' : undefined}>
       {#if main}
         <Button kind="primary" size="l" icon="play" class="main" data-autofocus onclick={() => start()}>
           {onNow(main, player?.on ? player.target?.key : undefined) ? 'Playing' : main.label}
@@ -152,7 +152,7 @@
         {/if}
       </div>
     </div>
-    <div class="how" data-nav={look.tv ? 'row' : undefined}>
+    <div class="how" data-nav={look.remote ? 'row' : undefined}>
       {#if was}
         <Button kind="quiet" icon="back" note={phone ? was.note : undefined} onclick={back}>
           {was.label}{phone ? '' : `, ${was.note}`}

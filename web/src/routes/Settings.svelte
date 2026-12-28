@@ -126,7 +126,7 @@
     // Side by side the places are tabs of one page: Back leaves Settings. On a phone they are pages.
     router.go(href, { replace: !phone });
     // A hit of the search says where the focus goes itself (landing.ts).
-    if (look.tv && !new URL(href, document.baseURI).searchParams.has('at'))
+    if (look.remote && !new URL(href, document.baseURI).searchParams.has('at'))
       void tick().then(() => setTimeout(() => content && focusFirst(content), 60));
   }
 </script>
@@ -260,19 +260,6 @@
     padding: 0.5rem;
     overflow: auto;
     scrollbar-width: thin;
-  }
-  /*
-   * TV mode switched on in a window narrower than a TV reports (tokens.css): beside the sections there is no room left for the
-   * settings, the one that turns it off again among them. So one stands over the other.
-   */
-  @media (max-width: 959px) {
-    :global([data-tv]) .split {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    :global([data-tv]) aside {
-      position: static;
-      max-height: none;
-    }
   }
   aside h1 {
     margin-bottom: var(--s12);

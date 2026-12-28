@@ -128,7 +128,7 @@
     }
     if (!el) return false;
     // Where to first, then the focus: the other way round lays the page out twice.
-    span.show(i, scrollMode(), look.tv ? step * 0.5 : 0, [gutter(), gutter()]);
+    span.show(i, scrollMode(), look.remote ? step * 0.5 : 0, [gutter(), gutter()]);
     focus(el);
     return true;
   }
@@ -145,7 +145,7 @@
       const i = Number(from.closest<HTMLElement>('[data-index]')?.dataset.index ?? NaN);
       if (Number.isNaN(i)) return false;
       if (go(i + (dir === 'right' ? 1 : -1))) return true;
-      return !look.tv || dir === 'right'; // the end of a row is the end; on a TV Left may leave it
+      return !look.remote || dir === 'right'; // the end of a row is the end; on a TV Left may leave it
     },
     enter() {
       return go(at) || go(0);

@@ -45,7 +45,7 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^\d$/.test(e.key)) add(e.key);
       else if (e.key === 'Backspace') erase();
-      else if (e.key === 'Enter' && pin.length >= LEAST && !(look.tv && document.activeElement?.closest('.keys')))
+      else if (e.key === 'Enter' && pin.length >= LEAST && !(look.remote && document.activeElement?.closest('.keys')))
         void go();
       else return;
       e.preventDefault();

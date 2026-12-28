@@ -94,7 +94,7 @@
   // A remote starts on the first game, not on the tabs above it, once the games are here.
   let begun = false;
   $effect(() => {
-    if (begun || !look.tv || !columns.length) return;
+    if (begun || !look.remote || !columns.length) return;
     begun = true;
     void tick().then(() => {
       if (document.activeElement?.closest('.tabs, main') && !document.activeElement.closest('.game'))

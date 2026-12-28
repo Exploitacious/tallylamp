@@ -32,7 +32,7 @@
     return () => clearInterval(t);
   });
   $effect(() => {
-    if (box && (look.tv || player.status === 'ended')) focusFirst(box);
+    if (box && (look.remote || player.status === 'ended')) focusFirst(box);
   });
 </script>
 
