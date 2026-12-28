@@ -55,7 +55,7 @@ func TestNothingTellsWhatIsOnALockedChannel(t *testing.T) {
 		w.ok(w.st.AddWatched(ctx, "sam", store.Watched{Key: cnn, At: w.at.AddDate(0, 0, -d).Unix(), Secs: 5000, Screen: string(rune('a' + d)), Snap: store.Snap{Kind: "channel"}}))
 	}
 	w.h.reel[cnn] = []model.Stretch{{From: w.at.Add(-time.Hour), To: w.at}}
-	on, err := w.b.Channel(ctx, w.sam, cnn) // and what is on there now is saved for later
+	on, err := w.b.Channel(ctx, w.sam, cnn, 0) // and what is on there now is saved for later
 	w.ok(err)
 	for _, p := range on.Schedule {
 		if p.Start <= w.at.Unix() && w.at.Unix() < p.Stop {
