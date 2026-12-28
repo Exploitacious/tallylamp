@@ -1567,6 +1567,7 @@ class AsAskedTest {
                 d.refuse = null
                 d.wait = 1500
                 house("only the accepted one") { phone { reminders() }.map { it.title } == listOf(accepted) }
+                expect("what is under way trails off, with no full stop after that: $heard", "Saving reminder\u2026" in heard)
                 reopen()
                 b_page(Page.MyList)
                 sees("Upcoming reminders", 30_000)

@@ -235,6 +235,7 @@ class OwnTimeTest {
         assertEquals("It runs until 6:44\u00a0AM, or 11:00\u00a0PM.", Say.together("It runs until 6:44 AM, or 11:00 PM."))
         assertEquals("Watch 2 AMC films", Say.together("Watch 2 AMC films"))
         assertEquals(listOf("Waiting for Lumen to finish.", "Skipped.", ""), listOf("Waiting for Lumen to finish", "Skipped.", "").map(Say::sentence))
+        assertEquals("what trails off has its end already", "Saving reminder\u2026", Say.sentence("Saving reminder\u2026"))
     }
 
     @Test
