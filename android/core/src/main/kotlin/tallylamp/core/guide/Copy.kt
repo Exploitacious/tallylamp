@@ -67,3 +67,18 @@ fun reordered(all: List<String>, shown: List<String>): List<String> {
     val next = shown.filter { it in all }.iterator()
     return all.map { if (it in seen && next.hasNext()) next.next() else it }
 }
+
+/**
+ * What Undo makes of a list as it is [now]: [moved], which one press put in or took out, are again as they were in [had], and whatever came, went or changed its place since stays like that. What comes back stands
+ * behind the one it stood behind, as far as that is still there.
+ */
+fun putBack(now: List<String>, had: List<String>, moved: Collection<String>): List<String> {
+    val these = moved.toHashSet()
+    val were = had.toHashSet()
+    val stays = now.filter { it !in these || it in were }
+    val here = stays.toHashSet()
+    val behind = HashMap<String?, MutableList<String>>()
+    var last: String? = null
+    for (key in had) if (key in here) last = key else if (key in these) behind.getOrPut(last) { ArrayList() } += key
+    return behind[null].orEmpty() + stays.flatMap { listOf(it) + behind[it].orEmpty() }
+}

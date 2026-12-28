@@ -63,6 +63,16 @@ class CopyTest {
         assertEquals(listOf("d", "gone", "a", "b"), reordered(listOf("a", "gone", "b", "d"), listOf("d", "a", "b")))
 
     @Test
+    fun `Undo puts back what its press moved, and nothing that happened since`() {
+        val had = listOf("a", "b", "c", "d")
+        assertEquals("a and c were taken out, and nothing else has happened", had, putBack(listOf("b", "d"), had, listOf("a", "c")))
+        assertEquals("x came in on another screen, and d went", listOf("a", "b", "c", "x"), putBack(listOf("b", "x"), had, listOf("a", "c")))
+        assertEquals("what it stood behind is gone too", listOf("c", "d"), putBack(listOf("d"), had, listOf("c")))
+        assertEquals("y and z were put in, and z had been there", listOf("z", "a", "x"), putBack(listOf("z", "a", "x", "y"), listOf("z", "a"), listOf("y", "z")))
+        assertEquals(emptyList<String>(), putBack(listOf("y"), emptyList(), listOf("y")))
+    }
+
+    @Test
     fun `what a PIN has opened is not written down`() {
         val page = whole(3).let { it.copy(channels = it.channels.mapIndexed { i, c -> if (i == 1) c.copy(lock = "open") else c }) }
         val copy = snapshotOf(page, "fav", from, to, now, "tag-1")

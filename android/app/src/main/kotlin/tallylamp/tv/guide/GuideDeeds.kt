@@ -104,8 +104,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
     // ---- own lists ----
 
     fun inList(list: Scope, c: ChannelRow, on: Boolean, done: () -> Unit) {
-        val keys = if (on) list.keys + c.key else list.keys - c.key
-        ask({ hub.client.saveList(list.id, list.name, keys) }, did = "lists") {
+        ask({ hub.client.editList(list.id) { if (on) it - c.key + c.key else it - c.key } }, did = "lists") {
             say(if (on) "Added ${c.name} to ${list.name}." else "Removed ${c.name} from ${list.name}.", Notices.Kind.GOOD)
             done()
         }
@@ -118,14 +117,7 @@ class GuideDeeds(private val tv: Tv, private val room: GuideRoom) {
         done(it)
     }
 
-    /** What is in it is read with the name, so that a list that could not be read is not saved empty. */
-    fun renameList(id: String, name: String, form: Sending, done: () -> Unit) = form.send({
-        when (val lists = hub.client.lists()) {
-            is Good -> lists.value.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }?.let { hub.client.saveList(id, name, it.keys) }
-                ?: Failed.Refused(404, "gone", "That list doesn't exist anymore.")
-            is Failed -> lists
-        }
-    }) {
+    fun renameList(id: String, name: String, form: Sending, done: () -> Unit) = form.send({ hub.client.editList(id, name) { it } }) {
         hub.did("lists")
         say("Renamed the list to $name.", Notices.Kind.GOOD)
         done()

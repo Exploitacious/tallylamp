@@ -739,20 +739,13 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
 
     /** Which channels of this group are in a list of one's own. */
     fun tickList(list: Scope) {
-        val keys = list.keys.toMutableList()
         through(group.id) { _, all ->
-            suspend fun save() = told(hub.client.saveList(list.id, list.name, keys.toList()))
             Ticking(list.name, all, { it.key in list.keys }, room.scope, { some, on ->
                 val these = some.map { it.key }
-                if (on) keys += these else keys -= these.toSet()
-                save()
+                told(hub.client.editList(list.id) { it - these.toSet() + if (on) these else emptyList() })
             }, {
-                val order = keys.toList()
-                suspend {
-                    keys.clear()
-                    keys += order
-                    save().let { }
-                }
+                val had = room.lists().firstOrNull { it.id.removePrefix(OWN_LIST) == list.id.removePrefix(OWN_LIST) }?.keys
+                if (had == null) null else suspend { told(hub.client.editList(list.id) { reordered(it, had) }).let { } }
             }) { hub.did("lists") }
         }
     }
@@ -776,7 +769,7 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                 room.scope.launch {
                     when {
                         g.id == "fav" -> told(hub.client.orderFavorites(keys))
-                        g.id.startsWith(OWN_LIST) -> room.lists().firstOrNull { it.id == g.id }?.let { told(hub.client.saveList(g.id, it.name, reordered(it.keys, keys))) }
+                        g.id.startsWith(OWN_LIST) -> told(hub.client.editList(g.id) { reordered(it, keys) })
                         else -> if (told(hub.client.sortScope(g.id, ScopeChoice(sort = "hand", keys = keys)))) tv.settings.choose(All.Channels.order, Order.HAND, g.id)
                     }
                     hub.did(if (g.id == "fav") "favorites" else "lists")

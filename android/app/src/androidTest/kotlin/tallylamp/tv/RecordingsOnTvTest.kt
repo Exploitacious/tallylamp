@@ -22,7 +22,7 @@ import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.KeyOutcome
 import tallylamp.core.keys.Press
-import tallylamp.tv.recordings.LATE_TOO
+import tallylamp.tv.recordings.LATE_ABOUT
 
 /** Recordings with the keys of a remote, against the real house, which records what the pretend provider sends (app/evening.sh tallylamp.tv.RecordingsOnTvTest). */
 class RecordingsOnTvTest {
@@ -64,10 +64,10 @@ class RecordingsOnTvTest {
             Thread.sleep(500)
             h.shot("r-00-margins")
             assertEquals("no words of the page are cut", emptySet<String>(), Hands.cut)
-            Hands.onMain { tv.keeping.ownTime(OwnTime.empty(now, tv.keeping.says, h.channels[0]).copy(nights = emptySet())) }
+            Hands.onMain { tv.keeping.ownTime(OwnTime.empty(now, tv.keeping.says, h.channels[0]).copy(from = 4 * 60, nights = emptySet())) } // late in the evening or early in the morning, wherever the house and this TV are
             h.goTo("End late")
             h.ok()
-            Hands.sees(LATE_TOO)
+            Hands.sees(LATE_ABOUT)
             Thread.sleep(500)
             h.shot("r-00-end-late")
             assertEquals("no words are cut", emptySet<String>(), Hands.cut)

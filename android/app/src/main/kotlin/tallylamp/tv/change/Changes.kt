@@ -1,5 +1,6 @@
 package tallylamp.tv.change
 
+import tallylamp.core.guide.putBack
 import tallylamp.tv.kit.Sending
 import kotlinx.coroutines.launch
 import tallylamp.core.guide.ChannelRow
@@ -166,18 +167,29 @@ internal class Changes(private val at: Where) {
         return Good(out)
     }
 
-    /** [keys] into one and out of the other, and with Undo both are as they were: what was in there already stays, and everything has its place again. */
+    /** [keys] are in [g] as they were in [had], and everything else in it stays as it is by now. */
+    private suspend fun back(g: Scope, had: List<String>, keys: List<String>): Answer<*> {
+        if (g.kind != "house") return client.editList(g.id) { putBack(it, had, keys) }
+        val now = when (val it = members(listOf(g))) {
+            is Good -> it.value[g] ?: return Failed.Refused(404, "gone", "That group doesn't exist anymore.")
+            is Failed -> return it
+        }
+        val next = putBack(now, had, keys)
+        return when {
+            next == now -> Good(Unit)
+            next.isEmpty() -> client.saveGroup(g.id, GroupChange(remove = now)) // no keys at all would say nothing about them
+            else -> client.saveGroup(g.id, GroupChange(keys = next))
+        }
+    }
+
+    /** [keys] into one and out of the other. Undo puts these alone back where they were. */
     private fun puts(keys: List<String>, into: Scope?, outOf: Scope?, done: () -> Unit = {}, words: (Int) -> String) = does {
         val both = listOfNotNull(into, outOf)
         had({ members(both) }) { was ->
             ask({ client.changeChannels(ChannelsChange(keys = keys, set = ChannelChange(), into = listOfNotNull(into?.id), outOf = listOfNotNull(outOf?.id))) }, {
                 var last: Answer<*> = Good(Unit)
                 for ((g, had) in was) {
-                    last = when {
-                        g.kind != "house" -> client.saveList(g.id, g.name, had)
-                        had.isEmpty() -> client.saveGroup(g.id, GroupChange(remove = keys)) // no keys at all would say nothing about them
-                        else -> client.saveGroup(g.id, GroupChange(keys = had))
-                    }
+                    last = back(g, had, keys)
                     if (last is Failed) break
                 }
                 last

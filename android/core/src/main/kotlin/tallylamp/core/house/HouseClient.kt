@@ -29,6 +29,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import tallylamp.core.guide.OWN_LIST
 import tallylamp.core.keep.RecordWrite
 import tallylamp.core.settings.SettingsHouse
 import tallylamp.core.tune.TuneHouse
@@ -316,6 +317,14 @@ class HouseClient(
 
     suspend fun addList(name: String, keys: List<String>): Answer<Scope> = send(Scope.serializer(), "POST", body(ListRequest.serializer(), ListRequest(name, keys)), "lists")
     suspend fun saveList(id: String, name: String, keys: List<String>): Answer<Scope> = send(Scope.serializer(), "PUT", body(ListRequest.serializer(), ListRequest(name, keys)), "lists", id)
+
+    /** The house takes a list as a whole, so it is read right before it is written: what another screen has put into it, or what it is called there since, stays. */
+    suspend fun editList(id: String, name: String? = null, how: (List<String>) -> List<String>): Answer<Scope> = when (val all = lists()) {
+        is Good -> all.value.firstOrNull { it.id.removePrefix(OWN_LIST) == id.removePrefix(OWN_LIST) }?.let { saveList(id, name ?: it.name, how(it.keys)) }
+            ?: Failed.Refused(404, "gone", "That list doesn't exist anymore.")
+        is Failed -> all
+    }
+
     suspend fun removeList(id: String): Answer<Unit> = tell("DELETE", null, "lists", id)
 
     // ---- recordings ----
