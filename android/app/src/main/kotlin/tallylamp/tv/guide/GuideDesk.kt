@@ -718,6 +718,8 @@ class GuideDesk(tv: Tv, room: GuideRoom, val form: Form, private val leave: () -
                     val page = pageOf(sync)
                     val list = WholeList(page, sync.from, sync.to)
                     val mode = make(page, list) ?: return@launch
+                    // A mode over no channels has no row for the ring, and nothing in it to do.
+                    if (mode.list.total == 0) return@launch tv.notices.say("There are no channels here to edit.")
                     val key = channel?.key
                     (grid.listings as? GuideStore)?.onChange = null
                     grid.show(list, key = key?.takeIf { list.indexOfKey(it, 0) >= 0 })

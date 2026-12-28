@@ -481,6 +481,11 @@ class GuideOnTvTest {
         Hands.walkTo("Show or hide groups")
         press(KEYCODE_BACK)
         until("with nothing in it the ring is in the groups already") { desk.on == On.GROUPS }
+        e.hold(KEYCODE_DPAD_CENTER)
+        Hands.walkTo("Edit multiple channels")
+        press(KEYCODE_DPAD_CENTER)
+        Hands.sees("There are no channels here to edit.")
+        until("no mode over nothing, and the ring stays in the groups") { desk.editing == null && desk.on == On.GROUPS }
     }
 
     @Test
