@@ -38,6 +38,7 @@ import tallylamp.core.wire.FlagNew
 import tallylamp.core.wire.FlagPremiere
 import tallylamp.core.wire.FlagRepeat
 import tallylamp.core.words.Say
+import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.kit.Art
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.ListRow
@@ -90,7 +91,7 @@ fun ProgramSheet(at: Where, c: ChannelRow, p: Program?) {
     val d = detailOf(at, c, p)
     val m = at.marked()
     val words = at.room.words
-    val now = at.room.clock.now()
+    val now = LocalNow.current // the minutes left are counted down while somebody reads
     if (p == null) return AboutPane("", "", c.name, "", "", "No program information for this channel.") { ListRow("Close", { at.tv.sheets.close() }, Modifier.focusName("ok", begins = true)) }
     val facts = listOfNotNull(
         Say.year(d?.year ?: 0).ifEmpty { null }, d?.rating?.ifEmpty { null },

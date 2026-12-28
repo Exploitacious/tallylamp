@@ -1,5 +1,6 @@
 package tallylamp.tv.guide
 
+import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.settings.Unavailable
 import tallylamp.tv.kit.rememberRead
@@ -279,7 +280,7 @@ fun ComingSheet(at: Where, c: ChannelRow, p: Program) {
 fun ProgramsSheet(at: Where, c: ChannelRow) {
     val said = asksFor(c.key) { at.room.hub.client.channel(c.key) }
     val words = at.room.words
-    val now = at.room.clock.now()
+    val now = LocalNow.current // what is on has fewer minutes left as somebody reads
     SideSheet(c.name, Menus.SCHEDULE) {
         when (val it = said.answer) {
             null, is Failed -> Pending(said)

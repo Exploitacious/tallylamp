@@ -3,8 +3,10 @@ package tallylamp.tv
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Window
+import androidx.compose.runtime.Composable
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,11 +16,22 @@ import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tallylamp.core.keep.OwnTime
 import tallylamp.core.pages.Page
 import tallylamp.core.tune.Place
+import tallylamp.core.wire.Card
 import tallylamp.tv.guide.Evening
+import tallylamp.tv.guide.OnPage
+import tallylamp.tv.guide.ProgramSheet
+import tallylamp.tv.guide.ProgramsSheet
+import tallylamp.tv.guide.programOf
+import tallylamp.tv.guide.rowOf
+import tallylamp.tv.recordings.OwnTimeSheet
 
-/** A page that stands still draws nothing. An emulator's frame times say little about a box, so the frames of the app's window are counted: app/evening.sh tallylamp.tv.StillOnTvTest */
+/**
+ * A page that stands still draws nothing, and what goes by the clock on it still moves on. An emulator's frame times say little about a box, so the frames of the app's window are counted:
+ * app/evening.sh tallylamp.tv.StillOnTvTest
+ */
 class StillOnTvTest {
     @get:org.junit.Rule
     val ring = Hands.WhenItFails()
@@ -45,6 +58,49 @@ class StillOnTvTest {
             if (said.get() == news) break
         }
         return n
+    }
+
+    /** A reminder for the next minute: once that has come, the form says so by itself. */
+    @Test
+    fun aFormSaysByItselfThatItsTimeHasPassed() {
+        e.begin()
+        Hands.until("a list of channels") { e.hub.lineup.value != null }
+        while (System.currentTimeMillis() / 1000 % 60 !in 35L..45L) Thread.sleep(500)
+        Hands.onMain {
+            val next = (System.currentTimeMillis() / 60_000 + 1) * 60
+            val at = Instant.ofEpochSecond(next).atZone(e.tv.keeping.says.zone)
+            val form = OwnTime(e.hub.lineup.value!!.first(), day = at.toLocalDate(), from = at.hour * 60 + at.minute)
+            e.tv.open(Page.Settings("LOOK"))
+            e.tv.sheets.show("own-time") { OwnTimeSheet(form, reminds = true) }
+        }
+        Hands.sees("Set reminder")
+        assertTrue(Hands.words, "That time has already passed" !in Hands.words)
+        Hands.sees("That time has already passed", 45_000)
+    }
+
+    /** What says how much of a program is left, on a sheet over a page that says nothing of the time. */
+    @Test
+    fun aSheetAboutAProgramCountsItsMinutesDown() = sheetOf { c -> ProgramSheet(OnPage(e.tv, e.hub), rowOf(c, e.hub), programOf(c, System.currentTimeMillis() / 1000)) }
+
+    @Test
+    fun aChannelsScheduleCountsItsMinutesDown() = sheetOf { c -> ProgramsSheet(OnPage(e.tv, e.hub), rowOf(c, e.hub)) }
+
+    private fun sheetOf(content: @Composable (Card) -> Unit) {
+        e.begin()
+        Hands.until("a list of channels") { e.hub.lineup.value != null }
+        Hands.onMain {
+            val c = e.hub.lineup.value!!.first()!!
+            e.tv.open(Page.Settings("LOOK"))
+            e.tv.sheets.show("about") { content(c) }
+        }
+        movesOn(Regex("[^|,]+ left"), 75_000)
+    }
+
+    private fun movesOn(said: Regex, ms: Long) {
+        fun all() = said.findAll(Hands.words).map { it.value }.toList()
+        Hands.until("$said on the screen, where there is: ${Hands.words}") { all().isNotEmpty() }
+        val was = all()
+        Hands.until("something else than $was", ms) { all() != was }
     }
 
     @Test

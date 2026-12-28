@@ -46,6 +46,7 @@ import tallylamp.core.wire.SeriesRule
 import tallylamp.core.wire.SeriesTry
 import tallylamp.core.words.Say
 import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.ChoiceRow
 import tallylamp.tv.kit.Drawing
@@ -105,7 +106,7 @@ internal fun OwnTimeSheet(first: OwnTime, reminds: Boolean = false) {
     val says = keeping.says
     var form by remember { mutableStateOf(first) }
     val shared = sharedSettings()
-    val now = System.currentTimeMillis() / 1000
+    val now = maxOf(LocalNow.current, System.currentTimeMillis() / 1000) // read from the shell too, so that a time which passes while the form stands is said then
     val home = keeping.home
     fun open(content: @Composable () -> Unit) = tv.sheets.show(PICK, content = content)
     val fixed = form.recording > 0

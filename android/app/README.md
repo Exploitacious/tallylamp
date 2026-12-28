@@ -67,7 +67,8 @@ What holds on every page:
   `core/settings/All.kt`, and its page, its place in the house and the merge of two changes come with it. Its `id` never changes.
 - **Time.** `LocalNow` is the time for bars and minutes; it moves every ten seconds. The tuner's times go by `BoxClock.now`.
 - **A page that stands still draws nothing** (`StillOnTvTest`). What is on is read with `hub.onAir()`: `tuner.state` moves several times a second with where the picture is, so a page that reads it is composed and drawn all the while. Only
-  what shows that place (the player's page and its sheets) reads `tuner.state`.
+  what shows that place (the player's page and its sheets) reads `tuner.state`. Nothing is drawn anew by chance either: what goes by the clock reads `LocalNow`, and what goes by a setting reads it
+  as state (`chosen`, never `tv.settings.now`).
 
 ## The guide
 
@@ -289,7 +290,7 @@ app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.WatchZapTest   # one 
 app/evening.sh -s emulator-5554 -o /tmp/shots                          # a first evening against the real server and cmd/fakepanel, with pictures
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.guide.GuideOnTvTest tallylamp.tv.guide.ListsOnTvTest tallylamp.tv.guide.ScaleOnTvTest   # the guide and the lists
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.BrowseTest  # home, movies, shows, games, search and my list
-app/evening.sh -s emulator-5554 tallylamp.tv.StillOnTvTest             # pages that nobody touches draw no frames, with and without a picture
+app/evening.sh -s emulator-5554 tallylamp.tv.StillOnTvTest             # pages that nobody touches draw no frames, and their minutes still move
 app/evening.sh -s emulator-5554 -c full tallylamp.tv.LongWallTest      # a wall as long as a real provider's, with frame times and memory in the log (tag LongWall)
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.RecordingsOnTvTest,tallylamp.tv.SettingsOnTvTest,tallylamp.tv.RemindersOnTvTest,tallylamp.tv.LifeTest
 app/evening.sh -s emulator-5554 -o /tmp/shots tallylamp.tv.SteadyTest  # what a real box had shown to be missing: the other app's keys, waking up, a slow sender, the box's screen saver
