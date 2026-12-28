@@ -45,8 +45,11 @@ export interface CallOptions {
 type Values = Record<string, string | number | boolean | undefined | null>;
 
 export const BASE = new URL('.', document.baseURI).pathname;
-/** Set while the page is being left (turns.ts): what is sent then, the browser finishes without it. */
-export const page = { leaving: false };
+/**
+ * `leaving` is set while the page is being left (turns.ts): what is sent then, the browser finishes without it. `wrote` hears
+ * of every write the server took (tabs.ts).
+ */
+export const page: { leaving: boolean; wrote?: (path: string) => void } = { leaving: false };
 const DEADLINE = 15_000;
 
 function url(path: string, query?: Values): string {
@@ -128,6 +131,7 @@ async function send<R>(
       await new Promise((done) => setTimeout(done, 300));
       res = await fetch(url(path, query), init);
     }
+    if (res.ok && method !== 'GET') page.wrote?.(path);
     if (res.status === 204 || res.status === 202) return undefined as R;
     const text = await res.text();
     let data: unknown;

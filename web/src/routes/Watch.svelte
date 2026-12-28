@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { data, marks, notices, session, type Card } from '../lib/api';
   import { starting } from '../lib/actions';
   import { focus, focusFirst, keys } from '../lib/focus';
@@ -313,6 +313,19 @@
   $effect(() => {
     if (player.status === 'idle' && last && !starting.key)
       untrack(() => router.match?.name === 'watch' && router.back());
+  });
+  // The channel list takes the controls away, and the focus with them. Closed, it goes back to what it was opened from,
+  // as it does after the sheets: noted before the controls have gone.
+  let opener: HTMLElement | null = null;
+  $effect.pre(() => {
+    if (stage.panel === 'strip') return void (opener ??= document.activeElement as HTMLElement | null);
+    const back = opener;
+    opener = null;
+    if (back)
+      void tick().then(() => {
+        const at = document.activeElement;
+        if (back.isConnected && (!at || at === document.body)) back.focus({ preventScroll: true });
+      });
   });
   // What had the focus is gone (the next episode was refused, trouble is over): OK has to reach something.
   $effect(() => {

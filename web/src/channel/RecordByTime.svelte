@@ -4,7 +4,7 @@
   import { daysOn, floorHalf, HALF, midnight, timeOn } from '../lib/guide/axis';
   import { programs, type On } from '../lib/guide/programs.svelte';
   import { session } from '../lib/api';
-  import { Button, Field, Pending, Select, Sheet } from '../lib/ui';
+  import { Button, Field, Pending, Select, Sheet, TimeField } from '../lib/ui';
 
   /** For when the guide says nothing, or says it wrong: a day and two times. */
   interface Props {
@@ -84,8 +84,8 @@
   <form id="by-time" onsubmit={save}>
     <Select label="Day" bind:value={day} options={days} />
     <div class="times">
-      <Field label="Start time" type="time" bind:value={from} required />
-      <Field label="End time" type="time" bind:value={to} required />
+      <TimeField label="Start time" bind:value={from} {h24} required />
+      <TimeField label="End time" bind:value={to} {h24} required />
     </div>
     <Field label="Name" bind:value={title} placeholder={on.name} maxlength={120} />
     <p class={['t-small', wrong ? 'wrong' : 'ink-2']} role="status">

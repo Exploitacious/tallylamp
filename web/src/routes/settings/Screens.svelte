@@ -4,7 +4,7 @@
   import { clock } from '../../lib/clock.svelte';
   import { ago, midway } from '../../lib/format/time';
   import { houseSettings } from '../../lib/house/settings.svelte';
-  import { Button, EmptyState, Field, Icon, IconButton, menu, type IconName } from '../../lib/ui';
+  import { Button, EmptyState, Field, Icon, IconButton, menu, Skeleton, type IconName } from '../../lib/ui';
   import { router } from '../../router';
   import Item from './Item.svelte';
   import Logs from './Logs.svelte';
@@ -87,6 +87,14 @@
 <section>
   <h2 class="t-head">Signed-in devices</h2>
   <Item id="screens">
+    {#if !data.screens().data}
+      <!-- Not an empty list: this device at least is on it, so there is always something to show or to say. -->
+      {#if data.screens().error}
+        <EmptyState small title="Couldn't load the devices" say={data.screens().error?.message}>
+          <Button onclick={() => void data.screens().refresh()}>Try again</Button>
+        </EmptyState>
+      {:else}<Skeleton w="60%" /><Skeleton w="40%" />{/if}
+    {/if}
     <ul data-nav="list">
       {#each list as s (s.id)}
         <li>

@@ -1,6 +1,7 @@
 import { invalidate } from './cache.svelte';
 import { api, ApiError, page } from './client';
 import { marks, notices, session, STALE, type Mark, type Said, type Under } from './stores.svelte';
+import './tabs'; // what is written through here, the other tabs hear
 
 /**
  * Writes about the same thing go out one after another, never side by side: sent together, the older of two can arrive last and
@@ -53,7 +54,7 @@ export interface Turn<R> {
 export function queue<R>(
   about: string | string[],
   send: () => Promise<R>,
-  { value, wide = false }: { value?: unknown; wide?: boolean } = {},
+  { value, wide = false, speaks }: { value?: unknown; wide?: boolean; speaks?: string[] | undefined } = {},
 ): Turn<R> {
   // It waits its turn as this person's: the server would give it to whoever is here by then.
   const who = session.profile?.id;
@@ -100,7 +101,7 @@ export function queue<R>(
     },
   };
   // A new press on a thing: what was said of the one before goes. A write about a whole list is no press on any of it.
-  notices.withdraw(w.about.filter((a) => a.includes('/')));
+  notices.withdraw(speaks ?? w.about.filter((a) => a.includes('/')));
   for (const x of [...line]) {
     if (!covers(w, x)) continue;
     x.overtaken = true;
@@ -253,6 +254,7 @@ export interface Removal {
 /** Takes something away with a way back. Deleting cannot be undone on the server, so it is told a little later. */
 export function remove(removal: Removal): void {
   const { id } = removal;
+  const who = session.profile?.id;
   marks.keep(id); // one that was waiting already starts over
   marks.taken.set(id, true);
   const action = { label: 'Undo', run: () => marks.keep(id) };
@@ -263,6 +265,9 @@ export function remove(removal: Removal): void {
     // A notice that was being read is still there: its Undo could take nothing back from here on.
     notices.close(note);
     try {
+      // It waited as this person's, who may have been switched away from in another tab: as in `queue`.
+      if (session.profile?.id !== who)
+        throw new ApiError(0, 'profile', "Your change wasn't saved, because the profile changed.");
       await removal.send({ keepalive: leaving });
       if (!leaving) invalidate(...removal.stale);
     } catch (err) {

@@ -34,6 +34,10 @@ export function stateOfRecording(r: Recording): RecordState {
   return r.state === 'recording' ? 'recording' : 'scheduled';
 }
 
+/** Something of it is kept already. Before that, taking it away cancels and there is nothing to delete or to keep. */
+export const begun = (r: Recording | undefined): boolean =>
+  r?.state === 'recording' ? !!r.since : r?.state === 'waiting' && !!r.card.inHouse;
+
 const WORDS: Record<RecordState, string> = {
   scheduled: 'Will be recorded',
   recording: 'Recording',

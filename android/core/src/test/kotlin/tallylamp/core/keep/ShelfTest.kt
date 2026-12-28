@@ -92,7 +92,7 @@ class ShelfTest {
     fun `what can be done goes with what it is`() {
         fun of(state: String, more: (Recording) -> Recording = { it }) = does(rec(1, 10, state = state, more = more), true)
         assertEquals(listOf(Does.FROM_START, Does.LIVE, Does.TIMES, Does.STOP, Does.DROP), of("recording") { it.copy(since = 11) })
-        assertEquals("nothing has come in yet, so there is no beginning", Does.LIVE, of("recording").first())
+        assertEquals("nothing has come in yet: no beginning, and nothing to keep or delete", listOf(Does.LIVE, Does.TIMES, Does.CANCEL), of("recording"))
         assertEquals(listOf(Does.COMES_FIRST, Does.TIMES, Does.CANCEL), of("scheduled"))
         assertEquals(listOf(Does.PLAY, Does.SEEN, Does.DELETE), of("done"))
         assertEquals(listOf(Does.RESUME, Does.FROM_START, Does.SEEN, Does.DELETE), of("done") { it.copy(card = it.card.copy(progress = Progress(50.0, 100.0, 1))) })

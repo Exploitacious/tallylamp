@@ -39,6 +39,16 @@
     });
   });
 
+  /**
+   * The focus is back where the menu was opened from before what was chosen runs: a sheet notes where it stood, to put it
+   * there again when it closes, and an item of a menu that is going is no such place.
+   */
+  function choose(item: MenuItem) {
+    const back = menu.now?.back;
+    box?.close(); // what is under an open one cannot take the focus
+    back?.focus({ preventScroll: true });
+    menu.choose(item);
+  }
   /** A letter jumps to the item that starts with it. */
   function typed(e: KeyboardEvent) {
     if (e.key === 'Tab') {
@@ -104,7 +114,7 @@
             role={role(item)}
             aria-checked={item.checked}
             disabled={item.disabled}
-            onclick={() => menu.choose(item)}
+            onclick={() => choose(item)}
             onpointermove={(e) => e.pointerType === 'mouse' && e.currentTarget.focus({ preventScroll: true })}
           >
             {@render inside(item)}

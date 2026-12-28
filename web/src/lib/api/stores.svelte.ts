@@ -217,6 +217,8 @@ class Session {
       if (this.boot) {
         clearCache();
         marks.clear();
+        // Said to the one before, whose Undo would act on this one's lists. With nobody on before, it is nobody else's.
+        if (before) notices.items = [];
       }
       // A child finds nothing that was looked for or shown before them, with the browser's own tools either. Loaded again,
       // the page has none of it in memory to write back.

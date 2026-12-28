@@ -19,7 +19,7 @@ import type { GuideChannel } from '../api/types';
 import { clock } from '../clock.svelte';
 import { clockTime, dayName } from '../format/time';
 import { player } from '../player';
-import { recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
+import { begun, recordKey, saveProgram, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { IconName, MenuItems } from '../ui';
 import { router } from '../../router';
 
@@ -278,7 +278,7 @@ export function actsOf(
       // The press takes it away, so the button says that; that it is recorded is said beside it, by the lamp or a line.
       add(
         'record',
-        phase === 'on' ? 'Stop and delete recording' : 'Cancel recording',
+        begun(mine.recordingOf(on.key, p.s, p.e)) ? 'Stop and delete recording' : 'Cancel recording',
         () => void mine.unrecord(on, p),
         {
           on: true,

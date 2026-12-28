@@ -30,6 +30,7 @@ export { default as Sleeve } from './Sleeve.svelte';
 export { default as Stepper } from './Stepper.svelte';
 export { default as Switch } from './Switch.svelte';
 export { default as Tabs } from './Tabs.svelte';
+export { default as TimeField } from './TimeField.svelte';
 export { default as TimeText } from './TimeText.svelte';
 export { default as VirtualGrid } from './VirtualGrid.svelte';
 export { default as VirtualRows } from './VirtualRows.svelte';

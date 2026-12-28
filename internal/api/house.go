@@ -112,6 +112,7 @@ func (s *Server) editScreen(w http.ResponseWriter, r *http.Request, who Who) err
 	}
 	if d.Profile == "" {
 		s.hub.SetProfile(d.ID, "", false)
+		s.hub.ToScreen(d.ID, "changed", Changed{What: "locks"}) // nobody is on it now: it has to ask who is
 	}
 	s.hub.Broadcast("changed", Changed{What: "screens"})
 	return s.writeScreens(w, r, who)

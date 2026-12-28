@@ -1,7 +1,7 @@
 import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
-import { later } from './later';
+import { later, type ListEdit } from './later';
 import { arrived, leave } from './leftover';
 import { data } from './resources';
 import { house, marks, notices, session, STALE } from './stores.svelte';
@@ -80,11 +80,26 @@ export function removeProgress(key: string, name: string): void {
 // ---- lists (the sheets ask about them: lists.svelte.ts) ----
 
 /** Shows the change at once; when the server does not take it, the truth comes back with a sentence. */
-export async function saveList(list: T.Scope, keys: string[], name = list.name): Promise<boolean> {
-  const put = (l: T.Scope): T.Scope => (l.id === list.id ? { ...l, name, keys, count: keys.length } : l);
+export function saveList(list: T.Scope, keys: string[]): Promise<boolean> {
+  return sendList(
+    list,
+    () => ({ keys }),
+    () => later.saveList(list.id, list.name, keys),
+  );
+}
+/** The same for a change of what the list is by now (`later.editList`): a name, or channels taken off or put back. */
+export function editList(list: T.Scope, edit: ListEdit, speaks?: string[]): Promise<boolean> {
+  return sendList(list, edit, () => later.editList(list.id, edit, speaks));
+}
+async function sendList(list: T.Scope, edit: ListEdit, send: () => Promise<unknown>): Promise<boolean> {
+  const put = (l: T.Scope): T.Scope => {
+    if (l.id !== list.id) return l;
+    const to = { ...l, ...edit(l) };
+    return { ...to, count: to.keys?.length ?? to.count };
+  };
   data.library().patch((l: T.Library) => ({ ...l, lists: l.lists.map(put) }));
   try {
-    await later.saveList(list.id, name, keys);
+    await send();
     invalidate('library', 'lists', 'scopes', 'guide');
     return true;
   } catch (err) {

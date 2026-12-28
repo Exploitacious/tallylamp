@@ -7,14 +7,14 @@
   import { clock } from '../../lib/clock.svelte';
   import { keys } from '../../lib/focus';
   import { many } from '../../lib/format/words';
-  import { removeList, saveList } from '../../lib/api/acts';
+  import { editList, removeList, saveList } from '../../lib/api/acts';
   import { takeBack, tell, unmark } from '../../lib/api/turns';
   import { lists } from '../../lib/lists.svelte';
   import { finder } from '../../lib/search/finder.svelte';
   import { Button, EmptyState, Icon, IconButton, menu, Skeleton, type MenuItems } from '../../lib/ui';
   import { router } from '../../router';
   import Head from './Head.svelte';
-  import { around, moveTo, toTop } from './order';
+  import { around, moveTo, putBack, toTop } from './order';
   import Order from './Order.svelte';
   import { later } from '../../lib/api/later';
 
@@ -92,16 +92,16 @@
   }
   async function takeOff(gone: string[], what: string) {
     if (list) {
-      const before = list.keys ?? [];
+      const had = list.keys ?? [];
       const from: Scope = list;
-      const ok = await saveList(
-        from,
-        before.filter((k) => !gone.includes(k)),
-      );
-      if (ok)
+      // Of these channels and no others: what was said of another press on the list, with its Undo, stays.
+      const about = gone.map((k) => `list/${from.id}/${k}`);
+      const off = () => editList(from, (l) => ({ keys: (l.keys ?? []).filter((k) => !gone.includes(k)) }), about);
+      const back = () => editList(from, (l) => ({ keys: putBack(l.keys ?? [], gone, had) }), about);
+      if (await off())
         notices.say(`Removed ${what} from ${from.name}.`, {
-          about: [`list/${from.id}`],
-          action: { label: 'Undo', run: () => void saveList(from, before) },
+          about,
+          action: { label: 'Undo', run: () => void back() },
         });
       return;
     }

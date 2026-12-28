@@ -4,6 +4,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app, two tabs of one browser stay together: what you mark or change in one shows in the other, and switching profile or locking in one does so in all of them, taking the earlier profile's notices and Undo with it.
+- Playing in a second tab tells the first that "This device switched to" the other channel in another tab, and offers to resume, where it said the channel was not available.
+- Undo on a channel list puts back only the channel that was taken off, and leaves what was renamed or added since. Renaming a list keeps the channels it has by then.
+- In the web app, when whoever holds the provider connection stops while you are being asked about it, the question closes and what you asked for plays.
+- In TV mode a remote can set the time of a weekly schedule and of a recording, with steppers for the hour and the minutes.
+- In TV mode the highlight stays when what you pressed goes away, returns to the program after its details are closed, and to "Channel list" after the list is closed over live TV.
+- "Stop stream" during a recording or a save to the server says that it ends it and what is kept, and the Activity log has one entry for a stopped recording, where it had a second one for "Your server".
+- A recording that has not begun is canceled, not deleted: the web app offers "Cancel recording" and the TV app "Don't record it". A list of signed-in devices that can't be loaded says so with "Try again".
 - Undo no longer takes away what was already there. History, recordings, "watched lately" and what another device plays carry your favorite, watchlist, watched and rating marks, and adding something that is there already offers no Undo (`?undo=1` on a `PUT` answers with an empty id then).
 - In the web app what you press gives way to what the server says once it has answered: a recording canceled here and booked again on another device shows again, and so do the other marks, switches and choices changed elsewhere, also after a lost connection.
 - In the web app a new press on something takes away the earlier notice about it, so "will be recorded" or "Added" no longer stands beside its opposite with an Undo of its own.

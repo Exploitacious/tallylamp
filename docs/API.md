@@ -186,6 +186,7 @@ Playing, in detail:
 - "Still watching?" is asked when nobody has touched the player for `Prefs.stillHours` (1 to 8, 0 never; 4 unless somebody chose), or for
   `PlayRequest.still` when the screen has a choice of its own, which the app keeps in its settings and sends with every play. What starts by itself
   (`PlayRequest.again`: the next episode, a reconnect) carries the count on from the session it replaces; a press starts it anew.
+- A screen names the session it opens something in place of in `PlayRequest.replace`. A session of the same screen that a play ends without naming it was another tab's, and is told so in `stopped`.
 - `Beat.seq` begins at 1 with each session. A beat that was overtaken by a later one changes nothing.
 - When another app, or a screen that always comes first, took the line, `stopped` has `options`: "join" (watch it too) and, for adults, "switch" (take it back, in two presses when it has `confirm`). Send the option's `id` as `choice` with
   its `target`. `title` never repeats that the place is saved; `saved` says it.

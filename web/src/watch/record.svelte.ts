@@ -71,7 +71,7 @@ export function recordMenu(now: Recording | undefined): MenuItems {
   return [
     now
       ? !session.kid && {
-          label: `Stop recording ${now.card.title}`,
+          label: `${now.since ? 'Stop' : 'Cancel'} recording ${now.card.title}`,
           icon: 'stop',
           note: now.since ? `${recorded(now)}. What's recorded so far is kept` : recorded(now),
           run: () => stopRecording(now),

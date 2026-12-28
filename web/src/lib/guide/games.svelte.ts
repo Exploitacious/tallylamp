@@ -6,7 +6,7 @@ import { later, laterData } from '../api/later';
 import { queue } from '../api/turns';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
-import { gameKey, stateOfRecording, toldRecording, type RecordState } from '../record';
+import { begun, gameKey, stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
 
@@ -42,6 +42,11 @@ class Games {
       open?.find((r) => (r.card.title === e.title || feeds.has(r.channel)) && Math.abs(r.start - e.begins) < 3600)
     );
   }
+  /** Something of it is kept: from the list of recordings, else as the games came with it. */
+  begun = (e: EventCard): boolean => {
+    const r = this.recordingOf(e);
+    return r ? begun(r) : e.recordState === 'recording';
+  };
   /** What its mark shows and says: from the list of recordings, else as the games came with it. */
   recordState(e: EventCard): RecordState | undefined {
     const asked = this.#over.get(e.key)?.on;
@@ -134,7 +139,7 @@ export function gameMenu(e: EventCard, among: readonly EventCard[], about: () =>
       },
     session.features?.recording !== false &&
       !(records && session.kid) && {
-        label: records ? (live ? 'Stop and delete recording' : 'Cancel recording') : 'Record',
+        label: records ? (games.begun(e) ? 'Stop and delete recording' : 'Cancel recording') : 'Record',
         icon: 'record',
         run: () => void games.record(e, !records),
       },

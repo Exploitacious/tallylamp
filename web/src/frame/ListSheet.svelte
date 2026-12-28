@@ -1,7 +1,7 @@
 <script lang="ts">
   import { data, marks, notices, type Scope } from '../lib/api';
   import { many } from '../lib/format/words';
-  import { createList, saveList } from '../lib/api/acts';
+  import { createList, editList, saveList } from '../lib/api/acts';
   import { lists } from '../lib/lists.svelte';
   import { Button, Field, Icon, Pending, Sheet } from '../lib/ui';
 
@@ -47,7 +47,8 @@
     if (!called || !list || busy) return;
     if (called !== list.name) {
       busy = true;
-      const done = await pending.track(saveList(list, list.keys ?? [], called));
+      // The name alone: the sheet has been open a while, and the channels it began with may not be the list's any more.
+      const done = await pending.track(editList(list, () => ({ name: called })));
       busy = false;
       if (!done) return; // the sheet stays, with the name that was typed
     }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { session, type Conflict, type ConflictOption } from '../lib/api';
+  import { house, session, type Conflict, type ConflictOption, type Line } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { around } from '../lib/format/time';
   import { focusFirst } from '../lib/focus';
@@ -38,6 +38,20 @@
       sure = undefined;
       open = true;
     } else open = false;
+  });
+  /**
+   * Whoever the question is about has let go, so what it offers is no longer so. What was asked for is asked for again, and
+   * the server plays it, or asks about whoever has the connection by now. Once for each thing the line says: an answer
+   * that is ahead of the line then stands.
+   */
+  let about: Line | undefined;
+  $effect(() => {
+    const line = house.line;
+    const who = player.conflict?.holder.holder;
+    if (!who || line === about || line.state === 'unknown' || line.holder === who || player.asking !== undefined)
+      return;
+    about = line;
+    untrack(() => player.target && void player.play(player.target, { card: player.card, how: 'card' }));
   });
   const card = $derived(shown?.holder.card);
   /** What is on already leads the choices when it can be joined: it is not said twice. */
