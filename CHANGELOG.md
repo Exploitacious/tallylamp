@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a screen reader now reads what has been typed into a line, not only "Press OK to type".
 - Fixed in the TV app: a screen reader now says whether a switch is on or off.
 - In the TV app a menu that has scrolled shows a line under its title, and every "Try again" has the same sign.
 - Fixed in the TV app: hiding the channel group you are looking at shows the next one, instead of the hidden group's name over no channels.

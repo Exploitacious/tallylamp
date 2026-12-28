@@ -80,7 +80,8 @@ fun Entry(
     }
     Box(modifier) {
         if (!typing) {
-            Pressable({ typing = true }, frame.focusRequester(button).background(tones.glass2, shape), says = hint, align = Alignment.CenterStart) {
+            // What is in the line is said too, and not only what a press does: somebody who cannot see it has to hear what will be saved.
+            Pressable({ typing = true }, frame.focusRequester(button).background(tones.glass2, shape), says = listOf(text, hint).filter { it.isNotEmpty() }.joinToString(", "), align = Alignment.CenterStart) {
                 Inside { Words(text.ifEmpty { hint }, color = if (text.isEmpty()) tones.ink3 else tones.ink1) }
             }
         } else {
