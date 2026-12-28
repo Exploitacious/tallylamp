@@ -1,5 +1,6 @@
 package tallylamp.tv.recordings
 
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.cards.Holder
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,7 +105,7 @@ fun RecordedPage(id: String) {
                 }
             }
             Column(Modifier.width(SIDE).fillMaxHeight().padding(top = look.space.gutterY), Arrangement.spacedBy(look.space.s16)) {
-                if (hub.tuner.state.collectAsState().value.let { it.card != null && it.phase != Phase.IDLE }) SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
+                if (hub.onAir().value.let { it.card != null && it.phase != Phase.IDLE }) SmallPicture(Modifier.size(SIDE, SIDE * 9 / 16))
                 looked?.asIn(tv.keeping.kept())?.let { Told(it) }
             }
         }

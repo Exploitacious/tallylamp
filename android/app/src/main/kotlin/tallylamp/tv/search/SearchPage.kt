@@ -74,6 +74,7 @@ import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.MainRail
 import tallylamp.tv.frame.SmallPicture
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Button
 import tallylamp.tv.kit.Drawing
@@ -125,7 +126,7 @@ private fun TheSearch(page: Page.Search) {
     var only by rememberFor("only/${page.words}") { Answers.Only.ALL }
     val remembers = chosen(All.Searching.history)
     val voiceFirst = chosen(All.Searching.voice)
-    val s by hub.tuner.state.collectAsState()
+    val s by hub.onAir()
 
     fun set(to: String) {
         words = to

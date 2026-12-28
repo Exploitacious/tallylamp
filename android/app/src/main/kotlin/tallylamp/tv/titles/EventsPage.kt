@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -44,6 +43,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.each
 import tallylamp.core.browse.Board
 import tallylamp.core.browse.Marked
@@ -108,7 +108,7 @@ private fun TheBoard() {
     val asked = acts.catalogue.events(on.id)
     val answer = asked.now()
     val no = asked.why()
-    val s by hub.tuner.state.collectAsState()
+    val s by hub.onAir()
     var head by remember { mutableStateOf<EventCard?>(null) }
     val teams = acts.catalogue.library.now()?.teams.orEmpty()
 

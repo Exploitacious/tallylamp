@@ -80,6 +80,7 @@ import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.MainRail
 import tallylamp.tv.frame.SmallPicture
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Empty
@@ -159,7 +160,7 @@ private fun TheWall(page: Page.Wall) {
                     }
                     FilterRow(kind, f, facts?.genres.orEmpty(), facts?.decades.orEmpty(), facts?.langs.orEmpty(), held)
                 }
-                val s by hub.tuner.state.collectAsState()
+                val s by hub.onAir()
                 if (s.card != null && s.phase != Phase.IDLE) SmallPicture(Modifier.size(PICTURE * 16 / 9, PICTURE))
             }
             when {

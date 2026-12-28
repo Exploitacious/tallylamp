@@ -43,6 +43,7 @@ import tallylamp.tv.box.Tv
 import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.Drawing
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Lamp
@@ -187,7 +188,7 @@ internal fun privateIsOn(): Boolean = LocalHub.current.boot.collectAsState().val
 @Composable
 internal fun isPrivate(): Boolean {
     val hub = LocalHub.current
-    return privateIsOn() || hub.tuner.state.collectAsState().value.private
+    return privateIsOn() || hub.onAir().value.private
 }
 
 /** The small mark beside the clock, wherever that stands: a closed eye and the word, since a sign alone would be a riddle. */

@@ -1,5 +1,6 @@
 package tallylamp.tv.guide
 
+import android.util.SparseArray
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -262,9 +263,9 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
         return minOf(over, after / takes * over)
     }
 
-    // A number is written as words once.
-    private val numbersSaid = arrayOfNulls<String>(1000)
-    private fun numberOf(n: Int): String = if (n < numbersSaid.size) numbersSaid[n] ?: "$n".also { numbersSaid[n] = it } else "$n"
+    // A number is written as words once, and found again without making anything, also far down a list of thousands.
+    private val numbersSaid = SparseArray<String>()
+    private fun numberOf(n: Int): String = numbersSaid.get(n) ?: "$n".also { numbersSaid.put(n, it) }
 
     // ---- a cell ----
 

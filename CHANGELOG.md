@@ -12,6 +12,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Fixed in the TV app: moving along the tabs of Recordings (and of Events and the remote's buttons) keeps the ring on the tabs, instead of jumping into the list as its rows changed.
 - Fixed in the TV app: when a sheet cannot read what it is about, the ring goes to "Try again" and no longer stays on "Close".
 - Fixed in the TV app: an empty list of favorites no longer offers to reorder it, which opened a mode with nothing in it and no ring.
+- Fixed in the TV app: with something on, Home, search and Recordings no longer draw themselves again several times a second while nobody presses anything, which kept a weak box busy.
 - Fixed in the TV app: the guide said "Will be recorded" about a program that lost its hour to another recording. It says "Recording conflict" now, and "Waiting to record" while a recording waits.
 - Fixed in the TV app: choosing several in the watchlist no longer ticks protected recordings, which it cannot take off, and Back ends the choosing.
 - Fixed in the TV app: Undo of a settings reset (and of a new group order, copied settings and remote buttons) gives back only what that changed, so a choice made after it stays; a refused hide, genre, device or Trakt switch goes back alone.

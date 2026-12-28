@@ -10,8 +10,10 @@ import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -99,7 +101,8 @@ class ScaleOnTvTest {
             val wall = WallClock(TimeZone.getDefault())
             val density = Density(2f)
             val texts = Texts(TextMeasurer(createFontFamilyResolver(app), density, LayoutDirection.Ltr, 0))
-            val painter = GridPainter(Look.of(Settings()), Settings().with(All.Guide.numbers, true), density, Say(false), texts, Logos(app, null, 96) {})
+            val look = Look.of(Settings())
+            val painter = GridPainter(look, Settings().with(All.Guide.numbers, true), density, Say(false), texts, Logos(app, null, 96) {})
             val facts = object : GridFacts {
                 override val marks = Marks.NONE
                 override val glass = OnGlass("c:x:3")
@@ -130,13 +133,32 @@ class ScaleOnTvTest {
                 return Triple(texts.made - made, canvas.all, Debug.getThreadAllocCount() - before)
             }
 
+            val word = texts.get(app, Texts.Kind(look.type.cell), "Harbor Lantern", 400)!!
+
+            /**
+             * What Android itself makes for every line of words it draws: mostly nothing. It keeps the empty lists it hands out in a few places, by a number that each process deals anew
+             * (ArrayUtils.emptyArray), and where two kinds are dealt the same place both are made again for every line: two objects a line, a hundred a frame, in one process and not in the next,
+             * whatever the painter does. So it is measured on the spot, with words alone.
+             */
+            fun androids(): Int {
+                canvas.begin()
+                val before = Debug.getThreadAllocCount()
+                scope.draw(density, LayoutDirection.Ltr, on, size) { repeat(100) { drawText(word, Color.White) } }
+                return Math.round((Debug.getThreadAllocCount() - before) / canvas.texts.toFloat())
+            }
+
+            /** A frame, and of its objects those that are the painter's. */
+            fun own(each: Int) = frame().third - each * canvas.texts
+
             Debug.startAllocCounting()
             // Until the box has compiled what it draws with, which on a busy machine takes longer than a few frames: before that every place and size is an object, and that is not what is counted here.
             val patience = android.os.SystemClock.uptimeMillis() + 20_000
-            do repeat(50) { frame() } while (frame().third > 40 && android.os.SystemClock.uptimeMillis() < patience)
+            do repeat(50) { frame() } while (own(androids()) > 40 && android.os.SystemClock.uptimeMillis() < patience)
+            val each = androids()
             val still = (0 until 200).map { frame() }
             val rest = still.drop(100)
-            println("SCALE at rest: ${rest.maxOf { it.first }} words laid out, ${rest.maxOf { it.second }} things drawn (${canvas.shapes} shapes, ${canvas.texts} texts, ${canvas.clips} clips), at most ${rest.maxOf { it.third }} objects a frame, ${rest.map { it.third }.average()} on average")
+            val atTop = (0 until 100).map { own(each) }.average()
+            println("SCALE at rest: ${rest.maxOf { it.first }} words laid out, ${rest.maxOf { it.second }} things drawn (${canvas.shapes} shapes, ${canvas.texts} texts, ${canvas.clips} clips), at most ${rest.maxOf { it.third }} objects a frame, ${rest.map { it.third }.average()} on average, $atTop of them the painter's where Android makes $each a line")
             assertEquals("words that are there are not laid out again", 0L, rest.maxOf { it.first })
             assertTrue("${rest.maxOf { it.second }} things drawn", rest.maxOf { it.second } < 220)
 
@@ -170,12 +192,15 @@ class ScaleOnTvTest {
             assertTrue("$frames frames", frames < 60)
             val after = (0 until 50).map { frame() }.drop(10)
             assertEquals(0L, after.maxOf { it.first })
+            // Far down a list the numbers have four digits, and they are not written anew with every frame either.
+            val far = (0 until 40).map { own(each) }.average()
+            assertTrue("$far objects a frame far down, $atTop at the top", far < atTop + 12)
 
             val scrolls = held.filter { it.first == 0L }
             println("SCALE of these ${scrolls.size} frames brought no new words into sight: ${scrolls.map { it.third }.average()} objects a frame")
 
             // Objects: what Compose itself needs to draw a text or a shape is not ours to save, but it must not grow with what is known.
-            assertTrue("${rest.map { it.third }.average()} objects a frame", rest.map { it.third }.average() < 40)
+            assertTrue("$atTop objects a frame", atTop < 40)
             Debug.stopAllocCounting()
         }
     }

@@ -49,6 +49,7 @@ import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.MainRail
 import tallylamp.tv.frame.SmallPicture
 import tallylamp.tv.frame.TakesKeys
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.LocalFocusMemory
 import tallylamp.tv.kit.Words
 import tallylamp.tv.look.look
@@ -151,7 +152,7 @@ private fun Guide(desk: GuideDesk) {
         ProgramsPanel(desk, texts, words, settings, Modifier.align(Alignment.TopEnd).padding(top = gridTop, end = space.gutterX, bottom = space.gutterY - 6.dp))
         Aside(desk)
         // Over the picture the page that shows it has these already.
-        if (!desk.over) Digits(desk.room.hub.tuner.state.collectAsState().value)
+        if (!desk.over) Digits(desk.room.hub.onAir().value)
     }
 
     // The line of now and the minutes left go on while nobody presses anything, and at last the picture has the screen again.
@@ -179,7 +180,7 @@ private fun gridSays(desk: GuideDesk): String {
 /** The picture goes on in its window. Where nothing is on, the window says so instead of being a hole. */
 @Composable
 private fun Window(desk: GuideDesk, modifier: Modifier) {
-    val s by LocalHub.current.tuner.state.collectAsState()
+    val s by LocalHub.current.onAir()
     if (s.card != null && s.phase != Phase.IDLE) return SmallPicture(modifier)
     val shape = RoundedCornerShape(look.space.tubeLarge)
     Box(modifier.background(look.tones.glass1, shape).border(1.dp, look.tones.line, shape), Alignment.Center) { if (desk.editing == null && desk.empty == null) Words("Press OK to watch", color = look.tones.ink3) }
@@ -241,12 +242,12 @@ internal fun LeavesByItself(desk: GuideDesk, after: Int) = LaunchedEffect(after,
 /** Somebody else has the line. It is asked here, where the channel was picked, and the grid stays as it is behind it. */
 @Composable
 internal fun LineAsks(tv: Tv, hub: Hub) {
-    val s by hub.tuner.state.collectAsState()
+    val s by hub.onAir()
     val asks = s.question != null
     LaunchedEffect(asks) {
         if (!asks) tv.sheets.close(LINE).let { return@LaunchedEffect }
         tv.sheets.show(LINE, closed = { if (hub.tuner.state.value.question != null) hub.tuner.dismiss() }) {
-            LineQuestion(hub.tuner.state.collectAsState().value)
+            LineQuestion(hub.onAir().value)
         }
     }
 }

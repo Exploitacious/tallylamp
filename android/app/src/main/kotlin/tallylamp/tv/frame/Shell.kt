@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.tune.TunerState
@@ -64,8 +67,15 @@ val LocalTv = staticCompositionLocalOf<Tv> { error("there is no Tv around this")
 /** The house, on every page but those that let somebody in. */
 val LocalHub = staticCompositionLocalOf<Hub> { error("this screen belongs to no house yet") }
 
-/** The time in unix seconds, which moves on every ten: for bars that say how much is over. */
-val LocalNow = staticCompositionLocalOf { 0L }
+/** The time in unix seconds, which moves on every ten: for bars that say how much is over. Only what reads it is composed anew when it does. */
+val LocalNow = compositionLocalOf { 0L }
+
+/**
+ * What is on, for whatever shows that and not how far it has got. The player says where it is several times a second: a page that read that would be composed at every such word, and drawn in parts,
+ * although nothing on it changes. So [TunerState.place] here is good for nothing but [TunerState.program].
+ */
+@Composable
+fun Hub.onAir(): State<TunerState> = remember(this) { tuner.state.distinctUntilChanged { a, b -> a.program == b.program && a.copy(place = b.place) == b } }.collectAsState(tuner.state.value)
 
 /**
  * Everything on the screen, from the back to the front: the picture, the glass of the page, the page, what lies over it, and what is said in passing. A page draws no background of its own: the
@@ -87,7 +97,7 @@ fun Shell(tv: Tv, frame: PictureFrame, corner: Boolean = false) {
         CompositionLocalProvider(LocalTv provides tv, LocalPictureRoom provides room, LocalNow provides now, LocalGallery provides hub?.gallery) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
                 val full = tv.pages.top == Page.Watching || corner
-                val runs = hub?.tuner?.state?.collectAsState()?.value?.let { shows(it) } == true
+                val runs = hub?.onAir()?.value?.let { shows(it) } == true
                 PictureGlass(frame, room, covered = !full && (!runs || room.rect == null))
                 if (!corner) SecondGlasses(tv.pictures)
                 if (!full) Box(Modifier.fillMaxSize().zIndex(1f).background(look.tones.glass0))
@@ -135,7 +145,7 @@ private fun Everything(tv: Tv, hub: Hub?) {
     if (hub != null && !tooOld) Corner(tv, hub)
     // What somebody had gone to in the corner is over: while it counted as entered the page would stay covered, with nothing under the ring.
     if (hub != null && tv.corner.entered) {
-        val prompt = hub.tuner.state.collectAsState().value.prompt
+        val prompt = hub.onAir().value.prompt
         val stands = prompt?.let { !isStill(it) } ?: (tv.reminders.card?.due != null && tv.isShown)
         if (!stands) LaunchedEffect(Unit) { tv.corner.leaves() }
     }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,6 +65,7 @@ import tallylamp.tv.frame.LocalHub
 import tallylamp.tv.frame.LocalNow
 import tallylamp.tv.frame.LocalTv
 import tallylamp.tv.frame.leavesOut
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.Answer
 import tallylamp.tv.kit.Art
 import tallylamp.tv.kit.Button
@@ -137,7 +137,7 @@ private fun TitleStage(key: String, card: Card?, page: Told?) {
     val tones = look.tones
     val acts = LocalActs.current
     val hub = LocalHub.current
-    val s by hub.tuner.state.collectAsState()
+    val s by hub.onAir()
     val playing = s.card != null && s.phase != Phase.IDLE
     val show = page?.isShow == true
     Box(Modifier.fillMaxWidth().height(TALL)) {
@@ -195,7 +195,7 @@ private fun Buttons(key: String, page: Told?) {
     val marked = LocalMarked.current
     val say = LocalSay.current
     val now = LocalNow.current
-    val s by hub.tuner.state.collectAsState()
+    val s by hub.onAir()
     val space = look.space
     if (page == null) return BigButton("Play", Icon.PLAY, true) { tv.watch(Target(key)) }
     val c = page.card

@@ -1,5 +1,6 @@
 package tallylamp.tv.guide
 
+import android.util.SparseArray
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -37,7 +38,7 @@ class ChannelsPainter(look: Look, density: Density, private val texts: Texts, lo
     private val cell = Cell()
 
     // Words that are put together, made once for each channel and each group.
-    private val numbers = HashMap<Int, String>()
+    private val numbers = SparseArray<String>() // a map would make an object of every number it is asked for
     private var countOf = -1
     private var count = ""
 
@@ -86,7 +87,7 @@ class ChannelsPainter(look: Look, density: Density, private val texts: Texts, lo
         else if (desk.glass?.channel == c.key) drawCircle(tones.lamp, 4.dp.toPx(), Offset(edge + 9.dp.toPx(), middle))
         var x = edge + 18.dp.toPx()
         val room = 34.dp.toPx()
-        if (c.number > 0) texts.get(c, number, numbers.getOrPut(c.number) { "${c.number}" }, room.toInt())?.let { words(it, x + room - it.size.width, y, h, quiet) }
+        if (c.number > 0) texts.get(c, number, numbers.get(c.number) ?: "${c.number}".also { numbers.put(c.number, it) }, room.toInt())?.let { words(it, x + room - it.size.width, y, h, quiet) }
         x += room + edge
         with(plates) { plate(c, x, middle - height / 2, ask) }
         x += plates.width + 1.5f * edge

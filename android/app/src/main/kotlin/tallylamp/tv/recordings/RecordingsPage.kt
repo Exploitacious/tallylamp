@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import tallylamp.tv.frame.onAir
 import tallylamp.tv.kit.SideSheet
 import tallylamp.tv.kit.ChoiceList
 import androidx.compose.runtime.collectAsState
@@ -86,7 +87,7 @@ fun RecordingsPage() {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val keeping = tv.keeping
-    val playing = hub.tuner.state.collectAsState().value.let { it.card != null && it.phase != Phase.IDLE }
+    val playing = hub.onAir().value.let { it.card != null && it.phase != Phase.IDLE }
     LaunchedEffect(hub) { keeping.follow(hub) }
     val kept = keeping.kept()
     // By its name and not by its place: the parts that have nothing are left out, so a place is another part as soon as one empties or fills.
