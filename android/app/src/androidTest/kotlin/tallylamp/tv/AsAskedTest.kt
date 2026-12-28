@@ -410,7 +410,7 @@ class AsAskedTest {
     }
 
     /** Every other device is signed out, as on a phone under Devices: then this TV is the only one there is. */
-    private fun alone() {
+    private fun a_alone() {
         var cookie = ""
         fun call(method: String, path: String, body: String? = null): String {
             val c = java.net.URL("$address$path").openConnection() as java.net.HttpURLConnection
@@ -435,7 +435,7 @@ class AsAskedTest {
         call("POST", "/api/signout")
     }
 
-    private fun comeBack() = runBlocking {
+    private fun a_comeBack() = runBlocking {
         e.ok(e.phone.signIn("evening-lamp", "Phone", "phone"))
         e.ok(e.phone.choose(e.ok(e.phone.boot()).profiles.first { it.name == "Sam" }.id))
     }
@@ -2818,7 +2818,7 @@ class AsAskedTest {
             a_ringOn("$tag: Back returns to what opened it", trigger)
         }
         part("devices-alone") {
-            alone()
+            a_alone()
             e.watch(c)
             Hands.onMain { tv.watch.gone() }
             held()
@@ -2838,7 +2838,7 @@ class AsAskedTest {
             sees("No other devices", 30_000)
             backTo("devices", "Devices")
             back()
-            comeBack()
+            a_comeBack()
         }
         part("offline") {
             e.guide()
