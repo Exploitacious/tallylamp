@@ -37,22 +37,34 @@
     () => ({ scope, q, bare }),
     () => load.total,
   );
+  // An edit here or on another screen: the names, numbers and order of what is loaded are old.
+  $effect(() => load.hear('guide'));
   // What was ticked stays while somebody looks for the next one. "All" was all of the list that was there.
   $effect(() => {
     void [scope, q, bare];
     untrack(() => (choice.leave(), load.need(0, 20)));
   });
-  let stale = $state(0);
   let changing = $state(false);
   let one = $state<string>();
+  // The row with the focus can go, as one that no longer matches the filter does: the focus then stands on the one in its
+  // place, or on the filter when none is left.
+  let filter = $state<HTMLInputElement>();
+  let rows = $state<{ go(i: number): boolean }>();
+  let at = $state(0);
+  $effect(() => {
+    const last = load.total - 1;
+    if (changing || !one) return;
+    // After the sheet has given the focus back, which it does when it has left.
+    const wait = setTimeout(() => {
+      if (document.activeElement === document.body && !rows?.go(Math.min(at, last))) filter?.focus();
+    }, 300);
+    return () => clearTimeout(wait);
+  });
   const groups = laterData.groups();
   const said = $derived(many(choice.count, 'channel'));
 
   async function run(c: Omit<Parameters<typeof changeMany>[0], 'keys' | 'where'>, say: string) {
-    if (await changeMany({ ...choice.said, ...c }, say)) {
-      choice.clear();
-      stale++;
-    }
+    if (await changeMany({ ...choice.said, ...c }, say)) choice.clear();
   }
   function into(at: Element) {
     const lists = (scopes.data ?? []).filter((s) => s.id.startsWith('list:'));
@@ -130,7 +142,15 @@
     onchange={(list) => router.query({ list: list === 'all' ? undefined : list, at: undefined })}
     options={(scopes.data ?? []).map((s) => ({ value: s.id, label: s.name, note: count(s.count) }))}
   />
-  <Field bind:value={words} label="Filter" quiet icon="search" placeholder="Name, number or city" clear />
+  <Field
+    bind:value={words}
+    bind:el={filter}
+    label="Filter"
+    quiet
+    icon="search"
+    placeholder="Name, number or city"
+    clear
+  />
   <Switch bind:checked={bare} label="Show only channels without listings" />
 </div>
 <div class="bar">
@@ -143,8 +163,10 @@
     <Button size="s" onclick={() => choice.all()}>Select all {count(load.total)}</Button>
   {/if}
 </div>
-{#key `${scope} ${q} ${bare} ${stale}`}
+{#key `${scope} ${q} ${bare}`}
   <VirtualRows
+    bind:this={rows}
+    bind:at
     total={load.total}
     get={load.get}
     height={3.75}

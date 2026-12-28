@@ -83,7 +83,7 @@
     const off = [
       events.on('command', told),
       events.on('changed', (c) => {
-        if (c.what === 'favorites' || c.what === 'lists') player.channels.refresh();
+        if (c.what === 'favorites' || c.what === 'lists' || c.what === 'hidden') player.channels.refresh();
         if (c.what === 'recordings') invalidate('recordings');
       }),
       events.on('catalog', () => player.channels.refresh()),

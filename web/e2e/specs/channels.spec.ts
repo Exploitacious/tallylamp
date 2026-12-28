@@ -91,6 +91,79 @@ test('a household renames, moves, locks and unlocks a channel', async ({ app, ot
   expect(await row(tv)).toMatchObject({ programs: true });
 });
 
+test('the list of channels says a new name, number and order at once, and keeps its place', async ({ app }) => {
+  const { page } = app;
+  const renamed = 'Lumen After Dark';
+  await app.visit('settings/channels');
+  const filter = page.getByLabel('Filter');
+  await filter.fill(other.name);
+  const edit = (name: string) => page.getByRole('button', { name: `Edit ${name}`, exact: true });
+  const row = (name: string) => page.getByRole('checkbox', { name: new RegExp(name) });
+  const list = page.getByRole('list', { name: 'Channels' });
+  const inList = () => list.locator(':focus');
+  const done = () => app.sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(1); // the filter has answered
+
+  await edit(other.name).click();
+  await app.sheet.getByLabel('Name').fill(renamed);
+  await done();
+  await expect(row(renamed)).toBeVisible();
+  await expect(edit(renamed)).toBeFocused();
+  await expect(filter).toHaveValue(other.name);
+
+  await edit(renamed).click();
+  await app.sheet.getByLabel('Number').fill('9503');
+  await done();
+  await expect(row(renamed)).toContainText('9503');
+  await expect(inList()).toHaveCount(1); // where it was, whichever channel stands there now
+
+  await edit(renamed).click();
+  await app.sheet.getByRole('button', { name: 'Reset to provider default' }).click();
+  await expect(app.says(`${other.name} is back to the provider's settings.`)).toBeVisible();
+  await done();
+  await expect(row(renamed)).toHaveCount(0);
+  await expect(row(other.name)).toBeVisible();
+  await expect(row(other.name)).not.toContainText('9503');
+
+  // Renamed out of what the filter asks for: the row goes, and the focus stays in the list, then on the filter.
+  await app.api('PUT', `channels/${encodeURIComponent(key(other.name))}`, { name: 'Quillfeather One' });
+  await app.api('PUT', `channels/${encodeURIComponent(key(news.name))}`, { name: 'Quillfeather Two' });
+  await filter.fill('Quillfeather');
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await edit('Quillfeather One').click();
+  await app.sheet.getByLabel('Name').fill('Night Shift');
+  await done();
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(inList()).toHaveCount(1);
+  await expect(filter).toHaveValue('Quillfeather');
+  await edit('Quillfeather Two').click();
+  await app.sheet.getByLabel('Name').fill('Day Shift');
+  await done();
+  await expect(list.getByRole('listitem')).toHaveCount(0);
+  await expect(filter).toBeFocused();
+
+  // The first of all of them gets a number far down: another one stands first.
+  await filter.fill('');
+  const first = list.getByRole('listitem').first();
+  const was = (await first.getByRole('checkbox').textContent())!;
+  await first.getByRole('button', { name: /^Edit / }).click();
+  await app.sheet.getByLabel('Number').fill('9504');
+  await done();
+  await expect(first.getByRole('checkbox')).not.toHaveText(was);
+});
+
+// The list over the picture keeps the pages it loaded: what somebody hid on another device leaves it too.
+test('a channel hidden on another device leaves the list over the picture', async ({ app, otherScreen }) => {
+  const phone = await otherScreen('Phone', 'phone');
+  await app.watch(news.name);
+  await app.key('g'); // docs/DESIGN.md: G channels
+  const strip = app.page.getByRole('region', { name: 'Channels', exact: true });
+  await strip.getByLabel('Filter channels').fill(other.name);
+  await expect(strip.getByRole('listitem')).toHaveCount(1); // the filter has answered
+  await phone.api('PUT', 'hidden', { keys: [key(other.name)], hidden: true });
+  await expect(strip.getByText('No matching channels')).toBeVisible();
+});
+
 // A screen that asks every time opens the one thing somebody pressed, and nothing else: also a recording, which goes by a number.
 test('the PIN on a shared screen lets through what was pressed', async ({ app }) => {
   await app.addPerson('Theo', 'kid', 'family');

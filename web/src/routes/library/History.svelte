@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { play, playCard } from '../../lib/actions';
   import { cardMenu } from '../../lib/menus';
-  import { ApiError, invalidate, marks, notices, session, type HistoryItem } from '../../lib/api';
+  import { ApiError, invalidate, keepsItself, marks, notices, session, type HistoryItem } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
   import { clock } from '../../lib/clock.svelte';
   import { clockTime, left, span } from '../../lib/format/time';
@@ -23,9 +23,12 @@
   let problem = $state.raw<ApiError>();
   let sure = $state(false);
 
+  /** Counted up when `older` is another list: an answer still on its way belongs to the one before. */
+  let run = 0;
   $effect(() => {
     void only; // another list: what was older belongs to the other one
     untrack(() => {
+      run++;
       older = [];
       more = undefined;
     });
@@ -49,10 +52,13 @@
     if (!end) return;
     busy = true;
     problem = undefined;
+    const mine = run;
     try {
       const h = await later.history(end.at, undefined, only ? 1 : 0);
-      older = [...older, ...h.items];
-      more = h.more;
+      if (mine === run) {
+        older = [...older, ...h.items];
+        more = h.more;
+      }
     } catch (err) {
       if (!(err instanceof ApiError)) throw err;
       problem = err;
@@ -60,6 +66,39 @@
       busy = false;
     }
   }
+  /**
+   * The older pages are kept here, so here is where they are read again when the history changed: as far back as they went,
+   * taking their place all at once.
+   */
+  async function reread(): Promise<void> {
+    const last = older[older.length - 1]?.at;
+    if (last === undefined) return;
+    const mine = ++run;
+    try {
+      let from = (await newest.refresh())?.items.at(-1)?.at;
+      const got: HistoryItem[] = [];
+      let on: boolean | undefined;
+      while (from !== undefined && from > last) {
+        const h = await later.history(from, undefined, only ? 1 : 0);
+        got.push(...h.items);
+        on = h.more;
+        from = h.more ? h.items.at(-1)?.at : undefined;
+      }
+      if (mine !== run) return;
+      older = got;
+      more = on;
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      problem = err;
+    }
+  }
+  $effect(() =>
+    keepsItself(
+      'history',
+      () => void reread(),
+      () => (older = []),
+    ),
+  );
   // The week is only told when all of it is here.
   $effect(() => {
     if (!only && weekIsShort(all, goesOn, now) && !busy && !problem) untrack(() => void read());
@@ -97,6 +136,7 @@
     sure = false;
     try {
       await later.forgetHistory();
+      run++;
       older = [];
       more = false;
       newest.patch(() => ({ items: [], more: false }));

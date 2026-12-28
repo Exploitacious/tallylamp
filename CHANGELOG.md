@@ -5,6 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - A planned recording is marked the same everywhere, in the words "Will be recorded", "Recording", "Waiting to record" and "Recording conflict": a game on the board no longer promises one that lost its time. A game's answer says which (`recordState`), and a locked recording still says that it overlaps another one.
+- In the web app Settings, Channels shows a new name, number and order at once, keeping the filter and the place. Older pages of History, the walls of movies and shows, and the list of channels over the picture no longer show what has changed since they were read.
 - On a device that asks for a PIN at household settings, a result of "Find a setting" lands on its setting once the PIN is typed; the focus went back to the result.
 - In the web app a link that looks like a button passes its press and its attributes on: on a locked device Download backup now asks for the PIN, and after pairing a device Done has the focus.
 - On a phone, buttons under a sheet that do not fit beside each other take a second row, where each was squeezed until its words stood on three lines.
