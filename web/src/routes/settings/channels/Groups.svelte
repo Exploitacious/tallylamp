@@ -69,10 +69,13 @@
           }),
       });
     }
+    const had = new Set(page.data?.groups.map((x) => x.id));
     if (!(await run(() => later.dropGroup(g.id)))) return;
     const note = tell(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))), [`group/${g.id}`]);
-    // Made again elsewhere: the Undo would make a second one.
-    standsWhile(note, () => read(page, (all) => !all.groups.some((x) => x.name === g.name)));
+    // Made again elsewhere: the Undo would make a second one. Only a household group that is new here is that; the
+    // provider has groups of such names too.
+    const anew = (x: Group) => x.kind === 'house' && x.name === g.name && !had.has(x.id);
+    standsWhile(note, () => read(page, (all) => !all.groups.some(anew)));
   }
   let moving = Promise.resolve<unknown>(undefined);
   /** One after another: each is counted from the order the one before it left, or it would put that one back. */
