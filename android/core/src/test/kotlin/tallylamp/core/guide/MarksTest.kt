@@ -9,7 +9,7 @@ import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Reminder
 
 class MarksTest {
-    private fun rec(id: Long, from: String, to: String, state: String = "scheduled", channel: String = "c:1") = Recording(id, Card("r:$id", "recording", "x"), channel, start = at(from), stop = at(to), state = state)
+    private fun rec(id: Long, from: String, to: String, state: String = "scheduled", channel: String = "c:1") = Recording(id, Card("r:$id", "recording", "x"), channel, start = at(from), stop = at(to), state = state, since = if (state == "recording") at(from) else 0)
 
     @Test
     fun `a program is marked by the recording that keeps it, and not by its neighbor's`() {
@@ -35,7 +35,9 @@ class MarksTest {
         assertEquals("Will be saved", word(rec(1, "19:58", "21:10"), "22:00"))
         assertEquals("Recording", word(rec(2, "20:00", "21:00", "recording").copy(clash = "Conflicts with another recording"), "20:30"))
         assertEquals("Waiting to record", word(rec(3, "20:00", "21:00", "waiting"), "20:30"))
+        assertEquals("it runs, and there is no picture yet", "Waiting to record", word(rec(3, "20:00", "21:00", "recording").copy(since = 0), "20:01"))
         assertEquals("Recording conflict", word(lost, "18:00"))
         assertEquals("", word(rec(5, "22:00", "23:00"), "18:00"))
+        assertEquals("and its mark is another one", Marks.RECORD or Marks.LOST, Marks(listOf(lost)).of("c:1", at("20:00"), at("21:00")))
     }
 }

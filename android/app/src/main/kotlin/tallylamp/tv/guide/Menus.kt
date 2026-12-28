@@ -1,6 +1,7 @@
 package tallylamp.tv.guide
 
 import tallylamp.tv.kit.Notices
+import tallylamp.tv.recordings.RecordMark
 import tallylamp.tv.settings.Unavailable
 import tallylamp.tv.kit.rememberRead
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -300,7 +301,7 @@ fun ProgramsSheet(at: Where, c: ChannelRow) {
                             { at.sheet("menu") { GuideMenu(at, row, p) } },
                             after = { ink ->
                                 if (at.tv.keeping.isTold(Marks.key(c.key, p.start))) Drawing(Icon.BELL_ON, size = 14.dp, color = ink)
-                                if (at.room.marks.recording(c.key, p.start, p.stop) != null) Drawing(Icon.RECORD, size = 14.dp, color = ink)
+                                at.room.marks.recording(c.key, p.start, p.stop)?.let { RecordMark(it, now, 14.dp, ink) }
                             },
                         )
                     }

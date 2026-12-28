@@ -16,7 +16,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -167,7 +166,7 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
     private var rowHeight = least
     private val top = 82.dp.toPx()
     private val edge = 8.dp.toPx()
-    private val ring = Stroke(1.6.dp.toPx())
+    private val kept = RecordSign(look.tones, 4.5.dp.toPx(), density)
     private val bell = Glyph(Icon.BELL_ON, 13.dp.toPx())
     private val replay = Glyph(Icon.RESTART, 14.dp.toPx())
 
@@ -260,9 +259,8 @@ class ProgramsPainter(look: Look, s: Settings, density: Density, private val wor
             end -= edge
         }
         if (marks and Marks.RECORD != 0) {
-            val r = 4.5.dp.toPx()
-            end -= 2 * r
-            if (marks and Marks.RUNNING != 0) drawCircle(tones.lamp, r, Offset(end + r, y + h / 2)) else drawCircle(tones.lamp, r - ring.width / 2, Offset(end + r, y + h / 2), style = ring)
+            end -= kept.width(marks)
+            with(kept) { at(marks, end, y + h / 2, if (lit) tones.onFocus else tones.warn) }
             end -= edge
         }
         if (can) {

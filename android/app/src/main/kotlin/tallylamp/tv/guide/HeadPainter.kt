@@ -5,7 +5,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -30,7 +29,7 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
     private val star = Glyph(Icon.STAR_ON, 11.dp.toPx())
     private val clock = Glyph(Icon.CLOCK, 11.dp.toPx())
     private val bell = Glyph(Icon.BELL_ON, 13.dp.toPx())
-    private val ring = Stroke(1.6.dp.toPx())
+    private val kept = RecordSign(look.tones, 4.5.dp.toPx(), density)
 
     // The words of what is shown: made when that changes, and not for every frame.
     private var of: Any? = null
@@ -109,10 +108,8 @@ class HeadPainter(private val look: Look, density: Density, private val words: S
         if (marks != 0) {
             x += 14.dp.toPx()
             if (marks and Marks.RECORD != 0) {
-                val r = 4.5.dp.toPx()
-                val running = marks and Marks.RUNNING != 0
-                if (running) drawCircle(tones.lamp, r, Offset(x + r, y + high / 2)) else drawCircle(tones.lamp, r - ring.width / 2, Offset(x + r, y + high / 2), style = ring)
-                x += 2 * r + 6.dp.toPx()
+                with(kept) { at(marks, x, y + high / 2) }
+                x += kept.width(marks) + 6.dp.toPx()
                 val word = desk.marks.word(c.key, cell.start, cell.stop, now)
                 x += line(texts.get(word, whose, word, width), x, y + (high - lineHeight) / 2, tones.ink1) + 12.dp.toPx()
             }

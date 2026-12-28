@@ -25,6 +25,7 @@ import tallylamp.core.browse.titleKey
 import tallylamp.core.house.Answer
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
+import tallylamp.core.keep.word
 import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.wire.Card
@@ -198,7 +199,7 @@ class Acts(val tv: Tv, val hub: Hub) {
             val rec = tv.keeping.of(e)
             val entries = remember(e, teams.size) { Menus.game(e, m, at, mayOf(Board.card(e, now)), tv.keeping.isTold(e.key), rec != null) { key -> teams.any { it.key == key } } }
             val when_ = if (Board.isLive(e, at)) "${Say.span(at - e.begins)} in" else if (e.begins > 0) say.around(e.begins, at) else ""
-            SideSheet(e.title, listOf(Board.league(e), when_, e.note).filter { it.isNotEmpty() }.joinToString(", ")) {
+            SideSheet(e.title, listOf(Board.league(e), when_, e.note, rec?.word(at).orEmpty()).filter { it.isNotEmpty() }.joinToString(", ")) {
                 Parts(entries) {
                     when (it.does) {
                         Do.PLAY, Do.ANYWAY -> playGame(e, among)

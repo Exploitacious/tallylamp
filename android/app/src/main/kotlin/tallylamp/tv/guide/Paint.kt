@@ -23,10 +23,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import tallylamp.core.guide.ChannelRow
+import tallylamp.core.guide.Marks
 import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.LogoGlass
 import tallylamp.tv.kit.shortName
 import tallylamp.tv.look.Look
+import tallylamp.tv.look.Tones
 
 // What the grid and the lists are drawn with. Everything here is made once and drawn many times.
 
@@ -40,6 +42,21 @@ class Glyph(icon: Icon, val size: Float) {
     fun DrawScope.at(x: Float, y: Float, color: Color) = translate(x, y) {
         fill?.let { drawPath(it, color, style = Fill) }
         line?.let { drawPath(it, color, style = pen) }
+    }
+}
+
+/** What is said of a recording beside a program, as the web app draws it: a disc while it comes in, a ring while it is to come, and the sign of something to decide where another one has its hour. [r]: of the disc. */
+class RecordSign(private val tones: Tones, private val r: Float, density: Density) {
+    private val ring = Stroke(1.6f * density.density)
+    private val lost = Glyph(Icon.WARN, 2.8f * r)
+
+    fun width(marks: Int): Float = if (marks and Marks.LOST != 0) lost.size else 2 * r
+
+    /** [ink]: of the sign, on something light. */
+    fun DrawScope.at(marks: Int, x: Float, middle: Float, ink: Color = tones.warn) = when {
+        marks and Marks.LOST != 0 -> with(lost) { at(x, middle - size / 2, ink) }
+        marks and Marks.RUNNING != 0 -> drawCircle(tones.lamp, r, Offset(x + r, middle))
+        else -> drawCircle(tones.lamp, r - ring.width / 2, Offset(x + r, middle), style = ring)
     }
 }
 

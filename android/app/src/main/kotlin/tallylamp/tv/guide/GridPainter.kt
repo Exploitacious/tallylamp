@@ -91,6 +91,7 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
     private val star = Glyph(Icon.STAR_ON, markSize)
     private val clock = Glyph(Icon.CLOCK, markSize)
     private val bell = Glyph(Icon.BELL_ON, 12.dp.toPx())
+    private val kept = RecordSign(look.tones, 4.dp.toPx(), density)
     private val check = Glyph(Icon.CHECK, 11.dp.toPx())
     private val lock = Glyph(Icon.LOCK, 12.dp.toPx())
     private val ring = Stroke(1.6.dp.toPx())
@@ -329,11 +330,10 @@ class GridPainter(private val look: Look, s: Settings, density: Density, private
                 room -= bell.size + 5.dp.toPx()
             }
             if (marks and Marks.RECORD != 0) {
-                val r = 4.dp.toPx()
-                end -= 2 * r
-                if (marks and Marks.RUNNING != 0) drawCircle(tones.lamp, r, Offset(end + r, y + h / 2))
-                else drawCircle(tones.lamp, r - ring.width / 2, Offset(end + r, y + h / 2), style = ring)
-                room -= 2 * r + 5.dp.toPx()
+                val wide = kept.width(marks)
+                end -= wide
+                with(kept) { at(marks, end, y + h / 2, if (lit) tones.onFocus else tones.warn) }
+                room -= wide + 5.dp.toPx()
             }
         }
         val color = hue(c, row)

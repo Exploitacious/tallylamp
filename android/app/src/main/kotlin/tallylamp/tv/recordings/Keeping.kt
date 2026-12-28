@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.ZoneId
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -24,6 +23,7 @@ import tallylamp.core.keep.OwnTime
 import tallylamp.core.keep.RecordWrite
 import tallylamp.core.keep.RuleClock
 import tallylamp.core.keep.isAhead
+import tallylamp.core.keep.of
 import tallylamp.core.keep.recordHere
 import tallylamp.core.keep.runningOn
 import tallylamp.core.keep.shelve
@@ -86,8 +86,7 @@ class Keeping(private val tv: Tv) {
     fun runningOn(channel: String?): Recording? = channel?.let { all?.runningOn(it) }?.takeIf { it.id !in gone }
 
     /** What is made or will be of a game, on whichever of its feeds. */
-    fun of(e: EventCard): Recording? =
-        all?.firstOrNull { r -> r.id !in gone && (r.isAhead || r.state == "recording") && abs(r.start - e.begins) < 3600 && (r.card.title == e.title || e.feeds.any { it.channel == r.channel }) }
+    fun of(e: EventCard): Recording? = all?.filter { it.id !in gone }?.of(e)
 
     /** By the key of the reminder: "<channel>@<start>" of a program (Menus.reminder), or that of a game. */
     fun isTold(id: String): Boolean = told.any { it.key == id }

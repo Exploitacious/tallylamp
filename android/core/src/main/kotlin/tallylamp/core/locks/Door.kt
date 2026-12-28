@@ -5,6 +5,16 @@ import tallylamp.core.settings.Settings
 import tallylamp.core.wire.Locks
 import tallylamp.core.wire.Profile
 
+/** When the first thing that a PIN has opened here shuts again, by the clock of the house. Null while nothing is open, or it stays so until the app starts again. */
+fun Locks.ends(): Long? = listOfNotNull(until.takeIf { open && it > 0 }, doorUntil.takeIf { door && it > 0 }).minOrNull()
+
+/** What is still open at [now], by the clock of the house. Its time is over then, whether the house can be asked just now or not. */
+fun Locks.at(now: Long): Locks {
+    val stays = open && (until == 0L || until > now)
+    val ajar = door && (doorUntil == 0L || doorUntil > now)
+    return copy(open = stays, until = if (stays) until else 0, door = ajar, doorUntil = if (ajar) doorUntil else 0)
+}
+
 /** What stands before the settings of this TV. Whether they are locked is the house's to know (Boot.locks), which checks the PIN and counts the wrong ones. */
 sealed interface Door {
     data object Open : Door

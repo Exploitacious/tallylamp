@@ -1,5 +1,7 @@
 package tallylamp.core.guide
 
+import tallylamp.core.keep.comesIn
+import tallylamp.core.keep.word
 import tallylamp.core.wire.Recording
 import tallylamp.core.wire.Reminder
 
@@ -16,11 +18,11 @@ class Marks(recordings: List<Recording> = emptyList(), reminders: List<Reminder>
         reminders.groupBy { it.channel }.forEach { (channel, all) -> told[channel] = all.toTypedArray() }
     }
 
-    /** The marks of a program, [RECORD], [RUNNING] and [REMIND] put together; 0 for none. */
+    /** The marks of a program, [RECORD] with [RUNNING] or [LOST], and [REMIND], put together; 0 for none. */
     fun of(channel: String, start: Long, stop: Long): Int {
         var out = 0
         val r = recording(channel, start, stop)
-        if (r != null) out = if (r.state == "recording") RECORD or RUNNING else RECORD
+        if (r != null) out = if (r.comesIn) RECORD or RUNNING else if (r.clash.isNotEmpty()) RECORD or LOST else RECORD
         if (reminder(channel, start) != null) out = out or REMIND
         return out
     }
@@ -35,17 +37,8 @@ class Marks(recordings: List<Recording> = emptyList(), reminders: List<Reminder>
         return null
     }
 
-    /** What the ring beside a program says in words; empty when nothing keeps it. One that has lost its hour to another recording is promised nowhere. */
-    fun word(channel: String, start: Long, stop: Long, now: Long): String {
-        val r = recording(channel, start, stop) ?: return ""
-        return when {
-            r.state == "recording" -> "Recording"
-            r.state == "waiting" -> "Waiting to record"
-            r.clash.isNotEmpty() -> "Recording conflict"
-            stop <= now -> "Will be saved" // what is over is fetched from the archive of its channel
-            else -> "Will be recorded"
-        }
-    }
+    /** What the mark of a program says in words; empty when nothing keeps it. */
+    fun word(channel: String, start: Long, stop: Long, now: Long): String = recording(channel, start, stop)?.word(now, stop).orEmpty()
 
     fun reminder(channel: String, start: Long): Reminder? {
         val all = told[channel] ?: return null
@@ -56,7 +49,7 @@ class Marks(recordings: List<Recording> = emptyList(), reminders: List<Reminder>
     /** Something on this channel is being recorded now. */
     fun running(channel: String): Boolean {
         val all = kept[channel] ?: return false
-        for (r in all) if (r.state == "recording") return true
+        for (r in all) if (r.comesIn) return true
         return false
     }
 
@@ -64,6 +57,9 @@ class Marks(recordings: List<Recording> = emptyList(), reminders: List<Reminder>
         const val RECORD = 1
         const val RUNNING = 2
         const val REMIND = 4
+
+        /** Another recording has its hour. */
+        const val LOST = 8
         private val OPEN = setOf("scheduled", "recording", "waiting")
         val NONE = Marks()
 

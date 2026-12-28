@@ -2,6 +2,7 @@ package tallylamp.core.locks
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tallylamp.core.settings.All
@@ -33,6 +34,22 @@ class DoorTest {
         assertEquals(Door.Wait, Door.of(null, null, knew))
         assertEquals("nothing was locked the last time", Door.Open, Door.of(null, null, Door.Knew(locked = false, kid = false)))
         assertEquals("and it was a child", Door.Own, Door.of(null, null, Door.Knew(locked = false, kid = true)))
+    }
+
+    @Test
+    fun `the time of a PIN is over when it is over, also while the house does not answer`() {
+        val l = locks(minutes = 10).copy(open = true, until = 1600, door = true, doorUntil = 1900)
+        assertEquals("the first of the two", 1600L, l.ends())
+        assertEquals("a second before", l, l.at(1599))
+        val first = l.at(1600)
+        assertFalse(first.open)
+        assertEquals(Door.Open, Door.of(sam, first, knew))
+        assertEquals(1900L, first.ends())
+        assertEquals(Door.Pin, Door.of(sam, first.at(1900), knew))
+        val restart = locks(minutes = -1).copy(open = true, door = true)
+        assertNull("until the app starts again", restart.ends())
+        assertEquals(restart, restart.at(Long.MAX_VALUE))
+        assertEquals("settings without a lock stay open", Door.Open, Door.of(sam, locks(settings = false).at(Long.MAX_VALUE), knew))
     }
 
     @Test

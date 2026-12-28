@@ -40,6 +40,8 @@ import tallylamp.core.house.HouseEvent
 import tallylamp.core.house.Lineup
 import tallylamp.core.house.around
 import tallylamp.core.locks.Door
+import tallylamp.core.locks.at
+import tallylamp.core.locks.ends
 import tallylamp.core.settings.All
 import tallylamp.core.settings.PrefsSaves
 import tallylamp.core.settings.with
@@ -192,6 +194,7 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** The app is on the screen: the house is asked who is here, and listened to. [begins]: it was opened, and has not only come back from a moment away. [unhides]: whoever watched privately does not any more. */
     fun wakes(begins: Boolean, unhides: Boolean = false) {
         awake = true
+        shuts() // no clock of this app ran while the box slept
         if (begins) this.begins = true
         if (unhides) {
             this.unhides = true
@@ -416,13 +419,19 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     private fun locksAre(l: Locks) {
         tv.knows(tv.known.copy(locked = l.settings && l.pin, closed = l.start && l.pin, opened = l.asks && l.open && l.until == 0L))
         openUntil?.cancel()
-        // The time of the PIN is over: what is on the screen was read with it, and is read again without.
         // By the clock of the house: that of a box may be hours off.
-        val left = l.until - (seconds() + ahead)
-        if (l.open && l.until > 0 && left > 0) openUntil = scope.launch {
-            delay(left.seconds + 1.seconds)
-            stale()
+        val ends = l.ends() ?: return
+        openUntil = scope.launch {
+            delay((ends - (seconds() + ahead)).coerceAtLeast(0).seconds)
+            shuts()
+            delay(1.seconds)
+            stale() // what is on the screen was read with it, and is read again without
         }
+    }
+
+    /** The time of a PIN is over when it is over: what it opened shuts here, and the house is asked afterwards. Without this the settings stand open for as long as its answer takes, or for good while it cannot be reached. */
+    private fun shuts() {
+        booted.value = booted.value?.let { b -> b.copy(locks = b.locks?.at(seconds() + ahead)) }
     }
 
     /** A PIN was given here. For one thing at a time nothing else on the screen has changed; otherwise all that is locked is open now, and says what is on. */

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tallylamp.core.house.Failed
 import tallylamp.core.house.Good
@@ -96,10 +97,17 @@ internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
     val tv = LocalTv.current
     val hub = LocalHub.current
     val boot by hub.boot.collectAsState()
-    // It is decided as the page opens, and not again while somebody is in it: the time a PIN counts must not run out under their thumb.
+    // It is decided as the page opens, and not again under somebody's thumb: when the time of the PIN is over, the page stays for as long as they go on pressing.
     // It is of whoever is here, and not of the page: when somebody else is, or the house says only now who it is, it is asked again.
     var open by remember(boot?.profile?.id) { mutableStateOf(false) }
     val door = remember(boot?.profile?.id, boot == null, open) { if (open) Door.Open else Door.of(boot?.profile, boot?.locks, Door.Knew(tv.known.locked, tv.known.kid)) }
+    val over = open && Door.of(boot?.profile, boot?.locks, Door.Knew(tv.known.locked, tv.known.kid)) == Door.Pin
+    LaunchedEffect(over) {
+        if (!over) return@LaunchedEffect
+        while (tv.idle < NOBODY) delay(NOBODY - tv.idle)
+        tv.sheets.clear() // what was open in it belongs to it
+        open = false
+    }
     DisposableEffect(hub) { onDispose { hub.closesSettings() } }
     when (door) {
         Door.Open -> {
@@ -127,6 +135,9 @@ internal fun Guarded(content: @Composable (own: Boolean) -> Unit) {
 // ---- one person ----
 
 internal const val LOCKED = "Settings are locked on this TV"
+
+/** After this long without a key, in milliseconds, whoever presses the next one is not taken for who typed the PIN. */
+internal const val NOBODY = 60_000L
 
 private fun save(tv: Tv, p: Profile, how: ProfileRequest, done: String) {
     val hub = tv.hub.value ?: return

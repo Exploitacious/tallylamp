@@ -11,6 +11,8 @@ import org.junit.Test
 import tallylamp.core.house.WireJson
 import tallylamp.core.settings.RecordingOrder
 import tallylamp.core.wire.Card
+import tallylamp.core.wire.EventCard
+import tallylamp.core.wire.Feed
 import tallylamp.core.wire.Program
 import tallylamp.core.wire.Progress
 import tallylamp.core.wire.Recording
@@ -268,5 +270,18 @@ class OwnTimeTest {
         assertTrue(Does.GOES !in does(r, grown = false))
         assertEquals(listOf("Default: never", "Default: after 14 days", "Never", "After 1 day"), listOf(goesSay(0), goesSay(0, 14), goesSay(-1, 14), goesSay(1)))
         assertEquals("what could not be read is not said to be anything", "Default", goesSay(0, null))
+    }
+
+    @Test
+    fun `a game knows its recording by what that was asked for, and one of its hour only where nothing says so`() {
+        fun game(key: String, begins: Long, ends: Long = begins + 3 * 3600) = EventCard(key = key, title = "Comets at Vipers", start = "", stop = "", feeds = listOf(Feed("c:a", "1", "")), hue = "sport", state = "later", begins = begins, ends = ends)
+        val asked = rec(1, 10_000, "Comets at Vipers", "scheduled", channel = "c:z") { it.copy(event = "e:1") }
+        val shown = rec(2, 10_600, "Hockey tonight", "scheduled")
+        assertEquals("its hour is not known, and the recording has one", 1L, listOf(asked).of(game("e:1", 0, 0))?.id)
+        assertEquals("of two, the one that was asked for", 1L, listOf(shown, asked).of(game("e:1", 10_000))?.id)
+        assertNull("the same sides a day later", listOf(asked).of(game("e:2", 10_000)))
+        assertEquals("a program of one of its feeds", 2L, listOf(shown).of(game("e:1", 10_000))?.id)
+        assertNull("that is over before it begins", listOf(shown).of(game("e:1", 20_000)))
+        assertNull(listOf(asked.copy(state = "done")).of(game("e:1", 10_000)))
     }
 }

@@ -441,9 +441,15 @@ class Tv(val app: Application) {
         if (isShown && !pages.top.gate) hub.value?.tuner?.appShown(attended = false)
     }
 
+    private var touchedAt = 0L
+
+    /** For how long nobody has pressed a key, in milliseconds. */
+    val idle: Long get() = BoxClock.now - touchedAt
+
     /** A key: somebody is there. */
     fun touched() {
         slept = false
+        touchedAt = BoxClock.now
         hub.value?.tuner?.touch()
     }
 

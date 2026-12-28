@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import tallylamp.core.house.Good
+import tallylamp.core.keep.word
 import tallylamp.core.keys.Action
 import tallylamp.core.keys.Key
 import tallylamp.core.keys.Place
@@ -170,9 +171,10 @@ internal fun AtTheRight(s: TunerState?, tv: Tv, times: Say, ends: String = "") {
         }
         if (ends.isNotEmpty()) Words(ends, style = type.small, color = tones.overInk2)
         if (s != null && settings[All.Banner.facts]) for (f in bannerFacts(tv, s, player)) Words(f, style = type.small, color = tones.overInk2)
-        if (s != null && tv.keeping.runningOn(s.card?.key) != null) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
+        val kept = s?.let { tv.keeping.runningOn(it.card?.key) }
+        if (kept != null) Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(look.space.s4), Alignment.CenterVertically) {
             Lamp(LampState.ON, size = 9.dp)
-            Words("Recording", style = type.small, color = tones.overInk)
+            Words(kept.word(LocalNow.current), style = type.small, color = tones.overInk)
         }
     }
 }

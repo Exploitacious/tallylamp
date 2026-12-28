@@ -302,6 +302,34 @@ class LocksOnTvTest {
         until("the same change went out again") { row(0).name == "Morning One" }
     }
 
+    /** The house keeps a PIN for ten minutes at least, so here its answer is made shorter. What it says itself comes a second after the time is over. */
+    @Test
+    fun e2_theTimeOfAPinRunsOutHere() {
+        rules(minutes = 10, settings = true)
+        until("the TV asks") { e.hub.boot.value?.locks?.settings == true }
+        Hands.onMain { tv.open(Page.Settings(Group.LOOK.name)) }
+        Hands.sees("Settings are locked")
+        types("2468")
+        Hands.sees("Theme")
+        press(KEYCODE_DPAD_DOWN)
+        val ends = System.currentTimeMillis() / 1000 + 3
+        Hands.onMain { e.hub.unlocked(e.hub.boot.value!!.locks!!.copy(open = true, until = ends, door = true, doorUntil = ends), LockDesk.SETTINGS) }
+        until("it is over by the clock, and nobody was asked", 3_900) { e.hub.boot.value?.locks?.let { !it.door && !it.open } == true }
+        // The house still counts the PIN that it was given, and says so when it is asked: with that taken away it is over there too.
+        runBlocking { e.hub.client.lockAgain() }
+        Hands.onMain { e.hub.greet() }
+        until("the house says the same") { e.hub.boot.value?.locks?.door == false }
+        Thread.sleep(3000)
+        assertTrue("not under their thumb", "Theme" in Hands.words)
+        assertTrue("the TV has asked nobody", tv.locks.asks == null)
+        until("nobody has pressed a key for a minute", tallylamp.tv.settings.NOBODY + 5_000) { tv.locks.asks != null }
+        Hands.sees("Settings are locked")
+        assertFalse("nothing of them is seen", "Theme" in Hands.words)
+        Hands.picture("lock-18-settings-time-over")
+        types("2468")
+        Hands.sees("Theme")
+    }
+
     @Test
     fun f_aPinBeforeTheAppOpens() {
         e.watch(three[0])

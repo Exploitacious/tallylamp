@@ -22,12 +22,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keep.Show
+import tallylamp.core.keep.comesIn
 import tallylamp.core.keep.episodeOf
 import tallylamp.core.keep.isAhead
 import tallylamp.core.keep.isHere
 import tallylamp.core.keep.lengthOf
+import tallylamp.core.keep.word
 import tallylamp.core.pages.Page
 import tallylamp.core.wire.Recording
 import tallylamp.core.words.Say
@@ -163,6 +166,13 @@ internal fun howFar(s: Show, says: Say, now: Long): String {
 
 @Composable
 private fun Mark(icon: Icon, says: String, color: Color) = Drawing(icon, Modifier.semantics { contentDescription = says }, 16.dp, color)
+
+/** What is planned of something, wherever that is shown: a recording that has lost its hour has the sign of something to decide. [ink]: on something light. */
+@Composable
+internal fun RecordMark(r: Recording, now: Long, size: Dp, ink: Color? = null) {
+    val lost = r.clash.isNotEmpty() && !r.comesIn
+    Drawing(if (lost) Icon.WARN else Icon.RECORD, Modifier.semantics { contentDescription = r.word(now) }, size, ink ?: if (lost) look.tones.warn else look.tones.lamp)
+}
 
 @Composable
 private fun Tick(on: Boolean) = Box(

@@ -81,6 +81,7 @@ func TestTheLargePictureComesBackBesideTheOthers(t *testing.T) {
 func TestAChannelMayStillComeIn(t *testing.T) {
 	inHome(t, func(h *home) {
 		rec := h.recorded(1, "c:us:abc")
+		h.line.Look(h.t.Context()) // until the engine has been asked, nobody knows that the line is free
 		free := func(s *api.Session) bool {
 			t.Helper()
 			b, err := h.p.Beside(t.Context(), sam, s.ID)

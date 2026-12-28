@@ -82,6 +82,7 @@ import tallylamp.tv.kit.Waiting
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
 import tallylamp.tv.look.look
+import tallylamp.tv.recordings.RecordMark
 
 /** Games and other events: a board that is read from left to right, the teams somebody follows first, then what is on, then hour by hour. */
 @Composable
@@ -324,7 +325,7 @@ private fun GameTile(g: Board.Game, c: Board.Column, byTime: Boolean, now: Long,
                 Row(horizontalArrangement = Arrangement.spacedBy(space.s4)) {
                     if (follow) Drawing(Icon.STAR_ON, size = 12.dp, color = tones.ink2)
                     if (keeping.isTold(e.key)) Drawing(Icon.BELL_ON, size = 12.dp, color = tones.ink2)
-                    if (keeping.of(e) != null) Drawing(Icon.RECORD, size = 12.dp, color = tones.lamp)
+                    keeping.of(e)?.let { RecordMark(it, now, 12.dp) }
                 }
             }
         }
