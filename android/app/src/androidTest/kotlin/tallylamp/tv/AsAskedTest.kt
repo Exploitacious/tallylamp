@@ -4316,8 +4316,9 @@ class AsAskedTest {
                 Hands.until("an episode plays", 60_000) { e.state.session?.key?.startsWith("s:") == true }
                 e.plays("the episode")
                 SystemClock.sleep(1500)
+                val named = Hands.words // the words over the picture leave by themselves, and a picture takes long on a busy machine
                 pic("episode")
-                expect("it is the episode that is named: ${Hands.words.take(200)}", "Masquerade and Orchard" in Hands.words || "Pilot" in Hands.words)
+                expect("it is the episode that is named: ${named.take(200)}", "Masquerade and Orchard" in named || "Pilot" in named)
                 back()
                 if (tv.pages.top == Page.Watching) back()
                 Hands.onMain { hub.tuner.stop() }
