@@ -42,6 +42,7 @@ import tallylamp.core.house.around
 import tallylamp.core.locks.Door
 import tallylamp.core.locks.at
 import tallylamp.core.locks.ends
+import tallylamp.core.pages.Page
 import tallylamp.core.settings.All
 import tallylamp.core.settings.PrefsSaves
 import tallylamp.core.settings.with
@@ -55,6 +56,7 @@ import tallylamp.core.wire.LockOpen
 import tallylamp.core.wire.LockRules
 import tallylamp.core.wire.Locks
 import tallylamp.core.wire.Prefs
+import tallylamp.core.wire.Undoable
 import tallylamp.tv.kit.Gallery
 import tallylamp.tv.kit.Notices
 import tallylamp.tv.locks.LockDesk
@@ -664,6 +666,17 @@ class Hub(private val tv: Tv, val address: HttpUrl) {
     /** The star of a channel, from wherever it is pressed: there in the frame of the press, said when the house has it, and taken back when the house says no. */
     fun star(card: Card) {
         val on = !isFavorite(card)
-        catalogue.marks.set(Of.STAR, card.key, Marked.of(on), { tv.notices.say(if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites.", Notices.Kind.GOOD) }) { client.favorite(card.key, on) }
+        val said = if (on) "Added ${card.title} to favorites." else "Removed ${card.title} from favorites."
+        // On the watchlist a star that is taken leaves the page, like everything else there, and can be put back where it stood. Anywhere else it is a switch that is in sight.
+        if (on || tv.pages.top != Page.MyList) return catalogue.marks.set(Of.STAR, card.key, Marked.of(on), { tv.notices.say(said, Notices.Kind.GOOD) }) { client.favorite(card.key, on) }
+        catalogue.marks.set<Undoable>(Of.STAR, card.key, Marked.NO, { press ->
+            tv.notices.show(said, Notices.Kind.GOOD, if (press.undo.isNotEmpty()) Notices.UNDO else null, {
+                scope.launch {
+                    (client.undo(press.undo) as? Failed)?.let { return@launch tv.notices.say(it.say, Notices.Kind.WARN) }
+                    catalogue.marks.show(Of.STAR, card.key, null)
+                    did(Of.STAR.what)
+                }
+            })
+        }) { client.unfavoriteUndoable(card.key) }
     }
 }
