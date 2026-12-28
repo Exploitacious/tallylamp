@@ -229,7 +229,8 @@
     color: inherit;
     opacity: 0.72;
   }
-  @media (max-width: 1240px) {
+  /* Under the words where the two do not fit side by side: counted in the text's size, as large text takes that room. */
+  @media (max-width: 77.5rem) {
     .top {
       grid-template-columns: auto minmax(0, 1fr);
       gap: var(--s12) var(--s16);
@@ -260,6 +261,38 @@
   @media (max-width: 560px) {
     .do > :global(.plain.button) {
       display: none;
+    }
+  }
+  /* Large text in a narrow window: the facts and buttons take lines of their own, and the picture leaves the words its width. */
+  @media (max-width: 40rem) {
+    .facts,
+    .do {
+      flex-wrap: wrap;
+    }
+  }
+  @media (max-width: 19rem) {
+    .rail {
+      flex-wrap: wrap;
+    }
+    .rail > :global(.progress) {
+      flex: 1 0 6rem;
+    }
+  }
+  @media (max-width: 17rem) {
+    :global(:root:not([data-tv])) .top {
+      grid-template-columns: minmax(0, 1fr);
+      margin: 0;
+      padding: var(--s12);
+    }
+    .art {
+      display: none;
+    }
+    h2 {
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+    }
+    .facts > span {
+      white-space: normal;
     }
   }
   /* The letters take their part of the width. */

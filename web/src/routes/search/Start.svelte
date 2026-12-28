@@ -229,13 +229,39 @@
       visibility: visible;
     }
   }
-  @media (max-width: 699px) {
+  /* One column on a phone, and where large text leaves two of them a few letters each. */
+  @media (max-width: 699px), (max-width: 43rem) {
     :global(:root:not([data-tv])) .cols {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  @media (max-width: 699px) {
     .plates {
       grid-template-columns: repeat(3, 1fr);
       justify-items: start;
+    }
+  }
+  /* Large text on a narrow phone: as many plates to a row as fit, and what was searched for takes its lines. */
+  @media (max-width: 19rem) {
+    .plates {
+      grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    }
+    header {
+      flex-wrap: wrap;
+    }
+    .ask {
+      flex-wrap: wrap;
+      text-align: left;
+    }
+    .line .ask > :global(svg) {
+      display: none;
+    }
+    .ask > .cut {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .q {
+      max-width: 100%;
     }
   }
 </style>
