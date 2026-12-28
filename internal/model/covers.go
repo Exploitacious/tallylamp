@@ -16,8 +16,8 @@ func slack(start, stop int64) int64 { return min(5*60, (stop-start)/10) }
 
 // Covers says what a recording from `from` to `to` keeps of the program from start to stop. made: it was asked for as a
 // program of this name (not for hours of somebody's own), so one that ends with this program was made of it, also when it
-// began late.
-func Covers(from, to, start, stop int64, made bool) Cover {
+// began late. named: it goes by the program's name. One of the same hours and another name is somebody's own booking.
+func Covers(from, to, start, stop int64, made, named bool) Cover {
 	both := min(stop, to) - max(start, from)
 	if both <= 0 {
 		return CoversNothing
@@ -27,7 +27,7 @@ func Covers(from, to, start, stop int64, made bool) Cover {
 	switch {
 	case made && from >= start-off && max(to-stop, stop-to) <= off:
 		return CoversOwn
-	case missing <= off && extra <= off:
+	case missing <= off && extra <= off && (made || named):
 		return CoversOwn
 	case missing <= off:
 		return CoversAll
@@ -40,5 +40,5 @@ func Covers(from, to, start, stop int64, made bool) Cover {
 // Keeps reports whether what was recorded of a program that is over can stand for it: all of it is there, or it was made of
 // that program, or it goes by its name and has most of it, however it came to end early.
 func Keeps(from, to, start, stop int64, made, named bool) bool {
-	return Covers(from, to, start, stop, made) >= CoversAll || named && 2*(min(stop, to)-max(start, from)) > stop-start
+	return Covers(from, to, start, stop, made, named) >= CoversAll || named && 2*(min(stop, to)-max(start, from)) > stop-start
 }

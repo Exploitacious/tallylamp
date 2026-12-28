@@ -463,7 +463,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		// One that somebody has stopped is no answer to whoever wants the rest of it, and one that keeps only a stretch of
 		// what is asked for is none either: both are recorded then, from one connection.
 		same := o.Start.Equal(r.Start) && (o.Stop.After(now) || !r.Stop.After(now)) || q.Start == 0 && o.open() && o.Start.Before(now) && sameTitle(o.Title, r.Title)
-		all := q.Stop == 0 && o.Stop.After(now) || model.Covers(o.Start.Unix(), o.Stop.Unix(), r.Start.Unix(), r.Stop.Unix(), false) >= model.CoversAll
+		all := q.Stop == 0 && o.Stop.After(now) || model.Covers(o.Start.Unix(), o.Stop.Unix(), r.Start.Unix(), r.Stop.Unix(), false, false) >= model.CoversAll
 		if o.Channel == r.Channel && same && all && o.State != Missed && o.State != Skipped {
 			k.mu.Unlock()
 			// The one that serves is the program's from now on, where the program is what was asked for.

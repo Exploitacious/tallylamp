@@ -86,13 +86,14 @@ describe('what a recording keeps of a program', () => {
   const half = { s: 0, e: 5400, t: 'Porch Hour' };
   for (const [name, from, to, title, want, ofProgram] of [
     ['its own', 0, 90, 'Porch Hour', 'own'],
-    ['the same hours under another name', 0, 90, 'x', 'own'],
+    ['the same hours under another name', 0, 90, 'x', 'all'],
     ['begun an hour late, asked for as the program', 60, 90, 'Porch Hour', 'own', true],
     ['the last fifteen minutes by hand, named after it', 75, 90, 'Porch Hour', 'part'],
     ['the last fifteen minutes', 75, 90, 'x', 'part'],
     ['three minutes in the middle', 40, 43, 'x', 'part'],
     ['all but six minutes', 6, 90, 'x', 'part'],
-    ['all but five minutes', 5, 90, 'x', 'own'],
+    ['all but five minutes', 5, 90, 'x', 'all'],
+    ['a minute more at each end, by hand', -1, 91, 'x', 'all'],
     ['a whole evening around it', -30, 150, 'x', 'all'],
     ['the one before, shifted a little', -60, 3, 'x', undefined],
     ['the one after', 90, 120, 'x', undefined],
