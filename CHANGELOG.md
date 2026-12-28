@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: the two-line rows at the foot of the side menu have room around their words, and break so that no word is left alone on the second line.
 - In the TV app a movie with one version offers "Version details" under More, and no longer "Versions, choose which one plays".
 - Fixed in the TV app: a PIN typed for one locked line under Settings, Household now loads all of them, not only the one that was pressed.
 - Fixed in the TV app: what a form says about a name or a number, such as "That is the current name", goes away once something else is typed.
