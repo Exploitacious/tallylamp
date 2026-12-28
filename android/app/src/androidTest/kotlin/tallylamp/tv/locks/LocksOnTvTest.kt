@@ -420,7 +420,8 @@ class LocksOnTvTest {
         Hands.onMain { tv.keeping.play(tv.keeping.all!!.first { it.id == r.id }) }
         Hands.sees("This recording is locked")
         types("2468")
-        Hands.until("it plays", 60_000) { e.state.phase == Phase.PLAYING && e.state.session?.key == r.card.key }
+        // A few seconds long: it may be over before anybody has looked, and then it has played.
+        Hands.until("it plays", 60_000) { e.state.phase in setOf(Phase.PLAYING, Phase.ENDED) && e.state.session?.key == r.card.key }
         // Deleting asks at the press, and not six seconds later.
         phone { lockAgain() }
         runBlocking { e.hub.client.lockAgain() }
