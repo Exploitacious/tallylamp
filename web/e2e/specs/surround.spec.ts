@@ -105,9 +105,10 @@ async function programBegins(page: Page, later = 0) {
 
 /**
  * Puts a screen on a channel that another screen has already, so that the first sound it meets is 5.1. The first viewer
- * begins where the ingest began; a later one begins some seconds behind the edge, and how many depends on the stream and
- * the machine. So where it began is read off the picture, and when that was not in a program it is loaded anew at a
- * moment chosen by what was read. Waiting for the same moment as the first viewer failed about every second time.
+ * begins where the ingest began, and so does a later one while the channel has been on only for some seconds: no waiting
+ * moves that, which is why the channel has to begin in a program. After that a later one begins some seconds behind the
+ * edge, and how many depends on the stream and the machine. So where it began is read off the picture, and when that was
+ * not in a program it is loaded anew at a moment chosen by what was read.
  */
 async function joinsInSurround(screen: App, name: string) {
   let later = 0;
@@ -150,6 +151,7 @@ for (const [codec, name] of [
 
 test('two screens get the sound they need from one connection', async ({ app, otherScreen, panel }) => {
   test.setTimeout(180_000); // the second screen may have to wait for its moment more than once
+  await programBegins(app.page, 2); // what is kept of the channel begins here, two seconds into a program or more
   await app.watch(studio.dolby);
   const second = await otherScreen('Theater');
   const { prefs } = await second.api<{ prefs: object }>('GET', 'boot');

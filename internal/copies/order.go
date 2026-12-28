@@ -65,15 +65,18 @@ func (c *Choice) Labelled() string {
 //     a language comes after those, and one that says English and speaks French after that;
 //  2. what gave no picture a short while ago goes last among them;
 //  3. a film over a recording of a cinema screen;
-//  4. what this screen can show as it is over what has to be converted for it, but for an SD
+//  4. a file that is known to have the subtitles they want over the rest, also where that means
+//     converting it. A label that promises some is not worth that, and one that this screen cannot
+//     play is no use;
+//  5. what this screen can show as it is over what has to be converted for it, but for an SD
 //     picture where another one stays sharp when it is converted, unless they save data;
-//  5. the picture, as far as this screen shows it and the person wants it;
-//  6. HDR where it can be seen, and none where it cannot;
-//  7. surround sound;
-//  8. the subtitles they want;
-//  9. what is in the house already;
-//  10. what the provider has been fast enough for;
-//  11. sound that needs no converting, then the curator's order.
+//  6. the picture, as far as this screen shows it and the person wants it;
+//  7. HDR where it can be seen, and none where it cannot;
+//  8. surround sound;
+//  9. of subtitles that are promised or may be there, the surer;
+//  10. what is in the house already;
+//  11. what the provider has been fast enough for;
+//  12. sound that needs no converting, then the curator's order.
 //
 // chosen is the copy the person picked for this title, which beats all of that. speed is
 // what the provider sends, in bytes per second; 0 when nobody has measured it.
@@ -81,7 +84,7 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 	ask = w.On(ask)
 	type ranked struct {
 		Choice
-		key [14]int
+		key [15]int
 	}
 	all := make([]ranked, len(cs))
 	for i, c := range cs {
@@ -115,8 +118,12 @@ func Order(cs []Copy, w Wish, ask Ask, chosen model.SourceID, speed int64) []Cho
 		case w.Text == "":
 			words = 1
 		}
+		text := flag(words > 0) // nobody has seen them in the file, as far as this screen shows it
+		if r.Way.Mode == "" {
+			text = 2
+		}
 		r.key = [...]int{
-			flag(!r.Picked), flag(r.Foreign), flag(c.Failed), lang, flag(slices.Contains(c.Tags, TagCAM)), way, picture(c, r.Way, w, ask.Caps), bright(f, r.Way, ask.Caps),
+			flag(!r.Picked), flag(r.Foreign), flag(c.Failed), lang, flag(slices.Contains(c.Tags, TagCAM)), text, way, picture(c, r.Way, w, ask.Caps), bright(f, r.Way, ask.Caps),
 			flag(!w.Stereo && f.Channels() < 6), words, flag(!c.InHouse), flag(r.Slow), flag(r.Way.Path == "audio converted"), c.Rank,
 		}
 		all[i] = r
