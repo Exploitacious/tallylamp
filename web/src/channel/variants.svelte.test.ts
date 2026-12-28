@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** Which feed is tried first, pressed twice before the server has answered. */
 import { flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, notices, type ChannelDetail } from '../lib/api';
 import { clearCache } from '../lib/api/cache.svelte';
 import { api } from '../lib/api/client';
@@ -19,6 +19,8 @@ afterEach(() => {
   document.body.innerHTML = '';
   vi.restoreAllMocks();
 });
+// A closed menu gives up its history entry a moment later: not after the test's page is gone.
+afterAll(() => new Promise((done) => setTimeout(done, 100)));
 async function settle() {
   flushSync();
   await tick();

@@ -78,7 +78,7 @@ describe("the player's record button", () => {
   for (const block of [false, true])
     it(`says and marks that a part is being recorded${block ? ', under the picture of a phone' : ''}`, () => {
       vi.stubGlobal('fetch', () => new Promise(() => {}));
-      session.boot = { features: { recording: true } } as T.Bootstrap;
+      session.boot = { features: { recording: true } } as T.Boot;
       data.recordings().put([booked('Last fifteen minutes', at(4, 45), at(5), 'recording')]);
       const made = mount(Buttons, { target: document.body, props: { part: 'tools', block } });
       flushSync();

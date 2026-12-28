@@ -173,8 +173,7 @@ test('a long booking name pushes no button of the guide off the screen, and a lo
     await point();
     await expect(reader).toContainText(words.stretch.will(name));
     await expect(reader.getByRole('button', { name: words.stretch.cancel(name) })).toBeVisible();
-    for (const button of await reader.getByRole('button').all())
-      await expect(button).toBeInViewport({ ratio: 1 });
+    for (const button of await reader.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
     // Nothing of the bar stands outside it: no row of buttons pushes the words off the bottom.
     const spills = () => reader.evaluate((r) => r.scrollHeight - r.clientHeight);
     await expect.poll(spills, `${size.width} by ${size.height}`).toBeLessThanOrEqual(1);

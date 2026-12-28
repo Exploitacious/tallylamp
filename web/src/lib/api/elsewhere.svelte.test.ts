@@ -100,9 +100,18 @@ describe('the reset of the watch time', () => {
 
 describe('the ratings that were cleared', () => {
   it('take what was said of one of them, with its Undo', async () => {
-    const taste = { more: [{ key: 'm:lamp', kind: 'film', title: 'Lamp' }], less: [], genres: [], offer: [], allGenres: [], from: 1 };
+    const taste = {
+      more: [{ key: 'm:lamp', kind: 'film', title: 'Lamp' }],
+      less: [],
+      genres: [],
+      offer: [],
+      allGenres: [],
+      from: 1,
+    };
     vi.stubGlobal('fetch', async (url: string, o?: { method?: string }) =>
-      o?.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(url.endsWith('taste') ? taste : {})),
+      o?.method === 'DELETE'
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify(url.endsWith('taste') ? taste : {})),
     );
     session.prefs = {} as T.Prefs;
     show(Likes as Component);

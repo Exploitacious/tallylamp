@@ -71,8 +71,8 @@
       </p>
     </div>
     <p class="desc t-small ink-2">
-      {#if program}{#if booked}<span class="part">{booked}</span>{/if}{about?.desc ?? ''}{:else if p.cell?.bare}No program information. You can still watch this channel.{:else}No program
-        information for this time.{/if}
+      {#if program}{#if booked}<span class="part">{booked}</span>{/if}{about?.desc ?? ''}{:else if p.cell?.bare}No
+        program information. You can still watch this channel.{:else}No program information for this time.{/if}
     </p>
     <div class="do">
       {#if program}
