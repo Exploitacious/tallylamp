@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: a recording stopped within the minute it began has one time beside it, not the same time twice.
 - In the TV app the choices for starting early and ending late say "1 hour" and "2 hours", not 60 and 120 minutes.
 - Fixed in the TV app: a sentence in passing that trails off, such as "Saving reminder…", no longer gets a full stop after that.
 - In the TV app a custom reminder without a name is called after its channel, and Recordings no longer describes at the side a recording that the chosen tab does not list.

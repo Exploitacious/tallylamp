@@ -1303,6 +1303,7 @@ class AsAskedTest {
     fun i10_overlapAndPriority() = walk("10") {
         val guide = phone { guide("mine", limit = 100) }.channels
         val plain = list.filter { it.plain }
+        b_wait("what the walk itself said at its start has gone") { tv.notices.now == null }
         val without = plain.filter { c -> guide.firstOrNull { it.key == c.key }?.catchup == 0 }.take(2)
         val with = plain.filter { c -> (guide.firstOrNull { it.key == c.key }?.catchup ?: 0) > 0 }.take(2)
         note("without catch-up: ${without.map { it.title }}; with: ${with.map { it.title }}")

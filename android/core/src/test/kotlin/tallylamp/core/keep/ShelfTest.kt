@@ -196,6 +196,8 @@ class RuleClockTest {
         assertEquals("8:00 to 9:00 PM", says.times(t("2026-12-26T20:00:00"), t("2026-12-26T21:00:00")))
         assertEquals("11:00 PM to 12:00 AM", says.times(t("2026-12-26T23:00:00"), t("2026-12-27T00:00:00")))
         assertEquals("11:15 PM to 12:15 AM Sun", says.times(t("2026-12-26T23:15:00"), t("2026-12-27T00:15:00")))
+        // Stopped within the minute it began: one time, not the same one twice.
+        assertEquals("7:47 AM", says.times(t("2026-12-26T07:47:05"), t("2026-12-26T07:47:45")))
         val stamp = "\u001f" + t("2026-12-27T00:15:00") + "\u001f"
         assertEquals("by its name: \"tomorrow\" counted from another day than today would be wrong", "Stopped at 12:15 AM Sun.", says.written("Stopped at $stamp.", "Stopped at 5:15 AM.", now))
         assertEquals("Stopped at 12:15 AM.", says.written("Stopped at $stamp.", "", t("2026-12-27T00:05:00")))
