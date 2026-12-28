@@ -114,9 +114,14 @@ test('somebody is added, changed and removed; leaving the form, keeping them and
   await face(app, 'Ada').click();
   const sheet = form(app, 'Ada');
   const remove = sheet.getByRole('button', { name: words.people.remove, exact: true });
+  // In a window too low for the whole form the question opens below what is shown.
+  await app.page.setViewportSize({ width: 1440, height: 600 });
   await remove.click();
-  // The first of two: the other one leaves the form.
-  await sheet.getByRole('button', { name: words.people.keep, exact: true }).first().click();
+  // The question and both answers are in sight together, above the buttons of the form.
+  const keep = sheet.getByRole('button', { name: words.people.keep, exact: true });
+  await expect(sheet.getByText(/can't be undone/)).toBeInViewport({ ratio: 1 });
+  await expect(keep).toBeInViewport({ ratio: 1 });
+  await keep.click();
   await expect(remove).toBeVisible();
   expect(await names(app)).toEqual(['Ada', 'Sam']);
   await remove.click();

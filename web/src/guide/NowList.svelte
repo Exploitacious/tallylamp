@@ -267,7 +267,7 @@
         <span class="t-small ink-2 num who">
           <span class="cut">{c.name}</span>
           {#if marks.fav(c) && scope !== 'fav'}<Icon name="starOn" size={0.75} />{/if}
-          {#if p}<span class="left">{on ? left(p.e - now) : whenOf(p, now, h24)}</span>{/if}
+          {#if p}<span class={['left', { on }]}>{on ? left(p.e - now) : whenOf(p, now, h24)}</span>{/if}
         </span>
         <span class="t-label what">
           {#if planned}<RecordMark state={planned} />{/if}
@@ -390,6 +390,12 @@
     margin-left: auto;
     color: var(--ink-3);
     white-space: nowrap;
+  }
+  /* On the narrowest the channel's name has the line: the bar says how far what is on has got. */
+  @media (max-width: 359px) {
+    .left.on {
+      display: none;
+    }
   }
   .bar {
     margin: 0.0625rem 0 0.125rem;

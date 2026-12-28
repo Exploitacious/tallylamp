@@ -24,7 +24,9 @@
   let { cards, label, onorder, menuFor, choosing = $bindable(), chosen }: Props = $props();
 
   /** Of a row, in rem. Read from across the room its three lines are larger beside the rem (tokens.css). */
-  const height = $derived(look.tv ? 5 : 4.25);
+  let width = $state(0);
+  /** Rows are one height, so that dragging can count them: taller where a long name takes two lines (RowCard). */
+  const height = $derived(look.tv ? 5 : width < 700 ? 5.75 : 4.25);
   let list = $state<HTMLElement>();
   let said = $state('');
 
@@ -159,6 +161,7 @@
   const items = (c: Card): MenuItems => [...menuFor(c), null, ...cardMenu(c)];
 </script>
 
+<svelte:window bind:innerWidth={width} />
 <p class="vh" role="status">{said}</p>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <ul
@@ -278,6 +281,22 @@
   .card {
     flex: 1;
     min-width: 0;
+  }
+  @media (max-width: 699px) {
+    /* What is on keeps to one line: the row has two for the name. */
+    .card :global(.words > .t-small) {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+  }
+  @media (max-width: 359px) {
+    .card :global(.nr) {
+      display: none;
+    }
+    /* A narrow window with a pointer has two buttons on a row: above each other, the name keeps its width. */
+    .card :global(.tools:not(.touch)) {
+      flex-direction: column;
+    }
   }
   .handle {
     display: grid;

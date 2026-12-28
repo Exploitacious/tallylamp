@@ -272,4 +272,30 @@
       background: var(--glass-2);
     }
   }
+  /* On the narrowest, how long it runs gives its room to the name: the next line's time says it too. */
+  @media (max-width: 479px) {
+    :global(:root:not([data-tv])) .long {
+      display: none;
+    }
+    .hit {
+      gap: var(--s8);
+    }
+    .name > .cut {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+    /* No lengths to keep in line, so a row with one button holds no room for a second. */
+    .line.line .tools {
+      min-width: 0;
+    }
+  }
+  /* Two buttons stand above each other where side by side they would leave the name a few letters. */
+  @media (max-width: 359px) {
+    .line.line .tools {
+      flex-direction: column;
+    }
+  }
 </style>

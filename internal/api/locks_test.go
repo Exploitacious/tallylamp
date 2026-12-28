@@ -42,6 +42,25 @@ func TestAClosedAppWaitsForItsPINBeforeReadingScreenData(t *testing.T) {
 	want(t, w.do("GET", "/api/screens/"+d.ID+"/config", token, nil), 200, "")
 }
 
+// With "always ask" one channel is open for a moment, and the screen is told when that is over:
+// it has nothing else to shut what was shown by then.
+func TestAScreenIsToldWhenTheOneOpenedThingShutsAgain(t *testing.T) {
+	w := newWorld(t, false)
+	token, d := w.screen(w.sam.ID)
+	if err := w.st.SetLocks(ctx, d.ID, store.Locks{}); err != nil {
+		t.Fatal(err)
+	}
+	unlocked := w.do("POST", "/api/unlock", token, Unlock{What: "channels", Key: "c:us:news", PIN: "1234"})
+	want(t, unlocked, 200, "")
+	var l Locks
+	if err := json.Unmarshal(unlocked.Body.Bytes(), &l); err != nil {
+		t.Fatal(err)
+	}
+	if left := time.Until(time.Unix(l.KeyUntil, 0)); l.Open || l.Until != 0 || left <= time.Minute || left > 2*time.Minute+time.Second {
+		t.Errorf("one channel is open for %v: %+v", left, l)
+	}
+}
+
 // A screen that asks for the PIN at its settings asks on every route that is marked for it, and on no other.
 func TestTheSettingsAreMarkedInThePolicy(t *testing.T) {
 	w := newWorld(t, false)

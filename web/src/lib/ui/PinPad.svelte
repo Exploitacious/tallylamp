@@ -58,7 +58,7 @@
 
 <div class="pad" role="group" aria-label={label}>
   <p class="t-label label">{label}</p>
-  <p class="dots" role="status" aria-label="{pin.length} digits typed">
+  <p class="dots" role="status" aria-label="{pin.length} {pin.length === 1 ? 'digit' : 'digits'} typed">
     {#each { length: Math.max(LEAST, pin.length) } as _, i (i)}
       <span class={{ on: i < pin.length }}></span>
     {/each}

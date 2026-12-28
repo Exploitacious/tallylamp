@@ -154,11 +154,18 @@
   <Switch bind:checked={bare} label="Show only channels without listings" />
 </div>
 <div class="bar">
-  <span class="t-label" role="status">{choice.count ? `${said} selected` : many(load.total, 'channel')}</span>
+  <span class="t-label" role="status">
+    {#if choice.count}{said} selected
+    {:else if load.known}{many(load.total, 'channel')}
+    {:else if load.problem}Couldn't load the channels. {load.problem.message}
+    {:else}Loading channels…{/if}
+  </span>
   {#if choice.count}
     <Button size="s" icon="plus" onclick={(e) => into(e.currentTarget)}>Add to</Button>
     <Button size="s" onclick={(e) => more(e.currentTarget)}>More</Button>
     <Button size="s" kind="quiet" onclick={() => choice.clear()}>Clear selection</Button>
+  {:else if load.problem && !load.known}
+    <Button size="s" onclick={() => load.retry()}>Try again</Button>
   {:else if load.total}
     <Button size="s" onclick={() => choice.all()}>Select all {count(load.total)}</Button>
   {/if}
@@ -258,5 +265,11 @@
   }
   .num {
     min-width: 2rem;
+  }
+  /* On the narrowest the logo gives way to the name, which is what is being chosen and edited. */
+  @media (max-width: 359px) {
+    .pick > :global(.plate) {
+      display: none;
+    }
   }
 </style>

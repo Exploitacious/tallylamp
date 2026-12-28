@@ -2,7 +2,6 @@
   import { tick, type Component } from 'svelte';
   import { session } from '../lib/api';
   import { saving } from '../lib/api/saving.svelte';
-  import { clock } from '../lib/clock.svelte';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
   import { push } from '../lib/push.svelte';
@@ -33,15 +32,8 @@
    * Where this device asks for an adult PIN for the household's settings and none is open, a page of them is neither shown nor
    * read: whoever turned that on means the whole of it, also the pages that only list who and what is here.
    */
-  const until = $derived(session.boot?.locks?.doorUntil);
-  const shut = $derived(locked());
-  const gated = $derived(open?.group === 'house' && shut);
-  // The time of a PIN that was typed runs out while a page is open.
-  $effect(() => {
-    if (!until || shut) return;
-    const wait = setTimeout(() => void session.refresh(), Math.max(0, until - clock.now()) * 1000 + 1000);
-    return () => clearTimeout(wait);
-  });
+  // The time of a PIN runs out while a page is open: the locks are then shut here, at that second (lib/api/lockends.svelte.ts).
+  const gated = $derived(open?.group === 'house' && locked());
   const askPin = () =>
     void import('../lib/pin').then((m) => m.askPin('Enter an adult PIN to see household settings.', 'settings'));
   /** The pad comes by itself once for each page that is opened; after that it is behind the button. */

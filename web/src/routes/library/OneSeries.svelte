@@ -129,7 +129,7 @@
                 {dayName(x.start, now)}<span class="t-small ink-2">{clockTime(x.start, h24)}</span>
               </span>
               <span class="what">
-                <span class="t-label cut">{x.why}</span>
+                <span class="t-label cut-2">{x.why}</span>
                 {#if x.sub || x.code}<span class="t-small ink-2 cut">
                     {[x.sub, x.code].filter(Boolean).join(', ')}
                   </span>{/if}
@@ -246,6 +246,14 @@
     }
     .fate {
       display: none;
+    }
+    /* "Record anyway" goes under the reason where the two do not fit beside each other. */
+    .out li {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .what {
+      flex-basis: 9rem;
     }
     .say {
       margin-left: var(--s8);

@@ -776,6 +776,8 @@ data class Locks(
     val open: Boolean = false,
     /** until then; left out while it is open until the app starts again */
     val until: Long = 0L,
+    /** "always ask": the one thing that was opened shuts again then */
+    val keyUntil: Long = 0L,
     /** the settings are open */
     val door: Boolean = false,
     /** and until then; left out where no lock holds them, or until the app starts again */

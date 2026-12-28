@@ -154,6 +154,10 @@ class Session {
     persistFor(undefined);
     const had = readNow<T.Boot>('screen:boot');
     if (had?.value.state !== 'ready' || had.value.locks?.start) return;
+    const l = had.value.locks;
+    // A PIN's time ran out while nobody looked: what was kept here may name what is locked again. Only one of the two
+    // is ever set.
+    if ((l?.until ?? l?.keyUntil)! <= clock.now()) return void forgetOthers();
     this.#take(had.value, false);
     if (had.value.line && Date.now() - had.at < LINE_KEEPS) {
       const was = (house.line = had.value.line);
@@ -218,6 +222,9 @@ class Session {
     persistFor(boot.profile?.id);
     const { home, ...rest } = boot;
     this.boot = rest;
+    // What a PIN holds open with an end is shut by this device when that comes; it follows the answers from here on.
+    const l = boot.locks;
+    if (l?.until ?? l?.keyUntil ?? l?.doorUntil) void import('./lockends.svelte');
     if (boot.prefs) {
       // What the page before this one had on the way counts over the answer, and is saved again once there is a server.
       const left = onTheWay(boot.profile?.id ?? '');

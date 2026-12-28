@@ -171,7 +171,7 @@ What a person keeps. A rail on a wide screen and on a TV, doors on a phone; ever
 - **Record a series** is a form that needs no guide: the name, the channel (where the guide has it, or searched), nights, about when. It opens from here, from "Record
   series" and from a search that finds nothing on. What the rule would do stands under it in one sentence while somebody is still choosing, with the next dates or why
   there are none. A host, longer endings and the rest are one press further.
-- **Teams**: each with its next game. **History**: by day, with the hours of the last seven days, and a switch, "Only what can still be played". A line whose program can still be had offers "Watch it again".
+- **Teams**: each with its next game. **History**: by day, with the hours of the last seven days, and a switch, "Only what can still be played". A line whose program can still be had offers "Watch it again". Whatever a pointer can do on a row, here and everywhere, is in the row's menu too: a remote has nothing else. On a phone a name takes two lines before it is cut.
 - **Watchlist**: programs saved for later above the movies and shows, each saying "On now", when it comes, "Recorded", "There until Monday", or that it is not to be had and when it goes. **Empty** takes off a kind, or everything, at once and offers Undo.
   "Add to watchlist" is on a program's sheet, in the guide's menus and beside a program in the search.
 - **Set a weekly schedule** (beside "Record a series"): the same form "By day and time": name, channel, days, from, for how long. It repeats, and says so before anything is entered; one date and time is "Schedule a recording" under More on a channel's page. A single recording's menu has "Delete by itself"; the house's choice is under Storage and recording.
@@ -320,7 +320,7 @@ Four steps on one page, each with a check that runs live: connect to the engine 
 
 **Online services** holds the two keys, OpenSubtitles and Trakt, both off until one is entered. Each says in plain words what leaves your server and to whom. **Trakt** (under the profile) is that person's own account: a code to type at Trakt, then what to send and bring in, Sync now, and Disconnect with a second press.
 
-**An adult's PIN** (This device): how long one is remembered, whether the app asks before it opens, and whether the shared settings do. Where they do, a page under Household shows nothing until the PIN is typed: the pad comes by itself, and behind it stands a button. A device that asks at its start shows "Hello" and the pad, and nothing else.
+**An adult's PIN** (This device): how long one is remembered, whether the app asks before it opens, and whether the shared settings do. Where they do, a page under Household shows nothing until the PIN is typed: the pad comes by itself, and behind it stands a button. A device that asks at its start shows "Hello" and the pad, and nothing else. When the time of a PIN is over, the device shuts what it opened by its own clock, at that second, and asks the server afterwards.
 
 **Devices** also has the logs that the app on a device left (Read, Download, Delete with Undo), with a line that says what was taken out of them and that they are sent nowhere.
 

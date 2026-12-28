@@ -333,6 +333,16 @@
   h2 {
     overflow-wrap: anywhere;
   }
+  /* Where the name would get less than a word's width beside them, the buttons stand under it. */
+  .phone header {
+    flex-wrap: wrap;
+  }
+  .phone .who {
+    flex-basis: 8rem;
+  }
+  .phone .tools {
+    margin-left: auto;
+  }
   .facts {
     display: flex;
     flex-wrap: wrap;

@@ -219,13 +219,16 @@
       {#if person && people.length > 1}
         <div class="group last">
           {#if sure}
-            <p class="t-body">
-              Deleting {person.name}'s profile also deletes their favorites, watchlist, viewing history and saved
-              places. This can't be undone.
-            </p>
-            <div class="who">
-              <Button icon="trash" {busy} onclick={() => void remove()}>Delete profile</Button>
-              <Button kind="quiet" onclick={() => (sure = false)}>Cancel</Button>
+            <!-- It opens at the end of the form: the question and both answers are brought into sight together. -->
+            <div class="ask" {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>
+              <p class="t-body">
+                Deleting {person.name}'s profile also deletes their favorites, watchlist, viewing history and saved
+                places. This can't be undone.
+              </p>
+              <div class="who">
+                <Button icon="trash" {busy} onclick={() => void remove()}>Delete profile</Button>
+                <Button kind="quiet" onclick={() => (sure = false)}>Keep profile</Button>
+              </div>
             </div>
           {:else}
             <div>
@@ -310,6 +313,11 @@
   }
   .need .who :global(.plain) {
     background: var(--glass-3);
+  }
+  .ask {
+    display: grid;
+    gap: var(--s8);
+    scroll-margin-block: var(--s16);
   }
   .last {
     padding-top: var(--s16);

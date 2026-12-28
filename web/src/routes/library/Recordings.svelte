@@ -182,7 +182,7 @@
                     width={5}
                   />{/if}
                 <span class="what">
-                  <span class="t-head cut">{g.title}</span>
+                  <span class="t-head cut-2">{g.title}</span>
                   <span class="t-small ink-2 cut-2 num">{howFar(g)}</span>
                   {#if g.bytes}<span class="t-small ink-3 num">{size(g.bytes)}</span>{/if}
                 </span>
@@ -224,8 +224,8 @@
             <li>
               <button type="button" class="line" onclick={openMenu(r)}>
                 <span class="what">
-                  <span class="t-label cut">{r.card.title}</span>
-                  <span class="t-small ink-2 cut num">{channelOf(r)}, {midway(when(r.start, now, h24))}</span>
+                  <span class="t-label cut-2">{r.card.title}</span>
+                  <span class="t-small ink-2 cut-2 num">{channelOf(r)}, {midway(when(r.start, now, h24))}</span>
                 </span>
                 <span class="why t-label ink-2">{r.note ?? "It couldn't be recorded."}</span>
               </button>

@@ -1,8 +1,7 @@
 <script lang="ts">
   import { ApiError, resync, session } from '../api';
   import { later } from '../api/later';
-  import { closesIn } from '../channels/words';
-  import { clock } from '../clock.svelte';
+  import { opened } from '../api/lockends.svelte';
   import { PinPad, Sheet } from '../ui';
 
   interface Props {
@@ -17,8 +16,7 @@
 
   async function tried(pin: string) {
     try {
-      const wait = closesIn(await later.unlock({ pin, what, ...(key ? { key } : {}) }), clock.now());
-      if (wait) setTimeout(look, wait + 1000);
+      opened(await later.unlock({ pin, what, ...(key ? { key } : {}) }));
     } catch (err) {
       if (err instanceof ApiError) return err.message;
       throw err;
@@ -28,7 +26,7 @@
     look();
     return undefined;
   }
-  /** What is open has changed: by the PIN, or because its time is over. */
+  /** What is open has changed: read again as it is now. */
   function look() {
     void session.refresh();
     if (what === 'channels') resync();

@@ -116,7 +116,7 @@
             <Button size="s" kind="quiet" onclick={() => (out = undefined)}>Cancel</Button>
           {:else}
             <span class="words">
-              <span class="t-label cut">{s.name}</span>
+              <span class="t-label cut-2">{s.name}</span>
               <span class="t-small ink-2 num">
                 {seen(s)}, {trustName(s.trust).toLowerCase()}{s.first ? ', has priority' : ''}
               </span>

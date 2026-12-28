@@ -643,6 +643,7 @@ export interface Locks extends LockRules {
   asks: boolean; // what is locked needs a PIN here
   open?: boolean; // and one has opened it
   until?: number /* int64 */; // until then; left out while it is open until the app starts again
+  keyUntil?: number /* int64 */; // "always ask": the one thing that was opened shuts again then
   door?: boolean; // the settings are open
   doorUntil?: number /* int64 */; // and until then; left out where no lock holds them, or until the app starts again
   pin: boolean; // a grown-up of the house has a PIN; without one nothing can be locked

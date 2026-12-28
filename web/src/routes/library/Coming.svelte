@@ -48,7 +48,7 @@
           <span class="t-small ink-2">{clockRange(r.start, r.stop, h24)}</span>
         </span>
         <span class="what">
-          <span class="t-label cut">{name(r)}</span>
+          <span class="t-label cut-2">{name(r)}</span>
           <span class="t-small ink-2 cut-2">{about(r)}</span>
           {#if r.clash}<span class="clash t-small">
               <Icon name="warn" size={0.9375} /><span>

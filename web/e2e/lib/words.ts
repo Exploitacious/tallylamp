@@ -96,7 +96,7 @@ export const people = {
   /** In the sheet, which is named for the person: the button, and the one that confirms it. */
   remove: 'Delete profile',
   confirmRemove: 'Delete profile',
-  keep: 'Cancel',
+  keep: 'Keep profile',
 };
 
 /** The pad for a PIN, and the settings of this screen. */

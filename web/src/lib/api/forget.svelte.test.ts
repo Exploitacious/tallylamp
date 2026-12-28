@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { persistFor, writeNow } from './persist';
 import { session } from './stores.svelte';
 import type { Boot } from './types';
 
@@ -72,6 +73,14 @@ describe('what stays in the browser', () => {
     session.apply(theo);
     await new Promise((r) => setTimeout(r));
     expect(left).toHaveBeenCalledOnce();
+  });
+  it('opens with nothing that was kept when the time of a PIN ran out while nobody looked', () => {
+    const locks = { until: 1 };
+    persistFor(undefined);
+    writeNow('screen:boot', boot('sam', { locks } as unknown as Partial<Boot>));
+    session.open();
+    expect(session.boot).toBeUndefined();
+    expect(kept().filter((k) => k.startsWith('tl:sam'))).toEqual([]);
   });
   it('drops them too when the screen has nobody on it anymore', () => {
     session.apply(boot('sam'));

@@ -571,6 +571,7 @@ type Locks struct {
 	Asks      bool  `json:"asks"`                // what is locked needs a PIN here
 	Open      bool  `json:"open,omitempty"`      // and one has opened it
 	Until     int64 `json:"until,omitempty"`     // until then; left out while it is open until the app starts again
+	KeyUntil  int64 `json:"keyUntil,omitempty"`  // "always ask": the one thing that was opened shuts again then
 	Door      bool  `json:"door,omitempty"`      // the settings are open
 	DoorUntil int64 `json:"doorUntil,omitempty"` // and until then; left out where no lock holds them, or until the app starts again
 	PIN       bool  `json:"pin"`                 // a grown-up of the house has a PIN; without one nothing can be locked

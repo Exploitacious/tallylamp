@@ -4,6 +4,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app, when the time of an adult PIN runs out, household settings, locked channels and the search shut at that second. They stayed on screen until the server had answered.
+- With a remote, one entry of the web app's history can be removed: it is in the row's menu, with Undo. A recent search can be removed from its menu as well, and one removed on a freshly opened page now leaves the list at once.
+- On narrow phones the web app's rows say what they are: long names take two lines in history, lists, search results, schedules and teams, where some were cut to a few letters or nothing, and the Teams page is no longer wider than the screen.
+- A screen reader hears what the web app's search shows: with one kind of result chosen it said that nothing was found. Lists that are still loading are no longer read as empty or up to date.
+- In the web app's profile editor the question before deleting comes into sight together with its buttons, and the way back is called Keep profile.
+- `Boot.locks.keyUntil` says when the one channel opened on a screen that asks every time shuts again.
 - In the web app signing out never leaves you on a page of a device that is signed out already: a browser that is slow to clear what it kept is given two seconds, and the sign-in page clears again.
 - In the web app the arrow keys reach every search result where a list is several across: Right stopped at the first one when only one kind of result was found, or one was chosen.
 - In the web app's search a program can be added to the watchlist also when it is the top result, and on a TV from the menu of any result. Undo is seen by the button that was pressed.

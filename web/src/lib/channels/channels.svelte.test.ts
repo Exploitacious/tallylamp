@@ -3,7 +3,7 @@ import type { BringMatch } from '../api/types';
 import { keyOf, question } from '../pin';
 import { amount, open, result, rowId } from './bring';
 import { Choice } from './choice.svelte';
-import { changes, closesIn, moved, openFor } from './words';
+import { changes, moved, openFor } from './words';
 
 describe('words for what the house changed', () => {
   it('says how far listings are moved', () => {
@@ -33,12 +33,6 @@ describe('words for what the house changed', () => {
       'Household settings are open until the app restarts.',
     ]);
     expect(openFor(l, 100)).toEqual([]);
-  });
-  it('knows when the time of a PIN is over', () => {
-    const l = { minutes: 30, start: false, settings: false, asks: true, pin: true };
-    expect(closesIn({ ...l, open: true, until: 130 }, 100)).toBe(30_000);
-    expect(closesIn({ ...l, open: true }, 100)).toBeUndefined(); // until the app starts again
-    expect(closesIn(l, 100)).toBeUndefined();
   });
 });
 
