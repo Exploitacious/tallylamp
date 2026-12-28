@@ -9,6 +9,7 @@
   import { count, many } from '../../lib/format/words';
   import { commands } from '../../lib/search/commands';
   import { finder } from '../../lib/search/finder.svelte';
+  import { recent } from '../../lib/search/recent.svelte';
   import { Button, Chips, EmptyState, menu, RowCard, Skeleton } from '../../lib/ui';
   import { rem } from '../../lib/ui';
   import { router } from '../../router';
@@ -101,15 +102,19 @@
   );
   const searchHref = () => router.href('search', {}, { q: finder.words, all: finder.all });
 
+  /** These words led somewhere: worth offering again. Here, since nothing before the first search needs it. */
+  function used() {
+    if (finder.words && !finder.command) recent.add(finder.words);
+  }
   /** Opens a page about an answer, with the answers left behind it for Back. */
   function open(c: Card) {
-    finder.used();
+    used();
     const href = pageHref(c);
     if (finder.open) router.go(href, { behind: { href: searchHref(), focus: `=${c.key}` } });
     else router.go(href);
   }
   function done() {
-    finder.used();
+    used();
     finder.hide();
   }
   /** Presses on answers end here: what played is done with, what leads somewhere leaves the answers behind it. */
@@ -118,7 +123,7 @@
     if (!a || menu.now) return;
     if (e.defaultPrevented) return done();
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    finder.used();
+    used();
     if (!finder.open) return;
     e.preventDefault();
     const focus = a.dataset.fk;
