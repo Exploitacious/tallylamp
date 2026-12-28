@@ -797,6 +797,22 @@
     box-shadow: 0 -1px var(--line-1);
     padding-top: var(--s12);
   }
+  /* A desktop's window with large text: the way back stands under the top bar, not on what the banner says below. */
+  @media (min-width: 1000px) and (max-width: 50rem) {
+    .last {
+      top: 7rem;
+      bottom: auto;
+    }
+    .last.raised {
+      transform: none;
+    }
+  }
+  /* Large text on a narrow phone: the way back takes the picture's width. */
+  @media (max-width: 19rem) {
+    .stacked .last {
+      max-width: calc(100% - 2 * var(--s8));
+    }
+  }
   /* Large text on a narrow phone: its words and buttons are taller than a picture 16 to 9, and lay on the bar above. */
   @media (max-width: 19rem) {
     :global(:root[data-asks]) {

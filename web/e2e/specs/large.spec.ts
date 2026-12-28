@@ -5,7 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../lib/test.ts';
-import { channelKey, film, literal, news, other } from '../lib/catalog.ts';
+import { channelKey, film, literal, news, other, unkept } from '../lib/catalog.ts';
 import type { App } from '../lib/app.ts';
 import type { Panel } from '../lib/panel.ts';
 import { cut, type Shape, shaped } from '../lib/shape.ts';
@@ -498,5 +498,55 @@ test('the next episode and the end leave the buttons of a narrow phone alone', a
     const top = page.getByRole('button', { name: 'Minimize player' });
     await expect.poll(() => over(replay, top), 'the top bar').toBe(false);
     await whole(replay, 'at the end');
+  });
+});
+
+test('a notice and the list of gestures stay in the window on a narrow phone', async ({ app, browser, mistakes }) => {
+  const asked = 'the lighthouse keepers of the bay';
+  const { profile } = await app.api<{ profile: { id: string } }>('GET', 'boot');
+  await app.page.evaluate(
+    ([who, q]) => localStorage.setItem(`tl:recent:${who}`, JSON.stringify([q])),
+    [profile.id, asked],
+  );
+  await inShape(shaped(browser, app, small, mistakes), async (page) => {
+    await page.goto(`${app.url}/search`);
+    await page.getByRole('button', { name: `Remove ${asked} from recent searches` }).click();
+    const notice = page.getByRole('status').getByRole('group');
+    await whole(notice.getByRole('button'), 'in the notice');
+    expect(await broken(notice.locator('p'))).toEqual([]);
+
+    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+    await waitForPicture(page);
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: /^Gestures and shortcuts/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Gestures and shortcuts' });
+    await expect(sheet).toBeVisible();
+    expect(await sideways(sheet.locator('.content'))).toBeLessThanOrEqual(1);
+  });
+});
+
+test('a question about a recording and the way back stay whole at large text', async ({ app, browser, mistakes }) => {
+  await inShape(shaped(browser, app, laptop, mistakes), async (page) => {
+    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+    await waitForPicture(page);
+    await page.keyboard.press('ArrowUp');
+    // Above the banner, which says what is being surfed to across the lower half.
+    const back = page.getByRole('button', { name: `Back to ${other.name}` });
+    await expect.poll(async () => (await back.boundingBox())?.y).toBeLessThan(laptop.height / 2);
+  });
+  await inShape(shaped(browser, app, small, mistakes), async (page) => {
+    await page.goto(`${app.url}/watch/${channelKey(other.name)}`);
+    await waitForPicture(page);
+    await page.getByRole('button', { name: 'Channel up' }).click();
+    const back = page.getByRole('button', { name: `Back to ${other.name}` });
+    await expect(back).toBeVisible();
+    expect(await sideways(back), 'the way back').toBeLessThanOrEqual(1);
+    // Nothing of what was is kept by this one, so the recording asks what to do.
+    const start = Math.floor(Date.now() / 1000) + 40;
+    const channel = channelKey(unkept.name);
+    await app.api('POST', 'recordings', { channel, start, stop: start + 600, title: 'Porch Hour', padStart: 0 });
+    const question = page.getByRole('alertdialog');
+    await expect(question).toBeVisible({ timeout: 40_000 });
+    expect(await lost(question), 'the question').toBeLessThanOrEqual(1);
   });
 });

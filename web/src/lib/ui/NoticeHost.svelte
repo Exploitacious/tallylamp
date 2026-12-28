@@ -190,6 +190,37 @@
       left: calc(28rem + var(--gutter));
     }
   }
+  /* Large text on a narrow phone: the buttons stand beside and under the sentence, never past the window. */
+  @media (max-width: 19rem) {
+    .notices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .notice {
+      display: grid;
+      gap: 0 var(--s4);
+      padding-left: var(--s8);
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'say shut'
+        'act act';
+    }
+    /* The sentence says what the mark would. */
+    .mark {
+      display: none;
+    }
+    p {
+      grid-area: say;
+      overflow-wrap: anywhere;
+    }
+    .act {
+      grid-area: act;
+      justify-self: end;
+    }
+    .notice > :global(:last-child) {
+      grid-area: shut;
+      align-self: start;
+    }
+  }
   @keyframes in {
     from {
       opacity: 0;
