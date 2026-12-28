@@ -54,6 +54,7 @@ vi.mock('./engine', () => ({
 }));
 
 const { player } = await import('./player.svelte');
+const { notices } = await import('../api');
 const { ApiError, ConflictError } = await import('../api/client');
 
 const film = (id: string, more: Partial<Session> = {}): Session => ({
@@ -301,6 +302,17 @@ describe('what the server hears', () => {
     await vi.advanceTimersByTimeAsync(6_000);
     expect(player.session).toBeUndefined(); // the small picture goes, and a notice says who it was
     expect(h.play).toHaveBeenCalledTimes(asked);
+  });
+  it('says the place is saved by the field, whatever words the title has', async () => {
+    await watching();
+    const said = vi.spyOn(notices, 'say');
+    h.told.get('stopped')!({
+      session: player.session!.id,
+      title: 'Theo switched to a show about money saved',
+      saved: true,
+    });
+    expect(said.mock.calls[0]?.[0]).toBe('Theo switched to a show about money saved. Your place is saved.');
+    said.mockRestore();
   });
   // A screen that agreed to go over to a recording is sent there, and then told that what it was playing has ended. The
   // second word arrives while the first is being asked for: it is about what is being left, and must not stop what comes.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { session } from '../../lib/api';
   import { keepFor } from '../../lib/format/choices';
+  import { hourTime } from '../../lib/format/time';
   import { size } from '../../lib/format/words';
   import { houseSettings as house } from '../../lib/house/settings.svelte';
   import { Progress, Select, Skeleton, Stepper, Switch } from '../../lib/ui';
@@ -28,11 +29,7 @@
   const wants = $derived(
     h ? Math.max(0, h.reelGb * GB - h.disk.reelBytes) + Math.max(0, h.filmGb * GB - h.disk.filmBytes) : 0,
   );
-  /** An hour of the day as the person's clock writes it. */
-  const hour = (n: number) =>
-    new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: session.prefs.clock24 ? 'h23' : 'h12' })
-      .format(new Date(2026, 0, 1, n))
-      .replace(/\u202f/g, ' ');
+  const hour = (n: number) => hourTime(new Date(2026, 0, 1, n).getTime() / 1000, session.prefs.clock24);
   const hoursOfDay = $derived(Array.from({ length: 24 }, (_, i) => ({ value: i, label: hour(i) })));
   const QUALITY = [
     { value: 1500, label: 'Low (1.5 Mbps)', note: 'For a phone on a weak connection.' },
@@ -79,19 +76,22 @@
   <section>
     <h2 class="t-head">Storage limits</h2>
     <Item id="reel">
-      <Stepper
-        label="Live TV buffer"
-        note="Space for pausing and rewinding live TV. The oldest video is removed first."
-        value={h.reelGb}
-        min={5}
-        max={1000}
-        step={h.reelGb >= 100 ? 50 : 5}
-        words={(v) => `${v} GB`}
-        onchange={(reelGb) => set({ reelGb })}
-      />
-      <div class="used">
-        <Progress value={h.disk.reelBytes / (h.reelGb * GB)} label="Used by the live TV buffer" />
-        <span class="t-small ink-2 num">{size(h.disk.reelBytes)} used</span>
+      <!-- What is used of a limit is part of it: the line stands under both. -->
+      <div class="with">
+        <Stepper
+          label="Live TV buffer"
+          note="Space for pausing and rewinding live TV. The oldest video is removed first."
+          value={h.reelGb}
+          min={5}
+          max={1000}
+          step={h.reelGb >= 100 ? 50 : 5}
+          words={(v) => `${v} GB`}
+          onchange={(reelGb) => set({ reelGb })}
+        />
+        <div class="used">
+          <Progress value={h.disk.reelBytes / (h.reelGb * GB)} label="Used by the live TV buffer" />
+          <span class="t-small ink-2 num">{size(h.disk.reelBytes)} used</span>
+        </div>
       </div>
       <Stepper
         label="Maximum rewind time"
@@ -104,19 +104,21 @@
       />
     </Item>
     <Item id="films">
-      <Stepper
-        label="Movie and episode cache"
-        note="When space runs low, what was watched longest ago is removed first."
-        value={h.filmGb}
-        min={10}
-        max={5000}
-        step={h.filmGb >= 500 ? 100 : h.filmGb >= 100 ? 50 : 10}
-        words={(v) => `${v} GB`}
-        onchange={(filmGb) => set({ filmGb })}
-      />
-      <div class="used">
-        <Progress value={h.disk.filmBytes / (h.filmGb * GB)} label="Used by movies and episodes" />
-        <span class="t-small ink-2 num">{size(h.disk.filmBytes)} used</span>
+      <div class="with">
+        <Stepper
+          label="Movie and episode cache"
+          note="When space runs low, what was watched longest ago is removed first."
+          value={h.filmGb}
+          min={10}
+          max={5000}
+          step={h.filmGb >= 500 ? 100 : h.filmGb >= 100 ? 50 : 10}
+          words={(v) => `${v} GB`}
+          onchange={(filmGb) => set({ filmGb })}
+        />
+        <div class="used">
+          <Progress value={h.disk.filmBytes / (h.filmGb * GB)} label="Used by movies and episodes" />
+          <span class="t-small ink-2 num">{size(h.disk.filmBytes)} used</span>
+        </div>
       </div>
     </Item>
     {#if wants > h.disk.freeBytes}
@@ -132,28 +134,30 @@
   <section>
     <h2 class="t-head">Background downloads</h2>
     <Item id="ahead">
-      <Select
-        label="Download upcoming episodes and watchlist titles"
-        note="A download pauses when someone needs the provider connection."
-        value={h.fetchWhen ?? 'free'}
-        options={[
-          { value: 'free', label: 'When the connection is free' },
-          {
-            value: 'hours',
-            label: 'On a schedule',
-            note: 'Choose hours when other TV apps are unlikely to be playing.',
-          },
-          { value: 'never', label: 'Never' },
-        ]}
-        onchange={(fetchWhen) => set({ fetchWhen })}
-      />
-      {#if h.fetchWhen === 'free' && !sure}
-        <p class="t-body ink-2">
-          For now downloads run only from {hour(h.fetchFrom)} to {hour(h.fetchTo)}. Add the TV app's login under
-          <a href={router.href('settings', { section: 'connection' })}>Provider connection</a> to let that app take priority
-          instead.
-        </p>
-      {/if}
+      <div class={{ with: h.fetchWhen === 'free' && !sure }}>
+        <Select
+          label="Download upcoming episodes and watchlist titles"
+          note="A download pauses when someone needs the provider connection."
+          value={h.fetchWhen ?? 'free'}
+          options={[
+            { value: 'free', label: 'When the connection is free' },
+            {
+              value: 'hours',
+              label: 'On a schedule',
+              note: 'Choose hours when other TV apps are unlikely to be playing.',
+            },
+            { value: 'never', label: 'Never' },
+          ]}
+          onchange={(fetchWhen) => set({ fetchWhen })}
+        />
+        {#if h.fetchWhen === 'free' && !sure}
+          <p class="t-body ink-2">
+            For now downloads run only from {hour(h.fetchFrom)} to {hour(h.fetchTo)}. Add the TV app's login under
+            <a href={router.href('settings', { section: 'connection' })}>Provider connection</a> to let that app take priority
+            instead.
+          </p>
+        {/if}
+      </div>
       {#if h.fetchWhen === 'hours' || (h.fetchWhen === 'free' && !sure)}
         <div class="under">
           <Select
@@ -173,15 +177,17 @@
       {/if}
     </Item>
     <Item id="details">
-      <Switch
-        label="Download title details"
-        note="Gets descriptions and cast from the provider, new and saved titles first. With background downloads on, it also checks overnight which language is spoken where a file doesn't say. It never interrupts what you watch. Progress is under About."
-        checked={h.details}
-        onchange={(details) => set({ details })}
-      />
-      {#if h.details && h.ear}
-        <p class="t-body ink-2">{h.ear}</p>
-      {/if}
+      <div class={{ with: h.details && !!h.ear }}>
+        <Switch
+          label="Download title details"
+          note="Gets descriptions and cast from the provider, new and saved titles first. With background downloads on, it also checks overnight which language is spoken where a file doesn't say. It never interrupts what you watch. Progress is under About."
+          checked={h.details}
+          onchange={(details) => set({ details })}
+        />
+        {#if h.details && h.ear}
+          <p class="t-body ink-2">{h.ear}</p>
+        {/if}
+      </div>
     </Item>
   </section>
 
@@ -198,7 +204,7 @@
     </Item>
     <Item id="padding">
       <Stepper
-        label="Start recording early"
+        label="Start early"
         note="For new recordings."
         value={h.padStart ?? 0}
         min={0}
@@ -207,8 +213,8 @@
         onchange={(padStart) => set({ padStart })}
       />
       <Stepper
-        label="Stop recording late"
-        note="Live sports often need 30 minutes or more. A series starting from 10 PM to before 5 AM gets at least 10 extra minutes."
+        label="End late"
+        note={`Live sports often need 30 minutes or more. A series starting from ${hour(22)} to before ${hour(5)} gets at least 10 extra minutes.`}
         value={h.padStop ?? 0}
         min={0}
         max={Math.max(120, h.padStop ?? 0)}
@@ -217,7 +223,7 @@
         onchange={(padStop) => set({ padStop })}
       />
       <!-- A game is sent with its own two times (lib/record.ts, lib/guide/games.svelte.ts), so these two say nothing to it. -->
-      <p class="t-small ink-2">Games recorded from Events start 2 minutes early and end 30 minutes late.</p>
+      <p class="t-small ink-2 after">Games recorded from Events start 2 minutes early and end 30 minutes late.</p>
     </Item>
   </section>
 
@@ -288,7 +294,18 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--s12);
-    margin-bottom: var(--s8);
+  }
+  /* The page draws a line under every setting. Here it goes under what belongs to the setting too. */
+  div.with {
+    padding-bottom: var(--s12);
+    border-bottom: 1px solid var(--line-1);
+  }
+  div.with > :global(.setting) {
+    border-bottom: 0;
+  }
+  /* Said of both, so it stands off the line under the second. */
+  .after {
+    margin-top: var(--s8);
   }
   .over {
     padding: var(--s12) var(--s16);

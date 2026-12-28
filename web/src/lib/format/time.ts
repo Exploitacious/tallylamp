@@ -39,6 +39,10 @@ export function clockTime(t: number, h24 = false): string {
   return h24 ? `${two(h)}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+/** A round hour as the person's clock writes it: "5 AM", or "05:00". Never the bare "05", which reads as anything. */
+export const hourTime = (t: number, h24 = false): string =>
+  h24 ? clockTime(t, true) : clockTime(t).replace(':00', '');
+
 /** "8:00 to 9:30 PM": the half of the day is said once when it is the same. */
 export function clockRange(from: number, to: number, h24 = false): string {
   const a = clockTime(from, h24);

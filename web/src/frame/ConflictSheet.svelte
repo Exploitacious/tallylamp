@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Conflict, ConflictOption } from '../lib/api';
+  import { session, type Conflict, type ConflictOption } from '../lib/api';
   import { clock } from '../lib/clock.svelte';
   import { around } from '../lib/format/time';
   import { focusFirst } from '../lib/focus';
@@ -46,7 +46,9 @@
   );
   const live = $derived(card?.kind === 'channel' || card?.kind === 'event');
   /** A recording says what it records in the title already; a sheet about time is not about who started when. */
-  const since = $derived(shown?.holder.since && !shown.holder.until ? around(shown.holder.since, clock.minute) : '');
+  const since = $derived(
+    shown?.holder.since && !shown.holder.until ? around(shown.holder.since, clock.minute, session.prefs.clock24) : '',
+  );
 
   // While somebody is being asked the sheet stays, with the time they have.
   let left = $state(0);

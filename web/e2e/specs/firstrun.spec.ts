@@ -79,7 +79,7 @@ bare('the first run, every step, on a server with nothing set', async ({ page, s
   await expect(step(page).getByRole('switch')).toBeVisible();
   await app.ready();
 
-  // Languages and countries: what is pressed is what the house has.
+  // Languages and regions: what is pressed is what the house has.
   interface House {
     languages: string[];
     countries: string[];

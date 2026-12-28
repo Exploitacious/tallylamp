@@ -399,8 +399,8 @@ export const ENTRIES: Entry[] = [
   {
     id: 'padding',
     section: 'storage',
-    name: 'Start recording early or stop recording late',
-    words: 'padding dvr minutes late recordings start early and run over',
+    name: 'Start early and end late',
+    words: 'padding dvr minutes late recordings start recording early stop recording late run over',
   },
   {
     id: 'record-days',

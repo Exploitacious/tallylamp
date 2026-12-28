@@ -237,11 +237,12 @@ func TestTwoSeriesAtOnce(t *testing.T) {
 		a := d.wish(api.SeriesRule{Channel: cc, Title: "The Late Lamp", At: "23:00"})
 		b := d.wish(api.SeriesRule{Channel: plain, Title: "Quiz Night", At: "23:00"})
 		// The one with an archive gives way, though it was first.
-		if r := d.series(a.ID).Coming[0]; r.Clash != "" || r.Plan != "Overlaps Quiz Night at 11:00 PM, so it is saved from catch-up later." {
-			t.Errorf("%q %q", r.Clash, r.Plan)
+		// A screen shows that plan by the field, not by how the sentence begins.
+		if r := d.series(a.ID).Coming[0]; r.Clash != "" || !r.Later || r.Plan != "Overlaps Quiz Night at 11:00 PM, so it is saved from catch-up later." {
+			t.Errorf("%q %v %q", r.Clash, r.Later, r.Plan)
 		}
-		if r := d.series(b.ID).Coming[0]; r.Clash != "" {
-			t.Errorf("%q", r.Clash)
+		if r := d.series(b.ID).Coming[0]; r.Clash != "" || r.Later {
+			t.Errorf("%q %v", r.Clash, r.Later)
 		}
 		d.until(1, 23, 30)
 		if got := d.story(); !slices.Equal(got, []string{"1 23:00 waiting", "1 23:00 recording"}) && !slices.Equal(got, []string{"1 23:00 recording", "1 23:00 waiting"}) {

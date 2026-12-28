@@ -32,7 +32,7 @@
     [
       c.inHouse ? 'Saved on server' : '',
       c.slow ? 'The provider may be too slow for it' : '',
-      /filmed in a cinema/.test(c.label) ? 'Filmed in a cinema' : '',
+      c.theater ? 'Recorded in a movie theater' : '',
     ].filter(Boolean);
 
   let joining = $state(false);
@@ -182,7 +182,10 @@
                   </span>
                   {#if c.here}<span class={['t-label', 'here', c.way]}>{c.here}</span>{/if}
                 </span>
-                {#if c.best}<span class="t-small ink-2">{c.way === 'no' ? '' : 'Playing now. '}{c.why}</span>{/if}
+                {#if c.best}
+                  <!-- Nothing need be playing: this is the one Play takes. Where they chose it, the reason says so itself. -->
+                  <span class="t-small ink-2">{c.way === 'no' || c.picked ? '' : 'Selected by default. '}{c.why}</span>
+                {/if}
                 {#if c.labelled}<span class="t-small">{c.labelled}, but the audio found is {g.name}.</span>{/if}
                 <span class="grid t-small num">
                   <span><span class="ink-3">Video</span>{c.picture}</span>

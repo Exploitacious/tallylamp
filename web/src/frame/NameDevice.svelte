@@ -32,7 +32,7 @@
       }}
     >
       <Field bind:value={name} label="Device name" maxlength={60} data-autofocus />
-      <Button kind="primary" type="submit" {busy}>Save</Button>
+      <Button kind="primary" type="submit" {busy} disabled={!name.trim()}>Save</Button>
     </form>
   {:else}
     <div class="do" data-nav="row">

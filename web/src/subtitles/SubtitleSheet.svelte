@@ -152,9 +152,11 @@
               {#if kept.change}
                 <div class="row">
                   <Button kind="quiet" size="s" disabled={!!busy} onclick={() => void move(s, -500)}>
-                    0.5 s earlier
+                    0.5 seconds earlier
                   </Button>
-                  <Button kind="quiet" size="s" disabled={!!busy} onclick={() => void move(s, 500)}>0.5 s later</Button>
+                  <Button kind="quiet" size="s" disabled={!!busy} onclick={() => void move(s, 500)}>
+                    0.5 seconds later
+                  </Button>
                   <Button kind="quiet" size="s" icon="trash" disabled={!!busy} onclick={() => void remove(s)}>
                     {sure === s.id ? 'Remove for everyone' : 'Remove'}
                   </Button>

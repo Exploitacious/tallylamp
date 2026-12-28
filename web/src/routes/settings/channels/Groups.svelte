@@ -235,7 +235,8 @@
     {#each all ? others : others.slice(0, 12) as g (g.id)}{@render line(g)}{/each}
   </ul>
   {#if others.length > 12 && !all}
-    <Button onclick={() => (all = true)}>Show all {others.length}</Button>
+    <!-- In a box of its own, or it takes the whole width of the row. -->
+    <div><Button onclick={() => (all = true)}>Show all {others.length}</Button></div>
   {/if}
 </Item>
 

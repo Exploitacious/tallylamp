@@ -209,7 +209,7 @@ test('a time is recorded every day, and a single recording is given days', async
     .or(page.getByRole('menuitemradio', { name: 'After 7 days' }))
     .first()
     .click();
-  await expect(page.getByText(/Deletes on /).first()).toBeVisible();
+  await expect(page.getByText(/deletes on /i).first()).toBeVisible();
   await shot(page, 'recordings', { fullPage: true });
 });
 

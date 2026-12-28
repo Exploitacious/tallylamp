@@ -64,11 +64,11 @@
 {#if langs && countries}
   <div class="groups">
     <section>
-      <h3 class="t-label">Languages you watch</h3>
+      <h3 class="t-label">Default languages</h3>
       <Picks label="Languages" options={langOptions} value={langs} least={1} few={12} onchange={(v) => (langs = v)} />
     </section>
     <section>
-      <h3 class="t-label">Channel countries</h3>
+      <h3 class="t-label">Channel regions</h3>
       <Picks
         label="Countries"
         options={countryOptions}

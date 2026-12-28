@@ -100,7 +100,7 @@
         <header><h2 id="s-try" class="t-head">Try searching for</h2></header>
         {#each tries as t (t.q)}
           <button type="button" class="ask" onclick={() => ask(t.q)}>
-            <span class="q t-label cut">{t.q}</span><span class="t-small ink-2 cut">{t.say}</span>
+            <span class="q t-label cut">{t.q}</span><span class="say t-small ink-2">{t.say}</span>
           </button>
         {/each}
       </section>
@@ -160,6 +160,11 @@
   .ask > :global(svg) {
     color: var(--ink-3);
   }
+  /* In TV mode a column holds half as many letters: what explains wraps there. */
+  .say {
+    min-width: 0;
+    text-align: left;
+  }
   .q {
     flex: none;
     max-width: 45%;
@@ -173,6 +178,10 @@
     justify-content: space-between;
     gap: var(--s12) var(--s8);
     padding: var(--s4) var(--s8);
+  }
+  /* TV text is half as large again while a plate is not: a name like "Grandstand" needs the wider column. */
+  :global(:root[data-tv]) .plates {
+    grid-template-columns: repeat(auto-fill, 8rem);
   }
   .plates a {
     display: grid;
