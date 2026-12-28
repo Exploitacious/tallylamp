@@ -252,7 +252,7 @@ adults too; they are reached by their own group in the guide or `genre=adult`.
 2. `play` resolves the target to a source. For channels: what was measured, then the label. For films and episodes `copies.Order` decides, the same function that
    orders the copies on the title page, so what the page promises is what plays.
 3. If the bytes are already in the house (the reel of the channel that is on, a fetched film, a recording) it plays at once
-   and the line is not involved.
+   and the line is not involved. A film whose first copy is elsewhere asks for the line; when that is taken, a copy that is in the house plays.
 4. Otherwise it asks `line` for a grant. Granted: ingest starts. Not granted: the answer is `409` with a `Conflict`, whose
    words and options the server wrote.
 5. The answer carries a media URL under `/m/<token>/`. The first playlist request waits on the server until the first
