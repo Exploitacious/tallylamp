@@ -412,7 +412,13 @@ test('a channel that was left names nothing behind the PIN pad when somebody com
   const pad = page.getByRole('dialog', { name: 'Adult PIN' });
   const shut = async () => (await app.api<{ locks: { keyUntil?: number } }>('GET', 'boot')).locks.keyUntil;
   // One channel on and one back, then on again and back to the one before: both come from what this device holds.
-  for (const back of ['ArrowDown', 'Backspace']) {
+  // The third time at once, before this device has heard that the channel is shut again.
+  for (const [i, back] of ['ArrowDown', 'Backspace', 'ArrowDown'].entries()) {
+    if (i === 2)
+      await page.route(/\/api\/boot/, async (route) => {
+        await new Promise((done) => setTimeout(done, 20_000));
+        await route.continue().catch(() => undefined);
+      });
     await app.key('ArrowUp');
     await expect(page.getByText(on)).toHaveCount(0);
     await waitForPicture(page, 30_000);
@@ -420,6 +426,7 @@ test('a channel that was left names nothing behind the PIN pad when somebody com
     await app.key(back);
     await expect(pad, back).toBeVisible();
     await expect(page.getByText(on), back).toHaveCount(0);
+    if (i === 2) return;
     for (const d of '2468') await pad.getByRole('button', { name: d, exact: true }).click();
     await pad.getByRole('button', { name: /^(OK|Unlock)$/ }).click();
     await waitForPicture(page, 30_000);
