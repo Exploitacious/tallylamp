@@ -59,6 +59,7 @@ class WatchWordsTest {
     fun `removing a channel is spoken of only where the row has one`() {
         assertEquals("Up for the timeline, Down for more. Long press OK to remove a channel.", recentsHint(channels = true))
         assertEquals("Up for the timeline, Down for more.", recentsHint(channels = false))
+        assertEquals("a child with every button left out has nothing below", "Up for the timeline.", recentsHint(channels = false, more = false))
     }
 
 }

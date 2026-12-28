@@ -289,12 +289,12 @@ private fun Recents(s: TunerState) {
                 }
             }
         }
-        if (hint) Words(recentsHint(tiles.any { it is RecentTile.Of }), style = look.type.small, color = look.tones.overInk2)
+        if (hint) Words(recentsHint(tiles.any { it is RecentTile.Of }, more = tv.keeping.grown || desk.buttons(s).isNotEmpty()), style = look.type.small, color = look.tones.overInk2)
     }
 }
 
 /** What the row of recent channels says of itself, the first few times. Only where a channel stands in it can one be taken out of it. */
-internal fun recentsHint(channels: Boolean) = "Up for the timeline, Down for more." + if (channels) " Long press OK to remove a channel." else ""
+internal fun recentsHint(channels: Boolean, more: Boolean = true) = "Up for the timeline${if (more) ", Down for more" else ""}." + if (channels) " Long press OK to remove a channel." else ""
 
 private fun Modifier.wider(by: Dp) = layout { it, room ->
     val more = by.roundToPx()
@@ -343,6 +343,7 @@ private fun Buttons(s: TunerState) {
     val at = desk.over.at(BarRow.BUTTONS)
     val space = look.space
     val hint = remember { tv.hints("buttons") }
+    if (buttons.isEmpty() && !tv.keeping.grown) return
     if (buttons.isEmpty()) return Column(Modifier.padding(top = 6.dp)) {
         Round(Icon.PLUS, BUTTONS_NAME, focus = true)
         Under(BUTTONS_NAME, ROUND / 2)
@@ -373,7 +374,7 @@ private fun Buttons(s: TunerState) {
         }
         val name = buttons.getOrNull(at)?.let { sayOf(it, s) }.orEmpty()
         Under(if (desk.over.carries != null) "Move with Left or Right. Press OK to finish." else name, (ROUND + GAP) * at + ROUND / 2 - with(LocalDensity.current) { shift.toDp() })
-        if (hint) Words("Long press OK on a button to move or hide it.", Modifier.padding(top = space.s12), look.type.small, look.tones.overInk2)
+        if (hint && tv.keeping.grown) Words("Long press OK on a button to move or hide it.", Modifier.padding(top = space.s12), look.type.small, look.tones.overInk2)
     }
 }
 

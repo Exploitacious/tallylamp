@@ -659,8 +659,9 @@ class WatchDesk(private val tv: Tv) {
         put(BarRow.TIME, Things(emptyList()))
         put(BarRow.PLAY, Things(playKeys(s).map { it.second }, first = 1))
         if (tv.running != Running.TITLE) put(BarRow.RECENTS, recents(s).let { all -> Things(all.map { true }, first = all.indexOfFirst { it is RecentTile.Of }.coerceAtLeast(0)) })
-        // With every button left out, one stands there that leads to the list of them: the way back is where they were.
-        put(BarRow.BUTTONS, Things(buttons(s).map { true }.ifEmpty { listOf(true) }))
+        // With every button left out, one stands there that leads to the list of them: the way back is where they were. A child cannot change that list, so for a child there is no such row.
+        val round = buttons(s).map { true }.ifEmpty { listOfNotNull(true.takeIf { tv.keeping.grown }) }
+        if (round.isNotEmpty()) put(BarRow.BUTTONS, Things(round))
     }
 
     /** OK on what has the focus. */
@@ -690,7 +691,8 @@ class WatchDesk(private val tv: Tv) {
                 over = over.settled(rows(state))
                 rings(state)
             }
-            BarRow.BUTTONS -> sheet(if (buttons(s).isEmpty()) WatchSheet.BUTTONS else WatchSheet.BUTTON)
+            // What a held OK offers here changes this TV, which is not for a child: they get what holding OK gets above.
+            BarRow.BUTTONS -> sheet(if (!tv.keeping.grown) WatchSheet.ABOUT else if (buttons(s).isEmpty()) WatchSheet.BUTTONS else WatchSheet.BUTTON)
         }
         stays()
     }
