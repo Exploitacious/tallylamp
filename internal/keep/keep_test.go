@@ -1265,3 +1265,17 @@ func (t *tape) Close() {
 		}
 	})
 }
+
+// The episode before, still running over its end, is no answer to "Record" on the one that is on now.
+func TestTheNextEpisodeIsNotTheOneThatRunsOver(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		before := d.in("c:abc", time.Minute, 29*time.Minute, func(q *api.RecordRequest) { q.PadStop = 10 })
+		time.Sleep(32 * time.Minute)
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: now.Add(30 * time.Minute).Unix(), Stop: now.Add(time.Hour).Unix()})
+		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: now.Add(time.Hour).Unix(), FromReel: true})
+		if err != nil || r.ID == before || r.Had {
+			t.Errorf("%+v %v", r, err)
+		}
+	})
+}
