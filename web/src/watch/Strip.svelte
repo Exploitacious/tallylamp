@@ -86,7 +86,7 @@
   data-over-picture
   onkeydown={(e) => {
     // Typing goes to the filter from anywhere in the list.
-    if (inline || look.tv || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z0-9]$/i.test(e.key)) return;
+    if (inline || look.remote || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z0-9]$/i.test(e.key)) return;
     const input = box?.querySelector('input');
     if (input && document.activeElement !== input) input.focus();
   }}

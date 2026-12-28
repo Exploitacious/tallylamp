@@ -67,7 +67,7 @@
 {/snippet}
 
 {#if look.frame === 'phone'}
-  <div class="bar">
+  <div class="bar" data-nav={look.remote ? 'row' : undefined}>
     <Button icon="filter" pressed={on.length > 0} onclick={() => (open = true)}>
       Filters{on.length ? `, ${on.length} on` : ''}
     </Button>
@@ -123,7 +123,7 @@
     {/snippet}
   </Sheet>
 {:else}
-  <div class="bar" data-nav={look.tv ? 'row' : undefined} data-enter="last">
+  <div class="bar" data-nav={look.remote ? 'row' : undefined} data-enter="last">
     <FilterMenu
       name="Genre"
       any="Any genre"

@@ -5,6 +5,9 @@ import { afterFrame } from './quiet';
  * How this screen is drawn: theme, density, TV mode and the lean mode for weak hardware. Theme and density follow the
  * person; TV mode belongs to the screen. All of it ends up as attributes on <html>, which `public/boot.js` sets again before
  * the first paint of the next visit.
+ *
+ * TV mode has two sides. `remote` (data-remote): moved around with arrows and OK, at any width. `tv` (data-tv): drawn for
+ * across the room, which takes the width of a television. Sizes and layouts ask `tv`; what is about the buttons asks `remote`.
  */
 const STORE = 'tl-look';
 
@@ -44,11 +47,17 @@ class LookStore {
   #isRoomy = $state(this.#roomy.matches);
   #touch = matchMedia('(hover: none)');
   touch = $state(this.#touch.matches);
+  /** No television's browser is narrower. The same in public/boot.js. */
+  #wide = matchMedia('(min-width: 960px)');
+  #isWide = $state(this.#wide.matches);
   /** Seen to stutter during this visit. Not kept: a busy minute should not cost the shadows for good. */
   #weak = $state(false);
 
   theme = $derived(this.#look.theme === 'auto' ? (this.#systemLight ? 'light' : 'dark') : this.#look.theme);
-  tv = $derived(this.#look.tv ?? isTvBrowser());
+  /** TV mode as it was chosen, or as the browser says. */
+  remote = $derived(this.#look.tv ?? isTvBrowser());
+  /** A narrower window keeps its usual layout. */
+  tv = $derived(this.remote && this.#isWide);
   lean = $derived(this.#look.lean ?? (isTvBrowser() || this.#weak || (navigator.hardwareConcurrency ?? 8) <= 2));
   /** What was chosen for this screen, undefined while it decides by itself. */
   choice = $derived<{ tv?: boolean | undefined; lean?: boolean | undefined }>({
@@ -65,12 +74,14 @@ class LookStore {
   frame = $derived<'tv' | 'desktop' | 'phone'>(this.tv ? 'tv' : this.#isRoomy ? 'desktop' : 'phone');
 
   start(): () => void {
-    const light = () => (this.#systemLight = this.#light.matches);
-    const roomy = () => (this.#isRoomy = this.#roomy.matches);
-    const touch = () => (this.touch = this.#touch.matches);
-    this.#light.addEventListener('change', light);
-    this.#roomy.addEventListener('change', roomy);
-    this.#touch.addEventListener('change', touch);
+    const media = [this.#light, this.#roomy, this.#touch, this.#wide];
+    const read = () => {
+      this.#systemLight = this.#light.matches;
+      this.#isRoomy = this.#roomy.matches;
+      this.touch = this.#touch.matches;
+      this.#isWide = this.#wide.matches;
+    };
+    media.forEach((m) => m.addEventListener('change', read));
     const stopWatching = this.lean ? () => undefined : this.#watchFrames();
     const stopEffects = $effect.root(() => {
       $effect(() => {
@@ -78,6 +89,7 @@ class LookStore {
         root.dataset.theme = this.theme;
         root.dataset.density = this.density;
         root.toggleAttribute('data-tv', this.tv);
+        root.toggleAttribute('data-remote', this.remote);
         root.toggleAttribute('data-lean', this.lean);
         // The bar of a phone browser takes the color of the page. Read after the frame: asking now would style the page twice.
         afterFrame(() => {
@@ -92,9 +104,7 @@ class LookStore {
       });
     });
     return () => {
-      this.#light.removeEventListener('change', light);
-      this.#roomy.removeEventListener('change', roomy);
-      this.#touch.removeEventListener('change', touch);
+      media.forEach((m) => m.removeEventListener('change', read));
       stopWatching();
       stopEffects();
     };
@@ -159,4 +169,6 @@ export const look = new LookStore();
 
 /** How a channel becomes a favorite on this screen: a remote has no way to a small star, it holds OK for the menu. */
 export const starHint = () =>
-  look.tv ? 'Long press OK on a channel to add it to Favorites' : 'Select the star on a channel to add it to Favorites';
+  look.remote
+    ? 'Long press OK on a channel to add it to Favorites'
+    : 'Select the star on a channel to add it to Favorites';

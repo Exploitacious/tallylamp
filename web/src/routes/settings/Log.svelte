@@ -73,7 +73,7 @@
     <h2 class="t-head">{d.name}</h2>
     <ol>
       {#each d.list as e (e.id)}
-        <li tabindex="-1" data-item={look.tv ? '' : undefined}>
+        <li tabindex="-1" data-item={look.remote ? '' : undefined}>
           <span class="t-label num at">{clockTime(e.at, h24)}</span>
           <span class="words">
             <span class="t-label">{e.what}{e.also ? ` and ${e.also} more, briefly` : ''}</span>

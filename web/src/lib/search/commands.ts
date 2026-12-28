@@ -147,11 +147,11 @@ function every(): Command[] {
     })),
     {
       id: 'tv',
-      label: look.tv ? 'Leave TV mode' : 'TV mode',
+      label: look.remote ? 'Leave TV mode' : 'TV mode',
       note: 'Larger text and controls for a TV remote',
       icon: 'tv',
       words: 'big screen remote',
-      run: () => look.setTv(!look.tv),
+      run: () => look.setTv(!look.remote),
     },
     ...places.map(([label, icon, href, words]): Command => ({
       id: `go-${label}`,
@@ -194,7 +194,7 @@ function every(): Command[] {
           ),
       })),
     // A screen that is only touched has no keys to list, as About and the settings search say too.
-    (!look.touch || look.tv) && {
+    (!look.touch || look.remote) && {
       id: 'keys',
       label: 'Keyboard shortcuts',
       icon: 'keyboard',

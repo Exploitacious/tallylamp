@@ -75,7 +75,7 @@
     {disabled}
     onclick={open}
     onkeydown={(e) => {
-      if (e.key === 'ArrowDown' && !document.documentElement.hasAttribute('data-tv')) {
+      if (e.key === 'ArrowDown' && !document.documentElement.hasAttribute('data-remote')) {
         e.preventDefault();
         open();
       }

@@ -220,7 +220,7 @@
     background: var(--glass-0);
   }
   /* The arrows of a remote travel down the left edge: a button alone at the far end is passed by on the way down and up. */
-  :global([data-tv]) .bar > span {
+  :global([data-remote]) .bar > span {
     order: 1;
     margin: 0;
   }

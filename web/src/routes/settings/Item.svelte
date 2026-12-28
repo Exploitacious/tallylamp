@@ -23,8 +23,8 @@
   class="item"
   data-setting={id}
   {@attach landing(id)}
-  tabindex={read && look.tv ? -1 : undefined}
-  data-item={read && look.tv ? '' : undefined}
+  tabindex={read && look.remote ? -1 : undefined}
+  data-item={read && look.remote ? '' : undefined}
 >
   {#if title}
     <Row label={title} {note} heading block>{@render children()}</Row>

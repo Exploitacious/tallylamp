@@ -19,7 +19,7 @@
     if (!p || !box) return;
     whole = Math.max(1, p.deadline - clock.now());
     box.showPopover?.();
-    if (look.tv) focusFirst(box);
+    if (look.remote) focusFirst(box);
   });
   // Notices stand above the question, not under it.
   $effect(() => {
@@ -49,7 +49,7 @@
       popover="manual"
       role="alertdialog"
       aria-labelledby="prompt-t"
-      data-layer={look.tv ? '' : undefined}
+      data-layer={look.remote ? '' : undefined}
       data-fixed
     >
       <div class="words">

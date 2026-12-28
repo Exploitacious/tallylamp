@@ -157,13 +157,13 @@
   <Item id="tv">
     <Select
       label="TV mode"
-      note="Use larger text and navigate with the arrow and OK buttons on your remote."
+      note="Use larger text and navigate with the arrow and OK buttons on your remote. A narrow window keeps its usual layout."
       value={way(look.choice.tv)}
       options={[
         {
           value: 'auto',
           label: 'Automatic',
-          note: look.choice.tv === undefined ? `Now ${look.tv ? 'on' : 'off'}.` : 'On for TV browsers.',
+          note: look.choice.tv === undefined ? `Now ${look.remote ? 'on' : 'off'}.` : 'On for TV browsers.',
         },
         { value: 'on', label: 'On' },
         { value: 'off', label: 'Off' },

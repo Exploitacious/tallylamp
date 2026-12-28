@@ -88,7 +88,7 @@
     outline: var(--focus) solid var(--ink-1);
     outline-offset: var(--focus-gap);
   }
-  :global([data-tv]) .hit:focus {
+  :global([data-remote]) .hit:focus {
     outline: none;
   }
   .title {

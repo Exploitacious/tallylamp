@@ -52,7 +52,7 @@
   // With a remote the way goes on from the button, not from the places on the left.
   let buttons = $state<HTMLElement>();
   onMount(() => {
-    if (!look.tv) return;
+    if (!look.remote) return;
     const t = setTimeout(() => buttons && focusFirst(buttons), 80);
     return () => clearTimeout(t);
   });

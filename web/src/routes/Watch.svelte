@@ -39,7 +39,7 @@
   const stacked = $derived(stage.stacked);
   const live = $derived(player.isLive);
   const channel = $derived(player.card?.kind === 'channel' || player.card?.kind === 'event');
-  const tv = $derived(look.tv);
+  const remote = $derived(look.remote);
   /** The controls lie over the picture and may go away. */
   const shown = $derived(stacked || (deck.shown && stage.panel !== 'strip'));
   const up = $derived(!stacked && shown);
@@ -174,7 +174,7 @@
   $effect(() => {
     if (up || !bottom?.contains(document.activeElement)) return;
     // What had the focus is going away: on a TV the picture takes it, elsewhere nothing needs it.
-    if (tv) pane?.focus({ preventScroll: true });
+    if (remote) pane?.focus({ preventScroll: true });
     else (document.activeElement as HTMLElement).blur();
   });
   let atX = -1;
@@ -198,25 +198,26 @@
 
   // ---- keys ----
 
-  /** The focus is on something that is there to be pressed: the arrows move it, on a TV. */
+  /** The focus is on something that is there to be pressed: a remote's arrows move it. All of an upright phone's page is. */
   const inBar = () =>
-    tv &&
-    ((deck.shown && !!bottom?.contains(document.activeElement)) ||
+    remote &&
+    (stacked ||
+      (deck.shown && !!bottom?.contains(document.activeElement)) ||
       !!document.activeElement?.closest('header, .next, .over, .ways, .actions, .facts'));
   const onLine = () => !!(document.activeElement as HTMLElement | null)?.closest('[role=slider]');
-  /** An arrow sideways: moves the focus while the controls are open on a TV, and the picture otherwise. */
+  /** An arrow sideways: moves the focus while the controls are open for a remote, and the picture otherwise. */
   function sideways(way: -1 | 1, repeat: boolean): void | false {
     if (inBar() && !onLine()) {
       deck.poke(6000);
       return false;
     }
     // Left is the channel list from the first moment, also while the controls still show what was tuned.
-    if (tv && channel && player.atEdge && !onLine() && (way < 0 || !deck.shown)) {
+    if (remote && channel && player.atEdge && !onLine() && (way < 0 || !deck.shown)) {
       if (way < 0) stage.panel = 'strip';
       else wake();
       return;
     }
-    if (!usable) return tv ? false : undefined;
+    if (!usable) return remote ? false : undefined;
     skipBy(player.step(way, repeat));
     if (!stacked) deck.poke();
   }
@@ -226,7 +227,7 @@
       return false;
     }
     if (channel) return player.zap(way);
-    if (tv) return wake();
+    if (remote) return wake();
     louder(way * 0.05);
   }
   function open(p: Panel) {
@@ -255,7 +256,7 @@
 
   onMount(() => {
     begin();
-    deck.poke(tv ? 6000 : undefined);
+    deck.poke(remote ? 6000 : undefined);
     const off = [
       keys.bind('player', {
         toggle: playPause,
@@ -291,7 +292,7 @@
           if (router.layers > 0) return false;
           if (upNext.refuse()) return;
           if (player.status === 'ended') return void player.stop(); // nothing goes on in the corner
-          if (tv && deck.shown && player.status === 'playing') return deck.hide();
+          if (remote && !stacked && deck.shown && player.status === 'playing') return deck.hide();
           return false;
         },
       }),
@@ -315,12 +316,12 @@
   });
   // What had the focus is gone (the next episode was refused, trouble is over): OK has to reach something.
   $effect(() => {
-    if (!tv || up || upNext.shown || player.failure || stage.panel) return;
+    if (!remote || up || upNext.shown || player.failure || stage.panel) return;
     const t = setTimeout(() => document.activeElement === document.body && pane?.focus({ preventScroll: true }), 60);
     return () => clearTimeout(t);
   });
   $effect(() => {
-    if (tv && !up && pane && !document.activeElement?.closest('[data-layer], .page')) focus(pane);
+    if (remote && !up && pane && !document.activeElement?.closest('[data-layer], .page')) focus(pane);
   });
 </script>
 
@@ -332,11 +333,11 @@
 />
 
 <div
-  class={['page', { stacked, bare: !shown && !stage.panel, tv }]}
+  class={['page', { stacked, bare: !shown && !stage.panel, tv: look.tv }]}
   data-theme="dark"
   style:opacity={player.pull ? Math.max(0, 1 - player.pull / 260) : null}
 >
-  {#if tv}<button
+  {#if remote && !stacked}<button
       bind:this={pane}
       type="button"
       class="pane"
@@ -365,7 +366,7 @@
           pressed={player.other.on}
           onclick={() => void player.pickOther()}
         />{/if}
-      {#if player.canPip && !tv && usable}<IconButton
+      {#if player.canPip && !look.tv && usable}<IconButton
           icon="pip"
           label="Picture in picture"
           hint="p"
@@ -388,7 +389,7 @@
           onclick={() => void player.toggleFull()}
         />{/if}
       {#if session.screen?.private || player.session?.private}<span class="t-label private">Private viewing</span>{/if}
-      {#if tv || player.isFull}<span class="t-head num clock">
+      {#if look.tv || player.isFull}<span class="t-head num clock">
           {clockTime(clock.minute, session.prefs.clock24)}
         </span>{/if}
     </div>
@@ -477,7 +478,7 @@
       <div class="rows">
         <Buttons part="transport" />
         <Buttons part="tools" />
-        {#if tv && focused.say}<p class="t-label word" aria-hidden="true" style:left="{focused.x}px">
+        {#if remote && focused.say}<p class="t-label word" aria-hidden="true" style:left="{focused.x}px">
             {focused.say}
           </p>{/if}
       </div>

@@ -62,6 +62,8 @@
     gap: var(--s24);
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
+    /* What the arrows bring into sight stands off the window's edge, ring and all. */
+    scroll-padding-inline: var(--gutter);
     box-shadow: inset 0 -1px var(--line-1);
     overflow-x: auto;
     scrollbar-width: none;

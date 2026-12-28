@@ -145,7 +145,7 @@
         { value: 'comfortable', label: 'Comfortable' },
       ]}
     />
-    <Button pressed={look.tv} onclick={() => look.setTv(!look.tv)}>TV mode</Button>
+    <Button pressed={look.remote} onclick={() => look.setTv(!look.remote)}>TV mode</Button>
     <Button pressed={look.lean} onclick={() => look.setLean(!look.lean)}>Lean</Button>
   </div>
 </header>

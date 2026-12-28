@@ -114,8 +114,9 @@ export function moreMenu(at: Element, helped: () => void): void {
     },
     { label: 'Playback statistics', icon: 'info', hint: 'i', run: () => (stage.nerd = !stage.nerd) },
     {
-      label: look.touch && !look.tv ? 'Gestures and shortcuts' : look.tv ? 'Remote buttons' : 'Keyboard shortcuts',
-      icon: look.touch && !look.tv ? 'help' : 'keyboard',
+      label:
+        look.touch && !look.remote ? 'Gestures and shortcuts' : look.remote ? 'Remote buttons' : 'Keyboard shortcuts',
+      icon: look.touch && !look.remote ? 'help' : 'keyboard',
       hint: '?',
       run: helped,
     },

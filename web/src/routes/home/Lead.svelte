@@ -89,7 +89,7 @@
     const take = () => {
       const at = document.activeElement;
       if (look.touch || (at && at !== document.body && at.tagName !== 'MAIN')) return;
-      el.toggleAttribute('data-unasked', !look.tv);
+      el.toggleAttribute('data-unasked', !look.remote);
       el.focus({ preventScroll: true });
     };
     const asked = () => el.removeAttribute('data-unasked');
@@ -152,7 +152,7 @@
       {#if live}<span class="lamp"></span>{/if}<span class="cut">{lead.reason}</span>
     </p>
     <h2 class={['t-display', { two: lead.plot }]} id="lead-title">
-      <a href={pageHref(card)} tabindex={look.tv ? -1 : undefined}>
+      <a href={pageHref(card)} tabindex={look.remote ? -1 : undefined}>
         {#if event?.sides}<span class="side">{event.sides[0]}</span>
           <span class="side">{event.sides[1]}</span>{:else}{title}{/if}
       </a>

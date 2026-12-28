@@ -53,12 +53,13 @@
   });
 </script>
 
-<header class={['bar', look.frame, { scrolled }]} data-fixed>
+<!-- A phone's buttons stand at the far end of its bar: a line of their own for the arrows, or a way down would be nearer. -->
+<header class={['bar', look.frame, { scrolled }]} data-fixed data-nav={look.remote && !look.tv ? 'row' : undefined}>
   {#if below}
     <IconButton icon="back" label="Back" kind="bare" onclick={() => router.back()} />
     <span class={['where t-head cut', { named }]}>{router.title}</span>
   {:else}
-    <a class="name" href={router.href('home')} aria-label="Tallylamp, home" tabindex={look.tv ? -1 : undefined}>
+    <a class="name" href={router.href('home')} aria-label="Tallylamp, home" tabindex={look.remote ? -1 : undefined}>
       <Wordmark lamp={lampOf(house.line, house.prompts)} size={look.frame === 'phone' ? 1.125 : 1.25} />
     </a>
   {/if}
@@ -102,7 +103,7 @@
 </header>
 
 {#if look.frame === 'phone'}
-  <nav class="tabs" aria-label="Main menu" data-fixed>
+  <nav class="tabs" aria-label="Main menu" data-fixed data-nav={look.remote ? 'row' : undefined} data-enter="current">
     {#each [PLACES[0], PLACES[1], PLACES[2], { ...PLACES[3], name: 'Browse', tab: browse, href: router.href(browse) }, PLACES[5]] as p (p.name)}
       <a class="t-small" href={p.href} aria-current={tab === p.tab ? 'page' : undefined}>
         <Icon name={p.icon} size={1.5} />{p.name}
@@ -250,48 +251,6 @@
   .tv .place:focus {
     outline-offset: 0;
   }
-  /*
-   * TV mode in a window as narrow as a phone (switched on there): words keep their usual size (tokens.css), and the places do
-   * not fit between the name and the buttons. They take the line below, and go sideways where even that is too short. The name
-   * shrinks before the buttons leave its line.
-   */
-  @media (max-width: 959px) {
-    .tv {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      /* The line of places is told its height: something that scrolls would be given none. */
-      grid-template-rows: auto 2.5rem;
-      align-content: center;
-      gap: 0 var(--s8);
-    }
-    .tv .name {
-      max-width: 45vw;
-    }
-    .tv .right {
-      grid-area: 1 / 2;
-      justify-self: end;
-      gap: 0;
-      max-width: 100%;
-    }
-    .tv nav {
-      grid-area: 2 / 1 / auto / -1;
-      justify-content: space-between;
-      min-width: 0;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .tv .place {
-      padding: 0 var(--s8);
-    }
-    .tv .place::before {
-      inset: auto var(--s8) 0.125rem;
-    }
-    /* Inside the place: outside, the line that goes sideways would cut the ring. */
-    .tv .place:focus {
-      outline-offset: calc(-1 * var(--focus));
-    }
-  }
-
   .tabs {
     position: fixed;
     inset: auto 0 0;

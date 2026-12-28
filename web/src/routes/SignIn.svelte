@@ -17,7 +17,7 @@
   let busy = $state(false);
 
   onMount(() => {
-    if (look.tv) focusFirst(document);
+    if (look.remote) focusFirst(document);
     return keys.start();
   });
 

@@ -27,7 +27,7 @@
 
   onMount(() => {
     const off = [keys.start()];
-    if (look.tv) focusFirst(document);
+    if (look.remote) focusFirst(document);
     return () => off.forEach((f) => f());
   });
   // Once the house exists the server tells how the lists are doing.
@@ -40,7 +40,7 @@
     await tick();
     const at = main?.querySelector<HTMLElement>('[aria-current=step]');
     at?.scrollIntoView({ block: 'nearest', behavior: scrollMode() });
-    if (at && look.tv) focusFirst(at);
+    if (at && look.remote) focusFirst(at);
   }
   async function saveCity() {
     if (city !== undefined && (await house.set({ market: city }))) void go(4, city || 'No local stations selected');

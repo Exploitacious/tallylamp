@@ -39,7 +39,7 @@ export const facts: Facts = {
     return !session.kid;
   },
   get keyboard() {
-    return !look.touch || look.tv;
+    return !look.touch || look.remote;
   },
   get ownScreen() {
     return (house.screens.find((s) => s.this) ?? session.screen)?.trust !== 'kid';

@@ -61,7 +61,7 @@
     queueMicrotask(() => {
       if (!box) return;
       if (!box.open) box.showModal();
-      if (look.tv || box.querySelector('[data-autofocus]')) focusFirst(box);
+      if (look.remote || box.querySelector('[data-autofocus]')) focusFirst(box);
       else if (!box.querySelector('[autofocus]')) box.focus();
     });
   }
