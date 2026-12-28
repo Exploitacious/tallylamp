@@ -226,10 +226,15 @@
     cursor: grabbing;
   }
   .br {
-    inset: auto var(--s24) calc(var(--s24) + var(--foot)) auto;
+    inset: auto var(--s24) calc(min(var(--s24), 24px) + var(--foot)) auto;
   }
   .bl {
-    inset: auto auto calc(var(--s24) + var(--foot)) var(--s24);
+    inset: auto auto calc(min(var(--s24), 24px) + var(--foot)) var(--s24);
+  }
+  /* No taller than what is between a page's tools and its foot: the picture gives way to them. */
+  .br,
+  .bl {
+    max-width: max(240px, calc((100vh - var(--head, var(--bar)) - var(--foot, 0px) - 24px - 2.25rem) * 16 / 9));
   }
   .tr {
     inset: calc(var(--bar) + var(--s16)) var(--s24) auto auto;
@@ -355,8 +360,10 @@
       order: -1;
       flex-basis: 100%;
     }
+    /* It takes what the buttons leave: from its full width it sent the last one to a row of its own, under the tabs. */
     .pic {
-      flex: 0 1 5.5rem;
+      flex: 1 1 0;
+      max-width: 5.5rem;
       min-width: 0;
     }
   }

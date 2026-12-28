@@ -63,6 +63,11 @@
   .over > :global(.ib) {
     position: relative;
   }
+  /* Large text does not grow the picture under them: they stop growing too, and stay a finger wide. */
+  .over > :global(.ib.s) {
+    width: min(calc(var(--control) - 0.5rem), 44px);
+    height: min(calc(var(--control) - 0.5rem), 44px);
+  }
   .gap {
     flex: 1;
     pointer-events: none;
