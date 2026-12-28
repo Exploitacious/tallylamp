@@ -4,9 +4,9 @@
  */
 import { data, house, marks, session, type Card, type House } from '../../lib/api';
 import { laterData } from '../../lib/api/later';
-import { clock } from '../../lib/clock.svelte';
 import { houseSettings } from '../../lib/house/settings.svelte';
 import { look } from '../../lib/look.svelte';
+import { settingsShut } from '../../lib/pin/shut';
 import { push } from '../../lib/push.svelte';
 import { tasteData } from '../../lib/taste/say';
 import { ENTRIES, there } from './index';
@@ -16,16 +16,10 @@ import type { Facts } from './entries';
 const from = <T>(r: { data: T | undefined; error: unknown }, is: (d: T) => boolean): boolean | undefined =>
   r.data !== undefined ? is(r.data) : r.error ? true : undefined;
 
-/** Whether this device asks for an adult PIN before the household's settings, and none is open or its time is up. */
-export function locked(): boolean {
-  const locks = session.boot?.locks;
-  return !!locks?.settings && (!locks.door || (!!locks.doorUntil && locks.doorUntil <= clock.now()));
-}
-
 /** The household's settings. A locked device asks for the PIN when they are read: typing in the search is no reason to ask. */
 function household(is: (h: House) => boolean): boolean | undefined {
   if (session.kid) return false;
-  if (locked()) return true;
+  if (settingsShut()) return true;
   const now = houseSettings.now;
   return now ? is(now) : data.house().error ? true : undefined;
 }

@@ -4,11 +4,12 @@
   import { saving } from '../lib/api/saving.svelte';
   import { focusFirst } from '../lib/focus';
   import { look } from '../lib/look.svelte';
+  import { settingsShut } from '../lib/pin/shut';
   import { push } from '../lib/push.svelte';
   import { Button, EmptyState, Field, Icon, Skeleton } from '../lib/ui';
   import { router } from '../router';
   import { find, SECTIONS, unsettled, type Section } from './settings';
-  import { facts, locked } from './settings/facts.svelte';
+  import { facts } from './settings/facts.svelte';
 
   /**
    * Settings: places on the left and one of them open, or the places alone on a phone. One field searches every setting and
@@ -33,9 +34,11 @@
    * read: whoever turned that on means the whole of it, also the pages that only list who and what is here.
    */
   // The time of a PIN runs out while a page is open: the locks are then shut here, at that second (lib/api/lockends.svelte.ts).
-  const gated = $derived(open?.group === 'house' && locked());
+  const gated = $derived(open?.group === 'house' && settingsShut());
   const askPin = () =>
-    void import('../lib/pin').then((m) => m.askPin('Enter an adult PIN to see household settings.', 'settings'));
+    void import('../lib/pin').then((m) =>
+      m.askPin('Enter an adult PIN to see household settings.', 'settings', undefined, true),
+    );
   /** The pad comes by itself once for each page that is opened; after that it is behind the button. */
   let askedFor: string | undefined;
   $effect(() => {

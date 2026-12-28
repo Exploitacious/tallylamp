@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, data, DEFAULT_PREFS, session, type Boot, type House, type Services } from '../../lib/api';
 import { later } from '../../lib/api/later';
 import Bring from './channels/Bring.svelte';
-import { locked } from './facts.svelte';
+import { settingsShut } from '../../lib/pin/shut';
 import Online from './Online.svelte';
 import Programs from './Programs.svelte';
 import Storage from './Storage.svelte';
@@ -46,14 +46,14 @@ describe('the lock before the household settings', () => {
     const now = Math.floor(Date.now() / 1000);
     const locks = (l: object) => (session.boot = { locks: { settings: true, ...l } } as unknown as Boot);
     locks({});
-    expect(locked()).toBe(true);
+    expect(settingsShut()).toBe(true);
     locks({ door: true });
-    expect(locked()).toBe(false);
+    expect(settingsShut()).toBe(false);
     locks({ door: true, doorUntil: now + 60 });
-    expect(locked()).toBe(false);
+    expect(settingsShut()).toBe(false);
     // The server is asked again a second later; until then it still says that the door is open.
     locks({ door: true, doorUntil: now - 1 });
-    expect(locked()).toBe(true);
+    expect(settingsShut()).toBe(true);
   });
 });
 
