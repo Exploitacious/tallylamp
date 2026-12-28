@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Dp
@@ -138,8 +141,15 @@ fun SideSheet(title: String = "", sub: String = "", foot: (@Composable ColumnSco
             }
             // A group of its own where there is a foot: an arrow down goes through all of the rows first, also those that are not yet on the screen, and only then to the button.
             val ways = remember { MenuWays() }
+            val scroll = rememberScrollState()
+            val cut by remember { derivedStateOf { scroll.value > 0 } }
+            val line = look.tones.line
             CompositionLocalProvider(LocalMenuWays provides ways) {
-                Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).goesAround(ways).verticalScroll(rememberScrollState()).padding(vertical = space.ringRoom).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
+                // Where a row has gone up under the head, a line says that it lies under it and is not cut off.
+                Column(Modifier.then(if (foot == null) Modifier else Modifier.weight(1f).focusGroup()).drawWithContent {
+                    drawContent()
+                    if (cut) drawRect(line, size = Size(size.width, 1.dp.toPx()))
+                }.goesAround(ways).verticalScroll(scroll).padding(vertical = space.ringRoom).fillMaxWidth(), Arrangement.spacedBy(2.dp), content = content)
             }
             if (foot != null) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(space.s8)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(look.tones.line)) // what is above it scrolls
