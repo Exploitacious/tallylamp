@@ -375,11 +375,14 @@
       order: 3;
     }
   }
-  /* Large text on a narrow phone: one edge under the other, and each of its buttons on a line of its own. */
-  @media (max-width: 19rem) {
+  /* On the narrowest, the two edges side by side are wider than the window: one stands under the other. */
+  @media (max-width: 22.4375rem) {
     :global(:root:not([data-tv])) .foot {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  /* And with large text there, each of an edge's buttons has a line of its own. */
+  @media (max-width: 19rem) {
     :global(:root:not([data-tv])) .from {
       grid-template-columns: minmax(0, 1fr);
       justify-content: stretch;
