@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -125,8 +126,8 @@ fun RecordingsPage() {
                 Head("Recordings", room(kept, keeping)) {
                     if (kept != null && kept.shows.size + kept.single.size > 1) IconButton(Icon.SORT, "Sort: ${tv.settings.state.collectAsState().value[All.Recordings.order].label}", { sorts(tv) }, Modifier.focusName("do/order"), named = false)
                 }
-                // A line of their own: beside the name of the page the second one was cut at its edge.
-                Row(Modifier.padding(start = look.space.s12, bottom = look.space.s8), Arrangement.spacedBy(look.space.s12)) {
+                // A line of their own: beside the name of the page the second one was cut at its edge. With large words and margins it takes a second one.
+                FlowRow(Modifier.padding(start = look.space.s12, bottom = look.space.s8), Arrangement.spacedBy(look.space.s12), Arrangement.spacedBy(look.space.s8)) {
                     if (keeping.grown) Button("Record a series", { keeping.show() }, Modifier.focusName("do/show", begins = begins == null), icon = Icon.LOOP)
                     Button("Schedule a recording", { keeping.ownTime() }, Modifier.focusName("do/own", begins = begins == null && !keeping.grown), icon = Icon.CLOCK)
                 }

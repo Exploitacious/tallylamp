@@ -114,7 +114,7 @@ fun TuningCard(name: String, tuning: Tuning, clock: () -> Long, modifier: Modifi
                 Words(name, style = if (name.length > 22) look.type.title else look.type.display, color = tones.overInk, lines = 2, align = TextAlign.Center)
                 if (sub.isNotEmpty()) Words(sub, style = look.type.body, color = tones.overInk2, align = TextAlign.Center)
                 SevenBars(filled, width = high * 0.055f, height = high * 0.05f)
-                Box(Modifier.heightIn(min = 20.dp)) { Words(tuning.say, style = look.type.small, color = tones.overInk2, align = TextAlign.Center) }
+                Box(Modifier.heightIn(min = 20.dp)) { Words(tuning.say, style = look.type.small, color = tones.overInk2, lines = 2, align = TextAlign.Center) } // a whole sentence of the server, which the disc is too narrow for in one
             }
         }
     }
