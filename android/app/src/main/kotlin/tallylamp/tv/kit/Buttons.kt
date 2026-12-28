@@ -17,6 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import tallylamp.tv.look.look
@@ -90,7 +93,8 @@ fun IconButton(icon: Icon, name: String, onPress: () -> Unit, modifier: Modifier
 fun SwitchMark(on: Boolean, modifier: Modifier = Modifier, inFocus: Boolean = false) {
     val tones = look.tones
     val lit = if (inFocus) tones.onFocus else tones.focus
-    Box(modifier.size(36.dp, 20.dp).background(if (on) lit else if (inFocus) tones.onFocus.copy(alpha = 0.35f) else tones.glass4, CircleShape).padding(3.dp)) {
+    // The row says it to whoever cannot see it: without this a screen reader reads a switch's name and not whether it is on.
+    Box(modifier.semantics { toggleableState = ToggleableState(on) }.size(36.dp, 20.dp).background(if (on) lit else if (inFocus) tones.onFocus.copy(alpha = 0.35f) else tones.glass4, CircleShape).padding(3.dp)) {
         Box(Modifier.fillMaxSize(), if (on) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(14.dp).background(if (inFocus) tones.focus else if (on) tones.onFocus else tones.ink2, CircleShape))
         }
