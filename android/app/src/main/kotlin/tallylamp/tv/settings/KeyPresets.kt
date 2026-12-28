@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tallylamp.core.keys.KeyChange
 import tallylamp.core.settings.Holds
@@ -25,6 +26,7 @@ import tallylamp.tv.kit.Icon
 import tallylamp.tv.kit.Weight
 import tallylamp.tv.kit.Words
 import tallylamp.tv.kit.focusName
+import tallylamp.tv.kit.widest
 import tallylamp.tv.look.look
 
 /** All keys at once, one press for each way to have them. What would change is shown first, and nothing has changed before somebody says yes to it. */
@@ -50,7 +52,8 @@ private fun PresetSheet(tv: Tv, to: KeyPreset, from: KeyMap) {
             Words(to.label, style = look.type.title)
             if (to.makesArrowsWait(from)) Words("Up and Down get a long press. A short press then happens as you let go, a moment later than now, and a long press on them no longer runs through the channels.", color = look.tones.ink2, lines = 4)
             Column {
-                changes.take(SHOWN).forEachIndexed { i, c -> Change(c, c.place != changes.getOrNull(i - 1)?.place) }
+                val places = maxOf(72.dp, widest(look.type.small, changes.map { it.place.label }.distinct()))
+                changes.take(SHOWN).forEachIndexed { i, c -> Change(c, c.place != changes.getOrNull(i - 1)?.place, places) }
                 if (changes.size > SHOWN) Words("And ${changes.size - SHOWN} more", Modifier.padding(top = space.s4), look.type.small, look.tones.ink3)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
@@ -67,10 +70,10 @@ private fun PresetSheet(tv: Tv, to: KeyPreset, from: KeyMap) {
     }
 }
 
-/** [first] of its place, which is named once. */
+/** [first] of its place, which is named once. [places]: how wide the names of the places are. */
 @Composable
-private fun Change(c: KeyChange, first: Boolean) = Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), Arrangement.spacedBy(look.space.s12)) {
-    Words(if (first) c.place.label else "", Modifier.width(72.dp), look.type.small, look.tones.ink3)
+private fun Change(c: KeyChange, first: Boolean, places: Dp) = Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), Arrangement.spacedBy(look.space.s12)) {
+    Words(if (first) c.place.label else "", Modifier.width(places), look.type.small, look.tones.ink3)
     Words(c.key.label + if (c.press == Press.HOLD) ", ${LONG.lowercase()}" else "", Modifier.width(150.dp), look.type.small, lines = 2)
     Words(c.becomes?.label ?: if (c.press == Press.HOLD) SAME else "Nothing", Modifier.weight(1f), look.type.label, lines = 2)
     Words("Before: ${(c.was?.label ?: "nothing").replaceFirstChar { it.lowercase() }}", Modifier.width(190.dp), look.type.small, look.tones.ink2, lines = 2)

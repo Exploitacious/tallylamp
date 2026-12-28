@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: with large text, the word "Changed" among the remote's buttons is no longer cut to "Chan...", and the sheet of a button preset keeps the names of its pages whole.
 - Fixed in the TV app: a tile of an upcoming program no longer cuts the channel's name short to fit "Tomorrow 1:30 AM"; the time moves to the foot.
 - Fixed in the TV app: the focused letter of Search has a ring like every other key, so it no longer looks like a second selection beside a light button.
 - Fixed in the TV app: the way back under the clock no longer cuts the name of a game short.
