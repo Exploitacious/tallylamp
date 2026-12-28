@@ -209,3 +209,33 @@ test.describe('with a service worker, which is what offers to notify', () => {
     }
   });
 });
+
+test("Home's lead card holds its words and buttons whole at twice the text size", async ({
+  app,
+  browser,
+  mistakes,
+}) => {
+  for (const shape of [
+    { width: 1280, height: 720, text: 32 },
+    { width: 1440, height: 900, text: 32 },
+    { width: 320, height: 640, text: 32, touch: true },
+  ]) {
+    const page = await shaped(browser, app, shape, mistakes);
+    await page.goto(app.url);
+    const card = page.getByRole('region').filter({ has: page.locator('#lead-title') });
+    await expect(card.locator('#lead-title')).toBeVisible();
+    // A word wider than its button, and anything that reaches out of the card, which clips it.
+    const lost = await card.evaluate((lead) => {
+      const box = lead.getBoundingClientRect();
+      return [...lead.querySelectorAll<HTMLElement>('.words > *, .do > *, .do .words')]
+        .filter((el) => el.checkVisibility())
+        .filter((el) => {
+          const it = el.getBoundingClientRect();
+          return el.scrollWidth > el.clientWidth + 1 || it.top < box.top - 1 || it.bottom > box.bottom + 1;
+        })
+        .map((el) => `${el.className}: ${el.textContent!.trim().slice(0, 40)}`);
+    });
+    expect(lost, `at ${shape.width}`).toEqual([]);
+    await page.context().close();
+  }
+});

@@ -358,6 +358,18 @@
   :global([data-tv]) .words {
     padding-left: 2.25rem;
   }
+  /* A desktop with text set large: the card is as tall as what it says, and a button keeps its words and takes a line. */
+  @media (min-width: 1000px) and (max-width: 60rem) {
+    :global(:root:not([data-tv])) .lead {
+      height: auto;
+    }
+    .do {
+      flex-wrap: wrap;
+    }
+    .do > :global(.button) {
+      min-width: min-content;
+    }
+  }
 
   /* A phone: the picture first, from edge to edge, the words where it has faded. */
   @media (max-width: 699px) {

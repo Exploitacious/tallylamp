@@ -5,7 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 - A change to the household's settings shows on every open page at once, in the web app and on the TV. A page left open showed the old value, and the next step on it put the old value back. A device name being typed stays, and saving it no longer forgets a name given meanwhile. A `changed` event with `what: "house"` says so.
-- With the browser's text set large, the web app's top bar and tabs keep every button on the screen (on a phone the tabs are their pictures alone), a schedule puts each program's name under its time, the channel page is one column, and the guide's list and favorites leave the pictures out so that names are whole.
+- With the browser's text set large, the web app's top bar and tabs keep every button on the screen (on a phone the tabs are their pictures alone), a schedule puts each program's name under its time, the channel page is one column, and the guide's list and favorites leave the pictures out so that names are whole. The buttons of Home's lead card keep their words.
 - On a narrow phone the reminder notice's button goes under its sentence, and a logo in a list no longer lies over the name beside it.
 - Why a recording is incomplete or was missed is written under it on every screen. A phone showed only a warning sign.
 - On a TV, Home shows the whole name of a team you follow.
