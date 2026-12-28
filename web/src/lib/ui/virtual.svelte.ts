@@ -131,12 +131,18 @@ export class Span {
   }
 }
 
-let px = 0;
-addEventListener('resize', () => (px = 0));
-new MutationObserver(() => (px = 0)).observe(document.documentElement, {
-  attributes: true,
-  attributeFilter: ['data-tv'],
-});
+const now = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+let px = $state(now());
+const again = () => {
+  const is = now();
+  if (is !== px) px = is;
+};
+addEventListener('resize', again);
+new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tv'] });
+// Somebody's own text size may change while a page is open, and nothing says so: a box as wide as a rem does.
+const probe = document.body.appendChild(document.createElement('i'));
+probe.style.cssText = 'position:absolute;top:0;width:1rem;visibility:hidden';
+new ResizeObserver(again).observe(probe);
 
-/** Rem in CSS pixels right now: TV mode and the reader's own font size change it. */
-export const rem = () => (px ||= parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+/** Rem in CSS pixels right now: TV mode and the reader's own font size change it. What is laid out by it follows. */
+export const rem = () => px;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock } from '../lib/clock.svelte';
   import { look } from '../lib/look.svelte';
   import { player } from '../lib/player';
   import { left } from '../lib/format/time';
@@ -145,7 +146,10 @@
   const card = $derived(player.card);
   const live = $derived(player.isLive);
   const sub = $derived(
-    (live ? (player.program?.t ?? card?.on?.title) : undefined) ??
+    // Until the server has answered, as after a reload, what was on when the page was left, if it still is.
+    (live || (!player.session && (card?.on?.stop ?? 0) > clock.now())
+      ? (player.program?.t ?? card?.on?.title)
+      : undefined) ??
       card?.sub ??
       (player.duration ? left(player.duration - player.position) : ''),
   );

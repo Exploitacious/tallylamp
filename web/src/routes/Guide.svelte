@@ -13,7 +13,7 @@
   import { look, starHint } from '../lib/look.svelte';
   import { afterFrame } from '../lib/quiet';
   import { player } from '../lib/player';
-  import { Button, EmptyState, type MenuItems } from '../lib/ui';
+  import { Button, EmptyState, rem, type MenuItems } from '../lib/ui';
   import type { Program } from '../lib/api/model';
   import { router } from '../router';
   import Grid, { type Place, type Pointed } from '../guide/Grid.svelte';
@@ -61,13 +61,18 @@
   const vast = matchMedia('(min-width: 68rem)');
   let isVast = $state(vast.matches);
   let height = $state(innerHeight);
+  const sized = () => (
+    (isRoomy = roomy.matches),
+    (isSqueezed = squeezed.matches),
+    (isSpread = spread.matches),
+    (isVast = vast.matches)
+  );
+  // A text size that changes while the page is open is no change of the window to all of these.
+  $effect(() => {
+    void rem();
+    sized();
+  });
   onMount(() => {
-    const sized = () => (
-      (isRoomy = roomy.matches),
-      (isSqueezed = squeezed.matches),
-      (isSpread = spread.matches),
-      (isVast = vast.matches)
-    );
     const tall = () => (height = innerHeight);
     const widths = [roomy, squeezed, spread, vast];
     widths.forEach((m) => m.addEventListener('change', sized));

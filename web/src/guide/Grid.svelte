@@ -599,6 +599,7 @@
     void size.row;
     void size.head;
     void size.minute;
+    void rem();
     untrack(() => void fit());
   });
   // Something arrived.

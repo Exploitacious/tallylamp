@@ -55,11 +55,12 @@
   // Columns as wide as a team's name needs, as many as there is room for. A name has two lines: with long ones among
   // those shown a column is wider, and there are fewer of them.
   const long = $derived(events.some((e) => Math.max(e.home?.name.length ?? 0, e.away?.name.length ?? 0) > 24));
-  let width = $state(0);
+  let px = $state(0);
+  const width = $derived(px / rem());
   onMount(() => {
     const el = document.querySelector('main');
     if (!el) return;
-    const watch = new ResizeObserver(() => (width = el.clientWidth / rem()));
+    const watch = new ResizeObserver(() => (px = el.clientWidth));
     watch.observe(el);
     return () => watch.disconnect();
   });

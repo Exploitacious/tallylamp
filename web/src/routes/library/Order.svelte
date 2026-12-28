@@ -28,7 +28,7 @@
   /** Large text on a phone, where a long name takes a third line. */
   const narrow = matchMedia('(max-width: 18rem)');
   /** Rows are one height, so that dragging can count them: taller where a long name takes two lines or three (RowCard). */
-  const height = $derived(look.tv ? 5 : width >= 700 ? 4.25 : narrow.matches ? 6.5 : 5.75);
+  const height = $derived(look.tv ? 5 : width >= 700 ? 4.25 : rem() && narrow.matches ? 6.5 : 5.75);
   let list = $state<HTMLElement>();
   let said = $state('');
 
