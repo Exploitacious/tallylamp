@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: the activity log no longer says "4:18 to 4:18 AM" for something that was over within a minute.
 - Fixed in the TV app: in Locked channels and groups, something that was just unlocked shows an open lock and no longer a closed one.
 - Fixed in the TV app: after choosing several in the watchlist, the ring goes back to "Select multiple" and not to whichever button now stands where it was.
 - Fixed in the TV app: removing one thing from the watchlist with a long press offers Undo, which puts it back where it was, as removing several already did.

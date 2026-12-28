@@ -51,10 +51,11 @@ class Say(private val h24: Boolean = false, val zone: ZoneId = ZoneId.systemDefa
     /** "8 PM", "8:30 PM": over a column, where the full hour needs no zeros. */
     fun hour(t: Long): String = clock(t).let { if (h24) it else it.replace(":00", "") }
 
-    /** "8:00 to 9:30 PM": the half of the day is said once when it is the same. */
+    /** "8:00 to 9:30 PM": the half of the day is said once when it is the same. What began and ended within one minute has one time. */
     fun range(from: Long, to: Long): String {
         val a = clock(from)
         val b = clock(to)
+        if (a == b && to - from < 60) return a
         return if (!h24 && a.takeLast(2) == b.takeLast(2)) "${a.dropLast(3)} to $b" else "$a to $b"
     }
 
