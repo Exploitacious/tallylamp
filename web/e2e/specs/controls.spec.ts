@@ -186,6 +186,9 @@ test('TV mode on a phone held upright: up and down in the player move among its 
   }
   await expect(more).toBeFocused();
   expect(page.url()).toBe(watching);
+  // Nothing lies over the picture here, so Back has nothing to put away first: one press leaves.
+  await page.keyboard.press('Escape');
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/');
 });
 
 test('long team names are read in full on the events board, on a computer and on a TV', async ({ app }) => {
@@ -412,6 +415,22 @@ test('the buttons above the recordings can be come to with a remote', async ({ a
   await page.locator('main [data-fk^="r:"]').first().focus();
   await page.keyboard.press('ArrowUp');
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('main .part header'))).toBe(true);
+});
+
+test('on a television, the top and the bottom of the Library rail are where the arrows stop', async ({ app }) => {
+  const { page } = app;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => localStorage.setItem('tl-look', '{"theme":"dark","density":"auto","tv":true}'));
+  await page.goto(`${app.url}/library`);
+  const rail = page.locator('main nav a');
+  await expect(rail.first()).toBeVisible();
+  const above = page.locator('header').getByRole('link', { name: 'Library' });
+  await above.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(above).toBeFocused();
+  await rail.last().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rail.last()).toBeFocused();
 });
 
 test('a remote comes to every result, also where a list is several across', async ({ app }) => {

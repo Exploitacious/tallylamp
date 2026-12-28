@@ -292,7 +292,7 @@
           if (router.layers > 0) return false;
           if (upNext.refuse()) return;
           if (player.status === 'ended') return void player.stop(); // nothing goes on in the corner
-          if (remote && deck.shown && player.status === 'playing') return deck.hide();
+          if (remote && !stacked && deck.shown && player.status === 'playing') return deck.hide();
           return false;
         },
       }),

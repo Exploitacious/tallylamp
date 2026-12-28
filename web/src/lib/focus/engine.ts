@@ -299,7 +299,9 @@ export function move(dir: Dir): boolean {
   if (!to && tv && (inPage ? up || dir === 'down' : up && active.closest('header'))) {
     // The bar is up from anywhere, even while the page is still scrolling under it. A narrow window has its places at the
     // foot instead: past the last thing of the page, and up from the bar, for a page that keeps Down to itself (the guide).
-    const bar = document.querySelector<HTMLElement>(up && inPage ? 'header [data-enter="current"]' : 'nav[data-fixed]');
+    const bar = document.querySelector<HTMLElement>(
+      up && inPage ? 'header [data-enter="current"]' : 'nav.tabs[data-fixed]',
+    );
     const place = bar && (bar.querySelector<HTMLElement>('[aria-current]') ?? focusables(bar)[0]);
     if (place) {
       place.focus({ preventScroll: true });
