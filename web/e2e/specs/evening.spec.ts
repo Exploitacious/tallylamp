@@ -225,7 +225,7 @@ test("from the sheet, somebody else's picture is brought here, moved there and s
 
   // Something else here, then sent there.
   await sofa.page.goto(sofa.url);
-  await sofa.page.getByRole('main').waitFor();
+  await waitForPicture(sofa.page); // it goes on in the small player, and stopped before that it would take the line again
   await app.api('POST', 'line/stop', {});
   await app.watch(other.name);
   await app.page.keyboard.press('Escape');

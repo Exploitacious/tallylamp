@@ -22,7 +22,7 @@
   let city = $state<string>();
   let main = $state<HTMLElement>();
   /** Large text on a phone: at display size the app's name is broken in two. */
-  const small = innerWidth < 18 * rem();
+  const small = $derived(innerWidth < 18 * rem());
   $effect.pre(() => {
     if (session.state === 'ready' && city === undefined && house.now) city = house.now.market;
   });
