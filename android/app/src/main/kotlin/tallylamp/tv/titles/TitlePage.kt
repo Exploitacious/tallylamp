@@ -244,7 +244,8 @@ private fun menu(acts: Acts, page: Told) = acts.tv.sheets.show("title") {
             for ((i, e) in entries.withIndex()) ListRow(e.label, { close(); acts.does(e, if (e.does == Do.FORGET) page.resume ?: c else c) }, Modifier.focusName("m/$i", begins = i == 0), icon = iconOf(e))
             Episodes.primary(page) { k, was -> m.seen(k, was) }?.let { acts.Others(c.copy(play = it.target), close) } // what the large button plays
             // A show has none of its own, and an empty list is not a thing to offer.
-            if (page.copies.isNotEmpty()) ListRow("Versions", { close(); copies(acts, page) }, Modifier.focusName("m/copies"), "Choose which one plays", icon = Icon.QUALITY)
+            // With one there is nothing to choose, only its details to read, as the web app says it.
+            if (page.copies.isNotEmpty()) ListRow(copiesName(page), { close(); copies(acts, page) }, Modifier.focusName("m/copies"), if (page.copies.size > 1) "Choose which one plays" else "", icon = Icon.QUALITY)
             if (c.kind == "film" && !c.inHouse) bring(acts, page.title.key, c.title, page.fetch?.let { it.fetching || it.queued } == true, close)
             ListRow("Watch history", { close(); acts.tv.open(Page.History(if (c.kind == "show") "show" else "film")) }, Modifier.focusName("m/history"), icon = Icon.CLOCK)
         }
@@ -260,6 +261,8 @@ internal fun bring(acts: Acts, key: String, name: String, comes: Boolean, close:
     else ListRow("Save to server", { close(); acts.ask({ client.bringIn(key) }) { title.stale(); acts.tv.notices.say("Saving $name to your server") } }, Modifier.focusName("m/bring"), "Then it plays without using a stream", icon = Icon.FETCH)
 }
 
+private fun copiesName(page: Told) = if (page.copies.size > 1) "Versions" else "Version details"
+
 /** All copies in the order they would play. Pressing another plays it, and keeps it for this title. */
 private fun copies(acts: Acts, page: Told) = acts.tv.sheets.show("copies") {
     acts.Around {
@@ -270,7 +273,7 @@ private fun copies(acts: Acts, page: Told) = acts.tv.sheets.show("copies") {
             acts.tv.notices.say(say)
             if (source != null) Episodes.primary(page) { k, was -> NOTHING.seen(k, was) }?.let { acts.tv.watch(page.card.copy(play = it.target)) }
         }
-        SideSheet("Versions", page.note?.say.orEmpty().ifEmpty { "OK plays a version and remembers it for this title." }) {
+        SideSheet(copiesName(page), page.note?.say.orEmpty().ifEmpty { if (page.copies.size > 1) "OK plays a version and remembers it for this title." else "This is the only version." }) {
             if (page.copies.any { it.picked }) ListRow("Use automatic selection", { acts.tv.sheets.close("copies"); pick(null, "The best version is chosen automatically again") }, Modifier.focusName("copy/none"), icon = Icon.REFRESH)
             page.copies.forEachIndexed { i, it ->
                 ListRow(
