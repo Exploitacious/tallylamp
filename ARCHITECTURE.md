@@ -342,8 +342,8 @@ provider. A label is only shown as one, and only while nothing better is known.
 Opening a page asks about its copies, the ones in the household's languages and labelled 4K first; the page is there at once and fills in through the `title` event. A show gets all its
 episodes with one answer. The walls, the marks on cards and the search know the same facts as sets of places (`catalog.Formats`), made anew at most every half minute.
 
-`copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then what this screen shows as it is, then the picture, HDR, sound and subtitles they want, then what is here
-and what the provider is fast enough for. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
+`copies.Order` has the rules in its comment: a language the person understands, then what has not just failed, then the subtitles they want over none, then what this screen shows as it is, then the picture, HDR and sound, then what is here
+and what the provider is fast enough for. Subtitles come before conversion so that a film keeps them from one play to the next, once the house has looked into its other copies. Somebody's own choice for a title (`picked`) comes before all of them. When the first one gives no picture, only copies in a language the person understands, in the sound they chose for the title,
 in the first one's language or without a language are tried after it; the others are offered on the sheet (`internal/play/others.go`). When nobody can say in advance what a copy speaks, its header does as it is opened: one that is
 in a language the person doesn't understand is closed before the browser hears of it, which gives the line back, and the next one is opened. That costs the usual film nothing: the header has to be read anyway.
 

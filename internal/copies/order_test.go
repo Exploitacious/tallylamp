@@ -32,6 +32,10 @@ var (
 	full   = Copy{Source: "hd", Lang: "en", Ext: "mp4", Rank: 2, Facts: pic("h264", 1920, 800, "sdr", snd("aac", 2, ""))}
 	small  = Copy{Source: "small", Lang: "en", Ext: "mp4", Rank: 0, Facts: pic("h264", 720, 306, "sdr", snd("aac", 2, "en"))}
 	hevc   = Copy{Source: "hevc", Lang: "en", Ext: "mkv", Rank: 1, Facts: pic("hevc", 1920, 804, "sdr", snd("aac", 2, "en"))}
+	// A file that was opened: HEVC, which the laptop has to have converted, with subtitles in it.
+	captioned = with(hevc, func(c *Copy) {
+		c.Source, c.Facts.From, c.Facts.Text = "subs", model.FromFile, []model.Words{{Lang: "en"}}
+	})
 	german = Copy{Source: "de4k", Lang: "de", Tags: []string{"4K"}, Ext: "mp4", Rank: 3, Facts: pic("h264", 3840, 2160, "sdr", snd("aac", 8, "de"))}
 )
 
@@ -86,6 +90,11 @@ func TestOrder(t *testing.T) {
 		{name: "unless stereo is wanted", copies: []Copy{with(uhd, func(c *Copy) { c.Source, c.Facts.Audio[0].Channels = "stereo", 2 }), with(uhd, func(c *Copy) { c.Rank = 9 })}, wish: Wish{Languages: []string{"en"}, Picture: "best", Stereo: true}, screen: bigTV, want: "stereo 4k"},
 		{name: "wanted subtitles decide after that", copies: []Copy{uhd, with(uhd, func(c *Copy) { c.Source, c.Tags, c.Rank = "subs", []string{"4K", "Multi-sub"}, 7 })}, wish: owner, screen: bigTV, want: "subs 4k", why: "subtitle"},
 		{name: "not when the speech is understood and they are for foreign speech", copies: []Copy{uhd, with(uhd, func(c *Copy) { c.Source, c.Tags, c.Rank = "subs", []string{"4K", "Multi-sub"}, 7 })}, wish: Wish{Languages: []string{"en"}, Picture: "best", Text: "en"}, screen: bigTV, want: "4k subs"},
+		{name: "their subtitles are worth a conversion, whatever is known of the other copy", copies: []Copy{full, captioned}, wish: owner, screen: laptop, want: "subs hd", why: "preferred subtitles"},
+		{name: "also when the other one is known to have none", copies: []Copy{with(full, func(c *Copy) { c.Facts.From = model.FromFile }), captioned}, wish: owner, screen: laptop, want: "subs hd", why: "preferred subtitles"},
+		{name: "and when only its label promises them", copies: []Copy{full, with(captioned, func(c *Copy) { c.Tags, c.Facts.From, c.Facts.Text = []string{"Multi-sub"}, model.FromProvider, nil })}, wish: owner, screen: laptop, want: "subs hd", why: "multiple subtitle"},
+		{name: "but not when they are only for foreign speech", copies: []Copy{full, captioned}, wish: Wish{Languages: []string{"en"}, Picture: "best", Text: "en"}, screen: laptop, want: "hd subs", why: "without conversion"},
+		{name: "nor on a copy that this screen cannot play", copies: []Copy{with(captioned, func(c *Copy) { c.Facts.DV, c.Facts.Range = 5, "dv" }), full}, wish: owner, screen: laptop, want: "hd subs"},
 		{name: "then what is here already", copies: []Copy{uhd, with(uhd, func(c *Copy) { c.Source, c.InHouse, c.Rank = "here", true, 7 })}, wish: owner, screen: bigTV, want: "here 4k", why: "saved on the server"},
 		{name: "then what the provider can keep up with", copies: []Copy{with(uhd, func(c *Copy) { c.Source, c.Facts.Kbps = "huge", 40_000 }), uhd}, wish: owner, screen: bigTV, speed: 3_000_000, want: "4k huge", why: "fast enough"},
 		{name: "Full HD is enough", copies: []Copy{uhdHDR, uhd, full}, wish: Wish{Languages: []string{"en"}, Picture: "1080"}, screen: bigTV, want: "hd 4khdr 4k", why: "1080p"},

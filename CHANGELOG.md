@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- A movie or episode keeps the subtitles you asked for: a version that has them now plays also where it has to be converted. A later play could pick another version that plays as it is and had none.
 - On a device that asks for a PIN at household settings, a result of "Find a setting" lands on its setting once the PIN is typed; the focus went back to the result.
 - In the web app a link that looks like a button passes its press and its attributes on: on a locked device Download backup now asks for the PIN, and after pairing a device Done has the focus.
 - On a phone, buttons under a sheet that do not fit beside each other take a second row, where each was squeezed until its words stood on three lines.
