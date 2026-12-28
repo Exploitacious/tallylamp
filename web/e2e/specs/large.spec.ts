@@ -209,6 +209,28 @@ test("search's best answer keeps its name and its buttons at large text", async 
   }
 });
 
+test("Home's picture leaves a short phone's first screen to the name of what it shows", async ({
+  app,
+  browser,
+  mistakes,
+}) => {
+  await inShape(shaped(browser, app, small, mistakes), async (page) => {
+    await page.goto(app.url);
+    const title = page.locator('#lead-title a');
+    await expect(title).toBeVisible();
+    const tabs = page.getByRole('navigation', { name: 'Main menu' });
+    await expect
+      .poll(
+        async () => {
+          const [name, foot] = [(await title.boundingBox())!, (await tabs.boundingBox())!];
+          return Math.round(name.y + name.height - foot.y);
+        },
+        `how far the name ends below the tabs ${said(small)}`,
+      )
+      .toBeLessThanOrEqual(0);
+  });
+});
+
 test("Home's lead card says all of its words where another app has the channel", async ({
   app,
   browser,
