@@ -111,7 +111,8 @@ bare('the first run, every step, on a server with nothing set', async ({ page, s
   await expect.poll(async () => (await house()).market).not.toBe('');
 
   // Channels watched: starred ones are the person's favorites.
-  const wall = step(page).getByRole('button', { pressed: false });
+  // By the attribute: to a role, every button without one is not pressed, and the first of those is the way past this step.
+  const wall = step(page).locator('button[aria-pressed="false"]');
   await expect(wall.first()).toBeVisible();
   await wall.first().click();
   await wall.first().click(); // the next one not yet starred
