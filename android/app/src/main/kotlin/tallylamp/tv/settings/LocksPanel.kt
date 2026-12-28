@@ -52,8 +52,8 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
     val l = boot?.locks ?: return listOf(Line.Says("lock/wait", "Your server hasn't said yet what is locked here."))
     val rules = LockRules(l.minutes, l.start, l.settings)
     // Choosing what is chosen already changes nothing, and so asks for no PIN.
-    fun save(next: LockRules) {
-        if (next != rules) saveLocks(tv, hub, l, next)
+    fun save(next: LockRules, done: () -> Unit = {}) {
+        if (next != rules) saveLocks(tv, hub, l, next, done) else done()
     }
     return buildList {
         add(Line.Does("lock/things", LOCKED_THINGS, if (l.any) "" else "None", about = "Long press OK on a channel or a group and choose Lock. A locked one asks for an adult's PIN here before it plays or shows its schedule.", holds = Holds.EVERYONE) {
@@ -73,7 +73,8 @@ internal fun locksHere(s: Settings, desk: Desk): List<Line> {
         add(Line.Does("lock/open", PIN_FOR, TIMES.firstOrNull { it.first == l.minutes }?.second ?: Say.many(l.minutes, "minute"), about = "Ask every time opens one channel. A time limit keeps locked channels open on this TV. Settings can still ask each time you enter.", holds = Holds.TV) {
             desk.inside("lock/open") {
                 val now by hub.boot.collectAsState()
-                Choose(PIN_FOR, TIMES.map { it.first }, { now?.locks?.minutes ?: 0 }, { m -> TIMES.first { it.first == m }.second }, desk, stays = false) { save(rules.copy(minutes = it)) }
+                // The choices stay until the server has answered, so that a PIN is asked over them. Closed first, the pad could come before the ring was back on its row, and then left it at the top of the page.
+                Choose(PIN_FOR, TIMES.map { it.first }, { now?.locks?.minutes ?: 0 }, { m -> TIMES.first { it.first == m }.second }, desk, stays = true) { save(rules.copy(minutes = it), desk::close) }
             }
         })
         add(Line.Does("lock/start", PIN_AT_START, on = l.start, about = "Nothing from your server shows before the PIN. It isn't asked again if you come back within the time under This TV, ${All.ThisTv.asLeft.label}.", holds = Holds.TV) { needsPin(tv, rules.start) { save(rules.copy(start = !l.start)) } })
@@ -93,7 +94,7 @@ internal const val PIN_AT_START = "Require a PIN at startup"
 internal const val PIN_FOR_SETTINGS = "Require a PIN for Settings"
 
 /** It is seen at once, and put back when the house does not take it. */
-private fun saveLocks(tv: Tv, hub: Hub, was: Locks, next: LockRules) {
+private fun saveLocks(tv: Tv, hub: Hub, was: Locks, next: LockRules, done: () -> Unit) {
     val screen = hub.boot.value?.screen?.id ?: return
     hub.unlocked(was.copy(minutes = next.minutes, start = next.start, settings = next.settings), "rules")
     tv.scope.launch {
@@ -102,6 +103,7 @@ private fun saveLocks(tv: Tv, hub: Hub, was: Locks, next: LockRules) {
             tv.notices.say(it.say, Notices.Kind.WARN)
         }
         hub.greet()
+        done()
     }
 }
 

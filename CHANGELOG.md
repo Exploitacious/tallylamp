@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- Fixed in the TV app: after the PIN for a change under "Remember PIN for", the ring is back on that row, not at the top of the page.
 - Fixed in the TV app: a very narrow program in the guide ends with a whole letter, not with half of one.
 - Fixed in the TV app: editing the channels of an empty group says that there are none, instead of opening a page with nothing to select.
 - Fixed in the TV app: Back from "Change server" shows the same pairing code as before, not a new one that no phone has.

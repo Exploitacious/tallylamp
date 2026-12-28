@@ -332,6 +332,13 @@ class AsAskedTest {
     /** Waits for the ring to say [what], and writes down where it stood instead. */
     private fun a_ringOn(tag: String, what: String, ms: Long = 8000): Boolean = runCatching { Hands.until(what, ms) { what in Hands.ringOn } }.isSuccess.also { expect("$tag: the ring is on \"$what\"" + if (it) "" else ", not on \"${Hands.ringOn}\"", it) }
 
+    /** Whether anything on the screen is described so to a screen reader. */
+    private fun a_described(what: String): Boolean {
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?): Boolean = n != null && n.refresh() && (n.contentDescription?.toString() == what || (0 until n.childCount).any { walk(n.getChild(it)) })
+        SystemClock.sleep(300)
+        return walk(runner.uiAutomation.rootInActiveWindow)
+    }
+
     /** Whether the switch under the ring stands on; null where the ring is on no switch. */
     private fun a_switch(): Boolean? {
         fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, under: Boolean): Boolean? {
@@ -347,7 +354,9 @@ class AsAskedTest {
 
     /** A section of Settings with the ring in its rows. */
     private fun a_settings(g: Group) {
-        Hands.onMain { tv.sheets.clear(); tv.only(Page.Home); tv.open(Page.Settings(g.name)) }
+        Hands.onMain { tv.sheets.clear(); tv.only(Page.Home) }
+        SystemClock.sleep(700) // the page it may have been on goes first, or it would stand where it was
+        Hands.onMain { tv.open(Page.Settings(g.name)) }
         Hands.until("the section ${g.label}", 40_000) { tv.pages.top is Page.Settings && g.label in Hands.ringOn }
         SystemClock.sleep(500)
         right()
@@ -371,12 +380,12 @@ class AsAskedTest {
         ok()
     }
 
-    /** Back until Home is in front. */
+    /** To Home as with a remote: Back, and from the guide, which Back leaves for the picture, by the menu. */
     private fun a_backHome() {
         for (i in 0 until 6) {
             if (Hands.onMain { tv.pages.top == Page.Home && !tv.sheets.any }) return
-            back()
-            SystemClock.sleep(500)
+            if (Hands.onMain { tv.pages.top == Page.Guide && !tv.sheets.any }) a_rail("Home") else back()
+            SystemClock.sleep(700)
         }
         expect("Back leads to Home, not only to ${Hands.onMain { tv.pages.top.id }}", false)
     }
@@ -585,14 +594,18 @@ class AsAskedTest {
             ok()
             SystemClock.sleep(2500)
             if (same) expect("choosing what is chosen already asks for no PIN", tv.locks.asks == null)
-            if (tv.locks.asks != null) { pic("rules-want-the-pin"); types("2468"); SystemClock.sleep(2500) }
+            if (tv.locks.asks != null) {
+                pic("rules-want-the-pin")
+                expect("the choices stay under the pad", "Until the app restarts" in Hands.words)
+                types("2468")
+                SystemClock.sleep(2500)
+            }
             a_ringOn("chosen $time", "Remember PIN for")
             holds("$time is kept") { hub.boot.value?.locks?.minutes == kept }
             pic("chosen-$time".replace(' ', '-'))
         }
         /** "Lock now" where it is offered. */
         fun lockNow(tag: String) {
-            a_settings(Group.PEOPLE)
             a_find("Lock now")
             pic("$tag-lock-now-selected")
             ok()
@@ -707,6 +720,14 @@ class AsAskedTest {
             a_find("Require a PIN for Settings")
             pic("require-selected")
             ok()
+            SystemClock.sleep(2500)
+            // Ten minutes after the last PIN the rules want one again.
+            if (tv.locks.asks != null) {
+                pic("require-wants-the-pin")
+                types("2468")
+                SystemClock.sleep(2500)
+                a_ringOn("after the pad", "Require a PIN for Settings")
+            }
             holds("Settings ask") { hub.boot.value?.locks?.settings == true }
             SystemClock.sleep(1000)
             pic("require-on")
@@ -770,7 +791,9 @@ class AsAskedTest {
             SystemClock.sleep(3000)
             reopen()
             holds("closed still") { tv.pages.top == Page.Closed }
-            types("2468")
+            for (d in "2468") press(KEYCODE_0 + (d - '0'))
+            a_ringOn("four digits lead to the check mark", "Done")
+            ok()
             holds("in again", 40_000) { tv.pages.top != Page.Closed }
             SystemClock.sleep(1500)
             pic("in")
@@ -1118,9 +1141,9 @@ class AsAskedTest {
                 pic("typed")
                 back()
                 SystemClock.sleep(800)
-                sees("Morning, Press OK to type")
                 pic("typed-kept")
                 a_find("Save")
+                expect("the line, left, says what was typed to somebody who cannot see it", a_described("Morning, Press OK to type"))
                 pic("save-selected")
                 d.refuse = Regex("PUT /api/channels/.*")
                 ok()
