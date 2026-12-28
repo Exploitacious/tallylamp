@@ -105,7 +105,7 @@
     oncontextmenu={(e) => e.preventDefault()}
   >
     <div class="in" role="menu" tabindex="-1" data-nav="list">
-      {#if open.title && (sheet || look.tv)}<p class="title t-head cut">{open.title}</p>{/if}
+      {#if open.title && (sheet || look.tv)}<p class="title t-head cut-2">{open.title}</p>{/if}
       {#each open.items as item, i (i)}
         {#if item?.run}
           <button
@@ -162,6 +162,9 @@
   }
   .in {
     display: grid;
+    /* No wider than the menu, whatever stands in it: large text made the list wider, and it went sideways. */
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
     outline: none;
   }
   .item {
@@ -187,6 +190,7 @@
   .words {
     display: grid;
     flex: 1;
+    min-width: 0;
     gap: 0.125rem;
   }
   .tick {

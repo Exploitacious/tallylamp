@@ -236,6 +236,10 @@
     overflow: auto;
     overscroll-behavior: contain;
   }
+  /* A row in it reaches to the sheet's edges (chips, a shelf), and no further: that made the sheet go sideways. */
+  .desktop .content {
+    --gutter: var(--s24);
+  }
   footer {
     display: flex;
     flex-wrap: wrap;
@@ -266,6 +270,7 @@
     touch-action: none;
   }
   .phone .content {
+    --gutter: var(--s16);
     padding-inline: var(--s16);
     padding-bottom: calc(var(--s24) + env(safe-area-inset-bottom, 0px));
   }

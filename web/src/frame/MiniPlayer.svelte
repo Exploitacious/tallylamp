@@ -299,6 +299,10 @@
     cursor: nesw-resize;
   }
 
+  /* PlayerParts.svelte keeps this much free at the foot. */
+  :global(:root) {
+    --dock-h: 4rem;
+  }
   .dock {
     position: fixed;
     inset: auto 0 var(--tabs);
@@ -306,7 +310,7 @@
     display: flex;
     align-items: center;
     gap: var(--s4);
-    height: 4rem;
+    height: var(--dock-h);
     padding: 0 var(--s4) 0 var(--s8);
     background: var(--glass-1);
     box-shadow: 0 -1px var(--line-1);
@@ -332,5 +336,25 @@
   .line {
     position: absolute;
     inset: auto 0 0;
+  }
+  /* Large text on a narrow phone: the picture and two buttons leave a name nothing, so the name has a line of its own. */
+  @media (max-width: 19rem) {
+    :global(:root) {
+      --dock-h: 6rem;
+    }
+    .dock {
+      flex-wrap: wrap;
+      align-content: center;
+      justify-content: space-between;
+      row-gap: 0;
+    }
+    .words {
+      order: -1;
+      flex-basis: 100%;
+    }
+    .pic {
+      flex: 0 1 5.5rem;
+      min-width: 0;
+    }
   }
 </style>
