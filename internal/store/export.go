@@ -52,6 +52,12 @@ func (in export) unsaid() []string {
 	})
 }
 
+// here are the tables no file has, because they hold what this server gave a browser, a screen or a
+// program: where to send notifications, the keys of other programs, and the wrong PINs. Their rows go
+// with their person, who is made anew, so an import puts them back for everybody the file still has.
+// true: only while their PIN is the one that was counted, as when it is changed (UpdateProfile).
+var here = map[string]bool{"push": false, "tokens": false, "pin_tries": true, "pin_strangers": true}
+
 // kept names the rows of a table that an export leaves out and an import leaves alone:
 // secrets, and guides at an address somebody typed, which may hold a password.
 var kept = map[string]string{
@@ -155,6 +161,10 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 		if err != nil {
 			return err
 		}
+		held, err := heldHere(ctx, tx)
+		if err != nil {
+			return err
+		}
 		// Children first; profiles take what hangs off them.
 		for _, table := range slices.Backward(exported) {
 			if _, said := in.Tables[table]; !said && late[table] {
@@ -174,6 +184,9 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 			if err := importTable(ctx, tx, table, append(in.Tables[table], theirs[table]...)); err != nil {
 				return fmt.Errorf("store: import %s: %w", table, err)
 			}
+		}
+		if err := putBack(ctx, tx, held); err != nil {
+			return err
 		}
 		// An older file replaces the profiles but leaves the house's locks. Check the
 		// combination before committing, while the original profiles can still be kept.
@@ -216,6 +229,47 @@ func leftTo(ctx context.Context, tx *sql.Tx, in export) (map[string][]map[string
 		}
 	}
 	return out, nil
+}
+
+// heldHere reads what is in the tables of here, each row with its person's PIN as it is now.
+func heldHere(ctx context.Context, tx *sql.Tx) (map[string][]map[string]any, error) {
+	out := map[string][]map[string]any{}
+	for table := range here {
+		rows, err := tx.QueryContext(ctx, "SELECT t.*, p.pin AS had_pin FROM "+table+" t JOIN profiles p ON p.id = t.profile")
+		if err != nil {
+			return nil, fmt.Errorf("store: import %s: %w", table, err)
+		}
+		if out[table], err = scanMaps(rows); err != nil {
+			return nil, fmt.Errorf("store: import %s: %w", table, err)
+		}
+	}
+	return out, nil
+}
+
+// putBack writes those rows again, for the people who are there after the file. The screens were never taken away.
+func putBack(ctx context.Context, tx *sql.Tx, held map[string][]map[string]any) error {
+	rows, err := tx.QueryContext(ctx, "SELECT id, pin FROM profiles")
+	if err != nil {
+		return fmt.Errorf("store: import: who is there: %w", err)
+	}
+	people, err := scanMaps(rows)
+	if err != nil {
+		return fmt.Errorf("store: import: who is there: %w", err)
+	}
+	pins := map[any]any{}
+	for _, p := range people {
+		pins[p["id"]] = p["pin"]
+	}
+	for table, list := range held {
+		list = slices.DeleteFunc(list, func(row map[string]any) bool {
+			pin, there := pins[row["profile"]]
+			return !there || here[table] && pin != row["had_pin"]
+		})
+		if err := importTable(ctx, tx, table, list); err != nil {
+			return fmt.Errorf("store: import %s: %w", table, err)
+		}
+	}
+	return nil
 }
 
 func importTable(ctx context.Context, tx *sql.Tx, table string, list []map[string]any) error {
