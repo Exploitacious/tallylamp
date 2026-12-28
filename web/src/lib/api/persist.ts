@@ -117,14 +117,19 @@ async function trim(db: IDBDatabase): Promise<void> {
 /** What names titles beside the answers: their picture's shape, chosen voices and subtitles, what was on, where the pages were. */
 const TITLES = /^tl(?::|-(?:shapes|tracks|left)$)/;
 
+// A browser whose storage does not answer must not hold somebody on a page they have left: the next one clears again.
+const PATIENCE = 2000;
 /** Signed out, here or from another screen, or handed to a child: nothing of anybody stays behind. How the app looks and sounds here does. */
 export async function forgetAll(): Promise<void> {
   try {
     for (const store of [localStorage, sessionStorage])
       for (const k of Object.keys(store)) if (TITLES.test(k)) store.removeItem(k);
-    await Promise.all([
-      'caches' in globalThis && caches.delete('images'), // sw.ts keeps them; not over plain http
-      drop((answers) => answers.clear()),
+    await Promise.race([
+      Promise.all([
+        'caches' in globalThis && caches.delete('images'), // sw.ts keeps them; not over plain http
+        drop((answers) => answers.clear()),
+      ]),
+      new Promise((_, no) => setTimeout(no, PATIENCE, 'no answer')),
     ]);
   } catch (err) {
     problem('kept answers could not be cleared', err);

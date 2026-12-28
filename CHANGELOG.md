@@ -4,6 +4,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+- In the web app signing out never leaves you on a page of a device that is signed out already: a browser that is slow to clear what it kept is given two seconds, and the sign-in page clears again.
 - In the web app the arrow keys reach every search result where a list is several across: Right stopped at the first one when only one kind of result was found, or one was chosen.
 - In the web app's search a program can be added to the watchlist also when it is the top result, and on a TV from the menu of any result. Undo is seen by the button that was pressed.
 - A movie that resumes in the middle no longer asks the provider for the beginning once more while its index is being read, which could cost it a second.

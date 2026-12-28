@@ -91,4 +91,22 @@ describe('what stays in the browser', () => {
     expect(kept()).toEqual(['tl-look', 'tl::screen:boot']);
     expect(left).not.toHaveBeenCalled();
   });
+  it('does not hold a page that is left for a browser whose storage never answers', async () => {
+    vi.resetModules();
+    vi.stubGlobal('indexedDB', { open: () => ({}) });
+    vi.useFakeTimers();
+    try {
+      const { forgetAll } = await import('./persist');
+      const gone = vi.fn();
+      void forgetAll().then(gone);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(gone).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(gone).toHaveBeenCalledOnce();
+      expect(kept()).toEqual(['tl-look']);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
 });
