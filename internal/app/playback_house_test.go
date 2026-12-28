@@ -247,8 +247,13 @@ type event struct {
 // signIn is a browser that signs in, picks somebody and listens for events.
 func (h *house) signIn(name string, who store.Profile) *screen {
 	h.t.Helper()
+	return h.signInOn(store.TrustPersonal, name, who)
+}
+
+func (h *house) signInOn(trust, name string, who store.Profile) *screen {
+	h.t.Helper()
 	s := &screen{h: h, name: name, client: &http.Client{Timeout: 90 * time.Second}}
-	token, _, err := h.au.NewSession(context.Background(), name, "desktop", store.TrustPersonal, who.ID)
+	token, _, err := h.au.NewSession(context.Background(), name, "desktop", trust, who.ID)
 	if err != nil {
 		h.t.Fatal(err)
 	}

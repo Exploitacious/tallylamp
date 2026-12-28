@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Exploitacious/tallylamp/internal/api"
+	"github.com/Exploitacious/tallylamp/internal/auth"
 	"github.com/Exploitacious/tallylamp/internal/config"
 	"github.com/Exploitacious/tallylamp/internal/copies"
 	"github.com/Exploitacious/tallylamp/internal/engine/dispatcharr"
@@ -63,6 +64,7 @@ type PlaybackConfig struct {
 	Provider config.Provider
 	Typed    *typed        // the addresses adults typed; nil: a list of its own
 	Push     *push.Service // for screens where the app is closed; nil: they are not told
+	Auth     *auth.Service // shuts again what a PIN had opened; nil: that waits for its time
 
 	ArchiveLag time.Duration // for tests; see keep.Options
 	StillAfter time.Duration // for tests; see play.Options.TestStillAfter

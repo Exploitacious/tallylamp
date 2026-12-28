@@ -124,7 +124,7 @@ func New(ctx context.Context, cfg Config) (_ *App, err error) {
 	a.Playback, err = NewPlayback(ctx, PlaybackConfig{
 		Subtitles: a.online, Watcher: a.online,
 		Store: cfg.Store, Hub: a.hub, Catalog: a.Catalog.Playable(), Media: cfg.MediaDir, BasePath: cfg.BasePath,
-		Log: cfg.Log, FFmpeg: cfg.FFmpeg, GPU: cfg.GPU, Dial: cfg.Dial, Provider: cfg.Provider, Typed: homes, Push: a.push, ArchiveLag: cfg.ArchiveLag, StillAfter: cfg.StillAfter,
+		Log: cfg.Log, FFmpeg: cfg.FFmpeg, GPU: cfg.GPU, Dial: cfg.Dial, Provider: cfg.Provider, Typed: homes, Push: a.push, Auth: cfg.Auth, ArchiveLag: cfg.ArchiveLag, StillAfter: cfg.StillAfter,
 	})
 	if err != nil {
 		return a, err

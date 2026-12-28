@@ -75,6 +75,17 @@ func TestAPINOpensWhatItWasTypedFor(t *testing.T) {
 	if _, key := Shut(d, true, c.now()); key != "" {
 		t.Errorf("still open for %q", key)
 	}
+	// And no longer than until the screen has gone on to something else.
+	open(OpenChannels, "c:us:cnn", "1234")
+	if closed, err := s.Left(ctx, d.ID, "c:us:abc"); closed || err != nil {
+		t.Errorf("another one was left: %v %v", closed, err)
+	}
+	if closed, err := s.Left(ctx, d.ID, "c:us:cnn"); !closed || err != nil {
+		t.Errorf("left: %v %v", closed, err)
+	}
+	if shut(); d.Open.Key != "" || d.Open.KeyUntil != 0 {
+		t.Errorf("still open for %q", d.Open.Key)
+	}
 	// Half an hour.
 	_, err = s.SetLocks(ctx, d.ID, d.ID, store.Locks{Minutes: 30, Settings: true})
 	want(t, err, "")

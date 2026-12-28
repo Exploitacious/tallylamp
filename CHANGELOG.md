@@ -158,6 +158,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - Subtitle timing says "0.5 seconds". Activity, the recordings list and the quality notice go on in small letters inside a sentence, and two devices of one name keep "their place", not "their places".
 - Over the player, Other devices reads again what each plays when it is opened. In TV mode the hints and channel names before a search are no longer cut.
 
+- A screen that asks for a PIN every time asks again when somebody comes back to a locked channel after watching something else. Before, the channel stayed open there for two minutes whatever was watched meanwhile.
 - In TV mode the guide keeps the words about a program beside its picture in a window that is not as wide as a TV, where they were cut or gone, and a taller window shows more channels.
 - The recording of a game with no start time is marked on its tile and can be canceled there after a reload and on every other device too. A recording says which game it was asked for (`event`).
 - The bar under the guide has a space between "Will be recorded," and the channel, and room for two rows of buttons. In TV mode Keyboard shortcuts and Open-source licenses are found with their headings in sight, and a page with tabs opens on its own tab.
