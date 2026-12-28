@@ -1266,20 +1266,6 @@ func (t *tape) Close() {
 	})
 }
 
-// The episode before, still running over its end, is no answer to "Record" on the one that is on now.
-func TestTheNextEpisodeIsNotTheOneThatRunsOver(t *testing.T) {
-	inDen(t, func(d *den) {
-		now := time.Now()
-		before := d.in("c:abc", time.Minute, 29*time.Minute, func(q *api.RecordRequest) { q.PadStop = 10 })
-		time.Sleep(32 * time.Minute)
-		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: now.Add(30 * time.Minute).Unix(), Stop: now.Add(time.Hour).Unix()})
-		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: now.Add(time.Hour).Unix(), FromReel: true})
-		if err != nil || r.ID == before || r.Had {
-			t.Errorf("%+v %v", r, err)
-		}
-	})
-}
-
 // Whether a booking was asked for as a program goes by what was asked, not by what it is called: hours somebody chose and
 // named after the show are a stretch of it, and the player's late "Record" is the show's own.
 func TestWhatIsAskedForAsAProgram(t *testing.T) {
@@ -1338,4 +1324,67 @@ func TestAStretchThatServesAPressIsThePrograms(t *testing.T) {
 			t.Errorf("%+v %v", got, err)
 		}
 	})
+}
+
+// The episode before, still running over its end, is no answer to "Record" on the one that is on now.
+func TestTheNextEpisodeIsNotTheOneThatRunsOver(t *testing.T) {
+	inDen(t, func(d *den) {
+		now := time.Now()
+		before := d.in("c:abc", time.Minute, 29*time.Minute, func(q *api.RecordRequest) { q.PadStop = 10 })
+		time.Sleep(32 * time.Minute)
+		d.guide.set("c:abc", model.Program{Title: "Jeopardy", Start: now.Add(30 * time.Minute).Unix(), Stop: now.Add(time.Hour).Unix()})
+		r, err := d.k.Add(d.t.Context(), sam, api.RecordRequest{Channel: "c:abc", Title: "Jeopardy", Stop: now.Add(time.Hour).Unix(), FromReel: true})
+		if err != nil || r.ID == before || r.Had {
+			t.Errorf("%+v %v", r, err)
+		}
+	})
+}
+
+// A game is recorded on the feed that already has something booked at those hours: one connection serves both there, and
+// on another feed one of the two would be lost. Not away from a feed that somebody is watching, nor onto a locked one.
+func TestAGameIsRecordedBesideWhatIsBooked(t *testing.T) {
+	game := model.Event{Key: "e:game", Title: "Devils at Rangers", Feeds: []model.Feed{{Channel: "c:abc", Source: "live:ABC"}, {Channel: "c:espn", Source: "live:ESPN"}}}
+	for name, c := range map[string]struct {
+		booked, watched, locked string
+		from                    time.Duration // when the game begins, from now
+		want                    string
+	}{
+		"nothing is booked":                 {want: "c:abc", from: time.Hour},
+		"a stretch on the second feed":      {booked: "c:espn", want: "c:espn", from: time.Hour},
+		"on now, nobody watching":           {booked: "c:espn", want: "c:espn"},
+		"on now, the first feed is watched": {booked: "c:espn", watched: "c:abc", want: "c:abc"},
+		"watched, but the game is to come":  {booked: "c:espn", watched: "c:abc", want: "c:espn", from: time.Hour},
+		"the booked feed is locked":         {booked: "c:espn", locked: "c:espn", want: "c:abc", from: time.Hour},
+		"booked on a channel of its own":    {booked: "c:arc", want: "c:abc", from: time.Hour},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inDen(t, func(d *den) {
+				d.guide.event, d.guide.locked = game, c.locked
+				now := time.Now()
+				from, to := now.Add(c.from).Unix(), now.Add(c.from+3*time.Hour).Unix()
+				var stretch int64
+				if c.booked != "" {
+					stretch = d.in(c.booked, c.from+time.Hour, 15*time.Minute, func(q *api.RecordRequest) { q.Title = "Opening quarter" })
+				}
+				if c.watched != "" {
+					defer d.watch(sam, c.watched)()
+					synctest.Wait()
+				}
+				who := sam
+				who.Shut = c.locked != ""
+				r, err := d.k.Add(d.t.Context(), who, api.RecordRequest{Channel: "c:abc", Event: game.Key, Start: from, Stop: to})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if r.Channel != c.want {
+					t.Errorf("on %s, want %s", r.Channel, c.want)
+				}
+				if c.booked == c.want && c.booked != "" {
+					if s, err := d.k.Recording(d.t.Context(), stretch); err != nil || s.Clash != "" || r.Clash != "" {
+						t.Errorf("both from one connection: %q and %q %v", s.Clash, r.Clash, err)
+					}
+				}
+			})
+		})
+	}
 }

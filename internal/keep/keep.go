@@ -396,9 +396,7 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 		if !ok || len(ev.Feeds) == 0 {
 			return api.Recording{}, errChannel
 		}
-		// Of several channels it is on, the first that is not locked, as when somebody plays it.
-		open := slices.IndexFunc(ev.Feeds, func(f model.Feed) bool { return who.Opened == ev.Key || !k.shut(who, f.Channel) })
-		r.Channel, r.Event = ev.Feeds[max(open, 0)].Channel, ev.Key
+		r.Channel, r.Event = k.feed(who, ev, r.Start, r.Stop, now), ev.Key
 		if r.Title == "" {
 			r.Title = ev.Title
 		}
@@ -502,6 +500,31 @@ func (k *Keeper) Add(ctx context.Context, who model.Viewer, q api.RecordRequest)
 	}
 	k.nudge()
 	return k.told(who, r.ID, false, q.Series)
+}
+
+// feed is which of the channels a game is on records it: the first that is not locked, as when somebody plays it. One
+// that has something booked at those hours comes before it, as one connection to one channel serves both and two
+// channels cannot overlap; but not away from the one that is being watched this moment.
+func (k *Keeper) feed(who model.Viewer, ev model.Event, from, to, now time.Time) string {
+	may := func(f model.Feed) bool { return who.Opened == ev.Key || !k.shut(who, f.Channel) }
+	first := ev.Feeds[max(slices.IndexFunc(ev.Feeds, may), 0)].Channel
+	if use := k.d.Line.Status().Use; !from.After(now) && (use.Use == model.UseLive || use.Use == model.UseExternal) && use.Channel == first {
+		return first
+	}
+	k.mu.Lock()
+	var taken []string
+	for _, o := range k.recs {
+		if o.open() && !o.Archive && o.Start.Before(to) && from.Before(o.Stop) {
+			taken = append(taken, o.Channel)
+		}
+	}
+	k.mu.Unlock()
+	for _, f := range ev.Feeds {
+		if ch, ok := k.d.Guide.Channel(f.Channel); ok && slices.Contains(taken, ch.Key) && may(f) && k.d.Guide.Allowed(who.Profile, ch.Key) {
+			return f.Channel
+		}
+	}
+	return first
 }
 
 // keepPast is "keep this" after the fact: what the reel has, and the rest from
