@@ -5,7 +5,7 @@ import { setFollow } from '../api/acts';
 import { later, laterData } from '../api/later';
 import { clock } from '../clock.svelte';
 import { player } from '../player';
-import { toldRecording } from '../record';
+import { stateOfRecording, toldRecording, type RecordState } from '../record';
 import type { MenuItems } from '../ui';
 import { isLive, leagueOf } from './board';
 
@@ -38,6 +38,15 @@ class Games {
           Math.abs(r.start - e.begins) < 3600,
       );
   }
+  /** What its mark shows and says: from the list of recordings, else as the games came with it. */
+  recordState(e: EventCard): RecordState | undefined {
+    const asked = this.#over.get(e.key);
+    if (asked === false) return undefined;
+    const r = this.recordingOf(e);
+    if (r) return stateOfRecording(r);
+    // Just pressed, it is as asked until the server has said what it will do.
+    return (e.recordState as RecordState | undefined) ?? (asked ? 'scheduled' : undefined);
+  }
   async record(e: EventCard, on: boolean): Promise<void> {
     this.#over.set(e.key, on);
     try {
@@ -54,6 +63,8 @@ class Games {
           event: e.key,
         });
         data.recordings().patch((all) => [r, ...all.filter((x) => x.id !== r.id)]);
+        // The list has it now: what is done with it elsewhere is to show here too.
+        if (data.recordings().peek()) this.#over.delete(e.key);
         toldRecording(r, () => void this.record(e, false));
       } else {
         const r = this.recordingOf(e);

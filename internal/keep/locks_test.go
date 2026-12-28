@@ -223,3 +223,24 @@ func TestTheOneInTheWayHasNoNameWhereItIsShut(t *testing.T) {
 		}
 	})
 }
+
+// Behind a lock a recording still says that it lost its time to another one, and names nothing.
+func TestALockedRecordingStillSaysItHasNoRoom(t *testing.T) {
+	inDen(t, func(d *den) {
+		d.in("c:espn", 3*time.Hour, time.Hour)
+		lost := d.in("c:abc", 3*time.Hour, time.Hour, func(q *api.RecordRequest) { q.Title = "Quiz Night" })
+		d.guide.locked = "c:abc"
+		shut := sam
+		shut.Shut = true
+		for _, r := range d.k.List(shut) {
+			if r.ID != lost {
+				continue
+			}
+			if r.Card.Title != "Locked" || r.Clash != "Overlaps another recording" || r.Plan != "Only one can be recorded, and the other one has priority." {
+				t.Errorf("%q: %q %q", r.Card.Title, r.Clash, r.Plan)
+			}
+			return
+		}
+		t.Error("it is not in the list")
+	})
+}

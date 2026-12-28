@@ -30,6 +30,7 @@
   import { cellAt, floorHalf, HALF, homeAt, HOUR } from '../lib/guide/axis';
   import { Painter, type Metrics } from '../lib/guide/paint';
   import { flagOf, programs, whenOf } from '../lib/guide/programs.svelte';
+  import { recordingWords } from '../lib/record';
   import type { GuideSource } from '../lib/guide/source.svelte';
   import { marks, session } from '../lib/api';
   import { look } from '../lib/look.svelte';
@@ -112,7 +113,8 @@
     if (p.head) return `${p.channel.name}, channel ${p.channel.number}${c?.p ? `, on now: ${c.p.t}` : ''}`;
     if (!c?.p) return `${p.channel.name}, no program information`;
     const when = c.e <= now ? 'over' : c.s <= now ? 'on now' : '';
-    return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when]
+    const planned = recordingWords(programs().recordState(p.channel.key, c.p.s, c.p.e));
+    return [p.channel.name, c.p.t, c.p.sub, flagOf(c.p), whenOf(c, now, session.prefs.clock24), when, planned]
       .filter(Boolean)
       .join(', ');
   }
@@ -517,7 +519,7 @@
       { scroller: scroller!, canvas: canvas!, ruler: ruler!, heads: heads!, rows: rows!, line: line!, tag: tag! },
       {
         star: (c) => marks.fav(c),
-        record: (c, s, e) => programs().records(c, s, e),
+        record: (c, s, e) => programs().recordState(c, s, e),
         bell: (c, s) => programs().reminded(c, s),
         say: () => {
           const c = here();
@@ -649,6 +651,9 @@
         painter.tick(clock.now());
       }
       if (box.h) draw();
+      // The box the ring is on may stand where it stood: what is said of it is said anew.
+      const p = here();
+      if (p) painter.active?.setAttribute('aria-label', describe(p));
     });
   });
 
@@ -1010,6 +1015,16 @@
       vertical-align: -0.03125rem;
       border-radius: 50%;
       background: var(--lamp);
+    }
+    /* To come: a ring. Lost its time: the sign of something to decide. */
+    .due .title::before {
+      background: none;
+      box-shadow: inset 0 0 0 2px var(--lamp);
+    }
+    .clash .title::before {
+      border-radius: 0;
+      background: var(--warn);
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
     }
     .bellOn {
       display: none;

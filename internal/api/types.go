@@ -790,6 +790,9 @@ type EventCard struct {
 	Follow      bool   `json:"follow,omitempty"` // a side is followed
 	Reminder    bool   `json:"reminder,omitempty"`
 	Record      bool   `json:"record,omitempty"`
+	// RecordState is what became of that recording: "scheduled", "recording", "waiting" (not being recorded yet) or "conflict" (it lost
+	// its time to another one). A screen marks the game with it: Record alone is also true of one that will not be recorded.
+	RecordState string `json:"recordState,omitempty"`
 }
 
 // ---- library ----

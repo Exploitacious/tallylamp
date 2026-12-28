@@ -816,9 +816,14 @@ func (k *Keeper) mayTouch(who model.Viewer, r Rec) error {
 // veiled is a recording of a locked channel: that there is one, of which channel and when, and not
 // what it is.
 func veiled(r api.Recording) api.Recording {
+	// That it lost its time to another one is no secret of what it is, and without it a screen would promise it.
+	clash, plan := "", ""
+	if r.Clash != "" {
+		clash, plan = "Overlaps another recording", "Only one can be recorded, and the other one has priority."
+	}
 	c := r.Card
 	r.Card = api.Card{Key: c.Key, Kind: c.Kind, Title: sayLocked, Sub: r.Name, Logo: c.Logo, Hue: c.Hue, Starts: c.Starts, InHouse: c.InHouse, Play: c.Play, Lock: api.LockShut}
-	r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", "", "", ""
+	r.Code, r.Aired, r.About, r.Clash, r.Plan, r.Note = "", "", "", clash, plan, ""
 	return r
 }
 

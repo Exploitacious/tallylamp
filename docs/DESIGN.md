@@ -44,6 +44,8 @@ cells and tiles without artwork. General's wash is glass-2. Text on a wash is in
 
 The lamp is never color alone: free is a hollow ring, on is a filled disc, asking is a half disc. The words sit beside it.
 
+A planned recording is marked the same way everywhere: a disc while it records, a ring while it is to come or waits, and the warning sign in `--warn` when it lost its time to another one. The words are "Recording", "Will be recorded", "Waiting to record" and "Recording conflict", beside the mark or read out with it.
+
 ## Type
 
 Archivo variable (`wght` 100 to 900, `wdth` 62 to 125), self-hosted, Latin and Latin Extended subset, tabular figures wherever a number can change or align. Text takes one of these roles: no size, width or weight outside them, in either app. No multipliers, no one-off copies of a style.

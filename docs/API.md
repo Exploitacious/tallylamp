@@ -284,6 +284,9 @@ Browsing, in detail:
   a sentence that says when there is something for them.
 - `/api/tune`: the exact number first, then the household's own stations known by it ("7" is WSVN 7), then numbers that begin with the digits.
 - `/api/events`: a day ends at five in the morning. Followed teams come first, then what is on, then by the half hour. Studio shows are the sport `shows`.
+- A game with `record` has `recordState` too: `scheduled`, `recording`, `waiting` (nothing of it is being recorded yet) or `conflict` (it lost its time to another recording). A screen, the TV app too, marks the game from
+  `recordState` and not from `record` alone, in the words "Will be recorded", "Recording", "Waiting to record" and "Recording conflict". A `Recording` is read the same way: `state` `waiting`, or `recording` without `since`, is
+  waiting; else one with `clash` is a conflict.
 - `/api/browse/*`: `genre=adult` is the only way to titles for adults, and only for adults. `new` weighs arrival, release and renown; an import does not make
   everything new.
 - `Prefs.follow` decides what the walls, the shelves, the picks and the search leave out: `read` (the default) what is neither spoken in the person's languages nor has subtitles in them, `spoken` also what

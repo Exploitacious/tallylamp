@@ -22,12 +22,23 @@ export function toldRecording(r: Recording, undo?: () => void): void {
   });
 }
 
-/** What is said beside one that is set, where a button says what a press would do. */
-export function recordingWords(r: Recording | undefined, on: boolean): string {
-  if (r?.state === 'waiting') return 'Waiting to record';
-  if (r?.clash) return 'Recording conflict';
-  return on ? 'Recording' : 'Will be recorded';
+/** What became of one that is planned: what every mark of it shows and says. The server says the same of a game. */
+export type RecordState = 'scheduled' | 'recording' | 'waiting' | 'conflict';
+export function stateOfRecording(r: Recording): RecordState {
+  // Nothing of it is coming in yet: it is not being recorded, whatever it is called.
+  if (r.state === 'waiting' || (r.state === 'recording' && !r.since)) return 'waiting';
+  if (r.clash) return 'conflict';
+  return r.state === 'recording' ? 'recording' : 'scheduled';
 }
+
+const WORDS: Record<RecordState, string> = {
+  scheduled: 'Will be recorded',
+  recording: 'Recording',
+  waiting: 'Waiting to record',
+  conflict: 'Recording conflict',
+};
+/** What is said beside one that is set, where a button says what a press would do. Nothing where nothing is planned. */
+export const recordingWords = (s: RecordState | undefined): string => (s ? WORDS[s] : '');
 
 /** Every episode of it: the form opens with what is known. A program's card goes by its channel. */
 export const recordShow = (c: Card): void =>

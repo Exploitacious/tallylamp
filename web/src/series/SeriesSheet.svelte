@@ -382,7 +382,7 @@
                 <span class="t-label cut">{s.title}</span>
                 <span class="t-small ink-2 cut num">
                   {s.channel.title}{s.at ? `, about ${clockTime(timeToday(s.at), h24)}` : ''}{s.series
-                    ? '. Already recording'
+                    ? '. Already set to record'
                     : ''}
                 </span>
               </span>
