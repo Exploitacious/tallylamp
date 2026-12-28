@@ -240,11 +240,16 @@ class HomeScreenTest {
     private val googles get() = "tvlauncher" in Hands.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
 
     /**
-     * To the tile, as somebody goes there: Watch Next is under the apps, and our row further down. What a tile of ours is about stands under the one with focus, and a row remembers which that was. On a
-     * busy machine the launcher may say that so late that our row is passed: then it is gone down once more.
+     * To the tile, as somebody goes there: Watch Next is under the apps, and our row further down. The one with focus says its title, and a row remembers which that was. What a tile is about does not
+     * tell one from another: two films of a list whose plots the house has not fetched yet say the same.
+     *
+     * Google's launcher can lose a row that was emptied and filled again, as after a lock, and has it again only once it is started anew, while the box has channel and tiles all along. A busy machine
+     * may also draw a row so late that ours is passed. So it is gone there a second time, in a launcher that has just begun.
      */
     private fun goTo(e: Entry) {
-        if (!goes(e) && !goes(e)) throw AssertionError("no way to $e in the launcher, only to ${Hands.words}")
+        if (goes(e)) return
+        Hands.shell("am force-stop com.google.android.tvlauncher")
+        if (!goes(e)) throw AssertionError("no way to $e in the launcher, only to ${Hands.words}")
     }
 
     private fun goes(e: Entry): Boolean {
@@ -260,7 +265,7 @@ class HomeScreenTest {
             for (n in 0 until 40) {
                 var at = -1
                 for (look in 0 until if (n == 0) 2 else 6) { // in our row it is only a matter of time
-                    at = Hands.words.let { words -> row.indexOfFirst { it.about.take(60) in words } }
+                    at = Hands.focused.trim().let { ring -> row.indexOfFirst { it.title == ring } }
                     if (at >= 0) break
                     Thread.sleep(500)
                 }
