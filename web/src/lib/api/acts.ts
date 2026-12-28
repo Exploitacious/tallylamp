@@ -1,3 +1,4 @@
+import { readHere } from '../holds.svelte';
 import { look } from '../look.svelte';
 import { invalidate } from './cache.svelte';
 import { ApiError } from './client';
@@ -125,6 +126,13 @@ export function removeList(list: T.Scope): void {
     say: `Deleting the list ${list.name}.`,
     send: (o) => later.removeList(list.id, o),
     stale: ['library', 'lists', 'scopes', 'guide'],
+    moved: () =>
+      readHere(data.library(), (all) => {
+        const now = all.lists.find((l) => l.id === list.id);
+        if (!now) return '';
+        const same = now.name === list.name && (!list.keys || `${now.keys}` === `${list.keys}`);
+        return same ? undefined : `${list.name} was changed meanwhile, so it was not deleted.`;
+      }),
   });
 }
 

@@ -2,6 +2,7 @@
   import { invalidate, notices, session, type Prefs } from '../../lib/api';
   import { setPrefs } from '../../lib/api/acts';
   import { tell } from '../../lib/api/turns';
+  import { standsWhile } from '../../lib/holds.svelte';
   import { clock } from '../../lib/clock.svelte';
   import { later, laterData } from '../../lib/api/later';
   import { many } from '../../lib/format/words';
@@ -15,8 +16,11 @@
   const set = (change: Partial<Prefs>) => void setPrefs(change);
   async function count() {
     const before = session.prefs.watchedFrom ?? 0;
-    if (await setPrefs({ watchedFrom: Math.floor(clock.now()) }))
-      tell('Channel watch time reset.', () => set({ watchedFrom: before }), []);
+    const from = Math.floor(clock.now());
+    if (!(await setPrefs({ watchedFrom: from }))) return;
+    const note = tell('Channel watch time reset.', () => set({ watchedFrom: before }), []);
+    // Reset again on another device: the Undo would write over that.
+    standsWhile(note, () => session.prefs.watchedFrom === from);
   }
   async function back(key: string, name: string) {
     try {

@@ -4,6 +4,7 @@
   import { remove, tell } from '../../../lib/api/turns';
   import { again, channelsChanged } from '../../../lib/channels/edit';
   import { many } from '../../../lib/format/words';
+  import { read, standsWhile } from '../../../lib/holds.svelte';
   import { Button, Field, Icon, menu, Select, Switch } from '../../../lib/ui';
   import Item from '../Item.svelte';
 
@@ -51,6 +52,8 @@
    * Gone at once, deleted when Undo has passed: until then nothing about it is lost, its place in the order among it. A locked
    * one asks for the PIN, which belongs to the press: it goes at once, and Undo makes it again.
    */
+  /** What somebody can change of a group: a removal that waits is not carried out over that. */
+  const asMade = (g: Group) => JSON.stringify([g.name, g.keys ?? [], !!g.locked]);
   async function drop(g: Group) {
     if (!g.locked) {
       return remove({
@@ -58,10 +61,18 @@
         say: `Deleting ${g.name}.`,
         send: (o) => later.dropGroup(g.id, o).then(channelsChanged),
         stale: [],
+        moved: () =>
+          read(page, (all) => {
+            const now = all.groups.find((x) => x.id === g.id);
+            if (!now) return '';
+            return asMade(now) === asMade(g) ? undefined : `${g.name} was changed meanwhile, so it was not deleted.`;
+          }),
       });
     }
-    if (await run(() => later.dropGroup(g.id)))
-      tell(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))), [`group/${g.id}`]);
+    if (!(await run(() => later.dropGroup(g.id)))) return;
+    const note = tell(`Deleted ${g.name}.`, () => void run(() => later.addGroup(again(g))), [`group/${g.id}`]);
+    // Made again elsewhere: the Undo would make a second one.
+    standsWhile(note, () => read(page, (all) => !all.groups.some((x) => x.name === g.name)));
   }
   let moving = Promise.resolve<unknown>(undefined);
   /** One after another: each is counted from the order the one before it left, or it would put that one back. */

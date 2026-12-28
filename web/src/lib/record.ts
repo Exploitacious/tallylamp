@@ -3,6 +3,7 @@ import { api, data, invalidate, marks, notices, session, type Card, type Recordi
 import { later } from './api/later';
 import { inTurn, queue, takeBack, tell } from './api/turns';
 import { clock } from './clock.svelte';
+import { read, standsWhile } from './holds.svelte';
 
 /**
  * Recording from a card: a program, every episode of it, or a game. And a program saved for later, which is here so that it is no
@@ -16,14 +17,25 @@ const STALE = ['recordings', 'series', 'library', 'program', 'events'];
  * `about` is what was pressed: canceled or deleted later, the sentence goes.
  */
 export function toldRecording(r: Recording, undo?: () => void, about = recordKey(r.channel, r.start)): void {
-  notices.say(r.say ?? 'Added to your recordings.', {
+  const note = notices.say(r.say ?? 'Added to your recordings.', {
     about: [about, `recording/${r.id}`],
     kind: r.warn ? 'warn' : 'good',
     // A conflict is three sentences.
     stay: r.warn ? 12_000 : undefined,
     action: undo && !session.kid && !r.had ? { label: 'Undo', run: undo } : undefined,
   });
+  standsWhile(note, stillBooked(r));
 }
+
+/** Of a booking, what only a person's press changes, and whether it lost its time: its sentence speaks of these. */
+const asBooked = (r: Recording) => [r.start, r.stop, !!r.must, !!r.clash].join();
+const coming = (r: Recording) => r.state === 'scheduled' || r.state === 'recording' || r.state === 'waiting';
+/** It is on the list as the press left it: not taken off, changed, or ended by somebody else. */
+const stillBooked = (made: Recording) => () =>
+  read(data.recordings(), (all) => {
+    const now = all.find((r) => r.id === made.id);
+    return !!now && (coming(now) || !coming(made)) && asBooked(now) === asBooked(made);
+  });
 
 /**
  * What became of one that is planned: what every mark of it shows and says. The server says the same of a game. `part` and

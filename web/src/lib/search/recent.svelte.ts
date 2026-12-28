@@ -45,10 +45,15 @@ class Recent {
     this.#turn();
     this.#keep(this.#list.filter((w) => w !== words));
   }
-  /** The list as it was, for an Undo; what was looked for since stays in front. */
-  restore(was: readonly string[]): void {
+  /**
+   * One search back where it was, for an Undo, and nothing else: what was looked for or removed since stays as it is, in
+   * another tab too.
+   */
+  restore(words: string, at: number): void {
     this.#turn();
-    this.#keep([...this.#list.filter((w) => !was.includes(w)), ...was].slice(0, MOST));
+    const now = this.#read(this.#who);
+    if (now.includes(words)) return;
+    this.#keep([...now.slice(0, at), words, ...now.slice(at)].slice(0, MOST));
   }
   clear(): void {
     this.#turn();

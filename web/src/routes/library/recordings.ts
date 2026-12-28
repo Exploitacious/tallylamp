@@ -1,5 +1,7 @@
 import { play, playCard, startOver } from '../../lib/actions';
 import {
+  ApiError,
+  data,
   invalidate,
   marks,
   notices,
@@ -16,7 +18,8 @@ import { keepFor, keepSaid, mustSays } from '../../lib/format/choices';
 import { begun } from '../../lib/record';
 import { batches, idOf } from './batches.svelte';
 import { setSeen } from '../../lib/api/acts';
-import { asked, later } from '../../lib/api/later';
+import { asked, later, laterData } from '../../lib/api/later';
+import { readHere } from '../../lib/holds.svelte';
 import { remove as takeAway } from '../../lib/api/turns';
 
 export { idOf, isGone } from './batches.svelte';
@@ -35,6 +38,18 @@ export const channelOf = (r: Recording) => r.channelName ?? r.card.sub ?? '';
  * What is deleted is sent when the chance to undo it has passed, and nobody expects the pad then, or is there any more: for a locked
  * one it comes at the press. The PIN is for the channel, which is good for all that was recorded on it.
  */
+/** What a person can change of a recording: a removal that waits is not carried out over that. */
+const asChosen = (r: Recording) => [r.start, r.stop, !!r.must, !!r.keep, r.goAfter ?? 0].join();
+/** While a removal of these waits (`Removal.moved`): `gone` they are, or one was changed, and then `left` is said. */
+function movedOf(list: Recording[], left: string): () => string | undefined {
+  return () =>
+    readHere(data.recordings(), (all) => {
+      const now = list.map((r) => all.find((x) => x.id === r.id));
+      if (now.some((x, i) => x && asChosen(x) !== asChosen(list[i]!))) return left;
+      return now.every((x) => !x) ? '' : undefined;
+    });
+}
+
 const opened = async (of: { channel: string; card: Card }): Promise<boolean> =>
   of.card.lock !== 'shut' || asked({ code: 'locked', message: '', key: of.channel }, 'DELETE', undefined);
 
@@ -57,6 +72,10 @@ export async function remove(r: Recording): Promise<void> {
         : `Deleting the recording of ${what}.`,
     send: (o) => later.removeRecording(r.id, o),
     stale: STALE,
+    moved: movedOf(
+      [r],
+      `${what.charAt(0).toUpperCase()}${what.slice(1)} was changed meanwhile, so it was not deleted.`,
+    ),
   });
 }
 /** The same for several at once, such as every episode that was watched. */
@@ -69,9 +88,14 @@ export async function removeAll(list: Recording[], what: string): Promise<void> 
     id,
     say: `Deleting ${list.length === 1 ? '1 episode' : `${list.length} episodes`} of ${what}.`,
     send: async (o) => {
-      for (const r of list) await later.removeRecording(r.id, o);
+      for (const r of list)
+        await later.removeRecording(r.id, o).catch((err: unknown) => {
+          // Somebody else was quicker with this one: the others are still to go.
+          if (!(err instanceof ApiError && err.status === 404)) throw err;
+        });
     },
     stale: STALE,
+    moved: movedOf(list, `An episode of ${what} was changed meanwhile, so none of them was deleted.`),
   });
 }
 async function hold(r: Recording, yes: boolean): Promise<void> {
@@ -91,6 +115,13 @@ export async function endSeries(s: Series): Promise<boolean> {
     say: `${s.rule.minutes ? s.title : `New episodes of ${s.title}`} won't be recorded anymore. What was recorded stays.`,
     send: (o) => later.endSeries(s.id, o),
     stale: STALE,
+    moved: () =>
+      readHere(laterData.series(), (all) => {
+        const now = all.find((x) => x.id === s.id);
+        if (!now) return '';
+        const same = JSON.stringify(now.rule) === JSON.stringify(s.rule);
+        return same ? undefined : `The rule of ${s.title} was changed meanwhile, so it was not ended.`;
+      }),
   });
   return true;
 }

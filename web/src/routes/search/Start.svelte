@@ -49,11 +49,10 @@
   let searches = $state<HTMLElement>();
   /** With a way back, and the focus on the neighbor of what went, or in the field when that was the last. */
   async function forget(q: string): Promise<void> {
-    const before = recent.list;
-    const at = before.indexOf(q);
+    const at = recent.list.indexOf(q);
     recent.remove(q);
     notices.say(`Removed “${q}” from recent searches.`, {
-      action: { label: 'Undo', run: () => recent.restore(before) },
+      action: { label: 'Undo', run: () => recent.restore(q, at) },
     });
     await tick();
     const left = searches?.querySelectorAll<HTMLElement>('.ask') ?? [];
