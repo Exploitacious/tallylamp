@@ -329,7 +329,7 @@ Browsing, in detail:
 - Actions named `cancel-record` and `cancel-remind` carry the key to delete in `target.key`.
 - A recording **covers** a program when it keeps all of it: at most five minutes are missing in all, and never more than a tenth of the program. One that was asked for as that very program (`ofProgram`, with its name and its end) covers it
   also when it began late, and one asked for a game always covers that game. Hours somebody chose are no program's, whatever the booking is called: `ofProgram` is set by the server, on what was asked for as what is on now or for the
-  program's own hours, and on what a series books. A program that only a part of is booked keeps its `record` action, and each such booking is a `cancel-record` action of its own, whose `label` names it
+  program's own hours, and on what a series books. Of the program's own hours, a booking under another name keeps all of it and is somebody's own: its `cancel-record` action names it like that of any other. A program that only a part of is booked keeps its `record` action, and each such booking is a `cancel-record` action of its own, whose `label` names it
   ("Cancel “Last fifteen minutes”") with its times as the `note`. A game is `record` only when it is covered. `POST /api/recordings` for a whole program of which a part is booked records the whole program too; both come from one connection. A game on several channels is recorded on the one that already has something booked at those hours, for the same reason, unless another of them is being watched just then.
 
 What a household changes, in detail. It is kept by the key of a channel and laid over what the lists say ([ARCHITECTURE.md](../ARCHITECTURE.md), "What the house changes").

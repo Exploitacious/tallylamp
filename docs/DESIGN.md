@@ -45,7 +45,7 @@ cells and tiles without artwork. General's wash is glass-2. Text on a wash is in
 The lamp is never color alone: free is a hollow ring, on is a filled disc, asking is a half disc. The words sit beside it.
 
 A planned recording is marked the same way everywhere: a disc while it records, a ring while it is to come or waits, and the warning sign in `--warn` when it lost its time to another one. The words are "Recording", "Will be recorded", "Waiting to record" and "Recording conflict", beside the mark or read out with it.
-What keeps only a part of a program (more than a guide is off by is missing: five minutes, or a tenth of the program) is never shown as if it kept the whole. Its mark is the ring, also while it runs, read as "Part will be recorded" or "Part is being recorded". The program's sheet and the guide's reader say which part and by which booking ("“Last fifteen minutes” will record 4:45 to 5:00 AM of this."), "Record" stays and books the whole program, and a press that cancels another booking than the program's own names it, with its times.
+What keeps only a part of a program (more than a guide is off by is missing: five minutes, or a tenth of the program) is never shown as if it kept the whole. Its mark is the ring, also while it runs, read as "Part will be recorded" or "Part is being recorded". The program's sheet and the guide's reader say which part and by which booking ("“Last fifteen minutes” will record 4:45 to 5:00 AM of this."), "Record" stays and books the whole program, and a press that cancels another booking than the program's own names it, with its times. A booking of the program's very hours under another name is such another one.
 
 ## Type
 

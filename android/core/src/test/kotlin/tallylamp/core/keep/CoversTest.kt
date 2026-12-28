@@ -22,14 +22,33 @@ class CoversTest {
 
     @Test
     fun `all of it is all of it but what a guide is off by`() {
-        assertEquals(Cover.OWN, covers(rec(at(3, 30), at(5, 0)), cellar))
-        assertEquals("five minutes late and five over", Cover.OWN, covers(rec(at(3, 35), at(5, 5)), cellar))
+        assertEquals(Cover.OWN, covers(rec(at(3, 30), at(5, 0), "A Cellar"), cellar))
+        assertEquals("five minutes late and five over", Cover.OWN, covers(rec(at(3, 35), at(5, 5), "A Cellar"), cellar))
         assertEquals("longer on both sides", Cover.ALL, covers(rec(at(1, 0), at(7, 0)), cellar))
         assertEquals("six minutes are missing", Cover.PART, covers(rec(at(3, 36), at(5, 0)), cellar))
         assertEquals("of a short program a tenth", Cover.PART, covers(rec(at(3, 34), at(4, 0)), Span(at(3, 30), at(4, 0), "x")))
         assertEquals(Cover.PART, covers(rec(at(4, 45), at(5, 0)), cellar))
         assertEquals("as much over one end as a guide is off by is its neighbor", null, covers(rec(at(4, 55), at(6, 0)), cellar))
         assertNull(covers(rec(at(5, 0), at(6, 0)), cellar))
+    }
+
+    @Test
+    fun `of the same hours it is the program's own only by its name or when it was made of it`() {
+        assertEquals("the same hours under another name", Cover.ALL, covers(rec(at(3, 30), at(5, 0)), cellar))
+        assertEquals("five minutes missing", Cover.ALL, covers(rec(at(3, 35), at(5, 0)), cellar))
+        assertEquals("a minute more at each end", Cover.ALL, covers(rec(at(3, 29), at(5, 1)), cellar))
+        assertEquals("made of the program", Cover.OWN, covers(rec(at(3, 30), at(5, 0), ofProgram = true), cellar))
+        val locked = rec(at(3, 30), at(5, 0)).let { it.copy(card = it.card.copy(lock = LockShut)) }
+        assertEquals("a locked one has no name to say", Cover.OWN, covers(locked, cellar))
+    }
+
+    /** Somebody's own booking is named with its hours wherever it is said or taken away. */
+    @Test
+    fun `the same hours under another name are said and canceled by that name`() {
+        val mine = rec(at(3, 30), at(5, 0), "Movie night")
+        assertEquals("“Movie night” will record 3:30 to 5:00 AM.", otherSaid(mine, cellar, says))
+        assertEquals(Cancel("Cancel “Movie night”", "3:30 to 5:00 AM"), cancelOf(mine, cellar, says))
+        assertEquals("Canceled “Movie night”, 3:30 to 5:00 AM.", canceledSaid(mine, cellar, says))
     }
 
     @Test
@@ -53,7 +72,7 @@ class CoversTest {
         assertEquals("Another recording will record 4:45 to 5:00 AM of this.", partSaid(part.copy(card = part.card.copy(lock = LockShut)), cellar, says))
         assertEquals("only what is of this program", "“All night” will record 4:00 to 5:00 AM of this.", partSaid(rec(at(4, 0), at(7, 0), "All night"), cellar, says))
         assertEquals("“All night” will record 1:00 to 7:00 AM.", otherSaid(rec(at(1, 0), at(7, 0), "All night"), cellar, says))
-        assertNull(otherSaid(rec(at(3, 30), at(5, 0)), cellar, says))
+        assertNull(otherSaid(rec(at(3, 30), at(5, 0), "A Cellar"), cellar, says))
     }
 
     @Test
