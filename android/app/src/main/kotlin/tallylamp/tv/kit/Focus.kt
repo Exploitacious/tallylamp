@@ -151,8 +151,8 @@ class FocusMemory(private val saved: MutableState<String?>) {
         return try {
             val to = here[name]?.requester
             // A row that has a place of its own to begin at (Modifier.focusRestorer) sends whoever comes in there. Asked a second time they are in it already, and it lets them go where they want.
-            // The menu does the same, and there it is right: it is entered at the page somebody is on. So are tabs, at the one that is shown: the ring on another one would change the page under them.
-            if (to?.requestFocus() != true) false else last == name || name.startsWith(MENU) || name.startsWith(TAB) || to.requestFocus()
+            // The menu does the same, and there it is right: it is entered at the page somebody is on. So are tabs, at the one that is shown, whether they are asked for by their row or by one of them: the ring on another one would change the page under them.
+            if (to?.requestFocus() != true) false else last == name || name.startsWith(MENU) || last?.startsWith(TAB) == true || to.requestFocus()
         } finally {
             goes = false
         }
