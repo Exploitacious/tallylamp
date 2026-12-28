@@ -1,6 +1,6 @@
 import { setRepeating } from './engine';
 
-/** Gamepads: the pad and left stick are arrows, the rest are the keys a remote would have. */
+/** Gamepads: the pad and left stick are arrows, the rest are the keys a remote would have. Loaded with the first one (keys.ts). */
 export function watchPads(press: (name: string, repeat: boolean) => void): () => void {
   const BUTTONS: Record<number, string> = {
     0: 'Enter',
@@ -59,6 +59,7 @@ export function watchPads(press: (name: string, repeat: boolean) => void): () =>
   };
   if (!('getGamepads' in navigator)) return () => undefined;
   addEventListener('gamepadconnected', wake);
+  wake(); // it is loaded because there is one
   return () => {
     removeEventListener('gamepadconnected', wake);
     cancelAnimationFrame(frame);

@@ -220,22 +220,23 @@ class Keys {
     addEventListener('keydown', down);
     addEventListener('keyup', up);
     addEventListener('blur', gone);
-    // Asking for gamepads wakes a part of the browser: not before the page is on screen, and their code is not of the first load.
+    // Most have none: the code for gamepads comes when the browser says that there is one. Waiting for that wakes a part of the
+    // browser, so not before the page is on screen.
     let stopPads: (() => void) | undefined;
     let over = false;
-    const later = afterFrame(
-      () =>
-        void import('./pads').then(
-          (m) => !over && (stopPads = m.watchPads((name, repeat) => this.press(name, repeat))),
-          (err: unknown) => console.warn('gamepads are not listened to', err),
-        ),
-    );
+    const pad = () =>
+      void import('./pads').then(
+        (m) => !over && (stopPads = m.watchPads((name, repeat) => this.press(name, repeat))),
+        (err: unknown) => console.warn('gamepads are not listened to', err),
+      );
+    const later = afterFrame(() => addEventListener('gamepadconnected', pad, { once: true }));
     return () => {
       removeEventListener('keydown', down);
       removeEventListener('keyup', up);
       removeEventListener('blur', gone);
       over = true;
       later();
+      removeEventListener('gamepadconnected', pad);
       stopPads?.();
     };
   }
