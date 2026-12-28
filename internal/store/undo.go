@@ -151,6 +151,13 @@ func (s *Store) undoable(ctx context.Context, profile string, parts []undoPart, 
 	return u.id, nil
 }
 
+// forget drops what is kept for everybody. After a restore every row is another one, and an Undo from before it would mix the two.
+func (u *undos) forget() {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.kept = nil
+}
+
 // taken removes an undo from what is kept: it is good once.
 func (s *Store) taken(profile, id string) (undo, bool) {
 	s.undos.mu.Lock()

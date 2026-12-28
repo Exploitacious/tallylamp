@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -156,6 +157,15 @@ func TestUndoIsGoodOnceForAWhileAndOnlyForWhoPressed(t *testing.T) {
 		t.Errorf("undo of a press that was overtaken: %v, want stale", err)
 	}
 	same(t, s, before)
+
+	// A restore in between: nothing from before it is put back over what the file brought.
+	var file bytes.Buffer
+	ok(t, s.Export(ctx, &file))
+	last := mark(true)
+	ok(t, s.Import(ctx, &file))
+	restored := everything(t, s)
+	gone("sam", last)
+	same(t, s, restored)
 
 	// What is kept is bounded for each person.
 	ids := []string{}

@@ -202,6 +202,7 @@ func (s *Store) Import(ctx context.Context, r io.Reader) error {
 	if err != nil {
 		return err
 	}
+	s.undos.forget()
 	s.touchAll()
 	return s.loadAliases(ctx)
 }
