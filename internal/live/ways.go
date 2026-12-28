@@ -70,7 +70,7 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 		return !copies.Decide(f, a).Convert && (in.Video != ts.HEVC || first || fragments || a.Caps.TS || !a.Caps.NativeHLS)
 	}
 	if w.rung == nil && !shows(a) {
-		w.rung = full
+		w.rung = anew(a)
 		if !can {
 			return w, errors.Join(ErrNoConverter, &CannotShow{Say: "This channel is " + describe(in) + ", which this device can't play, and the server can't convert it without ffmpeg."})
 		}
@@ -88,7 +88,7 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 			w.rung = nil // they asked for less than there is; all of it is better than nothing
 		}
 	}
-	whole := w.rung == nil || w.rung == full // as large as it can be; whoever wants it small wants nothing that takes room beside it
+	whole := w.rung == nil || w.rung.whole() // as large as it can be; whoever wants it small wants nothing that takes room beside it
 	switch {
 	case in.Sound == "":
 	case in.common():
@@ -123,10 +123,20 @@ func (r *Reel) decide(a copies.Ask, in *inside, kbps int, first, fragments bool)
 	}
 	if w.mp4 && !first && !whole { // the beginning it was told is about the picture as it comes
 		if w.rung = nil; !shows(copies.Ask{Caps: a.Caps, Safe: a.Safe}) {
-			w.rung = full // the channel turned into something else under way
+			w.rung = anew(a) // the channel turned into something else under way
 		}
 	}
 	return w, nil
+}
+
+// anew is the conversion that keeps the size of a picture. For whoever saves data, or asked for a smaller one, it takes
+// no more than what came, as with a film (package copies). Nobody else is held to that: H.264 needs more than HEVC or
+// AV1 to look the same.
+func anew(a copies.Ask) *rung {
+	if a.Save || a.Quality == "720" || a.Quality == "480" {
+		return rungs["capped"]
+	}
+	return full
 }
 
 // describe is what a picture is, in words.
@@ -207,7 +217,7 @@ func firstStep(k load, cores int) int {
 // every screen shows is only ever made smaller by choice, and then in the size that was chosen.
 func (r *Reel) steps(g *rung, in *inside) (s step, ok bool) {
 	s = step{g.height, g.halve}
-	if in == nil || in.plain() && g != full {
+	if in == nil || in.plain() && !g.whole() {
 		return s, true
 	}
 	r.strained.Lock()

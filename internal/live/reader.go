@@ -903,7 +903,7 @@ func (rd *Reader) way(s *segment) (way, error) {
 	// A browser that comes to the beginning of a stretch later may want to start with a piece that has no key
 	// picture, and cannot. One that has watched since then has it already, and began before it.
 	if err == nil && s.key == ts.NotKey && s.n < rd.born && w.rung == nil && !w.mp4 && rd.asked && !rd.ask.Caps.TS && s.in != nil && s.in.Video != "" && rd.r.cfg.FFmpeg != "" {
-		w.rung = full
+		w.rung = anew(rd.ask)
 	}
 	return w, err
 }
